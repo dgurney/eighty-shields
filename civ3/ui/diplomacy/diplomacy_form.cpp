@@ -61,7 +61,6 @@ namespace {
 
 CIV3_GLOBAL(wrapped_text_width, text_flow_used, uint32_t);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
@@ -129,40 +128,39 @@ int32_t diplomacy_form_set_their_message(DiplomacyForm self, int32_t message, in
 }
 
 void diplomacy_form_close(DiplomacyForm self) {
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
 	if (self.meeting()) diplomacy_form_end_meeting(self);
 	if (self.outcome() == 5) {
-		if (multiplayer())
+		if (civ3::net::is_multiplayer())
 			net::send_war(the_mp_object(), me(), self.other());
 		else
 			players::declare_war(player(me()), self.other(), 0);
 	} else if (self.outcome() == 1) {
 		const auto offended = [&] {
-			return player(self.other()).relations()[u32(me())][8];
+			return player(self.other()).relations()[me()][8];
 		};
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			const int32_t n = offended();
 			net::send_relation(the_mp_object(), self.other(), me(), 8, n + 1);
 		} else {
 			offended() = offended() + 1;
 		}
-		if (multiplayer()) the_mp_object().online_rand_noise() = 1;
+		if (civ3::net::is_multiplayer()) the_mp_object().online_rand_noise() = 1;
 		if (players::roll_to_declare_war(player(self.other()), me())) {
-			if (multiplayer())
+			if (civ3::net::is_multiplayer())
 				net::send_war(the_mp_object(), self.other(), me());
 			else
 				players::declare_war(player(self.other()), me(), 0);
 		}
-		if (multiplayer()) the_mp_object().online_rand_noise() = 0;
+		if (civ3::net::is_multiplayer()) the_mp_object().online_rand_noise() = 0;
 	}
-	if (multiplayer() && (the_game().human_players() & (1u << (player(self.other()).id() & 31))))
+	if (civ3::net::is_multiplayer() && (the_game().human_players() & (1u << (player(self.other()).id() & 31))))
 		text_field_set_text(self.chat(), ::civ3::source_literals::str_none.ptr().as<int8_t>());
 	if (self.mode() != 2) {
 		self.their_proposal() = 0;
 		// Each side's offers to the other deleted, the lists emptied.
 		for (const bool ours : {false, true}) {
-			const TripleList list = (ours ? self.our_offers() : self.their_offers())[u32(self.other())];
+			const TripleList list = (ours ? self.our_offers() : self.their_offers())[self.other()];
 			for (TripleNode item = *list.head(); item;) {
 				const TripleNode next = *item.next();
 				item.delete_with(1);
@@ -216,15 +214,15 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self) {
 	const auto me = [&] { return player(civ3::the_main_screen().screen_player().get()); };
 	const auto other = [&] { return self.other().get(); };
 	const auto offers = [&](bool ours) {
-		return (ours ? self.our_offers() : self.their_offers())[u32(other())];
+		return (ours ? self.our_offers() : self.their_offers())[other()];
 	};
 	const auto at_peace_without_alliance = [&] {
-		return !(me().treaties()[u32(other())] & 4) && !me().at_war()[u32(other())];
+		return !(me().treaties()[other()] & 4) && !me().at_war()[other()];
 	};
 	switch (self.mode()) {
 	case 1: // meeting
 		add(0x3f);
-		if (!me().at_war()[u32(other())]) {
+		if (!me().at_war()[other()]) {
 			if (self.can_say()[0]) {
 				int32_t need = me().city_count() * 16;
 				const int32_t wonders = players::count_wonders_with_small_flag(me(), 8, City(0));
@@ -235,9 +233,9 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self) {
 			    players::map_value(me(), other(), false) > 0)
 				add(0x42);
 			if (self.can_say()[6]) {
-				if (me().contact()[u32(other())] & 0x10)
+				if (me().contact()[other()] & 0x10)
 					add(0x47);
-				else if (self.can_say()[5] && (me().contact()[u32(other())] & 8))
+				else if (self.can_say()[5] && (me().contact()[other()] & 8))
 					add(0x46);
 			}
 		} else {
@@ -247,9 +245,9 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self) {
 				int32_t found = -1;
 				const Map map = the_map();
 				for (int32_t g = 0; g < continent_count(map); ++g) {
-					const int32_t id = me().unknown_1608()[u32(g)];
+					const int32_t id = me().unknown_1608()[g];
 					const City city(the_city_list().object(id).as<City>());
-					if (!city || city.owner() != u32(other())) continue;
+					if (!city || city.owner() != static_cast<uint32_t>(other())) continue;
 					for (int32_t k = 1; k < 25; ++k) {
 						map::neighbor_offset(k, dx.ptr(), dy.ptr());
 						const int32_t x = map::wrap_x(map, city.x() + dx.get());
@@ -259,7 +257,7 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self) {
 						const int32_t y = map::wrap_y(map, city.y() + dx.get());
 						if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 						const int32_t index =
-						    static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
+						    static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
 						const Tile tile = map::tile(map, index);
 						if (static_cast<int16_t>(tile.get_landmass()) != g) continue;
 						const int32_t mine = civ3::the_main_screen().screen_player().get();
@@ -365,27 +363,26 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose) {
 	const auto line_height = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
 	const auto draw_text = [&](int32_t x, int32_t y) {
-		civ3::engine::surface_draw_text(surface, temp.ptr(), u32(x), u32(y), civ3::bytes_of(temp).str().size());
+		civ3::engine::surface_draw_text(surface, temp.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::bytes_of(temp).str().size());
 	};
 	// The side's columns: the text's and the icons'.
 	const int32_t x = ours ? 0x319 : 0x2c, icons_x = ours ? 0x3de : 0xf1;
 	// Its categories (11): opened (0xf0e ours, 0xf19 theirs), expanded
 	// (0xf03), the counts of their items (0xf24 ours, 0xf50 theirs), the
 	// first row shown (0xec4, 0xec8) and the selected one (0xeb4, 0xeb8).
-	const auto open = [&](int32_t k) { return (ours ? self.our_open() : self.their_open())[u32(k)] != 0; };
-	const auto expanded = [&](int32_t k) { return self.expanded()[u32(k)] != 0; };
-	const auto count = [&](int32_t k) { return (ours ? self.our_counts() : self.their_counts())[u32(k)].get(); };
+	const auto open = [&](int32_t k) { return (ours ? self.our_open() : self.their_open())[k] != 0; };
+	const auto expanded = [&](int32_t k) { return self.expanded()[k] != 0; };
+	const auto count = [&](int32_t k) { return (ours ? self.our_counts() : self.their_counts())[k].get(); };
 	const auto first = [&] { return ours ? self.first_ours().get() : self.first_theirs().get(); };
 	const auto selected = [&] { return ours ? self.hovered_ours().get() : self.hovered_theirs().get(); };
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto person = [&] {
 		return (the_game().human_players() & (1u << (player(self.other()).id() & 31))) != 0;
 	};
 	// The room of the list, less where a network game with a person shows
 	// the expressions, four radio buttons high.
 	const auto room = [&](int32_t full, int32_t with_expressions) {
-		return multiplayer() && person()
-		           ? static_cast<int32_t>(u32(with_expressions) - u32(radio_button_sprites()[0].height().get()) * 4)
+		return civ3::net::is_multiplayer() && person()
+		           ? static_cast<int32_t>(static_cast<uint32_t>(with_expressions) - static_cast<uint32_t>(radio_button_sprites()[0].height().get()) * 4)
 		           : full;
 	};
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
@@ -398,12 +395,12 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose) {
 	// The arrows: up where it scrolled, down where rows are left below.
 	const int32_t arrows_x = ours ? 0x2e7 : 0x105;
 	if (first() > 0)
-		civ3::engine::sprite_draw(self.up_arrow(), surface, u32(arrows_x), 0x236, civ3::Palette(0));
+		civ3::engine::sprite_draw(self.up_arrow(), surface, static_cast<uint32_t>(arrows_x), 0x236, civ3::Palette(0));
 	{
 		const int32_t full = room(0x182, 0x193), height = line_height();
 		if (height == 0 || (height == -1 && full == INT32_MIN)) divide_error("diplomacy_form_draw_tradeable_items");
 		rows -= full / height;
-		if (first() < rows) civ3::engine::sprite_draw(self.down_arrow(), surface, u32(arrows_x), 0x24e, civ3::Palette(0));
+		if (first() < rows) civ3::engine::sprite_draw(self.down_arrow(), surface, static_cast<uint32_t>(arrows_x), 0x24e, civ3::Palette(0));
 	}
 	const auto overflows = [&](int32_t y) {
 		const int32_t limit = room(0x266, 0x277);
@@ -424,11 +421,11 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose) {
 			if (row >= first()) {
 				color(self.trade_state() == 2 || count(k) == 0, row);
 				if (expanded(k) && count(k) > 0)
-					civ3::engine::sprite_draw(self.expanded_icons()[u32(k)], surface, u32(icons_x - 0x25), u32(y - 2), civ3::Palette(0));
+					civ3::engine::sprite_draw(self.expanded_icons()[k], surface, static_cast<uint32_t>(icons_x - 0x25), static_cast<uint32_t>(y - 2), civ3::Palette(0));
 				else
-					civ3::engine::sprite_draw(self.icons()[u32(k)], surface, u32(icons_x - 0x1c), u32(y - 2), civ3::Palette(0));
+					civ3::engine::sprite_draw(self.icons()[k], surface, static_cast<uint32_t>(icons_x - 0x1c), static_cast<uint32_t>(y - 2), civ3::Palette(0));
 				temp.bytes()[0] = 0;
-				append(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), self.categories()[u32(k)].label().get().as<const char>()));
+				append(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), self.categories()[k].label().get().as<const char>()));
 				if (k == 7) {
 					// Gold: the side's treasury.
 					append(::civ3::source_literals::str_space.ptr());
@@ -448,7 +445,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose) {
 				// Its items (12 bytes each: their object at 0, ours and
 				// theirs to trade at 4 and 6, tradeable by us and them at 5
 				// and 7, and the bits of the sides that offered them at 8).
-				const civ3::gaddr<TradableItem> items = self.items()[u32(k)].get();
+				const civ3::gaddr<TradableItem> items = self.items()[k].get();
 				for (int32_t j = 0, shown = 0; shown < count(k); ++j) {
 					const TradableItem item = TradableItem(items.plus(j));
 					if (!(ours ? item.ours() : item.theirs()) || (item.offered() & (ours ? 2 : 1))) continue;
@@ -464,7 +461,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm self, int32_t whose) {
 							// A resource: the side's copies of it to spare.
 							append(::civ3::source_literals::str_space.ptr());
 							append(::civ3::source_literals::str_open_paren.ptr());
-							const int32_t spare = player(me_or_other()).spare_resources()[u32(j)];
+							const int32_t spare = player(me_or_other()).spare_resources()[j];
 							civ3::crt::write_decimal(spare_digits.ptr().as<char>(), spare);
 							append(spare_digits.ptr());
 							append(::civ3::source_literals::str_space.ptr());
@@ -490,8 +487,8 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 	const auto items = [&](uint32_t k) { return self.items()[k]; };
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
 	const auto person = [&](int32_t p) { return (the_game().human_players() & (1u << (player(p).id() & 31))) != 0; };
-	const auto contact = [&](int32_t p, int32_t q) { return (player(p).contact()[u32(q)] & 1) != 0; };
-	const auto list = [&](bool ours) { return (ours ? self.our_offers() : self.their_offers())[u32(other())]; };
+	const auto contact = [&](int32_t p, int32_t q) { return (player(p).contact()[q] & 1) != 0; };
+	const auto list = [&](bool ours) { return (ours ? self.our_offers() : self.their_offers())[other()]; };
 	// An item's four flags: the player has it and can trade it, the other
 	// has it and can trade it; its offered bits cleared.
 	const auto set = [&](uint32_t k, uint32_t j, bool ours, bool ours_ok, bool theirs, bool theirs_ok) {
@@ -556,7 +553,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 	for (;;) {
 		// While at war or meeting, nothing but peace unless the player
 		// offers it (an offer of kind 0, id 0).
-		const bool talking = player(me()).at_war()[u32(other())] || self.meeting();
+		const bool talking = player(me()).at_war()[other()] || self.meeting();
 		bool blocked = talking;
 		if (talking)
 			for (TripleNode o = *list(true).head(); o; o = *o.next())
@@ -566,7 +563,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 				}
 		// 0: the treaties: peace, a pact and a right of passage.
 		reset(0);
-		both(0, 0, player(me()).at_war()[u32(other())] || self.meeting());
+		both(0, 0, player(me()).at_war()[other()] || self.meeting());
 		clear_offered(0, 0);
 		const bool other_is_ai = !person(other());
 		both(0, 1, !blocked && players::can_sign_pact(player(me()), other(), other_is_ai));
@@ -583,8 +580,8 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 					ok = k == 1 ? players::can_sign_alliance(player(me()), other(), p, ai)
 					            : players::can_sign_embargo(player(me()), other(), p, ai);
 				}
-				both(k, u32(p), ok);
-				clear_offered(k, u32(p));
+				both(k, static_cast<uint32_t>(p), ok);
+				clear_offered(k, static_cast<uint32_t>(p));
 			}
 		}
 		// 3: the maps, both of them.
@@ -599,17 +596,17 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 			if (!blocked && in_game(p) && p != me() && p != other() &&
 			    players::can_trade_communications(player(me()), other())) {
 				const bool ours = contact(me(), p) && !contact(other(), p);
-				items(4)[u32(p)].ours() = ours;
-				items(4)[u32(p)].ours_tradable() = ours;
+				items(4)[p].ours() = ours;
+				items(4)[p].ours_tradable() = ours;
 				if (ours) add(4, true);
 				const bool theirs = contact(other(), p) && !contact(me(), p);
-				items(4)[u32(p)].theirs() = theirs;
-				items(4)[u32(p)].theirs_tradable() = theirs;
+				items(4)[p].theirs() = theirs;
+				items(4)[p].theirs_tradable() = theirs;
 				if (theirs) add(4, false);
 			} else {
-				set(4, u32(p), false, false, false, false);
+				set(4, static_cast<uint32_t>(p), false, false, false, false);
 			}
-			clear_offered(4, u32(p));
+			clear_offered(4, static_cast<uint32_t>(p));
 		}
 		// 5, 6: the strategic and the luxury resources one can import from
 		// the other (has, then can trade).
@@ -624,7 +621,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 					const auto imports = [&](int32_t to, int32_t from, bool routed) {
 						return players::can_import_from(player(to), from, g, false, 0, routed);
 					};
-					const TradableItem item = items(k)[u32(g)];
+					const TradableItem item = items(k)[g];
 					const bool ours = imports(other(), me(), false);
 					item.ours() = ours;
 					if (ours) add(k, true);
@@ -634,9 +631,9 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 					if (theirs) add(k, false);
 					item.theirs_tradable() = imports(me(), other(), true);
 				} else {
-					set(k, u32(g), false, false, false, false);
+					set(k, static_cast<uint32_t>(g), false, false, false, false);
 				}
-				clear_offered(k, u32(g));
+				clear_offered(k, static_cast<uint32_t>(g));
 			}
 		}
 		// 7: gold: per turn (always) and a lump sum (where the side has
@@ -665,17 +662,17 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 					       static_cast<uint8_t>(civ3::players::would_trade_tech(player(to), t, from));
 				};
 				const bool ours = gives(me(), other());
-				items(8)[u32(t)].ours() = ours;
-				items(8)[u32(t)].ours_tradable() = ours;
+				items(8)[t].ours() = ours;
+				items(8)[t].ours_tradable() = ours;
 				if (ours) add(8, true);
 				const bool theirs = gives(other(), me());
-				items(8)[u32(t)].theirs() = theirs;
-				items(8)[u32(t)].theirs_tradable() = theirs;
+				items(8)[t].theirs() = theirs;
+				items(8)[t].theirs_tradable() = theirs;
 				if (theirs) add(8, false);
 			} else {
-				set(8, u32(t), false, false, false, false);
+				set(8, static_cast<uint32_t>(t), false, false, false, false);
 			}
-			clear_offered(8, u32(t));
+			clear_offered(8, static_cast<uint32_t>(t));
 		}
 		// 9: the cities, but the capitals, unless the game's rules forbid
 		// trading them (0x400).
@@ -686,20 +683,20 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 				if (!blocked) {
 					const City city = City(cities.object(id).as<City>());
 					const auto tradeable = [&](int32_t p) {
-						return city && city.owner() == u32(p) && city.id() != player(p).capital();
+						return city && city.owner() == static_cast<uint32_t>(p) && city.id() != player(p).capital();
 					};
 					const bool ours = tradeable(me());
-					items(9)[u32(id)].ours() = ours;
-					items(9)[u32(id)].ours_tradable() = ours;
+					items(9)[id].ours() = ours;
+					items(9)[id].ours_tradable() = ours;
 					if (ours) add(9, true);
 					const bool theirs = tradeable(other());
-					items(9)[u32(id)].theirs() = theirs;
-					items(9)[u32(id)].theirs_tradable() = theirs;
+					items(9)[id].theirs() = theirs;
+					items(9)[id].theirs_tradable() = theirs;
 					if (theirs) add(9, false);
 				} else {
-					set(9, u32(id), false, false, false, false);
+					set(9, static_cast<uint32_t>(id), false, false, false, false);
 				}
-				clear_offered(9, u32(id));
+				clear_offered(9, static_cast<uint32_t>(id));
 			}
 		}
 		// 10: the units of the captured type [guess: workers] in a capital,
@@ -721,21 +718,21 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 						const Unit u = unit;
 						if (u.x() != capital.x() || u.y() != capital.y()) return false;
 						const uint32_t strategies =
-						    civ3::the_scenario().unit_types()[u32(u.type())].ai_strategies();
+						    civ3::the_scenario().unit_types()[u.type()].ai_strategies();
 						return !((strategies >> 1) & 1);
 					};
 					const bool ours = in_capital(me());
-					items(10)[u32(id)].ours() = ours;
-					items(10)[u32(id)].ours_tradable() = ours;
+					items(10)[id].ours() = ours;
+					items(10)[id].ours_tradable() = ours;
 					if (ours) add(10, true);
 					const bool theirs = in_capital(other());
-					items(10)[u32(id)].theirs() = theirs;
-					items(10)[u32(id)].theirs_tradable() = theirs;
+					items(10)[id].theirs() = theirs;
+					items(10)[id].theirs_tradable() = theirs;
 					if (theirs) add(10, false);
 					done = true;
 				}
-				if (!done) set(10, u32(id), false, false, false, false);
-				clear_offered(10, u32(id));
+				if (!done) set(10, static_cast<uint32_t>(id), false, false, false, false);
+				clear_offered(10, static_cast<uint32_t>(id));
 			}
 		}
 		// The offers checked against what can be traded: each side's
@@ -749,11 +746,11 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 			for (TripleNode o = *from.head(); o;) {
 				const TripleNode offer = o;
 				const int32_t kind = offer.item()[0], id = offer.item()[1];
-				const gaddr<TradableItem> base = kind >= 0 && kind <= 10 ? items(u32(kind)).get() : 0;
+				const gaddr<TradableItem> base = kind >= 0 && kind <= 10 ? items(static_cast<uint32_t>(kind)).get() : 0;
 				const TradableItem item(base.plus(id));
 				if (ours ? item.ours_tradable() : item.theirs_tradable()) {
 					item.offered() |= bit;
-					--(ours ? self.our_counts() : self.their_counts())[u32(kind)];
+					--(ours ? self.our_counts() : self.their_counts())[kind];
 					o = *offer.next();
 				} else if (kind == 0 && !offer.item()[1]) {
 					restart = true;
@@ -801,7 +798,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 	for (const auto& [ours, keeper, kept_for] : {std::tuple{false, other(), me()},
 	                                             std::tuple{true, me(), other()}}) {
 		if (differs) break;
-		const TripleList saved = player(keeper).hotseat_offers()[u32(kept_for)];
+		const TripleList saved = player(keeper).hotseat_offers()[kept_for];
 		for (TripleNode o = *list(ours).head(); o && !differs; o = *o.next()) {
 			const TripleNode offer = o;
 			bool found = false;
@@ -816,7 +813,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm self) {
 	if (!differs) return;
 	for (const auto& [p, q] : {std::pair{other(), me()}, std::pair{me(), other()}}) {
 		const Array<Field<uint8_t>, 32> accepted = player(p).hotseat_accepted();
-		if (accepted[u32(q)]) accepted[u32(q)] = 0;
+		if (accepted[q]) accepted[q] = 0;
 	}
 }
 
@@ -827,7 +824,6 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 	civ3::storage_t<GamePopup> audience_popup_storage{};
 	civ3::storage_t<GamePopup> war_popup_storage{};
 	const GamePopup war_popup = civ3::local_view<GamePopup>(war_popup_storage), audience_popup = civ3::local_view<GamePopup>(audience_popup_storage);
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
 	const auto other = [&]() -> int32_t { return self.other(); };
 	const auto person = [&](int32_t p) { return (the_game().human_players() & (1u << (player(p).id() & 31))) != 0; };
@@ -837,13 +833,13 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 	const uint32_t none = ~0u;
 	const auto param = [&](uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// A paused network game (0x76743d) logs that it cannot.
-	if (multiplayer() && the_mp_object().paused()) {
+	if (civ3::net::is_multiplayer() && the_mp_object().paused()) {
 		civ3::ui::message_log_add(civ3::the_main_gui(), label(0x84), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		return;
 	}
 	const Popup popup_form = Popup(civ3::ui::get_popup_form());
 	const auto open = [&] { return self.open() != 0; };
-	if (open() && multiplayer()) return;
+	if (open() && civ3::net::is_multiplayer()) return;
 	if (open()) {
 		if (other() == civ) return;
 		if (self.meeting() || self.outcome() == 5) {
@@ -866,7 +862,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 	self.other() = civ;
 	if (!no_audience) {
 		if (!person(civ)) {
-			if (multiplayer()) {
+			if (civ3::net::is_multiplayer()) {
 				// The AI's audience queued for the network.
 				const MpObject network = the_mp_object();
 				const net::MpPendingDeal pending = net::the_pending_deal();
@@ -909,7 +905,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 			// with the others first.
 			for (int32_t p = 1; p < 32; ++p) {
 				if (p == me() || !(the_game().player_bits() & (1u << (player(p).id() & 31))) ||
-				    (player(me()).contact()[u32(p)] & 1))
+				    (player(me()).contact()[p] & 1))
 					continue;
 				civ3::players::check_contact(player(me()), p);
 			}
@@ -917,41 +913,41 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 			self.other() = chosen;
 			if (chosen == -1 || player(chosen).id() == 0) return;
 		}
-		if (!(multiplayer() && person(other())) &&
+		if (!(civ3::net::is_multiplayer() && person(other())) &&
 		    !static_cast<uint8_t>(civ3::players::would_meet_with(player(other()), me()))) {
 			param(0, civ3::players::civ_noun(player(other())));
-			civ3::ui::popup_form_set_text(popup_form, civ3::script_path().ptr(), ::civ3::source_literals::str_no_diplomacy.ptr(), static_cast<int32_t>(none), nullptr, multiplayer() ? 0x4000u : 0u, nullptr);
+			civ3::ui::popup_form_set_text(popup_form, civ3::script_path().ptr(), ::civ3::source_literals::str_no_diplomacy.ptr(), static_cast<int32_t>(none), nullptr, civ3::net::is_multiplayer() ? 0x4000u : 0u, nullptr);
 			civ3::ui::popup_show(popup_form, 0, 0);
 			return;
 		}
 	}
 	// The meeting.
-	if (multiplayer() && person(other()) && no_audience) {
+	if (civ3::net::is_multiplayer() && person(other()) && no_audience) {
 		net::send_audience(the_mp_object(), me(), other());
 		return;
 	}
 	civ3::players::make_contact(player(me()), other(), false);
 	// The other's flag of a meeting with the player [guess], cleared.
-	if (player(other()).contact()[u32(me())] & 2) {
-		if (multiplayer())
+	if (player(other()).contact()[me()] & 2) {
+		if (civ3::net::is_multiplayer())
 			net::send_diplomacy(the_mp_object(), other(), me(), 2, 1);
 		else
-			player(other()).contact()[u32(me())] = player(other()).contact()[u32(me())] & ~2u;
+			player(other()).contact()[me()] = player(other()).contact()[me()] & ~2u;
 		if (message == -1 && !person(other())) {
 			civ3::players::hold_meeting(player(other()), me(), false);
 			return;
 		}
 	}
 	const TextField chat = self.chat();
-	if (!person(other()) || !multiplayer()) chat.as<Window>().close();
-	if (multiplayer() && person(other()))
+	if (!person(other()) || !civ3::net::is_multiplayer()) chat.as<Window>().close();
+	if (civ3::net::is_multiplayer() && person(other()))
 		text_field_set_text(chat, ::civ3::source_literals::str_none.ptr().as<int8_t>());
-	if (multiplayer()) net::pump(the_mp_object());
+	if (civ3::net::is_multiplayer()) net::pump(the_mp_object());
 	const auto theirs_list = [&] {
-		return self.their_offers()[u32(other())];
+		return self.their_offers()[other()];
 	};
 	const auto ours_list = [&] {
-		return self.our_offers()[u32(other())];
+		return self.our_offers()[other()];
 	};
 	// The offers copied in (ours to their side's list, theirs to ours, as
 	// the screen sees them from the other side): treaties first, the rest
@@ -1000,7 +996,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 		self.first_their_offer() = 0;
 		self.first_our_offer() = 0;
 	};
-	if (person(other()) && multiplayer()) {
+	if (person(other()) && civ3::net::is_multiplayer()) {
 		self.mode() = 2;
 		chat.as<Window>().open(0);
 		chat.redraw_field();
@@ -1044,7 +1040,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 	// war with too and that is aggressive toward it, from one that rand
 	// picks (0x1f with it), or 0x20.
 	if (message == -1) {
-		if (player(me()).at_war()[u32(other())]) {
+		if (player(me()).at_war()[other()]) {
 			message = 0x21;
 		} else {
 			const int32_t start = (static_cast<int32_t>(civ3::crt::rand()) % 31) & 0xffff;
@@ -1052,12 +1048,12 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 			for (int32_t k = 1; k < 32; ++k) {
 				const int32_t p = (start + k) % 31 + 1;
 				if (!(the_game().player_bits() & (1u << (player(p).id() & 31)))) continue;
-				if (!(player(me()).alliances()[u32(p)] & (1u << (other() & 31)))) {
-					const uint32_t treaties = player(me()).treaties()[u32(other())];
+				if (!(player(me()).alliances()[p] & (1u << (other() & 31)))) {
+					const uint32_t treaties = player(me()).treaties()[other()];
 					if (!(treaties & 4) && !(treaties & 1)) continue;
 				}
-				if (!player(me()).at_war()[u32(p)] || !player(other()).at_war()[u32(p)]) continue;
-				if (player(p).relations()[u32(me())][5] > 0 || player(p).relations()[u32(me())][13] > 0) {
+				if (!player(me()).at_war()[p] || !player(other()).at_war()[p]) continue;
+				if (player(p).relations()[me()][5] > 0 || player(p).relations()[me()][13] > 0) {
 					message = 0x1f;
 					arg = p;
 					break;
@@ -1120,11 +1116,11 @@ void diplomacy_form_do_diplomacy(DiplomacyForm self, int32_t message, int32_t ar
 			return;
 		}
 		// Its offence counted.
-		if (multiplayer()) {
-			const int32_t n = player(me()).relations()[u32(other())][6];
+		if (civ3::net::is_multiplayer()) {
+			const int32_t n = player(me()).relations()[other()][6];
 			net::send_relation(the_mp_object(), me(), other(), 6, n + 1);
 		} else {
-			player(me()).relations()[u32(other())][6] = player(me()).relations()[u32(other())][6] + 1;
+			player(me()).relations()[other()][6] = player(me()).relations()[other()][6] + 1;
 		}
 	}
 	civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
@@ -1170,7 +1166,7 @@ void diplomacy_form_print_ai_message(DiplomacyForm self, int32_t message, int32_
 	const auto offers = [&](uint32_t index, TripleList list, bool skip_peace) {
 		diplomacy_form_param_offers(self, index, list, static_cast<uint8_t>(skip_peace));
 	};
-	const auto at_war = [&] { return player(me).at_war()[u32(other)] != 0; };
+	const auto at_war = [&] { return player(me).at_war()[other] != 0; };
 	switch (message) {
 	case 0x00: say("LO FO AO NO"), name("AIFIRSTCONTACT"); break;
 	case 0x01:
@@ -1189,7 +1185,7 @@ void diplomacy_form_print_ai_message(DiplomacyForm self, int32_t message, int32_
 				civ3::bytes_of(temp_str()).strcpy(Bytes(troops));
 				param(i, civ3::temp_str().ptr());
 			} else {
-				param(i, civ3::the_scenario().unit_types()[u32(unit)].name().ptr());
+				param(i, civ3::the_scenario().unit_types()[unit].name().ptr());
 			}
 		});
 		name("AIDEMANDTRIBUTE");

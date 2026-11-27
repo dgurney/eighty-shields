@@ -34,16 +34,10 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t now() { return platform::timer::milliseconds(); }
-bool hosting() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
-template <class V> bool shown(V screen) {
-	return civ3::engine::window_shown(screen.template as<Window>()) != 0;
-}
-template <class V> bool shown(gaddr<V> screen) { return shown(Window(screen.template as<Window>())); }
 
 // The sounds of the countdown: its first and its fifth second, and each.
 constexpr uint32_t sound_countdown_mark = 0x19, sound_countdown_tick = 0x30;
@@ -86,7 +80,7 @@ void log_label(MpSession self, uint32_t offset) {
 // the saved game's queries; then the records to all, where they are due.
 void send_due(MpSession self) {
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
-		if (self.owes_record()[k] || (hosting() && mp_player::record(k).id() && !self.joined()[k])) {
+		if (self.owes_record()[k] || (civ3::net::is_multiplayer_host() && mp_player::record(k).id() && !self.joined()[k])) {
 			send_player(self, static_cast<int32_t>(k), 0);
 			self.owes_record()[k] = 0;
 		}
@@ -115,7 +109,7 @@ void send_due(MpSession self) {
 // The countdown's end: the game starts.
 void start(MpSession self) {
 	self.result() = started;
-	if (ui::get_popup_form() && shown(ui::get_popup_form()))
+	if (ui::get_popup_form() && civ3::engine::is_window_shown(ui::get_popup_form()))
 		::civ3::Window(ui::get_popup_form().as<::civ3::Window>()).close();
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup();
 	const Game game = the_game();
@@ -177,7 +171,7 @@ int32_t session_poll(MpSession self) {
 	// the host.
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		const Window widget = self.slot_widget(k);
-		if (!mp_player::record(k).id() || shown(widget) || !hosting()) continue;
+		if (!mp_player::record(k).id() || civ3::engine::is_window_shown(widget) || !civ3::net::is_multiplayer_host()) continue;
 		widget.open(0);
 		widget.refresh();
 	}
@@ -186,14 +180,14 @@ int32_t session_poll(MpSession self) {
 	    (now() % redraw_period_ms > redraw_half_ms && last_check % redraw_period_ms <= redraw_half_ms))
 		self.redraw() = 1;
 	last_check = now();
-	if (self.redraw() && shown(self)) {
+	if (self.redraw() && civ3::engine::is_window_shown(self)) {
 		self.redraw() = 0;
 		self.as<::civ3::Window>().refresh();
 	}
 	if (now() - self.opened_at() > send_ms) send_due(self);
 	if (mp_player::local_slot() > 0) {
 		const int32_t slot = static_cast<int32_t>(civ3::net::local_player_slot());
-		engine::rect_set(self.own_row(), 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17);
+		engine::rect_set(self.own_row(), 0x3c9, static_cast<uint32_t>(0x23 * slot + 0x56), 0x18, 0x17);
 	}
 	if (const MessageHead m = MessageHead(civ3::net::message_next(static_cast<uint8_t>(1))); m && setup_kind(m.kind())) {
 		civ3::net::message_next(static_cast<uint8_t>(0));

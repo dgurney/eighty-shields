@@ -30,7 +30,6 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The deal an AI offers this machine's person, at the network object's
 // MpObject::pending_deal_at (globals::mp_pending_deal).
@@ -176,13 +175,13 @@ void reset(MpObject self) {
 		const biq::GameSetup setup = civ3::the_scenario().game_setup();
 		const int32_t base = setup.mp_base_time();
 		weigh_players(self);
-		interval = static_cast<int32_t>(u32(self.most_cities()) * u32(setup.mp_city_time()) + u32(base) +
-		                                u32(self.most_idle_units()) * u32(setup.mp_unit_time()));
+		interval = static_cast<int32_t>(static_cast<uint32_t>(self.most_cities()) * static_cast<uint32_t>(setup.mp_city_time()) + static_cast<uint32_t>(base) +
+		                                static_cast<uint32_t>(self.most_idle_units()) * static_cast<uint32_t>(setup.mp_unit_time()));
 		if (setup_timer() == timer_slow)
-			interval = static_cast<int32_t>(u32(interval) * 2);
+			interval = static_cast<int32_t>(static_cast<uint32_t>(interval) * 2);
 		else if (setup_timer() == timer_fast)
-			interval = static_cast<int32_t>(u32(interval / 4) * 3);
-		interval = static_cast<int32_t>(u32(interval) * 2);
+			interval = static_cast<int32_t>(static_cast<uint32_t>(interval / 4) * 3);
+		interval = static_cast<int32_t>(static_cast<uint32_t>(interval) * 2);
 		if (game_type() == game_type_2) interval /= 2;
 	}
 	self.interval() = interval;

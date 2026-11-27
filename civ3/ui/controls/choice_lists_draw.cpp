@@ -16,16 +16,7 @@
 namespace civ3 {
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // Wrapping 32-bit arithmetic matching original x86 instructions.
-int32_t add(int32_t a, int32_t b) { return s32(u32(a) + u32(b)); }
-int32_t sub(int32_t a, int32_t b) { return s32(u32(a) - u32(b)); }
-int32_t mul(int32_t a, int32_t b) { return s32(u32(a) * u32(b)); }
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 
 struct Choices {
 	gaddr<void> self;
@@ -58,10 +49,10 @@ bool seek(NameList rows, int32_t at) {
 }
 
 // Line count stored in NameItem::unknown_8 by radio_list_measure.
-int32_t cursor_lines(NameList rows) { return rows.first() ? s32(rows.current().unknown_8()) : 0; }
+int32_t cursor_lines(NameList rows) { return rows.first() ? static_cast<int32_t>(rows.current().unknown_8()) : 0; }
 
 int32_t line_height(Surface surface) {
-	return s32(engine::surface_line_height(surface));
+	return static_cast<int32_t>(engine::surface_line_height(surface));
 }
 
 int32_t row_height(const Choices& l) {
@@ -74,7 +65,7 @@ int32_t row_height(const Choices& l) {
 template <auto SetStyle>
 void set_text_style(const Choices& l, uint32_t k) {
 	const ListBoxBase p = l.part;
-	SetStyle(l.surface(), u32(p.text_colors()[k]), u32(p.shadow_colors()[k]), u32(p.shadow_dx()[k]), u32(p.shadow_dy()[k]));
+	SetStyle(l.surface(), static_cast<uint32_t>(p.text_colors()[k]), static_cast<uint32_t>(p.shadow_colors()[k]), static_cast<uint32_t>(p.shadow_dx()[k]), static_cast<uint32_t>(p.shadow_dy()[k]));
 }
 
 void set_styles(const Choices& l) {
@@ -109,7 +100,7 @@ template <class F> int32_t widest_row(const Choices& l, F each) {
 	for (int32_t k = 0; k < rows.count(); ++k) {
 		rows.advance();
 		const gaddr<int8_t> text = rows.cursor() ? rows.current().name().get() : gaddr<int8_t>(nullptr);
-		const int32_t width = s32(engine::surface_text_width(l.surface(), text.as<const char>()));
+		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), text.as<const char>()));
 		if (width > widest) widest = width;
 		each(width);
 	}
@@ -118,28 +109,28 @@ template <class F> int32_t widest_row(const Choices& l, F each) {
 
 uint32_t measure_size(const Choices& l, int32_t widest) {
 	const ListBoxBase p = l.part;
-	p.column_width() = add(add(p.gap(), p.text_indent()), widest);
+	p.column_width() = p.gap() + p.text_indent() + widest;
 	const int32_t row = p.row_height();
-	const int32_t baseline = s32(engine::surface_baseline_height(l.surface()));
-	p.row_height() = row > baseline ? row : s32(engine::surface_baseline_height(l.surface()));
-	const int32_t margins = add(p.margin(), p.margin());
+	const int32_t baseline = static_cast<int32_t>(engine::surface_baseline_height(l.surface()));
+	p.row_height() = row > baseline ? row : static_cast<int32_t>(engine::surface_baseline_height(l.surface()));
+	const int32_t margins = p.margin() + p.margin();
 	if ((p.flags() & ListBoxBase::fixed_width) && p.width()) {
 		p.window_width() = p.width();
-		p.column_width() = sub(quotient(sub(p.width(), margins), p.column_count(), "measure_size"), p.gap());
+		p.column_width() = civ3::checked_div(p.width() - margins, p.column_count(), "measure_size") - p.gap();
 	} else {
-		const int32_t natural = add(mul(p.column_width(), p.column_count()), margins);
-		const int32_t asked = add(margins, p.width());
+		const int32_t natural = p.column_width() * p.column_count() + margins;
+		const int32_t asked = margins + p.width();
 		p.window_width() = asked > natural ? asked : natural;
-		p.column_width() = sub(quotient(sub(p.window_width(), margins), p.column_count(), "measure_size"), p.gap());
-		p.window_width() = sub(p.window_width(), p.gap());
+		p.column_width() = civ3::checked_div(p.window_width() - margins, p.column_count(), "measure_size") - p.gap();
+		p.window_width() = p.window_width() - p.gap();
 	}
 	p.columns() = p.column_count();
 	if ((p.flags() & ListBoxBase::fixed_height) && p.height()) {
 		p.window_height() = p.height();
-		p.column_rows() = quotient(p.height(), p.row_height(), "measure_size");
+		p.column_rows() = civ3::checked_div(p.height(), p.row_height(), "measure_size");
 		return 0;
 	}
-	p.window_height() = mul(add(p.row_height(), p.gap()), p.column_rows());
+	p.window_height() = (p.row_height() + p.gap()) * p.column_rows();
 	return 0;
 }
 
@@ -178,18 +169,18 @@ bool parent_declines(const Choices& l, int32_t row, const RowPlace& at, uint32_t
 	const Window parent = l.parent();
 	const int32_t id = ui::list_box_id_at(p, row);
 	if (parent.draw_control_row(l.form.window(), id, how, rect)) return false;
-	engine::surface_copy_area(parent.as<Form>().surface(), l.surface(), u32(p.x() + at.x), u32(p.y() + at.y), u32(at.x), u32(at.y), u32(p.column_width()), u32(at.height));
+	engine::surface_copy_area(parent.as<Form>().surface(), l.surface(), static_cast<uint32_t>(p.x() + at.x), static_cast<uint32_t>(p.y() + at.y), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y), static_cast<uint32_t>(p.column_width()), static_cast<uint32_t>(at.height));
 	return true;
 }
 
 void draw_picture(const Choices& l, Sprite sprite, const RowPlace& at, UiRect rect) {
 	const Sprite image = sprite;
 	const int32_t middle = (rect.bottom() - image.height() - rect.top()) >> 1;
-	engine::sprite_draw(image, l.surface(), u32(at.x), u32(at.y + middle), Palette::none());
+	engine::sprite_draw(image, l.surface(), static_cast<uint32_t>(at.x), static_cast<uint32_t>(at.y + middle), Palette::none());
 }
 
 void set_style0(const Choices& l, int32_t color) {
-	engine::surface_set_style0(l.surface(), u32(color), u32(-1), 2, 2);
+	engine::surface_set_style0(l.surface(), static_cast<uint32_t>(color), static_cast<uint32_t>(-1), 2, 2);
 }
 
 // Draws left/wrapped text, temporarily splitting on '|' for right-aligned suffix.
@@ -272,16 +263,16 @@ uint32_t civ3::ui::radio_list_measure(RadioList self) {
 	measure_images(l);
 	p.column_rows() = count < p.most_column_rows() ? count : p.most_column_rows();
 	if (p.column_rows() < count) {
-		p.column_count() = quotient(count, p.column_rows(), fn) + 1;
-		p.column_rows() = quotient(count, p.column_count(), fn);
+		p.column_count() = civ3::checked_div(count, p.column_rows(), fn) + 1;
+		p.column_rows() = civ3::checked_div(count, p.column_count(), fn);
 		if (p.column_count() * p.column_rows() < count) p.column_rows() = p.column_rows() + 1;
 	}
 	int32_t width = 100000;
 	if ((p.flags() & ListBoxBase::fixed_width) && p.width())
-		width = quotient(p.width(), p.column_count(), fn) - 2 * p.margin() - p.text_indent();
+		width = civ3::checked_div(p.width(), p.column_count(), fn) - 2 * p.margin() - p.text_indent();
 	const int32_t widest = widest_row(l, [&](int32_t w) {
 		const NameList rows = p.rows();
-		rows.current().unknown_8() = u32(quotient(w, width, fn) + 1);
+		rows.current().unknown_8() = static_cast<uint32_t>(civ3::checked_div(w, width, fn) + 1);
 	});
 	return measure_size(l, widest);
 }
@@ -321,7 +312,7 @@ void civ3::ui::radio_list_draw_row(RadioList r, int32_t row, uint32_t chosen) {
 	draw_text(l, rect);
 	if (l.part.focus_color() != -1 && chosen) {
 		rect.left() = rect.left() - 2;
-		engine::surface_draw_dotted_frame_rect(l.surface(), rect.as<Clip>(), u32(l.part.focus_color()));
+		engine::surface_draw_dotted_frame_rect(l.surface(), rect.as<Clip>(), static_cast<uint32_t>(l.part.focus_color()));
 	}
 }
 // 0x0061e6e0
@@ -355,7 +346,7 @@ uint32_t civ3::ui::radio_list_paint(Form self) {
 		const ::civ3::JglSurface jgl_surface = *l.form.surface().jgl_surface();
 		const uint32_t height = jgl_surface ? jgl_surface.height() : 0;
 		const uint32_t width = jgl_surface ? jgl_surface.width() : 0;
-		engine::surface_copy_area(parent.as<Form>().surface(), l.surface(), u32(l.part.x()), u32(l.part.y()), 0, 0, width, height);
+		engine::surface_copy_area(parent.as<Form>().surface(), l.surface(), static_cast<uint32_t>(l.part.x()), static_cast<uint32_t>(l.part.y()), 0, 0, width, height);
 	}
 	for (int32_t row = 0; row < l.part.rows().count(); ++row)
 		radio_draw_row(l, row, l.part.selected() == row ? 1 : 0);

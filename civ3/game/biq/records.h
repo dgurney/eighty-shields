@@ -10,9 +10,6 @@
 namespace civ3::biq {
 
 // What the constructors' clamps give: clamp_int(value, lo, hi).
-inline int32_t clamped(int32_t value, int32_t lo, int32_t hi) {
-	return clamp_int(value, lo, hi);
-}
 
 // The resize of a section's array of records with a destructor (PRTO's,
 // TERR's, RACE's and the map's sections' and LEAD's), the scenario's method

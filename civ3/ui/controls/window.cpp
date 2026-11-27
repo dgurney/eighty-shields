@@ -20,7 +20,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL(tooltip_owner, tooltip_owner, gaddr<Window>);
 CIV3_GLOBAL(lost_focus_control, focus_lost, gaddr<Window>);
 
@@ -57,7 +56,7 @@ void window_open(Window self, uint32_t how) {
 	if (!(how & Window::no_register)) civ3::engine::window_register(self);
 	civ3::engine::windows_update();
 	if (!(how & Window::no_fit))
-		civ3::engine::window_fit(self, u32(self.area_right() - self.area_left()), u32(self.area_bottom() - self.area_top()));
+		civ3::engine::window_fit(self, static_cast<uint32_t>(self.area_right() - self.area_left()), static_cast<uint32_t>(self.area_bottom() - self.area_top()));
 	if (!(how & Window::no_paint)) self.paint();
 	if (self.refreshed_with()) ::civ3::Window(self.refreshed_with()).refresh();
 	const ControlList controls = self.controls();

@@ -18,6 +18,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/clamp.h"
 
 #include <cstdint>
 
@@ -36,47 +37,33 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 // ring (map_neighbor_index's last argument) [guess: what they mean].
 constexpr uint32_t retreat_search = 0x101, neighbours = 9;
 
-UnitType type_of(const Unit& u) {
-	return civ3::the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())];
-}
 
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b)); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
-bool is_water(const civ3::Tile& t) { return static_cast<uint8_t>(t.is_water()) != 0; }
 
 // A unit's hit points left, from 0 to 9999, and without the clamp.
 int32_t hit_points_left(const Unit& u) {
-	return plus(civ3::units::max_hit_points(u), -u.damage());
+	return civ3::units::max_hit_points(u) - u.damage();
 }
-int32_t clamped(int32_t hp) { return hp < 0 ? 0 : hp > most_hit_points ? most_hit_points : hp; }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-civ3::Tile tile_there(int32_t x, int32_t y) {
-	const civ3::Map map = civ3::the_map();
-	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
-	                                         ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-	return civ3::map::tile(map, index);
-}
 
 // A unit's strength in the choice of an army's fighter: its attack times its
 // hit points (none for a unit below 0), or its defence with the
 // fortification bonus of the odds, times its hit points, over 100.
 int32_t strength(const Unit& u, bool attacking) {
 	const int32_t hp = hit_points_left(u);
-	if (attacking) return times(civ3::units::attack_strength(u), clamped(hp));
+	if (attacking) return civ3::units::attack_strength(u) * civ3::clamp_int(hp, 0, most_hit_points);
 	int32_t fortified = 0;
 	const Unit in(civ3::id_list::object(civ3::the_unit_list(), u.container()).as<Unit>());
 	if (in && civ3::units::has_ability(in, UnitType::army)) {
 		fortified = civ3::units::fortification_bonus(in);
-	} else if (type_of(u).unit_class() == UnitType::land && !is_water(civ3::map::tile_at(u.x(), u.y())) &&
+	} else if (civ3::scenario::unit_type(u.type()).unit_class() == UnitType::land && !(civ3::map::tile_at(u.x(), u.y()).is_water() != 0) &&
 	           u.state() == Unit::fortified &&
 	           civ3::units::moves_left(u) > 0) {
 		fortified = civ3::the_scenario().rules().fortification_defence_bonus();
 	}
 	const int32_t defence = civ3::units::defence_strength(u);
-	return times(times(defence, plus(fortified, 100)), clamped(hp)) / 100;
+	return (defence * (fortified + 100) * civ3::clamp_int(hp, 0, most_hit_points)) / 100;
 }
 
 // Whether a unit takes the place of the best so far, by the choice of a
@@ -92,7 +79,7 @@ bool prefers(bool attacking, const Unit& u, int32_t s, const Unit& best, int32_t
 bool screen_sees(const Unit& u, int32_t x, int32_t y) {
 	const int32_t screen = civ3::the_main_screen().screen_player();
 	const civ3::Game game = civ3::the_game();
-	if (multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
+	if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 	if (game.debug_bits() & reveal_all) return true;
 	if (civ3::players::sees_tile(civ3::player(static_cast<uint32_t>(screen)), u.x(), u.y())) return true;
 	if (civ3::units::owner_on_military_map_of(u, screen))
@@ -100,7 +87,7 @@ bool screen_sees(const Unit& u, int32_t x, int32_t y) {
 	// The first of the tile's bits by its index, unchecked, the others by
 	// tile_at, which gives the dummy tile off the map.
 	const int32_t now = civ3::the_main_screen().screen_player();
-	const uint32_t first = tile_there(x, y).visible()[0];
+	const uint32_t first = civ3::map::tile_at(x, y).visible()[0];
 	const civ3::Tile t = civ3::map::tile_at(x, y);
 	const uint32_t id = civ3::player(static_cast<uint32_t>(now)).id();
 	return ((first | t.visible()[1] | t.visible()[2] | t.visible_by_recon()) & 1u << (id & 31)) != 0;
@@ -113,7 +100,7 @@ namespace civ3::fighter {
 void defensive_bombard_damage(Fighter f, Unit bombarder, Unit attacker) {
 	const int32_t chance = odds(f, bombarder, attacker, true, true);
 	if (random::draw(the_game().random(), 0x400) >= chance) {
-		const int32_t damage = plus(attacker.damage(), 1);
+		const int32_t damage = attacker.damage() + 1;
 		attacker.damage() = damage < 0 ? 0 : damage;
 		if (hit_points_left(attacker) == 1)
 			civ3::players::count_aggression(civ3::player(static_cast<uint32_t>(bombarder.owner().get())), attacker.owner().get(), 1);
@@ -139,18 +126,18 @@ Unit army_fighter(Unit u, int32_t damage, uint32_t attacking) {
 	     slot != -1; slot = tile_units::get(the_tile_units(), count_slot.get(), count_slot.ptr())) {
 		const Unit v(id_list::object(units, slot).as<Unit>());
 		if (v && v.container() == u.id())
-			members = plus(members, plus(civ3::units::carried_count(v), 1));
+			members = members + civ3::units::carried_count(v) + 1;
 	}
 
 	// Each fighter in turn takes a share of the damage, the first `larger`
 	// one more than the others where it does not divide.
 	if (members == 0 || (damage == INT32_MIN && members == -1)) divide_error("unit_army_fighter");
 	int32_t share = damage / members, larger = members;
-	if (times(members, share) < damage) {
-		larger = plus(damage, -times(members, share));
-		share = plus(share, 1);
+	if (members * share < damage) {
+		larger = damage - members * share;
+		share = share + 1;
 	}
-	int32_t left = plus(damage, -clamped(hit_points_left(u)));
+	int32_t left = damage - civ3::clamp_int(hit_points_left(u), 0, most_hit_points);
 	// The original's result here is the flag it was given, left in eax.
 	if (members <= 0) return civ3::Word(attacking).view<Unit>();
 
@@ -174,10 +161,10 @@ Unit army_fighter(Unit u, int32_t damage, uint32_t attacking) {
 				best = v;
 			}
 		}
-		const int32_t taken = i < larger ? share : plus(share, -1);
+		const int32_t taken = i < larger ? share : share - 1;
 		if (left < taken) return best;
 		last = best;
-		left = plus(left, -taken);
+		left = left - taken;
 		last_strength = best_strength;
 		if (++i >= members) return best;
 	}
@@ -195,10 +182,10 @@ bool retreat(Unit u, int32_t direction) {
 	for (int32_t k = 0; k < 3 && !found; ++k) {
 		map::neighbor_offset(d, dx, dy);
 		const int32_t step_x = civ3::deref(dx), step_y = civ3::deref(dy);
-		x = map::wrap_x(the_map(), plus(u.x(), step_x));
-		y = map::wrap_y(the_map(), plus(u.y(), step_y));
-		if (!is_water(tile_there(x, y)) &&
-		    !static_cast<uint8_t>(tile_there(x, y).has_goody_hut(0)) &&
+		x = map::wrap_x(the_map(), u.x() + step_x);
+		y = map::wrap_y(the_map(), u.y() + step_y);
+		if (!(civ3::map::tile_at(x, y).is_water() != 0) &&
+		    !static_cast<uint8_t>(civ3::map::tile_at(x, y).has_goody_hut(0)) &&
 		    can_pass_between(u, u.x(), u.y(), x, y, false) == 0) {
 			const int32_t holder = map::holder_at(x, y, -1, true);
 			if (holder == -1 || holder == u.owner()) {
@@ -234,7 +221,7 @@ bool retreat(Unit u, int32_t direction) {
 			return civ3::map::neighbor_index(civ3::the_map(), from_x, from_y, x, y, static_cast<int32_t>(neighbours));
 		};
 		const uint8_t facing = u.animation().holds_art();
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			const uint32_t now = platform::timer::milliseconds();
 			mp::queue_move(u.id(), from_x, from_y, step(), facing, now);
 		} else {

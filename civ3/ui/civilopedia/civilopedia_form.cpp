@@ -45,12 +45,7 @@ namespace {
 
 using Entry = CivilopediaEntry;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t length(gaddr<const char> text) { return static_cast<uint32_t>(::civ3::Bytes(text).str().size()); }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
-}
 
 // The labels the form draws.
 constexpr uint32_t title_label = 0x590;         // "CIVILOPEDIA"
@@ -71,7 +66,7 @@ uint32_t section_of(int32_t kind) {
 	                                       Civilopedia::advances,      Civilopedia::worker_jobs,     Civilopedia::terrains,
 	                                       Civilopedia::units,         Civilopedia::great_wonders,   Civilopedia::small_wonders,
 	                                       Civilopedia::tribes};
-	return u32(kind) < std::size(sections) ? sections[kind] : uint32_t{Civilopedia::everything};
+	return static_cast<uint32_t>(kind) < std::size(sections) ? sections[kind] : uint32_t{Civilopedia::everything};
 }
 
 // The alphabet's letter at a point, or 0 off it: four letters of 20 pixels
@@ -132,11 +127,11 @@ void civilopedia_paint(Civilopedia self) {
 	uint32_t look = 0;
 	if (self.current() != -1) {
 		const Entry e = self.entry(self.current());
-		if (!e.shown_more()) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[u32(e.kind())]);
+		if (!e.shown_more()) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[e.kind()]);
 	}
 	civ3::engine::sprite_draw(self.backgrounds()[look], surface, 0, 0, civ3::Palette(0));
-	if (const gaddr<char> title = label(title_label))
-		civ3::engine::surface_draw_text_right_with_font(surface, civ3::DrawingFont(self.fonts()[0]), title, 0xd0, 0x17, static_cast<int32_t>(length(title)));
+	if (const gaddr<char> title = civ3::labels::get(title_label))
+		civ3::engine::surface_draw_text_right_with_font(surface, civ3::DrawingFont(self.fonts()[0]), title, 0xd0, 0x17, static_cast<int32_t>(civ3::Bytes(title).length()));
 	civilopedia_draw_alphabet(self);
 
 	const auto create = [&](Button button, gaddr<char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -188,8 +183,8 @@ void civilopedia_paint(Civilopedia self) {
 	if (self.current() == -1) {
 		more.control().form().window().close();
 		civ3::engine::sprite_draw(self.bars()[Entry::invalid], surface, 0x1a, 0x3b, civ3::Palette(0));
-		if (const gaddr<char> text = label(invalid_entry_label))
-			civ3::engine::surface_draw_text_at(surface, civ3::DrawingFont(self.fonts()[1]), text, 0x33, 0x41, static_cast<int32_t>(length(text)));
+		if (const gaddr<char> text = civ3::labels::get(invalid_entry_label))
+			civ3::engine::surface_draw_text_at(surface, civ3::DrawingFont(self.fonts()[1]), text, 0x33, 0x41, static_cast<int32_t>(civ3::Bytes(text).length()));
 		return;
 	}
 	self.entry(self.current()).draw_page();
@@ -203,7 +198,7 @@ void civilopedia_paint(Civilopedia self) {
 	const bool text_only = e.kind() == Entry::concept_kind || e.kind() == Entry::civilization;
 	const uint32_t name = text_only ? (e.shown_more() ? previous_label : more_label)
 	                                : (e.shown_more() ? effects_label : labels::description);
-	create(more, label(name), Civilopedia::more_id, 0x217, 0xde, 0x66, 0x11);
+	create(more, civ3::labels::get(name), Civilopedia::more_id, 0x217, 0xde, 0x66, 0x11);
 	pictures(more, self.more_pictures()[0], self.more_pictures()[1], self.more_pictures()[2]);
 	show(more);
 }
@@ -233,7 +228,7 @@ void civilopedia_draw_alphabet(Civilopedia self) {
 		if (self.hover_letter() - 'A' == i) colour = 0x80005960;
 		else if (marked - 'A' == i) colour = 0x800001d7;
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::DrawingFont(self.fonts()[2]), temp, u32(i % 4 * 20 + 0x22e), u32((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(length(temp)));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::DrawingFont(self.fonts()[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(civ3::Bytes(temp).length()));
 	}
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 }
@@ -269,7 +264,7 @@ void civilopedia_click(Civilopedia self, int32_t x, int32_t y) {
 }
 
 void civilopedia_move(Civilopedia self, int32_t x, int32_t y) {
-	const uint32_t pixel = civ3::engine::surface_get_pixel(self.hit_surface(), u32(x), u32(y));
+	const uint32_t pixel = civ3::engine::surface_get_pixel(self.hit_surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const auto sound = [&] {
 		if (civ3::engine::feedback_on())
 			civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());

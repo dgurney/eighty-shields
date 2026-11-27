@@ -22,10 +22,8 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
-int32_t scale(int32_t size, int32_t by, int32_t over) { return s32(u32(size) * u32(by)) / over; }
+int32_t scale(int32_t size, int32_t by, int32_t over) { return static_cast<int32_t>(static_cast<uint32_t>(size) * static_cast<uint32_t>(by)) / over; }
 
 gaddr<DrawingFont> menu_font() {
 	if (!context_menu_font()) context_menu_font().set(default_font_ptr().get());
@@ -33,7 +31,7 @@ gaddr<DrawingFont> menu_font() {
 }
 
 int32_t text_width(gaddr<const char> text) {
-	return s32(civ3::engine::font_text_width(civ3::DrawingFont(context_menu_font().get()), text));
+	return static_cast<int32_t>(civ3::engine::font_text_width(civ3::DrawingFont(context_menu_font().get()), text));
 }
 int32_t text_width(gaddr<int8_t> text) { return text_width(text.as<const char>()); }
 
@@ -122,7 +120,7 @@ ContextMenu context_menu_delete(ContextMenu self, uint32_t flags) {
 int32_t context_menu_create(ContextMenu self, gaddr<Window> owner) {
 	menu_font();
 	self.owner() = owner;
-	const int32_t error = s32(civ3::engine::window_create(self.as<civ3::Form>(), 0, 0, 0, 0, nullptr, 0, civ3::Window(0), civ3::Window(0), civ3::engine::WindowFrameMetrics(0)));
+	const int32_t error = static_cast<int32_t>(civ3::engine::window_create(self.as<civ3::Form>(), 0, 0, 0, 0, nullptr, 0, civ3::Window(0), civ3::Window(0), civ3::engine::WindowFrameMetrics(0)));
 	self.form().surface().markup() = 0;
 	context_menu_clear_items(self);
 	self.row_height() = 0;
@@ -155,14 +153,14 @@ int32_t context_menu_add_item_and_set_color(ContextMenu self, int32_t id, gaddr<
 	context_menu_add_item(self, id, text, false, Sprite::none());
 	const int32_t k = context_menu_find(self, id);
 	if (k == -1) return ContextMenu::no_item;
-	self.items()[u32(k)].marked() = mark;
+	self.items()[k].marked() = mark;
 	return ContextMenu::ok;
 }
 
 int32_t context_menu_hide(ContextMenu self, int32_t index) {
 	if (index == -1) return ContextMenu::no_item;
 	if (index >= self.count()) return ContextMenu::out_of_range;
-	const MenuItem item = self.items()[u32(index)];
+	const MenuItem item = self.items()[index];
 	if (item.flags() & MenuItem::used) {
 		item.flags() &= ~MenuItem::used;
 		--self.rows();
@@ -174,7 +172,7 @@ int32_t context_menu_hide(ContextMenu self, int32_t index) {
 int32_t context_menu_show(ContextMenu self, int32_t index) {
 	if (index == -1) return ContextMenu::no_item;
 	if (index >= self.count()) return ContextMenu::out_of_range;
-	const MenuItem item = self.items()[u32(index)];
+	const MenuItem item = self.items()[index];
 	if (!(item.flags() & MenuItem::used)) {
 		item.flags() |= MenuItem::used;
 		++self.rows();
@@ -186,7 +184,7 @@ int32_t context_menu_show(ContextMenu self, int32_t index) {
 int32_t context_menu_disable_item(ContextMenu self, int32_t id) {
 	const int32_t k = context_menu_find(self, id);
 	if (k == -1) return ContextMenu::no_item;
-	self.items()[u32(k)].flags() |= MenuItem::submenu;
+	self.items()[k].flags() |= MenuItem::submenu;
 	self.dirty() = 1;
 	return ContextMenu::ok;
 }
@@ -194,7 +192,7 @@ int32_t context_menu_disable_item(ContextMenu self, int32_t id) {
 int32_t context_menu_check(ContextMenu self, int32_t id) {
 	const int32_t k = context_menu_find(self, id);
 	if (k == -1) return ContextMenu::no_item;
-	self.items()[u32(k)].flags() |= MenuItem::checked;
+	self.items()[k].flags() |= MenuItem::checked;
 	context_menu_measure_item(self, k);
 	self.dirty() = 1;
 	return ContextMenu::ok;
@@ -204,7 +202,7 @@ int32_t context_menu_set_state(ContextMenu self, int32_t id, Sprite icon) {
 	const int32_t k = context_menu_find(self, id);
 	if (k == -1) return ContextMenu::no_item;
 	if (!icon) return ContextMenu::bad_argument;
-	const MenuItem item = self.items()[u32(k)];
+	const MenuItem item = self.items()[k];
 	item.icon() = icon;
 	item.flags() |= MenuItem::has_icon;
 	context_menu_measure_item(self, k);
@@ -216,7 +214,7 @@ int32_t context_menu_set_state(ContextMenu self, int32_t id, Sprite icon) {
 
 int32_t context_menu_find(ContextMenu self, int32_t id) {
 	for (int32_t k = 0; k < ContextMenu::capacity; ++k) {
-		const int32_t at = self.items()[u32(k)].id();
+		const int32_t at = self.items()[k].id();
 		if (at == -1) break;
 		if (at == id) return k;
 	}
@@ -224,7 +222,7 @@ int32_t context_menu_find(ContextMenu self, int32_t id) {
 }
 
 void context_menu_measure_item(ContextMenu self, int32_t index) {
-	const MenuItem item = self.items()[u32(index)];
+	const MenuItem item = self.items()[index];
 	const gaddr<int8_t> text = item.text().get();
 	if (!text) return;
 	int32_t before = 0;
@@ -259,7 +257,7 @@ void context_menu_measure(ContextMenu self, gaddr<const char> text) {
 		if (bar != std::string_view::npos) {
 			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =
-			    s32(civ3::engine::font_text_width_n(civ3::DrawingFont(context_menu_font().get()), text, static_cast<int32_t>(length)));
+			    static_cast<int32_t>(civ3::engine::font_text_width_n(civ3::DrawingFont(context_menu_font().get()), text, static_cast<int32_t>(length)));
 			const int32_t gap = gap_width();
 			return head + 2 * gap + text_width(text + length + 1);
 		}
@@ -272,7 +270,7 @@ void context_menu_measure(ContextMenu self, gaddr<const char> text) {
 
 int32_t context_menu_chosen(ContextMenu self) {
 	const int32_t k = self.chosen();
-	if (k == -1 || self.items()[u32(k)].flags() & MenuItem::submenu) return -1;
+	if (k == -1 || self.items()[k].flags() & MenuItem::submenu) return -1;
 	return k;
 }
 

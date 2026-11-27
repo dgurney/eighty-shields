@@ -11,7 +11,6 @@
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The places' size, and their destructor's words.
 constexpr uint32_t place = 4;
@@ -67,7 +66,7 @@ void place_vector_insert(MapRedrawList vector, gaddr<Point16> position, uint32_t
 		const uint32_t size = first ? between(last, first) : 0;
 		const uint32_t more = first && n < between(last, first) ? between(last, first) : n;
 		const int32_t length = static_cast<int32_t>(size + more);
-		const gaddr<Point16> block = crt::operator_new(u32(length < 0 ? 0 : length) * place).as<Point16>();
+		const gaddr<Point16> block = crt::operator_new(static_cast<uint32_t>(length < 0 ? 0 : length) * place).as<Point16>();
 		gaddr<Point16> to = block;
 		for (gaddr<Point16> from = first; from != position; from = on(from, 1), to = on(to, 1)) construct(to, word(from));
 		{
@@ -83,7 +82,7 @@ void place_vector_insert(MapRedrawList vector, gaddr<Point16> position, uint32_t
 			point.y() = gone;
 		}
 		crt::operator_delete(vector.first().get());
-		vector.end() = on(block, u32(length));
+		vector.end() = on(block, static_cast<uint32_t>(length));
 		const gaddr<Point16> old_first = vector.first().get();
 		const uint32_t kept = old_first ? between(vector.last().get(), old_first) + n : n;
 		vector.first() = block;

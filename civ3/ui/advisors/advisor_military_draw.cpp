@@ -34,11 +34,10 @@ namespace {
 CIV3_GLOBAL(military_background, advisor_background, Surface);
 CIV3_GLOBAL(military_lines, opengl_renderer, LineRenderer);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A government's name.
 gaddr<char> government_name(int32_t p) {
-	return civ3::the_scenario().governments()[u32(player(p).government().get())].name().ptr();
+	return civ3::the_scenario().governments()[player(p).government().get()].name().ptr();
 }
 
 // "<label> <civilization> - <government>" of a player.
@@ -61,7 +60,7 @@ void military_advisor_draw_maintenance(MilitaryAdvisor self) {
 	const auto centered = [&](uint32_t x, uint32_t y, uint32_t w) {
 		civ3::engine::surface_draw_text_centered_in(surface, font, civ3::temp_str().ptr(), x, y, w, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	};
-	const auto you = [&] { return player(me()); };
+	const auto you = [&] { return player(civ3::ui::screen_player().get()); };
 	style_gold(surface);
 	text_clear();
 	text_add(self.labels()[21].ptr());
@@ -109,8 +108,8 @@ void military_advisor_draw_tabs(MilitaryAdvisor self) {
 	text_clear();
 	style_black(surface);
 	text_add(self.labels()[5].ptr());
-	at(u32(screen.tabs()[0].left().get()) - 0x32, u32(screen.tabs()[0].top().get()) + 2);
-	at(u32(screen.tabs()[2].left().get()) - 0x32, u32(screen.tabs()[2].top().get()) + 2);
+	at(static_cast<uint32_t>(screen.tabs()[0].left().get()) - 0x32, static_cast<uint32_t>(screen.tabs()[0].top().get()) + 2);
+	at(static_cast<uint32_t>(screen.tabs()[2].left().get()) - 0x32, static_cast<uint32_t>(screen.tabs()[2].top().get()) + 2);
 	text_clear();
 	tab(by_city(), 0);
 	text_add(self.labels()[6].ptr());
@@ -120,8 +119,8 @@ void military_advisor_draw_tabs(MilitaryAdvisor self) {
 	text_clear();
 	style_black(surface);
 	text_add(self.labels()[8].ptr());
-	at(u32(screen.tabs()[2].right().get()) + 2, u32(screen.tabs()[2].top().get()) + 2);
-	at(u32(screen.tabs()[0].right().get()) + 2, u32(screen.tabs()[0].top().get()) + 2);
+	at(static_cast<uint32_t>(screen.tabs()[2].right().get()) + 2, static_cast<uint32_t>(screen.tabs()[2].top().get()) + 2);
+	at(static_cast<uint32_t>(screen.tabs()[0].right().get()) + 2, static_cast<uint32_t>(screen.tabs()[0].top().get()) + 2);
 	text_clear();
 	tab(!by_city(), 1);
 	text_add(self.labels()[7].ptr());
@@ -150,7 +149,7 @@ void military_advisor_draw_titles(MilitaryAdvisor self) {
 	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 	DrawingFont font = get_font(0x10);
 	text_clear();
-	text_of_player(self, me());
+	text_of_player(self, civ3::ui::screen_player().get());
 	draw_text_rect(surface, font, self.our_heading());
 	get_font(0x10);
 	style_black(surface);
@@ -167,7 +166,7 @@ void military_advisor_draw_titles(MilitaryAdvisor self) {
 		draw_text_rect(surface, font, self.shown_heading());
 		text_clear();
 		const DrawingFont small = get_font(0xc);
-		const bool war = player(me()).at_war()[u32(shown)] != 0;
+		const bool war = player(civ3::ui::screen_player().get()).at_war()[shown] != 0;
 		if (war)
 			style_red(surface);
 		else
@@ -193,7 +192,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor self) {
 	text_add(self.labels()[25].ptr());
 	draw_text_at(surface, font, 0x268, 0x72);
 	const auto leading = [&](Unit u) {
-		return static_cast<uint8_t>(civ3::units::is_leader(u)) && u.owner() == me();
+		return static_cast<uint8_t>(civ3::units::is_leader(u)) && u.owner() == civ3::ui::screen_player().get();
 	};
 	int32_t n = 0;
 	if (self.first_leader() && leading(*self.first_leader())) {
@@ -214,13 +213,13 @@ void military_advisor_draw_leaders(MilitaryAdvisor self) {
 	if (n > 1 && n * 0x20 > room) civ3::clamp_int((room - 0x20) / (n - 1), 1, 0x20);
 	if (!self.first_leader()) return;
 	const Unit u = *self.first_leader();
-	if (u.owner() != me()) return;
+	if (u.owner() != civ3::ui::screen_player().get()) return;
 	const Sprite icon = unit_icon(u.type(), u.owner());
-	give_owner_palette(me(), icon, palette.ptr());
+	give_owner_palette(civ3::ui::screen_player().get(), icon, palette.ptr());
 	if (icon) civ3::engine::sprite_draw(icon, surface, 0x290, 0x91, civ3::Palette::none());
 	civ3::engine::surface_set_font(surface, get_font(0xc), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	text_clear();
-	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u32(u.type())].name().ptr();
+	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
 	text_add(name);
 	rect.left() = 0x24b;
 	rect.top() = 0xba;
@@ -235,12 +234,12 @@ void military_advisor_scrolled(MilitaryAdvisor self, int32_t id) {
 		self.as<Window>().parent()->window().invoke_button(0);
 		return;
 	}
-	const auto up = [](Field<int32_t> column) { column = static_cast<int32_t>(u32(column.get()) + 1); };
+	const auto up = [](Field<int32_t> column) { column = static_cast<int32_t>(static_cast<uint32_t>(column.get()) + 1); };
 	const auto down = [](Field<int32_t> column) { if (column > 0) column = column.get() - 1; };
 	const MilitaryAdvisor screen = self;
 	const bool mine = self.our_cities().get() != 0, theirs = self.shown_cities().get() != 0;
 	if (id < 0x18) {
-		const uint32_t row = u32(id / 6);
+		const uint32_t row = static_cast<uint32_t>(id / 6);
 		switch (id % 4) {
 		case 0: up(screen.row_columns()[mine ? 0 : 2][row]); break;
 		case 1: up(screen.row_columns()[theirs ? 1 : 3][row]); break;
@@ -277,9 +276,9 @@ void military_advisor_draw_map(Form self, bool redraw, int32_t x, int32_t y) {
 		top = (map.box_height().get() - map.height().get()) / 2 + 0x5a;
 	else if (fit < 1)
 		left = (map.box_width().get() - map.width().get()) / 2 + 0x50;
-	const uint32_t l = u32(left), t = u32(top);
-	const auto w = [&] { return u32(map.width().get()); };
-	const auto h = [&] { return u32(map.height().get()); };
+	const uint32_t l = static_cast<uint32_t>(left), t = static_cast<uint32_t>(top);
+	const auto w = [&] { return static_cast<uint32_t>(map.width().get()); };
+	const auto h = [&] { return static_cast<uint32_t>(map.height().get()); };
 	rect.left() = l;
 	rect.top() = t;
 	rect.right() = w() + l;
@@ -296,9 +295,9 @@ void military_advisor_draw_map(Form self, bool redraw, int32_t x, int32_t y) {
 		// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 		civ3::engine::opengl_set_color(gl, 0x800003ffu);
-		const uint32_t across = u32(map_y.get()) + t;
+		const uint32_t across = static_cast<uint32_t>(map_y.get()) + t;
 		civ3::engine::opengl_draw_line(gl, static_cast<int32_t>(l), static_cast<int32_t>(across), static_cast<int32_t>(w() + l), static_cast<int32_t>(across));
-		const uint32_t along = u32(map_x.get()) + l;
+		const uint32_t along = static_cast<uint32_t>(map_x.get()) + l;
 		civ3::engine::opengl_draw_line(gl, static_cast<int32_t>(along), static_cast<int32_t>(t), static_cast<int32_t>(along), static_cast<int32_t>(h() + t));
 	}
 	if (redraw) civ3::engine::window_redraw_rect(self, rect, 0);
@@ -316,14 +315,14 @@ void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row
 	civ3::storage_t<uint8_t[0x300]> palette_storage{};
 	const auto palette = civ3::local_view<uint8_t[0x300]>(palette_storage);
 	const Surface surface = self.form().surface();
-	const uint32_t k = u32(row);
+	const uint32_t k = static_cast<uint32_t>(row);
 	const DrawingFont font12 = get_font(0xc);
 	get_font(0x14);
 	const DrawingFont font8 = get_font(8);
 	more_count.set(0);
 	civ3::engine::surface_set_font(surface, get_font(0xc), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	const auto owner = [&] { return static_cast<int32_t>(city.owner()); };
-	const auto mine = [&] { return owner() == me(); };
+	const auto mine = [&] { return owner() == civ3::ui::screen_player().get(); };
 	const MilitaryAdvisor screen = self;
 	const int32_t scroll = screen.row_columns()[mine() ? 0 : 1][k].get();
 	const UiRect name_rect = mine() ? screen.our_city_names()[k] : screen.shown_city_names()[k];
@@ -333,7 +332,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row
 	text_add(city.name().ptr());
 	fit_text(surface);
 	const int32_t name_y = (name_rect.bottom().get() - name_rect.top().get()) / 2 + name_rect.top().get() - 3;
-	draw_text_at(surface, font12, u32(name_rect.left().get() + 0xa), u32(name_y));
+	draw_text_at(surface, font12, static_cast<uint32_t>(name_rect.left().get() + 0xa), static_cast<uint32_t>(name_y));
 	text_clear();
 	style_gold(surface);
 	// The original's third argument picks another drawing, 0x00573b20, by its
@@ -343,19 +342,19 @@ void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row
 	// `seen`, so the original's byte that `more` stands for (frame +0x13) is
 	// always set before it is read.
 	bool more = scroll > 0;
-	const auto seen = [&] { return mine() || debug_bit(8) || (player(me()).contact()[u32(owner())] & Player::military_map); };
+	const auto seen = [&] { return mine() || debug_bit(8) || (player(civ3::ui::screen_player().get()).contact()[owner()] & Player::military_map); };
 	if (seen())
 		more = city_draw_units(city, surface, rest, scroll, drawn_width.ptr(), 1, more_count.ptr());
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(civ3::game::has_debug_bit(the_game(), 8)) ||
-		       (player(me()).contact()[u32(owner())] & Player::military_map);
+		       (player(civ3::ui::screen_player().get()).contact()[owner()] & Player::military_map);
 	};
 	bool over = false;
 	if (sees_orders() && city.order().type() == 2) {
 		// The unit it builds, its picture at the row's end and the turns left
 		// by its side; where what city_draw_units drew leaves no room, a line
 		// more to scroll.
-		const uint32_t type = u32(city.order().id());
+		const uint32_t type = static_cast<uint32_t>(city.order().id());
 		order.id() = static_cast<int32_t>(type);
 		order.type() = 2;
 		const int32_t y = rest.top().get() + 5;
@@ -366,13 +365,13 @@ void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row
 			over = true;
 		} else {
 			give_owner_palette(owner(), icon, palette.ptr());
-			if (icon) civ3::engine::sprite_draw(icon, surface, u32(right - 0x20), u32(y), civ3::Palette::none());
+			if (icon) civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(right - 0x20), static_cast<uint32_t>(y), civ3::Palette::none());
 			text_clear();
 			text_add_number(civ3::cities::order_turns(city, order.ptr().as<CityOrder>(), true));
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(self.labels()[12].ptr());
 			style_gold(surface);
-			draw_text_at(surface, font8, u32(rest.right().get() - 0x20), u32(rest.top().get()));
+			draw_text_at(surface, font8, static_cast<uint32_t>(rest.right().get() - 0x20), static_cast<uint32_t>(rest.top().get()));
 		}
 	}
 	const ScrollBar bar = screen.row_bars()[mine() ? 0 : 1][k];
@@ -389,14 +388,14 @@ void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row
 }
 
 void military_advisor_draw_cities(MilitaryAdvisor self, int32_t p) {
-	const int32_t first = self.first_city_row()[p != me()];
+	const int32_t first = self.first_city_row()[p != civ3::ui::screen_player().get()];
 	const IdList cities = the_city_list();
 	int32_t row = 0;
 	bool stopped = false;
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = cities.at_address<City>(cities.object(id));
 		if (!city || city.owner().get() != p) continue;
-		if (p != me() && !debug_bit(8) && !(player(me()).contact()[u32(p)] & Player::military_map)) continue;
+		if (p != civ3::ui::screen_player().get() && !debug_bit(8) && !(player(civ3::ui::screen_player().get()).contact()[p] & Player::military_map)) continue;
 		if (row < first) {
 			++row;
 			continue;
@@ -409,7 +408,7 @@ void military_advisor_draw_cities(MilitaryAdvisor self, int32_t p) {
 		++row;
 	}
 	const int32_t total = stopped ? player(p).city_count().get() : row;
-	self.city_row_count()[p != me()] = total;
+	self.city_row_count()[p != civ3::ui::screen_player().get()] = total;
 }
 
 } // namespace civ3::ui

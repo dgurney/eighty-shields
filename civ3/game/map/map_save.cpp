@@ -22,7 +22,6 @@ namespace {
 using civ3::DataIO;
 using civ3::Map;
 using civ3::Tile;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 Map map_of(const DataIO& io) { return civ3::containing<Map>(io, offsetof(Map::Layout, world_record)); }
 
@@ -39,7 +38,7 @@ Tile tile_of(const Map& m, uint16_t index) {
 	return {m.tiles()[index].get()};
 }
 
-uint32_t good_count() { return u32(civ3::the_scenario().resource_count()); }
+uint32_t good_count() { return static_cast<uint32_t>(civ3::the_scenario().resource_count()); }
 
 } // namespace
 

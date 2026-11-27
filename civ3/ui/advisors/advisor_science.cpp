@@ -18,7 +18,6 @@ namespace {
 
 using S = ScienceAdvisor;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The arrows, as the page they show from: the one before unless it is the
 // first, the next while players follow its eight.
@@ -129,7 +128,7 @@ void science_advisor_draw(S self) {
 	for (int32_t column = 0; column < 7; ++column, x += width)
 		for (int32_t twice = 0; twice < 2; ++twice) {
 			const int32_t bottom = form_height(form) - 1;
-			civ3::engine::surface_vline(surface, u32(x), 0, u32(bottom), self.colors()[0].get());
+			civ3::engine::surface_vline(surface, static_cast<uint32_t>(x), 0, static_cast<uint32_t>(bottom), self.colors()[0].get());
 		}
 	advisor_draw(self.as<Advisor>());
 }

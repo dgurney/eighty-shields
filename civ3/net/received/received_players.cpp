@@ -17,30 +17,29 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Whether the player is in the game: its id's bit of Game::player_bits, the
 // test the handlers make with the player's id, not its index.
-bool in_game(Player p) { return (the_game().player_bits() >> (u32(p.id()) & 31) & 1) != 0; }
+bool in_game(Player p) { return (the_game().player_bits() >> (static_cast<uint32_t>(p.id()) & 31) & 1) != 0; }
 
 } // namespace
 
 void receive_preferences(MpObject, PreferencesMessage message) {
-	player(u32(message.player())).repeat_unit_production() = message.set().get();
+	player(message.player()).repeat_unit_production() = message.set().get();
 }
 
 void receive_research(MpObject, ResearchMessage message) {
-	player(u32(message.player())).research_bulbs() = message.bulbs().get();
+	player(message.player()).research_bulbs() = message.bulbs().get();
 }
 
 void receive_diplomacy(MpObject, DiplomacyMessage message) {
-	Field<uint32_t> contact = player(u32(message.player())).contact()[u32(message.other())];
+	Field<uint32_t> contact = player(message.player()).contact()[message.other()];
 	if (message.clear()) contact &= ~message.bits().get();
 	else contact |= message.bits().get();
 }
 
 void receive_palace(MpObject, PalaceMessage message) {
-	const Palace palace = the_palaces()[u32(message.player())];
+	const Palace palace = the_palaces()[message.player()];
 	palace.levels_built() = message.levels_built().get();
 	palace.achievements() = message.achievements().get();
 	palace.levels_offered() = message.levels_offered().get();
@@ -94,7 +93,7 @@ void receive_request_end(MpObject self, MessageHead) {
 }
 
 void receive_run_game(MpObject, RunGameMessage message) {
-	players::run_unit_orders(player(u32(message.player())), false);
+	players::run_unit_orders(player(message.player()), false);
 }
 
 void receive_wake_transported(MpObject, WakeTransportedMessage message) {
@@ -103,9 +102,9 @@ void receive_wake_transported(MpObject, WakeTransportedMessage message) {
 }
 
 void receive_check_elimination(MpObject self, CheckEliminationMessage message) {
-	if (!in_game(player(u32(message.player())))) return;
+	if (!in_game(player(message.player()))) return;
 	self.elimination_step() = self.step().get();
-	players::check_elimination(player(u32(message.player())), -1, 0, true);
+	players::check_elimination(player(message.player()), -1, 0, true);
 }
 
 void receive_queue_add(MpObject, QueueAddMessage message) {

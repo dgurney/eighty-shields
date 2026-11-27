@@ -52,29 +52,13 @@ constexpr uint32_t stealth_attack = 0x10010000;
 constexpr int32_t weakest_start = 1000;
 constexpr int32_t most_hit_points = 9999;
 
-UnitType type_of(const Unit& u) {
-	return civ3::the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())];
-}
-int32_t class_of(const Unit& u) { return type_of(u).unit_class(); }
+int32_t class_of(const Unit& u) { return civ3::scenario::unit_type(u.type()).unit_class(); }
 
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b)); }
 int32_t hit_points_left(const Unit& u) {
-	return plus(civ3::units::max_hit_points(u), -u.damage());
+	return civ3::units::max_hit_points(u) - u.damage();
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-int32_t tile_index(const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
-	                             ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
-Tile tile_there(int32_t x, int32_t y) {
-	const Map map = civ3::the_map();
-	return civ3::map::tile(map, tile_index(map, x, y));
-}
-bool is_water(const Tile& t) {
-	return static_cast<uint8_t>(t.is_water()) != 0;
-}
 
 // The bonus of a player's difficulty against barbarians, and the Great
 // Wall's.
@@ -84,7 +68,7 @@ int32_t barbarian_bonus(int32_t player) {
 	                    .barbarian_attack_bonus();
 	const civ3::Player p = civ3::player(static_cast<uint32_t>(player));
 	if (civ3::players::count_wonders_with_flag(p, against_barbarians, civ3::City{0}) > 0)
-		bonus = plus(bonus, 100);
+		bonus = bonus + 100;
 	return bonus;
 }
 
@@ -113,7 +97,6 @@ bool in_contact(int32_t screen, const Unit& u) {
 
 bool has(Unit u, int32_t ability) { return civ3::units::has_ability(u, ability); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 // Walk defenders at (x, y) and pick the best according to `prefer`.
 template <class Prefer>
@@ -123,17 +106,17 @@ Unit walk_defenders(civ3::Fighter f, int32_t x, int32_t y, int32_t start, bool s
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return best;
 	civ3::storage_t<int32_t> s_storage{};
 	const civ3::units::Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
-	int32_t slot = s.first(civ3::map::tile(map, tile_index(map, x, y)));
+	int32_t slot = s.first(civ3::map::tile_at(map, x, y));
 	const civ3::IdList units = civ3::the_unit_list();
 	int32_t best_strength = start;
 	for (; slot != -1; slot = s.after()) {
 		const Unit u = civ3::find_unit(units, slot);
 		if (!u ||!civ3::fighter::can_defend(f, u, x, y)) continue;
-		const int32_t left = plus(civ3::units::max_hit_points(u), -u.damage());
+		const int32_t left = civ3::units::max_hit_points(u) - u.damage();
 		const int32_t hit_points = left < 0 ? 0 : left > most_hit_points ? most_hit_points : left;
 		const auto fortified = civ3::units::fortification_bonus(u);
 		const int32_t strength =
-			times(times(plus(fortified, 100), civ3::units::defence_strength(u)), hit_points) /
+			((fortified + 100) * civ3::units::defence_strength(u) * hit_points) /
 			100;
 		if (skip_zero && strength == 0) continue;
 		if (prefer(u, strength, best, best_strength)) {
@@ -148,7 +131,7 @@ Unit walk_defenders(civ3::Fighter f, int32_t x, int32_t y, int32_t start, bool s
 void set_up(civ3::Fighter f, bool begin) {
 	const Unit a = *f.attacker(), d = *f.defender();
 	if (!d) return;
-	if (begin && multiplayer() && a.owner() == d.owner()) return;
+	if (begin && civ3::net::is_multiplayer() && a.owner() == d.owner()) return;
 	if (begin && d.group_move()) civ3::units::leave_group(d);
 	const auto rate = [&] { return civ3::the_scenario().rules().road_movement_rate(); };
 	f.attacker_may_retreat() = civ3::units::max_move_points(a) > rate();
@@ -157,7 +140,7 @@ void set_up(civ3::Fighter f, bool begin) {
 		f.attacker_may_retreat() = 0;
 		f.defender_may_retreat() = 0;
 	}
-	if (f.defender_may_retreat() && civ3::tile::has_city(tile_there(f.defender_x(), f.defender_y())))
+	if (f.defender_may_retreat() && civ3::tile::has_city(civ3::map::tile_at(f.defender_x(), f.defender_y())))
 		f.defender_may_retreat() = 0;
 	const bool shows = civ3::fighter::shows_battle(f, a, d, false);
 	f.play_animations() = shows;
@@ -166,7 +149,7 @@ void set_up(civ3::Fighter f, bool begin) {
 	a.unknown_1dc() = 1;
 	d.unknown_1dc() = 1;
 	civ3::ui::animator_collect_units(civ3::the_animator());
-	if (begin && !multiplayer())
+	if (begin && !civ3::net::is_multiplayer())
 		civ3::ui::main_screen_show_tile(civ3::the_main_screen(), f.defender_x().get(), f.defender_y().get());
 	civ3::ui::animator_run(civ3::the_animator());
 }
@@ -184,7 +167,7 @@ int32_t carried(Unit u) {
 	return has(u, UnitType::army) ? 0 : civ3::units::carried_count(u);
 }
 
-int32_t bombard_strength(Unit u) { return type_of(u).bombard_strength(); }
+int32_t bombard_strength(Unit u) { return civ3::scenario::unit_type(u.type()).bombard_strength(); }
 
 } // namespace
 
@@ -249,34 +232,34 @@ int32_t odds(Fighter, Unit attacker, Unit defender, bool bombarding, bool ignore
 		const int32_t owner = bombarding ? -1 : defender.owner().get();
 		const int32_t from_x = bombarding ? -1 : attacker.x().get(), from_y = bombarding ? -1 : attacker.y().get();
 		const auto river = civ3::map::river_defence_bonus(from_x, from_y, x, y);
-		defence_bonus = plus(river, map::building_defence_bonus_at(x, y, owner));
+		defence_bonus = river + map::building_defence_bonus_at(x, y, owner);
 		int32_t fortified = 0;
 		if (const Unit in = units::containing_army(defender)) {
 			fortified = civ3::units::fortification_bonus(in);
-		} else if (class_of(defender) == biq::UnitType::land && !is_water(map::tile_at(x, y)) &&
+		} else if (class_of(defender) == biq::UnitType::land && !(map::tile_at(x, y).is_water() != 0) &&
 		           defender.state() == Unit::fortified &&
 		           civ3::units::moves_left(defender) > 0) {
 			fortified = civ3::the_scenario().rules().fortification_defence_bonus();
 		}
-		defence_bonus = plus(defence_bonus, fortified);
+		defence_bonus = defence_bonus + fortified;
 	}
-	if (attacker.owner() == barbarians) defence_bonus = plus(defence_bonus, barbarian_bonus(defender.owner()));
+	if (attacker.owner() == barbarians) defence_bonus = defence_bonus + barbarian_bonus(defender.owner());
 
 	const uint32_t seen_by = static_cast<uint32_t>(attacker.owner().get());
-	const Tile there = tile_there(x, y);
+	const Tile there = civ3::map::tile_at(x, y);
 	int32_t attack_bonus = seen_by < 32 && (there.radar_cover() >> seen_by & 1) ? 25 : 0;
-	if (defender.owner() == barbarians) attack_bonus = plus(attack_bonus, barbarian_bonus(attacker.owner()));
+	if (defender.owner() == barbarians) attack_bonus = attack_bonus + barbarian_bonus(attacker.owner());
 	if (has(attacker, UnitType::amphibious) && units::attack_strength(attacker) > 0 &&
 	    (!(attacker.status() & attacked) || has(attacker, UnitType::blitz))) {
-		const Tile to = tile_there(x, y), from = tile_there(attacker.x(), attacker.y());
-		if (class_of(attacker) == biq::UnitType::land && !is_water(to) && is_water(from))
-			attack_bonus = plus(attack_bonus, 25);
+		const Tile to = civ3::map::tile_at(x, y), from = civ3::map::tile_at(attacker.x(), attacker.y());
+		if (class_of(attacker) == biq::UnitType::land && !(to.is_water() != 0) && (from.is_water() != 0))
+			attack_bonus = attack_bonus + 25;
 	}
 
-	const int32_t attacker_total = plus(attack, units::army_bonus(attacker, false));
-	const int32_t defender_total = plus(units::army_bonus(defender, true), defence);
-	const int32_t defender_part = times(defender_total, plus(defence_bonus, 100));
-	const int32_t total = plus(times(plus(attack_bonus, 100), attacker_total), defender_part);
+	const int32_t attacker_total = attack + units::army_bonus(attacker, false);
+	const int32_t defender_total = units::army_bonus(defender, true) + defence;
+	const int32_t defender_part = defender_total * (defence_bonus + 100);
+	const int32_t total = (attack_bonus + 100) * attacker_total + defender_part;
 	const int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(defender_part) << 10);
 	if (total == 0 || (scaled == INT32_MIN && total == -1)) divide_error("fighter_odds");
 	const int32_t chance = scaled / total;
@@ -286,13 +269,13 @@ int32_t odds(Fighter, Unit attacker, Unit defender, bool bombarding, bool ignore
 bool can_defend(Fighter, Unit u, int32_t x, int32_t y) {
 	if (units::containing_army(u)) return false;
 	const int32_t unit_class = class_of(u);
-	if (unit_class != biq::UnitType::sea && is_water(tile_there(x, y))) return false;
-	if (unit_class == biq::UnitType::sea && !is_water(tile_there(x, y))) return false;
+	if (unit_class != biq::UnitType::sea && (civ3::map::tile_at(x, y).is_water() != 0)) return false;
+	if (unit_class == biq::UnitType::sea && !(civ3::map::tile_at(x, y).is_water() != 0)) return false;
 	if (unit_class == biq::UnitType::air) return false;
 	// The rest of the fortification bonus of the odds, whose result the
 	// original drops: the moves left of a fortified land unit, which ask the
 	// civilization's traits through its vtable.
-	if (unit_class == biq::UnitType::land && !is_water(tile_there(u.x(), u.y())) && u.state() == Unit::fortified)
+	if (unit_class == biq::UnitType::land && !(civ3::map::tile_at(u.x(), u.y()).is_water() != 0) && u.state() == Unit::fortified)
 		civ3::units::moves_left(u);
 	if (units::defence_strength(u) != 0 && hit_points_left(u) <= 0) {
 		net::despawn(the_mp_object(), u.id(), 0, 0, 0, 0, 0);
@@ -318,7 +301,7 @@ Unit defensive_bombarder(Fighter, Unit attacker, Unit defender) {
 		const Unit u = find_unit(units, slot);
 		if (!u || u == defender) continue;
 		if (units::containing_army(u) == defender) continue;
-		const biq::UnitType t = type_of(u);
+		const biq::UnitType t = civ3::scenario::unit_type(u.type());
 		if (t.unit_class() != unit_class || t.bombard_strength() <= 0) continue;
 		if (units::has_ability(u, UnitType::cruise_missile) || (u.status() & status_40)) continue;
 		if (t.bombard_strength() > strongest) {
@@ -361,12 +344,12 @@ Unit choose_defender(Fighter f, int32_t x, int32_t y) {
 Unit bombard_defender(Fighter f, Unit attacker, int32_t x, int32_t y, int32_t observer, bool lethal_land, bool lethal_sea) {
 	const Unit none{0};
 	const City city = map::city_at(x, y);
-	const UnitType type = type_of(attacker);
+	const UnitType type = civ3::scenario::unit_type(attacker.type());
 	std::array<int32_t, 3> classes;
 	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
 		classes = {1, 2, 0};
 	else if (type.unit_class() == UnitType::land)
-		classes = is_water(tile_there(x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		classes = (civ3::map::tile_at(x, y).is_water() != 0) ? std::array<int32_t, 3>{1, -1, -1}
 		                                           : std::array<int32_t, 3>{0, -1, -1};
 	else if (type.unit_class() == UnitType::air)
 		classes = {2, 1, 0};
@@ -385,22 +368,22 @@ Unit bombard_defender(Fighter f, Unit attacker, int32_t x, int32_t y, int32_t ob
 			if (!u || units::containing_army(u) ||
 			    units::defence_strength(u) <= 0) continue;
 			const int32_t kind = class_of(u);
-			const int32_t hp = std::clamp(plus(units::max_hit_points(u), -u.damage()), 0, 9999);
+			const int32_t hp = std::clamp(units::max_hit_points(u) - u.damage(), 0, 9999);
 			if ((kind == UnitType::land && !lethal_land && hp < 2) ||
 			    (kind == UnitType::sea && !lethal_sea && hp < 2)) continue;
 			if (!units::is_visible_to(u, observer, 1) || kind != unit_class) continue;
-			const bool water = is_water(tile_there(x, y));
+			const bool water = (civ3::map::tile_at(x, y).is_water() != 0);
 			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
 			    (kind == UnitType::air && !city)) continue;
 			int32_t fortified = 0;
 			if (const Unit army_unit = units::containing_army(u)) {
 				fortified = civ3::units::fortification_bonus(army_unit);
-			} else if (kind == UnitType::land && !is_water(tile_there(u.x(), u.y())) &&
+			} else if (kind == UnitType::land && !(civ3::map::tile_at(u.x(), u.y()).is_water() != 0) &&
 			           u.state() == Unit::fortified &&
 			           civ3::units::moves_left(u) > 0) {
 				fortified = civ3::the_scenario().rules().fortification_defence_bonus();
 			}
-			const int32_t strength = times(times(units::defence_strength(u), plus(fortified, 100)), hp) / 100;
+			const int32_t strength = (units::defence_strength(u) * (fortified + 100) * hp) / 100;
 			if (prefer_defender(f, u, strength, best, best_strength, true)) {
 				best = u;
 				best_strength = strength;
@@ -414,14 +397,14 @@ Unit bombard_defender(Fighter f, Unit attacker, int32_t x, int32_t y, int32_t ob
 // 0x004a36ca
 int32_t air_bombard_targets(Fighter, Unit attacker, int32_t x, int32_t y) {
 	civ3::storage_t<int32_t> stack_storage{};
-	const UnitType type = type_of(attacker);
+	const UnitType type = civ3::scenario::unit_type(attacker.type());
 	const City city = map::city_at(x, y);
 	const int32_t owner = attacker.owner();
 	std::array<int32_t, 3> classes;
 	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
 		classes = {1, 2, 0};
 	else if (type.unit_class() == UnitType::land)
-		classes = is_water(tile_there(x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		classes = (civ3::map::tile_at(x, y).is_water() != 0) ? std::array<int32_t, 3>{1, -1, -1}
 		                                           : std::array<int32_t, 3>{0, -1, -1};
 	else if (type.unit_class() == UnitType::air)
 		classes = {2, 1, 0};
@@ -440,9 +423,9 @@ int32_t air_bombard_targets(Fighter, Unit attacker, int32_t x, int32_t y) {
 			    units::defence_strength(u) <= 0) continue;
 			const int32_t kind = class_of(u);
 			if ((kind == UnitType::land || kind == UnitType::sea) &&
-			    std::clamp(plus(units::max_hit_points(u), -u.damage()), 0, 9999) < 2) continue;
+			    std::clamp(units::max_hit_points(u) - u.damage(), 0, 9999) < 2) continue;
 			if (!units::is_visible_to(u, owner, 1) || kind != unit_class) continue;
-			const bool water = is_water(tile_there(x, y));
+			const bool water = (civ3::map::tile_at(x, y).is_water() != 0);
 			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
 			    (kind == UnitType::air && !city)) continue;
 			++count;
@@ -463,13 +446,13 @@ void begin(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	set_attacker(f, attacker, direction);
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	map::neighbor_offset(direction, dx, dy);
-	f.defender_x() = map::wrap_x(the_map(), plus(civ3::deref(dx), attacker.x()));
-	f.defender_y() = map::wrap_y(the_map(), plus(attacker.y(), civ3::deref(dy)));
+	f.defender_x() = map::wrap_x(the_map(), civ3::deref(dx) + attacker.x());
+	f.defender_y() = map::wrap_y(the_map(), attacker.y() + civ3::deref(dy));
 	f.attacker() = attacker;
 	const int32_t x = f.defender_x(), y = f.defender_y();
 	if (candidate && can_defend(f, candidate, x, y))
 		f.defender() = candidate;
-	else if ((type_of(attacker).actions()[1] & stealth_attack) && multiplayer())
+	else if ((civ3::scenario::unit_type(attacker.type()).actions()[1] & stealth_attack) && civ3::net::is_multiplayer())
 		f.defender() = choose_weakest_defender(f, x, y);
 	else
 		f.defender() = choose_defender(f, x, y);
@@ -482,8 +465,8 @@ void begin_against(Fighter f, Unit attacker, Unit defender, int32_t direction) {
 	set_attacker(f, attacker, direction);
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	map::neighbor_offset(direction, dx, dy);
-	f.defender_x() = map::wrap_x(the_map(), plus(civ3::deref(dx), attacker.x()));
-	f.defender_y() = map::wrap_y(the_map(), plus(attacker.y(), civ3::deref(dy)));
+	f.defender_x() = map::wrap_x(the_map(), civ3::deref(dx) + attacker.x());
+	f.defender_y() = map::wrap_y(the_map(), attacker.y() + civ3::deref(dy));
 	f.attacker() = attacker;
 	f.defender() = defender;
 	set_up(f, false);

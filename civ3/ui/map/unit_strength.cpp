@@ -26,7 +26,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // jgl's IsRGB565 (jgl/include/jgl/surface.h), which picks each colour's
 // form: 1 for RGB565, else RGB555. The top bit makes it a colour, not a
@@ -63,16 +62,16 @@ constexpr std::string_view shifted_type = "PRTO_Mech_Infantry";
 void unit_draw_moves_led(Unit self, Surface surface, int32_t x, int32_t y) {
 	const auto mine = [&] { return self.owner() == civ3::the_main_screen().screen_player().get(); };
 	const auto led = [&](uint32_t k) {
-		engine::sprite_draw(art_assets::movement_led_sprites()[k], surface, u32(x), u32(y), Palette::none());
+		engine::sprite_draw(art_assets::movement_led_sprites()[k], surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
 	};
 	if (mine()) {
 		const int32_t used = self.moves_used();
-		const int32_t left = static_cast<int32_t>(u32(units::max_move_points(self)) - u32(used));
+		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(units::max_move_points(self)) - static_cast<uint32_t>(used));
 		if ((left < 0 || left == 0) && !self.moving()) return led(2);
 	}
 	if (mine()) {
 		const int32_t used = self.moves_used();
-		const int32_t left = static_cast<int32_t>(u32(units::max_move_points(self)) - u32(used));
+		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(units::max_move_points(self)) - static_cast<uint32_t>(used));
 		const int32_t clamped = left < 0 ? 0 : left > 9999 ? 9999 : left;
 		if (clamped != units::max_move_points(self)) return led(1);
 	}
@@ -102,10 +101,10 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 		return a && units::has_ability(a, biq::UnitType::army) ? a : Unit::none();
 	};
 	if (army()) return;
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u32(self.type())];
+	const biq::UnitType type = civ3::the_scenario().unit_types()[self.type()];
 	if (!game::has_setup_kind(the_game(), 2) && type.civilopedia_entry().get() == shifted_type) x -= 4;
 	const int32_t most = units::max_hit_points(self);
-	const int32_t hp_left = clamp_int(static_cast<int32_t>(u32(units::max_hit_points(self)) - u32(self.damage())), 0, 9999);
+	const int32_t hp_left = clamp_int(static_cast<int32_t>(static_cast<uint32_t>(units::max_hit_points(self)) - static_cast<uint32_t>(self.damage())), 0, 9999);
 	int32_t per = 5;
 	if (5 * most - 1 > 0x28) {
 		per = 0x29 / most;
@@ -144,7 +143,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 		}
 		if (bonus > 0) {
 			const uint32_t frame = colour(white);
-			engine::surface_draw_frame(dest, u32(bar.left() - 1), u32(bar.top() - 1), u32(bar.right()), u32(bar.bottom()), frame, frame);
+			engine::surface_draw_frame(dest, static_cast<uint32_t>(bar.left() - 1), static_cast<uint32_t>(bar.top() - 1), static_cast<uint32_t>(bar.right()), static_cast<uint32_t>(bar.bottom()), frame, frame);
 		}
 	}
 	const Sprite led = art_assets::movement_led_sprites()[1];
@@ -154,7 +153,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 	const int32_t ux = self.x(), uy = self.y();
 	int32_t id = -1;
 	if (map::in_bounds(map, ux, uy)) {
-		const uint32_t index = (u32(map.width() >> 1) * u32(uy) + ((u32(ux) & 0xffff) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(uy) + ((static_cast<uint32_t>(ux) & 0xffff) >> 1)) & 0xffff;
 		const Tile t = map::tile(map, index);
 		id = tile_units::get(the_tile_units(), static_cast<int32_t>(t.get_unit()), next.ptr());
 	}
@@ -165,7 +164,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 		const Unit other(units.object(id).as<Unit>());
 		if (other && other != self && !main_screen_hides_unit(civ3::the_main_screen(), other)) ++count;
 		if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-			const TileUnitSlot s = list.slots()[u32(slot)];
+			const TileUnitSlot s = list.slots()[slot];
 			slot = s.next();
 			id = s.unit();
 		} else {
@@ -177,7 +176,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 	if (count > 8) count = 8;
 	else if (count <= 1) return;
 	for (int32_t k = 0, ly = y + 0x1a; k < count; ++k, ly += 2)
-		engine::surface_draw_line(dest, u32(x + 5), u32(ly), u32(x + 8), u32(ly), colour(white));
+		engine::surface_draw_line(dest, static_cast<uint32_t>(x + 5), static_cast<uint32_t>(ly), static_cast<uint32_t>(x + 8), static_cast<uint32_t>(ly), colour(white));
 }
 
 } // namespace civ3::ui

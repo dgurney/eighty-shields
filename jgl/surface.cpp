@@ -50,10 +50,7 @@ constexpr uint32_t no_serial = 0xffffffff;
 constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
 // The original's int arithmetic, which wraps.
-int32_t add(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
-int32_t sub(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b)); }
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
@@ -152,7 +149,7 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	self.old_bitmap() = attached.previous;
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
 	// whose rows the original rounds otherwise.
-	const uint32_t w = u(width);
+	const uint32_t w = static_cast<uint32_t>(width);
 	switch (self.bits().get()) {
 	case 8: self.pitch() = static_cast<int32_t>((w + 3) & ~3u); break;
 	case 16: self.pitch() = static_cast<int32_t>((w + 1) & ~1u); break;
@@ -211,7 +208,7 @@ uint32_t hold_dc(Surface self) {
 }
 
 int32_t release_dc(Surface self, int32_t count) {
-	const int32_t left = sub(self.dc_holds(), count);
+	const int32_t left = self.dc_holds() - count;
 	self.dc_holds() = left;
 	if (left <= 0) {
 		self.dc_held() = 0;
@@ -272,34 +269,34 @@ struct Placed {
 };
 bool place(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t, Placed& p) {
 	if (x < 0) {
-		width = add(width, x);
-		to_x = sub(to_x, x);
+		width = width + x;
+		to_x = to_x - x;
 		x = 0;
 	}
 	if (y < 0) {
-		height = add(height, y);
-		to_y = sub(to_y, y);
+		height = height + y;
+		to_y = to_y - y;
 		y = 0;
 	}
 	const auto self_width = [&] { return static_cast<int32_t>(self.get_width()); };
 	const auto self_height = [&] { return static_cast<int32_t>(self.get_height()); };
 	if (x > self_width() || y > self_height()) return false;
-	if (add(x, width) > self_width()) width = sub(self_width(), x);
-	if (add(y, height) > self_height()) height = sub(self_height(), y);
+	if (x + width > self_width()) width = self_width() - x;
+	if (y + height > self_height()) height = self_height() - y;
 	const Rect clip = onto.clip_rect();
 	civ3::storage_t<Rect> r_storage{};
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = to_x;
 	r.top() = to_y;
-	r.right() = add(to_x, width);
-	r.bottom() = add(to_y, height);
+	r.right() = to_x + width;
+	r.bottom() = to_y + height;
 	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return false;
 	p.left = r.left();
 	p.top = r.top();
 	p.right = r.right();
 	p.bottom = r.bottom();
-	p.x = add(x, sub(p.left, to_x));
-	p.y = add(y, sub(p.top, to_y));
+	p.x = x + p.left - to_x;
+	p.y = y + p.top - to_y;
 	return true;
 }
 
@@ -317,14 +314,14 @@ uint32_t draw_behind_8_to_16(Surface self, Surface onto, int32_t x, int32_t y, i
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
 	const civ3::gaddr<uint16_t> table = palette.rgb555_table();
-	gaddr<uint8_t> to = onto.pixel16(u(p.left), u(p.top)).as<uint8_t>();
+	gaddr<uint8_t> to = onto.pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)).as<uint8_t>();
 	if (!to) return bad_argument;
-	gaddr<uint8_t> from = self.pixel8(u(p.x), u(p.y)).as<uint8_t>();
+	gaddr<uint8_t> from = self.pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)).as<uint8_t>();
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto.get_pitch();
 	const uint32_t from_pitch = self.get_pitch();
 	// IntersectRect left a rectangle that is not empty.
-	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
+	const uint32_t rows = static_cast<uint32_t>(p.bottom - p.top), columns = static_cast<uint32_t>(p.right - p.left);
 	const uint16_t keyed = (civ3::Bytes(table) + 2 * (key & 0xff)).at<uint16_t>(0).get();
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, from += 1, to += 2) {
@@ -343,13 +340,13 @@ uint32_t draw_behind_8_to_8(Surface self, Surface onto, int32_t x, int32_t y, in
 	if (!onto) return bad_argument;
 	Placed p;
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
-	gaddr<uint8_t> to = onto.pixel8(u(p.left), u(p.top)).as<uint8_t>();
+	gaddr<uint8_t> to = onto.pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)).as<uint8_t>();
 	if (!to) return bad_argument;
-	gaddr<uint8_t> from = self.pixel8(u(p.x), u(p.y)).as<uint8_t>();
+	gaddr<uint8_t> from = self.pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)).as<uint8_t>();
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto.get_pitch();
 	const uint32_t from_pitch = self.get_pitch();
-	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
+	const uint32_t rows = static_cast<uint32_t>(p.bottom - p.top), columns = static_cast<uint32_t>(p.right - p.left);
 	const uint8_t keyed = static_cast<uint8_t>(key);
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, from += 1, to += 1) {
@@ -372,7 +369,7 @@ uint32_t stretch_to(Surface self, Surface onto, Rect from, Rect to) {
 		onto.release_dc(1);
 		return not_held;
 	}
-	platform::surface::stretch(onto_dc, u(to.left()), u(to.top()), u(sub(to.right(), to.left())), u(sub(to.bottom(), to.top())), dc, u(from.left()), u(from.top()), u(sub(from.right(), from.left())), u(sub(from.bottom(), from.top())));
+	platform::surface::stretch(onto_dc, static_cast<uint32_t>(to.left()), static_cast<uint32_t>(to.top()), static_cast<uint32_t>(to.right() - to.left()), static_cast<uint32_t>(to.bottom() - to.top()), dc, static_cast<uint32_t>(from.left()), static_cast<uint32_t>(from.top()), static_cast<uint32_t>(from.right() - from.left()), static_cast<uint32_t>(from.bottom() - from.top()));
 	onto.release_dc(1);
 	self.release_dc(1);
 	return 0;
@@ -413,7 +410,7 @@ uint32_t text_rgb(Surface self, uint8_t red, uint8_t green, uint8_t blue) {
 
 uint32_t text_out(Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
 	const uint32_t dc = self.hold_dc();
-	platform::surface::draw_text(dc, u(x), u(y), civ3::host_text(text), u(length));
+	platform::surface::draw_text(dc, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::host_text(text), static_cast<uint32_t>(length));
 	self.release_dc(1);
 	return 0;
 }

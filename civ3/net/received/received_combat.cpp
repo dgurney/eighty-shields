@@ -34,9 +34,7 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Unit unit_of(int32_t id) { return find_unit(the_unit_list(), id); }
 
 // The frame's TileHolders of the steps' handlers, 0x14 below the entry esp
 // (their `sub esp, 0x18` and four pushes put it at esp+0x14), which
@@ -58,7 +56,7 @@ bool fighting(MpObject self, int32_t x, int32_t y) {
 }
 
 // The flag of mp_city_flags of the city of an id.
-Field<uint8_t> city_flag(int32_t id) { return net_globals::city_flags()[u32(id)]; }
+Field<uint8_t> city_flag(int32_t id) { return net_globals::city_flags()[id]; }
 
 // Whether the unit has no moves left: its most less those it used, none
 // or fewer (the original tests the difference's sign, then whether it is
@@ -81,8 +79,8 @@ void select_or_wait(MpObject self) {
 // declares none with no holder, the capture's with none too.
 bool declare_war_for(Unit u, TileHolders toward, bool without_holder) {
 	const int32_t holder = toward.holder();
-	const Player owner = player(u32(u.owner()));
-	if (holder != 0 && (owner.treaties()[u32(holder)] & 4u)) return false;
+	const Player owner = player(u.owner());
+	if (holder != 0 && (owner.treaties()[holder] & 4u)) return false;
 	if (holder != 0 || without_holder) players::declare_war(owner, holder, 0);
 	return true;
 }
@@ -90,7 +88,7 @@ bool declare_war_for(Unit u, TileHolders toward, bool without_holder) {
 } // namespace
 
 void receive_battle(MpObject self, BattleMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	civ3::storage_t<TileHolders> toward_storage{};
 	const TileHolders toward = civ3::local_view<TileHolders>(toward_storage);
@@ -113,7 +111,7 @@ void receive_battle(MpObject self, BattleMessage message) {
 }
 
 void receive_capture(MpObject self, CaptureMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	civ3::storage_t<TileHolders> toward_storage{};
 	const TileHolders toward = civ3::local_view<TileHolders>(toward_storage);
@@ -143,7 +141,7 @@ void receive_capture(MpObject self, CaptureMessage message) {
 	if (city) {
 		city_flag(city.id()) = 1;
 		if (city.owner() != u.owner())
-			captured = players::capture_city(player(u32(u.owner())), city, u, true, false);
+			captured = players::capture_city(player(u.owner()), city, u, true, false);
 	}
 	if (!captured) {
 		units::step(u, direction, false, 0u, false);
@@ -166,7 +164,7 @@ void receive_capture(MpObject self, CaptureMessage message) {
 }
 
 void receive_found_city(MpObject self, FoundCityMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	// The unit's flag that its founding was sent, which the sender set.
 	constexpr uint32_t founding_sent = 0x200;
@@ -208,7 +206,7 @@ enum AirAction : int32_t {
 } // namespace
 
 void receive_air_action(MpObject self, AirActionMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u) {
 		move_to(u, message.from_x(), message.from_y());
 		const int32_t x = message.x(), y = message.y();
@@ -232,22 +230,22 @@ void receive_air_action(MpObject self, AirActionMessage message) {
 }
 
 void receive_airdrop(MpObject, AirdropMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	if (message.passengers()) units::airdrop_passengers(u, message.x().get(), message.y().get());
 	else units::land_airdrop(u, message.x().get(), message.y().get());
 }
 
 void receive_defensive_bombard(MpObject, DefensiveBombardMessage message) {
-	const Unit bombarder = unit_of(message.bombarder());
-	const Unit attacker = unit_of(message.attacker());
+	const Unit bombarder = civ3::find_unit(message.bombarder());
+	const Unit attacker = civ3::find_unit(message.attacker());
 	if (!bombarder || !attacker) return;
 	fighter::defensive_bombard_damage(the_fighter(), bombarder, attacker);
 	attacker.unknown_244() = 0;
 }
 
 void receive_missile_tile(MpObject, MissileTileMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	// Both calls are below the saved unit register at 0x0047897f.
 	units::attack_tile(u, message.x().get(), message.y().get(), true);
@@ -255,21 +253,21 @@ void receive_missile_tile(MpObject, MissileTileMessage message) {
 }
 
 void receive_interception(MpObject, InterceptionMessage message) {
-	const Unit interceptor = unit_of(message.interceptor());
-	const Unit bomber = unit_of(message.unit());
+	const Unit interceptor = civ3::find_unit(message.interceptor());
+	const Unit bomber = civ3::find_unit(message.unit());
 	if (!interceptor || !bomber) return;
 	fighter::air_combat(the_fighter(), interceptor, bomber, message.x().get(), message.y().get());
 }
 
 void receive_intercepted(MpObject, InterceptedMessage message) {
-	const Unit interceptor = unit_of(message.interceptor());
-	const Unit bomber = unit_of(message.bomber());
+	const Unit interceptor = civ3::find_unit(message.interceptor());
+	const Unit bomber = civ3::find_unit(message.bomber());
 	if (!interceptor || !bomber) return;
 	fighter::finish_air_combat(the_fighter(), interceptor, bomber, message.x().get(), message.y().get(), message.interceptor_won() != 0);
 }
 
 void receive_unit_experience(MpObject, UnitExperienceMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	move_to(u, message.x(), message.y());
 	u.experience() = message.experience().get();
@@ -286,7 +284,7 @@ void receive_unit_experience(MpObject, UnitExperienceMessage message) {
 		for (uint8_t byte; (byte = Bytes(key).at<uint8_t>(k)) != 0; ++k) civ3::temp_str().bytes()[k] = byte;
 		civ3::temp_str().bytes()[k] = 0;
 	}
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
 	const gaddr<char> name = u.name().get().empty() ? type.name().ptr() : u.name().ptr();
 	civ3::engine::text_param_string(0, name, -1, -1);
 	ui::main_screen_map_message(the_main_screen(), u.x().get(), u.y().get(), civ3::temp_str().ptr().as<const char>(), 0);

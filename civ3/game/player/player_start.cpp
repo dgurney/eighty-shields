@@ -46,8 +46,6 @@ using civ3::biq::Leader;
 using civ3::biq::Tech;
 using civ3::biq::UnitType;
 constexpr uint32_t none = 0xFFFFFFFFu;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
 // The game's flags of regicide and mass regicide (seven kings), of the flag
 // games (a flag unit to keep) and of the victory point games (a victory
@@ -79,21 +77,17 @@ constexpr int32_t deal_header_kind = -1, deal_header_turns = 0;
 // The kept queue's orders, whose types the start clears.
 constexpr uint32_t kept_orders = 9;
 
-Scenario scenario() { return civ3::the_scenario(); }
 // Whether the scenario has LEAD records that set up the players, as the
 // original tests it before each use of them.
-bool has_leaders() { return scenario().leader_count() > 0 && scenario().first_human_player() > -1; }
-Leader leader(int32_t index) { return scenario().leaders()[u32(index)]; }
-int32_t tech_count() { return civ3::the_scenario().tech_count(); }
-Tech tech(int32_t t) { return civ3::the_scenario().techs()[u32(t)]; }
-UnitType unit_type(int32_t t) { return civ3::the_scenario().unit_types()[u32(t)]; }
+bool has_leaders() { return civ3::the_scenario().leader_count() > 0 && civ3::the_scenario().first_human_player() > -1; }
+Leader leader(int32_t index) { return civ3::the_scenario().leaders()[index]; }
 Civilization civ_of(int32_t race) {
-	return civ3::the_scenario().civilizations()[u32(race)];
+	return civ3::the_scenario().civilizations()[race];
 }
 // Whether it knows a tech, by the game's mask of those who know it; the
 // tech count, no tech, it does not, as the original's tests go.
 bool knows(const Player& p, int32_t t) {
-	return t != tech_count() && (u32(civ3::the_game().per_tech_1()[u32(t)].get()) & bit(p.id())) != 0;
+	return t != civ3::the_scenario().tech_count().get() && (static_cast<uint32_t>(civ3::the_game().per_tech_1()[t].get()) & civ3::bit(p.id())) != 0;
 }
 void give(Player p, int32_t t) { civ3::players::unlock_technology(p, t, 0u, 1u, 0u); }
 
@@ -101,7 +95,7 @@ void give(Player p, int32_t t) { civ3::players::unlock_technology(p, t, 0u, 1u, 
 // `type` upgrades to in turn that it can build, or `type` itself.
 int32_t best_upgrade(const Player& p, int32_t type) {
 	int32_t best = type;
-	for (int32_t next = unit_type(type).upgrade_to(); next != -1; next = unit_type(next).upgrade_to()) {
+	for (int32_t next = civ3::scenario::unit_type(type).upgrade_to(); next != -1; next = civ3::scenario::unit_type(next).upgrade_to()) {
 		if (civ3::players::can_build_unit(p, next, 0, false))
 			best = next;
 	}
@@ -116,8 +110,8 @@ void enter_eras(Player p) {
 
 // Its difficulty: a person's the game's, an AI's the RULE's default.
 int32_t default_difficulty(const Player& p) {
-	return (civ3::the_game().human_players() & bit(p.id())) ? civ3::the_game().difficulty().get()
-	                                                           : scenario().rules().default_difficulty().get();
+	return (civ3::the_game().human_players() & civ3::bit(p.id())) ? civ3::the_game().difficulty().get()
+	                                                           : civ3::the_scenario().rules().default_difficulty().get();
 }
 
 // Its units, cities and colonies, each the list's object owned by it,
@@ -146,7 +140,7 @@ void remove_holdings(Player p) {
 // inlines triple_list_clear) given the start's deal unless one of the two
 // is the barbarians or k is itself.
 void reset_relations(Player p, int32_t k) {
-	const uint32_t q = u32(k);
+	const uint32_t q = static_cast<uint32_t>(k);
 	for (uint32_t r = 0; r < 19; ++r) p.relations()[q][r] = 0;
 	p.unknown_b30()[q] = 0;
 	p.unknown_bb0()[q] = 0;
@@ -180,7 +174,7 @@ void reset_relations(Player p, int32_t k) {
 		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting
 		// its one item.
-		civ3::triple_list::append(p.lists()[q], deal_header_kind, 0, static_cast<int32_t>(u32(civ3::the_game().turn()) + u32(deal_header_turns)));
+		civ3::triple_list::append(p.lists()[q], deal_header_kind, 0, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_game().turn()) + static_cast<uint32_t>(deal_header_turns)));
 		civ3::TripleNode{p.lists()[q].tail().get()}.item()[1] = 1;
 		civ3::triple_list::append(p.lists()[q], 0, 0, 0);
 	}
@@ -225,14 +219,14 @@ void start(Player p, int32_t race) {
 	// less one, the barbarians aside), else the RULE's.
 	const int32_t id = p.id();
 	const int32_t lead = id >= 0 ? id - 1 : id;
-	if (id != 0 && has_leaders() && lead < scenario().leader_count()) {
+	if (id != 0 && has_leaders() && lead < civ3::the_scenario().leader_count()) {
 		split_treasury(p.gold_key(), p.gold_rest(), leader(lead).start_cash());
 		set_government(p, leader(lead).government().get());
 		const int32_t difficulty = leader(lead).difficulty();
 		p.difficulty() = difficulty == game_difficulty ? default_difficulty(p) : difficulty;
 	} else {
 		split_treasury(p.gold_key(), p.gold_rest(), civ3::the_scenario().rules().starting_treasury());
-		set_government(p, scenario().default_government().get());
+		set_government(p, civ3::the_scenario().default_government().get());
 		p.difficulty() = default_difficulty(p);
 	}
 
@@ -294,14 +288,14 @@ void start(Player p, int32_t race) {
 	if (hash.buckets().get()) {
 		hash.count() = 0;
 		for (int32_t i = 0; i < hash.bucket_count(); ++i) {
-			const civ3::PlayerHashBucket bucket((hash.buckets().get().as<uint8_t>() + u32(i) * PlayerHash::bucket_size).as<civ3::PlayerHashBucket>());
+			const civ3::PlayerHashBucket bucket((hash.buckets().get().as<uint8_t>() + static_cast<uint32_t>(i) * PlayerHash::bucket_size).as<civ3::PlayerHashBucket>());
 			bucket.value() = 0;
 			bucket.key() = -1;
 		}
 	}
 
 	// The rest is for a player in the game.
-	if (!(the_game().player_bits() & bit(p.id()))) return;
+	if (!(the_game().player_bits() & civ3::bit(p.id()))) return;
 	civ3::players::free_arrays(p);
 	civ3::players::allocate_arrays(p);
 	civ3::players::clear_arrays(p);
@@ -310,7 +304,7 @@ void start(Player p, int32_t race) {
 	civ3::players::free_landmass_arrays(p);
 	civ3::players::allocate_landmass_arrays(p, landmasses);
 	for (int32_t i = 0; i < landmasses; ++i) {
-		const uint32_t k = u32(i);
+		const uint32_t k = static_cast<uint32_t>(i);
 		p.unknown_1600()[k] = 0;
 		p.unknown_1608()[k] = -1;
 		p.unknown_160c()[k] = -1;
@@ -325,12 +319,12 @@ void start(Player p, int32_t race) {
 	const int32_t li = p.id() >= 0 ? p.id() - 1 : p.id();
 	const auto era_tech = [&](int32_t t) {
 		if (knows(p, t)) return;
-		const int32_t era = tech(t).era();
+		const int32_t era = civ3::scenario::tech(t).era();
 		if (era == 0 || era == -1) give(p, t);
 	};
 	if (has_leaders() && leader(li).custom_civ_data() != 0) {
 		for (int32_t j = 0; j < leader(li).start_tech_count(); ++j) {
-			const int32_t t = leader(li).start_techs()[u32(j)];
+			const int32_t t = leader(li).start_techs()[j];
 			if (t != -1) era_tech(t);
 		}
 	} else {
@@ -343,18 +337,18 @@ void start(Player p, int32_t race) {
 
 	// Its start location, by the tile's index (its low word), as the
 	// original divides it.
-	const int32_t index = static_cast<int32_t>(u32(the_map().start_locations()[u32(p.id())].get()) & 0xffff);
+	const int32_t index = static_cast<int32_t>(static_cast<uint32_t>(the_map().start_locations()[p.id()].get()) & 0xffff);
 	const int32_t half = the_map().width() >> 1;
 	if (half == 0) divide_error("player_start");
 	const int32_t y_row = index / half;
-	const uint32_t x = (u32(y_row & 1) + u32(index % half) * 2) & 0xffff, y = u32(y_row) & 0xffff;
+	const uint32_t x = (static_cast<uint32_t>(y_row & 1) + static_cast<uint32_t>(index % half) * 2) & 0xffff, y = static_cast<uint32_t>(y_row) & 0xffff;
 
 	// Its first units: the LEAD record's, each type the best it can build of
 	// those it upgrades to, else the RULE's two.
 	if (has_leaders()) {
 		for (int32_t j = 0; j < leader(li).start_unit_count(); ++j) {
-			for (int32_t n = 0; n < leader(li).start_units()[u32(j)].count(); ++n) {
-				const int32_t type = leader(li).start_units()[u32(j)].unit_type();
+			for (int32_t n = 0; n < leader(li).start_units()[j].count(); ++n) {
+				const int32_t type = leader(li).start_units()[j].unit_type();
 				spawn(p, best_upgrade(p, type), x, y);
 			}
 		}
@@ -372,7 +366,7 @@ void start(Player p, int32_t race) {
 	if ((game.flags() & victory_point_games) && civ3::the_scenario().game_setup().auto_place_victory_locations())
 		civ3::map::add_victory_location(civ3::the_map(), static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(none));
 	if (static_cast<uint8_t>(civ_of(p.race()).has_trait(static_cast<int32_t>(expansionist)))) {
-		const int32_t scout = scenario().rules().scout_unit();
+		const int32_t scout = civ3::the_scenario().rules().scout_unit();
 		if (scout >= 0) spawn(p, best_upgrade(p, scout), x, y);
 	}
 	if (p.id() == civ3::the_main_screen().screen_player())
@@ -382,14 +376,14 @@ void start(Player p, int32_t race) {
 	// The techs of the eras before its LEAD record's initial era, then the
 	// eras they open.
 	if (has_leaders()) {
-		for (int32_t t = 0; t < tech_count(); ++t) {
-			const int32_t era = tech(t).era();
+		for (int32_t t = 0; t < civ3::the_scenario().tech_count().get(); ++t) {
+			const int32_t era = civ3::scenario::tech(t).era();
 			if (era == -1 || knows(p, t)) continue;
 			if (era < leader(li).initial_era()) give(p, t);
 		}
 		enter_eras(p);
 	}
-	if (p.id() != 0 && has_leaders() && li < scenario().leader_count()) {
+	if (p.id() != 0 && has_leaders() && li < civ3::the_scenario().leader_count()) {
 		p.anarchy_turns() = 0;
 		set_government(p, leader(li).government().get());
 	}

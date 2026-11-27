@@ -22,7 +22,6 @@ namespace {
 
 using civ3::Map;
 using civ3::Tile;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The FOURCC of the GOOD section, which the record lookup takes.
 constexpr uint32_t good_tag = 0x444f4f47;
@@ -50,7 +49,7 @@ bool allocate_tiles(Map map, uint32_t count) {
 	map.tile_count() = n;
 	map.unknown_160() = static_cast<int32_t>(engine::integer_square_root(static_cast<int32_t>(n)));
 	if (!map.tile_count()) return false;
-	map.tiles().set(crt::operator_new(u32(map.tile_count()) * sizeof(gaddr<Tile>)).as<gaddr<Tile>>());
+	map.tiles().set(crt::operator_new(static_cast<uint32_t>(map.tile_count()) * sizeof(gaddr<Tile>)).as<gaddr<Tile>>());
 	const bool made = static_cast<uint8_t>(map.make_tiles(map.tiles().get())) != 0;
 	if (!made) map.free_tiles();
 	return made;
@@ -58,8 +57,8 @@ bool allocate_tiles(Map map, uint32_t count) {
 
 // Half the map's width times its height, halved towards zero.
 uint32_t allocate_tiles_for_size(Map map) {
-	const int32_t area = static_cast<int32_t>(u32(map.height()) * u32(map.width()));
-	return map.allocate_tiles(u32(area / 2));
+	const int32_t area = static_cast<int32_t>(static_cast<uint32_t>(map.height()) * static_cast<uint32_t>(map.width()));
+	return map.allocate_tiles(static_cast<uint32_t>(area / 2));
 }
 
 int32_t city_site_value(Map, int32_t x, int32_t y) {
@@ -152,10 +151,10 @@ uint8_t prepare_generation(Map map) {
 	return ok;
 }
 
-int32_t resource_count(Map map, int32_t resource) { return map.resource_counts()[u32(resource)]; }
+int32_t resource_count(Map map, int32_t resource) { return map.resource_counts()[resource]; }
 
 void set_resource_count(Map map, int32_t resource, int32_t count) {
-	map.resource_counts()[u32(resource)] = count;
+	map.resource_counts()[resource] = count;
 }
 
 // The counts made anew, one per GOOD record, of the tiles' resources that
@@ -171,7 +170,7 @@ void alloc_resource_counts(Map map) {
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t = map.tile_unchecked(static_cast<int32_t>(i));
 		const int32_t r = static_cast<int32_t>(t.get_resource());
-		if (r != -1 && r < static_cast<int32_t>(goods)) ++map.resource_counts()[u32(r)];
+		if (r != -1 && r < static_cast<int32_t>(goods)) ++map.resource_counts()[r];
 	}
 }
 
@@ -179,7 +178,7 @@ int32_t continent_count_of(Map map) { return continent_count(map); }
 
 // The scenario's record lookup, whichever map it is asked of.
 uint32_t scenario_record_of(Map, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
-	return u32(scenario::record(civ3::the_scenario(), tag, index, out));
+	return static_cast<uint32_t>(scenario::record(civ3::the_scenario(), tag, index, out));
 }
 
 } // namespace civ3::map

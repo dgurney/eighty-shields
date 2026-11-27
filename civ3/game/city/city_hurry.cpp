@@ -26,6 +26,7 @@
 #include "civ3/net/senders.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/game_popup.h"
+#include <algorithm>
 
 namespace {
 namespace source_literals {
@@ -61,30 +62,21 @@ constexpr int32_t declined = 1;
 // The status bit that a rush paid sets [what reads it: not known].
 constexpr uint32_t hurried = 0x10;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
-int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 
 int32_t race_of(const City& city) { return civ3::player(city.owner()).race(); }
 Government government(const City& city) {
-	return civ3::the_scenario().governments()[u32(
-		civ3::player(city.owner()).government())];
+	return civ3::the_scenario().governments()[
+		civ3::player(city.owner()).government()];
 }
 bool on_screen(const City& city) {
 	return int32_t{city.owner()} == civ3::the_main_screen().screen_player();
 }
 
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 // The citizens that `shields` take, rounded up.
 int32_t citizens_for(int32_t shields, const char* fn) {
 	const int32_t per = civ3::the_scenario().rules().citizen_value_in_shields();
-	const int32_t n = quotient(shields, per, fn);
-	return times(n, per) < shields ? n + 1 : n;
+	const int32_t n = civ3::checked_div(shields, per, fn);
+	return n * per < shields ? n + 1 : n;
 }
 
 int32_t resisting(const City& city) {
@@ -106,9 +98,9 @@ int32_t best_draftee(const City& city) {
 void name_order(int32_t type, int32_t id) {
 	civ3::gaddr<char> name = nullptr;
 	if (type == City::improvement)
-		name = civ3::the_scenario().buildings()[u32(id)].name().ptr();
+		name = civ3::the_scenario().buildings()[id].name().ptr();
 	else if (type == City::unit)
-		name = civ3::the_scenario().unit_types()[u32(id)].name().ptr();
+		name = civ3::the_scenario().unit_types()[id].name().ptr();
 	else
 		return;
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -153,7 +145,7 @@ bool draft(City city) {
 	if (!u) return false;
 	u.experience() = 0;
 	city.draft_count() = city.draft_count() + 1;
-	city.draft_unhappy_turns() = plus(city.draft_unhappy_turns(), civ3::the_scenario().rules().draft_turn_penalty());
+	city.draft_unhappy_turns() = city.draft_unhappy_turns() + civ3::the_scenario().rules().draft_turn_penalty();
 	remove_population(city, 1, race_of(city), false);
 	if (civ3::engine::window_shown(civ3::the_city_form().as<civ3::Window>()))
 		ui::city_form_after_draft(the_city_form());
@@ -167,7 +159,7 @@ bool draft(City city) {
 // above `n`, and at least a citizen of a positive `n`.
 int32_t hurry_price(City city, int32_t n, int32_t kind, int32_t reason) {
 	const int32_t id = civ3::player(city.owner()).id();
-	if (the_game().human_players() & (1u << (u32(id) & 31))) return n;
+	if (the_game().human_players() & (1u << (static_cast<uint32_t>(id) & 31))) return n;
 	if (kind == static_cast<int32_t>(price_citizens)) {
 		if (n < 1) return n;
 	} else if (kind == static_cast<int32_t>(price_gold) && n < 2) {
@@ -183,7 +175,7 @@ int32_t hurry_price(City city, int32_t n, int32_t kind, int32_t reason) {
 	case 5: factor = 5; break;
 	default: break;
 	}
-	const int32_t scaled = quotient(times(factor, n), plus(the_game().difficulty(), 3), "city_hurry_price");
+	const int32_t scaled = civ3::checked_div(factor * n, the_game().difficulty() + 3, "city_hurry_price");
 	if (scaled >= n) return n;
 	if (scaled < 1 && kind == static_cast<int32_t>(price_citizens)) return n > 0 ? 1 : 0;
 	return scaled;
@@ -202,12 +194,12 @@ int32_t hurry_citizens(City city, int32_t reason) {
 	else if (type == City::improvement) cost = civ3::players::improvement_cost(owner, id, false);
 	else if (type == City::unit) cost = civ3::players::unit_cost(owner, id, false);
 	const auto toward = [&] {
-		return at_least_0(plus(city.order().type() == City::improvement ? city.extra_shields().get() : 0, city.shields()));
+		return std::max<int32_t>((city.order().type() == City::improvement ? city.extra_shields().get() : 0) + city.shields(), 0);
 	};
-	const int32_t left = minus(cost, toward());
+	const int32_t left = cost - toward();
 	if (left < 1) return 0;
 	int32_t n = citizens_for(left, "city_hurry_citizens");
-	if (toward() == 0) n = times(n, 2);
+	if (toward() == 0) n = n * 2;
 	return hurry_price(city, n, price_citizens, reason);
 }
 
@@ -244,7 +236,7 @@ bool can_hurry(City city, int32_t reason) {
 	};
 	const auto param = [&](int32_t n) { civ3::engine::text_param_int(0, n); };
 	const auto shields = [&] {
-		return at_least_0(plus(order_extra_shields(city), city.shields()));
+		return std::max<int32_t>(order_extra_shields(city) + city.shields(), 0);
 	};
 	if ((city.status() & City::civil_disorder) == City::civil_disorder) {
 		if (on_screen(city)) tell_key(::source_literals::str_hurry_civil_disorder.ptr());
@@ -279,11 +271,11 @@ bool can_hurry(City city, int32_t reason) {
 		return false;
 	case Government::forced_labor: {
 		const int32_t toward = shields();
-		const int32_t left = minus(order_cost(city), toward);
+		const int32_t left = order_cost(city) - toward;
 		int32_t n = 0;
 		if (left >= 1) {
 			n = citizens_for(left, "city_can_hurry");
-			if (shields_toward_order(city) == 0) n = times(n, 2);
+			if (shields_toward_order(city) == 0) n = n * 2;
 			n = hurry_price(city, n, price_citizens, reason);
 		}
 		if (n == 0) {
@@ -301,19 +293,18 @@ bool can_hurry(City city, int32_t reason) {
 	}
 	case Government::paid: {
 		const int32_t toward = shields();
-		const int32_t left = minus(order_cost(city), toward);
+		const int32_t left = order_cost(city) - toward;
 		int32_t gold = 0;
 		if (left >= 1) {
-			gold = times(civ3::the_scenario().rules().shield_value_in_gold(), left);
-			if (shields_toward_order(city) == 0) gold = times(gold, 2);
+			gold = civ3::the_scenario().rules().shield_value_in_gold() * left;
+			if (shields_toward_order(city) == 0) gold = gold * 2;
 			gold = hurry_price(city, gold, price_gold, reason);
 		}
 		if (gold == 0) {
 			if (on_screen(city)) tell(::source_literals::str_hurry_not_necessary.ptr());
 			return false;
 		}
-		const int32_t treasury = plus(civ3::player(city.owner()).gold_rest(),
-		                              civ3::player(city.owner()).gold_key());
+		const int32_t treasury = civ3::player(city.owner()).gold_rest() + civ3::player(city.owner()).gold_key();
 		if (gold > treasury) {
 			if (!on_screen(city)) return false;
 			param(gold);
@@ -358,11 +349,11 @@ void pay_hurry(City city, int32_t reason) {
 	};
 	if (hurrying == Government::forced_labor) {
 		const int32_t cost = order_cost(city);
-		const int32_t left = minus(cost, shields_toward_order(city));
+		const int32_t left = cost - shields_toward_order(city);
 		int32_t n = 0;
 		if (left >= 1) {
 			n = citizens_for(left, "city_pay_hurry");
-			if (shields_toward_order(city) == 0) n = times(n, 2);
+			if (shields_toward_order(city) == 0) n = n * 2;
 			n = hurry_price(city, n, price_citizens, reason);
 		}
 		if (n > city.population().size() / 2) {
@@ -375,21 +366,21 @@ void pay_hurry(City city, int32_t reason) {
 			return;
 		}
 		finish(4);
-		city.rush_unhappy_turns() = plus(city.rush_unhappy_turns(), times(civ3::the_scenario().rules().hurry_turn_penalty(), n));
+		city.rush_unhappy_turns() = city.rush_unhappy_turns() + civ3::the_scenario().rules().hurry_turn_penalty() * n;
 		remove_population(city, n, -1, true);
 	} else {
-		const int32_t toward = at_least_0(plus(order_extra_shields(city), city.shields()));
-		const int32_t left = minus(order_cost(city), toward);
+		const int32_t toward = std::max<int32_t>(order_extra_shields(city) + city.shields(), 0);
+		const int32_t left = order_cost(city) - toward;
 		int32_t gold = 0;
 		if (left >= 1) {
-			gold = times(civ3::the_scenario().rules().shield_value_in_gold(), left);
-			if (shields_toward_order(city) == 0) gold = times(gold, 2);
+			gold = civ3::the_scenario().rules().shield_value_in_gold() * left;
+			if (shields_toward_order(city) == 0) gold = gold * 2;
 			gold = hurry_price(city, gold, price_gold, reason);
 		}
 		finish(8);
 		const Field<int32_t> key = civ3::player(city.owner()).gold_key();
 		const Field<int32_t> rest = civ3::player(city.owner()).gold_rest();
-		players::split_treasury(key, rest, minus(plus(rest, key), gold));
+		players::split_treasury(key, rest, rest + key - gold);
 	}
 	if (on_screen(city)) civ3::the_animator().map_redraw() = 1;
 }

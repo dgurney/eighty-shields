@@ -529,6 +529,8 @@ CIV3_GLOBAL_ALIAS(animator, main_screen, the_main_screen().native().animator.val
 
 namespace ui {
 
+inline Field<int32_t> screen_player() { return the_main_screen().screen_player(); }
+
 void main_gui_show_notice(MainGui gui, gaddr<const char> key, NoticeAction action);
 int32_t unit_id_list_append(UnitIdList list, int32_t id);
 UnitIdNode unit_id_node_delete(UnitIdNode node, uint32_t flags);

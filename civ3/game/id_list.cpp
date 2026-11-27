@@ -19,7 +19,6 @@ namespace {
 // The capacity a list without slots starts with.
 constexpr uint32_t start_capacity = 100;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // An object's list-item base, at item_base in each object a list holds.
 gaddr<IdItem> item_of(gaddr<void> obj) {
@@ -45,19 +44,19 @@ void reset(IdList list, int32_t capacity) {
 	if (list.slots().get()) {
 		empty(list);
 		for (int32_t i = 0; i < list.capacity(); ++i) {
-			list.slots()[u32(i)].next_free() = -1;
-			if (list.slots()[u32(i)].item()) deferred_delete(list.slots()[u32(i)].item());
-			list.slots()[u32(i)].item() = nullptr;
+			list.slots()[i].next_free() = -1;
+			if (list.slots()[i].item()) deferred_delete(list.slots()[i].item());
+			list.slots()[i].item() = nullptr;
 		}
 		crt::operator_delete(list.slots().get());
 		list.slots().set(nullptr);
 	}
 	list.capacity() = capacity;
-	list.slots().set(crt::operator_new(u32(capacity) * sizeof(IdSlot::Layout)).as<IdSlot>());
+	list.slots().set(crt::operator_new(static_cast<uint32_t>(capacity) * sizeof(IdSlot::Layout)).as<IdSlot>());
 	empty(list);
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[u32(i)].next_free() = -1;
-		list.slots()[u32(i)].item() = nullptr;
+		list.slots()[i].next_free() = -1;
+		list.slots()[i].item() = nullptr;
 	}
 }
 
@@ -65,16 +64,16 @@ void grow(IdList list) {
 	const int32_t old = list.capacity();
 	const gaddr<IdSlot> slots = list.slots().get();
 	list.capacity() = old * 2;
-	list.slots().set(crt::operator_new(u32(old) * 2 * sizeof(IdSlot::Layout)).as<IdSlot>());
+	list.slots().set(crt::operator_new(static_cast<uint32_t>(old) * 2 * sizeof(IdSlot::Layout)).as<IdSlot>());
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		const IdSlot to = list.slots()[u32(i)];
+		const IdSlot to = list.slots()[i];
 		if (i < old) {
 			const IdSlot from(slots.plus(i));
 			to.next_free() = from.next_free().get();
 			to.item() = from.item().get();
 		} else {
 			to.next_free() = -1;
-			list.slots()[u32(i)].item() = nullptr;
+			list.slots()[i].item() = nullptr;
 		}
 	}
 	crt::operator_delete(slots);
@@ -84,12 +83,12 @@ void clear(IdList list, bool deferred) {
 	empty(list);
 	if (!list.slots().get()) return;
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[u32(i)].next_free() = -1;
-		if (const IdItem item = *list.slots()[u32(i)].item()) {
+		list.slots()[i].next_free() = -1;
+		if (const IdItem item = *list.slots()[i].item()) {
 			if (deferred) deferred_delete(item.ptr());
 			else item.delete_with(1u);
 		}
-		list.slots()[u32(i)].item() = nullptr;
+		list.slots()[i].item() = nullptr;
 	}
 }
 
@@ -101,8 +100,8 @@ void deferred_delete(gaddr<IdItem> item) {
 		list.slots().set(crt::operator_new(start_capacity * sizeof(IdSlot::Layout)).as<IdSlot>());
 		empty(list);
 		for (int32_t i = 0; i < list.capacity(); ++i) {
-			list.slots()[u32(i)].next_free() = -1;
-			list.slots()[u32(i)].item() = nullptr;
+			list.slots()[i].next_free() = -1;
+			list.slots()[i].item() = nullptr;
 		}
 	}
 	if (list.last() == list.capacity() - 1 && list.free_count() == 0) grow(list);
@@ -112,10 +111,10 @@ void deferred_delete(gaddr<IdItem> item) {
 	} else {
 		list.free_count() -= 1;
 		id = list.free_head();
-		list.free_head() = list.slots()[u32(id)].next_free();
+		list.free_head() = list.slots()[id].next_free();
 	}
-	list.slots()[u32(id)].item() = item;
-	list.slots()[u32(id)].next_free() = -1;
+	list.slots()[id].item() = item;
+	list.slots()[id].next_free() = -1;
 }
 
 gaddr<void> insert(IdList list, int32_t& id, const std::function<gaddr<void>()>& make) {
@@ -128,15 +127,15 @@ gaddr<void> insert(IdList list, int32_t& id, const std::function<gaddr<void>()>&
 			civ3::id_list::grow(list);
 		if (list.free_count() > 0) {
 			id = list.free_head();
-			list.free_head() = list.slots()[u32(id)].next_free();
+			list.free_head() = list.slots()[id].next_free();
 			list.free_count() -= 1;
 		} else {
 			id = list.last() += 1;
 		}
 		const gaddr<void> obj = make();
-		list.slots()[u32(id)].item() = obj ? item_of(obj) : nullptr;
-		list.slots()[u32(id)].next_free() = -1;
-		const gaddr<IdItem> item = list.slots()[u32(id)].item();
+		list.slots()[id].item() = obj ? item_of(obj) : nullptr;
+		list.slots()[id].next_free() = -1;
+		const gaddr<IdItem> item = list.slots()[id].item();
 		return item ? (item.as<uint8_t>() - static_cast<int32_t>(IdList::item_base)).as<void>() : nullptr;
 	}
 	if (list.object(id)) return nullptr;
@@ -149,9 +148,9 @@ gaddr<void> insert(IdList list, int32_t& id, const std::function<gaddr<void>()>&
 void put(IdList list, int32_t id, gaddr<void> obj) {
 	if (!list.slots().get()) civ3::id_list::reset(list, static_cast<int32_t>(start_capacity));
 	const gaddr<IdItem> item = item_of(obj);
-	if (id <= list.last() && list.slots()[u32(id)].item()) {
-		civ3::id_list::deferred_delete(list.slots()[u32(id)].item());
-		list.slots()[u32(id)].item() = item;
+	if (id <= list.last() && list.slots()[id].item()) {
+		civ3::id_list::deferred_delete(list.slots()[id].item());
+		list.slots()[id].item() = item;
 		return;
 	}
 	while (id > list.capacity() - 1) civ3::id_list::grow(list);
@@ -159,13 +158,13 @@ void put(IdList list, int32_t id, gaddr<void> obj) {
 	if (id > list.last()) {
 		for (int32_t free = list.last() + 1; free != id; ++free) {
 			list.last() = free;
-			list.slots()[u32(free)].next_free() = list.free_head();
+			list.slots()[free].next_free() = list.free_head();
 			list.free_count() += 1;
 			list.free_head() = free;
 		}
 		list.last() = id;
 	}
-	const IdSlot slot = list.slots()[u32(id)];
+	const IdSlot slot = list.slots()[id];
 	slot.item() = item;
 	// Taken off the free list if it is on it.
 	if (list.free_head() != -1) {
@@ -174,7 +173,7 @@ void put(IdList list, int32_t id, gaddr<void> obj) {
 			list.free_count() -= 1;
 		} else {
 			for (int32_t at = list.free_head(); at != -1;) {
-				const IdSlot before = list.slots()[u32(at)];
+				const IdSlot before = list.slots()[at];
 				if (before.next_free() == id) {
 					before.next_free() = slot.next_free();
 					list.free_count() -= 1;

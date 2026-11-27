@@ -58,10 +58,8 @@ constexpr uint32_t disorder_reports = 0x40000;
 // More draws than its size that disorder makes for a building to destroy.
 constexpr int32_t extra_draws = 20;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
 int32_t draw(int32_t range) {
-	return civ3::random::draw(civ3::the_game().random(), u32(range)) & 0xffff;
+	return civ3::random::draw(civ3::the_game().random(), static_cast<uint32_t>(range)) & 0xffff;
 }
 
 } // namespace
@@ -173,15 +171,15 @@ void disorder(City city) {
 	const bool rioting = happy < unhappy;
 	if (rioting && !static_cast<uint8_t>(civ3::net::is_multiplayer()) && the_tutorial().on())
 		tutorial::disorder_lesson(the_tutorial(), city);
-	const bool screens = int32_t{city.owner()} == screen_player();
-	const auto x = u32(int32_t{city.x()}), y = u32(int32_t{city.y()});
+	const bool screens = int32_t{city.owner()} == civ3::ui::screen_player().get();
+	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
 	const auto message = [&](gaddr<const char> key) {
 		civ3::ui::main_screen_map_message(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
 	// The riot's sound: one of three as rand gives them.
 	const auto riot_sound = [&] {
 		const int32_t r = (static_cast<int32_t>(civ3::crt::rand()) % 3) & 0xffff;
-		game::play_city_sound(u32(r + 1));
+		game::play_city_sound(static_cast<uint32_t>(r + 1));
 	};
 	const auto release = [&] {
 		engine::unit_animation_release(the_unit_art(), city.animation());
@@ -201,7 +199,7 @@ void disorder(City city) {
 				for (int32_t k = 0; k <= draws; ++k) {
 					const int32_t b = draw(the_scenario().building_count());
 					if (!has_improvement(city, b, false)) continue;
-					const biq::Building building = buildings[u32(b)];
+					const biq::Building building = buildings[b];
 					if (building.characteristics() & (biq::Building::wonder | biq::Building::small_wonder)) continue;
 					if (building.flags() & spared_flags) continue;
 					add_or_remove_improvement(city, b, 0u, 0u);
@@ -269,7 +267,7 @@ void celebration(City city) {
 		return city.yields()[City::food_surplus] >= 0;
 	}();
 	const auto tell = [&](gaddr<const char> key) {
-		if (int32_t{city.owner()} != screen_player() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
+		if (int32_t{city.owner()} != civ3::ui::screen_player().get() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
 			return false;
 		const gaddr<char> title = players::leader_title(player(city.owner()));
 		civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -284,8 +282,8 @@ void celebration(City city) {
 		if (city.status() & City::celebrating) return;
 		if (city.animation_id()) release();
 		const Map map = the_map();
-		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(int32_t{city.y()}) + (u32(city.x() & 0xffff) >> 1)) & 0xffff);
-		const uint32_t seen = 1u << (civ3::player(screen_player()).id() & 31);
+		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(int32_t{city.y()}) + (static_cast<uint32_t>(city.x() & 0xffff) >> 1)) & 0xffff);
+		const uint32_t seen = 1u << (civ3::player(civ3::ui::screen_player().get()).id() & 31);
 		if (map::tile(map, index).explored() & seen)
 			animation_setup(city, celebration_animation, true, 5u);
 		city.status() |= City::celebrating;

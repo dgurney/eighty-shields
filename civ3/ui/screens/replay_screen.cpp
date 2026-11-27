@@ -54,7 +54,6 @@ namespace {
 
 using B = ReplayScreen;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 Replay the_replay() { return civ3::the_replay(); }
 
@@ -76,13 +75,10 @@ CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 
 // A label of the text labels' table (civ3/include/civ3/game/labels.h), as
 // the text buffer checks it.
-gaddr<char> label(uint32_t offset) {
-	return engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[offset / ::civ3::labels::original_pointer_size].get());
-}
 // The text buffer (temp_str) made a label's text.
 void set_temp(uint32_t offset) {
 	civ3::temp_str().bytes()[0] = 0;
-	const gaddr<char> text = label(offset);
+	const gaddr<char> text = civ3::labels::get(offset);
 	civ3::bytes_of(temp_str()).strcat(Bytes(text));
 }
 
@@ -206,11 +202,11 @@ void replay_screen_set_up(B self) {
 	// a row each, 0x1e apart.
 	read(::source_literals::str_replay_nav.ptr());
 	for (int32_t y = 1, row = 0; y < 0x5b; y += 0x1e, ++row) {
-		cut(self.buttons()[B::back_pictures + u32(row)], 1, y, 0x34, 0x1d);
-		cut(self.buttons()[B::play_pictures + u32(row)], 0x36, y, 0x2c, 0x1d);
-		cut(self.buttons()[B::stop_pictures + u32(row)], 0x63, y, 0x2b, 0x1d);
-		cut(self.buttons()[B::forward_pictures + u32(row)], 0x8f, y, 0x36, 0x1d);
-		cut(self.buttons()[B::rewind_pictures + u32(row)], 0xc6, y, 0x3d, 0x1d);
+		cut(self.buttons()[B::back_pictures + static_cast<uint32_t>(row)], 1, y, 0x34, 0x1d);
+		cut(self.buttons()[B::play_pictures + static_cast<uint32_t>(row)], 0x36, y, 0x2c, 0x1d);
+		cut(self.buttons()[B::stop_pictures + static_cast<uint32_t>(row)], 0x63, y, 0x2b, 0x1d);
+		cut(self.buttons()[B::forward_pictures + static_cast<uint32_t>(row)], 0x8f, y, 0x36, 0x1d);
+		cut(self.buttons()[B::rewind_pictures + static_cast<uint32_t>(row)], 0xc6, y, 0x3d, 0x1d);
 	}
 	// The progress bar's, the whole of its file.
 	read(::source_literals::str_replay_progressbar.ptr());
@@ -229,7 +225,7 @@ void replay_screen_set_up(B self) {
 	back.right() = 0x1b4;
 	back.bottom() = 0x1a5;
 	const auto set = [&](uint32_t k, int32_t x, int32_t y, int32_t w, int32_t h) {
-		engine::rect_set(self.rects()[k], u32(x), u32(y), u32(w), u32(h));
+		engine::rect_set(self.rects()[k], static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	};
 	set(B::stop_rect, 0x1cc, 0x188, 0x2b, 0x1d);
 	set(B::play_rect, 0x204, 0x188, 0x2c, 0x1d);
@@ -350,7 +346,7 @@ void replay_screen_mouse_move(B self, int32_t x, int32_t y) {
 		tip.right() = x + 0x14;
 		tip.bottom() = y - 0xa;
 		engine::window_invalidate(self.form().window(), tip);
-		civ3::bytes_of(temp_str()).strcpy(Bytes(label(t.label)));
+		civ3::bytes_of(temp_str()).strcpy(Bytes(civ3::labels::get(t.label)));
 		engine::window_show_tip(self.form().window(), temp_str().ptr(), tip);
 		return;
 	}

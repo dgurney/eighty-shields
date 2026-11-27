@@ -28,7 +28,6 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 bool diplomacy_open() { return net_globals::diplomacy_form_is_open() != 0; }
 
@@ -49,7 +48,7 @@ void end_meeting(MpObject self) {
 
 // The ring of goals' index of its i'th: (start + i) % 256, as the
 // original's `and 0x800000ff` and its fix of a negative remainder give it.
-uint32_t ring_index(int32_t start, int32_t i) { return u32((start + i) % 256); }
+uint32_t ring_index(int32_t start, int32_t i) { return static_cast<uint32_t>((start + i) % 256); }
 
 // A TripleList of the frame at `at`, empty, as the original constructs its
 // locals.
@@ -114,7 +113,7 @@ Ring goals_message_ring(GoalsMessage message, Ring out) {
 }
 
 void receive_goals(MpObject, GoalsMessage message) {
-	const Player p = player(u32(message.player()));
+	const Player p = player(message.player());
 	const Ring goals = p.research_goals();
 	goals.start() = 0;
 	goals.count() = 0;
@@ -131,22 +130,22 @@ void receive_goals(MpObject, GoalsMessage message) {
 
 void receive_unlock_technology(MpObject, UnlockTechnologyMessage message) {
 	const int32_t tech = message.tech();
-	if (message.player() == civ3::the_main_screen().screen_player()) net_globals::tech_flags()[u32(tech)] = 0;
-	players::unlock_technology(player(u32(message.player())), tech, message.flags()[0].get(), message.flags()[1].get(), message.flags()[2].get());
+	if (message.player() == civ3::the_main_screen().screen_player()) net_globals::tech_flags()[tech] = 0;
+	players::unlock_technology(player(message.player()), tech, message.flags()[0].get(), message.flags()[1].get(), message.flags()[2].get());
 }
 
 void receive_alliance_peace(MpObject, AlliancePeaceMessage message) {
-	players::make_alliance_peace(player(u32(message.player())), message.other().get());
+	players::make_alliance_peace(player(message.player()), message.other().get());
 }
 
 void receive_end_deal_item(MpObject, EndDealItemMessage message) {
-	players::end_deal_item(player(u32(message.player())), message.other().get(), message.item_kind().get(), message.id().get(), message.amount().get());
+	players::end_deal_item(player(message.player()), message.other().get(), message.item_kind().get(), message.id().get(), message.amount().get());
 }
 
 void receive_end_deals(MpObject self, EndDealsMessage message) {
 	const int32_t a = message.player(), b = message.other();
-	players::end_deal_item(player(u32(a)), b, 0, 0, 0);
-	players::end_deal_item(player(u32(b)), a, 0, 0, 0);
+	players::end_deal_item(player(a), b, 0, 0, 0);
+	players::end_deal_item(player(b), a, 0, 0, 0);
 	if (!civ3::engine::window_shown(screens::diplomacy_form().as<civ3::Window>())) return;
 	const int32_t screen = civ3::the_main_screen().screen_player();
 	if (message.player() != screen && message.other() != screen) return;
@@ -154,7 +153,7 @@ void receive_end_deals(MpObject self, EndDealsMessage message) {
 }
 
 void receive_espionage(MpObject self, EspionageMessage message) {
-	player_carry_out_espionage(player(u32(message.player())), message.chance().get(), message.city().get(), message.unknown_3c().get(), message.cost().get(), message.mission().get(), message.spy_kind().get());
+	player_carry_out_espionage(player(message.player()), message.chance().get(), message.city().get(), message.unknown_3c().get(), message.cost().get(), message.mission().get(), message.spy_kind().get());
 	const ui::EspionageState screen = screens::espionage_screen();
 	if (screen.restart()) {
 		screen.restart() = 0;
@@ -219,8 +218,8 @@ void receive_deal(MpObject, DealMessage message) {
 	fill_list(players_offers, message.ours().ptr());
 	fill_list(others_offers, message.theirs().ptr());
 	const int32_t p = message.player(), q = message.other();
-	players::apply_trade(player(u32(p)), q, others_offers, players_offers);
-	players::apply_trade(player(u32(q)), p, players_offers, others_offers);
+	players::apply_trade(player(p), q, others_offers, players_offers);
+	players::apply_trade(player(q), p, players_offers, others_offers);
 	delete_nodes(others_offers.head().get());
 	delete_nodes(players_offers.head().get());
 }
@@ -232,7 +231,7 @@ void receive_clear_deal(MpObject, MessageHead) {
 void player_carry_out_espionage(Player self, int32_t chance, int32_t city, int32_t unknown_34, int32_t cost, int32_t mission, int32_t agent) {
 	if (!find_city(the_city_list(), city)) return;
 	if (agent != 1 && agent != 2) return;
-	const Espionage e = self.espionage()[u32(agent - 1)];
+	const Espionage e = self.espionage()[agent - 1];
 	espionage::set_up(e, chance, city, unknown_34, cost, mission);
 	espionage::carry_out(e);
 }

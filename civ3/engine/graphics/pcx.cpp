@@ -32,7 +32,6 @@ namespace {
 
 using civ3::gaddr;
 
-int32_t sgn(uint32_t v) { return static_cast<int32_t>(v); }
 
 // The dotted lines' loop: every other pixel of the n from `p` set, `step`
 // bytes apart, n / 2 of them, which for n of 1 is none and wraps the count
@@ -111,7 +110,7 @@ gaddr<uint8_t> decode_runs(gaddr<const uint8_t> p, gaddr<uint8_t> dst, uint32_t 
 		dst += static_cast<int32_t>(bytes * count);
 		x += count;
 		left -= count;
-		if (sgn(x) < sgn(line)) continue;
+		if (static_cast<int32_t>(x) < static_cast<int32_t>(line)) continue;
 		dst += static_cast<int32_t>(bytes * (pitch() - x));
 		left += x - line;
 		x = 0;
@@ -288,12 +287,12 @@ void dotted_line(Surface surface, uint32_t across, uint32_t a, uint32_t b, uint3
 		return current ? current.clip() : Clip::none();
 	};
 	Clip r = clip();
-	if (sgn(across) < axis.lo(r)) return;
+	if (static_cast<int32_t>(across) < axis.lo(r)) return;
 	r = clip();
-	if (sgn(across) >= axis.hi(r)) return;
+	if (static_cast<int32_t>(across) >= axis.hi(r)) return;
 	if (a == b) return;
 	if (words) {
-		if (sgn(colour) >= 0) {
+		if (static_cast<int32_t>(colour) >= 0) {
 			if (const civ3::Palette palette = *civ3::default_palette_ptr()) {
 				// The surface's format (slot 0xe4) is RGB555, never RGB565 or
 				// another, whose tables the original also picks from
@@ -306,15 +305,15 @@ void dotted_line(Surface surface, uint32_t across, uint32_t a, uint32_t b, uint3
 		}
 		colour &= 0xFFFF;
 	}
-	if (sgn(a) > sgn(b)) std::swap(a, b);
+	if (static_cast<int32_t>(a) > static_cast<int32_t>(b)) std::swap(a, b);
 	r = clip();
-	if (sgn(a) >= axis.to(r)) return;
+	if (static_cast<int32_t>(a) >= axis.to(r)) return;
 	r = clip();
-	if (sgn(b) < axis.from(r)) return;
+	if (static_cast<int32_t>(b) < axis.from(r)) return;
 	r = clip();
-	if (sgn(a) < axis.from(r)) a = static_cast<uint32_t>(axis.from(clip()));
+	if (static_cast<int32_t>(a) < axis.from(r)) a = static_cast<uint32_t>(axis.from(clip()));
 	r = clip();
-	if (sgn(b) >= axis.to(r)) b = static_cast<uint32_t>(axis.to(clip())) - 1;
+	if (static_cast<int32_t>(b) >= axis.to(r)) b = static_cast<uint32_t>(axis.to(clip())) - 1;
 	const auto j = graphics();
 	if (!j) return;
 	const uint32_t x = down ? across : a, y = down ? a : across;

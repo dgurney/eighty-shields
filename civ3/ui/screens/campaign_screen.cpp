@@ -36,7 +36,6 @@ using civ3::DrawingFont;
 using civ3::HallOfFame;
 using civ3::Surface;
 using civ3::gaddr;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t screen_width() { return static_cast<int32_t>(civ3::the_scenario().screen_width().get()); }
 int32_t screen_height() { return static_cast<int32_t>(civ3::the_scenario().screen_height().get()); }
 
@@ -68,7 +67,7 @@ int32_t temp_length() {
 // The text of src is drawn by way of temp_str.
 void draw_text(Surface surface, DrawingFont font, gaddr<const char> src, int32_t x, int32_t y) {
 	to_temp(src);
-	engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr().as<const char>(), u32(x), u32(y), temp_length());
+	engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
 }
 
 void set_font(Surface surface, DrawingFont font) {
@@ -142,7 +141,7 @@ void screen_paint(CampaignScreen self) {
 	const int32_t x = (screen_width() - self.width()) / 2, y = (screen_height() - self.height()) / 2;
 	engine::opengl_init(the_line_renderer(), surface);
 	engine::form_clear(self.form(), 0x80000000u);
-	engine::sprite_draw(self.background(), surface, u32(x), u32(y), Palette::none());
+	engine::sprite_draw(self.background(), surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
 	set_font(surface, ui::font_get(0x18, 0));
 	table_text_style(surface, 0x80000000u);
 	to_temp(label(title_label));
@@ -197,19 +196,19 @@ void screen_draw_table(CampaignScreen self) {
 			civ3::temp_str().bytes()[0] = 0;
 			draw_text(surface, rows, digits.as<const char>(), left + score_column, y);
 			if (!e.civilization_name().bytes()[0].get()) {
-				const biq::Civilization civ = civ3::the_scenario().civilizations()[u32(e.civilization())];
+				const biq::Civilization civ = civ3::the_scenario().civilizations()[e.civilization()];
 				civ3::bytes_of(e.civilization_name()).strcpy(Bytes(civ.get_noun()));
 			}
 			draw_text(surface, rows, e.civilization_name().ptr(), left + civilization_column, y);
 			if (!e.difficulty_name().bytes()[0].get()) {
-				const biq::Difficulty level = civ3::the_scenario().difficulties()[u32(e.difficulty())];
+				const biq::Difficulty level = civ3::the_scenario().difficulties()[e.difficulty()];
 				civ3::bytes_of(e.difficulty_name()).strcpy(civ3::bytes_of(level.name()));
 			}
 			draw_text(surface, rows, e.difficulty_name().ptr(), left + difficulty_column, y);
 		} else {
 			if (!next_shown && screen_find_next(self, e.name().ptr().as<const char>())) {
 				const Window next = self.next_button().control().form().window();
-				engine::window_move(next, u32(left + difficulty_column), u32(y - 0xb));
+				engine::window_move(next, static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
 				next.open(0);
 				next_shown = true;
 			}

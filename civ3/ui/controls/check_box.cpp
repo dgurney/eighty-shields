@@ -29,7 +29,6 @@ void reset_fields(CheckBox self) {
 	for (uint32_t k = 0; k < 3; ++k) self.images()[k] = check_box_images()[k];
 }
 
-uint32_t bit(uint32_t row) { return 1u << (row & 31); }
 
 uint32_t seek(CheckBox self, int32_t id) {
 	const NameList rows = self.base().rows();
@@ -101,11 +100,11 @@ void check_box_toggle(CheckBox self, uint32_t row) {
 void check_box_mark(CheckBox self, uint32_t row, uint32_t on) {
 	const ListBoxBase base = self.base();
 	const uint32_t mask = static_cast<uint32_t>(base.selected().get());
-	base.selected() = static_cast<int32_t>(on ? mask | bit(row) : mask & ~bit(row));
+	base.selected() = static_cast<int32_t>(on ? mask | civ3::bit(row) : mask & ~civ3::bit(row));
 }
 
 uint32_t check_box_marked(CheckBox self, uint32_t row) {
-	return static_cast<uint32_t>(self.base().selected().get()) & bit(row);
+	return static_cast<uint32_t>(self.base().selected().get()) & civ3::bit(row);
 }
 
 void check_box_set_checked(CheckBox self, uint32_t mask) {

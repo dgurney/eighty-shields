@@ -31,16 +31,12 @@ namespace {
 
 CIV3_GLOBAL(menu_items, menu_unit_items, MenuUnitItems);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-biq::UnitType type_of(int32_t type) {
-	return civ3::the_scenario().unit_types()[u32(type)];
-}
 
 // The unit's army or transport, by the unit list's look-up, or none.
 Unit container_of(Unit u) { return Unit(the_unit_list().object(u.container()).as<Unit>()); }
 
-gaddr<char> name_of(Unit u) { return u.name().bytes()[0] ? u.name().ptr() : type_of(u.type()).name().ptr(); }
+gaddr<char> name_of(Unit u) { return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
 
 // strcmp's sign of two guest strings.
 int32_t compare_text(gaddr<char> a, gaddr<char> b) {
@@ -67,9 +63,6 @@ void append(gaddr<const char> text) {
 	}
 }
 
-gaddr<char> label(uint32_t at) {
-	return engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[at / sizeof(uint32_t)].get());
-}
 
 } // namespace
 
@@ -79,10 +72,10 @@ uint32_t unit_is_military_leader(Unit u) {
 	const int32_t army = units::army_type(u);
 	bool leader;
 	if (army != -1)
-		leader = biq::unit_type::has_ability(type_of(u.type()), 0x13) ||
-		         biq::unit_type::has_ability(type_of(army), 0x13);
+		leader = biq::unit_type::has_ability(civ3::scenario::unit_type(u.type()), 0x13) ||
+		         biq::unit_type::has_ability(civ3::scenario::unit_type(army), 0x13);
 	else
-		leader = biq::unit_type::has_ability(type_of(u.type()), 0x13);
+		leader = biq::unit_type::has_ability(civ3::scenario::unit_type(u.type()), 0x13);
 	return leader && (u.leader_kind() & Unit::military_leader) ? 1 : 0;
 }
 
@@ -144,7 +137,7 @@ uint8_t menu_units_before(Unit first, Unit second) {
 	}
 	// Of one container or none: by class, sea before air before land
 	// [guess: 1 and 0], then by name, experience, units carried and id.
-	const int32_t class_a = type_of(a.type()).unit_class(), class_b = type_of(b.type()).unit_class();
+	const int32_t class_a = civ3::scenario::unit_type(a.type()).unit_class(), class_b = civ3::scenario::unit_type(b.type()).unit_class();
 	if (class_a != class_b) {
 		if (class_b == 2) return 1;
 		if (class_a == 2) return 0;
@@ -289,12 +282,11 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 	const Unit u(self.unit());
 	const int32_t screen = civ3::the_main_screen().screen_player().get();
 	const auto army = [&]() { return civ3::units::containing_army(u) != 0; };
-	const auto multiplayer = [&]() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	const Game game = the_game();
+const Game game = the_game();
 	if (u.owner() == screen) {
-		if (!army()) append(label(u.state() == Unit::fortified ? 0x400 : 0x3fc));
-		if (u.race() != player(u32(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get()))).race()) {
-			const biq::Civilization civ = civ3::the_scenario().civilizations()[u32(u.race())];
+		if (!army()) append(civ3::labels::get(u.state() == Unit::fortified ? 0x400 : 0x3fc));
+		if (u.race() != player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())).race()) {
+			const biq::Civilization civ = civ3::the_scenario().civilizations()[u.race()];
 			const uint32_t of = static_cast<uint32_t>(civ3::biq::civilization::player(civ));
 			append(::civ3::source_literals::str_space.ptr());
 			append(::civ3::source_literals::str_open_paren.ptr());
@@ -303,14 +295,14 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 		}
 	} else if (u.owner() == 0) {
 		const biq::Civilization barbarians = civ3::the_scenario().civilizations()[0];
-		append(barbarians.city_names()[u32(u.barbarian_tribe())].text().ptr());
+		append(barbarians.city_names()[u.barbarian_tribe()].text().ptr());
 	} else {
 		// A unit of ability 0x11 [guess: one that hides its owner] shows its
 		// owner only where the debug bits reveal all, which a network game
 		// clears.
 		bool shown = true;
 		if (civ3::units::has_ability(u, 0x11) && screen != -1 && screen != 0) {
-			if (multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
+			if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 			shown = (game.debug_bits() & reveal_all) == reveal_all;
 		}
 		if (shown) {
@@ -327,19 +319,19 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 			v1 = civ3::map::tile_at(x, y).visible()[1];
 			v2 = civ3::map::tile_at(x, y).visible()[2];
 			const uint32_t recon = civ3::map::tile_at(x, y).visible_by_recon();
-			const uint32_t bit = 1u << (player(u32(screen)).id() & 0x1f);
+			const uint32_t bit = 1u << (player(screen).id() & 0x1f);
 			if ((recon | v2.get() | v1.get() | v0.get()) & bit) {
-				append(label(0x404));
+				append(civ3::labels::get(0x404));
 				append(::civ3::source_literals::str_space.ptr());
 			}
-			append(civ3::players::civ_formal_name(player(u32(u.owner()))));
+			append(civ3::players::civ_formal_name(player(u.owner())));
 			append(::civ3::source_literals::str_comma.ptr());
 		}
 	}
 	append(::civ3::source_literals::str_space.ptr());
 	if (civ3::units::attack_strength(u) > 0 ||
 	    civ3::units::defence_strength(u) > 0) {
-		append(civ3::the_scenario().experience()[u32(u.experience())].name().ptr());
+		append(civ3::the_scenario().experience()[u.experience()].name().ptr());
 		if (u.status() & Unit::made_leader) append(::civ3::source_literals::str_star.ptr());
 		append(::civ3::source_literals::str_space.ptr());
 		if (!army()) {
@@ -357,14 +349,14 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 	append(name_of(u));
 	append(::civ3::source_literals::str_space.ptr());
 	if (const Unit in = container_of(u)) {
-		append(label(0x304));
+		append(civ3::labels::get(0x304));
 		append(::civ3::source_literals::str_space.ptr());
 		append(name_of(in));
 		append(::civ3::source_literals::str_space.ptr());
 	}
 	append(::civ3::source_literals::str_open_paren.ptr());
 	number(civ3::units::attack_strength(u));
-	const biq::UnitType type = type_of(u.type());
+	const biq::UnitType type = civ3::scenario::unit_type(u.type());
 	if (type.bombard_strength() > 0) {
 		append(::civ3::source_literals::str_open_paren.ptr());
 		number(type.bombard_strength());
@@ -390,7 +382,7 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 	append(::civ3::source_literals::str_close_paren.ptr());
 	// The debug bits cleared again where the game turned out to be a network
 	// one between two asks [guess: a leftover of an inlined check].
-	if (!multiplayer() && multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
+	if (!civ3::net::is_multiplayer() && civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 }
 
 } // namespace civ3::ui

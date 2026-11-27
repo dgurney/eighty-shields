@@ -26,11 +26,8 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
 
-int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 // The setup's limits, rules and victory conditions into the game, the
 // game's own where the setup's are 0.
@@ -42,7 +39,7 @@ void take_limits() {
 	const int32_t turns = s.turn_limit() ? s.turn_limit().get() : 540;
 	game.turn_limit() = civ3::clamp_int(turns, 1, 1000);
 	game.victory_point_limit() = s.victory_points() ? s.victory_points().get() : 50000;
-	game.time_limit() = s.time_limit() ? u32(s.time_limit().get()) * 60000u : 0u;
+	game.time_limit() = s.time_limit() ? static_cast<uint32_t>(s.time_limit().get()) * 60000u : 0u;
 	// The first five conditions' defaults; the others are taken as they are.
 	constexpr int32_t defaults[] = {1, 20000, 100000, 0x42, 0x42};
 	for (uint32_t k = 0; k < 11; ++k) {
@@ -62,11 +59,11 @@ void start_saved() {
 		const int32_t kind = mp_player::record(k).kind();
 		if (kind == mp_player::person || kind == mp_player::remote) game.human_players() |= 1u << k;
 		if ((kind == mp_player::open || kind == mp_player::closed) &&
-		    (game.player_bits() & (1u << (u32(player(k).id()) & 31))))
+		    (game.player_bits() & (1u << (static_cast<uint32_t>(player(k).id()) & 31))))
 			players::check_elimination(player(k), -1, 0, false);
 	}
 	for (uint32_t p = mp_player::records; p < 32; ++p)
-		if (game.player_bits() & (1u << (u32(player(p).id()) & 31)))
+		if (game.player_bits() & (1u << (static_cast<uint32_t>(player(p).id()) & 31)))
 			players::check_elimination(player(p), -1, 0, true);
 }
 
@@ -75,10 +72,10 @@ void start_saved() {
 // scenario lets play and no slot has. Where none is, the slot keeps the
 // random one.
 void draw_civ(mp_player::Record r) {
-	const uint32_t others = u32(civ_count() - 1) & 0xffff;
-	const uint32_t start = others ? u32(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(others)) & 0xffff : 0u;
-	for (int32_t k = 1; k < civ_count(); ++k) {
-		const int32_t civ = (k + static_cast<int32_t>(start)) % (civ_count() - 1) + 1;
+	const uint32_t others = static_cast<uint32_t>(civ3::the_scenario().civilization_count().get() - 1) & 0xffff;
+	const uint32_t start = others ? static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(others)) & 0xffff : 0u;
+	for (int32_t k = 1; k < civ3::the_scenario().civilization_count().get(); ++k) {
+		const int32_t civ = (k + static_cast<int32_t>(start)) % (civ3::the_scenario().civilization_count().get() - 1) + 1;
 		if (!biq::game_setup::is_playable(civ3::the_scenario().game_setup(), civ)) continue;
 		bool taken = false;
 		for (uint32_t s = 1; s <= mp_player::machines && !taken; ++s) taken = mp_player::record(s).civ() == civ;
@@ -95,27 +92,27 @@ void generate_map() {
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		const mp_player::Record r = mp_player::record(k);
 		const int32_t civ = r.civ();
-		if (r.kind() == mp_player::open || r.kind() == mp_player::closed || civ == 0 || civ == -1 || civ >= civ_count())
+		if (r.kind() == mp_player::open || r.kind() == mp_player::closed || civ == 0 || civ == -1 || civ >= civ3::the_scenario().civilization_count().get())
 			continue;
-		const biq::Civilization record = the_scenario().civilizations()[u32(civ)];
+		const biq::Civilization record = the_scenario().civilizations()[civ];
 		if (static_cast<uint8_t>(record.has_trait(biq::Civilization::seafaring)))
 			++seafaring;
 	}
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup();
 	const Map map = the_map();
 	const WorldCharacteristics world = map.world();
-	world.world_size() = clamp(s.world_size(), 0, 4);
-	const biq::WorldSize size = civ3::the_scenario().world_sizes()[u32(world.world_size().get())];
+	world.world_size() = civ3::clamp_int(s.world_size(), 0, 4);
+	const biq::WorldSize size = civ3::the_scenario().world_sizes()[world.world_size().get()];
 	// Even, as the new game's setup makes them.
-	map.width() = clamp(size.width(), 0x10, 0x16a) & ~1;
-	map.height() = clamp(size.height(), 0x10, 0x16a) & ~1;
-	map.civ_distance() = clamp(size.civ_distance(), 1, 0x16a);
-	world.aridity() = clamp(s.aridity(), 0, 3);
-	world.chosen_barbarian_activity() = clamp(s.barbarians(), -1, 4);
-	world.ocean_coverage() = clamp(s.ocean_coverage(), 0, 4);
-	world.age() = clamp(s.age(), 0, 3);
-	world.landmass() = clamp(s.landmass(), 0, 3);
-	world.temperature() = clamp(s.temperature(), 0, 3);
+	map.width() = civ3::clamp_int(size.width(), 0x10, 0x16a) & ~1;
+	map.height() = civ3::clamp_int(size.height(), 0x10, 0x16a) & ~1;
+	map.civ_distance() = civ3::clamp_int(size.civ_distance(), 1, 0x16a);
+	world.aridity() = civ3::clamp_int(s.aridity(), 0, 3);
+	world.chosen_barbarian_activity() = civ3::clamp_int(s.barbarians(), -1, 4);
+	world.ocean_coverage() = civ3::clamp_int(s.ocean_coverage(), 0, 4);
+	world.age() = civ3::clamp_int(s.age(), 0, 3);
+	world.landmass() = civ3::clamp_int(s.landmass(), 0, 3);
+	world.temperature() = civ3::clamp_int(s.temperature(), 0, 3);
 	map::prepare_generation(map);
 	map::generate_world(map, static_cast<int32_t>(s.seed().get()), seafaring);
 }
@@ -130,15 +127,15 @@ void set_up_scenario_map(int32_t players) {
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		const mp_player::Record r = mp_player::record(k);
 		if (r.kind() == mp_player::open || r.kind() == mp_player::closed) continue;
-		if (r.civ() < 0) r.civ() = civ_count();
+		if (r.civ() < 0) r.civ() = civ3::the_scenario().civilization_count().get();
 		const int32_t civ = r.civ();
-		civs[k - 1] = civ >= civ_count() ? -2 : civ;
+		civs[k - 1] = civ >= civ3::the_scenario().civilization_count().get() ? -2 : civ;
 	}
 	map::set_up_scenario(the_map(), players, civs.ptr().as<int32_t>());
-	const int32_t random = civ_count();
+	const int32_t random = civ3::the_scenario().civilization_count().get();
 	for (int32_t k = 0; k < players; ++k) {
-		const int32_t civ = civs[u32(k)].get();
-		mp_player::record(u32(k) + 1).civ() = civ == -2 ? random : civ;
+		const int32_t civ = civs[k].get();
+		mp_player::record(static_cast<uint32_t>(k) + 1).civ() = civ == -2 ? random : civ;
 	}
 }
 
@@ -165,14 +162,14 @@ void setup_start_game(MpSession self) {
 		const mp_player::Record r = mp_player::record(k);
 		if (r.kind() != mp_player::remote && r.kind() != mp_player::ai && r.kind() != mp_player::person) continue;
 		civ3::bytes_of(player(k).custom_leader_name()).strcpy(civ3::bytes_of(r.name()));
-		if (r.civ() >= civ_count()) draw_civ(r);
+		if (r.civ() >= civ3::the_scenario().civilization_count().get()) draw_civ(r);
 	}
 	civ3::the_map().civ_count() = players < 1 ? 1 : players > 0x1f ? 0x1f : players;
 	const bool scenario_map = the_scenario().sections_loaded()[1] != 0;
 	if (!scenario_map) generate_map();
 	else set_up_scenario_map(players);
 	// The progress's steps: a scenario's map of a new setup takes nine more.
-	const uint32_t steps = u32(players) + (scenario_map && !self.from_save() ? 0xe : 5);
+	const uint32_t steps = static_cast<uint32_t>(players) + (scenario_map && !self.from_save() ? 0xe : 5);
 	ui::message_log_begin_progress(civ3::the_main_gui(), steps, 1, civ3::DrawingFont::none());
 	// The custom leader passed is the frame's, which a hotseat game's start
 	// never reads (game_start.cpp): a frame of zeros, but the adjective's first
@@ -182,7 +179,7 @@ void setup_start_game(MpSession self) {
 	civ3::bytes_of(leader).fill(0, sizeof(CustomLeaderLayout));
 	game::start_players(players, gaddr<int32_t>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen().screen_player().get());
-	game::initialize_map_music(sp, u32(player(sp).era().get()), uint8_t{1});
+	game::initialize_map_music(sp, static_cast<uint32_t>(player(sp).era().get()), uint8_t{1});
 }
 
 } // namespace civ3::net

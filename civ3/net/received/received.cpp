@@ -47,21 +47,14 @@ namespace {
 // lstrcpynA takes them (its count, 0x0046fa9e).
 constexpr uint32_t city_name_copied = 0x18;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Unit unit_of(int32_t id) { return find_unit(the_unit_list(), id); }
-City city_of(int32_t id) { return find_city(the_city_list(), id); }
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
-template <class V> bool shown(V screen) {
-	return civ3::engine::window_shown(screen.template as<Window>()) != 0;
-}
-template <class V> bool shown(gaddr<V> screen) { return shown(Window(screen.template as<Window>())); }
 
 // The city screen redrawn where it is shown.
 void refresh_city_form() {
-	if (shown(screens::city_form())) ui::window_refresh(screens::city_form().as<Form>());
+	if (civ3::engine::is_window_shown(screens::city_form())) ui::window_refresh(screens::city_form().as<Form>());
 }
 
 // The unit moved to (x, y), where it is elsewhere.
@@ -107,7 +100,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::step: receive_step(self, m); return;
 	case MessageKind::battle: hand<receive_battle, BattleMessage>(self, m); return;
 	case MessageKind::unit_moved: {
-		const Unit u = unit_of(m.as<UnitMovedMessage>().unit());
+		const Unit u = civ3::find_unit(m.as<UnitMovedMessage>().unit());
 		if (!u || civ3::units::opponent(u.battle()) != 0) return;
 		units::start_turn(u);
 		u.take_turn();
@@ -121,7 +114,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::goals: hand<receive_goals, GoalsMessage>(self, m); return;
 	case MessageKind::work_tile: {
 		const WorkTileMessage w = m.as<WorkTileMessage>();
-		const City city = city_of(w.city());
+		const City city = civ3::find_city(w.city());
 		if (!city) return;
 		ui::city_toggle_tile(city, w.tile().get());
 		if (city.owner() != civ3::the_main_screen().screen_player()) return;
@@ -134,7 +127,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::queue_set: hand<receive_queue_set, QueueSetMessage>(self, m); return;
 	case MessageKind::city_name: {
 		const CityNameMessage n = m.as<CityNameMessage>();
-		const City city = city_of(n.city());
+		const City city = civ3::find_city(n.city());
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
 		uint32_t i = 0;
@@ -147,7 +140,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::unit_set_state: hand<receive_unit_set_state, UnitSetStateMessage>(self, m); return;
 	case MessageKind::hurry: {
 		const HurryMessage h = m.as<HurryMessage>();
-		const City city = city_of(h.city());
+		const City city = civ3::find_city(h.city());
 		if (!city) return;
 		cities::pay_hurry(city, h.reason().get());
 		refresh_city_form();
@@ -169,19 +162,19 @@ void handle_message(MpObject self, MessageHead m) {
 		return;
 	}
 	case MessageKind::start_revolution:
-		players::start_revolution(player(u32(m.as<StartRevolutionMessage>().player())));
+		players::start_revolution(player(m.as<StartRevolutionMessage>().player()));
 		return;
 	case MessageKind::government: {
 		const GovernmentMessage g = m.as<GovernmentMessage>();
-		players::set_government(player(u32(g.player())), g.government().get());
+		players::set_government(player(g.player()), g.government().get());
 		return;
 	}
 	case MessageKind::city_restore_order:
-		if (const City city = city_of(m.as<CityRestoreOrderMessage>().city())) cities::restore_order(city);
+		if (const City city = civ3::find_city(m.as<CityRestoreOrderMessage>().city())) cities::restore_order(city);
 		return;
 	case MessageKind::city_citizens: hand<receive_city_citizens, CityCitizensMessage>(self, m); return;
 	case MessageKind::city: {
-		const City city = city_of(m.as<CityMessage>().city());
+		const City city = civ3::find_city(m.as<CityMessage>().city());
 		if (!city) return;
 		cities::do_upkeep(city);
 		ui::window_refresh(civ3::the_main_screen().as<Form>());
@@ -190,12 +183,12 @@ void handle_message(MpObject self, MessageHead m) {
 	}
 	case MessageKind::upgrade_all: {
 		const UpgradeAllMessage u = m.as<UpgradeAllMessage>();
-		civ3::net::player_upgrade_all(player(u32(u.player())), u.unit_type());
+		civ3::net::player_upgrade_all(player(u.player()), u.unit_type());
 		return;
 	}
 	case MessageKind::mobilization: {
 		const MobilizationMessage v = m.as<MobilizationMessage>();
-		const Player p = player(u32(v.player()));
+		const Player p = player(v.player());
 		p.mobilized() = v.mobilized().get();
 		players::recompute_gains(p);
 		return;
@@ -203,7 +196,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::join: hand<receive_join, JoinMessage>(self, m); return;
 	case MessageKind::leave_group: {
 		const LeaveGroupMessage l = m.as<LeaveGroupMessage>();
-		const Unit u = unit_of(l.unit());
+		const Unit u = civ3::find_unit(l.unit());
 		if (!u || !u.group_move()) return;
 		move_to(u, l.x(), l.y());
 		units::leave_group(u);
@@ -224,19 +217,19 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(self, m); return;
 	case MessageKind::relation: {
 		const RelationMessage r = m.as<RelationMessage>();
-		civ3::players::set_relation(player(u32(r.from())), u32(r.to()), u32(r.which()), r.value());
+		civ3::players::set_relation(player(r.from()), static_cast<uint32_t>(r.to()), static_cast<uint32_t>(r.which()), r.value());
 		return;
 	}
 	case MessageKind::end_deals: hand<receive_end_deals, EndDealsMessage>(self, m); return;
 	case MessageKind::war: {
 		const WarMessage w = m.as<WarMessage>();
-		players::declare_war(player(u32(w.player())), w.other().get(), 0);
+		players::declare_war(player(w.player()), w.other().get(), 0);
 		return;
 	}
 	case MessageKind::bounce_trespassers: {
 		const BounceTrespassersMessage b = m.as<BounceTrespassersMessage>();
-		players::bounce_trespassers(player(u32(b.player())), b.other().get());
-		player(u32(b.other())).unknown_db0()[u32(b.player())] = 0;
+		players::bounce_trespassers(player(b.player()), b.other().get());
+		player(b.other()).unknown_db0()[b.player()] = 0;
 		return;
 	}
 	case MessageKind::create_unit: {
@@ -249,7 +242,7 @@ void handle_message(MpObject self, MessageHead m) {
 	}
 	case MessageKind::unit_action: {
 		const UnitActionMessage a = m.as<UnitActionMessage>();
-		const Unit u = unit_of(a.unit());
+		const Unit u = civ3::find_unit(a.unit());
 		if (!u) return;
 		const uint32_t now = platform::timer::milliseconds();
 		queue_animation(self, u, a.unknown_34().get(), a.other().get(), a.flag().get(), a.action().get(), a.x().get(), a.y().get(), a.flag_b().get(), now, a.target().get());
@@ -263,15 +256,15 @@ void handle_message(MpObject self, MessageHead m) {
 			the_mp_object().turn_player() = who;
 			self.progress_from() = step;
 			const int32_t interval = civ3::net::step_interval(self, 0);
-			self.progress_to() = static_cast<int32_t>(u32(step) + u32(interval) * 2);
+			self.progress_to() = static_cast<int32_t>(static_cast<uint32_t>(step) + static_cast<uint32_t>(interval) * 2);
 		} else if (type == 0) {
-			the_mp_object().turn_done()[u32(who)] = 1;
+			the_mp_object().turn_done()[who] = 1;
 		}
 		return;
 	}
 	case MessageKind::despawn: {
 		const DespawnMessage x = m.as<DespawnMessage>();
-		const Unit u = unit_of(x.unit());
+		const Unit u = civ3::find_unit(x.unit());
 		if (!u || !map::in_bounds(the_map(), u.x().get(), u.y().get())) return;
 		forget_unit(self, u.id().get());
 		units::despawn(u, x.player().get(), x.count_loss() != 0, x.lose_aircraft_passengers() != 0, x.keep_landmass() != 0, x.keep_landmass_too() != 0, false, false);
@@ -280,19 +273,19 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::abandon_city: hand<receive_abandon_city, AbandonCityMessage>(self, m); return;
 	case MessageKind::fortify_all: {
 		const FortifyAllMessage f = m.as<FortifyAllMessage>();
-		if (const Unit u = unit_of(f.unit())) move_to(u, f.x(), f.y());
+		if (const Unit u = civ3::find_unit(f.unit())) move_to(u, f.x(), f.y());
 		ui::main_screen_fortify_all(the_main_screen(), f.unit().get());
 		return;
 	}
 	case MessageKind::wake_all: {
 		const WakeAllMessage w = m.as<WakeAllMessage>();
-		if (const Unit u = unit_of(w.unit())) move_to(u, w.x(), w.y());
+		if (const Unit u = civ3::find_unit(w.unit())) move_to(u, w.x(), w.y());
 		ui::main_screen_wake_all(the_main_screen(), w.unit().get());
 		return;
 	}
 	case MessageKind::unit_name: {
 		const UnitNameMessage n = m.as<UnitNameMessage>();
-		const Unit u = unit_of(n.unit());
+		const Unit u = civ3::find_unit(n.unit());
 		if (!u) return;
 		civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(n.name()));
 		ui::window_refresh(civ3::the_main_screen().as<Form>());
@@ -300,7 +293,7 @@ void handle_message(MpObject self, MessageHead m) {
 	}
 	case MessageKind::city_rally: {
 		const CityRallyMessage r = m.as<CityRallyMessage>();
-		const City city = city_of(r.city());
+		const City city = civ3::find_city(r.city());
 		if (!city) return;
 		// The tile's words, sign-extended (0x004701df, 0x004701ea).
 		city.rally_x() = int32_t{static_cast<int16_t>(r.x().get())};
@@ -309,7 +302,7 @@ void handle_message(MpObject self, MessageHead m) {
 	}
 	case MessageKind::sell_improvement: {
 		const SellImprovementMessage s = m.as<SellImprovementMessage>();
-		if (const City city = city_of(s.city()))
+		if (const City city = civ3::find_city(s.city()))
 			cities::sell_improvement(city, s.building().get(), uint32_t{s.set_status()});
 		return;
 	}
@@ -318,7 +311,7 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::missile_tile: hand<receive_missile_tile, MissileTileMessage>(self, m); return;
 	case MessageKind::missile_bombard: {
 		const MissileBombardMessage b = m.as<MissileBombardMessage>();
-		if (const Unit u = unit_of(b.unit())) fighter::missile_bombard(the_fighter(), u, b.direction().get());
+		if (const Unit u = civ3::find_unit(b.unit())) fighter::missile_bombard(the_fighter(), u, b.direction().get());
 		return;
 	}
 	case MessageKind::interception: hand<receive_interception, InterceptionMessage>(self, m); return;

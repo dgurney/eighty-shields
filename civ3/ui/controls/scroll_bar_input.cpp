@@ -34,8 +34,6 @@ using civ3::Window;
 namespace eng = civ3::engine;
 using eng::window_system;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 enum class Dimension { width, height };
 constexpr Dimension width_slot = Dimension::width, height_slot = Dimension::height;
 
@@ -43,7 +41,7 @@ constexpr Dimension width_slot = Dimension::width, height_slot = Dimension::heig
 int32_t size(ScrollBar self, Dimension dimension) {
 	const civ3::JglSurface surface = civ3::drawing_surface(self.form().surface());
 	if (!surface) return 0;
-	return s32(dimension == Dimension::width ? surface.width() : surface.height());
+	return static_cast<int32_t>(dimension == Dimension::width ? surface.width() : surface.height());
 }
 
 // Its window's parent, a form, as a window (the form's first part).
@@ -86,18 +84,18 @@ void set_defaults(const ScrollBar& self) {
 
 // The value the parent is told: the position, or its reverse.
 uint32_t value(const ScrollBar& self) {
-	if (!self.reversed()) return u32(self.position());
-	return u32(self.minimum()) - u32(self.position()) + u32(self.maximum());
+	if (!self.reversed()) return static_cast<uint32_t>(self.position());
+	return static_cast<uint32_t>(self.minimum()) - static_cast<uint32_t>(self.position()) + static_cast<uint32_t>(self.maximum());
 }
 
 // The parent and the callback told of the value (slot 0xe4 with the change
 // callback and hook 28, or 0xe8 with the drag callback and hook 29).
 void tell(const ScrollBar& self, bool dragging) {
 	const Window parent = parent_of(self);
-	if (dragging) parent.scroll(self.id().get(), s32(value(self)));
-	else parent.scroll_tracked(self.id().get(), s32(value(self)));
+	if (dragging) parent.scroll(self.id().get(), static_cast<int32_t>(value(self)));
+	else parent.scroll_tracked(self.id().get(), static_cast<int32_t>(value(self)));
 	const civ3::Code<void(uint32_t, uint32_t)> callback = dragging ? self.on_drag().get() : self.on_change().get();
-	if (callback) callback(u32(self.id()), value(self));
+	if (callback) callback(static_cast<uint32_t>(self.id()), value(self));
 	const civ3::WindowEventHook hook = *parent_of(self).event_hooks()[dragging ? 29 : 28];
 	if (hook) hook.notify();
 }
@@ -109,18 +107,14 @@ void set_arrow(ScrollBar self, civ3::Button arrow, uint32_t first_image) {
 	for (uint32_t k = 0; k < 3; ++k) arrow.images()[k] = self.colors()[first_image + k].get();
 	const civ3::Control control = arrow.control();
 	control.setting_5fc() = self.repeat_delay();
-	control.setting_608() = s32(self.settings()[1]);
-	control.setting_600() = s32(self.settings()[2]);
-	control.setting_604() = s32(self.settings()[3]);
+	control.setting_608() = static_cast<int32_t>(self.settings()[1]);
+	control.setting_600() = static_cast<int32_t>(self.settings()[2]);
+	control.setting_604() = static_cast<int32_t>(self.settings()[3]);
 	control.min_press() = 0;
 	control.repeat_delay() = 50;
 	control.form().window().close();
 }
 
-int32_t divide(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 
 } // namespace
 
@@ -243,7 +237,7 @@ uint32_t civ3::ui::scroll_bar_thumb_rect(const civ3::ScrollBar self, const civ3:
 		const int32_t across = size(self, width_slot) > size(self, height_slot);
 		const int32_t length = size(self, across ? width_slot : height_slot);
 		if (self.maximum() != self.minimum())
-			offset += divide(s32(u32(self.position() - self.minimum()) * u32(length + track)), self.maximum() - self.minimum(), "scroll_bar_thumb_rect");
+			offset += civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(self.position() - self.minimum()) * static_cast<uint32_t>(length + track)), self.maximum() - self.minimum(), "scroll_bar_thumb_rect");
 		if (across) {
 			rect.left() += offset;
 			rect.right() += offset;
@@ -289,7 +283,7 @@ void civ3::ui::scroll_bar_draw(ScrollBar self) {
 	if (self.border() != -1) {
 		const civ3::JglSurface jsurface = civ3::drawing_surface(surface);
 		const civ3::Clip area = jsurface ? jsurface.bounds() : civ3::Clip(0);
-		const uint32_t border = u32(self.border()) & 0xff;
+		const uint32_t border = static_cast<uint32_t>(self.border()) & 0xff;
 		eng::surface_draw_frame_rect(surface, area, border, border);
 	}
 	civ3::storage_t<civ3::UiRect> rect_storage{};
@@ -299,14 +293,14 @@ void civ3::ui::scroll_bar_draw(ScrollBar self) {
 	if (const civ3::gaddr<civ3::Sprite> track = self.colors()[1]) {
 		const int32_t h = size(self, height_slot);
 		const int32_t w = size(self, width_slot);
-		eng::surface_tile_sprite(surface, civ3::Sprite(track), 0u, 0u, 0u, 0u, u32(w), u32(h));
+		eng::surface_tile_sprite(surface, civ3::Sprite(track), 0u, 0u, 0u, 0u, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 	}
 	if (const civ3::Sprite picture(self.colors()[0]); picture) {
 		const int32_t py = rect.top() + (rect.bottom() - picture.height() - rect.top()) / 2;
 		const int32_t px = rect.left() + (rect.right() - picture.width() - rect.left()) / 2;
-		eng::sprite_draw(picture, surface, u32(px), u32(py), civ3::Palette::none());
+		eng::sprite_draw(picture, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::Palette::none());
 	}
-	for (int32_t k = 0; k < s32(self.settings()[1]); ++k) {
+	for (int32_t k = 0; k < static_cast<int32_t>(self.settings()[1]); ++k) {
 		eng::surface_draw_frame_rect(surface, rect.as<civ3::Clip>(), self.settings()[2].get(), self.settings()[3].get());
 		rect.left() += 1;
 		rect.top() += 1;
@@ -326,7 +320,7 @@ uint32_t civ3::ui::scroll_bar_resize(ScrollBar self, int32_t width, int32_t heig
 	const int32_t k = inset ? 1 : 0;
 	const int32_t y = width > height ? k : height - self.button_size() + k;
 	const int32_t x = width > height ? width - self.button_size() + k : k;
-	return eng::window_move(last, u32(x), u32(y));
+	return eng::window_move(last, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 // ------------------------------------------------------------ input
 
@@ -360,19 +354,19 @@ void civ3::ui::scroll_bar_mouse_move(ScrollBar self, int32_t input_px, int32_t i
 		if (self.border() != -1) --p;
 		place.set(p);
 		const int32_t low = self.minimum(), high = self.maximum();
-		self.position() = divide(s32(u32(p - (w >> 1)) * u32(high - low)), track, "scroll_bar_mouse_move") + low;
+		self.position() = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(p - (w >> 1)) * static_cast<uint32_t>(high - low)), track, "scroll_bar_mouse_move") + low;
 		self.drag() = p;
 		const int32_t pos = self.position();
 		self.position() = low > (high < pos ? high : pos) ? low : (high < pos ? high : pos);
 	} else {
 		const uint32_t since = self.repeating();
 		const uint32_t elapsed = platform::timer::milliseconds() - since;
-		if (since && s32(elapsed) < 2 * s32(self.arrow_repeat_interval())) {
+		if (since && static_cast<int32_t>(elapsed) < 2 * static_cast<int32_t>(self.arrow_repeat_interval())) {
 			if (eng::engine_primary_mouse_down())
 				eng::window_from_pointer(self.form().window(), px.ptr(), py.ptr());
 			return;
 		}
-		if (!since) self.repeating() = s32(platform::timer::milliseconds());
+		if (!since) self.repeating() = static_cast<int32_t>(platform::timer::milliseconds());
 		const int32_t width = size(self, width_slot);
 		const bool across = width > size(self, height_slot);
 		const int32_t p = (across ? px : py).get();
@@ -407,7 +401,7 @@ void civ3::ui::scroll_bar_press(ScrollBar self, int32_t x, int32_t y) {
 	if (p < near || p > far) {
 		self.repeat_direction() = p < near ? -1 : 1;
 		self.repeating() = 0;
-		self.form().window().mouse_move(u32(x), u32(y));
+		self.form().window().mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	} else {
 		self.repeat_direction() = 0;
 	}
@@ -470,12 +464,12 @@ uint32_t civ3::ui::scroll_bar_key(ScrollBar self, uint32_t, uint32_t key) {
 // a second, the thread sleeping the rest), the parent told during it.
 uint32_t civ3::ui::scroll_bar_arrow_repeat(ScrollBar self, uint32_t arrow) {
 	const uint32_t start = platform::timer::milliseconds();
-	const uint32_t since = u32(self.repeating());
+	const uint32_t since = static_cast<uint32_t>(self.repeating());
 	if (since) {
 		const uint32_t elapsed = platform::timer::milliseconds() - since;
-		if (s32(elapsed) < s32(self.arrow_repeat_interval())) return 1;
+		if (static_cast<int32_t>(elapsed) < static_cast<int32_t>(self.arrow_repeat_interval())) return 1;
 	} else {
-		self.repeating() = s32(platform::timer::milliseconds());
+		self.repeating() = static_cast<int32_t>(platform::timer::milliseconds());
 	}
 	civ3::scroll_bar_keyed() = 0;
 	const int32_t before = self.position();

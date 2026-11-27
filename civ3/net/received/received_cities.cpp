@@ -21,25 +21,20 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
-template <class V> bool shown(V screen) {
-	return civ3::engine::window_shown(screen.template as<Window>()) != 0;
-}
-template <class V> bool shown(gaddr<V> screen) { return shown(Window(screen.template as<Window>())); }
 
 } // namespace
 
 void receive_rate_change(MpObject, RateChangeMessage message) {
 	const int32_t p = message.player();
-	const Player pl = player(u32(p));
+	const Player pl = player(p);
 	// The rate moved and the other of luxury and science, by their index
 	// from luxury_rate; tax is the third.
 	const uint32_t moved = message.science() ? 1 : 0, other = message.science() ? 0 : 1;
 	const auto rate = [&](uint32_t k) { return k ? pl.science_rate() : pl.luxury_rate(); };
-	const int32_t cap = civ3::the_scenario().governments()[u32(pl.government())].rate_cap();
+	const int32_t cap = civ3::the_scenario().governments()[pl.government()].rate_cap();
 	int32_t change = message.change();
 	uint32_t sound;
 	if (change < 1) {
@@ -67,9 +62,9 @@ void receive_rate_change(MpObject, RateChangeMessage message) {
 		sound = 0x20;
 	}
 	if (p != civ3::the_main_screen().screen_player()) return;
-	if (!shown(screens::domestic_advisor())) return;
+	if (!civ3::engine::is_window_shown(screens::domestic_advisor())) return;
 	civ3::game::play_sound_effect(sound);
-	if (shown(screens::domestic_advisor())) ui::window_refresh(screens::domestic_advisor().as<Form>());
+	if (civ3::engine::is_window_shown(screens::domestic_advisor())) ui::window_refresh(screens::domestic_advisor().as<Form>());
 }
 
 void receive_city_owner(MpObject, CityOwnerMessage message) {
@@ -93,12 +88,12 @@ void receive_specialist_type(MpObject, SpecialistTypeMessage message) {
 	const City home = find_city(cities, citizen.city_id());
 	if (!home || home.owner() != civ3::the_main_screen().screen_player()) return;
 	const Form form = screens::city_form().as<Form>();
-	if (shown(form)) ui::window_refresh(form);
+	if (civ3::engine::is_window_shown(form)) ui::window_refresh(form);
 }
 
 void receive_expression(MpObject, ExpressionMessage message) {
 	const DiplomacyForm form = screens::diplomacy_form();
-	if (shown(form)) ui::diplomacy_form_set_expression(form, message.expression().get());
+	if (civ3::engine::is_window_shown(form)) ui::diplomacy_form_set_expression(form, message.expression().get());
 }
 
 } // namespace civ3::net

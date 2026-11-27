@@ -19,14 +19,7 @@ namespace {
 CIV3_GLOBAL(default_fonts, list_font_defaults, gaddr<DrawingFont>[3]);
 CIV3_GLOBAL(default_style_values, list_color_defaults, int32_t[13]);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 
 void set_vtables(ListBox box) {
 	box.vtable() = CIV3_VTABLE(list_box_vtable);
@@ -65,10 +58,10 @@ void scroll_to(ListBoxBase b, Form w, int32_t top) {
 void scroll_ranges(ListBoxBase b, Form w, uint32_t flags) {
 	const int32_t count = b.rows().count();
 	if (flags & ListBox::scrolls_down) {
-		engine::window_scroll_v_range(w.window(), 0, minus(count, 1));
-		engine::window_scroll_v_page(w.window(), minus(b.column_rows(), 1));
+		engine::window_scroll_v_range(w.window(), 0, count - 1);
+		engine::window_scroll_v_page(w.window(), b.column_rows() - 1);
 	} else if (flags & ListBox::scrolls_across) {
-		engine::window_scroll_h_range(w.window(), 0, quotient(count, b.column_rows(), "list_box_scroll_ranges") - 1);
+		engine::window_scroll_h_range(w.window(), 0, civ3::checked_div(count, b.column_rows(), "list_box_scroll_ranges") - 1);
 		engine::window_scroll_h_page(w.window(), b.columns());
 	}
 }
@@ -121,13 +114,13 @@ int32_t list_box_add(ListBox self, gaddr<const char> text, int32_t id, uint32_t 
 	const ListBoxBase b = self.base();
 	const Surface surface = self.window().surface();
 	engine::surface_set_font(surface, DrawingFont(b.fonts()[0]), DrawingFont(b.fonts()[1]), DrawingFont(b.fonts()[2]), DrawingFont(0));
-	const int32_t width = static_cast<int32_t>(u32(b.width()) - u32(scroll_bar_width()) -
-	                                           u32(b.text_indent()));
+	const int32_t width = static_cast<int32_t>(static_cast<uint32_t>(b.width()) - static_cast<uint32_t>(scroll_bar_width()) -
+	                                           static_cast<uint32_t>(b.text_indent()));
 	if (width > 0) engine::surface_wrap(surface, text, width, nullptr, nullptr);
 	int32_t lines = width ? static_cast<int32_t>(surface.lines().get()) : 1;
-	self.lines() = plus(self.lines(), lines);
+	self.lines() = self.lines() + lines;
 	if (single & 0xff) lines = 1;
-	return name_list_add_named(b.rows(), text, id, 0, u32(lines));
+	return name_list_add_named(b.rows(), text, id, 0, static_cast<uint32_t>(lines));
 }
 
 int32_t list_box_find(ListBox self, gaddr<const char> text) {
@@ -187,15 +180,15 @@ void list_box_select_row(ListBox self, int32_t row, int32_t notify) {
 	if (row >= 0) {
 		bool moved = false;
 		while (b.selected() < self.top()) {
-			self.top() = minus(self.top(), b.step());
+			self.top() = self.top() - b.step();
 			if (self.top() < 0) self.top() = 0;
 			moved = true;
 		}
 		if (b.rows().count() <= self.shown()) {
 			self.top() = 0;
 		} else {
-			while (b.selected() >= plus(self.top(), self.shown())) {
-				self.top() = plus(self.top(), b.step());
+			while (b.selected() >= self.top() + self.shown()) {
+				self.top() = self.top() + b.step();
 				moved = true;
 			}
 		}
@@ -267,7 +260,7 @@ int32_t list_box_attach(ListBoxBase self, Window parent, int32_t x, int32_t y, u
 	if (!b.rows().count()) {
 		box.top() = 0;
 	} else {
-		while (b.selected() >= plus(box.top(), box.shown())) box.top() = plus(box.top(), b.step());
+		while (b.selected() >= box.top() + box.shown()) box.top() = box.top() + b.step();
 	}
 	if (box.lines() > box.shown()) scroll_to(b, w, box.top());
 	const Surface surface = w.surface();
@@ -279,7 +272,7 @@ int32_t list_box_attach(ListBoxBase self, Window parent, int32_t x, int32_t y, u
 	}
 	engine::surface_set_font(surface, DrawingFont(b.fonts()[0]), DrawingFont(b.fonts()[1]), DrawingFont(b.fonts()[2]), DrawingFont(0));
 	engine::window_scroll_v_to(w.as<Window>(), box.top());
-	engine::window_scroll_h_to(w.window(), quotient(box.top(), b.columns(), "list_box_attach"));
+	engine::window_scroll_h_to(w.window(), civ3::checked_div(box.top(), b.columns(), "list_box_attach"));
 	return 0;
 }
 

@@ -53,7 +53,6 @@ struct CountedString : civ3::View<CountedString, CountedStringLayout> {
 	CIV3_FIELDS(length, capacity, buffer)
 };
 
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 uint32_t sx8(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(v))); }
 uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
 
@@ -295,10 +294,10 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 		if (charsout != UINT32_MAX) charsout = put(ch) ? charsout + 1 : UINT32_MAX;
 	};
 	const auto pad = [&](uint8_t ch, uint32_t n) {
-		for (; s32(n) > 0 && charsout != UINT32_MAX; --n) write_char(ch);
+		for (; static_cast<int32_t>(n) > 0 && charsout != UINT32_MAX; --n) write_char(ch);
 	};
 	const auto write = [&](const uint8_t* data, uint32_t n) {
-		for (; s32(n) > 0 && charsout != UINT32_MAX; --n) write_char(*data++);
+		for (; static_cast<int32_t>(n) > 0 && charsout != UINT32_MAX; --n) write_char(*data++);
 	};
 
 	State state = normal;
@@ -306,7 +305,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 	const uint8_t* text = nullptr;
 	bool capexp = false, no_output = false, bufferiswide = false;
 
-	for (uint8_t ch; (ch = *format++) && s32(charsout) >= 0;) {
+	for (uint8_t ch; (ch = *format++) && static_cast<int32_t>(charsout) >= 0;) {
 		// The character's class (by __lookuptable's low nibble, 0 outside
 		// ' ' to 'x'), then the next state (the high nibble of the entry for
 		// the class and the state).
@@ -336,7 +335,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			if (ch == '*') {
 				// A negative width is a '-' flag.
 				fldwidth = args.integer();
-				if (s32(fldwidth) < 0) {
+				if (static_cast<int32_t>(fldwidth) < 0) {
 					flags |= fl_left;
 					fldwidth = 0 - fldwidth;
 				}
@@ -351,7 +350,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			if (ch == '*') {
 				// A negative precision is none.
 				precision = args.integer();
-				if (s32(precision) < 0) precision = 0xFFFFFFFFu;
+				if (static_cast<int32_t>(precision) < 0) precision = 0xFFFFFFFFu;
 			} else {
 				precision = precision * 10 + sx8(ch) - '0';
 			}
@@ -448,12 +447,12 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 		case 'f':
 		case 'g': {
 			flags |= fl_signed;
-			if (s32(precision) < 0) {
+			if (static_cast<int32_t>(precision) < 0) {
 				precision = 6;
 			} else if (!precision && ch == 'g') {
 				precision = 1;
 			}
-			conversion = float_text(args.wide_integer(), ch, s32(precision), capexp);
+			conversion = float_text(args.wide_integer(), ch, static_cast<int32_t>(precision), capexp);
 			const bool alternate = flags & fl_alternate;
 			if (alternate && !precision) force_point(conversion);
 			if (ch == 'g' && !alternate) crop_zeros(conversion);
@@ -524,7 +523,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			}
 
 			// A precision drops the 0 flag.
-			if (s32(precision) < 0) {
+			if (static_cast<int32_t>(precision) < 0) {
 				precision = 1;
 			} else {
 				flags &= ~fl_leadzero;
@@ -559,7 +558,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			if (!(flags & (fl_left | fl_leadzero))) pad(' ', padding);
 			write(prefix, prefixlen);
 			if (flags & fl_leadzero && !(flags & fl_left)) pad('0', padding);
-			if (bufferiswide && s32(textlen) > 0) {
+			if (bufferiswide && static_cast<int32_t>(textlen) > 0) {
 				// Each wide character as the byte wctomb makes of it in the
 				// C locale, up to the first from 0x100 on, which it makes
 				// none of (0x006547a7, which compares the character's 16

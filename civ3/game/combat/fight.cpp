@@ -63,10 +63,6 @@ constexpr uint32_t attacked_near = 0xa4, attacked_far = 0xa0, won_near = 0x3c, w
 // moves.
 constexpr int32_t near_city = 6;
 
-UnitType type_of(const Unit& u) {
-	return civ3::the_scenario().unit_types()[static_cast<uint32_t>(u.type().get())];
-}
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
 
 struct Battle {
 	Fighter f;
@@ -75,20 +71,18 @@ struct Battle {
 	Unit def() const { return *f.defender(); }
 	bool shows() const { return f.play_animations() != 0; }
 
-	bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 	bool sees(const Unit& a, const Unit& d) {
 		return civ3::fighter::shows_battle(f, a, d, true);
 	}
 	bool has(const Unit& u, int32_t ability) { return civ3::units::has_ability(u, ability); }
 	int32_t hit_points_left(const Unit& u) {
-		return plus(civ3::units::max_hit_points(u), -u.damage());
+		return civ3::units::max_hit_points(u) - u.damage();
 	}
 	int32_t draw(uint32_t limit) {
 		return civ3::random::draw(civ3::the_game().random(), limit) & 0xFFFF;
 	}
 
 	void wait(uint32_t ms) { civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(ms), 0); }
-	void run() { civ3::ui::animator_run(civ3::the_animator()); }
 	void collect_units() { civ3::ui::animator_collect_units(civ3::the_animator()); }
 	void play(const Unit& u, int32_t kind) {
 		civ3::ui::animator_play_unit(civ3::the_animator(), u, kind, 0);
@@ -104,7 +98,7 @@ struct Battle {
 	// the queue of animations, with the time asked before it whether there is
 	// a unit or not.
 	void die(const Unit& u, int32_t player) {
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			const uint32_t now = platform::timer::milliseconds();
 			if (u) civ3::mp::queue_animation(u.id(), death, player, now);
 		} else {
@@ -124,7 +118,7 @@ struct Battle {
 	}
 	// A unit's own name, or its type's.
 	gaddr<char> name(const Unit& u) const {
-		return u.name().bytes()[0] ? u.name().ptr() : type_of(u).name().ptr();
+		return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
 	}
 	// The city nearest a unit on its landmass, of its owner, and whether it
 	// is near enough to name.
@@ -205,13 +199,13 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	};
 
 	bool began = false, decided = false, won = false;
-	if (b.multiplayer() && b.opponent(attacker)) {
-		if (b.multiplayer()) begin_against(f, attacker, b.opponent(attacker), direction);
+	if (civ3::net::is_multiplayer() && b.opponent(attacker)) {
+		if (civ3::net::is_multiplayer()) begin_against(f, attacker, b.opponent(attacker), direction);
 	} else {
 		begin(f, attacker, direction, candidate);
 		began = true;
 		const Unit d = b.def();
-		if (b.multiplayer() && d && d.owner() == civ3::the_main_screen().screen_player() &&
+		if (civ3::net::is_multiplayer() && d && d.owner() == civ3::the_main_screen().screen_player() &&
 		    !civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), d, 0, 0)) {
 			civ3::temp_str().bytes()[0] = 0;
 			bool near = false;
@@ -226,7 +220,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 			b.log(b.att().x(), b.att().y());
 			civ3::game::play_sound_effect(battle_sound);
 		}
-		if (b.multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			units::animate_battle_move(b.att(), f.attacker_x().get(), f.attacker_y().get(), 1, 1);
 			if (b.def()) units::animate_battle_move(b.def(), f.defender_x().get(), f.defender_y().get(), 1, 1);
 		}
@@ -234,7 +228,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 
 	// A network game's battle of a player's own units, or of a unit that
 	// may not attack this one, is not fought here.
-	if (b.multiplayer() && b.def()) {
+	if (civ3::net::is_multiplayer() && b.def()) {
 		const Unit a = b.att(), d = b.def();
 		const bool own = a.owner() == d.owner();
 		if (own || (a.attack_target_holder() != d.owner() &&
@@ -251,7 +245,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	if (!b.def()) return end(true);
 
 	b.att().status() = b.att().status() | attacked;
-	if (b.multiplayer()) {
+	if (civ3::net::is_multiplayer()) {
 		net::forget_unit(the_mp_object(), b.att().id());
 		net::forget_unit(the_mp_object(), b.def().id());
 	}
@@ -268,7 +262,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	// The defensive bombard, before the battle that begin set up.
 	const Unit bombarder = defensive_bombarder(f, b.att(), b.def());
 	if (bombarder && began && !b.att().unknown_244()) {
-		if (b.multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			net::send_defensive_bombard(the_mp_object(), bombarder.id(), b.att().id());
 		} else {
 			if (b.shows()) {
@@ -286,10 +280,10 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 			defensive_bombard_damage(f, bombarder, b.att());
 		}
 	}
-	if (b.multiplayer() && b.att().unknown_244()) return end(false);
+	if (civ3::net::is_multiplayer() && b.att().unknown_244()) return end(false);
 
 	if (b.shows()) {
-		if (!b.multiplayer())
+		if (!civ3::net::is_multiplayer())
 			civ3::ui::main_screen_show_tile(civ3::the_main_screen(), f.defender_x().get(), f.defender_y().get());
 		civ3::the_animator().animating() = 1;
 		if (b.has(b.att(), UnitType::army)) b.att().animation().direction() = f.attack_direction();
@@ -317,7 +311,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	bool collateral = false, done = false;
 	int32_t odds_ = -1;
 	do {
-		if (b.multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			// A network game fights one round a call.
 			done = true;
 			Battle::set_opponent(b.att(), b.def());
@@ -335,10 +329,10 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 				if (!defending) {
 					if (in) in.army_top_defender() = next_defending.id();
 				} else {
-					if (b.multiplayer()) in.army_top_defender() = next_defending.id();
+					if (civ3::net::is_multiplayer()) in.army_top_defender() = next_defending.id();
 					defending.animation().direction() = f.attack_direction();
-					if (!b.multiplayer()) b.wait(defender_changed);
-					if (!b.multiplayer()) in.army_top_defender() = next_defending.id();
+					if (!civ3::net::is_multiplayer()) b.wait(defender_changed);
+					if (!civ3::net::is_multiplayer()) in.army_top_defender() = next_defending.id();
 				}
 			}
 			defending = next_defending;
@@ -347,15 +341,15 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		if (next_fighting != fighting || changed) {
 			if (next_fighting != fighting) {
 				if (b.shows()) {
-					if (defending && b.sees(fighting, defending) && !b.multiplayer()) Battle::set_kind(defending, idle);
+					if (defending && b.sees(fighting, defending) && !civ3::net::is_multiplayer()) Battle::set_kind(defending, idle);
 					const Unit in = units::containing_army(next_fighting);
 					if (!fighting) {
 						if (in) in.army_top_defender() = next_fighting.id();
 					} else {
-						if (b.multiplayer()) in.army_top_defender() = next_fighting.id();
+						if (civ3::net::is_multiplayer()) in.army_top_defender() = next_fighting.id();
 						b.animate_end(fighting);
-						if (!b.multiplayer()) b.wait(attacker_changed);
-						if (!b.multiplayer()) in.army_top_defender() = next_fighting.id();
+						if (!civ3::net::is_multiplayer()) b.wait(attacker_changed);
+						if (!civ3::net::is_multiplayer()) in.army_top_defender() = next_fighting.id();
 					}
 				}
 				fighting = next_fighting;
@@ -366,22 +360,22 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 			}
 			odds_ = odds(f, fighting, defending, false, false);
 		}
-		if (b.shows() && !b.sees(b.att(), b.def()) && !b.multiplayer()) {
+		if (b.shows() && !b.sees(b.att(), b.def()) && !civ3::net::is_multiplayer()) {
 			b.sleep(no_animation);
-			b.run();
+			civ3::ui::animator_run(civ3::the_animator());
 		}
 
 		if (b.draw(0x400) >= odds_) {
 			// The attacker wins the round.
 			if (b.shows() && b.sees(b.att(), b.def()) && started) {
-				if (!b.multiplayer()) b.wait(round_pause);
+				if (!civ3::net::is_multiplayer()) b.wait(round_pause);
 				started = false;
 			}
 			const Unit d = b.def();
-			const int32_t damage = plus(d.damage(), 1);
+			const int32_t damage = d.damage() + 1;
 			d.damage() = damage < 0 ? 0 : damage;
 			if (!collateral) {
-				const UnitType t = type_of(b.att());
+				const UnitType t = civ3::scenario::unit_type(b.att().type());
 				if (t.bombard_strength() > 0 && (t.actions()[1] & collateral_damage_action)) {
 					bool at_city = units::attack_strength(b.att()) <= 0;
 					if (!at_city) {
@@ -395,7 +389,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 			}
 			if (b.hit_points_left(b.def()) <= 0) {
 				// The defender dies.
-				if (b.multiplayer()) {
+				if (civ3::net::is_multiplayer()) {
 					b.tell_end(b.att(), b.def());
 					Battle::set_kind(b.att(), idle);
 					Battle::set_kind(b.def(), idle);
@@ -411,11 +405,11 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 					if (b.has(b.def(), UnitType::army)) b.die(b.def(), b.att().owner());
 				}
 				units::score_kill(fighting, defending, true);
-				if (b.multiplayer())
+				if (civ3::net::is_multiplayer())
 					net::despawn(the_mp_object(), b.def().id(), b.att().owner(), 0, 0, 0, 0);
 				else
 					civ3::units::despawn(b.def(), b.att().owner().get(), false, false, false, false, false, false);
-				if (b.shows() || b.multiplayer()) b.animate_end_if_more(fighting);
+				if (b.shows() || civ3::net::is_multiplayer()) b.animate_end_if_more(fighting);
 				won = true;
 				done = true;
 			} else if (f.defender_may_retreat() && b.def().owner() != 0 && b.hit_points_left(b.def()) == 1 &&
@@ -423,7 +417,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 				// The defender, at its last hit point, may retreat, by the
 				// experience of both.
 				const int32_t chance = b.retreat_bonus(b.def());
-				if (b.draw(static_cast<uint32_t>(plus(b.retreat_bonus(b.att()), 50))) < chance) {
+				if (b.draw(static_cast<uint32_t>(b.retreat_bonus(b.att()) + 50)) < chance) {
 					decided = true;
 					if (units::retreat(b.def(), f.attack_direction())) {
 						if (b.shows()) {
@@ -431,11 +425,11 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 								Battle::set_kind(b.att(), idle);
 								if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 							}
-							b.run();
-							b.run();
+							civ3::ui::animator_run(civ3::the_animator());
+							civ3::ui::animator_run(civ3::the_animator());
 							b.animate_end_if_more(fighting);
 						}
-						if (b.multiplayer()) {
+						if (civ3::net::is_multiplayer()) {
 							Battle::set_kind(b.att(), idle);
 							Battle::set_kind(b.def(), idle);
 							if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
@@ -450,15 +444,15 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		} else {
 			// The defender wins the round.
 			if (b.shows() && b.sees(b.att(), b.def()) && !started) {
-				if (!b.multiplayer()) b.wait(round_pause);
+				if (!civ3::net::is_multiplayer()) b.wait(round_pause);
 				started = true;
 			}
 			const Unit a = b.att();
-			const int32_t damage = plus(a.damage(), 1);
+			const int32_t damage = a.damage() + 1;
 			a.damage() = damage < 0 ? 0 : damage;
 			if (b.hit_points_left(b.att()) <= 0) {
 				// The attacker dies.
-				if (b.multiplayer()) {
+				if (civ3::net::is_multiplayer()) {
 					b.tell_end(b.def(), b.att());
 					b.forget(b.att(), b.def());
 					Battle::set_kind(b.att(), idle);
@@ -470,7 +464,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 					Battle::set_kind(b.att(), idle);
 					Battle::set_kind(b.def(), idle);
 					if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
-					if (b.multiplayer()) {
+					if (civ3::net::is_multiplayer()) {
 						const Unit d = b.def();
 						if (d.state() == fortified && d.animation().holds_art()) {
 							d.animation().direction() = fortified_facing;
@@ -481,11 +475,11 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 					if (b.has(b.att(), UnitType::army)) b.die(b.att(), b.def().owner());
 				}
 				units::score_kill(defending, fighting, false);
-				if (b.multiplayer())
+				if (civ3::net::is_multiplayer())
 					net::despawn(the_mp_object(), b.att().id(), b.def().owner(), 0, 0, 0, 0);
 				else
 					civ3::units::despawn(b.att(), b.def().owner().get(), false, false, false, false, false, false);
-				if (b.shows() && !b.multiplayer() && b.sees(b.att(), b.def())) {
+				if (b.shows() && !civ3::net::is_multiplayer() && b.sees(b.att(), b.def())) {
 					if (kind == fortify) b.def().animation().direction() = fortified_facing;
 					Battle::set_kind(b.def(), kind);
 					if (b.has(b.def(), UnitType::army)) {
@@ -500,10 +494,10 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 				// The attacker, at its last hit point, may break off the
 				// battle, by the experience of both.
 				const int32_t chance = b.retreat_bonus(b.att());
-				if (b.draw(static_cast<uint32_t>(plus(b.retreat_bonus(b.def()), 50))) < chance) {
+				if (b.draw(static_cast<uint32_t>(b.retreat_bonus(b.def()) + 50)) < chance) {
 					decided = true;
-					if (b.shows() || b.multiplayer()) {
-						if (b.sees(b.att(), b.def()) && !b.multiplayer()) {
+					if (b.shows() || civ3::net::is_multiplayer()) {
+						if (b.sees(b.att(), b.def()) && !civ3::net::is_multiplayer()) {
 							Battle::set_kind(b.att(), idle);
 							if (kind == fortify) b.def().animation().direction() = fortified_facing;
 							Battle::set_kind(b.def(), kind);
@@ -515,7 +509,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 						b.animate_end(fighting);
 					}
 					civ3::players::count_aggression(civ3::player(static_cast<uint32_t>(b.def().owner().get())), b.att().owner().get(), 1);
-					if (b.multiplayer()) {
+					if (civ3::net::is_multiplayer()) {
 						Battle::set_kind(b.att(), idle);
 						Battle::set_kind(b.def(), idle);
 						if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
@@ -527,7 +521,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 			}
 		}
 		if (b.shows() && b.sees(b.att(), b.def())) {
-			if (!b.multiplayer()) b.wait(round_pause);
+			if (!civ3::net::is_multiplayer()) b.wait(round_pause);
 			started = !started;
 		}
 	} while (!done);
@@ -539,7 +533,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		b.def().unknown_1dc() = 0;
 		civ3::the_animator().animating() = 0;
 	}
-	if (!b.multiplayer() || decided) {
+	if (!civ3::net::is_multiplayer() || decided) {
 		f.attacker() = 0;
 		f.defender() = 0;
 		f.attack_direction() = -1;

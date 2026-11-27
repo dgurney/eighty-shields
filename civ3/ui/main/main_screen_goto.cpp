@@ -32,15 +32,13 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL_INIT(last_goto_x, goto_redrawn_x, int32_t, -1);
 CIV3_GLOBAL_INIT(last_goto_y, goto_redrawn_y, int32_t, -1);
 
-bool zoomed() { return static_cast<uint8_t>(the_map().zoomed()) != 0; }
 // Half a tile's width and height on the screen, each asking the map whether
 // it is zoomed out.
-int32_t half_width() { return (zoomed() ? 0x40 : 0x80) / 2; }
-int32_t half_height() { return (zoomed() ? 0x20 : 0x40) / 2; }
+int32_t half_width() { return (civ3::the_map().zoomed() ? 0x40 : 0x80) / 2; }
+int32_t half_height() { return (civ3::the_map().zoomed() ? 0x20 : 0x40) / 2; }
 
 // The path's colour: red, RGB555's. The original asks jgl's IsRGB565 (slot
 // 0xb4) for it, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
@@ -60,7 +58,7 @@ void draw_step(MainScreen self, Local<int32_t> x1, Local<int32_t> y1, Local<int3
 	x2 = x2.get() + half_width();
 	y2 = y2.get() + half_height();
 	const uint32_t color = path_color;
-	civ3::engine::surface_draw_line(self.turn_window().surface(), u32(x1.get()), u32(y1.get()), u32(x2.get()), u32(y2.get()), color);
+	civ3::engine::surface_draw_line(self.turn_window().surface(), static_cast<uint32_t>(x1.get()), static_cast<uint32_t>(y1.get()), static_cast<uint32_t>(x2.get()), static_cast<uint32_t>(y2.get()), color);
 }
 
 } // namespace
@@ -110,7 +108,7 @@ int32_t main_screen_draw_goto_path(MainScreen self, int32_t to_x, int32_t to_y) 
 			next_x = next_x.get() + half_width();
 			const int32_t y2 = next_y.get() + half_height();
 			const uint32_t color = path_color;
-			civ3::engine::surface_draw_line(self.turn_window().surface(), u32(x1), u32(y1), u32(next_x.get()), u32(y2), color);
+			civ3::engine::surface_draw_line(self.turn_window().surface(), static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), static_cast<uint32_t>(next_x.get()), static_cast<uint32_t>(y2), color);
 			return cost.get();
 		}
 		prev_x = x;
@@ -153,9 +151,9 @@ void main_screen_draw_goto_marker(MainScreen, int32_t x, int32_t y) {
 	const auto sprite = [&] { return (civ3::engine::flc_player_sprite(animation.player())); };
 	const int32_t height = sprite().height(), width = sprite().width();
 	if (!civ3::the_scenario().map_zoomed().get()) {
-		civ3::engine::sprite_draw_blended(sprite(), screen, turn, u32(x - (width >> 1)), u32(y - (height >> 1)), shades, palette);
+		civ3::engine::sprite_draw_blended(sprite(), screen, turn, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
 	} else {
-		civ3::engine::sprite_draw_blended_scaled(sprite(), screen, turn, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1, 2, shades, palette);
+		civ3::engine::sprite_draw_blended_scaled(sprite(), screen, turn, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
 	}
 }
 
@@ -201,9 +199,9 @@ void main_screen_goto_path(MainScreen self) {
 	const Bytes turns_text = civ3::bytes_of(temp_str());
 	turns_text.strcat(Bytes(digits));
 	if (self.mode() == like_go_to) turns_text.strcat(::source_literals::str_plus.get());
-	const int32_t width = zoomed() ? 0x40 : 0x80, height = zoomed() ? 0x20 : 0x40;
+	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
 	const DrawingFont font = font_get(0x10, 1);
-	engine::surface_draw_text_area_with_font(self.turn_window().surface(), font, turns_text.ptr<const char>(), u32(px.get()), u32(py.get()), u32(width), u32(height), static_cast<int32_t>(turns_text.str().size()));
+	engine::surface_draw_text_area_with_font(self.turn_window().surface(), font, turns_text.ptr<const char>(), static_cast<uint32_t>(px.get()), static_cast<uint32_t>(py.get()), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(turns_text.str().size()));
 }
 
 } // namespace civ3::ui

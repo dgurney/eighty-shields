@@ -44,7 +44,6 @@ constexpr uint32_t animation_unread = 5;
 constexpr uint32_t list_capacity = 100;
 constexpr int32_t first_major_with_version = 0x14, first_minor_with_date = 4;
 
-int32_t building_count() { return civ3::the_scenario().building_count(); }
 
 void set_block(const City& city, const civ3::SavedRange<City>& r) {
 	city.io().set_block(city, r);
@@ -109,7 +108,7 @@ City civ3::game::city_base_construct(City city) {
 	city.item_vtable() = CIV3_VTABLE(list_item_vtable);
 
 	const civ3::CityBuildings buildings = city.buildings();
-	const uint32_t count = static_cast<uint32_t>(building_count());
+	const uint32_t count = static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 	civ3::engine::dataio_construct(buildings.io());
 	buildings.io().vtable() = CIV3_VTABLE(city_buildings_vtable);
 	buildings.entries().set(0);
@@ -135,7 +134,7 @@ City civ3::game::city_base_construct(City city) {
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_popd.get()), true);
 
 	for (const Bitmap bits : {city.improvements(), city.improvements_too()}) {
-		const uint32_t bit_count = static_cast<uint32_t>(building_count());
+		const uint32_t bit_count = static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 		civ3::engine::dataio_construct(bits.io());
 		bits.io().vtable() = CIV3_VTABLE(bitmap_vtable);
 		bits.io().fourcc() =
@@ -166,7 +165,7 @@ City civ3::game::city_base_construct(City city) {
 	city.queue_row() = 0;
 	city.extra_shields() = 0;
 	city.record_version() = City::current_record_version;
-	const int32_t timers = building_count();
+	const int32_t timers = civ3::the_scenario().building_count().get();
 	city.timer_count() = timers;
 	civ3::storage_t<int32_t> initial_storage{};
 	const Local<int32_t> initial = civ3::local_view<int32_t>(initial_storage);
@@ -398,7 +397,7 @@ uint32_t civ3::game::city_read(City city, gaddr<void> source) {
 			read += DataIO::header + *recorded;
 		}
 	} else {
-		const uint32_t count = static_cast<uint32_t>(building_count());
+		const uint32_t count = static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 		const biq::IntVector vector = city.timer_vector();
 		city.timer_count() = static_cast<int32_t>(count);
 		civ3::storage_t<int32_t> initial_storage{};

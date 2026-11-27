@@ -22,8 +22,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
 // Frame index at `percent` (clamped to [4, 96]) of `last`.
 int32_t frame_at(int32_t last, int32_t percent) {
@@ -31,7 +29,7 @@ int32_t frame_at(int32_t last, int32_t percent) {
 		percent = 4;
 	else if (percent > 0x60)
 		percent = 0x60;
-	return i32(u32(last) * u32(percent)) / 100;
+	return static_cast<int32_t>(static_cast<uint32_t>(last) * static_cast<uint32_t>(percent)) / 100;
 }
 
 int32_t rest_frame(int32_t frame) {
@@ -45,7 +43,7 @@ int32_t rest_frame(int32_t frame) {
 // Set target frame and idle sway bounds (+/-5 frames, clamped to [0, last]).
 void rest_around(LeaderArt self, int32_t frame, int32_t last) {
 	self.target() = frame;
-	const int32_t below = i32(u32(frame) - 5), above = i32(u32(frame) + 5);
+	const int32_t below = static_cast<int32_t>(static_cast<uint32_t>(frame) - 5), above = static_cast<int32_t>(static_cast<uint32_t>(frame) + 5);
 	self.low() = below < 0 ? 0 : below;
 	self.high() = last < above ? last : above;
 	if (self.low() > self.high()) self.low() = self.high();
@@ -54,13 +52,13 @@ void rest_around(LeaderArt self, int32_t frame, int32_t last) {
 // Shift target by `by` percent and save current mood to restore after holding.
 void react(LeaderArt self, int32_t by, const char* fn) {
 	if (self.reacting()) return;
-	const int32_t last = i32(u32(self.frame_count()) - 1);
-	const int32_t scaled = i32(u32(self.target()) * 100);
+	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - 1);
+	const int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(self.target()) * 100);
 	if (last == 0 || (scaled == INT_MIN && last == -1)) divide_error(fn);
 	const int32_t percent = scaled / last;
 	self.pending_mood() = -1;
-	rest_around(self, rest_frame(frame_at(last, i32(u32(percent) + u32(by)))), last);
-	self.pending_mood() = i32(100 - u32(percent));
+	rest_around(self, rest_frame(frame_at(last, static_cast<int32_t>(static_cast<uint32_t>(percent) + static_cast<uint32_t>(by)))), last);
+	self.pending_mood() = static_cast<int32_t>(100 - static_cast<uint32_t>(percent));
 	self.reacting() = 1;
 }
 
@@ -122,24 +120,24 @@ int32_t leader_art_load(LeaderArt self, int32_t who, bool is_civilization, int32
 	int32_t count = 0;
 	if (self.forward().data().get()) {
 		const FlcHeader header = *self.forward().header();
-		count = i32(uint32_t{header.frames_per_direction().get()} * uint32_t{header.directions().get()});
+		count = static_cast<int32_t>(uint32_t{header.frames_per_direction().get()} * uint32_t{header.directions().get()});
 	}
 	self.frame_count() = count;
 	self.pending_mood() = -1;
 	const int32_t middle = count / 2;
 	self.frame() = middle;
-	rest_around(self, rest_frame(middle), i32(u32(count) - 1));
+	rest_around(self, rest_frame(middle), static_cast<int32_t>(static_cast<uint32_t>(count) - 1));
 	self.forward_shown() = 1;
 	self.reacting() = 0;
 	self.hold() = -1;
-	civ3::engine::flc_player_decode(self.forward_player(), 0, u32(middle), civ3::Sprite(0));
-	civ3::engine::flc_player_decode(self.backward_player(), 0, u32(self.frame_count()) - u32(self.frame()) - 1, civ3::Sprite(0));
+	civ3::engine::flc_player_decode(self.forward_player(), 0, static_cast<uint32_t>(middle), civ3::Sprite(0));
+	civ3::engine::flc_player_decode(self.backward_player(), 0, static_cast<uint32_t>(self.frame_count()) - static_cast<uint32_t>(self.frame()) - 1, civ3::Sprite(0));
 	return 0;
 }
 
 uint32_t leader_art_draw(LeaderArt self, uint32_t since, Surface surface) {
 	const uint32_t now = platform::timer::milliseconds();
-	leader_art_advance(self, i32(now - since));
+	leader_art_advance(self, static_cast<int32_t>(now - since));
 	const FlcPlayer player = self.forward_shown() ? self.forward_player() : self.backward_player();
 	civ3::engine::sprite_draw(player.sprite(), surface, 0, 0, *button_palette());
 	return now;
@@ -148,16 +146,16 @@ uint32_t leader_art_draw(LeaderArt self, uint32_t since, Surface surface) {
 int32_t leader_art_files(LeaderArt, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
                          bool is_civilization, int32_t era) {
 	const auto names = [&](int32_t civilization, int32_t of_era) {
-		const biq::Civilization record = the_scenario().civilizations()[u32(civilization)];
-		deref(forward) = record.forward_animations()[u32(of_era)].ptr();
-		deref(backward) = record.reverse_animations()[u32(of_era)].ptr();
+		const biq::Civilization record = the_scenario().civilizations()[civilization];
+		deref(forward) = record.forward_animations()[of_era].ptr();
+		deref(backward) = record.reverse_animations()[of_era].ptr();
 	};
 	if (era != -1)
 		names(who, era);
 	else if (is_civilization)
 		names(who, 0);
 	else
-		names(player(u32(who)).race(), player(u32(who)).era());
+		names(player(who).race(), player(who).era());
 	return 0;
 }
 
@@ -167,10 +165,10 @@ int32_t leader_art_reset(LeaderArt self) {
 }
 
 int32_t leader_art_advance(LeaderArt self, int32_t ms) {
-	self.elapsed() = self.elapsed() + u32(ms);
-	const int32_t away = i32(u32(self.target()) - u32(self.frame()));
+	self.elapsed() = self.elapsed() + static_cast<uint32_t>(ms);
+	const int32_t away = static_cast<int32_t>(static_cast<uint32_t>(self.target()) - static_cast<uint32_t>(self.frame()));
 	// The original's absolute value, which leaves INT_MIN as it is.
-	const int32_t distance = away < 0 ? i32(0 - u32(away)) : away;
+	const int32_t distance = away < 0 ? static_cast<int32_t>(0 - static_cast<uint32_t>(away)) : away;
 	if (self.elapsed() <= (distance <= 10 ? 100u : 50u)) return 0;
 	if (self.frame() == self.target()) {
 		if (self.reacting()) {
@@ -180,55 +178,55 @@ int32_t leader_art_advance(LeaderArt self, int32_t ms) {
 			self.hold() = self.hold() - 1;
 		} else if (self.hold() == 0) {
 			if (self.pending_mood() >= 0) {
-				const int32_t last = i32(u32(self.frame_count()) - 1);
+				const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - 1);
 				self.target() =
-				    leader_art_rest_frame(self, frame_at(last, i32(100 - u32(self.pending_mood()))));
+				    leader_art_rest_frame(self, frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(self.pending_mood()))));
 				self.pending_mood() = -1;
-				leader_art_set_low(self, i32(u32(self.target()) - 5));
-				leader_art_set_high(self, i32(u32(self.target()) + 5));
+				leader_art_set_low(self, static_cast<int32_t>(static_cast<uint32_t>(self.target()) - 5));
+				leader_art_set_high(self, static_cast<int32_t>(static_cast<uint32_t>(self.target()) + 5));
 				self.pending_mood() = -1;
 			}
 			self.hold() = -1;
 		}
 		// Random 16-bit offset within the sway range.
 		const auto draw = [&] {
-			const uint32_t span = (u32(self.high()) - u32(self.low()) + 1) & 0xffff;
-			return span ? u32(i32(civ3::crt::rand()) % i32(span)) & 0xffff : 0;
+			const uint32_t span = (static_cast<uint32_t>(self.high()) - static_cast<uint32_t>(self.low()) + 1) & 0xffff;
+			return span ? static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(span)) & 0xffff : 0;
 		};
-		const auto half = [&] { return u32(i32(u32(self.high()) - u32(self.low())) / 2); };
+		const auto half = [&] { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(self.high()) - static_cast<uint32_t>(self.low())) / 2); };
 		if (self.target() == self.high()) {
 			const uint32_t r = draw();
-			self.target() = i32(r - half() + u32(self.low()));
+			self.target() = static_cast<int32_t>(r - half() + static_cast<uint32_t>(self.low()));
 		} else if (self.target() == self.low()) {
 			const uint32_t r = draw();
-			self.target() = i32(r + u32(self.low()) + half());
+			self.target() = static_cast<int32_t>(r + static_cast<uint32_t>(self.low()) + half());
 		} else {
 			self.target() = (civ3::crt::rand() & 1) ? self.low() : self.high();
 		}
 	}
 	if (self.frame() < self.target()) {
 		self.forward_shown() = 1;
-		self.frame() = i32(u32(self.frame()) + 1);
+		self.frame() = static_cast<int32_t>(static_cast<uint32_t>(self.frame()) + 1);
 	} else if (self.frame() > self.target()) {
 		self.forward_shown() = 0;
-		self.frame() = i32(u32(self.frame()) - 1);
+		self.frame() = static_cast<int32_t>(static_cast<uint32_t>(self.frame()) - 1);
 	}
-	const int32_t last = i32(u32(self.frame_count()) - 1);
+	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - 1);
 	const auto within = [&](int32_t frame) {
 		if (last < 0 || frame < 0) return 0;
 		return frame > last ? last : frame;
 	};
 	if (self.forward_shown())
-		civ3::engine::flc_player_decode(self.forward_player(), 0, u32(within(self.frame())), civ3::Sprite(0));
+		civ3::engine::flc_player_decode(self.forward_player(), 0, static_cast<uint32_t>(within(self.frame())), civ3::Sprite(0));
 	else
-		civ3::engine::flc_player_decode(self.backward_player(), 0, u32(within(i32(u32(self.frame_count()) - u32(self.frame()) - 1))), civ3::Sprite(0));
+		civ3::engine::flc_player_decode(self.backward_player(), 0, static_cast<uint32_t>(within(static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - static_cast<uint32_t>(self.frame()) - 1))), civ3::Sprite(0));
 	self.elapsed() = 0;
 	return 0;
 }
 
 void leader_art_set_mood(LeaderArt self, int32_t mood) {
-	const int32_t last = i32(u32(self.frame_count()) - 1);
-	const int32_t frame = rest_frame(frame_at(last, i32(100 - u32(mood))));
+	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - 1);
+	const int32_t frame = rest_frame(frame_at(last, static_cast<int32_t>(100 - static_cast<uint32_t>(mood))));
 	self.pending_mood() = -1;
 	rest_around(self, frame, last);
 }
@@ -250,7 +248,7 @@ void leader_art_set_low(LeaderArt self, int32_t frame) {
 }
 
 void leader_art_set_high(LeaderArt self, int32_t frame) {
-	const int32_t last = i32(u32(self.frame_count()) - 1);
+	const int32_t last = static_cast<int32_t>(static_cast<uint32_t>(self.frame_count()) - 1);
 	self.high() = last < frame ? last : frame;
 	if (self.low() > self.high()) self.low() = self.high();
 }

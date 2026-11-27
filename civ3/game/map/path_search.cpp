@@ -66,9 +66,6 @@ constexpr int32_t most_steps = 0x100;
 constexpr uint32_t offence = 1;
 constexpr uint32_t of_type = 1;
 
-UnitType type_of(int32_t type) {
-	return civ3::the_scenario().unit_types()[static_cast<uint32_t>(type)];
-}
 
 uint32_t id_bit(int32_t player) {
 	return 1u << (civ3::the_players()[static_cast<uint32_t>(player)].id().get() & 31);
@@ -87,23 +84,14 @@ int32_t relation_18(int32_t player, int32_t other) {
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-int32_t tile_index(const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
-	                             ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
-Tile tile_there(const Map& map, int32_t x, int32_t y) {
-	return civ3::map::tile(map, tile_index(map, x, y));
-}
 
-bool is_water(const Tile& t) { return static_cast<uint8_t>(t.is_water()) != 0; }
-uint8_t territory(const Tile& t) { return static_cast<uint8_t>(t.get_territory()); }
 
 // Whether the player has explored (x, y), and whether it sees it now.
 bool explored(const Map& map, int32_t player, int32_t x, int32_t y) {
-	return (tile_there(map, x, y).explored() & id_bit(player)) != 0;
+	return (civ3::map::tile_at(map, x, y).explored() & id_bit(player)) != 0;
 }
 bool in_sight(const Map& map, int32_t player, int32_t x, int32_t y) {
-	const Tile t = tile_there(map, x, y), at = civ3::map::tile_at(x, y);
+	const Tile t = civ3::map::tile_at(map, x, y), at = civ3::map::tile_at(x, y);
 	const uint32_t seen = t.visible()[0] | t.visible()[1] | at.visible()[2] | at.visible_by_recon();
 	return (seen & id_bit(player)) != 0;
 }
@@ -129,25 +117,14 @@ int32_t inlined_moves_left(const Unit& u) {
 		static_cast<uint32_t>(civ3::units::max_move_points(u)) - static_cast<uint32_t>(used));
 	return v < 0 ? 0 : v > most_moves ? most_moves : v;
 }
-Player player_of(int32_t player) { return civ3::player(static_cast<uint32_t>(player)); }
-int32_t plus(int32_t a, uint32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + b); }
 // A coordinate wrapped once around a map that wraps that way, as the search
 // inlines it.
-int32_t wrapped(int32_t v, int32_t size, bool wraps) {
-	if (!wraps) return v;
-	if (v < 0) return v + size;
-	if (v >= size) return v - size;
-	return v;
-}
 // How far apart two coordinates are, the short way round where the map
 // wraps that way.
 int32_t span(int32_t a, int32_t b, int32_t size, bool wraps) {
 	const auto d = static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b));
 	const auto far = static_cast<int32_t>(d < 0 ? 0u - static_cast<uint32_t>(d) : static_cast<uint32_t>(d));
 	return wraps && far > size / 2 ? size - far : far;
-}
-int32_t times(int32_t a, int32_t b) {
-	return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b));
 }
 
 // The ring of neighbor_offset's n-th tile, as the original's helper
@@ -171,7 +148,7 @@ bool enemy_near(const Unit& u, int32_t player, int32_t x, int32_t y, int32_t rea
 	// From below the found slots, which movement_cost reads after both
 	// searches.
 	const bool at_war_only = !civ3::units::has_ability(u, UnitType::hidden_nationality) &&
-	                         !(type_of(u.type()).ai_strategies() & settle);
+	                         !(civ3::scenario::unit_type(u.type()).ai_strategies() & settle);
 	return static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(static_cast<uint32_t>(player)), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, at_war_only, false, true, false, reach, found)) != 0;
 }
 
@@ -207,7 +184,7 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 				const int32_t h = map::holder_at(x, y, player, true);
 				if (h >= 0 && h != player) {
 					if (!(flags & PathFlag::may_attack) || !enemy_of(u, h, false) || attack() == 0) return -1;
-					if (map::count_units_at(x, y, defenders, player, is_water(here), -1) > 0) return -1;
+					if (map::count_units_at(x, y, defenders, player, (here.is_water() != 0), -1) > 0) return -1;
 				}
 			} else if (in_sight(map, player, x, y)) {
 				const int32_t h = map::holder_at(x, y, player, true);
@@ -231,9 +208,9 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 				if (safe && !explored(map, player, to_x, to_y)) {
 					int32_t most = step_of(from).moves_left();
 					if (rate < most) most = rate;
-					const int32_t held = territory(there);
-					if (there.has_barricade(0) && territory(there) != player && !has_passage(player, held)) {
-						if (times(inlined_moves_left(u), rate) > most) return times(inlined_moves_left(u), rate);
+					const int32_t held = static_cast<int32_t>(there.get_territory());
+					if (there.has_barricade(0) && static_cast<int32_t>(there.get_territory()) != player && !has_passage(player, held)) {
+						if (inlined_moves_left(u) * rate > most) return inlined_moves_left(u) * rate;
 					}
 					return most;
 				}
@@ -256,8 +233,8 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 		// rings are all 0, so no such step is allowed].
 		if (rules && !(flags & PathFlag::near_enemies) && units::defence_strength(u) == 0 &&
 		    (!is_human(u.owner()) || u.automated() || u.state() == Unit::explore) &&
-		    map::count_units_at(to_x, to_y, defenders, -1, is_water(there), -1) == 0) {
-			const int32_t reach = (type_of(u.type()).ai_strategies() & terraform) ? worker_neighbours : neighbours;
+		    map::count_units_at(to_x, to_y, defenders, -1, (there.is_water() != 0), -1) == 0) {
+			const int32_t reach = (civ3::scenario::unit_type(u.type()).ai_strategies() & terraform) ? worker_neighbours : neighbours;
 			civ3::storage_t<int32_t> to_found_storage{};
 			civ3::Local<int32_t> to_found = civ3::local_view<int32_t>(to_found_storage);
 			civ3::storage_t<int32_t> from_found_storage{};
@@ -293,7 +270,7 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 		if (units::can_pass_between(u, x, y, to_x, to_y, false) != 0) return -1;
 	}
 
-	const int32_t held_here = territory(here), held_there = territory(there);
+	const int32_t held_here = static_cast<int32_t>(here.get_territory()), held_there = static_cast<int32_t>(there.get_territory());
 	// Another player's territory that the player has no right of passage
 	// into.
 	const auto foreign = [&](int32_t o) { return o > 0 && o != player && !has_passage(player, o); };
@@ -311,7 +288,7 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 			// sea with its tech or a wonder of safe sea travel, the ocean
 			// with its tech, and not into the waters of an enemy.
 			if (held_there > 0 && at_war(player, held_there)) return -1;
-			const auto port = [&](const Tile& t) { return is_water(t) || tile::has_city(t); };
+			const auto port = [&](const Tile& t) { return (t.is_water() != 0) || tile::has_city(t); };
 			if (!port(here) || !port(there)) return -1;
 			if (here.terrain_type() == Tile::sea || there.terrain_type() == Tile::sea) {
 				if (!knows(player, sea_trade_tech) && !safe_at_sea(player)) return -1;
@@ -338,25 +315,25 @@ int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 		}
 		return !foreign(held_here) && !foreign(held_there);
 	};
-	const auto terrain_cost = [&] { return times(tile::movement_cost(there), rate); };
+	const auto terrain_cost = [&] { return tile::movement_cost(there) * rate; };
 	const auto unit_cost = [&](bool by_sea) {
 		if (!u) return terrain_cost();
 		if (ability(u, UnitType::all_terrain_as_roads)) return 1;
-		const int32_t cls = type_of(u.type()).unit_class();
-		if (by_sea && cls == UnitType::sea && !is_water(tile_there(map, to_x, to_y))) return rate;
-		if (type_of(u.type()).unit_class() == UnitType::air) return rate;
+		const int32_t cls = civ3::scenario::unit_type(u.type()).unit_class();
+		if (by_sea && cls == UnitType::sea && !(civ3::map::tile_at(map, to_x, to_y).is_water() != 0)) return rate;
+		if (civ3::scenario::unit_type(u.type()).unit_class() == UnitType::air) return rate;
 		if (units::ignores_movement_cost(u, there.terrain_type())) return rate;
 		return terrain_cost();
 	};
 	int32_t cost;
-	if (is_water(tile_there(map, to_x, to_y)) || is_water(tile_there(map, x, y))) cost = unit_cost(true);
+	if ((civ3::map::tile_at(map, to_x, to_y).is_water() != 0) || (civ3::map::tile_at(map, x, y).is_water() != 0)) cost = unit_cost(true);
 	else if (along(here.has_railroad(0) && there.has_railroad(0))) cost = 0;
 	else if (along(here.has_road(0) && there.has_road(0))) cost = 1;
 	else cost = unit_cost(false);
 	// Into a barricade of a player it has no right of passage from, all its
 	// moves left.
 	if (held_there != player && !has_passage(player, held_there) && u && there.has_barricade(0))
-		cost = times(inlined_moves_left(u), rate);
+		cost = inlined_moves_left(u) * rate;
 
 	if (!rules || !u || !steps) return cost;
 	// Onto a sea or ocean it may sink in, only with more moves left than
@@ -400,11 +377,11 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 	if (u && to_x >= 0 && to_x < map.width() && to_y >= 0 && to_y < map.height()) {
 		const int32_t owner = u.owner();
 		if (tile(to).terrain_type() == Tile::sea && units::has_ability(u, UnitType::sinks_at_sea) &&
-		    !players::knows_tech_with_flags(player_of(owner), sea_trade_tech) &&
-		    players::count_wonders_with_flag(player_of(owner), uint32_t{Building::safe_sea_travel}, City{0}) == 0)
+		    !players::knows_tech_with_flags(civ3::player(owner), sea_trade_tech) &&
+		    players::count_wonders_with_flag(civ3::player(owner), uint32_t{Building::safe_sea_travel}, City{0}) == 0)
 			return 0;
 		if (tile(to).terrain_type() == Tile::ocean && units::has_ability(u, UnitType::sinks_in_ocean) &&
-		    !players::knows_tech_with_flags(player_of(owner), ocean_trade_tech))
+		    !players::knows_tech_with_flags(civ3::player(owner), ocean_trade_tech))
 			return 0;
 	}
 	const bool roads = flags & PathFlag::roads_only;
@@ -416,7 +393,7 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 	// A sea unit that does not take all terrain as roads estimates the
 	// distance left in moves, the others in tiles (by railroad) or in move
 	// points.
-	const bool at_sea = u && type_of(u.type()).unit_class() == UnitType::sea &&
+	const bool at_sea = u && civ3::scenario::unit_type(u.type()).unit_class() == UnitType::sea &&
 	                    !units::has_ability(u, UnitType::all_terrain_as_roads);
 
 	const bool kept = flags & PathFlag::keep_arrays;
@@ -489,8 +466,8 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 			const int32_t direction = path_explore_order.get()[n];
 			map::neighbor_offset(direction, dx.ptr(), dy.ptr());
 			const bool wraps_x = map.wrap_flags() & Map::wraps_x, wraps_y = map.wrap_flags() & Map::wraps_y;
-			const int32_t nx = wrapped(plus(cx, dx.get()), map.width(), wraps_x);
-			const int32_t ny = wrapped(plus(cy, dy.get()), map.height(), wraps_y);
+			const int32_t nx = civ3::map::wrap_coord(cx + dx.get(), map.width(), wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(cy + dy.get(), map.height(), wraps_y);
 			if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
 			const int32_t there = index(nx, ny);
 			const PathStep next = step(static_cast<uint32_t>(there));
@@ -503,7 +480,7 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 				moves = static_cast<int32_t>(at.moves_left()) - cost;
 				if (moves == 0) moves = units::max_move_points(u);
 			}
-			const int32_t held = territory(tile(there));
+			const int32_t held = static_cast<int32_t>(tile(there).get_territory());
 			const Tile t = tile(there);
 			// Its own territory first, then no one's and its partners',
 			// then the others'.
@@ -514,7 +491,7 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 			// most.
 			const bool ai = !is_human(player);
 			int32_t crowd = 0;
-			if (ai && u && (type_of(u.type()).ai_strategies() & offence))
+			if (ai && u && (civ3::scenario::unit_type(u.type()).ai_strategies() & offence))
 				crowd = map::count_units_at(nx, ny, of_type, u.type(), -1, -1) / 4;
 			int32_t exposed = 0;
 			if (ai && !(flags & PathFlag::by_terrain) && !roads) {
@@ -538,7 +515,7 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 			if (u) next.flags() = (next.flags() & 0xFF00FFFFu) | (static_cast<uint32_t>(moves) & 0xFF) << PathStep::moves_shift;
 			next.cost() = total;
 			const uint32_t left = static_cast<uint32_t>(
-				plus(span(nx, to_x, map.width(), wraps_x), static_cast<uint32_t>(span(ny, to_y, map.height(), wraps_y))) / 2);
+				(span(nx, to_x, map.width(), wraps_x) + span(ny, to_y, map.height(), wraps_y)) / 2);
 			const auto railroad = [&] {
 				return t.has_railroad(0) && !(held > 0 && held != player && !has_passage(player, held));
 			};
@@ -597,8 +574,8 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 	for (int32_t n = 1;; ++n) {
 		const int32_t d = back(step(static_cast<uint32_t>(index(px, py))));
 		map::neighbor_offset(d, dx.ptr(), dy.ptr());
-		px = wrapped(plus(px, dx.get()), map.width(), map.wrap_flags() & Map::wraps_x);
-		py = wrapped(plus(py, dy.get()), map.height(), map.wrap_flags() & Map::wraps_y);
+		px = civ3::map::wrap_coord(px + dx.get(), map.width(), map.wrap_flags() & Map::wraps_x);
+		py = civ3::map::wrap_coord(py + dy.get(), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (px == x && py == y) return opposite[d];
 		if (write) units::add_path_step(u, static_cast<int8_t>(opposite[d]));
 		if (n > most_steps) return opposite[d];

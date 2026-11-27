@@ -21,7 +21,6 @@ namespace {
 
 namespace crt = civ3::crt;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 using civ3::ChoiceGrid;
 using civ3::NameList;
@@ -31,10 +30,6 @@ civ3::Surface surface_of(ChoiceGrid grid) { return grid.form().surface(); }
 
 CIV3_GLOBAL(staged_object_arena, object_arena, civ3::gaddr<civ3::Arena>);
 
-int32_t divide(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 
 bool seek(NameList list, int32_t at) {
 	const int32_t count = list.count();
@@ -65,7 +60,7 @@ civ3::gaddr<int8_t> cursor_item_word(NameList list) {
 void styles_from_part(ChoiceGrid grid) {
 	const civ3::ListBoxBase part = part_of(grid);
 	const auto set = [&]<auto fn>(uint32_t k) {
-		fn(surface_of(grid), u32(part.text_colors()[k]), u32(part.shadow_colors()[k]), u32(part.shadow_dx()[k]), u32(part.shadow_dy()[k]));
+		fn(surface_of(grid), static_cast<uint32_t>(part.text_colors()[k]), static_cast<uint32_t>(part.shadow_colors()[k]), static_cast<uint32_t>(part.shadow_dx()[k]), static_cast<uint32_t>(part.shadow_dy()[k]));
 	};
 	set.operator()<civ3::engine::surface_set_style0>(0);
 	set.operator()<civ3::engine::surface_set_style_braces>(1);
@@ -76,7 +71,7 @@ void styles_from_part(ChoiceGrid grid) {
 void styles_from_defaults(ChoiceGrid grid, bool font_too) {
 	const civ3::ListPartImageDefaults image = civ3::list_image_defaults();
 	const auto set = [&]<auto fn>(uint32_t k) {
-		fn(surface_of(grid), u32(image.colors()[k]), u32(image.shadows()[k]), u32(image.dx()[k]), u32(image.dy()[k]));
+		fn(surface_of(grid), static_cast<uint32_t>(image.colors()[k]), static_cast<uint32_t>(image.shadows()[k]), static_cast<uint32_t>(image.dx()[k]), static_cast<uint32_t>(image.dy()[k]));
 	};
 	set.operator()<civ3::engine::surface_set_style0>(0);
 	set.operator()<civ3::engine::surface_set_style_braces>(1);
@@ -195,7 +190,7 @@ uint32_t civ3::ui::popup_picture_set(ChoiceGrid self, gaddr<Sprite> picture, gad
 	list.name().set(picture.as<int8_t>());
 	list.unknown_20() = 0;
 	list.tag() = 0;
-	if (civ3::ui::picture_list_add(list, u32(id))) return 4;
+	if (civ3::ui::picture_list_add(list, static_cast<uint32_t>(id))) return 4;
 	if (!caption) return 0;
 	const NameList rows = self.part().rows();
 	rows.name().set(caption.as<int8_t>());
@@ -205,7 +200,7 @@ uint32_t civ3::ui::popup_picture_set(ChoiceGrid self, gaddr<Sprite> picture, gad
 }
 uint32_t civ3::ui::choice_grid_layout(ChoiceGrid self) {
 	const NameList list = self.pictures();
-	if (!u32(list.count())) return 7;
+	if (!static_cast<uint32_t>(list.count())) return 7;
 	styles_from_part(self);
 	self.caption_width() = 0;
 	self.cell_width() = 0;
@@ -219,9 +214,9 @@ uint32_t civ3::ui::choice_grid_layout(ChoiceGrid self) {
 		gaddr<const char> caption = nullptr;
 		if (rows.cursor()) caption = cursor_item_word(rows).as<const char>();
 		const int32_t num = self.scale_num().get(), den = self.scale_den().get();
-		const int32_t w = divide(sprite.width() * num, den, "choice_grid_layout");
+		const int32_t w = civ3::checked_div(sprite.width() * num, den, "choice_grid_layout");
 		if (self.cell_width().get() <= w) self.cell_width() = w;
-		const int32_t h = divide(sprite.height() * num, den, "choice_grid_layout");
+		const int32_t h = civ3::checked_div(sprite.height() * num, den, "choice_grid_layout");
 		if (self.cell_height().get() <= h) self.cell_height() = h;
 		const int32_t tw = static_cast<int32_t>(civ3::engine::surface_text_width(self.form().surface(), caption));
 		if (self.caption_width().get() <= tw) self.caption_width() = tw;
@@ -231,22 +226,22 @@ uint32_t civ3::ui::choice_grid_layout(ChoiceGrid self) {
 	const int32_t tall = lh > self.cell_height().get() ? lh : self.cell_height().get();
 	const ListBoxBase part = self.part();
 	part.row_height() = part.gap().get() + tall;
-	part.column_width() = u32(self.cell_width().get() + 2 * part.margin().get() + self.caption_width().get());
+	part.column_width() = static_cast<uint32_t>(self.cell_width().get() + 2 * part.margin().get() + self.caption_width().get());
 	const int32_t n = list.count().get();
-	part.column_rows() = u32(n < part.most_column_rows().get() ? n : part.most_column_rows().get());
+	part.column_rows() = static_cast<uint32_t>(n < part.most_column_rows().get() ? n : part.most_column_rows().get());
 	if (part.flags().get() & 1 && part.height().get()) {
-		part.column_rows() = divide(part.height().get(), part.row_height().get(), "choice_grid_layout");
+		part.column_rows() = civ3::checked_div(part.height().get(), part.row_height().get(), "choice_grid_layout");
 		part.window_height() = part.height();
 	} else {
-		part.window_height() = u32(part.row_height().get() * part.column_rows().get() + part.gap().get());
+		part.window_height() = static_cast<uint32_t>(part.row_height().get() * part.column_rows().get() + part.gap().get());
 	}
 	if (part.flags().get() & 2 && part.width().get()) {
-		part.columns() = divide(part.width().get(), part.column_width().get(), "choice_grid_layout");
+		part.columns() = civ3::checked_div(part.width().get(), part.column_width().get(), "choice_grid_layout");
 		part.window_width() = part.width();
 		return 0;
 	}
 	const int32_t per = part.column_rows().get();
-	part.columns() = divide(per + n - 1, per, "choice_grid_layout");
+	part.columns() = civ3::checked_div(per + n - 1, per, "choice_grid_layout");
 	const int32_t wide = (part.column_width().get() + part.gap().get()) * part.columns().get() - part.gap().get();
 	part.window_width() = part.width().get() > wide ? part.width().get() : wide;
 	return 0;
@@ -262,7 +257,7 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase entry, Window parent, int32_t 
 	if (const uint32_t error = civ3::engine::window_create(self.form(), x, y, columns.window_width(), columns.window_height(), civ3::gaddr<const char>(nullptr), style, parent, civ3::Window::none(), civ3::engine::WindowFrameMetrics::none()))
 		return error;
 	const NameList list = self.pictures();
-	civ3::ui::region_map_reset(self.regions(), u32(list.count()));
+	civ3::ui::region_map_reset(self.regions(), static_cast<uint32_t>(list.count()));
 	int32_t left = 0, right = self.cell_width().get();
 	int32_t top = std::abs(columns.row_height().get() - self.cell_height().get()) >> 1;
 	int32_t bottom = columns.row_height().get() + top;
@@ -272,7 +267,7 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase entry, Window parent, int32_t 
 			uint32_t id = 0;
 			if (list.first()) {
 				list.advance();
-				id = u32(list.at_cursor().id());
+				id = static_cast<uint32_t>(list.at_cursor().id());
 			}
 			civ3::ui::region_map_add(self.regions(), static_cast<int32_t>(id), 0, left, top, right - left, bottom - top, civ3::gaddr<const char>(nullptr));
 			top += columns.row_height().get();
@@ -298,10 +293,10 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid self, int32_t at) {
 	const Form parent = *self.form().window().parent();
 	if (!parent) return;
 	if (const civ3::JglObject jgl = *civ3::jgl_object_ptr(); jgl)
-		jgl.set_sprite_scale(u32(self.scale_num()), u32(self.scale_num()), u32(self.scale_den()));
+		jgl.set_sprite_scale(static_cast<uint32_t>(self.scale_num()), static_cast<uint32_t>(self.scale_num()), static_cast<uint32_t>(self.scale_den()));
 	civ3::ListBoxBase part = self.part();
 	const int32_t per = part.column_rows().get();
-	const int32_t col = divide(at, per, "choice_grid_draw_item");
+	const int32_t col = civ3::checked_div(at, per, "choice_grid_draw_item");
 	int32_t x = col * (part.column_width().get() + part.gap().get());
 	int32_t y = (at - per * col) * part.row_height().get() + (part.gap().get() >> 1);
 	const NameList list = self.pictures();
@@ -315,29 +310,29 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid self, int32_t at) {
 	rect.top() = y;
 	rect.right() = part.column_width().get() + x;
 	rect.bottom() = part.row_height().get() + y;
-	civ3::engine::surface_copy_area(parent.surface(), self.form().surface(), u32(part.x().get() + x), u32(part.y().get() + y), u32(x), u32(y), u32(part.column_width()), u32(part.row_height()));
+	civ3::engine::surface_copy_area(parent.surface(), self.form().surface(), static_cast<uint32_t>(part.x().get() + x), static_cast<uint32_t>(part.y().get() + y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(part.column_width()), static_cast<uint32_t>(part.row_height()));
 	const int32_t num = self.scale_num().get(), den = self.scale_den().get();
 	const civ3::Sprite sprite = sprite_of(list);
-	const int32_t h = divide(sprite.height() * num, den, "choice_grid_draw_item");
+	const int32_t h = civ3::checked_div(sprite.height() * num, den, "choice_grid_draw_item");
 	y += (self.part().row_height().get() - h) / 2;
 	const civ3::Sprite sprite2 = sprite_of(list);
-	const int32_t w = divide(sprite2.width() * num, den, "choice_grid_draw_item");
+	const int32_t w = civ3::checked_div(sprite2.width() * num, den, "choice_grid_draw_item");
 	x += (self.cell_width().get() - w) / 2;
 	if (const civ3::Code<void(civ3::Sprite, Form, uint32_t, int32_t, int32_t)> hook = self.draw_picture(); hook) {
-		const uint32_t id = list.first() ? u32(list.at_cursor().id()) : 0;
+		const uint32_t id = list.first() ? static_cast<uint32_t>(list.at_cursor().id()) : 0;
 		const civ3::Sprite picture = sprite_of(list);
 		hook(picture, self.form(), id, x, y);
 		styles_from_part(self);
 	} else {
 		const civ3::Sprite picture = sprite_of(list);
-		civ3::engine::sprite_draw(picture, self.form().surface(), u32(x), u32(y), civ3::Palette::none());
+		civ3::engine::sprite_draw(picture, self.form().surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette::none());
 	}
 	part = self.part();
 	if (part.selected().get() == at && self.selected_frame().get()) {
 		const civ3::Sprite picture = sprite_of(list);
-		const int32_t fw = divide(picture.width() * self.scale_num().get(), self.scale_den().get(), "choice_grid_draw_item");
+		const int32_t fw = civ3::checked_div(picture.width() * self.scale_num().get(), self.scale_den().get(), "choice_grid_draw_item");
 		const uint32_t color = self.frame_color().get();
-		civ3::engine::surface_draw_frame(self.form().surface(), u32(x), u32(y + 1), u32(fw + x - 1), u32(part.row_height().get() + y + 1 - 3), color, color);
+		civ3::engine::surface_draw_frame(self.form().surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y + 1), static_cast<uint32_t>(fw + x - 1), static_cast<uint32_t>(part.row_height().get() + y + 1 - 3), color, color);
 	}
 	const NameList rows2 = self.part().rows();
 	if (!rows2.first().get()) return;

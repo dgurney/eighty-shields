@@ -83,7 +83,6 @@ CIV3_GLOBAL(scenario_pane_top_right_art, scenario_pane_top_right, civ3::Sprite);
 using civ3::gaddr;
 CIV3_GLOBAL(conquests_scenarios, conquests_scenario_list, civ3::NameList);
 CIV3_GLOBAL(scenario_has_map, scenario_map_sections_loaded, uint32_t);
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t line = 0x104;
 // The screen's lines of Text\labels.txt's SCENARIO_WINDOW_LABELS, from
@@ -293,7 +292,7 @@ void scenario_screen_describe(civ3::ScenarioScreen self) {
 	if (ratio > 1) h = 0x6e / ratio;
 	else if (ratio < 1) w = 0xe6 / (map.height() / map.width());
 	if (w & 1) ++w;
-	civ3::engine::surface_init(self.preview(), u32(w), u32(h), 0x10, 1, 0, 0);
+	civ3::engine::surface_init(self.preview(), static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0x10, 1, 0, 0);
 	civ3::ui::minimap_draw(self.preview(), w, h);
 	self.previewed() = 2;
 }
@@ -363,7 +362,7 @@ void scenario_screen_draw_description(civ3::ScenarioScreen self) {
 		};
 		const uint32_t mh = dimension(true), mw = dimension(false),
 			mh2 = dimension(true), mw2 = dimension(false);
-		civ3::engine::surface_copy_area(map, s, 0, 0, u32((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f), u32((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh);
+		civ3::engine::surface_copy_area(map, s, 0, 0, static_cast<uint32_t>((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f), static_cast<uint32_t>((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh);
 		break;
 	}
 	case 1:
@@ -409,7 +408,7 @@ void scenario_row_draw(Form owner, int32_t id, uint32_t, int32_t x, int32_t y, i
 			if (list.at_cursor().id() == id) {
 				const Sprite icon = l.icon;
 				const int32_t w = icon.width(), h = icon.height();
-				civ3::engine::sprite_draw(l.icon, owner ? owner.surface() : Surface::none(), u32(w / 4 + x), u32((height - h) / 2 + y), civ3::Palette::none());
+				civ3::engine::sprite_draw(l.icon, owner ? owner.surface() : Surface::none(), static_cast<uint32_t>(w / 4 + x), static_cast<uint32_t>((height - h) / 2 + y), civ3::Palette::none());
 				return;
 			}
 			list.index() += 1;

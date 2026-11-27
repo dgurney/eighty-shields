@@ -373,6 +373,7 @@ struct City : View<City, CityLayout> {
 // it.
 CIV3_GLOBAL(the_city_list, city_list, IdList);
 inline City find_city(const IdList& cities, int32_t id) { return cities.at_address<City>(cities.object(id)); }
+inline City find_city(int32_t id) { return find_city(the_city_list(), id); }
 inline Citizen find_citizen(const IdList& citizens, int32_t id) { return citizens.at_address<Citizen>(citizens.object(id)); }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3

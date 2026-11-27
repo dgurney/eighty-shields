@@ -24,19 +24,17 @@ CIV3_STRING(str_air_interceptor_destroyed, "AIRINTERCEPTORDESTROYED");
 } // namespace source_literals
 
 using civ3::Unit;
-uint32_t u32(int32_t n) { return static_cast<uint32_t>(n); }
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 bool hit(Unit u) {
-	const int32_t damage = static_cast<int32_t>(u32(u.damage()) + 1);
+	const int32_t damage = static_cast<int32_t>(static_cast<uint32_t>(u.damage()) + 1);
 	u.damage() = damage < 0 ? 0 : damage;
 	const int32_t maximum = civ3::units::max_hit_points(u);
-	return static_cast<int32_t>(u32(maximum) - u32(u.damage())) <= 0;
+	return static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u.damage())) <= 0;
 }
 
 int32_t hit_points(Unit u) {
 	const int32_t maximum = civ3::units::max_hit_points(u);
-	const int32_t left = static_cast<int32_t>(u32(maximum) - u32(u.damage().get()));
+	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(maximum) - static_cast<uint32_t>(u.damage().get()));
 	return std::clamp(left, 0, 9999);
 }
 
@@ -76,7 +74,7 @@ void finish_air_combat(Fighter, Unit interceptor, Unit bomber, int32_t, int32_t,
 	const Unit winner = won ? interceptor : bomber;
 	const Unit loser = won ? bomber : interceptor;
 	units::score_kill(winner, loser, false);
-	if (multiplayer())
+	if (civ3::net::is_multiplayer())
 		net::despawn(the_mp_object(), loser.id(), winner.owner(), 0, 1, 0, 0);
 	else
 		civ3::units::despawn(loser, winner.owner(), false, true, false, false, false, false);
@@ -97,7 +95,7 @@ void air_combat(Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y) 
 			break;
 		}
 	}
-	if (!multiplayer()) {
+	if (!civ3::net::is_multiplayer()) {
 		if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, bomber))
 			units::animate_air_combat(bomber, x, y, interceptor, won);
 		finish_air_combat(f, interceptor, bomber, x, y, won);
@@ -107,7 +105,7 @@ void air_combat(Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y) 
 	const int32_t screen = civ3::the_main_screen().screen_player();
 	if (owner != screen) {
 		if (!civ3::net::is_multiplayer_host()) return;
-		const uint32_t id = civ3::player(u32(owner)).id();
+		const uint32_t id = civ3::player(owner).id();
 		if (the_game().human_players() & (1u << (id & 31))) return;
 	}
 	net::send_unit_action(the_mp_object(), interceptor.id(), 0, ~0u, won, 6, x, y, 0, bomber.id());

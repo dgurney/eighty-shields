@@ -34,11 +34,7 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
-}
 
 void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
 
@@ -89,11 +85,11 @@ void mp_waiting_draw(MpWaiting self) {
 	line.bytes()[0] = 0;
 	const int32_t player = self.player();
 	if (player == -1) {
-		civ3::bytes_of(line).strcpy(::civ3::Bytes(label(labels::waiting_for_players)));
+		civ3::bytes_of(line).strcpy(::civ3::Bytes(civ3::labels::get(labels::waiting_for_players)));
 	} else {
 		// The label's text is the format, as the original's sprintf takes it.
-		const gaddr<char> name = mp_player::record(u32(player)).name().ptr();
-		crt::sprintf_msvc(line.ptr(), label(labels::waiting_on_player), player, name);
+		const gaddr<char> name = mp_player::record(static_cast<uint32_t>(player)).name().ptr();
+		crt::sprintf_msvc(line.ptr(), civ3::labels::get(labels::waiting_on_player), player, name);
 	}
 	const auto width = [&](gaddr<const char> text) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
@@ -102,7 +98,7 @@ void mp_waiting_draw(MpWaiting self) {
 	if (width(line.ptr()) > MpWaiting::line_width) {
 		int32_t room = MpWaiting::line_width - width(::civ3::source_literals::str_ellipsis.ptr());
 		while (width(line.ptr()) > room) {
-			line.bytes()[u32(static_cast<int32_t>(civ3::bytes_of(line).str().size()) - 1)] = 0;
+			line.bytes()[static_cast<int32_t>(civ3::bytes_of(line).str().size()) - 1] = 0;
 			room = MpWaiting::line_width - width(::civ3::source_literals::str_ellipsis.ptr());
 		}
 		append(line.ptr(), ::civ3::source_literals::str_ellipsis.ptr());
@@ -113,7 +109,7 @@ void mp_waiting_draw(MpWaiting self) {
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	crt::write_decimal(temp.as<char>(), MpWaiting::timeout - self.seconds());
 	append(temp, ::civ3::source_literals::str_space.ptr());
-	append(temp, label(labels::seconds));
+	append(temp, civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, MpWaiting::line_width);
 }

@@ -24,13 +24,10 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 biq::Leader leader(uint32_t k) {
 	return civ3::the_scenario().leaders()[k];
 }
-int32_t leader_count() { return civ3::the_scenario().leader_count(); }
-biq::GameSetup game_setup() { return the_scenario().game_setup(); }
 
 } // namespace
 
@@ -47,15 +44,15 @@ void close_setup_pickers(MpSession session) {
 }
 
 void records_take_leaders() {
-	const int32_t n = leader_count();
+	const int32_t n = civ3::the_scenario().leader_count().get();
 	for (int32_t k = 0; k < n; ++k) {
 		// The original tests the dword 0x70 bytes into the record, the next
 		// record's custom_civ_data (0x00493e2e); past the last record that is
 		// the heap's, which the rewrite takes as 0 (docs/re/departures.md,
 		// "The leaders' names past the last record").
-		if (k + 1 >= n || leader(u32(k) + 1).custom_civ_data() == 0) continue;
-		const biq::Leader l = leader(u32(k));
-		const mp_player::Record r = mp_player::record(u32(k) + 1);
+		if (k + 1 >= n || leader(static_cast<uint32_t>(k) + 1).custom_civ_data() == 0) continue;
+		const biq::Leader l = leader(static_cast<uint32_t>(k));
+		const mp_player::Record r = mp_player::record(static_cast<uint32_t>(k) + 1);
 		if (l.name().bytes()[0].get() != 0) civ3::bytes_of(r.name()).strcpy(civ3::bytes_of(l.name()));
 		r.gender() = l.gender().get();
 	}
@@ -71,7 +68,7 @@ void session_take_leader_civs(MpSession self) {
 		if (kind != mp_player::remote && kind != mp_player::ai && kind != mp_player::person) continue;
 		// The record's leader counts from 1 (0x00493eef: [leaders + 0x6c *
 		// player - 0x14], the civ of the one before).
-		const int32_t civ = leader(u32(r.player().get()) - 1).civ();
+		const int32_t civ = leader(static_cast<uint32_t>(r.player().get()) - 1).civ();
 		r.civ() = civ;
 		civ3::ui::picker_select(self.as<civ3::MpSession>().civs()[k - 1].picker(), civ);
 		if (r.id() == net_globals::mp_local_id().get()) self.owes_record()[k] = 1;
@@ -79,7 +76,7 @@ void session_take_leader_civs(MpSession self) {
 }
 
 void setup_take_game_rules() {
-	const biq::GameSetup g = game_setup();
+	const biq::GameSetup g = civ3::the_scenario().game_setup();
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup();
 	if (g.use_time_limit()) {
 		s.turn_limit() = g.turn_limit().get();
@@ -94,7 +91,7 @@ void setup_take_game_rules() {
 }
 
 void setup_take_rules_flags(MpSession self) {
-	const biq::GameSetup g = game_setup();
+	const biq::GameSetup g = civ3::the_scenario().game_setup();
 	const bool default_rules = g.use_default_rules() != 0;
 	if (!(g.default_victory_conditions() && default_rules)) {
 		// The victory conditions' bits (0x1001f) are the record's unless it
@@ -108,7 +105,7 @@ void setup_take_rules_flags(MpSession self) {
 }
 
 void setup_take_difficulty() {
-	const int32_t d = leader(u32(civ3::the_scenario().first_human_player())).difficulty();
+	const int32_t d = leader(static_cast<uint32_t>(civ3::the_scenario().first_human_player())).difficulty();
 	if (d != biq::Leader::default_difficulty) mp_setup::the_mp_setup().difficulty() = d;
 }
 
@@ -119,23 +116,23 @@ void records_take_save_players(MpSession self) {
 	for (uint32_t p = 1; p < 32; ++p) {
 		const Player pl = player(p);
 		const int32_t id = pl.id();
-		if (!(bits & (1u << (u32(id) & 31))) || id == 0) continue;
+		if (!(bits & (1u << (static_cast<uint32_t>(id) & 31))) || id == 0) continue;
 		const gaddr<char> name = players::leader_name(pl);
-		if (std::strcmp(Bytes(name).str().data(), civ3::bytes_of(mp_player::record(u32(mp_player::local_slot())).name()).str().data()) != 0)
+		if (std::strcmp(Bytes(name).str().data(), civ3::bytes_of(mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).name()).str().data()) != 0)
 			continue;
 		any = true;
-		mp_player::record(u32(mp_player::local_slot())).player() = static_cast<int32_t>(p);
+		mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).player() = static_cast<int32_t>(p);
 	}
-	if (any) self.owes_record()[u32(mp_player::local_slot())] = 1;
+	if (any) self.owes_record()[mp_player::local_slot()] = 1;
 }
 
 gaddr<mp_player::RecordLayout> setup_records_copy(SetupRecordsMessage self, gaddr<mp_player::RecordLayout> out, int32_t k) {
-	Bytes(out).copy(civ3::bytes_of(self.records()[u32(k)]), mp_player::size);
+	Bytes(out).copy(civ3::bytes_of(self.records()[k]), mp_player::size);
 	return out;
 }
 
 void session_remove_player(MpSession self, int32_t slot) {
-	const uint32_t k = u32(slot);
+	const uint32_t k = static_cast<uint32_t>(slot);
 	self.joined()[k] = 0;
 	self.joined_at()[k] = ~0u;
 	ui::get_popup_form();
@@ -166,7 +163,7 @@ void session_remove_player(MpSession self, int32_t slot) {
 void session_add_line(MpSession self, gaddr<const char> text, uint32_t colour) {
 	// The ring's indices wrap as the original's `% 256` of a signed int.
 	const auto wrap = [](int32_t v) { return v % 0x100; };
-	const uint32_t at = u32(self.last_message());
+	const uint32_t at = static_cast<uint32_t>(self.last_message());
 	civ3::bytes_of(self.messages()[at]).strcpy(Bytes(text));
 	self.message_colors()[at] = colour;
 	self.message_lines()[at] = -1;

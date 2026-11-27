@@ -15,18 +15,16 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
 
 // The offers of each side with the other party: theirs and ours.
-TripleList their_offers(DiplomacyForm f) { return f.their_offers()[u32(f.other())]; }
-TripleList our_offers(DiplomacyForm f) { return f.our_offers()[u32(f.other())]; }
+TripleList their_offers(DiplomacyForm f) { return f.their_offers()[f.other()]; }
+TripleList our_offers(DiplomacyForm f) { return f.our_offers()[f.other()]; }
 
 // The items of a category, none for another than the 11.
 gaddr<TradableItem> items_of(DiplomacyForm f, int32_t category) {
 	if (category < 0 || category >= DiplomacyForm::category_count) return gaddr<TradableItem>(nullptr);
-	return f.items()[u32(category)].get();
+	return f.items()[category].get();
 }
 
 // An item's marks of the sides that offer it (TradableItem::offered).
@@ -100,36 +98,36 @@ void diplomacy_form_offer_mutual(DiplomacyForm self, int32_t category, int32_t s
 	triple_list::prepend(their_offers(self), category, sub, amount);
 	triple_list::prepend(our_offers(self), category, sub, amount);
 	offered(items, sub) |= DiplomacyForm::by_them | DiplomacyForm::by_us;
-	--self.our_counts()[u32(category)];
-	--self.their_counts()[u32(category)];
+	--self.our_counts()[category];
+	--self.their_counts()[category];
 	if (category == DiplomacyForm::treaties) diplomacy_form_assemble_tradable_items(self);
 }
 
 void diplomacy_form_offer_one(DiplomacyForm self, int32_t category, int32_t sub, int32_t amount, gaddr<TradableItem> items, int32_t from) {
-	if (from != screen_player()) {
+	if (from != civ3::ui::screen_player().get()) {
 		if (holds(their_offers(self), category, sub, amount)) return;
 		triple_list::append(their_offers(self), category, sub, amount);
 		offered(items, sub) |= DiplomacyForm::by_them;
-		--self.their_counts()[u32(category)];
+		--self.their_counts()[category];
 	} else {
 		if (holds(our_offers(self), category, sub, amount)) return;
 		triple_list::append(our_offers(self), category, sub, amount);
 		offered(items, sub) |= DiplomacyForm::by_us;
-		--self.our_counts()[u32(category)];
+		--self.our_counts()[category];
 	}
 }
 
 void diplomacy_form_withdraw_mutual(DiplomacyForm self, int32_t category, int32_t sub, int32_t, gaddr<TradableItem> items, TripleNode offer, int32_t from) {
 	offered(items, sub) = 0;
-	++self.our_counts()[u32(category)];
-	++self.their_counts()[u32(category)];
+	++self.our_counts()[category];
+	++self.their_counts()[category];
 	if (category == DiplomacyForm::treaties && sub == 0) {
-		net::send_end_deals(the_mp_object(), screen_player(), self.other().get());
+		net::send_end_deals(the_mp_object(), civ3::ui::screen_player().get(), self.other().get());
 		return;
 	}
 	// The other side's offers like it deleted, then the offer, of `from`'s
 	// side.
-	const bool ours = from == screen_player();
+	const bool ours = from == civ3::ui::screen_player().get();
 	const TripleList others = ours ? their_offers(self) : our_offers(self);
 	const TripleList own = ours ? our_offers(self) : their_offers(self);
 	for (gaddr<TripleNode> n = others.head().get(); n;) {
@@ -149,7 +147,7 @@ void diplomacy_form_receive_put(DiplomacyForm self, int32_t from, int32_t catego
 	} else {
 		// The side of the party that offers: the other's where the screen
 		// player sent it.
-		const int32_t side = from == screen_player() ? self.other().get() : screen_player();
+		const int32_t side = from == civ3::ui::screen_player().get() ? self.other().get() : civ3::ui::screen_player().get();
 		diplomacy_form_offer_one(self, category, sub, amount, items, side);
 	}
 	self.form().window().paint();
@@ -158,7 +156,7 @@ void diplomacy_form_receive_put(DiplomacyForm self, int32_t from, int32_t catego
 void diplomacy_form_receive_clear(DiplomacyForm self, int32_t from) {
 	// The screen player's message clears their side, the other's ours: the
 	// offers of the side kept that the cleared one has too are taken off it.
-	const bool from_screen = from == screen_player();
+	const bool from_screen = from == civ3::ui::screen_player().get();
 	const TripleList cleared = from_screen ? their_offers(self) : our_offers(self);
 	const TripleList kept = from_screen ? our_offers(self) : their_offers(self);
 	for (TripleNode t = *cleared.head(); t; t = *t.next()) {
@@ -179,8 +177,8 @@ void diplomacy_form_receive_clear(DiplomacyForm self, int32_t from) {
 			}
 			const TripleNode next = *n.next();
 			offered(items, n.item()[1]) &= ~uint32_t{DiplomacyForm::by_us};
-			if (from_screen) ++self.our_counts()[u32(n.item()[0])];
-			else ++self.their_counts()[u32(n.item()[0])];
+			if (from_screen) ++self.our_counts()[n.item()[0]];
+			else ++self.their_counts()[n.item()[0]];
 			remove_node(kept, n);
 			n = next;
 		}
@@ -194,9 +192,9 @@ void diplomacy_form_receive_clear(DiplomacyForm self, int32_t from) {
 }
 
 void diplomacy_form_receive_withdraw(DiplomacyForm self, int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index) {
-	const bool from_screen = from == screen_player();
+	const bool from_screen = from == civ3::ui::screen_player().get();
 	// The party whose offer it is, as receive_put's.
-	const int32_t side = from_screen ? self.other().get() : screen_player();
+	const int32_t side = from_screen ? self.other().get() : civ3::ui::screen_player().get();
 	const gaddr<TradableItem> items = items_of(self, category);
 	const TripleList list = from_screen ? their_offers(self) : our_offers(self);
 	TripleNode offer = *list.head();
@@ -210,13 +208,13 @@ void diplomacy_form_receive_withdraw(DiplomacyForm self, int32_t from, int32_t c
 	if (!offer) return;
 	Field<uint32_t> mark = offered(items, sub);
 	if (mark == 0) return;
-	if (side != screen_player()) {
+	if (side != civ3::ui::screen_player().get()) {
 		mark &= ~uint32_t{DiplomacyForm::by_them};
-		++self.their_counts()[u32(category)];
+		++self.their_counts()[category];
 		remove_node(their_offers(self), offer);
 	} else {
 		mark &= ~uint32_t{DiplomacyForm::by_us};
-		++self.our_counts()[u32(category)];
+		++self.our_counts()[category];
 		remove_node(our_offers(self), offer);
 	}
 }
@@ -241,7 +239,7 @@ void diplomacy_form_send_deal(DiplomacyForm self) {
 	copy(their_offers(self), theirs);
 	copy(our_offers(self), ours);
 	const int32_t other = self.other();
-	net::send_deal(the_mp_object(), screen_player(), other, theirs.ptr().as<const int32_t>(), ours.ptr().as<const int32_t>());
+	net::send_deal(the_mp_object(), civ3::ui::screen_player().get(), other, theirs.ptr().as<const int32_t>(), ours.ptr().as<const int32_t>());
 	net::send_clear_deal(the_mp_object(), self.other().get());
 }
 
@@ -251,12 +249,12 @@ void diplomacy_form_clear_deal(DiplomacyForm self) {
 	empty(our_offers(self));
 	if (self.meeting()) {
 		self.meeting() = 0;
-		const int32_t other = self.other(), screen = screen_player();
+		const int32_t other = self.other(), screen = civ3::ui::screen_player().get();
 		if (civ3::net::is_multiplayer()) {
 			net::send_end_deals(the_mp_object(), screen, other);
 		} else {
-			players::end_deal_item(player(u32(screen)), other, 0, 0, 0);
-			players::end_deal_item(player(u32(self.other())), screen_player(), 0, 0, 0);
+			players::end_deal_item(player(screen), other, 0, 0, 0);
+			players::end_deal_item(player(self.other()), civ3::ui::screen_player().get(), 0, 0, 0);
 		}
 	}
 	self.first_their_offer() = 0;

@@ -32,33 +32,25 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
 int32_t map_civs() { return civ3::the_map().civ_count(); }
-int32_t leader_count() { return civ3::the_scenario().leader_count(); }
-int32_t human_leader() { return civ3::the_scenario().first_human_player(); }
 biq::Leader leader_at(int32_t k) {
 	return biq::Leader(civ3::the_scenario().leaders().get().plus(k));
 }
 // Whether the scenario has leaders and one of them is the human's.
-bool has_human_leader() { return leader_count() > 0 && human_leader() > -1; }
+bool has_human_leader() { return civ3::the_scenario().leader_count().get() > 0 && civ3::the_scenario().first_human_player().get() > -1; }
 
 // The other players the screen shows: as many as the map has players, of
 // the scenario's civilizations less random, but the first.
-int32_t players() { return std::min(map_civs(), civ_count() - 1) - 1; }
+int32_t players() { return std::min(map_civs(), civ3::the_scenario().civilization_count().get() - 1) - 1; }
 
 bool playable(int32_t civ) {
 	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(civ3::the_scenario().game_setup(), civ)) != 0;
 }
 
-Field<int32_t> civ_of(PlayerSetup self, int32_t k) { return self.civs()[u32(k)]; }
+Field<int32_t> civ_of(PlayerSetup self, int32_t k) { return self.civs()[k]; }
 
-uint32_t bit(int32_t k) { return 1u << (u32(k) & 31); }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
-}
 
 } // namespace
 
@@ -148,12 +140,12 @@ int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<
 	game.flags() = 0;
 	game.flags() = self.rules();
 	settings.rules() = self.rules() & ~0x20000u;
-	if (self.civilization() > civ_count() || self.civilization() <= 0) self.civilization() = civ_count();
+	if (self.civilization() > civ3::the_scenario().civilization_count().get() || self.civilization() <= 0) self.civilization() = civ3::the_scenario().civilization_count().get();
 	deref(civ_out) = self.civilization().get();
 	settings.factions()[0] = self.civilization();
 	const auto opponents = Bytes(civs).at<int32_t[decltype(settings.factions())::count]>(0);
-	for (int32_t k = 1; k < std::min(map_civs(), civ_count() - 1); ++k)
-		settings.factions()[u32(k)] = opponents[u32(k - 1)].get();
+	for (int32_t k = 1; k < std::min(map_civs(), civ3::the_scenario().civilization_count().get() - 1); ++k)
+		settings.factions()[k] = opponents[k - 1].get();
 	::civ3::Bytes(leader).copy(civ3::bytes_of(self.custom_leader()), sizeof(CustomLeaderLayout));
 	// Its art let go of.
 	if (const gaddr<uint8_t> list = self.free_civs().get()) crt::operator_delete(gaddr<void>(list));
@@ -162,7 +154,7 @@ int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<
 	civ3::engine::surface_release(self.hit_map());
 	civ3::engine::sprite_release(self.leader_frame());
 	for (uint32_t k = 0; k < 3; ++k) civ3::engine::sprite_release(self.description_box()[k]);
-	if (self.civilization() != civ_count()) leader_art_close(self.leader());
+	if (self.civilization() != civ3::the_scenario().civilization_count().get()) leader_art_close(self.leader());
 	civ3::engine::sprite_release(self.background());
 	civ3::engine::form_reset(self.as<civ3::Form>());
 	player_setup_current().set(0);
@@ -172,7 +164,7 @@ int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<
 uint32_t player_setup_animate() {
 	const PlayerSetup self = *player_setup_current();
 	self.leader_time() = leader_art_draw(self.leader(), self.leader_time().get(), self.leader_surface());
-	if (self.civilization() != civ_count())
+	if (self.civilization() != civ3::the_scenario().civilization_count().get())
 		civ3::engine::surface_copy_at(self.leader_surface(), self.form().surface(), 0x19e, 0x19);
 	civ3::engine::pump_messages_idle();
 	self.as<::civ3::Window>().present();
@@ -184,10 +176,10 @@ void player_setup_place_players(PlayerSetup self) {
 	// The players moved up over the gaps: the first gap from the front
 	// takes the last player from the back, which the scenario swaps too (its
 	// players by their numbers, the human leader's skipped).
-	int32_t first = 0, last = std::min(map_civs(), civ_count() - 1) - 2;
+	int32_t first = 0, last = std::min(map_civs(), civ3::the_scenario().civilization_count().get() - 1) - 2;
 	while (first < last) {
 		if (civ_of(self, first) != 0)
-			while (first < std::min(map_civs(), civ_count() - 1) - 1 && civ_of(self, first) != 0) ++first;
+			while (first < std::min(map_civs(), civ3::the_scenario().civilization_count().get() - 1) - 1 && civ_of(self, first) != 0) ++first;
 		while (civ_of(self, last) == 0 && last > 0) --last;
 		if (civ_of(self, first) == 0 && civ_of(self, last) != 0) {
 			if (last <= first) break;
@@ -195,8 +187,8 @@ void player_setup_place_players(PlayerSetup self) {
 			civ_of(self, last) = 0;
 			int32_t a = first + 1, b = last + 1;
 			if (has_human_leader()) {
-				if (first < human_leader()) a = first;
-				if (last < human_leader()) b = last;
+				if (first < civ3::the_scenario().first_human_player().get()) a = first;
+				if (last < civ3::the_scenario().first_human_player().get()) b = last;
 			}
 			civ3::scenario::swap_players(civ3::the_scenario(), a, b);
 		}
@@ -204,17 +196,17 @@ void player_setup_place_players(PlayerSetup self) {
 	if (!has_human_leader()) return;
 	const auto humans = [&] {
 		int32_t n = 0;
-		for (int32_t k = 0; k < leader_count(); ++k)
+		for (int32_t k = 0; k < civ3::the_scenario().leader_count().get(); ++k)
 			if (leader_at(k).human()) ++n;
 		return n;
 	};
 	if (humans() <= 1) return;
 	// A random civilization: one of the human leaders', drawn, where any is.
-	if (civ == civ_count()) {
-		const uint32_t n = u32(humans()) & 0xffff;
+	if (civ == civ3::the_scenario().civilization_count().get()) {
+		const uint32_t n = static_cast<uint32_t>(humans()) & 0xffff;
 		uint32_t pick = 0;
-		if (n) pick = u32(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(n)) & 0xffff;
-		for (int32_t k = 0; k < leader_count() && static_cast<int32_t>(pick) > 0; ++k)
+		if (n) pick = static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(n)) & 0xffff;
+		for (int32_t k = 0; k < civ3::the_scenario().leader_count().get() && static_cast<int32_t>(pick) > 0; ++k)
 			if (leader_at(k).human()) {
 				--pick;
 				civ = leader_at(k).civ().get();
@@ -223,63 +215,63 @@ void player_setup_place_players(PlayerSetup self) {
 	// The leader of the player's civilization made the first, and the
 	// others' civilizations theirs.
 	if (leader_at(0).civ() == civ) return;
-	for (int32_t k = 1; k < leader_count(); ++k)
+	for (int32_t k = 1; k < civ3::the_scenario().leader_count().get(); ++k)
 		if (leader_at(k).civ() == civ) {
 			civ3::scenario::swap_players(civ3::the_scenario(), 0, k);
 			break;
 		}
-	for (int32_t k = 1; k < leader_count(); ++k) civ_of(self, k - 1) = leader_at(k).civ().get();
+	for (int32_t k = 1; k < civ3::the_scenario().leader_count().get(); ++k) civ_of(self, k - 1) = leader_at(k).civ().get();
 }
 
 void player_setup_list_civs(PlayerSetup self, uint8_t new_game) {
 	const NewGame settings = the_new_game();
-	uint32_t taken = self.civilization() != civ_count() && self.civilization() != 0 ? bit(self.civilization()) : 0;
+	uint32_t taken = self.civilization() != civ3::the_scenario().civilization_count().get() && self.civilization() != 0 ? civ3::bit(self.civilization()) : 0;
 	for (int32_t k = 0; k < players(); ++k) {
 		if (civ_of(self, k) != -1) continue;
-		const int32_t v = new_game ? settings.final_civs()[1 + u32(k)].get() : settings.factions()[1 + u32(k)].get();
-		const int32_t count = civ_count();
+		const int32_t v = new_game ? settings.final_civs()[1 + static_cast<uint32_t>(k)].get() : settings.factions()[1 + static_cast<uint32_t>(k)].get();
+		const int32_t count = civ3::the_scenario().civilization_count().get();
 		if (v == 0 || v == count) {
 			civ_of(self, k) = v;
-		} else if (v >= 0 && v <= count && playable(v) && !(taken & bit(v))) {
+		} else if (v >= 0 && v <= count && playable(v) && !(taken & civ3::bit(v))) {
 			civ_of(self, k) = v;
-			if (civ_of(self, k) != civ_count() && civ_of(self, k) != 0) taken |= bit(civ_of(self, k));
+			if (civ_of(self, k) != civ3::the_scenario().civilization_count().get() && civ_of(self, k) != 0) taken |= civ3::bit(civ_of(self, k));
 		} else if (k >= 7 && !game::has_setup_kind(the_game(), uint8_t{2})) {
 			civ_of(self, k) = 0;
 		} else {
-			civ_of(self, k) = civ_count();
+			civ_of(self, k) = civ3::the_scenario().civilization_count().get();
 		}
 	}
 }
 
 void player_setup_make_civ_list(PlayerSetup self) {
-	const uint32_t n = u32(civ_count() + 1);
+	const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().civilization_count().get() + 1);
 	const gaddr<void> list = crt::operator_new(n);
 	self.free_civs().set(list.as<uint8_t>());
 	::civ3::Bytes(list).fill(1, n);
-	for (int32_t k = 0; k < leader_count(); ++k) {
+	for (int32_t k = 0; k < civ3::the_scenario().leader_count().get(); ++k) {
 		const biq::Leader l = leader_at(k);
-		if (!l.human() && l.civ() > -1) self.free_civs()[u32(l.civ().get())].set(0);
+		if (!l.human() && l.civ() > -1) self.free_civs()[l.civ().get()].set(0);
 	}
 	const int32_t civ = self.civilization();
-	const bool kept = (civ == civ_count() || playable(civ)) &&
+	const bool kept = (civ == civ3::the_scenario().civilization_count().get() || playable(civ)) &&
 	                  !(has_human_leader() && self.free_civs().get() &&
-	                    !self.free_civs()[u32(civ)].get());
-	if (!kept) self.civilization() = civ_count();
+	                    !self.free_civs()[civ].get());
+	if (!kept) self.civilization() = civ3::the_scenario().civilization_count().get();
 }
 
 void player_setup_count_civs(PlayerSetup self) {
 	uint32_t leaders_civs = 0;
-	for (int32_t k = 0; k < leader_count(); ++k)
-		if (const int32_t v = leader_at(k).civ(); v > -1) leaders_civs |= bit(v);
+	for (int32_t k = 0; k < civ3::the_scenario().leader_count().get(); ++k)
+		if (const int32_t v = leader_at(k).civ(); v > -1) leaders_civs |= civ3::bit(v);
 	for (int32_t k = 0; k < players(); ++k) {
-		const int32_t v = leader_at(k < human_leader() ? k : k + 1).civ();
+		const int32_t v = leader_at(k < civ3::the_scenario().first_human_player().get() ? k : k + 1).civ();
 		if (v == -3) {
 			const int32_t own = civ_of(self, k);
-			if (own == 0 || (leaders_civs & bit(own)) || !playable(own)) civ_of(self, k) = civ_count();
+			if (own == 0 || (leaders_civs & civ3::bit(own)) || !playable(own)) civ_of(self, k) = civ3::the_scenario().civilization_count().get();
 			continue;
 		}
-		civ_of(self, k) = v == -2 ? civ_count() : v;
-		self.fixed_players() = self.fixed_players() | bit(k);
+		civ_of(self, k) = v == -2 ? civ3::the_scenario().civilization_count().get() : v;
+		self.fixed_players() = self.fixed_players() | civ3::bit(k);
 	}
 }
 
@@ -312,26 +304,26 @@ void player_setup_fill_lists(PlayerSetup self) {
 		const int32_t columns = (n - 1) / 8 + 1, per_column = (n - 1) / columns + 1;
 		const int32_t width = 0x111 / columns, row = 0x140 / per_column;
 		for (int32_t k = 0; k < n; ++k) {
-			const PlayerSetupPicker p = self.pickers()[u32(k)];
+			const PlayerSetupPicker p = self.pickers()[k];
 			const int32_t x = k / per_column * width + 0x295, y = k % per_column * row + 0x77;
 			const auto add = [&](gaddr<const char> text, int32_t value) {
 				civ3::ui::picker_add(p.picker(), text, value);
 			};
-			const auto none = [&] { add(label(0x354), 0); };
-			const auto random = [&] { add(label(0x884), civ_count()); };
+			const auto none = [&] { add(civ3::labels::get(0x354), 0); };
+			const auto random = [&] { add(civ3::labels::get(0x884), civ3::the_scenario().civilization_count().get()); };
 			const int32_t v = civ_of(self, k);
 			// Its own civilization first (none, random or its name), then random
 			// and none.
 			if (v == 0) {
 				none();
 				random();
-			} else if (v == civ_count()) {
+			} else if (v == civ3::the_scenario().civilization_count().get()) {
 				random();
 				none();
 			} else {
 				// Its name and random, or random alone past the scenario's.
-				if (v < civ_count()) {
-					const biq::Civilization record = civ3::the_scenario().civilizations()[u32(v)];
+				if (v < civ3::the_scenario().civilization_count().get()) {
+					const biq::Civilization record = civ3::the_scenario().civilizations()[v];
 					add(record.get_name(), v);
 				}
 				random();
@@ -351,7 +343,7 @@ void player_setup_fill_lists(PlayerSetup self) {
 			const DrawingFont main_font = civ3::ui::font_get(0xe, 0);
 			engine::surface_set_font(font_surface, main_font, DrawingFont::none(), DrawingFont::none(), DrawingFont::none());
 			civ3::ui::picker_reset(p.as<civ3::Picker>());
-			if (has_human_leader() && (self.fixed_players() & bit(k))) {
+			if (has_human_leader() && (self.fixed_players() & civ3::bit(k))) {
 				civ3::ui::picker_enable(p.as<civ3::Picker>(), 0);
 				civ3::ui::picker_field_close(p.picker());
 			}

@@ -24,10 +24,9 @@ namespace {
 
 using civ3::Player;
 using civ3::biq::Civilization;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 Civilization race_of(const Player& p) {
-	return civ3::the_scenario().civilizations()[u32(p.race())];
+	return civ3::the_scenario().civilizations()[p.race()];
 }
 
 // The grammar's gender for the text that follows, in the singular.
@@ -46,7 +45,7 @@ CIV3_GLOBAL(player_palette_schemes, player_palettes, civ3::gaddr<civ3::Palette>[
 // SurfaceFormat). A scheme's palette always has its jgl palette; without one
 // the original reads the bytes at address 0.
 uint32_t scheme_pixel(int32_t scheme, uint32_t entry) {
-	const civ3::JglPalette palette = civ3::drawing_palette(*player_palette_schemes()[u32(scheme)]);
+	const civ3::JglPalette palette = civ3::drawing_palette(*player_palette_schemes()[scheme]);
 	const civ3::Bytes rgb(palette ? palette.entry_colour(entry) : civ3::gaddr<uint8_t>(nullptr));
 	const uint32_t r = rgb.at<uint8_t>(0), g = rgb.at<uint8_t>(1), b = rgb.at<uint8_t>(2);
 	return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
@@ -98,7 +97,7 @@ void leader_pronoun(Player p, gaddr<char> out, int32_t size) {
 	const uint32_t key = leader_gender(p) == 1 ? 0xea : 0xe9;
 	const gaddr<const char> label = civ3::text_labels()[key].get();
 	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
-	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), u32(size));
+	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
 }
 
@@ -107,7 +106,7 @@ void leader_possessive(Player p, gaddr<char> out, int32_t size) {
 	const uint32_t key = leader_gender(p) == 1 ? 0xe8 : 0xe7;
 	const gaddr<const char> label = civ3::text_labels()[key].get();
 	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
-	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), u32(size));
+	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
 	civ3::engine::text_change_case(out, 0);
 }
 
@@ -136,12 +135,12 @@ uint32_t text_color(Civilization, int32_t scheme) { return scheme_pixel(scheme, 
 int32_t player(Civilization r) {
 	const int32_t last = the_game().last_player();
 	for (int32_t i = 0; i < static_cast<int32_t>(Player::count); ++i)
-		if (i <= last && civ3::player(u32(i)).race() == r.id()) return i;
+		if (i <= last && civ3::player(i).race() == r.id()) return i;
 	return -1;
 }
 
 // Its bit of the game's races in play: not 0 when a player plays it.
-uint32_t in_play(Civilization r) { return (1u << (u32(r.id()) & 31)) & the_game().races(); }
+uint32_t in_play(Civilization r) { return (1u << (static_cast<uint32_t>(r.id()) & 31)) & the_game().races(); }
 
 } // namespace civ3::biq::civilization
 
@@ -151,10 +150,10 @@ namespace civ3::biq::government {
 // of its pairs drawn at random where it has more than none, the masculine
 // one where the pair has no feminine. The object in ecx is unread.
 gaddr<char> leader_title(gaddr<const void>, int32_t gov, int32_t gender) {
-	const Government g = civ3::the_scenario().governments()[u32(gov)];
-	const uint32_t pairs = u32(g.ruler_title_pairs()) & 0xffff;
-	const uint32_t pair = pairs == 0 ? 0 : (u32(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(pairs)) & 0xffff);
-	const Text<32> title = g.ruler_titles()[pair][u32(gender)];
+	const Government g = civ3::the_scenario().governments()[gov];
+	const uint32_t pairs = static_cast<uint32_t>(g.ruler_title_pairs()) & 0xffff;
+	const uint32_t pair = pairs == 0 ? 0 : (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(pairs)) & 0xffff);
+	const Text<32> title = g.ruler_titles()[pair][gender];
 	if (set(title)) return title.ptr();
 	return g.ruler_titles()[pair][0].ptr();
 }

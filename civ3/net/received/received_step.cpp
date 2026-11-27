@@ -36,26 +36,20 @@ namespace {
 
 CIV3_GLOBAL(the_history_book, history_book, HistoryBook);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Whether this machine is the session's host (is_multiplayer_host, through
 // the network interface's jump to it at 0x0047b550 on mp_host).
-bool host() { return is_multiplayer_host(); }
 
 // Whether (x, y) is on the map, as the step tests a unit's place.
-bool on_map(int32_t x, int32_t y) {
-	const Map map = the_map();
-	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
-}
 
 // The bit of a player's id in the game's masks of players.
-uint32_t bit_of(const Player& p) { return 1u << (u32(p.id()) & 31); }
+uint32_t bit_of(const Player& p) { return 1u << (static_cast<uint32_t>(p.id()) & 31); }
 
 // The unit's turn (its vtable's take_turn) and, where it is still on the
 // map, its turn's start.
 void unit_turn(Unit u) {
 	u.take_turn();
-	if (on_map(u.x(), u.y())) units::start_turn(u);
+	if (civ3::map::in_bounds(civ3::the_map(), u.x(), u.y())) units::start_turn(u);
 }
 
 // The frame's two messages: the interval's 0x1064 and the players' contacts'
@@ -71,7 +65,7 @@ void receive_step(MpObject self, MessageHead) {
 		for (int32_t k = 0; k < 500 && fight(); ++k) {}
 	take_occupied_cities(self);
 	the_mp_object().waiting() = 1;
-	if (host()) {
+	if (civ3::net::is_multiplayer_host()) {
 		const int32_t interval = step_interval_of(self, false);
 		civ3::storage_t<IntervalMessage> m_storage{};
 		const IntervalMessage m = civ3::local_view<IntervalMessage>(m_storage);
@@ -96,7 +90,7 @@ void receive_step(MpObject self, MessageHead) {
 		}
 		const int32_t by = abandons.player()[k];
 		const int32_t owner = city.owner();
-		if (owner == by && player(u32(owner)).city_count() > 1)
+		if (owner == by && player(owner).city_count() > 1)
 			ui::main_screen_abandon_city(the_main_screen(), id, by);
 		abandons.city()[k] = -1;
 		abandons.player()[k] = -1;
@@ -113,8 +107,8 @@ void receive_step(MpObject self, MessageHead) {
 	if (game_type() != 2) {
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
-			if (!u || !on_map(u.x(), u.y())) continue;
-			if (!(game.human_players() & bit_of(player(u32(u.owner()))))) continue;
+			if (!u || !civ3::map::in_bounds(civ3::the_map(), u.x(), u.y())) continue;
+			if (!(game.human_players() & bit_of(player(u.owner())))) continue;
 			unit_turn(u);
 		}
 		for (uint32_t p = 0; p < 32; ++p) {
@@ -127,7 +121,7 @@ void receive_step(MpObject self, MessageHead) {
 	} else {
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
-			if (!u || player(u32(u.owner())).id() != 0 || !on_map(u.x(), u.y())) continue;
+			if (!u || player(u.owner()).id() != 0 || !civ3::map::in_bounds(civ3::the_map(), u.x(), u.y())) continue;
 			unit_turn(u);
 		}
 		for (uint32_t p = 0; p < 32; ++p) {
@@ -154,7 +148,7 @@ void receive_step(MpObject self, MessageHead) {
 			send_unit_moved(self, u, 0);
 		}
 	}
-	if (host()) {
+	if (civ3::net::is_multiplayer_host()) {
 		const ContactsMessage m = civ3::local_view<ContactsMessage>(m_value);
 		message_make(m.head(), MessageKind::contacts, uint32_t{sizeof(ContactsMessageLayout)}, 0u, 0);
 		for (uint32_t p = 0; p < 32; ++p)
@@ -169,7 +163,7 @@ void receive_step(MpObject self, MessageHead) {
 	the_mp_object().waiting() = 0;
 	self.progress_from() = step;
 	const int32_t interval = mp_setup::the_mp_setup().turn_timer() != -1 ? self.interval().get() : -1;
-	self.progress_to() = static_cast<int32_t>(u32((game_type() != 2 ? 1 : 0) + 1) * u32(interval) + u32(step));
+	self.progress_to() = static_cast<int32_t>(static_cast<uint32_t>((game_type() != 2 ? 1 : 0) + 1) * static_cast<uint32_t>(interval) + static_cast<uint32_t>(step));
 }
 
 int32_t step_interval_of(MpObject self, bool set) {
@@ -177,13 +171,13 @@ int32_t step_interval_of(MpObject self, bool set) {
 	const int32_t base = rules.mp_base_time();
 	civ3::net::weigh_players(self);
 	// The original's arithmetic, which wraps.
-	const uint32_t units = u32(self.most_idle_units()) * u32(rules.mp_unit_time());
-	const uint32_t cities = u32(self.most_cities()) * u32(rules.mp_city_time());
-	int32_t v = static_cast<int32_t>(units + (cities + u32(base)));
+	const uint32_t units = static_cast<uint32_t>(self.most_idle_units()) * static_cast<uint32_t>(rules.mp_unit_time());
+	const uint32_t cities = static_cast<uint32_t>(self.most_cities()) * static_cast<uint32_t>(rules.mp_city_time());
+	int32_t v = static_cast<int32_t>(units + (cities + static_cast<uint32_t>(base)));
 	const int32_t timer = mp_setup::the_mp_setup().turn_timer();
-	if (timer == 0) v = static_cast<int32_t>(u32(v) * 2);
-	else if (timer == 2) v = static_cast<int32_t>(u32(v / 4) * 3);
-	v = static_cast<int32_t>(u32(v) * 2);
+	if (timer == 0) v = static_cast<int32_t>(static_cast<uint32_t>(v) * 2);
+	else if (timer == 2) v = static_cast<int32_t>(static_cast<uint32_t>(v / 4) * 3);
+	v = static_cast<int32_t>(static_cast<uint32_t>(v) * 2);
 	if (game_type() == 2) v /= 2;
 	if (set) self.interval() = v;
 	return v;
@@ -203,7 +197,7 @@ void take_occupied_cities(MpObject) {
 		if (!city) continue;
 		const int32_t x = city.x(), y = city.y();
 		if (!map::in_bounds(map, x, y)) continue;
-		const int32_t index = static_cast<int32_t>((u32(map.width().get() >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff);
+		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width().get() >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff);
 		const Tile t = map::tile(map, index);
 		const int32_t first = static_cast<int32_t>(t.get_unit());
 		int32_t id = tile_units::get(list, first, next.ptr());
@@ -227,7 +221,7 @@ void take_occupied_cities(MpObject) {
 			// slots ends it with no_unit.
 			const int32_t slot = next.get();
 			if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-				const TileUnitSlot s = list.slots()[u32(slot)];
+				const TileUnitSlot s = list.slots()[slot];
 				next.set(s.next().get());
 				id = s.unit();
 			} else {
@@ -235,7 +229,7 @@ void take_occupied_cities(MpObject) {
 				id = list.no_unit();
 			}
 		} while (id != -1);
-		if (!owners && taker > 0) players::capture_city(player(u32(taker)), city, by, true, false);
+		if (!owners && taker > 0) players::capture_city(player(taker), city, by, true, false);
 	}
 }
 
@@ -245,7 +239,7 @@ void world_turn() {
 	world::resource_upkeep();
 	world::mark_culture_leaders();
 	if (!civ3::net::is_multiplayer()) {
-		const auto era = [&] { return player(u32(civ3::the_main_screen().screen_player())).era().get(); };
+		const auto era = [&] { return player(civ3::the_main_screen().screen_player()).era().get(); };
 		const HistoryBook book = the_history_book();
 		if (era() < 2 && history::years_since(book.ptr()) >= 1000) ui::history_book_show(book);
 		if (era() >= 2 && history::years_since(book.ptr()) >= 500) ui::history_book_show(book);

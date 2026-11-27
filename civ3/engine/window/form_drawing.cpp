@@ -21,8 +21,6 @@ using civ3::Surface;
 using civ3::UiRect;
 using civ3::Window;
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s(uint32_t v) { return static_cast<int32_t>(v); }
 
 platform::Rect read(UiRect r) { return {r.left(), r.top(), r.right(), r.bottom()}; }
 void write(UiRect r, const platform::Rect& v) {
@@ -36,11 +34,11 @@ CIV3_GLOBAL(form_palette, window_palette, gaddr<Palette>);
 
 int32_t width(Surface surface) {
 	const JglSurface drawing = drawing_surface(surface);
-	return drawing ? s(drawing.width()) : 0;
+	return drawing ? static_cast<int32_t>(drawing.width()) : 0;
 }
 int32_t height(Surface surface) {
 	const JglSurface drawing = drawing_surface(surface);
-	return drawing ? s(drawing.height()) : 0;
+	return drawing ? static_cast<int32_t>(drawing.height()) : 0;
 }
 
 UiRect clip(Surface surface) {
@@ -66,10 +64,10 @@ enum FrameSprite : uint32_t {
 };
 
 void draw(Sprite sprite, Surface surface, int32_t x, int32_t y) {
-	sprite_draw(sprite, surface, u(x), u(y), Palette(0));
+	sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette(0));
 }
 void tile(Surface surface, Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-	surface_tile_sprite(surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
+	surface_tile_sprite(surface, sprite, 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }
 void clear(Surface surface) {
 	const WindowSurface drawing = surface.jgl_surface()->as<WindowSurface>();
@@ -104,7 +102,7 @@ void form_blit_rect(Form form, UiRect rectangle) {
 	y = 0;
 	window_to_screen(form.window(), x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
-	write(r, {s(u(cut.left) + u(dx)), s(u(cut.top) + u(dy)), s(u(cut.right) + u(dx)), s(u(cut.bottom) + u(dy))});
+	write(r, {static_cast<int32_t>(static_cast<uint32_t>(cut.left) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.top) + static_cast<uint32_t>(dy)), static_cast<int32_t>(static_cast<uint32_t>(cut.right) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.bottom) + static_cast<uint32_t>(dy))});
 	window_graphics()->invalidate_window(r);
 }
 
@@ -128,7 +126,7 @@ void form_draw_to_screen(Form form, UiRect) {
 	px = 0;
 	py = 0;
 	window_to_screen(w, px.ptr(), py.ptr());
-	const uint32_t x = u(px), y = u(py);
+	const uint32_t x = static_cast<uint32_t>(px), y = static_cast<uint32_t>(py);
 	const Surface surface = form.surface();
 	if (w.flags() & 0x1000000) {
 		const uint32_t alpha = w.blit_alpha(), filter = w.blit_filter(), shade = w.blit_shade();
@@ -137,7 +135,7 @@ void form_draw_to_screen(Form form, UiRect) {
 		else if (filter) surface_copy_filtered(surface, screen, x, y, filter);
 		else surface_copy_at(surface, screen, x, y);
 	} else {
-		surface_copy_area(surface, screen, 0, 0, x, y, u(w.area_right()) - u(w.area_left()), u(w.area_bottom()) - u(w.area_top()));
+		surface_copy_area(surface, screen, 0, 0, x, y, static_cast<uint32_t>(w.area_right()) - static_cast<uint32_t>(w.area_left()), static_cast<uint32_t>(w.area_bottom()) - static_cast<uint32_t>(w.area_top()));
 	}
 	if (const JglSurface drawing = drawing_surface(screen)) drawing.reset_clip();
 }
@@ -152,13 +150,13 @@ uint32_t form_resize_surface(Form form, uint32_t how, uint32_t wd, uint32_t ht) 
 	const Window w = form.window();
 	const Surface surface = form.surface();
 	if (!wd || !ht) {
-		wd = u(width(surface));
-		ht = u(height(surface));
+		wd = static_cast<uint32_t>(width(surface));
+		ht = static_cast<uint32_t>(height(surface));
 	}
 	const uint32_t bar = scroll_bar_width();
 	if (w.flags() & 8) wd -= bar;
 	if (w.flags() & 4) ht -= bar;
-	surface_init(surface, wd, ht, u(surface.kind()), 1, 0, 0);
+	surface_init(surface, wd, ht, static_cast<uint32_t>(surface.kind()), 1, 0, 0);
 	surface_set_palette(surface, *form_palette());
 	const Surface background(form.background_surface());
 	if ((w.flags() & 0x40000000) && background) {
@@ -169,7 +167,7 @@ uint32_t form_resize_surface(Form form, uint32_t how, uint32_t wd, uint32_t ht) 
 	w.paint_frame(UiRect::none(), -1);
 	const UiRect first = clip(surface);
 	const UiRect second = clip(surface);
-	window_fit(w, u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top()));
+	window_fit(w, static_cast<uint32_t>(second.right()) - static_cast<uint32_t>(second.left()), static_cast<uint32_t>(first.bottom()) - static_cast<uint32_t>(first.top()));
 	if (window_shown(w)) w.refresh();
 	return 0u;
 }
@@ -199,9 +197,9 @@ uint32_t form_draw_frame_parts(Form form, int32_t which) {
 	if (const Surface f{w.frame_surfaces()[0]}; f && part(which, 0)) {
 		clear(f);
 		if (left) draw(left, f, 0, 0);
-		if (right) draw(right, f, s(u(width(f)) - u(sw(right))), 0);
+		if (right) draw(right, f, static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(right))), 0);
 		if (edge && right && left) {
-			const int32_t span = s(u(w.right()) - u(w.left()) - u(sw(right)) - u(sw(left)));
+			const int32_t span = static_cast<int32_t>(static_cast<uint32_t>(w.right()) - static_cast<uint32_t>(w.left()) - static_cast<uint32_t>(sw(right)) - static_cast<uint32_t>(sw(left)));
 			tile(f, edge, sw(left), 0, span, height(f));
 		}
 		if (w.title() && (w.flags() & titled)) {
@@ -213,45 +211,45 @@ uint32_t form_draw_frame_parts(Form form, int32_t which) {
 	}
 	if (const Surface f{w.frame_surfaces()[3]}; f && part(which, 2)) {
 		clear(f);
-		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, s(u(height(f)) - u(sh(bl))));
+		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, static_cast<int32_t>(static_cast<uint32_t>(height(f)) - static_cast<uint32_t>(sh(bl))));
 		if (const Sprite br = sprite(bottom_right)) {
 			const int32_t h = height(f);
-			draw(br, f, s(u(width(f)) - u(sw(br))), s(u(h) - u(sh(br))));
+			draw(br, f, static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(br))), static_cast<int32_t>(static_cast<uint32_t>(h) - static_cast<uint32_t>(sh(br))));
 		}
 		if (const Sprite be = sprite(bottom_edge); be && sprite(bottom_left) && sprite(bottom_right)) {
 			const int32_t x = sw(sprite(bottom_left));
 			const int32_t h = height(f);
-			const int32_t y = s(u(h) - u(sh(be)));
-			const int32_t span = s(u(width(f)) - u(sw(sprite(bottom_right))) - u(sw(sprite(bottom_left))));
+			const int32_t y = static_cast<int32_t>(static_cast<uint32_t>(h) - static_cast<uint32_t>(sh(be)));
+			const int32_t span = static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(sprite(bottom_right))) - static_cast<uint32_t>(sw(sprite(bottom_left))));
 			tile(f, be, x, y, span, sh(be));
 		}
 		w.present_frame_part(f, 2);
 	}
 	if (const Surface f{w.frame_surfaces()[2]}; f && part(which, 3)) {
 		clear(f);
-		if (left) draw(left, f, 0, s(0u - u(top)));
-		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, s(u(height(f)) - u(sh(bl)) + u(bottom)));
+		if (left) draw(left, f, 0, static_cast<int32_t>(0u - static_cast<uint32_t>(top)));
+		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, static_cast<int32_t>(static_cast<uint32_t>(height(f)) - static_cast<uint32_t>(sh(bl)) + static_cast<uint32_t>(bottom)));
 		if (const Sprite le = sprite(left_edge); le && left && sprite(bottom_left)) {
-			const int32_t y = s(u(sh(left)) - u(top));
+			const int32_t y = static_cast<int32_t>(static_cast<uint32_t>(sh(left)) - static_cast<uint32_t>(top));
 			const int32_t h = height(f);
-			const int32_t span = s(u(h) - u(sh(sprite(bottom_left))) - u(sh(left)) + u(bottom) + u(top));
+			const int32_t span = static_cast<int32_t>(static_cast<uint32_t>(h) - static_cast<uint32_t>(sh(sprite(bottom_left))) - static_cast<uint32_t>(sh(left)) + static_cast<uint32_t>(bottom) + static_cast<uint32_t>(top));
 			tile(f, le, 0, y, w.frame_top(), span);
 		}
 		w.present_frame_part(f, 3);
 	}
 	if (const Surface f{w.frame_surfaces()[1]}; f && part(which, 1)) {
 		clear(f);
-		if (right) draw(right, f, s(u(width(f)) - u(sw(right))), s(0u - u(top)));
+		if (right) draw(right, f, static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(right))), static_cast<int32_t>(0u - static_cast<uint32_t>(top)));
 		if (const Sprite br = sprite(bottom_right)) {
-			const int32_t x = s(u(width(f)) - u(sw(br)));
+			const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(br)));
 			const int32_t h = height(f);
-			draw(br, f, x, s(u(h) - u(sh(br)) + u(bottom)));
+			draw(br, f, x, static_cast<int32_t>(static_cast<uint32_t>(h) - static_cast<uint32_t>(sh(br)) + static_cast<uint32_t>(bottom)));
 		}
 		if (const Sprite re = sprite(right_edge); re && right && sprite(bottom_right)) {
-			const int32_t x = s(u(width(f)) - u(sw(re)));
-			const int32_t y = s(u(sh(right)) - u(top));
+			const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(width(f)) - static_cast<uint32_t>(sw(re)));
+			const int32_t y = static_cast<int32_t>(static_cast<uint32_t>(sh(right)) - static_cast<uint32_t>(top));
 			const int32_t h = height(f);
-			const int32_t span = s(u(h) - u(sh(sprite(bottom_right))) - u(sh(right)) + u(bottom) + u(top));
+			const int32_t span = static_cast<int32_t>(static_cast<uint32_t>(h) - static_cast<uint32_t>(sh(sprite(bottom_right))) - static_cast<uint32_t>(sh(right)) + static_cast<uint32_t>(bottom) + static_cast<uint32_t>(top));
 			tile(f, re, x, y, sw(re), span);
 		}
 		w.present_frame_part(f, 1);

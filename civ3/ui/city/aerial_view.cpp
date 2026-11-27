@@ -58,15 +58,15 @@ constexpr uint32_t arrow_cursor = 0x7f00;
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
 bool is_wonder(int32_t b) {
-	const uint32_t kind = building(b).characteristics();
+	const uint32_t kind = civ3::scenario::building(b).characteristics();
 	return (kind & biq::Building::wonder) || (kind & biq::Building::small_wonder);
 }
 
 // The hit map's pixel under (x, y), a building's index or 255 off them,
 // which `hovered` takes (-1 for 255).
 uint32_t pixel_under(AerialView self, int32_t x, int32_t y) {
-	const uint32_t pixel = civ3::engine::surface_get_pixel(self.hit_map(), u32(x), u32(y));
-	self.hovered() = s32(pixel);
+	const uint32_t pixel = civ3::engine::surface_get_pixel(self.hit_map(), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	self.hovered() = static_cast<int32_t>(pixel);
 	if (pixel == 0xff) self.hovered() = -1;
 	return pixel;
 }
@@ -80,28 +80,19 @@ void arrow_back(AerialView self) {
 // The building's page of the Civilopedia, after its sound (a click's, which
 // a right click asks for as the left one does).
 void open_page(int32_t b) {
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(u32(b));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
 	const Civilopedia pedia = civ3::the_civilopedia();
-	const int32_t link = civilopedia_link(pedia, b, s32(kind));
+	const int32_t link = civilopedia_link(pedia, b, static_cast<int32_t>(kind));
 	civilopedia_show_entry(pedia, link, uint8_t{1});
 }
 
 // A tile of the map by its place, as the view reads them: the index's low
 // 16 bits.
-Tile tile_at(int32_t x, int32_t y) {
-	const Map m = the_map();
-	const uint32_t index = (u32(m.width() >> 1) * u32(y) + (u32(x) & 0xffff) / 2) & 0xffff;
-	return map::tile(m, s32(index));
-}
 
-bool on_map(int32_t x, int32_t y) {
-	const Map m = the_map();
-	return x >= 0 && x < m.width() && y >= 0 && y < m.height();
-}
 
 // The background's terrain for the city's tile's base terrain (Tile's).
 int32_t terrain_for(Tile t) {
-	switch (s32(static_cast<uint32_t>(t.base_terrain()))) {
+	switch (static_cast<int32_t>(static_cast<uint32_t>(t.base_terrain()))) {
 	case Tile::desert: return AerialView::desert;
 	case Tile::plains: return AerialView::plains;
 	case Tile::tundra: return AerialView::tundra;
@@ -167,7 +158,7 @@ void aerial_view_destruct(AerialView self) {
 }
 
 void aerial_view_free_art(AerialView self) {
-	for (uint32_t k = 0; k < u32(AerialView::art_slots); ++k) {
+	for (uint32_t k = 0; k < static_cast<uint32_t>(AerialView::art_slots); ++k) {
 		self.art_taken()[k] = 0;
 		self.art_of()[k] = AerialView::no_art;
 		delete_sprite(self.building_sprites()[k]);
@@ -201,7 +192,7 @@ void aerial_view_release(AerialView self) {
 	civ3::engine::surface_release(self.hit_map());
 	self.hovered() = -1;
 	for (uint32_t k = 0; k < 18; ++k) delete_sprite(self.road_sprites()[k]);
-	for (uint32_t k = 0; k < u32(AerialView::art_slots); ++k) {
+	for (uint32_t k = 0; k < static_cast<uint32_t>(AerialView::art_slots); ++k) {
 		delete_sprite(self.building_sprites()[k]);
 		delete_sprite(self.building_shadows()[k]);
 	}
@@ -216,7 +207,7 @@ void aerial_view_release(AerialView self) {
 
 void aerial_view_choose_layout(AerialView self) {
 	const auto max_size = [&](uint32_t level) {
-		return city_level_max_sizes()[u32(level)].get();
+		return city_level_max_sizes()[level].get();
 	};
 	const int32_t size = self.city()->population().size();
 	int32_t layout = size > max_size(1) ? 2 : size > max_size(0) ? 1 : 0;
@@ -227,7 +218,7 @@ void aerial_view_choose_layout(AerialView self) {
 	constexpr int32_t largest = 2;
 	for (;; ++layout) {
 		bool lacks = false;
-		for (int32_t b = 0; b < building_count(); ++b)
+		for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b)
 			if (aerial_view_city_has(self, b) && layout < largest && has_lot(largest, b, false) &&
 			    !has_lot(layout, b, true))
 				lacks = true;
@@ -258,12 +249,12 @@ void aerial_view_open(AerialView self, gaddr<City> city) {
 	civ3::engine::surface_init(hit_map, 0x400, 0x300, 8, 1, 0, 0);
 	const int32_t width = civ3::the_scenario().screen_width().get(),
 	              height = civ3::the_scenario().screen_height().get();
-	civ3::engine::surface_fill(hit_map, 0, 0, u32(width), u32(height), 0xff);
+	civ3::engine::surface_fill(hit_map, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0xff);
 	self.hovered() = -1;
 	self.last_hovered() = -1;
-	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[u32(k)] = AerialView::empty;
+	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[k] = AerialView::empty;
 	for (uint32_t k = 0; k < 0xff; ++k) self.landmark_twice()[k] = -1;
-	civ3::engine::window_create(self.form(), u32((width - 0x400) / 2), u32((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, civ3::the_main_screen().as<civ3::Window>(), civ3::Window::none(), engine::WindowFrameMetrics::none());
+	civ3::engine::window_create(self.form(), static_cast<uint32_t>((width - 0x400) / 2), static_cast<uint32_t>((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, civ3::the_main_screen().as<civ3::Window>(), civ3::Window::none(), engine::WindowFrameMetrics::none());
 	self.form().window().open(0);
 	civ3::ui::close_popups(0);
 	self.form().window().run(0, 0, 0);
@@ -274,7 +265,7 @@ void aerial_view_set_city(AerialView self, gaddr<City> city) {
 	if (!city) return;
 	aerial_view_choose_layout(self);
 	const int32_t race = player(self.city()->owner()).race();
-	const int32_t culture = civ3::the_scenario().civilizations()[u32(race)].culture_group();
+	const int32_t culture = civ3::the_scenario().civilizations()[race].culture_group();
 	if (self.culture() != culture) self.culture() = culture;
 	aerial_view_read_site(self, city, uint8_t{1});
 	aerial_view_load_roads(self);
@@ -300,7 +291,7 @@ uint8_t aerial_view_read_site(AerialView self, gaddr<City> city, uint8_t initial
 	for (int32_t n = 0; n < 9; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (on_map(x, y) && s32(static_cast<uint32_t>(tile_at(x, y).terrain_type())) >= Tile::coast) ++water_tiles;
+		if (civ3::map::in_bounds(civ3::the_map(), x, y) && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y).terrain_type())) >= Tile::coast) ++water_tiles;
 	}
 	// A river in the city's 21 tiles, one through a flood plain where the
 	// city's own tile is desert or flood plain, and the sea within them
@@ -309,22 +300,22 @@ uint8_t aerial_view_read_site(AerialView self, gaddr<City> city, uint8_t initial
 	for (int32_t n = 0; n < 21; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (!on_map(x, y)) continue;
-		if (static_cast<uint8_t>(tile_at(x, y).has_river())) {
+		if (!civ3::map::in_bounds(civ3::the_map(), x, y)) continue;
+		if (static_cast<uint8_t>(civ3::map::tile_at(x, y).has_river())) {
 			river = true;
 			self.near_river() = 1;
-			if (s32(static_cast<uint32_t>(tile_at(x, y).terrain_type())) == Tile::flood_plain) {
-				const int32_t own = s32(static_cast<uint32_t>(tile_at(target.x(), target.y()).terrain_type()));
+			if (static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y).terrain_type())) == Tile::flood_plain) {
+				const int32_t own = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(target.x(), target.y()).terrain_type()));
 				if (own == Tile::desert ||
-				    s32(static_cast<uint32_t>(tile_at(target.x(), target.y()).terrain_type())) == Tile::flood_plain)
+				    static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(target.x(), target.y()).terrain_type())) == Tile::flood_plain)
 					flood_plain = true;
 			}
 		}
-		if (water_tiles == 0 && s32(static_cast<uint32_t>(tile_at(x, y).terrain_type())) >= Tile::coast) far_sea = true;
+		if (water_tiles == 0 && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y).terrain_type())) >= Tile::coast) far_sea = true;
 	}
 	uint8_t changed = 0;
-	if (self.terrain() != terrain_for(tile_at(target.x(), target.y()))) {
-		const int32_t terrain = terrain_for(tile_at(target.x(), target.y()));
+	if (self.terrain() != terrain_for(civ3::map::tile_at(target.x(), target.y()))) {
+		const int32_t terrain = terrain_for(civ3::map::tile_at(target.x(), target.y()));
 		if (self.terrain() != terrain || !initial) {
 			self.terrain() = terrain;
 			aerial_view_load_background(self, owner_era(self), uint8_t{!initial});
@@ -394,14 +385,14 @@ void aerial_view_mouse_move(AerialView self, int32_t x, int32_t y) {
 	const Surface surface = self.form().surface();
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	civ3::engine::tooltip_hide();
-	const int32_t width = s32(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr()));
+	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr()));
 	rect.left() = x;
 	rect.top() = y;
 	rect.right() = width + x;
 	rect.bottom() = y + 0xc;
 	civ3::engine::window_invalidate(self.form().window(), rect);
-	if (now >= 0 && now < building_count()) {
-		civ3::engine::window_show_tip(self.form().window(), building(now).name().ptr(), rect);
+	if (now >= 0 && now < civ3::the_scenario().building_count().get()) {
+		civ3::engine::window_show_tip(self.form().window(), civ3::scenario::building(now).name().ptr(), rect);
 		if ((the_game().preferences().get() & 0x80000) && !self.cursor_set()) {
 			civ3::engine::window_set_cursor_image(self.form().window(), city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 			self.cursor_set() = 1;
@@ -418,9 +409,9 @@ void aerial_view_mouse_move(AerialView self, int32_t x, int32_t y) {
 
 void aerial_view_left_up(AerialView self, int32_t x, int32_t y) {
 	civ3::engine::tooltip_hide();
-	const int32_t b = s32(pixel_under(self, x, y));
+	const int32_t b = static_cast<int32_t>(pixel_under(self, x, y));
 	if (b == 0xff) return;
-	if (b < 0 || b >= building_count()) {
+	if (b < 0 || b >= civ3::the_scenario().building_count().get()) {
 		engine::feedback_stop(::source_literals::str_mouseoverbuilding.ptr());
 		return;
 	}
@@ -431,11 +422,11 @@ void aerial_view_left_up(AerialView self, int32_t x, int32_t y) {
 
 void aerial_view_right_up(AerialView self, int32_t x, int32_t y) {
 	civ3::engine::tooltip_hide();
-	const int32_t b = s32(pixel_under(self, x, y));
-	if (b == 0xff || b < 0 || b >= building_count()) return;
+	const int32_t b = static_cast<int32_t>(pixel_under(self, x, y));
+	if (b == 0xff || b < 0 || b >= civ3::the_scenario().building_count().get()) return;
 	// A wonder's sound only where the sounds are on, as the left button's.
 	const bool on = civ3::engine::feedback_on() != 0;
-	const uint32_t kind = building(b).characteristics();
+	const uint32_t kind = civ3::scenario::building(b).characteristics();
 	const bool wonder = (on && (kind & biq::Building::wonder)) || (kind & biq::Building::small_wonder);
 	engine::feedback_stop(wonder ? ::source_literals::str_mouseoverwonder.ptr() : ::source_literals::str_mouseoverbuilding.ptr());
 	open_page(b);
@@ -453,7 +444,7 @@ uint32_t aerial_view_key(AerialView self, int32_t, int32_t key) {
 		self.form().window().refresh();
 		return 1;
 	}
-	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[u32(k)] = AerialView::empty;
+	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[k] = AerialView::empty;
 	aerial_view_release(self);
 	self.form().window().close();
 	return 1;

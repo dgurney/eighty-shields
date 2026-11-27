@@ -49,15 +49,11 @@ void free_defaults(SpritePointers defaults) {
 }
 
 // These named layout fields are still exposed as dwords in other controls.
-void set_vtable(Window window, Vtable table) { window.vtable() = table; }
-void set_vtable(Surface surface, Vtable table) { surface.vtable() = table; }
-void set_vtable(ListBox box, Vtable table) { box.vtable() = table; }
-void set_vtable(ListBoxBase part, Vtable table) { part.vtable() = table; }
 void set_vbtable(ListBox box, Vtable table) { box.vbtable() = table; }
 
 void set_field_vtables(PickerField field) {
-	set_vtable(field.form().window(), CIV3_VTABLE(picker_field_vtable));
-	set_vtable(field.form().surface(), CIV3_VTABLE(picker_field_surface_vtable));
+	field.form().window().vtable() = CIV3_VTABLE(picker_field_vtable);
+	field.form().surface().vtable() = CIV3_VTABLE(picker_field_surface_vtable);
 }
 
 void clear_rect(UiRect rect) {
@@ -213,10 +209,10 @@ void drop_list_vtables(PickerDropList drop) {
 	const ListBox box = drop.box();
 	const Form form = box.window();
 	const ListBoxBase part = box.base();
-	set_vtable(box, CIV3_VTABLE(drop_list_vtable));
-	set_vtable(form.window(), CIV3_VTABLE(drop_list_form_vtable));
-	set_vtable(form.surface(), CIV3_VTABLE(drop_list_surface_vtable));
-	set_vtable(part, CIV3_VTABLE(drop_list_part_vtable));
+	box.vtable() = CIV3_VTABLE(drop_list_vtable);
+	form.window().vtable() = CIV3_VTABLE(drop_list_form_vtable);
+	form.surface().vtable() = CIV3_VTABLE(drop_list_surface_vtable);
+	part.vtable() = CIV3_VTABLE(drop_list_part_vtable);
 	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(drop.fixed_form()));
 	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(drop.fixed_part()));
 }
@@ -227,8 +223,8 @@ civ3::Picker civ3::ui::picker_construct(const civ3::Picker p) {
 	const PickerPopup popup = p.popup();
 	const PickerDropList drop = p.drop();
 	popup_construct(popup.popup());
-	set_vtable(popup.popup().form().window(), CIV3_VTABLE(picker_popup_vtable));
-	set_vtable(popup.popup().form().surface(), CIV3_VTABLE(picker_popup_surface_vtable));
+	popup.popup().form().window().vtable() = CIV3_VTABLE(picker_popup_vtable);
+	popup.popup().form().surface().vtable() = CIV3_VTABLE(picker_popup_surface_vtable);
 	popup.picker() = 0;
 	civ3::ui::picker_field_construct(p.field());
 	civ3::ui::button_construct(p.button());

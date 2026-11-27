@@ -27,9 +27,6 @@ using civ3::Local;
 
 CIV3_GLOBAL(global_font, font_global, DrawingFont);
 
-uint32_t length(gaddr<const void> text) {
-	return static_cast<uint32_t>(Bytes(text).str().size());
-}
 
 struct FontArrayLayout {
 	int32_t count;
@@ -73,7 +70,7 @@ uint32_t civ3::engine::font_create_file(DrawingFont font, gaddr<const char> path
 uint32_t civ3::engine::font_text_width(const civ3::DrawingFont font, const gaddr<const char> text) {
 
 	if (!font.jgl_font()||!text) return 0;
-	return font.jgl_font()->text_width(text, length(text));
+	return font.jgl_font()->text_width(text, civ3::Bytes(text).length());
 }
 uint32_t civ3::engine::font_text_width_n(const civ3::DrawingFont font, const gaddr<const char> text, int32_t count) {
 

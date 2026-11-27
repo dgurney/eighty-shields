@@ -59,13 +59,8 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
-}
 
-bool hosts() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 
 DrawingFont font(int32_t size) { return civ3::ui::font_get(size, 0); }
 
@@ -77,7 +72,6 @@ gaddr<char> set_text(MpSession self, gaddr<const char> text) {
 	return self.text().ptr();
 }
 
-int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
 
 // A picker's drop list, and its choices cleared, as the screen's fills
 // inline it: the rows emptied, no row selected, and the list's top and
@@ -177,7 +171,7 @@ void place_own_row(MpSession self) {
 // sprites, made closed.
 void make_ready_buttons(MpSession self) {
 	for (int32_t k = 1; k < 8; ++k) {
-		const Button button = self.ready_buttons()[u32(k)];
+		const Button button = self.ready_buttons()[k];
 		button_create(button, gaddr<const char>(nullptr), k, 0x3a7, 0x9c + MpSession::row_height * (k - 1), 0x18, 0x17, self.ptr(), 0u);
 		for (uint32_t s = 0; s < 3; ++s) button.images()[s] = self.ready_sprites()[s];
 		button.as<::civ3::Window>().close();
@@ -189,22 +183,22 @@ void make_ready_buttons(MpSession self) {
 void mp_session_place_own_row(MpSession self) { place_own_row(self); }
 
 void mp_session_make_ready_buttons(MpSession self) {
-	if (hosts()) make_ready_buttons(self);
+	if (civ3::net::is_multiplayer_host()) make_ready_buttons(self);
 }
 
 void mp_session_fill_civs(MpSession self) {
 	for (int32_t k = 0; k < 8; ++k) {
-		const MpSetupSlot slot = self.civs()[u32(k)];
+		const MpSetupSlot slot = self.civs()[k];
 		clear_choices(slot);
 		civ3::temp_str().bytes()[0] = 0;
 		int32_t civ = 1;
-		for (; civ < civ_count(); ++civ) {
+		for (; civ < civ3::the_scenario().civilization_count().get(); ++civ) {
 			self.text().bytes()[0] = 0;
-			const biq::Civilization record = civ3::the_scenario().civilizations()[u32(civ)];
+			const biq::Civilization record = civ3::the_scenario().civilizations()[civ];
 			civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(record.get_noun()));
 			add(slot, self.text().ptr(), civ);
 		}
-		set_text(self, label(0x478));
+		set_text(self, civ3::labels::get(0x478));
 		add(slot, self.text().ptr(), civ);
 		civ3::ui::picker_create(slot.picker(), 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, self.as<civ3::Window>(), 0);
 		civ3::engine::surface_set_font(slot.picker().field().form().surface(), font(0xe), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
@@ -217,47 +211,47 @@ void mp_session_fill_civs(MpSession self) {
 			const int32_t count = rows.count();
 			for (int32_t i = 0; i < count; ++i) {
 				const NameNode node(rows.cursor());
-				if (node.id() == civ_count()) break;
+				if (node.id() == civ3::the_scenario().civilization_count().get()) break;
 				rows.index() += 1;
 				rows.cursor() = node.next();
 			}
 		}
 		civ3::ui::picker_reset(slot.as<civ3::Picker>());
-		civ3::ui::picker_select(slot.as<civ3::Picker>(), civ_count());
+		civ3::ui::picker_select(slot.as<civ3::Picker>(), civ3::the_scenario().civilization_count().get());
 	}
 }
 
 void mp_session_fill_settings(MpSession self) {
-	const auto setting = [&](int32_t k) { return MpSetupSlot(self.settings()[u32(k)]); };
+	const auto setting = [&](int32_t k) { return MpSetupSlot(self.settings()[k]); };
 	for (int32_t k = 0; k < 11; ++k) clear_choices(setting(k));
 	const auto add_label = [&](int32_t k, uint32_t offset, int32_t id) {
-		add(setting(k), set_text(self, label(offset)), id);
+		add(setting(k), set_text(self, civ3::labels::get(offset)), id);
 	};
 	// The game's types: Simultaneous Moves, Turn Based, Hotseat and Play
 	// By Email, their ids those of mp_game_type (2 left out).
 	for (int32_t id = 0; id < 5; ++id)
-		if (id != 2) add_label(MpSetupSlot::game_type, 0x1e8 + 4 * u32(id), id);
-	for (int32_t id = 0; id < 4; ++id) add_label(MpSetupSlot::game_mode, 0x198 + 4 * u32(id), id);
-	for (int32_t id = 0; id < 3; ++id) add_label(MpSetupSlot::turn_timer, 0xc4 + 4 * u32(id), id);
+		if (id != 2) add_label(MpSetupSlot::game_type, 0x1e8 + 4 * static_cast<uint32_t>(id), id);
+	for (int32_t id = 0; id < 4; ++id) add_label(MpSetupSlot::game_mode, 0x198 + 4 * static_cast<uint32_t>(id), id);
+	for (int32_t id = 0; id < 3; ++id) add_label(MpSetupSlot::turn_timer, 0xc4 + 4 * static_cast<uint32_t>(id), id);
 	if (mp_setup::the_mp_setup().game_type() != 2) add_label(MpSetupSlot::turn_timer, 0x1e0, 3);
 	// The world's sizes, by their records' names, and random (0x884) last.
 	for (int32_t k = 0; k <= 5; ++k) {
 		self.text().bytes()[0] = 0;
-		const gaddr<char> name = k == 5 ? label(0x884)
-		                                : civ3::the_scenario().world_sizes()[u32(k)].name().ptr();
+		const gaddr<char> name = k == 5 ? civ3::labels::get(0x884)
+		                                : civ3::the_scenario().world_sizes()[k].name().ptr();
 		civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(name));
 		add(setting(MpSetupSlot::world_size), self.text().ptr(), k);
 	}
-	for (int32_t k = -1; k <= 4; ++k) add_label(MpSetupSlot::barbarians, k == 4 ? 0x884 : 0x81c + 4 * u32(k), k + 1);
-	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::land_mass, k == 3 ? 0x884 : 0x844 - 4 * u32(k), k);
-	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::water, k == 3 ? 0x884 : 0x830 + 4 * u32(k), k);
-	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::climate, k == 3 ? 0x884 : 0x84c + 4 * u32(k), k);
-	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::temperature, k == 3 ? 0x884 : 0x864 - 4 * u32(k), k);
-	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::age, k == 3 ? 0x884 : 0x86c + 4 * u32(k), k);
+	for (int32_t k = -1; k <= 4; ++k) add_label(MpSetupSlot::barbarians, k == 4 ? 0x884 : 0x81c + 4 * static_cast<uint32_t>(k), k + 1);
+	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::land_mass, k == 3 ? 0x884 : 0x844 - 4 * static_cast<uint32_t>(k), k);
+	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::water, k == 3 ? 0x884 : 0x830 + 4 * static_cast<uint32_t>(k), k);
+	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::climate, k == 3 ? 0x884 : 0x84c + 4 * static_cast<uint32_t>(k), k);
+	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::temperature, k == 3 ? 0x884 : 0x864 - 4 * static_cast<uint32_t>(k), k);
+	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::age, k == 3 ? 0x884 : 0x86c + 4 * static_cast<uint32_t>(k), k);
 	// The scenario's difficulties, by their records' names.
 	for (int32_t k = 0; k < civ3::the_scenario().difficulty_count(); ++k) {
 		self.text().bytes()[0] = 0;
-		civ3::bytes_of(self.text()).strcpy(civ3::bytes_of(civ3::the_scenario().difficulties()[u32(k)].name()));
+		civ3::bytes_of(self.text()).strcpy(civ3::bytes_of(civ3::the_scenario().difficulties()[k].name()));
 		add(setting(MpSetupSlot::difficulty), self.text().ptr(), k);
 	}
 	for (int32_t k = 0; k < 11; ++k) {
@@ -284,12 +278,12 @@ void mp_session_fill_players(MpSession self, int32_t) {
 	};
 	const int32_t type = mp_setup::the_mp_setup().game_type();
 	for (int32_t k = 0; k < 8; ++k) {
-		const MpSetupSlot slot = self.players()[u32(k)];
+		const MpSetupSlot slot = self.players()[k];
 		const mp_player::Record record = mp_player::record(k + 1);
 		clear_choices(slot);
-		add(slot, set_text(self, label(0x18c)), mp_player::open);
-		add(slot, set_text(self, label(0x190)), mp_player::closed);
-		add(slot, set_text(self, label(0x1e4)), mp_player::ai);
+		add(slot, set_text(self, civ3::labels::get(0x18c)), mp_player::open);
+		add(slot, set_text(self, civ3::labels::get(0x190)), mp_player::closed);
+		add(slot, set_text(self, civ3::labels::get(0x1e4)), mp_player::ai);
 		if (type == 3 || type == 4) {
 			self.text().bytes()[0] = 0;
 			if (!record.name().get().empty()) {
@@ -306,7 +300,7 @@ void mp_session_fill_players(MpSession self, int32_t) {
 					::civ3::Bytes(end).strcpy(::civ3::Bytes(::civ3::source_literals::str_ellipsis.ptr()));
 				}
 			} else {
-				civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(label(0xa8)));
+				civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(civ3::labels::get(0xa8)));
 			}
 			add(slot, self.text().ptr(), mp_player::person);
 		}
@@ -363,7 +357,7 @@ uint8_t mp_session_set_up(MpSession self) {
 	}
 	self.hosting() = 0;
 	self.opened_at() = platform::timer::milliseconds();
-	if (hosts()) self.joined()[1] = 1;
+	if (civ3::net::is_multiplayer_host()) self.joined()[1] = 1;
 	// The chat's field across the foot of the screen, in the RGB555 colours
 	// that the original picks after asking jgl (IsRGB565, pcx.h).
 	const TextField field = self.chat_field();
@@ -391,7 +385,7 @@ uint8_t mp_session_set_up(MpSession self) {
 	scroll_bar_set_position(self.rules_bar(), self.rules_scroll().get());
 	self.rules_bar().as<::civ3::Window>().open(0);
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
-		self.owes_files()[u32(k)] = 0;
+		self.owes_files()[k] = 0;
 		mp_player::record(k).player() = k;
 	}
 	for (uint32_t k = 0; k < MpSession::messages_count; ++k) {
@@ -407,7 +401,7 @@ uint8_t mp_session_set_up(MpSession self) {
 	// Game Limits, below the settings.
 	const Button limits = self.limits_button();
 	const int32_t w = self.limits_sprites()[0].width(), h = self.limits_sprites()[0].height();
-	button_create(limits, gaddr<const char>(label(0x8c)), 0x10, 0x7d, 0x299, w, h, self.ptr(), 0u);
+	button_create(limits, gaddr<const char>(civ3::labels::get(0x8c)), 0x10, 0x7d, 0x299, w, h, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) limits.images()[k] = self.limits_sprites()[k];
 	civ3::engine::surface_set_font(limits.control().form().surface(), font(0xe), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	limits.as<::civ3::Window>().refresh();
@@ -415,7 +409,7 @@ uint8_t mp_session_set_up(MpSession self) {
 	limits.as<::civ3::Window>().open(0);
 	// The host's rules: the new game's, or the scenario's where it has rules
 	// or victory conditions of its own, the victory's bits apart.
-	if (hosts()) {
+	if (civ3::net::is_multiplayer_host()) {
 		const biq::GameSetup setup = civ3::the_scenario().game_setup();
 		const NewGame new_game = the_new_game();
 		Field<uint32_t> rules = mp_setup::the_mp_setup().rules();
@@ -433,7 +427,7 @@ uint8_t mp_session_set_up(MpSession self) {
 		if (::civ3::mp_join_pending().get())
 			joined = civ3::net::connect_direct(civ3::the_mp_joining(), ::civ3::mp_join_name().ptr(), mp_join_connect().ptr());
 		else
-			joined = civ3::ui::mp_joining_run_address(::civ3::the_mp_joining(), self.session_name().ptr(), u32(self.session_name_flag()));
+			joined = civ3::ui::mp_joining_run_address(::civ3::the_mp_joining(), self.session_name().ptr(), static_cast<uint32_t>(self.session_name_flag()));
 		// The join's names forgotten: the name cleared, nothing appended to
 		// the connection's (the original's strcat of "").
 		const auto forget = [&] {
@@ -465,13 +459,13 @@ uint8_t mp_session_set_up(MpSession self) {
 	if (mode != -1) {
 		Field<uint32_t> rules = mp_setup::the_mp_setup().rules();
 		rules &= 0xffff83ffu;
-		if (u32(mode - 4) <= 4) rules |= 0x400u << u32(mode - 4);
+		if (static_cast<uint32_t>(mode - 4) <= 4) rules |= 0x400u << static_cast<uint32_t>(mode - 4);
 	}
 	// The close box.
 	const Button close = self.close_button();
 	button_create(close, gaddr<const char>(nullptr), 0x11, 0x3b8, 0x2ce, 0x48, 0x30, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = advisor_close_sprites()[k];
-	set_text(self, label(0x6f0));
+	set_text(self, civ3::labels::get(0x6f0));
 	button_set_tooltip(close, self.text().ptr().as<const char>());
 	close.as<::civ3::Window>().close();
 	return 1;
@@ -483,8 +477,8 @@ uint8_t mp_session_reset(MpSession self) {
 	const int32_t y = (civ3::the_scenario().screen_height() - 0x300) / 2;
 	civ3::engine::window_create(self.as<civ3::Form>(), x, y, 0x400, 0x300, nullptr, 0x20, civ3::the_main_screen().as<civ3::Window>(), civ3::Window::none(), civ3::engine::WindowFrameMetrics::none());
 	if (!mp_session_set_up(self)) return 0;
-	if (hosts()) mp_session_fill_settings(self);
-	if (hosts()) make_ready_buttons(self);
+	if (civ3::net::is_multiplayer_host()) mp_session_fill_settings(self);
+	if (civ3::net::is_multiplayer_host()) make_ready_buttons(self);
 	mp_session_fill_civs(self);
 	place_own_row(self);
 	return 1;
@@ -501,13 +495,13 @@ int32_t mp_session_run(MpSession self) {
 	const int32_t x = (civ3::the_scenario().screen_width() - 0x400) / 2;
 	civ3::engine::window_create(self.as<civ3::Form>(), x, y, 0x400, 0x300, nullptr, 0x20, civ3::the_main_screen().as<civ3::Window>(), civ3::Window::none(), civ3::engine::WindowFrameMetrics::none());
 	if (!mp_session_set_up(self)) return self.result();
-	if (hosts()) {
+	if (civ3::net::is_multiplayer_host()) {
 		mp_session_fill_settings(self);
 		mp_session_make_ready_buttons(self);
 	}
 	mp_session_fill_civs(self);
 	mp_session_place_own_row(self);
-	if (hosts()) self.hosting() = 1;
+	if (civ3::net::is_multiplayer_host()) self.hosting() = 1;
 	// The game mode's picker on a scenario's, a loaded game's or a
 	// tournament's, closed; with a loaded game's, the third player's slot
 	// too [what: why the third].

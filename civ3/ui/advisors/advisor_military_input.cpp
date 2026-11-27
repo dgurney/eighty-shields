@@ -50,7 +50,6 @@ using namespace military;
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL(military_cursor, city_cursor, Sprite);
 CIV3_GLOBAL(military_cursor_x, city_cursor_x, int32_t);
 CIV3_GLOBAL(military_cursor_y, city_cursor_y, int32_t);
@@ -271,7 +270,7 @@ void military_advisor_mouse_move(Advisor self, int32_t x, int32_t y) {
 	if (self.as<MilitaryAdvisor>().hovered_unit() != unit || self.as<MilitaryAdvisor>().hovered_city() != city) {
 		const int32_t who = unit ? unit.owner().get() : city ? static_cast<int32_t>(city.owner().get()) : -1;
 		if (unit || city) {
-			sound(who == me() ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverright.ptr());
+			sound(who == civ3::ui::screen_player().get() ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverright.ptr());
 			area = -1;
 		}
 		self.as<MilitaryAdvisor>().hovered_unit() = unit;
@@ -293,8 +292,8 @@ void military_advisor_choose_player(MilitaryAdvisor self) {
 	civ3::ui::context_menu_create(menu, nullptr);
 	int32_t count = 0;
 	for (int32_t p = 1; p < 32; ++p) {
-		if (!(the_game().player_bits() & (1u << (player(p).id() & 31))) || p == me()) continue;
-		if (!(player(me()).contact()[u32(p)] & 1)) {
+		if (!(the_game().player_bits() & (1u << (player(p).id() & 31))) || p == civ3::ui::screen_player().get()) continue;
+		if (!(player(civ3::ui::screen_player().get()).contact()[p] & 1)) {
 			if (civ3::net::is_multiplayer()) continue;
 			Game game = the_game();
 			if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
@@ -310,7 +309,7 @@ void military_advisor_choose_player(MilitaryAdvisor self) {
 		++count;
 	}
 	if (count) {
-		civ3::ui::context_menu_open(menu, static_cast<int32_t>(u32(self.chooser_box().right()) + u32(across)), static_cast<int32_t>(u32(self.chooser_box().top()) + u32(down)), 0);
+		civ3::ui::context_menu_open(menu, static_cast<int32_t>(static_cast<uint32_t>(self.chooser_box().right()) + static_cast<uint32_t>(across)), static_cast<int32_t>(static_cast<uint32_t>(self.chooser_box().top()) + static_cast<uint32_t>(down)), 0);
 		if (chosen_value(menu) >= 0) self.shown_player() = chosen_value(menu);
 	}
 	self.unknown_28d38() = saved;
@@ -337,9 +336,9 @@ void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit
 	if (unit) {
 		const Unit u = unit;
 		const auto can = [&](uint32_t command) { return static_cast<uint8_t>(civ3::units::can_perform_command(unit, command)) != 0; };
-		const biq::UnitType type = the_scenario().unit_types()[u32(u.type())];
+		const biq::UnitType type = the_scenario().unit_types()[u.type()];
 		const gaddr<char> type_name = type.name().ptr();
-		if (u.owner() == me() && !civ3::units::containing_army(unit)) {
+		if (u.owner() == civ3::ui::screen_player().get() && !civ3::units::containing_army(unit)) {
 			text_clear();
 			text_add(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text_labels()[u.state() == 1 ? 0x100 : 0xff].get()));
 			text_add(::civ3::source_literals::str_space.ptr());
@@ -386,7 +385,7 @@ void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit
 		text_clear();
 		text_add(self.labels()[31].ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
-		text_add(civ3::the_scenario().unit_types()[u32(u.type())].name().ptr());
+		text_add(civ3::the_scenario().unit_types()[u.type()].name().ptr());
 		civ3::ui::context_menu_add_item(menu, 8, civ3::temp_str().ptr().as<int8_t>(), false, civ3::Sprite::none());
 	}
 	civ3::engine::window_to_screen(self.as<Window>(), at_x.ptr(), at_y.ptr());
@@ -403,7 +402,7 @@ void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit
 	const int32_t action = chosen >= 0 && chosen < 0x100 ? menu.items()[chosen].id().get() : -1;
 	const auto mp = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto send = [&](uint32_t command) {
-		net::send_unit_command(the_mp_object(), u32(unit.id()), command);
+		net::send_unit_command(the_mp_object(), static_cast<uint32_t>(unit.id()), command);
 	};
 	switch (action) {
 	case 0:
@@ -471,7 +470,7 @@ void military_advisor_right_click(MilitaryAdvisor self, int32_t x, int32_t y) {
 	if (civ3::ui::region_map_at(self.hit_regions(), x, y, region_at.ptr(), gaddr<uint32_t>(nullptr)) != -1) {
 		const int32_t region = region_at.get();
 		if (region == 6) {
-			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), player(me()).government(), 4));
+			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), player(civ3::ui::screen_player().get()).government(), 4));
 			civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
 		} else if (region == 7 && !unit_at) {
 			civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::source_literals::str_gcon_leaders.ptr(), 1);
@@ -479,7 +478,7 @@ void military_advisor_right_click(MilitaryAdvisor self, int32_t x, int32_t y) {
 	}
 	if (const Unit unit = *unit_at) {
 		military_advisor_unit_menu(self, x, y, unit);
-	} else if (const City city = *city_at; city && city.owner().get() == me()) {
+	} else if (const City city = *city_at; city && city.owner().get() == civ3::ui::screen_player().get()) {
 		civ3::ui::main_screen_production_menu(civ3::the_main_screen(), city, x, y);
 	}
 }
@@ -503,7 +502,7 @@ void military_advisor_left_click(MilitaryAdvisor self, int32_t x, int32_t y) {
 		const IdList units = the_unit_list();
 		for (int32_t id = 0; id <= units.last(); ++id) {
 			const Unit u = units.at_address<Unit>(units.object(id));
-			if (!u || !static_cast<uint8_t>(civ3::units::is_leader(u)) || u.owner() != me()) continue;
+			if (!u || !static_cast<uint8_t>(civ3::units::is_leader(u)) || u.owner() != civ3::ui::screen_player().get()) continue;
 			close_advisors();
 			center_on(u);
 		}
@@ -563,13 +562,13 @@ void military_advisor_left_click(MilitaryAdvisor self, int32_t x, int32_t y) {
 	const Unit unit = *unit_at;
 	if (unit) {
 		const int32_t owner = unit.owner().get();
-		if (owner == me() || debug_bit(8) || (player(me()).contact()[u32(owner)] & Player::military_map)) {
+		if (owner == civ3::ui::screen_player().get() || debug_bit(8) || (player(civ3::ui::screen_player().get()).contact()[owner] & Player::military_map)) {
 			close_advisors();
 			center_on(*unit_at);
 			return;
 		}
 	}
-	if (const City city = *city_at; city && city.owner().get() == me()) {
+	if (const City city = *city_at; city && city.owner().get() == civ3::ui::screen_player().get()) {
 		self.as<Window>().close();
 		civ3::cities::zoom_to(*city_at, 0x72);
 	}

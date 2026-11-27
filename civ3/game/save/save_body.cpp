@@ -81,7 +81,6 @@ using civ3::Unit;
 CIV3_GLOBAL(console_record, cnsl, DataIO);
 CIV3_GLOBAL(saved_folder, saved_search_folder, char[0x100]);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A list emptied as the original inlines id_list_clear(0): its free list and
 // last cleared, then where it has slots each one freed and its object, if
@@ -92,9 +91,9 @@ void clear(const IdList& list) {
 	list.last() = -1;
 	if (!list.slots().get()) return;
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[u32(i)].next_free() = -1;
-		if (const civ3::IdItem item(list.slots()[u32(i)].item()); item) item.delete_with(1);
-		list.slots()[u32(i)].item() = 0;
+		list.slots()[i].next_free() = -1;
+		if (const civ3::IdItem item(list.slots()[i].item()); item) item.delete_with(1);
+		list.slots()[i].item() = 0;
 	}
 }
 
@@ -183,7 +182,7 @@ void fix_unit_count(const Player& p) {
 	platform::process::debug_output(civ3::host_text(::source_literals::str_fixing_corrupt_save.ptr()));
 	const int32_t n = p.unit_count();
 	p.unit_count() = 0;
-	civ3::the_game().unit_count() += n < 0 ? static_cast<int32_t>(0u - u32(n)) : n;
+	civ3::the_game().unit_count() += n < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n;
 }
 
 // A unit just read: on its tile's chain, its animation's art loaded, its
@@ -193,19 +192,19 @@ void place_unit(const Unit& u, Unit& selected) {
 	const civ3::Map map = civ3::the_map();
 	// The tile's index as map_tile_at computes it; the original asks
 	// map_tile for it twice, once for get_unit and once for the field.
-	const uint32_t half_width = u32(map.width() >> 1);
-	const uint32_t index = (half_width * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+	const uint32_t index = (half_width * static_cast<uint32_t>(u.y()) + ((static_cast<uint32_t>(u.x()) & 0xffff) >> 1)) & 0xffff;
 	const civ3::Tile tile = civ3::map::tile(map, static_cast<int32_t>(index));
 	civ3::tile_units::enter(u, tile);
 	const int32_t owner = u.owner();
-	civ3::units::animation_path(civ3::the_scenario(), u, civ3::player(u32(owner)).era(), civ3::temp_str().ptr(), owner);
+	civ3::units::animation_path(civ3::the_scenario(), u, civ3::player(owner).era(), civ3::temp_str().ptr(), owner);
 	const civ3::Animation a = u.animation();
 	civ3::engine::unit_art_load_animation(civ3::the_unit_art(), civ3::temp_str().ptr(), a, u.owner(), 0xffffffff, 1, true);
 	if (a.holds_art()) {
 		const int32_t x = u.x(), y = u.y();
 		a.tile_y() = y;
 		a.tile_x() = x;
-		civ3::engine::animation_set_position(a, static_cast<int32_t>(u32(x) << pixels_x_shift) / 2, static_cast<int32_t>(u32(y) << pixels_y_shift) / 2);
+		civ3::engine::animation_set_position(a, static_cast<int32_t>(static_cast<uint32_t>(x) << pixels_x_shift) / 2, static_cast<int32_t>(static_cast<uint32_t>(y) << pixels_y_shift) / 2);
 		civ3::engine::animation_hold_position(a);
 		a.object().set(u.ptr());
 	}
@@ -224,14 +223,13 @@ void empty_units() {
 	chains.free_count() = 0;
 	chains.last() = -1;
 	for (int32_t i = 0; i < chains.capacity(); ++i) {
-		chains.slots()[u32(i)].next() = -1;
-		chains.slots()[u32(i)].unit() = 0;
+		chains.slots()[i].next() = -1;
+		chains.slots()[i].unit() = 0;
 	}
 	civ3::game::deferred_deletions_flush();
 	civ3::ui::main_screen_select_unit(civ3::the_main_screen(), Unit::none(), 0u);
 }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 } // namespace
 
@@ -318,9 +316,9 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		civ3::game::history_clear(civ3::the_history());
 		if (!r.add(static_cast<uint32_t>(history::read(the_history(), r.here())))) return 0;
 		r.progress();
-		if (!multiplayer() && tutorial.on()) tutorial::unload(tutorial);
+		if (!civ3::net::is_multiplayer() && tutorial.on()) tutorial::unload(tutorial);
 		if (!r.add(civ3::engine::dataio_read(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
-		if (!multiplayer() && tutorial.on()) {
+		if (!civ3::net::is_multiplayer() && tutorial.on()) {
 			tutorial::set_on(tutorial, false);
 			tutorial::load(tutorial);
 		}
@@ -339,7 +337,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		if (!n) return 0;
 		if (!write) {
 			Field<int32_t> rewound = civ3::the_mp_object().step();
-			const auto v = static_cast<int32_t>(u32(rewound) - mp_load_rewind);
+			const auto v = static_cast<int32_t>(static_cast<uint32_t>(rewound) - mp_load_rewind);
 			rewound = v < 0 ? 0 : v;
 		}
 		r.add(n);
@@ -372,7 +370,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 void civ3::save::rebuild_trade_network() {
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_building_trade_network.ptr()));
 	const Game game = the_game();
-	const auto in_game = [&](const Player& p) { return (game.player_bits() & (1u << (u32(p.id()) & 31))) != 0; };
+	const auto in_game = [&](const Player& p) { return (game.player_bits() & (1u << (static_cast<uint32_t>(p.id()) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.
 	for (uint32_t i = 1; i < Player::count; ++i)
 		if (const Player p = player(i); in_game(p)) civ3::players::recompute_auto_improvements(p);

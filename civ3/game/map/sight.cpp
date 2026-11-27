@@ -29,37 +29,28 @@ constexpr int32_t first_ring_end = 9, around = 25;
 
 CIV3_LITERAL(ring2_between, int32_t[32], {8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0});
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 
-uint32_t bit(const Player& p) { return 1u << (u32(p.id()) & 31); }
 bool on_screen(const Player& p) {
 	return p.id() == civ3::the_main_screen().screen_player();
 }
 
-Tile tile_there(int32_t x, int32_t y) {
-	const Map map = civ3::the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return civ3::map::tile(map, static_cast<int32_t>(index));
-}
 
 void redraw(int32_t x, int32_t y) {
 	civ3::ui::main_screen_redraw_tile(civ3::the_main_screen(), x, y);
 }
 
 void remember(const Player& p, int32_t x, int32_t y) {
-	const Tile t = tile_there(x, y);
-	t.seen_overlays()[u32(p.id()) & 0xFF] = static_cast<uint8_t>(t.get_overlays(0));
+	const Tile t = civ3::map::tile_at(x, y);
+	t.seen_overlays()[static_cast<uint32_t>(p.id()) & 0xFF] = static_cast<uint8_t>(t.get_overlays(0));
 }
 
 template <class Word> void see(const Player& p, int32_t x, int32_t y, Word word) {
-	word(tile_there(x, y)) |= bit(p);
+	word(civ3::map::tile_at(x, y)) |= civ3::bit(p.id());
 	civ3::players::reveal_tile(p, x, y);
 }
 template <class Word> void unsee(const Player& p, int32_t x, int32_t y, Word word) {
 	if (on_screen(p)) redraw(x, y);
-	word(tile_there(x, y)) &= ~bit(p);
+	word(civ3::map::tile_at(x, y)) &= ~civ3::bit(p.id());
 	remember(p, x, y);
 }
 
@@ -68,11 +59,6 @@ Field<uint32_t> by_buildings(const Tile& t) { return t.visible()[1]; }
 Field<uint32_t> by_territory(const Tile& t) { return t.visible()[2]; }
 Field<uint32_t> by_air_recon(const Tile& t) { return t.visible_by_recon(); }
 
-int32_t wrapped(int32_t v, bool wraps, int32_t size) {
-	if (!wraps) return v;
-	if (v < 0) return plus(size, v);
-	return v >= size ? v - size : v;
-}
 
 bool owns_building(const Player& p, const Tile& t) {
 	return static_cast<int32_t>(t.building_owner()) == p.id();
@@ -88,15 +74,15 @@ Place step(const Map& map, Place from, int32_t d) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	civ3::map::neighbor_offset(d, dx.ptr(), dy.ptr());
-	int32_t x = plus(dx, from.x);
+	int32_t x = dx + from.x;
 	if (map.wrap_flags() & Map::wraps_x) {
-		if (x < 0) x = plus(map.width(), x);
-		else if (x >= map.width()) x = minus(x, map.width());
+		if (x < 0) x = map.width() + x;
+		else if (x >= map.width()) x = x - map.width();
 	}
-	int32_t y = plus(dy, from.y);
+	int32_t y = dy + from.y;
 	if (map.wrap_flags() & Map::wraps_y) {
-		if (y < 0) y = plus(map.height(), y);
-		else if (y >= map.height()) y = minus(y, map.height());
+		if (y < 0) y = map.height() + y;
+		else if (y >= map.height()) y = y - map.height();
 	}
 	return {x, y};
 }
@@ -106,7 +92,7 @@ bool on_map(const Map& map, Place p) { return p.x >= 0 && p.x < map.width() && p
 int32_t terrain(const Map& map, Place p) { return map.tile_xy(p.x, p.y).terrain_type(); }
 
 // Pairs ordered by second-ring tile indices (9 to 24).
-int32_t between(int32_t n, uint32_t k) { return ring2_between.get()[(u32(n) - 9) * 2 + k]; }
+int32_t between(int32_t n, uint32_t k) { return ring2_between.get()[(static_cast<uint32_t>(n) - 9) * 2 + k]; }
 
 } // namespace
 
@@ -115,14 +101,14 @@ namespace civ3::map {
 // Computes the 25-tile line-of-sight mask around (x, y).
 void refresh_tile(Map map, int32_t x, int32_t y) {
 	using T = Tile::Terrain;
-	tile_there(x, y).sight_mask() = 0;
+	civ3::map::tile_at(x, y).sight_mask() = 0;
 	const Place centre{x, y};
 	for (int32_t n = 0; n < around; ++n) {
 		const Place target = step(map, centre, n);
 		if (!on_map(map, target)) continue;
 		const auto beyond = [&](Place a, int32_t d) {
-			return step(map, a, d) == target || step(map, a, civ3::source_literals::direction_previous.get()[u32(d)]) == target ||
-			       step(map, a, civ3::source_literals::direction_next.get()[u32(d)]) == target;
+			return step(map, a, d) == target || step(map, a, civ3::source_literals::direction_previous.get()[d]) == target ||
+			       step(map, a, civ3::source_literals::direction_next.get()[d]) == target;
 		};
 		const auto sees = [&] {
 			if (n < first_ring_end) return true;
@@ -165,7 +151,7 @@ void refresh_tile(Map map, int32_t x, int32_t y) {
 			}
 			return false;
 		};
-		if (sees()) tile_there(x, y).sight_mask() |= 1u << n;
+		if (sees()) civ3::map::tile_at(x, y).sight_mask() |= 1u << n;
 	}
 }
 
@@ -176,16 +162,16 @@ namespace civ3::players {
 void reveal_tile(Player p, int32_t x, int32_t y) {
 	if (on_screen(p)) {
 		const auto marks = [&] {
-			if (tile::has_city(tile_there(x, y))) return true;
-			return tile_there(x, y).has_goody_hut(0) || tile_there(x, y).has_camp(0) ||
-			       tile_there(x, y).has_road(0) || tile_there(x, y).has_railroad(0);
+			if (tile::has_city(civ3::map::tile_at(x, y))) return true;
+			return civ3::map::tile_at(x, y).has_goody_hut(0) || civ3::map::tile_at(x, y).has_camp(0) ||
+			       civ3::map::tile_at(x, y).has_road(0) || civ3::map::tile_at(x, y).has_railroad(0);
 		};
 		if (marks()) the_animator().map_redraw() = 1;
 		redraw(x, y);
 		civ3::ui::main_screen_extend_dirty(civ3::the_main_screen(), x, y);
 	}
-	if (!(tile_there(x, y).explored() & bit(p))) {
-		tile_there(x, y).explored() |= bit(p);
+	if (!(civ3::map::tile_at(x, y).explored() & civ3::bit(p.id()))) {
+		civ3::map::tile_at(x, y).explored() |= civ3::bit(p.id());
 		++p.tiles_discovered();
 		if (on_screen(p)) {
 			the_main_screen().map_view_flags() |= 1;
@@ -205,8 +191,8 @@ void unsee_by_territory(Player p, int32_t x, int32_t y) { unsee(p, x, y, by_terr
 void see_by_air_recon(Player p, int32_t x, int32_t y) { see(p, x, y, by_air_recon); }
 void unsee_by_air_recon(Player p, int32_t x, int32_t y) { unsee(p, x, y, by_air_recon); }
 
-void set_radar_cover(Player p, int32_t x, int32_t y) { tile_there(x, y).radar_cover() |= bit(p); }
-void clear_radar_cover(Player p, int32_t x, int32_t y) { tile_there(x, y).radar_cover() &= ~bit(p); }
+void set_radar_cover(Player p, int32_t x, int32_t y) { civ3::map::tile_at(x, y).radar_cover() |= civ3::bit(p.id()); }
+void clear_radar_cover(Player p, int32_t x, int32_t y) { civ3::map::tile_at(x, y).radar_cover() &= ~civ3::bit(p.id()); }
 
 bool building_sees_tile(Player p, int32_t x, int32_t y, bool radar_only) {
 	civ3::storage_t<int32_t> dy_storage{};
@@ -216,10 +202,10 @@ bool building_sees_tile(Player p, int32_t x, int32_t y, bool radar_only) {
 		map::neighbor_offset(n, dx, dy);
 		const Map map = the_map();
 		const uint32_t wraps = map.wrap_flags();
-		const int32_t nx = wrapped(plus(civ3::deref(dx), x), wraps & Map::wraps_x, map.width());
-		const int32_t ny = wrapped(plus(civ3::deref(dy), y), wraps & Map::wraps_y, map.height());
+		const int32_t nx = civ3::map::wrap_coord(civ3::deref(dx) + x, map.width(), wraps & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(civ3::deref(dy) + y, map.height(), wraps & Map::wraps_y);
 		if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
-		const Tile t = tile_there(nx, ny);
+		const Tile t = civ3::map::tile_at(nx, ny);
 		if (n < within_2 && t.has_radar(0) && owns_building(p, t)) return true;
 		if (radar_only) continue;
 		if (n < within_1 && (tile::has_colony(t) || t.has_airfield(0)) &&
@@ -244,7 +230,7 @@ void refresh_unit_sight(Player p) {
 		if (u && u.owner() == p.id()) civ3::units::update_sight(u, false, false, false);
 	}
 	if (!on_screen(p)) return;
-	if (the_game().player_bits() & bit(p)) civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
+	if (the_game().player_bits() & civ3::bit(p.id())) civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
 }
 
 } // namespace civ3::players

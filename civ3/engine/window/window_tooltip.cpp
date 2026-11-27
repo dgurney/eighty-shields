@@ -27,7 +27,6 @@ CIV3_GLOBAL_INIT(tooltip_color, window_tooltip_color, uint32_t, 0xff);
 CIV3_GLOBAL(text_background, text_back_color, uint32_t);
 CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 DrawingFont font() { return *window_system().tooltip_font(); }
 int32_t line_height(const DrawingFont& font) {
@@ -75,7 +74,7 @@ void window_present_rectangle(UiRect rect) {
 				const size_t end = line_end(line.str());
 				if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
 				const uint32_t length = static_cast<uint32_t>(line.str().size());
-				surface_draw_text_centered(screen, line.ptr<const char>(), u(box.left()), u(y), u(box.right() - box.left()), length);
+				surface_draw_text_centered(screen, line.ptr<const char>(), static_cast<uint32_t>(box.left()), static_cast<uint32_t>(y), static_cast<uint32_t>(box.right() - box.left()), length);
 				y += line_height(font());
 				if (end == std::string_view::npos) break;
 				line.at<uint8_t>(end) = '^';
@@ -91,7 +90,7 @@ void window_present_rectangle(UiRect rect) {
 	}
 	if (const Sprite cursor = *cursor_sprite()) {
 		if (const Ptr<JglObject> graphics = jgl_object_ptr()) graphics->set_sprite_scale(1, 1, 1);
-		sprite_draw(cursor, screen, u(cursor_x()), u(cursor_y()), Palette(0));
+		sprite_draw(cursor, screen, static_cast<uint32_t>(cursor_x()), static_cast<uint32_t>(cursor_y()), Palette(0));
 	}
 	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->present(rect);
 }
@@ -104,12 +103,12 @@ void window_cursor_erase(uint32_t present) {
 	if (!cursor_sprite()) return;
 	const int32_t x = cursor_x(), y = cursor_y();
 	const uint32_t w = cursor_width(), h = cursor_height();
-	surface_copy_area(pending_surface(), screen_surface(), 0, 0, u(x), u(y), w, h);
+	surface_copy_area(pending_surface(), screen_surface(), 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), w, h);
 	const UiRect rect = civ3::local_view<UiRect>(rect_value);
 	rect.left() = x;
 	rect.top() = y;
-	rect.right() = static_cast<int32_t>(u(x) + w);
-	rect.bottom() = static_cast<int32_t>(u(y) + h);
+	rect.right() = static_cast<int32_t>(static_cast<uint32_t>(x) + w);
+	rect.bottom() = static_cast<int32_t>(static_cast<uint32_t>(y) + h);
 	const UiRect dirty = cursor_dirty();
 	platform::rect::unite(civ3::rect_storage(dirty), civ3::rect_storage(dirty), civ3::rect_storage(rect));
 	if (!present) return;
@@ -134,24 +133,24 @@ void window_show_tip(Window window, gaddr<char> text, UiRect at) {
 		if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
 		const int32_t space = static_cast<int32_t>(font_text_width(font(), source_literals::str_space.ptr()));
 		const int32_t w = static_cast<int32_t>(font_text_width(font(), line.ptr<char>()));
-		width = std::max(width, static_cast<int32_t>(u(w) + 2 * u(space)));
+		width = std::max(width, static_cast<int32_t>(static_cast<uint32_t>(w) + 2 * static_cast<uint32_t>(space)));
 		++lines;
 		if (end == std::string_view::npos) break;
 		line.at<uint8_t>(end) = '^';
 		line = line + static_cast<uint32_t>(end + 1);
 	}
-	const int32_t height = static_cast<int32_t>(u(line_height(font())) * u(lines));
-	int32_t top = static_cast<int32_t>(u(at.top()) - u(height));
+	const int32_t height = static_cast<int32_t>(static_cast<uint32_t>(line_height(font())) * static_cast<uint32_t>(lines));
+	int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top()) - static_cast<uint32_t>(height));
 	if (top < 0) top = at.bottom();
-	int32_t left = static_cast<int32_t>(u(at.right()) - u(width) + u(at.left())) / 2;
+	int32_t left = static_cast<int32_t>(static_cast<uint32_t>(at.right()) - static_cast<uint32_t>(width) + static_cast<uint32_t>(at.left())) / 2;
 	if (left < 0) left = 0;
-	else if (const int32_t screen_width = civ3::ui::screen_width(); static_cast<int32_t>(u(left) + u(width)) > screen_width)
-		left = static_cast<int32_t>(u(civ3::ui::screen_width()) - u(width));
+	else if (const int32_t screen_width = civ3::ui::screen_width(); static_cast<int32_t>(static_cast<uint32_t>(left) + static_cast<uint32_t>(width)) > screen_width)
+		left = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::screen_width()) - static_cast<uint32_t>(width));
 	const UiRect box = tooltip_box();
 	box.left() = left;
 	box.top() = top;
-	box.right() = static_cast<int32_t>(u(left) + u(width));
-	box.bottom() = static_cast<int32_t>(u(top) + u(height));
+	box.right() = static_cast<int32_t>(static_cast<uint32_t>(left) + static_cast<uint32_t>(width));
+	box.bottom() = static_cast<int32_t>(static_cast<uint32_t>(top) + static_cast<uint32_t>(height));
 	tooltip_text().set(text.as<uint8_t>());
 	window_present_rectangle(box);
 }

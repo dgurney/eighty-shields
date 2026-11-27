@@ -24,20 +24,14 @@ namespace civ3::net {
 namespace {
 
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t none = 0xffffffffu;
 // The players of the election: all but the barbarians.
 constexpr uint32_t first_player = 1, players = 32;
 
-bool in_game(const Player& p) { return (the_game().player_bits() >> (u32(p.id()) & 31) & 1) != 0; }
-bool human(const Player& p) { return (the_game().human_players() >> (u32(p.id()) & 31) & 1) != 0; }
+bool in_game(const Player& p) { return (the_game().player_bits() >> (static_cast<uint32_t>(p.id()) & 31) & 1) != 0; }
+bool human(const Player& p) { return (the_game().human_players() >> (static_cast<uint32_t>(p.id()) & 31) & 1) != 0; }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)].get());
-}
-gaddr<char> leader_name(const Player& p) { return civ3::players::leader_name(p); }
-void append(gaddr<const char> text) { civ3::bytes_of(civ3::temp_str()).strcat(Bytes(text)); }
 
 // The popup's text (its slot 0x170): the script's section `key`.
 void set_text(Popup popup, gaddr<const char> key, uint32_t flags = 0) {
@@ -68,14 +62,14 @@ void receive_un_election(MpObject self, UnElectionMessage message) {
 	// vtable (0x00479062) rather than the popup's, which holds it.
 	set_text(popup.as<Popup>(), ::civ3::source_literals::str_diplo_victory_vote.ptr());
 	const gaddr<void> choices = popup.as<Popup>().choices();
-	civ3::ui::popup_add_choice(choices, label(labels::abstain), 0);
+	civ3::ui::popup_add_choice(choices, civ3::labels::get(labels::abstain), 0);
 	self.un_candidates()[0] = 0;
 	for (uint32_t p = first_player; p < players; ++p) {
 		const uint8_t candidate = message.candidates()[p];
 		self.un_candidates()[p] = candidate;
 		const Player pl = player(p);
 		if (in_game(pl) && message.candidates()[p])
-			civ3::ui::popup_add_choice(choices, leader_name(pl), static_cast<int32_t>(p));
+			civ3::ui::popup_add_choice(choices, civ3::players::leader_name(pl), static_cast<int32_t>(p));
 	}
 	const int32_t choice = show(popup.as<Popup>());
 	const int32_t voter = civ3::the_main_screen().screen_player();
@@ -93,8 +87,8 @@ void receive_un_vote(MpObject self, UnVoteMessage message) {
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(popup);
-	self.un_votes()[u32(message.voter())] = message.choice().get();
-	self.un_voted()[u32(message.voter())] = 1;
+	self.un_votes()[message.voter()] = message.choice().get();
+	self.un_voted()[message.voter()] = 1;
 	int32_t voted = 0, people = 0;
 	for (uint32_t p = 0; p < players; ++p)
 		if (self.un_voted()[p]) ++voted;
@@ -112,17 +106,17 @@ void receive_un_vote(MpObject self, UnVoteMessage message) {
 			const Player pl = player(p);
 			if (!in_game(pl)) continue;
 			civ3::temp_str().bytes()[0] = 0;
-			append(::civ3::source_literals::str_caret.ptr());
-			append(leader_name(pl));
-			append(::civ3::source_literals::str_space.ptr());
+			civ3::temp_append(::civ3::source_literals::str_caret.ptr());
+			civ3::temp_append(civ3::players::leader_name(pl));
+			civ3::temp_append(::civ3::source_literals::str_space.ptr());
 			if (self.un_votes()[p] > 0) {
-				append(label(labels::votes_for));
-				append(::civ3::source_literals::str_space.ptr());
-				append(leader_name(player(u32(self.un_votes()[p].get()))));
+				civ3::temp_append(civ3::labels::get(labels::votes_for));
+				civ3::temp_append(::civ3::source_literals::str_space.ptr());
+				civ3::temp_append(civ3::players::leader_name(player(self.un_votes()[p].get())));
 			} else {
-				append(label(labels::abstains));
+				civ3::temp_append(civ3::labels::get(labels::abstains));
 			}
-			append(::civ3::source_literals::str_period_spaces.ptr());
+			civ3::temp_append(::civ3::source_literals::str_period_spaces.ptr());
 			civ3::ui::popup_add_text(popup.as<civ3::Popup>(), civ3::temp_str().ptr(), false);
 		}
 		show(popup.as<Popup>());

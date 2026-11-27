@@ -40,7 +40,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The virtual base of the choices' list (the class with a virtual base at
 // Popup::choices_at), from its vbtable's second entry.
@@ -121,7 +120,7 @@ void style_button(Popup self, Button b, const gaddr<Sprite>* pictures) {
 	b.as<::civ3::Window>().refresh();
 	const Control control = b.control();
 	const auto style = [&]<auto SetStyle>(uint32_t k) {
-		SetStyle(control, self.button_text_colors()[k], u32(self.button_shadow_colors()[k]), self.button_shadow_dx()[k], self.button_shadow_dy()[k]);
+		SetStyle(control, self.button_text_colors()[k], static_cast<uint32_t>(self.button_shadow_colors()[k]), self.button_shadow_dx()[k], self.button_shadow_dy()[k]);
 	};
 	style.operator()<button_set_text_style0>(0);
 	style.operator()<button_set_text_style1>(1);
@@ -301,7 +300,7 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 	const Field<uint32_t> kind = self.choices_storage().kind();
 	// The choices' list of lines (in its second virtual base) and of their
 	// buttons [guess], by their counts.
-	if (!self.choices_part().rows().count()) kind.set(u32(-1));
+	if (!self.choices_part().rows().count()) kind.set(static_cast<uint32_t>(-1));
 	if (self.picture_grid().pictures().count().get() > 1 && !self.owner()) kind.set(8);
 	if (self.owner() && civ3::engine::window_shown(civ3::Window(self.owner()))) {
 		popup_set_choice_height(self, self.owner_width());
@@ -474,7 +473,7 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 		for (int32_t k = 0; k < names.count().get(); ++k) {
 			const Button block = Button(crt::operator_new(Button::size).as<Button>());
 			const Button made_button = block ? button_construct(block) : Button::none();
-			self.choice_buttons()[u32(k)].set(made_button);
+			self.choice_buttons()[k].set(made_button);
 			const gaddr<char> text = list_next_name(names);
 			const Button b = made_button;
 			button_create(b, text, k + 1, bx, y, self.button_width(), self.button_height(), self.ptr(), toggled);
@@ -519,7 +518,7 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 		const NameList names = self.script_button_labels();
 		list_seek_last(names);
 		for (int32_t k = 0; k < names.count().get(); ++k)
-			::civ3::Window(self.choice_buttons()[u32(k)].get().as<::civ3::Window>()).open(0);
+			::civ3::Window(self.choice_buttons()[k].get().as<::civ3::Window>()).open(0);
 		if (self.flags() & Popup::cancel) self.cancel_button().as<::civ3::Window>().open(0);
 	}
 	int32_t ran = 0;
@@ -530,13 +529,13 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 		++popup_depth();
 		popup_running.set(self.ptr());
 		ran = static_cast<int32_t>(
-			::civ3::Window(self.owner() ? self.owner().get() : self.as<Window>().ptr()).run(run_flag, u32(a), 0));
+			::civ3::Window(self.owner() ? self.owner().get() : self.as<Window>().ptr()).run(run_flag, static_cast<uint32_t>(a), 0));
 		popup_running.set(running);
 		popup_last_place()[0] = window.left().get();
 		popup_last_place()[1] = window.top().get();
 	}
 	if ((self.flags() & Popup::not_now) && engine::window_system().modal_window() && !popup_running.get())
-		self.as<::civ3::Window>().run(run_flag | 2, u32(a), 0);
+		self.as<::civ3::Window>().run(run_flag | 2, static_cast<uint32_t>(a), 0);
 	if (!(self.flags() & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
 		const uint32_t d = popup_depth().get() - 1;
 		popup_depth() = d;
@@ -587,9 +586,9 @@ int32_t popup_begin_showing(GamePopup self) {
 	if (self.with_advisor()) {
 		civ3::game::play_sound_effect(0x16);
 		if (self.advisor() == GamePopup::no_advisor) return 1;
-		const int32_t era = civ3::player(u32(civ3::the_main_screen().screen_player())).era();
+		const int32_t era = civ3::player(civ3::the_main_screen().screen_player()).era();
 		const Form head = self.head();
-		const Sprite sprite = advisor_portraits()[u32((era + self.advisor() * 4) * 4 + self.mood())];
+		const Sprite sprite = advisor_portraits()[(era + self.advisor() * 4) * 4 + self.mood()];
 		head.window().open(0);
 		civ3::engine::sprite_draw(sprite, head.surface(), 0, 0, civ3::Palette::none());
 		head.window().present();

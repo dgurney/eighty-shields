@@ -12,7 +12,6 @@ namespace {
 constexpr uint32_t through_parent = 0x80000;
 CIV3_GLOBAL(window_debug_outline, window_debug_outline, uint32_t);
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A plain window answers false to the drawing surface check (slot 0x120).
 Form drawing_parent(Form form) {
@@ -33,7 +32,7 @@ uint32_t form_clear(Form form, uint32_t colour) {
 		return 0u;
 	}
 	const Window window = form.window();
-	const uint32_t x = u(window.area_left()) + u(window.left()), y = u(window.area_top()) + u(window.top());
+	const uint32_t x = static_cast<uint32_t>(window.area_left()) + static_cast<uint32_t>(window.left()), y = static_cast<uint32_t>(window.area_top()) + static_cast<uint32_t>(window.top());
 	const JglSurface drawing = drawing_surface(surface);
 	const uint32_t height = drawing ? drawing.height() : 0;
 	const uint32_t width = drawing ? drawing.width() : 0;
@@ -50,11 +49,11 @@ uint32_t form_fill_area(Form form, UiRect area, uint32_t colour) {
 	const Surface surface = form.surface();
 	if (!parent) return surface_fill_rect(surface, area.as<Clip>(), colour);
 	const Window window = form.window();
-	const uint32_t x = u(area.left()) + u(window.left()) + u(window.area_left());
-	const uint32_t y = u(area.top()) + u(window.top()) + u(window.area_top());
-	surface_copy_area(parent.surface(), surface, x, y, u(area.left()), u(area.top()), u(area.right()) - u(area.left()), u(area.bottom()) - u(area.top()));
+	const uint32_t x = static_cast<uint32_t>(area.left()) + static_cast<uint32_t>(window.left()) + static_cast<uint32_t>(window.area_left());
+	const uint32_t y = static_cast<uint32_t>(area.top()) + static_cast<uint32_t>(window.top()) + static_cast<uint32_t>(window.area_top());
+	surface_copy_area(parent.surface(), surface, x, y, static_cast<uint32_t>(area.left()), static_cast<uint32_t>(area.top()), static_cast<uint32_t>(area.right()) - static_cast<uint32_t>(area.left()), static_cast<uint32_t>(area.bottom()) - static_cast<uint32_t>(area.top()));
 	if (const uint32_t debug = window_debug_outline())
-		surface_outline(surface, u(area.left()), u(area.top()), u(area.right()) - 1, u(area.bottom()) - 1, debug);
+		surface_outline(surface, static_cast<uint32_t>(area.left()), static_cast<uint32_t>(area.top()), static_cast<uint32_t>(area.right()) - 1, static_cast<uint32_t>(area.bottom()) - 1, debug);
 	return 0;
 }
 

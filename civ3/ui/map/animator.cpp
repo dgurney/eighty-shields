@@ -62,7 +62,6 @@ void end_message(Animator self, MapMessage m) {
 	self.message_count() = self.message_count() - 1;
 }
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The animator's vectors are int vectors of pointers: to the animations it
 // plays (units', cities' and effects' own), and to a battle's units.
@@ -72,7 +71,7 @@ template <class V> V element(PointerVector v, uint32_t k) {
 }
 // A vector's size as the original takes it: the bytes shifted as a signed
 // count, compared unsigned.
-uint32_t count_of(PointerVector v) { return u32(v.last().get().elements_since(v.first().get())); }
+uint32_t count_of(PointerVector v) { return static_cast<uint32_t>(v.last().get().elements_since(v.first().get())); }
 
 CIV3_GLOBAL(animator_frames, animator_frames, int32_t);
 
@@ -104,17 +103,16 @@ void animator_update(Animator self) {
 	bool drawn = false;
 	const Map map = the_map();
 	const MapRenderer renderer = the_map_renderer();
-	const auto zoomed = [&] { return static_cast<uint8_t>(map.zoomed()) != 0; };
-	// Whether the middle tile is past the map's end, where it wraps, by
+// Whether the middle tile is past the map's end, where it wraps, by
 	// the renderer's offsets of its view.
 	bool x_wrap = false, y_wrap = false;
 	if (map.wrap_flags() & Map::wraps_x) {
 		const int32_t cx = screen.scroll_x(), width = map.width();
-		x_wrap = cx > static_cast<int32_t>(u32((zoomed() ? 0x40 : 0x80) / 2) * u32(width) - u32(renderer.area_right()) + u32(renderer.area_left()));
+		x_wrap = cx > static_cast<int32_t>(static_cast<uint32_t>((map.zoomed() ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(width) - static_cast<uint32_t>(renderer.area_right()) + static_cast<uint32_t>(renderer.area_left()));
 	}
 	if (map.wrap_flags() & Map::wraps_y) {
 		const int32_t cy = screen.scroll_y(), height = map.height();
-		y_wrap = cy > static_cast<int32_t>(u32((zoomed() ? 0x20 : 0x40) / 2) * u32(height) - u32(renderer.area_bottom()) + u32(renderer.area_top()));
+		y_wrap = cy > static_cast<int32_t>(static_cast<uint32_t>((map.zoomed() ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(height) - static_cast<uint32_t>(renderer.area_bottom()) + static_cast<uint32_t>(renderer.area_top()));
 	}
 	const engine::WindowSurface window = civ3::cast<engine::WindowSurface>(screen.turn_window().surface().jgl_surface().get());
 	const uint32_t state = window ? window.clear_colour() : 0xff;
@@ -144,8 +142,8 @@ void animator_update(Animator self) {
 		const int32_t cx = screen.scroll_x(), cy = screen.scroll_y();
 		const civ3::Array<civ3::Field<int32_t>, 8> views = self.views();
 		// A place a map's width (a tile's width by the zoom) or height back.
-		const auto back_x = [&] { return static_cast<int32_t>(u32(cx) - u32((zoomed() ? 0x40 : 0x80) / 2) * u32(map.width())); };
-		const auto back_y = [&] { return static_cast<int32_t>(u32(cy) - u32((zoomed() ? 0x20 : 0x40) / 2) * u32(map.height())); };
+		const auto back_x = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cx) - static_cast<uint32_t>((map.zoomed() ? 0x40 : 0x80) / 2) * static_cast<uint32_t>(map.width())); };
+		const auto back_y = [&] { return static_cast<int32_t>(static_cast<uint32_t>(cy) - static_cast<uint32_t>((map.zoomed() ? 0x20 : 0x40) / 2) * static_cast<uint32_t>(map.height())); };
 		views[0] = cx;
 		views[1] = cy;
 		if (x_wrap) {
@@ -193,11 +191,11 @@ void animator_update(Animator self) {
 	}
 	// The spent timers dropped, the rest moved up.
 	for (int32_t k = 0; k < self.timer_count(); ++k) {
-		const gaddr<gaddr<Unit>> at = self.timers()[u32(k)].ptr();
-		const Unit timer(self.timers()[u32(k)]);
+		const gaddr<gaddr<Unit>> at = self.timers()[k].ptr();
+		const Unit timer(self.timers()[k]);
 		if (!timer || timer.id() >= 0) continue;
 		if (k < self.timer_count() - 1)
-			Bytes(at).copy(civ3::bytes_of(self.timers()[u32(k) + 1]), u32(self.timer_count() - k - 1) * sizeof(gaddr<Unit>));
+			Bytes(at).copy(civ3::bytes_of(self.timers()[static_cast<uint32_t>(k) + 1]), static_cast<uint32_t>(self.timer_count() - k - 1) * sizeof(gaddr<Unit>));
 		self.timer_count() = self.timer_count() - 1;
 		--k;
 	}
@@ -234,12 +232,12 @@ void animator_update(Animator self) {
 	animator_draw_deaths(self, changed, x_wrap, y_wrap, 1);
 	for (int32_t k = 0; k < self.message_count(); ++k) {
 		// The slot read anew at each use, as the original does.
-		const gaddr<int32_t> rect = ui::map_message_rect(*self.messages()[u32(k)]);
-		if (self.messages()[u32(k)]->on_screen()) {
+		const gaddr<int32_t> rect = ui::map_message_rect(*self.messages()[k]);
+		if (self.messages()[k]->on_screen()) {
 			platform::rect::unite(civ3::rect_storage(changed), civ3::rect_storage(changed), civ3::rect_storage(rect));
-			ui::map_message_draw(*self.messages()[u32(k)], map_surface, screen_surface);
+			ui::map_message_draw(*self.messages()[k], map_surface, screen_surface);
 		}
-		const MapMessage message = *self.messages()[u32(k)];
+		const MapMessage message = *self.messages()[k];
 		const uint32_t now = platform::timer::milliseconds();
 		if (now - message.shown_at() > message.duration())
 			animator_end_message(self, message);
@@ -268,7 +266,7 @@ void animator_reset(Animator self) {
 	// up, so the loop steps over the next one: every other unit stays in
 	// `timers` (its count is cleared below all the same), as in the original.
 	for (int32_t i = 0; i < self.timer_count(); ++i) {
-		const Unit unit(self.timers()[u32(i)]);
+		const Unit unit(self.timers()[i]);
 		unit.unknown_24d() = 0;
 		unit.animation().unknown_12c() = 0;
 		civ3::ui::animator_forget_unit(self, unit);
@@ -294,7 +292,7 @@ void animator_reset(Animator self) {
 void animator_add_message(Animator self, MapMessage m) {
 	if (self.message_count() >= 0x32) return;
 	m.index() = self.message_count().get();
-	self.messages()[u32(self.message_count())] = m;
+	self.messages()[self.message_count()] = m;
 	self.message_count() = self.message_count() + 1;
 }
 
@@ -307,28 +305,28 @@ MapMessage animator_message_over(Animator self, gaddr<const int32_t> rect) {
 	civ3::storage_t<UiRect> meet_storage{};
 	const UiRect meet = civ3::local_view<UiRect>(meet_storage);
 	for (int32_t k = 0; k < self.message_count(); ++k) {
-		const MapMessage m(self.messages()[u32(k)]);
+		const MapMessage m(self.messages()[k]);
 		if (!m.shown()) continue;
 		const gaddr<int32_t> place = civ3::ui::map_message_rect(m);
-		if (platform::rect::intersect(civ3::rect_storage(meet), civ3::rect_storage(rect), civ3::rect_storage(place))) return *self.messages()[u32(k)];
+		if (platform::rect::intersect(civ3::rect_storage(meet), civ3::rect_storage(rect), civ3::rect_storage(place))) return *self.messages()[k];
 	}
 	return MapMessage::none();
 }
 
 void animator_end_messages(Animator self) {
 	for (int32_t slot = self.message_count() - 1; slot >= 0; --slot)
-		end_message(self, MapMessage(self.messages()[u32(slot)]));
+		end_message(self, MapMessage(self.messages()[slot]));
 }
 
 Word animator_drop_unit(Animator self, Unit unit) {
 	const int32_t count = self.moving_count();
 	int32_t i = 0;
-	while (i < count && self.moving()[u32(i)] != unit) ++i;
-	if (i >= count) return u32(count > 0 ? count : 0);
-	Word eax = u32(i);
+	while (i < count && self.moving()[i] != unit) ++i;
+	if (i >= count) return static_cast<uint32_t>(count > 0 ? count : 0);
+	Word eax = static_cast<uint32_t>(i);
 	if (i < count - 1) {
-		const gaddr<gaddr<Unit>> at = self.moving()[u32(i)].ptr();
-		Bytes(at).copy(civ3::bytes_of(self.moving()[u32(i) + 1]), sizeof(gaddr<Unit>) * u32(count - (i + 1)));
+		const gaddr<gaddr<Unit>> at = self.moving()[i].ptr();
+		Bytes(at).copy(civ3::bytes_of(self.moving()[static_cast<uint32_t>(i) + 1]), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
 		eax = at;
 	}
 	self.moving_count() = self.moving_count() - 1;
@@ -355,7 +353,7 @@ uint32_t animator_draw_animation(Animator, Animation a, gaddr<int32_t> rect, int
 	area.right() = l + trimmed_width;
 	area.top() = t;
 	area.bottom() = t + trimmed_height;
-	return u32(trimmed_height);
+	return static_cast<uint32_t>(trimmed_height);
 }
 
 void animator_place(Animator self, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t x, int32_t y, uint8_t x_wrap, uint8_t y_wrap) {
@@ -385,9 +383,9 @@ void animator_draw_marker(Animator self, int32_t x, int32_t y) {
 	const auto sprite = [&] { return (civ3::engine::flc_player_sprite(animation.player())); };
 	const int32_t height = sprite().height(), width = sprite().width();
 	if (!civ3::the_scenario().map_zoomed().get()) {
-		civ3::engine::sprite_draw_blended(sprite(), under, onto, u32(x - (width >> 1)), u32(y - (height >> 1)), shades, palette);
+		civ3::engine::sprite_draw_blended(sprite(), under, onto, static_cast<uint32_t>(x - (width >> 1)), static_cast<uint32_t>(y - (height >> 1)), shades, palette);
 	} else {
-		civ3::engine::sprite_draw_blended_scaled(sprite(), under, onto, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1, 2, shades, palette);
+		civ3::engine::sprite_draw_blended_scaled(sprite(), under, onto, static_cast<uint32_t>(x - (width >> 2)), static_cast<uint32_t>(y - (height >> 2)), 1, 1, 2, shades, palette);
 	}
 }
 
@@ -411,7 +409,7 @@ void animator_draw_deaths(Animator self, gaddr<int32_t> changed, uint8_t x_wrap,
 		const Animation a = element<Animation>(animations, k);
 		if (!a.info().get() || (a.kind() == Animation::death) != (deaths != 0)) continue;
 		// Its tile by its x and y's words, as the original indexes it.
-		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(a.tile_y()) + (static_cast<uint16_t>(a.tile_x()) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map.width()) >> 1) * static_cast<uint32_t>(a.tile_y()) + (static_cast<uint16_t>(a.tile_x()) >> 1)) & 0xffff;
 		const Tile tile = civ3::map::tile(civ3::the_map(), static_cast<int32_t>(index));
 		engine::animation_decode_frame(a, 0, -1);
 		animator_place(self, view_x.ptr(), view_y.ptr(), a.tile_x(), a.tile_y(), x_wrap, y_wrap);
@@ -467,13 +465,13 @@ TileEffect animator_remove_animation(Animator self, TileEffect effect, uint8_t f
 void animator_forget_unit(Animator self, Unit u) {
 	const int32_t count = self.timer_count();
 	int32_t i = 0;
-	while (i < count && self.timers()[u32(i)] != u) ++i;
+	while (i < count && self.timers()[i] != u) ++i;
 	if (i >= count) return;
 	u.unknown_24d() = 0;
 	u.animation().unknown_12c() = 0;
 	if (i < count - 1) {
-		const gaddr<gaddr<Unit>> at = self.timers()[u32(i)].ptr();
-		Bytes(at).copy(civ3::bytes_of(self.timers()[u32(i) + 1]), sizeof(gaddr<Unit>) * u32(count - (i + 1)));
+		const gaddr<gaddr<Unit>> at = self.timers()[i].ptr();
+		Bytes(at).copy(civ3::bytes_of(self.timers()[static_cast<uint32_t>(i) + 1]), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
 	}
 	// Out of the battle's units as remove_animation takes an animation out
 	// of the animations: the later ones moved down, up to the slot past the
@@ -491,7 +489,7 @@ void animator_forget_unit(Animator self, Unit u) {
 				deref(slots<Unit>(v).plus(k - 1)) = deref(slots<Unit>(v).plus(k)).get();
 			} while (k + 1 < n);
 		}
-		const uint32_t to = u32(n - 1);
+		const uint32_t to = static_cast<uint32_t>(n - 1);
 		if (v.first() && to < size()) v.last().set(v.first()[to].ptr());
 		break;
 	}
@@ -510,7 +508,6 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 	const Map map = the_map();
 	const IdList units = the_unit_list();
 	const TileUnits chains = the_tile_units();
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto has = [&](const Unit& u, uint32_t ability) {
 		return static_cast<uint8_t>(civ3::units::has_ability(u, static_cast<int32_t>(ability))) != 0;
 	};
@@ -525,9 +522,9 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 		civ3::tile::base::set_resource(u.animation().member_at<civ3::Tile>(offsetof(Animation::Layout, summary_vtable)), 1);
 	};
 	for (int32_t k = 0; k < self.timer_count(); ++k) {
-		const Unit u(self.timers()[u32(k)]);
+		const Unit u(self.timers()[k]);
 		if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) continue;
-		if (multiplayer() && has(u, biq::UnitType::army) && attacking(u)) {
+		if (civ3::net::is_multiplayer() && has(u, biq::UnitType::army) && attacking(u)) {
 			// The army's units on its tile, by the tile's chain.
 			const int32_t x = u.x(), y = u.y();
 			int32_t id = -1;
@@ -541,7 +538,7 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 				if (member && member.container() == u.id()) queue_idle(member);
 				const int32_t at = cursor.get();
 				if (chains.slots().get() && at >= 0 && at <= chains.last()) {
-					const TileUnitSlot slot = chains.slots()[u32(at)];
+					const TileUnitSlot slot = chains.slots()[at];
 					cursor.set(slot.next());
 					id = slot.unit();
 				} else {
@@ -550,7 +547,7 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 				}
 			}
 		}
-		if (multiplayer() && attacking(u)) queue_idle(u);
+		if (civ3::net::is_multiplayer() && attacking(u)) queue_idle(u);
 		engine::animation_decode_frame(u.animation(), 0, -1);
 		if (has(u, biq::UnitType::army)) {
 			const int32_t top = u.army_top_defender();
@@ -569,7 +566,7 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 
 void animator_collect_units(Animator self) {
 	for (int32_t k = 0; k < self.timer_count(); ++k) {
-		const Unit u(self.timers()[u32(k)]);
+		const Unit u(self.timers()[k]);
 		u.unknown_24d() = 0;
 		if (u.animation().holds_art()) u.animation().unknown_12c() = 0;
 	}
@@ -579,7 +576,7 @@ void animator_collect_units(Animator self) {
 			if (const Unit u{units.object(id).as<Unit>()}) u.unknown_24d() = 0;
 	self.timer_count() = 0;
 	const auto add = [&](const Unit& u) {
-		self.timers()[u32(self.timer_count())] = u;
+		self.timers()[self.timer_count()] = u;
 		self.timer_count() = self.timer_count() + 1;
 	};
 	const Map map = the_map();
@@ -608,8 +605,8 @@ void animator_collect_units(Animator self) {
 					bool shown = (game.debug_bits() & reveal_all) == reveal_all;
 					if (!shown) {
 						const int32_t ty = wy == -1 ? under.y() : wy, tx = wx == -1 ? under.x() : wx;
-						shown = static_cast<uint8_t>(civ3::players::sees_tile(player(u32(p)), tx, ty)) ||
-						        (player(u32(p)).contact()[u32(under.owner())] &
+						shown = static_cast<uint8_t>(civ3::players::sees_tile(player(p), tx, ty)) ||
+						        (player(p).contact()[under.owner()] &
 						         Player::military_map);
 					}
 					if (shown) {
@@ -639,7 +636,7 @@ void animator_queue_animations(Animator self, PointerVector v) {
 	// reads of it: by index for the first (and the second, for an
 	// effect's tile), then by place.
 	const auto seen = [&](int32_t x, int32_t y, bool two_by_index) {
-		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map.width()) >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		const uint32_t bit = 1u << (player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())).id() & 0x1f);
 		const uint32_t v0 = civ3::map::tile(civ3::the_map(), static_cast<int32_t>(index)).visible()[0];
 		uint32_t v1, v2, recon;
@@ -678,7 +675,7 @@ void animator_queue_animations(Animator self, PointerVector v) {
 	const auto within = [](int32_t v, int32_t from, int32_t to) { return from < to ? v >= from && v <= to : v >= from || v <= to; };
 	for (TileEffect at = *first_tile_effect(); at;) {
 		const TileEffect e = at;
-		if (e.unknown_194() && u32(e.unknown_194()) < platform::timer::milliseconds()) {
+		if (e.unknown_194() && static_cast<uint32_t>(e.unknown_194()) < platform::timer::milliseconds()) {
 			at = civ3::ui::animator_remove_animation(self, at, 0);
 			continue;
 		}
@@ -754,10 +751,10 @@ uint8_t unit_seen_by(Unit u, int32_t player, int32_t x, int32_t y) {
 	seen |= tile().visible()[1];
 	seen |= tile().visible()[2];
 	seen |= tile().visible_by_recon();
-	const Player viewer = civ3::player(u32(player));
-	const uint32_t id = u32(viewer.id());
+	const Player viewer = civ3::player(player);
+	const uint32_t id = static_cast<uint32_t>(viewer.id());
 	if (seen & (1u << (id & 31))) return 1;
-	const uint32_t contact = viewer.contact()[u32(u.owner())];
+	const uint32_t contact = viewer.contact()[u.owner()];
 	return (contact & Player::military_map) ? 1 : 0;
 }
 

@@ -33,10 +33,10 @@ int32_t radio_height() { return radio_button_sprites()[0].height(); }
 // Where the lists of what can be traded end: higher in a network game with a
 // person, over the expressions.
 int32_t list_bottom(DiplomacyForm self) {
-	return multiplayer() && with_person(self) ? static_cast<int32_t>(0x277 - u32(radio_height()) * 4) : 0x266;
+	return civ3::net::is_multiplayer() && with_person(self) ? static_cast<int32_t>(0x277 - static_cast<uint32_t>(radio_height()) * 4) : 0x266;
 }
 
-int32_t table_rows(Surface surface) { return divide(0x50, line_height(surface), name); }
+int32_t table_rows(Surface surface) { return civ3::checked_div(0x50, line_height(surface), name); }
 
 // What the mouse is over in a list of what can be traded.
 struct ListHover {
@@ -58,19 +58,19 @@ ListHover find_list_hover(DiplomacyForm self, int32_t x, int32_t y) {
 	if (with_person(self) && !over_ours) return hover;
 	hover.ours = over_ours;
 	const int32_t first = over_ours ? self.first_ours() : self.first_theirs();
-	uint32_t row = u32(divide(y - 0xe4, line_height(surface_of(self)), name)) + u32(first);
+	uint32_t row = static_cast<uint32_t>(civ3::checked_div(y - 0xe4, line_height(surface_of(self)), name)) + static_cast<uint32_t>(first);
 	for (int32_t k = 0; k < DiplomacyForm::category_count; ++k) {
-		if (!(over_ours ? self.our_open() : self.their_open())[u32(k)]) continue;
+		if (!(over_ours ? self.our_open() : self.their_open())[k]) continue;
 		if (row == 0) {
 			hover.category = k;
 			hover.has_entry = k < DiplomacyForm::maps || k == DiplomacyForm::strategic_resources || k == DiplomacyForm::luxuries;
 			return hover;
 		}
-		if (!self.expanded()[u32(k)]) {
+		if (!self.expanded()[k]) {
 			--row;
 			continue;
 		}
-		const int32_t count = (over_ours ? self.our_counts() : self.their_counts())[u32(k)];
+		const int32_t count = (over_ours ? self.our_counts() : self.their_counts())[k];
 		if (static_cast<int32_t>(row) <= count) {
 			// The original finds the item by walking the category's items
 			// that are shown, which the count says are there.
@@ -80,7 +80,7 @@ ListHover find_list_hover(DiplomacyForm self, int32_t x, int32_t y) {
 			                  k == DiplomacyForm::luxuries || k == DiplomacyForm::technologies;
 			return hover;
 		}
-		row -= 1 + u32(count);
+		row -= 1 + static_cast<uint32_t>(count);
 	}
 	hover.category = DiplomacyForm::category_count;
 	return hover;
@@ -91,7 +91,7 @@ ListHover find_list_hover(DiplomacyForm self, int32_t x, int32_t y) {
 // or the one of both.
 void play_list_effect(DiplomacyForm self, const ListHover& hover) {
 	if (hover.category >= DiplomacyForm::category_count || hover.category <= -1) return;
-	const uint32_t category = u32(hover.category);
+	const uint32_t category = static_cast<uint32_t>(hover.category);
 	bool tradeable;
 	if (hover.item == -1) {
 		tradeable = (hover.ours ? self.our_counts() : self.their_counts())[category] != 0;
@@ -118,23 +118,23 @@ void play_list_effect(DiplomacyForm self, const ListHover& hover) {
 int32_t find_choice(DiplomacyForm self, int32_t x, int32_t y) {
 	const Surface surface = surface_of(self);
 	if (x < 0x130 || x > 0x2d8) return -1;
-	const uint32_t shift = u32(table_shift(self));
-	const uint32_t top = u32(line_height(surface)) * 3 + shift + 0x15e;
+	const uint32_t shift = static_cast<uint32_t>(table_shift(self));
+	const uint32_t top = static_cast<uint32_t>(line_height(surface)) * 3 + shift + 0x15e;
 	if (y < static_cast<int32_t>(top)) return -1;
-	uint32_t lines = u32(line_height(surface)) * 3;
-	lines += u32(line_height(surface));
+	uint32_t lines = static_cast<uint32_t>(line_height(surface)) * 3;
+	lines += static_cast<uint32_t>(line_height(surface));
 	if (y > static_cast<int32_t>(shift + lines * 3 + 0x15e)) return -1;
-	const uint32_t offset = u32(y) - u32(line_height(surface)) * 3 - shift - 0x15e;
-	const int32_t row = divide(static_cast<int32_t>(offset), line_height(surface), name);
+	const uint32_t offset = static_cast<uint32_t>(y) - static_cast<uint32_t>(line_height(surface)) * 3 - shift - 0x15e;
+	const int32_t row = civ3::checked_div(static_cast<int32_t>(offset), line_height(surface), name);
 	// From the last choice up, the first that starts at or above the row.
-	uint32_t start = u32(choice_rows(self, name));
+	uint32_t start = static_cast<uint32_t>(choice_rows(self, name));
 	bool found = false;
 	for (TripleNode choice = *self.our_choices().tail(); choice; choice = *choice.prev()) {
 		if (row >= static_cast<int32_t>(start)) {
 			found = true;
 			break;
 		}
-		start -= u32(choice.item()[2]);
+		start -= static_cast<uint32_t>(choice.item()[2]);
 	}
 	if (!found && row < static_cast<int32_t>(start)) return -1;
 	return row < choice_rows(self, name) ? static_cast<int32_t>(start) : -1;
@@ -147,7 +147,7 @@ bool hover_offers(DiplomacyForm self, int32_t x, int32_t y) {
 	const Surface surface = surface_of(self);
 	const auto row_at = [&](int32_t left, int32_t right) {
 		if (x < left || x > right || y < 0x1cc || y > 0x21c) return -1;
-		return divide(y - 0x1cc, line_height(surface), name);
+		return civ3::checked_div(y - 0x1cc, line_height(surface), name);
 	};
 	// Whether the row the mouse came to holds a treaty; the effect, unless
 	// the mouse was on the treaty's row of the other side. The original
@@ -163,7 +163,7 @@ bool hover_offers(DiplomacyForm self, int32_t x, int32_t y) {
 		if ((!binds_both || across != row) && feedback_on()) play_left();
 		return binds_both;
 	};
-	const uint32_t other = u32(self.other());
+	const uint32_t other = static_cast<uint32_t>(self.other());
 	const int32_t their_row = row_at(0x13c, 0x205);
 	bool mutual = treaty(self.their_offers()[other], their_row, self.hovered_their_offer(), self.hovered_our_offer());
 	const int32_t our_row = row_at(0x205, 0x2ce);
@@ -181,23 +181,23 @@ bool hover_offers(DiplomacyForm self, int32_t x, int32_t y) {
 bool hover_deals(DiplomacyForm self, int32_t x, int32_t y) {
 	const Surface surface = surface_of(self);
 	int32_t row = -1;
-	if (x >= 0x13c && x <= 0x2ce && y >= 0x1cc && y <= 0x21c) row = divide(y - 0x1cc, line_height(surface), name);
+	if (x >= 0x13c && x <= 0x2ce && y >= 0x1cc && y <= 0x21c) row = civ3::checked_div(y - 0x1cc, line_height(surface), name);
 	if (row == self.hovered_our_offer()) return false;
 	self.hovered_their_offer() = row;
 	self.hovered_our_offer() = row;
 	if (!feedback_on()) return true;
-	TripleNode theirs = deals(self.other(), me()), ours = deals(me(), self.other());
+	TripleNode theirs = deals(self.other(), civ3::ui::screen_player().get()), ours = deals(civ3::ui::screen_player().get(), self.other());
 	uint32_t n = 0;
 	while (theirs && ours) {
 		const int32_t end_turn = ours.item()[2];
 		const int32_t our_count = ours.item()[1], their_count = theirs.item()[1];
 		ours = *ours.next();
 		theirs = *theirs.next();
-		const uint32_t rows = u32(std::max(their_count, our_count));
+		const uint32_t rows = static_cast<uint32_t>(std::max(their_count, our_count));
 		const auto items = [&](TripleNode& item, int32_t count, bool our_side) {
 			for (int32_t k = 0; k < count; ++k) {
-				const uint32_t first = u32(self.first_deal());
-				const int32_t shown = static_cast<int32_t>(n - first + u32(k));
+				const uint32_t first = static_cast<uint32_t>(self.first_deal());
+				const int32_t shown = static_cast<int32_t>(n - first + static_cast<uint32_t>(k));
 				if (shown >= 0 && shown < table_rows(surface)) {
 					const int32_t hovered = our_side ? self.hovered_our_offer() : self.hovered_their_offer();
 					if (end_turn <= the_game().turn() && static_cast<int32_t>(n - first) <= hovered &&
@@ -223,37 +223,37 @@ bool hover_deals(DiplomacyForm self, int32_t x, int32_t y) {
 int32_t box_effect(DiplomacyForm self, int32_t box) {
 	using F = DiplomacyForm;
 	const Surface surface = surface_of(self);
-	const uint32_t other = u32(self.other());
+	const uint32_t other = static_cast<uint32_t>(self.other());
 	const TripleList theirs = self.their_offers()[other], ours = self.our_offers()[other];
 	const bool came = self.hovered_box() != box;
 	const bool trading = self.trade_state() == 1;
-	const auto any_deals = [&] { return deals(me(), self.other()) || deals(self.other(), me()); };
+	const auto any_deals = [&] { return deals(civ3::ui::screen_player().get(), self.other()) || deals(self.other(), civ3::ui::screen_player().get()); };
 	// The rows of a list of what can be traded that its room does not hold.
 	const auto rows_below = [&](bool our_side) {
 		uint32_t rows = 0;
 		for (uint32_t k = 0; k < F::category_count; ++k) {
 			if (!(our_side ? self.our_open() : self.their_open())[k]) continue;
 			++rows;
-			if (self.expanded()[k]) rows += u32((our_side ? self.our_counts() : self.their_counts())[k]);
+			if (self.expanded()[k]) rows += static_cast<uint32_t>((our_side ? self.our_counts() : self.their_counts())[k]);
 		}
-		const int32_t room = multiplayer() && with_person(self) ? static_cast<int32_t>(0x193 - u32(radio_height()) * 4) : 0x182;
-		return static_cast<int32_t>(rows - u32(divide(room, line_height(surface), name)));
+		const int32_t room = civ3::net::is_multiplayer() && with_person(self) ? static_cast<int32_t>(0x193 - static_cast<uint32_t>(radio_height()) * 4) : 0x182;
+		return static_cast<int32_t>(rows - static_cast<uint32_t>(civ3::checked_div(room, line_height(surface), name)));
 	};
 	const auto offers_below = [&](TripleList list) {
-		return static_cast<int32_t>(u32(list.count()) - u32(table_rows(surface)));
+		return static_cast<int32_t>(static_cast<uint32_t>(list.count()) - static_cast<uint32_t>(table_rows(surface)));
 	};
 	// The rows of the deals in force: of each, as many as the side with more.
 	const auto deals_below = [&] {
-		TripleNode their_deal = deals(self.other(), me()), our_deal = deals(me(), self.other());
+		TripleNode their_deal = deals(self.other(), civ3::ui::screen_player().get()), our_deal = deals(civ3::ui::screen_player().get(), self.other());
 		uint32_t rows = 0;
 		while (their_deal && our_deal) {
 			const int32_t their_count = their_deal.item()[1], our_count = our_deal.item()[1];
-			rows += u32(std::max(their_count, our_count));
+			rows += static_cast<uint32_t>(std::max(their_count, our_count));
 			// Past the head and its items, or as far as the list goes.
-			for (int32_t k = static_cast<int32_t>(u32(their_count) + 1); k > 0 && their_deal; --k) their_deal = *their_deal.next();
-			for (int32_t k = static_cast<int32_t>(u32(our_count) + 1); k > 0 && our_deal; --k) our_deal = *our_deal.next();
+			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(their_count) + 1); k > 0 && their_deal; --k) their_deal = *their_deal.next();
+			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(our_count) + 1); k > 0 && our_deal; --k) our_deal = *our_deal.next();
 		}
-		return static_cast<int32_t>(rows - u32(table_rows(surface)));
+		return static_cast<int32_t>(rows - static_cast<uint32_t>(table_rows(surface)));
 	};
 	bool effect = false;
 	switch (box) {
@@ -322,11 +322,11 @@ void set_cursor(DiplomacyForm self, bool has_entry) {
 // A network game's expression under the mouse, drawn again as it changes.
 void hover_expressions(DiplomacyForm self, int32_t x, int32_t y) {
 	const Sprite radio = radio_button_sprites()[0];
-	const uint32_t height = u32(radio.height());
+	const uint32_t height = static_cast<uint32_t>(radio.height());
 	int32_t hovered = -1;
-	if (x >= 0x31c && x < static_cast<int32_t>(u32(radio.width()) + 0x31c) && y < 0x286 &&
+	if (x >= 0x31c && x < static_cast<int32_t>(static_cast<uint32_t>(radio.width()) + 0x31c) && y < 0x286 &&
 	    y >= static_cast<int32_t>(0x280 - height * 3))
-		hovered = divide(static_cast<int32_t>(height * 3 + u32(y) - 0x280), static_cast<int32_t>(height + 2), name);
+		hovered = civ3::checked_div(static_cast<int32_t>(height * 3 + static_cast<uint32_t>(y) - 0x280), static_cast<int32_t>(height + 2), name);
 	else if (self.hovered_expression() == -1)
 		return;
 	self.hovered_expression() = hovered;
@@ -355,7 +355,7 @@ void diplomacy_form_mouse_move(DiplomacyForm self, int32_t x, int32_t y) {
 	if (self.mode() == 2) {
 		int32_t row = -1;
 		if (x >= 0x319 && x <= 0x3de && y >= 0xe4 && y <= list_bottom(self))
-			row = divide(y - 0xe4, line_height(surface), name);
+			row = civ3::checked_div(y - 0xe4, line_height(surface), name);
 		if (row != self.hovered_ours()) {
 			if (feedback_on() && row != -1) play_list_effect(self, list);
 			self.hovered_ours() = row;
@@ -363,7 +363,7 @@ void diplomacy_form_mouse_move(DiplomacyForm self, int32_t x, int32_t y) {
 		}
 		row = -1;
 		if (x >= 0x2c && x <= 0xf1 && y >= 0xe4 && y <= 0x266 && !with_person(self))
-			row = divide(y - 0xe4, line_height(surface), name);
+			row = civ3::checked_div(y - 0xe4, line_height(surface), name);
 		if (row != self.hovered_theirs()) {
 			if (feedback_on() && row != -1) play_list_effect(self, list);
 			self.hovered_theirs() = row;
@@ -388,7 +388,7 @@ void diplomacy_form_mouse_move(DiplomacyForm self, int32_t x, int32_t y) {
 	if (with_person(self) && !the_game().is_offline_mp()) hover_expressions(self, x, y);
 
 	// A network game draws the whole screen again.
-	if (multiplayer()) {
+	if (civ3::net::is_multiplayer()) {
 		if (redraw_choices || redraw_ours || redraw_theirs || redraw_table) self.form().window().paint();
 		self.hovered_box() = box;
 		return;

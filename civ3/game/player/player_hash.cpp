@@ -29,7 +29,6 @@ constexpr int32_t none = -1;
 // A new table's buckets, and the least the shrinking leaves.
 constexpr int32_t first_buckets = 0x20, least_shrunk = 0x40;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 PlayerHashBucket bucket(const Bytes& buckets, uint32_t i) {
 	return buckets.at<PlayerHashBucket>(i * PlayerHash::bucket_size);
@@ -39,7 +38,7 @@ PlayerHashBucket bucket(const Bytes& buckets, uint32_t i) {
 void empty(const PlayerHash& h) {
 	h.count() = 0;
 	for (int32_t i = 0; i < h.bucket_count(); ++i) {
-		const PlayerHashBucket entry = bucket(Bytes(h.buckets().get()), u32(i));
+		const PlayerHashBucket entry = bucket(Bytes(h.buckets().get()), static_cast<uint32_t>(i));
 		entry.value() = 0;
 		entry.key() = none;
 	}
@@ -69,11 +68,11 @@ void rehash(const PlayerHash& h, int32_t size) {
 	const int32_t old_count = h.bucket_count();
 	const Bytes old(h.buckets().get());
 	h.bucket_count() = size;
-	h.mask() = u32(size - 1);
-	h.buckets() = civ3::crt::operator_new(u32(size) * PlayerHash::bucket_size);
+	h.mask() = static_cast<uint32_t>(size - 1);
+	h.buckets() = civ3::crt::operator_new(static_cast<uint32_t>(size) * PlayerHash::bucket_size);
 	if (h.buckets().get()) empty(h);
 	for (int32_t i = 0; i < old_count; ++i) {
-		const PlayerHashBucket entry = bucket(old, u32(i));
+		const PlayerHashBucket entry = bucket(old, static_cast<uint32_t>(i));
 		const int32_t key = entry.key();
 		if (key != none) insert(h, key, entry.value());
 	}
@@ -87,19 +86,19 @@ namespace civ3::player_hash {
 // Its first 32 buckets, empty, the old ones freed.
 void allocate(PlayerHash h) {
 	h.bucket_count() = first_buckets;
-	h.mask() = u32(first_buckets - 1);
+	h.mask() = static_cast<uint32_t>(first_buckets - 1);
 	if (h.buckets().get()) crt::operator_delete(h.buckets().get());
-	h.buckets() = crt::operator_new(u32(h.bucket_count()) * PlayerHash::bucket_size);
+	h.buckets() = crt::operator_new(static_cast<uint32_t>(h.bucket_count()) * PlayerHash::bucket_size);
 	if (h.buckets().get()) empty(h);
 }
 
-void grow(PlayerHash h) { rehash(h, static_cast<int32_t>(u32(h.bucket_count()) * 2)); }
+void grow(PlayerHash h) { rehash(h, static_cast<int32_t>(static_cast<uint32_t>(h.bucket_count()) * 2)); }
 
 // Halved where it has 64 buckets or more, of which its keys fill half or
 // less.
 void shrink(PlayerHash h) {
 	if (h.bucket_count() < least_shrunk) return;
-	if (static_cast<int32_t>(u32(h.count()) * 2) > h.bucket_count()) return;
+	if (static_cast<int32_t>(static_cast<uint32_t>(h.count()) * 2) > h.bucket_count()) return;
 	rehash(h, h.bucket_count() / 2);
 }
 
@@ -115,21 +114,21 @@ void recompute_auto_improvements(Player p) {
 	if (h.buckets().get()) empty(h);
 	const Ptr<biq::Building> buildings = the_scenario().buildings();
 	for (int32_t b = 0; b < civ3::the_scenario().building_count(); ++b) {
-		if (!(buildings[u32(b)].characteristics() & Building::wonder)) continue;
-		if (buildings[u32(b)].gain_in_every_city() == -1 && buildings[u32(b)].gain_on_continent() == -1) continue;
-		if (const int32_t gov = buildings[u32(b)].required_government(); gov != -1 && gov != p.government()) continue;
-		if (const int32_t obsolete = buildings[u32(b)].obsolete_by(); obsolete != -1 && has_tech(p, obsolete))
+		if (!(buildings[b].characteristics() & Building::wonder)) continue;
+		if (buildings[b].gain_in_every_city() == -1 && buildings[b].gain_on_continent() == -1) continue;
+		if (const int32_t gov = buildings[b].required_government(); gov != -1 && gov != p.government()) continue;
+		if (const int32_t obsolete = buildings[b].obsolete_by(); obsolete != -1 && has_tech(p, obsolete))
 			continue;
 		const City city = find_city(the_city_list(), game::wonder_city(the_game(), b));
 		if (!city || int32_t{city.owner()} != p.id()) continue;
-		if (const int32_t gain = buildings[u32(b)].gain_in_every_city(); gain != -1) insert(h, gain, 0);
-		if (buildings[u32(b)].gain_on_continent() == -1) continue;
+		if (const int32_t gain = buildings[b].gain_in_every_city(); gain != -1) insert(h, gain, 0);
+		if (buildings[b].gain_on_continent() == -1) continue;
 		const Map map = the_map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{city.y()}) + ((u32(int32_t{city.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(int32_t{city.y()}) + ((static_cast<uint32_t>(int32_t{city.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
 		const Tile tile = map::tile(map, static_cast<int32_t>(index));
-		const int32_t gain = buildings[u32(b)].gain_on_continent();
+		const int32_t gain = buildings[b].gain_on_continent();
 		const int32_t landmass = tile.get_landmass();
-		insert(h, static_cast<int32_t>(u32(landmass + 1) * u32(civ3::the_scenario().building_count()) + u32(gain)), 0);
+		insert(h, static_cast<int32_t>(static_cast<uint32_t>(landmass + 1) * static_cast<uint32_t>(civ3::the_scenario().building_count()) + static_cast<uint32_t>(gain)), 0);
 	}
 }
 

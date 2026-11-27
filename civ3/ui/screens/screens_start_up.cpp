@@ -34,7 +34,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The screen's size, as the scenario's run set it (1024 by 768 and up);
 // the original reads the globals afresh at each use.
@@ -202,7 +201,7 @@ void city_form_init(CityForm self) {
 	self.art_culture_group() = -1;
 	self.era() = -1;
 	self.art_era() = -1;
-	engine::surface_init(surface, u32(the_screen_width()), u32(the_screen_height()), 0, 1, 0, 0);
+	engine::surface_init(surface, static_cast<uint32_t>(the_screen_width()), static_cast<uint32_t>(the_screen_height()), 0, 1, 0, 0);
 	const gaddr<char> path =
 		paths::scenario_resolve(the_scenario(), ::civ3::source_literals::str_art_city_background.ptr().as<const char>(), true);
 	const gaddr<char> kept = self.paths()[1].ptr();
@@ -272,7 +271,7 @@ void city_form_init(CityForm self) {
 	engine::window_set_rect(queue, civ3::cast<UiRect>(self.queue_window_box()), gaddr<const char>(nullptr), 0xa0, self.form().window(), Window::none(), engine::WindowFrameMetrics::none());
 	// The original passes the window's surface after a test of the window's
 	// address for null, which the global screen's never is.
-	engine::sprite_draw(self.queue_box(), queue.surface(), u32(x), u32(y), Palette::none());
+	engine::sprite_draw(self.queue_box(), queue.surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
 	self.unknown_19c4() = 1;
 	engine::surface_destruct(surface);
 }
@@ -331,7 +330,7 @@ void advisor_words_init(AdvisorWords self) {
 }
 
 void map_renderer_init(MapRenderer self, int32_t left, int32_t top, int32_t width, int32_t height, Map map) {
-	engine::surface_init(self.as<Surface>(), u32(width), u32(height), 0x10, 1, 0, 0);
+	engine::surface_init(self.as<Surface>(), static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0x10, 1, 0, 0);
 	self.area_left() = left;
 	self.area_top() = top;
 	self.area_right() = left + width;

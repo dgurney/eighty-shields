@@ -137,7 +137,7 @@ CivilopediaSection civilopedia_section_construct(CivilopediaSection self, int32_
 	// Its name and key copied whole, then cut to their fields.
 	civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));
 	e.name().bytes()[0x3f].set(0);
-	civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(elements(::source_literals::civilopedia_section_keys.ptr())[u32(number)]));
+	civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(elements(::source_literals::civilopedia_section_keys.ptr())[number]));
 	e.key().bytes()[0x3f].set(0);
 	return self;
 }
@@ -216,7 +216,7 @@ void civilopedia_section_page(CivilopediaSection self) {
 		last = id;
 	};
 	const auto lists = [&](int32_t i) {
-		return i != e.place() && (self.kinds() & 1u << (u32(form.entry(i).kind()) & 0x1f)) != 0;
+		return i != e.place() && (self.kinds() & 1u << (static_cast<uint32_t>(form.entry(i).kind()) & 0x1f)) != 0;
 	};
 	if (self.listed()) {
 		for (int32_t i = 0; i < form.count(); ++i)
@@ -300,8 +300,8 @@ void civilopedia_section_picture(CivilopediaSection self, int32_t x, int32_t y) 
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite.as<civ3::Sprite>());
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(surface, sprite, large_icons[u32(self.entry().record())]);
-	civ3::engine::sprite_draw(sprite.as<civ3::Sprite>(), form_surface(), u32(x + 1), u32(y + 1), civ3::Palette(0));
+	cut_whole(surface, sprite, large_icons[self.entry().record()]);
+	civ3::engine::sprite_draw(sprite.as<civ3::Sprite>(), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), civ3::Palette(0));
 	civ3::engine::sprite_release(sprite.as<civ3::Sprite>());
 	civ3::engine::surface_release(surface);
 	end_sprite(sprite);
@@ -310,7 +310,7 @@ void civilopedia_section_picture(CivilopediaSection self, int32_t x, int32_t y) 
 
 void civilopedia_section_icon(CivilopediaSection self, int32_t x, int32_t y, Form form) {
 	small_ground(form, x, y, red);
-	draw_file_sized(small_icons[u32(self.entry().record())], 0x20, window_surface(form), x + 2, y + 2);
+	draw_file_sized(small_icons[self.entry().record()], 0x20, window_surface(form), x + 2, y + 2);
 }
 
 void civilopedia_section_leave(CivilopediaSection self) {

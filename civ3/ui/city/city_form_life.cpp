@@ -327,13 +327,12 @@ civ3::ScrollBar civ3::ui::scroll_bar_part_delete(Surface surface, uint32_t flags
 // a network game clears), or shows none while open. It returns 1.
 uint32_t civ3::ui::city_form_poll(const civ3::CityForm self) {
 	civ3::net::poll();
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	if (!multiplayer()) return 1;
+if (!civ3::net::is_multiplayer()) return 1;
 	if (self.city()) {
 		if (civ3::City(self.city()).owner() == static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) return 1;
-		if (multiplayer()) return 1;
+		if (civ3::net::is_multiplayer()) return 1;
 		civ3::Game game = civ3::the_game();
-		if (multiplayer()) game.debug_bits() &= ~0x0cu;
+		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
 		if ((game.debug_bits() & 4) != 4) return 1;
 	}
 	if (self.open()) civ3::ui::city_form_close(self);

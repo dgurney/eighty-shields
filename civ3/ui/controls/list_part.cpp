@@ -194,8 +194,7 @@ uint32_t list_part_set_bounds(ListBoxBase self, int32_t x, int32_t y, int32_t wi
 // The same from a rectangle: 3 for none.
 uint32_t list_part_set_bounds_rect(ListBoxBase self, UiRect rect, int32_t bytes) {
 	if (!rect) return 3;
-	const auto u = [](int32_t v) { return static_cast<uint32_t>(v); };
-	return list_part_set_bounds(self, rect.left(), rect.top(), static_cast<int32_t>(u(rect.right()) - u(rect.left())), static_cast<int32_t>(u(rect.bottom()) - u(rect.top())), bytes);
+	return list_part_set_bounds(self, rect.left(), rect.top(), rect.right() - rect.left(), rect.bottom() - rect.top(), bytes);
 }
 
 // The rows' arena's size alone, after a reset.

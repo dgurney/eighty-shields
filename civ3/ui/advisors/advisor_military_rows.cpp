@@ -14,8 +14,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
 constexpr uint32_t row_size = UnitRow::size;
 // The original counts a vector<int> with a signed shift and a
@@ -32,7 +30,7 @@ int32_t row_count(UnitRows vector) {
 }
 
 gaddr<void> allocate(int32_t n, uint32_t each) {
-	return civ3::crt::operator_new(u32(n < 0 ? 0 : n) * each);
+	return civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * each);
 }
 
 // The ints from `from` to `to` copied to `at`, constructing (a null array
@@ -51,14 +49,14 @@ gaddr<int32_t> assign_ints(gaddr<int32_t> from, gaddr<int32_t> to, gaddr<int32_t
 // a new array, the old one freed first.
 void assign_vector(biq::IntVector self, biq::IntVector other) {
 	if (self == other) return;
-	const uint32_t n = u32(int_count(other));
+	const uint32_t n = static_cast<uint32_t>(int_count(other));
 	const gaddr<int32_t> from = other.first().get(), to = other.last().get();
 	const gaddr<int32_t> first = self.first().get();
 	const auto set_last = [&] { self.last().set(other.first().get() ? first.plus(int_count(other)) : first); };
-	if (n <= u32(int_count(self))) {
+	if (n <= static_cast<uint32_t>(int_count(self))) {
 		assign_ints(from, to, first);
 		set_last();
-	} else if (n <= u32(int_capacity(self))) {
+	} else if (n <= static_cast<uint32_t>(int_capacity(self))) {
 		const gaddr<int32_t> mid = from.plus(int_count(self));
 		assign_ints(from, mid, first);
 		construct_ints(mid, to, self.last().get());
@@ -174,12 +172,12 @@ gaddr<UnitRow> unit_rows_erase(UnitRows self, gaddr<UnitRow> first, gaddr<UnitRo
 
 void unit_rows_insert(UnitRows self, gaddr<UnitRow> at, uint32_t n, UnitRow value) {
 	const gaddr<UnitRow> last = self.last().get();
-	if (u32(self.end().get().elements_since(last)) < n) {
+	if (static_cast<uint32_t>(self.end().get().elements_since(last)) < n) {
 		// Into a new array of the count and the more of it and n.
 		const gaddr<UnitRow> first = self.first().get();
 		const int32_t size = row_count(self);
-		const uint32_t more = first && n < u32(size) ? u32(size) : n;
-		const int32_t total = size + i32(more);
+		const uint32_t more = first && n < static_cast<uint32_t>(size) ? static_cast<uint32_t>(size) : n;
+		const int32_t total = size + static_cast<int32_t>(more);
 		const gaddr<UnitRow> block = allocate(total, row_size).as<UnitRow>();
 		gaddr<UnitRow> to = block;
 		for (gaddr<UnitRow> from = first; from != at; from = from.plus(1), to = to.plus(1))
@@ -187,60 +185,60 @@ void unit_rows_insert(UnitRows self, gaddr<UnitRow> at, uint32_t n, UnitRow valu
 		gaddr<UnitRow> fill = to;
 		for (uint32_t k = n; k != 0; --k, fill = fill.plus(1)) unit_row_copy(UnitRow(fill), value);
 		for (gaddr<UnitRow> from = at, end = self.last().get(); from != end; from = from.plus(1))
-			unit_row_copy(UnitRow(to.plus(i32(n)).plus(from.elements_since(at))), UnitRow(from));
+			unit_row_copy(UnitRow(to.plus(static_cast<int32_t>(n)).plus(from.elements_since(at))), UnitRow(from));
 		destroy_rows(self.first().get(), self.last().get());
 		civ3::crt::operator_delete(self.first().get());
 		self.end().set(block.plus(total));
 		const int32_t old = row_count(self);
 		self.first().set(block);
-		self.last().set(block.plus(i32(n + u32(old))));
+		self.last().set(block.plus(static_cast<int32_t>(n + static_cast<uint32_t>(old))));
 		return;
 	}
-	if (n <= u32(last.elements_since(at))) {
+	if (n <= static_cast<uint32_t>(last.elements_since(at))) {
 		if (n == 0) return;
 		// The last n rows moved on into new rows, the others back over
 		// them, and n copies of the value in their place.
-		unit_rows_copy(self, last.plus(-i32(n)), last, last);
-		unit_rows_copy_backward(at, self.last().get().plus(-i32(n)), self.last().get());
-		unit_rows_fill(at, at.plus(i32(n)), value);
-		self.last().set(self.last().get().plus(i32(n)));
+		unit_rows_copy(self, last.plus(-static_cast<int32_t>(n)), last, last);
+		unit_rows_copy_backward(at, self.last().get().plus(-static_cast<int32_t>(n)), self.last().get());
+		unit_rows_fill(at, at.plus(static_cast<int32_t>(n)), value);
+		self.last().set(self.last().get().plus(static_cast<int32_t>(n)));
 		return;
 	}
-	unit_rows_copy(self, at, last, at.plus(i32(n)));
+	unit_rows_copy(self, at, last, at.plus(static_cast<int32_t>(n)));
 	const gaddr<UnitRow> end = self.last().get();
-	unit_rows_fill_n(self, end, n - u32(end.elements_since(at)), value);
+	unit_rows_fill_n(self, end, n - static_cast<uint32_t>(end.elements_since(at)), value);
 	unit_rows_fill(at, self.last().get(), value);
-	self.last().set(self.last().get().plus(i32(n)));
+	self.last().set(self.last().get().plus(static_cast<int32_t>(n)));
 }
 
 void unit_rows_resize(UnitRows self, uint32_t n, UnitRow value) {
 	const int32_t size = row_count(self);
-	if (u32(size) < n) {
+	if (static_cast<uint32_t>(size) < n) {
 		const gaddr<UnitRow> last = self.last().get();
-		const uint32_t more = n - u32(size);
-		if (u32(self.end().get().elements_since(last)) < more) {
+		const uint32_t more = n - static_cast<uint32_t>(size);
+		if (static_cast<uint32_t>(self.end().get().elements_since(last)) < more) {
 			const gaddr<UnitRow> first = self.first().get();
-			const uint32_t grow = first && more < u32(row_count(self)) ? u32(row_count(self)) : more;
-			const int32_t total = unit_rows_size(self) + i32(grow);
+			const uint32_t grow = first && more < static_cast<uint32_t>(row_count(self)) ? static_cast<uint32_t>(row_count(self)) : more;
+			const int32_t total = unit_rows_size(self) + static_cast<int32_t>(grow);
 			const gaddr<UnitRow> block = allocate(total, row_size).as<UnitRow>();
 			const gaddr<UnitRow> to = unit_rows_copy(self, self.first().get(), last, block);
 			unit_rows_fill_n(self, to, more, value);
-			unit_rows_copy(self, last, self.last().get(), to.plus(i32(more)));
+			unit_rows_copy(self, last, self.last().get(), to.plus(static_cast<int32_t>(more)));
 			destroy_rows(self.first().get(), self.last().get());
 			civ3::crt::operator_delete(self.first().get());
 			self.end().set(block.plus(total));
 			const int32_t old = unit_rows_size(self);
 			self.first().set(block);
-			self.last().set(block.plus(i32(u32(old) + more)));
+			self.last().set(block.plus(static_cast<int32_t>(static_cast<uint32_t>(old) + more)));
 			return;
 		}
 		// The rows after the end are none: n new rows there.
 		unit_rows_fill_n(self, last, more, value);
-		self.last().set(self.last().get().plus(i32(more)));
+		self.last().set(self.last().get().plus(static_cast<int32_t>(more)));
 		return;
 	}
-	if (self.first().get() && n < u32(row_count(self))) {
-		const gaddr<UnitRow> first = self.first().get().plus(i32(n));
+	if (self.first().get() && n < static_cast<uint32_t>(row_count(self))) {
+		const gaddr<UnitRow> first = self.first().get().plus(static_cast<int32_t>(n));
 		destroy_rows(first, self.last().get());
 		self.last().set(first);
 	}
@@ -275,10 +273,10 @@ void unit_rows_reset(UnitRows self) {
 	blank.listed() = 0;
 	blank.type() = -1;
 	const uint32_t types = the_scenario().unit_type_count().get();
-	if (u32(row_count(self)) < types) {
-		civ3::ui::unit_rows_insert(self, self.last().get(), types - u32(row_count(self)), blank);
-	} else if (self.first().get() && types < u32(row_count(self))) {
-		civ3::ui::unit_rows_erase(self, self.first().get().plus(i32(types)), self.last().get());
+	if (static_cast<uint32_t>(row_count(self)) < types) {
+		civ3::ui::unit_rows_insert(self, self.last().get(), types - static_cast<uint32_t>(row_count(self)), blank);
+	} else if (self.first().get() && types < static_cast<uint32_t>(row_count(self))) {
+		civ3::ui::unit_rows_erase(self, self.first().get().plus(static_cast<int32_t>(types)), self.last().get());
 	}
 	civ3::crt::operator_delete(blank.first().get());
 	self.listed() = 0;

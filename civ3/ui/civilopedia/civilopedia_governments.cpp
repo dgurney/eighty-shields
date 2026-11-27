@@ -18,7 +18,7 @@ namespace {
 using namespace civilopedia_page;
 
 biq::Government government(CivilopediaEntry self) {
-	return civ3::the_scenario().governments()[u32(self.record())];
+	return civ3::the_scenario().governments()[self.record()];
 }
 
 } // namespace
@@ -103,7 +103,7 @@ void civilopedia_government_picture(CivilopediaEntry self, int32_t x, int32_t y)
 	civ3::storage_t<Sprite> other_sprite_storage{};
 	const Sprite other_sprite = civ3::local_view<Sprite>(other_sprite_storage);
 	const auto draw = [&](Sprite picture) {
-		civ3::engine::sprite_draw(picture, form_surface(), u32(x + 1), u32(y + 1), civ3::Palette(0));
+		civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), civ3::Palette(0));
 	};
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite.as<civ3::Sprite>());
@@ -142,7 +142,7 @@ void civilopedia_government_icon(CivilopediaEntry self, int32_t x, int32_t y, Fo
 	civ3::storage_t<Sprite> sprite_storage{};
 	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
 	const auto draw = [&](Sprite picture) {
-		civ3::engine::sprite_draw(picture, window_surface(window), u32(x + 2), u32(y + 2), civ3::Palette(0));
+		civ3::engine::sprite_draw(picture, window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), civ3::Palette(0));
 	};
 	small_ground(window, x, y, 0x80005dd7);
 	civ3::engine::surface_construct(surface);
@@ -153,7 +153,7 @@ void civilopedia_government_icon(CivilopediaEntry self, int32_t x, int32_t y, Fo
 		draw(sprite);
 	} else if (const int32_t tech = government(self).required_tech(); tech != -1) {
 		// Its tech's small picture, which the game holds.
-		draw(tech_icons()[u32(tech)]);
+		draw(tech_icons()[tech]);
 	} else {
 		cut_whole(surface, sprite, ::civ3::source_literals::str_concepts_small.ptr());
 		draw(sprite);

@@ -36,7 +36,6 @@ CIV3_STRING(str_volcano, "Volcano");
 
 namespace {
 
-using civ3::biq::clamped;
 using civ3::biq::Terrain;
 constexpr uint32_t name_size = sizeof(Terrain::Layout::name);
 
@@ -78,16 +77,16 @@ civ3::biq::Terrain civ3::game::terrain_construct(const civ3::biq::Terrain t) {
 	t.resource_bits().set(0);
 	t.name() = "";
 	t.civilopedia_entry() = "";
-	t.irrigation_bonus() = clamped(0, 0, 25);
-	t.mining_bonus() = clamped(0, 0, 25);
-	t.road_bonus() = clamped(0, 0, 25);
-	t.defence_bonus() = clamped(0, -100, 1000);
-	t.movement_cost() = clamped(0, 0, 1000);
+	t.irrigation_bonus() = civ3::clamp_int(0, 0, 25);
+	t.mining_bonus() = civ3::clamp_int(0, 0, 25);
+	t.road_bonus() = civ3::clamp_int(0, 0, 25);
+	t.defence_bonus() = civ3::clamp_int(0, -100, 1000);
+	t.movement_cost() = civ3::clamp_int(0, 0, 1000);
 	free_bits(t);
 	t.resource_bits().set(0);
 	t.resource_count() = 0;
 	for (const civ3::Field<int32_t>& yield : {t.food(), t.shields(), t.commerce()})
-		yield.set(clamped(0, 0, 25));
+		yield.set(civ3::clamp_int(0, 0, 25));
 	t.impassable() = 0;
 	t.worker_job() = -1;
 	t.pollution_effect() = -1;

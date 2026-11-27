@@ -21,7 +21,6 @@ namespace {
 constexpr uint32_t default_limit = 10;
 CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 void caret_to_end(TextField self) {
 	self.selection() = 0;
@@ -40,9 +39,9 @@ void set_vtables(TextFieldGroup self) {
 }
 
 void style(Surface surface, ListBoxBase part) {
-	engine::surface_set_style0(surface, u(part.text_colors()[0]), u(part.shadow_colors()[0]), u(part.shadow_dx()[0]), u(part.shadow_dy()[0]));
-	engine::surface_set_style_braces(surface, u(part.text_colors()[1]), u(part.shadow_colors()[1]), u(part.shadow_dx()[1]), u(part.shadow_dy()[1]));
-	engine::surface_set_style_brackets(surface, u(part.text_colors()[2]), u(part.shadow_colors()[2]), u(part.shadow_dx()[2]), u(part.shadow_dy()[2]));
+	engine::surface_set_style0(surface, static_cast<uint32_t>(part.text_colors()[0]), static_cast<uint32_t>(part.shadow_colors()[0]), static_cast<uint32_t>(part.shadow_dx()[0]), static_cast<uint32_t>(part.shadow_dy()[0]));
+	engine::surface_set_style_braces(surface, static_cast<uint32_t>(part.text_colors()[1]), static_cast<uint32_t>(part.shadow_colors()[1]), static_cast<uint32_t>(part.shadow_dx()[1]), static_cast<uint32_t>(part.shadow_dy()[1]));
+	engine::surface_set_style_brackets(surface, static_cast<uint32_t>(part.text_colors()[2]), static_cast<uint32_t>(part.shadow_colors()[2]), static_cast<uint32_t>(part.shadow_dx()[2]), static_cast<uint32_t>(part.shadow_dy()[2]));
 	engine::surface_set_font(surface, DrawingFont(part.fonts()[0].get()), DrawingFont(part.fonts()[1].get()), DrawingFont(part.fonts()[2].get()), DrawingFont::none());
 }
 
@@ -62,10 +61,6 @@ gaddr<const char> next_name(NameList list) {
 	return (first ? list.current().name().get() : NameItem::none().name().get()).as<const char>();
 }
 
-int32_t divide(int32_t a, int32_t b) {
-	if (b == 0 || (a == INT_MIN && b == -1)) civ3::divide_error("text_field_layout");
-	return a / b;
-}
 
 } // namespace
 
@@ -146,7 +141,7 @@ void text_field_group_destruct(Form form) {
 
 uint32_t text_field_group_add(TextFieldGroup self, gaddr<const char> name, gaddr<const char> label, uint32_t limit) {
 	const NameList list = self.part().rows();
-	const uint32_t n = u(list.count());
+	const uint32_t n = static_cast<uint32_t>(list.count());
 	if (n == TextFieldGroup::count) return 1;
 	if (label) {
 		if (const gaddr<const char> old = self.labels()[n].get()) crt::free(old.as<void>());
@@ -183,7 +178,7 @@ uint32_t text_field_group_layout(TextFieldGroup self) {
 		const gaddr<const char> name = next_name(list);
 		const int32_t width = static_cast<int32_t>(engine::surface_text_width(surface, name));
 		if (width > self.widest_name()) self.widest_name() = width;
-		const gaddr<const char> label = self.labels()[u(k)].get();
+		const gaddr<const char> label = self.labels()[k].get();
 		const int32_t lw = static_cast<int32_t>(engine::surface_text_width(surface, label));
 		if (lw > self.widest_label()) self.widest_label() = lw + 2 * part.margin();
 	}
@@ -193,16 +188,16 @@ uint32_t text_field_group_layout(TextFieldGroup self) {
 	part.row_height() = static_cast<int32_t>(engine::surface_line_height(surface)) + part.gap();
 	if ((part.flags() & 2) && part.width()) {
 		part.window_width() = part.width();
-		part.columns() = divide(part.width(), part.column_width());
+		part.columns() = civ3::checked_div(part.width(), part.column_width(), "text_field_layout");
 	} else {
 		const int32_t cells = part.column_width() * part.column_count();
 		part.window_width() = part.width() > cells ? part.width().get() : cells;
-		part.column_width() = divide(part.window_width(), part.column_count());
+		part.column_width() = civ3::checked_div(part.window_width(), part.column_count(), "text_field_layout");
 		part.columns() = part.column_count();
 	}
 	if ((part.flags() & 1) && part.height()) {
 		part.window_height() = part.height();
-		part.column_rows() = divide(part.height(), part.row_height());
+		part.column_rows() = civ3::checked_div(part.height(), part.row_height(), "text_field_layout");
 		return 0;
 	}
 	part.window_height() = part.row_height() * part.column_rows() + part.gap();
@@ -219,7 +214,7 @@ uint32_t text_field_group_make(ListBoxBase base, Window parent, int32_t x, int32
 	part.x() = x;
 	part.y() = y;
 	if (!(parent.flags() & 0x1000)) flags |= 0x100000;
-	if (const uint32_t error = engine::window_create(form, static_cast<int32_t>(u(x)), static_cast<int32_t>(u(y)), static_cast<int32_t>(u(part.window_width())), static_cast<int32_t>(u(part.window_height())), nullptr, flags, parent, Window::none(), engine::WindowFrameMetrics::none()))
+	if (const uint32_t error = engine::window_create(form, static_cast<int32_t>(static_cast<uint32_t>(x)), static_cast<int32_t>(static_cast<uint32_t>(y)), static_cast<int32_t>(static_cast<uint32_t>(part.window_width())), static_cast<int32_t>(static_cast<uint32_t>(part.window_height())), nullptr, flags, parent, Window::none(), engine::WindowFrameMetrics::none()))
 		return error;
 	style(form.surface(), part);
 	const int32_t name_width = self.widest_name(), gap = part.gap();
@@ -236,12 +231,12 @@ uint32_t text_field_group_make(ListBoxBase base, Window parent, int32_t x, int32
 			if (field) field = text_field_construct(field);
 			self.fields()[k] = field;
 			if (!field) return 4;
-			if (const uint32_t error = text_field_create(field, u(left), u(top), right - left, u(bottom - top), form.as<Window>(), 1))
+			if (const uint32_t error = text_field_create(field, static_cast<uint32_t>(left), static_cast<uint32_t>(top), right - left, static_cast<uint32_t>(bottom - top), form.as<Window>(), 1))
 				return error;
 			if (part.flags() & 0x1000) field.flags() |= TextField::masked;
 			const Form input = field.as<Form>();
 			const Surface surface = input.surface();
-			engine::surface_set_style0(surface, u(part.text_colors()[0]), u(part.shadow_colors()[0]), u(part.shadow_dx()[0]), u(part.shadow_dy()[0]));
+			engine::surface_set_style0(surface, static_cast<uint32_t>(part.text_colors()[0]), static_cast<uint32_t>(part.shadow_colors()[0]), static_cast<uint32_t>(part.shadow_dx()[0]), static_cast<uint32_t>(part.shadow_dy()[0]));
 			engine::surface_set_font(surface, DrawingFont(part.fonts()[0]), DrawingFont(part.fonts()[1]), DrawingFont(part.fonts()[2]), DrawingFont::none());
 			text_field_set_limit(field, self.limits()[k]);
 			text_field_set_text(field, self.labels()[k].get().as<int8_t>());
@@ -271,9 +266,9 @@ void text_field_group_paint(Form entry) {
 	window_handling() = parent.as<Window>().ptr();
 	const Surface surface = form.surface();
 	const JglSurface jgl = drawing_surface(form.surface());
-	const uint32_t h = jgl ? u(jgl.height()) : 0;
-	const uint32_t w = jgl ? u(jgl.width()) : 0;
-	engine::surface_copy_area(parent.surface(), surface, u(part.x()), u(part.y()), 0, 0, w, h);
+	const uint32_t h = jgl ? static_cast<uint32_t>(jgl.height()) : 0;
+	const uint32_t w = jgl ? static_cast<uint32_t>(jgl.width()) : 0;
+	engine::surface_copy_area(parent.surface(), surface, static_cast<uint32_t>(part.x()), static_cast<uint32_t>(part.y()), 0, 0, w, h);
 	const int32_t left0 = part.text_indent() + part.margin(), right0 = part.column_width() + left0;
 	const int32_t top0 = part.gap() >> 1, bottom0 = part.row_height() - part.gap() + top0;
 	const NameList list = part.rows();

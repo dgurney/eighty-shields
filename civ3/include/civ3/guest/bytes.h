@@ -34,6 +34,7 @@ struct Bytes {
 		return detail::place_storage<T>(storage + static_cast<int32_t>(off));
 	}
 	std::string_view str() const { return reinterpret_cast<const char*>(storage); }
+	uint32_t length() const { return static_cast<uint32_t>(str().size()); }
 	void copy(const void* src, size_t n) const {
 		if (n) std::memmove(storage, src, n);
 	}

@@ -38,34 +38,13 @@ using civ3::Map;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
-UnitType type_of(int32_t t) { return civ3::the_scenario().unit_types()[u32(t)]; }
-Unit unit(int32_t id) { return civ3::find_unit(civ3::the_unit_list(), id); }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-int32_t tile_index(const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
-Tile tile_there(int32_t x, int32_t y) {
-	const Map map = civ3::the_map();
-	return civ3::map::tile(map, tile_index(map, x, y));
-}
-int32_t territory(const Tile& t) {
-	return static_cast<uint8_t>(t.get_territory());
-}
 // The owner's war with another, as the original indexes it from the first
 // player's.
-bool at_war(int32_t player, int32_t other) {
-	return civ3::player(u32(player)).at_war()[u32(other)] != 0;
-}
 // A coordinate plus an offset, wrapped once where the map wraps that way, as
 // the original inlines map_wrap_x and map_wrap_y.
-int32_t wrapped(int32_t v, int32_t size, bool wraps) {
-	if (!wraps) return v;
-	return v < 0 ? plus(v, size) : v >= size ? plus(v, -size) : v;
-}
 
 // The special actions of a telepad and of a teleport (C3X's telepad
 // flags), and three of their word's others that a target's value counts.
@@ -83,23 +62,23 @@ namespace civ3::units {
 int32_t adjacent_sea(Unit u) {
 	if (const City city = map::city_at(u.x(), u.y()))
 		return civ3::cities::largest_adjacent_sea(city);
-	const Tile t = tile_there(u.x(), u.y());
+	const Tile t = civ3::map::tile_at(u.x(), u.y());
 	if (!static_cast<uint8_t>(t.is_water())) return -1;
-	return static_cast<int16_t>(tile_there(u.x(), u.y()).get_landmass());
+	return static_cast<int16_t>(civ3::map::tile_at(u.x(), u.y()).get_landmass());
 }
 
 // With `by_contact`, the owner's war or its contact's bit 5 with the player;
 // else its war. A unit of hidden nationality is also the enemy of a player
 // its owner's mood is not 0 toward.
 bool is_enemy_of_player(Unit u, int32_t player, bool by_contact) {
-	const Player owner = civ3::player(u32(u.owner()));
+	const Player owner = civ3::player(u.owner());
 	if (by_contact) {
-		if (owner.at_war()[u32(player)] || (owner.contact()[u32(player)] & 0x20)) return true;
-	} else if (at_war(u.owner(), player)) {
+		if (owner.at_war()[player] || (owner.contact()[player] & 0x20)) return true;
+	} else if (civ3::player(u.owner()).is_at_war_with(player)) {
 		return true;
 	}
 	if (!has_ability(u, UnitType::hidden_nationality) || u.owner() == player) return false;
-	return players::mood_toward(civ3::player(u32(u.owner())), player, 0) != 0;
+	return players::mood_toward(civ3::player(u.owner()), player, 0) != 0;
 }
 
 // Through the vtable's is_enemy_of_player: of the barbarians (0) for a unit
@@ -115,14 +94,14 @@ bool is_enemy_of_unit(Unit u, Unit other, bool by_contact) {
 // it, or once its owner's golden age has been.
 void ai_upgrade(Unit u) {
 	if (!can_perform_command(u, upgrade_command)) return;
-	if (has_ability(u, UnitType::starts_golden_age) && !(type_of(u.type()).ai_strategies() & strategy_upgrades) &&
-	    civ3::player(u32(u.owner())).golden_age_end() == -1)
+	if (has_ability(u, UnitType::starts_golden_age) && !(civ3::scenario::unit_type(u.type()).ai_strategies() & strategy_upgrades) &&
+	    civ3::player(u.owner()).golden_age_end() == -1)
 		return;
 	upgrade(u, false);
 }
 
 void set_target(Unit u, int32_t x, int32_t y) {
-	if (!(type_of(u.type()).ai_strategies() & strategy_targets)) return;
+	if (!(civ3::scenario::unit_type(u.type()).ai_strategies() & strategy_targets)) return;
 	if (!site_unclaimed(u, x, y)) return;
 	u.target_x() = x;
 	u.target_y() = y;
@@ -134,7 +113,7 @@ bool escorter_here(Unit u) {
 	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
 	for (auto id = civ3::units::next_escorter(u, cursor.ptr(), true); id != -1;
 	     id = civ3::units::next_escorter(u, cursor.ptr(), false)) {
-		const Unit v = unit(id);
+		const Unit v = civ3::find_unit(id);
 		if (v && v.x() == u.x() && v.y() == u.y()) return true;
 	}
 	return false;
@@ -157,10 +136,10 @@ void clear_orders(Unit u) {
 // target's attack and 1.1 times its defence added for some of its special
 // actions, rounded down each step by _ftol, and three more for a telepad.
 int32_t ai_target_value(Unit u, Unit target) {
-	const UnitType t = type_of(target.type());
+	const UnitType t = civ3::scenario::unit_type(target.type());
 	const int32_t defence = t.defence();
-	const int32_t value = plus(plus(t.shield_cost() / 50, t.capacity() > 0 ? 1 : 0), 1);
-	if (type_of(u.type()).attack() < defence) return 1;
+	const int32_t value = t.shield_cost() / 50 + (t.capacity() > 0 ? 1 : 0) + 1;
+	if (civ3::scenario::unit_type(u.type()).attack() < defence) return 1;
 	const uint32_t actions = t.actions()[UnitType::special_actions];
 	int32_t v = value;
 	const auto add = [&](int32_t base, double factor) {
@@ -170,7 +149,7 @@ int32_t ai_target_value(Unit u, Unit target) {
 	if (actions & 0x10040000) add(t.attack(), ::source_literals::double_1_5.get());
 	if (actions & 0x10010000) add(t.attack(), ::source_literals::double_1_25.get());
 	if (actions & teleports) add(defence, ::source_literals::double_1_1.get());
-	if (actions & telepad) v = plus(v, 3);
+	if (actions & telepad) v = v + 3;
 	return v;
 }
 
@@ -188,26 +167,24 @@ int32_t ai_site_value(Unit u, int32_t x, int32_t y, uint32_t) {
 	civ3::storage_t<int32_t> dy_storage{};
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	map::tile_at(x, y).get_landmass();
-	const bool land = type_of(u.type()).unit_class() == UnitType::land;
+	const bool land = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::land;
 	if (!civ3::units::ai_can_drop_at(u, x, y, static_cast<bool>(land)))
 		return 0;
 	const int32_t holder = map::holder_at(x, y, u.owner(), true);
 	if (holder != -1 && holder != u.owner()) return 0;
 	const Map map = the_map();
 	const int32_t d = map::distance(map, x, y, u.x(), u.y());
-	const uint32_t actions = type_of(u.type()).actions()[UnitType::special_actions];
+	const uint32_t actions = civ3::scenario::unit_type(u.type()).actions()[UnitType::special_actions];
 	int32_t value;
 	if (actions & telepad) value = actions & teleports ? 0 : 1000 / (d / 5 + 1);
 	else if (actions & teleports) value = 0;
 	else return 0;
 	for (int32_t k = 1; k < 9; ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = wrapped(plus(dx.get(), x), map.width(),
-		                           map.wrap_flags() & Map::wraps_x);
-		const int32_t ny = wrapped(plus(dy.get(), y), map.height(),
-		                           map.wrap_flags() & Map::wraps_y);
+		const int32_t nx = civ3::map::wrap_coord(dx.get() + x, map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(dy.get() + y, map.height(), map.wrap_flags() & Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-		if (map::combat_occupier_at(nx, ny, u.owner(), true) == -1) value = plus(value, 1);
+		if (map::combat_occupier_at(nx, ny, u.owner(), true) == -1) value = value + 1;
 	}
 	return value;
 }
@@ -226,26 +203,25 @@ int32_t ai_tile_value(Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	auto value = static_cast<int32_t>(u.ai_site_value(x, y, civ3::City::none()));
 	const Map map = the_map();
-	const Tile here = tile_there(x, y);
-	if (territory(here) != u.owner() && !at_war(u.owner(), territory(here))) return 0;
+	const Tile here = civ3::map::tile_at(x, y);
+	if (static_cast<int32_t>(here.get_territory()) != u.owner() && !civ3::player(u.owner()).is_at_war_with(static_cast<int32_t>(here.get_territory()))) return 0;
 	if (map::in_bounds(map, x, y)) {
 		const Stack s{next.ptr()};
-		for (int32_t slot = s.first(tile_there(x, y)); slot != -1; slot = s.after()) {
-			const Unit v = unit(slot);
+		for (int32_t slot = s.first(civ3::map::tile_at(x, y)); slot != -1; slot = s.after()) {
+			const Unit v = civ3::find_unit(slot);
 			if (!v || v == u) continue;
 			if (v.owner() != u.owner()) return 0;
-			if (type_of(v.type()).actions()[UnitType::special_actions] & telepad) value /= 2;
+			if (civ3::scenario::unit_type(v.type()).actions()[UnitType::special_actions] & telepad) value /= 2;
 		}
 	}
 	for (int32_t k = 1; k < 25; ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = map::wrap_x(map, plus(dx.get(), x));
-		const int32_t ny = wrapped(plus(dy.get(), y), map.height(),
-		                           map.wrap_flags() & Map::wraps_y);
+		const int32_t nx = map::wrap_x(map, dx.get() + x);
+		const int32_t ny = civ3::map::wrap_coord(dy.get() + y, map.height(), map.wrap_flags() & Map::wraps_y);
 		if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
-		const Tile t = tile_there(nx, ny);
-		if (territory(t) != u.owner()) value = plus(value, 2);
-		if (at_war(u.owner(), territory(t))) value = plus(value, 4);
+		const Tile t = civ3::map::tile_at(nx, ny);
+		if (static_cast<int32_t>(t.get_territory()) != u.owner()) value = value + 2;
+		if (civ3::player(u.owner()).is_at_war_with(static_cast<int32_t>(t.get_territory()))) value = value + 4;
 	}
 	return value;
 }

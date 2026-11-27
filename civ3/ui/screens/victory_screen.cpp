@@ -84,7 +84,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr int32_t default_text_parameter = -1;
 constexpr uint32_t no_shadow = 0xffffffffu;
 
@@ -130,24 +129,23 @@ gaddr<const char> mood_key(int32_t kind, bool shown_player, bool alive, bool all
 }
 
 gaddr<const char> civilopedia_of(int32_t race) {
-	return the_scenario().civilizations()[u32(race)].civilopedia().ptr();
+	return the_scenario().civilizations()[race].civilopedia().ptr();
 }
 bool in_game(int32_t p) {
-	return (the_game().player_bits() & (1u << (u32(player(u32(p)).id()) & 31))) != 0;
+	return (the_game().player_bits() & (1u << (static_cast<uint32_t>(player(p).id()) & 31))) != 0;
 }
 int32_t leader_x(int32_t kind, uint32_t slot) {
-	return elements(::source_literals::victory_screen_leader_x.ptr())[slot + u32(kind) * VictoryScreen::leader_slots];
+	return elements(::source_literals::victory_screen_leader_x.ptr())[slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots];
 }
 int32_t leader_y(int32_t kind, uint32_t slot) {
-	return elements(::source_literals::victory_screen_leader_y.ptr())[slot + u32(kind) * VictoryScreen::leader_slots];
+	return elements(::source_literals::victory_screen_leader_y.ptr())[slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots];
 }
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
 
 void draw_at(Sprite sprite, Surface surface, int32_t x, int32_t y) {
-	engine::sprite_draw(sprite, surface, u32(x), u32(y), Palette::none());
+	engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
 }
 void draw_tinted(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t tint) {
-	engine::sprite_draw_tinted(sprite, surface, u32(x), u32(y), tint, Palette::none(), 0);
+	engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), tint, Palette::none(), 0);
 }
 int32_t rand_mod(int32_t n) {
 	const int32_t r = static_cast<int32_t>(civ3::crt::rand());
@@ -176,22 +174,22 @@ struct Remarks {
 	int32_t n = 0;
 	Remarks() { at.fill(0xffffffffu); }
 	void add(uint32_t first, int32_t count) {
-		for (int32_t k = 0; k < count; ++k) at[u32(n++)] = first + 4 * u32(k);
+		for (int32_t k = 0; k < count; ++k) at[n++] = first + 4 * static_cast<uint32_t>(k);
 	}
 	void repeat(uint32_t label, int32_t count) {
-		for (int32_t k = 0; k < count; ++k) at[u32(n++)] = label;
+		for (int32_t k = 0; k < count; ++k) at[n++] = label;
 	}
 };
 
 // The labels of the speaker `p`'s remark, by the end's kind and its fate.
 Remarks remarks_of(VictoryScreen self, int32_t p) {
 	Remarks r;
-	const int32_t kind = self.kind(), sp = screen_player();
-	const Player who = player(u32(p));
+	const int32_t kind = self.kind(), sp = civ3::ui::screen_player().get();
+	const Player who = player(p);
 	if (self.winner() == sp && kind != VictoryScreen::retirement) {
 		// To the screen player's victory.
 		if (biq::game_setup::has_alliances(civ3::the_scenario().game_setup())) {
-			if (who.treaties()[u32(self.winner())] & treaty_alliance) r.add(labels::remarks_winning_alliance, 5);
+			if (who.treaties()[self.winner()] & treaty_alliance) r.add(labels::remarks_winning_alliance, 5);
 			else r.add(labels::remarks_losing_alliance, 5);
 			return r;
 		}
@@ -209,11 +207,11 @@ Remarks remarks_of(VictoryScreen self, int32_t p) {
 			} else if (kind == VictoryScreen::domination) {
 				for (int k = 0; k < 4; ++k) r.add(labels::remarks_domination, 2);
 			}
-		} else if (who.destroyed_by() == screen_player()) {
+		} else if (who.destroyed_by() == civ3::ui::screen_player().get()) {
 			for (int k = 0; k < 2; ++k) r.add(labels::remarks_eliminated, 4);
 			if (kind == VictoryScreen::diplomatic) r.repeat(labels::remark_needed_no_allies, 8);
 			if (kind == VictoryScreen::culture) r.repeat(labels::remark_assimilated, 8);
-		} else if (!(player(u32(sp)).contact()[u32(p)] & Player::has_contact)) {
+		} else if (!(player(sp).contact()[p] & Player::has_contact)) {
 			for (int k = 0; k < 2; ++k) r.add(labels::remarks_never_met, 2);
 		}
 		return r;
@@ -231,7 +229,7 @@ Remarks remarks_of(VictoryScreen self, int32_t p) {
 	// conquest's or a score's), but tests the screen's kind, which is 7 in
 	// every defeat (victory_screen_show, 0x005ce830), so they never come.
 	r.add(labels::remarks_defeat, 10);
-	if (!in_game(p)) r.repeat(who.destroyed_by() == screen_player() ? labels::remark_killed_off : labels::remark_together, 4);
+	if (!in_game(p)) r.repeat(who.destroyed_by() == civ3::ui::screen_player().get() ? labels::remark_killed_off : labels::remark_together, 4);
 	return r;
 }
 
@@ -248,11 +246,11 @@ Remarks remarks_of(VictoryScreen self, int32_t p) {
 std::optional<uint32_t> remark_still(VictoryScreen self, uint32_t reading) {
 	const int64_t t = static_cast<int32_t>(reading), next = static_cast<int32_t>(self.next_change()),
 	              last = static_cast<int32_t>(self.last_change()),
-	              fade = static_cast<int32_t>(self.last_change() + u32(fade_from)),
-	              gone = static_cast<int32_t>(self.last_change() + u32(gone_at));
+	              fade = static_cast<int32_t>(self.last_change() + static_cast<uint32_t>(fade_from)),
+	              gone = static_cast<int32_t>(self.last_change() + static_cast<uint32_t>(gone_at));
 	if (t >= next) return std::nullopt; // a new remark
 	const uint32_t ahead = self.next_change() - reading;
-	if (ahead == u32(next_after) || ahead == u32(next_after) + 0x200) return std::nullopt;
+	if (ahead == static_cast<uint32_t>(next_after) || ahead == static_cast<uint32_t>(next_after) + 0x200) return std::nullopt;
 	int64_t end;
 	if (t > fade) {
 		if (t < gone) return std::nullopt; // its fade
@@ -280,20 +278,20 @@ void victory_screen_show(VictoryScreen self, int32_t kind, int32_t winner) {
 	engine::window_show(self.form().window());
 	self.winner() = winner;
 	self.done() = 0;
-	rng.state() = u32(the_map().seed()) * 31u;
+	rng.state() = static_cast<uint32_t>(the_map().seed()) * 31u;
 	random::step(rng);
 	random::step(rng);
-	if (winner == screen_player()) {
+	if (winner == civ3::ui::screen_player().get()) {
 		// The screen player's victory, by the end's kind (Game::EndKind).
 		static constexpr int32_t kinds[] = {VictoryScreen::domination, VictoryScreen::conquest, VictoryScreen::culture,
 		                                    VictoryScreen::diplomatic,  VictoryScreen::space_race, VictoryScreen::score,
 		                                    VictoryScreen::retirement,  VictoryScreen::wonders,    VictoryScreen::victory_points};
-		if (u32(kind) < std::size(kinds)) self.kind() = kinds[kind];
+		if (static_cast<uint32_t>(kind) < std::size(kinds)) self.kind() = kinds[kind];
 	} else {
 		self.kind() = kind == Game::end_retirement ? VictoryScreen::retirement : VictoryScreen::defeat;
 	}
 	victory_screen_set_up(self);
-	const uint32_t delay = u32(random::draw(rng, 0x200u)) & 0xffff;
+	const uint32_t delay = static_cast<uint32_t>(random::draw(rng, 0x200u)) & 0xffff;
 	const uint32_t first = delay + platform::timer::milliseconds() + first_after;
 	self.next_change() = first;
 	self.last_change() = first;
@@ -343,7 +341,7 @@ void victory_screen_set_up(VictoryScreen self) {
 	}
 	self.hovered() = -1;
 	engine::text_reader_init(reader, 0x400);
-	engine::surface_init(surface, u32(sw), u32(sh), 0, 1, 0, 0);
+	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto resolve = [&](gaddr<const char> name) {
 		return paths::scenario_resolve(the_scenario(), name, true).as<const char>();
 	};
@@ -375,7 +373,7 @@ void victory_screen_set_up(VictoryScreen self) {
 		report_missing_entry();
 		return 0;
 	};
-	load(image_strings::victory_screen_pictures()[u32(self.kind())].get(), self.picture());
+	load(image_strings::victory_screen_pictures()[self.kind()].get(), self.picture());
 	load(::source_literals::str_textbubble_top.ptr(), self.bubble_top());
 	load(::source_literals::str_textbubble_bot.ptr(), self.bubble_bottom());
 	load(::source_literals::str_textbubble_mid.ptr(), self.bubble_middle());
@@ -387,10 +385,10 @@ void victory_screen_set_up(VictoryScreen self) {
 	for (int32_t k = 1; k < int32_t{Player::count}; ++k) {
 		if (next >= int32_t{VictoryScreen::leader_slots} && k >= self.winner()) break;
 		if (k > the_game().last_player()) continue;
-		const int32_t sp = screen_player(), w = self.winner(), kind = self.kind();
+		const int32_t sp = civ3::ui::screen_player().get(), w = self.winner(), kind = self.kind();
 		int32_t slot = next;
 		key_text.at<uint8_t>(0) = 0;
-		const bool allied = k != w && alliances && (player(u32(w)).treaties()[u32(k)] & treaty_alliance);
+		const bool allied = k != w && alliances && (player(w).treaties()[k] & treaty_alliance);
 		gaddr<const char> key;
 		if (sp == k) {
 			slot = 0;
@@ -404,7 +402,7 @@ void victory_screen_set_up(VictoryScreen self) {
 			key = mood_key(kind, false, alive, alive && allied);
 		}
 		key_text.strcat(Bytes(key));
-		key_text.strcat(Bytes(civilopedia_of(player(u32(k)).race())));
+		key_text.strcat(Bytes(civilopedia_of(player(k).race())));
 		const gaddr<const char> path = entry_of();
 		if (slot != 0) {
 			if (slot >= int32_t{VictoryScreen::leader_slots}) continue;
@@ -412,14 +410,14 @@ void victory_screen_set_up(VictoryScreen self) {
 		}
 		if (slot >= int32_t{VictoryScreen::leader_slots}) continue;
 		self.leader_count() += 1;
-		self.leaders()[u32(slot)] = k;
-		load(path, self.leader_pictures()[u32(slot)]);
+		self.leaders()[slot] = k;
+		load(path, self.leader_pictures()[slot]);
 	}
 	if (self.kind() == VictoryScreen::culture) {
 		// The winner's civilization's icon, keyed, over the leaders.
 		key_text.at<uint8_t>(0) = 0;
 		key_text.strcat(Bytes(::source_literals::str_loved_.ptr()));
-		key_text.strcat(Bytes(civilopedia_of(player(u32(self.winner())).race())));
+		key_text.strcat(Bytes(civilopedia_of(player(self.winner()).race())));
 		if (const gaddr<const char> line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
@@ -458,9 +456,9 @@ void victory_screen_draw(VictoryScreen self) {
 		}
 		const uint32_t late = civ3::crt::rand() & 0x200;
 		self.remark().bytes()[0].set(0);
-		self.next_change() = late + u32(now) + u32(next_after);
-		const Remarks r = remarks_of(self, self.leaders()[u32(self.speaker())]);
-		const uint32_t at = r.at[u32(rand_mod(r.n))];
+		self.next_change() = late + static_cast<uint32_t>(now) + static_cast<uint32_t>(next_after);
+		const Remarks r = remarks_of(self, self.leaders()[self.speaker()]);
+		const uint32_t at = r.at[rand_mod(r.n)];
 		const gaddr<const char> label = civ3::text_labels()[at / sizeof(uint32_t)].get();
 		const gaddr<char> text = engine::text_buffer_check_ptr(the_text_buffer(), label);
 		civ3::bytes_of(self.remark()).strcat(Bytes(text));
@@ -470,14 +468,14 @@ void victory_screen_draw(VictoryScreen self) {
 		const int32_t lines = static_cast<int32_t>(surface.lines().get());
 		self.remark_lines() = lines;
 		const int32_t height = self.bubble_middle().height() * lines + self.bubble_bottom().height() + self.bubble_top().height();
-		const int32_t y = leader_y(self.kind(), u32(self.speaker())) - height / 2 + top;
+		const int32_t y = leader_y(self.kind(), static_cast<uint32_t>(self.speaker())) - height / 2 + top;
 		self.bubble_y() = y < 0 ? 0 : y;
-		self.bubble_x() = leader_x(self.kind(), u32(self.speaker())) - self.bubble_top().width() / 2 + left;
+		self.bubble_x() = leader_x(self.kind(), static_cast<uint32_t>(self.speaker())) - self.bubble_top().width() / 2 + left;
 		bubble(self, [&](Sprite sprite, int32_t x, int32_t yy) { draw_at(sprite, surface, x, yy); });
 		game::play_sound_effect(remark_sound);
 		draw_remark(self);
-	} else if (now > static_cast<int32_t>(self.last_change() + u32(fade_from))) {
-		if (now < static_cast<int32_t>(self.last_change() + u32(gone_at))) {
+	} else if (now > static_cast<int32_t>(self.last_change() + static_cast<uint32_t>(fade_from))) {
+		if (now < static_cast<int32_t>(self.last_change() + static_cast<uint32_t>(gone_at))) {
 			// The bubble fades out, and its text from its colour toward the
 			// background's while the bubble's share is above a half.
 			const float faded =
@@ -486,9 +484,9 @@ void victory_screen_draw(VictoryScreen self) {
 			const uint32_t tint = std::bit_cast<uint32_t>(static_cast<float>(1.0 - static_cast<double>(faded)));
 			bubble(self, [&](Sprite sprite, int32_t x, int32_t yy) { draw_tinted(sprite, surface, x, yy, tint); });
 			if (static_cast<double>(faded) < 0.5) {
-				const uint32_t r = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(red))) & 0xff;
-				const uint32_t g = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(green))) & 0xff;
-				const uint32_t b = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(blue))) & 0xff;
+				const uint32_t r = static_cast<uint32_t>(civ3::ftol(static_cast<double>(faded) * static_cast<double>(red))) & 0xff;
+				const uint32_t g = static_cast<uint32_t>(civ3::ftol(static_cast<double>(faded) * static_cast<double>(green))) & 0xff;
+				const uint32_t b = static_cast<uint32_t>(civ3::ftol(static_cast<double>(faded) * static_cast<double>(blue))) & 0xff;
 				// An RGB colour (bit 31) of the display's format.
 				uint32_t colour;
 				if ((*jgl_object_ptr()).is_rgb565() == 1) colour = ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3;

@@ -43,20 +43,14 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool hosting() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
-template <class V> bool shown(V screen) {
-	return civ3::engine::window_shown(screen.template as<Window>()) != 0;
-}
-template <class V> bool shown(gaddr<V> screen) { return shown(Window(screen.template as<Window>())); }
 void reset_mp() { reset(the_mp_object()); }
 
 // The game's popup closed where it is shown.
 void close_popup() {
-	if (ui::get_popup_form() && shown(ui::get_popup_form()))
+	if (ui::get_popup_form() && civ3::engine::is_window_shown(ui::get_popup_form()))
 		::civ3::Window(ui::get_popup_form().as<::civ3::Window>()).close();
 }
 
@@ -70,8 +64,8 @@ void unready(MpSession self) {
 // has not arrived since it joined.
 void own_record_due(MpSession self) {
 	const bool repeat = (the_game().preferences() & Game::repeat_unit_production) != 0;
-	mp_player::record(u32(mp_player::local_slot())).repeat_unit_production() = repeat;
-	self.owes_record()[u32(mp_player::local_slot())] = 1;
+	mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).repeat_unit_production() = repeat;
+	self.owes_record()[mp_player::local_slot()] = 1;
 }
 
 // That this machine has the game's files, to every machine (kind 0x69).
@@ -79,27 +73,27 @@ void send_ready() {
 	SetupReadyMessage::Layout message_storage{};
 	const SetupReadyMessage message = make_message<SetupReadyMessage>(message_storage);
 	message.slot() = mp_player::local_slot();
-	civ3::net::message_send(static_cast<int32_t>(u32(to_all)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 void take_player(MpSession self, SetupPlayerMessage m) {
 	const int32_t slot = m.record().slot();
-	civ3::bytes_of(mp_player::record(u32(slot))).copy(civ3::bytes_of(m.record()), mp_player::size);
+	civ3::bytes_of(mp_player::record(static_cast<uint32_t>(slot))).copy(civ3::bytes_of(m.record()), mp_player::size);
 	self.redraw() = 1;
 	if (m.head().from() == slot) {
 		// The machine's own record.
-		if (!self.joined()[u32(slot)]) own_record_due(self);
-		self.joined()[u32(m.record().slot())] = 1;
-		self.joined_at()[u32(m.record().slot())] = platform::timer::milliseconds();
+		if (!self.joined()[slot]) own_record_due(self);
+		self.joined()[m.record().slot()] = 1;
+		self.joined_at()[m.record().slot()] = platform::timer::milliseconds();
 		self.redraw() = 1;
-	} else if (slot == mp_player::local_slot() && !self.joined()[u32(m.record().slot())]) {
+	} else if (slot == mp_player::local_slot() && !self.joined()[m.record().slot()]) {
 		own_record_due(self);
 	}
 }
 
 // The host's setup, on a machine that does not host.
 void take_game(MpSession self, SetupGameMessage m) {
-	if (hosting()) return;
+	if (civ3::net::is_multiplayer_host()) return;
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup();
 	const mp_setup::MpSetup in = m.setup();
 	// A hotseat or e-mail game that is so no more: this machine's record a
@@ -107,7 +101,7 @@ void take_game(MpSession self, SetupGameMessage m) {
 	// machine its machines' or the AI.
 	if (s.game_type() != in.game_type() && (s.game_type() == mp_setup::hotseat || s.game_type() == mp_setup::email) &&
 	    in.game_type() != mp_setup::hotseat && in.game_type() != mp_setup::email) {
-		mp_player::record(u32(mp_player::local_slot())).kind() = mp_player::remote;
+		mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).kind() = mp_player::remote;
 		send_player(self, mp_player::local_slot(), 0);
 		self.ready()[1] = 1;
 		for (uint32_t k = 1; k <= mp_player::machines; ++k) {
@@ -185,7 +179,7 @@ void take_game(MpSession self, SetupGameMessage m) {
 void countdown(MpSession self) {
 	platform::process::debug_output(civ3::host_text(::source_literals::str_close_window_received.ptr()));
 	close_popup();
-	if (!shown(self) || mp_player::local_slot() == 1) return;
+	if (!civ3::engine::is_window_shown(self) || mp_player::local_slot() == 1) return;
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
 		civ3::temp_str().bytes()[0] = 0;
 		const gaddr<const char> line = civ3::text_labels()[l / sizeof(uint32_t)].get();
@@ -201,7 +195,7 @@ void countdown(MpSession self) {
 
 // The setup's saved game, its query and its answer.
 void take_save(MpSession self, SetupSaveMessage m) {
-	if (!hosting()) {
+	if (!civ3::net::is_multiplayer_host()) {
 		receive_save_file(self, m.data().ptr().as<const uint8_t>(), m.head().size() - head_size);
 		self.from_save() = 1;
 		records_take_save_players(self);
@@ -211,7 +205,7 @@ void take_save(MpSession self, SetupSaveMessage m) {
 
 void query_save(MpSession self, SaveQueryMessage m) {
 	uint8_t guid_storage[16]{};
-	if (hosting()) return;
+	if (civ3::net::is_multiplayer_host()) return;
 	// The GUID to look for, in the frame (save_present_with_guid reads it
 	// there).
 	const gaddr<uint8_t> guid = civ3::local_view<uint8_t[16]>(guid_storage).ptr();
@@ -227,12 +221,12 @@ void query_save(MpSession self, SaveQueryMessage m) {
 	message_make(reply.head(), MessageKind::save_reply, uint32_t{sizeof(SaveReplyMessageLayout)}, 0u, int32_t{to_all});
 	reply.slot() = mp_player::local_slot();
 	reply.missing() = present ? 0 : 1;
-	civ3::net::message_send(static_cast<int32_t>(u32(to_host)), reply.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), reply.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	if (present) send_ready();
 }
 
 void answer_save(MpSession self, SaveReplyMessage m) {
-	if (!hosting()) return;
+	if (!civ3::net::is_multiplayer_host()) return;
 	if (m.missing()) send_save_file(self, m.slot(), mp_setup::the_mp_setup().load_path().ptr().as<const char>());
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
 		if (static_cast<int32_t>(k) == mp_player::local_slot() || mp_player::record(k).kind() != mp_player::remote)
@@ -283,7 +277,7 @@ void session_handle(MpSession self, MessageHead message) {
 		self.as<::civ3::Window>().end_modal();
 		return;
 	case MessageKind::rules_file: {
-		if (hosting()) return;
+		if (civ3::net::is_multiplayer_host()) return;
 		const RulesFileMessage m = message.as<RulesFileMessage>();
 		receive_rules_file(self, m.data().ptr().as<const uint8_t>(), m.size(), m.defaults());
 		if (m.defaults() == 0) take_scenario_setup(self, false);
@@ -292,11 +286,11 @@ void session_handle(MpSession self, MessageHead message) {
 		return;
 	}
 	case MessageKind::scenario_file: {
-		if (!hosting()) {
+		if (!civ3::net::is_multiplayer_host()) {
 			const ScenarioFileMessage m = message.as<ScenarioFileMessage>();
 			self.sends_scenario() = 1;
 			if (mp_player::local_slot() > 1) {
-				mp_player::record(u32(mp_player::local_slot())).ready() = 0;
+				mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).ready() = 0;
 				send_player(self, mp_player::local_slot(), 0);
 			}
 			receive_scenario_file(self, m.data().ptr().as<const uint8_t>(), m.size(), m.path().ptr().as<const char>());
@@ -310,12 +304,12 @@ void session_handle(MpSession self, MessageHead message) {
 		const int32_t slot = message.as<SetupReadyMessage>().slot();
 		if (slot == 0)
 			for (uint32_t k = 0; k < mp_player::records; ++k) self.ready()[k] = 1;
-		for (int32_t k = slot; k > 0; --k) self.ready()[u32(k)] = 1;
+		for (int32_t k = slot; k > 0; --k) self.ready()[k] = 1;
 		self.redraw() = 1;
 		return;
 	}
 	case MessageKind::setup_records: {
-		if (!hosting()) {
+		if (!civ3::net::is_multiplayer_host()) {
 			// Each record through a copy in the frame (setup_records_copy).
 			mp_player::RecordLayout record_storage{};
 			const gaddr<mp_player::RecordLayout> copy = pointer_from_host<mp_player::RecordLayout>(&record_storage);
@@ -324,7 +318,7 @@ void session_handle(MpSession self, MessageHead message) {
 				                          ;
 				civ3::bytes_of(mp_player::record(k)).copy(Bytes(from), mp_player::size);
 			}
-			if (!self.joined()[u32(mp_player::local_slot())]) self.owes_record()[u32(mp_player::local_slot())] = 1;
+			if (!self.joined()[mp_player::local_slot()]) self.owes_record()[mp_player::local_slot()] = 1;
 		}
 		self.redraw() = 1;
 		return;

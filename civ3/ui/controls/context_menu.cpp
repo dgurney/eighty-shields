@@ -11,7 +11,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL(menu_hover, menu_hover, uint32_t[2]);
 CIV3_GLOBAL(open_context_menu, menu_open, gaddr<ContextMenu>);
 
@@ -37,7 +36,7 @@ int32_t context_menu_add_item(ContextMenu self, int32_t id, gaddr<int8_t> text, 
 	if (!text || id == -1) return ContextMenu::bad_argument;
 	if (civ3::ui::context_menu_find(self, id) != -1)
 		return ContextMenu::full;
-	const MenuItem item = self.items()[u32(self.count())];
+	const MenuItem item = self.items()[self.count()];
 	item.id() = id;
 	item.marked() = 0;
 	if (item.text()) return ContextMenu::slot_taken;
@@ -101,7 +100,7 @@ int32_t context_menu_add_separator(ContextMenu self, int32_t id) {
 			break;
 		}
 	if (!free) return ContextMenu::full;
-	const MenuItem item = self.items()[u32(self.count() - 1)];
+	const MenuItem item = self.items()[self.count() - 1];
 	if (item.text()) return ContextMenu::slot_taken;
 	item.id() = id;
 	item.flags() = MenuItem::used;
@@ -159,7 +158,7 @@ int32_t context_menu_open(ContextMenu self, int32_t x, int32_t y, int32_t flag) 
 	}
 	menu_hover()[0] = 0;
 	menu_hover()[1] = 0;
-	civ3::engine::window_move(self.as<civ3::Window>(), u32(x), u32(y));
+	civ3::engine::window_move(self.as<civ3::Window>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const bool own = !form.window().parent();
 	const engine::WindowSystemState input = engine::window_system();
 	if (own && !input.input_holder()) {
@@ -167,7 +166,7 @@ int32_t context_menu_open(ContextMenu self, int32_t x, int32_t y, int32_t flag) 
 		input.secondary_input_holder() = nullptr;
 	}
 	open_context_menu().set(self);
-	self.as<::civ3::Window>().run(1, u32(flag), 0);
+	self.as<::civ3::Window>().run(1, static_cast<uint32_t>(flag), 0);
 	open_context_menu() = nullptr;
 	if (own) {
 		if (civ3::same_place(input.input_holder().get(), self)) {
@@ -179,8 +178,8 @@ int32_t context_menu_open(ContextMenu self, int32_t x, int32_t y, int32_t flag) 
 	civ3::ui::window_close(self.as<civ3::Window>());
 	const int32_t chosen = self.chosen();
 	if (chosen != -1 && self.owner()) {
-		if (!(self.items()[u32(chosen)].flags() & MenuItem::submenu)) {
-			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self.items()[u32(chosen)].id().get() : -1;
+		if (!(self.items()[chosen].flags() & MenuItem::submenu)) {
+			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self.items()[chosen].id().get() : -1;
 			menu_bar_choose(MenuBar(self.owner().get().as<MenuBar>()), id);
 		} else {
 			menu_bar_close(MenuBar(self.owner().get().as<MenuBar>()));

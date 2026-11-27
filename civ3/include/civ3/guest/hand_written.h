@@ -39,6 +39,24 @@ inline int32_t ftol(double v) {
 	platform::fatal("divide error in %s", function);
 }
 
+// x86 idiv/imod trap on division by zero or INT32_MIN / -1.
+inline int32_t checked_div(int32_t a, int32_t b, const char* function) {
+	if (b == 0 || (a == std::numeric_limits<int32_t>::min() && b == -1)) divide_error(function);
+	return a / b;
+}
+inline int32_t checked_rem(int32_t a, int32_t b, const char* function) {
+	if (b == 0 || (a == std::numeric_limits<int32_t>::min() && b == -1)) divide_error(function);
+	return a % b;
+}
+
+// x86 shift-masked single-bit mask (avoids UB on negative or >= 32 shifts).
+inline constexpr uint32_t bit(int32_t i) { return 1u << (static_cast<uint32_t>(i) & 31u); }
+
+// Matches x86 cdq/xor/sub abs, which leaves INT32_MIN unchanged.
+inline constexpr int32_t wrapping_abs(int32_t v) {
+	return v < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(v)) : v;
+}
+
 } // namespace civ3
 
 #define CIV3_CAT2(a, b) a##b

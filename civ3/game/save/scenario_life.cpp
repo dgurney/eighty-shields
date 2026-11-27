@@ -63,7 +63,6 @@ CIV3_STRING(str_wrld, "wrld");
 namespace {
 
 using civ3::gaddr;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
@@ -283,10 +282,10 @@ void civ3::scenario::destruct(Scenario s) {
 		landmasses.last() = -1;
 		landmasses.free_count() = 0;
 		for (int32_t i = 0; i < landmasses.capacity(); ++i) {
-			const IdSlot slot = landmasses.slots()[u32(i)];
+			const IdSlot slot = landmasses.slots()[i];
 			slot.next_free() = -1;
 			if (const Continent item = slot.item()->as<Continent>(); item) (void)item.delete_vector(1);
-			landmasses.slots()[u32(i)].item() = 0;
+			landmasses.slots()[i].item() = 0;
 		}
 		crt::operator_delete(gaddr<void>(landmasses.slots().get()));
 		landmasses.slots() = nullptr;
@@ -353,7 +352,7 @@ void civ3::ui::advisors_free_art(AdvisorsForm advisors) {
 }
 
 void civ3::ui::main_screen_save_scroll_speed(MainScreen screen) {
-	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), u32(screen.scroll_speed()), 0);
+	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), static_cast<uint32_t>(screen.scroll_speed()), 0);
 }
 
 void civ3::ui::combo_art_free() {

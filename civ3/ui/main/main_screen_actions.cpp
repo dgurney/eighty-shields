@@ -19,13 +19,8 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
-biq::UnitType type_of(int32_t type) {
-	return civ3::the_scenario().unit_types()[u32(type)];
-}
 
 int32_t moves_left(Unit u) {
 	const int32_t used = u.moves_used();
@@ -48,7 +43,7 @@ gaddr<const char> step_message(int32_t result) {
 gaddr<Unit> listed_unit(int32_t id) {
 	const IdList units = the_unit_list();
 	if (!units.slots().get() || id > units.last()) return nullptr;
-	return units.slots()[u32(id)].object_address().as<Unit>();
+	return units.slots()[id].object_address().as<Unit>();
 }
 
 } // namespace
@@ -62,11 +57,11 @@ uint8_t main_screen_move_unit(MainScreen self, Unit u, int32_t direction, uint32
 	int32_t result = units::can_move_to_adjacent_tile(u, direction, false);
 	// Result 9: entering another player's territory or units; confirm war in SP.
 	bool step;
-	if (!multiplayer() && result == 9)
+	if (!civ3::net::is_multiplayer() && result == 9)
 		step = units::confirm_war(u, holders.holder(), true) ||
-		       (multiplayer() && result == 9);
+		       (civ3::net::is_multiplayer() && result == 9);
 	else
-		step = result == 0 || (multiplayer() && result == 9);
+		step = result == 0 || (civ3::net::is_multiplayer() && result == 9);
 	if (step) {
 		const int32_t x = u.x(), y = u.y();
 		result = units::step(u, direction, false, 0, no_ask != 0);
@@ -89,7 +84,7 @@ void main_screen_unit_action(MainScreen, Unit u, int32_t x, int32_t y, int32_t m
 		units::bombard(u, x, y);
 	if (!(strike ? units::check_precision_strike_target(u, x, y) : units::check_bombard_target(u, x, y)))
 		return;
-	if (holder != -1 && !player(u32(u.owner())).is_at_war_with(u32(holder))) return;
+	if (holder != -1 && !player(u.owner()).is_at_war_with(static_cast<uint32_t>(holder))) return;
 	u.bombard_y() = y;
 	u.bombard_x() = x;
 	units::set_state(u, strike ? 0x21 : mode);
@@ -113,7 +108,7 @@ void main_screen_unit_target(MainScreen, Unit u, int32_t x, int32_t y, int32_t m
 }
 
 uint8_t main_screen_create_unit(MainScreen self, int32_t x, int32_t y) {
-	const Player p = player(u32(self.debug_player()));
+	const Player p = player(self.debug_player());
 	const Unit u = players::spawn_unit(p, self.debug_type(), x, y, -1, -1, uint8_t{0}, 0, -1);
 	if (!u) return 0;
 	u.experience() = self.debug_experience();
@@ -122,9 +117,9 @@ uint8_t main_screen_create_unit(MainScreen self, int32_t x, int32_t y) {
 	// Activate inactive player: tested by player ID bit, set by index and race bits.
 	const Game game = the_game();
 	const int32_t index = self.debug_player();
-	if (!(game.player_bits() & 1u << (u32(player(u32(index)).id()) & 31))) {
-		game.player_bits() |= 1u << (u32(index) & 31);
-		game.races() |= 1u << (u32(player(u32(self.debug_player())).race()) & 31);
+	if (!(game.player_bits() & 1u << (static_cast<uint32_t>(player(index).id()) & 31))) {
+		game.player_bits() |= 1u << (static_cast<uint32_t>(index) & 31);
+		game.races() |= 1u << (static_cast<uint32_t>(player(self.debug_player()).race()) & 31);
 	}
 	return 1;
 }
@@ -133,7 +128,7 @@ void main_screen_join(MainScreen self, Unit u, int32_t x, int32_t y, uint8_t lik
 	civ3::storage_t<int32_t> next_storage{};
 	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const int32_t ox = u.x(), oy = u.y();
-	const int32_t unit_class = type_of(u.type()).unit_class();
+	const int32_t unit_class = civ3::scenario::unit_type(u.type()).unit_class();
 	units::set_escortee(u, -1);
 	int32_t previous = u.id();
 	next.set(0);
@@ -149,7 +144,7 @@ void main_screen_join(MainScreen self, Unit u, int32_t x, int32_t y, uint8_t lik
 		const units::Stack stack{next.ptr()};
 		for (int32_t id = stack.first(map::tile_at(ox, oy)); id != -1; id = stack.after()) {
 			const Unit v(the_unit_list().object(id).as<Unit>());
-			if (!v || v == u || moves_left(v) <= 0 || type_of(v.type()).unit_class() != unit_class || v.container() != -1 ||
+			if (!v || v == u || moves_left(v) <= 0 || civ3::scenario::unit_type(v.type()).unit_class() != unit_class || v.container() != -1 ||
 			    (like && v.type() != u.type()) || v.state() != 0 || v.x() != ox || v.y() != oy)
 				continue;
 			if (direction == -1) {
@@ -180,7 +175,7 @@ void main_screen_join_air(MainScreen self, Unit u, int32_t x, int32_t y, uint8_t
 		for (int32_t id = stack.first(map::tile_at(ux, uy)); id != -1; id = stack.after()) {
 			const Unit v(the_unit_list().object(id).as<Unit>());
 			if (!units::check_rebase_target(v, x, y) || !v || moves_left(v) <= 0) continue;
-			if (type_of(v.type()).unit_class() != type_of(u.type()).unit_class()) continue;
+			if (civ3::scenario::unit_type(v.type()).unit_class() != civ3::scenario::unit_type(u.type()).unit_class()) continue;
 			if (units::containing_army(v) || (like && v.type() != u.type()) || v.state() != 0) continue;
 			units::rebase(v, x, y);
 		}
@@ -207,7 +202,7 @@ void main_screen_draw_tile(MainScreen self, int32_t x, int32_t y, int32_t, int32
 void main_screen_redraw_explored_tile(MainScreen self, int32_t x, int32_t y) {
 	if (!main_screen_tile_on_screen(self, x, y, 0, 0)) return;
 	const Tile tile = map::tile_at(x, y);
-	const uint32_t seer = u32(player(u32(self.screen_player())).id());
+	const uint32_t seer = static_cast<uint32_t>(player(self.screen_player()).id());
 	if (tile.explored() & 1u << (seer & 31)) main_screen_draw_tile(self, x, y, 0, 0);
 }
 

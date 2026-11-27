@@ -25,7 +25,6 @@ namespace {
 
 using namespace civilopedia_page;
 
-uint32_t length(gaddr<const char> text) { return static_cast<uint32_t>(::civ3::Bytes(text).str().size()); }
 
 Civilopedia the_form() { return the_civilopedia(); }
 
@@ -60,7 +59,7 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 	int32_t n = 0;
 	for (;;) {
 		const gaddr<char> line = civ3::engine::text_reader_read_line(reader);
-		const uint32_t size = length(line);
+		const uint32_t size = civ3::Bytes(line).length();
 		if (!size || Bytes(line).at<uint8_t>(0).get() == '#') break;
 		++n;
 		total += size;
@@ -80,7 +79,7 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 	}
 	if (!n) return;
 	// Each paragraph's lines joined into its first.
-	const gaddr<char> joined = alloc(total + u32(n)).as<char>();
+	const gaddr<char> joined = alloc(total + static_cast<uint32_t>(n)).as<char>();
 	Line at = first;
 	for (int32_t i = 0; i < n; ++i) {
 		const Line node = at;
@@ -92,8 +91,8 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 		while (node.next() && Bytes(node.next()->text()).at<uint8_t>(0).get() != '^') {
 			const Line next = *node.next();
 			if (!Bytes(joined).at<uint8_t>(0).get()) ::civ3::Bytes(joined).strcpy(Bytes(node.text()));
-			::civ3::Bytes(joined + static_cast<int32_t>(length(joined))).copy(" ", 2);
-			::civ3::Bytes(joined + static_cast<int32_t>(length(joined))).strcpy(Bytes(next.text()));
+			::civ3::Bytes(joined + static_cast<int32_t>(civ3::Bytes(joined).length())).copy(" ", 2);
+			::civ3::Bytes(joined + static_cast<int32_t>(civ3::Bytes(joined).length())).strcpy(Bytes(next.text()));
 			release(next.text().get());
 			node.next() = next.next().get();
 			release(next.ptr());
@@ -101,13 +100,13 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 		}
 		if (Bytes(joined).at<uint8_t>(0).get()) {
 			release(node.text().get());
-			node.text() = alloc(length(joined) + 1).as<char>();
+			node.text() = alloc(civ3::Bytes(joined).length() + 1).as<char>();
 			Bytes(node.text()).strcpy(::civ3::Bytes(joined));
 		}
 		at = *node.next();
 	}
 	release(joined);
-	output.set(alloc(u32(n) * sizeof(gaddr<char>)).as<gaddr<char>>());
+	output.set(alloc(static_cast<uint32_t>(n) * sizeof(gaddr<char>)).as<gaddr<char>>());
 	deref(count) = n;
 	if (skip_first && head) {
 		const Line skipped = head;
@@ -116,7 +115,7 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 	}
 	for (int32_t i = 0; i < n; ++i) {
 		const Line node = head;
-		output[u32(i)] = node.text().get();
+		output[i] = node.text().get();
 		head = *node.next();
 		release(node.ptr());
 	}
@@ -170,12 +169,12 @@ void civilopedia_entry_draw_link(CivilopediaEntry self, int32_t x, int32_t y, in
 	// The name in temp_str, cut a byte more each time and "..." after it,
 	// until it is no wider than `room`.
 	const auto cut = [&](int32_t room) {
-		gaddr<char> end = temp + static_cast<int32_t>(length(name) - 1);
+		gaddr<char> end = temp + static_cast<int32_t>(civ3::Bytes(name).length() - 1);
 		do {
 			::civ3::Bytes(temp).strcpy(::civ3::Bytes(name));
 			Bytes(end).at<uint8_t>(0) = 0;
 			end -= 1;
-			::civ3::Bytes(temp + static_cast<int32_t>(length(temp))).copy("...", 4);
+			::civ3::Bytes(temp + static_cast<int32_t>(civ3::Bytes(temp).length())).copy("...", 4);
 		} while (width(temp) > room);
 		name = temp;
 	};
@@ -187,26 +186,26 @@ void civilopedia_entry_draw_link(CivilopediaEntry self, int32_t x, int32_t y, in
 	case 2: {
 		const int32_t spare = 0x21 - surface.fonts()[0]->baseline_height() -
 		                      font.baseline_height();
-		civ3::engine::surface_draw_text_at(surface, font, name, u32(x + 0x25), u32(spare / 2 + y), static_cast<int32_t>(length(name)));
+		civ3::engine::surface_draw_text_at(surface, font, name, static_cast<uint32_t>(x + 0x25), static_cast<uint32_t>(spare / 2 + y), static_cast<int32_t>(civ3::Bytes(name).length()));
 		break;
 	}
 	case 3:
 		if (width(name) > 0x82) cut(0x82);
-		civ3::engine::surface_draw_text_right(surface, name, u32(x + 0x24), u32(y + 0x26), static_cast<int32_t>(length(name)));
+		civ3::engine::surface_draw_text_right(surface, name, static_cast<uint32_t>(x + 0x24), static_cast<uint32_t>(y + 0x26), static_cast<int32_t>(civ3::Bytes(name).length()));
 		break;
 	case 4:
 		if (width(name) >= 0x82) cut(0x82);
-		civ3::engine::surface_draw_text(surface, name, u32(x), u32(y + 0x26), static_cast<int32_t>(length(name)));
+		civ3::engine::surface_draw_text(surface, name, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x26), static_cast<int32_t>(civ3::Bytes(name).length()));
 		break;
 	case 5:
 		civ3::engine::surface_draw_text_fit(surface, name, x - 0x2e, y + 0x26, 0x5a);
 		break;
 	case 6:
 		if (width(name) >= 0x5a) cut(0x5a);
-		civ3::engine::surface_draw_text_centered(surface, name, u32(x - 0x1a), u32(y + 0x26), 0x5a, static_cast<int32_t>(length(name)));
+		civ3::engine::surface_draw_text_centered(surface, name, static_cast<uint32_t>(x - 0x1a), static_cast<uint32_t>(y + 0x26), 0x5a, static_cast<int32_t>(civ3::Bytes(name).length()));
 		break;
 	default:
-		civ3::engine::surface_draw_text(surface, name, u32(x - width(name) / 2 + 0x13), u32(y + 0x26), static_cast<int32_t>(length(name)));
+		civ3::engine::surface_draw_text(surface, name, static_cast<uint32_t>(x - width(name) / 2 + 0x13), static_cast<uint32_t>(y + 0x26), static_cast<int32_t>(civ3::Bytes(name).length()));
 		break;
 	}
 }
@@ -283,7 +282,7 @@ void civilopedia_invalid_page(CivilopediaEntry self) {
 }
 
 void civilopedia_invalid_picture(CivilopediaEntry, int32_t x, int32_t y) {
-	civ3::engine::window_fill_rect(civ3::the_civilopedia().as<civ3::Form>(), u32(x), u32(y), 0x82, 0x82, black);
+	civ3::engine::window_fill_rect(civ3::the_civilopedia().as<civ3::Form>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
 }
 
 void civilopedia_invalid_icon(CivilopediaEntry, int32_t x, int32_t y, Form form) {

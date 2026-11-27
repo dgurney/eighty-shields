@@ -37,35 +37,19 @@ constexpr uint32_t sees_all = 8;
 // Hit points are clamped to this.
 constexpr int32_t most_hp = 9999;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 int32_t places(const PathFinder& f) {
-	const int32_t side = plus(plus(f.range(), f.range()), 1);
-	return static_cast<int32_t>(u32(side) * u32(side));
+	const int32_t side = f.range() + f.range() + 1;
+	return static_cast<int32_t>(static_cast<uint32_t>(side) * static_cast<uint32_t>(side));
 }
-UnitType type_of(const Unit& u) {
-	return civ3::the_scenario().unit_types()[u32(u.type())];
-}
-Player player_of(int32_t p) { return civ3::player(u32(p)); }
 bool at_war(int32_t p, int32_t other) {
-	return civ3::the_players()[u32(p)].is_at_war_with(u32(other));
+	return civ3::the_players()[p].is_at_war_with(static_cast<uint32_t>(other));
 }
-bool allied(int32_t p, int32_t other) { return (player_of(p).treaties()[u32(other)] & 4) != 0; }
+bool allied(int32_t p, int32_t other) { return (civ3::player(p).treaties()[other] & 4) != 0; }
 
 // The place of neighbour k around (x, y), as the original wraps it: once
 // across an edge that wraps.
-int32_t wrapped(int32_t v, int32_t size, bool wraps) {
-	if (!wraps) return v;
-	if (v < 0) return plus(v, size);
-	return v >= size ? plus(v, -size) : v;
-}
-Tile tile_there(int32_t x, int32_t y) {
-	const Map map = civ3::the_map();
-	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-	return civ3::map::tile(map, index);
-}
 bool explored(const PathFinder& f, const Tile& t) {
-	return t.explored() & (1u << (u32(player_of(f.player()).id()) & 31));
+	return t.explored() & (1u << (static_cast<uint32_t>(civ3::player(f.player()).id()) & 31));
 }
 
 // Whether the owner of a unit or a city there counts by the relations: none
@@ -95,8 +79,8 @@ int32_t walk(const PathFinder& f, civ3::Local<int32_t> dx, civ3::Local<int32_t> 
 	for (int32_t k = 0; k < places(f); ++k) {
 		civ3::map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const Map map = civ3::the_map();
-		const int32_t x = wrapped(plus(f.x(), dx.get()), map.width(), map.wrap_flags() & Map::wraps_x);
-		const int32_t y = wrapped(plus(f.y(), dy.get()), map.height(), map.wrap_flags() & Map::wraps_y);
+		const int32_t x = civ3::map::wrap_coord(f.x() + dx.get(), map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t y = civ3::map::wrap_coord(f.y() + dy.get(), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		if (const int32_t found = each(x, y); found != -1) return found;
 	}
@@ -132,13 +116,13 @@ bool in_range(PathFinder, int32_t from_x, int32_t from_y, int32_t x, int32_t y, 
 	int32_t range_slot_storage = range;
 	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(range_slot_storage);
 	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(from_y_slot_storage);
-	const int32_t side = plus(plus(range, range), 1);
-	const auto all = static_cast<int32_t>(u32(side) * u32(side));
+	const int32_t side = range + range + 1;
+	const auto all = static_cast<int32_t>(static_cast<uint32_t>(side) * static_cast<uint32_t>(side));
 	for (int32_t k = 0; k < all; ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const Map map = the_map();
-		const int32_t nx = wrapped(plus(dx.get(), from_x), map.width(), map.wrap_flags() & Map::wraps_x);
-		const int32_t ny = wrapped(plus(dy.get(), from_y), map.height(), map.wrap_flags() & Map::wraps_y);
+		const int32_t nx = civ3::map::wrap_coord(dx.get() + from_x, map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(dy.get() + from_y, map.height(), map.wrap_flags() & Map::wraps_y);
 		if (nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height() && nx == x && ny == y) return true;
 	}
 	return false;
@@ -159,7 +143,7 @@ int32_t find_unit(PathFinder f) {
 	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	tile_there(f.x(), f.y()).is_water();
+	civ3::map::tile_at(f.x(), f.y()).is_water();
 	const IdList units = the_unit_list();
 	const Unit u = civ3::find_unit(units, f.unit());
 	if (!u) return -1;
@@ -167,10 +151,10 @@ int32_t find_unit(PathFinder f) {
 	for (int32_t k = 0; k < places(f); ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const Map map = the_map();
-		const int32_t x = map::wrap_x(map, plus(f.x(), dx.get()));
-		const int32_t y = map::wrap_y(map, plus(f.y(), dy.get()));
+		const int32_t x = map::wrap_x(map, f.x() + dx.get());
+		const int32_t y = map::wrap_y(map, f.y() + dy.get());
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-		if (!explored(f, tile_there(x, y))) continue;
+		if (!explored(f, civ3::map::tile_at(x, y))) continue;
 		if (f.kinds() & PathFinder::not_allied) {
 			const bool sea = units::has_ability(u, UnitType::lethal_sea);
 			const bool land = units::has_ability(u, UnitType::lethal_land);
@@ -188,14 +172,14 @@ int32_t find_unit(PathFinder f) {
 		}
 		if (!map::in_bounds(map, x, y)) continue;
 		const units::Stack s{next.ptr()};
-		for (int32_t id = s.first(tile_there(x, y)); id != -1; id = s.after()) {
+		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 			const Unit v = civ3::find_unit(units, id);
 			if (!v || v == u) continue;
 			const uint32_t kinds = f.kinds();
 			if (kinds & PathFinder::armed) {
 				const bool armed = units::attack_strength(v) > 0 ||
 				                   units::defence_strength(v) > 0 ||
-				                   type_of(v).bombard_strength() > 0 ||
+				                   civ3::scenario::unit_type(v.type()).bombard_strength() > 0 ||
 				                   units::has_ability(v, UnitType::nuclear);
 				// The original also asks the cruise missile's ability of a
 				// unit with a bombard strength, which decides nothing.
@@ -207,7 +191,7 @@ int32_t find_unit(PathFinder f) {
 			if ((f.kinds() & PathFinder::with_ability) && !units::has_ability(v, f.ability())) continue;
 			const int32_t p = f.player();
 			if (!civ3::game::has_debug_bit(civ3::the_game(), sees_all) &&
-			    !players::sees_tile(player_of(p), v.x(), v.y()) &&
+			    !players::sees_tile(civ3::player(p), v.x(), v.y()) &&
 			    !units::owner_on_military_map_of(v, p))
 				continue;
 			if (!units::is_visible_to(v, f.player(), 1)) continue;
@@ -228,7 +212,7 @@ int32_t find_city(PathFinder f) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
-		if (!explored(f, tile_there(x, y))) return -1;
+		if (!explored(f, civ3::map::tile_at(x, y))) return -1;
 		const int32_t owner = map::city_owner_at(x, y);
 		if (owner < 0 || !counts(f, owner) || left_out_as_ally(f, owner)) return -1;
 		if ((f.kinds() & PathFinder::with_improvement) &&
@@ -245,13 +229,13 @@ int32_t find_tile(PathFinder f, uint32_t overlays, bool known_only) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
-		if (!explored(f, tile_there(x, y))) return -1;
-		bool has = tile_there(x, y).get_overlays(0) & overlays;
-		if (!known_only && !has) has = tile_there(x, y).get_features() & overlays;
+		if (!explored(f, civ3::map::tile_at(x, y))) return -1;
+		bool has = civ3::map::tile_at(x, y).get_overlays(0) & overlays;
+		if (!known_only && !has) has = civ3::map::tile_at(x, y).get_features() & overlays;
 		if (!has) return -1;
-		const int32_t territory = static_cast<uint8_t>(tile_there(x, y).get_territory());
+		const int32_t territory = static_cast<uint8_t>(civ3::map::tile_at(x, y).get_territory());
 		if (left_out_as_ally(f, territory)) return -1;
-		if ((f.kinds() & PathFinder::no_city) && tile::has_city(tile_there(x, y))) return -1;
+		if ((f.kinds() & PathFinder::no_city) && tile::has_city(civ3::map::tile_at(x, y))) return -1;
 		return territory;
 	});
 }
@@ -263,12 +247,12 @@ namespace civ3::units {
 bool bombard_may_hit(Unit u, bool lethal_land_, bool lethal_sea_) {
 	if (defence_strength(u) <= 0) return false;
 	const auto too_weak = [&] {
-		const int32_t hp = plus(max_hit_points(u), -u.damage());
+		const int32_t hp = max_hit_points(u) - u.damage();
 		return hp < 0 || (hp <= most_hp && hp <= 1);
 	};
-	const int32_t kind = type_of(u).unit_class();
+	const int32_t kind = civ3::scenario::unit_type(u.type()).unit_class();
 	if (kind == UnitType::land && !lethal_land_ && too_weak()) return false;
-	if (type_of(u).unit_class() == UnitType::sea && !lethal_sea_ && too_weak()) return false;
+	if (civ3::scenario::unit_type(u.type()).unit_class() == UnitType::sea && !lethal_sea_ && too_weak()) return false;
 	return true;
 }
 

@@ -163,11 +163,10 @@ uint32_t civ3::ui::game_menu_show(const GameMenu self) {
 	const uint32_t item = static_cast<uint32_t>(popup_show(popup, 0, 0));
 	if (self.flags() & escape_flag) return item;
 	const civ3::Game game = civ3::the_game();
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	switch (item) {
+switch (item) {
 	case 0: return game_menu_show_map(self);
 	case 1:
-		if (multiplayer() || game.is_offline_mp()) {
+		if (civ3::net::is_multiplayer() || game.is_offline_mp()) {
 			const Popup no_load = Popup(get_popup_form());
 			no_load.set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_mp_no_load.ptr(), -1, 0, 0x4000, 0);
 			return static_cast<uint32_t>(popup_show(no_load, 0, 0));
@@ -177,7 +176,7 @@ uint32_t civ3::ui::game_menu_show(const GameMenu self) {
 	case 3: return (civ3::ui::main_screen_preferences(civ3::the_main_screen()), 0u);
 	case 4: return (civ3::main_screen::retire(civ3::the_main_screen()), 0u);
 	case 5:
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			civ3::net::save_game(civ3::the_mp_object());
 			return 0u;
 		}

@@ -25,9 +25,7 @@ namespace {
 
 CIV3_GLOBAL(pending_attacks, mp_attacks, UnitIdList);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Unit unit_of(int32_t id) { return find_unit(the_unit_list(), id); }
 
 // The unit moved to (x, y), where it is elsewhere: the move that each of the
 // sender's commands made first.
@@ -72,7 +70,7 @@ void after_command(MpObject self, Unit u) {
 } // namespace
 
 void receive_unit_set_state(MpObject self, UnitSetStateMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u) {
 		units::set_state(u, message.state().get());
 		u.take_turn();
@@ -82,7 +80,7 @@ void receive_unit_set_state(MpObject self, UnitSetStateMessage message) {
 }
 
 void receive_go_to(MpObject self, GoToMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u) {
 		move_to(u, message.x(), message.y());
 		units::set_state(u, int32_t{Unit::go_to});
@@ -95,7 +93,7 @@ void receive_go_to(MpObject self, GoToMessage message) {
 }
 
 void receive_unit_target(MpObject self, UnitTargetMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u) {
 		move_to(u, message.x(), message.y());
 		ui::main_screen_unit_target(the_main_screen(), u, message.target_x().get(), message.target_y().get(), message.mode().get());
@@ -106,7 +104,7 @@ void receive_unit_target(MpObject self, UnitTargetMessage message) {
 }
 
 void receive_join(MpObject self, JoinMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u) {
 		move_to(u, message.x(), message.y());
 		// None while the unit is in a battle, or one is fought at either
@@ -125,7 +123,7 @@ void receive_join(MpObject self, JoinMessage message) {
 }
 
 void receive_nuke(MpObject, NukeMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	const gaddr<uint8_t> victims(message.victims().ptr());
 	if (message.sdi() != -1 && message.intercepted())
@@ -135,7 +133,7 @@ void receive_nuke(MpObject, NukeMessage message) {
 }
 
 void receive_air_bombard(MpObject, AirBombardMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	fighter::bombard_tile(the_fighter(), u, message.direction().get(), message.x().get(), message.y().get());
 	u.status() |= 4u;
@@ -144,11 +142,11 @@ void receive_air_bombard(MpObject, AirBombardMessage message) {
 }
 
 void receive_unit(MpObject self, UnitMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u && !in_battle(u)) {
 		units::start_turn(u);
 		u.take_turn();
-		const bool person = (the_game().human_players() >> (u32(player(u32(u.owner())).id()) & 31) & 1) != 0;
+		const bool person = (the_game().human_players() >> (static_cast<uint32_t>(player(u.owner()).id()) & 31) & 1) != 0;
 		if (u.state() == Unit::no_orders && person && !u.automated()) send_moved(self, u);
 		else if (!u.group_move()) send_unit(self, u);
 	}
@@ -156,7 +154,7 @@ void receive_unit(MpObject self, UnitMessage message) {
 }
 
 void receive_unit_command(MpObject self, UnitCommandMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	move_to(u, message.x(), message.y());
 	const bool issued = ui::main_screen_issue_command(the_main_screen(), message.command().get(), u) != 0;
@@ -181,7 +179,7 @@ void receive_unit_command(MpObject self, UnitCommandMessage message) {
 }
 
 void receive_unit_wake(MpObject, UnitWakeMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	// Its hit points left, unclamped: none or fewer leaves it.
 	if (units::max_hit_points(u) - u.damage() <= 0) return;
@@ -195,7 +193,7 @@ void receive_unit_wake(MpObject, UnitWakeMessage message) {
 }
 
 void receive_unit_order(MpObject self, BombardTileMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (u && hit_points_left(u) != 0) {
 		move_to(u, message.x(), message.y());
 		if (!(u.status() & 4u)) {
@@ -212,8 +210,8 @@ void receive_unit_order(MpObject self, BombardTileMessage message) {
 }
 
 void receive_rebase(MpObject self, RebaseMessage message) {
-	const Unit u = unit_of(message.unit());
-	const Unit carrier = unit_of(message.carrier());
+	const Unit u = civ3::find_unit(message.unit());
+	const Unit carrier = civ3::find_unit(message.carrier());
 	if (u && carrier) units::load(u, carrier);
 	// The unit's owner, read whether the list holds it or not, as the
 	// original's 0x0047a6d1 does: at address 0x34 for none, where the
@@ -224,7 +222,7 @@ void receive_rebase(MpObject self, RebaseMessage message) {
 }
 
 void receive_attack(MpObject, AttackMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	move_to(u, message.x(), message.y());
 	u.attack_direction() = message.attack_direction().get();
@@ -233,7 +231,7 @@ void receive_attack(MpObject, AttackMessage message) {
 }
 
 void receive_pillage(MpObject, PillageMessage message) {
-	const Unit u = unit_of(message.unit());
+	const Unit u = civ3::find_unit(message.unit());
 	if (!u) return;
 	units::destroy_tile_improvements(u, message.bombard() != 0, message.x().get(), message.y().get(), message.player().get());
 }

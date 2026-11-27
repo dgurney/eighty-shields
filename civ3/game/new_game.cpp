@@ -46,8 +46,6 @@ using civ3::Scenario;
 using civ3::WorldCharacteristics;
 using civ3::by_value;
 using civ3::gaddr;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
 CIV3_GLOBAL(scenario_sections_loaded, scenario_map_sections_loaded, uint32_t);
 CIV3_GLOBAL(grid_shown, map_grid_shown, int32_t);
@@ -66,9 +64,9 @@ void empty(IdList list) {
 	list.last() = -1;
 	if (!list.slots().get()) return;
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[u32(i)].next_free() = -1;
-		if (const civ3::gaddr<civ3::IdItem> item = list.slots()[u32(i)].item()) civ3::id_list::deferred_delete(item);
-		list.slots()[u32(i)].item() = 0;
+		list.slots()[i].next_free() = -1;
+		if (const civ3::gaddr<civ3::IdItem> item = list.slots()[i].item()) civ3::id_list::deferred_delete(item);
+		list.slots()[i].item() = 0;
 	}
 }
 
@@ -101,7 +99,7 @@ constexpr int32_t steps_generated = 5, steps_scenario = 0xe;
 
 int32_t rand_() { return static_cast<int32_t>(civ3::crt::rand()); }
 bool seafaring_civ(int32_t civ) {
-	const biq::Civilization record = the_scenario().civilizations()[u32(civ)];
+	const biq::Civilization record = the_scenario().civilizations()[civ];
 	return static_cast<uint8_t>(record.has_trait(static_cast<int32_t>(civ3::biq::Civilization::seafaring))) != 0;
 }
 bool playable(int32_t civ) {
@@ -110,15 +108,15 @@ bool playable(int32_t civ) {
 // A draw where the civilizations start: rand() of the count but the
 // barbarians' (its low word), 0 for a word of 0; its low word.
 int32_t draw_start(int32_t civ_count) {
-	const uint32_t of = u32(civ_count - 1) & 0xffff;
+	const uint32_t of = static_cast<uint32_t>(civ_count - 1) & 0xffff;
 	return of == 0 ? 0 : (rand_() % static_cast<int32_t>(of)) & 0xffff;
 }
 // The civilization `at` places after `start`, of all but the barbarians
 // (RACE 0); the original's idiv.
 int32_t civ_after(int32_t start, int32_t at, int32_t civ_count) {
 	const int32_t of = civ_count - 1;
-	if (of == 0 || (of == -1 && plus(start, at) == INT32_MIN)) civ3::divide_error("game_set_up");
-	return plus(start, at) % of + 1;
+	if (of == 0 || (of == -1 && start + at == INT32_MIN)) civ3::divide_error("game_set_up");
+	return (start + at) % of + 1;
 }
 
 } // namespace
@@ -138,7 +136,7 @@ static int32_t draw_screen_civ(SetupCivilizations civs) {
 		if (playable(civ)) {
 			free = true;
 			for (int32_t k = 0; k < the_map().civ_count(); ++k) {
-				free = civs[u32(k)] != civ;
+				free = civs[k] != civ;
 				if (!free) break;
 			}
 		}
@@ -158,7 +156,7 @@ int32_t set_up(int32_t mode) {
 	civ3::storage_t<CustomLeader> leader_storage{};
 	const CustomLeader leader = civ3::local_view<CustomLeader>(leader_storage);
 	const Bytes saved_leader = civ3::bytes_of(ng.leader_name());
-	const auto civ_at = [&](int32_t k) { return civs[u32(k)]; };
+	const auto civ_at = [&](int32_t k) { return civs[k]; };
 	const bool generated = !(mode == mode_scenario && scenario_sections_loaded() != 0);
 	for (uint32_t k = 0; k < Player::count; ++k) civs[k] = -1;
 	civ3::bytes_of(leader).copy(saved_leader, sizeof(CustomLeaderLayout));
@@ -166,12 +164,12 @@ int32_t set_up(int32_t mode) {
 	if (!civ3::net::is_multiplayer() && the_tutorial().on())
 		ng.difficulty() = 0;
 	if (generated) {
-		const auto world_size = [&] () -> civ3::biq::WorldSize { return s.world_sizes()[u32(map.world().world_size())]; };
+		const auto world_size = [&] () -> civ3::biq::WorldSize { return s.world_sizes()[map.world().world_size()]; };
 		const auto clamp = [&](int32_t v, uint32_t lo, uint32_t hi) {
 			return civ3::clamp_int(v, static_cast<int32_t>(lo), static_cast<int32_t>(hi));
 		};
-		map.width() = static_cast<int32_t>(u32(clamp(world_size().width(), size_min, size_max)) & ~1u);
-		map.height() = static_cast<int32_t>(u32(clamp(world_size().height(), size_min, size_max)) & ~1u);
+		map.width() = static_cast<int32_t>(static_cast<uint32_t>(clamp(world_size().width(), size_min, size_max)) & ~1u);
+		map.height() = static_cast<int32_t>(static_cast<uint32_t>(clamp(world_size().height(), size_min, size_max)) & ~1u);
 		map.civ_distance() = clamp(world_size().civ_distance(), 1, size_max);
 		const int32_t players = s.leader_count() > 0 && s.first_human_player() > -1 ? s.leader_count().get()
 		                                                                             : world_size().civ_count().get();
@@ -199,7 +197,7 @@ int32_t set_up(int32_t mode) {
 		// civilizations the random one (the count), but none past the
 		// seventh player where the game is not of the setup's kind 2.
 		for (int32_t i = 1; i < map.civ_count(); ++i) {
-			int32_t f = ng.factions()[u32(i)];
+			int32_t f = ng.factions()[i];
 			if (f < 0 || f > s.civilization_count()) {
 				const bool kind = static_cast<uint8_t>(civ3::game::has_setup_kind(g, 2)) != 0;
 				f = !kind && i >= 7 ? 0 : s.civilization_count().get();
@@ -268,7 +266,7 @@ int32_t set_up(int32_t mode) {
 		bool same = screen_civ == ng.final_civs()[0];
 		for (int32_t k = 0; same && k < count; ++k)
 			// The original indexes this array through the adjacent words.
-			same = civ_at(k) == ng.final_civs()[u32(k) + 1];
+			same = civ_at(k) == ng.final_civs()[static_cast<uint32_t>(k) + 1];
 		if (same) seafaring = ng.seafaring();
 	}
 	ng.seafaring() = seafaring;
@@ -293,12 +291,12 @@ int32_t set_up(int32_t mode) {
 		scenario_civs[0] = screen_civ;
 		for (int32_t k = 1; k < count; ++k) {
 			const int32_t v = civ_at(k - 1);
-			scenario_civs[u32(k)] = v == s.civilization_count() ? any_civilization : v;
+			scenario_civs[k] = v == s.civilization_count() ? any_civilization : v;
 		}
 		map::set_up_scenario(map, count, scenario_civs.ptr().as<int32_t>());
 		screen_civ = scenario_civs[0];
 		for (int32_t k = 1; k < count; ++k) {
-			const int32_t v = scenario_civs[u32(k)];
+			const int32_t v = scenario_civs[k];
 			civ_at(k - 1) = v == any_civilization ? s.civilization_count().get() : v;
 		}
 		ng.seed() = 0;
@@ -306,15 +304,15 @@ int32_t set_up(int32_t mode) {
 	if (prefs::read_int(::civ3::source_literals::str_grid_on.ptr().as<const char>(), 0, 0) != 0 &&
 	    grid_shown() == 0)
 		the_map_renderer().toggle_grid();
-	const uint32_t steps = u32(count + (scenario_sections_loaded() != 0 ? steps_scenario : steps_generated));
+	const uint32_t steps = static_cast<uint32_t>(count + (scenario_sections_loaded() != 0 ? steps_scenario : steps_generated));
 	civ3::ui::message_log_begin_progress(civ3::the_main_gui(), steps, 1, civ3::DrawingFont::none());
 	start_players(count, civs.ptr().as<int32_t>(), screen_civ, by_value<CustomLeader>{leader}, false);
 	const int32_t screen_player = civ3::the_main_screen().screen_player();
-	initialize_map_music(u32(screen_player), u32(player(u32(screen_player)).era()), uint8_t{1});
+	initialize_map_music(static_cast<uint32_t>(screen_player), static_cast<uint32_t>(player(screen_player).era()), uint8_t{1});
 	ng.final_civs()[0] = screen_civ;
 	// The original uses the unclamped count. A full scenario's list can
 	// extend the copy through seafaring and into the adjoining list's vptr.
-	for (int32_t k = 0; k < count; ++k) ng.final_civs()[u32(k) + 1] = civ_at(k);
+	for (int32_t k = 0; k < count; ++k) ng.final_civs()[static_cast<uint32_t>(k) + 1] = civ_at(k);
 	prefs::write_setup();
 	return 0;
 }
@@ -332,8 +330,8 @@ void reset() {
 	tile_units.free_count() = 0;
 	tile_units.last() = -1;
 	for (int32_t i = 0; i < tile_units.capacity(); ++i) {
-		tile_units.slots()[u32(i)].next() = -1;
-		tile_units.slots()[u32(i)].unit() = 0;
+		tile_units.slots()[i].next() = -1;
+		tile_units.slots()[i].unit() = 0;
 	}
 	for (uint32_t p = 0; p < Palace::count; ++p) palaces::reset(the_palaces()[p]);
 	ui::palace_view_reset(new_game_palace_view());

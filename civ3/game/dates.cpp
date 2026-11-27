@@ -22,6 +22,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/bytes.h"
+#include "civ3/game/clamp.h"
 
 namespace {
 namespace source_literals {
@@ -64,12 +65,7 @@ constexpr int32_t long_count_start = 0x1159f6, haab_start = 0x1159e2;
 constexpr int32_t baktun = 144000, katun = 7200, tun = 360, uinal = 20;
 constexpr int32_t haab_year = 365, tzolkin_numbers = 13, tzolkin_days = 20;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
-civ3::gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)].get());
-}
 
 // A year's days from the Mayan calendar's start: the year by the year's days
 // (365.25), with `days` added, cut by ftol.
@@ -78,16 +74,15 @@ int32_t days_of(int32_t year, int32_t days, int32_t day) {
 	                  static_cast<double>(days) + static_cast<double>(day));
 }
 
-int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v <= lo ? lo : v >= hi ? hi : v; }
 
 // The long count of the year (none counting as 1) and of `days` more, into
 // the long count's text.
 void long_count(int32_t year, int32_t days) {
 	const double total =
 		static_cast<double>(days) + static_cast<double>(year) * static_cast<double>(days_per_year.get());
-	const int32_t d = i32(u32(civ3::ftol(total)) + u32(long_count_start));
+	const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(civ3::ftol(total)) + static_cast<uint32_t>(long_count_start));
 	const int32_t r1 = d % baktun, r2 = r1 % katun, r3 = r2 % tun;
-	civ3::crt::format(date_long_count_text().ptr(), ::source_literals::str_date_long_count.ptr(), static_cast<int32_t>(u32(d / baktun)), static_cast<int32_t>(u32(r1 / katun)), static_cast<int32_t>(u32(r2 / tun)), static_cast<int32_t>(u32(r3 / uinal)), static_cast<int32_t>(u32(r3 % uinal)));
+	civ3::crt::format(date_long_count_text().ptr(), ::source_literals::str_date_long_count.ptr(), static_cast<int32_t>(static_cast<uint32_t>(d / baktun)), static_cast<int32_t>(static_cast<uint32_t>(r1 / katun)), static_cast<int32_t>(static_cast<uint32_t>(r2 / tun)), static_cast<int32_t>(static_cast<uint32_t>(r3 / uinal)), static_cast<int32_t>(static_cast<uint32_t>(r3 % uinal)));
 }
 
 } // namespace
@@ -103,27 +98,27 @@ int32_t civ3::game::date_month_days(int32_t) {
 // The original keeps the month's days in its argument's slot.
 civ3::gaddr<char> civ3::game::date_haab(int32_t day, int32_t month, int32_t year) {
 	int32_t month_slot_storage = month;
-	const int32_t days = u32(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
+	const int32_t days = static_cast<uint32_t>(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
 	civ3::local_view<int32_t>(month_slot_storage) = days;
 	const int32_t v = days_of(year, days, day);
-	const int32_t r = i32(u32(haab_day_offset().get()) + u32(v) + u32(haab_month_offset().get()) * 20 +
-	                      u32(haab_start)) %
+	const int32_t r = static_cast<int32_t>(static_cast<uint32_t>(haab_day_offset().get()) + static_cast<uint32_t>(v) + static_cast<uint32_t>(haab_month_offset().get()) * 20 +
+	                      static_cast<uint32_t>(haab_start)) %
 	                  haab_year;
-	const int32_t m = clamp(r / 20 + 1, 1, 19);
-	civ3::crt::format(date_haab_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(u32(r % 20)), civ3::crt::string_arg(haab_months()[u32(m)].get()));
+	const int32_t m = civ3::clamp_int(r / 20 + 1, 1, 19);
+	civ3::crt::format(date_haab_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(r % 20)), civ3::crt::string_arg(haab_months()[m].get()));
 	return date_haab_text().ptr();
 }
 
 // The tzolkin date: its number of 13 and its day's name of 20, into its text.
 civ3::gaddr<char> civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t year) {
 	int32_t month_slot_storage = month;
-	const int32_t days = u32(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
+	const int32_t days = static_cast<uint32_t>(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
 	civ3::local_view<int32_t>(month_slot_storage) = days;
 	const int32_t v = days_of(year, days, day);
-	const int32_t d = i32(u32(v) + u32(long_count_start));
-	const int32_t number = i32(u32(tzolkin_number_offset().get()) + u32(d) - 1) % tzolkin_numbers + 1;
-	const int32_t name = clamp(i32(u32(tzolkin_day_offset().get()) + u32(d) - 1) % tzolkin_days + 1, 1, 20);
-	civ3::crt::format(date_tzolkin_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(u32(number)), civ3::crt::string_arg(tzolkin_day_names()[u32(name)].get()));
+	const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(v) + static_cast<uint32_t>(long_count_start));
+	const int32_t number = static_cast<int32_t>(static_cast<uint32_t>(tzolkin_number_offset().get()) + static_cast<uint32_t>(d) - 1) % tzolkin_numbers + 1;
+	const int32_t name = civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(tzolkin_day_offset().get()) + static_cast<uint32_t>(d) - 1) % tzolkin_days + 1, 1, 20);
+	civ3::crt::format(date_tzolkin_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(number)), civ3::crt::string_arg(tzolkin_day_names()[name].get()));
 	return date_tzolkin_text().ptr();
 }
 
@@ -136,8 +131,8 @@ civ3::gaddr<char> civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t y
 uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d) {
 	const auto year_or_1 = [&] { return d.year() == 0 ? 1 : d.year().get(); };
 	const int32_t year = year_or_1();
-	civ3::engine::text_param_int(0, static_cast<int32_t>(year < 0 ? 0u - u32(year) : u32(year)));
-	civ3::engine::text_param_string(0, label(label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	civ3::engine::text_param_int(0, static_cast<int32_t>(year < 0 ? 0u - static_cast<uint32_t>(year) : static_cast<uint32_t>(year)));
+	civ3::engine::text_param_string(0, civ3::labels::get(label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t calendar = date_calendar().get();
 	const bool mayan = calendar != 0;
 	// A date of no unit appends it empty (docs/re/departures.md, "A Mayan date of no unit").
@@ -163,7 +158,7 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 		break;
 	case Date::months:
 		if (mayan) mayan_date(d.month() + 1);
-		civ3::engine::text_param_string(1, label(label_month + 4 * u32(d.month())), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, civ3::labels::get(label_month + 4 * static_cast<uint32_t>(d.month())), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		text = label_months;
 		break;
 	case Date::weeks:
@@ -172,7 +167,7 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 		break;
 	default: break;
 	}
-	if (text) civ3::engine::process_text_snippet(label(text), d.text().ptr());
+	if (text) civ3::engine::process_text_snippet(civ3::labels::get(text), d.text().ptr());
 	const bool from_mayan = mayan && d.unit() != Date::weeks && calendar >= 1 && calendar <= 4;
 	if (from_mayan) civ3::Bytes(out).strcat(mayan_text);
 	else civ3::Bytes(out).strcat(civ3::bytes_of(d.text()));
@@ -194,7 +189,7 @@ uint32_t construct(Date d) {
 	d.week() = setup.start_week().get() - 1;
 	d.unknown_6c() = 1;
 	d.year() = setup.start_year().get();
-	return u32(d.year());
+	return static_cast<uint32_t>(d.year());
 }
 
 // The time units that `turn` turns come to on the time scale, a unit a turn
@@ -204,12 +199,12 @@ int32_t units_at_turn(Date, uint32_t turn) {
 	const civ3::biq::GameSetup setup = civ3::the_scenario().game_setup();
 	uint32_t units = 0;
 	for (uint32_t k = 0; k < parts; ++k) {
-		const uint32_t n = u32(setup.turns_per_timescale_part()[k].get());
-		if (turn < n) return i32(u32(setup.time_units_per_turn()[k].get()) * turn + units);
-		units += u32(setup.time_units_per_turn()[k].get()) * n;
+		const uint32_t n = static_cast<uint32_t>(setup.turns_per_timescale_part()[k].get());
+		if (turn < n) return static_cast<int32_t>(static_cast<uint32_t>(setup.time_units_per_turn()[k].get()) * turn + units);
+		units += static_cast<uint32_t>(setup.time_units_per_turn()[k].get()) * n;
 		turn -= n;
 	}
-	return i32(units + turn);
+	return static_cast<int32_t>(units + turn);
 }
 
 // The date at `turn` of a scale of weeks (0x005df080): the time scale's
@@ -217,10 +212,10 @@ int32_t units_at_turn(Date, uint32_t turn) {
 // the start's year. Returns the week, from 1.
 uint32_t set_turn_weeks(Date d, uint32_t turn) {
 	const civ3::biq::GameSetup setup = civ3::the_scenario().game_setup();
-	const int32_t weeks = i32(u32(units_at_turn(d, turn)) + u32(setup.start_week().get()) - 1);
-	d.year() = i32(u32(setup.start_year().get()) + u32(weeks / 52));
+	const int32_t weeks = static_cast<int32_t>(static_cast<uint32_t>(units_at_turn(d, turn)) + static_cast<uint32_t>(setup.start_week().get()) - 1);
+	d.year() = static_cast<int32_t>(static_cast<uint32_t>(setup.start_year().get()) + static_cast<uint32_t>(weeks / 52));
 	d.week() = weeks % 52;
-	return u32(weeks % 52 + 1);
+	return static_cast<uint32_t>(weeks % 52 + 1);
 }
 
 } // namespace civ3::date
@@ -246,14 +241,14 @@ uint32_t civ3::game::date_format_current(gaddr<char> out) {
 	d.year() = year;
 	d.unknown_6c() = 1;
 	switch (int32_t{d.unit()}) {
-	case Date::years: d.year() = i32(u32(civ3::date::units_at_turn(d, u32(turn))) + u32(year)); break;
+	case Date::years: d.year() = static_cast<int32_t>(static_cast<uint32_t>(civ3::date::units_at_turn(d, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
 	case Date::months: {
-		const int32_t i = i32(u32(civ3::date::units_at_turn(d, u32(turn))) + u32(month) - 1);
+		const int32_t i = static_cast<int32_t>(static_cast<uint32_t>(civ3::date::units_at_turn(d, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(month) - 1);
 		d.month() = i % 12;
-		d.year() = i32(u32(i / 12) + u32(year));
+		d.year() = static_cast<int32_t>(static_cast<uint32_t>(i / 12) + static_cast<uint32_t>(year));
 		break;
 	}
-	case Date::weeks: civ3::date::set_turn_weeks(d, u32(turn)); break;
+	case Date::weeks: civ3::date::set_turn_weeks(d, static_cast<uint32_t>(turn)); break;
 	default: break;
 	}
 	civ3::game::date_format(out, d);

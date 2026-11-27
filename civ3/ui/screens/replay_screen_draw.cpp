@@ -44,7 +44,6 @@ namespace {
 
 using B = ReplayScreen;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t length(gaddr<const char> text) { return static_cast<int32_t>(Bytes(text).str().size()); }
 
 Replay the_replay() { return civ3::the_replay(); }
@@ -66,13 +65,9 @@ constexpr uint32_t popup_flags = Popup::not_now | Popup::no_ok;
 // The milliseconds the popup shows.
 constexpr uint32_t popup_ms = 1000;
 
-gaddr<char> label(uint32_t offset) {
-	return engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[offset / ::civ3::labels::original_pointer_size].get());
-}
-void append(gaddr<char> to, gaddr<const char> text) { Bytes(to).strcat(Bytes(text)); }
 void set_temp(uint32_t offset) {
 	civ3::temp_str().bytes()[0] = 0;
-	append(civ3::temp_str().ptr(), label(offset));
+	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::labels::get(offset)));
 }
 
 void set_font(Surface surface, uint32_t size) {
@@ -97,7 +92,7 @@ void draw_texts(B self, UiRect title) {
 	engine::surface_draw_text_in_rect(surface, temp_str().ptr(), title.as<Clip>(), length(temp_str().ptr()));
 	set_font(surface, 0x12);
 	set_temp(labels::replay_date);
-	append(civ3::temp_str().ptr(), ::civ3::source_literals::str_space.ptr());
+	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
 	replay_screen_add_date(self);
 	engine::surface_draw_text(surface, temp_str().ptr(), 0x192, 0x70, length(temp_str().ptr()));
 	set_font(surface, 0xe);
@@ -111,7 +106,7 @@ void draw_texts(B self, UiRect title) {
 // rectangle's top left.
 void draw_button(B self, uint32_t pictures, uint32_t rect, uint32_t state) {
 	const UiRect r = self.rects()[rect];
-	engine::sprite_draw(self.buttons()[pictures + state], self.form().surface(), u32(r.left()), u32(r.top()), Palette::none());
+	engine::sprite_draw(self.buttons()[pictures + state], self.form().surface(), static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top()), Palette::none());
 }
 
 // The map view's place cleared to black and the view drawn in it.
@@ -149,7 +144,7 @@ void draw_progress(B self, UiRect rest) {
 	int32_t last = 1;
 	if (replay::last_turn_number(log) >= 1) last = replay::last_turn_number(log);
 	const int32_t shown = replay::cursor_turn_number(log);
-	rest.left() = static_cast<int32_t>(u32(shown) * u32(progress_span)) / last + progress_x;
+	rest.left() = static_cast<int32_t>(static_cast<uint32_t>(shown) * static_cast<uint32_t>(progress_span)) / last + progress_x;
 	rest.top() = progress_y;
 	rest.right() = progress_right;
 	rest.bottom() = progress_bottom;
@@ -308,7 +303,7 @@ void replay_screen_list_entry(B self, ReplayEntry entry, int32_t turn, uint8_t r
 	};
 	// The text of `offset` with the parameters set, into the text buffer.
 	const auto text = [&](uint32_t offset) {
-		engine::process_text_snippet(label(offset), temp_str().ptr());
+		engine::process_text_snippet(civ3::labels::get(offset), temp_str().ptr());
 	};
 	const auto dated = [&] {
 		date::set_turn(date, turn);

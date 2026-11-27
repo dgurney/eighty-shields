@@ -15,7 +15,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The class's vtables put in through its vbtable, and its virtual bases'
 // vtordisps (the dword before each) set to where the vbtable places them
@@ -64,7 +63,7 @@ void tagged_list_box_clear_values(TaggedListBox self) {
 void tagged_list_box_set_up(TaggedListBox self, gaddr<void> rect, int32_t capacity, gaddr<void> parent) {
 	self.parent() = parent.as<CityForm>();
 	self.capacity() = capacity;
-	if (!self.values()) self.values() = crt::operator_new(u32(capacity) * 4).as<uint32_t>();
+	if (!self.values()) self.values() = crt::operator_new(static_cast<uint32_t>(capacity) * 4).as<uint32_t>();
 	self.count() = 0;
 	list_box_clear(self.box());
 	civ3::ui::list_part_set_bounds_rect(self.box().base(), civ3::UiRect(rect.as<civ3::UiRect>()), 0);
@@ -72,7 +71,7 @@ void tagged_list_box_set_up(TaggedListBox self, gaddr<void> rect, int32_t capaci
 
 void tagged_list_box_add(TaggedListBox self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag) {
 	if (self.capacity() <= self.count()) return;
-	Bytes(self.values().get()).at<uint32_t>(4 * u32(self.count())) = value;
+	Bytes(self.values().get()).at<uint32_t>(4 * static_cast<uint32_t>(self.count())) = value;
 	++self.count();
 	list_box_add(self.box(), text, id, 1u);
 	// The row added, which the rows' cursor is on.

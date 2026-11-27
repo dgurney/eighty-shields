@@ -4,6 +4,7 @@
 // byte offset in the table.
 #pragma once
 
+#include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
@@ -16,6 +17,10 @@ CIV3_GLOBAL(text_labels, text_labels, gaddr<gaddr<const char>>);
 namespace civ3::labels {
 
 inline constexpr uint32_t original_pointer_size = 4;
+
+inline gaddr<char> get(uint32_t offset) {
+	return engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[offset / original_pointer_size].get());
+}
 
 // The network game's staging screen (civ3/net/): the rules' arrival, the
 // countdown's lines, a machine's joining and leaving, the game's speeds, the

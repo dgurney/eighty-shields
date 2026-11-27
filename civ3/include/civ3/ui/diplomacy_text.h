@@ -21,23 +21,18 @@
 
 namespace civ3::ui::diplomacy_screen {
 
-inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 inline Surface surface_of(DiplomacyForm self) { return self.form().surface(); }
 
-inline int32_t me() { return civ3::the_main_screen().screen_player().get(); }
-inline bool multiplayer() { return static_cast<uint8_t>(net::is_multiplayer()) != 0; }
 // Whether the other party is played by a person.
 inline bool with_person(DiplomacyForm self) {
-	return (the_game().human_players() & (1u << (player(u32(self.other())).id() & 31))) != 0;
+	return (the_game().human_players() & (1u << (player(self.other()).id() & 31))) != 0;
 }
 // The deals in force that `p` keeps with `other`: the first node of its list.
 inline TripleNode deals(int32_t p, int32_t other) {
-	return TripleNode(player(u32(p)).lists()[u32(other)].head().get());
+	return TripleNode(player(p).lists()[other].head().get());
 }
 
 // The text buffer.
-inline uint32_t length(gaddr<char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
-inline void append(gaddr<char> to, gaddr<const char> text) { Bytes(to).strcat(Bytes(text)); }
 inline void append_number(gaddr<char> to, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
@@ -45,10 +40,7 @@ inline void append_number(gaddr<char> to, int32_t v) {
 }
 inline void set_text(gaddr<char> text) {
 	civ3::temp_str().bytes()[0] = 0;
-	append(civ3::temp_str().ptr(), text);
-}
-inline gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)].get());
+	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(text));
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
@@ -73,20 +65,16 @@ inline int32_t line_height(Surface surface) {
 }
 // The original's `idiv`, which traps on a zero divisor and on a quotient
 // that does not fit.
-inline int32_t divide(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (b == -1 && a == INT32_MIN)) divide_error(fn);
-	return a / b;
-}
 
 // temp_str drawn from x, centred in a width from x, or ending at x.
 inline void draw_text(Surface surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), u32(x), u32(y), static_cast<int32_t>(length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
 }
 inline void draw_text_centered(Surface surface, int32_t x, int32_t y, int32_t width) {
-	civ3::engine::surface_draw_text_centered(surface, civ3::temp_str().ptr(), u32(x), u32(y), u32(width), static_cast<int32_t>(length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text_centered(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
 }
 inline void draw_text_right(Surface surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text_right(surface, civ3::temp_str().ptr(), u32(x), u32(y), static_cast<int32_t>(length(civ3::temp_str().ptr())));
+	civ3::engine::surface_draw_text_right(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
 }
 
 // The room of the screen's wrapped texts, 0x8a lower while it shows the
@@ -96,12 +84,12 @@ inline int32_t table_shift(DiplomacyForm self) { return self.mode() == 2 || self
 // line heights, as the original computes it each time.
 inline int32_t choice_rows(DiplomacyForm self, const char* fn) {
 	const Surface surface = surface_of(self);
-	const uint32_t shift = u32(table_shift(self));
-	uint32_t room = u32(line_height(surface)) * 3;
-	room -= u32(line_height(surface));
-	room += u32(line_height(surface));
+	const uint32_t shift = static_cast<uint32_t>(table_shift(self));
+	uint32_t room = static_cast<uint32_t>(line_height(surface)) * 3;
+	room -= static_cast<uint32_t>(line_height(surface));
+	room += static_cast<uint32_t>(line_height(surface));
 	room = room * 3 - shift + shift;
-	return divide(static_cast<int32_t>(room), line_height(surface), fn);
+	return civ3::checked_div(static_cast<int32_t>(room), line_height(surface), fn);
 }
 
 } // namespace civ3::ui::diplomacy_screen

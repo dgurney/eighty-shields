@@ -96,7 +96,7 @@ Size jgl_size(Surface s) {
 
 // The text's width in the screen's surface's font.
 int32_t width_of(VictoryStatus self, uint32_t label) {
-	return s32(engine::surface_text_width(self.form().surface(), label_text(label)));
+	return static_cast<int32_t>(engine::surface_text_width(self.form().surface(), civ3::labels::get(label)));
 }
 
 } // namespace
@@ -131,7 +131,7 @@ uint32_t victory_status_raw_key(VictoryStatus self, int32_t key) {
 	if (function_key(key)) {
 		close(self);
 		reset(self);
-		self.key_after() = u32(key);
+		self.key_after() = static_cast<uint32_t>(key);
 	}
 	return 1;
 }
@@ -146,7 +146,7 @@ uint32_t victory_status_key_down(VictoryStatus self, int32_t character, int32_t 
 	if (function_key(key)) {
 		close(self);
 		reset(self);
-		self.key_after() = u32(key);
+		self.key_after() = static_cast<uint32_t>(key);
 		return 1;
 	}
 	switch (character) {
@@ -237,7 +237,7 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 		return;
 	}
 	const auto load = [&](gaddr<const char> name, Sprite into) {
-		engine::surface_init(surface, u32(the_scenario().screen_width()), u32(the_scenario().screen_height()), 0, 1, 0, 0);
+		engine::surface_init(surface, static_cast<uint32_t>(the_scenario().screen_width()), static_cast<uint32_t>(the_scenario().screen_height()), 0, 1, 0, 0);
 		const gaddr<char> path = paths::scenario_resolve(the_scenario(), name, true);
 		engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 1);
 		const Size z = jgl_size(surface);
@@ -270,7 +270,7 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 	drop_list.top() = 0;
 	drop_list.lines() = 0;
 	const auto add = [&](uint32_t text, int32_t id) {
-		picker_add(picker, label_text(text), id);
+		picker_add(picker, civ3::labels::get(text), id);
 	};
 	add(label::victory_status, VictoryStatus::status);
 	if (the_game().flags() & point_games) add(label::victory_points, VictoryStatus::victory_points);
@@ -313,12 +313,12 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 
 	// The close button, over the exit box's picture.
 	const int32_t bx = left + 0x3b8, by = top + 0x2ce;
-	engine::sprite_draw(art_assets::exit_box_sprite(), surface_to_draw, u32(bx), u32(by), Palette::none());
+	engine::sprite_draw(art_assets::exit_box_sprite(), surface_to_draw, static_cast<uint32_t>(bx), static_cast<uint32_t>(by), Palette::none());
 	const Button close_button = self.close_button();
 	button_create(close_button, gaddr<const char>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) close_button.images()[k] = advisor_close_sprites()[k];
 	civ3::temp_str().bytes()[0] = 0;
-	append(civ3::temp_str().ptr(), label_text(label::exit));
+	civ3::temp_append(civ3::labels::get(label::exit));
 	button_set_tooltip(close_button, civ3::temp_str().ptr().as<const char>());
 	close_button.as<::civ3::Window>().close();
 
@@ -326,7 +326,7 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 	self.scroll() = 0;
 	int32_t listed = 0;
 	for (int32_t p = 1; p < int32_t{Player::count}; ++p)
-		if (the_history().players() & bit(p) && shown(self, p)) ++listed;
+		if (the_history().players() & civ3::bit(p) && shown(self, p)) ++listed;
 	if (listed > VictoryStatus::ranking_rows) {
 		const ScrollBar bar = self.scroll_bar();
 		scroll_bar_create(bar, left + 0x3b0, top + 0x74, 0x14, 0xec, self.form().window().ptr(), 0, 0);
@@ -342,7 +342,7 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 }
 
 void victory_status_show(VictoryStatus self) {
-	if (multiplayer() && engine::window_shown(the_right_click_menu().form().window()))
+	if (civ3::net::is_multiplayer() && engine::window_shown(the_right_click_menu().form().window()))
 		window_dismiss(civ3::the_right_click_menu().form().window());
 	self.key_after() = 0;
 	self.game_over() = the_game().end_kind() != Game::end_none;

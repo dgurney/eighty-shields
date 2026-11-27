@@ -26,23 +26,10 @@ using civ3::ListBoxBase;
 using civ3::NameList;
 using civ3::UiRect;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // The guest's wrapping arithmetic, for the texts' widths and the sizes
 // the box's owner sets, which nothing bounds.
-int32_t add(int32_t a, int32_t b) { return s32(u32(a) + u32(b)); }
-int32_t sub(int32_t a, int32_t b) { return s32(u32(a) - u32(b)); }
-int32_t mul(int32_t a, int32_t b) { return s32(u32(a) * u32(b)); }
 
 // idiv's quotient and remainder, which trap as the original's do.
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
-int32_t remainder(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a % b;
-}
 
 // The window's flag that keeps the scroll bar's room out of the box's
 // size (ListBox::flag_40).
@@ -58,7 +45,7 @@ civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
 void set_styles(ListBoxBase p, civ3::Surface surface, const int32_t* color = nullptr) {
 	const auto style = [&]<auto fn>(uint32_t k) {
 		const int32_t text = color ? *color : p.text_colors()[k].get();
-		fn(surface, u32(text), u32(p.shadow_colors()[k]), u32(p.shadow_dx()[k]), u32(p.shadow_dy()[k]));
+		fn(surface, static_cast<uint32_t>(text), static_cast<uint32_t>(p.shadow_colors()[k]), static_cast<uint32_t>(p.shadow_dx()[k]), static_cast<uint32_t>(p.shadow_dy()[k]));
 	};
 	style.operator()<civ3::engine::surface_set_style0>(0);
 	style.operator()<civ3::engine::surface_set_style_braces>(1);
@@ -74,7 +61,7 @@ gaddr<int8_t> cursor_name(NameList rows) { return rows.cursor() ? rows.current()
 
 // The cursor's row's lines (its item's tag), 0 where the cursor is past the
 // last.
-int32_t cursor_lines(NameList rows) { return rows.cursor() ? s32(rows.current().tag()) : 0; }
+int32_t cursor_lines(NameList rows) { return rows.cursor() ? static_cast<int32_t>(rows.current().tag()) : 0; }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
 // original's inlined seek: false, the cursor perhaps on the first, where
@@ -107,7 +94,7 @@ void draw_text(ListBox b, UiRect rect) {
 	const auto text = [&]() {
 		if (!rows.first()) return;
 		const gaddr<int8_t> name = cursor_name(rows);
-		if (s32(rows.current().tag()) > 1) {
+		if (static_cast<int32_t>(rows.current().tag()) > 1) {
 			civ3::engine::surface_draw_wrapped_text(surface, name.as<const char>(), rect.as<civ3::Clip>(), nullptr, nullptr);
 		} else if (name) {
 			civ3::engine::surface_draw_text_left_in_rect(surface, name.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(name).str().size()));
@@ -154,78 +141,78 @@ uint32_t civ3::ui::list_box_draw(ListBox b) {
 	int32_t widest = 0;
 	for (int32_t k = 0; k < rows.count(); ++k) {
 		rows.advance();
-		const int32_t width = s32(civ3::engine::surface_text_width(surface, cursor_name(rows).as<const char>()));
+		const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, cursor_name(rows).as<const char>()));
 		if (width > widest) widest = width;
 	}
 	if (widest == 0) widest = p.width();
-	p.column_width() = add(add(add(p.gap(), add(mul(b.unknown_40(), 2), 2)), p.text_indent()), widest);
+	p.column_width() = p.gap() + b.unknown_40() * 2 + 2 + p.text_indent() + widest;
 	if (p.unknown_4c() == -1)
-		p.row_height() = add(s32(civ3::engine::surface_line_height(surface)), p.gap());
+		p.row_height() = static_cast<int32_t>(civ3::engine::surface_line_height(surface)) + p.gap();
 	else
 		p.row_height() = p.unknown_4c();
-	const int32_t margins = mul(p.margin(), 2);
+	const int32_t margins = p.margin() * 2;
 	if ((p.flags() & ListBoxBase::fixed_width) && p.width()) {
 		p.window_width() = p.width();
 		p.columns() = p.column_count();
-		if (p.columns() == 1) p.column_width() = sub(p.window_width(), margins);
-		else p.column_width() = sub(p.column_width(), p.gap());
+		if (p.columns() == 1) p.column_width() = p.window_width() - margins;
+		else p.column_width() = p.column_width() - p.gap();
 	} else {
 		const int32_t columns = p.column_count();
 		if (columns == 1) {
-			const int32_t natural = add(p.column_width(), margins);
+			const int32_t natural = p.column_width() + margins;
 			p.window_width() = p.width() > natural ? p.width() : natural;
-			p.column_width() = sub(p.window_width(), margins);
+			p.column_width() = p.window_width() - margins;
 		} else {
 			// From the window's width the box had, not the widest text's.
 			const int32_t gap = p.gap();
-			p.column_width() = sub(quotient(add(sub(p.window_width(), margins), gap), columns, fn), gap);
-			const int32_t natural = sub(add(mul(add(p.column_width(), gap), columns), margins), gap);
+			p.column_width() = civ3::checked_div(p.window_width() - margins + gap, columns, fn) - gap;
+			const int32_t natural = (p.column_width() + gap) * columns + margins - gap;
 			p.window_width() = p.width() > natural ? p.width() : natural;
 		}
 		p.columns() = p.column_count();
 	}
 	if ((p.flags() & ListBoxBase::fixed_height) && p.height()) {
 		p.window_height() = p.height();
-		p.column_rows() = quotient(add(sub(sub(p.window_height(), p.unknown_40()), p.top_margin()), p.gap()), p.row_height(), fn);
-		if (bar_outside() && mul(p.column_rows(), p.columns()) < b.lines()) {
+		p.column_rows() = civ3::checked_div(p.window_height() - p.unknown_40() - p.top_margin() + p.gap(), p.row_height(), fn);
+		if (bar_outside() && p.column_rows() * p.columns() < b.lines()) {
 			const int32_t bar = civ3::scroll_bar_width().get();
 			if (p.columns() > 1) {
-				p.window_height() = sub(p.height(), bar);
-				p.column_rows() = quotient(p.window_height(), p.row_height(), fn);
+				p.window_height() = p.height() - bar;
+				p.column_rows() = civ3::checked_div(p.window_height(), p.row_height(), fn);
 			} else {
-				p.window_width() = sub(p.width(), bar);
+				p.window_width() = p.width() - bar;
 				p.columns() = 1;
 			}
 		}
 	} else {
 		p.window_height() =
-		    add(add(sub(mul(p.row_height(), p.column_rows()), p.gap()), p.unknown_40()), p.top_margin());
+		    p.row_height() * p.column_rows() - p.gap() + p.unknown_40() + p.top_margin();
 	}
-	p.row_height() = sub(p.row_height(), p.gap());
-	const int32_t fit = quotient(add(sub(sub(p.window_height(), p.unknown_40()), p.top_margin()), p.gap()), add(p.row_height(), p.gap()), fn);
+	p.row_height() = p.row_height() - p.gap();
+	const int32_t fit = civ3::checked_div(p.window_height() - p.unknown_40() - p.top_margin() + p.gap(), p.row_height() + p.gap(), fn);
 	if (rows.count() <= fit) {
 		if (p.flags() & ListBoxBase::fixed_width)
 			p.column_width() =
-			    sub(quotient(add(sub(p.window_width(), margins), p.gap()), p.columns(), fn), p.gap());
+			    civ3::checked_div(p.window_width() - margins + p.gap(), p.columns(), fn) - p.gap();
 		else
-			p.column_width() = sub(p.window_width(), margins);
+			p.column_width() = p.window_width() - margins;
 	}
-	b.shown() = mul(p.column_rows(), p.columns());
+	b.shown() = p.column_rows() * p.columns();
 	if (b.lines() > b.shown()) {
 		if (p.columns() > 1) {
-			if (bar_outside()) p.window_height() = add(p.window_height(), civ3::scroll_bar_width().get());
+			if (bar_outside()) p.window_height() = p.window_height() + civ3::scroll_bar_width().get();
 			b.layout() = b.layout() | 1;
 		} else {
-			if (bar_outside()) p.window_width() = add(p.window_width(), civ3::scroll_bar_width().get());
+			if (bar_outside()) p.window_width() = p.window_width() + civ3::scroll_bar_width().get();
 			if (p.flags() & ListBoxBase::fixed_width)
-				p.column_width() = sub(p.column_width(), quotient(civ3::scroll_bar_width().get(), p.columns(), fn));
+				p.column_width() = p.column_width() - civ3::checked_div(civ3::scroll_bar_width().get(), p.columns(), fn);
 			b.layout() = b.layout() | 2;
 		}
 	}
 	rows.rewind();
 	for (int32_t k = 0; k < rows.count(); ++k) {
-		if (rows.first() && s32(rows.current().tag()) > 1) {
-			civ3::engine::surface_wrap(surface, cursor_name(rows).as<const char>(), sub(p.column_width(), p.text_indent()), nullptr, nullptr);
+		if (rows.first() && static_cast<int32_t>(rows.current().tag()) > 1) {
+			civ3::engine::surface_wrap(surface, cursor_name(rows).as<const char>(), p.column_width() - p.text_indent(), nullptr, nullptr);
 			rows.current().tag() = b.window().surface().lines();
 		}
 		rows.advance();
@@ -257,29 +244,29 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 	const int32_t pad = p.top_margin(), margin = p.margin();
 	rect.left() = margin;
 	rect.top() = pad;
-	rect.right() = sub(p.column_width(), margin);
-	rect.bottom() = add(pad, p.row_height());
+	rect.right() = p.column_width() - margin;
+	rect.bottom() = pad + p.row_height();
 	if (p.column_count() == 1) {
 		seek(rows, b.top() - 1);
 		int32_t above = 0;
-		for (int32_t k = sub(row, b.top()); k > 0; --k) {
+		for (int32_t k = row - b.top(); k > 0; --k) {
 			rows.advance();
-			above = add(above, cursor_lines(rows));
+			above = above + cursor_lines(rows);
 		}
-		const int32_t down = mul(add(p.row_height(), p.gap()), above);
-		rect.bottom() = add(rect.bottom(), down);
-		rect.top() = add(rect.top(), down);
+		const int32_t down = (p.row_height() + p.gap()) * above;
+		rect.bottom() = rect.bottom() + down;
+		rect.top() = rect.top() + down;
 		rows.advance();
 		const int32_t lines = cursor_lines(rows);
-		rect.bottom() = add(sub(mul(add(p.row_height(), p.gap()), lines), p.gap()), rect.top());
+		rect.bottom() = (p.row_height() + p.gap()) * lines - p.gap() + rect.top();
 	} else {
-		const int32_t at = sub(row, b.top());
-		const int32_t across = mul(add(p.column_width(), p.gap()), quotient(at, p.column_rows(), fn));
-		rect.right() = add(rect.right(), across);
-		rect.left() = add(margin, across);
-		const int32_t down = mul(add(p.row_height(), p.gap()), remainder(at, p.column_rows(), fn));
-		rect.top() = add(down, pad);
-		rect.bottom() = add(rect.bottom(), down);
+		const int32_t at = row - b.top();
+		const int32_t across = (p.column_width() + p.gap()) * civ3::checked_div(at, p.column_rows(), fn);
+		rect.right() = rect.right() + across;
+		rect.left() = margin + across;
+		const int32_t down = (p.row_height() + p.gap()) * civ3::checked_rem(at, p.column_rows(), fn);
+		rect.top() = down + pad;
+		rect.bottom() = rect.bottom() + down;
 	}
 	if (row >= rows.count()) return;
 	bool chosen;
@@ -294,7 +281,7 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 	uint32_t drawn = 0;
 	if (const civ3::ListRowBackground hook = b.draw_row_background(); hook) {
 		const uint32_t id = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
-		drawn = hook(form, s32(id), add(b.top(), shown()), rect);
+		drawn = hook(form, static_cast<int32_t>(id), b.top() + shown(), rect);
 	}
 	set_styles(p, surface);
 	set_font(p, surface);
@@ -302,14 +289,14 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 		set_styles(p, surface);
 	} else {
 		set_clip(surface, rect);
-		const int32_t color = b.unknown_18() != -1 ? b.unknown_18() : s32(p.background());
+		const int32_t color = b.unknown_18() != -1 ? b.unknown_18() : static_cast<int32_t>(p.background());
 		set_styles(p, surface, &color);
 	}
 	const uint32_t id = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
 	if (!drawn) {
 		if (const civ3::Window parent = form.window().parent()->as<Window>()) {
 			const uint32_t how = chosen ? 2 : p.hovered_row() == row ? 1 : 0;
-			drawn = parent.draw_control_row(form.window(), s32(id), how, rect);
+			drawn = parent.draw_control_row(form.window(), static_cast<int32_t>(id), how, rect);
 			if (!drawn) {
 				const civ3::JglSurface jgl = *form.surface().jgl_surface();
 				if (b.frame()) {
@@ -319,7 +306,7 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 					const uint32_t height = jgl ? jgl.height() : 0;
 					const uint32_t width =
 					    form.surface().jgl_surface() ? ::civ3::JglSurface(form.surface().jgl_surface()).width() : 0;
-					civ3::engine::surface_copy_area(Form(form.window().parent()).surface(), surface, u32(p.x()), u32(p.y()), 0, 0, width, height);
+					civ3::engine::surface_copy_area(Form(form.window().parent()).surface(), surface, static_cast<uint32_t>(p.x()), static_cast<uint32_t>(p.y()), 0, 0, width, height);
 				} else {
 					civ3::engine::form_clear(form, p.background());
 				}
@@ -343,14 +330,14 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 	if (const civ3::ListRowText whole = b.draw_entire_row(); whole) {
 		const gaddr<int8_t> name = rows.first() ? cursor_name(rows) : nullptr;
 		const uint32_t at = static_cast<uint32_t>(civ3::ui::list_box_id_at(p, row));
-		if (whole(form, s32(at), row, rect, name.as<const char>())) return;
+		if (whole(form, static_cast<int32_t>(at), row, rect, name.as<const char>())) return;
 	}
 	if (chosen && !drawn && civ3::engine::window_is_focused(form.as<civ3::Window>())) {
 		set_clip(surface, rect);
-		if (b.row_color() != u32(-1)) {
+		if (b.row_color() != static_cast<uint32_t>(-1)) {
 			if (b.unknown_20() > 0) {
 				if (const civ3::JglSurface jgl = civ3::drawing_surface(form.surface()); jgl)
-					jgl.tint(rect.as<civ3::Clip>(), s32(b.row_color()), b.unknown_20());
+					jgl.tint(rect.as<civ3::Clip>(), static_cast<int32_t>(b.row_color()), b.unknown_20());
 			} else {
 				civ3::engine::form_fill_area(form, rect, b.row_color());
 			}
@@ -359,20 +346,20 @@ void civ3::ui::list_box_draw_row(ListBox b, int32_t row) {
 	}
 	if (const civ3::Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b.row_draw()); draw) {
 		civ3::list_box_drawing().set(b);
-		draw(form, s32(id), add(b.top(), shown()), rect.left(), rect.top(), sub(rect.bottom(), rect.top()));
+		draw(form, static_cast<int32_t>(id), b.top() + shown(), rect.left(), rect.top(), rect.bottom() - rect.top());
 	}
 	// The text inside the chosen row's frame and after the indent.
-	const int32_t inset = add(b.unknown_40(), 1);
-	rect.right() = sub(rect.right(), inset);
-	rect.left() = add(rect.left(), add(p.text_indent(), inset));
+	const int32_t inset = b.unknown_40() + 1;
+	rect.right() = rect.right() - inset;
+	rect.left() = rect.left() + p.text_indent() + inset;
 	set_clip(surface, rect);
 	draw_text(b, rect);
-	rect.left() = sub(sub(rect.left(), inset), p.text_indent());
-	rect.right() = add(rect.right(), inset);
+	rect.left() = rect.left() - inset - p.text_indent();
+	rect.right() = rect.right() + inset;
 	set_clip(surface, rect);
 	if (!chosen || drawn) return;
 	for (int32_t k = 0; k < b.unknown_40(); ++k) {
-		civ3::engine::surface_draw_frame_rect(surface, rect.as<civ3::Clip>(), u32(b.unknown_38()), u32(b.unknown_3c()));
+		civ3::engine::surface_draw_frame_rect(surface, rect.as<civ3::Clip>(), static_cast<uint32_t>(b.unknown_38()), static_cast<uint32_t>(b.unknown_3c()));
 		rect.left() = rect.left() + 1;
 		rect.right() = rect.right() - 1;
 		rect.top() = rect.top() + 1;

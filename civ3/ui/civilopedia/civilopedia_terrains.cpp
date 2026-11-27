@@ -41,9 +41,6 @@ enum Made : int32_t { river, grassland_with_shield, fresh_water_lake };
 
 // What a record's own code clamps its yields and bonuses, its defence and
 // its movement cost to.
-int32_t clamp(int32_t value, int32_t least, int32_t most) {
-	return s32(static_cast<uint32_t>(civ3::clamp_int(value, least, most)));
-}
 
 void set_name(CivilopediaEntry e, gaddr<const char> name) {
 	civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));
@@ -77,35 +74,35 @@ CivilopediaMadeEntry civilopedia_terrain_construct(CivilopediaMadeEntry self, in
 		const biq::Terrain record(crt::operator_new(sizeof(civ3::storage_t<biq::Terrain>)).as<biq::Terrain>());
 		self.record_at() = record ? civ3::game::terrain_construct(record).ptr() : nullptr;
 		const auto own = [&] { return biq::Terrain(self.record_at().get().as<biq::Terrain>()); };
-		switch (static_cast<int32_t>(u32(e.record()) - static_cast<uint32_t>(civ3::the_scenario().terrain_count().get()))) {
+		switch (static_cast<int32_t>(static_cast<uint32_t>(e.record()) - static_cast<uint32_t>(civ3::the_scenario().terrain_count().get()))) {
 		case river:
 			set_name(e, label(labels::river));
 			set_key("TERR_River");
-			own().food() = clamp(0, 0, 25);
-			own().shields() = clamp(0, 0, 25);
-			own().commerce() = clamp(1, 0, 25);
+			own().food() = civ3::clamp_int(0, 0, 25);
+			own().shields() = civ3::clamp_int(0, 0, 25);
+			own().commerce() = civ3::clamp_int(1, 0, 25);
 			break;
 		case grassland_with_shield: {
 			set_name(e, label(labels::grassland_with_shield));
 			set_key("TERR_Grassland_with_Shield");
 			const auto of = [&] { return biq::Terrain(terrains.plus(static_cast<int32_t>(biq::Terrain::grassland))); };
-			own().food() = clamp(of().food(), 0, 25);
-			own().shields() = clamp(static_cast<int32_t>(u32(of().shields()) + 1), 0, 25);
-			own().commerce() = clamp(of().commerce(), 0, 25);
-			own().irrigation_bonus() = clamp(of().irrigation_bonus(), 0, 25);
-			own().mining_bonus() = clamp(of().mining_bonus(), 0, 25);
-			own().road_bonus() = clamp(of().road_bonus(), 0, 25);
-			own().defence_bonus() = clamp(of().defence_bonus(), -100, 1000);
-			own().movement_cost() = clamp(of().movement_cost(), 0, 1000);
+			own().food() = civ3::clamp_int(of().food(), 0, 25);
+			own().shields() = civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(of().shields()) + 1), 0, 25);
+			own().commerce() = civ3::clamp_int(of().commerce(), 0, 25);
+			own().irrigation_bonus() = civ3::clamp_int(of().irrigation_bonus(), 0, 25);
+			own().mining_bonus() = civ3::clamp_int(of().mining_bonus(), 0, 25);
+			own().road_bonus() = civ3::clamp_int(of().road_bonus(), 0, 25);
+			own().defence_bonus() = civ3::clamp_int(of().defence_bonus(), -100, 1000);
+			own().movement_cost() = civ3::clamp_int(of().movement_cost(), 0, 1000);
 			break;
 		}
 		case fresh_water_lake: {
 			set_name(e, label(labels::fresh_water_lake));
 			set_key("TERR_Fresh_Water_Lake");
 			const auto of = [&] { return biq::Terrain(terrains.plus(static_cast<int32_t>(biq::Terrain::coast))); };
-			own().food() = clamp(static_cast<int32_t>(u32(of().food()) + 1), 0, 25);
-			own().shields() = clamp(of().shields(), 0, 25);
-			own().commerce() = clamp(of().commerce(), 0, 25);
+			own().food() = civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(of().food()) + 1), 0, 25);
+			own().shields() = civ3::clamp_int(of().shields(), 0, 25);
+			own().commerce() = civ3::clamp_int(of().commerce(), 0, 25);
 			own().irrigation_bonus() = std::clamp(of().irrigation_bonus().get(), 0, 25);
 			own().mining_bonus() = std::clamp(of().mining_bonus().get(), 0, 25);
 			own().road_bonus() = std::clamp(of().road_bonus().get(), 0, 25);
@@ -155,7 +152,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(depth);
 	const CivilopediaEntry e = self.entry();
-	if (!self.made()) self.record_at() = civ3::the_scenario().terrains()[u32(e.record())].ptr();
+	if (!self.made()) self.record_at() = civ3::the_scenario().terrains()[e.record()].ptr();
 	page.head(e, 0x80000200, 0x41);
 	page.blue_links();
 	page.read_texts(e, reader, key);
@@ -184,7 +181,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 	page.format_number(labels::movement_cost, terrain.movement_cost());
 	y = page.wrapped(civ3::temp_str().ptr(), 0xd6, y, 0x1a3) + 3;
 	civ3::temp_str().bytes()[0] = 0;
-	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_percent.ptr(), civ3::crt::string_arg(page.label(labels::defensive_bonus)), static_cast<int32_t>(u32(terrain.defence_bonus())));
+	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_percent.ptr(), civ3::crt::string_arg(page.label(labels::defensive_bonus)), static_cast<int32_t>(static_cast<uint32_t>(terrain.defence_bonus())));
 	page.wrapped(civ3::temp_str().ptr(), 0xd6, y, 0x1a3);
 
 	// Its yield, each number by its icon in the middle of the text's line.
@@ -194,15 +191,15 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 	const auto icon_top = [&](Sprite icon) { return y - (icon.height() - page.baseline(text_font)) / 2 - 1; };
 	label(labels::base_tile_yield);
 	page.text_right(civ3::temp_str().ptr(), 0xe7, y);
-	format(::civ3::source_literals::str_number.ptr(), u32(terrain.food()));
+	format(::civ3::source_literals::str_number.ptr(), static_cast<uint32_t>(terrain.food()));
 	page.draw_sprite(food_icon(), 0x105, icon_top(food_icon()));
 	number(terrain.food(), 0x105, y);
-	format(::civ3::source_literals::str_number.ptr(), u32(terrain.shields()));
+	format(::civ3::source_literals::str_number.ptr(), static_cast<uint32_t>(terrain.shields()));
 	page.draw_sprite(shield_icon(), 0x137, icon_top(shield_icon()));
 	number(terrain.shields(), 0x137, y);
 	// The river's commerce is what it adds.
-	const bool river = u32(e.record()) == static_cast<uint32_t>(civ3::the_scenario().terrain_count().get());
-	format(river ? ::civ3::source_literals::str_plus_number.ptr() : ::civ3::source_literals::str_number.ptr(), u32(terrain.commerce()));
+	const bool river = static_cast<uint32_t>(e.record()) == static_cast<uint32_t>(civ3::the_scenario().terrain_count().get());
+	format(river ? ::civ3::source_literals::str_plus_number.ptr() : ::civ3::source_literals::str_number.ptr(), static_cast<uint32_t>(terrain.commerce()));
 	page.draw_sprite(commerce_icon(), 0x169, icon_top(commerce_icon()));
 	number(terrain.commerce(), 0x169, y);
 
@@ -212,19 +209,19 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 	y += 0x16;
 	label(labels::irrigation_bonus);
 	page.text_right(civ3::temp_str().ptr(), 0xe7, y);
-	format(::civ3::source_literals::str_plus_number.ptr(), u32(terrain.irrigation_bonus()));
+	format(::civ3::source_literals::str_plus_number.ptr(), static_cast<uint32_t>(terrain.irrigation_bonus()));
 	page.draw_sprite(food_icon(), 0x105, bonus_top() - 1);
 	number(terrain.irrigation_bonus(), 0x105, y);
 	y += 0x16;
 	label(labels::mining_bonus);
 	page.text_right(civ3::temp_str().ptr(), 0xe7, y);
-	format(::civ3::source_literals::str_plus_number.ptr(), u32(terrain.mining_bonus()));
+	format(::civ3::source_literals::str_plus_number.ptr(), static_cast<uint32_t>(terrain.mining_bonus()));
 	page.draw_sprite(shield_icon(), 0x137, bonus_top());
 	number(terrain.mining_bonus(), 0x137, y);
 	y += 0x16;
 	label(labels::road_bonus);
 	page.text_right(civ3::temp_str().ptr(), 0xe7, y);
-	format(::civ3::source_literals::str_plus_number.ptr(), u32(terrain.road_bonus()));
+	format(::civ3::source_literals::str_plus_number.ptr(), static_cast<uint32_t>(terrain.road_bonus()));
 	page.draw_sprite(commerce_icon(), 0x169, bonus_top());
 	number(terrain.road_bonus(), 0x169, y);
 
@@ -250,10 +247,10 @@ void civilopedia_terrain_icon(CivilopediaMadeEntry self, int32_t x, int32_t y, F
 	civ3::engine::sprite_construct(cut.as<civ3::Sprite>());
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::engine::window_fill_rect(form, u32(x), u32(y), 0x24, 0x24, 0x800003e0);
+	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
 	cut_whole(picture, cut, e.small_picture().bytes()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
-	civ3::engine::sprite_draw(cut.as<civ3::Sprite>(), window_surface(form), u32(x + 2), u32(y + 2), civ3::Palette(0));
+	civ3::engine::sprite_draw(cut.as<civ3::Sprite>(), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), civ3::Palette(0));
 	civ3::engine::surface_release(picture);
 	civ3::engine::sprite_release(cut.as<civ3::Sprite>());
 	end_sprite(cut);

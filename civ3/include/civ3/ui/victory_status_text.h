@@ -89,30 +89,20 @@ inline constexpr uint32_t alliance_base = 32, entry_count = 37;
 // The debug bit that shows every civilization outside a network game.
 inline constexpr uint32_t debug_see_all = 4;
 
-inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-inline int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
-inline uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-inline int32_t screen_player() { return the_main_screen().screen_player(); }
-inline Player player_at(int32_t p) { return civ3::player(u32(p)); }
-inline bool in_game(int32_t id) { return (the_game().player_bits() & bit(id)) != 0; }
-inline biq::GameSetup game_setup() { return the_scenario().game_setup(); }
 
-inline bool multiplayer() {
-	return net::is_multiplayer();
-}
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
 inline bool alliances_win() {
-	return biq::game_setup::has_alliances(game_setup()) &&
-	       game_setup().alliance_victory_type() != 0;
+	return biq::game_setup::has_alliances(civ3::the_scenario().game_setup()) &&
+	       civ3::the_scenario().game_setup().alliance_victory_type() != 0;
 }
 inline int32_t alliance_of(int32_t race) {
-	return biq::game_setup::civ_alliance(game_setup(), race);
+	return biq::game_setup::civ_alliance(civ3::the_scenario().game_setup(), race);
 }
 // An alliance's name (the scenario's GAME record's).
 inline gaddr<char> alliance_name(int32_t alliance) {
-	return game_setup().alliance_names()[u32(alliance)].ptr();
+	return civ3::the_scenario().game_setup().alliance_names()[alliance].ptr();
 }
 
 // Whether the screen shows the player: all of them where the debug bit is
@@ -120,9 +110,9 @@ inline gaddr<char> alliance_name(int32_t alliance) {
 // which asks is_multiplayer again and clears the network's bits), or once
 // the game is over, else the screen's player and those it has met.
 inline bool shown(VictoryStatus self, int32_t p) {
-	if (!multiplayer() && game::has_debug_bit(the_game(), debug_see_all)) return true;
-	const int32_t sp = screen_player();
-	return self.game_over() || p == sp || (player_at(sp).contact()[u32(p)] & 1);
+	if (!civ3::net::is_multiplayer() && game::has_debug_bit(the_game(), debug_see_all)) return true;
+	const int32_t sp = civ3::ui::screen_player().get();
+	return self.game_over() || p == sp || (civ3::player(sp).contact()[p] & 1);
 }
 
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
@@ -131,7 +121,5 @@ inline gaddr<char> label_text(uint32_t offset) {
 	const gaddr<const char> line = text_labels()[offset / ::civ3::labels::original_pointer_size].get();
 	return engine::text_buffer_check_ptr(the_text_buffer(), line);
 }
-inline uint32_t length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
-inline void append(gaddr<char> to, gaddr<const char> text) { Bytes(to).strcat(Bytes(text)); }
 
 } // namespace civ3::ui::victory_text

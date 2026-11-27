@@ -37,17 +37,16 @@ namespace civ3::animations {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
 void set_target(Animation self, int32_t x, int32_t y) {
-	self.to_x() = static_cast<int32_t>(u32(x) + 0x40);
-	self.to_y() = static_cast<int32_t>(u32(y) + 0x20);
+	self.to_x() = static_cast<int32_t>(static_cast<uint32_t>(x) + 0x40);
+	self.to_y() = static_cast<int32_t>(static_cast<uint32_t>(y) + 0x20);
 }
 
 int32_t art_frame_count(gaddr<UnitTypeArt> info, int32_t kind) {
-	return static_cast<int32_t>(UnitTypeArt(info).frame_counts().array()[u32(kind)].get().integer());
+	return static_cast<int32_t>(UnitTypeArt(info).frame_counts().array()[kind].get().integer());
 }
 
 uint32_t load_effect(UnitArt art, Animation animation, int32_t kind) {
@@ -57,7 +56,7 @@ uint32_t load_effect(UnitArt art, Animation animation, int32_t kind) {
 		::source_literals::str_animation_miss.ptr(),       ::source_literals::str_animation_water_miss.ptr(), ::source_literals::str_animation_smolder.ptr(),
 		::source_literals::str_animation_eruption.ptr(),   ::source_literals::str_animation_plague.ptr(),
 	};
-	const uint32_t k = u32(kind) - 1;
+	const uint32_t k = static_cast<uint32_t>(kind) - 1;
 	if (k >= std::size(paths)) return k;
 	engine::unit_art_load_animation(art, paths[k], animation, 0, 0xffffffffu, 1, true);
 	return 0u;

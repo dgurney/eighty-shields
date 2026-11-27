@@ -92,7 +92,6 @@ CIV3_GLOBAL(city_wall_sprites, city_wall_sprites, embed<Sprite>[20]);
 CIV3_GLOBAL(unit_icons, unit_icons, gaddr<Sprite>);
 CIV3_GLOBAL(improvements, improvement_art, gaddr<ImprovementArt>);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 gaddr<const char> temp(std::string_view text) {
 	const Bytes buffer = civ3::bytes_of(civ3::temp_str());
@@ -118,7 +117,7 @@ template <class T> struct ArtArray : View<ArtArray<T>, ArtArrayLayout<T>> {
 
 template <class T, auto Construct, auto Destroy>
 gaddr<T> make_art_array(int32_t count) {
-	const gaddr<void> block = crt::operator_new(u32(count) * T::size + ArtArray<T>::header_size);
+	const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(count) * T::size + ArtArray<T>::header_size);
 	if (!block) return 0u;
 	const ArtArray<T> array = ArtArray<T>(block.as<ArtArray<T>>());
 	array.count() = count;
@@ -176,7 +175,7 @@ void cities_load_art() {
 			const int32_t w = art.width() / 3, h = art.height() / 4;
 			for (int32_t era = 0; era < 4; ++era)
 				for (int32_t size = 0; size < 3; ++size)
-					art.cut(art_assets::city_sprites()[(u32(size) * 4 + u32(era)) * 5 + group], size * w, era * h, w, h,
+					art.cut(art_assets::city_sprites()[(static_cast<uint32_t>(size) * 4 + static_cast<uint32_t>(era)) * 5 + group], size * w, era * h, w, h,
 					        1);
 		}
 		name = "Art\\Cities\\";
@@ -187,7 +186,7 @@ void cities_load_art() {
 			art.read(path);
 			const int32_t h = art.height() / 4;
 			for (int32_t era = 0; era < 4; ++era)
-				art.cut(city_wall_sprites()[u32(era) * 5 + group], 0, era * h, art.width(), h, 1);
+				art.cut(city_wall_sprites()[static_cast<uint32_t>(era) * 5 + group], 0, era * h, art.width(), h, 1);
 		}
 	}
 	const gaddr<char> path = art.resolve(::source_literals::str_city_destroyed.ptr());
@@ -213,7 +212,7 @@ void units_load_art() {
 			const int32_t n = down * across;
 			icons.set(make_art_array<Sprite, &engine::sprite_construct, &engine::sprite_destruct>(n));
 			for (int32_t k = 0; k < n; ++k)
-				art.cut(icons[u32(k)], k % across * 0x21 + 1, k / across * 0x21 + 1, 0x20, 0x20, 0);
+				art.cut(icons[k], k % across * 0x21 + 1, k / across * 0x21 + 1, 0x20, 0x20, 0);
 		}
 		art.release();
 	}
@@ -298,7 +297,7 @@ void improvement_art_load(gaddr<const char> file) {
 		records.set(make_art_array<ImprovementArt, &improvement_art_construct, &improvement_art_destruct>(count));
 	}
 	const auto line = [&] { return gaddr<const char>(engine::text_reader_read_line(reader)); };
-	const auto record = [&](int32_t k) { return records[u32(k)]; };
+	const auto record = [&](int32_t k) { return records[k]; };
 	const auto init = [&](int32_t kind, int32_t k, gaddr<const char> at) {
 		if (crt::is_digit(Bytes(at).at<int8_t>(0))) {
 			improvement_art_init(record(k), kind, crt::read_decimal(at.as<char>()));
@@ -319,13 +318,13 @@ void improvement_art_load(gaddr<const char> file) {
 		gaddr<const char> at = first;
 		for (int32_t i = 0; i < n; ++i) {
 			if (i > 0) at = line();
-			keep(record(k).large()[u32(i)], at);
+			keep(record(k).large()[i], at);
 		}
-		for (int32_t i = 0; i < n; ++i) keep(record(k).small()[u32(i)], line());
+		for (int32_t i = 0; i < n; ++i) keep(record(k).small()[i], line());
 	};
 	for (int32_t k = 0; k < scenario.building_count(); ++k) {
 		std::string key = "ICON_";
-		key += scenario.buildings()[u32(k)].civilopedia().get();
+		key += scenario.buildings()[k].civilopedia().get();
 		const gaddr<const char> entry = temp(key);
 		const gaddr<char> path = paths::scenario_resolve(scenario, name, true);
 		if (engine::text_reader_open(reader, path.as<const char>(), entry)) {
@@ -386,8 +385,8 @@ void improvement_art_init(ImprovementArt self, int32_t kind, int32_t number) {
 		break;
 	case ImprovementArt::by_era: {
 		const Scenario scenario = the_scenario();
-		if (const int32_t n = scenario.era_count()) make(u32(n));
-		for (int32_t i = 0; i < scenario.era_count(); ++i) clear(u32(i));
+		if (const int32_t n = scenario.era_count()) make(static_cast<uint32_t>(n));
+		for (int32_t i = 0; i < scenario.era_count(); ++i) clear(static_cast<uint32_t>(i));
 		break;
 	}
 	case ImprovementArt::by_culture:
@@ -551,11 +550,11 @@ gaddr<const char> improvement_art_path(ImprovementArt self, int32_t player, bool
 	switch (self.kind()) {
 	case ImprovementArt::single: break;
 	case ImprovementArt::by_era:
-		index = at_least_0(the_players()[u32(player)].era());
+		index = at_least_0(the_players()[player].era());
 		break;
 	case ImprovementArt::by_culture: {
-		const Player owner = the_players()[u32(player)];
-		index = at_least_0(the_scenario().civilizations()[u32(owner.race())].culture_group());
+		const Player owner = the_players()[player];
+		index = at_least_0(the_scenario().civilizations()[owner.race()].culture_group());
 		break;
 	}
 	default: return ::civ3::source_literals::str_none.ptr();

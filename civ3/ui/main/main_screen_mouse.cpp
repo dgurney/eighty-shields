@@ -38,7 +38,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL(espionage_screen_surface, espionage_screen, Surface);
 
 // The interface's input shut off: by a task (keys_off) or the main menu.
@@ -72,7 +71,7 @@ bool reveals_all() {
 // The map's index of the tile (x, y), as the inlined map_tile callers make
 // it: half a row per y.
 uint32_t tile_index(int32_t x, int32_t y) {
-	return (u32((the_map().width() >> 1) * y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+	return (static_cast<uint32_t>((the_map().width() >> 1) * y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile tile_at_index(int32_t x, int32_t y) {
 	return civ3::map::tile(the_map(), static_cast<int32_t>(tile_index(x, y)));
@@ -345,7 +344,7 @@ void main_screen_mouse_move(MainScreen self, int32_t sx, int32_t sy) {
 			if (self.mode() && self.mode() != no_cursor) civ3::ui::main_screen_mode_path(self);
 		}
 	}
-	civ3::cast<Window>(self.main_gui()).mouse_move(u32(sx), u32(sy));
+	civ3::cast<Window>(self.main_gui()).mouse_move(static_cast<uint32_t>(sx), static_cast<uint32_t>(sy));
 }
 
 void main_screen_left_double_click(MainScreen self, int32_t sx, int32_t sy) {
@@ -378,8 +377,8 @@ void main_screen_left_double_click(MainScreen self, int32_t sx, int32_t sy) {
 				if (reveals_all()) {
 					open = true;
 				} else {
-					const Player p = player(u32(screen));
-					open = static_cast<uint8_t>(civ3::ui::player_has_explored_tile(p, u32(int32_t{city.x()}), int32_t{city.y()})) ||
+					const Player p = player(screen);
+					open = static_cast<uint8_t>(civ3::ui::player_has_explored_tile(p, static_cast<uint32_t>(int32_t{city.x()}), int32_t{city.y()})) ||
 					       reveals_all();
 				}
 			}
@@ -394,7 +393,7 @@ void main_screen_left_double_click(MainScreen self, int32_t sx, int32_t sy) {
 			const uint32_t b = (tile_at_index(x, y)).visible()[1];
 			const uint32_t d = (tile_at_index(x, y)).visible()[2];
 			const uint32_t recon = (tile_at_index(x, y)).visible_by_recon();
-			const uint32_t id = u32(player(u32(screen)).id());
+			const uint32_t id = static_cast<uint32_t>(player(screen).id());
 			if (((recon | d) | b | a) & 1u << (id & 31) || reveals_all())
 				civ3::ui::main_screen_other_unit(self, civ3::Unit(self.clicked_unit()), 0);
 		}
@@ -406,7 +405,7 @@ void main_screen_left_double_click(MainScreen self, int32_t sx, int32_t sy) {
 
 uint32_t player_has_explored_tile(Player self, uint32_t x, int32_t y) {
 	const Tile tile = civ3::map::tile(the_map(), static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
-	return (1u << (u32(self.id()) & 31) & tile.explored()) != 0;
+	return (1u << (static_cast<uint32_t>(self.id()) & 31) & tile.explored()) != 0;
 }
 
 // The part of a city's box under the screen's point (sx, sy) of the tile
@@ -432,7 +431,7 @@ int32_t main_screen_city_box_at(MainScreen self, int32_t sx, int32_t sy, gaddr<g
 	int32_t found = -1;
 	for (int32_t i = 0; i <= cities.last(); ++i) {
 		gaddr<City> at = nullptr;
-		if (cities.slots().get() && i >= 0) at = cities.slots()[u32(i)].object_address().as<City>();
+		if (cities.slots().get() && i >= 0) at = cities.slots()[i].object_address().as<City>();
 		deref(city) = at;
 		if (!at) continue;
 		const auto city_x = [&] { return int32_t{(*deref(city)).x()}; };

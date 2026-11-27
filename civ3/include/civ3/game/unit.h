@@ -270,6 +270,7 @@ struct Unit : View<Unit, UnitLayout> {
 // Original UnitLayout.item_vtable = IdList::item_base.
 CIV3_GLOBAL(the_unit_list, unit_list, IdList);
 inline Unit find_unit(const IdList& units, int32_t id) { return units.at_address<Unit>(units.object(id)); }
+inline Unit find_unit(int32_t id) { return find_unit(the_unit_list(), id); }
 
 // The units on each tile (C3X's TileUnits): a static list by id
 // (0x00a52dd4) laid out as an IdList, but whose slots hold
@@ -446,6 +447,11 @@ int32_t max_move_points(Unit u);
 // Its hit points at full health: of its experience level, or an army's, the
 // sum of its units', with its type's bonus, and at least 1.
 int32_t max_hit_points(Unit u);
+inline int32_t hit_points_left(Unit u) {
+	return clamp_int(
+		static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(u)) - static_cast<uint32_t>(u.damage().get())),
+		0, 9999);
+}
 // Its attack and defence strengths: its type's, or an army's, the mean of
 // its units' rounded; a unit's own defence is halved where unknown_1ed is set.
 int32_t attack_strength(Unit u);

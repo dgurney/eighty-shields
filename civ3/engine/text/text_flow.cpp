@@ -38,9 +38,6 @@ using civ3::gaddr;
 using civ3::Local;
 namespace engine = civ3::engine;
 
-uint32_t length(gaddr<const void> text) {
-	return static_cast<uint32_t>(Bytes(text).str().size());
-}
 
 // The styles and tag that the flows leave cleared as they end.
 void reset_styles(Surface surface) {
@@ -69,8 +66,8 @@ uint32_t wrapped(Surface surface, gaddr<const char> text, int32_t x, int32_t y, 
 		int32_t available = width;
 		civ3::text_flow_used() = 0;
 		const civ3::gaddr<const char> next =
-			engine::surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), length(text));
-		const uint32_t count = next ? static_cast<uint32_t>(next - text) : length(text);
+			engine::surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), civ3::Bytes(text).length());
+		const uint32_t count = next ? static_cast<uint32_t>(next - text) : civ3::Bytes(text).length();
 		const auto ux = static_cast<uint32_t>(x), uy = static_cast<uint32_t>(y);
 		switch (alignment) {
 		case Alignment::left:
@@ -119,7 +116,7 @@ uint32_t civ3::engine::surface_draw_text_in_rect(Surface surface, gaddr<const ch
 	if (!text || !rect) return 0;
 	const civ3::DrawingFont font = *surface.fonts()[0];
 	if (!font || !font.jgl_font()) return 3;
-	const int32_t full = static_cast<int32_t>(length(text));
+	const int32_t full = static_cast<int32_t>(civ3::Bytes(text).length());
 	const int32_t count = std::min(full, requested);
 	if (count <= 0) return 0;
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
@@ -182,7 +179,7 @@ uint32_t civ3::engine::surface_append_text_measure(Surface surface, gaddr<const 
 	int32_t available{};
 	while (Bytes(text).at<uint8_t>(0)) {
 		available = flow.width() - flow.used();
-		text = surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), length(text));
+		text = surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), civ3::Bytes(text).length());
 		if (!text) {
 			flow.used() += static_cast<int32_t>(
 				surface_text_width(surface, ::civ3::source_literals::str_space.ptr()));
@@ -237,23 +234,23 @@ uint32_t civ3::engine::surface_append_text_flow(Surface surface, gaddr<const cha
 	const Local<int32_t> available = civ3::local_view<int32_t>(available_storage);
 	for (;;) {
 		if (buffer.at<uint8_t>(0)) {
-			(buffer + length(buffer.ptr())).copy_forward(Bytes(::civ3::source_literals::str_space.ptr()), 2);
+			(buffer + civ3::Bytes(buffer.ptr()).length()).copy_forward(Bytes(::civ3::source_literals::str_space.ptr()), 2);
 			flow.used() += static_cast<int32_t>(
 				surface_text_width(surface, ::civ3::source_literals::str_space.ptr()));
 		}
 		gaddr<const char> next = text;
 		if (flow.used() < flow.width()) {
 			available.set(flow.width() - flow.used());
-			next = surface_wrap_text(surface, text, available.ptr(), length(text));
+			next = surface_wrap_text(surface, text, available.ptr(), civ3::Bytes(text).length());
 		}
 		if (!next) {
-			(buffer + length(buffer.ptr())).copy_forward(Bytes(text), length(text) + 1);
+			(buffer + civ3::Bytes(buffer.ptr()).length()).copy_forward(Bytes(text), civ3::Bytes(text).length() + 1);
 			break;
 		}
-		const Bytes end = buffer + length(buffer.ptr());
+		const Bytes end = buffer + civ3::Bytes(buffer.ptr()).length();
 		end.copy_forward(Bytes(text), next - text);
 		end.at<uint8_t>(next - text) = 0;
-		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), length(buffer.ptr()));
+		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), civ3::Bytes(buffer.ptr()).length());
 		buffer.at<uint8_t>(0) = 0;
 		flow.used() = 0;
 		surface.lines() += 1;
@@ -272,7 +269,7 @@ uint32_t civ3::engine::surface_end_text_flow(const civ3::Surface surface) {
 	const TextFlow flow = text_flow_state();
 	const Bytes buffer = civ3::bytes_of(text_flow_buffer());
 	if (buffer.at<uint8_t>(0)) {
-		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), length(buffer.ptr()));
+		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), civ3::Bytes(buffer.ptr()).length());
 		flow.y() += static_cast<int32_t>(surface_line_height(surface));
 		surface.lines() += 1;
 	}

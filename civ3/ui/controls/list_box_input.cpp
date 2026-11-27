@@ -23,13 +23,7 @@ using civ3::ListBox;
 using civ3::ListBoxBase;
 using civ3::NameList;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // idiv's quotient, which traps as the original's does.
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
 
 
 ListBox box_of(Form form) { return ListBox::from_form(form); }
@@ -55,7 +49,7 @@ bool seek(NameList rows, int32_t at) {
 
 // The cursor's row's lines (its item's tag), 0 for a list with no first
 // node.
-int32_t cursor_lines(NameList rows) { return rows.first() ? s32(rows.current().tag()) : 0; }
+int32_t cursor_lines(NameList rows) { return rows.first() ? static_cast<int32_t>(rows.current().tag()) : 0; }
 
 // The cursor's item, which a list with nodes has (none where it has no
 // first node; the original writes through it either way).
@@ -70,8 +64,8 @@ bool row_at(ListBox b, int32_t x, int32_t y, int32_t& row) {
 	int32_t below = y - p.top_margin();
 	if (below < 0) return false;
 	if (p.columns() != 1) {
-		row = quotient(x - p.margin(), p.column_width() + p.gap(), "list_box_row_at") * p.column_rows() +
-		      quotient(below, p.row_height() + p.gap(), "list_box_row_at");
+		row = civ3::checked_div(x - p.margin(), p.column_width() + p.gap(), "list_box_row_at") * p.column_rows() +
+		      civ3::checked_div(below, p.row_height() + p.gap(), "list_box_row_at");
 		return true;
 	}
 	const NameList rows = p.rows();
@@ -222,9 +216,9 @@ uint32_t civ3::ui::list_box_paint(Form self) {
 			const civ3::Clip area = jgl ? jgl.bounds() : civ3::Clip(0);
 			civ3::engine::surface_draw_sprite_frame(surface, area, civ3::SurfaceFrame(b.frame()));
 		} else if ((form.window().flags() & 0x80000) && form.window().parent()) {
-			const uint32_t height = jgl ? u32(jgl.height()) : 0;
+			const uint32_t height = jgl ? static_cast<uint32_t>(jgl.height()) : 0;
 			const uint32_t width = form.surface().jgl_surface() ? ::civ3::JglSurface(form.surface().jgl_surface()).width() : 0;
-			civ3::engine::surface_copy_area(Form(form.window().parent()).surface(), surface, u32(p.x()), u32(p.y()), 0, 0, width, height);
+			civ3::engine::surface_copy_area(Form(form.window().parent()).surface(), surface, static_cast<uint32_t>(p.x()), static_cast<uint32_t>(p.y()), 0, 0, width, height);
 		} else {
 			civ3::engine::form_clear(form, p.background());
 		}
@@ -272,7 +266,7 @@ uint32_t civ3::ui::list_box_key_down(Form self, uint32_t key) {
 	const int32_t count = rows.count();
 	b.mouse_x() = -1;
 	b.mouse_y() = -1;
-	int32_t columns = quotient(count, p.column_rows(), "list_box_key_down");
+	int32_t columns = civ3::checked_div(count, p.column_rows(), "list_box_key_down");
 	if (p.column_rows() * columns < count) ++columns;
 	const int32_t last_shown = b.shown() + b.top() - 1;
 	if (p.selected() == -1) p.selected() = 0;
@@ -346,9 +340,9 @@ uint32_t civ3::ui::list_box_key_down(Form self, uint32_t key) {
 	if (selected < b.top() || selected >= b.shown() + b.top()) b.top() = selected;
 	const Form form = b.window();
 	civ3::engine::window_scroll_v_to(form.as<civ3::Window>(), b.top());
-	civ3::engine::window_scroll_h_to(form.window(), quotient(b.top(), p.columns(), "list_box_key_down"));
-	if (const civ3::Code<void(int32_t)> on_select(b.on_select()); on_select) on_select(s32(selected_id(b)));
-	if (const civ3::Window parent = parent_of(b).as<Window>()) parent.list_selection(s32(selected_id(b)));
+	civ3::engine::window_scroll_h_to(form.window(), civ3::checked_div(b.top(), p.columns(), "list_box_key_down"));
+	if (const civ3::Code<void(int32_t)> on_select(b.on_select()); on_select) on_select(static_cast<int32_t>(selected_id(b)));
+	if (const civ3::Window parent = parent_of(b).as<Window>()) parent.list_selection(static_cast<int32_t>(selected_id(b)));
 	if (const civ3::Window parent = parent_of(b).as<Window>())
 		if (const civ3::WindowEventHook hook = *parent.event_hooks()[32]; hook) hook.notify();
 	if (b.top() != old_top) {

@@ -60,7 +60,6 @@ inline void fit_text(Surface surface) {
 	civ3::bytes_of(temp_str()).strcat(source_literals::str_ellipsis.get());
 }
 
-inline int32_t me() { return civ3::the_main_screen().screen_player().get(); }
 
 // Multiplayer clears debug bits 2 and 3 before checking.
 inline bool debug_bit(uint32_t bit) {

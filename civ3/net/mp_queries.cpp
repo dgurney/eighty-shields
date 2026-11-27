@@ -18,13 +18,12 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 Unit current_unit() { return {civ3::the_main_screen().current_unit().get()}; }
 
 } // namespace
 
-int32_t due_step(MpObject self) { return static_cast<int32_t>(u32(self.step()) + 2); }
+int32_t due_step(MpObject self) { return static_cast<int32_t>(static_cast<uint32_t>(self.step()) + 2); }
 
 uint32_t step_time(MpObject self) { return platform::timer::milliseconds() - self.step_began(); }
 
@@ -49,7 +48,7 @@ void queue_build_city(MpObject self) {
 
 void queue_animation(MpObject, Unit unit, int32_t kind, int32_t player, uint8_t flag_b, int32_t apart, int32_t by, int32_t facing, uint8_t flag_c, uint32_t time, int32_t last) {
 	if (!unit) return;
-	mp::queue_entry(unit.id(), kind, player, flag_b, u32(apart), u32(by), u32(facing), flag_c, time, u32(last));
+	mp::queue_entry(unit.id(), kind, player, flag_b, static_cast<uint32_t>(apart), static_cast<uint32_t>(by), static_cast<uint32_t>(facing), flag_c, time, static_cast<uint32_t>(last));
 }
 
 int32_t unit_busy(MpObject, int32_t unit) {
@@ -60,7 +59,7 @@ int32_t unit_busy(MpObject, int32_t unit) {
 int32_t slot_of_player(MpObject, int32_t player) { return mp_player::machine_of(player); }
 
 void drop_player(MpObject, int32_t record) {
-	const mp_player::Record dropped = mp_player::record(u32(record));
+	const mp_player::Record dropped = mp_player::record(static_cast<uint32_t>(record));
 	slot_add(dropped.name().ptr(), dropped.id().get(), 1u);
 }
 
@@ -95,7 +94,7 @@ void forget_city(MpObject self, int32_t city) {
 			// The interval as the global's (0x0046f82f), the same object.
 			const int32_t interval = setup_timer() == -1 ? -1 : the_mp_object().interval().get();
 			// Compared unsigned (0x0046f83d), as the original does.
-			if (u32(self.step()) + u32(interval) <= message.due_step()) continue;
+			if (static_cast<uint32_t>(self.step()) + static_cast<uint32_t>(interval) <= message.due_step()) continue;
 			queue_remove(queue);
 		}
 	}

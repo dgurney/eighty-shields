@@ -67,15 +67,11 @@ inline int32_t line_height(TextField f) {
 	return static_cast<int32_t>(civ3::engine::surface_line_height(surface(f)));
 }
 
-inline int32_t divide(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT_MIN && b == -1)) divide_error(fn);
-	return a / b;
-}
 
 inline int32_t rows(TextField f, const char* fn) {
 	const auto measure = [&] {
 		const int32_t height = surface_height(surface(f));
-		return divide(height, line_height(f), fn);
+		return civ3::checked_div(height, line_height(f), fn);
 	};
 	if (measure() < 1) return 1;
 	return measure();

@@ -44,9 +44,7 @@ namespace {
 
 using civ3::Field;
 using civ3::Player;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-void free_block(civ3::gaddr<void> block) { civ3::crt::operator_delete(block); }
 civ3::gaddr<void> new_block(uint32_t size) { return civ3::crt::operator_new(size); }
 
 template <class P> struct pointee;
@@ -72,7 +70,7 @@ civ3::Word free_field(civ3::Ptr<T> field) {
 
 // The deleting destructors free the object when bit 0 is set.
 template <class V> void delete_if(V self, uint32_t flags) {
-	if (flags & 1) free_block(self.ptr());
+	if (flags & 1) civ3::crt::operator_delete(self.ptr());
 }
 
 // An IdList's end (civ3/include/civ3/game/id_list.h): its vtable, and where it
@@ -86,11 +84,11 @@ void id_list_end(civ3::IdList list, civ3::Vtable vtable) {
 	list.free_count() = 0;
 	list.last() = -1;
 	for (int32_t i = 0; i < list.capacity(); ++i) {
-		list.slots()[u32(i)].next_free() = -1;
-		if (const civ3::IdItem object = *list.slots()[u32(i)].item()) object.delete_with(1u);
-		list.slots()[u32(i)].item() = 0;
+		list.slots()[i].next_free() = -1;
+		if (const civ3::IdItem object = *list.slots()[i].item()) object.delete_with(1u);
+		list.slots()[i].item() = 0;
 	}
-	free_block(list.slots().get());
+	civ3::crt::operator_delete(list.slots().get());
 	list.slots() = nullptr;
 }
 
@@ -111,7 +109,7 @@ void node_list_end(civ3::TripleList list, civ3::Vtable vtable) {
 
 void release_array(auto array) {
 	if (!array) return;
-	free_block(array.get());
+	civ3::crt::operator_delete(array.get());
 	array = nullptr;
 }
 
@@ -245,7 +243,7 @@ civ3::IdList civ3::game::unit_list_delete(IdList self, uint32_t flags) {
 }
 civ3::TileUnits civ3::game::tile_units_delete(TileUnits self, uint32_t flags) {
 	self.vtable() = CIV3_VTABLE(tile_units_vtable);
-	if (self.slots()) free_block(self.slots().get());
+	if (self.slots()) civ3::crt::operator_delete(self.slots().get());
 	self.slots() = nullptr;
 	delete_if(self, flags);
 	return self;
@@ -284,7 +282,7 @@ void civ3::game::unit_list_destroy() {
 void civ3::game::tile_units_destroy() {
 	const TileUnits self = the_tile_units();
 	self.vtable() = CIV3_VTABLE(tile_units_vtable);
-	if (self.slots()) free_block(self.slots().get());
+	if (self.slots()) civ3::crt::operator_delete(self.slots().get());
 	self.slots() = nullptr;
 	return;
 }
@@ -309,7 +307,7 @@ namespace {
 civ3::Word destruct_game_base(Game g) {
 	g.io().vtable() = CIV3_VTABLE(game_base_vtable);
 	if (g.per_continent().get()) {
-		free_block(g.per_continent().get());
+		civ3::crt::operator_delete(g.per_continent().get());
 		g.per_continent() = nullptr;
 		g.continent_count() = 0;
 	}
@@ -447,7 +445,7 @@ civ3::Word civ3::game::city_base_destruct(const civ3::City city) {
 	city.item_vtable() = CIV3_VTABLE(city_base_item_vtable);
 	civ3::engine::animation_destruct(city.animation());
 	civ3::engine::dataio_destruct(city.ctpg().as<civ3::DataIO>());
-	free_block(city.timers().get());
+	civ3::crt::operator_delete(city.timers().get());
 	city.timers().set(0);
 	city.timers_last().set(0);
 	city.timers_end().set(0);
@@ -499,7 +497,7 @@ uint32_t destruct_player_base(Player p) {
 	civ3::players::free_arrays(p);
 	civ3::players::free_landmass_arrays(p);
 	p.hash().vtable() = CIV3_VTABLE(player_hash_base_vtable);
-	if (p.hash().buckets()) free_block(p.hash().buckets().get());
+	if (p.hash().buckets()) civ3::crt::operator_delete(p.hash().buckets().get());
 	p.hash().buckets() = 0;
 	const auto lists = [&](civ3::TripleList at) {
 		civ3::crt::eh_vector_destructor_iterator(at.ptr(), uint32_t{sizeof(TripleList::Layout)}, int32_t{Player::count}, civ3::code_of<&civ3::triple_list::destruct>());
@@ -581,20 +579,20 @@ void free_arrays(Player p) {
 void allocate_arrays(Player p) {
 	const Scenario scenario = the_scenario();
 	if (const int32_t n = scenario.building_count().get()) {
-		allocate(p.building_counts(), u32(n) * 2);
-		allocate(p.improvements_ordered(), u32(scenario.building_count().get()) * 2);
-		allocate(p.improvement_weights(), u32(scenario.building_count().get()) * 2);
-		allocate(p.small_wonder_cities(), u32(scenario.building_count().get()) * 4);
-		allocate(p.small_wonders_announced(), u32(scenario.building_count().get()));
+		allocate(p.building_counts(), static_cast<uint32_t>(n) * 2);
+		allocate(p.improvements_ordered(), static_cast<uint32_t>(scenario.building_count().get()) * 2);
+		allocate(p.improvement_weights(), static_cast<uint32_t>(scenario.building_count().get()) * 2);
+		allocate(p.small_wonder_cities(), static_cast<uint32_t>(scenario.building_count().get()) * 4);
+		allocate(p.small_wonders_announced(), static_cast<uint32_t>(scenario.building_count().get()));
 	}
 	if (scenario.unit_type_count().get()) {
-		allocate(p.unit_type_counts(), u32(scenario.unit_type_count().get()) * 2);
-		allocate(p.units_ordered(), u32(scenario.unit_type_count().get()) * 2);
-		allocate(p.unit_weights(), u32(scenario.unit_type_count().get()) * 2);
+		allocate(p.unit_type_counts(), static_cast<uint32_t>(scenario.unit_type_count().get()) * 2);
+		allocate(p.units_ordered(), static_cast<uint32_t>(scenario.unit_type_count().get()) * 2);
+		allocate(p.unit_weights(), static_cast<uint32_t>(scenario.unit_type_count().get()) * 2);
 	}
-	if (const int32_t n = scenario.rules().spaceship_part_count().get()) allocate(p.spaceship_parts(), u32(n) * 2);
+	if (const int32_t n = scenario.rules().spaceship_part_count().get()) allocate(p.spaceship_parts(), static_cast<uint32_t>(n) * 2);
 	if (const int32_t goods = scenario.resource_count().get()) {
-		const uint32_t entries = u32(goods) * Player::count;
+		const uint32_t entries = static_cast<uint32_t>(goods) * Player::count;
 		const gaddr<void> trades = new_block(entries * 3);
 		if (trades && static_cast<int32_t>(entries - 1) >= 0) {
 			for (uint32_t i = 0; i < entries; ++i) {
@@ -605,7 +603,7 @@ void allocate_arrays(Player p) {
 			}
 		}
 		p.unknown_1614().set(trades.as<uint8_t>());
-		allocate(p.spare_resources(), u32(scenario.resource_count().get()));
+		allocate(p.spare_resources(), static_cast<uint32_t>(scenario.resource_count().get()));
 	}
 	p.arrays_allocated() = 1;
 }
@@ -615,26 +613,26 @@ void allocate_arrays(Player p) {
 void clear_arrays(Player p) {
 	const Scenario scenario = the_scenario();
 	for (int32_t b = 0; b < scenario.building_count().get(); ++b) {
-		p.building_counts()[u32(b)] = 0;
-		p.improvements_ordered()[u32(b)] = 0;
-		p.improvement_weights()[u32(b)] = 0;
-		p.small_wonder_cities()[u32(b)] = -1;
-		p.small_wonders_announced()[u32(b)] = 0;
+		p.building_counts()[b] = 0;
+		p.improvements_ordered()[b] = 0;
+		p.improvement_weights()[b] = 0;
+		p.small_wonder_cities()[b] = -1;
+		p.small_wonders_announced()[b] = 0;
 	}
 	for (int32_t t = 0; t < scenario.unit_type_count().get(); ++t) {
-		p.unit_type_counts()[u32(t)] = 0;
-		p.units_ordered()[u32(t)] = 0;
-		p.unit_weights()[u32(t)] = 0;
+		p.unit_type_counts()[t] = 0;
+		p.units_ordered()[t] = 0;
+		p.unit_weights()[t] = 0;
 	}
-	for (int32_t k = 0; k < scenario.rules().spaceship_part_count().get(); ++k) p.spaceship_parts()[u32(k)] = 0;
+	for (int32_t k = 0; k < scenario.rules().spaceship_part_count().get(); ++k) p.spaceship_parts()[k] = 0;
 	for (int32_t g = 0; g < scenario.resource_count().get(); ++g) {
 		for (uint32_t q = 0; q < Player::count; ++q) {
-			const uint32_t at = (u32(g) * Player::count + q) * 3;
+			const uint32_t at = (static_cast<uint32_t>(g) * Player::count + q) * 3;
 			p.unknown_1614()[at + 1] = 0;
 			p.unknown_1614()[at].set(0);
 			p.unknown_1614()[at + 2] = 0;
 		}
-		p.spare_resources()[u32(g)] = 0;
+		p.spare_resources()[g] = 0;
 	}
 }
 
@@ -643,7 +641,7 @@ void clear_arrays(Player p) {
 void allocate_landmass_arrays(Player p, int32_t count) {
 	p.landmass_count() = count;
 	if (count == 0) return;
-	for (const Ptr<Field<int32_t>>& array : landmass_arrays(p)) allocate(array, u32(count) * sizeof(int32_t));
+	for (const Ptr<Field<int32_t>>& array : landmass_arrays(p)) allocate(array, static_cast<uint32_t>(count) * sizeof(int32_t));
 }
 
 void free_landmass_arrays(Player p) {

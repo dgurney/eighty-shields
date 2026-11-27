@@ -62,7 +62,7 @@ uint32_t civ3::biq::building::init(Building b) {
 	};
 	int32_t result = 0;
 	for (uint32_t k = 0; k < 15; ++k) {
-		result = civ3::biq::clamped(clamps[k].value, clamps[k].least, clamps[k].most);
+		result = civ3::clamp_int(clamps[k].value, clamps[k].least, clamps[k].most);
 		limited[k] = result;
 		// naval_defence_bonus, which has no limit, is set with defence_bonus.
 		if (k == 4) b.naval_defence_bonus() = 0;

@@ -40,10 +40,8 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 gaddr<void> new_block(uint32_t size) { return crt::operator_new(size); }
-void free_block(gaddr<void> block) { crt::operator_delete(block); }
 
 // The setup's slots: a name of 0x104 bytes each, and two words each, the
 // id and the word after it (globals::mp_slot_words).
@@ -143,7 +141,7 @@ void received_push(MessageHead message) {
 		gaddr<MessageBlock> to = at;
 		for (gaddr<MessageBlock> from = begin.node(); from != end.node().get().plus(1); from = from.plus(1), to = to.plus(1))
 			deref(to).set(deref(from).get());
-		free_block(q.map().get());
+		civ3::crt::operator_delete(q.map().get());
 		q.map() = map;
 		q.map_size() = count;
 		return at;
@@ -209,11 +207,11 @@ void received_drop_front() {
 	if (q.size() && begin.next() != begin.last()) return;
 	const gaddr<MessageBlock> node = begin.node();
 	begin.node() = node.plus(1);
-	free_block(deref(node).get());
+	civ3::crt::operator_delete(deref(node).get());
 	if (!q.size()) {
 		begin.clear();
 		end.clear();
-		free_block(q.map().get());
+		civ3::crt::operator_delete(q.map().get());
 	} else {
 		begin.set(deref(begin.node().get()).get(), begin.node());
 	}
@@ -232,7 +230,7 @@ gaddr<MessageHead> message_next(uint8_t peek) {
 	platform::sync::leave(civ3::Bytes(net_globals::received_lock().ptr()).host());
 	net_globals::mp_messages_received() = net_globals::mp_messages_received().get() + 1;
 	net_globals::mp_bytes_received() = net_globals::mp_bytes_received().get() + m.size();
-	remark(3, ::source_literals::str_mp_received.ptr(), {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), crt::format_argument(m.label().ptr()),
+	remark(3, ::source_literals::str_mp_received.ptr(), {static_cast<uint32_t>(static_cast<int32_t>(m.kind().get())), static_cast<uint32_t>(m.from()), crt::format_argument(m.label().ptr()),
 	                                        m.size()});
 	return m.ptr();
 }
@@ -275,7 +273,7 @@ HostEntry host_at(int32_t index) {
 		}
 	}
 	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
-	remark(1, ::source_literals::str_mp_enum_host.ptr(), {u32(index), crt::format_argument(entry)});
+	remark(1, ::source_literals::str_mp_enum_host.ptr(), {static_cast<uint32_t>(index), crt::format_argument(entry)});
 	return HostEntry(entry);
 }
 
@@ -283,14 +281,14 @@ void hosts_clear() {
 	const HostList hosts = the_hosts();
 	const HostNode head = *hosts.head();
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
-		if (const HostEntry e = *n.entry(); e) free_block(e.ptr());
+		if (const HostEntry e = *n.entry(); e) civ3::crt::operator_delete(e.ptr());
 	}
 	for (gaddr<HostNode> n = head.next().get(); n != head;) {
 		const HostNode node(n);
 		n = node.next().get();
 		node.prev()->next().set(node.next().get());
 		node.next()->prev().set(node.prev().get());
-		free_block(node.ptr());
+		civ3::crt::operator_delete(node.ptr());
 		hosts.size() -= 1;
 	}
 }
@@ -306,12 +304,12 @@ void hosts_expire() {
 		if (static_cast<int32_t>(platform::timer::ticks() - e.found_at()) > kept) {
 			if (e) {
 				forget_host(e);
-				free_block(e.ptr());
+				civ3::crt::operator_delete(e.ptr());
 			}
 			n = node.next().get();
 			node.prev()->next().set(node.next().get());
 			node.next()->prev().set(node.prev().get());
-			free_block(node.ptr());
+			civ3::crt::operator_delete(node.ptr());
 			hosts.size() -= 1;
 		} else {
 			n = node.next().get();
@@ -361,10 +359,10 @@ void hosts_destroy() {
 		n = node.next().get();
 		node.prev()->next().set(node.next().get());
 		node.next()->prev().set(node.prev().get());
-		free_block(node.ptr());
+		civ3::crt::operator_delete(node.ptr());
 		hosts.size() -= 1;
 	}
-	free_block(hosts.head().get());
+	civ3::crt::operator_delete(hosts.head().get());
 	hosts.head().set(0);
 	hosts.size() = 0;
 }

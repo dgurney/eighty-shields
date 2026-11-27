@@ -33,16 +33,14 @@ namespace civ3::units {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The map's pixels of a tile's x and y, before the animation's setters
 // add half a tile: the original's signed division of the shifted value.
-int32_t pixel_x(int32_t x) { return static_cast<int32_t>(u32(x) << 7) / 2; }
-int32_t pixel_y(int32_t y) { return static_cast<int32_t>(u32(y) << 6) / 2; }
+int32_t pixel_x(int32_t x) { return static_cast<int32_t>(static_cast<uint32_t>(x) << 7) / 2; }
+int32_t pixel_y(int32_t y) { return static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2; }
 
 Animator animator() { return civ3::the_animator(); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 void position(Animation a, int32_t x, int32_t y) {
 	civ3::engine::animation_set_position(a, x, y);
@@ -53,7 +51,7 @@ int32_t facing(int32_t dx, int32_t dy) {
 }
 
 bool is_army(Unit u) {
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
 	return biq::unit_type::has_ability(type, biq::UnitType::army);
 }
 
@@ -196,18 +194,18 @@ void animate_move(Unit u, int32_t x, int32_t y, int32_t direction, uint8_t follo
 		}
 		const Animator an = animator();
 		for (int32_t turns = 0; an.moving_count() > 0;) {
-			if (multiplayer() && turns >= 200) break;
+			if (civ3::net::is_multiplayer() && turns >= 200) break;
 			++turns;
 			ui::animator_collect_units(an);
 			const Unit holder(a.object().get().as<Unit>());
-			if (!holder.unknown_24d() && multiplayer()) {
+			if (!holder.unknown_24d() && civ3::net::is_multiplayer()) {
 				stop_moving(holder);
 				civ3::engine::animation_arrive(a.summary());
 			}
 			ui::animator_end_moves(an);
 			if (!civ3::engine::animation_complete(a.summary())) {
 				ui::animator_update(an);
-				if (multiplayer()) {
+				if (civ3::net::is_multiplayer()) {
 					civ3::engine::pump_mouse_step();
 					civ3::engine::pump_keyboard();
 					civ3::net::poll();
@@ -279,14 +277,14 @@ void animate_moves_together(Unit u, Unit other, int32_t x, int32_t y, int32_t ot
 	}
 	const Animator an = animator();
 	for (int32_t turns = 0; an.moving_count() > 0; ++turns) {
-		if (multiplayer() && turns >= 500) break;
+		if (civ3::net::is_multiplayer() && turns >= 500) break;
 		civ3::ui::animator_run(civ3::the_animator());
-		if (!multiplayer()) continue;
+		if (!civ3::net::is_multiplayer()) continue;
 		civ3::engine::pump_keyboard();
 		civ3::engine::pump_mouse();
 		const Unit holder(u.animation().object().get().as<Unit>());
 		const auto dead = [&] {
-			return static_cast<int32_t>(u32(max_hit_points(holder)) - u32(holder.damage())) <= 0;
+			return static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(holder)) - static_cast<uint32_t>(holder.damage())) <= 0;
 		};
 		if (!holder.unknown_24d() || (holder.unknown_24e() && dead())) {
 			stop_moving(holder);
@@ -324,7 +322,7 @@ void animator_end_moves(Animator self) {
 			const MainScreen screen = civ3::the_main_screen();
 			if (const Unit shown = main_screen_unit_at(screen, u.x(), u.y(), Unit::none()))
 				shown.animation().unknown_12c() |= 1;
-		} else if (!u.unknown_24d() && (!u.unknown_24e() || units::multiplayer())) {
+		} else if (!u.unknown_24d() && (!u.unknown_24e() || civ3::net::is_multiplayer())) {
 			const Unit army = units::containing_army(u);
 			if (!army || !army.unknown_24d()) {
 				civ3::engine::animation_arrive(a.summary());
@@ -374,7 +372,7 @@ void animator_wait(Animator self, int32_t ms, uint8_t pump) {
 	// The frames' count wraps as the original's `inc`, past any wait's.
 	for (uint32_t frames = 0;; ++frames) {
 		run_frame(self);
-		if ((pump || units::multiplayer()) && static_cast<int32_t>(frames) % 10 == 0) take_input();
+		if ((pump || civ3::net::is_multiplayer()) && static_cast<int32_t>(frames) % 10 == 0) take_input();
 		const int64_t now = platform::timer::counter();
 		const uint64_t ticks = static_cast<uint64_t>(now) - static_cast<uint64_t>(start);
 		if (units::alldiv(static_cast<int64_t>(ticks * 1000u), self.frequency().get()) >= ms) return;
@@ -411,7 +409,7 @@ void animator_play_unit(Animator self, Unit u, int32_t kind, uint8_t pump) {
 		if (a.kind() == Animation::idle) return;
 		const uint32_t last = (a.kind() == Animation::fortify ? count - 1 : count) - 1;
 		run_frame(self);
-		if ((pump || units::multiplayer()) && frames % 10 == 0) take_input();
+		if ((pump || civ3::net::is_multiplayer()) && frames % 10 == 0) take_input();
 		++frames;
 		if (!a.info().get()) return;
 		if (a.frame() >= static_cast<int32_t>(last) || a.started() || frames >= 400) return;

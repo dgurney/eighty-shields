@@ -15,7 +15,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A message of `kind` made in the original's frame, `depth` deep, with its
 // fields after its head.
@@ -33,9 +32,9 @@ void send_both(net::MessageKind kind, const std::array<int32_t, N>& fields, int3
 	alignas(net::MessageHeadLayout) uint8_t storage[net::head_size + N * sizeof(int32_t)]{};
 	const net::MessageHead message(local_view<uint8_t[sizeof storage]>(storage).ptr().template as<net::MessageHead>());
 	make(message, kind, fields);
-	civ3::net::message_send(static_cast<int32_t>(u32(mp_player::machine_of(other))), message, static_cast<uint32_t>(net::guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(other))), message, static_cast<uint32_t>(net::guaranteed));
 	make(message, kind, fields);
-	civ3::net::message_send(static_cast<int32_t>(u32(net::to_self)), message, static_cast<uint32_t>(net::guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(net::to_self)), message, static_cast<uint32_t>(net::guaranteed));
 }
 
 } // namespace

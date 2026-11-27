@@ -29,9 +29,6 @@ namespace {
 using civ3::biq::GameSetup;
 using civ3::biq::Rules;
 
-int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
-	return civ3::clamp_int(v, lo, hi);
-}
 
 // The GAME object's timescale, as reset sets it: the turns of each of its
 // seven parts, and the years (base time units) of each turn in them.
@@ -88,14 +85,14 @@ uint32_t civ3::biq::game_setup::reset(GameSetup g) {
 	g.debug_mode() = 0;
 	g.use_time_limit() = 0;
 	g.base_time_unit() = 0;
-	g.start_month() = clamp(1, 1, 12);
-	g.start_week() = clamp(1, 1, 52);
-	g.start_year() = clamp(-4000, -10000, 10000);
+	g.start_month() = civ3::clamp_int(1, 1, 12);
+	g.start_week() = civ3::clamp_int(1, 1, 52);
+	g.start_year() = civ3::clamp_int(-4000, -10000, 10000);
 	if (!g.start_year()) g.start_year() = 1;
-	g.minute_time_limit() = clamp(0, 0, 1440);
-	g.turn_limit() = clamp(540, 1, 1000);
-	for (uint32_t k = 0; k < 7; ++k) g.turns_per_timescale_part()[k] = clamp(timescale_turns[k], 0, 1000);
-	for (uint32_t k = 0; k < 7; ++k) g.time_units_per_turn()[k] = clamp(timescale_units[k], 0, 1000);
+	g.minute_time_limit() = civ3::clamp_int(0, 0, 1440);
+	g.turn_limit() = civ3::clamp_int(540, 1, 1000);
+	for (uint32_t k = 0; k < 7; ++k) g.turns_per_timescale_part()[k] = civ3::clamp_int(timescale_turns[k], 0, 1000);
+	for (uint32_t k = 0; k < 7; ++k) g.time_units_per_turn()[k] = civ3::clamp_int(timescale_units[k], 0, 1000);
 	g.victory_point_limit() = 50000;
 	g.city_elimination_count() = 1;
 	g.one_city_culture_win_limit() = 20000;
@@ -144,9 +141,9 @@ uint32_t civ3::biq::game_setup::reset(GameSetup g) {
 uint32_t civ3::game::biq_rules_reset(const civ3::biq::Rules r) {
 	r.unread() = 0;
 	r.default_difficulty() = 0;
-	r.air_intercept_chance() = clamp(0, 0, 100);
-	r.stealth_intercept_chance() = clamp(0, 0, 100);
-	r.road_movement_rate() = clamp(1, 1, 1000);
+	r.air_intercept_chance() = civ3::clamp_int(0, 0, 100);
+	r.stealth_intercept_chance() = civ3::clamp_int(0, 0, 100);
+	r.road_movement_rate() = civ3::clamp_int(1, 1, 1000);
 	r.advanced_barbarian() = -1;
 	r.basic_barbarian() = -1;
 	r.barbarian_sea_unit() = -1;
@@ -157,38 +154,38 @@ uint32_t civ3::game::biq_rules_reset(const civ3::biq::Rules r) {
 	r.start_unit_1() = -1;
 	r.start_unit_2() = -1;
 	r.flag_unit() = -1;
-	r.cities_per_army() = clamp(1, 1, 1000);
-	r.riot_chance() = clamp(0, 0, 100);
-	r.draft_turn_penalty() = clamp(0, 0, 1000);
-	r.citizens_per_happy_face() = clamp(1, 1, 1000);
-	r.hurry_turn_penalty() = clamp(0, 0, 1000);
-	r.love_king_min_population() = clamp(0, 0, 1000);
-	r.border_expansion_multiplier() = clamp(1, 1, 1000000);
+	r.cities_per_army() = civ3::clamp_int(1, 1, 1000);
+	r.riot_chance() = civ3::clamp_int(0, 0, 100);
+	r.draft_turn_penalty() = civ3::clamp_int(0, 0, 1000);
+	r.citizens_per_happy_face() = civ3::clamp_int(1, 1, 1000);
+	r.hurry_turn_penalty() = civ3::clamp_int(0, 0, 1000);
+	r.love_king_min_population() = civ3::clamp_int(0, 0, 1000);
+	r.border_expansion_multiplier() = civ3::clamp_int(1, 1, 1000000);
 	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::crt::operator_delete(names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	r.forest_shields() = clamp(0, 0, 1000);
-	r.starting_treasury() = clamp(0, 0, 1000000);
-	r.food_per_citizen() = clamp(1, 1, 100);
-	r.building_defence_bonus() = clamp(0, 0, 1000);
-	r.citizen_defence_bonus() = clamp(0, 0, 1000);
-	r.fortress_defence_bonus() = clamp(0, 0, 1000);
-	r.fortification_defence_bonus() = clamp(0, 0, 1000);
-	r.river_defence_bonus() = clamp(0, 0, 1000);
+	r.forest_shields() = civ3::clamp_int(0, 0, 1000);
+	r.starting_treasury() = civ3::clamp_int(0, 0, 1000000);
+	r.food_per_citizen() = civ3::clamp_int(1, 1, 100);
+	r.building_defence_bonus() = civ3::clamp_int(0, 0, 1000);
+	r.citizen_defence_bonus() = civ3::clamp_int(0, 0, 1000);
+	r.fortress_defence_bonus() = civ3::clamp_int(0, 0, 1000);
+	r.fortification_defence_bonus() = civ3::clamp_int(0, 0, 1000);
+	r.river_defence_bonus() = civ3::clamp_int(0, 0, 1000);
 	for (uint32_t k = 0; k < 3; ++k) {
-		r.city_level_defence_bonus()[k] = clamp(0, 0, 1000);
-		r.city_level_max_size()[k] = clamp(0, 0, 1000);
+		r.city_level_defence_bonus()[k] = civ3::clamp_int(0, 0, 1000);
+		r.city_level_max_size()[k] = civ3::clamp_int(0, 0, 1000);
 		r.city_level_names()[k] = "";
 	}
 	r.default_money_resource() = -1;
-	r.shield_value_in_gold() = clamp(1, 1, 1000);
+	r.shield_value_in_gold() = civ3::clamp_int(1, 1, 1000);
 	r.citizen_value_in_shields() = 1;
 	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::crt::operator_delete(parts);
 	r.spaceship_parts() = nullptr;
-	r.spaceship_part_count() = clamp(0, 0, Rules::max_spaceship_part_count);
+	r.spaceship_part_count() = civ3::clamp_int(0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()))
 		r.spaceship_parts().set(civ3::crt::operator_new(n << 2).as<int32_t>());
-	const int32_t cost = clamp(1, 1, 1000);
+	const int32_t cost = civ3::clamp_int(1, 1, 1000);
 	r.upgrade_cost() = 1;
 	r.border_factor() = 1;
 	r.max_research_turns() = 1;

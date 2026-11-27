@@ -14,7 +14,6 @@ constexpr uint32_t no_palette = 0x10;
 constexpr uint32_t bad_bits = 0x17;
 constexpr uint32_t past_end = 0x1b;
 
-using blit::u32;
 
 // The key colour of 16-bit surfaces, RGB555 magenta, which the blended
 // draws read as where `onto` shows `under`.
@@ -35,8 +34,8 @@ civ3::gaddr<uint16_t> table_of(Palette palette) { return palette.rgb555_table();
 bool clipped(Sprite sprite, Surface surface, Rect r, int32_t x, int32_t y) {
 	r.left() = x;
 	r.top() = y;
-	r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
-	r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
+	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width()) + static_cast<uint32_t>(x));
+	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height()) + static_cast<uint32_t>(y));
 	return blit::clip(surface, r);
 }
 
@@ -110,14 +109,14 @@ uint32_t draw_alpha(Sprite sprite, Sprite alpha, Surface under, Surface onto, in
 uint32_t draw_masked(Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette) {
 	const uint32_t height = surface.get_height();
 	const uint32_t area = height * surface.get_width();
-	const uint32_t last = area - surface.get_width() * u32(y) - u32(x);
+	const uint32_t last = area - surface.get_width() * static_cast<uint32_t>(y) - static_cast<uint32_t>(x);
 	if (surface.format().bits() != 16) return bad_bits;
 	if (sprite.bit_depth() != 8) return bad_bits;
 	if (mask.bit_depth() != 8) return bad_bits;
-	const uint32_t skip = surface.get_width() - u32(sprite.width());
+	const uint32_t skip = surface.get_width() - static_cast<uint32_t>(sprite.width());
 	const gaddr<uint8_t> pixels = sprite.pixel_data();
 	const gaddr<uint8_t> through = mask.pixel_data();
-	const gaddr<uint8_t> to = surface.pixel(u32(x), u32(y)).as<uint8_t>();
+	const gaddr<uint8_t> to = surface.pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)).as<uint8_t>();
 	const Palette own(sprite.palette().get());
 	if (palette) sprite.palette() = Palette(palette);
 	const auto pixel = [](uint32_t red, uint32_t green, uint32_t blue) {
@@ -170,12 +169,12 @@ uint32_t draw_alpha_8_to_16(Sprite sprite, Sprite alpha, Surface under, Surface 
 		under.unlock(1);
 		return ok;
 	}
-	const uint32_t left = u32(r.left()), top = u32(r.top());
-	const uint32_t offset = (top - u32(y)) * from_pitch - u32(x) + left;
+	const uint32_t left = static_cast<uint32_t>(r.left()), top = static_cast<uint32_t>(r.top());
+	const uint32_t offset = (top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left;
 	gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + offset, through = alpha.pixels().get().as<uint8_t>() + offset;
 	gaddr<uint8_t> from_under = under.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
 	gaddr<uint8_t> to = onto.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
-	const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+	const uint32_t rows = static_cast<uint32_t>(r.bottom()) - top, width = static_cast<uint32_t>(r.right()) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	// A channel at bits 3 to 7 of the sprite's and `under`'s, the sum's.
 	const auto channel = [](uint32_t mine, uint32_t theirs, uint32_t a) { return ((theirs * a >> 8) + mine) >> 3; };
@@ -250,12 +249,12 @@ uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y
 		under.unlock(1);
 		return ok;
 	}
-	const uint32_t left = u32(r.left()), top = u32(r.top());
-	gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
+	const uint32_t left = static_cast<uint32_t>(r.left()), top = static_cast<uint32_t>(r.top());
+	gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
 	gaddr<uint8_t> from_under = under.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
 	const uint32_t onto_pitch = onto.get_pitch();
 	gaddr<uint8_t> to = onto.bits16().as<uint8_t>() + 2 * (onto_pitch * top + left);
-	const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+	const uint32_t rows = static_cast<uint32_t>(r.bottom()) - top, width = static_cast<uint32_t>(r.right()) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = width; k != 0;) {
@@ -296,8 +295,8 @@ uint32_t draw_blended_scaled_8_to_16(Sprite sprite, Surface under, int32_t x, in
 	blit::Scale s;
 	s.unit = unit;
 	const blit::Ratios ratios(s);
-	const uint32_t top = u32(y) + blit::ftol(ratios.y);
-	const uint32_t left = u32(x) + blit::ftol(ratios.x);
+	const uint32_t top = static_cast<uint32_t>(y) + blit::ftol(ratios.y);
+	const uint32_t left = static_cast<uint32_t>(x) + blit::ftol(ratios.x);
 	const uint32_t right = left + blit::ftol(static_cast<double>(sprite.width().get()) * ratios.x);
 	const uint32_t bottom = top + blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	// The rectangle where the original's frame has it (ebp-0x14).
@@ -318,19 +317,19 @@ uint32_t draw_blended_scaled_8_to_16(Sprite sprite, Surface under, int32_t x, in
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = under.get_pitch();
-	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
+	const uint32_t to_left = static_cast<uint32_t>(r.left()), to_top = static_cast<uint32_t>(r.top());
 	const uint32_t offset = 2 * (to_pitch * to_top + to_left);
 	gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>();
 	gaddr<uint8_t> from_under = under.bits16().as<uint8_t>() + offset;
 	gaddr<uint8_t> to = onto_pixels + offset;
-	uint32_t rows = u32(r.bottom()) - to_top;
-	const uint32_t width = u32(r.right()) - to_left;
+	uint32_t rows = static_cast<uint32_t>(r.bottom()) - to_top;
+	const uint32_t width = static_cast<uint32_t>(r.right()) - to_left;
 	const uint32_t to_next = 2 * (to_pitch - width);
 	// The step through the sprite for each pixel of the surface, in 16.16
 	// fixed point, as idiv makes it.
-	const int32_t n = static_cast<int32_t>(u32(unit) << 16), d = blit::magnitude(scale);
+	const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(unit) << 16), d = civ3::wrapping_abs(scale);
 	if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blended blit");
-	const uint32_t step = u32(n / d);
+	const uint32_t step = static_cast<uint32_t>(n / d);
 	const civ3::gaddr<uint16_t> table = table_of(palette);
 	if (scale < 0) return ok;
 	// The next row of the sprite: the step's whole part less one rows on,

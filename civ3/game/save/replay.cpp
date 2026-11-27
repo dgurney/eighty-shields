@@ -34,19 +34,15 @@ using civ3::Replay;
 using civ3::ReplayEntry;
 using civ3::ReplayTurn;
 using civ3::gaddr;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t make_fourcc(const char* text) {
 	return civ3::record_code(reinterpret_cast<const uint8_t*>(text), true);
 }
 
-civ3::gaddr<void> allocate(uint32_t size) {
-	return civ3::crt::operator_new(size);
-}
 
 // A list's head node, linked to itself.
 ListNode new_head() {
-	const ListNode head{allocate(sizeof(ListNode::Layout)).as<ListNode>()};
+	const ListNode head{civ3::crt::operator_new(sizeof(ListNode::Layout)).as<ListNode>()};
 	head.next() = head;
 	head.prev() = head;
 	return head;
@@ -56,7 +52,7 @@ ListNode new_head() {
 // null head or previous node as the new node itself.
 void push_back(ListNode head, gaddr<void> value) {
 	const ListNode prev = *head.prev();
-	const ListNode node{allocate(sizeof(ListNode::Layout)).as<ListNode>()};
+	const ListNode node{civ3::crt::operator_new(sizeof(ListNode::Layout)).as<ListNode>()};
 	node.next() = head ? head : node;
 	node.prev() = prev ? prev : node;
 	head.prev() = node;
@@ -68,7 +64,7 @@ void push_back(ListNode head, gaddr<void> value) {
 // DataIO's, its list of entries and its record's FOURCC. Null where there is no
 // memory, which the callers then write through.
 ReplayTurn new_turn() {
-	const ReplayTurn t{allocate(sizeof(ReplayTurn::Layout)).as<ReplayTurn>()};
+	const ReplayTurn t{civ3::crt::operator_new(sizeof(ReplayTurn::Layout)).as<ReplayTurn>()};
 	if (!t) return t;
 	civ3::engine::dataio_construct(t.io());
 	t.entries_allocator() = 0;
@@ -82,7 +78,7 @@ ReplayTurn new_turn() {
 }
 
 ReplayEntry new_entry() {
-	const ReplayEntry e{allocate(sizeof(ReplayEntry::Layout)).as<ReplayEntry>()};
+	const ReplayEntry e{civ3::crt::operator_new(sizeof(ReplayEntry::Layout)).as<ReplayEntry>()};
 	if (!e) return e;
 	civ3::engine::dataio_construct(e.io());
 	e.x() = 0;
@@ -248,12 +244,12 @@ void destruct(Replay r) {
 // the heap had no memory for is written at 0.
 void catch_up(Replay r) {
 	const ReplayTurn last = last_turn(r);
-	const int32_t behind = static_cast<int32_t>(u32(the_game().turn()) - u32(last.turn()));
+	const int32_t behind = static_cast<int32_t>(static_cast<uint32_t>(the_game().turn()) - static_cast<uint32_t>(last.turn()));
 	for (int32_t k = 1; k <= behind; ++k) {
 		const ReplayTurn t = new_turn();
 
 		t.unknown_20() = 1;
-		t.turn() = static_cast<int32_t>(u32(k) + u32(last.turn()));
+		t.turn() = static_cast<int32_t>(static_cast<uint32_t>(k) + static_cast<uint32_t>(last.turn()));
 		push_back(*r.turns(), t.ptr());
 		r.turn_count() += 1;
 	}
@@ -308,7 +304,7 @@ void add(Replay r, uint8_t kind, int32_t player, int32_t x, int32_t y, gaddr<con
 	e.y() = static_cast<int16_t>(y);
 	if (text) {
 		const uint32_t n = text_size(text);
-		const gaddr<char> copy = allocate(n).as<char>();
+		const gaddr<char> copy = civ3::crt::operator_new(n).as<char>();
 		e.text() = copy;
 		Bytes(copy).copy(Bytes(text), n);
 	}
@@ -353,7 +349,7 @@ int32_t size(Replay r) { return each<false>(r.cursor(), *r.turns(), nullptr, 8);
 // the entries.
 int32_t write_turn(ReplayTurn t, gaddr<uint8_t> bytes) {
 	const int32_t n = static_cast<int32_t>(write_saved_record(t.io(), t, turn_block, civ3::Bytes(bytes)));
-	Bytes(bytes).at<int32_t>(u32(n)) = t.entry_count();
+	Bytes(bytes).at<int32_t>(static_cast<uint32_t>(n)) = t.entry_count();
 	return each<true>(t.cursor(), *t.entries(), bytes + n + 4, n + 4);
 }
 
@@ -361,7 +357,7 @@ int32_t write_turn(ReplayTurn t, gaddr<uint8_t> bytes) {
 // result is tested; the entries are appended to those the turn has.
 int32_t read_turn(ReplayTurn t, gaddr<uint8_t> bytes) {
 	const int32_t n = static_cast<int32_t>(read_saved_record(t.io(), t, turn_block, civ3::Bytes(bytes)));
-	const int32_t count = Bytes(bytes).at<int32_t>(u32(n));
+	const int32_t count = Bytes(bytes).at<int32_t>(static_cast<uint32_t>(n));
 	gaddr<uint8_t> at = bytes + n + 4;
 	int32_t total = n + 4;
 	for (int32_t i = 0; i < count; ++i) {
@@ -413,7 +409,7 @@ int32_t read_entry(ReplayEntry e, gaddr<uint8_t> bytes) {
 		return static_cast<int32_t>(n + 1);
 	}
 	const uint32_t m = text_size(text);
-	const gaddr<char> copy = allocate(m).as<char>();
+	const gaddr<char> copy = civ3::crt::operator_new(m).as<char>();
 	e.text() = copy;
 	Bytes(copy).copy(Bytes(text), m);
 	return static_cast<int32_t>(n + m);
@@ -470,7 +466,7 @@ civ3::PtrListIterator civ3::game::ptr_list_next(PtrListIterator iterator, PtrLis
 }
 civ3::PtrListIterator civ3::game::ptr_list_insert(PtrList list, PtrListIterator out, ListNode where, gaddr<const uint32_t> value) {
 	const gaddr<ListNode> prev = where.prev();
-	const ListNode node(allocate(sizeof(ListNode::Layout)).as<ListNode>());
+	const ListNode node(civ3::crt::operator_new(sizeof(ListNode::Layout)).as<ListNode>());
 	node.next() = where;
 	node.prev() = prev ? prev : node.ptr();
 	where.prev() = node;

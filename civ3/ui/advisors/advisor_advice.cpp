@@ -60,8 +60,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 // The frame of the words' functions: the line's parse position and
 // advisors_evaluate's two results, below the entry esp; the calls go
@@ -183,7 +181,7 @@ bool science_advisor_advice(AdvisorWords self, gaddr<char> text) {
 		int32_t ahead = 0, behind = 0;
 		for (uint32_t p = 1; p < 32; ++p) {
 			const Player them = player(p);
-			if (!(the_game().player_bits() & (1u << (u32(them.id()) & 31)))) continue;
+			if (!(the_game().player_bits() & (1u << (static_cast<uint32_t>(them.id()) & 31)))) continue;
 			if (!(me().contact()[p] & Player::has_contact)) continue;
 			if (me().tech_count() < them.tech_count()) ++ahead;
 			else ++behind;
@@ -202,7 +200,7 @@ bool science_advisor_advice(AdvisorWords self, gaddr<char> text) {
 		if (me().research() != -1) return false;
 		const int32_t tech = players::suggest_research(me(), 0u);
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().tech_count().get()))) return false;
-		civ3::engine::text_param_string(0, civ3::the_scenario().techs()[u32(tech)].name().ptr(), -1, -1);
+		civ3::engine::text_param_string(0, civ3::the_scenario().techs()[tech].name().ptr(), -1, -1);
 		say(::source_literals::str_scienceadvicetechrecommend.ptr(), text);
 		return true;
 	}
@@ -222,11 +220,11 @@ int32_t military_weight(Unit u) {
 	const int32_t attack_hp = left(), defence_hp = left();
 	const int32_t bonus = units::fortification_bonus(u);
 	const int32_t defence = units::defence_strength(u);
-	const int32_t bombard = the_scenario().unit_types()[u32(u.type())].bombard_strength();
+	const int32_t bombard = the_scenario().unit_types()[u.type()].bombard_strength();
 	const int32_t attack = units::attack_strength(u);
 	// The products and sums wrap, as the original's imul and add do.
-	const int32_t fortified = s32((u32(bonus) + 100u) * u32(defence) * u32(defence_hp)) / 100;
-	return s32(u32(attack) * u32(attack_hp) * 3u + u32(bombard) + u32(fortified) * 2u);
+	const int32_t fortified = static_cast<int32_t>((static_cast<uint32_t>(bonus) + 100u) * static_cast<uint32_t>(defence) * static_cast<uint32_t>(defence_hp)) / 100;
+	return static_cast<int32_t>(static_cast<uint32_t>(attack) * static_cast<uint32_t>(attack_hp) * 3u + static_cast<uint32_t>(bombard) + static_cast<uint32_t>(fortified) * 2u);
 }
 } // namespace
 
@@ -256,18 +254,18 @@ bool military_advisor_advice(AdvisorWords self, gaddr<char> text) {
 	};
 	switch (self.said()[2]) {
 	case 0: {
-		if (!player(u32(shown())).id()) return false;
-		if (!(the_game().player_bits() & (1u << (u32(player(u32(shown())).id()) & 31)))) return false;
+		if (!player(shown()).id()) return false;
+		if (!(the_game().player_bits() & (1u << (static_cast<uint32_t>(player(shown()).id()) & 31)))) return false;
 		int32_t mine = 0, theirs = 0;
 		const IdList units = the_unit_list();
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
 			if (!u) continue;
-			if (u.owner() == shown()) theirs = s32(u32(theirs) + u32(military_weight(u)));
+			if (u.owner() == shown()) theirs = static_cast<int32_t>(static_cast<uint32_t>(theirs) + static_cast<uint32_t>(military_weight(u)));
 			else if (u.owner() == civ3::the_main_screen().screen_player().get())
-				mine = s32(u32(mine) + u32(military_weight(u)));
+				mine = static_cast<int32_t>(static_cast<uint32_t>(mine) + static_cast<uint32_t>(military_weight(u)));
 		}
-		const auto four_fifths = [](int32_t v) { return s32(u32(v) * 4u) / 5; };
+		const auto four_fifths = [](int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) * 4u) / 5; };
 		return skipping(mine < four_fifths(theirs)   ? ::source_literals::str_militaryadvicerank_weak.ptr()
 		                : theirs < four_fifths(mine) ? ::source_literals::str_militaryadvicerank_strong.ptr()
 		                                             : ::source_literals::str_militaryadvicerank_average.ptr());
@@ -279,7 +277,7 @@ bool military_advisor_advice(AdvisorWords self, gaddr<char> text) {
 			return skipping(::source_literals::str_militaryadvicesupport_too_costly.ptr());
 		const int32_t best = players::best_unit(me());
 		if (best == -1) return skipping(::source_literals::str_militaryadvicesupport_notenoughunits.ptr());
-		civ3::engine::text_param_string(0, the_scenario().unit_types()[u32(best)].name().ptr(), -1, -1);
+		civ3::engine::text_param_string(0, the_scenario().unit_types()[best].name().ptr(), -1, -1);
 		return skipping(::source_literals::str_militaryadvicesupport_notenoughunits_bestunit.ptr());
 	}
 	case 2: {
@@ -289,7 +287,7 @@ bool military_advisor_advice(AdvisorWords self, gaddr<char> text) {
 		const City city = players::city_for_message(me(), -1, tribe_index.ptr());
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
-		const biq::CityName tribe = the_scenario().civilizations()[0].city_names()[u32(tribe_index.get())];
+		const biq::CityName tribe = the_scenario().civilizations()[0].city_names()[tribe_index.get()];
 		civ3::engine::text_param_string(0, tribe.text().ptr(), -1, -1);
 		civ3::engine::text_param_string(1, city.name().ptr(), -1, -1);
 		return skipping(::source_literals::str_militaryadvicebarbarians.ptr());
@@ -302,7 +300,7 @@ bool military_advisor_advice(AdvisorWords self, gaddr<char> text) {
 		uint32_t p = 1;
 		for (; p < 32; ++p) {
 			const Player them = player(p);
-			if (!(the_game().player_bits() & (1u << (u32(them.id()) & 31)))) continue;
+			if (!(the_game().player_bits() & (1u << (static_cast<uint32_t>(them.id()) & 31)))) continue;
 			if (!(me().contact()[p] & Player::has_contact)) continue;
 			if (me().spy()[p]) continue;
 			if (them.capital() != -1) break;

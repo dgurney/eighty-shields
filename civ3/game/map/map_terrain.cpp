@@ -40,10 +40,6 @@ using civ3::NoiseMap;
 using civ3::Random;
 using civ3::Tile;
 using civ3::WorldCharacteristics;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 
 // A draw of `limit`, as the callers compare it: its low word.
 uint16_t draw(Random rng, uint32_t limit) {
@@ -56,30 +52,20 @@ void step(Random rng, int times_) {
 // A tile's place, by the low word of its index: rows of width / 2 tiles,
 // whose x are even in even rows and odd in odd ones. The original divides
 // with idiv.
-struct Place {
-	int32_t x, y;
-};
-Place place_of(Map map, uint32_t index, const char* fn) {
-	const int32_t half = map.width() >> 1;
-	if (half == 0) civ3::divide_error(fn);
-	const int32_t i = static_cast<int32_t>(index & 0xffff);
-	const int32_t y = i / half;
-	return {static_cast<int32_t>((u32(y) & 1) + u32(i % half) * 2), y};
-}
-
+using Place = civ3::map::TileCoords;
 // x + dx and y + dy, wrapped once where the map wraps that way.
 Place wrapped(Map map, int32_t x, int32_t y, int32_t dx, int32_t dy) {
 	const uint32_t wraps = map.wrap_flags();
-	int32_t nx = plus(x, dx), ny = plus(y, dy);
+	int32_t nx = x + dx, ny = y + dy;
 	if (wraps & Map::wraps_x) {
 		const int32_t width = map.width();
-		if (nx < 0) nx = plus(width, nx);
-		else if (nx >= width) nx = minus(nx, width);
+		if (nx < 0) nx = width + nx;
+		else if (nx >= width) nx = nx - width;
 	}
 	if (wraps & Map::wraps_y) {
 		const int32_t height = map.height();
-		if (ny < 0) ny = plus(height, ny);
-		else if (ny >= height) ny = minus(ny, height);
+		if (ny < 0) ny = height + ny;
+		else if (ny >= height) ny = ny - height;
 	}
 	return {nx, ny};
 }
@@ -87,14 +73,11 @@ Place wrapped(Map map, int32_t x, int32_t y, int32_t dx, int32_t dy) {
 // of its coordinates.
 bool on_map(Map map, const Place& p) { return p.x >= 0 && p.x < map.width() && p.y >= 0 && p.y < map.height(); }
 bool on_map16(Map map, const Place& p) {
-	return static_cast<int32_t>(u32(p.x) & 0xffff) < map.width() &&
-	       static_cast<int32_t>(u32(p.y) & 0xffff) < map.height();
+	return static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff) < map.width() &&
+	       static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff) < map.height();
 }
 
 // The index of the tile at a place, as the map's tile_xy computes it.
-uint32_t index_of(Map map, int32_t x, int32_t y) {
-	return (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-}
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
@@ -113,7 +96,6 @@ Tile at_xy(Map map, int32_t x, int32_t y) {
 Tile at_index(Map map, uint32_t index) {
 	return civ3::map::tile_unchecked(map, static_cast<int32_t>(index));
 }
-bool is_water(Tile t) { return static_cast<uint8_t>(t.is_water()) != 0; }
 uint16_t landmass_of(Tile t) {
 	return static_cast<uint16_t>(t.get_landmass());
 }
@@ -145,7 +127,7 @@ void shuffle_words(Map map, Random rng, civ3::gaddr<uint16_t> order) {
 	if (!map.tile_count()) return;
 	uint32_t i = 0;
 	do {
-		const uint32_t j = draw(rng, u32(map.tile_count()) - i) + i;
+		const uint32_t j = draw(rng, static_cast<uint32_t>(map.tile_count()) - i) + i;
 		if (static_cast<uint16_t>(j) != static_cast<uint16_t>(i)) {
 			swap(civ3::elements(order)[j & 0xffff], civ3::elements(order)[i & 0xffff]);
 		}
@@ -153,10 +135,6 @@ void shuffle_words(Map map, Random rng, civ3::gaddr<uint16_t> order) {
 	} while (static_cast<uint16_t>(i) < map.tile_count());
 }
 
-int32_t divide(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (b == -1 && a == INT32_MIN)) civ3::divide_error(fn);
-	return a / b;
-}
 
 // The four words at the end of grow_region's frame, which a look leaves for
 // the next look and the next call to read: make_regions carries them from
@@ -179,12 +157,12 @@ void make_hills(Map map) {
 	const NoiseMap noise = civ3::local_view<NoiseMap>(noise_storage);
 	civ3::storage_t<Random> rng_storage{};
 	const Random rng = civ3::local_view<Random>(rng_storage);
-	noise::fill(noise, map.width().get(), map.height().get(), 2, uint32_t{NoiseMap::wraps_x}, plus(map.seed(), 0x9a2112), NoiseMap(0));
-	rng.state() = u32(map.seed()) + 0xd431;
+	noise::fill(noise, map.width().get(), map.height().get(), 2, uint32_t{NoiseMap::wraps_x}, map.seed() + 0x9a2112, NoiseMap(0));
+	rng.state() = static_cast<uint32_t>(map.seed()) + 0xd431;
 	if (map.tile_count()) {
 		uint32_t i = 0;
 		do {
-			draw(rng, u32(map.tile_count()) - i);
+			draw(rng, static_cast<uint32_t>(map.tile_count()) - i);
 			++i;
 		} while (static_cast<uint16_t>(i) < map.tile_count());
 	}
@@ -204,10 +182,10 @@ void make_hills(Map map) {
 		break;
 	}
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
-		const Place p = place_of(map, i, "map_make_hills");
+		const Place p = civ3::map::tile_coords(map, i, "map_make_hills");
 		if (terrain_of(at_xy(map, p.x, p.y)) != Tile::grassland) continue;
 		const uint8_t v =
-			static_cast<uint8_t>(noise::at(noise, static_cast<int32_t>(u32(p.x) & 0xffff), static_cast<int32_t>(u32(p.y) & 0xffff)));
+			static_cast<uint8_t>(noise::at(noise, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff)));
 		if (v > top) continue;
 		int32_t terrain;
 		if (v >= mountains) {
@@ -241,14 +219,14 @@ void make_regions(Map map) {
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr const char* fn = "map_make_regions";
 
-	const gaddr<uint16_t> order = crt::operator_new((u32(map.tile_count()) & 0xffff) << 1).as<uint16_t>();
+	const gaddr<uint16_t> order = crt::operator_new((static_cast<uint32_t>(map.tile_count()) & 0xffff) << 1).as<uint16_t>();
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		map.tile_regions()[i & 0xffff] = 0xffff;
 		civ3::elements(order)[(i & 0xffff)] = static_cast<uint16_t>(i);
 	}
 	for (uint32_t k = 0; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k)
 		map.landmass_regions()[k & 0xffff] = 0;
-	rng.state() = u32(map.seed()) + 0xd431;
+	rng.state() = static_cast<uint32_t>(map.seed()) + 0xd431;
 	shuffle_words(map, rng, order);
 	// The words grow_region keeps at its frame's end: no region before the
 	// map's first look, where the original's hold what the shuffle left at
@@ -268,8 +246,8 @@ void make_regions(Map map) {
 		if (landmass_at(at(j)) != landmass_at(at(i))) return false;
 		const uint32_t index = at(j);
 		if (region_of(index) < 0xffff) return false;
-		const Place p = place_of(map, index, fn);
-		const int32_t x = static_cast<int32_t>(u32(p.x) & 0xffff), y = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const Place p = civ3::map::tile_coords(map, index, fn);
+		const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		uint8_t d = static_cast<uint8_t>(draw(rng, edges ? 4 : 8));
 		for (uint32_t k = 0; static_cast<uint16_t>(k) < (edges ? 4 : 8); ++k, ++d) {
 			d = edges ? d % 4 : d % 8;
@@ -283,7 +261,7 @@ void make_regions(Map map) {
 			if (!on_map16(map, q)) continue;
 			const Tile n = at_xy(map, q.x, q.y);
 			if (landmass_of(at_xy(map, p.x, p.y)) != landmass_of(n)) continue;
-			const uint16_t r = region_of(index_of(map, q.x, q.y));
+			const uint16_t r = region_of(static_cast<uint32_t>(civ3::map::tile_index(map, q.x, q.y)));
 			if (r < 0xffff) {
 				map.tile_regions()[at(j)] = r;
 				return true;
@@ -294,13 +272,13 @@ void make_regions(Map map) {
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		if (region_of(at(i)) < 0xffff) continue;
-		if (is_water(at_index(map, at(i)))) continue;
+		if ((at_index(map, at(i)).is_water() != 0)) continue;
 		const int16_t land = static_cast<int16_t>(landmass_at(at(i)));
-		if (map.landmass_regions()[u32(land)] < 0xffff) {
+		if (map.landmass_regions()[land] < 0xffff) {
 			const uint32_t index = at(i);
-			const Place p = place_of(map, index, fn);
-			const uint16_t region = map.landmass_regions()[u32(static_cast<int16_t>(landmass_at(index & 0xffff)))];
-			grow_region(map, static_cast<int32_t>(u32(p.x) & 0xffff), static_cast<int32_t>(u32(p.y) & 0xffff), region);
+			const Place p = civ3::map::tile_coords(map, index, fn);
+			const uint16_t region = map.landmass_regions()[static_cast<int16_t>(landmass_at(index & 0xffff))];
+			grow_region(map, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff), region);
 			continue;
 		}
 		if (region_of(at(i)) < 0xffff) continue;
@@ -335,7 +313,7 @@ void grow_region(Map map, int32_t x, int32_t y, uint16_t region) {
 	civ3::storage_t<uint16_t[4]> around_storage{};
 	const auto around = civ3::local_view<uint16_t[4]>(around_storage);
 	const auto region_at = [&](const Place& p) -> Field<uint16_t> {
-		return map.tile_regions()[index_of(map, p.x, p.y)];
+		return map.tile_regions()[static_cast<uint32_t>(civ3::map::tile_index(map, p.x, p.y))];
 	};
 	const auto same_land = [&](const Place& a, const Place& b) {
 		const Tile tb = at_xy(map, b.x, b.y);
@@ -348,7 +326,7 @@ void grow_region(Map map, int32_t x, int32_t y, uint16_t region) {
 	if (around_carried)
 		for (uint32_t q = 0; q < 4; ++q) around[q] = (*around_carried)[q];
 	uint8_t placed = 0, before = 0;
-	rng.state() = u32(map.seed()) + uint32_t{region} * 29;
+	rng.state() = static_cast<uint32_t>(map.seed()) + uint32_t{region} * 29;
 	step(rng, 4);
 	for (uint32_t walk = 0; static_cast<uint16_t>(walk) < 16; ++walk) {
 		Place at = wrapped(map, x, y, 0, 0);
@@ -395,14 +373,14 @@ void grow_region(Map map, int32_t x, int32_t y, uint16_t region) {
 				for (int32_t q = 0; q < 4; ++q) {
 					const Place e = wrapped(map, p.x, p.y, edge_dx[q], edge_dy[q]);
 					if (!on_map(map, e)) continue;
-					Field<uint16_t> slot = around[u32(q)];
+					Field<uint16_t> slot = around[q];
 					slot = 0xffff;
 					if (!same_land({x, y}, e)) continue;
 					const uint16_t r = region_at(e);
 					if (r != region) slot = r;
 				}
 				uint16_t a[4];
-				for (int32_t q = 0; q < 4; ++q) a[q] = around[u32(q)].get();
+				for (int32_t q = 0; q < 4; ++q) a[q] = around[q].get();
 				constexpr uint16_t none = 0xffff;
 				uint16_t to;
 				if (a[0] != none && (a[0] == a[1] || a[0] == a[2] || a[0] == a[3])) to = a[0];
@@ -418,7 +396,7 @@ void grow_region(Map map, int32_t x, int32_t y, uint16_t region) {
 			}
 		} while (placed < 4);
 	}
-	if (placed) ++map.landmass_regions()[u32(static_cast<int16_t>(landmass_of(at_xy(map, x, y))))];
+	if (placed) ++map.landmass_regions()[static_cast<int16_t>(landmass_of(at_xy(map, x, y)))];
 	if (around_carried)
 		for (uint32_t q = 0; q < 4; ++q) (*around_carried)[q] = around[q].get();
 }
@@ -466,7 +444,7 @@ void make_climate(Map map) {
 	int32_t jungle_marsh = 0, grass_marsh = 0, plains_low = 0, plains_high = 0, desert_low = 0, desert_high = 0;
 	switch (w.final_aridity()) {
 	case 0:
-		jungle_marsh = 7, grass_marsh = 2, jungle = minus(jungle, 1);
+		jungle_marsh = 7, grass_marsh = 2, jungle = jungle - 1;
 		plains_low = 12, plains_high = 0x2c, desert_low = 0xd, desert_high = 0x22;
 		break;
 	case 1:
@@ -474,17 +452,17 @@ void make_climate(Map map) {
 		plains_low = 0xe, plains_high = 0x2a, desert_low = 0x11, desert_high = 0x1e;
 		break;
 	case 2:
-		jungle_marsh = 0xf, grass_marsh = 8, jungle = plus(jungle, 2);
+		jungle_marsh = 0xf, grass_marsh = 8, jungle = jungle + 2;
 		plains_low = 0x10, plains_high = 0x28, desert_low = 0x14, desert_high = 0x1b;
 		break;
 	default: break;
 	}
-	const int32_t middle = plus(cold, jungle) / 2;
+	const int32_t middle = (cold + jungle) / 2;
 
 	const uint32_t count = map.tile_count();
 	const gaddr<uint16_t> order = crt::operator_new((count & 0xffff) << 1).as<uint16_t>();
-	const gaddr<uint8_t> visited = crt::operator_new(u32(map.tile_count()) & 0xffff).as<uint8_t>();
-	rng.state() = u32(map.seed()) + 0xf0ff3;
+	const gaddr<uint8_t> visited = crt::operator_new(static_cast<uint32_t>(map.tile_count()) & 0xffff).as<uint8_t>();
+	rng.state() = static_cast<uint32_t>(map.seed()) + 0xf0ff3;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		civ3::elements(order)[(i & 0xffff)] = static_cast<uint16_t>(i);
 		civ3::elements(visited)[(i & 0xffff)] = 0;
@@ -497,20 +475,20 @@ void make_climate(Map map) {
 	const auto noise_at = [&](int32_t x, int32_t y) {
 		return static_cast<int32_t>(noise::at(noise, x, y) & 0xff);
 	};
-	fill(3, u32(map.seed()) + 0x1e1735);
+	fill(3, static_cast<uint32_t>(map.seed()) + 0x1e1735);
 	shuffle_words(map, rng, order);
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint32_t index = civ3::elements(order)[(i & 0xffff)].get();
-		const Place p = place_of(map, index, fn);
-		const int32_t x16 = static_cast<int32_t>(u32(p.x) & 0xffff), y16 = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const Place p = civ3::map::tile_coords(map, index, fn);
+		const int32_t x16 = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y16 = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		const int32_t height = map.height();
-		int32_t from_middle = minus(height / 2, y16);
-		from_middle = from_middle < 0 ? minus(0, from_middle) : from_middle;
-		const int32_t latitude = divide(times(from_middle, 180), height, fn);
-		const int32_t v = minus(noise_at(x16, y16), 0x80);
-		int32_t chill = plus(latitude, times(v, 30) / 256);
-		if (is_water(at_xy(map, p.x, p.y))) continue;
+		int32_t from_middle = height / 2 - y16;
+		from_middle = from_middle < 0 ? 0 - from_middle : from_middle;
+		const int32_t latitude = civ3::checked_div(from_middle * 180, height, fn);
+		const int32_t v = noise_at(x16, y16) - 0x80;
+		int32_t chill = latitude + (v * 30) / 256;
+		if ((at_xy(map, p.x, p.y).is_water() != 0)) continue;
 
 		// 2 next to water, 1 two tiles from it, else 0.
 		uint8_t near = 0;
@@ -518,12 +496,12 @@ void make_climate(Map map) {
 			const Place o = offset_of(static_cast<int32_t>(n & 0xffff), dx_at, dy_at);
 			const Place q = wrapped(map, x16, y16, o.x, o.y);
 			if (!on_map16(map, q)) continue;
-			if (is_water(at_xy(map, q.x, q.y))) {
+			if ((at_xy(map, q.x, q.y).is_water() != 0)) {
 				near = static_cast<uint16_t>(n) < 9 ? 2 : 1;
 				break;
 			}
 		}
-		chill = chill >= 0x17 && chill < 0x30 ? plus(chill, near * 2) : minus(chill, near);
+		chill = chill >= 0x17 && chill < 0x30 ? chill + near * 2 : chill - near;
 
 		const auto tile = [&] { return at_index(map, index); };
 		if (chill > cold) set_feature(tile(), pine);
@@ -537,13 +515,13 @@ void make_climate(Map map) {
 		else if (chill > cold && latitude > tundra) terrain = Tile::tundra;
 		if (chill < marsh && (terrain == Tile::grassland || terrain == Tile::jungle)) {
 			const int32_t base = terrain == Tile::grassland ? grass_marsh : jungle_marsh;
-			const int32_t share = plus(times(near, marsh_near), base);
+			const int32_t share = near * marsh_near + base;
 			if (int32_t{draw(rng, 100)} < share) terrain = Tile::marsh;
 		}
 		spread_terrain(map, x16, y16, terrain, visited);
 	}
 
-	fill(5, u32(map.seed()) + 0x34b59e);
+	fill(5, static_cast<uint32_t>(map.seed()) + 0x34b59e);
 	const int32_t forest_low = noise::threshold(noise, uint8_t{0x46}) & 0xff;
 	const int32_t forest_high = noise::threshold(noise, uint8_t{0x64}) & 0xff;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
@@ -551,9 +529,9 @@ void make_climate(Map map) {
 		if (base_of(at_index(map, index)) == Tile::desert) continue;
 		const int32_t terrain = terrain_of(at_index(map, index));
 		if (terrain == Tile::jungle || hilly(terrain) || terrain == Tile::marsh) continue;
-		const Place p = place_of(map, index, fn);
-		if (is_water(at_xy(map, p.x, p.y))) continue;
-		int32_t v = noise_at(static_cast<int32_t>(u32(p.x) & 0xffff), static_cast<int32_t>(u32(p.y) & 0xffff));
+		const Place p = civ3::map::tile_coords(map, index, fn);
+		if ((at_xy(map, p.x, p.y).is_water() != 0)) continue;
+		int32_t v = noise_at(static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
 		if (terrain == Tile::plains) v -= 10;
 		if (v < forest_low || v > forest_high) continue;
 		set_terrain(at_index(map, index), Tile::forest);
@@ -562,8 +540,8 @@ void make_climate(Map map) {
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint32_t index = i & 0xffff;
 		if (terrain_of(at_index(map, index)) != Tile::mountains) continue;
-		const Place p = place_of(map, index, fn);
-		const int32_t x16 = static_cast<int32_t>(u32(p.x) & 0xffff), y16 = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const Place p = civ3::map::tile_coords(map, index, fn);
+		const int32_t x16 = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y16 = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		uint8_t chance = 0x32;
 		for (uint32_t n = 0; static_cast<uint16_t>(n) < 0x31; ++n) {
 			const Place o = offset_of(static_cast<int32_t>(n & 0xffff), dx_at, dy_at);
@@ -591,7 +569,7 @@ void spread_terrain(Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	const uint32_t here = index_of(map, x, y);
+	const uint32_t here = static_cast<uint32_t>(civ3::map::tile_index(map, x, y));
 	civ3::elements(visited)[here] = 1;
 	const auto stops = [&](int32_t tx, int32_t ty) {
 		return terrain_of(at_xy(map, tx, ty)) == Tile::hills ||
@@ -606,7 +584,7 @@ void spread_terrain(Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_
 		if (!on_map(map, q)) continue;
 		const Tile t = at_xy(map, x, y);
 		if (landmass_of(at_xy(map, q.x, q.y)) != landmass_of(t)) continue;
-		const uint32_t there = index_of(map, q.x, q.y);
+		const uint32_t there = static_cast<uint32_t>(civ3::map::tile_index(map, q.x, q.y));
 		if (map.tile_regions()[here] != map.tile_regions()[there].get()) continue;
 		if (stops(q.x, q.y)) continue;
 		if (civ3::elements(visited)[there].get()) continue;
@@ -619,13 +597,13 @@ void spread_terrain(Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_
 void add_bonus_grassland(Map map, int32_t factor) {
 	civ3::storage_t<Random> rng_storage{};
 	const Random rng = civ3::local_view<Random>(rng_storage);
-	rng.state() = (u32(map.seed()) + 0x8cf78) * u32(factor);
-	const gaddr<uint32_t> order = crt::operator_new((u32(map.tile_count()) & 0xffff) << 2).as<uint32_t>();
+	rng.state() = (static_cast<uint32_t>(map.seed()) + 0x8cf78) * static_cast<uint32_t>(factor);
+	const gaddr<uint32_t> order = crt::operator_new((static_cast<uint32_t>(map.tile_count()) & 0xffff) << 2).as<uint32_t>();
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) civ3::elements(order)[i] = i;
 	if (map.tile_count()) {
 		uint32_t i = 0;
 		do {
-			const uint32_t j = (draw(rng, u32(map.tile_count()) - i) & 0xffffu) + i;
+			const uint32_t j = (draw(rng, static_cast<uint32_t>(map.tile_count()) - i) & 0xffffu) + i;
 			if (j != i) {
 				swap(civ3::elements(order)[j], civ3::elements(order)[i]);
 			}
@@ -691,14 +669,14 @@ void fix_tundra_and_coasts(Map map) {
 		const auto marked = [&] { return (tile().get_features() & kept) != 0; };
 		const bool tundra = base_of(tile()) == Tile::tundra;
 		if (!tundra && base_of(tile()) != Tile::ocean && base_of(tile()) != Tile::sea) continue;
-		const Place p = place_of(map, i, fn);
-		const int32_t x16 = static_cast<int32_t>(u32(p.x) & 0xffff), y16 = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const Place p = civ3::map::tile_coords(map, i, fn);
+		const int32_t x16 = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y16 = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		for (int32_t n = 1; n < 9; ++n) {
 			const Place o = offset_of(n, dx_at, dy_at);
 			const Place q = wrapped(map, x16, y16, o.x, o.y);
 			if (!on_map(map, q)) continue;
 			const Tile t = at_xy(map, q.x, q.y);
-			if (is_water(t)) continue;
+			if ((t.is_water() != 0)) continue;
 			if (tundra) {
 				if (base_of(t) == Tile::tundra || base_of(t) == Tile::grassland) continue;
 				if (marked()) {
@@ -746,10 +724,10 @@ void choose_terrain_art(Map map) {
 	bool found_again = false;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint32_t index = i & 0xffff;
-		const Place p = place_of(map, index, fn);
-		rng.state() = u32(map.seed()) + index * 101 + 0x1d9d3;
+		const Place p = civ3::map::tile_coords(map, index, fn);
+		rng.state() = static_cast<uint32_t>(map.seed()) + index * 101 + 0x1d9d3;
 		step(rng, 5);
-		const int32_t x16 = static_cast<int32_t>(u32(p.x) & 0xffff), y16 = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const int32_t x16 = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y16 = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		const auto corner = [&](int32_t k) { return wrapped(map, x16, y16, k / 2 - (k & 1), (k + 1) / 2 - 2); };
 		const auto tile = [&] { return at_index(map, index); };
 
@@ -772,11 +750,11 @@ void choose_terrain_art(Map map) {
 			if (kinds < 4) break;
 			if (attempt != 0) continue;
 
-			const bool odd = (u32(p.y) & 1) != 0;
+			const bool odd = (static_cast<uint32_t>(p.y) & 1) != 0;
 			const Tile self = at_xy(map, p.x, p.y);
 			const auto take = [&](const Place& q, bool match, gaddr<const char> message) {
 				if (!on_map(map, q)) return false;
-				if (match && is_water(at_xy(map, q.x, q.y)) != is_water(self))
+				if (match && (at_xy(map, q.x, q.y).is_water() != 0) != (self.is_water() != 0))
 					return false;
 				const Tile from = at_xy(map, q.x, q.y);
 				set_terrain(tile(), base_of(from), x16, y16);
@@ -788,7 +766,7 @@ void choose_terrain_art(Map map) {
 			if (!take(wrapped(map, x16, y16, 0, -2), false, 0)) continue;
 			found_again = true;
 			const Place below = wrapped(map, x16, y16, 0, 2);
-			if (on_map(map, below) && is_water(at_xy(map, below.x, below.y)))
+			if (on_map(map, below) && (at_xy(map, below.x, below.y).is_water() != 0))
 				set_terrain(at_xy(map, below.x, below.y), Tile::coast, below.x, below.y);
 			platform::process::debug_output(civ3::host_text(::source_literals::str_fixed_3rd_try.ptr()));
 		}
@@ -814,8 +792,8 @@ void choose_terrain_art(Map map) {
 			set = 6;
 			for (int32_t k = 0, weight = 1; k < 4; ++k, weight *= 3)
 				picture += terrains[k] == Tile::sea ? weight : terrains[k] == Tile::ocean ? 2 * weight : 0;
-			if (static_cast<uint16_t>(picture) == 0x50) set = 8, picture = u32(int32_t{draw(rng, 0x51)});
-			else if (static_cast<uint16_t>(picture) == 0x28) set = 7, picture = u32(int32_t{draw(rng, 0x51)});
+			if (static_cast<uint16_t>(picture) == 0x50) set = 8, picture = static_cast<uint32_t>(int32_t{draw(rng, 0x51)});
+			else if (static_cast<uint16_t>(picture) == 0x28) set = 7, picture = static_cast<uint32_t>(int32_t{draw(rng, 0x51)});
 		} else {
 			bool by_digits = true;
 			if (counts[Tile::tundra]) {
@@ -863,7 +841,7 @@ void choose_terrain_art(Map map) {
 									rough[k] = 1;
 								}
 							}
-							rng2.state() = u32(map.seed()) + index_of(map, q.x, q.y) * 101 + 0x1d9d3;
+							rng2.state() = static_cast<uint32_t>(map.seed()) + static_cast<uint32_t>(civ3::map::tile_index(map, q.x, q.y)) * 101 + 0x1d9d3;
 							step(rng2, 5);
 							if (plain && draw(rng2, 4) == 0) {
 								rough[k] = 1;
@@ -873,7 +851,7 @@ void choose_terrain_art(Map map) {
 						}
 						if (smooth) {
 							set = 5;
-							picture = u32(rough[0] + rough[1] * 3 + rough[2] * 9 + rough[3] * 27);
+							picture = static_cast<uint32_t>(rough[0] + rough[1] * 3 + rough[2] * 9 + rough[3] * 27);
 							by_digits = false;
 						} else {
 							set = drawn;
@@ -889,7 +867,7 @@ void choose_terrain_art(Map map) {
 				int32_t v = 0;
 				for (int32_t k = 0, weight = 1; k < 4; ++k, weight *= 3)
 					v += static_cast<int32_t>(random::draw(rng, 2u)) * weight;
-				picture = u32(v);
+				picture = static_cast<uint32_t>(v);
 				by_digits = false;
 			} else if (counts[Tile::desert]) {
 				set = pick(3) + 2;
@@ -906,7 +884,7 @@ void choose_terrain_art(Map map) {
 				}
 			}
 		}
-		tile().set_art((u32(set) << 8) | (picture & 0xffff));
+		tile().set_art((static_cast<uint32_t>(set) << 8) | (picture & 0xffff));
 	}
 	if (found_again) map.find_landmasses();
 }

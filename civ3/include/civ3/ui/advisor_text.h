@@ -13,7 +13,6 @@
 namespace civ3::ui::advisor_text {
 
 inline void temp_clear() { civ3::temp_str().bytes()[0] = 0; }
-inline uint32_t temp_length() { return static_cast<uint32_t>(civ3::bytes_of(civ3::temp_str()).str().size()); }
 inline void temp_append(const char* s) { civ3::bytes_of(civ3::temp_str()).strcat(s); }
 inline void temp_append_at(gaddr<char> s) { civ3::bytes_of(civ3::temp_str()).strcat(Bytes(s)); }
 
@@ -39,24 +38,24 @@ inline void set_font(Surface surface, DrawingFont f) {
 }
 
 inline void draw_temp_at(Surface surface, DrawingFont f, int32_t x, int32_t y) {
-	engine::surface_draw_text_at(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(temp_length()));
+	engine::surface_draw_text_at(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
 }
 
 inline void draw_temp_centered(Surface surface, DrawingFont f, int32_t x, int32_t y, int32_t width) {
-	engine::surface_draw_text_centered_in(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(temp_length()));
+	engine::surface_draw_text_centered_in(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
 }
 
 // Truncates temp_str to fit `width`, preserving the original's 4-byte step.
 inline void fit_by_font(DrawingFont f, int32_t width) {
 	while (static_cast<int32_t>(engine::font_text_width(f, civ3::temp_str().ptr())) > width) {
-		civ3::temp_str().bytes()[temp_length() - 4] = 0;
+		civ3::temp_str().bytes()[civ3::bytes_of(civ3::temp_str()).length() - 4] = 0;
 		temp_append("...");
 	}
 }
 
 inline void fit_by_surface(Surface surface, int32_t width) {
 	if (static_cast<int32_t>(engine::surface_text_width(surface, civ3::temp_str().ptr().as<const char>())) <= width) return;
-	uint32_t end = temp_length();
+	uint32_t end = civ3::bytes_of(civ3::temp_str()).length();
 	do {
 		civ3::temp_str().bytes()[end--] = 0;
 	} while (static_cast<int32_t>(engine::surface_text_width(surface, civ3::temp_str().ptr().as<const char>())) > width);

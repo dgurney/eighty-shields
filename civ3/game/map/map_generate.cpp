@@ -37,9 +37,6 @@ using civ3::Tile;
 using civ3::gaddr;
 namespace map = civ3::map;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 
 // The features' bit of a chokepoint, which mark_chokepoints sets, and bit 22,
 // of a tile that the terrain's fixes keep, which the generation clears after
@@ -54,40 +51,25 @@ constexpr uint32_t generation_steps = 0x16;
 
 // A tile's place by its index (the index's low word): its row by `idiv` of
 // the half width, and twice the remainder plus the row's parity.
-struct Place {
-	int32_t x, y;
-};
-Place place_of(const Map& map, uint32_t index, const char* fn) {
-	const int32_t half = map.width() >> 1;
-	if (half == 0) civ3::divide_error(fn);
-	const int32_t i = static_cast<int32_t>(index & 0xffff);
-	const int32_t y = i / half;
-	return {plus(y & 1, (i % half) * 2), y};
-}
+using Place = civ3::map::TileCoords;
 // x + dx and y + dy, wrapped once where the map wraps that way.
 Place wrapped(const Map& map, int32_t x, int32_t y, int32_t dx, int32_t dy) {
 	const uint32_t wraps = map.wrap_flags();
-	int32_t nx = plus(x, dx), ny = plus(y, dy);
+	int32_t nx = x + dx, ny = y + dy;
 	if (wraps & Map::wraps_x) {
 		const int32_t width = map.width();
-		if (nx < 0) nx = plus(width, nx);
-		else if (nx >= width) nx = minus(nx, width);
+		if (nx < 0) nx = width + nx;
+		else if (nx >= width) nx = nx - width;
 	}
 	if (wraps & Map::wraps_y) {
 		const int32_t height = map.height();
-		if (ny < 0) ny = plus(height, ny);
-		else if (ny >= height) ny = minus(ny, height);
+		if (ny < 0) ny = height + ny;
+		else if (ny >= height) ny = ny - height;
 	}
 	return {nx, ny};
 }
-bool on_map(const Map& map, int32_t x, int32_t y) {
-	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
-}
 // The index of the tile at a place, as the map's tile_xy computes it, in a
 // word.
-uint32_t index_of(const Map& map, int32_t x, int32_t y) {
-	return (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-}
 
 // The four tiles that share an edge with a tile, (dx, dy), as the table at
 // 0x0067055c has them.
@@ -98,12 +80,6 @@ Tile at_xy(const Map& map, int32_t x, int32_t y) {
 }
 Tile at_index(const Map& map, uint32_t index) {
 	return map::tile_unchecked(map, static_cast<int32_t>(index));
-}
-int16_t landmass_of(const Tile& t) {
-	return static_cast<int16_t>(t.get_landmass());
-}
-bool is_water(const Tile& t) {
-	return static_cast<uint8_t>(t.is_water()) != 0;
 }
 void progress(const Map& map) { map.progress(); }
 
@@ -126,8 +102,8 @@ void mark_chokepoints(Map map) {
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	const auto visited = crt::operator_new(u32(map.tile_count())).as<uint8_t>();
-	const auto queue = crt::operator_new(u32(map.tile_count()) << 1).as<uint16_t>();
+	const auto visited = crt::operator_new(static_cast<uint32_t>(map.tile_count())).as<uint8_t>();
+	const auto queue = crt::operator_new(static_cast<uint32_t>(map.tile_count()) << 1).as<uint16_t>();
 	const auto seen = elements(visited);
 	const auto queued = elements(queue);
 	const auto offset = [&](int32_t n) {
@@ -135,24 +111,24 @@ void mark_chokepoints(Map map) {
 		return Place{dx_at.get(), dy_at.get()};
 	};
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
-		const Place p = place_of(map, i, "map_mark_chokepoints");
-		const int32_t landmass = landmass_of(at_index(map, i));
-		const int32_t x = static_cast<int32_t>(u32(p.x) & 0xffff), y = static_cast<int32_t>(u32(p.y) & 0xffff);
+		const Place p = civ3::map::tile_coords(map, i, "map_mark_chokepoints");
+		const int32_t landmass = at_index(map, i).get_landmass();
+		const int32_t x = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		// The edges whose tile is off the map or of another landmass, the
 		// places compared by their low words.
 		bool apart[4];
 		int32_t edges = 0;
 		for (int k = 0; k < 4; ++k) {
 			const Place n = wrapped(map, x, y, edge_dx[k], edge_dy[k]);
-			const int32_t nx = static_cast<int32_t>(u32(n.x) & 0xffff), ny = static_cast<int32_t>(u32(n.y) & 0xffff);
+			const int32_t nx = static_cast<int32_t>(static_cast<uint32_t>(n.x) & 0xffff), ny = static_cast<int32_t>(static_cast<uint32_t>(n.y) & 0xffff);
 			apart[k] = !(nx < map.width() && ny < map.height() &&
-			             landmass_of(at_xy(map, nx, ny)) == landmass);
+			             at_xy(map, nx, ny).get_landmass() == landmass);
 			if (apart[k]) ++edges;
 		}
 		if (edges < 2) continue;
 		// Two such edges meet at a corner: east, south, west and north.
 		const auto corner_apart = [&](int32_t cx, int32_t cy) {
-			return !on_map(map, cx, cy) || landmass_of(at_xy(map, cx, cy)) != landmass;
+			return !civ3::map::in_bounds(map, cx, cy) || at_xy(map, cx, cy).get_landmass() != landmass;
 		};
 		if (apart[0] && apart[1] && corner_apart(x + 2, y)) --edges;
 		if (apart[1] && apart[2] && corner_apart(x, y + 2)) --edges;
@@ -164,31 +140,31 @@ void mark_chokepoints(Map map) {
 		for (int32_t n = 1; n < 9; ++n) {
 			const Place d = offset(n);
 			const Place start = wrapped(map, x, y, d.x, d.y);
-			if (!on_map(map, start.x, start.y)) continue;
+			if (!civ3::map::in_bounds(map, start.x, start.y)) continue;
 			const Tile t = at_xy(map, start.x, start.y);
-			const uint16_t own = static_cast<uint16_t>(landmass_of(at_index(map, i)));
-			if (static_cast<uint16_t>(landmass_of(t)) != own) continue;
-			const bool water = is_water(at_index(map, i));
+			const uint16_t own = static_cast<uint16_t>(at_index(map, i).get_landmass());
+			if (static_cast<uint16_t>(t.get_landmass()) != own) continue;
+			const bool water = (at_index(map, i).is_water() != 0);
 			// A walk, breadth first, through a queue of tile indices from
 			// the neighbour, which it takes whether it is visited or not.
-			const uint32_t first = index_of(map, start.x, start.y);
+			const uint32_t first = static_cast<uint32_t>(civ3::map::tile_index(map, start.x, start.y));
 			queued[0] = static_cast<uint16_t>(first);
 			seen[first] = 1;
 			int32_t head = 0, tail = 1, size = 1;
 			const auto take = [&](int32_t qx, int32_t qy, bool want_water) {
-				if (!on_map(map, qx, qy)) return;
-				if (is_water(at_xy(map, qx, qy)) != want_water) return;
-				const uint32_t at = index_of(map, qx, qy);
+				if (!civ3::map::in_bounds(map, qx, qy)) return;
+				if ((at_xy(map, qx, qy).is_water() != 0) != want_water) return;
+				const uint32_t at = static_cast<uint32_t>(civ3::map::tile_index(map, qx, qy));
 				if (seen[at].get()) return;
-				queued[u32(tail)] = static_cast<uint16_t>(at);
+				queued[tail] = static_cast<uint16_t>(at);
 				seen[at] = 1;
 				++size;
 				++tail;
 			};
 			do {
-				const Place q = place_of(map, queued[u32(head)].get(), "map_mark_chokepoints");
+				const Place q = civ3::map::tile_coords(map, queued[head].get(), "map_mark_chokepoints");
 				++head;
-				const int32_t qx = static_cast<int32_t>(u32(q.x) & 0xffff), qy = static_cast<int32_t>(u32(q.y) & 0xffff);
+				const int32_t qx = static_cast<int32_t>(static_cast<uint32_t>(q.x) & 0xffff), qy = static_cast<int32_t>(static_cast<uint32_t>(q.y) & 0xffff);
 				if (water) {
 					for (int k = 0; k < 4; ++k) {
 						const Place e = wrapped(map, qx, qy, edge_dx[k], edge_dy[k]);
@@ -203,9 +179,9 @@ void mark_chokepoints(Map map) {
 				}
 			} while (tail > head);
 			if (size <= part_min) continue;
-			const int32_t lm = landmass_of(at_index(map, i));
+			const int32_t lm = at_index(map, i).get_landmass();
 			const Continent whole = map.continent(lm);
-			if (size < minus(whole.tile_count(), part_min)) {
+			if (size < whole.tile_count() - part_min) {
 				at_index(map, i).set_flags(static_cast<int32_t>(Tile::features), chokepoint, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 				break;
 			}
@@ -219,7 +195,7 @@ void mark_chokepoints(Map map) {
 // the map's own, made here and freed after the climate's step; the seed is
 // stored after the reset, which clears it.
 void generate(Map map, int32_t seed, bool several_people, int32_t seafaring) {
-	map.reset_terrain(u32(Tile::ocean), 0);
+	map.reset_terrain(static_cast<uint32_t>(Tile::ocean), 0);
 	map.seed() = seed;
 	finalize_settings(map);
 	progress(map);
@@ -231,13 +207,13 @@ void generate(Map map, int32_t seed, bool several_people, int32_t seafaring) {
 	make_hills(map);
 	progress(map);
 	if (map.continent_count() != 0) {
-		const uint32_t words = u32(map.continent_count()) << 1;
+		const uint32_t words = static_cast<uint32_t>(map.continent_count()) << 1;
 		map.landmass_regions().set(crt::operator_new(words).as<uint16_t>());
-		const uint32_t bytes = u32(map.continent_count()) << 1;
+		const uint32_t bytes = static_cast<uint32_t>(map.continent_count()) << 1;
 		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(map.landmass_regions().get().as<uint8_t>())[k] = 0;
 	}
 	if (map.tile_count() != 0) {
-		const uint32_t bytes = u32(map.tile_count()) << 1;
+		const uint32_t bytes = static_cast<uint32_t>(map.tile_count()) << 1;
 		map.tile_regions().set(crt::operator_new(bytes).as<uint16_t>());
 		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(map.tile_regions().get().as<uint8_t>())[k] = 0xff;
 	}
@@ -292,8 +268,8 @@ void generate_world(Map map, int32_t seed, int32_t seafaring) {
 	mark_chokepoints(map);
 	progress(map);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		const Place p = place_of(map, u32(i), "map_generate_world");
-		civ3::map::refresh_tile(map, static_cast<int32_t>(u32(p.x) & 0xffff), static_cast<int32_t>(u32(p.y) & 0xffff));
+		const Place p = civ3::map::tile_coords(map, static_cast<uint32_t>(i), "map_generate_world");
+		civ3::map::refresh_tile(map, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
 	}
 	progress(map);
 	civ3::ui::request_redraw();

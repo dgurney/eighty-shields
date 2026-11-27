@@ -28,10 +28,6 @@ namespace {
 using civ3::Map;
 using civ3::Random;
 using civ3::Tile;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 
 // The steps along the four directions of a river's course on the grid of
 // half tiles (map_generation.h): north-east, south-east, south-west and
@@ -42,27 +38,17 @@ constexpr int32_t step_x[4] = {1, 1, -1, -1}, step_y[4] = {-1, 1, 1, -1};
 
 // The direction a quarter turn to the left and to the right, as the
 // original's signed remainders give them.
-int32_t left_of(int32_t d) { return plus(d, 3) % 4; }
-int32_t right_of(int32_t d) { return plus(d, 1) % 4; }
+int32_t left_of(int32_t d) { return (d + 3) % 4; }
+int32_t right_of(int32_t d) { return (d + 1) % 4; }
 
-struct Place {
-	int32_t x, y;
-};
+using Place = civ3::map::TileCoords;
 
 // A tile's place, by the low word of its index: rows of width / 2 tiles,
 // whose x are even in even rows and odd in odd ones. The original divides
 // with idiv.
-Place place_of(Map map, uint32_t index, const char* fn) {
-	const int32_t half = map.width() >> 1;
-	if (half == 0) civ3::divide_error(fn);
-	const int32_t i = static_cast<int32_t>(index & 0xffff);
-	const int32_t y = i / half;
-	return {static_cast<int32_t>((u32(y) & 1) + u32(i % half) * 2), y};
-}
-
 // The index of the tile at a place, as a word: of the low word of x.
 uint16_t index_of(Map map, int32_t x, int32_t y) {
-	return static_cast<uint16_t>(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1));
+	return static_cast<uint16_t>(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1));
 }
 
 // (x, y) wrapped once where the map wraps that way.
@@ -70,22 +56,21 @@ Place wrapped(Map map, int32_t x, int32_t y) {
 	const uint32_t wraps = map.wrap_flags();
 	if (wraps & Map::wraps_x) {
 		const int32_t width = map.width();
-		if (x < 0) x = plus(width, x);
-		else if (x >= width) x = minus(x, width);
+		if (x < 0) x = width + x;
+		else if (x >= width) x = x - width;
 	}
 	if (wraps & Map::wraps_y) {
 		const int32_t height = map.height();
-		if (y < 0) y = plus(height, y);
-		else if (y >= height) y = minus(y, height);
+		if (y < 0) y = height + y;
+		else if (y >= height) y = y - height;
 	}
 	return {x, y};
 }
 
-bool on_map(Map map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
-bool on_map(Map map, Place p) { return on_map(map, p.x, p.y); }
+bool on_map(Map map, Place p) { return civ3::map::in_bounds(map, p.x, p.y); }
 // The same of the low words of a place, which the rivers' step compares.
 bool low_words_on_map(Map map, Place p) {
-	return static_cast<int32_t>(u32(p.x) & 0xffff) < map.width() && static_cast<int32_t>(u32(p.y) & 0xffff) < map.height();
+	return static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff) < map.width() && static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff) < map.height();
 }
 
 // The offset of the n-th tile around one (neighbor_offset), through the
@@ -102,17 +87,11 @@ Tile tile_xy_of(Map map, Place p) { return tile_xy_of(map, p.x, p.y); }
 Tile tile_by_index(Map map, uint32_t index) {
 	return civ3::map::tile_unchecked(map, static_cast<int32_t>(index));
 }
-bool is_water(Tile t) {
-	return static_cast<uint8_t>(t.is_water()) != 0;
-}
 bool has_river(Tile t) {
 	return static_cast<uint8_t>(t.has_river()) != 0;
 }
 uint8_t rivers_of(Tile t) {
 	return static_cast<uint8_t>(t.get_rivers());
-}
-int16_t landmass_of(Tile t) {
-	return static_cast<int16_t>(t.get_landmass());
 }
 int32_t terrain_of(Tile t) {
 	return static_cast<int32_t>(t.terrain_type());
@@ -132,29 +111,29 @@ void steps(Random rng, int n) {
 // A tile's generator: the map's seed plus the tile's index times `factor`,
 // stepped four times.
 void seed_at(Random rng, Map map, int32_t x, int32_t y, uint32_t factor) {
-	rng.state() = u32(map.seed()) + index_of(map, x, y) * factor;
+	rng.state() = static_cast<uint32_t>(map.seed()) + index_of(map, x, y) * factor;
 	steps(rng, 4);
 }
 
 // The tile beside the place (x, y) on the grid of half tiles, a step of
 // `direction` from it: the half of each coordinate, towards zero.
 Place beside(int32_t x, int32_t y, int32_t direction, int32_t steps = 1) {
-	return {plus(x, times(step_x[direction], steps)) / 2, plus(y, times(step_y[direction], steps)) / 2};
+	return {(x + step_x[direction] * steps) / 2, (y + step_y[direction] * steps) / 2};
 }
 
 // The tile north of the corner (x, y) of the grid, where a river that ends
 // there has its source: mountains, set without the map's check of the
 // place.
 void make_source(Map map, int32_t x, int32_t y) {
-	const Place p = wrapped(map, x / 2, minus(y / 2, 1));
+	const Place p = wrapped(map, x / 2, y / 2 - 1);
 	set_terrain(tile_xy_of(map, p), Tile::mountains);
 }
 
 // The four tiles around the corner south of the tile (x, y): it, the tiles
 // south-west and south-east of it and the tile south of it.
 Place around_corner(Map map, int32_t x, int32_t y, uint32_t k) {
-	return wrapped(map, plus(x, static_cast<int32_t>(k >> 1) - static_cast<int32_t>(k & 1)),
-	               plus(y, static_cast<int32_t>((k + 1) >> 1)));
+	return wrapped(map, x + (static_cast<int32_t>(k >> 1) - static_cast<int32_t>(k & 1)),
+	               y + (static_cast<int32_t>((k + 1) >> 1)));
 }
 
 // The TERR record of a tile's terrain (the map's scenario_record), of its
@@ -193,12 +172,12 @@ void make_lakes(Map map) {
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	civ3::storage_t<civ3::gaddr<void>> record_at_storage{};
 	const civ3::proxy_t<civ3::gaddr<void>> record_at = civ3::local_view<civ3::gaddr<void>>(record_at_storage);
-	const gaddr<uint32_t> order = crt::operator_new(u32(map.tile_count()) * 4).as<uint32_t>();
-	rng.state() = u32(map.seed()) + 0x7c0;
+	const gaddr<uint32_t> order = crt::operator_new(static_cast<uint32_t>(map.tile_count()) * 4).as<uint32_t>();
+	rng.state() = static_cast<uint32_t>(map.seed()) + 0x7c0;
 	steps(rng, 3);
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) civ3::elements(order)[i] = i;
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
-		const uint32_t j = draw(rng, u32(map.tile_count()) - i) + i;
+		const uint32_t j = draw(rng, static_cast<uint32_t>(map.tile_count()) - i) + i;
 		if (j == i) continue;
 		swap(civ3::elements(order)[i], civ3::elements(order)[j]);
 	}
@@ -209,7 +188,7 @@ void make_lakes(Map map) {
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 		for (int32_t n = 0; n < 9; ++n) {
 			const Place d = offset_of(n, dx_at, dy_at);
-			const Place q = wrapped(map, plus(x, d.x), plus(y, d.y));
+			const Place q = wrapped(map, x + d.x, y + d.y);
 			if (on_map(map, q) && !passes(q)) return false;
 		}
 		return true;
@@ -218,8 +197,8 @@ void make_lakes(Map map) {
 	// rivers whose tiles around pass.
 	const auto lake = [&](int32_t landmass, auto&& passes) {
 		for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
-			const Place p = place_of(map, civ3::elements(order)[i].get(), "map_make_lakes");
-			if (landmass_of(tile_xy_of(map, p)) != landmass) continue;
+			const Place p = civ3::map::tile_coords(map, civ3::elements(order)[i].get(), "map_make_lakes");
+			if (tile_xy_of(map, p).get_landmass() != landmass) continue;
 			if (rivers_of(tile_xy_of(map, p))) continue;
 			if (!all_around(p, passes)) continue;
 			set_terrain(tile_xy_of(map, p), Tile::coast);
@@ -229,13 +208,13 @@ void make_lakes(Map map) {
 	};
 
 	for (int32_t k = 0; k < continent_count(map); ++k) {
-		if (map.continents()[u32(k)].tile_count() < 75) continue;
+		if (map.continents()[k].tile_count() < 75) continue;
 		bool watered = false;
 		for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
-			const Place p = place_of(map, i, "map_make_lakes");
-			if (landmass_of(tile_xy_of(map, p)) != k) continue;
+			const Place p = civ3::map::tile_coords(map, i, "map_make_lakes");
+			if (tile_xy_of(map, p).get_landmass() != k) continue;
 			if (!static_cast<uint8_t>(
-					map.has_fresh_water(u32(p.x) & 0xffff, u32(p.y) & 0xffff)))
+					map.has_fresh_water(static_cast<uint32_t>(p.x) & 0xffff, static_cast<uint32_t>(p.y) & 0xffff)))
 				continue;
 			Terrains::look_up(map, p, record_at);
 			if (irrigation_bonus(tile_xy_of(map, p)) > 0) {
@@ -246,10 +225,10 @@ void make_lakes(Map map) {
 		if (watered) continue;
 		const bool made = lake(k, [&](Place q) {
 			Terrains::look_up(map, q, record_at);
-			return !is_water(tile_xy_of(map, q)) &&
+			return !(tile_xy_of(map, q).is_water() != 0) &&
 			       irrigation_bonus(tile_xy_of(map, q)) != 0;
 		});
-		if (!made) lake(k, [&](Place q) { return !is_water(tile_xy_of(map, q)); });
+		if (!made) lake(k, [&](Place q) { return !(tile_xy_of(map, q).is_water() != 0); });
 	}
 	map.find_landmasses();
 	crt::operator_delete(order);
@@ -269,18 +248,18 @@ void make_rivers(Map map) {
 	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
 	civ3::storage_t<int32_t> dy_at_storage{};
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	const gaddr<uint8_t> shares = crt::operator_new(u32(continent_count(map))).as<uint8_t>();
-	const gaddr<uint16_t> order = crt::operator_new(u32(map.tile_count()) * 2).as<uint16_t>();
+	const gaddr<uint8_t> shares = crt::operator_new(static_cast<uint32_t>(continent_count(map))).as<uint8_t>();
+	const gaddr<uint16_t> order = crt::operator_new(static_cast<uint32_t>(map.tile_count()) * 2).as<uint16_t>();
 	const uint32_t tiles = map.tile_count();
 	const int32_t rivers = static_cast<int32_t>(tiles * 75) / 5000;
 	int32_t budget = rivers < 0 ? 0 : rivers > 256 ? 256 : rivers;
-	rng.state() = u32(map.seed()) + 0x87b01;
+	rng.state() = static_cast<uint32_t>(map.seed()) + 0x87b01;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
 		civ3::elements(order)[(i & 0xffff)] = static_cast<uint16_t>(i);
 	std::array<uint16_t, 256> scores{}, starts{};
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint32_t at = i & 0xffff;
-		const uint32_t j = draw(rng, u32(map.tile_count()) - i) + at;
+		const uint32_t j = draw(rng, static_cast<uint32_t>(map.tile_count()) - i) + at;
 		if (j == at) continue;
 		swap(civ3::elements(order)[at], civ3::elements(order)[j]);
 	}
@@ -295,22 +274,22 @@ void make_rivers(Map map) {
 	for (uint32_t k = 0; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k) {
 		const int32_t size = map.continents()[k & 0xffff].tile_count();
 		set_share(k & 0xffff, size >= 37);
-		total = plus(total, size);
-		budget = minus(budget, share(k & 0xffff));
+		total = total + size;
+		budget = budget - share(k & 0xffff);
 	}
-	const int32_t last = minus(continent_count(map), 1);
+	const int32_t last = continent_count(map) - 1;
 	if (static_cast<uint16_t>(last) >= 1) {
-		for (uint32_t k = u32(last) & 0xffff; k; --k) {
+		for (uint32_t k = static_cast<uint32_t>(last) & 0xffff; k; --k) {
 			const int32_t size = map.continents()[k].tile_count();
-			const int32_t divisor = static_cast<int32_t>(u32(total) & 0xffff);
+			const int32_t divisor = static_cast<int32_t>(static_cast<uint32_t>(total) & 0xffff);
 			if (!divisor) divide_error("map_make_rivers");
-			const int32_t part = times(size, budget) / divisor;
-			set_share(k, share(k) + u32(part));
-			budget = minus(budget, part);
-			total = minus(total, size);
+			const int32_t part = (size * budget) / divisor;
+			set_share(k, share(k) + static_cast<uint32_t>(part));
+			budget = budget - part;
+			total = total - size;
 		}
 	}
-	set_share(0, share(0) + u32(budget));
+	set_share(0, share(0) + static_cast<uint32_t>(budget));
 	for (uint32_t k = 1; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k) {
 		const uint32_t v = share(k & 0xffff);
 		if (!v) break;
@@ -323,29 +302,29 @@ void make_rivers(Map map) {
 	// jungles and marshes.
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint16_t slot = civ3::elements(order)[i & 0xffff];
-		const auto landmass = [&] { return landmass_of(tile_by_index(map, slot)); };
-		if (!share(u32(int32_t{landmass()}))) continue;
-		const Place here = place_of(map, slot, "map_make_rivers");
+		const auto landmass = [&] { return tile_by_index(map, slot).get_landmass(); };
+		if (!share(static_cast<uint32_t>(int32_t{landmass()}))) continue;
+		const Place here = civ3::map::tile_coords(map, slot, "map_make_rivers");
 		const int32_t x = here.x & 0xffff, y = here.y & 0xffff;
 		bool water[4] = {};
 		int32_t waters = 0, k = 0;
 		for (; k < 4; ++k) {
-			const Place q = around_corner(map, x, y, u32(k));
+			const Place q = around_corner(map, x, y, static_cast<uint32_t>(k));
 			if (!low_words_on_map(map, q)) break;
-			if (is_water(tile_xy_of(map, q))) water[k] = true, ++waters;
+			if ((tile_xy_of(map, q).is_water() != 0)) water[k] = true, ++waters;
 		}
 		if (k < 4 || waters != 2 || water[0] == water[3]) continue;
 
 		int32_t score = 0;
 		for (int32_t n = 0; n < 121; ++n) {
 			const Place d = offset_of(n, dx_at, dy_at);
-			const Place q = wrapped(map, plus(x, d.x), plus(y, d.y));
+			const Place q = wrapped(map, x + d.x, y + d.y);
 			if (!low_words_on_map(map, q)) continue;
-			if (static_cast<uint16_t>(landmass_of(tile_xy_of(map, q))) !=
+			if (static_cast<uint16_t>(tile_xy_of(map, q).get_landmass()) !=
 			    static_cast<uint16_t>(landmass()))
 				continue;
-			score = plus(score, 8);
-			const uint32_t terrain = u32(terrain_of(tile_xy_of(map, q)));
+			score = score + 8;
+			const uint32_t terrain = static_cast<uint32_t>(terrain_of(tile_xy_of(map, q)));
 			if (terrain > Tile::volcano) continue;
 			// Each ring nearer adds more: 25, 9 and 1 tiles are the rings
 			// within 2 and 1 and the tile itself.
@@ -353,13 +332,13 @@ void make_rivers(Map map) {
 			if (terrain == Tile::jungle) near = 16, nearer = 32, at = 64;
 			else if (terrain == Tile::marsh) near = 32, nearer = 64, at = 64;
 			else if (terrain == Tile::flood_plain) continue;
-			if (n < 25) score = plus(score, near);
-			if (n < 9) score = plus(score, nearer);
-			if (n < 1) score = plus(score, at);
+			if (n < 25) score = score + near;
+			if (n < 9) score = score + nearer;
+			if (n < 1) score = score + at;
 		}
 
 		const int16_t lm = landmass();
-		const uint32_t low = lm ? share(u32(lm - 1)) : 0, high = share(u32(int32_t{lm}));
+		const uint32_t low = lm ? share(static_cast<uint32_t>(lm - 1)) : 0, high = share(static_cast<uint32_t>(int32_t{lm}));
 		const uint16_t mine = static_cast<uint16_t>(score);
 		uint32_t s = low;
 		bool better = false;
@@ -371,18 +350,18 @@ void make_rivers(Map map) {
 		if (!better) continue;
 		bool apart = true;
 		for (uint32_t m = low; m < high && apart; ++m) {
-			const Place q = place_of(map, starts[m], "map_make_rivers");
-			const int32_t gap_x = std::abs(minus(x, q.x & 0xffff)), gap_y = std::abs(minus(y, q.y & 0xffff));
+			const Place q = civ3::map::tile_coords(map, starts[m], "map_make_rivers");
+			const int32_t gap_x = std::abs(x - (q.x & 0xffff)), gap_y = std::abs(y - (q.y & 0xffff));
 			int32_t dx = gap_x, dy = gap_y;
-			if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = minus(map.width(), dx);
-			if ((map.wrap_flags() & Map::wraps_y) && dy > map.height() / 2) dy = minus(map.height(), dy);
-			apart = plus(dx, dy) / 2 > 3;
+			if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = map.width() - dx;
+			if ((map.wrap_flags() & Map::wraps_y) && dy > map.height() / 2) dy = map.height() - dy;
+			apart = (dx + dy) / 2 > 3;
 		}
 		if (!apart) continue;
 		Place carried_at = here;
 		uint16_t carried = mine;
 		for (; s < high; ++s) {
-			const Place q = place_of(map, starts[s], "map_make_rivers");
+			const Place q = civ3::map::tile_coords(map, starts[s], "map_make_rivers");
 			starts[s] = index_of(map, carried_at.x, carried_at.y);
 			std::swap(scores[s], carried);
 			carried_at = q;
@@ -393,16 +372,16 @@ void make_rivers(Map map) {
 	// corner's two land tiles, away from the corner.
 	for (const uint16_t start : starts) {
 		if (!start) continue;
-		const Place p = place_of(map, start, "map_make_rivers");
+		const Place p = civ3::map::tile_coords(map, start, "map_make_rivers");
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 		int32_t sum_x = 0, sum_y = 0;
 		bool water[2] = {};
 		for (uint32_t k = 0; k < 4; ++k) {
 			const Place q = around_corner(map, x, y, k);
 			if (!low_words_on_map(map, q)) continue;
-			if (!is_water(tile_xy_of(map, q))) {
-				sum_x = plus(sum_x, q.x & 0xffff);
-				sum_y = plus(sum_y, q.y & 0xffff);
+			if (!(tile_xy_of(map, q).is_water() != 0)) {
+				sum_x = sum_x + (q.x & 0xffff);
+				sum_y = sum_y + (q.y & 0xffff);
 			} else if (k < 2) {
 				water[k] = true;
 			}
@@ -415,11 +394,11 @@ void make_rivers(Map map) {
 	// The corners' bits: north, east, south and west (neighbor_offset's 8,
 	// 2, 4 and 6).
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
-		const Place p = place_of(map, i, "map_make_rivers");
+		const Place p = civ3::map::tile_coords(map, i, "map_make_rivers");
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 		for (int32_t corner = 0; corner < 8; corner += 2) {
 			const Place d = offset_of(corner ? corner : 8, dx_at, dy_at);
-			const Place q = wrapped(map, plus(x, d.x), plus(y, d.y));
+			const Place q = wrapped(map, x + d.x, y + d.y);
 			if (!low_words_on_map(map, q)) continue;
 			if (river_crosses(map, x, y, q.x & 0xffff, q.y & 0xffff))
 				tile_by_index(map, i & 0xffff).add_rivers(1u << corner);
@@ -432,26 +411,26 @@ bool river_course(Map map, int32_t x, int32_t y, int32_t direction, int32_t leng
 	civ3::storage_t<int32_t[3]> scores_storage{};
 	const Array<Field<int32_t>, 3> scores = civ3::local_view<int32_t[3]>(scores_storage);
 	if (length > 20) {
-		make_source(map, minus(x, step_x[direction]), minus(y, step_y[direction]));
+		make_source(map, x - step_x[direction], y - step_y[direction]);
 		return true;
 	}
 	const bool ne_sw = !(direction & 1);
 	add_river_edge(map, x, y, ne_sw);
-	const int32_t cx = plus(x, step_x[direction]), cy = plus(y, step_y[direction]);
+	const int32_t cx = x + step_x[direction], cy = y + step_y[direction];
 	const auto appeal = [&](int32_t d, int32_t divisor) {
-		return river_edge_appeal(map, plus(cx, step_x[d]), plus(cy, step_y[d]), d, length, divisor);
+		return river_edge_appeal(map, cx + step_x[d], cy + step_y[d], d, length, divisor);
 	};
 	const int32_t left = turn < -1 ? -1 : appeal(left_of(direction), turn >= 0 ? 0 : 2);
 	scores[0] = left;
 	const int32_t ahead =
-		appeal(direction, straight >= 2 ? static_cast<int32_t>(1u << ((u32(straight) - 1) & 31)) : 0);
+		appeal(direction, straight >= 2 ? static_cast<int32_t>(1u << ((static_cast<uint32_t>(straight) - 1) & 31)) : 0);
 	scores[1] = ahead;
 	const int32_t right = turn > 1 ? -1 : appeal(right_of(direction), turn <= 0 ? 0 : 2);
 	scores[2] = right;
 	if (left < 0 && ahead < 0 && right < 0) {
 		if (length >= 4 && since_fork >= 2) {
-			const int32_t back = plus(direction, 2) % 4;
-			make_source(map, minus(x, step_x[back]), minus(y, step_y[back]));
+			const int32_t back = (direction + 2) % 4;
+			make_source(map, x - step_x[back], y - step_y[back]);
 			return true;
 		}
 	} else if (river_fork(map, cx, cy, direction, length, since_fork, turn, straight, scores.ptr().as<int32_t>())) {
@@ -468,7 +447,7 @@ bool river_fork(Map map, int32_t x, int32_t y, int32_t direction, int32_t length
 	civ3::storage_t<Random> rng_storage{};
 	const Random rng = civ3::local_view<Random>(rng_storage);
 	seed_at(rng, map, x, y, 42);
-	const auto score = [&](int32_t k) { return static_cast<int32_t>(civ3::elements(scores)[u32(k)].get()); };
+	const auto score = [&](int32_t k) { return static_cast<int32_t>(civ3::elements(scores)[k].get()); };
 	const int32_t s0 = score(0), s1 = score(1), s2 = score(2);
 	int32_t order[3];
 	if (s0 >= s1 && s1 >= s2) order[0] = 0, order[1] = 1, order[2] = 2;
@@ -480,7 +459,7 @@ bool river_fork(Map map, int32_t x, int32_t y, int32_t direction, int32_t length
 	int32_t ways = 1;
 	if (since_fork >= 2) {
 		const int32_t best = score(order[0]), next = score(order[1]);
-		if (minus(best, next) > best >> 3) {
+		if (best - next > best >> 3) {
 			if (next >= 0) ways = draw(rng, 2) + 1;
 		} else {
 			ways = 2;
@@ -491,12 +470,12 @@ bool river_fork(Map map, int32_t x, int32_t y, int32_t direction, int32_t length
 	for (int32_t j = 0; j < ways; ++j) {
 		int32_t d = direction, t = turn, s = 0;
 		switch (order[j]) {
-		case 0: d = left_of(direction), t = minus(turn, 1); break;
-		case 1: s = plus(straight, 1); break;
-		default: d = right_of(direction), t = plus(turn, 1); break;
+		case 0: d = left_of(direction), t = turn - 1; break;
+		case 1: s = straight + 1; break;
+		default: d = right_of(direction), t = turn + 1; break;
 		}
-		const int32_t since = ways == 2 ? 0 : plus(since_fork, 1);
-		if (river_course(map, plus(x, step_x[d]), plus(y, step_y[d]), d, plus(length, 1), since, t, s))
+		const int32_t since = ways == 2 ? 0 : since_fork + 1;
+		if (river_course(map, x + step_x[d], y + step_y[d], d, length + 1, since, t, s))
 			sourced = true;
 	}
 	return sourced;
@@ -509,12 +488,12 @@ int32_t river_edge_appeal(Map map, int32_t x, int32_t y, int32_t direction, int3
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	// The sides of the edge: the directions to the tiles beside its middle.
 	const int32_t side = ~direction & 1, other = side + 2;
-	const auto land = [&](Place p) { return on_map(map, p) && !is_water(tile_xy_of(map, p)); };
+	const auto land = [&](Place p) { return on_map(map, p) && !(tile_xy_of(map, p).is_water() != 0); };
 	const auto dry = [&](Place p) { return on_map(map, p) && !has_river(tile_xy_of(map, p)); };
 	if (!land(beside(x, y, side)) || !land(beside(x, y, other))) return -1;
 	// The next edges ahead, whose tiles beside and beyond may have no river.
 	for (int32_t ahead = 2; ahead <= 4; ahead += 2) {
-		const int32_t ax = plus(x, times(step_x[direction], ahead)), ay = plus(y, times(step_y[direction], ahead));
+		const int32_t ax = x + step_x[direction] * ahead, ay = y + step_y[direction] * ahead;
 		const bool near = ahead == 2;
 		if (near && !land(beside(ax, ay, side))) return -1;
 		if (!dry(beside(ax, ay, side))) return -1;
@@ -523,16 +502,16 @@ int32_t river_edge_appeal(Map map, int32_t x, int32_t y, int32_t direction, int3
 		if (!dry(beside(ax, ay, other))) return -1;
 		if (!dry(beside(ax, ay, other, 3))) return -1;
 	}
-	const int32_t fx = plus(x, times(step_x[direction], 6)), fy = plus(y, times(step_y[direction], 6));
+	const int32_t fx = x + step_x[direction] * 6, fy = y + step_y[direction] * 6;
 	const Place left = beside(fx, fy, side), right = beside(fx, fy, other);
 	if (!on_map(map, left) || !on_map(map, right)) return -1;
 	int32_t sum = 0;
 	for (int32_t n = 0; n < 49; ++n) {
 		const Place d = offset_of(n, dx_at, dy_at);
 		for (const Place p : {left, right}) {
-			const int32_t tx = plus(p.x, d.x), ty = plus(p.y, d.y);
-			if (on_map(map, tx, ty))
-				sum = plus(sum, river_tile_appeal(map, tx, ty, length, plus(n, 1)));
+			const int32_t tx = p.x + d.x, ty = p.y + d.y;
+			if (civ3::map::in_bounds(map, tx, ty))
+				sum = sum + river_tile_appeal(map, tx, ty, length, n + 1);
 		}
 	}
 	return divisor > 0 ? sum / divisor : sum;
@@ -542,10 +521,10 @@ int32_t river_tile_appeal(Map map, int32_t x, int32_t y, int32_t length, int32_t
 	civ3::storage_t<Random> rng_storage{};
 	const Random rng = civ3::local_view<Random>(rng_storage);
 	seed_at(rng, map, x, y, 666);
-	if (!on_map(map, x, y) || is_water(tile_xy_of(map, x, y))) return -10;
+	if (!civ3::map::in_bounds(map, x, y) || (tile_xy_of(map, x, y).is_water() != 0)) return -10;
 	const bool early = length < 4, late = length >= 8;
 	int32_t v;
-	switch (u32(terrain_of(tile_xy_of(map, x, y)))) {
+	switch (static_cast<uint32_t>(terrain_of(tile_xy_of(map, x, y)))) {
 	case Tile::desert: v = early ? 2 : late ? -1 : 0; break;
 	case Tile::plains:
 	case Tile::forest:
@@ -588,11 +567,11 @@ bool river_crosses(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2) {
 	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	const int32_t n =
 		static_cast<int32_t>(map.neighbor_index(x, y, x2, y2, 9));
-	const int32_t before = plus(n, 7) % 8, after = plus(n, 1) % 8;
-	const auto bit = [](int32_t i) { return static_cast<uint8_t>(1u << (u32(i) & 31)); };
+	const int32_t before = (n + 7) % 8, after = (n + 1) % 8;
+	const auto bit = [](int32_t i) { return static_cast<uint8_t>(1u << (static_cast<uint32_t>(i) & 31)); };
 	const auto neighbor = [&](int32_t k) {
 		const Place d = offset_of(k, dx_at, dy_at);
-		return wrapped(map, plus(x, d.x), plus(y, d.y));
+		return wrapped(map, x + d.x, y + d.y);
 	};
 	const Place p1 = neighbor(before), p2 = neighbor(after);
 	const auto side = [&](Place p, int32_t mine, int32_t theirs) {

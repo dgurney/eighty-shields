@@ -67,7 +67,6 @@ namespace {
 
 namespace pn = platform::net;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 bool failed(uint32_t hr) { return static_cast<int32_t>(hr) < 0; }
 
 int32_t state() { return static_cast<int32_t>(net_globals::multiplayer_state().get()); }
@@ -586,8 +585,8 @@ uint32_t layer_send(MessageHead message) {
 		// (GetSendQueueInfo, GetConnectionInfo).
 		remark_on(3);
 		const uint32_t at = message.sent_at();
-		remark(3, ::source_literals::str_mp_sent.ptr(), {message.sequence(), at / 1000, at % 1000, u32(static_cast<int32_t>(message.kind().get())),
-		                                    u32(message.to()), message.size()});
+		remark(3, ::source_literals::str_mp_sent.ptr(), {message.sequence(), at / 1000, at % 1000, static_cast<uint32_t>(static_cast<int32_t>(message.kind().get())),
+		                                    static_cast<uint32_t>(message.to()), message.size()});
 	}
 	return result;
 }

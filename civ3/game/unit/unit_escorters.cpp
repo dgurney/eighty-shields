@@ -34,11 +34,10 @@ constexpr uint32_t reset_slots = 10;
 // one is replaced.
 constexpr int32_t no_distance = 50000;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t size_of(const UnitEscorters& e) {
 	const civ3::gaddr<int32_t> first = e.first().get();
-	return first ? u32(static_cast<int32_t>(e.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2) : 0;
+	return first ? static_cast<uint32_t>(static_cast<int32_t>(e.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2) : 0;
 }
 int32_t id_at(const UnitEscorters& e, uint32_t i) {
 	return e.first()[i].get();
@@ -49,7 +48,6 @@ void set_id(const UnitEscorters& e, uint32_t i, int32_t id) {
 // The count the record saves, the vector's size as it is now.
 void recount(const UnitEscorters& e) { e.count() = static_cast<int32_t>(size_of(e)); }
 
-Unit unit(int32_t id) { return civ3::find_unit(civ3::the_unit_list(), id); }
 
 // The vector grown to n with 0s from the local `zero` (depth bytes below the
 // entry esp, its calls below it), or cut to n: the elements after n moved
@@ -86,7 +84,6 @@ void reset(const UnitEscorters& e, bool by_calls) {
 
 constexpr auto escorter_block = CIV3_SAVED(UnitEscorters, unknown_1c, count);
 
-int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - u32(v)) : v; }
 
 } // namespace
 
@@ -117,7 +114,7 @@ void escorters_reset(UnitEscorters e) { reset(e, false); }
 int32_t escorters_next(UnitEscorters e, gaddr<int32_t> cursor, bool restart) {
 	civ3::Local<int32_t> at = civ3::deref(cursor);
 	if (restart) at = -1;
-	for (uint32_t i = u32(at) + 1; e.first().get() && i < size_of(e); ++i) {
+	for (uint32_t i = static_cast<uint32_t>(at) + 1; e.first().get() && i < size_of(e); ++i) {
 		if (id_at(e, i) != free_slot) {
 			at = static_cast<int32_t>(i);
 			return id_at(e, i);
@@ -154,21 +151,21 @@ uint32_t escorters_record_size(UnitEscorters e) {
 	e.io().set_block(e, escorter_block);
 	const uint32_t n = civ3::engine::dataio_record_size(e.as<civ3::DataIO>());
 	const int32_t count = e.count();
-	return count > 0 ? n + 4 * u32(count) : n;
+	return count > 0 ? n + 4 * static_cast<uint32_t>(count) : n;
 }
 
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
 uint32_t escorters_read(UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
 	uint32_t n = read_saved_record(e.io(), e, escorter_block, civ3::Bytes(bytes));
-	resize(e, u32(e.count()), false);
-	for (int32_t i = 0; i < e.count(); ++i, n += 4) set_id(e, u32(i), civ3::Bytes(bytes).at<int32_t>(n).get());
+	resize(e, static_cast<uint32_t>(e.count()), false);
+	for (int32_t i = 0; i < e.count(); ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::Bytes(bytes).at<int32_t>(n).get());
 	return n;
 }
 
 uint32_t escorters_write(UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
 	uint32_t n = write_saved_record(e.io(), e, escorter_block, civ3::Bytes(bytes));
-	for (int32_t i = 0; i < e.count(); ++i, n += 4) civ3::Bytes(bytes).at<int32_t>(n) = id_at(e, u32(i));
+	for (int32_t i = 0; i < e.count(); ++i, n += 4) civ3::Bytes(bytes).at<int32_t>(n) = id_at(e, static_cast<uint32_t>(i));
 	return n;
 }
 
@@ -186,23 +183,23 @@ bool has_escorters(Unit u) {
 bool add_escorter(Unit u, int32_t id) {
 	if (id == -1) return false;
 	const Map map = the_map();
-	const Unit added = unit(id);
+	const Unit added = civ3::find_unit(id);
 	const int32_t new_distance = added ? map::distance(map, added.x(), added.y(), u.x(), u.y()) : no_distance;
 	const UnitEscorters e = u.escorters();
 	int32_t farthest = -1, farthest_distance = 0, escorters = 0;
 	for (uint32_t i = 0; e.first().get() && i < size_of(e); ++i) {
 		const int32_t other = id_at(e, i);
 		if (other == free_slot) continue;
-		const Unit v = unit(other);
+		const Unit v = civ3::find_unit(other);
 		if (!v) continue;
 		++escorters;
-		int32_t dx = magnitude(static_cast<int32_t>(u32(v.x()) - u32(u.x())));
-		if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = static_cast<int32_t>(u32(map.width()) - u32(dx));
-		dx = magnitude(dx);
-		const int32_t dy = magnitude(map::distance_y(map, v.y(), u.y()));
+		int32_t dx = civ3::wrapping_abs(static_cast<int32_t>(static_cast<uint32_t>(v.x()) - static_cast<uint32_t>(u.x())));
+		if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = static_cast<int32_t>(static_cast<uint32_t>(map.width()) - static_cast<uint32_t>(dx));
+		dx = civ3::wrapping_abs(dx);
+		const int32_t dy = civ3::wrapping_abs(map::distance_y(map, v.y(), u.y()));
 		const int32_t longer = dx > dy ? dx : dy, shorter = dx < dy ? dx : dy;
-		const int32_t half = static_cast<int32_t>(u32(static_cast<int32_t>(u32(dy) + u32(dx)) / 2) - u32(shorter) + 1) / 2;
-		const auto d = static_cast<int32_t>(u32(longer) - u32(half));
+		const int32_t half = static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(dy) + static_cast<uint32_t>(dx)) / 2) - static_cast<uint32_t>(shorter) + 1) / 2;
+		const auto d = static_cast<int32_t>(static_cast<uint32_t>(longer) - static_cast<uint32_t>(half));
 		if (new_distance < d && d > farthest_distance) {
 			farthest_distance = d;
 			farthest = static_cast<int32_t>(i);
@@ -210,7 +207,7 @@ bool add_escorter(Unit u, int32_t id) {
 	}
 	if (escorters >= static_cast<int32_t>(u.escorts_needed())) {
 		if (farthest == -1) return false;
-		const Unit dropped = unit(id_at(e, u32(farthest)));
+		const Unit dropped = civ3::find_unit(id_at(e, static_cast<uint32_t>(farthest)));
 		set_escortee(dropped, -1);
 		set_state(dropped, Unit::fortified);
 	}
@@ -221,7 +218,7 @@ bool add_escorter(Unit u, int32_t id) {
 // at all) and escorts the new one where that takes it.
 void set_escortee(Unit u, int32_t id) {
 	if (u.escortee() == id) return;
-	if (const Unit old = unit(u.escortee())) {
+	if (const Unit old = civ3::find_unit(u.escortee())) {
 		const UnitEscorters e = old.escorters();
 		const int32_t self = u.id();
 		uint32_t i = 0;
@@ -232,7 +229,7 @@ void set_escortee(Unit u, int32_t id) {
 		}
 	}
 	u.escortee() = -1;
-	if (const Unit escortee = unit(id))
+	if (const Unit escortee = civ3::find_unit(id))
 		if (add_escorter(escortee, u.id())) u.escortee() = id;
 }
 
@@ -243,7 +240,7 @@ void release_escorters(Unit u) {
 	for (uint32_t i = 0; e.first().get() && i < size_of(e); ++i) {
 		const int32_t other = id_at(e, i);
 		if (other == free_slot) continue;
-		if (const Unit v = unit(other)) set_escortee(v, -1);
+		if (const Unit v = civ3::find_unit(other)) set_escortee(v, -1);
 	}
 	reset(e, true);
 }

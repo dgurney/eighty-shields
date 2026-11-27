@@ -19,7 +19,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The grey a tile of no one's goes halfway to: RGB555's, as the originals
 // pick it for IsRGB565's 0 (0x800039e7 for RGB565).
@@ -30,7 +29,7 @@ JglSurface jgl_of(Surface surface) { return *surface.jgl_surface(); }
 // The record of the view's tile (tx, ty), as the originals index the
 // records: by the map's width, unchecked.
 MapViewTile record(MapView self, int32_t tx, int32_t ty) {
-	return self.tiles()[u32(the_map().width()) * u32(ty) + u32(tx)];
+	return self.tiles()[static_cast<uint32_t>(the_map().width()) * static_cast<uint32_t>(ty) + static_cast<uint32_t>(tx)];
 }
 
 // The pixel at (x, y) of a surface's jgl surface, null where it has none.
@@ -71,7 +70,7 @@ void blend_tile(MapView self, int32_t tx, int32_t ty, uint32_t colour, bool thre
 		const gaddr<uint16_t> from = pixel_at(self.terrain(), x, y);
 		const gaddr<uint16_t> to = pixel_at(self.territory(), x, y);
 		const Map map = the_map();
-		const uint32_t index = (u32(map.width() >> 1) * t.y() + (t.x() >> 1u)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * t.y() + (t.x() >> 1u)) & 0xffff;
 		const Tile tile = map::tile(map, static_cast<int32_t>(index));
 		if (tile.is_water()) continue;
 		blend(from, to, colour, three_to_one);
@@ -123,13 +122,13 @@ void replay_mark_razed_city(MapView self, int32_t tx, int32_t ty, uint32_t) {
 		for (; tx <= (self.tile_pixels() >> 2) + px + r; ++tx) {
 			if (left <= 0 || top <= 0) continue;
 			if (left >= surface_width() || top >= surface_height()) continue;
-			const gaddr<uint16_t> from = pixel_at(self.terrain(), u32(left), u32(top));
-			const gaddr<uint16_t> to = pixel_at(territory, u32(left), u32(top));
+			const gaddr<uint16_t> from = pixel_at(self.terrain(), static_cast<uint32_t>(left), static_cast<uint32_t>(top));
+			const gaddr<uint16_t> to = pixel_at(territory, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
 			blend(from, to, grey, false);
 		}
 	if (self.shown() != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(self.territory(), self.drawn(), u32(left), u32(top), u32(side), u32(side));
+	engine::surface_copy_same_area(self.territory(), self.drawn(), static_cast<uint32_t>(left), static_cast<uint32_t>(top), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 
 } // namespace civ3::ui

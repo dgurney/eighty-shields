@@ -32,8 +32,6 @@ namespace {
 
 using civ3::Sprite;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 constexpr int32_t items = 11, spacing = 0x2a;
 constexpr uint32_t none = 0xffffffff;
@@ -54,7 +52,7 @@ Place place() {
 bool shown(int32_t k) { return k != 0 || civ3::the_new_game().seed() != 0; }
 
 civ3::gaddr<char> item_text(int32_t k) {
-	const civ3::gaddr<const char> label = civ3::text_labels()[civ3::labels::main_menu_items / 4 + u32(k)].get();
+	const civ3::gaddr<const char> label = civ3::text_labels()[civ3::labels::main_menu_items / 4 + static_cast<uint32_t>(k)].get();
 	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
 }
 
@@ -63,9 +61,9 @@ civ3::gaddr<char> item_text(int32_t k) {
 bool under_mouse(Place at, int32_t k, int32_t width) {
 	const civ3::MainScreen screen = civ3::the_main_screen();
 	const int32_t x = screen.mouse_x(), y = screen.mouse_y();
-	const int32_t top = s32(u32(at.top) + u32(k) * spacing);
-	return x >= at.left && x < s32(u32(width) + 0x40 + u32(at.left)) && y >= top &&
-	       y < s32(u32(::civ3::title_button_sprites()[0].height()) + u32(top));
+	const int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top) + static_cast<uint32_t>(k) * spacing);
+	return x >= at.left && x < static_cast<int32_t>(static_cast<uint32_t>(width) + 0x40 + static_cast<uint32_t>(at.left)) && y >= top &&
+	       y < static_cast<int32_t>(static_cast<uint32_t>(::civ3::title_button_sprites()[0].height()) + static_cast<uint32_t>(top));
 }
 
 // The menu's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
@@ -76,7 +74,7 @@ bool under_mouse(Place at, int32_t k, int32_t width) {
 int32_t item_under_mouse(Place at) {
 	for (int32_t k = 0; k < items; ++k) {
 		if (!shown(k)) continue;
-		const int32_t width = s32(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), item_text(k)));
+		const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), item_text(k)));
 		if (under_mouse(at, k, width)) return k;
 	}
 	return -1;
@@ -134,7 +132,7 @@ uint32_t civ3::ui::main_menu_pick(int32_t item) {
 		for (int32_t k = 0; k < items && hit == -1; ++k) {
 			if (!shown(k)) continue;
 			const civ3::gaddr<char> text = item_text(k);
-			const int32_t width = s32(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
+			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
 			if (under_mouse(at, k, width)) {
 				hit = k;
 				::civ3::main_menu_choice() = k;
@@ -166,11 +164,11 @@ uint32_t civ3::ui::main_menu_draw() {
 	const auto font = [&](uint32_t size, uint32_t kind) {
 		return civ3::engine::font_table_get(font_table(), static_cast<int32_t>(size), static_cast<int32_t>(kind));
 	};
-	const auto length = [&](gaddr<char> s) { return u32(static_cast<int32_t>(::civ3::Bytes(s).str().size())); };
+	const auto length = [&](gaddr<char> s) { return static_cast<uint32_t>(static_cast<int32_t>(::civ3::Bytes(s).str().size())); };
 
 	const Sprite title = ::civ3::title_background_sprite();
 	const int32_t width = civ3::the_scenario().screen_width().get(), height = civ3::the_scenario().screen_height().get();
-	civ3::engine::sprite_draw(title, civ3::the_main_screen().surface(), u32((width - title.width()) / 2), u32((height - title.height()) / 2), civ3::Palette::none());
+	civ3::engine::sprite_draw(title, civ3::the_main_screen().surface(), static_cast<uint32_t>((width - title.width()) / 2), static_cast<uint32_t>((height - title.height()) / 2), civ3::Palette::none());
 	style(0x80007fff, none, 2, 2);
 
 	// "<version> - <remark>", or the version alone.
@@ -182,7 +180,7 @@ uint32_t civ3::ui::main_menu_draw() {
 	}
 	const int32_t bottom = civ3::the_scenario().screen_height().get() - 0xd;
 	const civ3::DrawingFont small = font(0xc, 0);
-	civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), small, ::civ3::version_line().ptr(), 1, u32(bottom), static_cast<int32_t>(length(::civ3::version_line().ptr())));
+	civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), small, ::civ3::version_line().ptr(), 1, static_cast<uint32_t>(bottom), static_cast<int32_t>(length(::civ3::version_line().ptr())));
 	style(0x80007fff, none, 2, 2);
 
 	{
@@ -192,7 +190,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		                            civ3::labels::copyright_4}) {
 			const civ3::DrawingFont f = font(0xa, 0);
 			const civ3::gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[line / 4].get());
-			y = s32(civ3::engine::surface_draw_text_lines(civ3::the_main_screen().surface(), f, text, x, y, 0x400));
+			y = static_cast<int32_t>(civ3::engine::surface_draw_text_lines(civ3::the_main_screen().surface(), f, text, x, y, 0x400));
 		}
 	}
 	style(0x80000000, none, 2, 2);
@@ -202,12 +200,12 @@ uint32_t civ3::ui::main_menu_draw() {
 	for (int32_t k = 0; k < items; ++k) {
 		if (!shown(k)) continue;
 		const civ3::gaddr<char> text = item_text(k);
-		const int32_t w = s32(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
-		const int32_t top = s32(u32(at.top) + u32(k) * spacing);
+		const int32_t w = static_cast<int32_t>(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
+		const int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top) + static_cast<uint32_t>(k) * spacing);
 		const uint32_t state = under_mouse(at, k, w)                                         ? 1
 		                       : civ3::the_main_screen().main_menu_line() == k ? 2
 		                                                                                        : 0;
-		civ3::engine::sprite_draw(::civ3::title_button_sprites()[state], civ3::the_main_screen().surface(), u32(at.left), u32(top), civ3::Palette::none());
+		civ3::engine::sprite_draw(::civ3::title_button_sprites()[state], civ3::the_main_screen().surface(), static_cast<uint32_t>(at.left), static_cast<uint32_t>(top), civ3::Palette::none());
 		const uint32_t shadow = 0x80001084;
 		const uint32_t colour = state == 1   ? 0x80006b5a
 		                        : state == 2 ? 0x80007fff
@@ -215,7 +213,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		style(colour, shadow, 1, 4);
 		const civ3::DrawingFont big = font(0x14, 1);
 		if (text)
-			civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), big, text, u32(at.left + 0x2c), u32(top + 10), static_cast<int32_t>(length(text)));
+			civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), big, text, static_cast<uint32_t>(at.left + 0x2c), static_cast<uint32_t>(top + 10), static_cast<int32_t>(length(text)));
 	}
 	civ3::engine::window_present(civ3::the_main_screen().as<civ3::Form>(), 0);
 	civ3::engine::surface_destruct(unused);

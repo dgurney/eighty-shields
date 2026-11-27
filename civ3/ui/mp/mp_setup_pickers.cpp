@@ -59,9 +59,7 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
 
 bool human_leader() {
 	return civ3::the_scenario().leader_count() > 0 &&
@@ -69,7 +67,7 @@ bool human_leader() {
 }
 
 biq::Leader leader(int32_t k) {
-	return civ3::the_scenario().leaders()[u32(k)];
+	return civ3::the_scenario().leaders()[k];
 }
 
 // The local machine's record (1 to 8), as mp_local_player_slot finds it,
@@ -113,7 +111,7 @@ void mp_session_name_leader(MpSession self, int32_t k) {
 		// local record's; the civilization's names are never reached), else
 		// the record's own.
 		int32_t gender;
-		if (r.civ() < civ_count()) {
+		if (r.civ() < civ3::the_scenario().civilization_count().get()) {
 			::civ3::Bytes(adjective_at).strcpy(civ3::bytes_of(local().adjective()));
 			::civ3::Bytes(formal_at).strcpy(civ3::bytes_of(local().formal_name()));
 			::civ3::Bytes(name_at).strcpy(civ3::bytes_of(local().name()));
@@ -197,7 +195,7 @@ void mp_session_name_leader(MpSession self, int32_t k) {
 		}
 		if (!named) continue;
 		civ3::net::set_player_name(r.name().ptr());
-		self.owes_record()[u32(k)] = 1;
+		self.owes_record()[k] = 1;
 		return;
 	}
 }
@@ -225,7 +223,7 @@ void mp_setup_slot_open(MpSetupSlot self) {
 	uint32_t taken = 0;
 	for (int32_t k = 1; k <= 8; ++k) {
 		const int32_t civ = mp_player::record(k).civ();
-		if (civ < civ_count() && k != local_slot()) taken |= 1u << (u32(civ) & 31);
+		if (civ < civ3::the_scenario().civilization_count().get() && k != local_slot()) taken |= 1u << (static_cast<uint32_t>(civ) & 31);
 	}
 	const ListBox drop = self.picker().drop().box();
 	name_list_clear(drop.base().rows());
@@ -235,13 +233,13 @@ void mp_setup_slot_open(MpSetupSlot self) {
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
 	};
-	for (int32_t civ = 0; civ_count() >= 0 && civ <= civ_count(); ++civ) {
+	for (int32_t civ = 0; civ3::the_scenario().civilization_count().get() >= 0 && civ <= civ3::the_scenario().civilization_count().get(); ++civ) {
 		if (civ == 0) continue;
-		if (civ == civ_count()) {
+		if (civ == civ3::the_scenario().civilization_count().get()) {
 			civ3::ui::picker_add(self.picker(), label(0x884), civ);
 			continue;
 		}
-		if (!(~taken & (1u << (u32(civ) & 31)))) continue;
+		if (!(~taken & (1u << (static_cast<uint32_t>(civ) & 31)))) continue;
 		if (!civ3::biq::game_setup::is_playable(civ3::the_scenario().game_setup(), civ)) continue;
 		Bytes(text).at<uint8_t>(0) = 0;
 		if (human_leader()) {
@@ -251,20 +249,20 @@ void mp_setup_slot_open(MpSetupSlot self) {
 					::civ3::Bytes(text + static_cast<uint32_t>(::civ3::Bytes(text).str().size())).strcpy(::civ3::Bytes(ai));
 				}
 		}
-		const biq::Civilization record = civ3::the_scenario().civilizations()[u32(civ)];
+		const biq::Civilization record = civ3::the_scenario().civilizations()[civ];
 		const gaddr<const char> name = record.get_name();
 		::civ3::Bytes(text + static_cast<uint32_t>(::civ3::Bytes(text).str().size())).strcpy(::civ3::Bytes(name));
 		civ3::ui::picker_add(self.picker(), text, civ);
 	}
 	const int32_t k = self.id() - MpSetupSlot::first_civ;
-	const MpSetupSlot civ_slot = screen.civs()[u32(k)];
+	const MpSetupSlot civ_slot = screen.civs()[k];
 	civ3::ui::picker_create(civ_slot.picker(), 0x2ae, 0x78 + MpSession::row_height * k, 0xea, 0x12c, screen.as<civ3::Window>(), 0);
 	const Surface font_surface = civ_slot.picker().field().form().surface();
 	const DrawingFont main_font = civ3::ui::font_get(0xe, 0);
 	engine::surface_set_font(font_surface, main_font, DrawingFont::none(), DrawingFont::none(), DrawingFont::none());
 	civ_slot.id() = k + MpSetupSlot::first_civ;
 	// The rows' cursor on random's, inlined.
-	const int32_t random = civ_count();
+	const int32_t random = civ3::the_scenario().civilization_count().get();
 	const NameList rows = civ_slot.picker().drop().box().base().rows();
 	if (const gaddr<NameNode> first = rows.first()) {
 		rows.index() = 0;
@@ -278,7 +276,7 @@ void mp_setup_slot_open(MpSetupSlot self) {
 		}
 	}
 	civ3::ui::picker_reset(civ_slot.as<civ3::Picker>());
-	civ3::ui::picker_select(civ_slot.as<civ3::Picker>(), civ_count());
+	civ3::ui::picker_select(civ_slot.as<civ3::Picker>(), civ3::the_scenario().civilization_count().get());
 	civ3::ui::picker_open(self.as<civ3::Picker>());
 	civ3::game::play_sound_effect(0x27);
 }
@@ -317,11 +315,11 @@ void mp_session_take_loaded_players(MpSession self) {
 	game.is_offline_mp() = 1;
 	civ3::ui::picker_select(self.settings()[MpSetupSlot::game_type].as<civ3::Picker>(), type);
 	for (int32_t k = 1; k <= 8; ++k) {
-		const Player p = player(u32(k));
+		const Player p = player(k);
 		const mp_player::Record r = mp_player::record(k);
-		const MpSetupSlot slot = self.players()[u32(k - 1)];
+		const MpSetupSlot slot = self.players()[k - 1];
 		r.civ() = p.race();
-		const uint32_t bit = 1u << (u32(p.id()) & 31);
+		const uint32_t bit = 1u << (static_cast<uint32_t>(p.id()) & 31);
 		if (!(game.player_bits() & bit)) {
 			civ3::ui::picker_field_close(slot.picker());
 		} else if (game.human_players() & bit) {
@@ -339,7 +337,7 @@ void mp_session_take_loaded_players(MpSession self) {
 void mp_session_take_leader(MpSession self, int32_t slot) {
 	const mp_player::Record r = mp_player::record(slot);
 	if (!human_leader()) {
-		r.civ() = civ_count();
+		r.civ() = civ3::the_scenario().civilization_count().get();
 		return;
 	}
 	// The first of the scenario's human leaders and the first of its AI's
@@ -366,13 +364,13 @@ void mp_session_take_leader(MpSession self, int32_t slot) {
 	r.player() = p;
 	const int32_t civ = leader(p - 1).civ();
 	r.civ() = civ;
-	civ3::ui::picker_select(self.civs()[u32(slot - 1)].as<civ3::Picker>(), civ);
+	civ3::ui::picker_select(self.civs()[slot - 1].as<civ3::Picker>(), civ);
 }
 
 void mp_session_settings_changed(MpSession self, int32_t id) {
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup();
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; };
-	const auto chosen = [&](int32_t k) { return self.settings()[u32(k)].picker().chosen().get(); };
+	const auto chosen = [&](int32_t k) { return self.settings()[k].picker().chosen().get(); };
 	bool changed = false;
 	if (hosts()) {
 		if (chosen(MpSetupSlot::game_type) != game.game_type()) {
@@ -390,7 +388,7 @@ void mp_session_settings_changed(MpSession self, int32_t id) {
 					const mp_player::Record r = mp_player::record(k);
 					if (r.kind() != mp_player::person) continue;
 					r.kind() = r.id() ? mp_player::remote : mp_player::ai;
-					self.owes_record()[u32(k)] = 1;
+					self.owes_record()[k] = 1;
 				}
 			}
 			mp_session_fill_players(self, 1);
@@ -422,12 +420,12 @@ void mp_session_settings_changed(MpSession self, int32_t id) {
 		}
 	}
 	// The local player's civilization from its picker, where it shows.
-	if (local_slot() != 0 && civ3::engine::window_shown(self.civs()[u32(local_slot() - 1)].picker().field().as<civ3::Window>())) {
-		const int32_t civ = self.civs()[u32(local_slot() - 1)].picker().chosen();
+	if (local_slot() != 0 && civ3::engine::window_shown(self.civs()[local_slot() - 1].picker().field().as<civ3::Window>())) {
+		const int32_t civ = self.civs()[local_slot() - 1].picker().chosen();
 		if (civ != mp_player::record(local_slot()).civ()) {
-			const int32_t chosen_civ = self.civs()[u32(local_slot() - 1)].picker().chosen();
+			const int32_t chosen_civ = self.civs()[local_slot() - 1].picker().chosen();
 			mp_player::record(local_slot()).civ() = chosen_civ;
-			self.owes_record()[u32(local_slot())] = 1;
+			self.owes_record()[local_slot()] = 1;
 			self.redraw() = 1;
 		}
 	}
@@ -446,19 +444,19 @@ void mp_session_settings_changed(MpSession self, int32_t id) {
 		if (k + 1 == local_slot()) return;
 		const mp_player::Record r = mp_player::record(k + 1);
 		if (r.kind() != mp_player::ai && r.kind() != mp_player::person) return;
-		const int32_t civ = self.civs()[u32(k)].picker().chosen();
+		const int32_t civ = self.civs()[k].picker().chosen();
 		if (r.civ() == civ || r.civ() < 0) return;
 		r.civ() = civ;
-		self.owes_record()[u32(k + 1)] = 1;
+		self.owes_record()[k + 1] = 1;
 		self.redraw() = 1;
 	});
 	bool kinds = false;
 	each([&](int32_t k) {
 		const mp_player::Record r = mp_player::record(k + 1);
 		const int32_t kind = r.kind();
-		const int32_t to = self.players()[u32(k)].picker().chosen();
+		const int32_t to = self.players()[k].picker().chosen();
 		if (kind == mp_player::remote || to == kind) return;
-		r.civ() = civ_count();
+		r.civ() = civ3::the_scenario().civilization_count().get();
 		r.kind() = to;
 		kinds = true;
 		mp_session_take_leader(self, k + 1);
@@ -469,9 +467,9 @@ void mp_session_settings_changed(MpSession self, int32_t id) {
 			type = game.game_type();
 		}
 		if ((type == 3 || type == 4) && self.from_save()) {
-			if (r.kind() != self.players()[u32(k)].picker().chosen()) self.owes_record()[u32(k + 1)] = 1;
+			if (r.kind() != self.players()[k].picker().chosen()) self.owes_record()[k + 1] = 1;
 		} else if (id > 1) {
-			self.owes_record()[u32(k + 1)] = 1;
+			self.owes_record()[k + 1] = 1;
 		}
 	});
 	if (kinds) self.hosting() = 1;
@@ -508,7 +506,7 @@ void mp_setup_slot_chosen(MpSetupSlot self) {
 	// The machines' marks of having this machine's setup cleared.
 	const auto unsent = [&] {
 		for (int32_t k = 0; k <= 8; ++k)
-			if (mp_player::record(k).id()) screen.ready()[u32(k)] = 0;
+			if (mp_player::record(k).id()) screen.ready()[k] = 0;
 	};
 	// The scenario's leaders' settings, where it has a human's, its limits
 	// and its rules.
@@ -626,8 +624,8 @@ void mp_setup_slot_chosen(MpSetupSlot self) {
 			// is set (kept).
 			const Ptr<biq::Leader> leaders = civ3::the_scenario().leaders();
 			for (int32_t d = 0; d < civ3::the_scenario().leader_count(); ++d) {
-				const biq::Leader l = leaders[u32(d)];
-				if (!leaders[u32(d + 1)].custom_civ_data()) continue;
+				const biq::Leader l = leaders[d];
+				if (!leaders[d + 1].custom_civ_data()) continue;
 				const mp_player::Record r = mp_player::record(d + 1);
 				if (!l.name().get().empty()) civ3::bytes_of(r.name()).strcpy(civ3::bytes_of(l.name()));
 				r.gender() = l.gender();
@@ -663,7 +661,7 @@ void mp_setup_slot_chosen(MpSetupSlot self) {
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(k + 1);
 		if (r.kind() != mp_player::remote && r.kind() != mp_player::ai) r.kind() = mp_player::open;
-		select(screen.players()[u32(k + 1)], r.kind());
+		select(screen.players()[k + 1], r.kind());
 	}
 	screen.from_save() = 1;
 	screen.sends_scenario() = 0;
@@ -691,16 +689,16 @@ void mp_setup_slot_chosen(MpSetupSlot self) {
 	// The loaded game's players: the AI's where no person plays, closed
 	// where none does.
 	for (int32_t k = 1; k <= 8; ++k) {
-		const Player p = player(u32(k));
+		const Player p = player(k);
 		const mp_player::Record r = mp_player::record(k);
-		const MpSetupSlot players = screen.players()[u32(k - 1)], civs = screen.civs()[u32(k - 1)];
-		uint32_t bit = 1u << (u32(p.id()) & 31);
+		const MpSetupSlot players = screen.players()[k - 1], civs = screen.civs()[k - 1];
+		uint32_t bit = 1u << (static_cast<uint32_t>(p.id()) & 31);
 		if ((the.player_bits() & bit) && p.id() != 0 && !(the.human_players() & bit) && r.kind() != mp_player::remote) {
 			r.kind() = mp_player::ai;
 			select(players, mp_player::ai);
 			select(civs, r.civ());
 		}
-		bit = 1u << (u32(p.id()) & 31);
+		bit = 1u << (static_cast<uint32_t>(p.id()) & 31);
 		if (!(the.player_bits() & bit) && r.kind() != mp_player::remote) {
 			r.kind() = mp_player::closed;
 			select(players, mp_player::closed);
@@ -723,7 +721,7 @@ void mp_setup_slot_chosen(MpSetupSlot self) {
 	game.rules() = the.flags();
 	mp_session_fill_players(screen, 0);
 	for (int32_t k = 0; k < 8; ++k)
-		if (mp_player::record(k + 1).kind() == mp_player::ai) select(screen.players()[u32(k)], mp_player::ai);
+		if (mp_player::record(k + 1).kind() == mp_player::ai) select(screen.players()[k], mp_player::ai);
 	select(screen.settings()[MpSetupSlot::turn_timer], game.turn_timer() == -1 ? 3 : game.turn_timer().get());
 	refresh_end();
 }

@@ -20,10 +20,6 @@ using civ3::Surface;
 using civ3::UiRect;
 using civ3::Window;
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s(uint32_t v) { return static_cast<int32_t>(v); }
-int32_t add(int32_t a, int32_t b) { return s(u(a) + u(b)); }
-int32_t sub(int32_t a, int32_t b) { return s(u(a) - u(b)); }
 
 struct PointerPositionLayout { int32_t x, y; };
 struct PointerPosition : View<PointerPosition, PointerPositionLayout> {
@@ -48,7 +44,7 @@ CIV3_GLOBAL(resize_cursor, window_resize_cursor, uint32_t);
 bool open(Window w) { return w.style() & Window::open_style; }
 uint32_t key() { return transparent_color().get() & 0x7fffffff; }
 uint32_t pixel(Surface surface, int32_t x, int32_t y) {
-	return surface_get_pixel(surface, u(x), u(y));
+	return surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 constexpr uint32_t titled = 0x10, untitled = 0x400000;
@@ -163,8 +159,8 @@ Window window_hit_test(Window w, gaddr<int32_t> px, gaddr<int32_t> py) {
 	auto x = [&]() { return deref(px).get(); };
 	auto y = [&]() { return deref(py).get(); };
 	auto move = [&](int32_t dx, int32_t dy) {
-		deref(px) = sub(x(), dx);
-		deref(py) = sub(y(), dy);
+		deref(px) = x() - dx;
+		deref(py) = y() - dy;
 	};
 	if (!(w.flags() & 0x20)) {
 		const PointerPosition point = pointer_screen();
@@ -203,15 +199,15 @@ Window window_hit_test(Window w, gaddr<int32_t> px, gaddr<int32_t> py) {
 				uint32_t p;
 				if (at_y < top) {
 					p = pixel(Surface(w.frame_surfaces()[0]), x(), at_y);
-				} else if (at_y > sub(sub(w.bottom(), w.top()), bottom)) {
-					p = pixel(Surface(w.frame_surfaces()[3]), x(), add(add(sub(w.top(), w.bottom()), at_y), bottom));
+				} else if (at_y > w.bottom() - w.top() - bottom) {
+					p = pixel(Surface(w.frame_surfaces()[3]), x(), w.top() - w.bottom() + at_y + bottom);
 				} else if (x() < w.frame_top()) {
-					p = pixel(Surface(w.frame_surfaces()[2]), x(), sub(at_y, top));
+					p = pixel(Surface(w.frame_surfaces()[2]), x(), at_y - top);
 				} else {
-					p = pixel(Surface(w.frame_surfaces()[1]), add(add(sub(w.frame_top(), w.right()), w.left()), x()), sub(at_y, top));
+					p = pixel(Surface(w.frame_surfaces()[1]), w.frame_top() - w.right() + w.left() + x(), at_y - top);
 				}
 				if (p == key()) {
-					move(sub(0, w.left()), sub(0, w.top()));
+					move(0 - w.left(), 0 - w.top());
 					return restore();
 				}
 			}
@@ -282,35 +278,35 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 			}
 			if (w.cursor_image() != cursor_sprite().get()) {
 				const civ3::Sprite sprite(w.cursor_image());
-				cursor_width() = u(sprite.width());
-				cursor_height() = u(sprite.height());
+				cursor_width() = static_cast<uint32_t>(sprite.width());
+				cursor_height() = static_cast<uint32_t>(sprite.height());
 				cursor_hotspot().x() = w.cursor_x();
 				cursor_hotspot().y() = w.cursor_y();
 				const Surface pending = pending_surface();
 				const JglSurface before = drawing_surface(pending);
 				const uint32_t cw = cursor_width(), ch = cursor_height();
-				bool same = u(before ? before.width() : 0) == cw;
+				bool same = static_cast<uint32_t>(before ? before.width() : 0) == cw;
 				if (same) {
 					const JglSurface again = drawing_surface(pending);
-					same = u(again ? again.height() : 0) == ch;
+					same = static_cast<uint32_t>(again ? again.height() : 0) == ch;
 				}
 				if (!same)
 					surface_init(pending, cursor_width().get(), cursor_height().get(), 0, 1, 0, 0);
 			}
-			const int32_t cx = sub(lx.get(), cursor_hotspot().x().get());
-			const int32_t cy = sub(ly.get(), cursor_hotspot().y().get());
+			const int32_t cx = lx.get() - cursor_hotspot().x().get();
+			const int32_t cy = ly.get() - cursor_hotspot().y().get();
 			cursor_x() = cx;
 			cursor_y() = cy;
 			cursor_sprite().set(w.cursor_image());
 			const uint32_t cw = cursor_width().get();
 			const uint32_t ch = cursor_height().get();
-			surface_copy_area(screen_surface(), pending_surface(), u(cx), u(cy), 0, 0, cw, ch);
+			surface_copy_area(screen_surface(), pending_surface(), static_cast<uint32_t>(cx), static_cast<uint32_t>(cy), 0, 0, cw, ch);
 			civ3::storage_t<UiRect> r_storage{};
 			const UiRect r = civ3::local_view<UiRect>(r_storage);
 			r.left() = cx;
 			r.top() = cy;
-			r.right() = s(cw + u(cx));
-			r.bottom() = s(ch + u(cy));
+			r.right() = static_cast<int32_t>(cw + static_cast<uint32_t>(cx));
+			r.bottom() = static_cast<int32_t>(ch + static_cast<uint32_t>(cy));
 			const UiRect dirty = cursor_dirty();
 			platform::rect::unite(civ3::rect_storage(dirty), civ3::rect_storage(r), civ3::rect_storage(dirty));
 			if (!present) return;

@@ -110,13 +110,7 @@ CIV3_GLOBAL_INIT(art_shapes, aerial_view_art_shapes, int32_t[0x13c / 4], {
 CIV3_GLOBAL(city_level_max_sizes, scenario_city_level_max_size, int32_t[3]);
 CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
 
-inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-inline int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
-inline int32_t building_count() { return the_scenario().building_count().get(); }
-inline biq::Building building(int32_t b) {
-	return the_scenario().buildings()[u32(b)];
-}
 
 // The layouts' table: by layout, row and column, what stands on a lot (a
 // building's index or an AerialView::Lot). Indices past a row's end run on
@@ -127,25 +121,25 @@ inline int32_t lot(int32_t layout, int32_t row, int32_t column) {
 	constexpr int32_t count = decltype(lot_table())::count;
 	// The last layout's neighbours continue through the zero word at
 	// 0x00683bac into the art shapes. The layers precede the first layout.
-	if (i >= count) return i == count ? 0 : art_shapes()[u32(i - count - 1)].get();
+	if (i >= count) return i == count ? 0 : art_shapes()[i - count - 1].get();
 	if (i < 0) return i == -1 ? 0 : lot_layers()[decltype(lot_layers())::count + i + 1].get();
-	return lot_table()[u32(i)].get();
+	return lot_table()[i].get();
 }
 inline int32_t lot(AerialView self, int32_t row, int32_t column) {
 	return lot(self.layout(), row, column);
 }
 // The pass (0 to 2) that draws a lot, by row and column of every layout.
 inline int32_t lot_layer(int32_t row, int32_t column) {
-	return lot_layers()[u32(row * AerialView::columns + column)].get();
+	return lot_layers()[row * AerialView::columns + column].get();
 }
 // A corner's place on the screen, by row and column of the roads' grid
 // (14 rows of 18), which is a lot's too: a lot is drawn at its top left
 // corner's place.
 inline int32_t corner_x(int32_t row, int32_t column) {
-	return grid_x()[u32(row * 18 + column)].get();
+	return grid_x()[row * 18 + column].get();
 }
 inline int32_t corner_y(int32_t row, int32_t column) {
-	return grid_y()[u32(row * 18 + column)].get();
+	return grid_y()[row * 18 + column].get();
 }
 // The shape of a building's art (aerial_view_art_of's: -0xb to 0x4e, the
 // table's first entries lying before it, in the layouts'): the lots it
@@ -154,7 +148,7 @@ inline int32_t corner_y(int32_t row, int32_t column) {
 inline int32_t shape_of_art(int32_t art) {
 	// Art -11 through -2 selects one of the final ten lots.
 	if (art < 0) return art == -1 ? 0 : lot_table()[decltype(lot_table())::count + art + 1].get();
-	return art_shapes()[u32(art)].get();
+	return art_shapes()[art].get();
 }
 
 // The scenario's building that has the original game's building `art`'s

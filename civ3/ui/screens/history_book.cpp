@@ -52,7 +52,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t none = 0xffffffffu;
 
 // The lines a text reader gives are at most this long (text_reader_init's).
@@ -62,7 +61,6 @@ constexpr uint32_t line_size = 0x104;
 constexpr uint32_t picture_x = 0x33, picture_y = 1, picture_width = 0x32, picture_height = 0x26;
 
 // The C runtime's inline strlen.
-uint32_t length(gaddr<const char> s) { return static_cast<uint32_t>(Bytes(s).str().size()); }
 
 // A line's text copied into a new block (strlen + 1) in its pointer slot, where the
 // reader gave one; the old block freed first, its pointer cleared where
@@ -74,7 +72,7 @@ void take_line(TextReader reader, Ptr<Field<char>> slot, bool clear_old) {
 		crt::operator_delete(old);
 		if (clear_old) slot.set(nullptr);
 	}
-	const gaddr<void> block = crt::operator_new(length(line) + 1);
+	const gaddr<void> block = crt::operator_new(civ3::Bytes(line).length() + 1);
 	slot.set(block.as<char>());
 	Bytes(block).strcpy(Bytes(line));
 }
@@ -92,7 +90,7 @@ void free_texts(gaddr<void> at, uint32_t n, uint32_t stride) {
 // marked used; where all are used, the draw's own, unmarked.
 int32_t draw_entry(HistoryBook self, bool titles, int32_t n) {
 	int32_t k = static_cast<int32_t>(static_cast<int32_t>(civ3::crt::rand()) % n & 0xffff);
-	const auto entry = [&](int32_t i) { return titles ? self.titles()[u32(i)] : self.historians()[u32(i)]; };
+	const auto entry = [&](int32_t i) { return titles ? self.titles()[i] : self.historians()[i]; };
 	for (int32_t tries = 0; tries < n; ++tries) {
 		if (!entry(k).used()) {
 			entry(k).used() = 1;
@@ -148,21 +146,21 @@ template <class F> void rank_page(HistoryBook self, gaddr<gaddr<char>> lines, F 
 	int32_t n = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		const Player p = player(k);
-		if (!(the_game().player_bits() & 1u << (u32(p.id()) & 31))) continue;
-		const HistoryRank r((ranking + u32(n) * uint32_t{sizeof(HistoryRankLayout)}).as<HistoryRank>());
+		if (!(the_game().player_bits() & 1u << (static_cast<uint32_t>(p.id()) & 31))) continue;
+		const HistoryRank r((ranking + static_cast<uint32_t>(n) * uint32_t{sizeof(HistoryRankLayout)}).as<HistoryRank>());
 		r.player() = static_cast<int32_t>(k);
 		r.value() = value_of(p);
 		++n;
 	}
-	crt::qsort(ranking, u32(n), sizeof(HistoryRankLayout), code_of<&history_book_compare_ranks>().as<int32_t(gaddr<const void>, gaddr<const void>)>());
+	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRankLayout), code_of<&history_book_compare_ranks>().as<int32_t(gaddr<const void>, gaddr<const void>)>());
 	for (int32_t i = 0; i < (n < 8 ? n : 8); ++i) {
-		const HistoryRank r((ranking + u32(i) * uint32_t{sizeof(HistoryRankLayout)}).as<HistoryRank>());
+		const HistoryRank r((ranking + static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRankLayout)}).as<HistoryRank>());
 		if (r.player() <= 0) continue;
-		const Player p = player(u32(r.player()));
+		const Player p = player(r.player());
 		const gaddr<char> noun = players::civ_noun(p);
-		const gaddr<char> rank = self.ranks()[u32(i)].get();
-		const gaddr<void> text = crt::operator_new(length(noun) + length(rank) + 2);
-		civ3::elements(lines)[u32(i)] = text.as<char>();
+		const gaddr<char> rank = self.ranks()[i].get();
+		const gaddr<void> text = crt::operator_new(civ3::Bytes(noun).length() + civ3::Bytes(rank).length() + 2);
+		civ3::elements(lines)[i] = text.as<char>();
 		Bytes(text).strcpy(Bytes(rank));
 		Bytes(text).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
 		Bytes(text).strcat(Bytes(players::civ_noun(p)));
@@ -238,8 +236,8 @@ int32_t history_book_show(HistoryBook self) {
 	if (!(self.started() & 1)) return 4;
 	const int32_t historian = draw_entry(self, false, HistoryBook::historian_count);
 	const int32_t title = draw_entry(self, true, HistoryBook::title_count);
-	civ3::engine::text_param_string(0, self.historians()[u32(historian)].text().get(), none, none);
-	civ3::engine::text_param_string(1, self.titles()[u32(title)].text().get(), none, none);
+	civ3::engine::text_param_string(0, self.historians()[historian].text().get(), none, none);
+	civ3::engine::text_param_string(1, self.titles()[title].text().get(), none, none);
 	switch (title) {
 	case 0: history_book_rank_wealth(self, lines.ptr()); break;
 	case 1: history_book_rank_power(self, lines.ptr()); break;
@@ -250,8 +248,8 @@ int32_t history_book_show(HistoryBook self) {
 	}
 	int32_t shown = 0;
 	for (; shown < ranked(); ++shown)
-		if (const gaddr<char> text = lines[u32(shown)].get())
-			civ3::engine::text_param_string(u32(shown + 2), text, none, none);
+		if (const gaddr<char> text = lines[shown].get())
+			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, none, none);
 	const Popup popup = self.popup().popup();
 	const gaddr<char> script =
 	    paths::scenario_resolve(civ3::the_scenario(), ::source_literals::str_great_books_script.ptr().as<const char>(), true);
@@ -270,7 +268,7 @@ int32_t history_book_show(HistoryBook self) {
 	history_book_free_lines(self, lines.ptr());
 	civ3::storage_t<Date> date_storage{};
 	const Date date = civ3::local_view<Date>(date_storage);
-	civ3::game::date_construct_turn(date, u32(the_game().turn()));
+	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn()));
 	self.year() = date.year() ? int32_t{date.year()} : 1;
 	civ3::engine::dataio_destruct(date.io());
 	return 0;
@@ -284,7 +282,7 @@ int32_t history_book_compare_ranks(HistoryRank a, HistoryRank b) {
 }
 
 void history_book_rank_wealth(HistoryBook self, gaddr<gaddr<char>> lines) {
-	rank_page(self, lines, [](const Player& p) { return static_cast<int32_t>(u32(p.gold_rest()) + u32(p.gold_key())); });
+	rank_page(self, lines, [](const Player& p) { return static_cast<int32_t>(static_cast<uint32_t>(p.gold_rest()) + static_cast<uint32_t>(p.gold_key())); });
 }
 void history_book_rank_power(HistoryBook self, gaddr<gaddr<char>> lines) {
 	rank_page(self, lines, [](const Player& p) { return int32_t{p.unknown_24()}; });

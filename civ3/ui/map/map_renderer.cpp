@@ -172,7 +172,6 @@ CIV3_GLOBAL(outposts, outpost_list, IdList);
 CIV3_GLOBAL(radar_towers, radar_tower_list, IdList);
 CIV3_GLOBAL(destroyed_city_sprites, destroyed_city_sprites, embed<Sprite>[3]);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A sprite's bytes, in the arrays of the resources' sprites.
 constexpr uint32_t sprite_size = Sprite::size;
@@ -182,25 +181,13 @@ constexpr uint32_t delete_array = 3;
 // The map's zoom (Map::zoomed_slot) and a tile's width and height on the
 // screen by it, halved where it is zoomed out.
 // With a depth, from below a frame whose locals the calls keep.
-bool zoomed(Map map) {
-	return static_cast<uint8_t>(map.zoomed()) != 0;
-}
-int32_t tile_width(Map map) { return zoomed(map) ? 0x40 : 0x80; }
-int32_t tile_height(Map map) { return zoomed(map) ? 0x20 : 0x40; }
+int32_t tile_width(Map map) { return map.zoomed() ? 0x40 : 0x80; }
+int32_t tile_height(Map map) { return map.zoomed() ? 0x20 : 0x40; }
 
 // A coordinate wrapped where the map wraps that way, once.
-int32_t wrap(int32_t v, int32_t size, bool wraps) {
-	if (!wraps) return v;
-	if (v < 0) return v + size;
-	return v >= size ? v - size : v;
-}
-int32_t wrap_x(const Map& map, int32_t x) { return wrap(x, map.width(), map.wrap_flags() & Map::wraps_x); }
-int32_t wrap_y(const Map& map, int32_t y) { return wrap(y, map.height(), map.wrap_flags() & Map::wraps_y); }
-bool on_map(const Map& map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
+int32_t wrap_x(const Map& map, int32_t x) { return civ3::map::wrap_coord(x, map.width(), map.wrap_flags() & Map::wraps_x); }
+int32_t wrap_y(const Map& map, int32_t y) { return civ3::map::wrap_coord(y, map.height(), map.wrap_flags() & Map::wraps_y); }
 
-Tile tile_xy(const Map& map, int32_t x, int32_t y) {
-	return map.tile_xy(x, y);
-}
 
 // Whether `player` has seen the tile at (x, y) of the game's map, by its
 // index as the original inlines tile_at's: the bit of the player's id (its
@@ -209,9 +196,9 @@ Tile tile_xy(const Map& map, int32_t x, int32_t y) {
 bool seen(int32_t player, int32_t x, int32_t y) {
 	if (player <= 0) return true;
 	const Map map = the_map();
-	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
+	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
 	const Tile t = map::tile(map, index);
-	return (t.explored().get() & (1u << (civ3::player(u32(player)).id() & 31))) != 0;
+	return (t.explored().get() & (1u << (civ3::player(player).id() & 31))) != 0;
 }
 
 // A diamond's four lines around the tile drawn at (px, py), as the
@@ -220,7 +207,7 @@ bool seen(int32_t player, int32_t x, int32_t y) {
 // lower two.
 void outline(MapRenderer self, Surface surface, int32_t px, int32_t py, uint32_t color) {
 	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
-		engine::surface_draw_line(surface, u32(x0), u32(y0), u32(x1), u32(y1), color);
+		engine::surface_draw_line(surface, static_cast<uint32_t>(x0), static_cast<uint32_t>(y0), static_cast<uint32_t>(x1), static_cast<uint32_t>(y1), color);
 	};
 	const Map game_map = the_map(), map = self.map();
 	{
@@ -244,7 +231,7 @@ void outline(MapRenderer self, Surface surface, int32_t px, int32_t py, uint32_t
 } // namespace
 
 void map_renderer_draw_tile(MapRenderer self, int32_t player, int32_t px, int32_t py, Surface surface, uint32_t neighbours, int32_t x, int32_t y, uint32_t layers) {
-	layers &= (u32(x) + u32(y)) & 1 ? MapRenderer::odd_layers : MapRenderer::even_layers;
+	layers &= (static_cast<uint32_t>(x) + static_cast<uint32_t>(y)) & 1 ? MapRenderer::odd_layers : MapRenderer::even_layers;
 	if (layers & 0x1) self.draw_terrain(x, y, surface, px, py, neighbours);
 	if (layers & 0x4010) self.draw_mountains(x, y, surface, px, py, layers);
 	if (layers & 0x800) self.draw_irrigation(player, x, y, surface, px, py);
@@ -252,7 +239,7 @@ void map_renderer_draw_tile(MapRenderer self, int32_t player, int32_t px, int32_
 	if (layers & 0x40) self.draw_yields(x, y, surface, px, py);
 	if (layers & 0x20) self.draw_forests(x, y, surface, px, py);
 	if (layers & 0x60) {
-		const Tile t = tile_xy(self.map(), x, y);
+		const Tile t = self.map().tile_xy(x, y);
 		if (static_cast<uint8_t>(t.is_landmark()))
 			self.draw_landmark_terrain(t.terrain_type(), surface, px, py);
 	}
@@ -286,7 +273,7 @@ void map_renderer_draw_tiles(MapRenderer self, int32_t player, int32_t px, int32
 	auto x1 = civ3::local_view<int32_t>(x1_storage), y1 = civ3::local_view<int32_t>(y1_storage);
 	if (const JglSurface jgl = *surface.jgl_surface()) jgl.reset_clip();
 	const MainScreen screen = civ3::the_main_screen();
-	const bool around = on_map(self.map(), x, y);
+	const bool around = civ3::map::in_bounds(self.map(), x, y);
 	if (around) {
 		y1 = y + 1;
 		y0 = y - 1;
@@ -306,7 +293,7 @@ void map_renderer_draw_tiles(MapRenderer self, int32_t player, int32_t px, int32
 	for (int32_t ty = y0.get(); ty <= y1.get(); ++ty) {
 		for (int32_t tx = x0.get(); tx <= x1.get(); ++tx) {
 			const Map map = self.map();
-			if (!on_map(map, wrap_x(map, tx), wrap_y(map, ty))) continue;
+			if (!civ3::map::in_bounds(map, wrap_x(map, tx), wrap_y(map, ty))) continue;
 			uint32_t neighbours;
 			int32_t sx, sy;
 			if (around) {
@@ -317,28 +304,28 @@ void map_renderer_draw_tiles(MapRenderer self, int32_t player, int32_t px, int32
 				if (ty < y) neighbours &= 8;
 				if (ty > y) neighbours &= 1;
 				const int32_t w = tile_width(map);
-				sx = static_cast<int32_t>(u32(px) + u32(w / 2) * (u32(tx) - u32(x) - 1));
+				sx = static_cast<int32_t>(static_cast<uint32_t>(px) + static_cast<uint32_t>(w / 2) * (static_cast<uint32_t>(tx) - static_cast<uint32_t>(x) - 1));
 				const int32_t h = tile_height(map);
-				sy = static_cast<int32_t>(u32(py) + u32(h / 2) * (u32(ty) - u32(y) - 1));
+				sy = static_cast<int32_t>(static_cast<uint32_t>(py) + static_cast<uint32_t>(h / 2) * (static_cast<uint32_t>(ty) - static_cast<uint32_t>(y) - 1));
 			} else {
 				const int32_t wx = wrap_x(map, tx), wy = wrap_y(map, ty);
-				if (u32(wx + wy) & 1) {
+				if (static_cast<uint32_t>(wx + wy) & 1) {
 					// The four neighbours on the tile's sides, each that the
 					// player has seen.
 					neighbours = 0;
 					for (int32_t k = 0; k < 4; ++k) {
 						const Map m = self.map();
 						const int32_t nx = wrap_x(m, tx + k / 2 - (k & 1)), ny = wrap_y(m, ty + (k + 1) / 2 - 1);
-						if (on_map(m, nx, ny)) neighbours |= u32(seen(player, nx, ny)) << k;
+						if (civ3::map::in_bounds(m, nx, ny)) neighbours |= static_cast<uint32_t>(seen(player, nx, ny)) << k;
 					}
 				} else {
 					neighbours = seen(player, wx, wy);
 				}
 				const int32_t w = tile_width(map), cx = screen.scroll_x(), cy = screen.scroll_y();
 				const int32_t w2 = tile_width(map);
-				sx = static_cast<int32_t>((u32(tx) - u32(screen.screen_tile_left()) - 1) * u32(w / 2) - u32(cx % (w2 / 2)));
+				sx = static_cast<int32_t>((static_cast<uint32_t>(tx) - static_cast<uint32_t>(screen.screen_tile_left()) - 1) * static_cast<uint32_t>(w / 2) - static_cast<uint32_t>(cx % (w2 / 2)));
 				const int32_t h = tile_height(map), h2 = tile_height(map);
-				sy = static_cast<int32_t>((u32(ty) - u32(screen.screen_tile_top()) - 1) * u32(h / 2) - u32(cy % (h2 / 2)));
+				sy = static_cast<int32_t>((static_cast<uint32_t>(ty) - static_cast<uint32_t>(screen.screen_tile_top()) - 1) * static_cast<uint32_t>(h / 2) - static_cast<uint32_t>(cy % (h2 / 2)));
 			}
 			const Map m = self.map();
 			const int32_t tile_x = wrap_x(m, tx), tile_y = wrap_y(m, ty);
@@ -355,9 +342,9 @@ void map_renderer_draw_terrain(MapRenderer self, int32_t x, int32_t y, Surface s
 	const auto map = [&] () -> civ3::Map { return self.map(); };
 	const int32_t below = wrap_y(map(), y + 1);
 	if (x >= 0 && x < map().width() && below >= 0 && below < map().height()) {
-		const uint32_t art = static_cast<uint32_t>((tile_xy(map(), x, wrap_y(map(), y + 1))).get_art());
+		const uint32_t art = static_cast<uint32_t>((map().tile_xy(x, wrap_y(map(), y + 1))).get_art());
 		const uint32_t landmark =
-		    static_cast<uint8_t>(tile_xy(map(), x, y).is_landmark());
+		    static_cast<uint8_t>(map().tile_xy(x, y).is_landmark());
 		self.draw_terrain_images(static_cast<int32_t>(art) >> 8, static_cast<int32_t>(art & 0xff), surface, px, py, neighbours, landmark);
 	}
 	// The polar caps, on a map that does not wrap north to south and has
@@ -365,8 +352,8 @@ void map_renderer_draw_terrain(MapRenderer self, int32_t x, int32_t y, Surface s
 	// drawn by a generator seeded by the tile's index and the map's seed.
 	const uint32_t flags = map().wrap_flags();
 	if (flags & Map::wraps_y || !(flags & 4)) return;
-	const uint32_t index = (u32(map().width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-	rng.state() = index * 21031 + u32(map().seed());
+	const uint32_t index = (static_cast<uint32_t>(map().width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+	rng.state() = index * 21031 + static_cast<uint32_t>(map().seed());
 	const int32_t r = random::draw(rng, 8u) & 0xffff;
 	if (y >= 0 && y < 2) {
 		const int32_t h = tile_height(map()), w = tile_width(map());
@@ -393,8 +380,8 @@ void map_renderer_draw_forests(MapRenderer self, int32_t x, int32_t y, Surface s
 	if (terrain(t) != Tile::forest && terrain(t) != Tile::jungle && terrain(t) != Tile::marsh) return;
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 1313 + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 1313 + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 4; ++k) random::step(rng);
 	// The small pictures where a diagonal neighbour is coast, or one of the
@@ -403,7 +390,7 @@ void map_renderer_draw_forests(MapRenderer self, int32_t x, int32_t y, Surface s
 	for (int32_t k = 0; k < 4; ++k) {
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
-		if (!on_map(map, nx, ny)) continue;
+		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		if (terrain(at(nx, ny)) == Tile::coast) small = true;
 		if ((k == 0 || k == 3) && (terrain(at(nx, ny)) == Tile::hills || terrain(at(nx, ny)) == Tile::volcano ||
 		                           terrain(at(nx, ny)) == Tile::mountains))
@@ -422,7 +409,7 @@ void map_renderer_draw_forests(MapRenderer self, int32_t x, int32_t y, Surface s
 	}
 	const auto draw_forest = [&](auto paint, uint32_t pictures) {
 		const uint32_t landmark = static_cast<uint8_t>(t.is_landmark());
-		const auto picture = u32(random::draw(rng, pictures) & 0xffff);
+		const auto picture = static_cast<uint32_t>(random::draw(rng, pictures) & 0xffff);
 		paint(kind, picture, surface, px, py - 12, landmark);
 	};
 	const auto draw_other = [&](auto paint, uint32_t pictures) {
@@ -479,7 +466,7 @@ void map_renderer_draw_mountains(MapRenderer self, int32_t x, int32_t y, Surface
 	for (int32_t k = 0; k < 4; ++k) {
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
-		if (!on_map(map, nx, ny) || !high(nx, ny) || unjoined(k, (x + nx) / 2, (ny + y) / 2)) continue;
+		if (!civ3::map::in_bounds(map, nx, ny) || !high(nx, ny) || unjoined(k, (x + nx) / 2, (ny + y) / 2)) continue;
 		corners |= 1u << k;
 	}
 	// The pictures' kind: snow-capped mountains 3; else by the diagonal
@@ -493,8 +480,8 @@ void map_renderer_draw_mountains(MapRenderer self, int32_t x, int32_t y, Surface
 	} else {
 		{
 			const Map map = self.map();
-			const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-			rng.state() = index * 121472 + u32(map.seed());
+			const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+			rng.state() = index * 121472 + static_cast<uint32_t>(map.seed());
 		}
 		for (int k = 0; k < 4; ++k) random::step(rng);
 		bool other = false;
@@ -502,7 +489,7 @@ void map_renderer_draw_mountains(MapRenderer self, int32_t x, int32_t y, Surface
 		for (int32_t k = 0; k < 4; ++k) {
 			const Map map = self.map();
 			const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
-			if (!on_map(map, nx, ny)) continue;
+			if (!civ3::map::in_bounds(map, nx, ny)) continue;
 			const Tile t = at(nx, ny);
 			if (terrain(t) == Tile::forest)
 				++forests;
@@ -523,7 +510,7 @@ void map_renderer_draw_mountains(MapRenderer self, int32_t x, int32_t y, Surface
 	const Tile t = at(x, y);
 	// The picture raised by a part of a tile's height, less where zoomed out.
 	const auto draw = [&](auto paint, int32_t raise, int32_t zoomed_raise) {
-		const int32_t up = zoomed(self.map()) ? zoomed_raise : raise;
+		const int32_t up = self.map().zoomed() ? zoomed_raise : raise;
 		const uint32_t landmark = static_cast<uint8_t>(t.is_landmark());
 		paint(kind, corners, surface, px, py - up, landmark);
 	};
@@ -534,7 +521,7 @@ void map_renderer_draw_mountains(MapRenderer self, int32_t x, int32_t y, Surface
 	} else if (layers & 0x10 && terrain(t) == Tile::volcano) {
 		// The volcano keeps its corners in the tile [guess: for its smoke].
 		t.shake() = static_cast<int32_t>(corners);
-		const int32_t up = zoomed(self.map()) ? 12 : 24;
+		const int32_t up = self.map().zoomed() ? 12 : 24;
 		self.volcano(kind, static_cast<int32_t>(corners), surface, px, py - up);
 	}
 }
@@ -549,8 +536,8 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 	};
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * (u32(y) - 1) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 0x845fed + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * (static_cast<uint32_t>(y) - 1) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 0x845fed + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 4; ++k) random::step(rng);
 	int32_t variant = random::draw(rng, 2u) & 0xffff;
@@ -588,7 +575,7 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 	const auto feature = [&](int32_t tx, int32_t ty, uint32_t bit) { return (at(tx, ty).get_features() >> bit & 1) != 0; };
 	const Map map = self.map();
 	// North (x, y - 1).
-	if (int32_t tx = wrap_x(map, x), ty = wrap_y(map, y - 1); on_map(map, tx, ty)) {
+	if (int32_t tx = wrap_x(map, x), ty = wrap_y(map, y - 1); civ3::map::in_bounds(map, tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x08) {
 			rivers = 2;
@@ -604,7 +591,7 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 	}
 	// West (x - 1, y): its flood plain's bit 1 lost [the original sets its
 	// flag instead of the mask's bit].
-	if (int32_t tx = wrap_x(self.map(), x - 1), ty = wrap_y(self.map(), y); on_map(self.map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self.map(), x - 1), ty = wrap_y(self.map(), y); civ3::map::in_bounds(self.map(), tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x02) {
 			rivers |= 1;
@@ -620,7 +607,7 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 		features |= feature(tx, ty, 26);
 	}
 	// East (x + 1, y).
-	if (int32_t tx = wrap_x(self.map(), x + 1), ty = wrap_y(self.map(), y); on_map(self.map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self.map(), x + 1), ty = wrap_y(self.map(), y); civ3::map::in_bounds(self.map(), tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x20) {
 			rivers |= 8;
@@ -637,7 +624,7 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 		features |= feature(tx, ty, 25);
 	}
 	// South (x, y + 1).
-	if (int32_t tx = wrap_x(self.map(), x), ty = wrap_y(self.map(), y + 1); on_map(self.map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self.map(), x), ty = wrap_y(self.map(), y + 1); civ3::map::in_bounds(self.map(), tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x02) {
 			rivers |= 8;
@@ -661,7 +648,7 @@ void map_renderer_draw_rivers(MapRenderer self, int32_t x, int32_t y, Surface su
 		variant = 0;
 	}
 	// A river's end (one side only) is its mouth where no neighbour is coast.
-	const uint32_t picture = std::popcount(rivers) == 1 ? !coast : u32(variant);
+	const uint32_t picture = std::popcount(rivers) == 1 ? !coast : static_cast<uint32_t>(variant);
 	if (!rivers && !features) return;
 	if ((layers & 0x2 && !blocked) || (layers & 0x4 && blocked))
 		self.rivers_picture(static_cast<int32_t>(rivers), static_cast<int32_t>(picture), surface, px, py);
@@ -881,7 +868,7 @@ void map_renderer_load_images(MapRenderer self) {
 		for (uint32_t k = 0; k < art.runs; ++k, ++run)
 			for (int32_t r = 0; r < run->rows; ++r)
 				for (int32_t col = 0; col < run->cols; ++col)
-					cut(run->sprite(self, run->first + u32(r) * run->row_step + u32(col) * run->col_step), run->x + col * run->w,
+					cut(run->sprite(self, run->first + static_cast<uint32_t>(r) * run->row_step + static_cast<uint32_t>(col) * run->col_step), run->x + col * run->w,
 					    run->y + r * run->h, run->w, run->h);
 	}
 	// The resources' sprites anew, where the scenario has goods: cells of 49
@@ -902,7 +889,7 @@ void map_renderer_load_images(MapRenderer self) {
 		const int32_t rows = static_cast<int32_t>(jgl2 ? jgl2.height() : 0) / 50;
 		const auto cells = [&](Ptr<Sprite> at) {
 			if (!cols || !rows) return;
-			const uint32_t count = u32(cols) * u32(rows);
+			const uint32_t count = static_cast<uint32_t>(cols) * static_cast<uint32_t>(rows);
 			const gaddr<void> block = crt::operator_new(count * sprite_size + SpriteArray::header_size);
 			gaddr<Sprite> sprites = nullptr;
 			if (block) {
@@ -914,7 +901,7 @@ void map_renderer_load_images(MapRenderer self) {
 			at.set(sprites);
 			for (int32_t r = 0; r < rows; ++r)
 				for (int32_t col = 0; col < cols; ++col)
-					cut(at[u32(r) * u32(cols) + u32(col)], 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
+					cut(at[static_cast<uint32_t>(r) * static_cast<uint32_t>(cols) + static_cast<uint32_t>(col)], 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
 		};
 		cells(self.resource_sprites());
 		read(resolve(art_names().resource_shadows().ptr()));
@@ -926,18 +913,18 @@ void map_renderer_load_images(MapRenderer self) {
 
 void map_renderer_draw_irrigation(MapRenderer self, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
 	const auto irrigated = [&](int32_t tx, int32_t ty) {
-		return static_cast<uint8_t>(tile_xy(self.map(), tx, ty).has_irrigation(u32(player))) != 0;
+		return static_cast<uint8_t>(self.map().tile_xy(tx, ty).has_irrigation(static_cast<uint32_t>(player))) != 0;
 	};
 	if (!irrigated(x, y)) return;
 	uint32_t corners = 0;
 	for (int32_t k = 0; k < 4; ++k) {
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
-		if (!on_map(map, nx, ny) || !irrigated(nx, ny)) continue;
+		if (!civ3::map::in_bounds(map, nx, ny) || !irrigated(nx, ny)) continue;
 		if (unjoined(k, (nx + x) / 2, (ny + y) / 2)) continue;
 		corners |= 1u << k;
 	}
-	const Tile t = tile_xy(self.map(), x, y);
+	const Tile t = self.map().tile_xy(x, y);
 	self.draw_irrigation_picture(t.base_terrain(), static_cast<int32_t>(corners), surface, px, py);
 }
 
@@ -957,7 +944,7 @@ void map_renderer_draw_range(MapRenderer self, Surface surface, int32_t x, int32
 
 Sprite map_renderer_resource_sprite(MapRenderer self, int32_t icon, bool shadow) {
 	const auto sprites = shadow ? self.resource_shadow_sprites() : self.resource_sprites();
-	return sprites[u32(icon)];
+	return sprites[icon];
 }
 
 // The pictures' first, each array through its first sprite's vector
@@ -1007,10 +994,10 @@ namespace {
 // drawn scaled by map_zoomed, `depth` below the caller's entry.
 uint32_t scale() { return civ3::the_scenario().map_zoomed().get() ? 2 : 1; }
 void draw(Sprite sprite, Surface surface, int32_t px, int32_t py) {
-	engine::sprite_draw_scaled(sprite, surface, u32(px), u32(py), 1, 1, scale(), Palette::none());
+	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, scale(), Palette::none());
 }
 void draw_shaded(Sprite sprite, Surface surface, int32_t px, int32_t py) {
-	engine::sprite_draw_shaded_scaled(sprite, surface, u32(px), u32(py), resource_shade().get(), 1, 1, scale(), Palette::none());
+	engine::sprite_draw_shaded_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), resource_shade().get(), 1, 1, scale(), Palette::none());
 }
 
 // The debug bits, which a network game clears its 4 and 8 of first; 8
@@ -1025,7 +1012,7 @@ uint32_t debug_bits() {
 // A tile's index on the game's map as the original inlines tile_at's, and
 // the tile.
 uint32_t tile_index(int32_t x, int32_t y) {
-	return (u32(the_map().width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+	return (static_cast<uint32_t>(the_map().width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile tile_of(int32_t x, int32_t y) {
 	return map::tile(the_map(), static_cast<int32_t>(tile_index(x, y)));
@@ -1049,7 +1036,7 @@ void draw_raised(Sprite shadow, Sprite picture, Surface surface, int32_t px, int
 	draw(picture, surface, px, y);
 }
 
-int32_t era(int32_t player) { return civ3::player(u32(player)).era(); }
+int32_t era(int32_t player) { return civ3::player(player).era(); }
 
 } // namespace
 
@@ -1063,8 +1050,8 @@ void map_renderer_draw_view(MapRenderer self, int32_t player, int32_t a1, int32_
 
 void map_renderer_draw_airfield(MapRenderer self, int32_t player, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {
 	const int32_t index = (era(player) - 1) / 2;
-	draw_shaded(self.airfield_shadows()[u32(index)], surface, px, py);
-	draw(self.airfields()[u32(index)], surface, px, py);
+	draw_shaded(self.airfield_shadows()[index], surface, px, py);
+	draw(self.airfields()[index], surface, px, py);
 }
 
 void map_renderer_draw_camp(MapRenderer self, int32_t, Surface surface, int32_t px, int32_t py) {
@@ -1089,7 +1076,7 @@ void map_renderer_draw_terrain_images(MapRenderer self, int32_t file, int32_t pi
 		platform::rect::intersect(civ3::rect_storage(rect), civ3::rect_storage(rect), civ3::rect_storage(old));
 		engine::surface_set_clip(surface, rect);
 	}
-	draw((landmark ? self.landmark_terrain_sprites()[u32(file * 81 + picture)] : self.terrain_sprites()[u32(file * 81 + picture)]), surface, px, py);
+	draw((landmark ? self.landmark_terrain_sprites()[file * 81 + picture] : self.terrain_sprites()[file * 81 + picture]), surface, px, py);
 	if (clip) engine::surface_set_clip(surface, old);
 }
 
@@ -1100,55 +1087,55 @@ void map_renderer_draw_city(MapRenderer, int32_t player, int32_t x, int32_t y, S
 		// The city's tile by its coordinates' words, unsigned.
 		const auto cx = static_cast<uint16_t>(city.x()), cy = static_cast<uint16_t>(city.y());
 		const Tile t = tile_of(cx, cy);
-		if (!(t.explored() & (1u << (civ3::player(u32(player) & 0xff).id() & 31)))) return;
+		if (!(t.explored() & (1u << (civ3::player(static_cast<uint32_t>(player) & 0xff).id() & 31)))) return;
 	}
 	const int32_t h = tile_height(the_map()) / 2, w = tile_width(the_map()) / 2;
 	civ3::cities::draw_framed(city, surface, px + w, py + h, 0, 1, 1, static_cast<int32_t>(scale()));
 }
 
 void map_renderer_draw_colony(MapRenderer self, int32_t player, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {
-	draw(self.colonies()[u32(era(player))], surface, px, py);
+	draw(self.colonies()[era(player)], surface, px, py);
 }
 void map_renderer_draw_fortress(MapRenderer self, int32_t player, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {
-	draw(self.fortresses()[u32(era(player))], surface, px, py);
+	draw(self.fortresses()[era(player)], surface, px, py);
 }
 void map_renderer_draw_barricade(MapRenderer self, int32_t player, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {
-	draw(self.barricades()[u32(era(player))], surface, px, py);
+	draw(self.barricades()[era(player)], surface, px, py);
 }
 
 void map_renderer_draw_flood_plains(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.flood_plain_tiles()[u32(picture)], surface, px, py);
+	draw(self.flood_plain_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_goody_hut(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.goody_huts()[u32(picture)], surface, px, py);
+	draw(self.goody_huts()[picture], surface, px, py);
 }
 void map_renderer_draw_polar_icecaps(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.polar_icecap_tiles()[u32(picture)], surface, px, py);
+	draw(self.polar_icecap_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_pollution_picture(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.pollution_tiles()[u32(picture)], surface, px, py);
+	draw(self.pollution_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_craters(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.crater_tiles()[u32(picture)], surface, px, py);
+	draw(self.crater_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_railroads_picture(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.railroad_tiles()[u32(picture)], surface, px, py);
+	draw(self.railroad_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_roads_picture(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.road_tiles()[u32(picture)], surface, px, py);
+	draw(self.road_tiles()[picture], surface, px, py);
 }
 void map_renderer_draw_waterfall(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.waterfall_tiles()[u32(picture)], surface, px, py);
+	draw(self.waterfall_tiles()[picture], surface, px, py);
 }
 
 void map_renderer_draw_forests_large(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py, bool landmark) {
-	draw(landmark ? self.landmark_large_forests()[u32(picture)] : self.large_forests()[u32(kind * 8 + picture)], surface, px, py);
+	draw(landmark ? self.landmark_large_forests()[picture] : self.large_forests()[kind * 8 + picture], surface, px, py);
 }
 void map_renderer_draw_forests_pines(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py, bool landmark) {
-	draw(landmark ? self.landmark_pines()[u32(picture)] : self.pine_forests()[u32(kind * 12 + picture)], surface, px, py);
+	draw(landmark ? self.landmark_pines()[picture] : self.pine_forests()[kind * 12 + picture], surface, px, py);
 }
 void map_renderer_draw_forests_small(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py, bool landmark) {
-	draw(landmark ? self.landmark_small_forests()[u32(picture)] : self.small_forests()[u32(kind * 10 + picture)], surface, px, py);
+	draw(landmark ? self.landmark_small_forests()[picture] : self.small_forests()[kind * 10 + picture], surface, px, py);
 }
 
 void map_renderer_draw_resource(MapRenderer self, int32_t icon, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
@@ -1163,36 +1150,36 @@ void map_renderer_draw_resource(MapRenderer self, int32_t icon, int32_t player, 
 		if (shaded) draw_shaded(sprite, surface, px + w - half, py + h - half);
 		else draw(sprite, surface, px + w - half, py + h - half);
 	};
-	at(self.resource_shadow_sprites()[u32(icon)], true);
-	at(self.resource_sprites()[u32(icon)], false);
+	at(self.resource_shadow_sprites()[icon], true);
+	at(self.resource_sprites()[icon], false);
 }
 
 void map_renderer_draw_hills(MapRenderer self, int32_t kind, int32_t corners, Surface surface, int32_t px, int32_t py, bool landmark) {
-	draw(landmark ? self.landmark_hills()[u32(corners)] : self.hill_sprites()[u32(kind * 16 + corners)], surface, px, py);
+	draw(landmark ? self.landmark_hills()[corners] : self.hill_sprites()[kind * 16 + corners], surface, px, py);
 }
 void map_renderer_draw_mountains_picture(MapRenderer self, int32_t kind, int32_t corners, Surface surface, int32_t px, int32_t py, bool landmark) {
-	draw(landmark ? self.landmark_mountains()[u32(corners)] : self.mountain_tiles()[u32(kind * 16 + corners)], surface, px, py);
+	draw(landmark ? self.landmark_mountains()[corners] : self.mountain_tiles()[kind * 16 + corners], surface, px, py);
 }
 void map_renderer_draw_volcano(MapRenderer self, int32_t kind, int32_t corners, Surface surface, int32_t px, int32_t py) {
-	draw(self.volcano_tiles()[u32(kind * 16 + corners)], surface, px, py);
+	draw(self.volcano_tiles()[kind * 16 + corners], surface, px, py);
 }
 
 void map_renderer_draw_irrigation_picture(MapRenderer self, int32_t terrain, int32_t corners, Surface surface, int32_t px, int32_t py) {
 	const int32_t kind = terrain >= 4 ? 2 : terrain;
-	draw(self.irrigation_tiles()[u32(kind * 16 + corners)], surface, px, py);
+	draw(self.irrigation_tiles()[kind * 16 + corners], surface, px, py);
 }
 
 void map_renderer_draw_jungles_large(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.large_jungles()[u32(kind * 8 + picture)], surface, px, py);
+	draw(self.large_jungles()[kind * 8 + picture], surface, px, py);
 }
 void map_renderer_draw_jungles_small(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.small_jungles()[u32(kind * 12 + picture)], surface, px, py);
+	draw(self.small_jungles()[kind * 12 + picture], surface, px, py);
 }
 void map_renderer_draw_marsh_large(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.large_marsh()[u32(kind * 8 + picture)], surface, px, py);
+	draw(self.large_marsh()[kind * 8 + picture], surface, px, py);
 }
 void map_renderer_draw_marsh_small(MapRenderer self, int32_t kind, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	draw(self.small_marsh()[u32(kind * 12 + picture)], surface, px, py);
+	draw(self.small_marsh()[kind * 12 + picture], surface, px, py);
 }
 
 void map_renderer_draw_mine(MapRenderer self, Surface surface, int32_t px, int32_t py) {
@@ -1201,23 +1188,23 @@ void map_renderer_draw_mine(MapRenderer self, Surface surface, int32_t px, int32
 
 void map_renderer_draw_outpost(MapRenderer self, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
 	const int32_t owner = building_owner(outposts(), player, x, y);
-	const uint32_t index = u32(std::min(era(owner), 2));
+	const uint32_t index = static_cast<uint32_t>(std::min(era(owner), 2));
 	draw_raised(self.outpost_shadows()[index], self.outpost_sprites()[index], surface, px, py);
 }
 void map_renderer_draw_radar(MapRenderer self, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
 	const int32_t owner = building_owner(radar_towers(), player, x, y);
 	const int32_t owner_era = era(owner);
-	const uint32_t index = u32(owner_era > 0 ? 0 : owner_era);
+	const uint32_t index = static_cast<uint32_t>(owner_era > 0 ? 0 : owner_era);
 	draw_raised(self.radar_shadows()[index], self.radar_sprites()[index], surface, px, py);
 }
 
 void map_renderer_draw_rivers_picture(MapRenderer self, int32_t sides, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	if (sides) draw(self.river_sprites()[u32(sides * 2 + picture)], surface, px, py);
+	if (sides) draw(self.river_sprites()[sides * 2 + picture], surface, px, py);
 }
 
 void map_renderer_draw_ruins(MapRenderer self, int32_t index, Surface surface, int32_t px, int32_t py) {
 	const Map map = self.map();
-	const Sprite sprite = destroyed_city_sprites()[u32(index)];
+	const Sprite sprite = destroyed_city_sprites()[index];
 	const int32_t h = tile_height(map) / 2, w = tile_width(map) / 2;
 	const int32_t div = civ3::the_scenario().map_zoomed().get() ? 4 : 2;
 	draw(sprite, surface, px + w - sprite.width() / div, py + h - sprite.height() / div);
@@ -1231,16 +1218,16 @@ void map_renderer_draw_border(MapRenderer self, int32_t player, int32_t side, bo
 	civ3::storage_t<uint8_t[8]> colours_storage{};
 	const auto colours = civ3::local_view<uint8_t[8]>(colours_storage);
 	engine::palette_construct(palette);
-	const Palette own = player_palette(civ3::player(u32(player)).colour());
+	const Palette own = player_palette(civ3::player(player).colour());
 	if (const JglPalette jgl = *own.jgl_palette()) jgl.get_entries(colours.ptr(), 0x40, 2);
 	if (!palette.jgl_palette()) palette.make_palette();
 	JglPalette(palette.jgl_palette()).set_entries(colours.ptr(), 0x40, 2);
-	const Sprite sprite = self.border_sprites()[u32(side * 2 + outer)];
+	const Sprite sprite = self.border_sprites()[side * 2 + outer];
 	const gaddr<uint8_t> shades = civ3::the_scenario().explosion_palette().get();
 	if (!civ3::the_scenario().map_zoomed().get())
-		engine::sprite_draw_blended(sprite, surface, surface, u32(px), u32(py), shades, palette);
+		engine::sprite_draw_blended(sprite, surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), shades, palette);
 	else
-		engine::sprite_draw_blended_scaled(sprite, surface, surface, u32(px), u32(py), 1, 1, 2, shades, palette);
+		engine::sprite_draw_blended_scaled(sprite, surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, 2, shades, palette);
 	engine::palette_destruct(palette);
 }
 
@@ -1263,26 +1250,26 @@ void map_renderer_draw_landmark_terrain(MapRenderer self, int32_t terrain, Surfa
 	case Tile::sea: marker = 6; break;
 	default: return;
 	}
-	if (yields_shown()) draw(self.landmark_markers()[u32(marker)], surface, px, py);
+	if (yields_shown()) draw(self.landmark_markers()[marker], surface, px, py);
 }
 
 void map_renderer_draw_yields_desert(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py, int32_t) {
-	if (yields_shown()) draw(self.desert_yields()[u32(picture)], surface, px, py);
+	if (yields_shown()) draw(self.desert_yields()[picture], surface, px, py);
 }
 void map_renderer_draw_yields_flood_plain(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	if (yields_shown()) draw(self.flood_plain_yields()[u32(picture)], surface, px, py);
+	if (yields_shown()) draw(self.flood_plain_yields()[picture], surface, px, py);
 }
 void map_renderer_draw_yields_grassland(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py, int32_t) {
-	if (yields_shown()) draw(self.grassland_yields()[u32(picture)], surface, px, py);
+	if (yields_shown()) draw(self.grassland_yields()[picture], surface, px, py);
 }
 void map_renderer_draw_yields_shield_grassland(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py, int32_t) {
-	draw((yields_shown() ? self.shield_grassland_yields()[u32(picture)] : self.desert_yields()[u32(picture)]), surface, px, py);
+	draw((yields_shown() ? self.shield_grassland_yields()[picture] : self.desert_yields()[picture]), surface, px, py);
 }
 void map_renderer_draw_yields_plains(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py, int32_t) {
-	if (yields_shown()) draw(self.plains_yields()[u32(picture)], surface, px, py);
+	if (yields_shown()) draw(self.plains_yields()[picture], surface, px, py);
 }
 void map_renderer_draw_yields_tundra(MapRenderer self, int32_t picture, Surface surface, int32_t px, int32_t py) {
-	if (yields_shown()) draw(self.tundra_yields()[u32(picture)], surface, px, py);
+	if (yields_shown()) draw(self.tundra_yields()[picture], surface, px, py);
 }
 
 void map_renderer_draw_victory_point(MapRenderer self, int32_t, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {
@@ -1345,9 +1332,9 @@ void map_renderer_draw_changed(MapRenderer self, int32_t player, Surface surface
 		platform::rect::unite(civ3::rect_storage(joined), civ3::rect_storage(joined), civ3::rect_storage(rect));
 	}
 	const uint32_t right = joined.right();
-	joined.right() = static_cast<int32_t>(right + u32(tile_width(game_map)));
+	joined.right() = static_cast<int32_t>(right + static_cast<uint32_t>(tile_width(game_map)));
 	const uint32_t bottom = joined.bottom();
-	joined.bottom() = static_cast<int32_t>(bottom + u32(tile_height(game_map)));
+	joined.bottom() = static_cast<int32_t>(bottom + static_cast<uint32_t>(tile_height(game_map)));
 	const JglSurface jgl = *surface.jgl_surface();
 	const Clip bounds = jgl ? jgl.clip() : Clip::none();
 	platform::rect::intersect(civ3::rect_storage(joined), civ3::rect_storage(joined), civ3::rect_storage(bounds));
@@ -1397,9 +1384,9 @@ void map_renderer_draw_fog(MapRenderer self, int32_t player, Surface surface, ga
 		}
 	}
 	const Map game_map = the_map();
-	const auto bit = [&] { return 1u << (civ3::player(u32(player)).id() & 31); };
+	const auto bit = [&] { return 1u << (civ3::player(player).id() & 31); };
 	const auto index = [&](int32_t x, int32_t y) {
-		return static_cast<int32_t>((u32(game_map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
+		return static_cast<int32_t>((static_cast<uint32_t>(game_map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
 	};
 	for (int32_t y = y0; y <= y1; ++y)
 		for (int32_t x = x0; x <= x1; ++x) {
@@ -1458,7 +1445,7 @@ void map_renderer_draw_fog_tile(MapRenderer self, int32_t, int32_t px, int32_t p
 		else if (explored & (1u << k)) picture += weight;
 	}
 	if (picture >= 80) return;
-	engine::sprite_draw_filtered_scaled(self.fog_tiles()[u32(picture)], surface, u32(px), u32(py), civ3::the_scenario().explosion_palette().get(), 1, 1, scale(), Palette::none());
+	engine::sprite_draw_filtered_scaled(self.fog_tiles()[picture], surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::the_scenario().explosion_palette().get(), 1, 1, scale(), Palette::none());
 }
 
 void map_renderer_base_forward(MapRenderer self, int32_t player, Surface surface, gaddr<int32_t> a2) {
@@ -1528,8 +1515,8 @@ void map_renderer_draw_pollution(MapRenderer self, int32_t player, int32_t x, in
 	const Random rng = civ3::local_view<Random>(rng_storage);
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 21030 + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 21030 + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 4; ++k) random::step(rng);
 	const auto at = [&](int32_t tx, int32_t ty) {
@@ -1543,10 +1530,10 @@ void map_renderer_draw_pollution(MapRenderer self, int32_t player, int32_t x, in
 		for (int32_t k = 0; k < 4; ++k) {
 			const Map map = self.map();
 			const int32_t nx = wrap_x(map, x + ((k + 1) & 2) - 1), ny = wrap_y(map, y + (k / 2) * 2 - 1);
-			if (!on_map(map, nx, ny)) continue;
+			if (!civ3::map::in_bounds(map, nx, ny)) continue;
 			if (static_cast<uint8_t>(has(at(nx, ny)))) joined |= 1u << k;
 		}
-		const uint32_t picture = joined ? joined + 9 : u32(random::draw(rng, 10u) & 0xffff);
+		const uint32_t picture = joined ? joined + 9 : static_cast<uint32_t>(random::draw(rng, 10u) & 0xffff);
 		paint(picture, surface, px, py);
 	};
 	layer([&](Tile tile) { return tile.has_craters(player); }, [&](auto... args) { self.draw_craters(args...); });
@@ -1560,13 +1547,13 @@ void map_renderer_draw_buildings(MapRenderer self, int32_t player, int32_t x, in
 	const Random rng = civ3::local_view<Random>(rng_storage);
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 0x20c7d + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 0x20c7d + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 4; ++k) random::step(rng);
 	const auto tile = [&] { return self.map().tile_xy(x, y); };
 	// A picture drawn of `n`, drawn below the picture's own three arguments.
-	const auto drawn = [&](uint32_t n) { return u32(random::draw(rng, n) & 0xffff); };
+	const auto drawn = [&](uint32_t n) { return static_cast<uint32_t>(random::draw(rng, n) & 0xffff); };
 	if (static_cast<uint32_t>(tile().get_unknown_24()))
 		self.draw_ruins(static_cast<int32_t>(drawn(3)), surface, px, py);
 	if (static_cast<uint8_t>(tile().has_airfield(0))) self.draw_airfield(player, x, y, surface, px, py);
@@ -1605,7 +1592,7 @@ void map_renderer_draw_roads(MapRenderer self, int32_t player, int32_t x, int32_
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, dx.get() + x);
 		const int32_t ny = wrap_y(map, dy.get() + y);
-		if (!on_map(map, nx, ny)) continue;
+		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		if (!static_cast<uint8_t>(at(nx, ny).has_road(player))) continue;
 		if (static_cast<uint8_t>(at(nx, ny).has_railroad(player)) && static_cast<uint8_t>(at(x, y).has_railroad(player))) continue;
 		joined |= 1u << (k - 1);
@@ -1627,28 +1614,28 @@ void map_renderer_draw_railroads(MapRenderer self, int32_t player, int32_t x, in
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self.map().tile_xy(tx, ty);
 	};
-	if (!static_cast<uint8_t>(at(x, y).has_railroad(u32(player)))) return;
+	if (!static_cast<uint8_t>(at(x, y).has_railroad(static_cast<uint32_t>(player)))) return;
 	uint32_t joined = 0;
 	for (int32_t k = 1; k < 9; ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, dx.get() + x);
 		const int32_t ny = wrap_y(map, dy.get() + y);
-		if (!on_map(map, nx, ny)) continue;
-		if (static_cast<uint8_t>(at(nx, ny).has_railroad(u32(player))))
+		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		if (static_cast<uint8_t>(at(nx, ny).has_railroad(static_cast<uint32_t>(player))))
 			joined |= 1u << (k - 1);
 	}
 	// A lone railroad shows but on a city's tile.
 	if (!joined && tile::has_city(at(x, y))) return;
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 15221 + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 15221 + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 3; ++k) random::step(rng);
 	// All eight joined: one of 17 pictures from there.
 	uint32_t picture = joined;
-	if (joined == 0xff) picture += u32(random::draw(rng, 0x11u) & 0xffff);
+	if (joined == 0xff) picture += static_cast<uint32_t>(random::draw(rng, 0x11u) & 0xffff);
 	self.railroads_picture(static_cast<int32_t>(picture), surface, px, py);
 }
 
@@ -1659,8 +1646,8 @@ void map_renderer_draw_yields(MapRenderer self, int32_t x, int32_t y, Surface su
 	const Random rng = civ3::local_view<Random>(rng_storage);
 	{
 		const Map map = self.map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		rng.state() = index * 64536 + u32(map.seed());
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		rng.state() = index * 64536 + static_cast<uint32_t>(map.seed());
 	}
 	for (int k = 0; k < 4; ++k) random::step(rng);
 	const auto at = [&] { return self.map().tile_xy(x, y); };
@@ -1670,11 +1657,11 @@ void map_renderer_draw_yields(MapRenderer self, int32_t x, int32_t y, Surface su
 	// flood plains'.
 	const auto with_landmark = [&](auto paint) {
 		const uint32_t landmark = t.is_landmark();
-		const uint32_t picture = u32(random::draw(rng, 3u) & 0xffff);
+		const uint32_t picture = static_cast<uint32_t>(random::draw(rng, 3u) & 0xffff);
 		paint(picture, surface, px, py, landmark);
 	};
 	const auto plain = [&](auto paint) {
-		const uint32_t picture = u32(random::draw(rng, 3u) & 0xffff);
+		const uint32_t picture = static_cast<uint32_t>(random::draw(rng, 3u) & 0xffff);
 		paint(picture, surface, px, py);
 	};
 	switch (static_cast<uint32_t>(t.terrain_type())) {
@@ -1708,7 +1695,7 @@ void map_renderer_draw_territory(MapRenderer self, int32_t x, int32_t y, Surface
 	for (int32_t k = 0; k < 4; ++k) {
 		const Map map = self.map();
 		const int32_t nx = wrap_x(map, x + (k & 1) * 2 - 1), ny = wrap_y(map, y + (k / 2) * 2 - 1);
-		if (!on_map(map, nx, ny)) continue;
+		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		if (owner_of(nx, ny) == owner) continue;
 		bool outer = false;
 		if (high && (terrain(nx, ny) == Tile::mountains || terrain(nx, ny) == Tile::volcano || terrain(nx, ny) == Tile::hills)) {

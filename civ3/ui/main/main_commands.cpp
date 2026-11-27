@@ -29,15 +29,9 @@ namespace {
 
 CIV3_GLOBAL(achievement_city_tries, achievement_city_tries, int32_t);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
 
-biq::UnitType type_of(Unit u) {
-	return civ3::the_scenario().unit_types()[u32(u.type())];
-}
 
 // MainScreen::mode values for tile-targeting commands.
 enum Mode : int32_t {
@@ -61,7 +55,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 		u = Unit(self.current_unit());
 		if (!u) return 1;
 	}
-	if (multiplayer() &&
+	if (civ3::net::is_multiplayer() &&
 	    (find_unit(the_unit_list(), u.opponent()) ||
 	     net::check_current_combat(the_mp_object(), u.x(), u.y())))
 		return 0;
@@ -70,7 +64,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 	const auto mine_screen = [&] { return u.owner() == self.screen_player(); };
 	const auto set_mode = [&](int32_t mode) { civ3::ui::main_screen_set_mode(self, mode, static_cast<int32_t>(0xffffffff)); };
 	const auto job = [&](const Job& j) {
-		return players::can_do_worker_job(player(u32(u.owner())), j.job, u.x(), u.y(), true);
+		return players::can_do_worker_job(player(u.owner()), j.job, u.x(), u.y(), true);
 	};
 	const auto begin = [&](const Job& j) {
 		const bool shown = civ3::ui::main_screen_unit_on_screen(self, u, 0, 0);
@@ -85,11 +79,11 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 		switch (command) {
 		case 1: (civ3::units::skip_turn(u), 0u); return 1;
 		case 2:
-			if (!multiplayer()) main_screen_select_unit(self, Unit(0), 0u);
+			if (!civ3::net::is_multiplayer()) main_screen_select_unit(self, Unit(0), 0u);
 			return 1;
 		case 4: main_screen_fortify(self, u); return 1;
 		case 8:
-			if (multiplayer() || civ3::ui::main_screen_confirm_disband(self, u))
+			if (civ3::net::is_multiplayer() || civ3::ui::main_screen_confirm_disband(self, u))
 				units::disband(u);
 			return 1;
 		case 0x10: {
@@ -143,16 +137,16 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			if (units::has_ability(u, 0x14))
 				set_mode(bombard_mode);
 			else
-				civ3::ui::main_screen_set_mode_range(self, bombard_mode, type_of(u).bombard_range(), u.x(), u.y());
+				civ3::ui::main_screen_set_mode_range(self, bombard_mode, civ3::scenario::unit_type(u.type()).bombard_range(), u.x(), u.y());
 			return 1;
 		case 0x10000020:
 			if (can(command))
-				civ3::ui::main_screen_set_mode_range(self, airdrop_mode, type_of(u).operational_range(), u.x(), u.y());
+				civ3::ui::main_screen_set_mode_range(self, airdrop_mode, civ3::scenario::unit_type(u.type()).operational_range(), u.x(), u.y());
 			return 1;
 		case 0x10000040: {
 			if (!can(command)) return 1;
 			const Unit army = units::form_army(u);
-			if (army && u.owner() == screen_player()) main_screen_select_unit(self, army, 0u);
+			if (army && u.owner() == civ3::ui::screen_player().get()) main_screen_select_unit(self, army, 0u);
 			return 1;
 		}
 		case 0x10000080:
@@ -160,11 +154,11 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			return 1;
 		case 0x10000100: {
 			if (!can(command)) return 1;
-			if (mine_screen() && !multiplayer() &&
+			if (mine_screen() && !civ3::net::is_multiplayer() &&
 			    !civ3::ui::main_screen_confirm_upgrade(self, u))
 				return 1;
 			const Unit upgraded = units::upgrade(u, false);
-			if (screen_player() == upgraded.owner() && !multiplayer())
+			if (civ3::ui::screen_player().get() == upgraded.owner() && !civ3::net::is_multiplayer())
 				main_screen_select_unit(self, upgraded, 0u);
 			return 1;
 		}
@@ -176,7 +170,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			return 1;
 		case 0x10100000:
 			if (!can(command)) return 1;
-			if (multiplayer() || civ3::ui::main_screen_confirm_sacrifice(self, u))
+			if (civ3::net::is_multiplayer() || civ3::ui::main_screen_confirm_sacrifice(self, u))
 				civ3::units::sacrifice(u);
 			return 1;
 		case 0x10200000:
@@ -192,13 +186,13 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			return 1;
 		case 0x20000002:
 			if (can(command) && !map::city_site_blocked(the_map(), u.x(), u.y(), u.owner(), true) &&
-			    (multiplayer() ||
+			    (civ3::net::is_multiplayer() ||
 			     units::confirm_war(u, static_cast<uint8_t>(map::tile_at(u.x(), u.y()).get_territory()), true))) {
 				if (mine_screen()) game::advisor_close();
 				civ3::ui::main_screen_found_city(self);
 			}
 			// Every attempt at founding a city counts toward tutorial achievements.
-			if (mine_screen() && !multiplayer() && the_tutorial().on())
+			if (mine_screen() && !civ3::net::is_multiplayer() && the_tutorial().on())
 				achievement_city_tries() += 1;
 			return 1;
 		case 0x20000004:
@@ -299,21 +293,21 @@ void main_screen_upgrade_all_units(MainScreen self, int32_t type) {
 	uint32_t cost = 0;
 	each([&](Unit u) {
 		++count;
-		cost += u32(units::upgrade_cost(u));
+		cost += static_cast<uint32_t>(units::upgrade_cost(u));
 	});
 	const auto tell = [&](gaddr<const char> key) {
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? Popup::not_now : 0u;
 		civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flags, nullptr);
 		civ3::ui::popup_show(form, 0, 0);
 	};
-	const gaddr<const char> name(civ3::the_scenario().unit_types()[u32(type)].name().ptr());
+	const gaddr<const char> name(civ3::the_scenario().unit_types()[type].name().ptr());
 	if (!count) {
 		engine::text_param_string(0, name, -1, -1);
 		tell(::civ3::source_literals::str_no_units_to_upgrade_all.ptr());
 		return;
 	}
-	const Player owner = player(u32(self.screen_player()));
-	if (static_cast<int32_t>(cost) > static_cast<int32_t>(u32(owner.gold_rest()) + u32(owner.gold_key()))) {
+	const Player owner = player(self.screen_player());
+	if (static_cast<int32_t>(cost) > static_cast<int32_t>(static_cast<uint32_t>(owner.gold_rest()) + static_cast<uint32_t>(owner.gold_key()))) {
 		engine::text_param_int(0, static_cast<int32_t>(cost));
 		tell(::civ3::source_literals::str_no_gold_to_upgrade_all.ptr());
 		return;

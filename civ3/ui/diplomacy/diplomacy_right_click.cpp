@@ -24,7 +24,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The popup's slot that measures it before it is shown (popup.h's ready).
 constexpr uint32_t strategic = DiplomacyForm::strategic_resources, luxuries = DiplomacyForm::luxuries,
@@ -43,7 +42,6 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 	const Popup popup = Popup(civ3::ui::get_popup_form());
 	const Civilopedia pedia = civ3::the_civilopedia();
 	const auto paint = [&] { self.as<::civ3::Window>().paint(); };
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto person = [&] { return (the_game().human_players() & (1u << (player(self.other()).id() & 31))) != 0; };
 	const auto trading = [&] { return self.mode() == 2 && self.trade_state() == 1; };
 	// The rows that `pixels` are, in the screen's font.
@@ -59,8 +57,8 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 	// high.
 	const bool ours = x >= 0x319 && x <= 0x3de;
 	if ((ours || (x >= 0x2c && x <= 0xf1)) && y >= 0xe4 &&
-	    y <= (multiplayer() && person()
-	              ? static_cast<int32_t>(0x277 - u32(radio_button_sprites()[0].height().get()) * 4)
+	    y <= (civ3::net::is_multiplayer() && person()
+	              ? static_cast<int32_t>(0x277 - static_cast<uint32_t>(radio_button_sprites()[0].height().get()) * 4)
 	              : 0x266)) {
 		if (!trading() || (person() && !ours)) return paint();
 		// The row under the mouse: a category's, or one of its items' where
@@ -68,7 +66,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 		// for the first three categories, and at the resources' for theirs
 		// or at the resource's or the technology's page.
 		int32_t row = ours ? self.first_ours() : self.first_theirs();
-		row += rows(static_cast<int32_t>(u32(y) - 0xe4));
+		row += rows(static_cast<int32_t>(static_cast<uint32_t>(y) - 0xe4));
 		for (uint32_t k = 0; k < 11; ++k) {
 			if (!(ours ? self.our_open()[k] : self.their_open()[k])) continue;
 			if (row == 0) {
@@ -83,7 +81,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 			}
 			const int32_t count = ours ? self.our_counts()[k] : self.their_counts()[k];
 			if (row > count) {
-				row = static_cast<int32_t>(u32(row) - 1 - u32(count));
+				row = static_cast<int32_t>(static_cast<uint32_t>(row) - 1 - static_cast<uint32_t>(count));
 				continue;
 			}
 			// The row's item: of those the side has and has not offered.
@@ -113,8 +111,8 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 	const bool in_rows = y >= 0x1cc && y <= 0x21c;
 	const bool theirs = x >= 0x13c && x <= 0x205 && in_rows && !person();
 	if (!theirs && !(x >= 0x205 && x <= 0x2ce && in_rows)) return paint();
-	const TripleList list = (theirs ? self.their_offers() : self.our_offers())[u32(self.other())];
-	const int32_t row = rows(static_cast<int32_t>(u32(y) - 0x1cc)) + (theirs ? self.first_their_offer() : self.first_our_offer());
+	const TripleList list = (theirs ? self.their_offers() : self.our_offers())[self.other()];
+	const int32_t row = rows(static_cast<int32_t>(static_cast<uint32_t>(y) - 0x1cc)) + (theirs ? self.first_their_offer() : self.first_our_offer());
 	if (row >= list.count()) return paint();
 	TripleNode offer{list.head().get()};
 	for (int32_t k = row; k > 0; --k) {
@@ -128,8 +126,8 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 	popup.prepare_to_show();
 	{
 		// In the middle of the 1024 by 768 screen.
-		const int32_t top = static_cast<int32_t>(0x300 - u32(popup.height())) / 2;
-		const int32_t left = static_cast<int32_t>(0x400 - u32(popup.width())) / 2;
+		const int32_t top = static_cast<int32_t>(0x300 - static_cast<uint32_t>(popup.height())) / 2;
+		const int32_t left = static_cast<int32_t>(0x400 - static_cast<uint32_t>(popup.width())) / 2;
 		civ3::ui::popup_set_position(popup, left, top);
 	}
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) return paint();
@@ -141,7 +139,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 			const Player payer = player(theirs ? self.other() : civ3::the_main_screen().screen_player().get());
 			const int32_t treasury = payer.gold_rest() + payer.gold_key();
 			if (entered() > treasury) {
-				const uint32_t flags = multiplayer() ? 0x4000 : 0;
+				const uint32_t flags = civ3::net::is_multiplayer() ? 0x4000 : 0;
 				popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_notenoughgold.ptr(), -1, 0, flags, 0);
 				civ3::ui::popup_show(popup, 0, 0);
 				return paint();
@@ -151,7 +149,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 		offer.item()[2] = entered();
 	} else {
 		// No amount: the offer is taken off the table, deleted.
-		const TradableItem item = self.items()[gold][u32(offer.item()[1])];
+		const TradableItem item = self.items()[gold][offer.item()[1]];
 		item.offered() &= ~(theirs ? 1u : 2u);
 		(theirs ? self.their_counts() : self.our_counts())[gold] += 1;
 		const TripleNode prev{offer.prev().get()}, next{offer.next().get()};

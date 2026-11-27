@@ -43,12 +43,7 @@ constexpr uint32_t no_growth_reports = 0x400000;
 // The multiplayer request of that popup (mp_deferred_popup's kind).
 constexpr uint32_t mp_request_population_limit = 0x100;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
-int32_t tile_index(const civ3::Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
-int32_t saturated_plus_one(int32_t v) { return static_cast<int32_t>(u32(v) + 1) >= INT32_MAX ? INT32_MAX : v + 1; }
+int32_t saturated_plus_one(int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) + 1) >= INT32_MAX ? INT32_MAX : v + 1; }
 
 } // namespace
 
@@ -73,12 +68,12 @@ void grow(City city) {
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(second_id_storage), own_dy = civ3::local_view<int32_t>(first_id_storage);
 	const uint8_t own = city.owner();
 	const Player owner = player(own);
-	const auto x = u32(int32_t{city.x()}), y = u32(int32_t{city.y()});
-	city.food() = static_cast<int32_t>(u32(city.food()) + u32(city.yields()[City::food_surplus]));
+	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
+	city.food() = static_cast<int32_t>(static_cast<uint32_t>(city.food()) + static_cast<uint32_t>(city.yields()[City::food_surplus]));
 	const Map map = the_map();
 	if (city.food() < 0) {
 		city.food() = 0;
-		if (int32_t{own} == screen_player() && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
+		if (int32_t{own} == civ3::ui::screen_player().get() && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 			civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 			civ3::ui::main_screen_map_message(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr(), 1);
 		}
@@ -86,11 +81,11 @@ void grow(City city) {
 		if (city.population().size() == 0) {
 			raze(city, int32_t{own}, false);
 			if (civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0)) {
-				const int32_t screen_id = civ3::player(screen_player()).id();
-				if (map::tile(map, tile_index(map, city.x(), city.y())).explored() & 1u << (u32(screen_id) & 31))
+				const int32_t screen_id = civ3::player(civ3::ui::screen_player().get()).id();
+				if (civ3::map::tile_at(map, city.x(), city.y()).explored() & 1u << (static_cast<uint32_t>(screen_id) & 31))
 					civ3::the_animator().map_redraw() = 1;
 			}
-			const Tile t = map::tile(map, tile_index(map, city.x(), city.y()));
+			const Tile t = civ3::map::tile_at(map, city.x(), city.y());
 			const auto landmass = static_cast<int16_t>(t.get_landmass());
 			players::check_elimination(owner, int32_t{landmass}, 0, false);
 			return;
@@ -100,12 +95,12 @@ void grow(City city) {
 	}
 	const auto box = [&] {
 		const int32_t factor = players::food_cost_factor(owner, false);
-		return static_cast<int32_t>(u32(factor) * u32(size_level(city) + 1) * 2);
+		return static_cast<int32_t>(static_cast<uint32_t>(factor) * static_cast<uint32_t>(size_level(city) + 1) * 2);
 	};
 	if (city.food() < box()) return;
 	if (const int32_t needed = requires_improvement_to_grow(city); needed != -1) {
 		city.food() = box();
-		if (int32_t{own} != screen_player()) return;
+		if (int32_t{own} != civ3::ui::screen_player().get()) return;
 		if (the_game().turn() & 0x1f) return;
 		if (the_game().preferences() & no_growth_reports) return;
 		ui::main_screen_needs_improvement(civ3::the_main_screen(), city, needed);
@@ -115,16 +110,16 @@ void grow(City city) {
 	const Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
 	for (int32_t b = 0; b < the_scenario().building_count(); ++b) {
 		if (!has_improvement(city, b, true)) continue;
-		const int32_t obsolete = buildings[u32(b)].obsolete_by();
+		const int32_t obsolete = buildings[b].obsolete_by();
 		if (obsolete >= 0 && players::has_tech(player(city.owner()), obsolete)) continue;
-		if (buildings[u32(b)].flags() & biq::Building::doubles_city_growth) ++granaries;
+		if (buildings[b].flags() & biq::Building::doubles_city_growth) ++granaries;
 	}
 	if (granaries > 0) {
 		const int32_t size = city.population().size();
 		const biq::Rules rules = the_scenario().rules();
 		const int32_t level = size > rules.city_level_max_size()[1] ? 2 : size > rules.city_level_max_size()[0] ? 1 : 0;
 		const int32_t factor = players::food_cost_factor(player(city.owner()), false);
-		city.food() = static_cast<int32_t>(u32(factor) * u32(level + 1) * 2) / 2;
+		city.food() = static_cast<int32_t>(static_cast<uint32_t>(factor) * static_cast<uint32_t>(level + 1) * 2) / 2;
 	} else {
 		city.food() = 0;
 	}
@@ -141,8 +136,8 @@ void grow(City city) {
 		add_or_remove_tile_yield(city, 0, true);
 		for (int32_t n = 1; n < area_tiles; ++n) {
 			map::neighbor_offset(n, dx.ptr(), dy.ptr());
-			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + u32(dx)));
-			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + u32(dy)));
+			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
+			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy)));
 			if (!map::in_bounds(map, tx, ty)) continue;
 			if (map::tile_at(tx, ty).city_area() != city.id()) continue;
 			add_or_remove_tile_yield(city, n, true);
@@ -154,17 +149,17 @@ void grow(City city) {
 	    requires_improvement_to_grow(city) == -1) {
 		if (city.population().size() < largest_size && add_citizen(second_id)) {
 			map::neighbor_offset(0, dx.ptr(), own_dy.ptr());
-			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + u32(dx)));
+			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
 			// The original keeps ty in its frame, 0x14 below the entry esp
 			// (0x004b25d7), where only the loop's argument reads it
 			// (0x004b25e6): nothing takes the slot's address, and the
 			// function reads it no more before it returns.
-			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + u32(own_dy)));
+			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(own_dy)));
 			if (map::in_bounds(map, tx, ty))
 				for (int32_t k = 0; k < 3; ++k)
-					city.tile_yields()[u32(k)] = static_cast<int32_t>(
-						u32(city.tile_yields()[u32(k)]) +
-						u32(tile_yield_at(city, k, tx, ty)));
+					city.tile_yields()[k] = static_cast<int32_t>(
+						static_cast<uint32_t>(city.tile_yields()[k]) +
+						static_cast<uint32_t>(tile_yield_at(city, k, tx, ty)));
 			for (int32_t n = 1; n < area_tiles; ++n)
 				if (tile_in_area(city, n)) add_or_remove_tile_yield(city, n, true);
 			update_food_consumption(city);
@@ -206,13 +201,13 @@ void main_screen_needs_improvement(MainScreen self, City city, int32_t building)
 	const auto text = [&](uint32_t i, gaddr<char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t screen = self.screen_player();
 	const int32_t government = civ3::player(screen).government();
-	const int32_t gender = civ3::players::leader_gender(player(u32(screen)));
+	const int32_t gender = civ3::players::leader_gender(player(screen));
 	text(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
 	text(1, city.name().ptr());
 	const Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
-	text(2, buildings[u32(building)].name().ptr());
-	if (order_type == City::improvement) text(3, buildings[u32(order)].name().ptr());
-	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types()[u32(order)].name().ptr());
+	text(2, buildings[building].name().ptr());
+	if (order_type == City::improvement) text(3, buildings[order].name().ptr());
+	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types()[order].name().ptr());
 	popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
 	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;

@@ -53,7 +53,6 @@ CIV3_GLOBAL(loaded_pulldown_arrows, loaded_pulldown_arrows, char[0x104]);
 CIV3_GLOBAL(loaded_scroll, loaded_scroll, char[0x104]);
 CIV3_GLOBAL(control_styles, control_styles, embed<SurfaceFrame>[3]);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Read a changed picture, take its cuts and let go of the surface.
 template <typename Cuts> void load(const Art& art, gaddr<const char> name, Text<0x104> loaded, Cuts cuts) {
@@ -70,8 +69,8 @@ void cut(const Art& art, Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t
 
 // Copy the center of the frame into a surface of its own.
 void centre(const Art& art, Surface into, int32_t x, int32_t y, int32_t w, int32_t h) {
-	engine::surface_init(into, u32(w), u32(h), 0, 1, 0, 0);
-	engine::surface_copy_area(art.surface_view(), into, u32(x), u32(y), 0, 0, u32(w), u32(h));
+	engine::surface_init(into, static_cast<uint32_t>(w), static_cast<uint32_t>(h), 0, 1, 0, 0);
+	engine::surface_copy_area(art.surface_view(), into, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }
 
 // The eight pieces of a frame, by where they go, as the frames' tables of
@@ -202,7 +201,7 @@ void controls_load_art() {
 		for (uint32_t row = 0; row < 3; ++row) {
 			const int32_t size = row == 1 ? 0xc : 0x14;
 			const int32_t y = row == 0 ? 1 : row == 1 ? 0x16 : 0x24;
-			for (uint32_t k = 0, x = 1; k < 3; ++k, x += u32(size) + 1)
+			for (uint32_t k = 0, x = 1; k < 3; ++k, x += static_cast<uint32_t>(size) + 1)
 				cut(art, round_button_sprites()[3 * row + k], static_cast<int32_t>(x), y, size, size);
 		}
 	});
@@ -225,7 +224,7 @@ void cursors_load_art() {
 	// worked by another city.
 	load(art, ::source_literals::str_cursor_pcx.ptr(), loaded_cursor_pcx(), [&] {
 		const auto marked = [&](int32_t x, int32_t y) {
-			return engine::surface_get_pixel(art.surface_view(), u32(x), u32(y)) == 0xfb;
+			return engine::surface_get_pixel(art.surface_view(), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) == 0xfb;
 		};
 		for (uint32_t k = 0; k < cursors; ++k) {
 			const int32_t x = 1 + 0x21 * static_cast<int32_t>(k);
@@ -256,7 +255,7 @@ void popup_paint_background(Window window, gaddr<const char> text, Surface surfa
 	const UiRect bounds = civ3::local_view<UiRect>(bounds_storage);
 	const auto jgl = [&] { return JglSurface(surface.jgl_surface()); };
 	if (jgl()) jgl().as<engine::WindowSurface>().get_bounds(bounds);
-	engine::surface_set_style0(surface, u32(window.title_colors()[0]), u32(window.title_colors()[1]), u32(window.title_colors()[2]), u32(window.title_colors()[3]));
+	engine::surface_set_style0(surface, static_cast<uint32_t>(window.title_colors()[0]), static_cast<uint32_t>(window.title_colors()[1]), static_cast<uint32_t>(window.title_colors()[2]), static_cast<uint32_t>(window.title_colors()[3]));
 	const DrawingFont none(0);
 	engine::surface_set_font(surface, DrawingFont(window.title_font()), none, none, none);
 	const Clip clip = bounds.as<Clip>();

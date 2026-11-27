@@ -22,11 +22,10 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The worker job's tech (TFRM's 3: a road, 4: a railroad).
 int32_t job_tech(int32_t job) {
-	return civ3::the_scenario().worker_jobs()[u32(job)].required_tech();
+	return civ3::the_scenario().worker_jobs()[job].required_tech();
 }
 
 } // namespace
@@ -38,12 +37,12 @@ void main_screen_job_to_tile(MainScreen self, Unit u, int32_t mode) {
 	if (!u) return;
 	// A worker by the AI's strategy (bit 12) does every job; else the road's
 	// and railroad's by the type's worker actions.
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
 	const bool worker = type.ai_strategies() >> 12 & 1;
 	const uint32_t actions = type.actions()[biq::UnitType::worker_actions];
 	const bool railroad = worker || (actions >> 3 & 1), road = worker || (actions >> 2 & 1);
 	if (!railroad && !road && !worker) return;
-	const Player owner = player(u32(u.owner()));
+	const Player owner = player(u.owner());
 	const int32_t x = u.x(), y = u.y();
 	const auto can = [&](int32_t job) {
 		return players::has_tech(owner, job_tech(job)) && players::has_resources_for_job(owner, job, x, y);
@@ -65,7 +64,7 @@ void main_screen_job_to_tile(MainScreen self, Unit u, int32_t mode) {
 		return;
 	}
 	if (self.mode() != cursor)
-		main_screen_mode_cursor(self, cursor, cursor_hot_x()[u32(cursor)].get(), cursor_hot_y()[u32(cursor)].get());
+		main_screen_mode_cursor(self, cursor, cursor_hot_x()[cursor].get(), cursor_hot_y()[cursor].get());
 	self.unknown_4ed4() = -1;
 	// The tile under the mouse, which the callee writes into the argument
 	// slots, where the original has them: x in `mode`'s, y in `u`'s. The
@@ -93,7 +92,7 @@ void main_screen_production_menu(MainScreen self, City city, int32_t sx, int32_t
 	if (menu.count() > 0x16) civ3::ui::context_menu_split(menu, 0, menu.count() - 1, 0x16);
 	context_menu_open(menu, px.get(), py.get(), 0);
 	const int32_t chosen = context_menu_chosen(menu);
-	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu.items()[u32(chosen)].id().get() : -1;
+	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu.items()[chosen].id().get() : -1;
 	right_click_scroll().reset();
 	if (id < 0) return;
 	// The item's link: a unit type's (kind 9, order kind 2) or an

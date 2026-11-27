@@ -7,7 +7,6 @@ namespace jgl::sprite {
 
 namespace {
 
-using blit::u32;
 
 constexpr uint32_t ok = 0;
 constexpr uint32_t no_pixels = 3;
@@ -126,13 +125,13 @@ uint32_t draw_keyed_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y
 	if (!palette) return result;
 	const blit::Scale scale;
 	const blit::Ratios ratios(scale);
-	const uint32_t from_pitch = u32(sprite.pitch());
+	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	const uint32_t to_pitch = surface.get_pitch();
 	uint16_t pixel = static_cast<uint16_t>(colour);
 	if (colour >= 0) {
 		// The table of the surface's format, which is RGB555 (SurfaceFormat).
 		const civ3::gaddr<uint16_t> table = palette.rgb555_table();
-		pixel = (civ3::Bytes(table) + 2 * (u32(colour) & 0xff)).at<uint16_t>(0).get();
+		pixel = (civ3::Bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff)).at<uint16_t>(0).get();
 	}
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
 		                          const uint8_t index = civ3::Bytes(from).at<uint8_t>(0);
@@ -148,7 +147,7 @@ uint32_t draw_shaded_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t 
 	if (!start_8_to_16(sprite, surface, result)) return result;
 	const blit::Scale scale;
 	const blit::Ratios ratios(scale);
-	const uint32_t from_pitch = u32(sprite.pitch());
+	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	const uint32_t to_pitch = surface.get_pitch();
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
 		                          const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
@@ -165,7 +164,7 @@ uint32_t draw_filtered_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_
 	if (!start_8_to_16(sprite, surface, result)) return result;
 	const blit::Scale scale;
 	const blit::Ratios ratios(scale);
-	const uint32_t from_pitch = u32(sprite.pitch());
+	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	const uint32_t to_pitch = surface.get_pitch();
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
 		                          const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
@@ -183,7 +182,7 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 	if (!sprite.pixels().get() || !surface || !surface.lock_pixels()) return no_pixels;
 	const blit::Scale s;
 	const blit::Ratios ratios(s);
-	const uint32_t from_pitch = u32(sprite.pitch());
+	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	sprite.key() = 0xff;
 	const uint32_t to_pitch = surface.get_pitch();
 	civ3::storage_t<Rect> r_storage{};
@@ -191,22 +190,22 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 	r.left() = x;
 	r.top() = y;
 	if (s.unscaled()) {
-		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
-		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
+		r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width()) + static_cast<uint32_t>(x));
+		r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height()) + static_cast<uint32_t>(y));
 		if (!blit::clip(surface, r) || s.x < 0 || s.y < 0) {
 			surface.unlock(1);
 			return ok;
 		}
-		const uint32_t left = u32(r.left()), top = u32(r.top());
-		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + 2 * ((top - u32(y)) * from_pitch - u32(x) + left);
+		const uint32_t left = static_cast<uint32_t>(r.left()), top = static_cast<uint32_t>(r.top());
+		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + 2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
 		gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
-		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+		const uint32_t rows = static_cast<uint32_t>(r.bottom()) - top, width = static_cast<uint32_t>(r.right()) - left;
 		const uint32_t from_next = 2 * (from_pitch - width), to_next = 2 * (to_pitch - width);
 		// The intersection is not empty, so neither count is 0.
 		for (uint32_t row = rows; row != 0; --row) {
 			for (uint32_t k = width; k != 0; --k, from += 2, to += 2) {
 				if (civ3::Bytes(from).at<uint8_t>(0).get() == 0xff) continue;
-				const uint32_t at = u32(civ3::Bytes(from).at<uint16_t>(0).get()) << 16 | civ3::Bytes(to).at<uint16_t>(0).get();
+				const uint32_t at = static_cast<uint32_t>(civ3::Bytes(from).at<uint16_t>(0).get()) << 16 | civ3::Bytes(to).at<uint16_t>(0).get();
 				civ3::Bytes(to).at<uint16_t>(0) = (civ3::Bytes(table) + at).at<uint16_t>(0).get();
 			}
 			from += from_next;
@@ -216,8 +215,8 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 		return ok;
 	}
 	// Scaled: the rectangle's size from the ratios, at (x, y).
-	r.right() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.width().get()) * ratios.x) + u32(x));
-	r.bottom() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y) + u32(y));
+	r.right() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.width().get()) * ratios.x) + static_cast<uint32_t>(x));
+	r.bottom() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y) + static_cast<uint32_t>(y));
 	if (blit::clip(surface, r)) {
 		surface.bits16();
 		surface.get_pitch();
@@ -225,7 +224,7 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 		// by, which this one only computes: idiv's divide error is all that
 		// is left of them.
 		for (const int32_t scale : {s.x, s.y}) {
-			const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = blit::magnitude(scale);
+			const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(s.unit) << 16), d = civ3::wrapping_abs(scale);
 			if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's shaded blit");
 		}
 	}

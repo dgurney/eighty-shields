@@ -104,10 +104,6 @@ constexpr uint32_t window_hidden = 0x80000000u;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 bool quitting() { return civ3::quit_game() != 0; }
 int32_t year_of(int32_t y) { return y != 0 ? y : 1; }
 // The C runtime's strcmp's equality and strcpy, which the original inlines.
@@ -127,12 +123,6 @@ void copy_string(civ3::gaddr<char> to, civ3::gaddr<const char> from) {
 		to += 1;
 	} while (b);
 }
-int32_t quotient(int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
-	return a / b;
-}
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 
 // The power ranking's points: of a city's strategic and luxury resources,
 // of a nuclear weapon (ability 0x10), and of an improvement
@@ -150,7 +140,7 @@ void begin_unit_turns(Player p) {
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u(units.object(i).as<Unit>());
 		if (!u || u.owner() != p.id()) continue;
-		if (multiplayer() && u.unknown_22c() != 0) continue;
+		if (civ3::net::is_multiplayer() && u.unknown_22c() != 0) continue;
 		units::start_turn(u);
 	}
 }
@@ -168,7 +158,7 @@ void mark_culture_leaders() {
 	for (int32_t i = 0; i <= cities.last(); ++i)
 		if (const City city = find_city(cities, i)) city.status() = city.status() & ~culture_leader;
 	City first(0), second(0);
-	const auto culture = [&](const City& city) { return int32_t{city.culture()[u32(int32_t{city.owner()})]}; };
+	const auto culture = [&](const City& city) { return int32_t{city.culture()[int32_t{city.owner()}]}; };
 	for (int32_t i = 0; i <= cities.last(); ++i) {
 		const City city = find_city(cities, i);
 		if (!city || city.culture_income() <= least_culture_income) continue;
@@ -208,13 +198,13 @@ void interturn() {
 		// From the entry esp, as the original's tail jump to it.
 		civ3::engine::pump_messages();
 	};
-	const auto human = [&](int32_t id) { return (game.human_players() & bit(id)) != 0; };
+	const auto human = [&](int32_t id) { return (game.human_players() & civ3::bit(id)) != 0; };
 	const auto offline_mp = [&] { return game.is_offline_mp() != 0; };
 	if (!quitting()) {
 		for (int32_t q = int32_t{Player::count} - 1; q >= 0; --q) {
-			const Player p = civ3::player(u32(q));
-			if (!human(p.id()) || game.is_pbem() || multiplayer()) {
-				if (game.player_bits() & bit(p.id())) {
+			const Player p = civ3::player(q);
+			if (!human(p.id()) || game.is_pbem() || civ3::net::is_multiplayer()) {
+				if (game.player_bits() & civ3::bit(p.id())) {
 					if (offline_mp() || !human(p.id())) civ3::engine::player_reset_unit_animations(q);
 					players::begin_turn(p);
 					players::review_units(p);
@@ -235,9 +225,9 @@ void interturn() {
 	}
 	if (!quitting()) {
 		for (int32_t q = 0; q < int32_t{Player::count}; ++q) {
-			const Player p = civ3::player(u32(q));
+			const Player p = civ3::player(q);
 			const int32_t id = p.id();
-			if ((game.player_bits() & bit(id)) && !(offline_mp() && human(id))) {
+			if ((game.player_bits() & civ3::bit(id)) && !(offline_mp() && human(id))) {
 				players::do_production_phase(p);
 				civ3::engine::pump_messages();
 			}
@@ -251,8 +241,8 @@ void interturn() {
 	climate();
 	resource_upkeep();
 	mark_culture_leaders();
-	if (!multiplayer()) {
-		const auto era = [&] { return civ3::player(u32(screen_player())).era().get(); };
+	if (!civ3::net::is_multiplayer()) {
+		const auto era = [&] { return civ3::player(civ3::ui::screen_player().get()).era().get(); };
 		const HistoryBook book = turn_history_book();
 		const gaddr<void> at = book.ptr();
 		if (era() < later_era && history::years_since(at) >= early_years)
@@ -289,15 +279,15 @@ void power_ranking(Game) {
 	const int32_t types = civ3::the_scenario().unit_type_count();
 	const Ptr<biq::UnitType> type_at = the_scenario().unit_types();
 	int32_t best_attack[3] = {1, 1, 1}, best_defence[3] = {1, 1, 1}, best_bombard[3] = {1, 1, 1};
-	const auto player = [&](int32_t q) { return civ3::player(u32(q)); };
+	const auto player = [&](int32_t q) { return civ3::player(q); };
 	for (int32_t t = 0; t < types; ++t) {
 		bool held = false;
 		for (int32_t q = 1; q < int32_t{Player::count} && !held; ++q) {
 			const Player p = player(q);
-			held = (game.player_bits() & bit(p.id())) && p.unit_type_counts()[u32(t)] > 0;
+			held = (game.player_bits() & civ3::bit(p.id())) && p.unit_type_counts()[t] > 0;
 		}
 		if (!held) continue;
-		const biq::UnitType type = type_at[u32(t)];
+		const biq::UnitType type = type_at[t];
 		const int32_t k = type.unit_class();
 		if (k < 0 || k > 2) continue;
 		if (type.attack() > best_attack[k]) best_attack[k] = type.attack();
@@ -309,41 +299,38 @@ void power_ranking(Game) {
 		const Player p = player(q);
 		p.unknown_24() = 0;
 		p.unknown_28() = 0;
-		if (!(game.player_bits() & bit(p.id()))) continue;
+		if (!(game.player_bits() & civ3::bit(p.id()))) continue;
 		const int32_t cities = p.city_count();
-		int32_t v = plus(quotient(plus(p.gold_key(), p.gold_rest()), plus(cities, 1), "game_power_ranking"),
-		                 plus(times(cities, 200), 1));
+		int32_t v = civ3::checked_div(p.gold_key() + p.gold_rest(), cities + 1, "game_power_ranking") + cities * 200 + 1;
 		const int32_t culture = p.culture().per_turn();
-		v = plus(v, plus(culture < 0 ? 0 : culture, times(times(p.tech_count(), cities), 10)));
+		v = v + (culture < 0 ? 0 : culture) + p.tech_count() * cities * 10;
 		const IdList list = the_city_list();
 		for (int32_t i = 0; i <= list.last(); ++i) {
 			const City city = find_city(list, i);
 			if (!city || int32_t{city.owner()} != q) continue;
 			for (int32_t g = 0; g < civ3::the_scenario().resource_count(); ++g) {
 				if (!cities::has_resource(city, g)) continue;
-				const int32_t kind = civ3::the_scenario().resources()[u32(g)].type();
-				if (kind == biq::Resource::strategic) v = plus(v, strategic_points);
-				else if (kind == biq::Resource::luxury) v = plus(v, luxury_points);
+				const int32_t kind = civ3::the_scenario().resources()[g].type();
+				if (kind == biq::Resource::strategic) v = v + strategic_points;
+				else if (kind == biq::Resource::luxury) v = v + luxury_points;
 			}
 		}
 		for (int32_t t = 0; t < types; ++t) {
-			const biq::UnitType type = type_at[u32(t)];
+			const biq::UnitType type = type_at[t];
 			const int32_t k = type.unit_class();
 			if (k < 0 || k > 2) continue;
-			const int32_t worth = plus(plus(quotient(times(type.bombard_strength(), 20), best_bombard[k], "game_power_ranking"),
-			                                quotient(times(type.attack(), 40), best_attack[k], "game_power_ranking")),
-			                           quotient(times(type.defence(), 40), best_defence[k], "game_power_ranking"));
-			v = plus(v, times(worth, p.unit_type_counts()[u32(t)]));
+			const int32_t worth = civ3::checked_div(type.bombard_strength() * 20, best_bombard[k], "game_power_ranking") + civ3::checked_div(type.attack() * 40, best_attack[k], "game_power_ranking") + civ3::checked_div(type.defence() * 40, best_defence[k], "game_power_ranking");
+			v = v + worth * p.unit_type_counts()[t];
 		}
 		const IdList units = the_unit_list();
 		for (int32_t i = 0; i <= units.last(); ++i) {
 			const Unit u(units.object(i).as<Unit>());
-			if (u && u.owner() == q && units::has_ability(u, biq::UnitType::nuclear)) v = plus(v, nuclear_points);
+			if (u && u.owner() == q && units::has_ability(u, biq::UnitType::nuclear)) v = v + nuclear_points;
 		}
 		const int32_t buildings = civ3::the_scenario().building_count();
 		for (int32_t b = 0; b < buildings; ++b) {
-			if (civ3::the_scenario().buildings()[u32(b)].characteristics() & biq::Building::wonder) continue;
-			if (civ3::players::has_wonder(p, b)) v = plus(v, building_points);
+			if (civ3::the_scenario().buildings()[b].characteristics() & biq::Building::wonder) continue;
+			if (civ3::players::has_wonder(p, b)) v = v + building_points;
 		}
 		points[q] = v;
 	}
@@ -361,8 +348,8 @@ void power_ranking(Game) {
 	for (uint32_t k = 0; k < Player::count; ++k) game.players_by_rank()[k] = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		const Player p = player(q);
-		if (game.player_bits() & bit(p.id()))
-			game.players_by_rank()[u32(p.unknown_24())] = q;
+		if (game.player_bits() & civ3::bit(p.id()))
+			game.players_by_rank()[p.unknown_24()] = q;
 	}
 }
 
@@ -389,10 +376,10 @@ void people_turns() {
 	Field<int32_t> hotseat_player = game.unknown_158();
 	Field<int32_t> screen = civ3::the_main_screen().screen_player();
 	Field<uint8_t> loading = civ3::loading_game();
-	const auto player = [&](int32_t k) { return civ3::player(u32(k)); };
+	const auto player = [&](int32_t k) { return civ3::player(k); };
 	const auto id_of = [&](int32_t k) { return player(k).id().get(); };
-	const auto in_game = [&](int32_t id) { return (game.player_bits() & bit(id)) != 0; };
-	const auto human = [&](int32_t id) { return (game.human_players() & bit(id)) != 0; };
+	const auto in_game = [&](int32_t id) { return (game.player_bits() & civ3::bit(id)) != 0; };
+	const auto human = [&](int32_t id) { return (game.human_players() & civ3::bit(id)) != 0; };
 	const auto quit = [&] {
 		civ3::quit_game() = 1;
 		civ3::net::net_globals::back_to_menu() = 1;
@@ -486,15 +473,15 @@ void people_turns() {
 		for (int32_t r = 0; r < int32_t{Player::count}; ++r) {
 			const auto ai = [&](int32_t id) { return in_game(id) && id != 0 && !human(id); };
 			if (r != screen) {
-				if (ai(id_of(r)) && player(screen).contact_waiting()[u32(r)])
+				if (ai(id_of(r)) && player(screen).contact_waiting()[r])
 					civ3::players::ai_greet(player(screen), r);
-				if (r != screen && ai(id_of(r)) && player(screen).deal_waiting()[u32(r)])
+				if (r != screen && ai(id_of(r)) && player(screen).deal_waiting()[r])
 					civ3::players::ai_propose(player(screen), r);
 			}
 			const int32_t id = id_of(r);
 			if (id == 0 || !in_game(id) || r == screen) continue;
-			const TripleList theirs = player(r).hotseat_offers()[u32(screen)];
-			const TripleList ours = player(screen).hotseat_offers()[u32(r)];
+			const TripleList theirs = player(r).hotseat_offers()[screen];
+			const TripleList ours = player(screen).hotseat_offers()[r];
 			if (theirs.head() || ours.head())
 				civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(none), 0, r, 1, 0, 0, theirs, ours);
 		}
@@ -504,7 +491,7 @@ void people_turns() {
 	if (game.is_offline_mp()) {
 		q = hotseat_player;
 	} else {
-		game.human_players() = bit(screen);
+		game.human_players() = civ3::bit(screen);
 		q = 0;
 	}
 	slot = q;
@@ -541,7 +528,7 @@ void people_turns() {
 		bool wrapped = false;
 		for (int32_t n = 0; n < int32_t{Player::count}; ++n) {
 			const int32_t nid = id_of(next);
-			if ((bits & bit(nid)) && human(nid)) break;
+			if ((bits & civ3::bit(nid)) && human(nid)) break;
 			if (++next == int32_t{Player::count}) {
 				next = 0;
 				wrapped = true;
@@ -564,9 +551,6 @@ void people_turns() {
 
 // The popup on the stack's destructor as the game loop inlines it: its
 // text's list's arena part's inlined.
-void destruct_popup(GamePopup popup) {
-	ui::game_popup_destruct(popup);
-}
 
 // The game: a new game's (mode 0) main screen set up, a loaded one's start
 // (0x521 for none); then the game started (game_start, with whether it was
@@ -620,17 +604,17 @@ void game_loop(int32_t mode) {
 	}
 	while (!done) {
 		turn_no_game_running() = 0;
-		if (!multiplayer()) {
+		if (!civ3::net::is_multiplayer()) {
 			civ3::ui::main_screen_start_turns(civ3::the_main_screen());
 			civ3::ui::map_view_lay_out(turn_advisor_map(), 0x12c, 0x91, 1);
 		}
 		if (!loading) history::record_turn(the_history());
 		ui::history_book_start(turn_history_book());
-		if (!multiplayer()) {
+		if (!civ3::net::is_multiplayer()) {
 			const Map map = the_map();
-			const int32_t t = map.start_locations()[u32(screen_player())] & 0xFFFF;
+			const int32_t t = map.start_locations()[civ3::ui::screen_player().get()] & 0xFFFF;
 			const int32_t half = map.width() >> 1;
-			const int32_t y = quotient(t, half, "game_loop");
+			const int32_t y = civ3::checked_div(t, half, "game_loop");
 			const int32_t x = (y & 1) + (t % half) * 2;
 			civ3::ui::window_open(the_main_screen().turn_window().window(), 0);
 			engine::form_clear(the_main_screen().as<Form>(), window_hidden);
@@ -639,13 +623,13 @@ void game_loop(int32_t mode) {
 			if (selected)
 				civ3::ui::main_screen_center_on(civ3::the_main_screen(), selected.x(), selected.y(), 0, 0, 0);
 			else
-				civ3::ui::main_screen_center_on(civ3::the_main_screen(), static_cast<int32_t>(u32(x) & 0xFFFF), static_cast<int32_t>(u32(y) & 0xFFFF), 0, 0, 0);
+				civ3::ui::main_screen_center_on(civ3::the_main_screen(), static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), 0, 0, 0);
 		}
 		if (!loading) {
-			if (the_scenario().sections_loaded()[1] && !multiplayer())
+			if (the_scenario().sections_loaded()[1] && !civ3::net::is_multiplayer())
 				map::place_scenario_things(the_map());
 			map::reveal(the_map(), civ3::the_scenario().game_setup().map_visible() != 0);
-			if (civ3::the_scenario().game_setup().debug_mode() && !multiplayer())
+			if (civ3::the_scenario().game_setup().debug_mode() && !civ3::net::is_multiplayer())
 				civ3::ui::main_screen_debug_start(civ3::the_main_screen());
 			civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
 			cursor();
@@ -654,13 +638,13 @@ void game_loop(int32_t mode) {
 			for (int32_t i = 0; i <= units.last(); ++i) {
 				const Unit u(units.object(i).as<Unit>());
 				if (!u) continue;
-				if (civ3::the_scenario().unit_types()[u32(u.type())].unit_class() == biq::UnitType::sea) continue;
+				if (civ3::the_scenario().unit_types()[u.type()].unit_class() == biq::UnitType::sea) continue;
 				const Tile t = map::tile_at(u.x(), u.y());
 				if (!static_cast<uint8_t>(t.is_water())) continue;
 				const Unit transport = units::select_transport(u, u.x(), u.y(), false);
 				if (transport) units::load(u, transport);
 			}
-			if (!multiplayer()) {
+			if (!civ3::net::is_multiplayer()) {
 				if (game.is_offline_mp()) {
 					ui::construct_game_popup(game_popup);
 					civ3::ui::input_pause();
@@ -676,7 +660,7 @@ void game_loop(int32_t mode) {
 					const bool cancelled = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) != 0;
 					copy_string(game.password().ptr(), cancelled ? ::civ3::source_literals::str_none.ptr() : civ3::entered_text().ptr());
 					civ3::ui::input_resume();
-					destruct_popup(game_popup);
+					civ3::ui::game_popup_destruct(game_popup);
 				} else {
 					game::game_start_single();
 				}
@@ -685,9 +669,9 @@ void game_loop(int32_t mode) {
 		cursor();
 		civ3::engine::timer_set(the_main_screen().turn_timer(), civ3::timer_callback<&civ3::ui::main_screen_timer_tick>(), civ3::the_main_screen(), 30000, 5);
 		civ3::game::advisor_close();
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			net::run_game(the_mp_object());
-			if (multiplayer()) civ3::net::host_end();
+			if (civ3::net::is_multiplayer()) civ3::net::host_end();
 		} else {
 			while (!quit) {
 				people_turns();
@@ -735,7 +719,7 @@ int32_t years_since(gaddr<void> book) {
 	now.io().vtable() = CIV3_VTABLE(date_vtable);
 	civ3::date::construct(now);
 	date::set_turn(now, turn);
-	const int32_t years = static_cast<int32_t>(u32(year_of(now.year())) - u32(HistoryBook(book.as<HistoryBook>()).year()));
+	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year_of(now.year())) - static_cast<uint32_t>(HistoryBook(book.as<HistoryBook>()).year()));
 	civ3::engine::dataio_destruct(now.as<civ3::DataIO>());
 	return years;
 }
@@ -751,15 +735,15 @@ namespace civ3::date {
 // the month or week of it. Another unit leaves the date. The original
 // reads time units through two aliases of the same GAME array (0x009c4130).
 void set_turn(Date d, int32_t turn) {
-	const uint32_t units = u32(units_at_turn(d, u32(turn)));
+	const uint32_t units = static_cast<uint32_t>(units_at_turn(d, static_cast<uint32_t>(turn)));
 	const biq::GameSetup setup = the_scenario().game_setup();
 	const auto split = [&](int32_t start, int32_t per_year, Field<int32_t> part) {
-		const int32_t i = static_cast<int32_t>(units + u32(start) - 1);
-		d.year() = static_cast<int32_t>(u32(i / per_year) + u32(setup.start_year().get()));
+		const int32_t i = static_cast<int32_t>(units + static_cast<uint32_t>(start) - 1);
+		d.year() = static_cast<int32_t>(static_cast<uint32_t>(i / per_year) + static_cast<uint32_t>(setup.start_year().get()));
 		part = i % per_year;
 	};
 	switch (int32_t{d.unit()}) {
-	case Date::years: d.year() = static_cast<int32_t>(units + u32(setup.start_year().get())); break;
+	case Date::years: d.year() = static_cast<int32_t>(units + static_cast<uint32_t>(setup.start_year().get())); break;
 	case Date::months: split(setup.start_month().get(), 12, d.month()); break;
 	case Date::weeks: split(setup.start_week().get(), 52, d.week()); break;
 	default: break;

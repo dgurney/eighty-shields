@@ -49,7 +49,6 @@ constexpr Range oldest_goto[2] = {CIV3_SAVED(Unit, goto_x, unknown_1dc), CIV3_SA
 constexpr Range oldest_path_length[2] = {CIV3_SAVED(Unit, path_length, unknown_1dc),
                                          CIV3_SAVED(Unit, path_length, captive_race)};
 
-void set_block(const Unit& u, const Range& r) { u.io().set_block(u, r); }
 
 // Which of the oldest records' ends a save has.
 uint32_t oldest_end() { return civ3::save_minor() ? 1 : 0; }
@@ -92,7 +91,7 @@ civ3::Unit civ3::units::construct_base(Unit u) {
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_unit.get()), true);
 	// The block of the records of the save formats 0x13 to 0x17, which write
 	// and read set again.
-	set_block(u, record_to_unknown_1ed);
+	u.io().set_block(u, record_to_unknown_1ed);
 	u.unknown_1ed() = 0;
 	u.unknown_24c() = 0;
 	u.unknown_24d() = 0;
@@ -125,7 +124,7 @@ civ3::Unit civ3::units::construct(Unit u) {
 // The record's size: the UNIT record's, and the escorters', through their
 // vtable.
 uint32_t civ3::units::record_size(Unit u) {
-	set_block(u, record);
+	u.io().set_block(u, record);
 	const uint32_t n = civ3::engine::dataio_record_size(u.as<civ3::DataIO>());
 	return n + u.escorters().io().record_size();
 }
@@ -187,7 +186,7 @@ uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
 	// Copies the range from bytes + n, by the block's size, and adds that
 	// size to n.
 	const auto copy = [&](const Range& r) {
-		set_block(u, r);
+		u.io().set_block(u, r);
 		civ3::copy_saved(u, r, (bytes + n).ptr(), civ3::engine::dataio_size(u.as<civ3::DataIO>()));
 		n += civ3::engine::dataio_size(u.as<civ3::DataIO>());
 	};
@@ -216,7 +215,6 @@ int32_t get(TileUnits list, int32_t slot, gaddr<int32_t> next) {
 }
 
 void enter(Unit u, Tile t) {
-	const auto u32 = [](int32_t v) { return static_cast<uint32_t>(v); };
 	const TileUnits list = the_tile_units();
 	const int32_t id = u.id();
 	const auto first = static_cast<int32_t>(t.get_unit());
@@ -224,31 +222,31 @@ void enter(Unit u, Tile t) {
 		t.unit() = -1;
 		return;
 	}
-	if (list.last() == static_cast<int32_t>(u32(list.capacity()) - 1) && list.free_count() == 0) {
+	if (list.last() == list.capacity() - 1 && list.free_count() == 0) {
 		const int32_t old = list.capacity();
 		list.capacity() = old * 2;
-		const auto slots = crt::operator_new(u32(list.capacity()) * sizeof(TileUnitSlotLayout)).as<TileUnitSlot>();
-		Bytes(slots).copy(Bytes(list.slots().get()), u32(old) * sizeof(TileUnitSlotLayout));
+		const auto slots = crt::operator_new(static_cast<uint32_t>(list.capacity()) * sizeof(TileUnitSlotLayout)).as<TileUnitSlot>();
+		Bytes(slots).copy(Bytes(list.slots().get()), static_cast<uint32_t>(old) * sizeof(TileUnitSlotLayout));
 		crt::operator_delete(list.slots().get());
 		list.slots() = slots;
 		for (int32_t i = old; i < list.capacity(); ++i) {
-			list.slots()[u32(i)].next() = -1;
+			list.slots()[i].next() = -1;
 			// Unused tail slots past last() are never read by the game, but
 			// value_hash walks all capacity() slots.
-			list.slots()[u32(i)].unit() = 0;
+			list.slots()[i].unit() = 0;
 		}
 	}
 	int32_t slot;
 	if (list.free_count() > 0) {
 		slot = list.free_head();
-		list.free_head() = list.slots()[u32(slot)].next();
+		list.free_head() = list.slots()[slot].next();
 		list.free_count() -= 1;
 	} else {
-		slot = list.last() == -1 ? 0 : static_cast<int32_t>(u32(list.last()) + 1);
+		slot = list.last() == -1 ? 0 : list.last() + 1;
 		list.last() = slot;
 	}
-	list.slots()[u32(slot)].next() = first;
-	list.slots()[u32(slot)].unit() = id;
+	list.slots()[slot].next() = first;
+	list.slots()[slot].unit() = id;
 	t.unit() = slot;
 }
 

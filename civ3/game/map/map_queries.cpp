@@ -33,11 +33,7 @@ using civ3::gaddr;
 using civ3::Map;
 using civ3::Tile;
 using civ3::Unit;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 // As the original's cdq, xor, sub: INT32_MIN stays itself.
-int32_t magnitude(int32_t v) { return v < 0 ? minus(0, v) : v; }
 
 // The offsets' dwords and the calls below them.
 
@@ -57,14 +53,14 @@ Place offset_of(int32_t n) {
 // A coordinate wrapped once, where the map wraps that way.
 int32_t wrap_once(bool wraps, int32_t size, int32_t v) {
 	if (!wraps) return v;
-	return v < 0 ? plus(size, v) : v >= size ? minus(v, size) : v;
+	return v < 0 ? size + v : v >= size ? v - size : v;
 }
 
 // (x, y) plus the offset, wrapped.
 Place wrapped(const Map& map, int32_t x, int32_t y, Place d) {
 	const uint32_t wraps = map.wrap_flags();
-	return {wrap_once(wraps & Map::wraps_x, map.width(), plus(x, d.x)),
-	        wrap_once(wraps & Map::wraps_y, map.height(), plus(y, d.y))};
+	return {wrap_once(wraps & Map::wraps_x, map.width(), x + d.x),
+	        wrap_once(wraps & Map::wraps_y, map.height(), y + d.y)};
 }
 bool on(const Map& map, Place q) { return q.x >= 0 && q.x < map.width() && q.y >= 0 && q.y < map.height(); }
 // The same, false off the map.
@@ -74,14 +70,8 @@ bool neighbor(const Map& map, int32_t x, int32_t y, Place d, Place& out) {
 }
 
 // A unit type's record.
-civ3::biq::UnitType type_of(const Unit& u) {
-	return civ3::the_scenario().unit_types()[u32(u.type())];
-}
 
 // The map's lookups through its vtable.
-Tile tile_xy(const Map& map, int32_t x, int32_t y) {
-	return map.tile_xy(x, y);
-}
 Continent continent(const Map& map, int32_t landmass) {
 	return map.continent(landmass);
 }
@@ -93,7 +83,7 @@ int32_t landmass_of(const Tile& t) {
 // map_tile, or its inlined lookup, which give the same.
 Tile game_tile(int32_t x, int32_t y) {
 	const Map map = civ3::the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 	return civ3::map::tile(map, static_cast<int32_t>(index));
 }
 
@@ -102,7 +92,7 @@ Tile game_tile(int32_t x, int32_t y) {
 template <class Test> bool any_within(const Map& map, int32_t x, int32_t y, int32_t count, Test test) {
 	for (int32_t n = 0; n < count; ++n) {
 		Place q;
-		if (neighbor(map, x, y, offset_of(n), q) && test(tile_xy(map, q.x, q.y))) return true;
+		if (neighbor(map, x, y, offset_of(n), q) && test(map.tile_xy(q.x, q.y))) return true;
 	}
 	return false;
 }
@@ -120,7 +110,6 @@ int32_t octant_of(int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t 
 }
 
 // The territory's owner of a tile, in al.
-uint8_t territory_of(const Tile& t) { return static_cast<uint8_t>(t.get_territory()); }
 
 } // namespace
 
@@ -135,20 +124,20 @@ int32_t direction(int32_t dx, int32_t dy) {
 	const Map map = the_map();
 	const uint32_t wraps = map.wrap_flags();
 	const auto around = [](int32_t d, int32_t size) {
-		if (d > size / 2) return minus(d, size);
-		if (d < -(size / 2)) return plus(d, size);
+		if (d > size / 2) return d - size;
+		if (d < -(size / 2)) return d + size;
 		return d;
 	};
 	if (wraps & Map::wraps_x) dx = around(dx, map.width());
 	if (wraps & Map::wraps_y) dy = around(dy, map.height());
-	const int32_t dy2 = plus(dy, dy);
+	const int32_t dy2 = dy + dy;
 	if (dx > 0) {
 		if (dy2 > 0) return octant_of(dx, dy2, 4, 2, 3);
-		return octant_of(dx, minus(0, dy2), 8, 2, 1);
+		return octant_of(dx, 0 - dy2, 8, 2, 1);
 	}
-	const int32_t west = minus(0, dx);
+	const int32_t west = 0 - dx;
 	if (dy2 > 0) return octant_of(west, dy2, 4, 6, 5);
-	return octant_of(west, minus(0, dy2), 8, 6, 7);
+	return octant_of(west, 0 - dy2, 8, 6, 7);
 }
 
 // Of the sea tiles beside (x, y), a land tile (none for a sea tile), that
@@ -159,11 +148,11 @@ int32_t direction(int32_t dx, int32_t dy) {
 bool sea_direction(Map map, int32_t x, int32_t y, int32_t player, gaddr<int32_t> out_direction, gaddr<int32_t> out_landmass) {
 	if (out_direction) civ3::deref(out_direction) = 0;
 	if (out_landmass) civ3::deref(out_landmass) = 0xffffffffu;
-	if (tile_xy(map, x, y).is_water()) return false;
+	if (map.tile_xy(x, y).is_water()) return false;
 	bool found = false;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(n), q) || !tile_xy(map, q.x, q.y).is_water()) continue;
+		if (!neighbor(map, x, y, offset_of(n), q) || !map.tile_xy(q.x, q.y).is_water()) continue;
 		found = true;
 		if (player != -1) {
 			const int32_t holder = occupier_at(q.x, q.y, -1, true);
@@ -172,25 +161,25 @@ bool sea_direction(Map map, int32_t x, int32_t y, int32_t player, gaddr<int32_t>
 		if (out_direction) {
 			const int32_t best = civ3::deref(out_direction).get();
 			if (!best) {
-				civ3::deref(out_direction) = u32(n);
+				civ3::deref(out_direction) = static_cast<uint32_t>(n);
 			} else {
 				const Place d = offset_of(best);
 				const int32_t here = continent(map, landmass_of(game_tile(q.x, q.y))).tile_count();
 				const uint32_t wraps = map.wrap_flags();
-				const int32_t by = wrap_once(wraps & Map::wraps_y, map.height(), plus(d.y, y));
-				const int32_t bx = wrap_once(wraps & Map::wraps_x, map.width(), plus(d.x, x));
+				const int32_t by = wrap_once(wraps & Map::wraps_y, map.height(), d.y + y);
+				const int32_t bx = wrap_once(wraps & Map::wraps_x, map.width(), d.x + x);
 				if (here > continent(map, landmass_of(game_tile(bx, by))).tile_count())
-					civ3::deref(out_direction) = u32(n);
+					civ3::deref(out_direction) = static_cast<uint32_t>(n);
 			}
 		}
 		if (out_landmass) {
 			const int32_t best = civ3::deref(out_landmass).get();
 			if (best == -1) {
-				civ3::deref(out_landmass) = u32(landmass_of(game_tile(q.x, q.y)));
+				civ3::deref(out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
 			} else {
 				const int32_t tiles = continent(map, landmass_of(game_tile(q.x, q.y))).tile_count();
 				if (tiles > continent(map, best).tile_count())
-					civ3::deref(out_landmass) = u32(landmass_of(game_tile(q.x, q.y)));
+					civ3::deref(out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
 			}
 		}
 	}
@@ -203,8 +192,8 @@ int32_t largest_adjacent_sea(Map map, int32_t x, int32_t y) {
 	int32_t best = -1;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(n), q) || !tile_xy(map, q.x, q.y).is_water()) continue;
-		const int32_t sea = landmass_of(tile_xy(map, q.x, q.y));
+		if (!neighbor(map, x, y, offset_of(n), q) || !map.tile_xy(q.x, q.y).is_water()) continue;
+		const int32_t sea = landmass_of(map.tile_xy(q.x, q.y));
 		if (sea == best) continue;
 		if (best == -1) {
 			best = sea;
@@ -218,7 +207,7 @@ int32_t largest_adjacent_sea(Map map, int32_t x, int32_t y) {
 
 bool has_fresh_water(Map map, int32_t x, int32_t y) {
 	if (static_cast<uint8_t>(map.lake_within(x, y, 9))) return true;
-	return tile_xy(map, x, y).has_river();
+	return map.tile_xy(x, y).has_river();
 }
 
 bool river_within(Map map, int32_t x, int32_t y, int32_t count) {
@@ -233,8 +222,8 @@ bool water_within(Map map, int32_t x, int32_t y, int32_t count) {
 bool lake_within(Map map, int32_t x, int32_t y, int32_t count) {
 	for (int32_t n = 0; n < count; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(n), q) || !tile_xy(map, q.x, q.y).is_water()) continue;
-		if (continent(map, landmass_of(tile_xy(map, q.x, q.y))).tile_count() <= lake_tiles) return true;
+		if (!neighbor(map, x, y, offset_of(n), q) || !map.tile_xy(q.x, q.y).is_water()) continue;
+		if (continent(map, landmass_of(map.tile_xy(q.x, q.y))).tile_count() <= lake_tiles) return true;
 	}
 	return false;
 }
@@ -246,8 +235,8 @@ bool near_fresh_water(Map map, int32_t x, int32_t y, bool through_cities) {
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
 		if (!neighbor(map, x, y, offset_of(n), q)) continue;
-		if (tile_xy(map, q.x, q.y).has_irrigation(0)) return true;
-		if (through_cities && tile::has_city(tile_xy(map, q.x, q.y)) &&
+		if (map.tile_xy(q.x, q.y).has_irrigation(0)) return true;
+		if (through_cities && tile::has_city(map.tile_xy(q.x, q.y)) &&
 		    near_fresh_water(map, q.x, q.y, false))
 			return true;
 	}
@@ -261,15 +250,15 @@ bool territory_near(Map map, int32_t x, int32_t y, int32_t player) {
 	for (int32_t n = 0; n < 9; ++n) {
 		const Place q = wrapped(map, x, y, offset_of(n));
 		if (!on(game_map, q)) continue;
-		const uint32_t index = (u32(game_map.width() >> 1) * u32(q.y) + ((u32(q.x) & 0xffff) >> 1)) & 0xffff;
-		if (territory_of(tile(game_map, static_cast<int32_t>(index))) == u32(player)) return true;
+		const uint32_t index = (static_cast<uint32_t>(game_map.width() >> 1) * static_cast<uint32_t>(q.y) + ((static_cast<uint32_t>(q.x) & 0xffff) >> 1)) & 0xffff;
+		if (tile(game_map, static_cast<int32_t>(index)).get_territory() == static_cast<uint32_t>(player)) return true;
 	}
 	return false;
 }
 
 // The site check of the tile at (x, y) (slot 0x68).
 int32_t colony_block_at(Map map, int32_t x, int32_t y, int32_t player, uint32_t colonies) {
-	const Tile t = tile_xy(map, x, y);
+	const Tile t = map.tile_xy(x, y);
 	return static_cast<int32_t>(map.colony_block(t, player, colonies != 0));
 }
 
@@ -303,12 +292,12 @@ int32_t colony_blocked(Map map, int32_t x, int32_t y, int32_t player) {
 	const Tile t = game_tile(x, y);
 	if (t.resource() == -1) return colony_no_resource;
 	const Ptr<biq::Resource> goods = the_scenario().resources();
-	if (!players::has_tech(civ3::player(u32(player)), goods[u32(t.resource().get())].required_tech()))
+	if (!players::has_tech(civ3::player(player), goods[t.resource().get()].required_tech()))
 		return colony_no_resource;
 	if (t.resource() == -1) return colony_no_resource;
-	if (!civ3::biq::resource::is_tradable(goods[u32(t.resource().get())]))
+	if (!civ3::biq::resource::is_tradable(goods[t.resource().get()]))
 		return colony_no_resource;
-	if (territory_of(tile_xy(map, x, y))) return colony_territory;
+	if (static_cast<int32_t>(map.tile_xy(x, y).get_territory())) return colony_territory;
 	return site;
 }
 
@@ -346,15 +335,15 @@ City nearest_city(int32_t x, int32_t y, int32_t owner, int32_t landmass, int32_t
 			if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 			if ((game.debug_bits() & reveal_all) != reveal_all) {
 				const Tile t = tile_at(city.x(), city.y());
-				const uint32_t id = u32(player(u32(seen_by) & 0xff).id());
+				const uint32_t id = static_cast<uint32_t>(player(static_cast<uint32_t>(seen_by) & 0xff).id());
 				if (!(t.explored() & 1u << (id & 31))) continue;
 			}
 		}
 		if (exclude && city == exclude) continue;
-		const int32_t dx = magnitude(distance_x(map, x, city.x()));
-		const int32_t dy = magnitude(distance_y(map, y, city.y()));
+		const int32_t dx = civ3::wrapping_abs(distance_x(map, x, city.x()));
+		const int32_t dy = civ3::wrapping_abs(distance_y(map, y, city.y()));
 		const int32_t longer = dx > dy ? dx : dy, shorter = dx > dy ? dy : dx;
-		const int32_t d = minus(longer, plus(minus(plus(dx, dy) / 2, shorter), 1) / 2);
+		const int32_t d = longer - ((dx + dy) / 2 - shorter + 1) / 2;
 		if (d < best_distance) {
 			best_distance = d;
 			best = city;
@@ -364,11 +353,11 @@ City nearest_city(int32_t x, int32_t y, int32_t owner, int32_t landmass, int32_t
 	nearest_city_distance() = best_distance;
 	const uint32_t wraps = map.wrap_flags();
 	const auto span = [](bool wrapped, int32_t size, int32_t a, int32_t b) {
-		const int32_t d = magnitude(minus(a, b));
-		return wrapped && d > size / 2 ? minus(size, d) : d;
+		const int32_t d = civ3::wrapping_abs(a - b);
+		return wrapped && d > size / 2 ? size - d : d;
 	};
 	nearest_city_steps() =
-		plus(span(wraps & Map::wraps_x, map.width(), x, best.x()), span(wraps & Map::wraps_y, map.height(), y, best.y())) / 2;
+		(span(wraps & Map::wraps_x, map.width(), x, best.x()) + span(wraps & Map::wraps_y, map.height(), y, best.y())) / 2;
 	return best;
 }
 
@@ -398,7 +387,7 @@ int32_t military_owner_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 		// The type's bombardment is asked before and after a nuclear
 		// weapon's ability, a cruise missile's or not.
 		const auto bombards = [&](bool missile) {
-			return type_of(u).bombard_strength() > 0 &&
+			return civ3::scenario::unit_type(u.type()).bombard_strength() > 0 &&
 			       units::has_ability(u, biq::UnitType::cruise_missile) == missile;
 		};
 		const bool military = units::attack_strength(u) > 0 ||
@@ -431,7 +420,7 @@ bool tile_defended(int32_t x, int32_t y, bool weak_land, bool weak_sea) {
 	int32_t next;
 	const auto first = [&](int32_t slot) {
 		if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-			const TileUnitSlot s = list.slots()[u32(slot)];
+			const TileUnitSlot s = list.slots()[slot];
 			next = s.next();
 			return s.unit().get();
 		}
@@ -440,12 +429,12 @@ bool tile_defended(int32_t x, int32_t y, bool weak_land, bool weak_sea) {
 	};
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
-	const auto strong = [&](const Unit& u) { return minus(units::max_hit_points(u), u.damage()) > 1; };
+	const auto strong = [&](const Unit& u) { return units::max_hit_points(u) - u.damage() > 1; };
 	for (int32_t id = first(static_cast<int32_t>(t.get_unit())); id != -1; id = first(next)) {
 		const Unit u = find_unit(the_unit_list(), id);
 		if (!u || units::defence_strength(u) <= 0) continue;
-		if (type_of(u).unit_class() == biq::UnitType::land && !weak_land && !strong(u)) continue;
-		if (type_of(u).unit_class() == biq::UnitType::sea && !weak_sea && !strong(u)) continue;
+		if (civ3::scenario::unit_type(u.type()).unit_class() == biq::UnitType::land && !weak_land && !strong(u)) continue;
+		if (civ3::scenario::unit_type(u.type()).unit_class() == biq::UnitType::sea && !weak_sea && !strong(u)) continue;
 		return true;
 	}
 	return false;
@@ -466,19 +455,19 @@ int32_t river_defence_bonus(int32_t from_x, int32_t from_y, int32_t x, int32_t y
 	int32_t side = neighbor_index(map, x, y, from_x, from_y, 9);
 	if (side == -1) {
 		const auto around = [](int32_t d, int32_t size) {
-			if (d > size / 2) return minus(d, size);
-			if (d < -(size / 2)) return plus(d, size);
+			if (d > size / 2) return d - size;
+			if (d < -(size / 2)) return d + size;
 			return d;
 		};
-		const int32_t dy = around(minus(from_y, y), map.height());
-		const int32_t dx = around(minus(from_x, x), map.width());
+		const int32_t dy = around(from_y - y, map.height());
+		const int32_t dx = around(from_x - x, map.width());
 		side = map::direction_of_offset(dx, dy);
 	}
 	if (side == 8) side = 0;
 	const auto rivers = static_cast<uint8_t>(game_tile(x, y).get_rivers());
 	// The original's shl takes the count modulo 32, and its test the low byte.
-	if (!(static_cast<uint8_t>(1u << (u32(side) & 31)) & rivers)) return bonus;
-	return plus(bonus, civ3::the_scenario().rules().river_defence_bonus());
+	if (!(static_cast<uint8_t>(1u << (static_cast<uint32_t>(side) & 31)) & rivers)) return bonus;
+	return bonus + civ3::the_scenario().rules().river_defence_bonus();
 }
 
 } // namespace civ3::map

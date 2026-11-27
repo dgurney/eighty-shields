@@ -51,19 +51,14 @@ constexpr int32_t colony_tiles = 9, radar_tiles = 25;
 // hills a ring, the mountains and the volcanoes two.
 constexpr int32_t hills = 5, mountains = 6, volcano = 0xa;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
-Player player_of(int32_t p) { return civ3::player(u32(p)); }
-Tile tile_at(int32_t x, int32_t y) { return civ3::map::tile_at(x, y); }
-bool on_map(const Map& m, int32_t x, int32_t y) { return x >= 0 && x < m.width() && y >= 0 && y < m.height(); }
 
 // The neighbour k of (x, y), by the offsets at dx and dy, wrapped.
 std::pair<int32_t, int32_t> neighbour(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t k, int32_t x, int32_t y) {
 	const Map map = civ3::the_map();
 	civ3::map::neighbor_offset(k, dx.ptr(), dy.ptr());
-	return {civ3::map::wrap_x(map, plus(dx.get(), x)),
-	        civ3::map::wrap_y(map, plus(dy.get(), y))};
+	return {civ3::map::wrap_x(map, dx.get() + x),
+	        civ3::map::wrap_y(map, dy.get() + y)};
 }
 
 // The owner's sight of a tile taken away where none of its buildings sees it.
@@ -75,10 +70,10 @@ void unsee(const Player& p, int32_t x, int32_t y) {
 // The building's slot of its list freed: its object handed to the deferred
 // deletion and the slot put first on the free list.
 void free_slot(const IdList& list, int32_t id) {
-	if (!list.slots().get() || id < 0 || id > list.last() || !list.slots()[u32(id)].item()) return;
-	civ3::id_list::deferred_delete(list.slots()[u32(id)].item());
-	list.slots()[u32(id)].item() = nullptr;
-	list.slots()[u32(id)].next_free() = list.free_head();
+	if (!list.slots().get() || id < 0 || id > list.last() || !list.slots()[id].item()) return;
+	civ3::id_list::deferred_delete(list.slots()[id].item());
+	list.slots()[id].item() = nullptr;
+	list.slots()[id].next_free() = list.free_head();
 	list.free_head() = id;
 	list.free_count() += 1;
 }
@@ -90,16 +85,16 @@ void clear_overlay(const Tile& t, uint32_t bit, int32_t x, int32_t y) {
 // What the airbase's removal shares with its transfer to player 0.
 void airbase_gone(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, const MapBuilding& b, bool recompute) {
 	const int32_t owner = b.owner(), x = b.x(), y = b.y(), id = b.id();
-	tile_at(x, y).set_building(-1);
+	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).airbase_count() -= 1;
 	civ3::the_game().airbase_count() -= 1;
 	free_slot(civ3::airbases(), id);
-	clear_overlay(tile_at(x, y), airfield_bit, x, y);
+	clear_overlay(civ3::map::tile_at(x, y), airfield_bit, x, y);
 	if (recompute) civ3::trade_net::recompute_resources(civ3::the_trade_net(), false);
 	const Map map = civ3::the_map();
 	for (int32_t k = 0; k < colony_tiles; ++k) {
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
-		if (on_map(map, nx, ny)) unsee(player_of(owner), nx, ny);
+		if (civ3::map::in_bounds(map, nx, ny)) unsee(civ3::player(owner), nx, ny);
 	}
 	civ3::the_animator().map_redraw() = 1;
 }
@@ -117,12 +112,12 @@ MapBuilding insert(const IdList& list, int32_t& id) {
 // The tile's building id of the new one.
 void set_building(int32_t x, int32_t y, int32_t id) {
 	const Map map = civ3::the_map();
-	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-	civ3::map::tile(map, index).set_building(u32(id));
+	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	civ3::map::tile(map, index).set_building(static_cast<uint32_t>(id));
 }
 Tile tile_for_building(int32_t x, int32_t y) {
 	const Map map = civ3::the_map();
-	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 	return civ3::map::tile(map, index);
 }
 
@@ -167,7 +162,7 @@ void add_outpost(Player p, int32_t x, int32_t y, int32_t id) {
 // the tile's building, and the colony placed (colony_place).
 MapBuilding add_colony(Player p, int32_t x, int32_t y, int32_t id, bool recompute) {
 	const Map map = the_map();
-	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 	if (tile::has_colony(map::tile(map, index))) return MapBuilding::none();
 	const MapBuilding obj = colonies().at_address<MapBuilding>(id_list::insert(civ3::colonies(), id, [&]() -> gaddr<void> {
 		const MapBuilding mem(civ3::crt::operator_new(sizeof(civ3::MapBuildingLayout)).as<MapBuilding>());
@@ -193,7 +188,7 @@ void place_colony(MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner
 	b.y_word() = y;
 	b.owner_word() = owner;
 	const auto tile = [&](int16_t tx, int16_t ty) {
-		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{ty}) + (static_cast<uint16_t>(tx) >> 1)) & 0xFFFF;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(int32_t{ty}) + (static_cast<uint16_t>(tx) >> 1)) & 0xFFFF;
 		if (!map.tiles().get() || index >= (map.tile_count() & 0xFFFF)) return dummy_tile();
 		return *map.tiles()[index];
 	};
@@ -205,11 +200,11 @@ void place_colony(MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(id_slot_storage).ptr(), dy = civ3::local_view<int32_t>(owner_slot_storage).ptr();
 	for (int32_t k = 0; k < colony_tiles; ++k) {
 		map::neighbor_offset(k, dx, dy);
-		int32_t nx = plus(civ3::deref(dx).get(), x);
-		if (map.wrap_flags() & Map::wraps_x) nx = nx < 0 ? plus(nx, map.width()) : nx >= map.width() ? nx - map.width() : nx;
-		int32_t ny = plus(civ3::deref(dy).get(), y);
-		if (map.wrap_flags() & Map::wraps_y) ny = ny < 0 ? plus(ny, map.height()) : ny >= map.height() ? ny - map.height() : ny;
-		if (on_map(map, nx, ny)) players::see_by_buildings(player_of(owner), nx, ny);
+		int32_t nx = civ3::deref(dx).get() + x;
+		if (map.wrap_flags() & Map::wraps_x) nx = nx < 0 ? nx + map.width() : nx >= map.width() ? nx - map.width() : nx;
+		int32_t ny = civ3::deref(dy).get() + y;
+		if (map.wrap_flags() & Map::wraps_y) ny = ny < 0 ? ny + map.height() : ny >= map.height() ? ny - map.height() : ny;
+		if (civ3::map::in_bounds(map, nx, ny)) players::see_by_buildings(civ3::player(owner), nx, ny);
 	}
 }
 
@@ -228,7 +223,7 @@ void write_place(const MapBuilding& b, int32_t id, int32_t x, int32_t y, int32_t
 }
 Tile inline_tile(int32_t x, int32_t y) {
 	const Map map = the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	if (!map.tiles().get() || index >= (map.tile_count() & 0xFFFF)) return dummy_tile();
 	return *map.tiles()[index];
 }
@@ -237,11 +232,11 @@ void around(gaddr<int32_t> dx, gaddr<int32_t> dy, int32_t tiles, int32_t x, int3
 	const Map map = the_map();
 	for (int32_t k = 0; k < tiles; ++k) {
 		map::neighbor_offset(k, dx, dy);
-		int32_t nx = plus(civ3::deref(dx).get(), x);
-		if (map.wrap_flags() & Map::wraps_x) nx = nx < 0 ? plus(nx, map.width()) : nx >= map.width() ? nx - map.width() : nx;
-		int32_t ny = plus(civ3::deref(dy).get(), y);
-		if (map.wrap_flags() & Map::wraps_y) ny = ny < 0 ? plus(ny, map.height()) : ny >= map.height() ? ny - map.height() : ny;
-		if (on_map(map, nx, ny)) f(nx, ny);
+		int32_t nx = civ3::deref(dx).get() + x;
+		if (map.wrap_flags() & Map::wraps_x) nx = nx < 0 ? nx + map.width() : nx >= map.width() ? nx - map.width() : nx;
+		int32_t ny = civ3::deref(dy).get() + y;
+		if (map.wrap_flags() & Map::wraps_y) ny = ny < 0 ? ny + map.height() : ny >= map.height() ? ny - map.height() : ny;
+		if (civ3::map::in_bounds(map, nx, ny)) f(nx, ny);
 	}
 }
 
@@ -257,7 +252,7 @@ void place_airbase(MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owne
 	b.airlifted() = 0;
 	inline_tile(x, y).set_flags(0, airfield_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 	if (recompute) trade_net::recompute_resources(civ3::the_trade_net(), false);
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	around(civ3::local_view<int32_t>(id_slot_storage).ptr(), civ3::local_view<int32_t>(x_slot_storage).ptr(), colony_tiles, x, y, [&](int32_t nx, int32_t ny) { players::see_by_buildings(p, nx, ny); });
 }
 
@@ -280,7 +275,7 @@ void place_outpost(MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owne
 		rings_y = terrain() == hills;
 		rings_x = terrain() == hills;
 	}
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	around(civ3::local_view<int32_t>(id_slot_storage).ptr(), civ3::local_view<int32_t>(result_storage).ptr(), (2 * rings_x + 3) * (2 * rings_y + 3), x, y, [&](int32_t nx, int32_t ny) { players::see_by_buildings(p, nx, ny); });
 }
 
@@ -292,7 +287,7 @@ void place_radar_tower(MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t 
 	int32_t owner_slot_storage = owner;
 	write_place(b, id, x, y, owner);
 	inline_tile(x, y).set_flags(0, radar_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	around(civ3::local_view<int32_t>(owner_slot_storage).ptr(), civ3::local_view<int32_t>(result_storage).ptr(), radar_tiles, x, y, [&](int32_t nx, int32_t ny) {
 		players::set_radar_cover(p, nx, ny);
 		players::see_by_buildings(p, nx, ny);
@@ -311,21 +306,21 @@ void remove_colony(MapBuilding b, bool recompute) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const int32_t owner = b.owner(), x = b.x(), y = b.y(), id = b.id();
-	tile_at(x, y).set_building(-1);
+	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).colony_count() -= 1;
 	the_game().colony_count() -= 1;
 	free_slot(civ3::colonies(), id);
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	const auto jobs = civ3::the_scenario().worker_jobs();
 	if (!players::has_tech(p, jobs[road_job].required_tech()))
-		clear_overlay(tile_at(x, y), road_bit, x, y);
+		clear_overlay(civ3::map::tile_at(x, y), road_bit, x, y);
 	if (!players::has_tech(p, jobs[railroad_job].required_tech()))
-		clear_overlay(tile_at(x, y), railroad_bit, x, y);
+		clear_overlay(civ3::map::tile_at(x, y), railroad_bit, x, y);
 	if (recompute) civ3::trade_net::recompute_resources(civ3::the_trade_net(), false);
 	const Map map = the_map();
 	for (int32_t k = 0; k < colony_tiles; ++k) {
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
-		if (on_map(map, nx, ny)) unsee(p, nx, ny);
+		if (civ3::map::in_bounds(map, nx, ny)) unsee(p, nx, ny);
 	}
 	civ3::the_animator().map_redraw() = 1;
 }
@@ -361,11 +356,11 @@ void transfer_airbase(MapBuilding b, int32_t player) {
 	const Map map = the_map();
 	for (int32_t k = 0; k < colony_tiles; ++k) {
 		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = map::wrap_x(map, plus(dx.get(), x));
-		const int32_t ny = map::wrap_y(map, plus(dy.get(), y));
-		if (!on_map(map, nx, ny)) continue;
-		players::see_by_buildings(player_of(player), nx, ny);
-		unsee(player_of(old), nx, ny);
+		const int32_t nx = map::wrap_x(map, dx.get() + x);
+		const int32_t ny = map::wrap_y(map, dy.get() + y);
+		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		players::see_by_buildings(civ3::player(player), nx, ny);
+		unsee(civ3::player(old), nx, ny);
 	}
 }
 
@@ -376,25 +371,25 @@ void remove_radar_tower(MapBuilding b) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const int32_t owner = b.owner(), x = b.x(), y = b.y(), id = b.id();
-	tile_at(x, y).set_building(-1);
+	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).radar_tower_count() -= 1;
 	the_game().radar_tower_count() -= 1;
 	free_slot(civ3::radar_towers(), id);
-	clear_overlay(tile_at(x, y), radar_bit, x, y);
+	clear_overlay(civ3::map::tile_at(x, y), radar_bit, x, y);
 	const Map map = the_map();
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	for (int32_t k = 0; k < radar_tiles; ++k) {
 		const auto [tx, ty] = neighbour(dx, dy, k, x, y);
-		if (!on_map(map, tx, ty)) continue;
+		if (!civ3::map::in_bounds(map, tx, ty)) continue;
 		// Another radar tower of the owner's within 2 of the tile keeps its
 		// cover; the tower's own row and column count for none.
 		bool covered = false;
 		for (int32_t n = 1; n < radar_tiles; ++n) {
 			const auto [nx, ny] = neighbour(dx, dy, n, tx, ty);
-			if (!on_map(map, nx, ny) || nx == x || ny == y) continue;
-			const Tile t = tile_at(nx, ny);
+			if (!civ3::map::in_bounds(map, nx, ny) || nx == x || ny == y) continue;
+			const Tile t = civ3::map::tile_at(nx, ny);
 			if (static_cast<uint8_t>(t.has_radar(0)) &&
-			    static_cast<int32_t>(tile_at(nx, ny).building_owner()) == owner)
+			    static_cast<int32_t>(civ3::map::tile_at(nx, ny).building_owner()) == owner)
 				covered = true;
 		}
 		if (!covered) players::clear_radar_cover(p, tx, ty);
@@ -411,13 +406,13 @@ void remove_outpost(MapBuilding b) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const int32_t owner = b.owner(), x = b.x(), y = b.y(), id = b.id();
-	tile_at(x, y).set_building(-1);
+	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).outpost_count() -= 1;
 	the_game().outpost_count() -= 1;
 	free_slot(civ3::outposts(), id);
-	clear_overlay(tile_at(x, y), outpost_bit, x, y);
+	clear_overlay(civ3::map::tile_at(x, y), outpost_bit, x, y);
 	const auto terrain = [&] {
-		return static_cast<int32_t>(tile_at(x, y).terrain_type());
+		return static_cast<int32_t>(civ3::map::tile_at(x, y).terrain_type());
 	};
 	int32_t rings_x, rings_y;
 	const int32_t t = terrain();
@@ -429,10 +424,10 @@ void remove_outpost(MapBuilding b) {
 	}
 	const int32_t tiles = (2 * rings_x + 3) * (2 * rings_y + 3);
 	const Map map = the_map();
-	const Player p = player_of(owner);
+	const Player p = civ3::player(owner);
 	for (int32_t k = 0; k < tiles; ++k) {
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
-		if (on_map(map, nx, ny)) unsee(p, nx, ny);
+		if (civ3::map::in_bounds(map, nx, ny)) unsee(p, nx, ny);
 	}
 	civ3::the_animator().map_redraw() = 1;
 }
@@ -446,7 +441,7 @@ namespace {
 // The building of the tile at (x, y) in a list, where the tile has its
 // overlay.
 MapBuilding building_at(int32_t x, int32_t y, IdList list) {
-	const auto id = static_cast<int16_t>(tile_at(x, y).get_building());
+	const auto id = static_cast<int16_t>(civ3::map::tile_at(x, y).get_building());
 	return {list.object(id).as<MapBuilding>()};
 }
 
@@ -477,20 +472,20 @@ MapBuilding add_victory_location(Map, int32_t x, int32_t y, int32_t id) {
 	if (!obj) return MapBuilding::none();
 	the_game().victory_location_count() += 1;
 	const Map map = the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	tile(map, static_cast<int32_t>(index)).set_victory_location(u32(id));
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	tile(map, static_cast<int32_t>(index)).set_victory_location(static_cast<uint32_t>(id));
 	civ3::buildings::place_victory_location(obj, id, x, y);
 	return obj;
 }
 
 void remove_radar_tower(Map, int32_t x, int32_t y) {
-	if (!tile_at(x, y).has_radar(0)) return;
+	if (!civ3::map::tile_at(x, y).has_radar(0)) return;
 	if (const MapBuilding b = building_at(x, y, radar_towers()))
 		civ3::buildings::remove_radar_tower(b);
 }
 
 void remove_outpost(Map, int32_t x, int32_t y) {
-	if (!tile_at(x, y).has_outpost(0)) return;
+	if (!civ3::map::tile_at(x, y).has_outpost(0)) return;
 	if (const MapBuilding b = building_at(x, y, outposts()))
 		civ3::buildings::remove_outpost(b);
 }

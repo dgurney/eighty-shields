@@ -362,6 +362,10 @@ int32_t button_set_tooltip(Button self, gaddr<const char> text);
 namespace civ3::engine {
 uint32_t window_set_cursor_image(Window window, gaddr<Sprite> image, int32_t x, int32_t y);
 uint32_t window_shown(civ3::Window window);
+template <class V> inline bool is_window_shown(V screen) { return window_shown(screen.template as<Window>()) != 0; }
+template <class V> inline bool is_window_shown(gaddr<V> screen) {
+	return window_shown(Window(screen.template as<Window>())) != 0;
+}
 void window_to_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y);
 void window_set_border(Window window, int32_t border);
 void window_invalidate(civ3::Window window, civ3::UiRect rect);

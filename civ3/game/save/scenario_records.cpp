@@ -16,10 +16,9 @@ namespace {
 using civ3::Bytes;
 using civ3::gaddr;
 using civ3::Scenario;
-constexpr uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t fourcc(const char (&s)[5]) {
-	return u32(static_cast<uint8_t>(s[0])) | u32(static_cast<uint8_t>(s[1])) << 8 | u32(static_cast<uint8_t>(s[2])) << 16 | u32(static_cast<uint8_t>(s[3])) << 24;
+	return static_cast<uint32_t>(static_cast<uint8_t>(s[0])) | static_cast<uint32_t>(static_cast<uint8_t>(s[1])) << 8 | static_cast<uint32_t>(static_cast<uint8_t>(s[2])) << 16 | static_cast<uint32_t>(static_cast<uint8_t>(s[3])) << 24;
 }
 
 // A record array is selected by its BIQ tag. Both accessors follow the
@@ -91,7 +90,7 @@ int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) 
 	};
 	for (const Section& sec : sections)
 		if (tag == sec.tag)
-			pick(sec.count(s), [&] { return sec.record(s, u32(index)); });
+			pick(sec.count(s), [&] { return sec.record(s, static_cast<uint32_t>(index)); });
 	for (const Single& one : singles)
 		if (tag == one.tag) {
 			count = 1;
@@ -102,9 +101,9 @@ int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) 
 		found = map.ptr();
 	}
 	if (tag == fourcc("TILE"))
-		pick(int32_t{map.tile_count()}, [&]() -> gaddr<void> { return map.tiles()[u32(index)].get(); });
+		pick(int32_t{map.tile_count()}, [&]() -> gaddr<void> { return map.tiles()[index].get(); });
 	if (tag == fourcc("CONT"))
-		pick(continent_count(map), [&]() -> gaddr<void> { return map.continents()[u32(index)].ptr(); });
+		pick(continent_count(map), [&]() -> gaddr<void> { return map.continents()[index].ptr(); });
 	if (out) civ3::deref(out) = index <= -1 ? gaddr<void>(nullptr) : found;
 	return count;
 }
@@ -118,21 +117,21 @@ void add_start_location(Scenario s, gaddr<biq::StartLocation> from) {
 	const int32_t n = s.start_location_count() + 1;
 	// The array follows its count, the dword its block begins with.
 	gaddr<uint8_t> array = nullptr;
-	if (const gaddr<void> block = crt::operator_new(u32(n) * size + header)) {
+	if (const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
 		Bytes(block).at<int32_t>(0) = n;
 		array = block.as<uint8_t>() + header;
 		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 	}
 	for (int32_t i = 0; i < s.start_location_count(); ++i)
 		for (uint32_t b = 0; b < size; b += 4)
-			(Bytes(array) + u32(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[u32(i)]).at<uint32_t>(b).get();
+			(Bytes(array) + static_cast<uint32_t>(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[i]).at<uint32_t>(b).get();
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
 		const gaddr<uint8_t> old_block = old.as<uint8_t>() - header;
 		crt::eh_vector_destructor_iterator(old, size, Bytes(old_block).at<int32_t>(0).get(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 		crt::operator_delete(old_block);
 		s.start_locations().set(nullptr);
 	}
-	const Bytes last = Bytes(array) + u32(s.start_location_count()) * size;
+	const Bytes last = Bytes(array) + static_cast<uint32_t>(s.start_location_count()) * size;
 	for (uint32_t b = 0; b < size; b += 4) last.at<uint32_t>(b) = Bytes(from).at<uint32_t>(b).get();
 	s.start_locations().set(array.as<biq::StartLocation>());
 	s.start_location_count() += 1;

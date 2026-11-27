@@ -24,7 +24,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
 // each, even for black, which answers 0 (jgl/include/jgl/surface.h,
@@ -34,13 +33,10 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 JglSurface jgl_of(Surface surface) { return *surface.jgl_surface(); }
 
 // A tile's index on the map, as the original inlines it.
-uint32_t index_of(Map map, int32_t x, int32_t y) {
-	return (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-}
 
 // The record of the view's tile (x, y).
 MapViewTile record(MapView self, int32_t x, int32_t y) {
-	return self.tiles()[u32(the_map().width()) * u32(y) + u32(x)];
+	return self.tiles()[static_cast<uint32_t>(the_map().width()) * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 }
 
 // map_view_make_surfaces and map_view_update insert each point at the front.
@@ -78,8 +74,8 @@ void copy_pixels(MapViewTile t, const From& from, const To& to) {
 // Whether the screen's player has explored the tile (x, y).
 bool explored(int32_t x, int32_t y) {
 	const int32_t viewer = civ3::the_main_screen().screen_player().get();
-	const Tile t = map::tile(the_map(), static_cast<int32_t>(index_of(the_map(), x, y)));
-	return (t.explored() & (1u << (civ3::player(u32(viewer)).id() & 31))) != 0;
+	const Tile t = civ3::map::tile_at(the_map(), x, y);
+	return (t.explored() & (1u << (civ3::player(viewer).id() & 31))) != 0;
 }
 
 // The tile's pixels copied from the shown surface to the drawn one, the
@@ -142,7 +138,7 @@ void map_view_update(MapView self) {
 	for (int32_t y = 0; y < self.height(); ++y)
 		for (int32_t x = 0; x < self.width(); ++x) {
 			civ3::map::minimap_tile(x, y, tx.ptr(), ty.ptr(), self.width(), self.height(), nullptr, nullptr);
-			const Point16 point = self.points()[u32(self.width()) * u32(y) + u32(x)];
+			const Point16 point = self.points()[static_cast<uint32_t>(self.width()) * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 			const MapViewTile tile = record(self, tx, ty);
 			prepend_point(tile, point.ptr());
 			tile.dirty() = 1;
@@ -188,7 +184,7 @@ void map_view_refresh(MapView self, int32_t x, int32_t y, int32_t level) {
 			int32_t tx = col;
 			if (map.wrap_flags() & Map::wraps_x) tx = col < 0 ? w + col : col >= w ? col - w : col;
 			if (tx < 0 || tx >= w) continue;
-			const Tile tile = map::tile(map, static_cast<int32_t>(index_of(map, tx, row)));
+			const Tile tile = civ3::map::tile_at(map, tx, row);
 			const uint8_t owner = static_cast<uint8_t>(tile.get_territory());
 			const MapViewTile t = record(self, tx, row);
 			if (owner > 0 && owner < 0x20) {
@@ -271,10 +267,10 @@ void map_view_lay_out(MapView self, int32_t width, int32_t height, uint8_t draw)
 		crt::operator_delete(points);
 		self.points().set(nullptr);
 	}
-	self.points().set(crt::operator_new(u32(self.height() * self.width()) * sizeof(Point16Layout)).as<Point16>());
+	self.points().set(crt::operator_new(static_cast<uint32_t>(self.height() * self.width()) * sizeof(Point16Layout)).as<Point16>());
 	for (int32_t y = 0; y < self.height(); ++y)
 		for (int32_t x = 0; x < self.width(); ++x) {
-			const Point16 point = self.points()[u32(self.width() * y + x)];
+			const Point16 point = self.points()[self.width() * y + x];
 			point.x() = static_cast<uint16_t>(x);
 			point.y() = static_cast<uint16_t>(y);
 		}
@@ -286,7 +282,7 @@ void map_view_lay_out(MapView self, int32_t width, int32_t height, uint8_t draw)
 		self.tiles().set(nullptr);
 	}
 	const int32_t count = map().height() * map().width();
-	const gaddr<void> block = crt::operator_new(u32(count) * sizeof(MapViewTileLayout) + tile_array_header);
+	const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(count) * sizeof(MapViewTileLayout) + tile_array_header);
 	gaddr<MapViewTile> records = nullptr;
 	if (block) {
 		deref(block.as<int32_t>()) = count;
@@ -321,7 +317,7 @@ void map_view_make_surfaces(MapView self) {
 	const auto tx = civ3::local_view<int32_t>(tx_storage), ty = civ3::local_view<int32_t>(ty_storage);
 	const Surface shaded = self.shaded(), territory = self.territory();
 	for (const Surface surface : {self.terrain(), territory, shaded, self.drawn()})
-		engine::surface_init(surface, u32(self.width()), u32(self.height()), 0x10, 1, 0, 0);
+		engine::surface_init(surface, static_cast<uint32_t>(self.width()), static_cast<uint32_t>(self.height()), 0x10, 1, 0, 0);
 	minimap_draw(self.terrain(), self.width(), self.height());
 	const auto bounds = [&](Surface surface) {
 		const JglSurface jgl = jgl_of(surface);
@@ -358,7 +354,7 @@ void map_view_make_surfaces(MapView self) {
 	for (int32_t y = 0; y < self.height(); ++y)
 		for (int32_t x = 0; x < self.width(); ++x) {
 			civ3::map::minimap_tile(x, y, tx.ptr(), ty.ptr(), self.width(), self.height(), nullptr, nullptr);
-			const Point16 point = self.points()[u32(self.width()) * u32(y) + u32(x)];
+			const Point16 point = self.points()[static_cast<uint32_t>(self.width()) * static_cast<uint32_t>(y) + static_cast<uint32_t>(x)];
 			const MapViewTile t =
 			    record(self, tx, ty);
 			prepend_point(t, point.ptr());
@@ -414,13 +410,13 @@ void map_view_draw_city(MapView self, MapViewTile tile) {
 			if (col >= surface_width() || row >= surface_height()) continue;
 			const uint32_t white = 0x80007fffu;
 			const JglSurface jgl = jgl_of(territory);
-			const gaddr<uint16_t> at = jgl ? jgl.pixel16(u32(col), u32(row)) : nullptr;
+			const gaddr<uint16_t> at = jgl ? jgl.pixel16(static_cast<uint32_t>(col), static_cast<uint32_t>(row)) : nullptr;
 			deref(at) = static_cast<uint16_t>(white);
 		}
 	}
 	if (self.shown() != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(self.territory(), self.drawn(), u32((self.tile_pixels() >> 2) - r + px), u32((self.tile_pixels() >> 4) - r + py), u32(side), u32(side));
+	engine::surface_copy_same_area(self.territory(), self.drawn(), static_cast<uint32_t>((self.tile_pixels() >> 2) - r + px), static_cast<uint32_t>((self.tile_pixels() >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 
 // (0x00579840) The city's mark on the replay's map view at tile (tx, ty): the
@@ -460,12 +456,12 @@ void replay_mark_city(MapView self, int32_t tx, int32_t ty) {
 			if (col >= surface_width() || row >= surface_height()) continue;
 			const uint32_t white = 0x80007fffu;
 			const JglSurface jgl = jgl_of(territory);
-			const gaddr<uint16_t> at = jgl ? jgl.pixel16(u32(col), u32(row)) : nullptr;
+			const gaddr<uint16_t> at = jgl ? jgl.pixel16(static_cast<uint32_t>(col), static_cast<uint32_t>(row)) : nullptr;
 			deref(at) = static_cast<uint16_t>(white);
 		}
 	if (self.shown() != territory) return;
 	const int32_t side = 2 * r + 1;
-	engine::surface_copy_same_area(self.territory(), self.drawn(), u32((self.tile_pixels() >> 2) - r + px), u32((self.tile_pixels() >> 4) - r + py), u32(side), u32(side));
+	engine::surface_copy_same_area(self.territory(), self.drawn(), static_cast<uint32_t>((self.tile_pixels() >> 2) - r + px), static_cast<uint32_t>((self.tile_pixels() >> 4) - r + py), static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 }
 
 // (0x00579e20) Of each tile of the map (those of an even x + y), owned by
@@ -476,7 +472,7 @@ void map_view_draw_territory(MapView self) {
 	for (int32_t y = 0; y < map.height(); ++y)
 		for (int32_t x = 0; x < map.width(); ++x) {
 			if ((x + y) & 1) continue;
-			const Tile tile = map::tile(map, static_cast<int32_t>(index_of(map, x, y)));
+			const Tile tile = civ3::map::tile_at(map, x, y);
 			const uint8_t owner = static_cast<uint8_t>(tile.get_territory());
 			if (owner == 0 || owner >= 0x20) continue;
 			const uint32_t colour = civ3::players::civ_color(civ3::player(owner));
@@ -512,7 +508,7 @@ bool map_view_draw(MapView self, Surface target, UiRect box, uint32_t flags) {
 	const Game game = the_game();
 	if (civ3::net::is_multiplayer()) game.debug_bits() &= ~network_cleared;
 	const bool whole = (game.debug_bits() & reveal_all) == reveal_all || (flags & map_view_draw_whole);
-	engine::surface_copy_area(whole ? Surface(self.shown().get()) : self.drawn(), target, 0, 0, u32(self.place()[0]), u32(self.place()[1]), u32(self.width()), u32(self.height()));
+	engine::surface_copy_area(whole ? Surface(self.shown().get()) : self.drawn(), target, 0, 0, static_cast<uint32_t>(self.place()[0]), static_cast<uint32_t>(self.place()[1]), static_cast<uint32_t>(self.width()), static_cast<uint32_t>(self.height()));
 	if (!(flags & map_view_no_view_box)) map_view_draw_view_box(self);
 	self.laid_out() = 0;
 	return laid_out;
@@ -547,8 +543,8 @@ void map_view_draw_view_box(MapView self) {
 		const int32_t tx = map::wrap_x(map, wx);
 		const int32_t ty = map::wrap_y(map, wy);
 		if (!map::in_bounds(map, tx, ty)) return Pixel{false, 0, 0};
-		const int32_t px = static_cast<int32_t>(u32(tx) * u32(w)) / map.width();
-		return Pixel{true, px, static_cast<int32_t>(u32(ty) * u32(h)) / (map.height() - 1)};
+		const int32_t px = static_cast<int32_t>(static_cast<uint32_t>(tx) * static_cast<uint32_t>(w)) / map.width();
+		return Pixel{true, px, static_cast<int32_t>(static_cast<uint32_t>(ty) * static_cast<uint32_t>(h)) / (map.height() - 1)};
 	};
 	const int32_t left = corner(the_main_screen().screen_tile_left(), map.width(), Map::wraps_x);
 	const int32_t top = corner(the_main_screen().screen_tile_top(), map.height(), Map::wraps_y);
@@ -569,10 +565,10 @@ void map_view_draw_view_box(MapView self) {
 	// note on jgl's IsRGB565).
 	constexpr uint32_t white = 0x80007fffu;
 	const auto hline = [&](int32_t xa, int32_t xb, int32_t y) {
-		engine::surface_hline(target, u32(xa), u32(xb), u32(y), white);
+		engine::surface_hline(target, static_cast<uint32_t>(xa), static_cast<uint32_t>(xb), static_cast<uint32_t>(y), white);
 	};
 	const auto vline = [&](int32_t x, int32_t ya, int32_t yb) {
-		engine::surface_vline(target, u32(x), u32(ya), u32(yb), white);
+		engine::surface_vline(target, static_cast<uint32_t>(x), static_cast<uint32_t>(ya), static_cast<uint32_t>(yb), white);
 	};
 	if (x1 > x2 && y1 > y2) {
 		// Across both edges: the four corners' parts.

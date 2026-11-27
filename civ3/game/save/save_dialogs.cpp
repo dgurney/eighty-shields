@@ -104,10 +104,6 @@ civ3::gaddr<char> label(uint32_t offset) {
 	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), at);
 }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()); }
-bool host() {
-	return civ3::net::is_multiplayer_host();
-}
 
 // Whether the Windows file box shows instead of the file window: conquests.ini's
 // WindowsFileBox, which is written back as it was read.
@@ -132,7 +128,7 @@ void restore_cursor() {
 // The game's popup's text set to the script's `key` (Popup::text_slot), not
 // to be shown in a network game's AI turn there.
 void popup_text(civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flags = multiplayer() ? civ3::Popup::not_now : 0u;
+	const uint32_t flags = civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u;
 	popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 }
 
@@ -403,7 +399,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	// load, as is_multiplayer, which chose that path, still holds: nothing the
 	// load reads writes multiplayer_state.
 	std::string folder_before;
-	if (!multiplayer() || (host() && !given())) {
+	if (!civ3::net::is_multiplayer() || (civ3::net::is_multiplayer_host() && !given())) {
 		create(window, load_game_label);
 		const std::string ext = extension();
 		civ3::storage_t<char[path_size]> fallback_storage{};
@@ -441,7 +437,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		if (text(latest).find("auto\\") == std::string::npos)
 			prefs::write_string(::civ3::source_literals::str_latest_save.ptr(), latest);
 		folder_before = text(saved_folder().ptr());
-		const bool network = multiplayer();
+		const bool network = civ3::net::is_multiplayer();
 		if (network && !multiplayer_running()) {
 			put(multiplayer_load_path().ptr().as<char>(), name);
 			net::send_game_setup(net::the_mp_session(), 0);
@@ -450,8 +446,8 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	}
 	// A network game's path is the one given; the host's its choice, which
 	// the players are given.
-	if (multiplayer() && (!host() || given())) put(chosen, text(path));
-	if (multiplayer() && host()) {
+	if (civ3::net::is_multiplayer() && (!civ3::net::is_multiplayer_host() || given())) put(chosen, text(path));
+	if (civ3::net::is_multiplayer() && civ3::net::is_multiplayer_host()) {
 		put(path, text(chosen));
 		put(multiplayer_load_path().ptr().as<char>(), text(path));
 	}
@@ -462,7 +458,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	const int cmp = civ3::bytes_of(saved_folder()).str().compare(folder_before);
 	game_start_pending() = cmp < 0 ? -1 : cmp > 0 ? 1 : 0;
 	civ3::engine::search_path_set_folder(saved_folder().ptr());
-	if (multiplayer()) {
+	if (civ3::net::is_multiplayer()) {
 		game_start_pending() = 0;
 		saved_folder().bytes()[0] = 0;
 	}
@@ -484,7 +480,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		civ3::ui::message_log_progress(civ3::the_main_gui(), rules_steps, nullptr);
 		views_steps();
 		loaded_texts();
-		if (!multiplayer()) {
+		if (!civ3::net::is_multiplayer()) {
 			popup_text(popup, ::source_literals::str_loadgame.ptr());
 			restore_cursor();
 			civ3::engine::flush_paint_messages();

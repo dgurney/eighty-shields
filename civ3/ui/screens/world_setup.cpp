@@ -29,13 +29,8 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[offset / 4].get());
-}
 
-uint32_t length(gaddr<const char> text) { return u32(static_cast<int32_t>(Bytes(text).str().size())); }
 
 // The colours of a choice's text, chosen and under the mouse, RGB555's; a
 // plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
@@ -48,17 +43,17 @@ void style(WorldSetup self, uint32_t colour) {
 }
 
 void draw(WorldSetup self, Sprite sprite, int32_t x, int32_t y) {
-	civ3::engine::sprite_draw(sprite, self.form().surface(), u32(x), u32(y), civ3::Palette::none());
+	civ3::engine::sprite_draw(sprite, self.form().surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette::none());
 }
 
 // A spot of the hit map, its rectangle filled with its number.
 void spot(WorldSetup self, int32_t x, int32_t y, int32_t w, int32_t h, int32_t number) {
-	civ3::engine::surface_fill(self.hit_map(), u32(x), u32(y), u32(w), u32(h), u32(number));
+	civ3::engine::surface_fill(self.hit_map(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), static_cast<uint32_t>(number));
 }
 
 // A heading, where its label has a text.
 template <typename Draw> void heading(uint32_t offset, Draw draw_text) {
-	if (const gaddr<char> text = label(offset)) draw_text(text);
+	if (const gaddr<char> text = civ3::labels::get(offset)) draw_text(text);
 }
 
 // The round buttons of the sizes', the barbarians' and the randoms'
@@ -106,23 +101,23 @@ void draw_row(WorldSetup self, Array<Sprite, 9> buttons, int32_t first_x, int32_
 	for (int32_t k = 0, x = first_x; k < 3; ++k, x += 0x51) {
 		const bool chosen = is_chosen(k);
 		const auto state = state_of(chosen, self.hovered() - first == k);
-		draw(self, buttons[3 * state + u32(k)], x, 0x254);
+		draw(self, buttons[3 * state + static_cast<uint32_t>(k)], x, 0x254);
 		spot(self, x, 0x254, 0x4b, 0x32, k + first);
 		style(self, chosen ? chosen_colour : plain_colour);
-		const gaddr<char> text = label(label_at + 4 * u32(k));
+		const gaddr<char> text = civ3::labels::get(label_at + 4 * static_cast<uint32_t>(k));
 		const DrawingFont font = civ3::ui::font_get(0xc, 0);
 		if (text)
-			civ3::engine::surface_draw_text_centered_at_with_font(self.form().surface(), font, text, u32(x + 0x25), 0x290, length(text));
+			civ3::engine::surface_draw_text_centered_at_with_font(self.form().surface(), font, text, static_cast<uint32_t>(x + 0x25), 0x290, civ3::Bytes(text).length());
 	}
 }
 
 // A choice's large picture and heading. The new game's settings supply
 // the picture index unchecked.
 void draw_picture(WorldSetup self, Array<Sprite, 3> pictures, int32_t k, int32_t x, uint32_t heading_label) {
-	draw(self, pictures[u32(k)], x, 0x186);
+	draw(self, pictures[k], x, 0x186);
 	style(self, plain_colour);
 	heading(heading_label, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_centered_in(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, u32(x), 0x23d, 0x12c, length(text));
+		civ3::engine::surface_draw_text_centered_in(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, static_cast<uint32_t>(x), 0x23d, 0x12c, civ3::Bytes(text).length());
 	});
 }
 
@@ -223,7 +218,7 @@ uint32_t world_setup_release_art(WorldSetup self) {
 void world_setup_draw(WorldSetup self) {
 	draw(self, self.background(), 0, 0);
 	heading(0x80c, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_right_with_font(self.form().surface(), civ3::DrawingFont(self.title_font().get()), text, 0x19e, 0x18, length(text));
+		civ3::engine::surface_draw_text_right_with_font(self.form().surface(), civ3::DrawingFont(self.title_font().get()), text, 0x19e, 0x18, civ3::Bytes(text).length());
 	});
 	world_setup_draw_landmass(self);
 	world_setup_draw_barbarians(self);
@@ -232,32 +227,32 @@ void world_setup_draw(WorldSetup self) {
 	world_setup_draw_climate(self);
 	world_setup_draw_age(self);
 	heading(0x808, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x262, 0x1d, length(text));
+		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x262, 0x1d, civ3::Bytes(text).length());
 	});
 	self.seed().as<::civ3::Window>().refresh();
 }
 
 void world_setup_draw_sizes(WorldSetup self) {
 	heading(0x810, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_right_with_font(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0xeb, 0x6b, length(text));
+		civ3::engine::surface_draw_text_right_with_font(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0xeb, 0x6b, civ3::Bytes(text).length());
 	});
 	// The sizes' names are the scenario's WSIZ records', the sixth random.
 	const auto name = [&](int32_t k) {
-		return k == 5 ? label(0x478)
-		              : civ3::the_scenario().world_sizes()[u32(k)].name().ptr();
+		return k == 5 ? civ3::labels::get(0x478)
+		              : civ3::the_scenario().world_sizes()[k].name().ptr();
 	};
 	draw_list(self, 0x70, 0xdd, 0, self.world_size(), name, [&](gaddr<char> text, int32_t y) {
-		civ3::engine::surface_draw_wrapped_right(self.form().surface(), text, 0xd8, u32(y), 0xa6);
+		civ3::engine::surface_draw_wrapped_right(self.form().surface(), text, 0xd8, static_cast<uint32_t>(y), 0xa6);
 	});
 }
 
 void world_setup_draw_barbarians(WorldSetup self) {
 	heading(0x814, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x30a, 0x6b, length(text));
+		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x30a, 0x6b, civ3::Bytes(text).length());
 	});
-	const auto name = [&](int32_t k) { return label(k == 5 ? 0x884 : 0x818 + 4 * u32(k)); };
+	const auto name = [&](int32_t k) { return civ3::labels::get(k == 5 ? 0x884 : 0x818 + 4 * static_cast<uint32_t>(k)); };
 	draw_list(self, 0x2e5, 0x2f1, WorldSetup::spot_barbarians, self.barbarian_activity(), name, [&](gaddr<char> text, int32_t y) {
-		          civ3::engine::surface_draw_wrapped_at(self.form().surface(), text, 0x30a, u32(y), 0xa6);
+		          civ3::engine::surface_draw_wrapped_at(self.form().surface(), text, 0x30a, static_cast<uint32_t>(y), 0xa6);
 	          });
 }
 
@@ -267,9 +262,9 @@ void world_setup_draw_landmass(WorldSetup self) {
 	// rows from 2 up, random's 3 where it is), the random (9) its first.
 	const int32_t row = self.landmass() == S::random_choice ? S::random_choice : 2 - self.landmass();
 	const int32_t shown = std::min(self.ocean_coverage() * 3 + row, 9);
-	draw(self, self.landmass_pictures()[u32(shown == 9 ? 0 : shown)], 0x169, 0x54);
+	draw(self, self.landmass_pictures()[shown == 9 ? 0 : shown], 0x169, 0x54);
 	heading(0x82c, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_centered_in(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x169, 0x10b, 0x12c, length(text));
+		civ3::engine::surface_draw_text_centered_in(self.form().surface(), civ3::DrawingFont(self.heading_font().get()), text, 0x169, 0x10b, 0x12c, civ3::Bytes(text).length());
 	});
 	style(self, plain_colour);
 	// The nine buttons, by water across (k % 3) and landmass down (k / 3);
@@ -280,25 +275,25 @@ void world_setup_draw_landmass(WorldSetup self) {
 		const auto state = shown == down + 3 * column ? S::chosen
 		                   : self.hovered() - S::spot_landmass == k ? S::under_mouse
 		                                                             : S::plain;
-		draw(self, self.landmass_buttons()[9 * state + 3 * u32(column) + u32(down)], x, 0x122);
+		draw(self, self.landmass_buttons()[9 * state + 3 * static_cast<uint32_t>(column) + static_cast<uint32_t>(down)], x, 0x122);
 		spot(self, x, 0x122, 0x4b, 0x32, k + S::spot_landmass);
 		if (column != 1) continue;
 		// The middle column's names of the landmass, the chosen one's with
 		// its water: "<landmass> (<water>)".
 		Bytes text(civ3::temp_str().ptr());
 		text.at<uint8_t>(0) = 0;
-		text.strcpy(Bytes(label(0x83c + 4 * u32(down))));
+		text.strcpy(Bytes(civ3::labels::get(0x83c + 4 * static_cast<uint32_t>(down))));
 		if (2 - self.landmass() == down) {
 			text.strcat(Bytes(::civ3::source_literals::str_space.ptr()));
 			text.strcat(Bytes(::civ3::source_literals::str_open_paren.ptr()));
-			text.strcat(Bytes(label(0x830 + 4 * u32(self.ocean_coverage().get()))));
+			text.strcat(Bytes(civ3::labels::get(0x830 + 4 * static_cast<uint32_t>(self.ocean_coverage().get()))));
 			text.strcat(Bytes(::civ3::source_literals::str_close_paren.ptr()));
 			style(self, chosen_colour);
 		} else {
 			style(self, plain_colour);
 		}
 		const DrawingFont font = civ3::ui::font_get(0xc, 0);
-		civ3::engine::surface_draw_text_centered_at_with_font(self.form().surface(), font, civ3::temp_str().ptr(), u32(x + 0x25), 0x15e, length(civ3::temp_str().ptr()));
+		civ3::engine::surface_draw_text_centered_at_with_font(self.form().surface(), font, civ3::temp_str().ptr(), static_cast<uint32_t>(x + 0x25), 0x15e, civ3::Bytes(civ3::temp_str().ptr()).length());
 	}
 	// The random.
 	spot(self, 0x95, 0x16d, 0x2d5, 0x14, S::spot_landmass_random);
@@ -307,7 +302,7 @@ void world_setup_draw_landmass(WorldSetup self) {
 	draw(self, round_button(state_of(chosen, hovered)), 0x1d6, 0x16d);
 	const int32_t h = DrawingFont(self.choice_font().get()).baseline_height();
 	heading(0x884, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.choice_font().get()), text, 0x1ef, u32(0x182 - (h + 0x14) / 2), length(text));
+		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.choice_font().get()), text, 0x1ef, static_cast<uint32_t>(0x182 - (h + 0x14) / 2), civ3::Bytes(text).length());
 	});
 	style(self, plain_colour);
 }
@@ -328,7 +323,7 @@ void world_setup_draw_climate(WorldSetup self) {
 	draw(self, round_button(state_of(all_random(), hovered)), 0x1d6, 0x2a1);
 	const int32_t h = DrawingFont(self.choice_font().get()).baseline_height();
 	heading(0x884, [&](gaddr<char> text) {
-		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.choice_font().get()), text, 0x1ef, u32(0x2aa - h / 2), length(text));
+		civ3::engine::surface_draw_text_at(self.form().surface(), civ3::DrawingFont(self.choice_font().get()), text, 0x1ef, static_cast<uint32_t>(0x2aa - h / 2), civ3::Bytes(text).length());
 	});
 	style(self, plain_colour);
 }

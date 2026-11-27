@@ -20,30 +20,26 @@ namespace civ3 {
 namespace {
 
 using biq::UnitType;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
-void run() { civ3::ui::animator_run(civ3::the_animator()); }
 void play(Unit u, int32_t kind) {
 	civ3::ui::animator_play_unit(civ3::the_animator(), u, kind, 0);
 }
 bool complete(Animation a) {
 	return static_cast<uint8_t>(civ3::engine::animation_complete(a.summary())) != 0;
 }
-UnitType type_of(Unit u) { return civ3::the_scenario().unit_types()[u32(u.type())]; }
 bool type_has(Unit u, uint32_t ability) {
-	return biq::unit_type::has_ability(type_of(u), static_cast<int32_t>(ability));
+	return biq::unit_type::has_ability(civ3::scenario::unit_type(u.type()), static_cast<int32_t>(ability));
 }
 // A unit's art has the animation of a kind.
 bool art_has(Unit u, int32_t kind) {
-	return static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::UnitTypeArt(u.animation().info().get().as<civ3::UnitTypeArt>()), u32(kind))) != 0;
+	return static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::UnitTypeArt(u.animation().info().get().as<civ3::UnitTypeArt>()), static_cast<uint32_t>(kind))) != 0;
 }
 void set_moving(Unit u, bool moving) { civ3::game::unit_set_moving(u, static_cast<uint8_t>(moving)); }
 
 // The map's pixels of a tile's x and y, before the animation's setters add
 // half a tile.
-int32_t pixel_x(int32_t x) { return static_cast<int32_t>(u32(x) << 7) / 2; }
-int32_t pixel_y(int32_t y) { return static_cast<int32_t>(u32(y) << 6) / 2; }
+int32_t pixel_x(int32_t x) { return static_cast<int32_t>(static_cast<uint32_t>(x) << 7) / 2; }
+int32_t pixel_y(int32_t y) { return static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2; }
 
 constexpr int32_t walk = Animation::idle, fortify = Animation::fortify;
 
@@ -60,7 +56,7 @@ namespace civ3::fighter {
 
 // 0x004a51e0: Rotate units step-by-step toward combat facing.
 void animate_turn(Fighter, Unit first, Unit second, int32_t direction) {
-	const auto ship = [&](Unit u) { return type_of(u).unit_class() == UnitType::sea; };
+	const auto ship = [&](Unit u) { return civ3::scenario::unit_type(u.type()).unit_class() == UnitType::sea; };
 	const auto wrapped = [](int32_t d, int32_t by, int32_t back) { return d + by <= 8 ? d + by : d + back; };
 	const int32_t first_to = ship(first) ? wrapped(direction, 6, -2) : wrapped(direction, 7, -1);
 	int32_t second_to = 0, second_steps = 0;
@@ -90,7 +86,7 @@ void animate_turn(Fighter, Unit first, Unit second, int32_t direction) {
 	for (int32_t i = 0; i < (first_steps > second_steps ? first_steps : second_steps); ++i) {
 		turn(first, first_to, first_up);
 		if (second) turn(second, second_to, second_up);
-		run();
+		civ3::ui::animator_run(civ3::the_animator());
 	}
 }
 
@@ -110,10 +106,10 @@ void animate_face(Fighter f, Unit attacker, Unit defender, int32_t) {
 		else
 			defender.animation().direction() = f.defence_direction();
 	}
-	if (type_of(attacker).unit_class() == UnitType::sea || type_of(defender).unit_class() == UnitType::sea ||
+	if (civ3::scenario::unit_type(attacker.type()).unit_class() == UnitType::sea || civ3::scenario::unit_type(defender.type()).unit_class() == UnitType::sea ||
 	    defender.state() == Unit::fortified || !art_has(defender, fortify))
 		return;
-	if (multiplayer()) return queue_fortify(defender, 0);
+	if (civ3::net::is_multiplayer()) return queue_fortify(defender, 0);
 	play(defender, fortify);
 }
 
@@ -133,12 +129,12 @@ void animate_advance(Fighter f, Unit attacker, Unit defender) {
 	a.direction() = f.attack_direction();
 	if (!shows_battle(f, attacker, defender, true)) {
 		civ3::engine::animation_set_position(a, x, y);
-		run();
+		civ3::ui::animator_run(civ3::the_animator());
 		return;
 	}
 	set_moving(attacker, true);
 	if (defender.state() != Unit::fortified && art_has(defender, fortify)) {
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			queue_fortify(defender, 1);
 		} else {
 			play(defender, fortify);
@@ -146,8 +142,8 @@ void animate_advance(Fighter f, Unit attacker, Unit defender) {
 		}
 	}
 	while (!complete(a)) {
-		run();
-		multiplayer();
+		civ3::ui::animator_run(civ3::the_animator());
+		civ3::net::is_multiplayer();
 	}
 }
 
@@ -170,7 +166,7 @@ void animate_start(Fighter f, Unit attacker, Unit defender) {
 	};
 	if (!fighting(defender)) defender.animation().queued_kind() = Animation::attack;
 	if (!fighting(attacker)) attacker.animation().queued_kind() = fortify;
-	if (!multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), 650, 0);
+	if (!civ3::net::is_multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), 650, 0);
 	attacker.animation().queued_kind() = Animation::attack;
 }
 
@@ -182,14 +178,14 @@ void animate_end(Fighter f, Unit u) {
 	a.direction() = f.defence_direction();
 	if (!shows_battle(f, u, Unit(f.defender().get()), true)) {
 		civ3::engine::animation_set_position(a, x, y);
-		run();
+		civ3::ui::animator_run(civ3::the_animator());
 		return;
 	}
 	a.queued_kind() = walk;
 	set_moving(u, true);
 	while (!complete(a)) {
-		run();
-		multiplayer();
+		civ3::ui::animator_run(civ3::the_animator());
+		civ3::net::is_multiplayer();
 	}
 }
 
@@ -204,13 +200,13 @@ void play_attack_animation(Unit u, int32_t direction) {
 	civ3::the_animator().animating() = 1;
 	const int32_t army = army_type(u);
 	const auto rotates = [&](int32_t type) {
-		return biq::unit_type::has_ability(civ3::the_scenario().unit_types()[u32(type)], static_cast<int32_t>(biq::UnitType::rotate_before_attack));
+		return biq::unit_type::has_ability(civ3::the_scenario().unit_types()[type], static_cast<int32_t>(biq::UnitType::rotate_before_attack));
 	};
 	if (army != -1 ? rotates(u.type()) || rotates(army) : rotates(u.type()))
 		fighter::animate_turn(the_fighter(), u, Unit(0), direction);
 	else
 		a.direction() = direction;
-	const biq::UnitType type = civ3::the_scenario().unit_types()[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
 	if (type.unit_class() != biq::UnitType::sea)
 		civ3::ui::animator_play_unit(civ3::the_animator(), u, Animation::fortify, 0);
 	civ3::ui::animator_play_unit(civ3::the_animator(), u, Animation::attack, 0);

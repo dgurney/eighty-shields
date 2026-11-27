@@ -87,9 +87,6 @@ h.load_save("saves/iroquois_democracy_research.SAV");
 	        Record().add("remaining", remaining).add("total", total).hex("rng", h.game_rng()));
 }
 
-int32_t treasury(Player p) {
-	return p.gold_key().get() + p.gold_rest().get();
-}
 
 void test_gold_deals(Harness& h) {
 h.load_save("saves/xerxes_rich_rivals_tribute.SAV");
@@ -98,27 +95,27 @@ h.load_save("saves/xerxes_rich_rivals_tribute.SAV");
 	for (int32_t i = 2; i < static_cast<int32_t>(Player::count); ++i) {
 		if (!(the_game().player_bits() & (1u << i)) ||
 		    !(p.contact()[static_cast<uint32_t>(i)] & Player::has_contact) ||
-		    p.at_war()[static_cast<uint32_t>(i)] || treasury(player(i)) < 10) continue;
+		    p.at_war()[static_cast<uint32_t>(i)] || civ3::players::treasury(player(i)) < 10) continue;
 		giver = i;
 		break;
 	}
 	h.require(giver >= 0, "A known, solvent rival is at peace");
 	const Player rival = player(giver);
-	const int32_t mine = treasury(p), theirs = treasury(rival);
+	const int32_t mine = civ3::players::treasury(p), theirs = civ3::players::treasury(rival);
 	const int32_t tribute = players::gold_paid(rival);
 	h.set_game_rng(seed);
 	// Trade's item_gold value is 7, with 1 for a lump sum and 0 for
 	// gold per turn (diplomacy_deals.cpp, player_apply_deal_item).
 	players::apply_deal_item(p, giver, 7, 1, 10);
-	h.check("lump_sum", Record().add("received", treasury(p) - mine)
-	        .add("paid", theirs - treasury(rival)).hex("rng", h.game_rng()));
+	h.check("lump_sum", Record().add("received", civ3::players::treasury(p) - mine)
+	        .add("paid", theirs - civ3::players::treasury(rival)).hex("rng", h.game_rng()));
 	h.set_game_rng(seed);
 	players::apply_deal_item(p, giver, 7, 0, 2);
-	h.check("gold_per_turn", Record().add("treasury", treasury(p) - mine)
+	h.check("gold_per_turn", Record().add("treasury", civ3::players::treasury(p) - mine)
 	        .add("scheduled", players::gold_paid(rival) - tribute).hex("rng", h.game_rng()));
 	players::end_deal_item(p, giver, 7, 0, 2);
 	h.check("player_end_deal_item", "0x005035b0", "gold_per_turn_expired",
-	        Record().add("treasury", treasury(p) - mine)
+	        Record().add("treasury", civ3::players::treasury(p) - mine)
 	        .add("scheduled", players::gold_paid(rival) - tribute).hex("rng", h.game_rng()));
 }
 
@@ -282,7 +279,7 @@ void test_espionage_prices(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
 	const Player persia = player(1), japan = player(8);
 	const City target = find_city(the_city_list(), japan.capital());
-	h.require(target && persia.city_count() > 0 && persia.culture().total() > 0 && treasury(persia) > 0,
+	h.require(target && persia.city_count() > 0 && persia.culture().total() > 0 && civ3::players::treasury(persia) > 0,
 	          "Both countries can take part in espionage");
 	const Espionage diplomat = persia.espionage()[0], spy = persia.espionage()[1];
 	// Each ESPN mission has a separate base price and uses the target
@@ -340,7 +337,7 @@ struct Case {
 			h.set_crt_rng(state);
 			const bool started = espionage::start_planting(spy, victim_id, gaddr<EspionageChoice>{});
 			h.check(name, Record().add("actor", actor_id).add("victim", victim_id).add("chance", spy.chance().get())
-			        .add("started", started).add("spent", gold - treasury(actor)).add("spy", actor.spy()[victim_id].get())
+			        .add("started", started).add("spent", gold - civ3::players::treasury(actor)).add("spy", actor.spy()[victim_id].get())
 			        .add("caught", victim.relations()[actor_id][spies_caught] - caught_before)
 			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 		};
@@ -380,14 +377,14 @@ constexpr int32_t mission = espionage::mission::sabotage_production;
 		// The normal AI mission selects the city itself (0x0044a800).
 		const City city = find_city(the_city_list(), players::ai_sabotage_target(actor, victim_id));
 		h.require(city && city.shields() > 1, "The chosen city has stored production");
-		const int32_t gold = treasury(actor), shields = city.shields();
+		const int32_t gold = civ3::players::treasury(actor), shields = city.shields();
 		const int32_t caught = victim.relations()[actor_id][spies_caught];
 		h.set_game_rng(scenario.random_state);
 		h.set_crt_rng(scenario.random_state);
 		const bool started = espionage::start_sabotage(spy, victim_id, gaddr<EspionageChoice>{});
-		h.require(started && treasury(actor) < gold, "The AI spy starts and pays for sabotage");
+		h.require(started && civ3::players::treasury(actor) < gold, "The AI spy starts and pays for sabotage");
 		h.check(scenario.name, Record().add("actor", actor_id).add("victim", victim_id).add("city", city.id().get())
-		        .add("chance", spy.chance().get()).add("spent", gold - treasury(actor)).add("lost_shields", shields - city.shields())
+		        .add("chance", spy.chance().get()).add("spent", gold - civ3::players::treasury(actor)).add("lost_shields", shields - city.shields())
 		        .add("caught", victim.relations()[actor_id][spies_caught] - caught).add("spy", actor.spy()[victim_id].get())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}

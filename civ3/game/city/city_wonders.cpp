@@ -78,11 +78,6 @@ constexpr uint32_t foreign_advisor = 3, culture_advisor = 4;
 constexpr uint32_t trait_count = 8;
 constexpr uint32_t trait_wonder_kind[trait_count] = {2, 0x40, 0x80, 0x20, 0x100, 0x200, 0x400, 0x800};
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
-civ3::biq::Building building(int32_t b) {
-	return civ3::the_scenario().buildings()[u32(b)];
-}
 
 } // namespace
 
@@ -123,13 +118,13 @@ bool confirm_production_switch(City city, int32_t type, int32_t id) {
 		const int32_t shields = city.shields();
 		get_order(city, t.ptr(), i.ptr());
 		const int32_t extra = t == City::improvement ? city.extra_shields().get() : 0;
-		const int32_t sum = static_cast<int32_t>(u32(extra) + u32(shields));
+		const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(extra) + static_cast<uint32_t>(shields));
 		return sum < 0 ? 0 : sum;
 	};
 	const auto ask = [&](GamePopup popup, gaddr<char> name, Local<int32_t> t, Local<int32_t> i, auto cost, auto destroy) {
 		ui::construct_game_popup(popup);
 		civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
-		const int32_t lost = static_cast<int32_t>(u32(toward(t, i)) - u32(cost()));
+		const int32_t lost = static_cast<int32_t>(static_cast<uint32_t>(toward(t, i)) - static_cast<uint32_t>(cost()));
 		civ3::engine::text_param_int(0, lost);
 		popup.popup().set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_confirmswitch.ptr(), -1, 0, 0, 0);
 		const bool yes = static_cast<uint32_t>(civ3::ui::popup_show(popup.popup(), 0, 0)) == 0;
@@ -140,7 +135,7 @@ bool confirm_production_switch(City city, int32_t type, int32_t id) {
 		if (!can_build_unit(city, id, true, 1, false)) return false;
 		const auto cost = [&] { return civ3::players::unit_cost(owner, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		const gaddr<char> name = civ3::the_scenario().unit_types()[u32(id)].name().ptr();
+		const gaddr<char> name = civ3::the_scenario().unit_types()[id].name().ptr();
 		return ask(civ3::local_view<GamePopup>(game_popup_storage), name, unit_type_at, unit_id_at, cost,
 		           [&](GamePopup p) { ui::game_popup_destruct(p); });
 	}
@@ -148,7 +143,7 @@ bool confirm_production_switch(City city, int32_t type, int32_t id) {
 		if (!can_build_improvement(city, id, 1u)) return false;
 		const auto cost = [&] { return civ3::players::improvement_cost(owner, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		return ask(civ3::local_view<GamePopup>(game_popup_value), ::building(id).name().ptr(), first_type, first_id, cost,
+		return ask(civ3::local_view<GamePopup>(game_popup_value), civ3::scenario::building(id).name().ptr(), first_type, first_id, cost,
 		           [&](GamePopup p) { ui::destroy_game_popup(p); });
 	}
 	return false;
@@ -181,10 +176,10 @@ void show_production_done(City city, int32_t type, int32_t id) {
 	civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const Civilopedia pedia = civ3::net::screens::civilopedia();
 	const auto link = [&](int32_t t, int32_t k) { return ui::civilopedia_link(pedia, t, k); };
-	const auto improvement_link = [&](int32_t b) { return link(b, s32(civ3::biq::building::civilopedia_kind(u32(b)))); };
-	const gaddr<char> unit_name = type == City::unit ? civ3::the_scenario().unit_types()[u32(id)].name().ptr() : 0;
+	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b)))); };
+	const gaddr<char> unit_name = type == City::unit ? civ3::the_scenario().unit_types()[id].name().ptr() : 0;
 	if (type == City::improvement) {
-		const gaddr<char> name = ::building(id).name().ptr();
+		const gaddr<char> name = civ3::scenario::building(id).name().ptr();
 		civ3::engine::text_param_link(0, name, improvement_link(id));
 	} else if (type == City::unit) {
 		civ3::engine::text_param_link(0, unit_name, link(id, unit_link));
@@ -200,7 +195,7 @@ void show_production_done(City city, int32_t type, int32_t id) {
 		ui::popup_picture_set(grid, icon.ptr(), gaddr<const char>(nullptr), 0);
 	};
 	if (type == City::improvement) {
-		const ImprovementArt art = the_improvement_art()[u32(id)];
+		const ImprovementArt art = the_improvement_art()[id];
 		picture(ui::improvement_art_load_icon(art, int32_t{own}, false));
 	} else if (type == City::unit) {
 		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(id, static_cast<int32_t>(own), 0));
@@ -227,16 +222,16 @@ namespace civ3::ui {
 // `building` (its absolute value): the travelers' report shown and summed up,
 // where the game reports them and the screen's player's turn does not wait.
 void main_screen_wonder_started(MainScreen self, int32_t player, int32_t building) {
-	const int32_t b = building < 0 ? static_cast<int32_t>(0u - u32(building)) : building;
+	const int32_t b = building < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(building)) : building;
 	if (!(the_game().preferences() & travelers_reports)) return;
 	const int32_t screen = self.screen_player();
 	if (player == screen || self.turn_waiting()) return;
-	if (!(civ3::player(screen).contact()[u32(player)] & 1)) return;
-	const gaddr<char> noun = civ3::players::civ_noun(civ3::player(u32(player)));
+	if (!(civ3::player(screen).contact()[player] & 1)) return;
+	const gaddr<char> noun = civ3::players::civ_noun(civ3::player(player));
 	civ3::engine::text_param_string(0, noun, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const gaddr<char> name = ::building(b).name().ptr();
+	const gaddr<char> name = civ3::scenario::building(b).name().ptr();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(u32(b));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
 	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, name, static_cast<int32_t>(link));
 	self.game_popup().set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
@@ -251,17 +246,17 @@ namespace civ3::players {
 // has a great wonder of its kind in one of its cities.
 void wonder_golden_age(Player p) {
 	if (p.golden_age_end() != -1) return;
-	const biq::Civilization civ = the_scenario().civilizations()[u32(p.race())];
+	const biq::Civilization civ = the_scenario().civilizations()[p.race()];
 	int32_t traits = 0, met = 0;
 	for (uint32_t t = 0; t < trait_count; ++t) {
 		if (!static_cast<uint8_t>(civ.has_trait(static_cast<int32_t>(t)))) continue;
 		++traits;
 		const int32_t count = civ3::the_scenario().building_count();
 		for (int32_t b = 0; b < count; ++b) {
-			const uint32_t kinds = building(b).characteristics();
+			const uint32_t kinds = civ3::scenario::building(b).characteristics();
 			if ((kinds & biq::Building::wonder) != biq::Building::wonder) continue;
 			const City city = find_city(the_city_list(), game::wonder_city(the_game(), b));
-			if (!city || u32(int32_t{city.owner()}) != u32(p.id())) continue;
+			if (!city || static_cast<uint32_t>(int32_t{city.owner()}) != static_cast<uint32_t>(p.id())) continue;
 			if ((kinds & trait_wonder_kind[t]) == trait_wonder_kind[t]) {
 				++met;
 				break;
@@ -341,7 +336,7 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
 	line.bytes()[0] = 0;
 	civ3::bytes_of(line).strcat(Bytes(::source_literals::str_won_splash.ptr()));
-	civ3::bytes_of(line).strcat(civ3::bytes_of(::building(building).civilopedia()));
+	civ3::bytes_of(line).strcat(civ3::bytes_of(civ3::scenario::building(building).civilopedia()));
 	self.picture().set(0);
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, resolve(::civ3::source_literals::str_pedia_icons.ptr()), line.ptr())) == 0) {
 		line.bytes()[0] = 0;
@@ -358,13 +353,13 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	}
 	const int32_t own = city.owner();
 	const int32_t government = civ3::player(own).government();
-	const int32_t gender = civ3::players::leader_gender(player(u32(own)));
+	const int32_t gender = civ3::players::leader_gender(player(own));
 	const gaddr<char> title = civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t kind = civ3::biq::building::civilopedia_kind(u32(building));
+	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
 	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), building, static_cast<int32_t>(kind)));
-	civ3::engine::text_param_link(0, ::building(building).name().ptr(), static_cast<int32_t>(link));
+	civ3::engine::text_param_link(0, civ3::scenario::building(building).name().ptr(), static_cast<int32_t>(link));
 	const gaddr<char> script = resolve(civ3::image_strings::script_file().get());
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, script, ::source_literals::str_wondersplash.ptr())) == 0) {
 		line.bytes()[0] = 0;

@@ -34,7 +34,6 @@ CIV3_STRING(str_goody_tech, "GOODY_TECH");
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr int32_t none = -1;
 // The popup text's flag of a network game [guess: not modal].
 constexpr uint32_t network_text = 0x4000;
@@ -57,13 +56,13 @@ void main_screen_hut_message(MainScreen self, int32_t player, int32_t x, int32_t
 	const auto count = [&] { return static_cast<int32_t>(value.integer()); };
 	const auto text = [&] { return value.pointer<char>(); };
 	const auto mine = [&] { return player == self.screen_player(); };
-	if (!mine() || u32(kind) > barbarians) return;
+	if (!mine() || static_cast<uint32_t>(kind) > barbarians) return;
 	const auto param = [&](uint32_t index, gaddr<char> text) {
 		engine::text_param_string(index, gaddr<const char>(text), none, none);
 	};
 	const auto tribe_name = [&] {
 		const biq::Civilization barbarians_civ = civ3::the_scenario().civilizations()[0];
-		param(0, barbarians_civ.city_names()[u32(tribe)].text().ptr());
+		param(0, barbarians_civ.city_names()[tribe].text().ptr());
 	};
 	const auto tell = [&](gaddr<const char> key) {
 		if (mine()) main_screen_map_message(self, x, y, gaddr<const char>(key), 1);
@@ -79,7 +78,7 @@ void main_screen_hut_message(MainScreen self, int32_t player, int32_t x, int32_t
 	case settlers: {
 		tribe_name();
 		param(1, text());
-		const biq::Government government = civ3::the_scenario().governments()[u32(civ3::player(u32(player)).government())];
+		const biq::Government government = civ3::the_scenario().governments()[civ3::player(player).government()];
 		param(2, government.name().ptr());
 		return tell(::source_literals::str_goody_settlers.ptr());
 	}
@@ -94,7 +93,7 @@ void main_screen_hut_message(MainScreen self, int32_t player, int32_t x, int32_t
 		const Popup form = Popup(get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
 		form.set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
-		const Sprite icon = tech_icons()[u32(extra)];
+		const Sprite icon = tech_icons()[extra];
 		form.unknown_13d8() = form.picture_grid().pictures().count() == 0 ? icon.ptr() : gaddr<Sprite>(nullptr);
 		popup_picture_set(form.picture_grid(), icon.ptr().as<Sprite>(), gaddr<const char>(nullptr), extra);
 		if (mine()) popup_show(form, 0, 0);

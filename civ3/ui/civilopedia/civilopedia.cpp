@@ -97,7 +97,6 @@ struct ConceptKey : View<ConceptKey, ConceptKeyLayout> {
 	CIV3_FIELDS(next, key)
 };
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
@@ -144,13 +143,13 @@ void drop_article(gaddr<char> name) {
 void civilopedia_clear(Civilopedia self) {
 	if (self.entries()) {
 		for (int32_t k = 0; k < self.count(); ++k) {
-			if (k < 0x10 && self.links()[u32(k)]) {
-				crt::operator_delete(gaddr<void>(self.links()[u32(k)].get()));
-				self.links()[u32(k)] = nullptr;
+			if (k < 0x10 && self.links()[k]) {
+				crt::operator_delete(gaddr<void>(self.links()[k].get()));
+				self.links()[k] = nullptr;
 			}
-			if (const CivilopediaEntry entry = CivilopediaEntry(self.entries()[u32(k)].get())) {
+			if (const CivilopediaEntry entry = CivilopediaEntry(self.entries()[k].get())) {
 				entry.delete_entry(1);
-				self.entries()[u32(k)] = nullptr;
+				self.entries()[k] = nullptr;
 			}
 		}
 		crt::operator_delete(gaddr<void>(self.entries().get()));
@@ -323,20 +322,20 @@ void civilopedia_show(Civilopedia self) {
 	// [guess]).
 	read(::source_literals::str_civilopedia_fwdback_arrows.ptr());
 	for (int32_t x = 0x35, k = 0; x < 0x95; x += 0x20, ++k) {
-		cut(self.backward_arrows()[u32(k)], x - 0x10, 1, 0x10, 0x18);
-		cut(self.forward_arrows()[u32(k)], x, 1, 0x10, 0x18);
+		cut(self.backward_arrows()[k], x - 0x10, 1, 0x10, 0x18);
+		cut(self.forward_arrows()[k], x, 1, 0x10, 0x18);
 	}
 	read(::civ3::source_literals::str_civilopedia_description_box.ptr());
-	for (int32_t x = 1, k = 0; x < 0x136; x += 0x67, ++k) cut(self.more_pictures()[u32(k)], x, 1, 0x66, 0x11);
+	for (int32_t x = 1, k = 0; x < 0x136; x += 0x67, ++k) cut(self.more_pictures()[k], x, 1, 0x66, 0x11);
 	// The advances' eight boxes, two in a row.
 	read(::source_literals::str_civilopedia_advances.ptr());
-	for (int32_t k = 0; k < 8; ++k) cut(self.advance_boxes()[u32(k)], k & 1 ? 0x87 : 1, k / 2 * 0xcb + 1, 0x85, 0xca);
+	for (int32_t k = 0; k < 8; ++k) cut(self.advance_boxes()[k], k & 1 ? 0x87 : 1, k / 2 * 0xcb + 1, 0x85, 0xca);
 	// The up, next and back arrows.
 	read(::source_literals::str_civilopedia_arrows.ptr());
 	for (int32_t x = 0x11, up = 1, k = 0; x < 0x71; x += 0x20, up += 0x19, ++k) {
-		cut(self.back_arrows()[u32(k)], x - 0x10, 1, 0x10, 0x18);
-		cut(self.next_arrows()[u32(k)], x, 1, 0x10, 0x18);
-		cut(self.up_arrows()[u32(k)], up, 0x1a, 0x18, 0x10);
+		cut(self.back_arrows()[k], x - 0x10, 1, 0x10, 0x18);
+		cut(self.next_arrows()[k], x, 1, 0x10, 0x18);
+		cut(self.up_arrows()[k], up, 0x1a, 0x18, 0x10);
 	}
 	civ3::engine::surface_release(surface);
 	// Its buttons: the close button (0), the up (3), back (2) and next (1)
@@ -424,9 +423,9 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	// Each kind's table of its records' entries, -1 for none.
 	self.links()[CivilopediaEntry::concept_kind] = nullptr;
 	const auto table = [&](int32_t kind, int32_t n, bool always) {
-		const Ptr<Field<int32_t>> places = self.links()[u32(kind)];
-		if (n || always) places.set(alloc(u32(n) * 4).as<int32_t>());
-		for (int32_t k = 0; k < n; ++k) places[u32(k)] = -1;
+		const Ptr<Field<int32_t>> places = self.links()[kind];
+		if (n || always) places.set(alloc(static_cast<uint32_t>(n) * 4).as<int32_t>());
+		for (int32_t k = 0; k < n; ++k) places[k] = -1;
 	};
 	const Scenario scenario = civ3::the_scenario();
 	const int32_t goods = scenario.resource_count(), governments = scenario.government_count();
@@ -435,9 +434,9 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	const int32_t unit_types = scenario.unit_type_count(), civs = scenario.civilization_count();
 	const auto shared_tables = [&](int32_t n, std::initializer_list<int32_t> kinds) {
 		if (n)
-			for (const int32_t kind : kinds) self.links()[u32(kind)].set(alloc(u32(n) * 4).as<int32_t>());
+			for (const int32_t kind : kinds) self.links()[kind].set(alloc(static_cast<uint32_t>(n) * 4).as<int32_t>());
 		for (int32_t k = 0; k < n; ++k)
-			for (const int32_t kind : kinds) self.links()[u32(kind)][u32(k)] = -1;
+			for (const int32_t kind : kinds) self.links()[kind][k] = -1;
 	};
 	shared_tables(goods, {CivilopediaEntry::bonus_resource, CivilopediaEntry::luxury_resource, CivilopediaEntry::strategic_resource});
 	table(CivilopediaEntry::government, governments, false);
@@ -455,9 +454,9 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	for (int32_t k = 0; k < unit_types; ++k)
 		if (biq::UnitType(types.plus(k)).base_type() != -1) ++duplicates;
 	self.count() = civs - duplicates + governments + terrains + jobs + unit_types + goods + buildings + techs + keys + 0x14;
-	self.entries().set(alloc(u32(self.count()) * sizeof(gaddr<CivilopediaEntry>)).as<gaddr<CivilopediaEntry>>());
+	self.entries().set(alloc(static_cast<uint32_t>(self.count()) * sizeof(gaddr<CivilopediaEntry>)).as<gaddr<CivilopediaEntry>>());
 	int32_t n = 0;
-	const auto add = [&](CivilopediaEntry e) { self.entries()[u32(n++)].set(e); };
+	const auto add = [&](CivilopediaEntry e) { self.entries()[n++].set(e); };
 	// A section's head: its name's label, its number (Civilopedia::Section),
 	// the kinds of entries it lists and its own kind.
 	struct Section {
@@ -555,21 +554,21 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 		return CivilopediaEntry(entry.entry());
 	};
 	for (int32_t i = 0; i < techs; ++i) {
-		const biq::Tech tech = scenario.techs()[u32(i)];
+		const biq::Tech tech = scenario.techs()[i];
 		record(tech.name(), tech.civilopedia(), [&] {
 			return inline_entry(CIV3_VTABLE(civilopedia_tech_vtable), CivilopediaEntry::tech, i,
 			                    tech.ptr(), tech.name().ptr(), tech.civilopedia().ptr());
 		});
 	}
 	for (int32_t i = 0; i < buildings; ++i) {
-		const biq::Building building = scenario.buildings()[u32(i)];
+		const biq::Building building = scenario.buildings()[i];
 		record(building.name(), building.civilopedia(), [&] {
 			const CivilopediaEntry e = CivilopediaEntry(alloc(sizeof(CivilopediaRecordEntry::Layout)).as<CivilopediaEntry>());
 			return e ? civilopedia_building_construct(e, i) : CivilopediaEntry::none();
 		});
 	}
 	for (int32_t i = 0; i < goods; ++i) {
-		const biq::Resource good = scenario.resources()[u32(i)];
+		const biq::Resource good = scenario.resources()[i];
 		record(good.name(), good.civilopedia_entry(), [&] {
 			const CivilopediaEntry e = CivilopediaEntry(alloc(sizeof(CivilopediaRecordEntry::Layout)).as<CivilopediaEntry>());
 			return e ? civilopedia_good_construct(e, i) : CivilopediaEntry::none();
@@ -588,7 +587,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 		return e ? CivilopediaEntry(civilopedia_worker_job_construct(e, i, made).entry()) : CivilopediaEntry::none();
 	};
 	for (int32_t i = 0; i < jobs; ++i) {
-		const biq::WorkerJob worker = scenario.worker_jobs()[u32(i)];
+		const biq::WorkerJob worker = scenario.worker_jobs()[i];
 		record(worker.name(), worker.civilopedia_entry(), [&] { return job(i, 0); });
 	}
 	// And one more worker job's, the game's own: the colony's.
@@ -600,7 +599,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 		return e ? CivilopediaEntry(civilopedia_terrain_construct(e, i, made).entry()) : CivilopediaEntry::none();
 	};
 	for (int32_t i = 0; i < terrains; ++i) {
-		const biq::Terrain ground = scenario.terrains()[u32(i)];
+		const biq::Terrain ground = scenario.terrains()[i];
 		if (!ground.civilopedia_entry().bytes()[0].get()) {
 			const CivilopediaEntry e(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 			if (e) invalid(e, biq::terrain::name(ground));
@@ -611,7 +610,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	}
 	for (int32_t i = std::max(terrains, 0); i < 0x11; ++i) add(terrain(i, 1));
 	for (int32_t i = 0; i < governments; ++i) {
-		const biq::Government government = scenario.governments()[u32(i)];
+		const biq::Government government = scenario.governments()[i];
 		record(government.name(), government.civilopedia(), [&] {
 			return inline_entry(CIV3_VTABLE(civilopedia_government_vtable), CivilopediaEntry::government, i,
 			                    government.ptr(), government.name().ptr(), government.civilopedia().ptr());
@@ -620,7 +619,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	// The civilizations but the barbarians, their names asked of the
 	// records (Civilization::get_name_slot, slot 0xc) once each is made.
 	for (int32_t i = 1; i < civs; ++i) {
-		const biq::Civilization rec = civ3::the_scenario().civilizations()[u32(i)];
+		const biq::Civilization rec = civ3::the_scenario().civilizations()[i];
 		const bool missing = !rec.civilopedia().bytes()[0].get();
 		const CivilopediaEntry e = CivilopediaEntry(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 		if (e) {
@@ -638,13 +637,13 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	}
 	// In order (civilopedia_compare), each its place, and the kinds' tables
 	// of them (all past 0xd in 0xd's, none of the concepts' or invalid's).
-	crt::qsort(gaddr<void>(self.entries().get()), u32(self.count()), sizeof(gaddr<CivilopediaEntry>), code_of<&civilopedia_compare>());
+	crt::qsort(gaddr<void>(self.entries().get()), static_cast<uint32_t>(self.count()), sizeof(gaddr<CivilopediaEntry>), code_of<&civilopedia_compare>());
 	for (int32_t i = 0; i < self.count(); ++i) {
 		const CivilopediaEntry e = self.entry(i);
 		e.place() = i;
 		const int32_t kind = e.kind();
 		if (kind != CivilopediaEntry::concept_kind && kind != CivilopediaEntry::invalid)
-			self.links()[u32(std::min(kind, int32_t{CivilopediaEntry::section}))][u32(e.record())] = i;
+			self.links()[std::min(kind, int32_t{CivilopediaEntry::section})][e.record()] = i;
 		// Its icons' two lines (#ICON_<key> of the icons' file), none for
 		// buildings or for a line of '#'.
 		const auto icon = [&](Text<0x40> to, gaddr<const char> from) {
@@ -672,7 +671,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	const civ3::Array<Field<int32_t>, 0> unit_links = civ3::elements(self.links()[CivilopediaEntry::unit].get());
 	for (int32_t i = 0; i < unit_types; ++i) {
 		const int32_t other = biq::UnitType(types.plus(i)).base_type();
-		if (other != -1) unit_links[u32(i)] = unit_links[u32(other)];
+		if (other != -1) unit_links[i] = unit_links[other];
 	}
 	for (int32_t i = 0; i < self.count(); ++i) self.entry(i).link_entry();
 	for (int32_t i = 0; i < self.count(); ++i) civilopedia_entry_sort_allowed(self.entry(i));
@@ -680,8 +679,8 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	const Surface surface = self.hit_surface();
 	const auto screen_w = civ3::the_scenario().screen_width().get();
 	const auto screen_h = civ3::the_scenario().screen_height().get();
-	civ3::engine::surface_init(surface, u32(screen_w), u32(screen_h), 8, 1, 0, 0);
-	civ3::engine::surface_fill(surface, 0, 0, u32(civ3::the_scenario().screen_width().get()), u32(civ3::the_scenario().screen_height().get()), 0xff);
+	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w), static_cast<uint32_t>(screen_h), 8, 1, 0, 0);
+	civ3::engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width().get()), static_cast<uint32_t>(civ3::the_scenario().screen_height().get()), 0xff);
 	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
 	civ3::engine::text_reader_base_destruct(reader);
 }

@@ -58,7 +58,6 @@ CIV3_GLOBAL(radio_button_sprites_art, radio_button_sprites, civ3::embed<civ3::Sp
 
 CIV3_GLOBAL(popup_border, popup_frame, civ3::SurfaceFrame);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The science advisor, which choice 0 opens.
 constexpr uint32_t science_advisor = 5;
@@ -90,9 +89,9 @@ void delete_sprite(Ptr<Sprite> picture) {
 // global splash's pictures go and it closes.
 void take(bool advisor) {
 	if (advisor) {
-		const Player p = player(u32(the_main_screen().screen_player()));
+		const Player p = player(the_main_screen().screen_player());
 		const int32_t tech = players::era_free_tech(p, true);
-		const Player again = player(u32(the_main_screen().screen_player()));
+		const Player again = player(the_main_screen().screen_player());
 		players::set_research(again, tech);
 		civ3::ui::advisors_open(civ3::the_advisors(), static_cast<int32_t>(science_advisor));
 	}
@@ -158,7 +157,7 @@ void era_splash_show(EraSplash self, int32_t era) {
 	const auto key_of = [&](int32_t k) {
 		name.at<uint8_t>(0) = 0;
 		name.strcpy(Bytes(::source_literals::str_era_splash_prefix.ptr()));
-		name.strcat(civ3::bytes_of(scenario.eras()[u32(k)].civilopedia_entry()));
+		name.strcat(civ3::bytes_of(scenario.eras()[k].civilopedia_entry()));
 	};
 	const auto icons = [&] {
 		return paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true).as<const char>();
@@ -198,13 +197,13 @@ void era_splash_show(EraSplash self, int32_t era) {
 	// The text: the screen player's title and era, the script's
 	// TECH_NEW_ERA1 or 2.
 	const int32_t s = civ3::the_main_screen().screen_player();
-	const Player p = player(u32(s));
+	const Player p = player(s);
 	const int32_t gov = p.government();
 	const int32_t gender = players::leader_gender(p);
 	const gaddr<char> title = biq::government::leader_title(leader_titles().ptr(), gov, gender);
 	engine::text_param_string(0u, title.as<const char>(), -1, -1);
-	const int32_t own_era = player(u32(the_main_screen().screen_player())).era();
-	const gaddr<char> era_name = biq::researcher_name(scenario, u32(own_era));
+	const int32_t own_era = player(the_main_screen().screen_player()).era();
+	const gaddr<char> era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
 	engine::text_param_string(1u, era_name.as<const char>(), -1, -1);
 	const Bytes text = civ3::bytes_of(temp_str());
 	text.at<uint8_t>(0) = 0;

@@ -35,7 +35,6 @@ CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
 CIV3_GLOBAL_ALIAS(diplomacy_form_is_open, diplomacy_form, (the_diplomacy_form)().native().open);
 CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The slots each list by id starts with.
 constexpr int32_t list_capacity = 100;
@@ -60,8 +59,8 @@ void make_anew(IdList list) {
 	list.free_count() = 0;
 	list.last() = -1;
 	for (int32_t k = 0; k < list.capacity(); ++k) {
-		list.slots()[u32(k)].next_free() = -1;
-		list.slots()[u32(k)].item() = 0;
+		list.slots()[k].next_free() = -1;
+		list.slots()[k].item() = 0;
 	}
 }
 
@@ -105,8 +104,8 @@ void tile_units_reset(TileUnits self) {
 	self.free_count() = 0;
 	self.last() = -1;
 	for (int32_t k = 0; k < self.capacity(); ++k) {
-		self.slots()[u32(k)].next() = -1;
-		self.slots()[u32(k)].unit() = 0;
+		self.slots()[k].next() = -1;
+		self.slots()[k].unit() = 0;
 	}
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "civ3/guest/bytes.h"
+
 #include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
@@ -68,6 +70,8 @@ struct StringPool : View<StringPool, StringPoolLayout> {
 
 CIV3_GLOBAL(the_text_buffer, text_buffer, StringPool);
 CIV3_GLOBAL(temp_str, temp_str, char[0x1000]);
+inline void temp_append(gaddr<const char> text) { bytes_of(temp_str()).strcat(Bytes(text)); }
+inline void temp_append(const char* text) { bytes_of(temp_str()).strcat(text); }
 
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.

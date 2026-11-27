@@ -64,10 +64,6 @@ void drop_flags(const Tile& t, Tile::Flags kind, uint32_t mask) {
 	t.clear_flags(static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
 
-bool on_map(int32_t x, int32_t y) {
-	const civ3::Map m = civ3::the_map();
-	return x >= 0 && x < m.width() && y >= 0 && y < m.height();
-}
 
 // The trade network told of a road's change at (x, y) [guess: it updates
 // the routes there].
@@ -475,9 +471,9 @@ void set_flags(Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	const bool road_added = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
 	                        !(t.get_overlays(0) & Tile::road);
 	base::set_flags(t, kind, mask, x, y);
-	if (road_added && on_map(x, y)) road_changed(x, y);
+	if (road_added && civ3::map::in_bounds(civ3::the_map(), x, y)) road_changed(x, y);
 	if (mask & yield_overlays) recompute_area(t);
-	if (!(mask & Tile::pollution) || !on_map(x, y)) return;
+	if (!(mask & Tile::pollution) || !civ3::map::in_bounds(civ3::the_map(), x, y)) return;
 	const City city = find_city(the_city_list(), t.city_area());
 	if (!city) return;
 	cities::recompute_yields_and_happiness(city);
@@ -493,9 +489,9 @@ void clear_flags(Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	const bool road_removed = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
 	                          (t.get_overlays(0) & Tile::road);
 	base::clear_flags(t, kind, mask, x, y);
-	if (road_removed && on_map(x, y)) road_changed(x, y);
+	if (road_removed && civ3::map::in_bounds(civ3::the_map(), x, y)) road_changed(x, y);
 	if (mask & yield_overlays) recompute_area(t);
-	if (!(mask & Tile::pollution) || !on_map(x, y)) return;
+	if (!(mask & Tile::pollution) || !civ3::map::in_bounds(civ3::the_map(), x, y)) return;
 	civ3::storage_t<int32_t> dy_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(kind_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	for (int32_t n = 1; n < city_area_tiles; ++n) {

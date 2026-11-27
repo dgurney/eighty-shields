@@ -17,7 +17,6 @@ struct CompanionWindow : Window {
 	CIV3_VIRTUAL(frame_extent, 0x174, uint32_t())
 };
 
-uint32_t add(uint32_t a, int32_t b) { return a + static_cast<uint32_t>(b); }
 void shift(civ3::Field<int32_t> field, uint32_t delta) {
 	field = static_cast<int32_t>(static_cast<uint32_t>(field.get()) + delta);
 }
@@ -25,8 +24,8 @@ void shift(civ3::Field<int32_t> field, uint32_t delta) {
 struct Offset { uint32_t x = 0, y = 0; };
 
 Offset origin(Window window) {
-	Offset result{add(static_cast<uint32_t>(window.left().get()), window.area_left()),
-	              add(static_cast<uint32_t>(window.top().get()), window.area_top())};
+	Offset result{static_cast<uint32_t>(window.left() + window.area_left()),
+	              static_cast<uint32_t>(window.top() + window.area_top())};
 	if ((window.flags() & 0x20) && window.parent()) {
 		const Window parent = window.parent()->as<Window>();
 		const Offset enclosing = origin(parent);
@@ -41,9 +40,9 @@ Offset origin(Window window) {
 }
 
 void point(Window window, gaddr<int32_t> x, gaddr<int32_t> y, bool to_screen) {
-	const uint32_t dx = add(static_cast<uint32_t>(window.left().get()), window.area_left());
+	const uint32_t dx = static_cast<uint32_t>(window.left() + window.area_left());
 	shift(deref(x), to_screen ? dx : -dx);
-	const uint32_t dy = add(static_cast<uint32_t>(window.top().get()), window.area_top());
+	const uint32_t dy = static_cast<uint32_t>(window.top() + window.area_top());
 	shift(deref(y), to_screen ? dy : -dy);
 	if ((window.flags() & 0x20) && window.parent()) {
 		point(window.parent()->as<Window>(), x, y, to_screen);

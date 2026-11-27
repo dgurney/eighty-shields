@@ -16,8 +16,6 @@ using civ3::Form;
 using civ3::ListBoxBase;
 using civ3::Window;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
 CheckBox box_of(Form form) { return CheckBox::from_form(form); }
 
@@ -25,7 +23,7 @@ int32_t row_at(ListBoxBase base, int32_t x, int32_t y) {
 	const int32_t gap = base.gap().get();
 	const int32_t column = x / (gap + base.column_width());
 	const int32_t row = y / (gap + base.row_height());
-	return i32(u32(column) * u32(base.column_rows()) + u32(row));
+	return static_cast<int32_t>(static_cast<uint32_t>(column) * static_cast<uint32_t>(base.column_rows()) + static_cast<uint32_t>(row));
 }
 
 void draw_row(CheckBox box, int32_t row, uint32_t marked, uint32_t focus) {
@@ -33,11 +31,11 @@ void draw_row(CheckBox box, int32_t row, uint32_t marked, uint32_t focus) {
 }
 
 uint32_t marked(CheckBox box, int32_t row) {
-	return civ3::ui::check_box_marked(box, u32(row));
+	return civ3::ui::check_box_marked(box, static_cast<uint32_t>(row));
 }
 
 void changed(CheckBox box) {
-	if (const auto callback = box.on_change().get()) callback(u32(box.base().selected()));
+	if (const auto callback = box.on_change().get()) callback(static_cast<uint32_t>(box.base().selected()));
 }
 
 uint32_t refresh(CheckBox box) { return box.window().window().refresh(); }
@@ -57,11 +55,11 @@ uint32_t civ3::ui::check_box_press(Form self, int32_t x, int32_t y) {
 	if (civ3::ui::list_box_id_at(box.base(), box.cursor_row()) != id) {
 		const int32_t old = box.cursor_row();
 		draw_row(box, old, marked(box, old), 0);
-		box.cursor_row() = i32(static_cast<uint32_t>(civ3::ui::list_part_find_id(box.base(), id)));
+		box.cursor_row() = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::list_part_find_id(box.base(), id)));
 	}
 	changed(box);
 	const uint32_t on = civ3::ui::check_box_marked_id(box, id);
-	draw_row(box, i32(static_cast<uint32_t>(civ3::ui::list_part_find_id(box.base(), id))), on, 1);
+	draw_row(box, static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::list_part_find_id(box.base(), id))), on, 1);
 	return civ3::engine::window_blit(box.window());
 }
 // Original quirk: left arrow advances a column, right arrow moves back.
@@ -73,7 +71,7 @@ uint32_t civ3::ui::check_box_key_down(Form self, uint32_t key) {
 	const ListBoxBase base = box.base();
 	switch (key) {
 	case 0x20:
-		civ3::ui::check_box_toggle(box, u32(box.cursor_row()));
+		civ3::ui::check_box_toggle(box, static_cast<uint32_t>(box.cursor_row()));
 		break;
 	case 0x25:
 	case 0x64: {
@@ -90,7 +88,7 @@ uint32_t civ3::ui::check_box_key_down(Form self, uint32_t key) {
 	}
 	case 0x27:
 	case 0x66: {
-		const int32_t row = i32(u32(box.cursor_row()) - u32(base.column_rows()));
+		const int32_t row = static_cast<int32_t>(static_cast<uint32_t>(box.cursor_row()) - static_cast<uint32_t>(base.column_rows()));
 		box.cursor_row() = row;
 		if (row < 0) box.cursor_row() = base.column_rows() + row;
 		break;
@@ -115,7 +113,7 @@ uint32_t civ3::ui::check_box_chosen(Form self, int32_t, int32_t) {
 	set_dispatch(box);
 	const auto callback = box.on_choose().get();
 	if (!callback) return 0;
-	return callback(u32(box.base().selected()));
+	return callback(static_cast<uint32_t>(box.base().selected()));
 }
 
 // Matches original eax return value (vbtable address, or row count if empty).
@@ -131,10 +129,10 @@ civ3::Word civ3::ui::check_box_paint(Form self) {
 		const uint32_t height = jgl ? jgl.height() : 0;
 		const uint32_t width = jgl ? civ3::drawing_surface(surface).width() : 0;
 		const ListBoxBase base = box.base();
-		civ3::engine::surface_copy_area(parent.as<Form>().surface(), surface, u32(base.x()), u32(base.y()), 0u, 0u, width, height);
+		civ3::engine::surface_copy_area(parent.as<Form>().surface(), surface, static_cast<uint32_t>(base.x()), static_cast<uint32_t>(base.y()), 0u, 0u, width, height);
 	}
 	const int32_t count = box.base().rows().count();
-	if (count <= 0) return u32(count);
+	if (count <= 0) return static_cast<uint32_t>(count);
 	for (int32_t row = 0; row < box.base().rows().count(); ++row)
 		draw_row(box, row, marked(box, row), box.cursor_row() == row);
 	return box.vbtable().get();
@@ -151,7 +149,7 @@ civ3::Word civ3::ui::check_box_mouse_move(Form self, int32_t x, int32_t y) {
 		box.base().unknown_f8() = -1;
 	}
 	const ListBoxBase now = box.base();
-	if (u32(now.selected()) & (1u << (u32(row) & 31))) {
+	if (static_cast<uint32_t>(now.selected()) & (1u << (static_cast<uint32_t>(row) & 31))) {
 		// 0x0061f1a9, 0x0061f1bb: original returns base + 0x20 in eax here.
 		if (now.hovered_row() == -1) return now.allocation_bytes().ptr();
 		now.hovered_row() = -1;

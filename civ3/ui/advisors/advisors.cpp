@@ -108,7 +108,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(gaddr<char> to, gaddr<const char> from, uint32_t n) {
@@ -218,8 +217,8 @@ void advisor_say(AdvisorWords self, int32_t other) {
 
 void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name) {
 	if (advisor == 6) return;
-	const gaddr<char> word = self.words()[u32(advisor)].ptr();
-	self.words()[u32(advisor)].bytes()[0] = 0;
+	const gaddr<char> word = self.words()[advisor].ptr();
+	self.words()[advisor].bytes()[0] = 0;
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
@@ -275,7 +274,7 @@ void advisor_say_skipping(gaddr<const void>, gaddr<const char> name, gaddr<char>
 namespace {
 
 biq::Civilization player_civilization(int32_t player_id) {
-	return the_scenario().civilizations()[u32(player(player_id).race())];
+	return the_scenario().civilizations()[player(player_id).race()];
 }
 
 } // namespace
@@ -319,8 +318,8 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 	const Player them = player(other);
 	switch (self.kind()) {
 	case 0: // a player not met, one who broke its word, or one who betrayed
-		if (!(player(me()).contact()[u32(other)] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
-		if (player(me()).relations()[u32(other)][1] > 0) {
+		if (!(player(me()).contact()[other] & 1)) return skipping(::source_literals::str_dipl_foreign_have_not_met.ptr());
+		if (player(me()).relations()[other][1] > 0) {
 			param(0, civ3::players::leader_name(them));
 			// The possessive is written into the pronoun's buffer.
 			civ3::players::leader_possessive(them, pronoun, 0xa);
@@ -352,7 +351,7 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		if (!count) return false;
 		int32_t pick = static_cast<int32_t>(civ3::crt::rand()) % count;
 		const auto good_name = [&](int32_t g) {
-			return civ3::the_scenario().resources()[u32(g)].name().ptr();
+			return civ3::the_scenario().resources()[g].name().ptr();
 		};
 		if (goods() <= 0) return false;
 		for (int32_t g = 0; g < goods(); ++g) {
@@ -391,12 +390,12 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		const auto best = civ3::players::best_unit(them);
 		if (best == -1) return false;
 		param(0, adjective(other));
-		param(1, civ3::the_scenario().unit_types()[u32(best)].name().ptr());
+		param(1, civ3::the_scenario().unit_types()[best].name().ptr());
 		return script(::source_literals::str_dipl_best_unit.ptr());
 	}
 	case 6: // its acts of aggression, at peace
-		if (player(me()).at_war()[u32(other)]) return false;
-		if (player(me()).relations()[u32(other)][5] <= 0) return false;
+		if (player(me()).at_war()[other]) return false;
+		if (player(me()).relations()[other][5] <= 0) return false;
 		param(0, adjective(other));
 		return script(::source_literals::str_dipl_act_of_aggression.ptr());
 	case 7: { // the other's culture against the player's, with the
@@ -410,8 +409,8 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 			value = 2;
 		else if (value.get() == 2)
 			value = 0;
-		if (static_cast<int32_t>(u32(player(me()).culture().total()) * 4) >=
-		    static_cast<int32_t>(u32(them.culture().total()) * 3))
+		if (static_cast<int32_t>(static_cast<uint32_t>(player(me()).culture().total()) * 4) >=
+		    static_cast<int32_t>(static_cast<uint32_t>(them.culture().total()) * 3))
 			value = 0;
 		return true;
 	}
@@ -423,7 +422,7 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		const auto best = civ3::players::best_unit(player(me()));
 		if (best == -1) return false;
 		param(0, adjective(other));
-		param(1, civ3::the_scenario().unit_types()[u32(best)].name().ptr());
+		param(1, civ3::the_scenario().unit_types()[best].name().ptr());
 		return script(::source_literals::str_dipl_fear.ptr());
 	}
 	default:
@@ -441,7 +440,7 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 	Ptr<City> last_city = civ3::local_view<gaddr<City>>(last_city_storage);
 	civ3::storage_t<gaddr<char>> line_at_storage{};
 	const gaddr<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage).ptr();
-	const auto words = [&](int32_t k) { return self.words()[u32(k)].ptr(); };
+	const auto words = [&](int32_t k) { return self.words()[k].ptr(); };
 	const auto rand = [&] { return static_cast<int32_t>(civ3::crt::rand()); };
 	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
 	// One time in 500.
@@ -452,7 +451,7 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 	int32_t quip = (rand() % 8) & 0xffff;
 	City city = *last_city;
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me()).contact()[u32(p)] & 1) != 0; };
+	const auto met = [&](int32_t p) { return (player(me()).contact()[p] & 1) != 0; };
 	const IdList cities = the_city_list();
 	for (;;) {
 		switch (quip) {
@@ -487,14 +486,14 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 			const auto buildings = civ3::the_scenario().buildings();
 			for (int32_t b = 0; !said && b < civ3::the_scenario().building_count().get(); ++b) {
 				if (city && cities::improvement_obsolete(city, b)) continue;
-				const biq::Building rec = buildings[u32(b)];
+				const biq::Building rec = buildings[b];
 				if (!(rec.wonder_flags() & 0x100)) continue;
 				if ((rec.characteristics() & 4) == 4) {
 					if (civ3::game::wonder_built(the_game(), b)) said = true;
 				} else if ((rec.characteristics() & 8) == 8) {
 					for (int32_t id = 0; id <= cities.last(); ++id) {
 						city = cities.at_address<City>(cities.object(id));
-						if (city && city.owner() == u32(me()) &&
+						if (city && city.owner() == static_cast<uint32_t>(me()) &&
 						    cities::has_improvement(city, b, true))
 							said = true;
 					}
@@ -508,7 +507,7 @@ bool advisor_quip(AdvisorWords self, int32_t advisor) {
 			if (advisor != 0) break;
 			for (int32_t id = 0; !said && id <= cities.last(); ++id) {
 				city = cities.at_address<City>(cities.object(id));
-				if (!city || city.owner() != u32(me()) || !(city.status() & 1)) continue;
+				if (!city || city.owner() != static_cast<uint32_t>(me()) || !(city.status() & 1)) continue;
 				civ3::engine::text_param_string(0, city.name().ptr(), -1, -1);
 				advisor_say_script(::source_literals::str_quip_disordernews.ptr(), words(0), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 				said = true;
@@ -547,7 +546,7 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 	civ3::storage_t<int32_t> other_at_storage{};
 	civ3::storage_t<int32_t> value_at_storage{};
 	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
-	const auto word = self.words()[u32(advisor)];
+	const auto word = self.words()[advisor];
 	const gaddr<char> text = word.ptr();
 	word.bytes()[0] = 0;
 	civ3::the_advisors().mood() = 0;
@@ -556,7 +555,7 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 	const auto prefs = civ3::prefs::value();
 	for (;;) {
 		if (advisor_quip(self, advisor)) return;
-		Field<int32_t> said = self.said()[u32(advisor)];
+		Field<int32_t> said = self.said()[advisor];
 		said = said.get() + 1;
 		const bool known = advisor >= 0 && advisor <= 5;
 		if (said.get() > (known ? limits[advisor] : 0)) said = 0;
@@ -648,7 +647,7 @@ bool science_advisor_show(Advisor self) {
 	for (int32_t p = 1; p < 32; ++p) {
 		if (!(the_game().player_bits() & (1u << (player(p).id() & 31))) || p == me) continue;
 		// Reset fills 16 dwords, but the active list holds 32 halfwords.
-		elements(screen.players().ptr().as<int16_t>())[u32(count.get())] = static_cast<int16_t>(p);
+		elements(screen.players().ptr().as<int16_t>())[count.get()] = static_cast<int16_t>(p);
 		count = static_cast<int16_t>(count.get() + 1);
 	}
 	show_button(screen.back_arrow(), first.get() != 0);
@@ -682,7 +681,7 @@ bool culture_advisor_show(Advisor self) {
 		screen.view_icons() = new_sprites();
 		read_picture(surface, ::source_literals::str_art_advisor_cityview_icon.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x70; ++k, x += 0x25)
-			civ3::engine::sprite_from_surface(screen.city_view_sprites()[u32(k)], surface, x, 1, 0x24, 0x1a, 1, 1);
+			civ3::engine::sprite_from_surface(screen.city_view_sprites()[k], surface, x, 1, 0x24, 0x1a, 1, 1);
 		screen.arrow() = new_sprite();
 		read_picture(surface, ::source_literals::str_art_arrowdot.ptr(), 1);
 		civ3::engine::sprite_copy_surface(civ3::Sprite(screen.arrow().get()), surface, 0, 0, 0x32, 0xd, 1, 1);
@@ -730,8 +729,8 @@ bool domestic_advisor_show(Advisor self) {
 		screen.minus_art().set(new_sprites());
 		read_picture(surface, ::source_literals::str_art_domestic_plusminus.ptr(), 2);
 		for (int32_t k = 0, x = 1; x < 0x25; ++k, x += 0xc) {
-			civ3::engine::sprite_from_surface(screen.plus_art()[u32(k)], surface, x, 2, 0xc, 6, 1, 1);
-			civ3::engine::sprite_from_surface(screen.minus_art()[u32(k)], surface, x, 9, 0xc, 0xc, 1, 1);
+			civ3::engine::sprite_from_surface(screen.plus_art()[k], surface, x, 2, 0xc, 6, 1, 1);
+			civ3::engine::sprite_from_surface(screen.minus_art()[k], surface, x, 9, 0xc, 0xc, 1, 1);
 		}
 		civ3::engine::surface_release(surface);
 		for (uint32_t k = 0, y = 0; y < 0x4e; ++k, y += 0x1a) {
@@ -783,16 +782,15 @@ bool military_advisor_show(Advisor self) {
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
 	if (shown.get() != -1 && !in_game(shown.get())) shown = -1;
 	if (shown.get() == -1) {
-		const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 		const auto debug = [&] {
 			Game game = the_game();
-			if (multiplayer()) game.debug_bits() &= ~0x0cu;
+			if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
 			return (game.debug_bits() & 4) == 4;
 		};
 		for (int32_t p = 1; p < 32; ++p) {
 			const int32_t me = civ3::the_main_screen().screen_player().get();
 			if (!in_game(p) || p == me) continue;
-			if ((player(me).contact()[u32(p)] & 1) || (!multiplayer() && debug())) {
+			if ((player(me).contact()[p] & 1) || (!civ3::net::is_multiplayer() && debug())) {
 				shown = p;
 				break;
 			}
@@ -880,7 +878,7 @@ bool foreign_advisor_show(Advisor self) {
 	const ForeignRecord record = screen.record();
 	const auto slot = [&](uint32_t k) { return record.compared()[k]; };
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits() & (1u << (player(p).id() & 31))) != 0; };
-	const auto met = [&](int32_t p) { return (player(me()).contact()[u32(p)] & 1) != 0; };
+	const auto met = [&](int32_t p) { return (player(me()).contact()[p] & 1) != 0; };
 	if (const int32_t first = slot(0).get(); first != -1 && first != me()) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (slot(k).get() != me()) continue;

@@ -49,7 +49,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The frame of the popups (Art\popupborders.pcx's pieces) drawn around a
 // surface's jgl surface, whose slot 0xd4 gives its rectangle; none without
@@ -152,7 +151,7 @@ void finish(Governor self, bool apply) {
 int16_t landmass_of(City city) {
 	const int32_t half = the_map().width().get() >> 1;
 	const uint32_t index =
-	    (u32(half) * static_cast<uint16_t>(city.y().get()) + (static_cast<uint16_t>(city.x().get()) >> 1)) & 0xffff;
+	    (static_cast<uint32_t>(half) * static_cast<uint16_t>(city.y().get()) + (static_cast<uint16_t>(city.x().get()) >> 1)) & 0xffff;
 	return civ3::map::tile(the_map(), static_cast<int32_t>(index)).get_landmass();
 }
 
@@ -204,8 +203,8 @@ void governor_close_picker(Governor self) {
 	// original finds the column and row of each tab's and puts them back
 	// together).
 	const int32_t id = self.open_picker();
-	const GovernorPicker p = id < 2 * Governor::general_rows ? self.general_pickers()[u32(id)]
-	                                                         : self.production_pickers()[u32(id - 2 * Governor::general_rows)];
+	const GovernorPicker p = id < 2 * Governor::general_rows ? self.general_pickers()[id]
+	                                                         : self.production_pickers()[id - 2 * Governor::general_rows];
 	civ3::ui::picker_close(p.as<civ3::Picker>());
 	self.open_picker() = -1;
 }
@@ -405,8 +404,8 @@ void governor_draw(Governor self) {
 	governor_draw_tabs(self);
 	black(surface);
 	governor_draw_labels(self);
-	engine::sprite_draw(ok_button_sprites()[u32(self.ok_sprite())], surface, 0x26d, 0x24e, Palette(0));
-	engine::sprite_draw(close_button_sprites()[u32(self.close_sprite())], surface, 0x28b, 0x24e, Palette(0));
+	engine::sprite_draw(ok_button_sprites()[self.ok_sprite()], surface, 0x26d, 0x24e, Palette(0));
+	engine::sprite_draw(close_button_sprites()[self.close_sprite()], surface, 0x28b, 0x24e, Palette(0));
 	governor_show_pickers(self);
 }
 
@@ -554,9 +553,9 @@ void governor_picker_chosen(GovernorPicker self) {
 	// tab's (whose index the original computes apart for each column, to
 	// the same place).
 	if (id < 2 * Governor::general_rows)
-		governor.general()[u32(id)] = chosen;
+		governor.general()[id] = chosen;
 	else
-		governor.production()[u32(id - 2 * Governor::general_rows)] = chosen;
+		governor.production()[id - 2 * Governor::general_rows] = chosen;
 	governor.as<::civ3::Window>().refresh();
 	governor.open_picker() = -1;
 }

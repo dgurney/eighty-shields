@@ -554,6 +554,9 @@ void set_treasury(Player p, int32_t amount);
 // The fields are a player's
 // own or another's at the players_ globals.
 void split_treasury(Field<int32_t> key, Field<int32_t> rest, int32_t total);
+inline int32_t treasury(Player p) {
+	return static_cast<int32_t>(static_cast<uint32_t>(p.gold_key().get()) + static_cast<uint32_t>(p.gold_rest().get()));
+}
 void collect_income(Player p);
 int32_t cities_gold(Player p);
 int32_t cities_corruption(Player p);

@@ -24,7 +24,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The strlen of what guest memory holds there.
 uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
@@ -33,7 +32,7 @@ uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(Byte
 
 void advisor_say_snippet(AdvisorWords self, int32_t advisor, gaddr<const char> snippet) {
 	if (advisor == 6) return;
-	const Text<0x100> word = self.words()[u32(advisor)];
+	const Text<0x100> word = self.words()[advisor];
 	word.bytes()[0] = 0;
 	civ3::engine::process_text_snippet(snippet, word.ptr());
 }
@@ -181,7 +180,7 @@ void military_advisor_destruct(MilitaryAdvisor self) {
 	destruct_bar_calling(screen.capture_bars()[0]);
 	for (const auto& bars : {screen.row_bars()[1], screen.row_bars()[0]})
 		crt::eh_vector_destructor_iterator(bars.ptr(), uint32_t{sizeof(ScrollBarLayout)}, bars.count, ::civ3::code_of<&civ3::ui::scroll_bar_destruct>());
-	for (int k = 3; k >= 0; --k) destruct_bar_calling(screen.page_bars()[u32(k)]);
+	for (int k = 3; k >= 0; --k) destruct_bar_calling(screen.page_bars()[k]);
 	crt::eh_vector_destructor_iterator(screen.sprites_before_navigation().ptr(), Sprite::size, screen.sprites_before_navigation().count + screen.navigation().count, ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	destruct_table(screen.hit_regions());
 	const auto destruct_buttons = [&](const auto& buttons) {

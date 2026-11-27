@@ -18,6 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include <algorithm>
 
 namespace {
 
@@ -37,32 +38,15 @@ constexpr int32_t whole_weariness = 2;
 // owner's cities.
 constexpr uint32_t wonder_reduces_weariness = 1u << 11;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 
-bool in_game(int32_t player) {
-	return (civ3::the_game().player_bits() & 1u << (u32(civ3::player(player).id()) & 31)) != 0;
-}
-bool at_war(int32_t player, int32_t other) {
-	return civ3::player(player).at_war()[u32(other)] != 0;
-}
 int32_t weariness(int32_t player, int32_t other) {
-	return civ3::player(player).unknown_cb0()[u32(other)];
-}
-int32_t building_count() { return civ3::the_scenario().building_count(); }
-Building building(int32_t b) {
-	return civ3::the_scenario().buildings()[u32(b)];
+	return civ3::player(player).unknown_cb0()[other];
 }
 // A citizen that neither resists nor is a specialist: one whose mood counts.
 bool has_mood(const Citizen& z) { return !z.status() && !civ3::citizens::is_specialist(z); }
-int32_t tile_index(const civ3::Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
 Tile city_tile(const City& city) {
 	const civ3::Map map = civ3::the_map();
-	return civ3::map::tile(map, tile_index(map, city.x(), city.y()));
+	return civ3::map::tile_at(map, city.x(), city.y());
 }
 
 } // namespace
@@ -74,8 +58,8 @@ namespace civ3::cities {
 // others unhappy, whom crowding counts.
 void set_base_moods(City city) {
 	for (uint32_t k = 0; k < City::unhappy_causes; ++k) city.unhappiness()[k] = 0;
-	const int32_t limit = civ3::the_scenario().difficulties()[u32(
-		civ3::player(city.owner()).difficulty())].content_citizens();
+	const int32_t limit = civ3::the_scenario().difficulties()[
+		civ3::player(city.owner()).difficulty()].content_citizens();
 	const IdList zs = city.citizens();
 	int32_t content = 0, unhappy = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
@@ -97,8 +81,8 @@ void set_base_moods(City city) {
 void add_war_happiness(City city, gaddr<int32_t>, gaddr<int32_t> happy) {
 	int32_t faces = 0;
 	for (int32_t j = 1; j < player_count; ++j) {
-		if (!in_game(j) || !at_war(city.owner(), j) || weariness(city.owner(), j) >= 0) continue;
-		faces = plus(faces, city.population().size() / 4);
+		if (!civ3::game::player_in_game(civ3::player(j).id()) || !civ3::player(city.owner()).is_at_war_with(j) || weariness(city.owner(), j) >= 0) continue;
+		faces = faces + city.population().size() / 4;
 	}
 	const int32_t size = city.population().size();
 	deref(happy) += size < faces ? size : faces;
@@ -112,34 +96,34 @@ void add_war_happiness(City city, gaddr<int32_t>, gaddr<int32_t> happy) {
 // and at most its size, taken from `happy` and counted as the war's.
 void add_war_weariness(City city, gaddr<int32_t>, gaddr<int32_t> happy) {
 	const int32_t owner = city.owner();
-	const int32_t kind = civ3::the_scenario().governments()[u32(
-		civ3::player(owner).government())].war_weariness();
+	const int32_t kind = civ3::the_scenario().governments()[
+		civ3::player(owner).government()].war_weariness();
 	if (!kind) return;
 	int32_t faces = 0;
 	for (int32_t j = 1; j < player_count; ++j) {
-		if (!in_game(j) || !at_war(owner, j)) continue;
+		if (!civ3::game::player_in_game(civ3::player(j).id()) || !civ3::player(owner).is_at_war_with(j)) continue;
 		const int32_t w = weariness(owner, j);
 		int32_t v = 0;
 		if (w > 0) {
 			const int32_t size = city.population().size();
 			v = kind == whole_weariness ? size : size / 2;
-			if (w > doubled_past) v = plus(v, v);
+			if (w > doubled_past) v = v + v;
 			else if (w <= whole_past) v = w > halved_past ? v / 2 : 0;
 		}
-		faces = plus(faces, v);
+		faces = faces + v;
 	}
 	int32_t police = 0;
-	for (int32_t b = 0; b < building_count(); ++b) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
 		if (!has_improvement(city, b, true)) continue;
-		const int32_t tech = building(b).obsolete_by();
+		const int32_t tech = civ3::scenario::building(b).obsolete_by();
 		if (tech >= 0 && players::has_tech(player(city.owner()), tech)) continue;
-		if (building(b).flags() & Building::reduces_war_weariness) ++police;
+		if (civ3::scenario::building(b).flags() & Building::reduces_war_weariness) ++police;
 	}
-	const int32_t reduced = static_cast<int32_t>(u32(city.population().size() / 4) * u32(police));
-	if (reduced > 0) faces = at_least_0(minus(faces, reduced));
+	const int32_t reduced = static_cast<int32_t>(static_cast<uint32_t>(city.population().size() / 4) * static_cast<uint32_t>(police));
+	if (reduced > 0) faces = std::max<int32_t>(faces - reduced, 0);
 	const int32_t wonders =
 		players::count_wonders_with_flag(player(city.owner()), wonder_reduces_weariness, City{0});
-	if (wonders > 0) faces = at_least_0(minus(faces, wonders));
+	if (wonders > 0) faces = std::max<int32_t>(faces - wonders, 0);
 	const int32_t size = city.population().size();
 	if (size < faces) faces = size;
 	deref(happy) -= faces;
@@ -158,9 +142,9 @@ void add_nationality_unhappiness(City city, gaddr<int32_t>, gaddr<int32_t> happy
 		if (!z || z.status()) continue;
 		const int32_t race = z.race();
 		if (race == civ3::player(city.owner()).race()) continue;
-		const auto civ = civ3::the_scenario().civilizations()[u32(race)];
+		const auto civ = civ3::the_scenario().civilizations()[race];
 		const auto nation = civ3::biq::civilization::player(civ);
-		if (nation == -1 || !in_game(nation) || !at_war(city.owner(), nation)) continue;
+		if (nation == -1 || !civ3::game::player_in_game(civ3::player(nation).id()) || !civ3::player(city.owner()).is_at_war_with(nation)) continue;
 		++faces;
 	}
 	deref(happy) -= faces;

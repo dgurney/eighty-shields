@@ -47,7 +47,6 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The temporary files' names: the pointers to them that the originals read
 // at each use, and the saved game's own.
@@ -118,7 +117,6 @@ int32_t load_scenario(gaddr<const char> path, gaddr<const char> folder, std::ini
 	return scenario::load(the_scenario(), path, folder, words.ptr().as<const uint32_t>(), 0u);
 }
 
-bool hosting() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 
 } // namespace
 
@@ -136,12 +134,12 @@ void send_save_file(MpSession self, int32_t to, gaddr<const char> path) {
 		message_make(head, MessageKind::setup_save, size + head_size, 0u, int32_t{to_all});
 		const SetupSaveMessage message = SetupSaveMessage(crt::realloc(head.ptr(), head.size().get()).as<SetupSaveMessage>());
 		crt::fread(message.data().ptr(), 1u, size, stream);
-		civ3::net::message_send(static_cast<int32_t>(u32(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message.ptr());
 		crt::fclose(stream);
 	}
 	crt::remove(save_temp());
-	self.ready()[u32(mp_player::local_slot())] = 1;
+	self.ready()[mp_player::local_slot()] = 1;
 	save::temp_file_destruct(temp);
 }
 
@@ -170,7 +168,7 @@ void send_rules_file(int32_t to) {
 		message.size() = size;
 		crt::fread(message.data().ptr(), 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(u32(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message.ptr());
 	}
 	save::temp_file_destruct(temp);
@@ -198,10 +196,10 @@ void send_scenario_file(MpSession self, int32_t to) {
 		message.head().size() = size + ScenarioFileMessage::extra;
 		crt::fread(message.data().ptr(), 1u, size, stream);
 		crt::fclose(stream);
-		civ3::net::message_send(static_cast<int32_t>(u32(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		crt::operator_delete(message.ptr());
 	}
-	self.ready()[u32(mp_player::local_slot())] = 1;
+	self.ready()[mp_player::local_slot()] = 1;
 	crt::remove(scenario_temp());
 	save::temp_file_destruct(temp);
 }
@@ -259,7 +257,7 @@ void receive_save_file(MpSession self, gaddr<const uint8_t> data, uint32_t size)
 	save::load_game_dialog(name.as<char>());
 	self.redraw() = 1;
 	const bool has_no_setup = !game::has_setup_kind(the_game(), uint8_t{2});
-	if (had_no_setup && has_no_setup && !hosting()) scenario::load_default(the_scenario(), false);
+	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) scenario::load_default(the_scenario(), false);
 	the_game().preferences() = preferences;
 	self.sends_scenario() = 0;
 	self.from_save() = 1;

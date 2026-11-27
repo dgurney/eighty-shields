@@ -37,7 +37,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t none = 0xffffffffu;
 
 CIV3_GLOBAL(zoom_after_disorder, zoom_to_city, uint8_t);
@@ -64,7 +63,7 @@ void main_screen_disorder_report(MainScreen self, City city, uint8_t deferred) {
 		network.deferred_args()[3] = -1;
 		return;
 	}
-	const Player p = player(u32(self.screen_player()));
+	const Player p = player(self.screen_player());
 	const int32_t government = p.government();
 	const int32_t gender = players::leader_gender(p);
 	const gaddr<char> title = biq::government::leader_title(leader_titles().ptr(), government, gender);
@@ -103,14 +102,14 @@ void main_screen_other_unit(MainScreen self, Unit u, uint8_t no_ask) {
 	if (u.owner() == 0) return;
 	const Tile t = map::tile_at(u.x(), u.y());
 	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
-	if (!(seen & 1u << (u32(player(u32(self.screen_player())).id()) & 31))) return;
+	if (!(seen & 1u << (static_cast<uint32_t>(player(self.screen_player()).id()) & 31))) return;
 	// The popup that offers to talk to its player, but with `no_ask`.
 	if (!no_ask) {
 		civ3::storage_t<civ3::GamePopup> popup_storage{};
 		const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 		construct_game_popup(popup.as<GamePopup>());
-		engine::text_param_string(0, players::civ_adjective(player(u32(u.owner()))).as<const char>(), -1, -1);
-		const gaddr<char> type = civ3::the_scenario().unit_types()[u32(u.type())].name().ptr();
+		engine::text_param_string(0, players::civ_adjective(player(u.owner())).as<const char>(), -1, -1);
+		const gaddr<char> type = civ3::the_scenario().unit_types()[u.type()].name().ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		popup.set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), none, 0, 0, 0);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) == 1) {
@@ -131,7 +130,7 @@ void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
 	civ3::storage_t<char[0x39]> offered_storage{};
 	const Text<0x39> offered = civ3::local_view<char[0x39]>(offered_storage);
 	construct_game_popup(popup);
-	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u32(u.type())].name().ptr();
+	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
 	offered.set(Bytes(name).at<char[0x38]>(0).get());
 	// A great leader's name (`leader`), or a rename of the unit.
 	gaddr<const char> key = ::source_literals::str_unit_produced_leader.ptr();

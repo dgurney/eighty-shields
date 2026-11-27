@@ -33,7 +33,6 @@ CIV3_GLOBAL(improvement_art, improvement_art, gaddr<ImprovementArt>);
 
 using namespace civilopedia_page;
 
-biq::Building building(int32_t b) { return civ3::the_scenario().buildings()[u32(b)]; }
 
 // A building's kind, as its entry's.
 int32_t building_kind(biq::Building b) {
@@ -44,7 +43,7 @@ int32_t building_kind(biq::Building b) {
 // The file of the building's picture among the improvements' art, large
 // or small, as the screen's player's civilization has it: empty for none.
 gaddr<const char> art_path(CivilopediaEntry self, bool large) {
-	const ImprovementArt art = improvement_art()[u32(self.record())];
+	const ImprovementArt art = improvement_art()[self.record()];
 	return improvement_art_path(art, the_main_screen().screen_player().get(), large);
 }
 
@@ -57,7 +56,7 @@ Sprite city_icon(CivilopediaEntry self) {
 } // namespace
 
 CivilopediaEntry civilopedia_building_construct(CivilopediaEntry self, int32_t record) {
-	const biq::Building b = building(record);
+	const biq::Building b = civ3::scenario::building(record);
 	self.vtable() = CIV3_VTABLE(civilopedia_building_vtable);
 	self.allowed() = nullptr;
 	self.allowed_count() = 0;
@@ -92,7 +91,7 @@ void civilopedia_building_page(CivilopediaEntry self) {
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(depth);
-	const biq::Building b = building(self.record());
+	const biq::Building b = civ3::scenario::building(self.record());
 	record_at(self) = b.ptr();
 	page.head(self, 0x80004200);
 	page.blue_links();
@@ -132,7 +131,7 @@ void civilopedia_building_page(CivilopediaEntry self) {
 		page.format_link(labels::required_government, page.pedia.link(CivilopediaEntry::government, b.required_government()));
 		line();
 	}
-	page.format_number(labels::cost, static_cast<int32_t>(u32(b.cost()) * 10));
+	page.format_number(labels::cost, static_cast<int32_t>(static_cast<uint32_t>(b.cost()) * 10));
 	page.icon_after_text(shield_icon(), 0xb7, y);
 	line();
 	page.format_number(labels::maintenance, b.maintenance());
@@ -142,7 +141,7 @@ void civilopedia_building_page(CivilopediaEntry self) {
 		civ3::temp_str().bytes()[0] = 0;
 		const gaddr<const char> per_turn = page.label(labels::per_turn);
 		const gaddr<const char> culture = page.label(labels::culture);
-		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_per_number.ptr(), civ3::crt::string_arg(culture), civ3::crt::string_arg(per_turn), static_cast<int32_t>(u32(b.culture())));
+		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_per_number.ptr(), civ3::crt::string_arg(culture), civ3::crt::string_arg(per_turn), static_cast<int32_t>(static_cast<uint32_t>(b.culture())));
 		page.icon_after_text(culture_icon(), 0xb7, y);
 		line();
 	}
@@ -157,7 +156,7 @@ void civilopedia_building_page(CivilopediaEntry self) {
 void civilopedia_building_link(CivilopediaEntry self) {
 	const biq::Building b = biq::Building(record_at(self).get().as<biq::Building>());
 	allow_by(self, CivilopediaEntry::tech, b.required_tech());
-	if (const int32_t needed = b.required_building(); needed != -1) allow_by(self, building_kind(building(needed)), needed);
+	if (const int32_t needed = b.required_building(); needed != -1) allow_by(self, building_kind(civ3::scenario::building(needed)), needed);
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	const Civilopedia pedia = the_civilopedia();

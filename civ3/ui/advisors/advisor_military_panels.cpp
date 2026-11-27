@@ -23,27 +23,26 @@ using namespace military;
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 void set_position(MilitaryAdvisor self, int32_t id, uint32_t v) {
 	const MilitaryAdvisor screen = self;
 	const int32_t position = static_cast<int32_t>(v);
 	if (id < 0 || id > 0x17) return;
 	if (id < 4) {
-		if (id < 2) screen.first_city_row()[u32(id)] = position;
-		else screen.first_type_row()[u32(id - 2)] = position;
+		if (id < 2) screen.first_city_row()[id] = position;
+		else screen.first_type_row()[id - 2] = position;
 		for (uint32_t list = 0; list < 4; ++list)
 			for (uint32_t row = 0; row < 6; ++row) screen.row_columns()[list][row] = 0;
 	} else if (id < 20) {
 		// The notification IDs reserve eight per side, although each list
 		// has only six scroll slots. Keep the adjacent slots they address.
 		const uint32_t index = id < 12
-		    ? u32(id - 4) + (screen.our_cities() ? 0u : 12u)
-		    : u32(id - 12) + (screen.shown_cities() ? 6u : 18u);
+		    ? static_cast<uint32_t>(id - 4) + (screen.our_cities() ? 0u : 12u)
+		    : static_cast<uint32_t>(id - 12) + (screen.shown_cities() ? 6u : 18u);
 		if (index < 24) screen.row_columns()[index / 6][index % 6] = position;
 		else screen.panel_columns()[index - 24] = position;
 	} else {
-		screen.panel_columns()[u32(id - 20)] = position;
+		screen.panel_columns()[id - 20] = position;
 	}
 	self.as<::civ3::Window>().refresh();
 }
@@ -90,7 +89,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor self) {
 	const DrawingFont font = get_font(0xa);
 	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	const auto race_owner = [&](Unit u) {
-		return civ3::biq::civilization::player(the_scenario().civilizations()[u32(u.race())]);
+		return civ3::biq::civilization::player(the_scenario().civilizations()[u.race()]);
 	};
 	// A panel's four rows or two, each a unit's picture under what it says,
 	// from the panel's page, and whether more than fit (with the count).
@@ -131,7 +130,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor self) {
 			} while (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a);
 			civ3::bytes_of(temp_str()).strcat(source_literals::str_ellipsis.get());
 		}
-		const uint32_t x = u32((panel.count - page) * 62 + panel.left);
+		const uint32_t x = static_cast<uint32_t>((panel.count - page) * 62 + panel.left);
 		civ3::engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr(), x, 0x2ce, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));
 		const int32_t scheme_of = race_owner(u);
 		const Sprite icon = unit_icon(u.type(), u.owner());
@@ -146,8 +145,8 @@ void military_advisor_draw_taken_units(MilitaryAdvisor self) {
 		const Unit u = at;
 		if (u.race() == player(u.owner()).race()) continue;
 		const int32_t shown = self.shown_player().get();
-		if (u.owner() == me()) row(ours_taken, u, true);
-		if (u.race() == player(me()).race()) row(ours_lost, u, false);
+		if (u.owner() == civ3::ui::screen_player().get()) row(ours_taken, u, true);
+		if (u.race() == player(civ3::ui::screen_player().get()).race()) row(ours_lost, u, false);
 		if (u.owner() == shown) row(theirs_taken, u, true);
 		if (u.race() == player(shown).race()) row(theirs_lost, u, false);
 	}

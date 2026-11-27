@@ -78,8 +78,6 @@ CIV3_GLOBAL(advisor_background, advisor_background, Surface);
 CIV3_GLOBAL(default_tooltip_font, default_tooltip_font, gaddr<DrawingFont>);
 CIV3_GLOBAL(happy_icon, happy_icon, Sprite);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 Surface surface_of(Form self) { return self.surface(); }
 void clear_dragging(DomesticAdvisor advisor) {
 	advisor.dragging()[0] = 0;
@@ -115,7 +113,7 @@ int32_t region_id_at(Form self, int32_t x, int32_t y) {
 	civ3::storage_t<uint32_t> id_storage{};
 	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
 	const int32_t found = region_map_at(self.as<DomesticAdvisor>().regions(), x, y, id.ptr(), gaddr<uint32_t>(nullptr));
-	return found == -1 ? -1 : s32(id.get());
+	return found == -1 ? -1 : static_cast<int32_t>(id.get());
 }
 
 Player screen_owner() { return player(the_main_screen().screen_player().get()); }
@@ -129,7 +127,7 @@ bool may_mobilize() {
 Citizen citizen_at(City city, int32_t index) {
 	const IdList list = city.citizens();
 	if (!list.slots().get() || index > list.last()) return Citizen::none();
-	return list.at_address<Citizen>(list.slots()[u32(index)].object_address());
+	return list.at_address<Citizen>(list.slots()[index].object_address());
 }
 
 void sound_if_on(gaddr<const char> name) {
@@ -161,7 +159,7 @@ int32_t rate_at(int32_t x, int32_t pixels) {
 // The government's or mobilization's button pressed: its picture, its name and what it does.
 void press_button(Form self, UiRect box, gaddr<char> text) {
 	const int32_t left = box.left(), top = box.top();
-	civ3::engine::sprite_draw(civ3::Sprite(self.as<DomesticAdvisor>().button_art()[2].get()), surface_of(self), u32(left), u32(top), civ3::Palette::none());
+	civ3::engine::sprite_draw(civ3::Sprite(self.as<DomesticAdvisor>().button_art()[2].get()), surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), civ3::Palette::none());
 	temp_clear();
 	if (text) temp_append_at(text);
 	draw_temp_at(surface_of(self), font(0xc), left + 7, top + 8);
@@ -283,7 +281,7 @@ int32_t domestic_advisor_key(Form self, uint32_t, int32_t key) {
 		return 1;
 	}
 	if (key == 0x28 || key == 0x62) {
-		if (top + s32(rows) < self.as<DomesticAdvisor>().city_count().get()) {
+		if (top + static_cast<int32_t>(rows) < self.as<DomesticAdvisor>().city_count().get()) {
 			self.as<DomesticAdvisor>().first_city() = static_cast<uint16_t>(top + 1);
 			civ3::ui::domestic_advisor_draw_government(self);
 			refresh(self);
@@ -334,7 +332,7 @@ void domestic_advisor_left_up(Form self, int32_t x, int32_t y) {
 		}
 	} else {
 		for (uint32_t row = 0; row < rows; ++row) {
-			const City city = city_at(row_id(self, s32(row)));
+			const City city = city_at(row_id(self, static_cast<int32_t>(row)));
 			if (!city) continue;
 			const auto index = city_citizen_at(city, x, y, self.as<DomesticAdvisor>().order_boxes()[row]);
 			if (index == -1) continue;
@@ -358,7 +356,7 @@ void domestic_advisor_left_up(Form self, int32_t x, int32_t y) {
 
 void domestic_advisor_right_up(Form self, int32_t x, int32_t y) {
 	for (uint32_t row = 0; row < rows; ++row) {
-		const City city = city_at(row_id(self, s32(row)));
+		const City city = city_at(row_id(self, static_cast<int32_t>(row)));
 		if (!city) break;
 		const UiRect order = self.as<DomesticAdvisor>().order_boxes()[row];
 		const auto index = city_citizen_at(city, x, y, order);
@@ -441,16 +439,16 @@ void domestic_advisor_mouse_move(Form self, int32_t x, int32_t y) {
 	// The citizen under the mouse, and its tip.
 	for (uint32_t row = 0; !over && row < rows; ++row) {
 		const UiRect order = self.as<DomesticAdvisor>().order_boxes()[row];
-		if (self.as<DomesticAdvisor>().tip_row() != s32(row) &&
+		if (self.as<DomesticAdvisor>().tip_row() != static_cast<int32_t>(row) &&
 		    (x < order.left() || x > order.right() || y > order.bottom() || y < order.top()))
 			continue;
-		const City city = city_at(row_id(self, s32(row)));
+		const City city = city_at(row_id(self, static_cast<int32_t>(row)));
 		if (!city) continue;
 		const auto index = city_citizen_at(city, x, y, order);
 		if (index < 0) continue;
 		const int32_t before = self.as<DomesticAdvisor>().tip_citizen().get();
 		over = true;
-		self.as<DomesticAdvisor>().tip_row() = s32(row);
+		self.as<DomesticAdvisor>().tip_row() = static_cast<int32_t>(row);
 		if (index == before) continue;
 		const UiRect rect = tip_rect(self, x - 0x23, y);
 		civ3::engine::window_invalidate(self.as<civ3::Window>(), rect);
@@ -510,7 +508,7 @@ void domestic_advisor_mouse_move(Form self, int32_t x, int32_t y) {
 		uint32_t found = rows;
 		if (x > 0x32a && x < 0x39d) {
 			for (uint32_t row = 0; row < rows; ++row) {
-				if (!city_at(row_id(self, s32(row)))) continue;
+				if (!city_at(row_id(self, static_cast<int32_t>(row)))) continue;
 				const int32_t top = self.as<DomesticAdvisor>().order_boxes()[row].top().get();
 				if (top < y && top + 0x23 > y) {
 					found = row;
@@ -662,7 +660,7 @@ void domestic_advisor_wheel(Form self, int32_t delta, int32_t, int32_t) {
 			self.as<DomesticAdvisor>().first_city() = static_cast<uint16_t>(static_cast<uint16_t>(self.as<DomesticAdvisor>().first_city().get()) - 1);
 			refresh(self);
 		}
-	} else if (delta < 0 && self.as<DomesticAdvisor>().scroll_bar().position().get() < self.as<DomesticAdvisor>().city_count().get() - s32(rows)) {
+	} else if (delta < 0 && self.as<DomesticAdvisor>().scroll_bar().position().get() < self.as<DomesticAdvisor>().city_count().get() - static_cast<int32_t>(rows)) {
 		self.as<DomesticAdvisor>().first_city() = static_cast<uint16_t>(static_cast<uint16_t>(self.as<DomesticAdvisor>().first_city().get()) + 1);
 		refresh(self);
 	}
@@ -691,7 +689,7 @@ void domestic_advisor_command(Form self, int32_t id) {
 namespace {
 City advice_city(Form self) {
 	const uint16_t count = static_cast<uint16_t>(self.as<DomesticAdvisor>().city_count().get());
-	uint32_t row = u32(self.as<DomesticAdvisor>().hovered_row().get());
+	uint32_t row = static_cast<uint32_t>(self.as<DomesticAdvisor>().hovered_row().get());
 	if (row == 0xffffffffu) {
 		row = count ? static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(count)) : 0;
 		row &= 0xffff;
@@ -856,7 +854,7 @@ void domestic_advisor_draw_title(Form self) {
 	rect.top() = 0x15;
 	rect.right() = 0x309;
 	rect.bottom() = 0x2f;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect, static_cast<int32_t>(temp_length()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect, static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
 }
 
 void domestic_advisor_draw_sliders(Form self) {
@@ -877,14 +875,14 @@ void domestic_advisor_draw_sliders(Form self) {
 	const auto percent = [&](int32_t rate, uint32_t y) {
 		temp_append_int(rate * 10);
 		temp_append("%");
-		engine::surface_draw_text_area_with_font(surface, f, temp_str().ptr(), 0x2fa, y, 0x19, 0xa, static_cast<int32_t>(temp_length()));
+		engine::surface_draw_text_area_with_font(surface, f, temp_str().ptr(), 0x2fa, y, 0x19, 0xa, static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
 	};
 	percent(owner.science_rate(), 0x5f);
 	temp_clear();
 	percent(owner.luxury_rate(), 0x8c);
 	temp_clear();
-	engine::sprite_draw(science_icon, self.surface(), u32(advisor.science_box().left()), u32(advisor.science_box().top()) - 6, Palette::none());
-	engine::sprite_draw(luxury_icon, self.surface(), u32(advisor.luxury_box().left()), u32(advisor.luxury_box().top()), Palette::none());
+	engine::sprite_draw(science_icon, self.surface(), static_cast<uint32_t>(advisor.science_box().left()), static_cast<uint32_t>(advisor.science_box().top()) - 6, Palette::none());
+	engine::sprite_draw(luxury_icon, self.surface(), static_cast<uint32_t>(advisor.luxury_box().left()), static_cast<uint32_t>(advisor.luxury_box().top()), Palette::none());
 }
 
 void domestic_advisor_draw_cities(Form self) {
@@ -899,15 +897,15 @@ void domestic_advisor_draw_cities(Form self) {
 	const auto put_line = [&](const std::string& s) { civ3::bytes_of(line).copy(s.c_str(), s.size() + 1); };
 	const auto line_at = [&](const std::string& s, DrawingFont f, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_at(surface, f, line.ptr(), u32(x), u32(y), static_cast<int32_t>(s.size()));
+		civ3::engine::surface_draw_text_at(surface, f, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
 	};
 	const auto line_right = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_right_width_with_font(surface, *self.as<DomesticAdvisor>().row_font(), line.ptr(), u32(x - 0x14), u32(y), 0x14, static_cast<int32_t>(s.size()));
+		civ3::engine::surface_draw_text_right_width_with_font(surface, *self.as<DomesticAdvisor>().row_font(), line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
 	};
 	const auto line_centered = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, *self.as<DomesticAdvisor>().row_font(), line.ptr(), u32(x), u32(y), static_cast<int32_t>(s.size()));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, *self.as<DomesticAdvisor>().row_font(), line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
 	};
 	const DomesticAdvisor advisor = self.as<DomesticAdvisor>();
 	const auto label = [&](uint32_t index) { return std::string(civ3::bytes_of(advisor.labels()[index]).str()); };
@@ -934,7 +932,7 @@ void domestic_advisor_draw_cities(Form self) {
 		const int32_t left = row_box.left().get(), y = row_box.top().get() + 0xf;
 		temp_clear();
 		temp_append_at(city.name().ptr());
-		if (temp_length() > 0xa) {
+		if (civ3::bytes_of(civ3::temp_str()).length() > 0xa) {
 			civ3::temp_str().bytes()[0xa] = 0;
 			temp_append("...");
 		}
@@ -980,16 +978,16 @@ void domestic_advisor_draw_cities(Form self) {
 		x += 0x32;
 		style_black(surface);
 		line_at(divider, f, x, y);
-		const int32_t content = s32(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 0)));
+		const int32_t content = static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 0)));
 		style(surface, 0x80002239);
 		line_right(number(content), x, y);
-		line_at(number(s32(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 1)))), *self.as<DomesticAdvisor>().row_font(), x + 4, y);
+		line_at(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 1)))), *self.as<DomesticAdvisor>().row_font(), x + 4, y);
 		x += 0x2a;
 		style(surface, 0x80004891);
-		line_centered(number(s32(static_cast<uint32_t>(civ3::cities::net_commerce(city, 1, true)))), x, y);
+		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::net_commerce(city, 1, true)))), x, y);
 		x += 0x2c;
 		style(surface, 0x800041e0);
-		line_centered(number(s32(static_cast<uint32_t>(civ3::cities::net_commerce(city, 2, false)))), x, y);
+		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::net_commerce(city, 2, false)))), x, y);
 		city_draw_citizens(city, surface, self.as<DomesticAdvisor>().order_boxes()[row], uint8_t{1});
 		x += 5 + 0x13b;
 		city_draw_order_icon(city, surface, x, row_box.top().get());
@@ -1008,7 +1006,7 @@ void domestic_advisor_draw_cities(Form self) {
 		draw_temp_at(surface, build_font, x, top);
 		order.id() = which;
 		order.type() = kind;
-		const auto turns = [&] { return s32(static_cast<uint32_t>(civ3::cities::order_turns(city, order.ptr().as<CityOrder>(), true))); };
+		const auto turns = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::order_turns(city, order.ptr().as<CityOrder>(), true))); };
 		temp_clear();
 		std::string text = label(21) + number(turns());
 		temp_append(" ");
@@ -1016,7 +1014,7 @@ void domestic_advisor_draw_cities(Form self) {
 		text += label(22);
 		put_line(text);
 		fit_cutting(line.ptr(), surface, room);
-		civ3::engine::surface_draw_text_at(surface, build_font, line.ptr(), u32(x), u32(top + 0xa), civ3::bytes_of(line).str().size());
+		civ3::engine::surface_draw_text_at(surface, build_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(top + 0xa), civ3::bytes_of(line).str().size());
 		f = *self.as<DomesticAdvisor>().row_font();
 		++row;
 		++k;
@@ -1031,7 +1029,7 @@ void domestic_advisor_draw_income(Form self) {
 		temp_append(" ");
 		temp_append_at(self.as<DomesticAdvisor>().labels()[25].ptr());
 		temp_append_int(value);
-		civ3::engine::surface_draw_text_right_with_font(surface, f, civ3::temp_str().ptr(), 0xce, u32(y), static_cast<int32_t>(temp_length()));
+		civ3::engine::surface_draw_text_right_with_font(surface, f, civ3::temp_str().ptr(), 0xce, static_cast<uint32_t>(y), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
 		temp_clear();
 	};
 	const auto height = [&](DrawingFont f) { return f.baseline_height().get(); };
@@ -1039,9 +1037,9 @@ void domestic_advisor_draw_income(Form self) {
 	DrawingFont f = font(0xc);
 	style_black(surface);
 	temp_clear();
-	gold_line(1, f, 0x64, s32(static_cast<uint32_t>(civ3::players::gnp(player))));
+	gold_line(1, f, 0x64, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::gnp(player))));
 	int32_t y = height(f) * 2 + 0x62;
-	gold_line(3, f, y, s32(static_cast<uint32_t>(civ3::players::cities_gold(player))));
+	gold_line(3, f, y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_gold(player))));
 	y += height(f) * 2 - 2;
 	gold_line(2, f, y, game::player_tribute_income(player));
 	const int32_t line_step = height(f) * 2 - 2;
@@ -1051,7 +1049,7 @@ void domestic_advisor_draw_income(Form self) {
 	temp_clear();
 	temp_append_at(self.as<DomesticAdvisor>().labels()[0].ptr());
 	temp_append(" ");
-	temp_append_int(s32(static_cast<uint32_t>(civ3::players::total_income(player))));
+	temp_append_int(static_cast<int32_t>(static_cast<uint32_t>(civ3::players::total_income(player))));
 	draw_temp_at(surface, title, 0xfa, 0x6a);
 	// What goes out.
 	f = font(0xc);
@@ -1063,21 +1061,21 @@ void domestic_advisor_draw_income(Form self) {
 		temp_append_at(self.as<DomesticAdvisor>().labels()[label].ptr());
 		draw_temp_at(surface, f, 0x181, at_y);
 	};
-	cost_line(0x5b, s32(static_cast<uint32_t>(civ3::players::cities_science(player))), 24);
+	cost_line(0x5b, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_science(player))), 24);
 	y = height(f) * 2 + 0x59;
 	f = font(0xc);
 	style_black(surface);
 	cost_line(y, game::player_cities_luxury_upkeep(player), 29);
 	y += height(f) * 2 - 2;
-	cost_line(y, s32(static_cast<uint32_t>(civ3::players::cities_corruption(player))), 6);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_corruption(player))), 6);
 	y += height(f) * 2 - 2;
 	const uint32_t government = screen_owner().government().get();
-	cost_line(y, s32(static_cast<uint32_t>(civ3::players::improvements_maintenance(player, static_cast<int32_t>(government)))), 7);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::improvements_maintenance(player, static_cast<int32_t>(government)))), 7);
 	y += height(f) * 2 - 2;
-	cost_line(y, s32(static_cast<uint32_t>(civ3::players::units_maintenance(player, static_cast<int32_t>(screen_owner().government().get())))), 8);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::units_maintenance(player, static_cast<int32_t>(screen_owner().government().get())))), 8);
 	const int32_t last_step = height(f) * 2 - 2;
 	temp_clear();
-	cost_line(y + last_step, s32(static_cast<uint32_t>(civ3::players::gold_paid(player))), 9);
+	cost_line(y + last_step, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::gold_paid(player))), 9);
 	style(surface, 0x80007464);
 	const DrawingFont expenses = font(0xe);
 	temp_clear();
@@ -1089,7 +1087,7 @@ void domestic_advisor_draw_income(Form self) {
 	font(0xc);
 	const DrawingFont big = font(0xe);
 	temp_clear();
-	const auto income = s32(static_cast<uint32_t>(civ3::players::compute_income(player)));
+	const auto income = static_cast<int32_t>(static_cast<uint32_t>(civ3::players::compute_income(player)));
 	uint32_t word;
 	if (income < 0) {
 		style(surface, 0x80007464);
@@ -1119,7 +1117,7 @@ void domestic_advisor_draw_income(Form self) {
 	temp_clear();
 	temp_append_at(self.as<DomesticAdvisor>().labels()[27].ptr());
 	temp_append(" ");
-	temp_append_int(s32(u32(screen_owner().gold_rest()) + u32(screen_owner().gold_key())));
+	temp_append_int(static_cast<int32_t>(static_cast<uint32_t>(screen_owner().gold_rest()) + static_cast<uint32_t>(screen_owner().gold_key())));
 	temp_append(" ");
 	temp_append_at(self.as<DomesticAdvisor>().labels()[28].ptr());
 	draw_temp_centered(surface, net, 0x4b, 0xc6, 0xa3);
@@ -1238,7 +1236,7 @@ void city_draw_order_icon(City city, Surface surface, int32_t x, int32_t y) {
 	if (kind == 2) sprite = the_unit_icons()[the_scenario().unit_types()[which].icon().get()];
 	else if (kind == 1) sprite = city_form_building_icon(civ3::the_city_form(), static_cast<int32_t>(which), false);
 	else return;
-	civ3::engine::sprite_draw(sprite, surface, u32(x), u32(y), civ3::Palette::none());
+	civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette::none());
 }
 
 void domestic_advisor_list_cities(Form self) {
@@ -1256,8 +1254,8 @@ void domestic_advisor_list_cities(Form self) {
 	// top goes below 0, as the original has it.
 	if (!advisor.first_city().get()) return;
 	const int32_t n = advisor.city_count().get();
-	if (n < s32(rows)) advisor.first_city() = 0;
-	if (n < advisor.first_city().get() + s32(rows)) advisor.first_city() = static_cast<uint16_t>(n - s32(rows));
+	if (n < static_cast<int32_t>(rows)) advisor.first_city() = 0;
+	if (n < advisor.first_city().get() + static_cast<int32_t>(rows)) advisor.first_city() = static_cast<uint16_t>(n - static_cast<int32_t>(rows));
 }
 
 namespace {
@@ -1273,7 +1271,7 @@ void set_rate(Form self, int32_t delta, bool science) {
 	const auto other = [&] { return science ? me().luxury_rate() : me().science_rate(); };
 	const auto economy = [&] { players::recompute_economy(me()); };
 	const int32_t now = rate();
-	const int32_t cap = civ3::the_scenario().governments()[u32(me().government())].rate_cap();
+	const int32_t cap = civ3::the_scenario().governments()[me().government()].rate_cap();
 	const bool network = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0;
 	uint32_t sound;
 	if (delta < 1) {
@@ -1354,14 +1352,14 @@ void domestic_advisor_draw_government(Form self) {
 	};
 	const auto button = [&](UiRect box, uint32_t panel) {
 		const Sprite art(advisor.button_art()[advisor.panel_highlighted()[panel] ? 1 : 0].get());
-		engine::sprite_draw(art, self.surface(), u32(box.left()), u32(box.top()), Palette::none());
+		engine::sprite_draw(art, self.surface(), static_cast<uint32_t>(box.left()), static_cast<uint32_t>(box.top()), Palette::none());
 	};
 	const auto text = [&](UiRect box) { draw_temp_at(surface, font(0xc), box.left() + 7, box.top() + 8); };
 	// The government: its label, its button and its name.
 	label(advisor.labels()[49].ptr(), advisor.government_box());
 	button(advisor.government_box(), 0);
 	const Player me = screen_owner();
-	temp_append_at(the_scenario().governments()[u32(me.government())].name().ptr());
+	temp_append_at(the_scenario().governments()[me.government()].name().ptr());
 	text(advisor.government_box());
 	temp_clear();
 	// The mobilization, with a tech of its flag 0x20: its label, its button
@@ -1375,11 +1373,11 @@ void domestic_advisor_draw_government(Form self) {
 		text(advisor.mobilize_box());
 	}
 	const ScrollBar bar = advisor.scroll_bar();
-	if (self.as<DomesticAdvisor>().first_city().get() < 1 && self.as<DomesticAdvisor>().city_count().get() <= self.as<DomesticAdvisor>().first_city().get() + s32(rows)) {
+	if (self.as<DomesticAdvisor>().first_city().get() < 1 && self.as<DomesticAdvisor>().city_count().get() <= self.as<DomesticAdvisor>().first_city().get() + static_cast<int32_t>(rows)) {
 		bar.as<Window>().close();
 		return;
 	}
-	civ3::ui::scroll_bar_set_range(bar, 0, self.as<DomesticAdvisor>().city_count().get() - s32(rows));
+	civ3::ui::scroll_bar_set_range(bar, 0, self.as<DomesticAdvisor>().city_count().get() - static_cast<int32_t>(rows));
 	civ3::ui::scroll_bar_set_position(bar, self.as<DomesticAdvisor>().first_city().get());
 	bar.as<Window>().open(0);
 }

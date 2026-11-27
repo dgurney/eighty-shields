@@ -34,8 +34,6 @@ CIV3_GLOBAL(window_palette, window_palette, civ3::gaddr<civ3::Palette>);
 using civ3::Form;
 using civ3::Window;
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s(uint32_t v) { return static_cast<int32_t>(v); }
 
 // A new object of this view's layout, or the null view if its heap allocation fails.
 template <class View, auto Construct>
@@ -82,20 +80,20 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 	const Ptr<WindowGraphics> graphics = window_graphics();
 	if (x < 0) {
 		if (parent) {
-			x = s(u(x) + (u(parent.area_right()) - u(parent.area_left()) - u(width)));
+			x = static_cast<int32_t>(static_cast<uint32_t>(x) + (static_cast<uint32_t>(parent.area_right()) - static_cast<uint32_t>(parent.area_left()) - static_cast<uint32_t>(width)));
 		} else if (graphics) {
-			x = s(u(x) + (graphics->width() - u(width)));
+			x = static_cast<int32_t>(static_cast<uint32_t>(x) + (graphics->width() - static_cast<uint32_t>(width)));
 		} else {
-			x = s(u(x) - u(width));
+			x = static_cast<int32_t>(static_cast<uint32_t>(x) - static_cast<uint32_t>(width));
 		}
 	}
 	if (y < 0) {
 		if (parent) {
-			y = s(u(y) + (u(parent.area_bottom()) - u(parent.area_top()) - u(height)));
+			y = static_cast<int32_t>(static_cast<uint32_t>(y) + (static_cast<uint32_t>(parent.area_bottom()) - static_cast<uint32_t>(parent.area_top()) - static_cast<uint32_t>(height)));
 		} else if (graphics) {
-			y = s(u(y) + (graphics->height() - u(height)));
+			y = static_cast<int32_t>(static_cast<uint32_t>(y) + (graphics->height() - static_cast<uint32_t>(height)));
 		} else {
-			y = s(u(y) - u(height));
+			y = static_cast<int32_t>(static_cast<uint32_t>(y) - static_cast<uint32_t>(height));
 		}
 	}
 	if (!parent) parent = *host_window();
@@ -126,7 +124,7 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 		rect.right() = r;
 		rect.bottom() = b;
 	};
-	const int32_t right = s(u(x) + u(width)), bottom = s(u(y) + u(height));
+	const int32_t right = static_cast<int32_t>(static_cast<uint32_t>(x) + static_cast<uint32_t>(width)), bottom = static_cast<int32_t>(static_cast<uint32_t>(y) + static_cast<uint32_t>(height));
 	if (!(w.flags() & 0x800) && (w.style() & Window::child)) {
 		put(outer, x, y, right, bottom);
 		put(area, x, y, right, bottom);
@@ -140,10 +138,10 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 	}
 	if (w.style() & Window::child) {
 		const int32_t ol = w.left(), ot = w.top();
-		w.area_left() = s(u(w.area_left()) - u(ol));
-		w.area_right() = s(u(w.area_right()) - u(ol));
-		w.area_top() = s(u(w.area_top()) - u(ot));
-		w.area_bottom() = s(u(w.area_bottom()) - u(ot));
+		w.area_left() = static_cast<int32_t>(static_cast<uint32_t>(w.area_left()) - static_cast<uint32_t>(ol));
+		w.area_right() = static_cast<int32_t>(static_cast<uint32_t>(w.area_right()) - static_cast<uint32_t>(ol));
+		w.area_top() = static_cast<int32_t>(static_cast<uint32_t>(w.area_top()) - static_cast<uint32_t>(ot));
+		w.area_bottom() = static_cast<int32_t>(static_cast<uint32_t>(w.area_bottom()) - static_cast<uint32_t>(ot));
 	}
 	w.initial_area().left() = w.area_left();
 	w.initial_area().top() = w.area_top();
@@ -168,9 +166,9 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 			const ScrollBar scroll = make<ScrollBar, ui::scroll_bar_construct>();
 			w.scroll_h() = scroll.as<Window>();
 			if (!scroll) return out_of_memory;
-			const uint32_t span = (w.flags() & 8) ? u(w.area_right()) - u(w.area_left()) - bar
-			                                       : u(w.area_right()) - u(w.area_left());
-			ui::scroll_bar_create_child_horizontal(scroll, 0, s(u(w.area_bottom()) - bar), s(span), w.ptr().as<Window>(), -2);
+			const uint32_t span = (w.flags() & 8) ? static_cast<uint32_t>(w.area_right()) - static_cast<uint32_t>(w.area_left()) - bar
+			                                       : static_cast<uint32_t>(w.area_right()) - static_cast<uint32_t>(w.area_left());
+			ui::scroll_bar_create_child_horizontal(scroll, 0, static_cast<int32_t>(static_cast<uint32_t>(w.area_bottom()) - bar), static_cast<int32_t>(span), w.ptr().as<Window>(), -2);
 			w.scroll_h()->open(0);
 		}
 	}
@@ -180,9 +178,9 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 			const ScrollBar scroll = make<ScrollBar, ui::scroll_bar_construct>();
 			w.scroll_v() = scroll.as<Window>();
 			if (!scroll) return out_of_memory;
-			const uint32_t span = (w.flags() & 4) ? u(w.area_bottom()) - u(w.area_top()) - bar
-			                                       : u(w.area_bottom()) - u(w.area_top());
-			ui::scroll_bar_create_child_vertical(scroll, s(u(w.area_right()) - bar), 0, s(span), w.ptr().as<Window>(), -1);
+			const uint32_t span = (w.flags() & 4) ? static_cast<uint32_t>(w.area_bottom()) - static_cast<uint32_t>(w.area_top()) - bar
+			                                       : static_cast<uint32_t>(w.area_bottom()) - static_cast<uint32_t>(w.area_top());
+			ui::scroll_bar_create_child_vertical(scroll, static_cast<int32_t>(static_cast<uint32_t>(w.area_right()) - bar), 0, static_cast<int32_t>(span), w.ptr().as<Window>(), -1);
 			w.scroll_v()->open(0);
 		}
 	}
@@ -220,11 +218,11 @@ uint32_t civ3::engine::window_create(Form form, int32_t x, int32_t y, int32_t wi
 		window_inner_size(form.window(), ws.ptr(), hs.ptr());
 	} else {
 		const uint32_t bar = scroll_bar_width().get();
-		if (form.window().flags() & 8) ws = s(u(ws.get()) + bar);
-		if (form.window().flags() & 4) hs = s(u(hs.get()) + bar);
+		if (form.window().flags() & 8) ws = static_cast<int32_t>(static_cast<uint32_t>(ws.get()) + bar);
+		if (form.window().flags() & 4) hs = static_cast<int32_t>(static_cast<uint32_t>(hs.get()) + bar);
 	}
 	const Surface surface = form.surface();
-	if (const uint32_t error = surface_init(surface, u(ws.get()), u(hs.get()), flags >> 28 & 8, 1, 0, 0))
+	if (const uint32_t error = surface_init(surface, static_cast<uint32_t>(ws.get()), static_cast<uint32_t>(hs.get()), flags >> 28 & 8, 1, 0, 0))
 		return error;
 	surface_set_palette(surface, *window_palette());
 	return 0;

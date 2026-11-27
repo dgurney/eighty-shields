@@ -36,7 +36,6 @@ void to_front(int32_t i, Window window) {
 	set_root(0, window.ptr());
 }
 
-bool shown(Window window) { return civ3::engine::window_shown(window) != 0; }
 
 WindowSurface screen_jgl_surface() { return screen_surface().jgl_surface()->as<WindowSurface>(); }
 
@@ -51,11 +50,8 @@ void copy(UiRect into, UiRect from) { write(into, read(from)); }
 
 // A rectangle's size from its origin, as the original subtracts: 32-bit.
 platform::Rect extent(int32_t left, int32_t top, int32_t right, int32_t bottom) {
-	return {0, 0, static_cast<int32_t>(static_cast<uint32_t>(right) - static_cast<uint32_t>(left)),
-	        static_cast<int32_t>(static_cast<uint32_t>(bottom) - static_cast<uint32_t>(top))};
+	return {0, 0, right - left, bottom - top};
 }
-
-int32_t plus(int32_t a, uint32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + b); }
 
 } // namespace
 
@@ -106,16 +102,16 @@ void window_raise_root(const Window window) {
 void windows_append_drawing_order(const civ3::Window window) {
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
 		const Window child = *window.descendants()[i];
-		if (!(child.flags() & over_siblings) && shown(child))
+		if (!(child.flags() & over_siblings) && civ3::engine::is_window_shown(child))
 			civ3::engine::windows_append_drawing_order(civ3::Window(window.descendants()[i]));
 	}
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
 		if (window.routing_root() != window) continue;
 		const Window child = *window.descendants()[i];
-		if ((child.flags() & over_siblings) && shown(child))
+		if ((child.flags() & over_siblings) && civ3::engine::is_window_shown(child))
 			civ3::engine::windows_append_drawing_order(civ3::Window(window.descendants()[i]));
 	}
-	if (shown(window)) {
+	if (civ3::engine::is_window_shown(window)) {
 		const uint32_t count = window_drawing_count();
 		window_drawing_order()[count] = window;
 		window_drawing_count() = count + 1;
@@ -186,19 +182,19 @@ void window_update_clip(Window window, UiRect enclosing) {
 // client area's, then its clip made again.
 uint32_t window_move(Window window, uint32_t x, uint32_t y) {
 	if (window.style() & Window::child) {
-		const uint32_t dx = x - static_cast<uint32_t>(window.left().get());
-		const uint32_t dy = y - static_cast<uint32_t>(window.top().get());
-		window.left() = plus(window.left(), dx);
-		window.right() = plus(window.right(), dx);
-		window.top() = plus(window.top(), dy);
-		window.bottom() = plus(window.bottom(), dy);
+		const int32_t dx = static_cast<int32_t>(x) - window.left();
+		const int32_t dy = static_cast<int32_t>(y) - window.top();
+		window.left() += dx;
+		window.right() += dx;
+		window.top() += dy;
+		window.bottom() += dy;
 	} else {
-		const uint32_t dx = x - static_cast<uint32_t>(window.area_left().get());
-		const uint32_t dy = y - static_cast<uint32_t>(window.area_top().get());
-		window.area_left() = plus(window.area_left(), dx);
-		window.area_right() = plus(window.area_right(), dx);
-		window.area_top() = plus(window.area_top(), dy);
-		window.area_bottom() = plus(window.area_bottom(), dy);
+		const int32_t dx = static_cast<int32_t>(x) - window.area_left();
+		const int32_t dy = static_cast<int32_t>(y) - window.area_top();
+		window.area_left() += dx;
+		window.area_right() += dx;
+		window.area_top() += dy;
+		window.area_bottom() += dy;
 	}
 	window_update_clip(window, window.clip_area());
 	return 0;

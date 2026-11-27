@@ -108,7 +108,6 @@ CIV3_GLOBAL(clean_map, clean_map, uint32_t);
 
 CIV3_GLOBAL(the_audio_preferences, preferences_screen, AudioPreferences);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The debug bit that main_screen_end_human_turn holds while the person's
 // turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
@@ -117,33 +116,23 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t debug_turn_end = 0x02;
 
 // The unit of an id in the unit list, or none.
-Unit unit_of(int32_t id) { return find_unit(the_unit_list(), id); }
 
 // A node's slot 0, its deleting destructor.
 void delete_node(UnitIdNode node) { node.delete_node(1); }
 
 // 32-bit arithmetic that wraps, as the original's, and its magnitude
 // (cdq, xor, sub), which leaves INT32_MIN as it is.
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t magnitude(int32_t v) {
-	const uint32_t sign = v < 0 ? 0xffffffffu : 0;
-	return static_cast<int32_t>((u32(v) ^ sign) - sign);
-}
 
 // The distance the cycle orders units by, from the larger and the smaller
 // of the two differences: as map_distance's, with halves rounded toward 0.
 int32_t cycle_distance(int32_t dx, int32_t dy) {
 	const int32_t big = dx > dy ? dx : dy, small = dx < dy ? dx : dy;
-	return minus(big, plus(minus(plus(dx, dy) / 2, small), 1) / 2);
+	return big - ((dx + dy) / 2 - small + 1) / 2;
 }
 
-biq::UnitType type_of(Unit u) {
-	return civ3::the_scenario().unit_types()[u32(u.type())];
-}
 // A unit type's name, its record's at 8.
 gaddr<char> type_name(int32_t type) {
-	return the_scenario().unit_types()[u32(type)].name().ptr();
+	return the_scenario().unit_types()[type].name().ptr();
 }
 
 constexpr uint32_t none = 0xffffffffu;
@@ -181,7 +170,7 @@ Unit main_screen_next_unit(MainScreen self) {
 			self.cycle_cursor() = cursor.next().get();
 		}
 		if (!self.cycle_cursor()) break;
-		const Unit u = unit_of(UnitIdNode(self.cycle_cursor()).id());
+		const Unit u = civ3::find_unit(UnitIdNode(self.cycle_cursor()).id());
 		if (u && u.owner() == self.screen_player() && static_cast<uint8_t>(civ3::units::can_move(u))) {
 			found = u;
 			break;
@@ -191,18 +180,17 @@ Unit main_screen_next_unit(MainScreen self) {
 			break;
 		}
 	}
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	if (!multiplayer()) {
+if (!civ3::net::is_multiplayer()) {
 		const bool shown = found && civ3::ui::main_screen_tile_on_screen(self, found.x(), found.y(), 5, 7);
 		if (!shown) {
 			// The map's messages that are being drawn [guess] waited out.
 			for (uint32_t k = 0; k < 50; ++k)
 				while (self.map_messages()[k].waiting()) civ3::engine::pump_frame();
 			const Game game = the_game();
-			if (multiplayer()) game.debug_bits() &= ~Game::debug_bits_cleared_in_multiplayer;
+			if (civ3::net::is_multiplayer()) game.debug_bits() &= ~Game::debug_bits_cleared_in_multiplayer;
 			if (!(game.debug_bits() & debug_turn_end)) {
 				civ3::cast<Animator>(self.animator()).battle_shown() |= 1;
-				if (!multiplayer())
+				if (!civ3::net::is_multiplayer())
 					civ3::ui::animator_wait(civ3::cast<civ3::Animator>(self.animator()), 300, 0);
 				civ3::cast<Animator>(self.animator()).battle_shown() &= ~1u;
 			}
@@ -211,7 +199,7 @@ Unit main_screen_next_unit(MainScreen self) {
 	if (found && found.group_move()) {
 		Unit u = found;
 		if (units::escortee(u) != -1) {
-			do u = unit_of(units::escortee(u));
+			do u = civ3::find_unit(units::escortee(u));
 			while (units::escortee(u) != -1);
 		}
 		found = u;
@@ -222,7 +210,7 @@ Unit main_screen_next_unit(MainScreen self) {
 void main_screen_assemble_units(MainScreen self) {
 	const IdList units = the_unit_list();
 	for (int32_t id = 0; id <= units.last(); ++id)
-		if (const Unit u = unit_of(id); u) u.unknown_24c() = 0;
+		if (const Unit u = civ3::find_unit(id); u) u.unknown_24c() = 0;
 	const UnitIdList list = self.selectable();
 	for (UnitIdNode node = *list.first(); node;) {
 		const UnitIdNode next = *node.next();
@@ -241,8 +229,8 @@ void main_screen_assemble_units(MainScreen self) {
 		} else {
 			// The middle of the tiles shown, moved onto a tile (x and y of
 			// the same parity).
-			px = plus(self.screen_tile_right(), self.screen_tile_left()) / 2;
-			py = plus(self.screen_tile_bottom(), self.screen_tile_top()) / 2;
+			px = (self.screen_tile_right() + self.screen_tile_left()) / 2;
+			py = (self.screen_tile_bottom() + self.screen_tile_top()) / 2;
 			if ((px ^ py) & 1) {
 				if (px & 1) --px;
 				if (py & 1) ++px;
@@ -252,21 +240,21 @@ void main_screen_assemble_units(MainScreen self) {
 		bool bombarder = false, other = false;
 		int32_t best_distance = 9999;
 		for (int32_t id = 0; id <= units.last(); ++id) {
-			const Unit u = unit_of(id);
+			const Unit u = civ3::find_unit(id);
 			if (!u || u.owner() != self.screen_player() || u.unknown_24c()) continue;
 			int32_t d;
-			if (type_of(u).bombard_strength() > 0) {
-				const int32_t dx = magnitude(map::distance_x(map, px, u.x()));
-				const int32_t dy = magnitude(map::distance_y(map, py, u.y()));
+			if (civ3::scenario::unit_type(u.type()).bombard_strength() > 0) {
+				const int32_t dx = civ3::wrapping_abs(map::distance_x(map, px, u.x()));
+				const int32_t dy = civ3::wrapping_abs(map::distance_y(map, py, u.y()));
 				d = cycle_distance(dx, dy);
 				if (bombarder && d >= best_distance) continue;
 				bombarder = true;
 			} else {
 				if (bombarder) continue;
-				int32_t dx = magnitude(minus(px, u.x()));
-				if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = minus(map.width(), dx);
-				dx = magnitude(dx);
-				const int32_t dy = magnitude(map::distance_y(map, py, u.y()));
+				int32_t dx = civ3::wrapping_abs(px - u.x());
+				if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = map.width() - dx;
+				dx = civ3::wrapping_abs(dx);
+				const int32_t dy = civ3::wrapping_abs(map::distance_y(map, py, u.y()));
 				d = cycle_distance(dx, dy);
 				if (other && d >= best_distance) continue;
 				other = true;
@@ -335,7 +323,7 @@ void main_screen_select_unit(MainScreen self, Unit unit, uint32_t regroup) {
 	// the node before that one, and the unit's later node taken out.
 	while (self.cycle_cursor()) {
 		const UnitIdNode n(self.cycle_cursor());
-		const Unit u = unit_of(n.id());
+		const Unit u = civ3::find_unit(n.id());
 		if (u && u.x() == cur.x() && u.y() == cur.y()) {
 			civ3::ui::unit_id_list_insert(list, cur.id(), *self.cycle_cursor());
 			self.cycle_cursor() = self.cycle_cursor() ? UnitIdNode(self.cycle_cursor()).prev().get() : 0;
@@ -386,7 +374,7 @@ void main_screen_end_human_turn(MainScreen self) {
 	const Animator animator = the_animator();
 	const auto quitting = [&] { return civ3::quit_game() != 0; };
 	const auto select_next = [&] { main_screen_select_unit(self, main_screen_next_unit(self), 0u); };
-	const auto run_orders = [&](bool first) { players::run_unit_orders(player(u32(self.screen_player())), first); };
+	const auto run_orders = [&](bool first) { players::run_unit_orders(player(self.screen_player()), first); };
 	Field<int32_t> turns_ended = turns_ended_unmoved();
 	const int32_t screen = self.screen_player();
 	self.turn_waiting() = 1;
@@ -450,10 +438,9 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 	civ3::storage_t<int32_t> tile_w_storage{};
 	const Local<int32_t> tile_w = civ3::local_view<int32_t>(tile_w_storage), tile_h = civ3::local_view<int32_t>(tile_h_storage);
 	const Local<int32_t> tile_x = civ3::local_view<int32_t>(ch_slot_storage), tile_y = civ3::local_view<int32_t>(key_slot_storage);
-	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	const Game game = the_game();
+const Game game = the_game();
 	const auto debug = [&](uint32_t bit) {
-		if (multiplayer()) game.debug_bits() &= ~Game::debug_bits_cleared_in_multiplayer;
+		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~Game::debug_bits_cleared_in_multiplayer;
 		return (game.debug_bits() & bit) == bit;
 	};
 	const auto issue_for = [&](uint32_t command, Unit unit) {
@@ -461,13 +448,13 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 	};
 	const auto issue = [&](uint32_t command) { return issue_for(command, Unit::none()); };
 	const auto refresh = [&](Window form) { form.refresh(); };
-	const auto strategy = [&](Unit unit, uint32_t bit) { return (type_of(unit).ai_strategies() >> bit) & 1; };
-	const auto unit_class = [&](Unit unit) { return type_of(unit).unit_class().get(); };
+	const auto strategy = [&](Unit unit, uint32_t bit) { return (civ3::scenario::unit_type(unit.type()).ai_strategies() >> bit) & 1; };
+	const auto unit_class = [&](Unit unit) { return civ3::scenario::unit_type(unit.type()).unit_class().get(); };
 	// The tile of a unit, by map_tile's index.
 	const auto tile_of = [&](Unit unit) {
 		const Unit u = unit;
 		const Map map = the_map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(u.y()) + ((static_cast<uint32_t>(u.x()) & 0xffff) >> 1)) & 0xffff;
 		return map::tile(map, static_cast<int32_t>(index));
 	};
 	const auto has_city = [&](Tile tile) {
@@ -523,16 +510,16 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		}
 		return 1;
 	}
-	if (multiplayer()) {
+	if (civ3::net::is_multiplayer()) {
 		net::key_down(the_mp_object(), ch, key);
 		return 1;
 	}
 	if (key & 0x20000) ctrl = true;
 	if (key & 0x10000) shift = true;
 	key &= ~0x30000;
-	ch = static_cast<int32_t>(crt::to_upper(u32(key >= 'A' && key <= 'Z' ? key : ch)));
+	ch = static_cast<int32_t>(crt::to_upper(static_cast<uint32_t>(key >= 'A' && key <= 'Z' ? key : ch)));
 	if (!shift) {
-		ch = static_cast<int32_t>(crt::to_lower(u32(ch)));
+		ch = static_cast<int32_t>(crt::to_lower(static_cast<uint32_t>(ch)));
 		civ3::ui::context_menu_reset(civ3::the_right_click_menu());
 	}
 	if (key_swallowed().get()) {
@@ -602,7 +589,7 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		switch (key) {
 		case 0x70:
 			if (shift) {
-				if (multiplayer()) return 1;
+				if (civ3::net::is_multiplayer()) return 1;
 				if (debug(4)) main_screen_debug_key(self);
 				return 1;
 			}
@@ -615,7 +602,7 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		case 0x77: victory_status_show(net::screens::victory_status()); return 1;
 		case 0x78:
 			if (civ3::the_scenario().game_setup().unknown_1a72().get()) return 1;
-			palace_view_show(net::screens::palace_view(), the_palaces()[u32(self.screen_player())]);
+			palace_view_show(net::screens::palace_view(), the_palaces()[self.screen_player()]);
 			return 1;
 		case 0x79: civ3::ui::spaceship_screen_update(net::screens::spaceship_screen(), false); return 1;
 		default: civ3::ui::demographics_show(net::screens::demographics()); return 1;
@@ -643,10 +630,10 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		int32_t to_x = x, to_y = y;
 		bool arrow = true;
 		switch (key) {
-		case 0x25: to_x = minus(x, w); break;
-		case 0x26: to_y = minus(y, h); break;
-		case 0x27: to_x = plus(x, w); break;
-		case 0x28: to_y = plus(y, h); break;
+		case 0x25: to_x = x - w; break;
+		case 0x26: to_y = y - h; break;
+		case 0x27: to_x = x + w; break;
+		case 0x28: to_y = y + h; break;
 		default: arrow = false;
 		}
 		if (arrow) {
@@ -674,7 +661,7 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
 		return 1;
 	};
-	const auto capital = [&] { return city_of(player(u32(self.screen_player())).capital()); };
+	const auto capital = [&] { return city_of(player(self.screen_player()).capital()); };
 	// J and X: the command with the unit, its 0x4e95 set meanwhile.
 	const auto join = [&] {
 		if (!cur) return 1;
@@ -799,10 +786,10 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		}
 		if (!cur) return 1;
 		const Unit u = cur;
-		int32_t capacity = type_of(u).capacity();
+		int32_t capacity = civ3::scenario::unit_type(u.type()).capacity();
 		if (civ3::units::has_ability(cur, 0x12) &&
-		    civ3::players::count_wonders_with_small_flag(player(u32(u.owner())), 4, civ3::City::none()) > 0)
-			capacity = plus(type_of(u).capacity(), 1);
+		    civ3::players::count_wonders_with_small_flag(player(u.owner()), 4, civ3::City::none()) > 0)
+			capacity = civ3::scenario::unit_type(u.type()).capacity() + 1;
 		if (capacity > 0 && !static_cast<uint8_t>(civ3::units::has_ability(civ3::Unit(self.current_unit()), 0x12)))
 			issue(0x10000002);
 		else
@@ -907,8 +894,8 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		return 1;
 	case 'Z': case 'z': {
 		// The map zoomed in or out about the middle of the tiles shown.
-		int32_t x = plus(self.screen_tile_right(), self.screen_tile_left()) / 2;
-		const int32_t y = plus(self.screen_tile_bottom(), self.screen_tile_top()) / 2;
+		int32_t x = (self.screen_tile_right() + self.screen_tile_left()) / 2;
+		const int32_t y = (self.screen_tile_bottom() + self.screen_tile_top()) / 2;
 		if ((x ^ y) & 1) {
 			if (x & 1) --x;
 			if (y & 1) ++x;
@@ -916,23 +903,23 @@ int32_t main_screen_key_down(MainScreen self, int32_t ch, int32_t key) {
 		const uint8_t zoomed = !civ3::the_scenario().map_zoomed().get();
 		the_scenario().map_zoomed() = zoomed;
 		civ3::prefs::write_int(::civ3::source_literals::str_map_zoom.ptr(), zoomed ? 1u : 0u, 0);
-		centre(minus(x, 1), minus(y, 1), 0, 1, 0);
+		centre(x - 1, y - 1, 0, 1, 0);
 		return 1;
 	}
 	case '$': {
-		if (multiplayer() || !debug(4) || multiplayer()) return 1;
+		if (civ3::net::is_multiplayer() || !debug(4) || civ3::net::is_multiplayer()) return 1;
 		// The debug treasury: 100 more, its key part a number of the clock.
-		const Player p = player(u32(self.screen_player()));
-		int32_t total = plus(plus(p.gold_rest(), p.gold_key()), 100);
+		const Player p = player(self.screen_player());
+		int32_t total = p.gold_rest() + p.gold_key() + 100;
 		uint32_t part;
 		if (total > 0) {
-			part = platform::timer::milliseconds() % u32(total) - 0x3039;
+			part = platform::timer::milliseconds() % static_cast<uint32_t>(total) - 0x3039;
 		} else {
 			total = 0;
 			part = platform::timer::milliseconds() % 0xd431 - 0x8235;
 		}
 		p.gold_key() = static_cast<int32_t>(part);
-		p.gold_rest() = minus(total, static_cast<int32_t>(part));
+		p.gold_rest() = total - (static_cast<int32_t>(part));
 		refresh(civ3::cast<Window>(self.main_gui()));
 		return 1;
 	}
@@ -1002,7 +989,7 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 	const auto param = [&](uint32_t index, gaddr<const char> value) {
 		engine::text_param_string(index, value, -1, -1);
 	};
-	const auto player_of = [&](int32_t id) { return player(u32(id)); };
+	const auto player_of = [&](int32_t id) { return player(id); };
 	// The text's parameters' two -1s go first, the names' calls below them.
 	param(0, players::civ_noun(player_of(dead)));
 	if (killer > 0) param(1, players::civ_adjective(player_of(killer)));
@@ -1025,7 +1012,7 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 		}
 		ui::destroy_game_popup(popup);
 	} else {
-		const bool met = killer > 0 && (player_of(s).contact()[u32(killer)] & Player::has_contact);
+		const bool met = killer > 0 && (player_of(s).contact()[killer] & Player::has_contact);
 		key.strcpy(met ? ::source_literals::str_civ_destroyed_by_civ.get() : ::source_literals::str_civ_destroyed.get());
 		text.strcpy(::source_literals::str_verbose_prefix.get());
 		text.strcat(key);
@@ -1035,7 +1022,7 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 		main_gui_show_notice(civ3::cast<MainGui>(self.main_gui()), text.ptr<const char>(), code_of<&game::summary_open_foreign_advisor>());
 	}
 	if (player_of(dead).id() != 0)
-		civ3::palaces::earn_upgrade(the_palaces()[u32(killer)], 0x8000000);
+		civ3::palaces::earn_upgrade(the_palaces()[killer], 0x8000000);
 }
 
 namespace {
@@ -1153,7 +1140,7 @@ void main_screen_cities_popup(MainScreen self) {
 		const City city(cities.object(id).as<City>());
 		if (!city) continue;
 		const Tile t = civ3::map::tile_at(city.x(), city.y());
-		if (!(t.explored() & (1u << (player(u32(self.screen_player())).id() & 0x1f)))) continue;
+		if (!(t.explored() & (1u << (player(self.screen_player()).id() & 0x1f)))) continue;
 		list.name().set(city.name().ptr().as<int8_t>());
 		list.unknown_20() = 0;
 		list.tag() = 0;
@@ -1177,14 +1164,14 @@ void main_screen_cities_popup(MainScreen self) {
 			civ3::temp_str().bytes()[0] = 0;
 			const int32_t owner = city.owner();
 			const bool others = owner != self.screen_player();
-			const bool capital = city.id() == player(u32(owner)).capital();
+			const bool capital = city.id() == player(owner).capital();
 			if (others) append(::source_literals::str_open_bracket.ptr());
 			if (capital) append(::source_literals::str_open_brace.ptr());
 			append(city.name().ptr());
 			if (capital) append(::source_literals::str_close_brace.ptr());
 			if (others) {
 				append(::source_literals::str_bracket_paren.ptr());
-				append(civ3::players::civ_formal_name(player(u32(owner))));
+				append(civ3::players::civ_formal_name(player(owner)));
 				append(::source_literals::str_paren_bracket.ptr());
 			}
 			civ3::ui::popup_add_choice(popup.choices(), civ3::temp_str().ptr(), at_cursor());
@@ -1241,7 +1228,7 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 	}
 	const Map map = the_map();
 	const auto tile = [&](int32_t x, int32_t y) {
-		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map.width()) >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		return civ3::map::tile(the_map(), static_cast<int32_t>(index));
 	};
 	const auto landmass = [&](const Tile& t) { return static_cast<int32_t>(static_cast<int16_t>(t.get_landmass())); };
@@ -1251,9 +1238,9 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 		nx = civ3::map::wrap_x(the_map(), x + offset_x.get());
 		ny = civ3::map::wrap_y(the_map(), y + offset_y.get());
 	};
-	const auto found_at_index = [&](int32_t j) { return landmasses[u32(j)].get(); };
+	const auto found_at_index = [&](int32_t j) { return landmasses[j].get(); };
 	const int32_t x = u.x(), y = u.y();
-	const int32_t kind = civ3::the_scenario().unit_types()[u32(u.type())].unit_class();
+	const int32_t kind = civ3::the_scenario().unit_types()[u.type()].unit_class();
 	int32_t count = 0;
 	// A sea unit off the land's waters: the water landmasses beside it.
 	if (kind == biq::UnitType::sea && (map.largest_sea() == -1 || landmass(tile(x, y)) < map.largest_sea())) {
@@ -1266,7 +1253,7 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 			for (int32_t j = 0; j < count; ++j)
 				if (landmass(tile(nx, ny)) == found_at_index(j)) fresh = false;
 			if (!fresh) continue;
-			landmasses[u32(count)] = landmass(tile(nx, ny));
+			landmasses[count] = landmass(tile(nx, ny));
 			++count;
 		}
 	}
@@ -1333,7 +1320,7 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 			uint32_t id = 0;
 			gaddr<const char> text = nullptr;
 			if (list.first()) {
-				id = u32(list.at_cursor().id().get());
+				id = static_cast<uint32_t>(list.at_cursor().id().get());
 				text = list.current().name().get().as<const char>();
 			}
 			civ3::ui::popup_add_choice(popup.choices(), text, static_cast<int32_t>(id));
@@ -1342,14 +1329,13 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 	}
 	const int32_t picked = civ3::ui::popup_show(popup, 0, 0);
 	if (const City city{cities.object(picked).as<City>()}; city && !none) {
-		const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-		const int32_t cx = city.x(), cy = city.y();
+const int32_t cx = city.x(), cy = city.y();
 		if (kind == biq::UnitType::air) {
-			if (multiplayer())
+			if (civ3::net::is_multiplayer())
 				net::send_air_action(the_mp_object(), u.id(), cx, cy, 4);
 			else
 				civ3::units::rebase(u, cx, cy);
-		} else if (multiplayer()) {
+		} else if (civ3::net::is_multiplayer()) {
 			net::send_goto(the_mp_object(), u, cx, cy);
 		} else {
 			civ3::units::set_state(u, static_cast<int32_t>(Unit::go_to));
@@ -1385,7 +1371,7 @@ void player_change_password(Player self) {
 	const auto name = [&] {
 		const Player p = me();
 		if (p.custom_formal_name().bytes()[0].get()) return gaddr<const char>(p.custom_formal_name().ptr());
-		return the_scenario().civilizations()[u32(p.race())].get_name();
+		return the_scenario().civilizations()[p.race()].get_name();
 	};
 	const auto text = [&](gaddr<char> at) { return Bytes(at).str(); };
 	if (text(self.password().ptr()) != ::civ3::source_literals::str_none.get()) {

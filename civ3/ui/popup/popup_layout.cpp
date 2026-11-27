@@ -19,10 +19,6 @@ namespace {
 using Choices = PopupChoicesStorage;
 CIV3_GLOBAL(popup_drawing, popup_drawing, gaddr<Popup>);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t add(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t sub(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t mul(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 
 // A line's kind (its item's word +8, popup_add_text's from its leading
 // carets): after "^^" a line on its own, which is wrapped, and a lone "^"
@@ -48,7 +44,7 @@ void set_fonts(Surface surface, Popup self) {
 void set_styles(Popup self) {
 	const Surface surface = self.drawing_frame().surface();
 	const auto set_style = [&]<auto method>(uint32_t k) {
-		method(surface, u32(self.text_colors()[k]), u32(self.shadow_colors()[k]), u32(self.shadow_dx()[k]), u32(self.shadow_dy()[k]));
+		method(surface, static_cast<uint32_t>(self.text_colors()[k]), static_cast<uint32_t>(self.shadow_colors()[k]), static_cast<uint32_t>(self.shadow_dx()[k]), static_cast<uint32_t>(self.shadow_dy()[k]));
 	};
 	set_style.operator()<engine::surface_set_style0>(0);
 	set_style.operator()<engine::surface_set_style_braces>(1);
@@ -86,16 +82,16 @@ uint32_t popup_prepare(Popup self) {
 	const uint32_t flags = self.flags();
 	// The rows of buttons: those before the choices, Cancel's and OK's.
 	self.unknown_1f88() = self.script_button_count();
-	if (flags & Popup::cancel) self.unknown_1f88() = add(self.unknown_1f88(), 1);
-	if (!(flags & (Popup::no_ok | Popup::hidden))) self.unknown_1f88() = add(self.unknown_1f88(), 1);
+	if (flags & Popup::cancel) self.unknown_1f88() = self.unknown_1f88() + 1;
+	if (!(flags & (Popup::no_ok | Popup::hidden))) self.unknown_1f88() = self.unknown_1f88() + 1;
 
 	// The margins.
 	if (self.owner()) {
 		self.button_bottom() = 0;
 		self.button_gap() = static_cast<int32_t>(self.text_flags()[1]);
 	} else if (!(flags & Popup::big) && jgl_object_ptr() && jgl_object_ptr()->screen_width() >= 0x400) {
-		self.button_bottom() = mul(static_cast<int32_t>(self.text_flags()[0]), 3) / 2;
-		self.button_gap() = mul(static_cast<int32_t>(self.text_flags()[1]), 3) / 2;
+		self.button_bottom() = ((static_cast<int32_t>(self.text_flags()[0])) * 3) / 2;
+		self.button_gap() = ((static_cast<int32_t>(self.text_flags()[1])) * 3) / 2;
 	} else {
 		self.button_bottom() = static_cast<int32_t>(self.text_flags()[0]);
 		self.button_gap() = static_cast<int32_t>(self.text_flags()[1]);
@@ -113,8 +109,8 @@ uint32_t popup_prepare(Popup self) {
 		const int32_t gap = lines.count() ? self.button_gap() : 0;
 		const int32_t num = self.unknown_1fdc()[0], den = self.unknown_1fdc()[1];
 		if (!den) divide_error("popup_prepare");
-		self.unknown_1fac()[1] = add(add(mul(p.trimmed_width(), num) / den, self.button_bottom()), gap);
-		self.unknown_1fac()[2] = mul(p.trimmed_height(), num) / den;
+		self.unknown_1fac()[1] = (p.trimmed_width() * num) / den + self.button_bottom() + gap;
+		self.unknown_1fac()[2] = (p.trimmed_height() * num) / den;
 	} else {
 		self.unknown_1fac()[1] = 0;
 		self.unknown_1fac()[2] = 0;
@@ -122,12 +118,10 @@ uint32_t popup_prepare(Popup self) {
 	const int32_t button_font_height = DrawingFont(self.button_fonts()[0]).baseline_height();
 
 	if (self.owner()) {
-		const int32_t height = sub(sub(sub(self.owner_width(), add(self.button_bottom(), self.button_bottom())),
-		                               self.text_margins()[1]),
-		                           self.text_margins()[0]);
+		const int32_t height = self.owner_width() - (self.button_bottom() + self.button_bottom()) - self.text_margins()[1] - self.text_margins()[0];
 		const int32_t buttons = self.unknown_1f88() ? self.button_height() : 0;
 		const int32_t spacing =
-		    sub(sub(sub(self.owner_height(), self.unknown_1fc4()), self.unknown_1fc0()), buttons);
+		    self.owner_height() - self.unknown_1fc4() - self.unknown_1fc0() - buttons;
 		place_in_owner(self, height, spacing);
 	}
 	civ3::ui::popup_choices_measure(self.choices_storage());
@@ -157,11 +151,11 @@ uint32_t popup_prepare(Popup self) {
 		if (picker && picker_selected_text(picker)) {
 			int32_t width = text_width(own, picker_selected_text(picker));
 			width = width < 200 ? 200 : text_width(own, picker_selected_text(picker));
-			least = add(add(width, self.unknown_1fac()[1]), 50);
+			least = width + self.unknown_1fac()[1] + 50;
 		}
 		const int32_t w = self.width() > least ? self.width() : least;
-		self.width() = self.text_style() == -1 ? add(w, add(self.button_bottom(), self.button_bottom()))
-		                                       : add(add(self.button_bottom(), self.text_style()), w);
+		self.width() = self.text_style() == -1 ? w + self.button_bottom() + self.button_bottom()
+		                                       : self.button_bottom() + self.text_style() + w;
 	}
 	self.unknown_1f9c()[0] = part.window_height().get();
 
@@ -180,7 +174,7 @@ uint32_t popup_prepare(Popup self) {
 		choices.list_box().on_chosen() = answer.as<void(int32_t)>();
 		break;
 	case Choices::text_kind:
-		if (preset != -1) text_field_group_set_limits(choices.text_fields(), u32(preset));
+		if (preset != -1) text_field_group_set_limits(choices.text_fields(), static_cast<uint32_t>(preset));
 		break;
 	case Choices::grid_kind: {
 		const ChoiceGrid grid = choices.grid();
@@ -200,17 +194,15 @@ uint32_t popup_prepare(Popup self) {
 
 	// The text's height, its lines measured in runs between the lines that
 	// wrap or are blank, in the width the margins and the picture leave.
-	if (sub(lines.count(), 1) >= 0) {
+	if (lines.count() - 1 >= 0) {
 		lines.index() = 0;
 		lines.cursor() = lines.first().get();
 	}
-	const int32_t width = sub(sub(sub(self.width(), add(self.button_bottom(), self.button_bottom())),
-	                              self.unknown_1460()),
-	                          self.unknown_1fac()[1]);
+	const int32_t width = self.width() - (self.button_bottom() + self.button_bottom()) - self.unknown_1460() - self.unknown_1fac()[1];
 	const auto item = [&] { return lines.current(); };
 	const auto name = [&] { return lines.first() ? item().name().get().as<const char>() : gaddr<const char>(nullptr); };
 	Measure measure{self.drawing_frame().surface()};
-	const auto grow = [&](int32_t h) { self.unknown_1fac()[0] = add(self.unknown_1fac()[0], h); };
+	const auto grow = [&](int32_t h) { self.unknown_1fac()[0] = self.unknown_1fac()[0] + h; };
 	self.unknown_1fac()[0] = 0;
 	const int32_t kind = lines.first() ? static_cast<int32_t>(item().unknown_8()) : 0;
 	if (kind == line_blank || kind == line_wrapped) {
@@ -222,10 +214,10 @@ uint32_t popup_prepare(Popup self) {
 	} else {
 		measure.begin(name(), width);
 	}
-	for (int32_t i = 0; i < sub(lines.count(), 1); ++i) {
+	for (int32_t i = 0; i < lines.count() - 1; ++i) {
 		if (lines.first()) {
 			lines.cursor() = NameNode(lines.cursor().get()).next().get();
-			lines.index() = add(lines.index(), 1);
+			lines.index() = lines.index() + 1;
 			if (lines.index() == lines.count()) lines.index() = 0;
 		}
 		const gaddr<const char> text = lines.cursor() ? name() : gaddr<const char>(nullptr);
@@ -253,17 +245,15 @@ uint32_t popup_prepare(Popup self) {
 	// the gaps between them leave.
 	const int32_t rows = self.unknown_1f88();
 	if (rows) {
-		self.button_height() = mul(button_font_height, 7) / 4;
-		const int32_t room = sub(add(-add(self.button_bottom(), self.button_bottom()), self.width()),
-		                         mul(sub(rows, 1), self.button_gap()));
+		self.button_height() = (button_font_height * 7) / 4;
+		const int32_t room = -(self.button_bottom() + self.button_bottom()) + self.width() - (rows - 1) * self.button_gap();
 		self.button_width() = room / rows;
 	} else {
 		self.button_height() = 0;
 		self.button_width() = 0;
 	}
 	if (self.owner() && (self.flags() & 2)) {
-		popup_set_choice_spacing(self, sub(sub(sub(self.owner_height(), add(self.button_gap(), self.button_gap())),
-		                                         text_height), self.button_height()));
+		popup_set_choice_spacing(self, self.owner_height() - (self.button_gap() + self.button_gap()) - text_height - self.button_height());
 		if (const uint32_t error = civ3::ui::popup_choices_measure(self.choices_storage())) return error;
 	}
 	self.layout_buttons();
@@ -276,13 +266,11 @@ uint32_t popup_prepare(Popup self) {
 		return self.unknown_1fac()[0] > self.unknown_1fac()[2] ? self.unknown_1fac()[0] : self.unknown_1fac()[2];
 	};
 	if (self.owner()) {
-		const int32_t height = sub(sub(sub(self.owner_width(), add(self.button_bottom(), self.button_bottom())),
-		                               self.unknown_1fc8()[1]),
-		                           self.unknown_1fc8()[0]);
+		const int32_t height = self.owner_width() - (self.button_bottom() + self.button_bottom()) - self.unknown_1fc8()[1] - self.unknown_1fc8()[0];
 		const int32_t text = tallest();
 		const int32_t buttons = self.unknown_1f88() ? self.button_height() : 0;
 		const int32_t spacing =
-		    sub(sub(sub(sub(self.owner_height(), self.unknown_1fc4()), buttons), text), self.unknown_1fc0());
+		    self.owner_height() - self.unknown_1fc4() - buttons - text - self.unknown_1fc0();
 		place_in_owner(self, height, spacing);
 	}
 	if (self.owner()) {
@@ -293,21 +281,18 @@ uint32_t popup_prepare(Popup self) {
 			part.window_height() = 0;
 		}
 	} else {
-		int32_t h = add(add(add(tallest(), add(self.button_bottom(), self.button_bottom())), self.unknown_1f9c()[0]),
-		                self.button_height());
+		int32_t h = tallest() + self.button_bottom() + self.button_bottom() + self.unknown_1f9c()[0] + self.button_height();
 		self.height() = h;
-		if (self.unknown_1f9c()[0]) self.height() = add(self.button_gap(), h);
-		if (self.button_height()) self.height() = add(self.height(), self.button_gap());
-		self.height() = add(self.height(), add(self.unknown_1fc4(), self.unknown_1fc0()));
-		self.width() = add(self.width(), add(self.unknown_1fc8()[1], self.unknown_1fc8()[0]));
+		if (self.unknown_1f9c()[0]) self.height() = self.button_gap() + h;
+		if (self.button_height()) self.height() = self.height() + self.button_gap();
+		self.height() = self.height() + self.unknown_1fc4() + self.unknown_1fc0();
+		self.width() = self.width() + self.unknown_1fc8()[1] + self.unknown_1fc8()[0];
 	}
 
 	// Where the choices go (popup_show's), in the frame.
 	const bool framed = self.frame() != self.as<Form>().ptr();
-	popup_choices_left() = add(add(add(self.button_bottom(), framed ? self.x() : 0), self.unknown_1fc8()[0]),
-	                            self.unknown_1fac()[1]);
-	popup_choices_top() = add(add(add(self.unknown_1fac()[0], framed ? self.y() : 0), self.unknown_1fc0()),
-	                           self.button_bottom());
+	popup_choices_left() = self.button_bottom() + (framed ? self.x() : 0) + self.unknown_1fc8()[0] + self.unknown_1fac()[1];
+	popup_choices_top() = self.unknown_1fac()[0] + (framed ? self.y() : 0) + self.unknown_1fc0() + self.button_bottom();
 	self.finish_layout();
 	return 0;
 }
@@ -322,11 +307,11 @@ void popup_draw_text(Popup self) {
 	jgl_set_scale(1, 1, 1);
 	const Surface own = self.form().surface();
 	engine::surface_reset_links(own);
-	int32_t x = add(add(self.button_bottom(), self.unknown_1fc8()[0]), self.unknown_1460());
-	int32_t y = add(self.button_bottom(), self.unknown_1fc0());
+	int32_t x = self.button_bottom() + self.unknown_1fc8()[0] + self.unknown_1460();
+	int32_t y = self.button_bottom() + self.unknown_1fc0();
 	const int32_t top = y;
 	if (self.frame() == self.as<Form>().ptr()) {
-		engine::window_move(self.form().window(), u32(self.x()), u32(self.y()));
+		engine::window_move(self.form().window(), static_cast<uint32_t>(self.x()), static_cast<uint32_t>(self.y()));
 		if (!self.draw_background()) {
 			// The tiled background; popup_13dc's other two words, which no
 			// code sets, are always null.
@@ -335,46 +320,42 @@ void popup_draw_text(Popup self) {
 				const JglSurface drawing = drawing_surface(own);
 				const int32_t h = drawing ? drawing.height() : 0;
 				const int32_t w = drawing ? drawing.width() : 0;
-				engine::surface_tile(own, Surface(background), 0, 0, 0, 0, u32(w), u32(h));
+				engine::surface_tile(own, Surface(background), 0, 0, 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 			} else {
-				engine::form_clear(self.form(), u32(self.unknown_1fdc()[2]));
+				engine::form_clear(self.form(), static_cast<uint32_t>(self.unknown_1fdc()[2]));
 			}
 		}
 	} else {
 		self.draw_background();
-		x = add(x, self.x());
-		y = add(y, self.y());
+		x = x + self.x();
+		y = y + self.y();
 	}
 	// The picture, scaled by unknown_1fdc's two words, at its origin; the
 	// draw hook (unknown_2038's third word) is always null, as the
 	// constructor and the reset leave it.
 	if (const Sprite picture = *self.unknown_13d8()) {
 		const int32_t num = self.unknown_1fdc()[0], den = self.unknown_1fdc()[1];
-		jgl_set_scale(u32(num), u32(num), u32(den));
+		jgl_set_scale(static_cast<uint32_t>(num), static_cast<uint32_t>(num), static_cast<uint32_t>(den));
 		popup_drawing() = self;
 		const Sprite p = picture;
 		const Surface surface = self.frame() ? self.drawing_frame().surface() : Surface::none();
 		if (!den) divide_error("popup_draw_text");
-		const int32_t py = sub(y, mul(p.origin_y(), num) / den);
-		const int32_t px = sub(x, mul(p.origin_x(), num) / den);
-		engine::sprite_draw(p, surface, u32(px), u32(py), Palette::none());
+		const int32_t py = y - (p.origin_y() * num) / den;
+		const int32_t px = x - (p.origin_x() * num) / den;
+		engine::sprite_draw(p, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), Palette::none());
 		popup_drawing() = nullptr;
 		jgl_set_scale(1, 1, 1);
 	}
-	x = add(x, self.unknown_1fac()[1]);
+	x = x + self.unknown_1fac()[1];
 	const auto finish = [&](int32_t bottom) {
-		popup_choices_left() = sub(sub(x, self.unknown_1fac()[1]), self.unknown_1460());
-		const int32_t least = add(self.unknown_1fac()[2], top);
+		popup_choices_left() = x - self.unknown_1fac()[1] - self.unknown_1460();
+		const int32_t least = self.unknown_1fac()[2] + top;
 		popup_choices_top() = bottom > least ? bottom : least;
 	};
 	if (!self.unknown_1fac()[0]) return finish(y);
 	set_styles(self);
-	const int32_t width = sub(sub(sub(sub(sub(self.width(), self.unknown_1fc8()[1]),
-	                                      add(self.button_bottom(), self.button_bottom())),
-	                                  self.unknown_1fc8()[0]),
-	                              self.unknown_1fac()[1]),
-	                          self.unknown_1460());
-	const int32_t bottom = static_cast<int32_t>(engine::surface_draw_paragraphs(self.drawing_frame().surface(), self.texts(), u32(x), y, u32(width), 0));
+	const int32_t width = self.width() - self.unknown_1fc8()[1] - (self.button_bottom() + self.button_bottom()) - self.unknown_1fc8()[0] - self.unknown_1fac()[1] - self.unknown_1460();
+	const int32_t bottom = static_cast<int32_t>(engine::surface_draw_paragraphs(self.drawing_frame().surface(), self.texts(), static_cast<uint32_t>(x), y, static_cast<uint32_t>(width), 0));
 	finish(bottom);
 }
 

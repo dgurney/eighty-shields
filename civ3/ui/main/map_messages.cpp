@@ -24,7 +24,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The script's condition that gives a message its time, in seconds
 // (script_line_condition's 7, "#time").
@@ -66,7 +65,7 @@ void map_message_show(MapMessage self, int32_t x, int32_t y, gaddr<const char> k
 					crt::scan::Text input{cursor.get().as<const uint8_t>()};
 					int32_t seconds = static_cast<int32_t>(duration.get());
 					crt::scan::decimal(input, seconds);
-					duration.set(u32(seconds) * 1000);
+					duration.set(static_cast<uint32_t>(seconds) * 1000);
 				}
 			} else {
 				const Bytes message = civ3::bytes_of(self.text());
@@ -125,7 +124,7 @@ void map_message_draw(MapMessage self, Surface surface, Surface screen) {
 	const Clip rect = civ3::cast<Clip>(self.rect());
 	engine::surface_fill_rect(surface, rect, fill);
 	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette().get());
-	engine::surface_set_style0(surface, self.color(), u32(self.back_color()), 2, 2);
+	engine::surface_set_style0(surface, self.color(), static_cast<uint32_t>(self.back_color()), 2, 2);
 	const Bytes text = civ3::bytes_of(self.text());
 	const int32_t length = static_cast<int32_t>(text.str().size());
 	engine::surface_draw_text_rect_with_font(surface, DrawingFont(self.font()), text.ptr<const char>(), rect, length);
@@ -140,7 +139,7 @@ gaddr<int32_t> map_message_rect(MapMessage self) {
 	const DrawingFont font(self.font());
 	const int32_t extra_height = font.extra_height();
 	const int32_t height = extra_height < 0 ? font.line_height().get()
-		: static_cast<int32_t>(u32(font.baseline_height()) + u32(extra_height));
+		: static_cast<int32_t>(static_cast<uint32_t>(font.baseline_height()) + static_cast<uint32_t>(extra_height));
 	const MainScreen screen = the_main_screen();
 	if (!civ3::ui::main_screen_tile_on_screen(screen, self.x(), self.y(), 0, 0)) {
 		for (uint32_t k = 0; k < 4; ++k) self.rect()[k] = 0;
@@ -152,7 +151,7 @@ gaddr<int32_t> map_message_rect(MapMessage self) {
 	// a tile lower.
 	if (self.lowered()) {
 		const uint32_t offset = the_map().zoomed() ? 0x10 : 0x20;
-		py.set(static_cast<int32_t>(u32(py.get()) + offset));
+		py.set(static_cast<int32_t>(static_cast<uint32_t>(py.get()) + offset));
 	}
 	const int32_t tile_width = the_map().zoomed() ? 0x40 : 0x80;
 	self.on_screen() = 1;

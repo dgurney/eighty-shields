@@ -13,7 +13,6 @@ namespace jgl::blit {
 using civ3::gaddr;
 
 // Matches x86 cdq/xor/sub abs, which leaves INT32_MIN unchanged.
-inline int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(v)) : v; }
 
 struct Scale {
 	int32_t x, y, unit;
@@ -23,21 +22,20 @@ struct Scale {
 	      y(sprite_scale_y()),
 	      unit(sprite_scale_unit()) {}
 
-	bool unscaled() const { return magnitude(x) == magnitude(unit) && magnitude(y) == magnitude(unit); }
+	bool unscaled() const { return civ3::wrapping_abs(x) == civ3::wrapping_abs(unit) && civ3::wrapping_abs(y) == civ3::wrapping_abs(unit); }
 };
 
 struct Ratios {
 	float x, y;
 
 	explicit Ratios(const Scale& s)
-	    : x(static_cast<float>(static_cast<double>(magnitude(s.x)) / static_cast<double>(s.unit))),
-	      y(static_cast<float>(static_cast<double>(magnitude(s.y)) / static_cast<double>(s.unit))) {}
+	    : x(static_cast<float>(static_cast<double>(civ3::wrapping_abs(s.x)) / static_cast<double>(s.unit))),
+	      y(static_cast<float>(static_cast<double>(civ3::wrapping_abs(s.y)) / static_cast<double>(s.unit))) {}
 };
 
 // MSVC _ftol (0x1004d9ec).
 inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
 
-inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 inline bool clip(Surface surface, Rect r) {
 	const Rect clip = surface.clip_rect();
@@ -52,17 +50,17 @@ uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, cons
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;
-		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
-		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
+		r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width()) + static_cast<uint32_t>(x));
+		r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height()) + static_cast<uint32_t>(y));
 		if (!clip(surface, r)) {
 			surface.unlock(1);
 			return 0;
 		}
-		const uint32_t left = u32(r.left()), top = u32(r.top());
+		const uint32_t left = static_cast<uint32_t>(r.left()), top = static_cast<uint32_t>(r.top());
 		// Byte pointers, as the original steps through both in bytes.
-		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
+		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
 		gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
-		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+		const uint32_t rows = static_cast<uint32_t>(r.bottom()) - top, width = static_cast<uint32_t>(r.right()) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
@@ -76,8 +74,8 @@ uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, cons
 		return 0;
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
-	const uint32_t top = u32(y) + ftol(ratios.y);
-	const uint32_t left = u32(x) + ftol(ratios.x);
+	const uint32_t top = static_cast<uint32_t>(y) + ftol(ratios.y);
+	const uint32_t left = static_cast<uint32_t>(x) + ftol(ratios.x);
 	const uint32_t right = left + ftol(static_cast<double>(sprite.width().get()) * ratios.x);
 	const uint32_t bottom = top + ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	r.left() = static_cast<int32_t>(left);
@@ -88,18 +86,18 @@ uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, cons
 		surface.unlock(1);
 		return 0;
 	}
-	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
+	const uint32_t to_left = static_cast<uint32_t>(r.left()), to_top = static_cast<uint32_t>(r.top());
 	gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * to_top + to_left);
-	const uint32_t to_next = 2 * (surface.get_pitch() - (u32(r.right()) - to_left));
-	const uint32_t width = u32(r.right()) - to_left;
-	uint32_t rows = u32(r.bottom()) - to_top;
+	const uint32_t to_next = 2 * (surface.get_pitch() - (static_cast<uint32_t>(r.right()) - to_left));
+	const uint32_t width = static_cast<uint32_t>(r.right()) - to_left;
+	uint32_t rows = static_cast<uint32_t>(r.bottom()) - to_top;
 	// The steps through the sprite for each pixel and row of the surface,
 	// in 16.16 fixed point: the unit over each magnitude, as idiv makes
 	// them.
 	const auto step_of = [&](int32_t scale) {
-		const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = magnitude(scale);
+		const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(s.unit) << 16), d = civ3::wrapping_abs(scale);
 		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blit");
-		return u32(n / d);
+		return static_cast<uint32_t>(n / d);
 	};
 	const uint32_t step_x = step_of(s.x);
 	const uint32_t step_y = step_of(s.y);
@@ -110,7 +108,7 @@ uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, cons
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
 	const gaddr<uint8_t> pixels = sprite.pixels().get().as<uint8_t>();
-	const uint32_t height = u32(sprite.height()), sprite_width = u32(sprite.width());
+	const uint32_t height = static_cast<uint32_t>(sprite.height()), sprite_width = static_cast<uint32_t>(sprite.width());
 	gaddr<uint8_t> from;
 	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {
@@ -172,16 +170,16 @@ uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;
-		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
-		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
+		r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width()) + static_cast<uint32_t>(x));
+		r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height()) + static_cast<uint32_t>(y));
 		if (!clip(surface, r)) {
 			surface.unlock(1);
 			return 0;
 		}
-		const uint32_t left = u32(r.left()), top = u32(r.top());
-		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
+		const uint32_t left = static_cast<uint32_t>(r.left()), top = static_cast<uint32_t>(r.top());
+		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
 		gaddr<uint8_t> to = surface.bits8() + (to_pitch * top + left);
-		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+		const uint32_t rows = static_cast<uint32_t>(r.bottom()) - top, width = static_cast<uint32_t>(r.right()) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
 		const uint32_t to_next = to_pitch - width;
@@ -193,8 +191,8 @@ uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const
 		surface.unlock(2);
 		return 0;
 	}
-	const uint32_t top = u32(y) + ftol(ratios.y);
-	const uint32_t left = u32(x) + ftol(ratios.x);
+	const uint32_t top = static_cast<uint32_t>(y) + ftol(ratios.y);
+	const uint32_t left = static_cast<uint32_t>(x) + ftol(ratios.x);
 	const uint32_t right = left + ftol(static_cast<double>(sprite.width().get()) * ratios.x);
 	const uint32_t bottom = top + ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	r.left() = static_cast<int32_t>(left);
@@ -205,15 +203,15 @@ uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const
 		surface.unlock(1);
 		return 0;
 	}
-	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
+	const uint32_t to_left = static_cast<uint32_t>(r.left()), to_top = static_cast<uint32_t>(r.top());
 	gaddr<uint8_t> to = surface.bits8() + (to_pitch * to_top + to_left);
-	const uint32_t to_next = surface.get_pitch() - (u32(r.right()) - to_left);
-	const uint32_t width = u32(r.right()) - to_left;
-	uint32_t rows = u32(r.bottom()) - to_top;
+	const uint32_t to_next = surface.get_pitch() - (static_cast<uint32_t>(r.right()) - to_left);
+	const uint32_t width = static_cast<uint32_t>(r.right()) - to_left;
+	uint32_t rows = static_cast<uint32_t>(r.bottom()) - to_top;
 	const auto step_of = [&](int32_t scale) {
-		const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = magnitude(scale);
+		const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(s.unit) << 16), d = civ3::wrapping_abs(scale);
 		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blit");
-		return u32(n / d);
+		return static_cast<uint32_t>(n / d);
 	};
 	const uint32_t step_x = step_of(s.x);
 	const uint32_t step_y = step_of(s.y);
@@ -222,7 +220,7 @@ uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
 	const gaddr<uint8_t> pixels = sprite.pixels().get().as<uint8_t>();
-	const uint32_t height = u32(sprite.height()), sprite_width = u32(sprite.width());
+	const uint32_t height = static_cast<uint32_t>(sprite.height()), sprite_width = static_cast<uint32_t>(sprite.width());
 	gaddr<uint8_t> from;
 	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {

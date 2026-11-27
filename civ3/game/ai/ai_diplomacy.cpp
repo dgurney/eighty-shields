@@ -135,24 +135,6 @@ constexpr int32_t loan_reserve_per_city = 16, loan_least = 0x19;
 // of a city.
 constexpr int32_t answer_never = 0x28, item_city = 9;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
-int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
-bool human(int32_t id) { return (civ3::the_game().human_players() & bit(id)) != 0; }
-int32_t player_id(int32_t q) { return civ3::player(u32(q)).id(); }
-bool player_in_game(int32_t q) { return (civ3::the_game().player_bits() & bit(player_id(q))) != 0; }
-Player player_at(int32_t q) { return civ3::player(u32(q)); }
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
-civ3::biq::UnitType type_of(int32_t t) {
-	return civ3::the_scenario().unit_types()[u32(t)];
-}
-uint32_t tile_index(const Map& map, int32_t x, int32_t y) {
-	return (u32(map.width() >> 1) * u32(y) + (u32(x) & 0xFFFF) / 2) & 0xFFFF;
-}
-int32_t remainder(int32_t a, int32_t b, const char* where) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(where);
-	return a % b;
-}
 
 // The list emptied as the game does it inline: each node deleted through its
 // vtable, then the list's fields zeroed.
@@ -169,7 +151,6 @@ void clear(const TripleList& list) {
 void append(const TripleList& list, int32_t kind, int32_t sub_kind, int32_t amount) {
 	civ3::triple_list::append(list, kind, sub_kind, amount);
 }
-int32_t treasury(const Player& p) { return static_cast<int32_t>(u32(p.gold_key()) + u32(p.gold_rest())); }
 // A node put at the head of the list, as the game inlines it where it adds
 // a right of passage to a deal (triple_list_append's node, linked first).
 void prepend(const TripleList& list, int32_t kind, int32_t sub_kind, int32_t amount) {
@@ -233,7 +214,7 @@ bool propose_map(Player p, TripleList first, TripleList second, int32_t other, b
 	civ3::Local<int32_t> have = civ3::local_view<int32_t>(have_storage), need = civ3::local_view<int32_t>(need_storage),
 		tech = civ3::local_view<int32_t>(tech_storage), gold = civ3::local_view<int32_t>(gold_storage);
 	have = p.map_value(other, static_cast<uint8_t>(sub_kind) != 0);
-	const int32_t theirs = civ3::players::map_value(player_at(other), p.id(), static_cast<uint8_t>(sub_kind) != 0);
+	const int32_t theirs = civ3::players::map_value(civ3::player(other), p.id(), static_cast<uint8_t>(sub_kind) != 0);
 	need = theirs;
 	if (have == 0 || theirs == 0) return false;
 	need = markup(p, other, theirs, haggle, by_attitude);
@@ -259,7 +240,7 @@ bool researchable(Player who, int32_t tech) {
 }
 // The GOOD record i, and whether it is a luxury.
 civ3::biq::Resource good_at(int32_t i) {
-	return civ3::the_scenario().resources()[u32(i)];
+	return civ3::the_scenario().resources()[i];
 }
 bool luxury(int32_t i) {
 	return static_cast<uint8_t>(civ3::biq::resource::is_luxury(good_at(i))) != 0;
@@ -268,7 +249,7 @@ bool can_export_good(Player p, int32_t other, int32_t good) {
 	return static_cast<uint8_t>(civ3::players::can_import_from(p, other, good, true, 1, true)) != 0;
 }
 bool knows(int32_t q, int32_t third) {
-	return (civ3::player(u32(q)).contact()[u32(third)] &
+	return (civ3::player(q).contact()[third] &
 	        Player::has_contact) != 0;
 }
 
@@ -276,11 +257,11 @@ bool knows(int32_t q, int32_t third) {
 // is a person, its contact's bit of new units cleared on all machines, else
 // here.
 void clear_contact_new(Player p, int32_t q) {
-	if (multiplayer() && (human(p.id()) || human(player_id(q)))) {
+	if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(p.id()) || civ3::game::player_is_human(civ3::player(q).id()))) {
 		civ3::net::send_diplomacy(civ3::the_mp_object(), p.id(), q, contact_new, 1);
 		return;
 	}
-	p.contact()[u32(q)] &= ~contact_new;
+	p.contact()[q] &= ~contact_new;
 }
 
 } // namespace
@@ -291,10 +272,10 @@ namespace civ3::players {
 // the one after the game's turn modulo the players' count (last_player),
 // which it reads again after each.
 void negotiate_all(Player p) {
-	const int32_t start = remainder(the_game().turn(), the_game().last_player(), "player_negotiate_all");
+	const int32_t start = civ3::checked_rem(the_game().turn(), the_game().last_player(), "player_negotiate_all");
 	for (int32_t i = 0; i < the_game().last_player(); ++i) {
-		const int32_t q = remainder(i + start, the_game().last_player(), "player_negotiate_all") + 1;
-		if (q == p.id() || !player_in_game(q) || human(player_id(q)) || !(p.contact()[u32(q)] & Player::has_contact))
+		const int32_t q = civ3::checked_rem(i + start, the_game().last_player(), "player_negotiate_all") + 1;
+		if (q == p.id() || !civ3::game::player_in_game(civ3::player(q).id()) || civ3::game::player_is_human(civ3::player(q).id()) || !(p.contact()[q] & Player::has_contact))
 			continue;
 		p.negotiate_with(q);
 	}
@@ -306,7 +287,7 @@ void negotiate_all(Player p) {
 // diplomacy screen's warning names for the screen's person. Then the
 // contact's bit of new units cleared.
 void warn_intruder(Player p, int32_t q) {
-	if (human(player_id(q))) {
+	if (civ3::game::player_is_human(civ3::player(q).id())) {
 		int32_t best = far;
 		City city = City::none();
 		const IdList units = the_unit_list();
@@ -318,26 +299,26 @@ void warn_intruder(Player p, int32_t q) {
 				units::has_ability(u, biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
 			if (owner != q) continue;
 			const Map map = the_map();
-			const Tile tile = map::tile(map, static_cast<int32_t>(tile_index(map, u.x(), u.y())));
-			if ((static_cast<uint32_t>(tile.get_territory()) & 0xFF) != u32(p.id())) continue;
+			const Tile tile = civ3::map::tile_at(map, u.x(), u.y());
+			if ((static_cast<uint32_t>(tile.get_territory()) & 0xFF) != static_cast<uint32_t>(p.id())) continue;
 			const City nearest = civ3::map::nearest_city(u.x(), u.y(), p.id(), static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), civ3::City(0));
 			if (!nearest) continue;
 			int32_t distance = civ3::map::nearest_city_distance();
 			// A bombard counts whether or not it is a cruise missile, but the
 			// original asks which before and after a nuclear weapon's ability.
 			const auto bombards = [&](bool missile) {
-				return type_of(u.type()).bombard_strength() > 0 &&
+				return civ3::scenario::unit_type(u.type()).bombard_strength() > 0 &&
 				       units::has_ability(u, biq::UnitType::cruise_missile) == missile;
 			};
 			const bool military = units::attack_strength(u) > 0 || units::defence_strength(u) > 0 ||
 			                      bombards(false) || units::has_ability(u, biq::UnitType::nuclear) || bombards(true);
-			if (!military) distance = static_cast<int32_t>(u32(distance) << civilian_shift);
+			if (!military) distance = static_cast<int32_t>(static_cast<uint32_t>(distance) << civilian_shift);
 			if (distance < best) {
 				best = distance;
 				city = nearest;
 			}
 		}
-		if (city && q == screen_player())
+		if (city && q == civ3::ui::screen_player().get())
 			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(screen_warning), city.id(), p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
 	}
 	clear_contact_new(p, q);
@@ -348,14 +329,14 @@ void warn_intruder(Player p, int32_t q) {
 // threat for the screen's person, and the contact's bit of new units
 // cleared.
 void threaten_intruder(Player p, int32_t q) {
-	if (human(player_id(q))) {
-		Field<int32_t> threats = player_at(q).relations()[u32(p.id())][Player::threats];
-		if (multiplayer()) {
+	if (civ3::game::player_is_human(civ3::player(q).id())) {
+		Field<int32_t> threats = civ3::player(q).relations()[p.id()][Player::threats];
+		if (civ3::net::is_multiplayer()) {
 			net::send_relation(the_mp_object(), q, p.id(), Player::threats, threats + 1);
 		} else {
-			threats = static_cast<int32_t>(u32(threats) + 1);
+			threats = static_cast<int32_t>(static_cast<uint32_t>(threats) + 1);
 		}
-		if (q == screen_player())
+		if (q == civ3::ui::screen_player().get())
 			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(screen_threat), 0, p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
 	}
 	clear_contact_new(p, q);
@@ -367,7 +348,7 @@ void threaten_intruder(Player p, int32_t q) {
 // treasury, on the first, with gold a turn that makes up the rest.
 bool propose_luxury(Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
 	int32_t other_slot_storage = other;
-	const Player them = player_at(other);
+	const Player them = civ3::player(other);
 	int32_t cheapest = dear, theirs = -1;
 	for (int32_t i = 0; i < civ3::the_scenario().resource_count(); ++i) {
 		if (!luxury(i) || !can_export_good(them, p.id(), i)) continue;
@@ -390,7 +371,7 @@ bool propose_luxury(Player p, TripleList first, TripleList second, int32_t other
 	for (int32_t i = 0; i < civ3::the_scenario().resource_count(); ++i) {
 		if (!luxury(i) || !can_export_good(p, other, i)) continue;
 		const int32_t v = luxury_value(p, i, true, false);
-		if (v > 0 && v > static_cast<int32_t>(u32(need) - u32(them.gold_rest()) - u32(them.gold_key())) && v < cheapest) {
+		if (v > 0 && v > static_cast<int32_t>(static_cast<uint32_t>(need) - static_cast<uint32_t>(them.gold_rest()) - static_cast<uint32_t>(them.gold_key())) && v < cheapest) {
 			cheapest = v;
 			ours = i;
 		}
@@ -427,13 +408,13 @@ bool propose_tech(Player p, TripleList first, TripleList second, int32_t other, 
 	have = 0;
 	need = 0;
 	int32_t cheapest = dear, best = -1;
-	const Player them = player_at(other);
+	const Player them = civ3::player(other);
 	Field<int32_t> research = them.research();
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count(); ++t) {
 		if (!has_tech(p, t) || !researchable(them, t)) continue;
 		const auto techs = civ3::the_scenario().techs();
-		const auto civ = civ3::the_scenario().civilizations()[u32(p.race())];
-		const int32_t affinity = civ3::biq::flavors::affinity(civ3::biq::Flavors(civ3::the_scenario().flavors().get()), techs[u32(t)].flavours(), civ.flavours());
+		const auto civ = civ3::the_scenario().civilizations()[p.race()];
+		const int32_t affinity = civ3::biq::flavors::affinity(civ3::biq::Flavors(civ3::the_scenario().flavors().get()), techs[t].flavours(), civ.flavours());
 		if (affinity < civ3::players::tech_trade_flavor_min()) continue;
 		if (best != -1 && research == t) continue;
 		const int32_t v = civ3::players::tech_value(them, t, false, false);
@@ -444,7 +425,7 @@ bool propose_tech(Player p, TripleList first, TripleList second, int32_t other, 
 		}
 	}
 	if (best == -1) return false;
-	need = static_cast<int32_t>(u32(need) + u32(cheapest));
+	need = static_cast<int32_t>(static_cast<uint32_t>(need) + static_cast<uint32_t>(cheapest));
 	need = markup(p, other, need, haggle, by_attitude);
 	tech = -1;
 	gold = 0;
@@ -487,18 +468,18 @@ bool propose_communications(Player p, TripleList first, TripleList second, int32
 	int32_t ours = 1;
 	for (;; ++ours) {
 		if (ours >= int32_t{Player::count}) return false;
-		if (player_in_game(ours) && ours != p.id() && ours != other && (p.contact()[u32(ours)] & Player::has_contact) &&
+		if (civ3::game::player_in_game(civ3::player(ours).id()) && ours != p.id() && ours != other && (p.contact()[ours] & Player::has_contact) &&
 		    !knows(other, ours))
 			break;
 	}
-	need = static_cast<int32_t>(u32(need) + u32(communications_value(player_at(other), ours)));
+	need = static_cast<int32_t>(static_cast<uint32_t>(need) + static_cast<uint32_t>(communications_value(civ3::player(other), ours)));
 	need = markup(p, other, need, haggle, by_attitude);
 	int32_t theirs = -1;
 	for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-		if (player_in_game(r) && r != p.id() && r != other && knows(other, r) &&
-		    !(p.contact()[u32(r)] & Player::has_contact)) {
+		if (civ3::game::player_in_game(civ3::player(r).id()) && r != p.id() && r != other && knows(other, r) &&
+		    !(p.contact()[r] & Player::has_contact)) {
 			theirs = r;
-			have = static_cast<int32_t>(u32(have) + u32(communications_value(p, r)));
+			have = static_cast<int32_t>(static_cast<uint32_t>(have) + static_cast<uint32_t>(communications_value(p, r)));
 			break;
 		}
 	}
@@ -541,9 +522,9 @@ bool propose(Player p, int32_t q, uint32_t forced) {
 	};
 	const auto deliver = [&](uint32_t kind, uint32_t amount) {
 		if (asked) kind = proposal_forced;
-		if (human(player_id(q)) && the_game().is_offline_mp()) {
-			queue_ai_deal(player_at(q), static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
-		} else if (q == screen_player()) {
+		if (civ3::game::player_is_human(civ3::player(q).id()) && the_game().is_offline_mp()) {
+			queue_ai_deal(civ3::player(q), static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
+		} else if (q == civ3::ui::screen_player().get()) {
 			if (!offline()) {
 				const civ3::net::MpPendingDeal pending = civ3::net::the_pending_deal();
 				if (!pending.open()) {
@@ -567,7 +548,7 @@ bool propose(Player p, int32_t q, uint32_t forced) {
 				ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
 			}
 		}
-		p.unknown_b30()[u32(q)] = meeting_wait;
+		p.unknown_b30()[q] = meeting_wait;
 		return done(true);
 	};
 	if (propose_luxury(p, first, second, q, haggle, offline()) && (asked || one_in(2)))
@@ -582,7 +563,7 @@ bool propose(Player p, int32_t q, uint32_t forced) {
 	civ3::Local<int32_t> third = civ3::local_view<int32_t>(third_storage);
 	if (propose_communications(p, first, second, q, haggle, offline(), gaddr<int32_t>{third.ptr()})) {
 		if (!asked) crt_rand();
-		return deliver(proposal_communications, u32(third));
+		return deliver(proposal_communications, static_cast<uint32_t>(third));
 	}
 	return done(false);
 }
@@ -609,7 +590,7 @@ bool demand_tribute(Player p, TripleList demands, TripleList cleared, int32_t q)
 	if (can_trade_communications(p, q) && sum < need) {
 		int32_t best = 0, found = -1;
 		for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-			if (!player_in_game(r) || r == p.id() || r == q || !knows(q, r) || (p.contact()[u32(r)] & Player::has_contact))
+			if (!civ3::game::player_in_game(civ3::player(r).id()) || r == p.id() || r == q || !knows(q, r) || (p.contact()[r] & Player::has_contact))
 				continue;
 			const int32_t v = communications_value(p, r);
 			if (v > best) {
@@ -619,7 +600,7 @@ bool demand_tribute(Player p, TripleList demands, TripleList cleared, int32_t q)
 		}
 		if (found != -1) {
 			third = found;
-			sum = static_cast<int32_t>(u32(sum) + u32(best));
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(best));
 		}
 	}
 	// The best valued resource of a kind that q could export.
@@ -627,7 +608,7 @@ bool demand_tribute(Player p, TripleList demands, TripleList cleared, int32_t q)
 		if (sum >= need) return;
 		int32_t best = 0, found = -1;
 		for (int32_t i = 0; i < civ3::the_scenario().resource_count(); ++i) {
-			const biq::Resource resource = the_scenario().resources()[u32(i)];
+			const biq::Resource resource = the_scenario().resources()[i];
 			const bool kind = strategic ? biq::resource::is_strategic(resource)
 			                            : biq::resource::is_luxury(resource);
 			if (!kind || !can_export_good(p, q, i)) continue;
@@ -640,7 +621,7 @@ bool demand_tribute(Player p, TripleList demands, TripleList cleared, int32_t q)
 		}
 		if (found != -1) {
 			good = found;
-			sum = static_cast<int32_t>(u32(sum) + u32(best));
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(best));
 		}
 	};
 	int32_t strategic = -1, luxury = -1;
@@ -657,19 +638,19 @@ bool demand_tribute(Player p, TripleList demands, TripleList cleared, int32_t q)
 			v = static_cast<int32_t>(p.map_value(q, false));
 			if (v > 0) map_0 = true;
 		}
-		if (map_0 || map_1) sum = static_cast<int32_t>(u32(sum) + u32(v));
+		if (map_0 || map_1) sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(v));
 	}
 	int32_t gold = 0;
 	if (sum < need) {
-		const int32_t shortfall = static_cast<int32_t>(u32(need) - u32(sum));
+		const int32_t shortfall = static_cast<int32_t>(static_cast<uint32_t>(need) - static_cast<uint32_t>(sum));
 		const int32_t has = static_cast<int32_t>(
-			u32(civ3::player(u32(q)).gold_rest()) +
-			u32(civ3::player(u32(q)).gold_key()));
+			static_cast<uint32_t>(civ3::player(q).gold_rest()) +
+			static_cast<uint32_t>(civ3::player(q).gold_key()));
 		gold = has > shortfall
-		           ? static_cast<int32_t>(u32(static_cast<int32_t>(u32(has) - u32(shortfall)) / deal_turns) + u32(shortfall))
+		           ? static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(has) - static_cast<uint32_t>(shortfall)) / deal_turns) + static_cast<uint32_t>(shortfall))
 		           : has;
 		if (gold >= tribute_gold_most) gold = tribute_gold_most;
-		sum = static_cast<int32_t>(u32(sum) + u32(gold));
+		sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(gold));
 	}
 	if (sum == 0) return false;
 	if (lists(demands, cleared)) {
@@ -710,8 +691,8 @@ void negotiate_with(Player p, int32_t q) {
 		clear(theirs_list);
 		clear(ours_list);
 	};
-	if (p.at_war()[u32(q)]) return done();
-	const Player them = player_at(q);
+	if (p.at_war()[q]) return done();
+	const Player them = civ3::player(q);
 	const auto goods = [&] { return civ3::the_scenario().resource_count().get(); };
 	const auto strategic = [&](int32_t i) {
 		return static_cast<uint8_t>(civ3::biq::resource::is_strategic(good_at(i))) != 0;
@@ -781,39 +762,37 @@ void negotiate_with(Player p, int32_t q) {
 		int32_t in = value_in, out = value_out;
 		if (can_trade_communications(p, q)) {
 			for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-				if (!player_in_game(r) || r == p.id() || r == q) continue;
-				if (knows(q, r) && !(p.contact()[u32(r)] & Player::has_contact))
-					in = static_cast<int32_t>(u32(in) + u32(communications_value(p, r)));
-				if ((p.contact()[u32(r)] & Player::has_contact) && !knows(q, r))
-					out = static_cast<int32_t>(u32(out) + u32(communications_value(them, r)));
+				if (!civ3::game::player_in_game(civ3::player(r).id()) || r == p.id() || r == q) continue;
+				if (knows(q, r) && !(p.contact()[r] & Player::has_contact))
+					in = static_cast<int32_t>(static_cast<uint32_t>(in) + static_cast<uint32_t>(communications_value(p, r)));
+				if ((p.contact()[r] & Player::has_contact) && !knows(q, r))
+					out = static_cast<int32_t>(static_cast<uint32_t>(out) + static_cast<uint32_t>(communications_value(them, r)));
 			}
 		}
-		const auto plus = [](int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); };
-		const auto minus = [](int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); };
 		const auto rest = [&] {
 			// A lump of gold, then gold a turn, from the side that gives less.
 			if (out < in) {
-				gold_out = minus(in, out);
-				if (gold_out >= treasury(p)) gold_out = treasury(p);
-				out = plus(out, gold_out);
+				gold_out = in - out;
+				if (gold_out >= civ3::players::treasury(p)) gold_out = civ3::players::treasury(p);
+				out += gold_out;
 			} else if (out > in) {
-				gold_in = minus(out, in);
-				const int32_t has = plus(their_rest, their_key);
+				gold_in = out - in;
+				const int32_t has = their_rest + their_key;
 				if (gold_in >= has) gold_in = has;
-				in = plus(in, gold_in);
+				in += gold_in;
 			}
 			if (out < in) {
-				const int32_t gap = minus(in, out);
+				const int32_t gap = in - out;
 				turns_out = gap / deal_turns;
-				if (turns_out >= minus(income(p), 1)) turns_out = minus(income(p), 1);
-				const int32_t sum = static_cast<int32_t>(u32(turns_out) * deal_turns);
-				out = plus(out, gap < sum ? gap : sum);
+				if (turns_out >= income(p) - 1) turns_out = income(p) - 1;
+				const int32_t sum = turns_out * deal_turns;
+				out += gap < sum ? gap : sum;
 			} else if (out > in) {
-				const int32_t gap = minus(out, in);
+				const int32_t gap = out - in;
 				turns_in = gap / deal_turns;
-				if (turns_in >= minus(income(them), 1)) turns_in = minus(income(them), 1);
-				const int32_t sum = static_cast<int32_t>(u32(turns_in) * deal_turns);
-				in = plus(in, gap < sum ? gap : sum);
+				if (turns_in >= income(them) - 1) turns_in = income(them) - 1;
+				const int32_t sum = turns_in * deal_turns;
+				in += gap < sum ? gap : sum;
 			}
 		};
 		if (can_trade_maps(p, q) && out != in) {
@@ -822,19 +801,19 @@ void negotiate_with(Player p, int32_t q) {
 			};
 			if (out < in) {
 				map_out = true;
-				if (plus(map_value(them, p.id()), out) >= in) {
+				if (map_value(them, p.id()) + out >= in) {
 					out = in;
 				} else {
-					out = plus(out, map_value(them, p.id()));
+					out += map_value(them, p.id());
 					rest();
 				}
 			} else {
 				map_in = true;
 				const auto slot = [&] { return static_cast<int32_t>(p.map_value(q, false)); };
-				if (plus(slot(), in) >= out) {
+				if (slot() + in >= out) {
 					in = out;
 				} else {
-					in = plus(in, slot());
+					in += slot();
 					rest();
 				}
 			}
@@ -844,15 +823,15 @@ void negotiate_with(Player p, int32_t q) {
 		const auto margin = [&] {
 			return civ3::game::ai_trade_margin(the_game());
 		};
-		if (static_cast<int32_t>(u32(margin()) * u32(in)) / 100 <= out ||
-		    static_cast<int32_t>(u32(margin()) * u32(out)) / 100 <= in)
+		if (static_cast<int32_t>(static_cast<uint32_t>(margin()) * static_cast<uint32_t>(in)) / 100 <= out ||
+		    static_cast<int32_t>(static_cast<uint32_t>(margin()) * static_cast<uint32_t>(out)) / 100 <= in)
 			break;
 		traded = true;
 		if (in > 0) {
-			Field<int32_t> mine = p.relations()[u32(q)][relation_trades];
-			mine = plus(mine, 1);
-			Field<int32_t> theirs = them.relations()[u32(p.id())][relation_trades];
-			theirs = plus(theirs, 1);
+			Field<int32_t> mine = p.relations()[q][relation_trades];
+			mine += 1;
+			Field<int32_t> theirs = them.relations()[p.id()][relation_trades];
+			theirs += 1;
 		}
 		const auto give_tech = [&](int32_t tech, Player to, int32_t to_id) {
 			if (tech == -1) return;
@@ -870,12 +849,12 @@ void negotiate_with(Player p, int32_t q) {
 		if (map_in) reveal_map(them, p.id(), false);
 		if (map_out) reveal_map(p, q, false);
 		if (gold_in > 0) {
-			split_treasury(their_key, their_rest, minus(plus(their_rest, their_key), gold_in));
-			split_treasury(p.gold_key(), p.gold_rest(), plus(plus(p.gold_rest(), gold_in), p.gold_key()));
+			split_treasury(their_key, their_rest, their_rest + their_key - gold_in);
+			split_treasury(p.gold_key(), p.gold_rest(), p.gold_rest() + gold_in + p.gold_key());
 		}
 		if (gold_out > 0) {
-			split_treasury(p.gold_key(), p.gold_rest(), plus(minus(p.gold_rest(), gold_out), p.gold_key()));
-			split_treasury(their_key, their_rest, plus(plus(their_rest, their_key), gold_out));
+			split_treasury(p.gold_key(), p.gold_rest(), p.gold_rest() - gold_out + p.gold_key());
+			split_treasury(their_key, their_rest, their_rest + their_key + gold_out);
 		}
 		if (turns_in > 0 || turns_out > 0) {
 			clear(ours_list);
@@ -886,10 +865,10 @@ void negotiate_with(Player p, int32_t q) {
 		}
 		if (can_trade_communications(p, q)) {
 			for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-				if (r == p.id() || r == q || !player_in_game(r)) continue;
-				if (knows(q, r) && !(p.contact()[u32(r)] & Player::has_contact))
+				if (r == p.id() || r == q || !civ3::game::player_in_game(civ3::player(r).id())) continue;
+				if (knows(q, r) && !(p.contact()[r] & Player::has_contact))
 					make_contact(p, r, true);
-				if ((p.contact()[u32(r)] & Player::has_contact) && !knows(q, r))
+				if ((p.contact()[r] & Player::has_contact) && !knows(q, r))
 					make_contact(them, r, true);
 			}
 		}
@@ -932,8 +911,8 @@ void expire_deals(Player p) {
 	// machines in a network game, from `from` to `to`).
 	const auto end_item = [&](Player who, int32_t other, int32_t from, int32_t to, TripleNode node) {
 		const TripleNode n = node;
-		if (multiplayer()) {
-			if (p.id() == screen_player() || (!human(p.id()) && host()))
+		if (civ3::net::is_multiplayer()) {
+			if (p.id() == civ3::ui::screen_player().get() || (!civ3::game::player_is_human(p.id()) && host()))
 				net::send_end_deal_item(the_mp_object(), from, to, n.item()[0], n.item()[1], n.item()[2]);
 		} else {
 			end_deal_item(who, other, n.item()[0], n.item()[1], n.item()[2]);
@@ -941,9 +920,9 @@ void expire_deals(Player p) {
 	};
 	bool peace = false;
 	for (int32_t k = 1; k < int32_t{Player::count}; ++k) {
-		if (!player_in_game(k) || k == p.id()) continue;
-		const TripleList theirs_list = player_at(k).lists()[u32(p.id())];
-		const TripleList mine_list = p.lists()[u32(k)];
+		if (!civ3::game::player_in_game(civ3::player(k).id()) || k == p.id()) continue;
+		const TripleList theirs_list = civ3::player(k).lists()[p.id()];
+		const TripleList mine_list = p.lists()[k];
 		TripleNode theirs = *theirs_list.head(), mine = *mine_list.head();
 		bool renewed = false, refused = false;
 		if (!theirs) continue;
@@ -953,12 +932,12 @@ void expire_deals(Player p) {
 			              their_count = theirs.item()[1];
 			const int32_t now = the_game().turn();
 			const bool ends = (turn == now && (their_count == 0 || mine_count == 0)) ||
-			                  (!human(p.id()) && !human(player_id(k)) && turn <= the_game().turn() &&
+			                  (!civ3::game::player_is_human(p.id()) && !civ3::game::player_is_human(civ3::player(k).id()) && turn <= the_game().turn() &&
 			                   static_cast<uint8_t>(p.deal_ends(theirs, mine, k)));
 			if (ends) {
 				theirs = remove(theirs_list, theirs);
 				mine = remove(mine_list, mine);
-				const auto stays = [&](TripleNode node) { return peace_item(node) && player_in_game(k) && player_in_game(p.id()); };
+				const auto stays = [&](TripleNode node) { return peace_item(node) && civ3::game::player_in_game(civ3::player(k).id()) && civ3::game::player_in_game(civ3::player(p.id()).id()); };
 				for (int32_t n = their_count; n > 0; --n) {
 					const bool keep = !stays(theirs);
 					end_item(p, k, p.id(), k, theirs);
@@ -966,19 +945,19 @@ void expire_deals(Player p) {
 				}
 				for (int32_t n = mine_count; n > 0; --n) {
 					const bool keep = !stays(mine);
-					end_item(player_at(k), p.id(), k, p.id(), mine);
+					end_item(civ3::player(k), p.id(), k, p.id(), mine);
 					mine = keep ? remove(mine_list, mine) : TripleNode::none();
 				}
-			} else if (human(p.id()) || !human(player_id(k)) || renewed || turn > the_game().turn()) {
-				for (int32_t n = static_cast<int32_t>(u32(their_count) + 1); n > 0; --n) theirs = next(theirs);
-				for (int32_t n = static_cast<int32_t>(u32(mine_count) + 1); n > 0; --n) mine = next(mine);
+			} else if (civ3::game::player_is_human(p.id()) || !civ3::game::player_is_human(civ3::player(k).id()) || renewed || turn > the_game().turn()) {
+				for (int32_t n = static_cast<int32_t>(static_cast<uint32_t>(their_count) + 1); n > 0; --n) theirs = next(theirs);
+				for (int32_t n = static_cast<int32_t>(static_cast<uint32_t>(mine_count) + 1); n > 0; --n) mine = next(mine);
 			} else {
 				peace = false;
 				clear(offer_a);
 				clear(offer_b);
 				// The items, but the header, copied to the offer's lists.
 				const auto copy = [&](TripleNode node, int32_t count, const TripleList& to) {
-					for (int32_t i = 0; i < static_cast<int32_t>(u32(count) + 1); ++i) {
+					for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint32_t>(count) + 1); ++i) {
 						if (i > 0) {
 							if (peace_item(node)) peace = true;
 							const TripleNode n = node;
@@ -1010,7 +989,7 @@ void expire_deals(Player p) {
 						theirs = remove(theirs_list, theirs);
 					}
 					for (int32_t n = mine_count; n > 0; --n) {
-						if (!peace_item(mine)) end_item(player_at(k), p.id(), k, p.id(), mine);
+						if (!peace_item(mine)) end_item(civ3::player(k), p.id(), k, p.id(), mine);
 						mine = remove(mine_list, mine);
 					}
 				}
@@ -1026,10 +1005,10 @@ void expire_deals(Player p) {
 			kind = renewal_peace;
 			again = 1;
 		}
-		if (human(player_id(k)) && the_game().is_offline_mp()) {
-			queue_ai_deal(player_at(k), static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
-		} else if (k == screen_player()) {
-			if (!multiplayer()) {
+		if (civ3::game::player_is_human(civ3::player(k).id()) && the_game().is_offline_mp()) {
+			queue_ai_deal(civ3::player(k), static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
+		} else if (k == civ3::ui::screen_player().get()) {
+			if (!civ3::net::is_multiplayer()) {
 				ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
 			} else if (const civ3::net::MpPendingDeal pending = civ3::net::the_pending_deal(); !pending.open()) {
 				pending.open() = 1;
@@ -1072,7 +1051,7 @@ void propose_treaties(Player p, int32_t q) {
 	civ3::storage_t<TripleList> deal_storage{};
 	const TripleList deal = new_list(civ3::local_view<TripleList>(deal_storage));
 	const auto done = [&] { clear(deal); };
-	const Player them = player_at(q);
+	const Player them = civ3::player(q);
 	const auto draw = [&](uint32_t limit) {
 		return (random::draw(the_game().random(), limit) & 0xFFFF) == 0;
 	};
@@ -1083,46 +1062,46 @@ void propose_treaties(Player p, int32_t q) {
 	// The gold that pays for a deal: `gold` from one treasury to the other,
 	// each split anew.
 	const auto pay = [&](Player from, Player to, int32_t gold) {
-		split_treasury(from.gold_key(), from.gold_rest(), static_cast<int32_t>(u32(from.gold_key()) + u32(from.gold_rest()) - u32(gold)));
-		split_treasury(to.gold_key(), to.gold_rest(), static_cast<int32_t>(u32(to.gold_rest()) + u32(to.gold_key()) + u32(gold)));
+		split_treasury(from.gold_key(), from.gold_rest(), static_cast<int32_t>(static_cast<uint32_t>(from.gold_key()) + static_cast<uint32_t>(from.gold_rest()) - static_cast<uint32_t>(gold)));
+		split_treasury(to.gold_key(), to.gold_rest(), static_cast<int32_t>(static_cast<uint32_t>(to.gold_rest()) + static_cast<uint32_t>(to.gold_key()) + static_cast<uint32_t>(gold)));
 	};
 	// Where it values a deal more than q, but not beyond q's value and
 	// twice its treasury, it pays q the gap, up to its treasury.
 	const auto worth = [&](int32_t ours, int32_t theirs) {
-		return ours >= theirs && ours <= static_cast<int32_t>(u32(theirs) + 2 * u32(treasury(p)));
+		return ours >= theirs && ours <= static_cast<int32_t>(static_cast<uint32_t>(theirs) + 2 * static_cast<uint32_t>(civ3::players::treasury(p)));
 	};
 	const auto pay_gap = [&](int32_t ours, int32_t theirs) {
-		int32_t gap = static_cast<int32_t>(u32(ours) - u32(theirs));
-		if (gap >= treasury(p)) gap = treasury(p);
+		int32_t gap = static_cast<int32_t>(static_cast<uint32_t>(ours) - static_cast<uint32_t>(theirs));
+		if (gap >= civ3::players::treasury(p)) gap = civ3::players::treasury(p);
 		pay(p, them, gap);
 	};
-	if (p.at_war()[u32(q)]) {
-		if (p.unknown_bb0()[u32(q)] != 0) return done();
-		if (civ3::player(u32(q)).unknown_bb0()[u32(p.id())] != 0) return done();
-		int32_t chance = static_cast<int32_t>(4 * u32(allies_against_count(p, q)) +
-		                                      4 * u32(allies_against_count(them, p.id())));
-		const auto add = [&](int32_t n) { chance = static_cast<int32_t>(u32(chance) + u32(n)); };
-		if (p.city_count() < static_cast<int32_t>(2 * u32(optimal_city_count(p)))) add(1);
-		if (civ3::player(u32(q)).city_count() <
-		    static_cast<int32_t>(2 * u32(optimal_city_count(them))))
+	if (p.at_war()[q]) {
+		if (p.unknown_bb0()[q] != 0) return done();
+		if (civ3::player(q).unknown_bb0()[p.id()] != 0) return done();
+		int32_t chance = static_cast<int32_t>(4 * static_cast<uint32_t>(allies_against_count(p, q)) +
+		                                      4 * static_cast<uint32_t>(allies_against_count(them, p.id())));
+		const auto add = [&](int32_t n) { chance = static_cast<int32_t>(static_cast<uint32_t>(chance) + static_cast<uint32_t>(n)); };
+		if (p.city_count() < static_cast<int32_t>(2 * static_cast<uint32_t>(optimal_city_count(p)))) add(1);
+		if (civ3::player(q).city_count() <
+		    static_cast<int32_t>(2 * static_cast<uint32_t>(optimal_city_count(them))))
 			add(1);
 		if (war_count(p, true) < 2) add(1);
 		if (war_count(them, true) < 2) add(1);
 		const auto low_rank = [&](int32_t rank) {
 			const int32_t players = std::popcount(the_game().player_bits().get());
-			return static_cast<int32_t>(u32(rank_top) - u32(rank)) <= static_cast<int32_t>(u32(players) - 1) / 2;
+			return static_cast<int32_t>(static_cast<uint32_t>(rank_top) - static_cast<uint32_t>(rank)) <= static_cast<int32_t>(static_cast<uint32_t>(players) - 1) / 2;
 		};
 		if (low_rank(p.unknown_24())) add(1);
-		if (low_rank(civ3::player(u32(q)).unknown_24())) add(1);
-		const int32_t mine = p.relations()[u32(q)][Player::aggression];
+		if (low_rank(civ3::player(q).unknown_24())) add(1);
+		const int32_t mine = p.relations()[q][Player::aggression];
 		const int32_t theirs =
-			player_at(q).relations()[u32(p.id())][Player::aggression];
+			civ3::player(q).relations()[p.id()][Player::aggression];
 		if (mine >= theirs / 2 && theirs >= mine / 2) add(1);
 		const auto governments = civ3::the_scenario().governments();
-		if (governments[u32(p.government())].war_weariness() == 0 || p.unknown_cb0()[u32(q)] < weary_war) add(2);
-		if (governments[u32(civ3::player(u32(q)).government())].war_weariness() ==
+		if (governments[p.government()].war_weariness() == 0 || p.unknown_cb0()[q] < weary_war) add(2);
+		if (governments[civ3::player(q).government()].war_weariness() ==
 		        0 ||
-		    civ3::player(u32(q)).unknown_cb0()[u32(p.id())] < weary_war)
+		    civ3::player(q).unknown_cb0()[p.id()] < weary_war)
 			add(2);
 		if (shares_landmass(p, q)) add(2);
 		// A city of `owner`'s on the landmass of a capital, as the other's
@@ -1131,36 +1110,36 @@ void propose_treaties(Player p, int32_t q) {
 			const City city{the_city_list().object(capital).as<City>()};
 			if (!city) return false;
 			const Map map = the_map();
-			const Tile tile = map::tile(map, static_cast<int32_t>(tile_index(map, city.x(), city.y())));
+			const Tile tile = civ3::map::tile_at(map, city.x(), city.y());
 			const int16_t landmass = static_cast<int16_t>(tile.get_landmass());
-			const City there{(the_city_list().object(by_landmass.at<int32_t>(u32(int32_t{landmass}) * sizeof(int32_t)))).as<City>()};
+			const City there{(the_city_list().object(by_landmass.at<int32_t>(static_cast<uint32_t>(int32_t{landmass}) * sizeof(int32_t)))).as<City>()};
 			return there && int32_t{there.owner()} == owner;
 		};
 		if (city_on_capital_landmass(p.capital(), civ3::Bytes(p.unknown_1608()), q)) add(2);
-		if (city_on_capital_landmass(civ3::player(u32(q)).capital(),
-		                             civ3::Bytes(civ3::player(u32(q)).unknown_1608()), p.id()))
+		if (city_on_capital_landmass(civ3::player(q).capital(),
+		                             civ3::Bytes(civ3::player(q).unknown_1608()), p.id()))
 			add(2);
 		const auto aggression = [&](int32_t race) {
-			const auto civ = civ3::the_scenario().civilizations()[u32(race)];
+			const auto civ = civ3::the_scenario().civilizations()[race];
 			return static_cast<int32_t>(civ.effective_aggression());
 		};
 		add(aggression(p.race()));
-		add(aggression(civ3::player(u32(q)).race()));
+		add(aggression(civ3::player(q).race()));
 		if (the_game().flags() & peace_easier) add(-1);
-		const int32_t limit = static_cast<int32_t>(u32(chance) - 1) < 1 ? 1 : static_cast<int32_t>(u32(chance) - 1);
-		if (!draw(u32(limit))) return done();
+		const int32_t limit = static_cast<int32_t>(static_cast<uint32_t>(chance) - 1) < 1 ? 1 : static_cast<int32_t>(static_cast<uint32_t>(chance) - 1);
+		if (!draw(static_cast<uint32_t>(limit))) return done();
 		const int32_t ours = peace_value(p, q);
 		const int32_t theirs_value = peace_value(them, p.id());
 		clear(deal);
 		prepend(deal, item_treaty, treaty_peace, 0);
 		apply();
 		if (ours > theirs_value) {
-			int32_t gap = static_cast<int32_t>(u32(ours) - u32(theirs_value));
-			if (gap >= treasury(p)) gap = treasury(p);
+			int32_t gap = static_cast<int32_t>(static_cast<uint32_t>(ours) - static_cast<uint32_t>(theirs_value));
+			if (gap >= civ3::players::treasury(p)) gap = civ3::players::treasury(p);
 			pay(p, them, gap);
 		} else {
-			int32_t gap = static_cast<int32_t>(u32(theirs_value) - u32(ours));
-			if (gap >= treasury(them)) gap = treasury(them);
+			int32_t gap = static_cast<int32_t>(static_cast<uint32_t>(theirs_value) - static_cast<uint32_t>(ours));
+			if (gap >= civ3::players::treasury(them)) gap = civ3::players::treasury(them);
 			pay(them, p, gap);
 		}
 		p.make_alliance_peace(q);
@@ -1185,13 +1164,13 @@ void propose_treaties(Player p, int32_t q) {
 		}
 	}
 	for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-		if (r == p.id() || r == q || !player_in_game(r) || !p.at_war()[u32(r)]) continue;
-		if (civ3::player(u32(q)).at_war()[u32(r)]) continue;
+		if (r == p.id() || r == q || !civ3::game::player_in_game(civ3::player(r).id()) || !p.at_war()[r]) continue;
+		if (civ3::player(q).at_war()[r]) continue;
 		if (!knows(q, r)) continue;
 		const bool embargo = draw(2);
 		const bool now = draw(2);
 		if (!now) continue;
-		if (!embargo && civ3::player(u32(q)).unknown_bb0()[u32(r)] != 0)
+		if (!embargo && civ3::player(q).unknown_bb0()[r] != 0)
 			continue;
 		if (embargo ? !can_sign_embargo(p, q, r, false)
 		            : !can_sign_alliance(p, q, r, false))
@@ -1228,27 +1207,27 @@ void make_alliance_peace(Player p, int32_t q) {
 	const auto alliance = [&](int32_t race) {
 		return biq::game_setup::civ_alliance(civ3::the_scenario().game_setup(), race);
 	};
-	const auto race_of = [&](int32_t r) { return civ3::player(u32(r)).race().get(); };
+	const auto race_of = [&](int32_t r) { return civ3::player(r).race().get(); };
 	const int32_t ours = alliance(p.race()), theirs = alliance(race_of(q));
 	for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-		if (!player_in_game(r)) continue;
+		if (!civ3::game::player_in_game(civ3::player(r).id())) continue;
 		const int32_t first = alliance(race_of(r));
 		if (first != ours && first != theirs) continue;
 		if (first == 0 && r != q && r != p.id()) continue;
 		for (int32_t s = r + 1; s < int32_t{Player::count}; ++s) {
-			const Player other = player_at(s);
-			if (!(the_game().player_bits() & bit(other.id()))) continue;
+			const Player other = civ3::player(s);
+			if (!(the_game().player_bits() & civ3::bit(other.id()))) continue;
 			const int32_t second = alliance(other.race());
-			if (!civ3::player(u32(r)).at_war()[u32(s)]) continue;
+			if (!civ3::player(r).at_war()[s]) continue;
 			if (second == first || (second != ours && second != theirs)) continue;
 			if (second == 0 && s != q && s != p.id()) continue;
-			peace_value(player_at(r), s);
+			peace_value(civ3::player(r), s);
 			peace_value(other, r);
 			clear(deal);
 			append(deal, item_treaty, treaty_peace, 0);
-			civ3::player(u32(r)).unknown_bb0()[u32(s)] = 0;
-			civ3::player(u32(s)).unknown_bb0()[u32(r)] = 0;
-			apply_trade(player_at(r), s, deal, deal);
+			civ3::player(r).unknown_bb0()[s] = 0;
+			civ3::player(s).unknown_bb0()[r] = 0;
+			apply_trade(civ3::player(r), s, deal, deal);
 			apply_trade(other, r, deal, deal);
 		}
 	}
@@ -1263,26 +1242,26 @@ void make_alliance_peace(Player p, int32_t q) {
 // contact cleared both ways (on all machines in a network game with a
 // person), then negotiate_with each way.
 void hold_meeting(Player p, int32_t q, bool propose) {
-	if (human(player_id(q))) {
+	if (civ3::game::player_is_human(civ3::player(q).id())) {
 		if (propose) {
-			if (!players::propose(p, q, true) && (p.contact()[u32(q)] & contact_new))
+			if (!players::propose(p, q, true) && (p.contact()[q] & contact_new))
 				players::warn_intruder(p, q);
 			return;
 		}
-		if (q == screen_player())
+		if (q == civ3::ui::screen_player().get())
 			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), 0, 0, p.id(), 1, 0, 0, TripleList::none(), TripleList::none());
-		if (!multiplayer()) p.unknown_b30()[u32(q)] = meeting_wait;
+		if (!civ3::net::is_multiplayer()) p.unknown_b30()[q] = meeting_wait;
 		return;
 	}
-	if (multiplayer() && (human(p.id()) || human(player_id(q)))) {
+	if (civ3::net::is_multiplayer() && (civ3::game::player_is_human(p.id()) || civ3::game::player_is_human(civ3::player(q).id()))) {
 		net::send_diplomacy(the_mp_object(), p.id(), q, contact_meeting, 1);
 		net::send_diplomacy(the_mp_object(), q, p.id(), contact_meeting, 1);
 	} else {
-		p.contact()[u32(q)] &= ~contact_meeting;
-		civ3::player(u32(q)).contact()[u32(p.id())] &= ~contact_meeting;
+		p.contact()[q] &= ~contact_meeting;
+		civ3::player(q).contact()[p.id()] &= ~contact_meeting;
 	}
 	p.negotiate_with(q);
-	players::negotiate_with(player_at(q), p.id());
+	players::negotiate_with(civ3::player(q), p.id());
 }
 
 // The loan it offers `other` (0x0043c9b0): a quarter of its treasury now,
@@ -1296,12 +1275,12 @@ bool propose_loan(Player p, TripleList first, TripleList second, int32_t other, 
 	civ3::storage_t<int32_t> need_storage = static_cast<int32_t>(haggle);
 	civ3::storage_t<int32_t> gold_storage = static_cast<int32_t>(by_attitude);
 	int32_t other_slot_storage = other;
-	if (third_of_relation_1(player_at(other), p.id()) != -1) return false;
-	int32_t reserve = static_cast<int32_t>(u32(p.city_count()) * u32(loan_reserve_per_city));
+	if (third_of_relation_1(civ3::player(other), p.id()) != -1) return false;
+	int32_t reserve = static_cast<int32_t>(static_cast<uint32_t>(p.city_count()) * static_cast<uint32_t>(loan_reserve_per_city));
 	const int32_t wonders = count_wonders_with_small_flag(p, 8, City(0));
-	if (wonders > 0) reserve = static_cast<int32_t>(u32(reserve) + u32(1000 / wonders));
-	if (treasury(p) < reserve) return false;
-	const int32_t lump = treasury(p) / 4;
+	if (wonders > 0) reserve = static_cast<int32_t>(static_cast<uint32_t>(reserve) + static_cast<uint32_t>(1000 / wonders));
+	if (civ3::players::treasury(p) < reserve) return false;
+	const int32_t lump = civ3::players::treasury(p) / 4;
 	if (lump < loan_least) return false;
 
 	civ3::Local<int32_t> have = civ3::local_view<int32_t>(other_slot_storage), need = civ3::local_view<int32_t>(need_storage),
@@ -1327,7 +1306,7 @@ bool propose_loan(Player p, TripleList first, TripleList second, int32_t other, 
 // (third_of_relation_3), where they may not sign one, or where its value
 // to it is under its markup of the value to other.
 bool propose_passage(Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
-	const Player them = player_at(other);
+	const Player them = civ3::player(other);
 	if (third_of_relation_3(them, p.id()) != -1) return false;
 	if (!can_sign_passage(p, other, 0)) return false;
 	const int32_t have = passage_value(p, other);
@@ -1349,19 +1328,19 @@ bool propose_passage(Player p, TripleList first, TripleList second, int32_t othe
 // capital, else q's nearest to its own capital but q's capital; without
 // either capital, none.
 bool peace_terms(Player p, TripleList first, TripleList second, int32_t q) {
-	if (!p.at_war()[u32(q)]) return false;
-	if (p.unknown_bb0()[u32(q)] > 0) return false;
+	if (!p.at_war()[q]) return false;
+	if (p.unknown_bb0()[q] > 0) return false;
 	const IdList cities = the_city_list();
 	const City mine{cities.object(p.capital()).as<City>()};
-	const City theirs{cities.object(civ3::player(u32(q)).capital()).as<City>()};
+	const City theirs{cities.object(civ3::player(q).capital()).as<City>()};
 	City city{0};
 	if (mine && theirs) {
 		// The original takes the tile's row from q's capital and its column
 		// from its own: the landmass is that tile's, not either capital's.
 		const Map map = the_map();
-		const Tile tile = map::tile(map, static_cast<int32_t>(tile_index(map, mine.x(), theirs.y())));
+		const Tile tile = civ3::map::tile_at(map, mine.x(), theirs.y());
 		const int16_t landmass = static_cast<int16_t>(tile.get_landmass());
-		city = City{(cities.object(p.unknown_1608()[u32(int32_t{landmass})])).as<City>()};
+		city = City{(cities.object(p.unknown_1608()[int32_t{landmass}])).as<City>()};
 		if (!city || int32_t{city.owner()} != q || city == theirs)
 			city = (civ3::map::nearest_city(int32_t{mine.x()}, int32_t{mine.y()}, q, static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), static_cast<int32_t>(0xFFFFFFFFu), theirs));
 	}
@@ -1375,11 +1354,11 @@ bool peace_terms(Player p, TripleList first, TripleList second, int32_t q) {
 		return true;
 	}
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count(); ++t)
-		if (has_tech(player_at(q), t) && researchable(p, t))
+		if (has_tech(civ3::player(q), t) && researchable(p, t))
 			append(first, item_tech, t, 0);
 	const int32_t gold =
-		static_cast<int32_t>(u32(civ3::player(u32(q)).gold_rest()) +
-	                         u32(civ3::player(u32(q)).gold_key()));
+		static_cast<int32_t>(static_cast<uint32_t>(civ3::player(q).gold_rest()) +
+	                         static_cast<uint32_t>(civ3::player(q).gold_key()));
 	if (gold > 0) append(first, item_gold, gold_lump, gold);
 	return true;
 }
@@ -1409,7 +1388,7 @@ bool make_up_deal(Player p, TripleList first, TripleList second, int32_t other, 
 	civ3::Local<int32_t> sum = civ3::local_view<int32_t>(sum_storage), limit = civ3::local_view<int32_t>(limit_storage),
 		shortfall = civ3::local_view<int32_t>(shortfall_storage), lasting = civ3::local_view<int32_t>(lasting_storage),
 		lump = civ3::local_view<int32_t>(lump_storage), a_turn = civ3::local_view<int32_t>(other_slot_storage);
-	const Player them = player_at(other);
+	const Player them = civ3::player(other);
 	const int32_t answer =
 		demanding ? static_cast<int32_t>(p.consider_trade(first, second, other, random_adjust, by_attitude, false, true, shortfall.ptr(), lasting.ptr(), nullptr))
 				  : consider_trade(them, second, first, p.id(), random_adjust, by_attitude, false, true, shortfall.ptr().as<int32_t>(), lasting.ptr().as<int32_t>(), gaddr<int32_t>(nullptr));
@@ -1430,16 +1409,16 @@ bool make_up_deal(Player p, TripleList first, TripleList second, int32_t other, 
 			has_a_turn = true;
 	}
 	if (demanding) {
-		const int32_t owed = static_cast<int32_t>(0u - u32(shortfall));
-		limit = static_cast<int32_t>(u32(owed) + u32(owed / 10));
+		const int32_t owed = static_cast<int32_t>(0u - static_cast<uint32_t>(shortfall));
+		limit = static_cast<int32_t>(static_cast<uint32_t>(owed) + static_cast<uint32_t>(owed / 10));
 	} else {
 		// The most whose markup by other stays within the shortfall.
 		int32_t value = shortfall;
 		const auto marked = [&] {
 			return ai_adjust_value(them, p.id(), value, (random_adjust & 0xFF) != 0, (by_attitude & 0xFF) != 0);
 		};
-		while (marked() > shortfall) value = static_cast<int32_t>(u32(value) - 1);
-		limit = static_cast<int32_t>(u32(value) + u32(value / -10));
+		while (marked() > shortfall) value = static_cast<int32_t>(static_cast<uint32_t>(value) - 1);
+		limit = static_cast<int32_t>(static_cast<uint32_t>(value) + static_cast<uint32_t>(value / -10));
 	}
 	const int32_t most = limit;
 	// A candidate among the two most valued of its kind, `taken` being the
@@ -1448,9 +1427,9 @@ bool make_up_deal(Player p, TripleList first, TripleList second, int32_t other, 
 	// else it takes the lesser's place.
 	const auto consider = [&](int32_t value, int32_t item, int32_t& value_a, int32_t& item_a, int32_t& value_b,
 	                          int32_t& item_b, int32_t taken) {
-		if (static_cast<int32_t>(u32(value_a) + u32(value_b) + u32(taken)) >= most) return;
+		if (static_cast<int32_t>(static_cast<uint32_t>(value_a) + static_cast<uint32_t>(value_b) + static_cast<uint32_t>(taken)) >= most) return;
 		const int32_t better = value_a > value_b ? value_a : value_b;
-		if (!demanding && static_cast<int32_t>(u32(better) + u32(value) + u32(taken)) > most) return;
+		if (!demanding && static_cast<int32_t>(static_cast<uint32_t>(better) + static_cast<uint32_t>(value) + static_cast<uint32_t>(taken)) > most) return;
 		if (value > value_a && !(value > value_b && value_a >= value_b)) {
 			value_a = value;
 			item_a = item;
@@ -1472,20 +1451,20 @@ bool make_up_deal(Player p, TripleList first, TripleList second, int32_t other, 
 			consider(value, i, good_value_a, good_a, good_value_b, good_b, 0);
 		}
 	}
-	sum = static_cast<int32_t>(u32(good_value_a) + u32(good_value_b));
+	sum = static_cast<int32_t>(static_cast<uint32_t>(good_value_a) + static_cast<uint32_t>(good_value_b));
 	int32_t contact = -1;
 	if (once && can_trade_communications(p, other) && sum < most) {
 		int32_t best = 0;
 		for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
-			if (!player_in_game(k) || k == p.id() || k == other || !knows(other, k)) continue;
-			if (p.contact()[u32(k)] & Player::has_contact) continue;
+			if (!civ3::game::player_in_game(civ3::player(k).id()) || k == p.id() || k == other || !knows(other, k)) continue;
+			if (p.contact()[k] & Player::has_contact) continue;
 			const int32_t value = communications_value(p, k);
 			if (value <= best) continue;
-			if (!demanding && static_cast<int32_t>(u32(value) + u32(sum)) > most) continue;
+			if (!demanding && static_cast<int32_t>(static_cast<uint32_t>(value) + static_cast<uint32_t>(sum)) > most) continue;
 			best = value;
 			contact = k;
 		}
-		if (contact != -1) sum = static_cast<int32_t>(u32(sum) + u32(best));
+		if (contact != -1) sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(best));
 	}
 	int32_t tech_a = -1, tech_b = -1, tech_value_a = 0, tech_value_b = 0;
 	if (once) {
@@ -1496,14 +1475,14 @@ bool make_up_deal(Player p, TripleList first, TripleList second, int32_t other, 
 			consider(value, t, tech_value_a, tech_a, tech_value_b, tech_b, sum);
 		}
 	}
-	sum = static_cast<int32_t>(u32(sum) + u32(tech_value_a) + u32(tech_value_b));
+	sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(tech_value_a) + static_cast<uint32_t>(tech_value_b));
 	int32_t map = -1;
 	if (once && can_trade_maps(p, other) && sum < most) {
 		for (const int32_t sub_kind : {0, 1}) {
 			const int32_t value =
 				p.map_value(other, static_cast<uint8_t>(sub_kind) != 0);
-			if (value <= 0 || (!demanding && static_cast<int32_t>(u32(value) + u32(sum)) > most)) continue;
-			sum = static_cast<int32_t>(u32(sum) + u32(value));
+			if (value <= 0 || (!demanding && static_cast<int32_t>(static_cast<uint32_t>(value) + static_cast<uint32_t>(sum)) > most)) continue;
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(value));
 			map = sub_kind;
 			break;
 		}
@@ -1538,14 +1517,14 @@ bool crowded_by(Player p, int32_t q) {
 		const int32_t y = i / half;
 		const int32_t x = (i % half) * 2 + (y & 1);
 		const auto tile = [&] {
-			return map::tile(map, static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF));
+			return map::tile(map, static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF));
 		};
 		if (static_cast<uint8_t>(tile().is_water())) continue;
-		if ((static_cast<uint32_t>(tile().get_territory()) & 0xFF) != u32(p.id())) continue;
+		if ((static_cast<uint32_t>(tile().get_territory()) & 0xFF) != static_cast<uint32_t>(p.id())) continue;
 		if (map::combat_occupier_at(x & 0xFFFF, y & 0xFFFF, p.id(), true) != q) continue;
-		units = static_cast<int32_t>(u32(units) + u32(map::count_units_at(x & 0xFFFF, y & 0xFFFF, 4, p.id(), 0, -1)));
+		units = static_cast<int32_t>(static_cast<uint32_t>(units) + static_cast<uint32_t>(map::count_units_at(x & 0xFFFF, y & 0xFFFF, 4, p.id(), 0, -1)));
 	}
-	return units >= static_cast<int32_t>(u32(p.city_count()) + 2) / 3;
+	return units >= static_cast<int32_t>(static_cast<uint32_t>(p.city_count()) + 2) / 3;
 }
 
 // A value it asks for (the AI's markup): outside a network game, with
@@ -1556,22 +1535,22 @@ bool crowded_by(Player p, int32_t q) {
 int32_t ai_adjust_value(Player p, int32_t other, int32_t value, bool haggle, bool by_attitude) {
 	const civ3::Game game = civ3::the_game();
 	int32_t v = value;
-	if (haggle && !multiplayer()) {
-		const int32_t share = static_cast<int32_t>(random::draw(game.random(), static_cast<int32_t>(u32(game.difficulty()) * 2)) & 0xFFFF);
-		v = static_cast<int32_t>(u32(share + 100) * u32(value)) / 100;
+	if (haggle && !civ3::net::is_multiplayer()) {
+		const int32_t share = static_cast<int32_t>(random::draw(game.random(), static_cast<int32_t>(static_cast<uint32_t>(game.difficulty()) * 2)) & 0xFFFF);
+		v = static_cast<int32_t>(static_cast<uint32_t>(share + 100) * static_cast<uint32_t>(value)) / 100;
 	}
 	if (!by_attitude) return v;
 	const int32_t hostility = static_cast<int32_t>(p.attitude_toward(other, false));
-	const civ3::biq::Civilization civ = civ3::the_scenario().civilizations()[u32(p.race())];
+	const civ3::biq::Civilization civ = civ3::the_scenario().civilizations()[p.race()];
 	const int32_t aggression =
-	    static_cast<int32_t>(u32(static_cast<int32_t>(civ.effective_aggression()) + 2) * u32(game.difficulty()));
+	    static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(civ.effective_aggression()) + 2) * static_cast<uint32_t>(game.difficulty()));
 	const civ3::Map map = civ3::the_map();
-	const int32_t half = static_cast<int32_t>(u32(map.height()) + u32(map.width())) / 2;
-	int32_t scaled = static_cast<int32_t>(u32(aggression) * u32(hostility));
-	if (hostility > 0) scaled = static_cast<int32_t>(u32(scaled) * 2);
+	const int32_t half = static_cast<int32_t>(static_cast<uint32_t>(map.height()) + static_cast<uint32_t>(map.width())) / 2;
+	int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(aggression) * static_cast<uint32_t>(hostility));
+	if (hostility > 0) scaled = static_cast<int32_t>(static_cast<uint32_t>(scaled) * 2);
 	if (half == 0 || (scaled == INT32_MIN && half == -1)) civ3::divide_error("player_ai_adjust_value");
-	const int32_t markup = static_cast<int32_t>(u32(scaled / half) + u32(aggression) + 100);
-	return static_cast<int32_t>(u32(markup) * u32(v)) / 100;
+	const int32_t markup = static_cast<int32_t>(static_cast<uint32_t>(scaled / half) + static_cast<uint32_t>(aggression) + 100);
+	return static_cast<int32_t>(static_cast<uint32_t>(markup) * static_cast<uint32_t>(v)) / 100;
 }
 
 // The gold other can add to `have` toward `need`, into `gold`: from its
@@ -1582,25 +1561,25 @@ int32_t ai_adjust_value(Player p, int32_t other, int32_t value, bool haggle, boo
 // whether the game is a network game. The original reads no ecx.
 void ai_add_gold(Player, int32_t other, gaddr<int32_t> gold, gaddr<int32_t> have, gaddr<int32_t> need, bool round, bool a_turn) {
 	if (!gold || !have || !need) return;
-	const Player q = player_at(other);
+	const Player q = civ3::player(other);
 	Field<int32_t> out = civ3::deref(gold), sum = civ3::deref(have);
 	int32_t available;
 	if (!a_turn) {
-		available = treasury(q);
-	} else if (human(q.id())) {
-		available = static_cast<int32_t>(u32(compute_income(q)) * 20);
+		available = civ3::players::treasury(q);
+	} else if (civ3::game::player_is_human(q.id())) {
+		available = static_cast<int32_t>(static_cast<uint32_t>(compute_income(q)) * 20);
 	} else {
 		const int32_t cities = q.city_count();
-		const int32_t spare = static_cast<int32_t>(u32(compute_income(q)) - u32(cities) - 1);
-		available = spare < 0 ? 0 : static_cast<int32_t>((u32(compute_income(q)) - u32(q.city_count()) - 1) * 20);
+		const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(compute_income(q)) - static_cast<uint32_t>(cities) - 1);
+		available = spare < 0 ? 0 : static_cast<int32_t>((static_cast<uint32_t>(compute_income(q)) - static_cast<uint32_t>(q.city_count()) - 1) * 20);
 	}
 	if (available <= 0) return;
 	const int32_t wanted = civ3::deref(need);
 	if (sum.get() >= wanted) return;
-	const int32_t short_by = static_cast<int32_t>(u32(wanted) - u32(sum.get()));
+	const int32_t short_by = static_cast<int32_t>(static_cast<uint32_t>(wanted) - static_cast<uint32_t>(sum.get()));
 	int32_t asked = short_by;
 	if (round && a_turn) {
-		for (int32_t nine = static_cast<int32_t>(u32(asked) * 9); nine / 10 < short_by; nine = static_cast<int32_t>(u32(nine) + 9)) ++asked;
+		for (int32_t nine = static_cast<int32_t>(static_cast<uint32_t>(asked) * 9); nine / 10 < short_by; nine = static_cast<int32_t>(static_cast<uint32_t>(nine) + 9)) ++asked;
 	}
 	out = available > asked ? asked : available;
 	if (round) {
@@ -1608,20 +1587,20 @@ void ai_add_gold(Player, int32_t other, gaddr<int32_t> gold, gaddr<int32_t> have
 		if (g > 0x19) {
 			int32_t up = 10 - g % 10;
 			if (up < 10) {
-				if (static_cast<int32_t>(u32(g) + u32(up)) > available) up = static_cast<int32_t>(u32(available) - u32(g));
-				out = static_cast<int32_t>(u32(g) + u32(up));
+				if (static_cast<int32_t>(static_cast<uint32_t>(g) + static_cast<uint32_t>(up)) > available) up = static_cast<int32_t>(static_cast<uint32_t>(available) - static_cast<uint32_t>(g));
+				out = static_cast<int32_t>(static_cast<uint32_t>(g) + static_cast<uint32_t>(up));
 			}
 		}
 		if (a_turn) {
-			sum = static_cast<int32_t>(u32(sum.get()) + u32(static_cast<int32_t>(u32(out.get()) * 9) / 10));
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum.get()) + static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(out.get()) * 9) / 10));
 			return;
 		}
 	} else {
-		multiplayer();
+		civ3::net::is_multiplayer();
 		const int32_t g = out;
-		if (g > 0x14 && g % 10 > 0) out = static_cast<int32_t>(u32(g) - u32(g % 10));
+		if (g > 0x14 && g % 10 > 0) out = static_cast<int32_t>(static_cast<uint32_t>(g) - static_cast<uint32_t>(g % 10));
 	}
-	sum = static_cast<int32_t>(u32(sum.get()) + u32(out.get()));
+	sum = static_cast<int32_t>(static_cast<uint32_t>(sum.get()) + static_cast<uint32_t>(out.get()));
 }
 
 // Its offer of peace to q, at war with it, into the deal's lists (`ask`,
@@ -1641,9 +1620,9 @@ bool ai_offer_peace(Player p, TripleList ask, TripleList give, int32_t q, bool i
 	civ3::storage_t<int32_t> theirs_storage{};
 	civ3::storage_t<int32_t> ours_storage{};
 	const gaddr<int32_t> ours = civ3::local_view<int32_t>(ours_storage).ptr(), theirs = civ3::local_view<int32_t>(theirs_storage).ptr(), tech = civ3::local_view<int32_t>(tech_storage).ptr(), lump = civ3::local_view<int32_t>(lump_storage).ptr(), a_turn = civ3::local_view<int32_t>(a_turn_storage).ptr();
-	if (!p.at_war()[u32(q)]) return false;
+	if (!p.at_war()[q]) return false;
 	civ3::deref(ours) = peace_value(p, q);
-	const Player them = player_at(q);
+	const Player them = civ3::player(q);
 	civ3::deref(theirs) = peace_value(them, p.id());
 	const City capital{civ3::the_city_list().object(them.capital()).as<City>()};
 	bool captives = false;
@@ -1653,7 +1632,7 @@ bool ai_offer_peace(Player p, TripleList ask, TripleList give, int32_t q, bool i
 		if (!map::in_bounds(map, x, y)) return;
 		const units::Stack walk{civ3::local_view<int32_t>(walk_storage).ptr()};
 		const IdList units = civ3::the_unit_list();
-		for (int32_t slot = walk.first(map::tile(map, static_cast<int32_t>(tile_index(map, x, y))));
+		for (int32_t slot = walk.first(civ3::map::tile_at(map, x, y));
 		     slot != -1; slot = walk.after()) {
 			const Unit u = find_unit(units, slot);
 			if (u && u.type() == civ3::the_scenario().rules().captured_unit()) each(u);
@@ -1662,13 +1641,13 @@ bool ai_offer_peace(Player p, TripleList ask, TripleList give, int32_t q, bool i
 	if (capital && shares_landmass(p, q)) {
 		int32_t sum = 0;
 		walk_captives([&](const Unit& u) {
-			sum = static_cast<int32_t>(u32(sum) + u32(unit_value(p, u.id())));
-			sum = static_cast<int32_t>(u32(sum) + u32(unit_value(them, u.id())));
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(unit_value(p, u.id())));
+			sum = static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(unit_value(them, u.id())));
 		});
 		Field<int32_t> mine = civ3::deref(ours);
-		if (sum > 0 && (insist || static_cast<int32_t>(u32(sum) + u32(mine.get())) <= civ3::deref(theirs))) {
+		if (sum > 0 && (insist || static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(mine.get())) <= civ3::deref(theirs))) {
 			captives = true;
-			mine = static_cast<int32_t>(u32(mine.get()) + u32(sum));
+			mine = static_cast<int32_t>(static_cast<uint32_t>(mine.get()) + static_cast<uint32_t>(sum));
 		}
 	}
 	civ3::deref(tech) = -1;

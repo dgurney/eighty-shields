@@ -49,9 +49,8 @@ using F = AdvisorsForm;
 constexpr int32_t tab_count = 6, tab_first_y = 0xf2, tab_height = 0x3e, tab_x = 4, tab_width = 0x40;
 constexpr int32_t no_tab = -1;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Advisor screen(F self) { return *self.screens()[u32(self.current())]; }
+Advisor screen(F self) { return *self.screens()[self.current()]; }
 
 // Whether a window (the form, a screen or a menu, each a window at its
 // start) is shown.
@@ -118,13 +117,13 @@ void pass_mouse(F self, uint32_t slot, int32_t test, int32_t x, int32_t y) {
 	switch (slot) {
 	case F::mouse_down: target.left_down(x, y); break;
 	case F::mouse_up: target.right_up(x, y); break;
-	case F::mouse_move: target.form().window().mouse_move(u32(x), u32(y)); break;
+	case F::mouse_move: target.form().window().mouse_move(static_cast<uint32_t>(x), static_cast<uint32_t>(y)); break;
 	}
 }
 
 // A tab's sprite, of the three.
 Sprite tab_sprite(F self, int32_t tab, uint32_t which) {
-	return self.tab_sprites()[u32(tab)][which];
+	return self.tab_sprites()[tab][which];
 }
 
 } // namespace
@@ -142,7 +141,7 @@ int32_t advisors_poll(F self) {
 
 int32_t advisors_key(F self, int32_t character, int32_t key) {
 	if (const Window s = screen(self).as<Window>())
-		if (s.key_down(u32(character), key)) return 1;
+		if (s.key_down(static_cast<uint32_t>(character), key)) return 1;
 	constexpr int32_t f1 = 0x70, f6 = 0x75, f7 = 0x76, f11 = 0x7a;
 	if (key == 0xd || key == 0x1b) {
 		civ3::game::play_sound_effect(0x15);
@@ -193,7 +192,7 @@ bool advisors_hover_tabs(F self, int32_t x, int32_t y) {
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
 	const auto draw_tab = [&](int32_t tab, uint32_t which) {
-		civ3::engine::sprite_draw(tab_sprite(self, tab, which), surface, u32(tab_x), u32(tab_y(tab)), civ3::Palette::none());
+		civ3::engine::sprite_draw(tab_sprite(self, tab, which), surface, static_cast<uint32_t>(tab_x), static_cast<uint32_t>(tab_y(tab)), civ3::Palette::none());
 	};
 	const int32_t tab = tab_at(x, y);
 	const int32_t last = self.hovered();
@@ -211,7 +210,7 @@ bool advisors_hover_tabs(F self, int32_t x, int32_t y) {
 	// The name and the word after it, which reads the other way in the
 	// install's language 4, from the form of the global's own.
 	const AdvisorsForm global = the_advisors();
-	const std::string_view name = civ3::bytes_of(global.tab_names()[u32(tab)]).str();
+	const std::string_view name = civ3::bytes_of(global.tab_names()[tab]).str();
 	const std::string_view word = civ3::bytes_of(global.tab_names()[6]).str();
 	std::string tip;
 	if (civ3::snippet_state::language().get() == 4)
@@ -239,13 +238,13 @@ void advisors_draw(F self) {
 	// One of the six, as nothing sets it to the others (advisors_open's callers).
 	const int32_t current = self.current();
 	// The science advisor's background by the page it shows.
-	const uint32_t background = current == 5 ? science_advisor_page().get() + 5 : u32(current);
+	const uint32_t background = current == 5 ? science_advisor_page().get() + 5 : static_cast<uint32_t>(current);
 	civ3::engine::sprite_draw(self.background_sprites()[background], surface, 0, 0, civ3::Palette::none());
 	const int32_t era = player(civ3::the_main_screen().screen_player().get()).era();
-	const uint32_t picture = u32((era + current * 4) * 4 + self.mood());
+	const uint32_t picture = static_cast<uint32_t>((era + current * 4) * 4 + self.mood());
 	civ3::engine::sprite_draw(self.advisor_pictures()[picture], surface, 0x352, 0, civ3::Palette::none());
 	for (int32_t tab = 0; tab < tab_count; ++tab)
-		civ3::engine::sprite_draw((tab_sprite(self, tab, self.current() == tab ? 2 : 0)), surface, u32(tab_x), u32(tab_y(tab)), civ3::Palette::none());
+		civ3::engine::sprite_draw((tab_sprite(self, tab, self.current() == tab ? 2 : 0)), surface, static_cast<uint32_t>(tab_x), static_cast<uint32_t>(tab_y(tab)), civ3::Palette::none());
 	const Advisor s = screen(self);
 	if (s && shown(s)) screen(self).as<::civ3::Window>().refresh();
 }
@@ -280,7 +279,7 @@ void advisors_open(F self, int32_t which) {
 	self.as<::civ3::Window>().run(0, 0, 0);
 	if (const int32_t key = self.key_after()) {
 		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, u32(key), 0);
+		platform::timer::post(window, 0x100, static_cast<uint32_t>(key), 0);
 		self.key_after() = 0;
 	}
 }

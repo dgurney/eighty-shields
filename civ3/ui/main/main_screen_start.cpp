@@ -42,9 +42,7 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 } // namespace
 
@@ -86,7 +84,7 @@ void main_screen_debug_start(MainScreen self) {
 	// neither in a network game.
 	const Game game = the_game();
 	game.debug_bits() ^= 4;
-	if (multiplayer()) game.debug_bits() &= ~0xcu;
+	if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0xcu;
 	if ((game.debug_bits() & 4) == 4)
 		game.debug_bits() |= 8;
 	else
@@ -96,9 +94,9 @@ void main_screen_debug_start(MainScreen self) {
 	civ3::cast<::civ3::Window>(self.main_gui()).refresh();
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = civ3::the_main_screen().screen_player();
-	player(u32(p)).score() = 0;
+	player(p).score() = 0;
 	const auto civilization = [&] {
-		return civ3::the_scenario().civilizations()[u32(player(u32(civ3::the_main_screen().screen_player())).race())];
+		return civ3::the_scenario().civilizations()[player(civ3::the_main_screen().screen_player()).race()];
 	};
 	const std::string_view debug = "DEBUG";
 	civilization().name().set(debug);
@@ -129,20 +127,20 @@ uint8_t main_screen_watches_unit_at(MainScreen self, int32_t x, int32_t y, Unit 
 	// other means, and by air reconnaissance.
 	const Tile t = map::tile_at(x, y);
 	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
-	const uint32_t id = u32(player(u32(self.screen_player())).id());
+	const uint32_t id = static_cast<uint32_t>(player(self.screen_player()).id());
 	return (seen & 1u << (id & 31)) || u.owner() == self.screen_player();
 }
 
 uint8_t main_screen_hides_unit(MainScreen self, Unit u) {
 	// The debug mode's show-all hides nothing outside a network game.
-	if (!multiplayer()) {
+	if (!civ3::net::is_multiplayer()) {
 		const Game game = the_game();
-		if (multiplayer()) game.debug_bits() &= ~0xcu;
+		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0xcu;
 		if ((game.debug_bits() & 4) == 4) return 0;
 	}
 	const int32_t screen = self.screen_player();
 	if (u.owner() == screen) return 0;
-	if (player(u32(screen)).contact()[u32(u.owner())] >> 6 & 1) return 0;
+	if (player(screen).contact()[u.owner()] >> 6 & 1) return 0;
 	if (!units::is_visible_to(u, screen, true)) return 1;
 	const Map map = the_map();
 	if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) return 1;

@@ -96,8 +96,8 @@ uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y) {
 	const uint16_t key = static_cast<uint16_t>(sprite.key());
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = surface.get_pitch();
-	const int32_t unit = blit::magnitude(sprite_scale_unit());
-	if (blit::magnitude(sprite_scale_x()) != unit || blit::magnitude(sprite_scale_y()) != unit) {
+	const int32_t unit = civ3::wrapping_abs(sprite_scale_unit());
+	if (civ3::wrapping_abs(sprite_scale_x()) != unit || civ3::wrapping_abs(sprite_scale_y()) != unit) {
 		surface.unlock(1);
 		return ok;
 	}

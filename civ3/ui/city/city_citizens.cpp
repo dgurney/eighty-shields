@@ -37,26 +37,17 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
-int32_t times(int32_t a, int32_t b) { return s32(u32(a) * u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return s32(u32(a) - u32(b)); }
-bool yes(uint32_t al) { return static_cast<uint8_t>(al) != 0; }
 
-int32_t index_of(const Map m, int32_t x, int32_t y) {
-	return s32((u32(times(m.width() >> 1, y)) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
-}
 
-bool multiplayer() { return yes(static_cast<uint32_t>(civ3::net::is_multiplayer())); }
 
 int32_t default_citizen() { return the_scenario().default_citizen(); }
 int32_t citizen_kinds() { return the_scenario().citizen_count(); }
 biq::Citizen citizen_kind(int32_t t) {
-	return civ3::the_scenario().citizens()[u32(t)];
+	return civ3::the_scenario().citizens()[t];
 }
 
 bool is_specialist(Citizen z) {
-	return yes(static_cast<uint32_t>(civ3::citizens::is_specialist(z)));
+	return (static_cast<uint8_t>(static_cast<uint32_t>(civ3::citizens::is_specialist(z))) != 0);
 }
 
 // Whether the city's owner knows the advance that the citizen kind needs.
@@ -73,7 +64,7 @@ Citizen worker_of(City city, int32_t index) {
 	for (int32_t k = 0; k <= city.citizens().last(); ++k) {
 		const Citizen z = citizen_at(city, k);
 		if (!z || z.status() || is_specialist(z)) continue;
-		if (z.tile() == u32(index)) return z;
+		if (z.tile() == static_cast<uint32_t>(index)) return z;
 	}
 	return Citizen::none();
 }
@@ -84,7 +75,7 @@ Citizen worker_of(City city, int32_t index) {
 template <class F> bool let_go(City city, int32_t index, F recompute) {
 	for (int32_t k = 0; k <= city.citizens().last(); ++k) {
 		const Citizen z = citizen_at(city, k);
-		if (!z || z.tile() != u32(index)) continue;
+		if (!z || z.tile() != static_cast<uint32_t>(index)) continue;
 		z.tile() = 0;
 		civ3::cities::set_tile_worked(city, index, false);
 		recompute();
@@ -103,9 +94,9 @@ template <class F> void recompute_after_kind(City city, F resisting) {
 	} else {
 		const int32_t size = city.population().size();
 		city.yields()[City::food_eaten] =
-		    times(minus(size, resisting()), civ3::the_scenario().rules().food_per_citizen());
+		    (size - resisting()) * civ3::the_scenario().rules().food_per_citizen();
 	}
-	city.yields()[City::food_surplus] = minus(city.tile_yields()[0], city.yields()[City::food_eaten]);
+	city.yields()[City::food_surplus] = city.tile_yields()[0] - city.yields()[City::food_eaten];
 	cities::recompute_production(city);
 	cities::recompute_commerce(city);
 	cities::recompute_happiness(city);
@@ -145,23 +136,23 @@ void city_toggle_tile(City city, int32_t index) {
 	const int32_t y = map::wrap_y(m, int32_t{city.y()} + dy);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
 	if (city.governor() & governs_citizens) {
-		if (!multiplayer() && ask_governor(civ3::local_view<GamePopup>(game_popup_storage)) == 1) return;
+		if (!civ3::net::is_multiplayer() && ask_governor(civ3::local_view<GamePopup>(game_popup_storage)) == 1) return;
 		city.governor() &= ~governs_citizens;
 	}
 	if (index == 0) {
 		city.assign_citizens(1);
 		return;
 	}
-	const Tile tile = map::tile(m, index_of(m, x, y));
+	const Tile tile = civ3::map::tile_at(m, x, y);
 	if (tile.city_area() == city.id()) {
 		const Citizen worker = worker_of(city, index);
 		civ3::cities::make_specialist(city, worker, -1);
 		return;
 	}
-	if (map::tile(m, index_of(m, x, y)).city_area() != -1) return;
+	if (civ3::map::tile_at(m, x, y).city_area() != -1) return;
 	if (!cities::controls_tile(city, index, true)) return;
 	if (city.population().specialists() == 0) {
-		const int32_t spare = s32(static_cast<uint32_t>(city.worst_worked_tile()));
+		const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(city.worst_worked_tile()));
 		if (spare == 0) return;
 		let_go(city, spare, [&] { civ3::cities::recompute_food_and_yields(city); });
 	} else {
@@ -181,15 +172,15 @@ bool city_cycle_specialist_type(City city, int32_t, int32_t, Citizen citizen, Wi
 			destroy_game_popup(popup);
 			return false;
 		}
-		if (!multiplayer()) city.governor() &= ~governs_citizens;
+		if (!civ3::net::is_multiplayer()) city.governor() &= ~governs_citizens;
 		destroy_game_popup(popup);
 	}
 	for (int32_t k = 0; k < citizen_kinds() - 1; ++k) {
 		const int32_t kinds = citizen_kinds();
 		// At least two kinds, as the loop runs.
-		const int32_t t = s32(u32(citizen.worker_type()) + u32(k) + 1) % kinds;
+		const int32_t t = static_cast<int32_t>(static_cast<uint32_t>(citizen.worker_type()) + static_cast<uint32_t>(k) + 1) % kinds;
 		if (t == default_citizen() || !can_be(city, t)) continue;
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			net::send_specialist_type(the_mp_object(), citizen.index(), city.id(), t);
 			return true;
 		}
@@ -234,7 +225,7 @@ void city_citizen_menu(City city, int32_t x, int32_t y, Citizen citizen, bool of
 		add(convert, label(labels::convert_to_specialist));
 		items = 1;
 	}
-	if (yes(static_cast<uint32_t>(civ3::cities::can_draft(city, citizen)))) {
+	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::can_draft(city, citizen))) != 0)) {
 		add(draft, label(labels::draft_citizen));
 		++items;
 	}
@@ -242,9 +233,9 @@ void city_citizen_menu(City city, int32_t x, int32_t y, Citizen citizen, bool of
 	if (items == 0) return done();
 	context_menu_open(menu, x, y, 0);
 	const int32_t row = context_menu_chosen(menu);
-	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu.items()[u32(row)].id().get() : -1;
+	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu.items()[row].id().get() : -1;
 	if (chosen == draft) {
-		if (multiplayer())
+		if (civ3::net::is_multiplayer())
 			net::send_city_citizens(the_mp_object(), city.id(), ~0u, ~0u, ~0u, 0);
 		else
 			civ3::cities::draft(city);
@@ -260,18 +251,18 @@ void city_citizen_menu(City city, int32_t x, int32_t y, Citizen citizen, bool of
 	const int32_t kind = popup_show(popup, 0, 0);
 	if (kind < 0) return done();
 	if (is_specialist(citizen)) {
-		if (multiplayer()) {
+		if (civ3::net::is_multiplayer()) {
 			net::send_city_citizens(the_mp_object(), city.id(), kind, citizen.index(), ~0u, 1);
 			return done();
 		}
 		set_kind(citizen, kind);
-		recompute_after_kind(city, [&] { return s32(static_cast<uint32_t>(civ3::cities::resisting_citizens(city, -1))); });
+		recompute_after_kind(city, [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::resisting_citizens(city, -1))); });
 		return done();
 	}
-	const int32_t spare = s32(static_cast<uint32_t>(city.worst_worked_tile()));
+	const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(city.worst_worked_tile()));
 	const Citizen worker = worker_of(city, spare);
 	if (!worker) return done();
-	const bool network = multiplayer();
+	const bool network = civ3::net::is_multiplayer();
 	if (worker == citizen) {
 		if (network)
 			net::send_city_citizens(the_mp_object(), city.id(), kind, ~0u, worker.index(), 0);

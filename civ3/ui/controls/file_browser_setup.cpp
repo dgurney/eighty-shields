@@ -48,10 +48,9 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t length(gaddr<const char> s) { return static_cast<uint32_t>(Bytes(s).str().size()); }
 
 // strcat as the compiler inlines it.
-void append(gaddr<char> to, gaddr<const char> s) { (Bytes(to) + length(to)).copy_forward(Bytes(s), length(s) + 1); }
+void append(gaddr<char> to, gaddr<const char> s) { (Bytes(to) + civ3::Bytes(to).length()).copy_forward(Bytes(s), civ3::Bytes(s).length() + 1); }
 
 // The longest file and folder the browser takes, without the NUL.
 constexpr uint32_t path_max = 0x104;
@@ -158,7 +157,7 @@ int32_t file_browser_add_extension(FileBrowser self, gaddr<const char> extension
 	if (!extension) return 0x10;
 	const gaddr<char> slot = self.extension(self.extension_count());
 	Bytes(slot).at<uint8_t>(0) = 0;
-	if (length(extension) > FileBrowser::extension_size - 1) return 3;
+	if (civ3::Bytes(extension).length() > FileBrowser::extension_size - 1) return 3;
 	append(slot, extension);
 	self.extension_count() += 1;
 	return 0;
@@ -170,7 +169,7 @@ int32_t file_browser_set_start_folder(FileBrowser self, gaddr<const char> folder
 		Bytes(to).at<uint8_t>(0) = 0;
 		return 0;
 	}
-	if (length(folder) > path_max) return 3;
+	if (civ3::Bytes(folder).length() > path_max) return 3;
 	Bytes(to).at<uint8_t>(0) = 0;
 	append(to, folder);
 	return 0;
@@ -182,14 +181,14 @@ int32_t file_browser_set_file(FileBrowser self, gaddr<const char> path) {
 		self.file().bytes()[0].set(0);
 		return 0;
 	}
-	if (length(path) > path_max) return 3;
+	if (civ3::Bytes(path).length() > path_max) return 3;
 	// The path's copy, cut at its last '\' (but its first byte), stays where
 	// the original's frame has it: its folder goes to the start folder's
 	// setter, whose call goes below it.
 	const gaddr<char> copy = civ3::local_view<uint8_t[0x104]>(copy_storage).ptr().as<char>();
 	Bytes(copy).at<uint8_t>(0) = 0;
 	append(copy, path);
-	gaddr<char> slash = copy + static_cast<int32_t>(length(copy));
+	gaddr<char> slash = copy + static_cast<int32_t>(civ3::Bytes(copy).length());
 	while (slash != copy && Bytes(slash).at<uint8_t>(0).get() != '\\') slash -= 1;
 	gaddr<char> name = copy, folder = nullptr;
 	if (slash != copy) {

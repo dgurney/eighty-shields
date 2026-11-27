@@ -24,8 +24,6 @@ using civ3::TextField;
 using civ3::gaddr;
 namespace ef = civ3::edit_field;
 
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 int32_t length_at(gaddr<int8_t> text) { return static_cast<int32_t>(civ3::Bytes(text).str().size()); }
 // The C runtime's memmove of `from`'s string and its NUL to `to`.
@@ -45,10 +43,10 @@ void delete_selection(TextField f, int32_t lead) {
 	const gaddr<int8_t> text = f.text().get();
 	const int32_t anchor = f.selection(), caret = f.caret();
 	if (anchor < caret) {
-		move_string(text + u(anchor), text + u(caret));
+		move_string(text + static_cast<uint32_t>(anchor), text + static_cast<uint32_t>(caret));
 		f.caret() = anchor + lead;
 	} else {
-		move_string(text + u(caret), text + u(anchor));
+		move_string(text + static_cast<uint32_t>(caret), text + static_cast<uint32_t>(anchor));
 		f.caret() = caret + lead;
 	}
 }
@@ -68,7 +66,7 @@ int32_t keypad(uint32_t key) {
 	case 0x6d: return '-';
 	case 0x6e: return '.';
 	case 0x6f: return '/';
-	default: return 0x60 <= s32(key) && s32(key) <= 0x69 ? s32(key) - 0x30 : -1;
+	default: return 0x60 <= static_cast<int32_t>(key) && static_cast<int32_t>(key) <= 0x69 ? static_cast<int32_t>(key) - 0x30 : -1;
 	}
 }
 
@@ -87,7 +85,7 @@ bool civ3::ui::edit_field_caret_fits(TextField f) {
 	if (ef::masked(f)) ef::mask(f, buffer.as<char>());
 	const int32_t room = ef::surface_width(surface);
 	const gaddr<int8_t> from = ef::masked(f) ? buffer.as<int8_t>() : f.text().get() + f.first_shown().get();
-	const int32_t width = s32(civ3::engine::surface_text_width_n(surface, from.as<const char>(), u(f.caret() - f.first_shown())));
+	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, from.as<const char>(), static_cast<uint32_t>(f.caret() - f.first_shown())));
 	return width < room - 2 * f.padding();
 }
 // The offset of its text under (x, y) (0x00625bc0), the point kept inside
@@ -115,13 +113,13 @@ int32_t civ3::ui::edit_field_hit(TextField f, int32_t input_x, int32_t input_y, 
 	if (y >= ef::surface_height(surface) - 1) y = ef::surface_height(surface) - 1;
 	const auto lines_shown = [&] {
 		const int32_t height = ef::surface_height(surface);
-		return ef::divide(height, ef::line_height(f), "edit_field_hit");
+		return civ3::checked_div(height, ef::line_height(f), "edit_field_hit");
 	};
 	const auto along = [&](gaddr<int8_t> from) {
 		const int32_t n = length_at(from);
 		int32_t k = 0;
 		while (k < n) {
-			if (s32(civ3::engine::surface_text_width_n(surface, from.as<const char>(), u(k))) >= x) break;
+			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, from.as<const char>(), static_cast<uint32_t>(k))) >= x) break;
 			++k;
 		}
 		return k;
@@ -133,7 +131,7 @@ int32_t civ3::ui::edit_field_hit(TextField f, int32_t input_x, int32_t input_y, 
 		}
 		x -= f.padding();
 		x_slot.set(x);
-		gaddr<int8_t> from = f.text().get() + u(f.first_shown());
+		gaddr<int8_t> from = f.text().get() + static_cast<uint32_t>(f.first_shown());
 		if (ef::masked(f)) {
 			ef::mask(f, buffer.as<char>());
 			from = buffer.as<int8_t>();
@@ -146,10 +144,10 @@ int32_t civ3::ui::edit_field_hit(TextField f, int32_t input_x, int32_t input_y, 
 		lines = local_view<gaddr<const char>[ef::line_capacity]>(line_storage).ptr();
 		edit_field_wrap(f, lines, count_slot.ptr());
 	}
-	const int32_t row = ef::divide(y, ef::line_height(f), "edit_field_hit") +
+	const int32_t row = civ3::checked_div(y, ef::line_height(f), "edit_field_hit") +
 	                    f.scroll_bar().position();
 	if (row >= count_slot.get()) return -1;
-	const gaddr<const char> start = elements(lines)[u(row)].get();
+	const gaddr<const char> start = elements(lines)[row].get();
 	if (x < f.padding()) return start.as<int8_t>() - f.text().get();
 	x -= f.padding();
 	x_slot.set(x);
@@ -171,16 +169,16 @@ int32_t civ3::ui::edit_field_character(TextField f, int32_t ch, uint32_t key) {
 			if (f.caret() == f.selection()) return 1;
 			const int32_t first = std::min(f.caret().get(), f.selection().get());
 			const int32_t last = std::max(f.caret().get(), f.selection().get());
-			const Bytes bytes(text + u(first));
+			const Bytes bytes(text + static_cast<uint32_t>(first));
 			const std::string_view selection(reinterpret_cast<const char*>(bytes.contiguous_data()),
 				static_cast<size_t>(last - first));
 			if (!platform::clipboard::set(selection) || key != 'X') return 1;
 			const int32_t anchor = f.selection(), caret = f.caret();
 			if (anchor < caret) {
-				move_string(text + u(anchor), text + u(caret));
+				move_string(text + static_cast<uint32_t>(anchor), text + static_cast<uint32_t>(caret));
 				f.caret() = f.selection();
 			} else {
-				move_string(text + u(caret), text + u(anchor));
+				move_string(text + static_cast<uint32_t>(caret), text + static_cast<uint32_t>(anchor));
 				f.selection() = f.caret();
 			}
 			f.changed() = 1;
@@ -195,20 +193,20 @@ int32_t civ3::ui::edit_field_character(TextField f, int32_t ch, uint32_t key) {
 				const int32_t anchor = f.selection(), caret = f.caret();
 				bool full = false;
 				if (anchor != caret) {
-					tail = Bytes(text + u(anchor > caret ? anchor : caret)).str();
-					Bytes(text).at<uint8_t>(u(anchor < caret ? anchor : caret)) = 0;
-				} else if (length_at(text) == s32(f.length().get())) {
+					tail = Bytes(text + static_cast<uint32_t>(anchor > caret ? anchor : caret)).str();
+					Bytes(text).at<uint8_t>(static_cast<uint32_t>(anchor < caret ? anchor : caret)) = 0;
+				} else if (length_at(text) == static_cast<int32_t>(f.length().get())) {
 					full = true;
 					platform::dialog::beep(0u);
 				} else {
-					tail = Bytes(text + u(caret)).str();
-					Bytes(text).at<uint8_t>(u(caret)) = 0;
+					tail = Bytes(text + static_cast<uint32_t>(caret)).str();
+					Bytes(text).at<uint8_t>(static_cast<uint32_t>(caret)) = 0;
 				}
 				if (!full) {
 					// The runtime's strncat of each, up to the limit.
 					const auto append = [&](const char* from) {
-						const int32_t room = s32(f.length().get()) - length_at(text);
-						const gaddr<int8_t> end = text + u(length_at(text));
+						const int32_t room = static_cast<int32_t>(f.length().get()) - length_at(text);
+						const gaddr<int8_t> end = text + static_cast<uint32_t>(length_at(text));
 						const size_t n = std::min(std::strlen(from), static_cast<size_t>(static_cast<uint32_t>(room)));
 						const Bytes output(end);
 						output.copy(from, n);
@@ -232,20 +230,20 @@ int32_t civ3::ui::edit_field_character(TextField f, int32_t ch, uint32_t key) {
 	} else if (ch >= 0 && ch < 0x20) {
 		return 0;
 	}
-	if (length_at(text) == s32(f.length().get()) && f.selection() == f.caret()) return beep();
+	if (length_at(text) == static_cast<int32_t>(f.length().get()) && f.selection() == f.caret()) return beep();
 	const int32_t anchor = f.selection(), caret = f.caret();
 	if (anchor != caret) {
 		const int32_t from = anchor < caret ? anchor : caret, to = anchor < caret ? caret : anchor;
-		Bytes(text).at<uint8_t>(u(from)) = static_cast<uint8_t>(ch);
-		if (to - from > 1) move_string(text + u(from) + 1, text + u(to));
+		Bytes(text).at<uint8_t>(static_cast<uint32_t>(from)) = static_cast<uint8_t>(ch);
+		if (to - from > 1) move_string(text + static_cast<uint32_t>(from) + 1, text + static_cast<uint32_t>(to));
 		f.caret() = from + 1;
 		f.selection() = from + 1;
 	} else {
 		if (length_at(text) == 0xff) return beep();
-		const gaddr<int8_t> at = text + u(caret);
+		const gaddr<int8_t> at = text + static_cast<uint32_t>(caret);
 		if (Bytes(at).at<uint8_t>(0)) move_string(at + 1, at);
 		else Bytes(at).at<uint8_t>(1) = 0;
-		Bytes(text).at<uint8_t>(u(f.caret())) = static_cast<uint8_t>(ch);
+		Bytes(text).at<uint8_t>(static_cast<uint32_t>(f.caret())) = static_cast<uint8_t>(ch);
 		f.caret() += 1;
 		f.selection() += 1;
 		if (rows <= 1) scroll_to_caret(f);
@@ -266,7 +264,7 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 	case 9: case 0x6a: case 0x6b: case 0x6d: case 0x6e: case 0x6f: return 0;
 	default: break;
 	}
-	if (0x60 <= s32(key) && s32(key) <= 0x69) return 0;
+	if (0x60 <= static_cast<int32_t>(key) && static_cast<int32_t>(key) <= 0x69) return 0;
 	const int32_t rows = ef::rows(f, "edit_field_key");
 	f.modifiers() = 0;
 	if (key & shift_flag) f.modifiers() = TextField::shift;
@@ -291,7 +289,7 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 			delete_selection(f, 1);
 		} else {
 			if (f.caret() == 0) return beep();
-			const gaddr<int8_t> at = text + u(f.caret());
+			const gaddr<int8_t> at = text + static_cast<uint32_t>(f.caret());
 			if (Bytes(at).at<uint8_t>(0)) move_string(at - 1, at);
 			else Bytes(at - 1).at<uint8_t>(0) = 0;
 		}
@@ -304,10 +302,10 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 		const int32_t n = length_at(text);
 		f.caret() = n;
 		if (!shift) f.selection() = n;
-		gaddr<int8_t> from = text + u(n);
+		gaddr<int8_t> from = text + static_cast<uint32_t>(n);
 		while (from > f.text().get()) {
 			const int32_t room = ef::surface_width(ef::surface(f));
-			const int32_t width = s32(civ3::engine::surface_text_width(ef::surface(f), from.as<const char>()));
+			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), from.as<const char>()));
 			if (width >= room - 2 * f.padding()) break;
 			from -= 1;
 		}
@@ -329,7 +327,7 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 		}
 		int32_t step = 1;
 		if (f.modifiers() & TextField::control) {
-			const gaddr<int8_t> at = text + u(caret);
+			const gaddr<int8_t> at = text + static_cast<uint32_t>(caret);
 			if (Bytes(at - 1).at<uint8_t>(0) != ' ') {
 				gaddr<int8_t> back = at - 1;
 				while (back > text && Bytes(back).at<uint8_t>(0) != ' ') back -= 1;
@@ -343,18 +341,18 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 	}
 	case 0x27: { // Right, by a word with Ctrl; past the end it adds a space
 		int32_t step = 1;
-		if ((f.modifiers() & TextField::control) && Bytes(text).at<uint8_t>(u(f.caret())) != ' ') {
-			const auto suffix = Bytes(text + u(f.caret())).str();
+		if ((f.modifiers() & TextField::control) && Bytes(text).at<uint8_t>(static_cast<uint32_t>(f.caret())) != ' ') {
+			const auto suffix = Bytes(text + static_cast<uint32_t>(f.caret())).str();
 			const size_t space = suffix.find(' ');
 			step = static_cast<int32_t>(space == std::string_view::npos ? suffix.size() : space + 1);
 		}
 		f.caret() += step;
-		if (f.caret() > s32(f.length().get())) f.caret() = s32(f.length().get());
-		const gaddr<int8_t> before = f.text().get() + u(f.caret()) - 1;
+		if (f.caret() > static_cast<int32_t>(f.length().get())) f.caret() = static_cast<int32_t>(f.length().get());
+		const gaddr<int8_t> before = f.text().get() + static_cast<uint32_t>(f.caret()) - 1;
 		if (!Bytes(before).at<uint8_t>(0)) {
-			if (length_at(f.text().get()) == s32(f.length().get())) return beep();
+			if (length_at(f.text().get()) == static_cast<int32_t>(f.length().get())) return beep();
 			Bytes(before).at<uint8_t>(0) = ' ';
-			Bytes(f.text()).at<uint8_t>(u(f.caret())) = 0;
+			Bytes(f.text()).at<uint8_t>(static_cast<uint32_t>(f.caret())) = 0;
 		}
 		if (rows <= 1) scroll_to_caret(f);
 		follow();
@@ -385,7 +383,7 @@ int32_t civ3::ui::edit_field_key(TextField f, uint32_t key) {
 		if (f.selection() != f.caret()) {
 			delete_selection(f, 0);
 		} else {
-			const gaddr<int8_t> at = text + u(f.caret());
+			const gaddr<int8_t> at = text + static_cast<uint32_t>(f.caret());
 			if (!Bytes(at).at<uint8_t>(0)) return beep();
 			move_string(at, at + 1);
 		}

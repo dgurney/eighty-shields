@@ -8,6 +8,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
+#include <algorithm>
 
 namespace {
 
@@ -15,12 +16,10 @@ using civ3::City;
 using civ3::IdList;
 using civ3::Map;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 int32_t queue_room(int32_t v) { return v < 0 ? 0 : v > City::queue_capacity ? City::queue_capacity : v; }
 void copy_entry(const City& city, int32_t to, int32_t from) {
-	city.queue()[u32(to)].type() = city.queue()[u32(from)].type();
-	city.queue()[u32(to)].id() = city.queue()[u32(from)].id();
+	city.queue()[to].type() = city.queue()[from].type();
+	city.queue()[to].id() = city.queue()[from].id();
 }
 
 } // namespace
@@ -38,7 +37,7 @@ int32_t order_extra_shields(City city) {
 }
 
 int32_t shields_toward_order(City city) {
-	return at_least_0(static_cast<int32_t>(u32(city.shields()) + u32(order_extra_shields(city))));
+	return std::max<int32_t>(static_cast<int32_t>(static_cast<uint32_t>(city.shields()) + static_cast<uint32_t>(order_extra_shields(city))), 0);
 }
 
 int32_t order_cost(City city) {
@@ -61,7 +60,7 @@ int32_t order_turns(City city, gaddr<CityOrder> order, bool use_stored) {
 void set_landmass_rally(City city, int32_t x, int32_t y) {
 	const Map map = the_map();
 	const auto landmass = [&](const City& k) {
-		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{k.y()}) + ((u32(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(int32_t{k.y()}) + ((static_cast<uint32_t>(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
 		return map::tile(map, static_cast<int32_t>(index)).landmass_of();
 	};
 	const int16_t land = landmass(city);
@@ -85,15 +84,15 @@ void queue_set(City city, int32_t type, int32_t id, int32_t index, int32_t op) {
 		city.queue_count() = queue_room(city.queue_count() - 1);
 		for (int32_t i = index; i < city.queue_count(); ++i) copy_entry(city, i, i + 1);
 	} else if (op == queue_put) {
-		city.queue()[u32(index)].type() = type;
-		city.queue()[u32(index)].id() = id;
+		city.queue()[index].type() = type;
+		city.queue()[index].id() = id;
 		if (index >= city.queue_count()) city.queue_count() = queue_room(city.queue_count() + 1);
 	}
 }
 
 bool queue_has(City city, int32_t type, int32_t id) {
 	for (int32_t k = 0; k < city.queue_count(); ++k)
-		if (city.queue()[u32(k)].type() == type && city.queue()[u32(k)].id() == id) return true;
+		if (city.queue()[k].type() == type && city.queue()[k].id() == id) return true;
 	return false;
 }
 
@@ -124,9 +123,9 @@ bool queue_add(City city, int32_t type, int32_t id, int32_t index, bool insert) 
 		const int32_t last = city.queue_count() >= City::queue_capacity ? City::queue_capacity - 1 : city.queue_count().get();
 		for (int32_t k = last; k > index; --k) copy_entry(city, k, k - 1);
 	}
-	city.queue_count() = queue_room(static_cast<int32_t>(u32(city.queue_count()) + 1));
-	city.queue()[u32(index)].type() = type;
-	city.queue()[u32(index)].id() = id;
+	city.queue_count() = queue_room(static_cast<int32_t>(static_cast<uint32_t>(city.queue_count()) + 1));
+	city.queue()[index].type() = type;
+	city.queue()[index].id() = id;
 	return true;
 }
 
@@ -139,7 +138,7 @@ namespace {
 constexpr uint32_t strategies = 20;
 
 bool of_strategy(int32_t type, uint32_t s) {
-	return (civ3::the_scenario().unit_types()[u32(type)].ai_strategies() & 1u << s) != 0;
+	return (civ3::the_scenario().unit_types()[type].ai_strategies() & 1u << s) != 0;
 }
 
 } // namespace
@@ -152,8 +151,8 @@ void add_unit_strategies(Player p, int32_t type, int32_t count) {
 void remove_unit_strategies(Player p, int32_t type, int32_t count) {
 	for (uint32_t s = 0; s < strategies; ++s) {
 		if (!of_strategy(type, s)) continue;
-		const int32_t left = static_cast<int32_t>(u32(int32_t{p.units_in_production()[s]}) - u32(count));
-		p.units_in_production()[s] = static_cast<int16_t>(at_least_0(left));
+		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(int32_t{p.units_in_production()[s]}) - static_cast<uint32_t>(count));
+		p.units_in_production()[s] = static_cast<int16_t>(std::max<int32_t>(left, 0));
 	}
 }
 

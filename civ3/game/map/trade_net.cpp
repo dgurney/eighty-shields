@@ -40,13 +40,11 @@ using civ3::IdList;
 using civ3::Map;
 using civ3::Tile;
 using civ3::TradeNet;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
 // The game's map's tile at a city's place, by map_tile.
 Tile tile_of(const City& city) {
 	const Map map = civ3::the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(city.y()) + ((u32(city.x()) & 0xffff) >> 1)) & 0xffff;
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(city.y()) + ((static_cast<uint32_t>(city.x()) & 0xffff) >> 1)) & 0xffff;
 	return civ3::map::tile(map, static_cast<int32_t>(index));
 }
 
@@ -126,21 +124,21 @@ void set_up(TradeNet net) {
 bool tile_connected(TradeNet net, City city, int32_t x, int32_t y) {
 	const uint8_t owner = city.owner();
 	const Map map = the_map();
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 	const Tile t = map::tile(map, static_cast<int32_t>(index));
 	const City there = find_city(the_city_list(), t.connected_city()[owner]);
 	if (!there) return false;
 	if (city == there) return true;
-	return static_cast<uint32_t>(net.connections()[u32(city.id())][u32(there.id())].get()) & 1u << (owner & 31);
+	return static_cast<uint32_t>(net.connections()[city.id()][there.id()].get()) & 1u << (owner & 31);
 }
 
 // Cities a and b joined for the player, and with them every city joined to
 // b joined to a, and then every two cities joined to a joined to each other.
 void join_connections(TradeNet net, int32_t player, int32_t a, int32_t b) {
-	const uint32_t bit = 1u << (u32(player) & 31);
-	const auto conn = [&](int32_t i, int32_t j) -> civ3::Field<int32_t> { return net.connections()[u32(i)][u32(j)]; };
-	const auto join = [&](int32_t i, int32_t j) { conn(i, j) = static_cast<int32_t>(u32(conn(i, j).get()) | bit); };
-	const auto joined = [&](int32_t i, int32_t j) { return (u32(conn(i, j).get()) & bit) != 0; };
+	const uint32_t bit = 1u << (static_cast<uint32_t>(player) & 31);
+	const auto conn = [&](int32_t i, int32_t j) -> civ3::Field<int32_t> { return net.connections()[i][j]; };
+	const auto join = [&](int32_t i, int32_t j) { conn(i, j) = static_cast<int32_t>(static_cast<uint32_t>(conn(i, j).get()) | bit); };
+	const auto joined = [&](int32_t i, int32_t j) { return (static_cast<uint32_t>(conn(i, j).get()) & bit) != 0; };
 	join(a, b);
 	join(b, a);
 	const IdList cities = the_city_list();
@@ -161,7 +159,7 @@ void join_connections(TradeNet net, int32_t player, int32_t a, int32_t b) {
 // resources.
 void recompute_city_connections(TradeNet net, int32_t avoid_enemy_units) {
 	for (uint32_t p = 1; p < 32; ++p) {
-		if (the_game().player_bits() & 1u << (u32(player(p).id()) & 31))
+		if (the_game().player_bits() & 1u << (static_cast<uint32_t>(player(p).id()) & 31))
 			recompute_player_connections(net, static_cast<int32_t>(p), false, avoid_enemy_units != 0, -1);
 	}
 	recompute_resources(net, false);
@@ -176,7 +174,7 @@ void recompute_city_connections(TradeNet net, int32_t avoid_enemy_units) {
 // tile, by sea where the path search finds a route (and where `avoid_enemy_units`,
 // none onto a tile an enemy's units hold).
 void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city) {
-	const uint32_t bit = 1u << (u32(player) & 31);
+	const uint32_t bit = 1u << (static_cast<uint32_t>(player) & 31);
 	net.key_x() = -1;
 	net.key_y() = -1;
 	net.key_unit() = 0;
@@ -185,31 +183,31 @@ void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, b
 	const IdList cities = the_city_list();
 	for (int32_t i = 0; i <= cities.last(); ++i)
 		for (int32_t j = 0; j <= cities.last(); ++j)
-			net.connections()[u32(i)][u32(j)] = static_cast<int32_t>(u32(net.connections()[u32(i)][u32(j)].get()) & ~bit);
+			net.connections()[i][j] = static_cast<int32_t>(static_cast<uint32_t>(net.connections()[i][j].get()) & ~bit);
 	const Map map = the_map();
 	for (int32_t pass = roads; pass <= sea; ++pass) {
 		if (pass == roads) {
 			if (by_roads) {
 				for (uint32_t t = 0; t < map.tile_count(); ++t) {
-					const auto connected = [&] { return map::tile(map, static_cast<int32_t>(t)).connected_city()[u32(player)]; };
+					const auto connected = [&] { return map::tile(map, static_cast<int32_t>(t)).connected_city()[player]; };
 					if (city == -1 || connected() == city) connected() = -1;
 				}
 				for (int32_t i = 0; i <= cities.last(); ++i) {
 					const City a(cities.object(i).as<City>());
-					if (a && tile_of(a).connected_city()[u32(player)] == -1)
+					if (a && tile_of(a).connected_city()[player] == -1)
 						set_unit_path(net, a.x().get(), a.y().get(), -1, -1, Unit(0), player, roads_only, gaddr<int32_t>(nullptr));
 				}
 			}
 			for (int32_t i = 0; i <= cities.last(); ++i) {
 				const City a(cities.object(i).as<City>());
 				if (!a) continue;
-				const int16_t reached = tile_of(a).connected_city()[u32(player)];
+				const int16_t reached = tile_of(a).connected_city()[player];
 				if (reached == -1) continue;
 				for (int32_t j = i + 1; j <= cities.last(); ++j) {
 					const City b(cities.object(j).as<City>());
-					if (!b || tile_of(b).connected_city()[u32(player)] != reached) continue;
-					net.connections()[u32(i)][u32(j)] = static_cast<int32_t>(u32(net.connections()[u32(i)][u32(j)].get()) | bit);
-					net.connections()[u32(j)][u32(i)] = static_cast<int32_t>(u32(net.connections()[u32(j)][u32(i)].get()) | bit);
+					if (!b || tile_of(b).connected_city()[player] != reached) continue;
+					net.connections()[i][j] = static_cast<int32_t>(static_cast<uint32_t>(net.connections()[i][j].get()) | bit);
+					net.connections()[j][i] = static_cast<int32_t>(static_cast<uint32_t>(net.connections()[j][i].get()) | bit);
 				}
 			}
 			continue;
@@ -224,9 +222,9 @@ void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, b
 			for (int32_t j = i + 1; j <= cities.last(); ++j) {
 				const City b(cities.object(j).as<City>());
 				if (!b || civ3::player(a.owner()).at_war()[b.owner()]) continue;
-				if (!can_trade(b) || u32(net.connections()[u32(i)][u32(j)].get()) & bit) continue;
+				if (!can_trade(b) || static_cast<uint32_t>(net.connections()[i][j].get()) & bit) continue;
 				if (by_air) {
-					const uint32_t id = u32(civ3::player(u32(player)).id());
+					const uint32_t id = static_cast<uint32_t>(civ3::player(player).id());
 					if (!(tile_of(b).explored() & 1u << (id & 31))) continue;
 				} else {
 					const uint32_t flags = keep_arrays | sea_trade | (avoid_enemy_units ? uint32_t{no_war_units} : 0u);
@@ -244,10 +242,6 @@ void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, b
 namespace {
 
 // A tile by tile_at's index, as the map's code computes it from (x, y).
-Tile tile_at(const Map& map, int32_t x, int32_t y) {
-	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-	return civ3::map::tile(map, static_cast<int32_t>(index));
-}
 
 // The neighbour's offset of each direction (neighbor_offset's 1 to 8).
 struct Offset {
@@ -310,22 +304,22 @@ namespace civ3::trade_net {
 void road_changed(TradeNet net, int32_t x, int32_t y) {
 	const Map map = the_map();
 	for (uint32_t p = 1; p < 32; ++p) {
-		if (!(the_game().player_bits() & 1u << (u32(player(p).id()) & 31))) continue;
+		if (!(the_game().player_bits() & 1u << (static_cast<uint32_t>(player(p).id()) & 31))) continue;
 		const auto reached = [&](const Tile& t) -> Field<int16_t> { return t.connected_city()[p]; };
 		const auto recompute = [&](int32_t city) {
 			recompute_player_connections(net, static_cast<int32_t>(p), true, false, city);
 		};
-		if (!static_cast<uint8_t>(tile_at(map, x, y).has_road(0))) {
-			const int32_t city = reached(tile_at(map, x, y));
+		if (!static_cast<uint8_t>(civ3::map::tile_at(map, x, y).has_road(0))) {
+			const int32_t city = reached(civ3::map::tile_at(map, x, y));
 			if (city == -1) continue;
 			bool same[9] = {};
 			int32_t count = 1;
 			for (int32_t d = 1; d < 9; ++d) {
 				const Offset o = offset_of(d);
-				const int32_t nx = map::wrap_x(map, plus(x, o.dx));
-				const int32_t ny = map::wrap_y(map, plus(y, o.dy));
+				const int32_t nx = map::wrap_x(map, x + o.dx);
+				const int32_t ny = map::wrap_y(map, y + o.dy);
 				if (nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height() &&
-				    reached(tile_at(map, nx, ny)) == city) {
+				    reached(civ3::map::tile_at(map, nx, ny)) == city) {
 					++count;
 					same[d] = true;
 				}
@@ -334,26 +328,26 @@ void road_changed(TradeNet net, int32_t x, int32_t y) {
 				recompute(city);
 				continue;
 			}
-			reached(tile_at(map, x, y)) = -1;
+			reached(civ3::map::tile_at(map, x, y)) = -1;
 			continue;
 		}
-		if (!tile::has_road_for(tile_at(map, x, y), uint8_t{0})) continue;
+		if (!tile::has_road_for(civ3::map::tile_at(map, x, y), uint8_t{0})) continue;
 		int32_t first = -1;
 		bool none_seen = false, some_seen = false, searched = false;
 		for (int32_t d = 1; d < 9 && !searched; ++d) {
 			const Offset o = offset_of(d);
-			int32_t nx = plus(x, o.dx), ny = plus(y, o.dy);
+			int32_t nx = x + o.dx, ny = y + o.dy;
 			if (map.wrap_flags() & Map::wraps_x) {
-				if (nx < 0) nx = plus(nx, map.width());
-				else if (nx >= map.width()) nx = static_cast<int32_t>(u32(nx) - u32(map.width()));
+				if (nx < 0) nx = nx + map.width();
+				else if (nx >= map.width()) nx = static_cast<int32_t>(static_cast<uint32_t>(nx) - static_cast<uint32_t>(map.width()));
 			}
 			if (map.wrap_flags() & Map::wraps_y) {
-				if (ny < 0) ny = plus(ny, map.height());
-				else if (ny >= map.height()) ny = static_cast<int32_t>(u32(ny) - u32(map.height()));
+				if (ny < 0) ny = ny + map.height();
+				else if (ny >= map.height()) ny = static_cast<int32_t>(static_cast<uint32_t>(ny) - static_cast<uint32_t>(map.height()));
 			}
 			if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
-			if (!tile::has_road_for(tile_at(map, nx, ny), static_cast<uint8_t>(p))) continue;
-			const int32_t there = reached(tile_at(map, nx, ny));
+			if (!tile::has_road_for(civ3::map::tile_at(map, nx, ny), static_cast<uint8_t>(p))) continue;
+			const int32_t there = reached(civ3::map::tile_at(map, nx, ny));
 			if (first == -1) first = there;
 			if (there == -1) {
 				none_seen = true;
@@ -370,14 +364,14 @@ void road_changed(TradeNet net, int32_t x, int32_t y) {
 				if (map::tile(map, static_cast<int32_t>(i)).connected_city()[p] == there)
 					map::tile(map, static_cast<int32_t>(i)).connected_city()[p] = static_cast<int16_t>(first);
 			}
-			if (!(u32(net.connections()[u32(first)][u32(there)].get()) & 1u << p))
+			if (!(static_cast<uint32_t>(net.connections()[first][there].get()) & 1u << p))
 				join_connections(net, static_cast<int32_t>(p), first, there);
 		}
 		if (searched) {
 			recompute(-1);
 			continue;
 		}
-		reached(tile_at(map, x, y)) = static_cast<int16_t>(first);
+		reached(civ3::map::tile_at(map, x, y)) = static_cast<int16_t>(first);
 	}
 	recompute_resources(net, false);
 }
@@ -391,7 +385,7 @@ namespace {
 // own to give (1), and whether that copy is spoken for (2) [guess: how the
 // three are read elsewhere].
 civ3::Field<uint8_t> trade_byte(uint32_t player, int32_t good, uint32_t other, uint32_t k) {
-	return civ3::player(player).unknown_1614()[(u32(good) * 32 + other) * 3 + k];
+	return civ3::player(player).unknown_1614()[(static_cast<uint32_t>(good) * 32 + other) * 3 + k];
 }
 
 // A deal's items of a strategic and a luxury resource, which a trade that
@@ -402,11 +396,11 @@ constexpr int32_t item_strategic = 5, item_luxury = 6;
 constexpr uint32_t told_luxury = 0x40, told_strategic = 0x20;
 
 civ3::biq::Resource goods(int32_t good) {
-	return civ3::the_scenario().resources()[u32(good)];
+	return civ3::the_scenario().resources()[good];
 }
 
 bool in_game(uint32_t p) {
-	return civ3::the_game().player_bits() & 1u << (u32(civ3::player(p).id()) & 31);
+	return civ3::the_game().player_bits() & 1u << (static_cast<uint32_t>(civ3::player(p).id()) & 31);
 }
 
 bool tradable(int32_t good) {
@@ -418,8 +412,8 @@ bool tradable(int32_t good) {
 bool joined(const TradeNet& net, const City& from, const City& to, int32_t player) {
 	if (from == to) return true;
 	const uint32_t bits =
-		player == -1 ? 1u << (to.owner() & 31) | 1u << (from.owner() & 31) : 1u << (u32(player) & 31);
-	return u32(net.connections()[u32(from.id())][u32(to.id())].get()) & bits;
+		player == -1 ? 1u << (to.owner() & 31) | 1u << (from.owner() & 31) : 1u << (static_cast<uint32_t>(player) & 31);
+	return static_cast<uint32_t>(net.connections()[from.id()][to.id()].get()) & bits;
 }
 
 // The first city of the list that is the player's and joined to `city`
@@ -430,7 +424,7 @@ int32_t first_joined(const TradeNet& net, int32_t city, uint8_t player) {
 		const City to = civ3::find_city(cities, city);
 		const City from(cities.object(k).as<City>());
 		if (!from || from.owner() != player || !to) continue;
-		if (from == to || u32(net.connections()[u32(from.id())][u32(to.id())].get()) &
+		if (from == to || static_cast<uint32_t>(net.connections()[from.id()][to.id()].get()) &
 		                      (1u << (to.owner() & 31) | 1u << (from.owner() & 31)))
 			return k;
 	}
@@ -463,26 +457,26 @@ void connect_resource(TradeNet net, int32_t good, int32_t player, int32_t city) 
 	for (int32_t k = 0; k <= cities.last(); ++k) {
 		const City to(cities.object(k).as<City>());
 		if (!to || int32_t{to.owner()} != player || !from) continue;
-		if (joined(net, to, from, player)) to.resources() |= 1u << (u32(good) & 31);
+		if (joined(net, to, from, player)) to.resources() |= 1u << (static_cast<uint32_t>(good) & 31);
 	}
-	const Player p = civ3::player(u32(player));
+	const Player p = civ3::player(player);
 	const City capital = find_city(cities, p.capital());
 	if (!capital || !from || !joined(net, capital, from, player)) return;
 	bool given = false;
 	for (uint32_t q = 1; q < 32; ++q) {
 		if (!in_game(q) || given || int32_t(q) == player) continue;
-		if (trade_byte(u32(player), good, q, 2) || trade_byte(u32(player), good, q, 1)) continue;
+		if (trade_byte(static_cast<uint32_t>(player), good, q, 2) || trade_byte(static_cast<uint32_t>(player), good, q, 1)) continue;
 		if (!players::trade_route_to(p, static_cast<int32_t>(q), true)) continue;
 		given = true;
-		trade_byte(u32(player), good, q, 2) = 1;
-		trade_byte(q, good, u32(player), 2) = 1;
+		trade_byte(static_cast<uint32_t>(player), good, q, 2) = 1;
+		trade_byte(q, good, static_cast<uint32_t>(player), 2) = 1;
 	}
 	if (given) return;
-	if (!trade_byte(u32(player), good, u32(player), 0)) {
-		trade_byte(u32(player), good, u32(player), 0) = 1;
-		trade_byte(u32(player), good, u32(player), 1) = 1;
+	if (!trade_byte(static_cast<uint32_t>(player), good, static_cast<uint32_t>(player), 0)) {
+		trade_byte(static_cast<uint32_t>(player), good, static_cast<uint32_t>(player), 0) = 1;
+		trade_byte(static_cast<uint32_t>(player), good, static_cast<uint32_t>(player), 1) = 1;
 	} else {
-		++p.spare_resources()[u32(good)];
+		++p.spare_resources()[good];
 	}
 }
 
@@ -514,7 +508,7 @@ void recompute_resources(TradeNet net, bool quiet) {
 	for (int32_t k = 0; k <= cities.last(); ++k)
 		if (const City city = find_city(cities, k)) city.resources() = 0;
 	const Map map = the_map();
-	const Player screen = player(u32(civ3::the_main_screen().screen_player()));
+	const Player screen = player(civ3::the_main_screen().screen_player());
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const auto tile = [&] { return map::tile(map, static_cast<int32_t>(i)); };
 		const uint8_t owner = tile::has_colony(tile())
@@ -583,9 +577,9 @@ void recompute_resources(TradeNet net, bool quiet) {
 	const Ptr<biq::UnitType> types = civ3::the_scenario().unit_types();
 	for (int32_t t = 0; t < civ3::the_scenario().unit_type_count(); ++t) {
 		for (uint32_t r = 0; r < 3; ++r) {
-			if (types[u32(t)].required_resources()[r] != strategic) continue;
+			if (types[t].required_resources()[r] != strategic) continue;
 			if (!cities::can_build_unit(find_city(cities, strategic_city), t, true, 0, 0u)) continue;
-			text_param(2, types[u32(t)].name().ptr());
+			text_param(2, types[t].name().ptr());
 			show(popup, ::source_literals::str_have_resource.ptr());
 			return;
 		}

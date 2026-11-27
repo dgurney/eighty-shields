@@ -33,18 +33,12 @@ int32_t count_if(const City& city, const std::function<bool(Citizen)>& counts) {
 
 constexpr int32_t percent = 100;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 
 int32_t culture_total(int32_t player) {
 	return civ3::player(player).culture().total();
 }
-civ3::biq::Government government(int32_t player) {
-	return civ3::the_scenario().governments()[u32(
-		civ3::player(player).government())];
-}
 int32_t nation(const Citizen& z) {
-	const auto civ = civ3::the_scenario().civilizations()[u32(z.race())];
+	const auto civ = civ3::the_scenario().civilizations()[z.race()];
 	return civ3::biq::civilization::player(civ);
 }
 int32_t owner_of(const Citizen& z) {
@@ -66,13 +60,13 @@ uint8_t update_resistance(Citizen z, bool first) {
 	bool resists = false;
 	if (z.owner_turn() != -1 && z.owner_race() >= 0) {
 		const int32_t p = nation(z), owner = owner_of(z);
-		if (civ3::player(p).city_count() > 0 && civ3::player(owner).at_war()[u32(p)]) {
+		if (civ3::player(p).city_count() > 0 && civ3::player(owner).at_war()[p]) {
 			const int32_t level = culture::opinion(culture::opinion_receiver().ptr(), culture_total(owner), culture_total(p));
-			const biq::Culture record = the_scenario().cultures()[u32(level)];
+			const biq::Culture record = the_scenario().cultures()[level];
 			const int32_t chance = first ? record.initial_resistance_chance() : record.continued_resistance_chance();
-			const int32_t modifier = government(owner).relations()[u32(
-				civ3::player(p).government())].resistance_modifier();
-			resists = draw(percent) < static_cast<int32_t>(u32(modifier) + u32(chance));
+			const int32_t modifier = civ3::scenario::government(civ3::player(owner).government()).relations()[
+				civ3::player(p).government()].resistance_modifier();
+			resists = draw(percent) < modifier + chance;
 		}
 	}
 	set_resisting(z, resists);
@@ -84,9 +78,9 @@ bool assimilate(Citizen z) {
 	const int32_t p = nation(z), owner = owner_of(z);
 	if (z.status()) return false;
 	const int32_t turn = the_game().turn();
-	if (minus(turn, z.owner_turn()) <= minus(z.owner_turn(), z.race_turn())) return false;
+	if (turn - z.owner_turn() <= z.owner_turn() - z.race_turn()) return false;
 	if (culture_total(owner) <= culture_total(p)) return false;
-	if (draw(percent) >= government(owner).assimilation()) return false;
+	if (draw(percent) >= civ3::scenario::government(civ3::player(owner).government()).assimilation()) return false;
 	z.race() = z.owner_race();
 	z.race_turn() = the_game().turn();
 	z.owner_race() = -1;
@@ -98,13 +92,13 @@ void set_tip(Citizen z) {
 	constexpr int32_t specialist_template = 4;
 	constexpr uint32_t none = 0xFFFFFFFFu;
 	z.tip().bytes()[0] = 0;
-	const auto ctzn = civ3::the_scenario().citizens()[u32(z.worker_type())];
+	const auto ctzn = civ3::the_scenario().citizens()[z.worker_type()];
 	civ3::engine::text_param_string(0, ctzn.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t q = u32(nation(z));
+	const uint32_t q = static_cast<uint32_t>(nation(z));
 	const gaddr<char> formal = civ3::players::civ_formal_name(civ3::player(q));
 	civ3::engine::text_param_string(1, formal, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t k = z.worker_type() != the_scenario().default_citizen() ? specialist_template : z.mood().get();
-	civ3::engine::process_text_snippet(the_citizen_art().description_templates()[u32(k)].ptr(), z.tip().ptr());
+	civ3::engine::process_text_snippet(the_citizen_art().description_templates()[k].ptr(), z.tip().ptr());
 }
 
 } // namespace civ3::citizens

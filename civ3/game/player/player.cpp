@@ -47,7 +47,6 @@ constexpr civ3::SavedRange<Player> oldest_runs[2] = {
 };
 constexpr float version_scale = 0.01f, version_threshold = 3.0f;
 
-int32_t building_count() { return civ3::the_scenario().building_count(); }
 int32_t unit_type_count() { return civ3::the_scenario().unit_type_count(); }
 int32_t spaceship_part_count() { return civ3::the_scenario().rules().spaceship_part_count(); }
 int32_t good_count() { return civ3::the_scenario().resource_count(); }
@@ -210,7 +209,7 @@ uint32_t civ3::game::player_record_size(const civ3::Player p) {
 	uint32_t total = civ3::engine::dataio_record_size(p.as<civ3::DataIO>());
 	total = lists_size(p.lists(), total);
 	if (p.arrays_allocated()) {
-		if (const uint32_t n = static_cast<uint32_t>(building_count())) {
+		if (const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count().get())) {
 			if (p.building_counts()) total += 2 * n;
 			if (p.improvements_ordered()) total += 2 * n;
 			if (p.improvement_weights()) total += 2 * n;
@@ -262,15 +261,15 @@ uint32_t civ3::game::player_write(const civ3::Player p, gaddr<void> bytes) {
 		offset += 4 * static_cast<uint32_t>(p.landmass_count().get());
 	};
 	if (p.arrays_allocated()) {
-		copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count()));
-		copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count()));
-		copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count()));
+		copy(p.building_counts().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+		copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+		copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 		if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
-			const uint32_t n = static_cast<uint32_t>(building_count());
+			const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 			(buffer + offset).copy_dwords_forward(Bytes(a), n);
 			offset += 4 * n;
 		}
-		copy(p.small_wonders_announced().get(), static_cast<uint32_t>(building_count()));
+		copy(p.small_wonders_announced().get(), static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 		if (p.arrays_allocated()) {
 			copy(p.unit_type_counts().get(), 2 * static_cast<uint32_t>(unit_type_count()));
 			copy(p.units_ordered().get(), 2 * static_cast<uint32_t>(unit_type_count()));
@@ -349,15 +348,15 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		players::free_arrays(p);
 		players::allocate_arrays(p);
 		players::clear_arrays(p);
-		if (building_count()) {
-			copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count()));
-			copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count()));
-			copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count()));
+		if (civ3::the_scenario().building_count().get()) {
+			copy(p.building_counts().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+			copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+			copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 			if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
-				Bytes(a).copy_dwords_forward(buffer + offset, static_cast<uint32_t>(building_count()));
-				offset += 4 * static_cast<uint32_t>(building_count());
+				Bytes(a).copy_dwords_forward(buffer + offset, static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+				offset += 4 * static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 			}
-			copy(p.small_wonders_announced().get(), static_cast<uint32_t>(building_count()));
+			copy(p.small_wonders_announced().get(), static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 		}
 		int32_t units;
 		if (civ3::save_major() >= first_major_with_minor) {

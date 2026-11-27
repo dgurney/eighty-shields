@@ -243,7 +243,7 @@ civ3::biq::Civilization civ3::game::biq_civilization_assign(civ3::biq::Civilizat
 	r.culture_group() = src.culture_group().get();
 	r.leader_gender() = src.leader_gender().get();
 	r.gender() = src.gender().get();
-	r.aggression() = civ3::biq::clamped(src.aggression(), -2, 2);
+	r.aggression() = civ3::clamp_int(src.aggression(), -2, 2);
 	r.id() = src.id().get();
 	r.shunned_government() = src.shunned_government().get();
 	r.favourite_government() = src.favourite_government().get();

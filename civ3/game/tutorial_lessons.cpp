@@ -32,7 +32,6 @@ namespace civ3::tutorial {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t none = 0xffffffff;
 
@@ -48,7 +47,7 @@ constexpr uint32_t popup_window_at = 0x2208;
 
 // A lesson's key (tutorial_keys).
 gaddr<const char> key(int32_t lesson) {
-	return image_strings::tutorial_keys()[u32(lesson)].get();
+	return image_strings::tutorial_keys()[lesson].get();
 }
 
 // The tutorial's text file resolved in the scenario's folders.
@@ -71,7 +70,7 @@ void show(Tutorial self, int32_t lesson, bool flag) {
 
 // A unit's tile's index on the map, as the original inlines it.
 uint32_t index_of(Unit u) {
-	return (u32(the_map().width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+	return (static_cast<uint32_t>(the_map().width() >> 1) * static_cast<uint32_t>(u.y()) + ((static_cast<uint32_t>(u.x()) & 0xffff) >> 1)) & 0xffff;
 }
 
 // The unit's tile.
@@ -89,7 +88,7 @@ City nearest_city(Unit u) {
 
 // Whether the unit's owner can do the job on its tile.
 bool can_do(Unit u, uint32_t job) {
-	return static_cast<uint8_t>(civ3::players::can_do_worker_job(civ3::player(u32(u.owner())), static_cast<int32_t>(job), u.x(), u.y(), false)) != 0;
+	return static_cast<uint8_t>(civ3::players::can_do_worker_job(civ3::player(u.owner()), static_cast<int32_t>(job), u.x(), u.y(), false)) != 0;
 }
 
 // A text parameter set (text_param_string) to `text`.
@@ -105,7 +104,6 @@ gaddr<char> lake_text(Tutorial self, Unit u) {
 }
 
 // The GOOD record of a resource.
-biq::Resource good(int32_t r) { return the_scenario().resources()[u32(r)]; }
 
 // The first resource of the unit's eight neighbours and its tile, in
 // neighbour order, that is a luxury or not (by `luxury`), tradable and of a
@@ -127,14 +125,14 @@ int32_t resource_near(Unit u, bool luxury) {
 		const int32_t x = wrap(u.x() + dx.get(), map.width(), Map::wraps_x);
 		const int32_t y = wrap(u.y() + dy.get(), map.height(), Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		const Tile tile = civ3::map::tile(the_map(), static_cast<int32_t>(index));
 		const auto r = static_cast<int32_t>(tile.get_resource());
 		if (r == -1) continue;
-		if ((static_cast<uint8_t>(civ3::biq::resource::is_luxury(good(r))) != 0) != luxury) continue;
-		if (!civ3::biq::resource::is_tradable(good(r))) continue;
-		const int32_t tech = good(r).required_tech();
-		if (civ3::players::has_tech(civ3::player(u32(u.owner())), tech))
+		if ((static_cast<uint8_t>(civ3::biq::resource::is_luxury(civ3::scenario::resource(r))) != 0) != luxury) continue;
+		if (!civ3::biq::resource::is_tradable(civ3::scenario::resource(r))) continue;
+		const int32_t tech = civ3::scenario::resource(r).required_tech();
+		if (civ3::players::has_tech(civ3::player(u.owner()), tech))
 			return r;
 	}
 	return -1;
@@ -188,7 +186,7 @@ void show_lesson(Tutorial self, gaddr<const char> lesson_key, uint32_t flags) {
 	const Popup popup = self.lesson_popup().popup();
 	const Popup p = popup;
 	(void)p.set_script_text(script(), lesson_key, -1, 0, 0, 0);
-	if (flags & 1) civ3::engine::window_move(self.member_at<civ3::Window>(popup_window_at), u32(p.want_x()), u32(p.want_y()));
+	if (flags & 1) civ3::engine::window_move(self.member_at<civ3::Window>(popup_window_at), static_cast<uint32_t>(p.want_x()), static_cast<uint32_t>(p.want_y()));
 	p.flags() |= flags;
 	civ3::ui::popup_show(popup, 0, 0);
 }
@@ -235,7 +233,7 @@ void unit_lessons(Tutorial self) {
 		return;
 	}
 	if (type != 1) {
-		const biq::UnitType t = civ3::the_scenario().unit_types()[u32(type)];
+		const biq::UnitType t = civ3::the_scenario().unit_types()[type];
 		if (t.attack() && !self.given()[Tutorial::first_military_unit])
 			return first(Tutorial::first_military_unit);
 		one_city_lesson(self, u);
@@ -248,10 +246,10 @@ void unit_lessons(Tutorial self) {
 	if (!self.given()[Tutorial::strategic_resource]) {
 		const int32_t r = strategic_resource_near(self, u);
 		if (r != -1) {
-			param(0, good(r).name().ptr());
+			param(0, civ3::scenario::resource(r).name().ptr());
 			const int32_t needing = unit_type_needing(self, r);
 			if (needing != -1) {
-				param(1, the_scenario().unit_types()[u32(needing)].name().ptr());
+				param(1, the_scenario().unit_types()[needing].name().ptr());
 				show_lesson(self, key(Tutorial::strategic_resource), lesson_flag);
 				self.given()[Tutorial::strategic_resource] += 1;
 				return;
@@ -260,7 +258,7 @@ void unit_lessons(Tutorial self) {
 	}
 	if (luxury_lesson(self, u)) return;
 	if (self.given()[Tutorial::connect_cities]) return;
-	if (civ3::player(u32(u.owner())).city_count() < 2) return;
+	if (civ3::player(u.owner()).city_count() < 2) return;
 	show_lesson(self, key(Tutorial::connect_cities), lesson_flag);
 	self.given()[Tutorial::connect_cities] += 1;
 }
@@ -346,7 +344,7 @@ bool luxury_lesson(Tutorial self, Unit u) {
 	if (self.given()[Tutorial::strategic_luxury]) return false;
 	const int32_t r = luxury_near(self, u);
 	if (r == -1) return false;
-	param(0, good(r).name().ptr());
+	param(0, civ3::scenario::resource(r).name().ptr());
 	const City city = nearest_city(u);
 	if (!city) return false;
 	param(1, city.name().ptr());
@@ -360,7 +358,7 @@ bool luxury_lesson(Tutorial self, Unit u) {
 // leaves the popup's flags.
 bool one_city_lesson(Tutorial self, Unit u) {
 	if (self.given()[Tutorial::one_city]) return false;
-	if (civ3::player(u32(u.owner())).city_count() != 1) return false;
+	if (civ3::player(u.owner()).city_count() != 1) return false;
 	const City city = nearest_city(u);
 	if (!city) return false;
 	const IdList citizens = city.citizens();
@@ -401,7 +399,7 @@ int32_t unit_type_needing(Tutorial, int32_t resource) {
 	const Scenario scenario = the_scenario();
 	const int32_t count = scenario.unit_type_count();
 	for (int32_t t = 0; t < count; ++t) {
-		const biq::UnitType type = scenario.unit_types()[u32(t)];
+		const biq::UnitType type = scenario.unit_types()[t];
 		for (uint32_t k = 0; k < 3; ++k)
 			if (type.required_resources()[k] == resource) return t;
 	}
@@ -422,7 +420,7 @@ int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other)
 	const auto at = [&](uint32_t k) { return values[k].get(); };
 	int32_t best = 0, sum = at(0);
 	for (uint32_t k = 1; k < 5; ++k) {
-		if (at(u32(best)) < at(k)) best = static_cast<int32_t>(k);
+		if (at(static_cast<uint32_t>(best)) < at(k)) best = static_cast<int32_t>(k);
 		sum += at(k);
 	}
 	constexpr int32_t no_lesson = 22;
@@ -438,7 +436,7 @@ int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other)
 	}
 	int32_t most = 0;
 	for (uint32_t k = 0; k < 3; ++k)
-		if (at(5 + u32(most)) < at(5 + k)) most = static_cast<int32_t>(k);
+		if (at(5 + static_cast<uint32_t>(most)) < at(5 + k)) most = static_cast<int32_t>(k);
 	deref(other) = most;
 	switch (best) {
 	case 0: return 2;

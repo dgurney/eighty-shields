@@ -19,12 +19,11 @@ CIV3_GLOBAL(unit_icons, unit_icons, gaddr<Sprite>);
 
 using namespace civilopedia_page;
 
-biq::UnitType unit_type(int32_t t) { return civ3::the_scenario().unit_types()[u32(t)]; }
 
 // The units' icon of the type, which stands for a picture it has no file
 // of.
 Sprite unit_icon(CivilopediaEntry self) {
-	return unit_icons()[u32(unit_type(self.record()).icon())];
+	return unit_icons()[civ3::scenario::unit_type(self.record()).icon()];
 }
 
 } // namespace
@@ -44,7 +43,7 @@ void civilopedia_unit_page(CivilopediaEntry self) {
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(depth);
-	const biq::UnitType t = unit_type(self.record());
+	const biq::UnitType t = civ3::scenario::unit_type(self.record());
 	record_at(self) = t.ptr();
 	page.head(self, 0x80000010);
 	page.blue_links();
@@ -69,7 +68,7 @@ void civilopedia_unit_page(CivilopediaEntry self) {
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
 	for (int32_t k = 0; k < 3; ++k) {
-		const int32_t needed = t.required_resources()[u32(k)];
+		const int32_t needed = t.required_resources()[k];
 		if (needed == -1) break;
 		if (page.pedia.link(resource_kind(resource(needed)), needed) == -1) continue;
 		requires_nothing = false;
@@ -115,7 +114,7 @@ void civilopedia_unit_page(CivilopediaEntry self) {
 	while (upgrade != -1) {
 		const Player builder = may_build(screen_player(), self.record()) ? screen_player() : player(0);
 		if (may_build(builder, upgrade)) break;
-		upgrade = unit_type(upgrade).upgrade_to();
+		upgrade = civ3::scenario::unit_type(upgrade).upgrade_to();
 	}
 	const bool upgrades = upgrade != -1 && page.pedia.link(CivilopediaEntry::unit, upgrade) != -1;
 	int32_t upgrade_width = 0;
@@ -125,7 +124,7 @@ void civilopedia_unit_page(CivilopediaEntry self) {
 	}
 	// Its cost and its upgrade side by side in the middle, the shield after
 	// the cost.
-	page.format_number(labels::cost, static_cast<int32_t>(u32(t.shield_cost()) * 10) / 10);
+	page.format_number(labels::cost, static_cast<int32_t>(static_cast<uint32_t>(t.shield_cost()) * 10) / 10);
 	const Sprite shield = shield_icon();
 	const int32_t cost_width = page.text_width(civ3::temp_str().ptr()) + shield.width();
 	const int32_t x = (0x1a3 - cost_width - upgrade_width) / 2 + 0x33;

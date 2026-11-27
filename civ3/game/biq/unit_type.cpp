@@ -35,7 +35,6 @@ CIV3_STRING(str_prto_v2_11, "[Scenario::loadPRTO()]: Setting up data added in v2
 
 namespace {
 
-using civ3::biq::clamped;
 using civ3::biq::IntList;
 using civ3::biq::IntVector;
 using civ3::biq::UnitType;
@@ -123,17 +122,17 @@ civ3::Word civ3::game::unit_type_reset(civ3::biq::UnitType t) {
 	t.zone_of_control() = 0;
 	t.name() = ::source_literals::str_new_proto.get();
 	t.civilopedia_entry() = "";
-	t.bombard_strength() = clamped(0, 0, 1000);
-	t.bombard_range() = clamped(0, 0, 362);
-	t.capacity() = clamped(0, 0, 100);
-	t.shield_cost() = clamped(0, 0, 1000);
-	t.defence() = clamped(0, 0, 1000);
+	t.bombard_strength() = civ3::clamp_int(0, 0, 1000);
+	t.bombard_range() = civ3::clamp_int(0, 0, 362);
+	t.capacity() = civ3::clamp_int(0, 0, 100);
+	t.shield_cost() = civ3::clamp_int(0, 0, 1000);
+	t.defence() = civ3::clamp_int(0, 0, 1000);
 	t.icon() = 0;
-	t.attack() = clamped(0, 0, 1000);
-	t.operational_range() = clamped(0, 0, 362);
-	t.population_cost() = clamped(0, 0, 255);
-	t.rate_of_fire() = clamped(0, 0, 10);
-	t.movement() = clamped(1, 1, 100);
+	t.attack() = civ3::clamp_int(0, 0, 1000);
+	t.operational_range() = civ3::clamp_int(0, 0, 362);
+	t.population_cost() = civ3::clamp_int(0, 0, 255);
+	t.rate_of_fire() = civ3::clamp_int(0, 0, 10);
+	t.movement() = civ3::clamp_int(1, 1, 100);
 	t.required_tech() = -1;
 	t.upgrade_to() = -1;
 	for (uint32_t k = 0; k < 3; ++k) t.required_resources()[k] = -1;

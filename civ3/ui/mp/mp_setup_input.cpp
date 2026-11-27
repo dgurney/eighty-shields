@@ -58,7 +58,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 bool inside(const UiRect& r, int32_t x, int32_t y) {
 	return x >= r.left() && x <= r.right() && y <= r.bottom() && y >= r.top();
@@ -129,7 +128,7 @@ void mp_session_mouse_move(MpSession self, int32_t x, int32_t y) {
 		bool hit = false;
 		for (int32_t k = 0; k < 9; ++k) {
 			const int32_t kind = mp_player::record(k + 1).kind();
-			const UiRect spot = self.number_spots()[u32(k)];
+			const UiRect spot = self.number_spots()[k];
 			if ((kind != mp_player::ai && kind != mp_player::person) || !inside(spot, x, y)) continue;
 			if (self.unknown_73f50() != k) {
 				self.unknown_73f50() = k;
@@ -158,7 +157,7 @@ void mp_session_rules_hit(MpSession self, int32_t x, int32_t y, int32_t hovering
 	const biq::GameSetup setup = civ3::the_scenario().game_setup();
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup();
 	for (int32_t k = 0; k < 18; ++k) {
-		const uint32_t rule = static_cast<uint32_t>(::civ3::source_literals::mp_setup_rules.get()[u32(k)]);
+		const uint32_t rule = static_cast<uint32_t>(::civ3::source_literals::mp_setup_rules.get()[k]);
 		const int32_t row = k % 9 - scroll;
 		bool editable = (setup.default_victory_conditions() != 0 && (rule & 0x1001f)) ||
 		                (setup.use_default_rules() != 0 && (rule & 0x6ffe0)) || game.game_kind() == 3;
@@ -256,7 +255,7 @@ uint32_t mp_session_key_down(MpSession self, int32_t, int32_t key) {
 	// The original's frame: a local and four registers saved.
 	if (key == 0xd) {
 		civ3::net::session_send_chat(self.as<civ3::net::MpSession>());
-	} else if (key == 0x1b && self.joined()[u32(local_slot())]) {
+	} else if (key == 0x1b && self.joined()[local_slot()]) {
 		// Escape: this machine's player dropped from the session, and the
 		// screen left.
 		const uint32_t id = mp_player::record(local_slot()).id();
@@ -315,8 +314,8 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 			const int32_t old = own().player();
 			own().player() = old + 1;
 			for (;;) {
-				const Player p = player(u32(own().player()));
-				if ((in_game & (1u << (static_cast<uint32_t>(p.id()) & 31))) && player(u32(own().player())).id() != 0) {
+				const Player p = player(own().player());
+				if ((in_game & (1u << (static_cast<uint32_t>(p.id()) & 31))) && player(own().player()).id() != 0) {
 					civ3::the_main_screen().screen_player() = own().player();
 					break;
 				}
@@ -327,16 +326,16 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 		} else {
 			if (own().player() >= player_limit()) own().player() = 0;
 			own().player() = own().player() + 1;
-			const biq::Leader leader = civ3::the_scenario().leaders()[u32(own().player() - 1)];
+			const biq::Leader leader = civ3::the_scenario().leaders()[own().player() - 1];
 			own().civ() = leader.civ();
-			select(self.civs()[u32(local() - 1)], own().civ());
+			select(self.civs()[local() - 1], own().civ());
 			if (own().civ() == -2 || own().civ() == -3) {
 				const int32_t random = civ3::the_scenario().civilization_count();
 				own().civ() = random;
-				select(self.civs()[u32(local() - 1)], random);
+				select(self.civs()[local() - 1], random);
 			}
 		}
-		self.owes_record()[u32(local())] = 1;
+		self.owes_record()[local()] = 1;
 	}
 	if (!civ3::net::is_multiplayer_host()) return;
 	// The game's name, from a popup, its spaces made underscores.
@@ -441,7 +440,7 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(k + 1);
 		const int32_t kind = r.kind();
-		const UiRect spot = self.number_spots()[u32(k)];
+		const UiRect spot = self.number_spots()[k];
 		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(spot, x, y)) continue;
 		if (!self.from_save()) {
 			if (r.player() >= player_limit()) r.player() = 0;
@@ -452,25 +451,25 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 			r.player() = start + 1;
 			for (;;) {
 				const int32_t p = r.player();
-				const int32_t id = player(u32(p)).id();
+				const int32_t id = player(p).id();
 				if ((in_game & (1u << (static_cast<uint32_t>(id) & 31))) && id != 0) break;
 				if (p == start) return;
 				r.player() = p + 1;
 				if (p + 1 == 32) r.player() = 1;
 			}
 		}
-		const int32_t civ = self.from_save() ? player(u32(r.player())).race().get()
-		                                       : civ3::the_scenario().leaders()[u32(r.player() - 1)]
+		const int32_t civ = self.from_save() ? player(r.player()).race().get()
+		                                       : civ3::the_scenario().leaders()[r.player() - 1]
 		                                             .civ()
 		                                             .get();
 		r.civ() = civ;
-		select(self.civs()[u32(k)], civ);
+		select(self.civs()[k], civ);
 		if (civ == -2 || civ == -3) {
 			const int32_t random = civ3::the_scenario().civilization_count();
 			r.civ() = random;
-			select(self.civs()[u32(k)], random);
+			select(self.civs()[k], random);
 		}
-		self.owes_record()[u32(k + 1)] = 1;
+		self.owes_record()[k + 1] = 1;
 	}
 }
 
@@ -490,8 +489,8 @@ void mp_session_right_up(MpSession self, int32_t x, int32_t y) {
 		bool done = true;
 		if (self.from_save()) {
 			for (;;) {
-				const Player p = player(u32(own().player()));
-				if ((in_game & (1u << (static_cast<uint32_t>(p.id()) & 31))) && player(u32(own().player())).id() != 0) {
+				const Player p = player(own().player());
+				if ((in_game & (1u << (static_cast<uint32_t>(p.id()) & 31))) && player(own().player()).id() != 0) {
 					civ3::the_main_screen().screen_player() = own().player();
 					break;
 				}
@@ -503,17 +502,17 @@ void mp_session_right_up(MpSession self, int32_t x, int32_t y) {
 				if (own().player() == 0) own().player() = 31;
 			}
 		} else {
-			const biq::Leader leader = civ3::the_scenario().leaders()[u32(own().player() - 1)];
+			const biq::Leader leader = civ3::the_scenario().leaders()[own().player() - 1];
 			own().civ() = leader.civ();
-			select(self.civs()[u32(local() - 1)], own().civ());
+			select(self.civs()[local() - 1], own().civ());
 			if (own().civ() == -2 || own().civ() == -3) {
 				const int32_t random = civ3::the_scenario().civilization_count();
 				own().civ() = random;
-				select(self.civs()[u32(local() - 1)], random);
+				select(self.civs()[local() - 1], random);
 			}
 		}
 		if (!done) return;
-		self.owes_record()[u32(local())] = 1;
+		self.owes_record()[local()] = 1;
 	}
 	if (!civ3::net::is_multiplayer_host()) return;
 	if (!human_leader() && !offline() && !self.from_save()) return;
@@ -524,22 +523,22 @@ void mp_session_right_up(MpSession self, int32_t x, int32_t y) {
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(k + 1);
 		const int32_t kind = r.kind();
-		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(self.number_spots()[u32(k)], x, y))
+		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(self.number_spots()[k], x, y))
 			continue;
 		if (r.player() <= 1) r.player() = mp_session_player_limit() + 1;
 		r.player() -= 1;
-		const int32_t civ = self.from_save() ? player(u32(r.player())).race().get()
-		                                       : civ3::the_scenario().leaders()[u32(r.player() - 1)]
+		const int32_t civ = self.from_save() ? player(r.player()).race().get()
+		                                       : civ3::the_scenario().leaders()[r.player() - 1]
 		                                             .civ()
 		                                             .get();
 		r.civ() = civ;
-		select(self.civs()[u32(k)], civ);
+		select(self.civs()[k], civ);
 		if (civ == -2 || civ == -3) {
 			const int32_t random = civ3::the_scenario().civilization_count();
 			r.civ() = random;
-			select(self.civs()[u32(k)], random);
+			select(self.civs()[k], random);
 		}
-		self.owes_record()[u32(k + 1)] = 1;
+		self.owes_record()[k + 1] = 1;
 	}
 }
 
@@ -621,7 +620,7 @@ void command_limits(MpSession self) {
 		for (int32_t k = 0; k < 15; ++k) {
 			const int32_t v = k == 0 ? game.turn_limit() : k == 1 ? game.victory_points() : k == 2 ? game.time_limit()
 			                                                                                               : victory[k - 3].get();
-			civ3::engine::text_param_int(u32(k), v);
+			civ3::engine::text_param_int(static_cast<uint32_t>(k), v);
 		}
 		const bool own = hosts() && ((setup.default_victory_conditions() && setup.use_default_rules()) ||
 		                             game.game_kind() == 3);
@@ -673,7 +672,7 @@ void mp_session_command(MpSession self, int32_t id) {
 		// The close box, where this machine's player has [what: not known,
 		// unknown_73f6c]: the player dropped from the session, and the
 		// screen left.
-		if (!self.joined()[u32(local())]) return;
+		if (!self.joined()[local()]) return;
 		const uint32_t own_id = mp_player::record(local()).id();
 		drop(local(), own_id);
 		self.result() = 0;
@@ -693,15 +692,15 @@ void mp_session_command(MpSession self, int32_t id) {
 			if (all && !self.ready()[m] && (self.from_save() || self.sends_scenario())) all = false;
 		const auto now = [&] { return platform::timer::milliseconds(); };
 		const bool late = self.counting_down() && now() - static_cast<uint32_t>(self.countdown_began()) > 7000;
-		const bool kicks = (!late && all && self.joined()[u32(k)]) ||
-		                   (self.joined_at()[u32(k)] > 0 && now() - static_cast<uint32_t>(self.joined_at()[u32(k)]) > 10000);
+		const bool kicks = (!late && all && self.joined()[k]) ||
+		                   (self.joined_at()[k] > 0 && now() - static_cast<uint32_t>(self.joined_at()[k]) > 10000);
 		if (kicks) {
 			drop(k, mp_player::record(k).id());
 			civ3::game::play_sound_effect(0x25);
 			return;
 		}
 		const Popup popup = Popup(civ3::ui::get_popup_form());
-		popup.set_script_text(civ3::script_path().ptr(), self.joined()[u32(k)] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
+		popup.set_script_text(civ3::script_path().ptr(), self.joined()[k] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
 		popup_show(popup, 0, 0);
 	}
 }

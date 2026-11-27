@@ -18,6 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
+#include <algorithm>
 
 namespace {
 namespace source_literals {
@@ -39,15 +40,7 @@ using civ3::biq::Building;
 constexpr int32_t area_tiles = 20, percent = 100;
 constexpr uint32_t message_pause = 1;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 
-int32_t building_count() { return civ3::the_scenario().building_count(); }
-Building building(int32_t b) {
-	return civ3::the_scenario().buildings()[u32(b)];
-}
 // The city's largest size (RULE city_level_max_size[1]), above which its
 // citizens pollute.
 int32_t city_max_size() {
@@ -58,11 +51,11 @@ int32_t city_max_size() {
 // flag.
 bool any_with(const City& city, uint32_t flag) {
 	int32_t count = 0;
-	for (int32_t b = 0; b < building_count(); ++b) {
+	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
 		if (!civ3::cities::has_improvement(city, b, true)) continue;
-		const int32_t tech = building(b).obsolete_by();
+		const int32_t tech = civ3::scenario::building(b).obsolete_by();
 		if (tech >= 0 && civ3::players::has_tech(civ3::player(city.owner()), tech)) continue;
-		if (building(b).flags() & flag) ++count;
+		if (civ3::scenario::building(b).flags() & flag) ++count;
 	}
 	return count != 0;
 }
@@ -72,9 +65,9 @@ bool any_with(const City& city, uint32_t flag) {
 int32_t from_population(const City& city) {
 	const int32_t size = city.population().size(), largest = city_max_size();
 	if (size <= largest) return 0;
-	int32_t p = minus(size, largest);
+	int32_t p = size - largest;
 	if (p > 0 && any_with(city, Building::removes_population_pollution)) p = 1;
-	return at_least_0(p);
+	return std::max<int32_t>(p, 0);
 }
 
 // Its improvements', 1 with a building that reduces it [likely: a recycling
@@ -82,7 +75,7 @@ int32_t from_population(const City& city) {
 int32_t from_buildings(const City& city) {
 	int32_t p = city.pollution();
 	if (p > 0 && any_with(city, Building::reduces_buildings_pollution)) p = 1;
-	return at_least_0(p);
+	return std::max<int32_t>(p, 0);
 }
 
 } // namespace
@@ -94,7 +87,7 @@ int32_t pollution_from_buildings(City city) { return from_buildings(city); }
 
 int32_t total_pollution(City city) {
 	const int32_t population = from_population(city);
-	return plus(from_buildings(city), population);
+	return from_buildings(city) + population;
 }
 
 // The chance is the total pollution in a hundred, of the game's random
@@ -103,7 +96,7 @@ int32_t total_pollution(City city) {
 // neighbor_offset's offsets are locals 0xc and 8 below the entry esp.
 void spawn_pollution(City city) {
 	const int32_t buildings = pollution_from_buildings(city);
-	const int32_t total = plus(buildings, pollution_from_population(city));
+	const int32_t total = buildings + pollution_from_population(city);
 	if (total <= 0) return;
 	const Random random = the_game().random();
 	if ((random::draw(random, percent) & 0xFFFF) >= total) return;
@@ -112,12 +105,12 @@ void spawn_pollution(City city) {
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	for (int32_t i = 1; i <= area_tiles; ++i) {
-		map::neighbor_offset(plus(i, start) % area_tiles + 1, dx, dy);
+		map::neighbor_offset((i + start) % area_tiles + 1, dx, dy);
 		const Map map = the_map();
-		const int32_t x = map::wrap_x(map, plus(city.x(), deref(dx)));
-		const int32_t y = map::wrap_y(map, plus(city.y(), deref(dy)));
+		const int32_t x = map::wrap_x(map, city.x() + deref(dx));
+		const int32_t y = map::wrap_y(map, city.y() + deref(dy));
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 		const auto tile = [&] { return map::tile(map, index); };
 		if (tile().city_area() != city.id()) continue;
 		if (static_cast<uint8_t>(tile().is_water())) continue;

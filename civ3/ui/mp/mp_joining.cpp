@@ -35,9 +35,6 @@ namespace civ3::ui {
 
 namespace {
 
-gaddr<char> label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
-}
 
 void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
 
@@ -107,7 +104,7 @@ void mp_joining_setup(MpJoining self) {
 	const Sprite image = self.cancel_sprites()[0];
 	const int32_t w = image.width(), h = image.height();
 	const Button button = self.cancel_button();
-	const gaddr<char> text = label(labels::cancel);
+	const gaddr<char> text = civ3::labels::get(labels::cancel);
 	button_create(button, gaddr<const char>(text), 0, (width - w) / 2, 0xbe - h, w, h, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = self.cancel_sprites()[k];
 	const DrawingFont font = civ3::ui::font_get(0xe, 0);
@@ -149,13 +146,13 @@ void mp_joining_draw(MpJoining self) {
 	const Clip rect = jgl_surface ? jgl_surface.bounds().as<Clip>() : Clip::none();
 	civ3::engine::surface_draw_sprite_frame(surface, rect, the_popup_frame());
 	line.bytes()[0] = 0;
-	civ3::bytes_of(line).strcpy(::civ3::Bytes(label(labels::connecting_to_game)));
+	civ3::bytes_of(line).strcpy(::civ3::Bytes(civ3::labels::get(labels::connecting_to_game)));
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	crt::write_decimal(temp.as<char>(), MpJoining::timeout - self.seconds());
 	append(temp, ::civ3::source_literals::str_space.ptr());
-	append(temp, label(labels::seconds));
+	append(temp, civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, 0x17c);
 }

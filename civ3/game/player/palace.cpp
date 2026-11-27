@@ -56,13 +56,8 @@ enum Achievement : uint32_t {
 	at_peace = 0x80000000,           // a treaty of bit 0 or 2 with one (palace_earn_upgrade)
 };
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
-bool in_game(int32_t q) {
-	return (civ3::the_game().player_bits() & bit(civ3::player(q).id())) != 0;
-}
 civ3::biq::Resource good_at(int32_t g) {
-	return civ3::the_scenario().resources()[u32(g)];
+	return civ3::the_scenario().resources()[g];
 }
 
 } // namespace
@@ -126,7 +121,7 @@ void add_levels(Palace self, int32_t player) {
 				const bool luxury = static_cast<uint8_t>(civ3::biq::resource::is_luxury(good_at(g))) != 0;
 				if (!luxury && !static_cast<uint8_t>(civ3::biq::resource::is_strategic(good_at(g)))) continue;
 				if (!players::imports_resource(p, g)) (luxury ? luxuries : strategics) = false;
-				if (!(city.resources() & bit(g))) (luxury ? has_luxuries : has_strategics) = false;
+				if (!(city.resources() & civ3::bit(g))) (luxury ? has_luxuries : has_strategics) = false;
 			}
 			if (luxuries) earn(capital_luxuries);
 			if (has_luxuries) earn(capital_has_luxuries);
@@ -149,7 +144,7 @@ void add_levels(Palace self, int32_t player) {
 		int32_t wonders = 0;
 		for (int32_t b = 0; b < civ3::the_scenario().building_count(); ++b) {
 			if (!cities::has_improvement(city, b, true)) continue;
-			const uint32_t kind = civ3::the_scenario().buildings()[u32(b)].characteristics();
+			const uint32_t kind = civ3::the_scenario().buildings()[b].characteristics();
 			if ((kind & biq::Building::wonder) == biq::Building::wonder) ++wonders, ++great;
 			else if ((kind & biq::Building::small_wonder) == biq::Building::small_wonder) ++wonders;
 		}
@@ -167,7 +162,7 @@ void add_levels(Palace self, int32_t player) {
 
 	for (int32_t q = 0; q < int32_t{Player::count}; ++q) {
 		const int32_t id = civ3::player(q).id();
-		if (!(the_game().player_bits() & bit(id)) || q == player || id == 0) continue;
+		if (!(the_game().player_bits() & civ3::bit(id)) || q == player || id == 0) continue;
 		const uint32_t treaty = p.treaties()[q].get();
 		if ((treaty & 4) || (treaty & 1)) earn_call(at_peace);
 		if (p.alliances()[q]) earn_call(allied);
@@ -178,11 +173,11 @@ void add_levels(Palace self, int32_t player) {
 		slot = 0;
 		if (players::count_resource_spare(p, g) != 0) continue;
 		if (players::imports_resource(p, g)) slot = 1;
-		slot = static_cast<int32_t>(u32(slot) + p.spare_resources()[g].get());
+		slot = static_cast<int32_t>(static_cast<uint32_t>(slot) + p.spare_resources()[g].get());
 		if (players::count_resource_offers(p, g) != 0) {
 			for (int32_t q = 0; q < int32_t{Player::count}; ++q) {
-				if (!in_game(q)) continue;
-				if (p.unknown_1614()[u32(g * 32 + q) * 3]) slot = slot + 1;
+				if (!civ3::game::player_in_game(civ3::player(q).id())) continue;
+				if (p.unknown_1614()[static_cast<uint32_t>(g * 32 + q) * 3]) slot = slot + 1;
 			}
 		}
 		const int32_t held = slot;
@@ -201,16 +196,16 @@ void draw_choices(PalaceView self) {
 	const int32_t ox = (sw - self.picture().width()) / 2, oy = (sh - self.picture().height()) / 2;
 	if (!Palace(self.palace()).levels_to_build()) return;
 	const Surface surface = self.surface();
-	engine::surface_fill(surface, 0, 0, u32(sw), u32(sh), 0xff);
+	engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff);
 	for (int32_t i = 0; i < self.part_counts()[self.style().get()]; ++i) {
 		const int32_t count = self.part_counts()[self.style().get()];
 		const uint32_t built = Palace(self.palace()).built();
 		if (built & (1u << (static_cast<uint32_t>(i) & 31)) || i < 0 || i > count) continue;
-		const uint32_t needs = Bytes(self.part_needs()[self.style().get()].get()).at<uint32_t>(4 * u32(i)).get();
+		const uint32_t needs = Bytes(self.part_needs()[self.style().get()].get()).at<uint32_t>(4 * static_cast<uint32_t>(i)).get();
 		if ((needs & built) != needs) continue;
-		const Bytes place = Bytes(self.places().get()) + 8 * u32(i);
-		const Sprite sprite(self.style_sprites()[self.style().get()].get().plus(u32(i)));
-		engine::sprite_draw_keyed(sprite, surface, u32(place.at<int32_t>(0).get() + ox), u32(place.at<int32_t>(4).get() + oy), u32(i), Palette(0));
+		const Bytes place = Bytes(self.places().get()) + 8 * static_cast<uint32_t>(i);
+		const Sprite sprite(self.style_sprites()[self.style().get()].get().plus(static_cast<uint32_t>(i)));
+		engine::sprite_draw_keyed(sprite, surface, static_cast<uint32_t>(place.at<int32_t>(0).get() + ox), static_cast<uint32_t>(place.at<int32_t>(4).get() + oy), static_cast<uint32_t>(i), Palette(0));
 	}
 }
 

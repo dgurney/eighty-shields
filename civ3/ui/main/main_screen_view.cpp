@@ -39,20 +39,12 @@ CIV3_GLOBAL(input_timer, input_timer, EngineTimer);
 CIV3_GLOBAL(no_game_running, no_game_running, uint32_t);
 CIV3_GLOBAL(the_audio_preferences, preferences_screen, AudioPreferences);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool zoomed() { return static_cast<uint8_t>(the_map().zoomed()) != 0; }
 
 // The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
 // out.
-int32_t tile_width() { return zoomed() ? 0x40 : 0x80; }
-int32_t tile_height() { return zoomed() ? 0x20 : 0x40; }
-
-// v brought onto a map that wraps, by one turn round it.
-int32_t wrapped(int32_t v, int32_t size) { return v < 0 ? size + v : v >= size ? v - size : v; }
-
-// C's / 2, which rounds towards zero, as the original's cdq; sub; sar does.
-int32_t half(int32_t v) { return v / 2; }
+int32_t tile_width() { return civ3::the_map().zoomed() ? 0x40 : 0x80; }
+int32_t tile_height() { return civ3::the_map().zoomed() ? 0x20 : 0x40; }
 
 } // namespace
 
@@ -70,7 +62,7 @@ uint8_t main_screen_tile_on_screen(MainScreen self, int32_t x, int32_t y, int32_
 	// Where the shown tiles run across the map's edge, a tile past it is
 	// counted from the edge, as the left or top one is.
 	const auto across = [](bool wrap, int32_t& first, int32_t last, int32_t v, int32_t size) {
-		const int32_t start = wrap ? wrapped(first, size) : first;
+		const int32_t start = civ3::map::wrap_coord(first, size, wrap);
 		if (start <= last) return v;
 		if (v > start && v < size) v -= size;
 		if (first > 0) first -= size;
@@ -86,9 +78,9 @@ uint8_t main_screen_unit_on_screen(MainScreen self, Unit u, int32_t margin_x, in
 }
 
 uint8_t main_screen_tile_from_point(MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x, gaddr<int32_t> tile_y) {
-	const int32_t hh = half(tile_height()), hw = half(tile_width());
+	const int32_t hh = tile_height() / 2, hw = tile_width() / 2;
 	const int32_t px = (self.scroll_x() + sx) * hh, py = (self.scroll_y() + sy) * hw;
-	const int32_t cell = 2 * hw * hh, mid = half(cell);
+	const int32_t cell = 2 * hw * hh, mid = cell / 2;
 	// Floor divisions of the point's two diagonals by a cell.
 	int32_t a = mid - py + px;
 	if (a < 0) a -= cell;
@@ -98,10 +90,10 @@ uint8_t main_screen_tile_from_point(MainScreen self, int32_t sx, int32_t sy, gad
 	const int32_t down = b / cell;
 	const Map map = the_map();
 	int32_t x = down + across - 1;
-	if (map.wrap_flags() & Map::wraps_x) x = wrapped(x, map.width());
+	if (map.wrap_flags() & Map::wraps_x) x = civ3::map::wrap_coord(x, map.width(), true);
 	deref(tile_x) = x;
 	int32_t y = down - across - 1;
-	if (map.wrap_flags() & Map::wraps_y) y = wrapped(y, map.height());
+	if (map.wrap_flags() & Map::wraps_y) y = civ3::map::wrap_coord(y, map.height(), true);
 	deref(tile_y) = y;
 	// 1 where the point is off the map.
 	const int32_t tx = deref(tile_x);
@@ -128,11 +120,11 @@ void main_screen_center_on(MainScreen self, int32_t x, int32_t y, int32_t unread
 		if (x & 1) --x;
 		if (y & 1) ++x;
 	}
-	const int32_t px = (x + 1) * half(tile_width());
-	const int32_t py = (y + 1) * half(tile_height());
+	const int32_t px = (x + 1) * (tile_width() / 2);
+	const int32_t py = (y + 1) * (tile_height() / 2);
 	const UiRect rect = screen_map_rect();
 	const Field<int32_t> left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
-	main_screen_scroll_to(self, px - half(right - left), py - half(bottom - top), unread, static_cast<uint8_t>(force));
+	main_screen_scroll_to(self, px - (right - left) / 2, py - (bottom - top) / 2, unread, static_cast<uint8_t>(force));
 }
 
 void main_screen_scroll_to(MainScreen self, int32_t px, int32_t py, int32_t, uint8_t force) {
@@ -143,8 +135,8 @@ void main_screen_scroll_to(MainScreen self, int32_t px, int32_t py, int32_t, uin
 	const UiRect rect = screen_map_rect();
 	const Field<int32_t> left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	// The map's size in pixels (each call of the zoom's tile asks the map).
-	const int32_t map_width = half(tile_width()) * map.width();
-	const int32_t map_height = half(tile_height()) * map.height();
+	const int32_t map_width = (tile_width() / 2) * map.width();
+	const int32_t map_height = (tile_height() / 2) * map.height();
 	const int32_t view_height = bottom - top;
 	// Kept on the map, but under the city screen: round it where it wraps,
 	// else within half a tile of its edges (or, with the flag 4 [guess: no
@@ -152,7 +144,7 @@ void main_screen_scroll_to(MainScreen self, int32_t px, int32_t py, int32_t, uin
 	if (!civ3::the_city_form().open()) {
 		if (!(map.wrap_flags() & Map::wraps_x)) {
 			const int32_t last = left - right + map_width;
-			const int32_t edge = half(tile_width());
+			const int32_t edge = tile_width() / 2;
 			const int32_t x = self.scroll_x();
 			self.scroll_x() = last < edge || x < edge ? edge : x > last ? last : x;
 		} else if (self.scroll_x() < 0) {
@@ -168,24 +160,24 @@ void main_screen_scroll_to(MainScreen self, int32_t px, int32_t py, int32_t, uin
 			else if (y > map_height)
 				self.scroll_y() = y - map_height;
 		} else if (wraps & 4) {
-			const int32_t last = half(tile_height()) - view_height + map_height;
+			const int32_t last = tile_height() / 2 - view_height + map_height;
 			self.scroll_y() = last < 0 || y < 0 ? 0 : y > last ? last : y;
 		} else {
 			const int32_t last = map_height - view_height;
-			const int32_t edge = half(tile_height());
+			const int32_t edge = tile_height() / 2;
 			self.scroll_y() = last < edge || y < edge ? edge : y > last ? last : y;
 		}
 	}
 	if (!force && old_x == self.scroll_x() && old_y == self.scroll_y()) return;
 	// The tiles shown, one more around, and the map to be drawn anew.
 	const int32_t x = self.scroll_x(), y = self.scroll_y();
-	const int32_t first_x = (left + x) / half(tile_width()) - 1;
-	const int32_t last_x = (right + x) / half(tile_width()) + 1;
-	const int32_t first_y = (top + y) / half(tile_height()) - 1;
+	const int32_t first_x = (left + x) / (tile_width() / 2) - 1;
+	const int32_t last_x = (right + x) / (tile_width() / 2) + 1;
+	const int32_t first_y = (top + y) / (tile_height() / 2) - 1;
 	self.screen_tile_left() = first_x;
 	self.screen_tile_right() = last_x;
 	civ3::cast<Animator>(self.animator()).map_redraw() = 1;
-	const int32_t last_y = (bottom + y) / half(tile_height()) + 1;
+	const int32_t last_y = (bottom + y) / (tile_height() / 2) + 1;
 	self.screen_tile_top() = first_y;
 	self.screen_tile_bottom() = last_y;
 }
@@ -211,12 +203,12 @@ void main_screen_skip_units(MainScreen, int32_t player) {
 }
 
 uint8_t main_screen_player_sits_out(MainScreen, int32_t player) {
-	const int32_t id = civ3::player(u32(player)).id();
-	if (!(the_game().human_players() & 1u << (u32(id) & 31))) return 0;
+	const int32_t id = civ3::player(player).id();
+	if (!(the_game().human_players() & 1u << (static_cast<uint32_t>(id) & 31))) return 0;
 	if (civ3::the_scenario().leader_count() <= 0 || civ3::the_scenario().first_human_player() <= -1)
 		return 0;
 	if (!id) return 0;
-	const biq::Leader leader = civ3::the_scenario().leaders()[u32(id > 0 ? id - 1 : id)];
+	const biq::Leader leader = civ3::the_scenario().leaders()[id > 0 ? id - 1 : id];
 	return leader.skip_first_turn() > the_game().turn();
 }
 

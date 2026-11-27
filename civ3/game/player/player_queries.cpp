@@ -27,7 +27,6 @@ CIV3_GLOBAL(the_radar_tower_list, radar_tower_list, IdList);
 CIV3_GLOBAL(interface_sounds, interface_sounds, civ3::embed<civ3::SoundProxy>[63]);
 
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
-uint32_t bit(const Player& p) { return 1u << (static_cast<uint32_t>(p.id().get()) & 31); }
 
 // Its bit in the game's mask of the players that know the tech, which nothing
 // checks the index of.
@@ -39,7 +38,7 @@ bool knows(uint32_t mask, int32_t tech) {
 // which the tech count is never.
 bool obsolete(const Player& p, const civ3::biq::Building& b) {
 	const int32_t tech = b.obsolete_by();
-	return tech != -1 && tech != civ3::the_scenario().tech_count() && knows(bit(p), tech);
+	return tech != -1 && tech != civ3::the_scenario().tech_count() && knows(civ3::bit(p.id()), tech);
 }
 
 // The building's government is any, or the player's.
@@ -171,7 +170,7 @@ static bool has_tech_for_mask(int32_t tech, auto mask) {
 }
 
 bool has_tech(Player p, int32_t tech) {
-	return has_tech_for_mask(tech, [&] { return bit(p); });
+	return has_tech_for_mask(tech, [&] { return civ3::bit(p.id()); });
 }
 
 bool viewer_has_tech(int32_t viewer, int32_t tech) {
@@ -188,7 +187,7 @@ bool knows_tech_with_flags(Player p, uint32_t flags) {
 	const int32_t n = scenario.tech_count();
 	const Ptr<biq::Tech> all = scenario.techs();
 	for (int32_t i = 0; i < n; ++i) {
-		if ((all[static_cast<uint32_t>(i)].flags() & flags) == flags && knows(bit(p), i)) return true;
+		if ((all[static_cast<uint32_t>(i)].flags() & flags) == flags && knows(civ3::bit(p.id()), i)) return true;
 	}
 	return false;
 }
@@ -261,7 +260,7 @@ bool sees_tile(Player p, int32_t x, int32_t y) {
 	                        ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = map::tile(map, static_cast<int32_t>(index));
 	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
-	return (seen & bit(p)) != 0;
+	return (seen & civ3::bit(p.id())) != 0;
 }
 
 // Neither the barbarians count it nor are counted, nor a player itself.

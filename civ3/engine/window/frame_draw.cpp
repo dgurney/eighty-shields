@@ -7,7 +7,6 @@
 #include "civ3/guest/override.h"
 
 namespace {
-uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
@@ -20,15 +19,15 @@ uint32_t civ3::engine::surface_draw_sprite_frame(Surface surface, Clip rect, Sur
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (const Surface pattern = *frame.background(); pattern)
-			surface_tile_masked(surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h), frame.key());
+			surface_tile_masked(surface, pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), frame.key());
 	};
 	const auto corner = [&](Sprite sprite, int32_t x, int32_t y) {
 		if (!sprite) return;
-		sprite_draw(sprite, surface, u(x), u(y), Palette(0));
+		sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette(0));
 		masked(x, y, sprite.width(), sprite.height());
 	};
 	const auto edge = [&](Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		surface_tile_sprite(surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
+		surface_tile_sprite(surface, sprite, 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 		masked(x, y, w, h);
 	};
 	corner(*frame.corners()[0], left, top);
@@ -68,5 +67,5 @@ uint32_t civ3::engine::surface_draw_sprite_frame(Surface surface, Clip rect, Sur
 	if (frame.horizontal()[0]) y += frame.horizontal()[0]->height(), h -= frame.horizontal()[0]->height();
 	if (frame.vertical()[1]) w -= frame.vertical()[1]->width();
 	if (frame.horizontal()[1]) h -= frame.horizontal()[1]->height();
-	return surface_tile(surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h));
+	return surface_tile(surface, pattern, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
 }

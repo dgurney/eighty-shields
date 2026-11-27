@@ -24,21 +24,10 @@ constexpr int32_t none = -1, barbarians = 0;
 // The building the filters' wonders count: the small wonder flag 4.
 constexpr uint32_t carries_one_more = 4;
 
-UnitType type_of(int32_t type) {
-	return civ3::the_scenario().unit_types()[static_cast<uint32_t>(type)];
-}
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-int32_t tile_index(const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
-	                             ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-}
 
-Tile tile_there(const Map& map, int32_t x, int32_t y) {
-	return civ3::map::tile(map, tile_index(map, x, y));
-}
 
-bool on_map(const Map& map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
 
 // The original's tile_units_get inlined with `next` in a register.
 int32_t step(const TileUnits& list, int32_t slot, int32_t& next) {
@@ -76,7 +65,7 @@ bool occupies(const Unit& u, int32_t player, int32_t& found, Counts&& counts) {
 // first, of a, b or d by the filter.
 template <class Seen>
 int32_t counted(const Unit& u, uint32_t filter, int32_t a, int32_t b, int32_t d, Seen&& seen) {
-	const UnitType t = type_of(u.type());
+	const UnitType t = civ3::scenario::unit_type(u.type());
 	const auto of_class = [&] { return b == -1 || t.unit_class() == b; };
 	const auto strategy = [&] { return (t.ai_strategies() & 1u << (static_cast<uint32_t>(a) & 31)) != 0; };
 	// A container of `id`, -1 for any (or none).
@@ -138,12 +127,12 @@ namespace civ3::map {
 // Both tail-jump to the tile's method.
 int32_t city_owner_at(int32_t x, int32_t y) {
 	const Map map = the_map();
-	return tile_there(map, x, y).city_owner();
+	return civ3::map::tile_at(map, x, y).city_owner();
 }
 
 int32_t building_owner_at(int32_t x, int32_t y) {
 	const Map map = the_map();
-	return tile_there(map, x, y).building_owner();
+	return civ3::map::tile_at(map, x, y).building_owner();
 }
 
 // The walk's next slot is in x's argument slot.
@@ -151,10 +140,10 @@ int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) 
 	int32_t x_slot_storage = x;
 	int32_t found = none;
 	const Map map = the_map();
-	if (!on_map(map, x, y)) return found;
+	if (!civ3::map::in_bounds(map, x, y)) return found;
 	const Stack s{civ3::local_view<int32_t>(x_slot_storage).ptr()};
 	const IdList units = the_unit_list();
-	for (int32_t slot = s.first(tile_there(map, x, y)); slot != -1; slot = s.after()) {
+	for (int32_t slot = s.first(civ3::map::tile_at(map, x, y)); slot != -1; slot = s.after()) {
 		const Unit u = find_unit(units, slot);
 		if (!u) continue;
 		if (occupies(u, player, found, [&] {
@@ -169,11 +158,11 @@ int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) 
 int32_t occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 	int32_t found = none;
 	const Map map = the_map();
-	if (!on_map(map, x, y)) return found;
+	if (!civ3::map::in_bounds(map, x, y)) return found;
 	const TileUnits list = the_tile_units();
 	const IdList units = the_unit_list();
 	int32_t next;
-	const Tile t = tile_there(map, x, y);
+	const Tile t = civ3::map::tile_at(map, x, y);
 	for (int32_t slot = step(list, t.get_unit(), next); slot != -1;
 	     slot = step(list, next, next)) {
 		const Unit u = find_unit(units, slot);
@@ -201,10 +190,10 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 			if (!visit(slot)) return;
 	};
 	int32_t result;
-	if (civ3::tile::has_city(tile_there(map, x, y))) {
-		result = tile_there(map, x, y).city_owner();
-	} else if (tile_there(map, x, y).has_building()) {
-		result = tile_there(map, x, y).building_owner();
+	if (civ3::tile::has_city(civ3::map::tile_at(map, x, y))) {
+		result = civ3::map::tile_at(map, x, y).city_owner();
+	} else if (civ3::map::tile_at(map, x, y).has_building()) {
+		result = civ3::map::tile_at(map, x, y).building_owner();
 		int32_t found = none;
 		if (in_bounds(map, x, y)) walk([&](int32_t slot) {
 			const Unit u{(id_list::object(units, slot)).as<Unit>()};
@@ -220,7 +209,7 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 		result = found;
 	}
 	if (result == none) {
-		const Tile t = tile_there(map, x, y);
+		const Tile t = civ3::map::tile_at(map, x, y);
 		if (t.has_camp(player == -1 ? 0u : static_cast<uint32_t>(player)))
 			return barbarians;
 	}
@@ -233,7 +222,7 @@ int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t
 	const Map map = the_map();
 	if (!in_bounds(map, x, y)) return 0;
 	const Stack s{civ3::local_view<int32_t>(y_slot_storage).ptr()};
-	int32_t slot = s.first(tile_there(map, x, y));
+	int32_t slot = s.first(civ3::map::tile_at(map, x, y));
 	if (slot == -1) return 0;
 	const IdList units = the_unit_list();
 	uint32_t count = 0;

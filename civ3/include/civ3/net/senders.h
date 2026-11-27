@@ -53,7 +53,6 @@ inline int32_t setup_timer() { return mp_setup::the_mp_setup().turn_timer().get(
 inline int32_t due_after(MpObject self) { return setup_timer() == -1 ? -1 : self.interval().get(); }
 
 // The screen player, whom most senders name as the message's player.
-inline int32_t screen_player() { return the_main_screen().screen_player().get(); }
 
 // The message made in the frame and sent to every player, as send_to_all.
 template <class M> void send(MpObject self, M message) {

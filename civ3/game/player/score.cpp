@@ -28,9 +28,6 @@ using civ3::MapBuilding;
 using civ3::Player;
 using civ3::Tile;
 using civ3::gaddr;
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 
 // Game::flags: victory points (victory locations, kills, advances and the
 // rest of the score's 0x26000), and the victory locations' points alone.
@@ -63,7 +60,7 @@ int32_t alliance_of(const Player& p) {
 }
 
 bool in_game(const Player& p) {
-	return civ3::the_game().player_bits() & (1u << (u32(p.id()) & 31));
+	return civ3::the_game().player_bits() & (1u << (static_cast<uint32_t>(p.id()) & 31));
 }
 
 // The score, truncated by ftol.
@@ -85,7 +82,7 @@ void replay(uint8_t kind, int32_t player, const MapBuilding& place) {
 void hold_location(Game game, const MapBuilding& place) {
 	const int32_t x = place.x(), y = place.y();
 	const civ3::Map map = civ3::the_map();
-	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile tile = civ3::map::tile(map, static_cast<int32_t>(index));
 	const bool water = static_cast<uint8_t>(tile.is_water()) != 0;
 	const int32_t holder = place.holder();
@@ -106,7 +103,7 @@ void hold_location(Game game, const MapBuilding& place) {
 		replay(replay_location_taken, occupier, place);
 		place.owner_word() = static_cast<int16_t>(occupier);
 	}
-	const Player p = civ3::player(u32(occupier));
+	const Player p = civ3::player(occupier);
 	p.victory_points()[0] += game.unknown_340()[location_points];
 	p.victory_points()[2] += game.unknown_340()[location_points];
 }
@@ -122,27 +119,27 @@ int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content,
 	const IdList cities = the_city_list();
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city{cities.object(id).as<City>()};
-		if (!city || u32(city.owner()) != u32(player)) continue;
+		if (!city || static_cast<uint32_t>(city.owner()) != static_cast<uint32_t>(player)) continue;
 		const int32_t citizens = city.population().size();
 		const int32_t resisting = citizens_in(city, mood_resisting), unhappy = citizens_in(city, mood_unhappy);
 		const int32_t glad = citizens_in(city, mood_happy);
-		score = plus(score, plus(minus(minus(citizens, resisting), unhappy), glad));
+		score = score + citizens - resisting - unhappy + glad;
 		if (happy) deref(happy) += glad;
-		if (content) deref(content) += minus(minus(minus(citizens, resisting), unhappy), glad);
+		if (content) deref(content) += citizens - resisting - unhappy - glad;
 	}
 	const Map map = the_map();
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = map::tile(map, i);
 		if (static_cast<uint8_t>(t.is_water()) && static_cast<int32_t>(t.terrain_type()) != lake)
 			continue;
-		if ((static_cast<uint32_t>(t.get_territory()) & 0xFF) != u32(player)) continue;
+		if ((static_cast<uint32_t>(t.get_territory()) & 0xFF) != static_cast<uint32_t>(player)) continue;
 		++score;
 		if (territory) deref(territory) += 1;
 	}
-	const int32_t future = civ3::player(u32(player)).future_techs();
-	score = plus(score, future);
+	const int32_t future = civ3::player(player).future_techs();
+	score = score + future;
 	if (future_techs) deref(future_techs) = future;
-	return static_cast<int32_t>((u32(the_game().difficulty()) + 1) * u32(score));
+	return static_cast<int32_t>((static_cast<uint32_t>(the_game().difficulty()) + 1) * static_cast<uint32_t>(score));
 }
 
 // The parts go to four locals of the frame, whose addresses the score takes,
@@ -153,7 +150,7 @@ void update_averages(Game game) {
 	const Game global = the_game();
 	int32_t parts[4]{};
 	for (int32_t i = 1; i <= global.last_player(); ++i) {
-		const Player p = player(u32(i));
+		const Player p = player(i);
 		const int32_t score = turn_score(i, civ3::local_view<int32_t>(parts[0]).ptr(), civ3::local_view<int32_t>(parts[1]).ptr(), civ3::local_view<int32_t>(parts[2]).ptr(), civ3::local_view<int32_t>(parts[3]).ptr());
 		const int32_t turn = global.turn();
 		if (turn == 0) {
@@ -162,7 +159,7 @@ void update_averages(Game game) {
 			p.score() = static_cast<float>(static_cast<double>(score));
 			continue;
 		}
-		const double turn_d = static_cast<double>(turn), next_d = static_cast<double>(plus(turn, 1));
+		const double turn_d = static_cast<double>(turn), next_d = static_cast<double>(turn + 1);
 		for (uint32_t k = 0; k < 4; ++k) average(p.score_parts()[k], parts[k], turn_d, next_d);
 		average(p.score(), score, turn_d, next_d);
 	}
@@ -186,7 +183,7 @@ int32_t culture_to_win(Game game) {
 	const double size = static_cast<double>(map.width().get()) + static_cast<double>(map.height().get());
 	const double pct = static_cast<double>(culture) * static_cast<double>(0.01f);
 	const int32_t half = civ3::ftol((size * pct) * static_cast<double>(-0.5f));
-	const int32_t needed = minus(499, half) / 1000 * 1000;
+	const int32_t needed = (499 - half) / 1000 * 1000;
 	if (needed < 5000) return 5000;
 	return needed > 500000 ? 500000 : needed;
 }
@@ -248,7 +245,7 @@ void add_turn(History h) {
 		if (!in_game(p) || p.id() == 0) continue;
 		if (alliances) {
 			const int32_t a = alliance_of(p);
-			Field<int32_t> members = counts[u32(a)];
+			Field<int32_t> members = counts[a];
 			members += 1;
 			if (a != 0 && members > 1) continue;
 		}
@@ -276,7 +273,7 @@ HistoryTurn construct_turn(HistoryTurn t, int32_t turn, int32_t year, int32_t co
 	constexpr uint32_t depth = 0x28;
 	civ3::storage_t<int32_t[5]> entries_storage{};
 	const auto entries = civ3::local_view<int32_t[5]>(entries_storage);
-	const uint32_t size = u32(count) * 4;
+	const uint32_t size = static_cast<uint32_t>(count) * 4;
 	t.vtable() = CIV3_VTABLE(history_turn_vtable);
 	t.next().set(0);
 	t.count() = count;
@@ -296,23 +293,23 @@ HistoryTurn construct_turn(HistoryTurn t, int32_t turn, int32_t year, int32_t co
 		if (alliances) {
 			const int32_t a = alliance_of(p);
 			if (a != 0) {
-				Field<int32_t> entry = entries[u32(a)];
+				Field<int32_t> entry = entries[a];
 				const int32_t e = entry;
 				if (e != -1) {
-					t.power()[u32(e)] += p.unknown_28();
-					t.scores()[u32(e)] += truncated_score(depth, p);
-					t.cultures()[u32(e)] += p.culture().total();
-					if (the_game().flags() & point_games) t.victory_points()[u32(e)] += p.victory_points()[0];
+					t.power()[e] += p.unknown_28();
+					t.scores()[e] += truncated_score(depth, p);
+					t.cultures()[e] += p.culture().total();
+					if (the_game().flags() & point_games) t.victory_points()[e] += p.victory_points()[0];
 					continue;
 				}
 				entry = n;
 			}
 		}
-		t.players()[u32(n)] = static_cast<int32_t>(i);
-		t.power()[u32(n)] = p.unknown_28();
-		t.scores()[u32(n)] = truncated_score(depth, p);
-		t.cultures()[u32(n)] = p.culture().total();
-		if (the_game().flags() & point_games) t.victory_points()[u32(n)] = p.victory_points()[0];
+		t.players()[n] = static_cast<int32_t>(i);
+		t.power()[n] = p.unknown_28();
+		t.scores()[n] = truncated_score(depth, p);
+		t.cultures()[n] = p.culture().total();
+		if (the_game().flags() & point_games) t.victory_points()[n] = p.victory_points()[0];
 		++n;
 	}
 	return t;

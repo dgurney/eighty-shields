@@ -45,11 +45,7 @@ namespace civ3::net {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool hosting() {
-	return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0;
-}
 
 gaddr<char> label(uint32_t offset) {
 	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)].get();
@@ -58,7 +54,7 @@ gaddr<char> label(uint32_t offset) {
 
 // A message of the setup, which begins with its head.
 template <class M> void send(int32_t to, M message) {
-	civ3::net::message_send(static_cast<int32_t>(u32(to)), message.template as<MessageHead>(), static_cast<uint32_t>(guaranteed));
+	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to)), message.template as<MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 // A log's line to every machine but this one that has its record (kind 4),
@@ -87,7 +83,7 @@ std::string name_line(MpSession self, mp_player::Record r, uint32_t offset) {
 } // namespace
 
 void send_game_setup(MpSession, int32_t) {
-	if (!hosting()) return;
+	if (!civ3::net::is_multiplayer_host()) return;
 	SetupGameMessage::Layout message_storage{};
 	const SetupGameMessage message = make_message<SetupGameMessage>(message_storage);
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup();
@@ -104,9 +100,9 @@ void send_game_setup(MpSession, int32_t) {
 void send_player(MpSession self, int32_t slot, int32_t) {
 	SetupPlayerMessage::Layout message_storage{};
 	const SetupPlayerMessage message = make_message<SetupPlayerMessage>(message_storage);
-	if (mp_player::local_slot() != slot && !hosting()) return;
+	if (mp_player::local_slot() != slot && !civ3::net::is_multiplayer_host()) return;
 	platform::sync::enter(civ3::Bytes(self.lock().ptr()).host());
-	const mp_player::Record r = mp_player::record(u32(slot));
+	const mp_player::Record r = mp_player::record(static_cast<uint32_t>(slot));
 	// A machine's record yet to come leaves the lock held, as the original's
 	// return past its leave does (0x0048fc01).
 	if (!r.id() && r.kind() == mp_player::remote) return;
@@ -139,7 +135,7 @@ void send_records(MpSession self, int32_t mode) {
 		Bytes(records).copy(civ3::bytes_of(mp_player::record(0)), mp_player::size * mp_player::records);
 		send(static_cast<int32_t>(k), message);
 		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
-		if (!self.owes_files()[k] || !hosting()) continue;
+		if (!self.owes_files()[k] || !civ3::net::is_multiplayer_host()) continue;
 		if (mp_player::record(k).id() != net_globals::mp_local_id().get()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind();
 			if (kind == mp_setup::new_map) {
@@ -154,7 +150,7 @@ void send_records(MpSession self, int32_t mode) {
 }
 
 void session_add_player(MpSession self, gaddr<const char> name, uint32_t id) {
-	if (!hosting()) return;
+	if (!civ3::net::is_multiplayer_host()) return;
 	const gaddr<uint8_t> lock = self.lock().ptr();
 	platform::sync::enter(civ3::Bytes(lock).host());
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
@@ -223,7 +219,7 @@ void session_player_left(MpSession self, gaddr<const char>, uint32_t id) {
 		}
 	}
 	if (slot <= 0) return;
-	const std::string line = name_line(self, mp_player::record(u32(slot)), labels::has_left);
+	const std::string line = name_line(self, mp_player::record(static_cast<uint32_t>(slot)), labels::has_left);
 	if (slot == 1) {
 		session_add_line(self, pointer_from_host<const char>(line.c_str()), MpSession::log_black);
 	} else {
@@ -240,7 +236,7 @@ void session_send_chat(MpSession self) {
 	const gaddr<int8_t> chat = field.text().get();
 	if (!*Bytes(chat).str().data()) return;
 	// "<name>:>  <text>", the text cut to make 0x103 characters at most.
-	std::string line = civ3::bytes_of(mp_player::record(u32(mp_player::local_slot())).name()).str().data();
+	std::string line = civ3::bytes_of(mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).name()).str().data();
 	line += Bytes(::source_literals::str_chat_prompt.ptr()).str().data();
 	const size_t room = 0x103u - static_cast<uint32_t>(line.size());
 	const size_t length = std::strlen(Bytes(chat).str().data());
@@ -252,7 +248,7 @@ void session_send_chat(MpSession self) {
 }
 
 void session_make_speed_picker(MpSession self) {
-	if (!hosting()) return;
+	if (!civ3::net::is_multiplayer_host()) return;
 	const Picker p = self.speed_picker();
 	// The drop list's choices emptied.
 	const ListBox list = p.drop().box();

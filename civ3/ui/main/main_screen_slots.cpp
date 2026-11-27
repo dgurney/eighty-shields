@@ -32,7 +32,6 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 CIV3_GLOBAL(the_interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 CIV3_GLOBAL(unused_popup_a, unused_game_popup_a, GamePopup);
@@ -144,7 +143,7 @@ void main_screen_route_key(MainScreen self, int32_t key, int32_t down) {
 		else
 			civ3::net::voice_transmit_stop();
 	}
-	civ3::engine::window_route_key(self.as<civ3::Window>(), u32(key), u32(down));
+	civ3::engine::window_route_key(self.as<civ3::Window>(), static_cast<uint32_t>(key), static_cast<uint32_t>(down));
 }
 
 void main_screen_ambient_sound(MainScreen self) {
@@ -152,13 +151,13 @@ void main_screen_ambient_sound(MainScreen self) {
 	// random, then the timer set for the next in 30 to 60 s.
 	const int32_t pan = static_cast<int32_t>((static_cast<int32_t>(civ3::crt::rand()) % 0x7f) & 0xffff) - 0x3f;
 	const int32_t pick = static_cast<int32_t>(civ3::crt::rand()) % 8;
-	self.ambient_sound() = 0x3e - static_cast<int32_t>(u32(pick) & 0xffff);
-	const auto sound = [&] { return the_interface_sounds()[u32(self.ambient_sound())]; };
-	civ3::engine::sound_set_pan(sound(), u32(pan));
+	self.ambient_sound() = 0x3e - static_cast<int32_t>(static_cast<uint32_t>(pick) & 0xffff);
+	const auto sound = [&] { return the_interface_sounds()[self.ambient_sound()]; };
+	civ3::engine::sound_set_pan(sound(), static_cast<uint32_t>(pan));
 	const int32_t pitch = static_cast<int32_t>((static_cast<int32_t>(civ3::crt::rand()) % 0x4b0) & 0xffff) - 0x258;
-	civ3::engine::sound_set_pitch(sound(), u32(pitch));
+	civ3::engine::sound_set_pitch(sound(), static_cast<uint32_t>(pitch));
 	civ3::engine::sound_play(sound());
-	const uint32_t wait = (u32(static_cast<int32_t>(civ3::crt::rand()) % 0x7530) & 0xffff) + 0x7530;
+	const uint32_t wait = (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % 0x7530) & 0xffff) + 0x7530;
 	civ3::engine::timer_set(self.turn_timer(), civ3::timer_callback<&main_screen_timer_tick>(), self, wait, 5);
 }
 
@@ -225,12 +224,12 @@ uint32_t context_menu_more(int32_t item, ContextMenu menu) {
 		scroll.direction() = 1;
 		arrow = menu_scroll_icons()[1];
 	} else {
-		if (u32(scroll.top() + count) <= u32(scroll.last())) {
+		if (static_cast<uint32_t>(scroll.top() + count) <= static_cast<uint32_t>(scroll.last())) {
 			context_menu_hide(self, scroll.top().get());
 			context_menu_show(self, scroll.top() + count);
 			scroll.top() = scroll.top() + scroll.direction();
 		}
-		if (u32(scroll.page() + scroll.top()) <= u32(scroll.last())) return 1;
+		if (static_cast<uint32_t>(scroll.page() + scroll.top()) <= static_cast<uint32_t>(scroll.last())) return 1;
 		scroll.direction() = -1;
 		arrow = menu_scroll_icons()[0];
 	}

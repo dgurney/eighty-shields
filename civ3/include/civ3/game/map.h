@@ -551,8 +551,33 @@ namespace map {
 // The tile at an index of the map's tiles, or the dummy tile for an index
 // outside them, or for a map without its tiles.
 Tile tile(Map map, int32_t index);
-// The tile at (x, y) on the game's map.
+// Isometric tile index matching original (width / 2) * y + (low16(x) / 2), truncated to 16 bits.
+inline int32_t tile_index(const Map& map, int32_t x, int32_t y) {
+	return static_cast<int32_t>(
+		(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
+		 ((static_cast<uint32_t>(x) & 0xFFFFu) >> 1)) &
+		0xFFFFu);
+}
+// The tile at (x, y) on the game's map, or on a specific map.
 Tile tile_at(int32_t x, int32_t y);
+inline Tile tile_at(const Map& map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
+// Inverse of tile_index for a 16-bit tile index.
+struct TileCoords {
+	int32_t x, y;
+};
+inline TileCoords tile_coords(const Map& map, int32_t index, const char* fn) {
+	const int32_t half = map.width() >> 1;
+	if (half == 0) divide_error(fn);
+	const int32_t i = index & 0xFFFF;
+	const int32_t y = i / half;
+	return {static_cast<int32_t>(static_cast<uint32_t>(y & 1) + static_cast<uint32_t>(i % half) * 2u), y};
+}
+// Single-step coordinate wrap matching the original map wrapping arithmetic.
+inline int32_t wrap_coord(int32_t v, int32_t size, bool wraps) {
+	if (!wraps) return v;
+	if (v < 0) return static_cast<int32_t>(static_cast<uint32_t>(v) + static_cast<uint32_t>(size));
+	return v >= size ? static_cast<int32_t>(static_cast<uint32_t>(v) - static_cast<uint32_t>(size)) : v;
+}
 // The map's vtable's lookups, which check nothing: the tile at an index of
 // the map's tiles, and at (x, y) by tile_at's index, through the vtable.
 Tile tile_unchecked(Map map, int32_t index);

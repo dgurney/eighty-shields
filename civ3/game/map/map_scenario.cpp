@@ -75,8 +75,6 @@ using civ3::gaddr;
 namespace biq = civ3::biq;
 namespace map = civ3::map;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
 // The records' owner_type: the barbarians', a civilization's, a player's,
 // and for start locations anyone's.
@@ -101,22 +99,16 @@ constexpr int32_t player_count_max = static_cast<int32_t>(Player::count);
 constexpr uint32_t idc_wait = 0x7f02;
 
 // A player by its slot, which the records' owners give unchecked.
-Player player_at(int32_t slot) {
-	return civ3::the_players()[u32(slot)];
-}
 // The slot of a player's record's owner: the LEAD record's index, one past
 // the barbarians, as the original's `owner >= 0 ? owner + 1 : owner`.
 int32_t slot_of(int32_t owner) { return owner >= 0 ? owner + 1 : owner; }
 // Whether the player in a slot is in the game: its id's bit of the game's
 // players (a shift by the id's low five bits).
 bool live(int32_t slot) {
-	const uint32_t id = u32(player_at(slot).id());
+	const uint32_t id = static_cast<uint32_t>(civ3::player(slot).id());
 	return (civ3::the_game().player_bits() & (1u << (id & 31))) != 0;
 }
 // A RACE record by its index, unchecked.
-civ3::biq::Civilization civilization(int32_t index) {
-	return civ3::the_scenario().civilizations()[u32(index)];
-}
 int32_t race_player(civ3::biq::Civilization civ) {
 	return civ3::biq::civilization::player(civ);
 }
@@ -126,22 +118,11 @@ bool race_in_play(civ3::biq::Civilization civ) {
 
 // A tile's place by its index (the index's low word): its row by `idiv` of
 // the half width, and twice the remainder plus the row's parity.
-struct Place {
-	int32_t x, y;
-};
-Place place_of(const Map& map, int32_t index, const char* fn) {
-	const int32_t half = map.width() >> 1;
-	if (half == 0) civ3::divide_error(fn);
-	const int32_t i = static_cast<int32_t>(u32(index) & 0xffff);
-	const int32_t y = i / half;
-	return {plus(y & 1, (i % half) * 2), y};
-}
-uint32_t word(int32_t v) { return u32(v) & 0xffff; }
-
+using Place = civ3::map::TileCoords;
 // The start locations, the map's 32 dwords from 0x16c, by address, as the
 // original reaches past them for an owner of -1 or less.
 Field<int32_t> start_location(const Map& map, int32_t slot) {
-	return map.start_locations()[u32(slot)];
+	return map.start_locations()[slot];
 }
 
 void progress(const Map& map) { map.progress(); }
@@ -182,19 +163,19 @@ struct BusyCursor {
 // original's), and a shuffle of its indices on the game's generator: each
 // in turn swapped with one drawn of the count, which is read again at each.
 civ3::gaddr<int32_t> new_order(const Field<int32_t>& count) {
-	const civ3::gaddr<int32_t> order = civ3::crt::operator_new(u32(count) * 4).as<int32_t>();
-	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[u32(i)] = i;
+	const civ3::gaddr<int32_t> order = civ3::crt::operator_new(static_cast<uint32_t>(count) * 4).as<int32_t>();
+	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[i] = i;
 	return order;
 }
 void shuffle(civ3::gaddr<int32_t> order, const Field<int32_t>& count) {
 	const civ3::Random rng = civ3::the_game().random();
 	for (int32_t i = 0; i < count; ++i) {
-		const int32_t j = civ3::random::draw(rng, u32(count)) & 0xffff;
+		const int32_t j = civ3::random::draw(rng, static_cast<uint32_t>(count)) & 0xffff;
 		if (j == i) continue;
-		swap(civ3::elements(order)[u32(i)], civ3::elements(order)[u32(j)]);
+		swap(civ3::elements(order)[i], civ3::elements(order)[j]);
 	}
 }
-int32_t order_at(civ3::gaddr<int32_t> order, int32_t i) { return civ3::elements(order)[u32(i)]; }
+int32_t order_at(civ3::gaddr<int32_t> order, int32_t i) { return civ3::elements(order)[i]; }
 
 } // namespace
 
@@ -211,8 +192,8 @@ void set_up_scenario(Map map, int32_t player_count, gaddr<int32_t> player_civs) 
 	mark_chokepoints(map);
 	progress(map);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		const Place p = place_of(map, i, "map_set_up_scenario");
-		civ3::map::refresh_tile(map, static_cast<int32_t>(word(p.x)), static_cast<int32_t>(word(p.y)));
+		const Place p = civ3::map::tile_coords(map, i, "map_set_up_scenario");
+		civ3::map::refresh_tile(map, static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)));
 	}
 	progress(map);
 	civ3::ui::request_redraw();
@@ -239,30 +220,30 @@ void place_scenario_start_locations(Map map, int32_t player_count, gaddr<int32_t
 	progress(map);
 	const auto fresh_block = [&](uint32_t bytes, const Field<int32_t>& again) {
 		const gaddr<uint8_t> block = crt::operator_new(bytes).as<uint8_t>();
-		for (uint32_t k = 0; k < u32(again); ++k) civ3::elements(block)[k] = 0;
+		for (uint32_t k = 0; k < static_cast<uint32_t>(again); ++k) civ3::elements(block)[k] = 0;
 		return block;
 	};
 	gaddr<uint8_t> civ_used = nullptr, used = nullptr;
 	gaddr<int32_t> order = nullptr;
-	if (s.civilization_count() != 0) civ_used = fresh_block(u32(s.civilization_count()), s.civilization_count());
-	if (count != 0) used = fresh_block(u32(count), count);
-	if (count != 0) order = crt::operator_new(u32(count) * 4).as<int32_t>();
-	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[u32(i)] = i;
+	if (s.civilization_count() != 0) civ_used = fresh_block(static_cast<uint32_t>(s.civilization_count()), s.civilization_count());
+	if (count != 0) used = fresh_block(static_cast<uint32_t>(count), count);
+	if (count != 0) order = crt::operator_new(static_cast<uint32_t>(count) * 4).as<int32_t>();
+	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[i] = i;
 	for (int32_t k = 0; k < 32; ++k) start_location(map, k) = -1;
 	progress(map);
 	shuffle(order, count);
 	progress(map);
 
 	const auto record = [&](int32_t i) {
-		return s.start_locations()[u32(order_at(order, i))];
+		return s.start_locations()[order_at(order, i)];
 	};
 	const auto index_of = [&](const biq::StartLocation& r) {
-		const uint32_t index = u32(map.width() >> 1) * u32(r.y()) + ((u32(r.x()) & 0xffff) >> 1);
+		const uint32_t index = static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(r.y()) + ((static_cast<uint32_t>(r.x()) & 0xffff) >> 1);
 		return static_cast<int32_t>(index & 0xffff);
 	};
-	const auto civ_of = [&](int32_t p) { return civ3::elements(player_civs)[u32(p)]; };
-	const auto is_used = [&](int32_t i) { return civ3::elements(used)[u32(order_at(order, i))] != 0; };
-	const auto mark_used = [&](int32_t i) { civ3::elements(used)[u32(order_at(order, i))] = 1; };
+	const auto civ_of = [&](int32_t p) { return civ3::elements(player_civs)[p]; };
+	const auto is_used = [&](int32_t i) { return civ3::elements(used)[order_at(order, i)] != 0; };
+	const auto mark_used = [&](int32_t i) { civ3::elements(used)[order_at(order, i)] = 1; };
 	int32_t placed = 0;
 	const auto open = [&] { return placed < player_count && placed < count; };
 
@@ -275,7 +256,7 @@ void place_scenario_start_locations(Map map, int32_t player_count, gaddr<int32_t
 			start_location(map, slot) = index_of(r);
 			++placed;
 			const int32_t civ = civ_of(record(i).owner());
-			if (civ > -1) civ3::elements(civ_used)[u32(civ)] = 1;
+			if (civ > -1) civ3::elements(civ_used)[civ] = 1;
 		}
 		mark_used(i);
 	}
@@ -284,7 +265,7 @@ void place_scenario_start_locations(Map map, int32_t player_count, gaddr<int32_t
 	for (int32_t i = 0; i < count && open(); ++i) {
 		if (is_used(i)) continue;
 		if (record(i).owner_type() != owner_civilization) continue;
-		if (civ3::elements(civ_used)[u32(record(i).owner())]) {
+		if (civ3::elements(civ_used)[record(i).owner()]) {
 			mark_used(i);
 			continue;
 		}
@@ -292,7 +273,7 @@ void place_scenario_start_locations(Map map, int32_t player_count, gaddr<int32_t
 			if (start_location(map, slot_of(p)) == -1 && civ_of(p) == record(i).owner()) {
 				start_location(map, slot_of(p)) = index_of(record(i));
 				++placed;
-				civ3::elements(civ_used)[u32(civ_of(p).get())] = 1;
+				civ3::elements(civ_used)[civ_of(p).get()] = 1;
 				mark_used(i);
 			}
 			if (is_used(i)) break;
@@ -306,12 +287,12 @@ void place_scenario_start_locations(Map map, int32_t player_count, gaddr<int32_t
 			if (start_location(map, slot_of(p)) == -1) {
 				const biq::StartLocation r = record(i);
 				if (r.owner_type() == owner_anyone ||
-				    (civ_of(p) == any_civilization && civ3::elements(civ_used)[u32(r.owner())] == 0)) {
+				    (civ_of(p) == any_civilization && civ3::elements(civ_used)[r.owner()] == 0)) {
 					start_location(map, slot_of(p)) = index_of(r);
 					++placed;
 					mark_used(i);
 					if (record(i).owner_type() == owner_civilization) civ_of(p) = record(i).owner();
-					if (civ_of(p) > -1) civ3::elements(civ_used)[u32(civ_of(p).get())] = 1;
+					if (civ_of(p) > -1) civ3::elements(civ_used)[civ_of(p).get()] = 1;
 				}
 			}
 			if (is_used(i)) break;
@@ -365,7 +346,7 @@ void place_scenario_things(Map map) {
 	debug(::civ3::source_literals::str_building_trade_network.ptr());
 	// The players but the barbarians.
 	for (int32_t k = 1; k < player_count_max; ++k)
-		if (live(k)) civ3::players::recompute_auto_improvements(player_at(k));
+		if (live(k)) civ3::players::recompute_auto_improvements(civ3::player(k));
 	for (int32_t k = 1; k < player_count_max; ++k)
 		if (live(k))
 			civ3::trade_net::recompute_player_connections(civ3::the_trade_net(), k, false, false, -1);
@@ -390,20 +371,20 @@ void place_scenario_camps(Map map) {
 		const Tile t = tile_unchecked(map, i);
 		if (static_cast<uint8_t>(t.has_camp(0))) {
 			if (static_cast<int16_t>(t.get_barbarian_tribe()) == -1)
-				t.set_barbarian_tribe(u32(no_tribe));
-			const Place p = place_of(map, i, "map_place_scenario_camps");
+				t.set_barbarian_tribe(static_cast<uint32_t>(no_tribe));
+			const Place p = civ3::map::tile_coords(map, i, "map_place_scenario_camps");
 			const int32_t tribe = static_cast<int16_t>(t.get_barbarian_tribe());
-			players::place_camp_units(player_at(0), tribe, static_cast<int32_t>(word(p.x)), static_cast<int32_t>(word(p.y)));
+			players::place_camp_units(civ3::player(0), tribe, static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)));
 		}
 		if (!static_cast<uint8_t>(t.has_victory_location())) continue;
-		const Place p = place_of(map, i, "map_place_scenario_camps");
+		const Place p = civ3::map::tile_coords(map, i, "map_place_scenario_camps");
 		const int32_t id = static_cast<int16_t>(t.get_victory_location());
 		const MapBuilding there(civ3::victory_locations().object(id).as<MapBuilding>());
-		if (there && static_cast<int16_t>(there.x()) == static_cast<int32_t>(word(p.x)) &&
-		    static_cast<int16_t>(there.y()) == static_cast<int32_t>(word(p.y)))
+		if (there && static_cast<int16_t>(there.x()) == static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)) &&
+		    static_cast<int16_t>(there.y()) == static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)))
 			continue;
 		t.set_victory_location(-1);
-		civ3::map::add_victory_location(civ3::the_map(), static_cast<int32_t>(word(p.x)), static_cast<int32_t>(word(p.y)), -1);
+		civ3::map::add_victory_location(civ3::the_map(), static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)), -1);
 		debug(::source_literals::str_place_victory_point.ptr());
 	}
 }
@@ -414,10 +395,10 @@ void place_scenario_colonies(Map map) {
 	const civ3::gaddr<int32_t> order = new_order(count);
 	shuffle(order, count);
 	for (int32_t k = 0; k < count; ++k) {
-		const biq::Colony r = s.colonies()[u32(order_at(order, k))];
+		const biq::Colony r = s.colonies()[order_at(order, k)];
 		if (r.owner_type() == owner_civilization) {
-			const int32_t player = race_player(civilization(r.owner()));
-			if (race_in_play(civilization(r.owner())))
+			const int32_t player = race_player(civ3::scenario::civilization(r.owner()));
+			if (race_in_play(civ3::scenario::civilization(r.owner())))
 				place_scenario_colony(map, player, r);
 		} else if (r.owner_type() == owner_player) {
 			const int32_t slot = slot_of(r.owner());
@@ -429,11 +410,11 @@ void place_scenario_colonies(Map map) {
 
 void place_scenario_colony(Map map, int32_t player, biq::Colony record) {
 	const Tile t =
-		tile_xy(map, static_cast<int32_t>(word(record.x())), static_cast<int32_t>(word(record.y())));
+		tile_xy(map, static_cast<int32_t>((static_cast<uint32_t>(record.x()) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(record.y()) & 0xffffu)));
 	t.clear_flags(static_cast<int32_t>(Tile::overlays), colony_overlays, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
-	const Player p = player_at(player);
+	const Player p = civ3::player(player);
 	const int32_t x = record.x(), y = record.y();
-	switch (u32(record.improvement())) {
+	switch (static_cast<uint32_t>(record.improvement())) {
 	case 0: civ3::buildings::add_colony(p, x, y, -1, false); break;
 	case 1: buildings::add_airbase(p, x, y, -1, false); break;
 	case 2: buildings::add_radar_tower(p, x, y, -1); break;
@@ -451,19 +432,19 @@ void place_scenario_colony(Map map, int32_t player, biq::Colony record) {
 void place_scenario_cities(Map map) {
 	const Scenario s = the_scenario();
 	const Field<int32_t> count = s.city_count();
-	const auto record = [&](int32_t k) { return s.cities()[u32(k)]; };
+	const auto record = [&](int32_t k) { return s.cities()[k]; };
 	for (const bool automatic : {false, true}) {
 		for (int32_t k = 0; k < count; ++k) {
 			const biq::City r = record(k);
 			if ((r.use_auto_name() != 0) != automatic) continue;
 			if (r.owner_type() == owner_civilization) {
-				const int32_t player = race_player(civilization(r.owner()));
+				const int32_t player = race_player(civ3::scenario::civilization(r.owner()));
 				const int32_t civ = r.owner();
-				if (race_in_play(civilization(civ)))
+				if (race_in_play(civ3::scenario::civilization(civ)))
 					place_scenario_city(map, player, civ, r);
 			} else if (r.owner_type() == owner_player) {
 				const int32_t slot = slot_of(r.owner());
-				if (live(slot)) place_scenario_city(map, slot, player_at(slot).race(), r);
+				if (live(slot)) place_scenario_city(map, slot, civ3::player(slot).race(), r);
 			}
 		}
 	}
@@ -471,11 +452,11 @@ void place_scenario_cities(Map map) {
 
 	const civ3::gaddr<int32_t> order = new_order(count);
 	for (int32_t b = 0; b < s.building_count(); ++b) {
-		const auto building = [&] { return s.buildings()[u32(b)]; };
+		const auto building = [&] { return s.buildings()[b]; };
 		const auto wonder = [&] { return (building().characteristics() & (great_wonder | small_wonder)) != 0; };
 		if (!wonder() && !(building().flags() & not_given)) continue;
 		shuffle(order, count);
-		for (int32_t e = 0; e < plus(count, count); ++e) {
+		for (int32_t e = 0; e < count + count; ++e) {
 			if ((building().characteristics() & great_wonder) &&
 			    civ3::game::wonder_built(civ3::the_game(), b))
 				break;
@@ -484,13 +465,13 @@ void place_scenario_cities(Map map) {
 			const int32_t wanted = first_round == wonder() ? owner_civilization : owner_player;
 			if (r.owner_type() != wanted) continue;
 			const int32_t player = r.owner_type() == owner_civilization
-			                           ? race_player(civilization(r.owner()))
+			                           ? race_player(civ3::scenario::civilization(r.owner()))
 			                           : slot_of(r.owner());
 			if (!biq::city::has_building(r, b)) continue;
 			const City city = city_at(r.x(), r.y());
 			if (!city) continue;
 			if ((building().characteristics() & small_wonder) &&
-			    player_at(player).small_wonder_cities()[u32(b)] != -1)
+			    civ3::player(player).small_wonder_cities()[b] != -1)
 				continue;
 			cities::add_or_remove_improvement(city, b, 1, 1);
 		}
@@ -522,7 +503,7 @@ void place_scenario_cities(Map map) {
 void place_scenario_city(Map, int32_t player, int32_t civ, biq::City record) {
 	civ3::storage_t<char[0x18]> name_storage{};
 	const gaddr<char> name(civ3::local_view<char[0x18]>(name_storage).ptr());
-	const Player p = player_at(player);
+	const Player p = civ3::player(player);
 	if (record.use_auto_name()) players::next_city_name(p, name, City(0));
 	const gaddr<const char> chosen = record.use_auto_name() ? name.as<const char>() : record.name().ptr().as<const char>();
 	const City city =
@@ -537,9 +518,9 @@ void place_scenario_city(Map, int32_t player, int32_t civ, biq::City record) {
 	total += record.culture();
 	if (total < 0) total = 0;
 	for (int32_t i = 0; i < record.building_count(); ++i) {
-		const int32_t b = record.buildings()[u32(i)];
+		const int32_t b = record.buildings()[i];
 		if (b == -1) continue;
-		const biq::Building building = the_scenario().buildings()[u32(b)];
+		const biq::Building building = the_scenario().buildings()[b];
 		if (building.characteristics() & (great_wonder | small_wonder)) continue;
 		const uint32_t flags = building.flags();
 		if (flags & not_given) continue;
@@ -555,13 +536,13 @@ void place_scenario_units(Map map) {
 	const civ3::gaddr<int32_t> order = new_order(count);
 	shuffle(order, count);
 	for (int32_t k = 0; k < count; ++k) {
-		const biq::Unit r = s.units()[u32(order_at(order, k))];
+		const biq::Unit r = s.units()[order_at(order, k)];
 		if (r.owner_type() == owner_barbarians) {
-			if (live(0) && race_in_play(civilization(0)))
+			if (live(0) && race_in_play(civ3::scenario::civilization(0)))
 				place_scenario_unit(map, 0, r);
 		} else if (r.owner_type() == owner_civilization) {
-			const int32_t player = race_player(civilization(r.owner()));
-			if (race_in_play(civilization(r.owner())))
+			const int32_t player = race_player(civ3::scenario::civilization(r.owner()));
+			if (race_in_play(civ3::scenario::civilization(r.owner())))
 				place_scenario_unit(map, player, r);
 		} else if (r.owner_type() == owner_player) {
 			const int32_t slot = slot_of(r.owner());
@@ -579,20 +560,20 @@ void place_scenario_units(Map map) {
 // first of those records with the bit; none where none is.
 void place_scenario_unit(Map, int32_t player, biq::Unit record) {
 	const Scenario s = the_scenario();
-	const Player p = player_at(player);
+	const Player p = civ3::player(player);
 	if (record.use_civ_king())
-		record.unit_type() = civilization(p.race()).king_unit().get();
+		record.unit_type() = civ3::scenario::civilization(p.race()).king_unit().get();
 	const int32_t base = record.unit_type();
 	if (base == -1) return;
 	const auto type_at = [&](int32_t t) {
-		return s.unit_types()[u32(t)];
+		return s.unit_types()[t];
 	};
 	int32_t type = base;
 	if (record.ai_strategy() == -1) {
 		int32_t choices = 1;
 		for (int32_t t = base; t < s.unit_type_count(); ++t)
 			if (type_at(t).base_type() == base) ++choices;
-		int32_t n = random::draw(the_game().random(), u32(choices)) & 0xffff;
+		int32_t n = random::draw(the_game().random(), static_cast<uint32_t>(choices)) & 0xffff;
 		const int32_t kind = record.unit_type();
 		type = kind;
 		if (n != 0) {
@@ -606,7 +587,7 @@ void place_scenario_unit(Map, int32_t player, biq::Unit record) {
 			}
 		}
 	} else {
-		const uint32_t bit = 1u << (u32(record.ai_strategy()) & 31);
+		const uint32_t bit = 1u << (static_cast<uint32_t>(record.ai_strategy()) & 31);
 		if (type < s.unit_type_count() && !(type_at(type).ai_strategies() & bit)) {
 			while (type < s.unit_type_count() &&
 			       !(type_at(type).base_type() == base && (type_at(type).ai_strategies() & bit)))
@@ -629,10 +610,10 @@ void reveal(Map map, bool all) {
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = tile(map, i);
 		if (!all && !static_cast<uint8_t>(t.has_feature_15())) continue;
-		const Place p = place_of(map, i, "map_reveal");
+		const Place p = civ3::map::tile_coords(map, i, "map_reveal");
 		for (int32_t k = 0; k < player_count_max; ++k)
 			if (live(k))
-				players::reveal_tile(player_at(k), static_cast<int32_t>(word(p.x)), static_cast<int32_t>(word(p.y)));
+				players::reveal_tile(civ3::player(k), static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)));
 	}
 	civ3::ui::map_view_redraw_tiles(civ3::cast<civ3::MapView>(civ3::the_main_screen().map_view()), 1);
 }
@@ -660,13 +641,13 @@ void start_locations_from_tiles(Scenario s) {
 	s.start_location_count() = 0;
 	const Map map = the_map();
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		const Tile t = *map.tiles()[u32(i)];
+		const Tile t = *map.tiles()[i];
 		if (!static_cast<uint8_t>(t.has_feature_19())) continue;
 		r.owner_type() = 0;
 		r.owner() = 0;
-		const Place p = place_of(map, i, "scenario_start_locations_from_tiles");
-		r.x() = static_cast<int32_t>(word(p.x));
-		r.y() = static_cast<int32_t>(word(p.y));
+		const Place p = civ3::map::tile_coords(map, i, "scenario_start_locations_from_tiles");
+		r.x() = static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu));
+		r.y() = static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu));
 		civ3::scenario::add_start_location(s, r.ptr());
 	}
 }
@@ -678,7 +659,7 @@ namespace civ3::players {
 // The tribe's byte of the game's at 0x70 is set by the tribe unchecked; the
 // units are of the scenario's basic barbarian type, read for each.
 void place_camp_units(Player p, int32_t tribe, int32_t x, int32_t y) {
-	the_game().barbarian_tribes_in_use()[u32(tribe)] = 1;
+	the_game().barbarian_tribes_in_use()[tribe] = 1;
 	for (int k = 0; k < 2; ++k) {
 		const uint32_t type = civ3::the_scenario().rules().basic_barbarian();
 		const Unit unit =

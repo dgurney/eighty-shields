@@ -36,7 +36,6 @@ constexpr uint32_t gap_before_view = 12;
 constexpr uint32_t random_start_kind = 3;
 constexpr int32_t effect_direction = 5;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 Tile tile_of(civ3::DataIO io) {
 	return civ3::containing<Tile>(io, offsetof(Tile::Layout, io));
@@ -142,8 +141,8 @@ void start_effect(Tile t, int32_t kind, int32_t x, int32_t y, uint8_t random_sta
 	civ3::animations::load_effect(the_unit_art(), a, kind);
 	a.tile_y() = y;
 	a.tile_x() = x;
-	const auto halved = [](int32_t v) { return static_cast<int32_t>(u32(v) - u32(v >> 31)) >> 1; };
-	const int32_t px = halved(static_cast<int32_t>(u32(x) << 7)), py = halved(static_cast<int32_t>(u32(y) << 6));
+	const auto halved = [](int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) - static_cast<uint32_t>(v >> 31)) >> 1; };
+	const int32_t px = halved(static_cast<int32_t>(static_cast<uint32_t>(x) << 7)), py = halved(static_cast<int32_t>(static_cast<uint32_t>(y) << 6));
 	engine::animation_set_position(a, px, py);
 	civ3::animations::set_target(a, px, py);
 	a.direction() = effect_direction;
@@ -176,8 +175,8 @@ void volcano_offset(Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 	const int32_t kind = effect.kind();
 	if (kind != smoke && kind != lava) return;
 	if (static_cast<uint32_t>(t.terrain_type()) != Tile::volcano) return;
-	const int32_t shake = elements(volcano_shake.ptr())[u32(t.shake())];
-	civ3::deref(x) = civ3::deref(x).get() + u32(shake);
+	const int32_t shake = elements(volcano_shake.ptr())[t.shake()];
+	civ3::deref(x) = civ3::deref(x).get() + static_cast<uint32_t>(shake);
 }
 
 } // namespace civ3::tile

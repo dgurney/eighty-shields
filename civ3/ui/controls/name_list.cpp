@@ -12,13 +12,8 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Matches original cdq/xor/sub magnitude where INT32_MIN stays negative.
-int32_t magnitude(int32_t at) {
-	const uint32_t sign = at < 0 ? 0xffffffffu : 0;
-	return static_cast<int32_t>((u32(at) ^ sign) - sign);
-}
 
 bool seek_index(NameList list, int32_t k) {
 	const int32_t count = list.count();
@@ -178,7 +173,7 @@ int32_t name_list_seek(NameList self, int32_t at) {
 	if (at > count - 1) return 0;
 	self.cursor() = self.first().get();
 	if (at < 0) {
-		const int32_t back = magnitude(at);
+		const int32_t back = civ3::wrapping_abs(at);
 		if (back > count) return 0;
 		for (int32_t k = 0; k < back; ++k) self.cursor() = self.at_cursor().prev().get();
 		self.index() = at + count;

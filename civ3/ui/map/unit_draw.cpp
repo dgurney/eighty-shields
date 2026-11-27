@@ -30,7 +30,6 @@ CIV3_GLOBAL(clean_map_bits, clean_map_bits, uint32_t);
 CIV3_GLOBAL(player_palettes, player_palettes, gaddr<Palette>[32]);
 CIV3_GLOBAL(unit_art_mirror, unit_art_mirror, uint32_t[8]);
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The debug bits that a network game clears, and the one that shows
 // everything (as map_renderer.cpp's).
@@ -55,7 +54,7 @@ constexpr uint32_t build_city = 0x20000002;
 // told of them: otherwise it takes the frame's bytes for dead, and its
 // poison overwrites the colours the palette is then given.
 void repeat_colours(Bytes colours, int32_t times) {
-	for (int32_t k = 1; k < times; ++k) (colours + 0x30 * u32(k)).copy(colours, 0x30);
+	for (int32_t k = 1; k < times; ++k) (colours + 0x30 * static_cast<uint32_t>(k)).copy(colours, 0x30);
 }
 
 } // namespace
@@ -129,7 +128,7 @@ UiRect unit_frame_rect(Unit self, int32_t dx, int32_t dy, int32_t rest) {
 		if (const Unit other = civ3::ui::main_screen_unit_at(civ3::the_main_screen(), self.x(), self.y(), self))
 			platform::rect::unite(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(civ3::ui::unit_frame_rect(other, dx, dy, 0)));
 	}
-	const biq::UnitType type = the_scenario().unit_types()[u32(self.type())];
+	const biq::UnitType type = the_scenario().unit_types()[self.type()];
 	if (civ3::biq::unit_type::has_ability(type, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self.army_top_defender() != -1) {
 		if (const gaddr<void> top = the_unit_list().object(self.army_top_defender()))
@@ -169,7 +168,7 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 	if (has(civ3::biq::UnitType::army)) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
-		const Palette own = *player_palettes()[u32(player(u32(self.owner())).colour())];
+		const Palette own = *player_palettes()[player(self.owner()).colour()];
 		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette.jgl_palette()) palette.make_palette();
@@ -193,7 +192,7 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 		return;
 	const auto on_city = [&] {
 		const Map map = the_map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(self.y()) + ((u32(self.x()) & 0xffff) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(self.y()) + ((static_cast<uint32_t>(self.x()) & 0xffff) >> 1)) & 0xffff;
 		return static_cast<uint8_t>(tile::has_city(map::tile(map, index))) != 0;
 	};
 	const gaddr<Unit> current = civ3::the_main_screen().current_unit().get();
@@ -206,11 +205,11 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 		// colour is asked.
 		const Sprite s = zoomed ? art_assets::unit_oval_zoomed_out_sprite() : art_assets::unit_oval_sprite();
 		const int32_t w = s.width(), h = s.height();
-		const uint32_t colour = civ3::players::civ_color(civ3::player(u32(owner)));
+		const uint32_t colour = civ3::players::civ_color(civ3::player(owner));
 		if (!zoomed)
-			eng::sprite_draw_keyed_scaled(s, surface, u32(x - (w >> 1)), u32(y - (h >> 1)), colour, 1u, 1u, 1u, Palette::none());
+			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), colour, 1u, 1u, 1u, Palette::none());
 		else
-			eng::sprite_draw_keyed_scaled(s, surface, u32(x - (w >> 2)), u32(y - (h >> 2)), colour, 1u, 1u, 2u, Palette::none());
+			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(x - (w >> 2)), static_cast<uint32_t>(y - (h >> 2)), colour, 1u, 1u, 2u, Palette::none());
 	}
 	if (civ3::the_main_screen().current_unit().get() == self) {
 		civ3::ui::animator_draw_marker(civ3::the_animator(), x, y);
@@ -225,9 +224,9 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 	const Surface screen = the_main_screen().surface();
 	const gaddr<uint8_t> shades = civ3::the_scenario().explosion_palette().get();
 	if (!zoomed)
-		eng::sprite_draw_blended(sprite(), screen, surface, u32(x - w / 2), u32(y - h / 2), shades, palette);
+		eng::sprite_draw_blended(sprite(), screen, surface, static_cast<uint32_t>(x - w / 2), static_cast<uint32_t>(y - h / 2), shades, palette);
 	else
-		eng::sprite_draw_blended_scaled(sprite(), screen, surface, u32(x - w / 4), u32(y - h / 4), 1u, 1u, 2u, shades, palette);
+		eng::sprite_draw_blended_scaled(sprite(), screen, surface, static_cast<uint32_t>(x - w / 4), static_cast<uint32_t>(y - h / 4), 1u, 1u, 2u, shades, palette);
 	// The health bar, with its stack's lines for a unit asked to be whose
 	// move is not being animated (Unit::moving, 0x005cc3b1) and that is not
 	// 0x24e's: the flag in the low byte of the frame's dword that holds the
@@ -239,7 +238,7 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
 	const int32_t across = tile_size(true) >> 2, down = tile_size(false) >> 1;
-	unit_draw_health_bar(self, surface, x - across, y - down, u32(framed));
+	unit_draw_health_bar(self, surface, x - across, y - down, static_cast<uint32_t>(framed));
 }
 
 // An army drawn with its top defender (0x005cc430), which unit_draw hands
@@ -282,20 +281,20 @@ void unit_draw_army(Unit self, Surface surface, int32_t dx, int32_t dy, Palette 
 	// The defender's palette of the army's own owner either way: the
 	// original pushes the owner it compared, not the 0 it keeps for the oval.
 	const Palette top_palette = eng::animation_player_palette(top.animation(), self.owner().get());
-	const Palette first = *player_palettes()[u32(player(0).colour())];
+	const Palette first = *player_palettes()[player(0).colour()];
 	if (const JglPalette jgl = drawing_palette(first)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
 	const int32_t size = self.army_size() >= 4 ? 4 : self.army_size();
 	repeat_colours(colours, size);
 	const Palette mine = palette;
 	if (!mine.jgl_palette()) mine.make_palette();
-	drawing_palette(mine).set_entries(colours.ptr<const uint8_t>(), 0x40u, u32(size) << 4);
+	drawing_palette(mine).set_entries(colours.ptr<const uint8_t>(), 0x40u, static_cast<uint32_t>(size) << 4);
 	const auto viewer = civ3::the_main_screen().screen_player().get();
 	if (!static_cast<uint8_t>(units::is_visible_to(self, viewer, 1u)) &&
 	    (debug_bits() & reveal_all) != reveal_all)
 		return;
 	const auto on_city = [&] {
 		const Map map = the_map();
-		const uint32_t index = (u32(map.width() >> 1) * u32(self.y()) + ((u32(self.x()) & 0xffff) >> 1)) & 0xffff;
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(self.y()) + ((static_cast<uint32_t>(self.x()) & 0xffff) >> 1)) & 0xffff;
 		return static_cast<uint8_t>(tile::has_city(map::tile(map, index))) != 0;
 	};
 	if (!(the_game().preferences() & units_on_cities) && on_city() && civ3::the_main_screen().current_unit().get() != self &&
@@ -304,11 +303,11 @@ void unit_draw_army(Unit self, Surface surface, int32_t dx, int32_t dy, Palette 
 	if ((the_game().preferences() & unit_ovals) && !on_city()) {
 		const Sprite s = zoomed ? art_assets::unit_oval_zoomed_out_sprite() : art_assets::unit_oval_sprite();
 		const int32_t w = s.width(), h = s.height();
-		const uint32_t colour = civ3::players::civ_color(civ3::player(u32(owner)));
+		const uint32_t colour = civ3::players::civ_color(civ3::player(owner));
 		if (!zoomed)
-			eng::sprite_draw_keyed_scaled(s, surface, u32(tx - (w >> 1)), u32(ty - (h >> 1)), colour, 1u, 1u, 1u, Palette::none());
+			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 1)), static_cast<uint32_t>(ty - (h >> 1)), colour, 1u, 1u, 1u, Palette::none());
 		else
-			eng::sprite_draw_keyed_scaled(s, surface, u32(tx - (w >> 2)), u32(ty - (h >> 2)), colour, 1u, 1u, 2u, Palette::none());
+			eng::sprite_draw_keyed_scaled(s, surface, static_cast<uint32_t>(tx - (w >> 2)), static_cast<uint32_t>(ty - (h >> 2)), colour, 1u, 1u, 2u, Palette::none());
 	}
 	if (civ3::the_main_screen().current_unit().get() == self)
 		civ3::ui::animator_draw_marker(civ3::the_animator(), tx, ty);
@@ -322,9 +321,9 @@ void unit_draw_army(Unit self, Surface surface, int32_t dx, int32_t dy, Palette 
 		const int32_t h = sprite().height(), w = sprite().width();
 		const gaddr<uint8_t> shades = civ3::the_scenario().explosion_palette().get();
 		if (!zoomed)
-			eng::sprite_draw_blended(sprite(), screen, surface, u32(px - w / 2), u32(py - h / 2), shades, with);
+			eng::sprite_draw_blended(sprite(), screen, surface, static_cast<uint32_t>(px - w / 2), static_cast<uint32_t>(py - h / 2), shades, with);
 		else
-			eng::sprite_draw_blended_scaled(sprite(), screen, surface, u32(px - w / 4), u32(py - h / 4), 1u, 1u, 2u, shades, with);
+			eng::sprite_draw_blended_scaled(sprite(), screen, surface, static_cast<uint32_t>(px - w / 4), static_cast<uint32_t>(py - h / 4), 1u, 1u, 2u, shades, with);
 	};
 	draw(a, x, y, mine);
 	draw(top.animation(), tx, ty, top_palette);
@@ -359,7 +358,7 @@ void unit_draw_still(Unit self, Surface surface, gaddr<int32_t> box) {
 	const Palette palette = eng::animation_player_palette(a, the_main_screen().screen_player().get());
 	a.kind() = kind;
 	if (static_cast<uint8_t>(units::has_ability(self, civ3::biq::UnitType::army))) {
-		const Palette own = *player_palettes()[u32(player(u32(self.owner())).colour())];
+		const Palette own = *player_palettes()[player(self.owner()).colour()];
 		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette.jgl_palette()) palette.make_palette();
@@ -369,7 +368,7 @@ void unit_draw_still(Unit self, Surface surface, gaddr<int32_t> box) {
 	const int32_t y = (rect.bottom() - rect.top()) / 2 - sprite.origin_y() - sprite.trimmed_height() / 2 + rect.top();
 	const int32_t x = (rect.right() - rect.left()) / 2 - sprite.origin_x() - sprite.trimmed_width() / 2 + rect.left();
 	const Surface target = surface;
-	eng::sprite_draw_blended(sprite, target, target, u32(x), u32(y), the_scenario().explosion_palette().get(), palette);
+	eng::sprite_draw_blended(sprite, target, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), the_scenario().explosion_palette().get(), palette);
 }
 
 } // namespace civ3::ui
