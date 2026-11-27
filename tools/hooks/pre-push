@@ -16,11 +16,10 @@ receipts=${XDG_STATE_HOME:-$HOME/.local/state}
 receipts=$receipts/civ3-receipts
 
 # The paths whose change needs the gate, after AGENTS.md's table: the game's
-# code (hand-written, the HLE, the recompiled code's runtime), the recompiler
-# and the tester with its data.
+# code (civ3/, jgl/) and the test tooling (tools/tester/).
 gated() {
 	case $1 in
-	civ3/* | jgl/* | hle/* | runtime/* | tools/tester/*) return 0 ;;
+	civ3/* | jgl/* | tools/tester/*) return 0 ;;
 	esac
 	return 1
 }
@@ -53,20 +52,16 @@ while read -r _ local_sha remote_ref remote_sha; do
 	fi)
 	[[ -n $touched ]] || continue
 	key=$("$here/inputs-tree.sh" "$local_sha")
-	if has "$key" all || { has "$key" overrides && has "$key" selfcheck; }; then
+	if has "$key" gate; then
 		continue
 	fi
-	held=()
-	for kind in all overrides selfcheck; do
-		if has "$key" "$kind"; then held+=("$kind"); fi
-	done
 	cat >&2 <<-EOF
 		pre-push: refused: $local_sha to main changes the gate's paths ($touched among them)
 		but its inputs, key $key, have no passing run of the gate (AGENTS.md, "The gate").
-		  wanted: an \`all\` receipt, or both \`overrides\` and \`selfcheck\`; there are ${held[*]:-none}
-		  make them with civ3-tester all --scratch <dir>, or with civ3-tester --suites overrides
-		  and civ3-tester selfcheck, run on this tree: a frozen copy of it (git worktree add,
-		  git archive) counts if its inputs were the same, as a rebase that changed nothing does.
+		  wanted: a \`gate\` receipt; none found
+		  make one with tools/tests/tool.sh golden gate, run on this tree: a frozen copy of it
+		  (git worktree add, git archive) counts if its inputs were the same, as a rebase that
+		  changed nothing does.
 		  The receipts are in $receipts (docs/testing.md, "Receipts").
 	EOF
 	status=1

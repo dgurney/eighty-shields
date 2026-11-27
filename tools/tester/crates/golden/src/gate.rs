@@ -1,6 +1,6 @@
 //! The gate that uses committed expectations (#467).
 
-use crate::{absolute, check, heavy, repo_root, roundtrip_build, verify, verify_build};
+use crate::{absolute, check, heavy, receipt, repo_root, roundtrip_build, verify, verify_build};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -36,12 +36,16 @@ fn run(cmd: &mut Command) -> Result<(), String> {
     }
 }
 
-fn phase(name: &str, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+fn phase(name: &str, times: &mut Vec<(String, String)>, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     heavy::stop_if_draining(name);
     let start = Instant::now();
     let result = f();
+    let secs = start.elapsed().as_secs_f64();
     let status = if result.is_ok() { "PASS" } else { "FAIL" };
-    println!("{name}: {status} in {:.1}s", start.elapsed().as_secs_f64());
+    println!("{name}: {status} in {secs:.1}s");
+    if result.is_ok() {
+        times.push((format!("phase {name}"), format!("{secs:.1}s")));
+    }
     result
 }
 
@@ -82,13 +86,21 @@ fn check_sanitizer_setting(build: &Path, expected: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str, build_first: bool) -> Result<(), String> {
+fn check_build(
+    repo: &Path,
+    build: &Path,
+    cc: &str,
+    cxx: &str,
+    compiler_id: &str,
+    build_first: bool,
+    times: &mut Vec<(String, String)>,
+) -> Result<(), String> {
     let configured = check_repo(repo, build)?;
     if configured {
         check_sanitizer_setting(build, "none")?;
     }
     if build_first {
-        phase(&format!("{cxx} build"), || {
+        phase(&format!("{cxx} build"), times, || {
             if !configured {
                 run(Command::new("cmake")
                     .arg("-S").arg(repo).arg("-B").arg(build)
@@ -101,16 +113,16 @@ fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str
     }
     check_compiler(build, compiler_id)?;
     check_sanitizer_setting(build, "none")?;
-    phase(&format!("{cxx} ctest"), || {
+    phase(&format!("{cxx} ctest"), times, || {
         run(Command::new("ctest")
             .arg("--test-dir").arg(build)
             .args(["--output-on-failure", "--no-tests=error", "--parallel"])
             .arg(heavy::jobs().to_string()))
     })?;
-    phase(&format!("{cxx} session hashes"), || {
+    phase(&format!("{cxx} session hashes"), times, || {
         if verify_build(build, false, false, &None, repo)? { Ok(()) } else { Err("session hashes differ".into()) }
     })?;
-    phase(&format!("{cxx} save round trip"), || {
+    phase(&format!("{cxx} save round trip"), times, || {
         if roundtrip_build(build, &None, None, false, repo)? { Ok(()) } else { Err("save round trips differ".into()) }
     })
 }
@@ -124,6 +136,7 @@ fn check_sanitizer_build(
     sanitizer: &str,
     build_first: bool,
     sessions: &Option<Vec<String>>,
+    times: &mut Vec<(String, String)>,
 ) -> Result<(), String> {
     let label = format!("{cxx} {sanitizer}");
     let configured = check_repo(repo, build)?;
@@ -131,7 +144,7 @@ fn check_sanitizer_build(
         check_sanitizer_setting(build, sanitizer)?;
     }
     if build_first {
-        phase(&format!("{label} build"), || {
+        phase(&format!("{label} build"), times, || {
             if !configured {
                 run(Command::new("cmake")
                     .arg("-S").arg(repo).arg("-B").arg(build)
@@ -150,7 +163,7 @@ fn check_sanitizer_build(
     }
     check_compiler(build, compiler_id)?;
     check_sanitizer_setting(build, sanitizer)?;
-    phase(&format!("{label} ctest"), || {
+    phase(&format!("{label} ctest"), times, || {
         let mut cmd = Command::new("ctest");
         cmd.arg("--test-dir").arg(build)
             // Regular GCC and Clang phases already run json_ban; under MSan
@@ -164,7 +177,7 @@ fn check_sanitizer_build(
         run(&mut cmd)
     })?;
     let scope = if sessions.is_some() { "session subset" } else { "session hashes" };
-    phase(&format!("{label} {scope}"), || {
+    phase(&format!("{label} {scope}"), times, || {
         if verify_build(build, false, false, sessions, repo)? {
             Ok(())
         } else {
@@ -250,18 +263,25 @@ pub fn command(args: &[String]) -> i32 {
 
     let lock = heavy::acquire(if opts.full { "golden gate --full" } else { "golden gate" }, &writes);
     let start = Instant::now();
+    let mut times = Vec::new();
+    let start_key = receipt::key(&repo);
     let result: Result<(), String> = (|| {
         verify::preflight(&repo, false, false, &None)?;
+        phase("tooling unit tests", &mut times, || {
+            run(Command::new("cargo")
+                .args(["test", "--workspace", "--release", "--locked", "--manifest-path"])
+                .arg(repo.join("tools/tester/Cargo.toml")))
+        })?;
         for (build, cc, cxx, compiler_id) in [(&opts.gcc, "gcc", "g++", "GNU"), (&opts.clang, "clang", "clang++", "Clang")] {
-            check_build(&repo, build, cc, cxx, compiler_id, !opts.skip_build)?;
+            check_build(&repo, build, cc, cxx, compiler_id, !opts.skip_build, &mut times)?;
         }
-        check_sanitizer_build(&repo, &clang_asan, "clang", "clang++", "Clang", "address-undefined", !opts.skip_build, &sanitizer_sessions)?;
+        check_sanitizer_build(&repo, &clang_asan, "clang", "clang++", "Clang", "address-undefined", !opts.skip_build, &sanitizer_sessions, &mut times)?;
         if let Some(msan) = clang_msan.as_deref() {
-            check_sanitizer_build(&repo, msan, "clang", "clang++", "Clang", "memory", !opts.skip_build, &sanitizer_sessions)?;
+            check_sanitizer_build(&repo, msan, "clang", "clang++", "Clang", "memory", !opts.skip_build, &sanitizer_sessions, &mut times)?;
         }
         if opts.full {
             if let Some(dir) = gcc_asan.as_deref() {
-                check_sanitizer_build(&repo, dir, "gcc", "g++", "GNU", "address-undefined", !opts.skip_build, &None)?;
+                check_sanitizer_build(&repo, dir, "gcc", "g++", "GNU", "address-undefined", !opts.skip_build, &None, &mut times)?;
             } else {
                 println!("g++ address-undefined: SKIP (gcc cannot link -fsanitize=address,undefined; install libubsan to enable)");
             }
@@ -272,6 +292,41 @@ pub fn command(args: &[String]) -> i32 {
     let elapsed = start.elapsed().as_secs_f64();
     match result {
         Ok(()) => {
+            if opts.skip_build {
+                eprintln!("no gate receipt: --no-build skipped compiling");
+                println!("PARTIAL in {elapsed:.1}s");
+                return 3;
+            }
+            let start_key = match start_key {
+                Ok(k) => k,
+                Err(e) => {
+                    eprintln!("no gate receipt: {e}");
+                    println!("PARTIAL in {elapsed:.1}s");
+                    return 3;
+                }
+            };
+            let end_key = match receipt::key(&repo) {
+                Ok(k) => k,
+                Err(e) => {
+                    eprintln!("no gate receipt: {e}");
+                    println!("PARTIAL in {elapsed:.1}s");
+                    return 3;
+                }
+            };
+            if let Some(why) = receipt::changed(&start_key, &end_key) {
+                eprintln!("no gate receipt: {why}");
+                println!("PARTIAL in {elapsed:.1}s");
+                return 3;
+            }
+            let mut r = receipt::Receipt::new("gate", &end_key);
+            r.describe(&repo, opts.full);
+            for (k, v) in times {
+                r.add(&k, v);
+            }
+            match r.write(&receipt::dir(), None) {
+                Ok(path) => eprintln!("receipt: {}", path.display()),
+                Err(e) => eprintln!("no gate receipt: {}: {e}", receipt::dir().display()),
+            }
             println!("PASS in {elapsed:.1}s");
             0
         }

@@ -12,6 +12,8 @@ pub mod key;
 pub mod mp;
 pub mod panics;
 pub mod play;
+#[cfg(unix)]
+pub mod receipt;
 pub mod roundtrip;
 pub mod save;
 pub mod seeds;

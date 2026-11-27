@@ -110,24 +110,17 @@ tip=$($key HEAD)
 push 1 "key $tip" "a push to main that touches civ3/ without a receipt is refused" origin main
 push 0 "" "a push of it to another branch passes" origin main:refs/heads/work
 receipt "$tip" all
-push 0 "" "with an all receipt it passes" origin main
-echo 'int z;' >>civ3/game.cpp
-git commit -q -am 'civ3 change'
-tip=$($key HEAD)
-receipt "$tip" overrides
-push 1 "there are overrides" "with only an overrides receipt it is refused" origin main
-rm "$receipts/$tip.overrides"
-receipt "$tip" selfcheck
-push 1 "there are selfcheck" "with only a selfcheck receipt it is refused" origin main
-receipt "$tip" overrides
-push 0 "" "with overrides and selfcheck receipts it passes" origin main
+push 1 "wanted: a \`gate\` receipt" "a stale all receipt is refused" origin main
+rm "$receipts/$tip.all"
+receipt "$tip" gate
+push 0 "" "with a gate receipt it passes" origin main
 echo 'docs' >>docs/notes.md
 git commit -q -am 'docs only'
 push 0 "" "a docs-only push passes without a receipt" origin main
 echo 'int w;' >>civ3/game.cpp
 git commit -q -am 'another civ3 change'
 tested=$($key HEAD)
-receipt "$tested" all
+receipt "$tested" gate
 # Someone else's docs-only change reaches main first; the rebase onto it
 # changes no input.
 git clone -q "$tmp/remote.git" "$tmp/other"
