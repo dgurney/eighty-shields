@@ -11,14 +11,11 @@
 #include "civ3/game/scenario_life.h"
 #include "civ3/guest/override.h"
 
-
 namespace {
 
 using civ3::Bytes;
 using civ3::gaddr;
 using civ3::Scenario;
-using rc::Cpu;
-
 constexpr uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t fourcc(const char (&s)[5]) {
@@ -75,7 +72,6 @@ constexpr Single singles[] = {
 	{fourcc("RULE"), [](Scenario scenario) -> gaddr<void> { return scenario.rules().ptr(); }},
 };
 
-
 } // namespace
 
 namespace civ3::scenario {
@@ -84,10 +80,10 @@ namespace civ3::scenario {
 // index past the count, and none for any index below 0 (a count's ask), the
 // single records' too. TILE's are the map's tiles (their pointers), CONT's
 // its landmasses, of the map's count of them; an unknown tag's count is -1.
-int32_t record(Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
+int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
 	int32_t count = -1;
 	gaddr<void> found = nullptr;
-	const Map map = the_map(c);
+	const Map map = the_map();
 	const auto pick = [&](int32_t n, auto at) {
 		count = n;
 		if (index <= -1 || !out) return;
@@ -109,42 +105,38 @@ int32_t record(Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void
 		pick(int32_t{map.tile_count()}, [&]() -> gaddr<void> { return map.tiles()[u32(index)].get(); });
 	if (tag == fourcc("CONT"))
 		pick(continent_count(map), [&]() -> gaddr<void> { return map.continents()[u32(index)].ptr(); });
-	if (out) civ3::deref(c, out) = index <= -1 ? gaddr<void>(nullptr) : found;
+	if (out) civ3::deref(out) = index <= -1 ? gaddr<void>(nullptr) : found;
 	return count;
 }
 
 // The array made anew of one more record (new[], each constructed), the old
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
-void add_start_location(Cpu& c, Scenario s, gaddr<biq::StartLocation> from) {
+void add_start_location(Scenario s, gaddr<biq::StartLocation> from) {
 	constexpr uint32_t header = std::max(alignof(biq::StartLocationLayout), sizeof(uint32_t));
 	constexpr uint32_t size = sizeof(biq::StartLocationLayout);
 	const int32_t n = s.start_location_count() + 1;
 	// The array follows its count, the dword its block begins with.
 	gaddr<uint8_t> array = nullptr;
-	if (const gaddr<void> block = direct<crt::operator_new>(c, u32(n) * size + header)) {
-		Bytes(c, block).at<int32_t>(0) = n;
+	if (const gaddr<void> block = crt::operator_new(u32(n) * size + header)) {
+		Bytes(block).at<int32_t>(0) = n;
 		array = block.as<uint8_t>() + header;
-		direct<crt::eh_vector_constructor_iterator>(c, array, size, n, code_of<&game::biq_start_location_construct>(),
-		                                            code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
+		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 	}
 	for (int32_t i = 0; i < s.start_location_count(); ++i)
 		for (uint32_t b = 0; b < size; b += 4)
-			(Bytes(c, array) + u32(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[u32(i)]).at<uint32_t>(b).get();
+			(Bytes(array) + u32(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[u32(i)]).at<uint32_t>(b).get();
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
 		const gaddr<uint8_t> old_block = old.as<uint8_t>() - header;
-		direct<crt::eh_vector_destructor_iterator>(c, old, size, Bytes(c, old_block).at<int32_t>(0).get(),
-		                                           code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
-		direct<crt::operator_delete>(c, old_block);
+		crt::eh_vector_destructor_iterator(old, size, Bytes(old_block).at<int32_t>(0).get(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		crt::operator_delete(old_block);
 		s.start_locations().set(nullptr);
 	}
-	const Bytes last = Bytes(c, array) + u32(s.start_location_count()) * size;
-	for (uint32_t b = 0; b < size; b += 4) last.at<uint32_t>(b) = Bytes(c, from).at<uint32_t>(b).get();
+	const Bytes last = Bytes(array) + u32(s.start_location_count()) * size;
+	for (uint32_t b = 0; b < size; b += 4) last.at<uint32_t>(b) = Bytes(from).at<uint32_t>(b).get();
 	s.start_locations().set(array.as<biq::StartLocation>());
 	s.start_location_count() += 1;
 }
 
 } // namespace civ3::scenario
 
-CIV3_ADAPTER(scenario_record, civ3::scenario::record);
-CIV3_ADAPTER(scenario_add_start_location, civ3::scenario::add_start_location);

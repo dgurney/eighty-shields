@@ -274,20 +274,20 @@ std::shared_ptr<FontImpl> font_of(uint32_t context, uint32_t hfont) {
 
 namespace platform::text {
 
-Install install(rc::Cpu& c, const char* resource, const char* file) {
+Install install(const char* resource, const char* file) {
 	const uint32_t error = platform::host::gdi::write_font_resource(resource, file);
 	if (error && error != platform::host::ERROR_FILE_EXISTS) return Install::unwritable;
 	if (!platform::host::gdi::add_font_resource(resource)) return Install::unreadable;
-	changed(c);
+	changed();
 	return Install::ok;
 }
 
 // RemoveFontResourceA's: the session's fonts stay registered.
-void uninstall(rc::Cpu&, const char*) {}
+void uninstall(const char*) {}
 
-void changed(rc::Cpu&) { platform::host::user::post_to_window(0xFFFF, 0x1D, 0, 0); } // HWND_BROADCAST, WM_FONTCHANGE
+void changed() { platform::host::user::post_to_window(0xFFFF, 0x1D, 0, 0); } // HWND_BROADCAST, WM_FONTCHANGE
 
-uint32_t create(rc::Cpu&, const Spec& spec) {
+uint32_t create(const Spec& spec) {
 	auto f = std::make_shared<platform::host::gdi::Font>();
 	platform::host::gdi::LogFont& lf = f->lf;
 	lf.height = spec.height;
@@ -307,12 +307,12 @@ uint32_t create(rc::Cpu&, const Spec& spec) {
 	return platform::host::gdi::new_object(f);
 }
 
-bool destroy(rc::Cpu&, uint32_t font) { return platform::host::gdi::delete_object(font); }
+bool destroy(uint32_t font) { return platform::host::gdi::delete_object(font); }
 
-uint32_t open_context(rc::Cpu&) { return platform::host::gdi::new_memory_dc(); }
-bool close_context(rc::Cpu&, uint32_t context) { return platform::host::gdi::delete_dc(context); }
+uint32_t open_context() { return platform::host::gdi::new_memory_dc(); }
+bool close_context(uint32_t context) { return platform::host::gdi::delete_dc(context); }
 
-std::optional<Metrics> metrics(rc::Cpu&, uint32_t context, uint32_t font) {
+std::optional<Metrics> metrics(uint32_t context, uint32_t font) {
 	const auto fi = platform::host::gdi::font_of(context, font);
 	if (!fi) return std::nullopt;
 	Metrics m;
@@ -330,7 +330,7 @@ std::optional<Metrics> metrics(rc::Cpu&, uint32_t context, uint32_t font) {
 	return m;
 }
 
-std::optional<Extent> extent(rc::Cpu&, uint32_t context, uint32_t font, const char* text, uint32_t length) {
+std::optional<Extent> extent(uint32_t context, uint32_t font, const char* text, uint32_t length) {
 	const auto fi = platform::host::gdi::font_of(context, font);
 	if (!fi) return std::nullopt;
 	return Extent{fi->text_width(reinterpret_cast<const uint8_t*>(text), length), fi->height};
@@ -342,7 +342,7 @@ namespace platform::surface {
 using namespace platform::host;
 using namespace platform::host::gdi;
 
-uint32_t draw_text(rc::Cpu&, uint32_t context, uint32_t origin_x, uint32_t origin_y, const char* text, uint32_t count) {
+uint32_t draw_text(uint32_t context, uint32_t origin_x, uint32_t origin_y, const char* text, uint32_t count) {
 	auto dc = get<DC>(context);
 	if (!dc) return 0;
 	auto fi = impl_of(dc->hfont);

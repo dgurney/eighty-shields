@@ -46,20 +46,19 @@ namespace game {
 // world size), which can cancel it. Then the map, generated or the
 // scenario's, the start, and the setup's preferences saved. 1 where it was
 // cancelled, else 0.
-int32_t set_up(rc::Cpu& c, int32_t mode);
+int32_t set_up(int32_t mode);
 // The start of a new game (0x005a0050): the game's lists reset
 // (reset), the autosaves removed, every player started anew, then the
 // players of `count` (the barbarians aside) matched with the map's start
 // locations and their civilizations (`civs`, the screen player's own
 // `screen_civ`), and each one's start (players::start). The screen player
 // takes `leader`. `hotseat`: an offline multiplayer game.
-void start_players(rc::Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_value<CustomLeader> leader,
-                   bool hotseat);
+void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_value<CustomLeader> leader, bool hotseat);
 // The game's lists of units, cities, colonies, airbases, victory locations,
 // radar towers and outposts emptied, the palaces and the history reset, and
 // the game's counts and turn cleared (0x0059fd80): at a game's
 // end and a new one's start.
-void reset(rc::Cpu& c);
+void reset();
 
 } // namespace game
 
@@ -68,7 +67,7 @@ namespace players {
 // A player's start (0x00567c80): its arrays freed, its fields
 // reset, its units, cities and colonies removed, then, for a civilization
 // (`race` not -1), its government, techs, treasury and first units.
-void start(rc::Cpu& c, Player p, int32_t race);
+void start(Player p, int32_t race);
 
 } // namespace players
 
@@ -80,24 +79,17 @@ namespace map {
 // multiplayer or hotseat game, whose start locations are spread out;
 // `seafaring`: the players whose civilization is seafaring, whose start
 // locations are on the coast.
-void generate(rc::Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafaring);
+void generate(Map map, int32_t seed, bool several_people, int32_t seafaring);
 // A generated map (0x005d16f0): under the busy cursor, the map
 // generated from `seed` (timeGetTime() for 0), its chokepoints marked, the
 // tiles refreshed and the game's array per landmass sized.
-void generate_world(rc::Cpu& c, Map map, int32_t seed, int32_t seafaring);
+void generate_world(Map map, int32_t seed, int32_t seafaring);
 // The chokepoints (0x005d3100): bit 23 of the features
 // (Tile::chokepoint) of each tile without which its landmass would fall
 // apart into parts of more than 25 tiles.
-void mark_chokepoints(rc::Cpu& c, Map map);
+void mark_chokepoints(Map map);
 
 } // namespace map
 
 } // namespace civ3
 
-CIV3_NATIVE(cdecl, civ3::game::set_up, game_set_up);
-CIV3_NATIVE(cdecl, civ3::game::start_players, game_start_players);
-CIV3_NATIVE(cdecl, civ3::game::reset, game_reset);
-CIV3_NATIVE(thiscall, civ3::players::start, player_start);
-CIV3_NATIVE(thiscall, civ3::map::generate, map_generate);
-CIV3_NATIVE(thiscall, civ3::map::generate_world, map_generate_world);
-CIV3_NATIVE(thiscall, civ3::map::mark_chokepoints, map_mark_chokepoints);

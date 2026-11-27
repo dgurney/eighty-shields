@@ -38,7 +38,7 @@ public:
 	}
 	// The word as the object the original passes it on as, whatever it holds
 	// (a flag that a path leaves where its object goes).
-	template <class V> V view(const rc::Cpu&) const { return detail::Backing::at_storage<V>(reinterpret_cast<void*>(addr)); }
+	template <class V> V view() const { return detail::Backing::at_storage<V>(reinterpret_cast<void*>(addr)); }
 	// The integer it holds, on a path that left one (an event, a count).
 	uint32_t integer() const { return addr; }
 	friend bool operator==(Word, Word) = default;

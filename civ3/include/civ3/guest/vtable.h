@@ -1,36 +1,24 @@
-// The images' vtables and vbtables in source (#483, decision 3 of #440):
-// every vtable and vbtable named in [globals] of civ3/overrides.toml and
-// jgl/overrides.toml is defined as a constant table in source (civ3/engine/vtables.cpp
-// and jgl/vtables.cpp), naming each slot's hand-written function, pure virtual
-// call or dropped target, or each virtual base's byte offset.
-//
-// While the guest backing exists, virtual dispatch still reads the mapped
-// images' tables, and `Civ3Remaster --check-literals` (ctest's source_literals)
-// verifies every source table against the images: completeness, slot count,
-// each slot's function address or vbtable offset, non-overlap and no missing
-// trailing slot. On the native build (#443) Vtable points at these tables and
-// CIV3_VIRTUAL dispatches through them without mapping either binary.
+// Constant vtable and vbtable definitions in source.
 #pragma once
 
+#include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 #include "platform/log.h"
 
 #include <cstdint>
 
-
 namespace civ3 {
 
 enum class VtableSlotKind : uint8_t {
-	function, // hand-written function named in overrides.toml
-	purecall, // _purecall on an abstract base vtable
-	dropped,  // dropped/unreachable function from areas.toml or jgl-areas.toml
+	function,
+	purecall,
+	dropped,
 };
 
 struct VtableSlot {
 	VtableSlotKind kind;
-	const char* name;    // override name, "_purecall", or dropped library name
-	uint32_t guest_addr; // expected image slot value for --check-literals
-	NativeSlot* invoke;  // &civ3_<name> or &jgl_<name> for function; null otherwise
+	const char* name;
+	NativeSlot* invoke;
 	void (*trap)(const char* table, uint32_t slot, const char* target);
 };
 
@@ -57,14 +45,17 @@ inline NativeSlot* virtual_method(Vtable selected, uint32_t slot) {
 
 } // namespace civ3
 
-#define CIV3_VSLOT_IN(prefix, ns, fn) \
-	::civ3::VtableSlot{::civ3::VtableSlotKind::function, #fn, ::ns::entries::fn, &CIV3_SLOT_NAME(prefix, fn), nullptr}
+#define CIV3_VSLOT_IN(fn) \
+	::civ3::VtableSlot{::civ3::VtableSlotKind::function, #fn, &::civ3::detail::Native<&::fn>::invoke, nullptr}
+
+#define CIV3_VSLOT_NO_THIS_IN(fn) \
+	::civ3::VtableSlot{::civ3::VtableSlotKind::function, #fn, &::civ3::detail::Native<&::fn>::invoke_no_this, nullptr}
 
 #define CIV3_VPURE_IN(addr) \
-	::civ3::VtableSlot{::civ3::VtableSlotKind::purecall, "_purecall", (addr), nullptr, &::civ3::detail::vtable_purecall_trap}
+	::civ3::VtableSlot{::civ3::VtableSlotKind::purecall, "_purecall", nullptr, &::civ3::detail::vtable_purecall_trap}
 
 #define CIV3_VDROPPED_IN(addr, group) \
-	::civ3::VtableSlot{::civ3::VtableSlotKind::dropped, (group), (addr), nullptr, &::civ3::detail::vtable_dropped_trap}
+	::civ3::VtableSlot{::civ3::VtableSlotKind::dropped, (group), nullptr, &::civ3::detail::vtable_dropped_trap}
 
 #define CIV3_BIND_METHODS(ns, name, slots) \
 	static const bool CIV3_CAT(bind_, name) = [] { \

@@ -16,8 +16,8 @@ struct RadioListFieldsLayout {
 	// Its pictures, radio_list_defaults' first three words: a row not
 	// chosen, the chosen row and the row under the mouse.
 	gaddr<Sprite> images[3];           // 0x04
-	Code<void(int32_t), Convention::cdecl> on_row; // 0x10, cdecl, called with the chosen row's index, or null
-	Code<void(int32_t), Convention::cdecl> on_choice; // 0x14, cdecl, called with the chosen row's id, or null
+	Code<void(int32_t)> on_row; // 0x10, cdecl, called with the chosen row's index, or null
+	Code<void(int32_t)> on_choice; // 0x14, cdecl, called with the chosen row's id, or null
 	// The text colours of the row under the mouse and of the chosen row:
 	// the list part's first colour, from the constructor.
 	int32_t hover_color;               // 0x18
@@ -73,37 +73,26 @@ struct RadioListDefaults : View<RadioListDefaults, RadioListDefaultsLayout> {
 };
 
 namespace ui {
-void radio_list_draw_row(rc::Cpu& c, RadioList self, int32_t row, uint32_t chosen);
-uint32_t radio_list_measure(rc::Cpu& c, RadioList self);
+void radio_list_draw_row(RadioList self, int32_t row, uint32_t chosen);
+uint32_t radio_list_measure(RadioList self);
 
-uint32_t radio_list_paint(rc::Cpu& c, Form self);
-uint32_t radio_list_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
-uint32_t radio_list_mouse_down(rc::Cpu& c, Form self, int32_t x, int32_t y);
-uint32_t radio_list_key_down(rc::Cpu& c, Form self, uint32_t key);
+uint32_t radio_list_paint(Form self);
+uint32_t radio_list_mouse_move(Form self, int32_t x, int32_t y);
+uint32_t radio_list_mouse_down(Form self, int32_t x, int32_t y);
+uint32_t radio_list_key_down(Form self, uint32_t key);
 
-
-uint32_t radio_list_paint(rc::Cpu& c, Form self);
-uint32_t radio_list_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
-uint32_t radio_list_mouse_down(rc::Cpu& c, Form self, int32_t x, int32_t y);
-uint32_t radio_list_key_down(rc::Cpu& c, Form self, uint32_t key);
-
+uint32_t radio_list_paint(Form self);
+uint32_t radio_list_mouse_move(Form self, int32_t x, int32_t y);
+uint32_t radio_list_mouse_down(Form self, int32_t x, int32_t y);
+uint32_t radio_list_key_down(Form self, uint32_t key);
 
 // The destructor of the list's own part (0x004259d0), `this` its form: the
 // virtual bases' vtables and vtordisps, then the list's reset.
-void radio_list_destruct(rc::Cpu& c, Form form);
+void radio_list_destruct(Form form);
 // The same steps inlined in a caller whose frame is `depth` deep, which the
 // reset's call goes below.
-void destruct_radio_list(rc::Cpu& c, uint32_t depth, Form form);
+void destruct_radio_list(Form form);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_destruct, radio_list_destruct);
-
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_paint, radio_list_paint);
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_mouse_move, radio_list_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_mouse_down, radio_list_mouse_down);
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_key_down, radio_list_key_down);
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_measure, radio_list_measure);
-
-CIV3_NATIVE(thiscall, civ3::ui::radio_list_draw_row, radio_list_draw_row);

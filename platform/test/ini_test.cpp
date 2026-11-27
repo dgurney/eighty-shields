@@ -4,8 +4,6 @@
 #include "check.h"
 #include "platform/ini.h"
 #include "platform/vfs.h"
-#include "platform/context.h"
-
 #ifdef _WIN32
 #include <random>
 #else
@@ -42,41 +40,40 @@ int main() {
 	    << "[Conquests]\r\nKeepRes=0\r\n  Speed = 3 \r\n;Name=x\r\nQuoted=\"a b\"\r\nBare\r\n\r\n[Other]\r\nSpeed=9\r\n";
 	platform::vfs::init(root / "install", "C:\\Civ3\\Conquests");
 	platform::vfs::set_overlay(root / "overlay");
-	rc::Cpu c;
-	const std::string file = ".\\conquests.ini";
+		const std::string file = ".\\conquests.ini";
 
 	// Keys and sections without case, values trimmed and unquoted.
-	CHECK(ini::get(c, file, "conquests", "SPEED") == "3");
-	CHECK(ini::get(c, file, "Other", "Speed") == "9");
-	CHECK(ini::get(c, file, "Conquests", "Quoted") == "a b");
-	CHECK(!ini::get(c, file, "Conquests", "Name"));
-	CHECK(!ini::get(c, file, "Conquests", "Bare"));
-	CHECK(!ini::get(c, file, "None", "Speed"));
-	CHECK(!ini::get(c, "none.ini", "Conquests", "Speed"));
+	CHECK(ini::get(file, "conquests", "SPEED") == "3");
+	CHECK(ini::get(file, "Other", "Speed") == "9");
+	CHECK(ini::get(file, "Conquests", "Quoted") == "a b");
+	CHECK(!ini::get(file, "Conquests", "Name"));
+	CHECK(!ini::get(file, "Conquests", "Bare"));
+	CHECK(!ini::get(file, "None", "Speed"));
+	CHECK(!ini::get("none.ini", "Conquests", "Speed"));
 	CHECK((ini::sections(file) == std::vector<std::string>{"Conquests", "Other"}));
 	CHECK((ini::keys(file, "Conquests") == std::vector<std::string>{"KeepRes", "Speed", "Quoted", "Bare"}));
 
 	// Writes go to the overlay: a key replaced, a key added after the
 	// section's last line, a new section.
-	CHECK(ini::set(c, file, "Conquests", "speed", "4"));
-	CHECK(ini::set(c, file, "Conquests", "New", "n"));
-	CHECK(ini::set(c, file, "Third", "K", "v"));
+	CHECK(ini::set(file, "Conquests", "speed", "4"));
+	CHECK(ini::set(file, "Conquests", "New", "n"));
+	CHECK(ini::set(file, "Third", "K", "v"));
 	CHECK(contents(root / "overlay" / "Conquests" / "conquests.ini") ==
 	      "[Conquests]\r\nKeepRes=0\r\nspeed=4\r\n;Name=x\r\nQuoted=\"a b\"\r\nBare\r\nNew=n\r\n\r\n[Other]\r\nSpeed=9\r\n"
 	      "[Third]\r\nK=v\r\n");
 	CHECK(contents(root / "install" / "Conquests" / "conquests.ini").find("Speed = 3") != std::string::npos);
 	CHECK(ini::remove(file, "Conquests", std::string_view("New")));
-	CHECK(!ini::get(c, file, "Conquests", "New"));
+	CHECK(!ini::get(file, "Conquests", "New"));
 	CHECK(ini::remove(file, "Other", std::nullopt));
 	CHECK((ini::sections(file) == std::vector<std::string>{"Conquests", "Third"}));
 
 	// A file made by its first key.
-	CHECK(ini::set(c, "new.ini", "S", "K", "1"));
+	CHECK(ini::set("new.ini", "S", "K", "1"));
 	CHECK(contents(root / "overlay" / "Conquests" / "new.ini") == "[S]\r\nK=1\r\n");
 
 	// The platform's own answers, whatever the file holds.
 	ini::answer("Conquests", "KeepRes", "1");
-	CHECK(ini::get(c, file, "CONQUESTS", "keepres") == "1");
+	CHECK(ini::get(file, "CONQUESTS", "keepres") == "1");
 
 	fs::remove_all(root);
 	if (!g_fail) std::printf("ini_test: ok\n");

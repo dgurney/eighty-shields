@@ -5,8 +5,6 @@
 
 #include "platform/clock.h"
 
-namespace rc { struct Cpu; }
-
 // The holder of the proofs that a spin of the original may be waited out
 // (Spin), which the recompiler writes into civ3_names.h. jgl.dll's code has
 // none: a namespace jgl here would clash with the exe's code's own functions
@@ -17,14 +15,14 @@ struct Proven;
 
 namespace platform::timer {
 
-uint32_t ticks(rc::Cpu& c);
-int64_t frequency(rc::Cpu& c);
-int64_t counter(rc::Cpu& c);
-clock::Calendar local_time(rc::Cpu& c);
+uint32_t ticks();
+int64_t frequency();
+int64_t counter();
+clock::Calendar local_time();
 // The original's Sleep, nothing else: a wait that the original does not make
 // is wait_until's.
-void sleep(rc::Cpu& c, uint32_t ms);
-uint32_t milliseconds(rc::Cpu& c);
+void sleep(uint32_t ms);
+uint32_t milliseconds();
 
 // The proof that a cycle of the original's code calls nothing but the clock
 // and writes no memory (docs/ARCHITECTURE.md, "Spins waited out"): the
@@ -51,17 +49,17 @@ private:
 // would have, so that the caller's next query reads what the original's last
 // one does; there a `due` not ahead of the clock traps, as it is not the
 // condition's. CIV3R_WAITS=spin makes it return at once, the original's spin.
-void wait_until(rc::Cpu& c, Spin spin, uint32_t due);
+void wait_until(Spin spin, uint32_t due);
 
 struct Callback {
-	void (*tick)(rc::Cpu&, uint32_t id, void* user) = nullptr;
+	void (*tick)(uint32_t id, void* user) = nullptr;
 	void* user = nullptr;
 };
-uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t interval, Callback callback);
-bool cancel_message(rc::Cpu& c, uint32_t window, uint32_t id);
-uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, Callback callback, bool periodic);
-uint32_t cancel_callback(rc::Cpu& c, uint32_t id);
-bool post_tick(rc::Cpu& c, uint32_t window, void* timer_object);
-bool post(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
+uint32_t start_message(uint32_t window, uint32_t interval, Callback callback);
+bool cancel_message(uint32_t window, uint32_t id);
+uint32_t start_callback(uint32_t interval, uint32_t resolution, Callback callback, bool periodic);
+uint32_t cancel_callback(uint32_t id);
+bool post_tick(uint32_t window, void* timer_object);
+bool post(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
 } // namespace platform::timer

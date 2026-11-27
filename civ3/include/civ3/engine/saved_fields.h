@@ -67,8 +67,8 @@ private:
 };
 
 template <class V>
-uint32_t write_saved_record(rc::Cpu& c, DataIO io, const V& object, const SavedRange<V>& range, Bytes record) {
-	io.set_block(c, object, range);
+uint32_t write_saved_record(DataIO io, const V& object, const SavedRange<V>& range, Bytes record) {
+	io.set_block(object, range);
 	record.at<uint32_t>(0) = io.fourcc().get();
 	record.at<uint32_t>(4) = range.size();
 	const Bytes payload = record + DataIO::header;
@@ -87,11 +87,11 @@ uint32_t write_saved_record(rc::Cpu& c, DataIO io, const V& object, const SavedR
 }
 
 template <class V>
-uint32_t read_saved_record(rc::Cpu& c, DataIO io, const V& object, const SavedRange<V>& range, Bytes record) {
-	io.set_block(c, object, range);
-	const auto recorded = engine::dataio_payload_size(c, io, record);
+uint32_t read_saved_record(DataIO io, const V& object, const SavedRange<V>& range, Bytes record) {
+	io.set_block(object, range);
+	const auto recorded = engine::dataio_payload_size(io, record);
 	if (!recorded) return 0;
-	copy_saved(c, object, range, (record + DataIO::header).ptr(), std::min(*recorded, range.size()));
+	copy_saved(object, range, (record + DataIO::header).ptr(), std::min(*recorded, range.size()));
 	return DataIO::header + *recorded;
 }
 } // namespace civ3

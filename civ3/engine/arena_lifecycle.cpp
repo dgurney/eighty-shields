@@ -4,12 +4,12 @@
 #include "civ3/guest/override.h"
 
 namespace civ3::engine {
-void arena_destruct(rc::Cpu& c, Arena self);
+void arena_destruct(Arena self);
 }
 
 namespace civ3::engine {
 
-void arena_initialize(rc::Cpu&, Arena self) {
+void arena_initialize(Arena self) {
 	self.flags() = 0;
 	self.next() = nullptr;
 	self.buffer() = nullptr;
@@ -17,28 +17,28 @@ void arena_initialize(rc::Cpu&, Arena self) {
 	self.size() = 0;
 }
 
-Arena arena_construct(rc::Cpu& c, Arena self) {
+Arena arena_construct(Arena self) {
 	self.vtable() = CIV3_VTABLE(arena_vtable);
-	arena_initialize(c, self);
+	arena_initialize(self);
 	return self;
 }
 
-void arena_reset(rc::Cpu& c, Arena self) {
+void arena_reset(Arena self) {
 	if (self.buffer()) {
-		direct<crt::free>(c, gaddr<void>(self.buffer().get()));
+		crt::free(gaddr<void>(self.buffer().get()));
 		self.buffer() = nullptr;
 	}
-	arena_initialize(c, self);
+	arena_initialize(self);
 }
 
-void arena_destruct(rc::Cpu& c, Arena self) {
+void arena_destruct(Arena self) {
 	self.vtable() = CIV3_VTABLE(arena_vtable);
-	arena_reset(c, self);
+	arena_reset(self);
 }
 
-uint32_t arena_resize(rc::Cpu& c, Arena self, uint32_t size) {
-	if (self.buffer()) arena_reset(c, self);
-	const gaddr<void> buffer = direct<crt::malloc>(c, size);
+uint32_t arena_resize(Arena self, uint32_t size) {
+	if (self.buffer()) arena_reset(self);
+	const gaddr<void> buffer = crt::malloc(size);
 	self.buffer().set(buffer.as<uint8_t>());
 	if (!buffer) return 1;
 	self.free() = static_cast<int32_t>(size);
@@ -48,20 +48,11 @@ uint32_t arena_resize(rc::Cpu& c, Arena self, uint32_t size) {
 }
 
 // 0x005f7880 destroys the arena and frees it when the low flag bit is set.
-Arena arena_delete(rc::Cpu& c, Arena self, uint32_t flags) {
-	direct<arena_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+Arena arena_delete(Arena self, uint32_t flags) {
+	arena_destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::arena_initialize, arena_initialize);
-CIV3_ADAPTER(arena_initialize, civ3::engine::arena_initialize);
-CIV3_ADAPTER(arena_construct, civ3::engine::arena_construct);
-CIV3_ADAPTER(arena_reset, civ3::engine::arena_reset);
-CIV3_ADAPTER(arena_destruct, civ3::engine::arena_destruct);
-CIV3_ADAPTER(arena_resize, civ3::engine::arena_resize);
-
-CIV3_NATIVE(thiscall, civ3::engine::arena_delete, arena_delete);
-CIV3_ADAPTER(arena_delete, civ3::engine::arena_delete);

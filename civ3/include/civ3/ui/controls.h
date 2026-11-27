@@ -359,7 +359,7 @@ struct Form : View<Form, FormLayout> {
 	// The form of a slot's thunk entered with `self` where a class has the
 	// form as a virtual base: `self` less the vtordisp, the dword before it
 	// (the thunks' `sub ecx, [ecx-4]`).
-	static Form of_vtordisp(const rc::Cpu&, Form self) { return self.adjusted_this(); }
+	static Form of_vtordisp(Form self) { return self.adjusted_this(); }
 };
 
 // The control (constructor `control_construct`, 0x0060ad90), a form that
@@ -475,17 +475,17 @@ CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
 // form's refresh (slot 0x124), its paint where it is shown and not being
 // drawn; and the focus moved to `control` (slot 0x130) where its list of
 // controls has it.
-void window_open(rc::Cpu& c, Window self, uint32_t how);
-void window_close(rc::Cpu& c, Window self);
-void window_end_modal(rc::Cpu& c, Window self);
-void window_refresh(rc::Cpu& c, Form self);
-void window_focus(rc::Cpu& c, Window self, Window control);
+void window_open(Window self, uint32_t how);
+void window_close(Window self);
+void window_end_modal(Window self);
+void window_refresh(Form self);
+void window_focus(Window self, Window control);
 
 // focus_lost set to `control`, by window_focus and window_focus_next, the
 // only code that writes it; and the count of those writes, by which the file
 // browser tells a control it lost while it runs from one left from before
 // (docs/re/departures.md, "The file browser's lost focus").
-void set_focus_lost(rc::Cpu& c, Window control);
+void set_focus_lost(Window control);
 uint64_t focus_lost_writes();
 
 // The getters of a form and of the screen, which the compiler inlines: the
@@ -494,94 +494,61 @@ uint64_t focus_lost_writes();
 // slots 0xa8 and 0xac, 0 without jgl).
 // Each also asked from `depth` below the entry esp, below the caller's kept
 // locals.
-inline int32_t form_width(rc::Cpu& c, uint32_t depth, const Form& f) {
-	const JglSurface surface(c, f.surface().jgl_surface());
-	return surface ? surface.width_at(c, depth) : 0;
+inline int32_t form_width(const Form& f) {
+	const JglSurface surface(f.surface().jgl_surface());
+	return surface ? surface.width() : 0;
 }
-inline int32_t form_height(rc::Cpu& c, uint32_t depth, const Form& f) {
-	const JglSurface surface(c, f.surface().jgl_surface());
-	return surface ? surface.height_at(c, depth) : 0;
+inline int32_t form_height(const Form& f) {
+	const JglSurface surface(f.surface().jgl_surface());
+	return surface ? surface.height() : 0;
 }
-inline int32_t screen_width(rc::Cpu& c, uint32_t depth) {
-	const engine::WindowGraphics graphics = *engine::window_graphics(c);
-	return graphics ? static_cast<int32_t>(graphics.width_at(c, depth)) : 0;
+inline int32_t screen_width() {
+	const engine::WindowGraphics graphics = *engine::window_graphics();
+	return graphics ? static_cast<int32_t>(graphics.width()) : 0;
 }
-inline int32_t screen_height(rc::Cpu& c, uint32_t depth) {
-	const engine::WindowGraphics graphics = *engine::window_graphics(c);
-	return graphics ? static_cast<int32_t>(graphics.height_at(c, depth)) : 0;
+inline int32_t screen_height() {
+	const engine::WindowGraphics graphics = *engine::window_graphics();
+	return graphics ? static_cast<int32_t>(graphics.height()) : 0;
 }
-inline int32_t form_width(rc::Cpu& c, const Form& f) { return form_width(c, 0, f); }
-inline int32_t form_height(rc::Cpu& c, const Form& f) { return form_height(c, 0, f); }
-inline int32_t screen_width(rc::Cpu& c) { return screen_width(c, 0); }
-inline int32_t screen_height(rc::Cpu& c) { return screen_height(c, 0); }
 
 // The button's constructor: the control's, then the button's vtables,
 // defaults and art (button_art). Its `this`.
-Button button_construct(rc::Cpu& c, Button self);
+Button button_construct(Button self);
 
 // The button's destructor: its own vtables put back over a derived
 // class's, then its members' and its base's destructors.
-void button_destruct(rc::Cpu& c, Button self);
+void button_destruct(Button self);
 
 // Makes the button's window, of the given place and size in `parent` (none
 // is an error), with its text (copied into a block of the heap, or none),
 // its id, and its style, a toggle's if `toggle`; then its text's styles and
 // fonts are the buttons' defaults, and it is drawn. 0, or an error: of the
 // heap, or the window's.
-int32_t button_create(rc::Cpu& c, Button self, gaddr<const char> text, int32_t id, int32_t x, int32_t y,
-                      int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
+int32_t button_create(Button self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
 
 // The button's tooltip: the old one freed, `text` copied into a block of
 // the heap, or none. 0, or Button::out_of_memory.
-int32_t button_set_tooltip(rc::Cpu& c, Button self, gaddr<const char> text);
+int32_t button_set_tooltip(Button self, gaddr<const char> text);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::window_open, window_open);
-CIV3_NATIVE(thiscall, civ3::ui::window_close, window_close);
-CIV3_NATIVE(thiscall, civ3::ui::window_end_modal, window_end_modal);
-CIV3_NATIVE(thiscall, civ3::ui::window_refresh, window_refresh);
-CIV3_NATIVE(thiscall, civ3::ui::window_focus, window_focus);
-CIV3_NATIVE(thiscall, civ3::ui::button_construct, button_construct);
-CIV3_NATIVE(thiscall, civ3::ui::button_destruct, button_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::button_create, button_create);
-CIV3_NATIVE(thiscall, civ3::ui::button_set_tooltip, button_set_tooltip);
-
 namespace civ3::engine {
-uint32_t window_set_cursor_image(rc::Cpu& c, Window window, gaddr<Sprite> image, int32_t x, int32_t y);
-uint32_t window_shown(rc::Cpu& c, civ3::Window window);
-void window_to_screen(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int32_t> y);
-void window_set_border(rc::Cpu& c, Window window, int32_t border);
-void window_invalidate(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
-void window_invalidate_child(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
-void window_from_screen(rc::Cpu& c, civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
-void window_origin_from_screen(rc::Cpu& c, civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
-void window_outer_rect(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
-void window_set_title(rc::Cpu& c, civ3::Window window, gaddr<const char> text);
-void window_add_child(rc::Cpu& c, civ3::Window window, civ3::Window child);
-void window_remove_child(rc::Cpu& c, civ3::Window window, civ3::Window child);
-void window_unregister_control(rc::Cpu& c, civ3::Window window);
-uint32_t window_contains(rc::Cpu& c, civ3::Window window, civ3::Window child);
-void window_inner_rect(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
-void window_outer_size(rc::Cpu& c, civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
-void window_inner_size(rc::Cpu& c, civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
+uint32_t window_set_cursor_image(Window window, gaddr<Sprite> image, int32_t x, int32_t y);
+uint32_t window_shown(civ3::Window window);
+void window_to_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y);
+void window_set_border(Window window, int32_t border);
+void window_invalidate(civ3::Window window, civ3::UiRect rect);
+void window_invalidate_child(civ3::Window window, civ3::UiRect rect);
+void window_from_screen(civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+void window_origin_from_screen(civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+void window_outer_rect(civ3::Window window, civ3::UiRect rect);
+void window_set_title(civ3::Window window, gaddr<const char> text);
+void window_add_child(civ3::Window window, civ3::Window child);
+void window_remove_child(civ3::Window window, civ3::Window child);
+void window_unregister_control(civ3::Window window);
+uint32_t window_contains(civ3::Window window, civ3::Window child);
+void window_inner_rect(civ3::Window window, civ3::UiRect rect);
+void window_outer_size(civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
+void window_inner_size(civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
 }
-CIV3_NATIVE(thiscall, civ3::engine::window_shown, window_shown);
-CIV3_NATIVE(thiscall, civ3::engine::window_to_screen, window_to_screen);
-CIV3_NATIVE(thiscall, civ3::engine::window_set_border, window_set_border);
-CIV3_NATIVE(thiscall, civ3::engine::window_invalidate, window_invalidate);
-CIV3_NATIVE(thiscall, civ3::engine::window_invalidate_child, window_invalidate_child);
-CIV3_NATIVE(thiscall, civ3::engine::window_from_screen, window_from_screen);
-CIV3_NATIVE(thiscall, civ3::engine::window_outer_rect, window_outer_rect);
-CIV3_NATIVE(thiscall, civ3::engine::window_inner_rect, window_inner_rect);
-CIV3_NATIVE(thiscall, civ3::engine::window_outer_size, window_outer_size);
-CIV3_NATIVE(thiscall, civ3::engine::window_inner_size, window_inner_size);
-CIV3_NATIVE(thiscall, civ3::engine::window_set_title, window_set_title);
-CIV3_NATIVE(thiscall, civ3::engine::window_add_child, window_add_child);
-CIV3_NATIVE(thiscall, civ3::engine::window_contains, window_contains);
-CIV3_NATIVE(thiscall, civ3::engine::window_remove_child, window_remove_child);
-CIV3_NATIVE(thiscall, civ3::engine::window_unregister_control, window_unregister_control);
-CIV3_NATIVE(thiscall, civ3::engine::window_origin_from_screen, window_origin_from_screen);
-
-CIV3_NATIVE(thiscall, civ3::engine::window_set_cursor_image, window_set_cursor_image);

@@ -50,7 +50,6 @@ CIV3_STRING(str_they_took_flag, "THEY_TOOK_FLAG");
 } // namespace source_literals
 } // namespace
 
-
 namespace {
 
 using civ3::City;
@@ -63,8 +62,6 @@ using civ3::units::Stack;
 using civ3::biq::Building;
 using civ3::biq::UnitType;
 using civ3::biq::WorkerJob;
-using rc::Cpu;
-
 constexpr int32_t no_type = -1;
 constexpr uint32_t M32 = 0xFFFFFFFFu;
 // A stealth attack (UnitType::actions' id), and the room its candidates'
@@ -111,122 +108,115 @@ enum Job : uint32_t {
 	clear_jungle = 7, clear_pollution = 8, airfield = 9, radar_tower = 0x0a, outpost = 0x0b, barricade = 0x0c,
 };
 
-
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 int32_t magnitude(int32_t v) { return v < 0 ? minus(0, v) : v; }
 
-UnitType type_of(const Cpu& c, int32_t type) {
-	return civ3::the_scenario(c).unit_types()[u32(type)];
+UnitType type_of(int32_t type) {
+	return civ3::the_scenario().unit_types()[u32(type)];
 }
-Building building_of(const Cpu& c, int32_t b) {
-	return civ3::the_scenario(c).buildings()[u32(b)];
+Building building_of(int32_t b) {
+	return civ3::the_scenario().buildings()[u32(b)];
 }
-WorkerJob job_of(const Cpu& c, Job j) { return civ3::the_scenario(c).worker_jobs()[j]; }
-Player player_of(const Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
+WorkerJob job_of(Job j) { return civ3::the_scenario().worker_jobs()[j]; }
+Player player_of(int32_t p) { return civ3::player(u32(p)); }
 
 // A player's field as the original reads it, from the first player's.
 // The tile's index, as the original inlines tile_at's: unchecked.
 int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 	return static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 }
-Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
-	const Map map = civ3::the_map(c);
-	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
+Tile tile_there(int32_t x, int32_t y) {
+	const Map map = civ3::the_map();
+	return civ3::map::tile(map, tile_index(map, x, y));
 }
-bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(t.is_water_at(c, depth)) != 0;
+bool is_water(const Tile& t) {
+	return static_cast<uint8_t>(t.is_water()) != 0;
 }
 
-bool has(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability) {
-	return civ3::direct_at<civ3::units::has_ability>(c, depth, u, static_cast<int32_t>(ability));
+bool has(const Unit& u, uint32_t ability) {
+	return civ3::units::has_ability(u, static_cast<int32_t>(ability));
 }
-bool type_has(Cpu& c, uint32_t depth, int32_t type, uint32_t ability) {
-	return civ3::direct_at<civ3::biq::unit_type::has_ability>(c, depth, type_of(c, type), static_cast<int32_t>(ability));
+bool type_has(int32_t type, uint32_t ability) {
+	return civ3::biq::unit_type::has_ability(type_of(type), static_cast<int32_t>(ability));
 }
 // What the original inlines of has_ability for every ability: the unit's
 // type's, or the type of its army's units.
-bool type_or_army_has(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability) {
-	const int32_t of_army = civ3::direct_at<civ3::units::army_type>(c, depth, u);
-	if (type_has(c, depth, u.type(), ability)) return true;
-	return of_army != no_type && type_has(c, depth, of_army, ability);
+bool type_or_army_has(const Unit& u, uint32_t ability) {
+	const int32_t of_army = civ3::units::army_type(u);
+	if (type_has(u.type(), ability)) return true;
+	return of_army != no_type && type_has(of_army, ability);
 }
 
 int32_t clamped(int32_t v, int32_t most) { return v < 0 ? 0 : v > most ? most : v; }
-int32_t hit_points_left(Cpu& c, uint32_t depth, const Unit& u) {
-	return clamped(minus(civ3::direct_at<civ3::units::max_hit_points>(c, depth, u), u.damage()), most_points);
+int32_t hit_points_left(const Unit& u) {
+	return clamped(minus(civ3::units::max_hit_points(u), u.damage()), most_points);
 }
 
-City city_at(Cpu& c, uint32_t depth, int32_t x, int32_t y) { return civ3::direct_at<civ3::map::city_at>(c, depth, x, y); }
-int32_t improvements_with_flag(Cpu& c, uint32_t depth, const City& city, uint32_t flag) {
-	return civ3::direct_at<civ3::cities::count_improvements_with_flag>(c, depth,
-		city, flag);
+City city_at(int32_t x, int32_t y) { return civ3::map::city_at(x, y); }
+int32_t improvements_with_flag(const City& city, uint32_t flag) {
+	return civ3::cities::count_improvements_with_flag(city, flag);
 }
 
 // The airbase of a tile with an airfield, by the tile's building id, as the
 // original looks it up in the airbases' list; 0 for none.
-civ3::MapBuilding airbase_at(Cpu& c, uint32_t depth, const Tile& t) {
-	const auto id = static_cast<int16_t>(t.get_building_at(c, depth));
-	return civ3::airbases(c).at_address<civ3::MapBuilding>(civ3::airbases(c).object(id));
+civ3::MapBuilding airbase_at(const Tile& t) {
+	const auto id = static_cast<int16_t>(t.get_building());
+	return civ3::airbases().at_address<civ3::MapBuilding>(civ3::airbases().object(id));
 }
 
 // Whether the player has the tech of a worker job, and the resources it
 // needs at (x, y); and whether the player can do the job at (x, y), of the
 // tile search's flag `flag`.
-bool job_tech(Cpu& c, uint32_t depth, int32_t player, Job j) {
-	return civ3::direct_at<civ3::players::has_tech>(c, depth, player_of(c, player), job_of(c, j).required_tech());
+bool job_tech(int32_t player, Job j) {
+	return civ3::players::has_tech(player_of(player), job_of(j).required_tech());
 }
-bool job_resources(Cpu& c, uint32_t depth, int32_t player, Job j, int32_t x, int32_t y) {
-	return static_cast<uint8_t>(civ3::direct_at<civ3::players::has_resources_for_job>(c, depth,
-		player_of(c, player), static_cast<int32_t>(j), x, y)) != 0;
+bool job_resources(int32_t player, Job j, int32_t x, int32_t y) {
+	return static_cast<uint8_t>(civ3::players::has_resources_for_job(player_of(player), static_cast<int32_t>(j), x, y)) != 0;
 }
-bool can_do_job(Cpu& c, uint32_t depth, const Unit& u, Job j) {
-	return static_cast<uint8_t>(civ3::direct_at<civ3::players::can_do_worker_job>(c, depth,
-		player_of(c, u.owner()), static_cast<int32_t>(j), u.x(), u.y(), false)) != 0;
+bool can_do_job(const Unit& u, Job j) {
+	return static_cast<uint8_t>(civ3::players::can_do_worker_job(player_of(u.owner()), static_cast<int32_t>(j), u.x(), u.y(), false)) != 0;
 }
 
 // The city nearest a unit on its landmass, of its owner (find_nearest_city).
-City nearest_city(Cpu& c, uint32_t depth, const Unit& u) {
+City nearest_city(const Unit& u) {
 	const auto landmass = static_cast<int16_t>(
-		tile_there(c, depth, u.x(), u.y()).get_landmass_at(c, depth));
-	return civ3::direct_at<civ3::map::nearest_city>(c, depth, u.x(), u.y(), u.owner(), int32_t{landmass},
-		static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City::none(c));
+		tile_there(u.x(), u.y()).get_landmass());
+	return civ3::map::nearest_city(u.x(), u.y(), u.owner(), int32_t{landmass}, static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City::none());
 }
 
 // The text of a choice of the telepad's popup, as select_transport writes a
 // transport's: strcat's onto temp_str.
-void append(Cpu& c, civ3::gaddr<const char> s) {
-	civ3::gaddr<char> end = civ3::temp_str(c).ptr();
-	while (civ3::deref(c, end.as<uint8_t>()).get()) end += 1;
+void append(civ3::gaddr<const char> s) {
+	civ3::gaddr<char> end = civ3::temp_str().ptr();
+	while (civ3::deref(end.as<uint8_t>()).get()) end += 1;
 	uint8_t b;
 	do {
-		b = civ3::deref(c, s.as<const uint8_t>()).get();
+		b = civ3::deref(s.as<const uint8_t>()).get();
 		s += 1;
-		civ3::deref(c, end.as<uint8_t>()) = b;
+		civ3::deref(end.as<uint8_t>()) = b;
 		end += 1;
 	} while (b);
 }
 
 // The tile search for a target (path_finder_find): whether it finds one.
-bool search(Cpu& c, uint32_t kind, int32_t x, int32_t y, const Unit& u, uint32_t a6, uint32_t a7) {
-	return civ3::direct<civ3::path_finder::find>(c,
-		civ3::the_path_finder(c), kind, x, y, u.owner(), u.id(), static_cast<int32_t>(a6),
-		a7, 0, false) >= 0;
+bool search(uint32_t kind, int32_t x, int32_t y, const Unit& u, uint32_t a6, uint32_t a7) {
+	return civ3::path_finder::find(civ3::the_path_finder(), kind, x, y, u.owner(), u.id(), static_cast<int32_t>(a6), a7, 0, false) >= 0;
 }
 
 // Whether the player owns the airbase or other building on (x, y).
-bool owns_building_at(Cpu& c, const Unit& u, int32_t x, int32_t y) {
-	const Tile t = tile_there(c, 0, x, y);
-	if (!t.has_airfield_at(c, 0, 0)) return false;
-	return static_cast<int32_t>(t.building_owner(c)) == u.owner();
+bool owns_building_at(const Unit& u, int32_t x, int32_t y) {
+	const Tile t = tile_there(x, y);
+	if (!t.has_airfield(0)) return false;
+	return static_cast<int32_t>(t.building_owner()) == u.owner();
 }
 
 } // namespace
 
 namespace civ3::biq::unit_type {
 
-bool has_action(rc::Cpu&, UnitType t, uint32_t action) {
+bool has_action(UnitType t, uint32_t action) {
 	return (t.actions()[action >> 28] & action &
 	        UnitType::action_bits) != 0;
 }
@@ -235,7 +225,7 @@ bool has_action(rc::Cpu&, UnitType t, uint32_t action) {
 
 namespace civ3::biq::int_list {
 
-bool contains(rc::Cpu&, IntList l, int32_t v) {
+bool contains(IntList l, int32_t v) {
 	const int32_t n = l.count();
 	for (int32_t i = 0; i < n; ++i)
 		if (l.items().first()[u32(i)] == v) return true;
@@ -249,20 +239,20 @@ namespace civ3::units {
 // The moves left, the action's bit in its type's word (read at the word's
 // index unchecked, as the original does) and its place on the map first.
 // The walks keep their next slot in the command's argument slot.
-bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
+bool can_perform_command(Unit u, uint32_t command) {
 	civ3::storage_t<int32_t> slot_storage = static_cast<int32_t>(command);
 	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	const int32_t used = u.moves_used();
-	if (clamped(minus(direct<max_move_points>(c, u), used), most_points) <= 0) return false;
-	const UnitType t = type_of(c, u.type());
+	if (clamped(minus(max_move_points(u), used), most_points) <= 0) return false;
+	const UnitType t = type_of(u.type());
 	const uint32_t word = command >> 28;
 	if ((t.actions()[word].get() & command & UnitType::action_bits) == 0)
 		return false;
-	const Map map = the_map(c);
-	if (!direct<map::in_bounds>(c, map, u.x(), u.y())) return false;
+	const Map map = the_map();
+	if (!map::in_bounds(map, u.x(), u.y())) return false;
 	const int32_t x = u.x(), y = u.y(), owner = u.owner();
-	const auto again = [&](uint32_t other) { return direct<can_perform_command>(c, u, other); };
-	const auto blitzed_out = [&] { return (u.status() & has_attacked) && !has(c, 0, u, UnitType::blitz); };
+	const auto again = [&](uint32_t other) { return can_perform_command(u, other); };
+	const auto blitzed_out = [&] { return (u.status() & has_attacked) && !has(u, UnitType::blitz); };
 
 	switch (word) {
 	case UnitType::orders:
@@ -272,171 +262,166 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		}
 	case UnitType::special_actions:
 		switch (command) {
-		case 0x10000001: return direct<select_transport>(c, u, x, y, false) != 0;
+		case 0x10000001: return select_transport(u, x, y, false) != 0;
 		case 0x10000002: {
 			// Unload: what it carries, and not at sea or an army's.
-			const IdList units = the_unit_list(c);
+			const IdList units = the_unit_list();
 			int32_t n = 0;
-			for (auto id = civ3::direct<civ3::map::first_unit_at>(c, x, y, slot.ptr()); id != -1;
-			     id = direct<tile_units::get>(c, the_tile_units(c), slot.get(),
-			                                  slot.ptr())) {
-				const Unit v{c, (direct<id_list::object>(c, units, id)).as<Unit>()};
+			for (auto id = civ3::map::first_unit_at(x, y, slot.ptr()); id != -1;
+			     id = tile_units::get(the_tile_units(), slot.get(), slot.ptr())) {
+				const Unit v{(id_list::object(units, id)).as<Unit>()};
 				if (v && v.container() == u.id())
-					n = plus(n, plus(civ3::direct<civ3::units::carried_count>(c,
-						v), 1));
+					n = plus(n, plus(civ3::units::carried_count(v), 1));
 			}
 			if (n < 1) return false;
-			if (is_water(c, 0, tile_there(c, 0, x, y))) return false;
-			return !has(c, 0, u, UnitType::army);
+			if (is_water(tile_there(x, y))) return false;
+			return !has(u, UnitType::army);
 		}
-		case 0x10000004: return direct<can_airlift>(c, u);
+		case 0x10000004: return can_airlift(u);
 		case 0x10000008: {
 			// Pillage: of what is built on a tile without a city or colony.
 			if (blitzed_out()) return false;
-			const Tile here = direct<map::tile_at>(c, x, y);
-			if (direct<tile::has_city>(c, here)) return false;
-			if (direct<tile::has_colony>(c, here)) return false;
-			return (here.get_overlays(c, 0) & 0x1000001fu) != 0;
+			const Tile here = map::tile_at(x, y);
+			if (tile::has_city(here)) return false;
+			if (tile::has_colony(here)) return false;
+			return (here.get_overlays(0) & 0x1000001fu) != 0;
 		}
 		case 0x10000010:
 			// Bombard: from land, or a ship, or a tactical missile.
 			if (blitzed_out()) return false;
-			if (!is_water(c, 0, direct<map::tile_at>(c, x, y))) return true;
+			if (!is_water(map::tile_at(x, y))) return true;
 			if (t.unit_class() == UnitType::sea) return true;
-			return type_or_army_has(c, 0, u, UnitType::tactical_missile);
-		case 0x10000020: return direct<can_airdrop>(c, u);
+			return type_or_army_has(u, UnitType::tactical_missile);
+		case 0x10000020: return can_airdrop(u);
 		case 0x10000040: {
 			// Build an army: a great leader of no kind or a military one, in a
 			// city, with cities enough for one more army.
-			if (!(has(c, 0, u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)) {
-				if (!has(c, 0, u, UnitType::great_leader)) return false;
+			if (!(has(u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)) {
+				if (!has(u, UnitType::great_leader)) return false;
 				if (!(u.leader_kind() & Unit::military_leader)) return false;
 			}
-			if (!direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return false;
-			const int32_t armies = static_cast<int16_t>(civ3::player(c, owner).army_count().get());
-			const auto needed = static_cast<int32_t>(u32(plus(armies, 1)) * u32(civ3::the_scenario(c).rules().cities_per_army().get()));
-			return needed <= civ3::player(c, owner).city_count();
+			if (!tile::has_city(map::tile_at(x, y))) return false;
+			const int32_t armies = static_cast<int16_t>(civ3::player(owner).army_count().get());
+			const auto needed = static_cast<int32_t>(u32(plus(armies, 1)) * u32(civ3::the_scenario().rules().cities_per_army().get()));
+			return needed <= civ3::player(owner).city_count();
 		}
-		case 0x10000080: return direct<can_hurry_production>(c, u, City{c, 0}, false);
-		case 0x10000100: return direct<can_upgrade>(c, u);
-		case 0x10000200: return direct<can_rescue_captive>(c, u);
+		case 0x10000080: return can_hurry_production(u, City{0}, false);
+		case 0x10000100: return can_upgrade(u);
+		case 0x10000200: return can_rescue_captive(u);
 		case 0x10008000: {
 			// Teleport: from its tile's telepads, else to the best one's.
 			if (u.container() != -1) return false;
-			if (!direct<biq::unit_type::has_action>(c, t, command)) return false;
+			if (!biq::unit_type::has_action(t, command)) return false;
 			civ3::storage_t<civ3::gaddr<Unit>> telepad_storage{};
-			if (direct<find_telepad>(c, u, civ3::teleport_x(c), civ3::teleport_y(c),
-			                         false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr()))
+			if (find_telepad(u, civ3::teleport_x(), civ3::teleport_y(), false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr()))
 				return true;
-			return direct<find_teleport_target>(c, u, civ3::teleport_x(c).ptr().as<int32_t>(), civ3::teleport_y(c).ptr().as<int32_t>());
+			return find_teleport_target(u, civ3::teleport_x().ptr().as<int32_t>(), civ3::teleport_y().ptr().as<int32_t>());
 		}
 		case 0x10100000:
 			// Sacrifice: a hurt unit of a player, not of its own race, in a city.
 			if (owner == 0) return false;
-			if (has(c, 0, u, UnitType::flag_unit)) return false;
-			if (hit_points_left(c, 0, u) == 0) return false;
-			if (!direct<players::knows_tech_with_flags>(c, player_of(c, owner), sacrifice_tech)) return false;
-			if (civ3::player(c, owner).race() == u.race()) return false;
-			return city_at(c, 0, x, y) != 0;
+			if (has(u, UnitType::flag_unit)) return false;
+			if (hit_points_left(u) == 0) return false;
+			if (!players::knows_tech_with_flags(player_of(owner), sacrifice_tech)) return false;
+			if (civ3::player(owner).race() == u.race()) return false;
+			return city_at(x, y) != 0;
 		case 0x10200000:
 			// A scientific leader's age, in a city, outside one.
-			if (!city_at(c, 0, x, y)) return false;
-			if (!has(c, 0, u, UnitType::great_leader)) return false;
+			if (!city_at(x, y)) return false;
+			if (!has(u, UnitType::great_leader)) return false;
 			if (!(u.leader_kind() & Unit::scientific_leader)) return false;
-			return static_cast<uint8_t>(civ3::direct<civ3::players::in_science_age>(c,
-				player_of(c, owner))) == 0;
+			return static_cast<uint8_t>(civ3::players::in_science_age(player_of(owner))) == 0;
 		default: return false;
 		}
 	case UnitType::worker_actions:
 		switch (command) {
 		case 0x20000001:
-			return static_cast<uint32_t>(civ3::direct<civ3::map::colony_blocked>(c, map, x, y, owner)) == 0;
+			return static_cast<uint32_t>(civ3::map::colony_blocked(map, x, y, owner)) == 0;
 		case 0x20000002:
-			return direct<map::city_site_blocked>(c, map, x, y, owner, true) == 0;
-		case 0x20000004: return can_do_job(c, 0, u, road);
-		case 0x20000008: return can_do_job(c, 0, u, railroad);
-		case 0x20000010: return can_do_job(c, 0, u, fortress);
-		case 0x20000020: return can_do_job(c, 0, u, mine);
+			return map::city_site_blocked(map, x, y, owner, true) == 0;
+		case 0x20000004: return can_do_job(u, road);
+		case 0x20000008: return can_do_job(u, railroad);
+		case 0x20000010: return can_do_job(u, fortress);
+		case 0x20000020: return can_do_job(u, mine);
 		case 0x20000040:
-			if (!job_tech(c, 0, owner, irrigation)) return false;
-			return can_do_job(c, 0, u, irrigation);
-		case 0x20000080: return can_do_job(c, 0, u, clear_forest);
-		case 0x20000100: return can_do_job(c, 0, u, clear_jungle);
-		case 0x20000200: return can_do_job(c, 0, u, plant_forest);
-		case 0x20000400: return can_do_job(c, 0, u, clear_pollution);
-		case 0x20000800: return civ3::player(c, owner).city_count() > 0;
+			if (!job_tech(owner, irrigation)) return false;
+			return can_do_job(u, irrigation);
+		case 0x20000080: return can_do_job(u, clear_forest);
+		case 0x20000100: return can_do_job(u, clear_jungle);
+		case 0x20000200: return can_do_job(u, plant_forest);
+		case 0x20000400: return can_do_job(u, clear_pollution);
+		case 0x20000800: return civ3::player(owner).city_count() > 0;
 		case 0x20001000: {
 			// Join a city that can grow without an improvement; its yields[3]
 			// not below 0 [what: not known].
-			const City city = city_at(c, 0, x, y);
+			const City city = city_at(x, y);
 			if (!city) return false;
-			if (direct<cities::requires_improvement_to_grow>(c, city) != -1) return false;
+			if (cities::requires_improvement_to_grow(city) != -1) return false;
 			return city.yields()[3] >= 0;
 		}
-		case 0x20002000: return can_do_job(c, 0, u, airfield);
-		case 0x20004000: return can_do_job(c, 0, u, radar_tower);
-		case 0x20008000: return can_do_job(c, 0, u, outpost);
-		case 0x20010000: return can_do_job(c, 0, u, barricade);
+		case 0x20002000: return can_do_job(u, airfield);
+		case 0x20004000: return can_do_job(u, radar_tower);
+		case 0x20008000: return can_do_job(u, outpost);
+		case 0x20010000: return can_do_job(u, barricade);
 		default: return false;
 		}
 	case UnitType::air_missions:
 		switch (command) {
-		case 0x30000001: return !(u.status() & has_attacked) || has(c, 0, u, UnitType::blitz);
+		case 0x30000001: return !(u.status() & has_attacked) || has(u, UnitType::blitz);
 		case 0x30000002: case 0x30000004: case 0x30000008: return true;
 		case 0x30000010:
 			if (blitzed_out()) return false;
-			return direct<players::knows_tech_with_flags>(c, player_of(c, owner), precision_strike_tech);
+			return players::knows_tech_with_flags(player_of(owner), precision_strike_tech);
 		default: return false;
 		}
 	case UnitType::actions_mix:
 		switch (command) {
 		case 0x40000001: return again(0x40);
 		case 0x40000002:
-			if (type_or_army_has(c, 0, u, UnitType::nuclear)) return false;
-			if (type_or_army_has(c, 0, u, UnitType::cruise_missile)) return false;
+			if (type_or_army_has(u, UnitType::nuclear)) return false;
+			if (type_or_army_has(u, UnitType::cruise_missile)) return false;
 			return again(0x10000010);
 		case 0x40000004:
-			if (job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y)) return true;
-			return direct<can_build_railroad_at>(c, u, x, y);
-		case 0x40000008: return job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y);
-		case 0x40000010: return job_tech(c, 0, owner, railroad) && job_resources(c, 0, owner, railroad, x, y);
+			if (job_tech(owner, road) && job_resources(owner, road, x, y)) return true;
+			return can_build_railroad_at(u, x, y);
+		case 0x40000008: return job_tech(owner, road) && job_resources(owner, road, x, y);
+		case 0x40000010: return job_tech(owner, railroad) && job_resources(owner, railroad, x, y);
 		case 0x40000020:
-			if (civ3::player(c, owner).city_count() <= 0) return false;
-			if (job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y)) return true;
-			return job_tech(c, 0, owner, railroad) && job_resources(c, 0, owner, railroad, x, y);
+			if (civ3::player(owner).city_count() <= 0) return false;
+			if (job_tech(owner, road) && job_resources(owner, road, x, y)) return true;
+			return job_tech(owner, railroad) && job_resources(owner, railroad, x, y);
 		case 0x40000040: {
 			// Irrigate the nearest city's tiles: one that can grow without an
 			// improvement, with fresh water near it or its owner's tech.
-			const City city = nearest_city(c, 0, u);
+			const City city = nearest_city(u);
 			if (!city) return false;
-			if (direct<cities::requires_improvement_to_grow>(c, city) != -1) return false;
-			if (!direct<players::knows_tech_with_flags>(c, player_of(c, owner), irrigates_anywhere) &&
-			    static_cast<uint8_t>(civ3::direct<civ3::map::near_fresh_water>(c, map,
-					int32_t{city.x()}, int32_t{city.y()}, true)) == 0)
+			if (cities::requires_improvement_to_grow(city) != -1) return false;
+			if (!players::knows_tech_with_flags(player_of(owner), irrigates_anywhere) &&
+			    static_cast<uint8_t>(civ3::map::near_fresh_water(map, int32_t{city.x()}, int32_t{city.y()}, true)) == 0)
 				return false;
-			return job_tech(c, 0, owner, irrigation);
+			return job_tech(owner, irrigation);
 		}
 		case 0x40000080:
 			if (!again(0x20000800)) return false;
-			return job_tech(c, 0, owner, clear_forest);
+			return job_tech(owner, clear_forest);
 		case 0x40000100:
 			if (!again(0x20000800)) return false;
-			return job_tech(c, 0, owner, clear_jungle);
+			return job_tech(owner, clear_jungle);
 		case 0x40000200:
 			if (!again(0x20000800)) return false;
-			return job_tech(c, 0, owner, clear_pollution);
+			return job_tech(owner, clear_pollution);
 		case 0x40000400:
 		case 0x40004000:
 			if (!again(0x20000800)) return false;
-			return nearest_city(c, 0, u) != 0;
+			return nearest_city(u) != 0;
 		case 0x40000800: return again(0x20000800);
 		case 0x40001000:
 		case 0x40002000:
-			if (type_or_army_has(c, 0, u, UnitType::nuclear)) return false;
-			if (type_or_army_has(c, 0, u, UnitType::cruise_missile)) return false;
+			if (type_or_army_has(u, UnitType::nuclear)) return false;
+			if (type_or_army_has(u, UnitType::cruise_missile)) return false;
 			return again(command == 0x40001000 ? 0x30000001 : 0x30000010);
 		case 0x40008000:
-			if (civ3::player(c, owner).city_count() <= 0) return false;
+			if (civ3::player(owner).city_count() <= 0) return false;
 			if (again(0x10)) return true;
 			return again(0x30000008);
 		case 0x40010000: return true;
@@ -448,22 +433,22 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 
 // Not in an army; in a city that builds what it upgrades to, of the
 // improvement its class needs, with gold enough.
-bool can_upgrade(rc::Cpu& c, Unit u) {
-	if (const Unit container = find_unit(the_unit_list(c), u.container()); container && direct<has_ability>(c, container, UnitType::army))
+bool can_upgrade(Unit u) {
+	if (const Unit container = find_unit(the_unit_list(), u.container()); container && has_ability(container, UnitType::army))
 		return false;
-	const City city = city_at(c, 0, u.x(), u.y());
+	const City city = city_at(u.x(), u.y());
 	if (!city) return false;
-	if (civ3::direct<civ3::cities::upgrade_type>(c, city, u.type()) == -1) return false;
+	if (civ3::cities::upgrade_type(city, u.type()) == -1) return false;
 	const int32_t owner = u.owner();
-	const int32_t gold = plus(civ3::player(c, owner).gold_rest(),
-	                          civ3::player(c, owner).gold_key());
-	if (direct<upgrade_cost>(c, u) > gold) return false;
-	const City again = city_at(c, 0, u.x(), u.y());
+	const int32_t gold = plus(civ3::player(owner).gold_rest(),
+	                          civ3::player(owner).gold_key());
+	if (upgrade_cost(u) > gold) return false;
+	const City again = city_at(u.x(), u.y());
 	if (!again) return false;
-	switch (type_of(c, u.type()).unit_class()) {
-	case UnitType::land: return improvements_with_flag(c, 0, again, barracks) > 0;
-	case UnitType::sea: return improvements_with_flag(c, 0, again, harbour) > 0;
-	case UnitType::air: return improvements_with_flag(c, 0, again, airport) > 0;
+	switch (type_of(u.type()).unit_class()) {
+	case UnitType::land: return improvements_with_flag(again, barracks) > 0;
+	case UnitType::sea: return improvements_with_flag(again, harbour) > 0;
+	case UnitType::air: return improvements_with_flag(again, airport) > 0;
 	default: return false;
 	}
 }
@@ -471,22 +456,19 @@ bool can_upgrade(rc::Cpu& c, Unit u) {
 // The difference of the two types' costs times RULE's upgrade cost, halved
 // by a wonder, and for a player no person plays divided by the difficulty
 // above the third; none below 0.
-int32_t upgrade_cost(rc::Cpu& c, Unit u) {
-	const City city = city_at(c, 0, u.x(), u.y());
+int32_t upgrade_cost(Unit u) {
+	const City city = city_at(u.x(), u.y());
 	if (!city) return 0;
-	const auto to = civ3::direct<civ3::cities::upgrade_type>(c, city,
-		u.type());
+	const auto to = civ3::cities::upgrade_type(city, u.type());
 	if (to == -1) return 0;
-	const Player p = player_of(c, u.owner());
-	const auto from_cost = civ3::direct<civ3::players::unit_cost>(c, p,
-		u.type(), false);
-	const auto to_cost = civ3::direct<civ3::players::unit_cost>(c, p, to,
-		false);
-	int32_t cost = static_cast<int32_t>(u32(civ3::the_scenario(c).rules().upgrade_cost()) * u32(minus(to_cost, from_cost)));
-	if (direct<players::count_wonders_with_flag>(c, player_of(c, u.owner()), halves_upgrades, City{c, 0}) > 0)
+	const Player p = player_of(u.owner());
+	const auto from_cost = civ3::players::unit_cost(p, u.type(), false);
+	const auto to_cost = civ3::players::unit_cost(p, to, false);
+	int32_t cost = static_cast<int32_t>(u32(civ3::the_scenario().rules().upgrade_cost()) * u32(minus(to_cost, from_cost)));
+	if (players::count_wonders_with_flag(player_of(u.owner()), halves_upgrades, City{0}) > 0)
 		cost /= 2;
-	const Game game = the_game(c);
-	const uint32_t bit = 1u << (u32(civ3::player(c, u.owner()).id()) & 31);
+	const Game game = the_game();
+	const uint32_t bit = 1u << (u32(civ3::player(u.owner()).id()) & 31);
 	if (!(game.human_players() & bit)) {
 		const int32_t difficulty = game.difficulty();
 		if (difficulty > 4) cost /= 8;
@@ -501,22 +483,21 @@ int32_t upgrade_cost(rc::Cpu& c, Unit u) {
 // captured, else one of another race, or where civilizations are allied, one
 // of the same alliance (or of its own race outside any). The walk's next
 // slot is a local 4 below the entry esp.
-bool can_rescue_captive(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = 4;
+bool can_rescue_captive(Unit u) {
 	if (u.captive_race() != -1) return false;
 	const int32_t x = u.x(), y = u.y();
-	if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return false;
+	if (!map::in_bounds(the_map(), x, y)) return false;
 	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
-	const IdList units = the_unit_list(c);
-	const auto race = [&](int32_t p) { return int32_t{civ3::player(c, p).race()}; };
-	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
-	const auto alliance = [&](int32_t r) { return direct_at<biq::game_setup::civ_alliance>(c, depth, setup, r); };
-	for (int32_t id = s.first(direct_at<map::tile_at>(c, depth, x, y), depth); id != -1; id = s.after()) {
+	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	const IdList units = the_unit_list();
+	const auto race = [&](int32_t p) { return int32_t{civ3::player(p).race()}; };
+	const biq::GameSetup setup = civ3::the_scenario().game_setup();
+	const auto alliance = [&](int32_t r) { return biq::game_setup::civ_alliance(setup, r); };
+	for (int32_t id = s.first(map::tile_at(x, y)); id != -1; id = s.after()) {
 		const Unit v = find_unit(units, id);
-		if (!v || !has(c, depth, v, UnitType::flag_unit)) continue;
-		if (civ3::the_scenario(c).game_setup().capture_any_flag()) return true;
-		if (the_game(c).flags() & civs_allied) {
+		if (!v || !has(v, UnitType::flag_unit)) continue;
+		if (civ3::the_scenario().game_setup().capture_any_flag()) return true;
+		if (the_game().flags() & civs_allied) {
 			if (alliance(race(v.owner())) == 0) return race(v.owner()) == race(u.owner());
 			const int32_t theirs = race(v.owner());
 			const int32_t ours = alliance(race(u.owner()));
@@ -532,20 +513,19 @@ bool can_rescue_captive(rc::Cpu& c, Unit u) {
 // captive's race and type carried, the screen player of the captive's race
 // told THEY_TOOK_FLAG outside the alliances' games and those that let any
 // flag be taken; then the captive goes.
-void rescue_captive(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = 0x14;
-	const IdList units = the_unit_list(c);
-	const auto race = [&](int32_t p) { return int32_t{civ3::player(c, p).race()}; };
-	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
-	const auto alliance = [&](int32_t r) { return direct_at<biq::game_setup::civ_alliance>(c, depth, setup, r); };
-	const auto any_flag = [&] { return civ3::the_scenario(c).game_setup().capture_any_flag() != 0; };
+void rescue_captive(Unit u) {
+	const IdList units = the_unit_list();
+	const auto race = [&](int32_t p) { return int32_t{civ3::player(p).race()}; };
+	const biq::GameSetup setup = civ3::the_scenario().game_setup();
+	const auto alliance = [&](int32_t r) { return biq::game_setup::civ_alliance(setup, r); };
+	const auto any_flag = [&] { return civ3::the_scenario().game_setup().capture_any_flag() != 0; };
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit v = find_unit(units, id);
-		if (!v || v.x() != u.x() || v.y() != u.y() || !has(c, depth, v, UnitType::flag_unit)) continue;
+		if (!v || v.x() != u.x() || v.y() != u.y() || !has(v, UnitType::flag_unit)) continue;
 		bool frees;
-		if (civ3::the_scenario(c).game_setup().capture_any_flag().get() == 1) {
+		if (civ3::the_scenario().game_setup().capture_any_flag().get() == 1) {
 			frees = true;
-		} else if (the_game(c).flags() & civs_allied) {
+		} else if (the_game().flags() & civs_allied) {
 			if (alliance(race(v.owner())) == 0) {
 				frees = race(v.owner()) == race(u.owner());
 			} else {
@@ -558,22 +538,20 @@ void rescue_captive(rc::Cpu& c, Unit u) {
 		}
 		if (!frees) continue;
 		// 0x005c0d2a pushes the rescuer's owner and coordinates as dwords.
-		civ3::direct_at<civ3::replay::add>(c, depth, civ3::the_replay(c),
-			static_cast<uint8_t>(replay_rescue), u.owner(), u.x(), u.y(), nullptr, 0);
+		civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(replay_rescue), u.owner(), u.x(), u.y(), nullptr, 0);
 		u.captive_race() = static_cast<int8_t>(v.race());
 		u.captive_type() = static_cast<int16_t>(v.type());
-		if (race(v.owner()) == race(civ3::the_main_screen(c).screen_player()) && !(the_game(c).flags() & civs_allied) &&
+		if (race(v.owner()) == race(civ3::the_main_screen().screen_player()) && !(the_game().flags() & civs_allied) &&
 		    !any_flag()) {
-			const Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
+			const Popup form(civ3::ui::get_popup_form());
 			const gaddr<const char> leader =
-			    direct_at<players::leader_name>(c, depth, player_of(c, u.owner()));
-			direct_at<engine::text_param_string>(c, depth, 0, leader, -1, -1);
-			const uint32_t flag = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_popup : 0;
-			form.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_they_took_flag.ptr(), M32, 0, flag, 0);
-			civ3::direct_at<civ3::ui::popup_show>(c, depth, form, 0, 0);
+			    players::leader_name(player_of(u.owner()));
+			engine::text_param_string(0, leader, -1, -1);
+			const uint32_t flag = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_popup : 0;
+			form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_they_took_flag.ptr(), M32, 0, flag, 0);
+			civ3::ui::popup_show(form, 0, 0);
 		}
-		civ3::direct_at<civ3::units::despawn>(c, depth, v, 0, false, false, false, false, false,
-			false);
+		civ3::units::despawn(v, 0, false, false, false, false, false, false);
 		return;
 	}
 }
@@ -583,119 +561,114 @@ void rescue_captive(rc::Cpu& c, Unit u) {
 // or a spaceship part, a military one anything but a great wonder, a
 // scientific one anything; a strict hurry not an ordinary improvement
 // cheaper than the leader's least.
-bool can_hurry_production(rc::Cpu& c, Unit u, City city, bool strict) {
-	constexpr uint32_t depth = 8;
-	if (!city) city = city_at(c, depth, u.x(), u.y());
+bool can_hurry_production(Unit u, City city, bool strict) {
+	if (!city) city = city_at(u.x(), u.y());
 	if (!city) return false;
 	civ3::storage_t<int32_t> type_storage{};
 	const civ3::Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
 	civ3::storage_t<int32_t> id_storage{};
 	const civ3::Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
-	civ3::direct_at<civ3::cities::get_order>(c, depth, city, type.ptr(), id.ptr());
+	civ3::cities::get_order(city, type.ptr(), id.ptr());
 	if (type.get() != City::improvement) return false;
 	const int32_t building = id.get();
-	const Building b = building_of(c, building);
+	const Building b = building_of(building);
 	const auto wonderish = [&] { return (b.characteristics() & (wonder | small_wonder)) != 0; };
 	const auto cost = [&] {
-		return civ3::direct_at<civ3::players::improvement_cost>(c, depth,
-			player_of(c, u.owner()), building, false);
+		return civ3::players::improvement_cost(player_of(u.owner()), building, false);
 	};
-	if (has(c, depth, u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)
+	if (has(u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)
 		return wonderish() || b.spaceship_part() != -1;
-	if (has(c, depth, u, UnitType::great_leader) && (u.leader_kind() & Unit::military_leader)) {
+	if (has(u, UnitType::great_leader) && (u.leader_kind() & Unit::military_leader)) {
 		if (!(b.characteristics() & small_wonder) && wonderish()) return false;
 		return !(strict && !wonderish() && cost() < military_hurry_least);
 	}
-	if (!type_or_army_has(c, depth, u, UnitType::great_leader)) return false;
+	if (!type_or_army_has(u, UnitType::great_leader)) return false;
 	if (!(u.leader_kind() & Unit::scientific_leader)) return false;
 	return !(strict && !wonderish() && cost() < scientific_hurry_least);
 }
 
 // From a city with an airport that has not airlifted this turn, or an
 // airfield whose airbase has not.
-bool can_airlift(rc::Cpu& c, Unit u) {
-	const City city = city_at(c, 0, u.x(), u.y());
-	if (city && improvements_with_flag(c, 0, city, airport) > 0 && !(city.status() & airlifted)) return true;
-	const Tile t = tile_there(c, 0, u.x(), u.y());
-	if (!t.has_airfield_at(c, 0, 0)) return false;
-	const MapBuilding airbase = airbase_at(c, 0, t);
+bool can_airlift(Unit u) {
+	const City city = city_at(u.x(), u.y());
+	if (city && improvements_with_flag(city, airport) > 0 && !(city.status() & airlifted)) return true;
+	const Tile t = tile_there(u.x(), u.y());
+	if (!t.has_airfield(0)) return false;
+	const MapBuilding airbase = airbase_at(t);
 	return airbase && airbase.airlifted() == 0;
 }
 
 // An aircraft that carries something, or a unit that has not moved, in a
 // city with an airport or on an airfield. The walk's next slot is a local 4
 // below the entry esp.
-bool can_airdrop(rc::Cpu& c, Unit u) {
-	constexpr uint32_t depth = 4;
-	if (type_of(c, u.type()).unit_class() == UnitType::air) {
+bool can_airdrop(Unit u) {
+	if (type_of(u.type()).unit_class() == UnitType::air) {
 		civ3::storage_t<int32_t> next_storage{};
 		const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-		const IdList units = the_unit_list(c);
+		const IdList units = the_unit_list();
 		int32_t n = 0;
-		for (auto id = civ3::direct_at<civ3::map::first_unit_at>(c, depth, u.x(), u.y(), next.ptr());
-		     id != -1; id = direct_at<tile_units::get>(c, depth, the_tile_units(c), next.get(),
-		                                              next.ptr())) {
-			const Unit v{c, (direct_at<id_list::object>(c, depth, units, id)).as<Unit>()};
+		for (auto id = civ3::map::first_unit_at(u.x(), u.y(), next.ptr());
+		     id != -1; id = tile_units::get(the_tile_units(), next.get(), next.ptr())) {
+			const Unit v{(id_list::object(units, id)).as<Unit>()};
 			if (v && v.container() == u.id())
-				n = plus(n, plus(civ3::direct_at<civ3::units::carried_count>(c, depth,
-					v), 1));
+				n = plus(n, plus(civ3::units::carried_count(v), 1));
 		}
 		return n > 0;
 	}
-	const City city = city_at(c, depth, u.x(), u.y());
-	if (city && u.moves_used() == 0 && improvements_with_flag(c, depth, city, airport) > 0) return true;
-	const Tile t = tile_there(c, depth, u.x(), u.y());
-	if (!t.has_airfield_at(c, depth, 0)) return false;
-	return airbase_at(c, depth, t) && u.moves_used() == 0;
+	const City city = city_at(u.x(), u.y());
+	if (city && u.moves_used() == 0 && improvements_with_flag(city, airport) > 0) return true;
+	const Tile t = tile_there(u.x(), u.y());
+	if (!t.has_airfield(0)) return false;
+	return airbase_at(t) && u.moves_used() == 0;
 }
 
 // Not water its owner has explored, nor a tile the search finds a holder of.
-bool check_airdrop_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	const Tile t = tile_there(c, 0, x, y);
-	if (is_water(c, 0, t)) {
-		const uint32_t bit = 1u << (u32(civ3::player(c, u.owner()).id()) & 31);
-		if (tile_there(c, 0, x, y).explored() & bit) return false;
+bool check_airdrop_target(Unit u, int32_t x, int32_t y) {
+	const Tile t = tile_there(x, y);
+	if (is_water(t)) {
+		const uint32_t bit = 1u << (u32(civ3::player(u.owner()).id()) & 31);
+		if (tile_there(x, y).explored() & bit) return false;
 	}
-	return !search(c, airdrop_search, x, y, u, 0, any_player);
+	return !search(airdrop_search, x, y, u, 0, any_player);
 }
 
 // An airfield of its owner's, or a tile the search finds: a city with an
 // airport (the search's building flags).
-bool check_airlift_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	if (owns_building_at(c, u, x, y)) return true;
-	the_path_finder(c).improvement_flags() = airport;
-	return search(c, airlift_search, x, y, u, 0, 1);
+bool check_airlift_target(Unit u, int32_t x, int32_t y) {
+	if (owns_building_at(u, x, y)) return true;
+	the_path_finder().improvement_flags() = airport;
+	return search(airlift_search, x, y, u, 0, 1);
 }
 
 // The search's argument is the same whether the unit has ability 3 or not.
-bool check_precision_strike_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	return search(c, precision_search, x, y, u, 0, any_player);
+bool check_precision_strike_target(Unit u, int32_t x, int32_t y) {
+	return search(precision_search, x, y, u, 0, any_player);
 }
 
 // Within six times its type's operational range (500 for none), by the sum
 // of the distances in x and y halved, the short way round where the map
 // wraps.
-bool in_rebase_range(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	const Map map = the_map(c);
+bool in_rebase_range(Unit u, int32_t x, int32_t y) {
+	const Map map = the_map();
 	int32_t dx = magnitude(minus(x, u.x())), dy = magnitude(minus(y, u.y()));
 	if ((map.wrap_flags() & Map::wraps_x) && dx > map.width() / 2) dx = minus(map.width(), dx);
 	if ((map.wrap_flags() & Map::wraps_y) && dy > map.height() / 2) dy = minus(map.height(), dy);
-	int32_t range = type_of(c, u.type()).operational_range();
+	int32_t range = type_of(u.type()).operational_range();
 	if (range < 1) range = unlimited_range;
 	return plus(dx, dy) / 2 <= static_cast<int32_t>(u32(range) * u32(rebase_reach));
 }
 
 // In range by the map's distances, then an airfield of its owner's or a
 // tile the search finds.
-bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	const Map map = the_map(c);
-	const int32_t dx = direct<map::distance_x>(c, map, x, u.x());
-	const int32_t dy = direct<map::distance_y>(c, map, y, u.y());
-	int32_t range = type_of(c, u.type()).operational_range();
+bool check_rebase_target(Unit u, int32_t x, int32_t y) {
+	const Map map = the_map();
+	const int32_t dx = map::distance_x(map, x, u.x());
+	const int32_t dy = map::distance_y(map, y, u.y());
+	int32_t range = type_of(u.type()).operational_range();
 	if (range < 1) range = unlimited_range;
 	if (plus(dy, dx) / 2 > static_cast<int32_t>(u32(range) * u32(rebase_reach))) return false;
-	if (owns_building_at(c, u, x, y)) return true;
-	return search(c, rebase_search, x, y, u, 0, 1);
+	if (owns_building_at(u, x, y)) return true;
+	return search(rebase_search, x, y, u, 0, 1);
 }
 
 // A telepad on (x, y) for the unit: a city's that it may use, else a unit's
@@ -705,136 +678,128 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // walk's next slot is in y's argument slot (the original keeps it in x's),
 // which the `ret` pops, the number's text a local 0x50 below the
 // entry esp.
-bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
+bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
 	int32_t y_slot_storage = y;
-	constexpr uint32_t depth = 0x58;
 	civ3::storage_t<int32_t> number_storage{};
 	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(y_slot_storage);
-	civ3::deref(c, out) = nullptr;
-	const Map map = the_map(c);
-	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return false;
+	civ3::deref(out) = nullptr;
+	const Map map = the_map();
+	if (!map::in_bounds(map, x, y)) return false;
 	const int32_t owner = u.owner();
-	const auto at_screen = [&] { return civ3::the_main_screen(c).screen_player() == owner; };
+	const auto at_screen = [&] { return civ3::the_main_screen().screen_player() == owner; };
 	if (ask && at_screen())
-		civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, civ3::telepad_popup(c).popup(),
-			civ3::script_path(c).ptr(), ::source_literals::str_select_telepad.ptr(), static_cast<int32_t>(M32), nullptr,
-			0x40);
-	if (const City city = city_at(c, depth, x, y);
-	    city && direct_at<cities::can_teleport>(c, depth, city, u))
+		civ3::ui::popup_set_text_key(civ3::telepad_popup().popup(), civ3::script_path().ptr(), ::source_literals::str_select_telepad.ptr(), static_cast<int32_t>(M32), nullptr, 0x40);
+	if (const City city = city_at(x, y);
+	    city && cities::can_teleport(city, u))
 		return true;
-	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return false;
-	const Stack s{c, next.ptr()};
-	const IdList units = the_unit_list(c);
+	if (!map::in_bounds(map, x, y)) return false;
+	const Stack s{next.ptr()};
+	const IdList units = the_unit_list();
 	int32_t found = 0;
-	Unit first = Unit::none(c);
-	for (int32_t id = s.first(direct_at<map::tile_at>(c, depth, x, y), depth); id != -1; id = s.after()) {
+	Unit first = Unit::none();
+	for (int32_t id = s.first(map::tile_at(x, y)); id != -1; id = s.after()) {
 		const Unit v = find_unit(units, id);
-		if (!v || v.owner() != owner || !direct_at<can_carry_by_telepad>(c, depth, v, u)) continue;
+		if (!v || v.owner() != owner || !can_carry_by_telepad(v, u)) continue;
 		++found;
 		if (!ask) {
-			civ3::deref(c, out) = v;
+			civ3::deref(out) = v;
 			return true;
 		}
 		if (found == 1) first = v;
 		if (!at_screen()) continue;
-		civ3::temp_str(c).bytes()[0] = 0;
-		append(c, v.name().bytes()[0] ? v.name().ptr() : type_of(c, v.type()).name().ptr());
-		append(c, ::civ3::source_literals::str_space.ptr());
-		append(c, ::civ3::source_literals::str_open_paren.ptr());
+		civ3::temp_str().bytes()[0] = 0;
+		append(v.name().bytes()[0] ? v.name().ptr() : type_of(v.type()).name().ptr());
+		append(::civ3::source_literals::str_space.ptr());
+		append(::civ3::source_literals::str_open_paren.ptr());
 
-		append(c, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::the_text_buffer(c),
-			civ3::text_labels(c)[civ3::labels::space_available / 4].get()));
-		append(c, ::civ3::source_literals::str_space.ptr());
-		const int32_t left = hit_points_left(c, depth, v) - 1 > 0 ? hit_points_left(c, depth, v) - 1 : 0;
-		civ3::crt::write_decimal(c, number.ptr().as<char>(), left);
-		append(c, number.ptr().as<const char>());
-		append(c, ::civ3::source_literals::str_close_paren.ptr());
-		civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, civ3::telepad_popup(c).popup().choices(), civ3::temp_str(c).ptr(),
-			v.id());
+		append(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::space_available / 4].get()));
+		append(::civ3::source_literals::str_space.ptr());
+		const int32_t left = hit_points_left(v) - 1 > 0 ? hit_points_left(v) - 1 : 0;
+		civ3::crt::write_decimal(number.ptr().as<char>(), left);
+		append(number.ptr().as<const char>());
+		append(::civ3::source_literals::str_close_paren.ptr());
+		civ3::ui::popup_add_choice(civ3::telepad_popup().popup().choices(), civ3::temp_str().ptr(), v.id());
 	}
 	if (found == 0) return false;
 	if (found == 1 || !at_screen()) {
-		civ3::deref(c, out) = first;
+		civ3::deref(out) = first;
 		return static_cast<bool>(first);
 	}
-	const auto choice = civ3::direct_at<civ3::ui::popup_show>(c, depth,
-		civ3::telepad_popup(c).popup(), 0, 0);
+	const auto choice = civ3::ui::popup_show(civ3::telepad_popup().popup(), 0, 0);
 	const Unit picked = find_unit(units, choice);
-	civ3::deref(c, out) = picked;
+	civ3::deref(out) = picked;
 	return static_cast<bool>(picked);
 }
 
 // Whether the teleport's mode may pick (x, y): land the unit's owner has
 // explored, with a telepad of its owner's to carry it there (find_telepad,
 // unasked, whose result goes into y's argument slot).
-bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+bool check_teleport_target(Unit u, int32_t x, int32_t y) {
 	civ3::storage_t<civ3::gaddr<Unit>> result_storage{};
-	constexpr uint32_t depth = 0xc;
-	if (is_water(c, depth, tile_there(c, depth, x, y))) return false;
+	if (is_water(tile_there(x, y))) return false;
 	const int32_t owner = u.owner();
-	const uint32_t bit = 1u << (u32(civ3::player(c, owner).id()) & 31);
-	if (!(tile_there(c, depth + 4, x, y).explored() & bit)) return false;
-	return direct_at<find_telepad>(c, depth, u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(result_storage).ptr());
+	const uint32_t bit = 1u << (u32(civ3::player(owner).id()) & 31);
+	if (!(tile_there(x, y).explored() & bit)) return false;
+	return find_telepad(u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(result_storage).ptr());
 }
 
 // The telepad its AI likes best (its vtable's unknown_2c) of its owner's
 // units and cities, in `out_x` and `out_y` (-1 for none), and whether it can
 // teleport there; the telepad's result is in out_y's argument slot.
-bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
+bool find_teleport_target(Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
 	civ3::storage_t<civ3::gaddr<Unit>> telepad_storage{};
-	civ3::deref(c, out_x) = M32;
+	civ3::deref(out_x) = M32;
 	int32_t best = 0;
-	civ3::deref(c, out_y) = M32;
-	const IdList units = the_unit_list(c);
+	civ3::deref(out_y) = M32;
+	const IdList units = the_unit_list();
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit v = find_unit(units, id);
-		if (!v || v.owner() != u.owner() || !direct<can_carry_by_telepad>(c, v, u)) continue;
-		const auto score = u.ai_site_value(c, v.x(), v.y(), City::none(c));
+		if (!v || v.owner() != u.owner() || !can_carry_by_telepad(v, u)) continue;
+		const auto score = u.ai_site_value(v.x(), v.y(), City::none());
 		if (score <= best) continue;
 		best = score;
-		civ3::deref(c, out_x) = u32(v.x());
-		civ3::deref(c, out_y) = u32(v.y());
+		civ3::deref(out_x) = u32(v.x());
+		civ3::deref(out_y) = u32(v.y());
 	}
-	const IdList cities = the_city_list(c);
+	const IdList cities = the_city_list();
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
 		if (!city || int32_t{city.owner()} != u.owner() ||
-		    !direct<cities::can_teleport>(c, city, u))
+		    !cities::can_teleport(city, u))
 			continue;
 		const int32_t cx = city.x(), cy = city.y();
-		const auto score = static_cast<int32_t>(u.ai_site_value(c, cx, cy, city));
+		const auto score = static_cast<int32_t>(u.ai_site_value(cx, cy, city));
 		if (score <= best) continue;
 		best = score;
-		civ3::deref(c, out_x) = u32(cx);
-		civ3::deref(c, out_y) = u32(cy);
+		civ3::deref(out_x) = u32(cx);
+		civ3::deref(out_y) = u32(cy);
 	}
-	const auto x = static_cast<int32_t>(civ3::deref(c, out_x).get()), y = static_cast<int32_t>(civ3::deref(c, out_y).get());
-	const Map map = the_map(c);
+	const auto x = static_cast<int32_t>(civ3::deref(out_x).get()), y = static_cast<int32_t>(civ3::deref(out_y).get());
+	const Map map = the_map();
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return false;
-	return direct<find_telepad>(c, u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr());
+	return find_telepad(u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr());
 }
 
 // The original asks the target's tile before the unit's; a land unit may
 // attack a land tile from the sea only as an amphibious unit with an attack
 // that has not attacked (or has blitz). Then the target's type, or the type
 // it is a strategy of, among the unit's type's stealth targets.
-bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
+bool can_stealth_attack(Unit u, Unit target) {
 	if (!target) return false;
-	const UnitType t = type_of(c, u.type());
+	const UnitType t = type_of(u.type());
 	if (t.unit_class() == UnitType::land) {
-		const Tile there = tile_there(c, 0, target.x(), target.y());
-		const Tile here = tile_there(c, 0, u.x(), u.y());
-		if (is_water(c, 0, there)) return false;
-		if (is_water(c, 0, here) && !is_water(c, 0, there)) {
-			if (!has(c, 0, u, UnitType::amphibious) || direct<attack_strength>(c, u) <= 0) return false;
-			if ((u.status() & has_attacked) && !has(c, 0, u, UnitType::blitz)) return false;
+		const Tile there = tile_there(target.x(), target.y());
+		const Tile here = tile_there(u.x(), u.y());
+		if (is_water(there)) return false;
+		if (is_water(here) && !is_water(there)) {
+			if (!has(u, UnitType::amphibious) || attack_strength(u) <= 0) return false;
+			if ((u.status() & has_attacked) && !has(u, UnitType::blitz)) return false;
 		}
 	}
-	const int32_t base = type_of(c, target.type()).base_type();
-	if (base != -1 && direct<biq::int_list::contains>(c, type_of(c, u.type()).stealth_targets(), base)) return true;
-	return direct<biq::int_list::contains>(c, type_of(c, u.type()).stealth_targets(), target.type());
+	const int32_t base = type_of(target.type()).base_type();
+	if (base != -1 && biq::int_list::contains(type_of(u.type()).stealth_targets(), base)) return true;
+	return biq::int_list::contains(type_of(u.type()).stealth_targets(), target.type());
 }
 
 // The candidates are in a vector kept for them (stealth_target_candidates),
@@ -843,128 +808,98 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
 // meets: it resizes only a full vector, whatever an earlier call left.
 // The walk's next slot is x's argument slot, as the original's, and the
 // growth's fill a local 4 below the entry esp.
-bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask,
-                           civ3::gaddr<civ3::gaddr<Unit>> out) {
+bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
 	int32_t x_slot_storage = x;
-	constexpr uint32_t depth = 0x1c;
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(x_slot_storage);
 	civ3::storage_t<int32_t> fill_storage{};
 	civ3::Local<int32_t> fill = civ3::local_view<int32_t>(fill_storage);
-	if (out) civ3::deref(c, out) = nullptr;
-	if (!(type_of(c, u.type()).actions()[UnitType::special_actions] & stealth_attack)) return false;
-	if (const City city = city_at(c, depth, x, y); city && direct_at<cities::stops_stealth_attack>(c, depth, city))
+	if (out) civ3::deref(out) = nullptr;
+	if (!(type_of(u.type()).actions()[UnitType::special_actions] & stealth_attack)) return false;
+	if (const City city = city_at(x, y); city && cities::stops_stealth_attack(city))
 		return false;
-	const bool popup = !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) && ask &&
-	                   civ3::the_main_screen(c).screen_player() == u.owner();
+	const bool popup = !static_cast<uint8_t>(civ3::net::is_multiplayer()) && ask &&
+	                   civ3::the_main_screen().screen_player() == u.owner();
 	if (popup)
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::stealth_target_popup(c).popup(),
-			civ3::script_path(c).ptr(), ::source_literals::str_select_assassin.ptr(), static_cast<int32_t>(M32), nullptr,
-			0, nullptr);
-	if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return false;
-	const IdList units = the_unit_list(c);
-	const biq::IntVector candidates = civ3::stealth_target_candidates(c);
+		civ3::ui::popup_form_set_text(civ3::stealth_target_popup().popup(), civ3::script_path().ptr(), ::source_literals::str_select_assassin.ptr(), static_cast<int32_t>(M32), nullptr, 0, nullptr);
+	if (!map::in_bounds(the_map(), x, y)) return false;
+	const IdList units = the_unit_list();
+	const biq::IntVector candidates = civ3::stealth_target_candidates();
 	const auto size = [&]() -> uint32_t {
 		const civ3::gaddr<int32_t> first = candidates.first().get();
 		return first ? static_cast<uint32_t>(candidates.last().get().elements_since(first)) : 0;
 	};
-	const Stack s{c, next.ptr()};
+	const Stack s{next.ptr()};
 	int32_t count = 0;
-	for (int32_t id = s.first(tile_there(c, depth, x, y), depth); id != -1; id = s.after()) {
+	for (int32_t id = s.first(tile_there(x, y)); id != -1; id = s.after()) {
 		const Unit v = find_unit(units, id);
-		if (!v || v.owner() != player || !direct_at<can_stealth_attack>(c, depth, u, v)) continue;
+		if (!v || v.owner() != player || !can_stealth_attack(u, v)) continue;
 		++count;
 		if (!ask) {
 			if (count > 1) return true;
 			continue;
 		}
 		if (popup) {
-			civ3::temp_str(c).bytes()[0] = 0;
-			append(c, v.name().bytes()[0] ? v.name().ptr() : type_of(c, v.type()).name().ptr());
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth,
-				civ3::stealth_target_popup(c).popup().choices(), civ3::temp_str(c).ptr(), v.id());
+			civ3::temp_str().bytes()[0] = 0;
+			append(v.name().bytes()[0] ? v.name().ptr() : type_of(v.type()).name().ptr());
+			civ3::ui::popup_add_choice(civ3::stealth_target_popup().popup().choices(), civ3::temp_str().ptr(), v.id());
 		}
 		if (u32(count) > size()) {
 			fill = 0;
-			civ3::direct_at<civ3::int_vector::insert>(c, depth, candidates,
-				candidates.last().get(), u32(count) + candidates_room - size(), fill.ptr());
+			civ3::int_vector::insert(candidates, candidates.last().get(), u32(count) + candidates_room - size(), fill.ptr());
 		}
 		candidates.first()[u32(count - 1)] = v.id();
 	}
 	if (count <= 1 || !out) return false;
 	if (popup) {
-		const auto choice = civ3::direct_at<civ3::ui::popup_show>(c, depth,
-			civ3::stealth_target_popup(c).popup(), 0, 0);
+		const auto choice = civ3::ui::popup_show(civ3::stealth_target_popup().popup(), 0, 0);
 		const Unit picked = find_unit(units, choice);
-		civ3::deref(c, out) = picked;
+		civ3::deref(out) = picked;
 		return static_cast<bool>(picked);
 	}
 	// Its AI's choice: the one it values most, a king at once.
 	int32_t best = -1;
 	for (int32_t i = 0; i < count; ++i) {
 		const Unit v = find_unit(units, candidates.first()[u32(i)]);
-		const auto value = static_cast<int32_t>(u.ai_target_value_at(c, depth, v));
-		if (value <= best && !type_or_army_has(c, depth, v, UnitType::king)) continue;
+		const auto value = static_cast<int32_t>(u.ai_target_value(v));
+		if (value <= best && !type_or_army_has(v, UnitType::king)) continue;
 		best = value;
-		civ3::deref(c, out) = v;
-		if (type_or_army_has(c, depth, v, UnitType::king)) break;
+		civ3::deref(out) = v;
+		if (type_or_army_has(v, UnitType::king)) break;
 	}
-	return static_cast<bool>(civ3::deref(c, out));
+	return static_cast<bool>(civ3::deref(out));
 }
 
 // A telepad of a type with the telepad action (or bit 28 of the word) for a
 // traveller with the teleport action whose type lists the telepad's, with
 // more than a hit point left, within its type's range by the distances in
 // x and y.
-bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller) {
-	const UnitType t = type_of(c, telepad.type());
+bool can_carry_by_telepad(Unit telepad, Unit traveller) {
+	const UnitType t = type_of(telepad.type());
 	if (!(t.actions()[UnitType::special_actions] & 0x10004000u)) return false;
-	const UnitType tt = type_of(c, traveller.type());
+	const UnitType tt = type_of(traveller.type());
 	if (!(tt.actions()[UnitType::special_actions] & 0x10008000u)) return false;
-	if (!direct<biq::int_list::contains>(c, tt.unit_telepads(), telepad.type())) return false;
-	if (hit_points_left(c, 0, telepad) - 1 <= 0) return false;
-	if (hit_points_left(c, 0, telepad) - 1 == 0) return false;
+	if (!biq::int_list::contains(tt.unit_telepads(), telepad.type())) return false;
+	if (hit_points_left(telepad) - 1 <= 0) return false;
+	if (hit_points_left(telepad) - 1 == 0) return false;
 	const int32_t d = plus(magnitude(minus(telepad.y(), traveller.y())), magnitude(minus(telepad.x(), traveller.x())));
 	return d <= t.telepad_range();
 }
 
-bool can_build_railroad_at(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	return job_tech(c, 0, u.owner(), railroad) && job_resources(c, 0, u.owner(), railroad, x, y);
+bool can_build_railroad_at(Unit u, int32_t x, int32_t y) {
+	return job_tech(u.owner(), railroad) && job_resources(u.owner(), railroad, x, y);
 }
 
 // Its teleport (the vtable's), onto the map only, and by a telepad within
 // the telepad's type's range by the distances in x and y.
-void teleport_by(rc::Cpu& c, Unit u, Unit telepad, int32_t x, int32_t y) {
-	const Map map = the_map(c);
+void teleport_by(Unit u, Unit telepad, int32_t x, int32_t y) {
+	const Map map = the_map();
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return;
 	if (telepad) {
 		const int32_t d = plus(magnitude(minus(u.y(), telepad.y())), magnitude(minus(u.x(), telepad.x())));
-		if (d > type_of(c, telepad.type()).telepad_range()) return;
+		if (d > type_of(telepad.type()).telepad_range()) return;
 	}
-	u.teleport(c, x, y, telepad);
+	u.teleport(x, y, telepad);
 }
 
 } // namespace civ3::units
 
-CIV3_ADAPTER(unit_type_has_action, civ3::biq::unit_type::has_action);
-CIV3_ADAPTER(int_list_contains, civ3::biq::int_list::contains);
-CIV3_ADAPTER(unit_can_perform_command, civ3::units::can_perform_command);
-CIV3_ADAPTER(unit_can_upgrade, civ3::units::can_upgrade);
-CIV3_ADAPTER(unit_upgrade_cost, civ3::units::upgrade_cost);
-CIV3_ADAPTER(unit_can_rescue_captive, civ3::units::can_rescue_captive);
-CIV3_ADAPTER(unit_rescue_captive, civ3::units::rescue_captive);
-CIV3_ADAPTER(unit_choose_stealth_target, civ3::units::choose_stealth_target);
-CIV3_ADAPTER(unit_can_hurry_production, civ3::units::can_hurry_production);
-CIV3_ADAPTER(unit_can_airlift, civ3::units::can_airlift);
-CIV3_ADAPTER(unit_can_airdrop, civ3::units::can_airdrop);
-CIV3_ADAPTER(unit_check_airdrop_target, civ3::units::check_airdrop_target);
-CIV3_ADAPTER(unit_check_airlift_target, civ3::units::check_airlift_target);
-CIV3_ADAPTER(unit_check_precision_strike_target, civ3::units::check_precision_strike_target);
-CIV3_ADAPTER(unit_in_rebase_range, civ3::units::in_rebase_range);
-CIV3_ADAPTER(unit_check_rebase_target, civ3::units::check_rebase_target);
-CIV3_ADAPTER(unit_find_telepad, civ3::units::find_telepad);
-CIV3_ADAPTER(unit_check_teleport_target, civ3::units::check_teleport_target);
-CIV3_ADAPTER(unit_find_teleport_target, civ3::units::find_teleport_target);
-CIV3_ADAPTER(unit_can_build_railroad_at, civ3::units::can_build_railroad_at);
-CIV3_ADAPTER(unit_teleport_by, civ3::units::teleport_by);
-CIV3_ADAPTER(unit_can_stealth_attack, civ3::units::can_stealth_attack);
-CIV3_ADAPTER(unit_can_carry_by_telepad, civ3::units::can_carry_by_telepad);

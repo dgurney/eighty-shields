@@ -40,79 +40,53 @@ namespace ui {
 
 // The statistics, each the screen's player's with its rank among the
 // others, by the same reckoning, in `rank`.
-double demographics_approval(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_population(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_gnp(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_goods(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_land(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_literacy(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_disease(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_pollution(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_life_expectancy(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_family_size(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_military(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_income(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
-double demographics_productivity(rc::Cpu& c, Demographics self, gaddr<int32_t> rank);
+double demographics_approval(Demographics self, gaddr<int32_t> rank);
+double demographics_population(Demographics self, gaddr<int32_t> rank);
+double demographics_gnp(Demographics self, gaddr<int32_t> rank);
+double demographics_goods(Demographics self, gaddr<int32_t> rank);
+double demographics_land(Demographics self, gaddr<int32_t> rank);
+double demographics_literacy(Demographics self, gaddr<int32_t> rank);
+double demographics_disease(Demographics self, gaddr<int32_t> rank);
+double demographics_pollution(Demographics self, gaddr<int32_t> rank);
+double demographics_life_expectancy(Demographics self, gaddr<int32_t> rank);
+double demographics_family_size(Demographics self, gaddr<int32_t> rank);
+double demographics_military(Demographics self, gaddr<int32_t> rank);
+double demographics_income(Demographics self, gaddr<int32_t> rank);
+double demographics_productivity(Demographics self, gaddr<int32_t> rank);
 
 // All thirteen reckoned, into `values` and `ranks`.
-void demographics_reckon(rc::Cpu& c, Demographics self);
+void demographics_reckon(Demographics self);
 
 // The drawing (slot 0x58): the background, the headings and the exit button,
 // the five cities and the statistics.
-void demographics_draw(rc::Cpu& c, Demographics self);
-void demographics_draw_headings(rc::Cpu& c, Demographics self);
-void demographics_draw_cities(rc::Cpu& c, Demographics self);
-void demographics_draw_statistics(rc::Cpu& c, Demographics self);
+void demographics_draw(Demographics self);
+void demographics_draw_headings(Demographics self);
+void demographics_draw_cities(Demographics self);
+void demographics_draw_statistics(Demographics self);
 
 // A key (slot 0x8c): Return and Escape close it, F1 to F10 close it and leave
 // the key to be sent on. Always 1.
-int32_t demographics_key(rc::Cpu& c, Demographics self, int32_t character, int32_t key);
+int32_t demographics_key(Demographics self, int32_t character, int32_t key);
 
 // The exit button (slot 0xd4).
-void demographics_button(rc::Cpu& c, Demographics self, int32_t id);
+void demographics_button(Demographics self, int32_t id);
 
 // The five cities of the most culture of their owners' (0x004fd3f0), the
 // larger first of two of the same, into `best_cities`, by id.
-void demographics_rank_cities(rc::Cpu& c, Demographics self);
+void demographics_rank_cities(Demographics self);
 // The screen shown until it closes (0x004fd030): its labels (#DEMO_WIN)
 // read, its background read anew (a sprite of the heap that its exit
 // releases), its window made in the screen's middle, its cities ranked,
 // then the modal loop; a key that closed it sent on.
-void demographics_show(rc::Cpu& c, Demographics self);
+void demographics_show(Demographics self);
 
 // Its constructor and destructor.
-Demographics demographics_construct(rc::Cpu& c, Demographics self);
-void demographics_destruct(rc::Cpu& c, Demographics self);
+Demographics demographics_construct(Demographics self);
+void demographics_destruct(Demographics self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
-Demographics demographics_delete(rc::Cpu& c, Demographics self, uint32_t flags);
-Demographics demographics_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+Demographics demographics_delete(Demographics self, uint32_t flags);
+Demographics demographics_surface_delete(Surface surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::demographics_approval, demographics_approval);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_population, demographics_population);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_gnp, demographics_gnp);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_goods, demographics_goods);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_land, demographics_land);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_literacy, demographics_literacy);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_disease, demographics_disease);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_pollution, demographics_pollution);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_life_expectancy, demographics_life_expectancy);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_family_size, demographics_family_size);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_military, demographics_military);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_income, demographics_income);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_productivity, demographics_productivity);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_reckon, demographics_reckon);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_draw, demographics_draw);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_draw_headings, demographics_draw_headings);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_draw_cities, demographics_draw_cities);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_draw_statistics, demographics_draw_statistics);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_key, demographics_key);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_button, demographics_button);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_construct, demographics_construct);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_destruct, demographics_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_delete, demographics_delete);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_surface_delete, demographics_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_rank_cities, demographics_rank_cities);
-CIV3_NATIVE(thiscall, civ3::ui::demographics_show, demographics_show);

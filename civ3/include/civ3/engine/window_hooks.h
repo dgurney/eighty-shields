@@ -41,10 +41,8 @@ struct WindowEventHook : View<WindowEventHook, WindowEventHookLayout> {
 
 namespace civ3::engine {
 
-WindowHooks window_hooks_construct(rc::Cpu& c, WindowHooks hooks);
-void window_hooks_reset(rc::Cpu& c, WindowHooks hooks);
+WindowHooks window_hooks_construct(WindowHooks hooks);
+void window_hooks_reset(WindowHooks hooks);
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::window_hooks_construct, window_hooks_construct);
-CIV3_NATIVE(thiscall, civ3::engine::window_hooks_reset, window_hooks_reset);

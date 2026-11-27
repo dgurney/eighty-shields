@@ -127,25 +127,21 @@ namespace palaces {
 
 // The palace's view drawn with the parts its palace may build next
 // (0x0057cb40).
-void draw_choices(rc::Cpu& c, PalaceView self);
+void draw_choices(PalaceView self);
 
 // The stage of the palace (0x0057d6c0), which the City View draws the city
 // of its owner's capital by: 3 with all of places 1 to 16 built, else 2
 // with any of places 3, 4, 7, 8, 11 and 14 built, else 1 with a level
 // earned (built or not), else 0.
-int32_t stage(rc::Cpu& c, Palace self);
+int32_t stage(Palace self);
 // The levels a player's achievements earn its palace at its turn
 // (0x0057cda0, civ3/game/palace.cpp).
 // A level earned for achievement `a` (a bit of achievements), once, up to
 // 32 levels built and to build.
-void earn_upgrade(rc::Cpu& c, Palace self, uint32_t a);
-void add_levels(rc::Cpu& c, Palace self, int32_t player);
+void earn_upgrade(Palace self, uint32_t a);
+void add_levels(Palace self, int32_t player);
 
 } // namespace palaces
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::palaces::stage, palace_stage);
-CIV3_NATIVE(thiscall, civ3::palaces::earn_upgrade, palace_earn_upgrade);
-CIV3_NATIVE(thiscall, civ3::palaces::add_levels, palace_add_levels);
-CIV3_NATIVE(thiscall, civ3::palaces::draw_choices, palace_view_draw_choices);

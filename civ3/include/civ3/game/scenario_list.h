@@ -73,25 +73,21 @@ namespace scenario_list {
 // second, each tagged with its folder's game; then each list sorted by
 // name, without case. The lists are empty, as the screen's destructor
 // leaves them.
-void fill(rc::Cpu& c, ScenarioScreen screen);
+void fill(ScenarioScreen screen);
 // The first BIQ file of Conquests!' folder whose name has `name` in it,
 // listed into a static list of its own: the path into the screen's `path`
 // and true; else the list emptied and false. The list keeps what it found,
 // and a later search lists the folder after it again.
-bool find(rc::Cpu& c, ScenarioScreen screen, gaddr<const char> name);
+bool find(ScenarioScreen screen, gaddr<const char> name);
 // The list box set up and given the lists' files, and the scenario of
 // conquests.ini's Latest Scenario selected, or the first file listed.
-void show(rc::Cpu& c, ScenarioScreen screen);
+void show(ScenarioScreen screen);
 // The list box's choice of the file `id`: its path into the screen's
 // `path`, and where the scenario loads for its description, the screen
 // shows it.
-void choose(rc::Cpu& c, ScenarioScreen screen, int32_t id);
+void choose(ScenarioScreen screen, int32_t id);
 
 } // namespace scenario_list
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::scenario_list::fill, scenario_lists_fill);
-CIV3_NATIVE(thiscall, civ3::scenario_list::find, conquests_scenario_find);
-CIV3_NATIVE(thiscall, civ3::scenario_list::show, scenario_screen_list);
-CIV3_NATIVE(thiscall, civ3::scenario_list::choose, scenario_screen_choose);

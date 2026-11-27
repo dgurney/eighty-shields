@@ -29,7 +29,7 @@ uint32_t tick_count() { return static_cast<uint32_t>(ticks_ms() + kTickBase); }
 
 namespace platform::timer {
 
-int64_t frequency(rc::Cpu&) { return 10000000; }
+int64_t frequency() { return 10000000; }
 
 // Ticks of 100 ns, strictly increasing. jgl seeds a palette's serial number
 // from the counter on every palette change and rebuilds the palette's colour
@@ -38,7 +38,7 @@ int64_t frequency(rc::Cpu&) { return 10000000; }
 // Two reads of the same count leave the grey tables in place, and the edge is
 // drawn grey. On the hardware of the time the two reads were always ticks
 // apart; the remaster is fast enough to make them coincide.
-int64_t counter(rc::Cpu&) {
+int64_t counter() {
 	static std::atomic<uint64_t> last{0};
 	platform::clock::on_query();
 	uint64_t v = platform::clock::now_ns() / 100 + 10000000ull * 3600;
@@ -50,22 +50,22 @@ int64_t counter(rc::Cpu&) {
 	return static_cast<int64_t>(v);
 }
 
-uint32_t ticks(rc::Cpu& c) { return milliseconds(c); }
+uint32_t ticks() { return milliseconds(); }
 
-clock::Calendar local_time(rc::Cpu&) {
+clock::Calendar local_time() {
 	const auto time = clock::calendar(true);
 	platform::host::rounds::untimed_reading();
 	return time;
 }
 
-uint32_t milliseconds(rc::Cpu&) {
+uint32_t milliseconds() {
 	platform::clock::on_query();
 	const uint32_t now = platform::host::tick_count();
 	platform::host::rounds::reading(now);
 	return now;
 }
 
-void wait_until(rc::Cpu&, Spin spin, uint32_t due) {
+void wait_until(Spin spin, uint32_t due) {
 	// CIV3R_WAITS=spin: the original's spin, for bisecting a difference and
 	// for comparing the processor time.
 	static const bool spin_on = [] {

@@ -15,8 +15,8 @@ namespace civ3::ui {
 
 // lstrcpynA copies at most the buffer size minus one, ending with a NUL.
 // The interface and scenario text loaders leave the bytes after it alone.
-inline void copy_art_line(rc::Cpu& c, Text<0x104> destination, gaddr<const char> source) {
-	const Bytes text(c, source);
+inline void copy_art_line(Text<0x104> destination, gaddr<const char> source) {
+	const Bytes text(source);
 	uint32_t k = 0;
 	for (; k + 1 < Text<0x104>::count; ++k) {
 		const uint8_t ch = text.at<uint8_t>(k);
@@ -26,53 +26,50 @@ inline void copy_art_line(rc::Cpu& c, Text<0x104> destination, gaddr<const char>
 	destination.bytes()[k] = 0;
 }
 
-
 // The pictures' surface of a loader, where the original's frame has it (its
 // address is passed on), and the loader's calls below its frame.
 class Art {
 public:
-	Art(rc::Cpu& c, uint32_t depth)
-		: c_(c), depth_(depth), surface_(local_view<Surface>(storage_)) {
-		direct_at<engine::surface_construct>(c_, depth_, surface_);
+	Art()
+		: surface_(local_view<Surface>(storage_)) {
+		engine::surface_construct(surface_);
 	}
 	Art(const Art&) = delete;
 	Art& operator=(const Art&) = delete;
-	~Art() { direct_at<engine::surface_destruct>(c_, depth_, surface_); }
+	~Art() { engine::surface_destruct(surface_); }
 
 	Surface surface() const { return surface_; }
 	Surface surface_view() const { return surface_; }
 	gaddr<char> resolve(gaddr<const char> name) const {
-		return direct_at<paths::scenario_resolve>(c_, depth_, the_scenario(c_), name, true);
+		return paths::scenario_resolve(the_scenario(), name, true);
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.
 	bool changed(gaddr<char> path, Text<0x104> loaded) const { return changed(path, loaded.ptr()); }
 	bool changed(gaddr<char> path, gaddr<char> loaded) const {
-		if (crt::same_ignoring_case(c_, path, loaded)) return false;
-		Bytes(c_, loaded).strcpy(Bytes(c_, path));
+		if (crt::same_ignoring_case(path, loaded)) return false;
+		Bytes(loaded).strcpy(Bytes(path));
 		return true;
 	}
 	uint32_t read(gaddr<char> path) const {
-		return direct_at<engine::pcx_read>(c_, depth_, surface_, path, civ3::Palette::none(c_), 0, 0x100, 2);
+		return engine::pcx_read(surface_, path, civ3::Palette::none(), 0, 0x100, 2);
 	}
 
-	void transparent() const { direct_at<engine::surface_set_transparent>(c_, depth_, surface_, 0xfd, 0xff); }
+	void transparent() const { engine::surface_set_transparent(surface_, 0xfd, 0xff); }
 	int32_t width() const {
-		const JglSurface jgl(c_, surface_.jgl_surface());
-		return jgl ? static_cast<int32_t>(jgl.width_at(c_, depth_)) : 0;
+		const JglSurface jgl(surface_.jgl_surface());
+		return jgl ? static_cast<int32_t>(jgl.width()) : 0;
 	}
 	int32_t height() const {
-		const JglSurface jgl(c_, surface_.jgl_surface());
-		return jgl ? static_cast<int32_t>(jgl.height_at(c_, depth_)) : 0;
+		const JglSurface jgl(surface_.jgl_surface());
+		return jgl ? static_cast<int32_t>(jgl.height()) : 0;
 	}
 	void cut(Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) const {
-		direct_at<engine::sprite_from_surface>(c_, depth_, sprite, surface_, x, y, w, h, 1, flag);
+		engine::sprite_from_surface(sprite, surface_, x, y, w, h, 1, flag);
 	}
-	void release() const { direct_at<engine::surface_release>(c_, depth_, surface_); }
+	void release() const { engine::surface_release(surface_); }
 
 private:
-	rc::Cpu& c_;
-	uint32_t depth_;
 	Surface::Layout storage_{};
 	Surface surface_;
 };

@@ -31,58 +31,57 @@ using namespace civ3;
 using namespace civ3::rule_test;
 
 // A checksum of a surface's pixels in a box, every second pixel each way.
-uint32_t pixels(Context& ctx, Surface surface, int32_t left, int32_t top, int32_t right, int32_t bottom) {
+uint32_t pixels(Surface surface, int32_t left, int32_t top, int32_t right, int32_t bottom) {
 	uint32_t hash = 2166136261u;
 	for (int32_t y = top; y < bottom; y += 2)
 		for (int32_t x = left; x < right; x += 2) {
-			hash ^= direct<engine::surface_get_pixel>(ctx, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+			hash ^= engine::surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 			hash *= 16777619u;
 		}
 	return hash;
 }
 
 // Where the main screen draws the tile, centred on it first.
-std::pair<int32_t, int32_t> tile_point(Context& ctx, int32_t x, int32_t y) {
-	const MainScreen screen = the_main_screen(ctx);
-	const Scratch<int32_t> sx(ctx), sy(ctx);
-	direct<ui::main_screen_tile_to_point>(ctx, screen, x, y, sx.ptr(), sy.ptr());
+std::pair<int32_t, int32_t> tile_point(int32_t x, int32_t y) {
+	const MainScreen screen = the_main_screen();
+	const Scratch<int32_t> sx{}, sy{};
+	ui::main_screen_tile_to_point(screen, x, y, sx.ptr(), sy.ptr());
 	return {sx.get(), sy.get()};
 }
 
 void test_debug_mode(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	const MainScreen screen = the_main_screen(ctx);
-	const Game game = the_game(ctx);
+h.load_save("saves/benchmark_civ3complete.SAV");
+	const MainScreen screen = the_main_screen();
+	const Game game = the_game();
 	const int32_t me = screen.screen_player();
-	const auto civ = [&] { return the_scenario(ctx).civilizations()[static_cast<uint32_t>(player(ctx, static_cast<uint32_t>(me)).race().get())]; };
-	direct<ui::main_screen_debug_start>(ctx, screen);
+	const auto civ = [&] { return the_scenario().civilizations()[static_cast<uint32_t>(player(static_cast<uint32_t>(me)).race().get())]; };
+	ui::main_screen_debug_start(screen);
 	h.check("main_screen_debug_start", "0x004e3210", "single_player", Record().hex("debug_bits", game.debug_bits().get())
-	        .add("score", static_cast<int32_t>(player(ctx, static_cast<uint32_t>(me)).score().get()))
+	        .add("score", static_cast<int32_t>(player(static_cast<uint32_t>(me)).score().get()))
 	        .add("name", std::string(civ().name().get())).add("noun", std::string(civ().noun().get())));
 	const auto record = [&] {
 		return Record().add("mode", screen.mode().get()).add("type", screen.debug_type().get())
 		       .add("player", screen.debug_player().get()).add("experience", screen.debug_experience().get());
 	};
 	h.queue_input("key ESCAPE");
-	direct<ui::main_screen_debug_key>(ctx, screen);
+	ui::main_screen_debug_key(screen);
 	h.check("escape", record());
 
 	// The Player button (button 2) asks for the player (EDITORWHO), the
 	// next one taken; back in the unit list, Return takes its unit.
 	h.queue_input("click 373 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	direct<ui::main_screen_debug_key>(ctx, screen);
+	ui::main_screen_debug_key(screen);
 	h.check("main_screen_choose_player", "0x004e3370", "next_player", record());
 	// The Experience button (button 3) lists the levels, the second taken.
 	h.queue_input("click 508 627; wait idle; key DOWN; key RETURN; wait idle; key RETURN");
-	direct<ui::main_screen_debug_key>(ctx, screen);
+	ui::main_screen_debug_key(screen);
 	h.check("experience_button", record());
 	// The list's down arrow clicked twice, then held: a press and the
 	// press again (the button's repeat), the list moved before the
 	// first row shown is clicked and taken.
 	h.queue_input("click 842 599; click 842 599; mouse down 842 599; mouse down 842 599; mouse up 842 599; wait idle; "
 	        "click 300 170; key RETURN");
-	direct<ui::main_screen_debug_key>(ctx, screen);
+	ui::main_screen_debug_key(screen);
 	h.check("popup_choices_slot_e4", "0x00426e30", "unit_list_scrolled", record());
 	// The pointer over the caption (the frame's hit test, the popup's slot
 	// 0x144), then the caption dragged 20 pixels right and down: the
@@ -90,15 +89,15 @@ void test_debug_mode(Harness& h) {
 	// before the drag).
 	h.queue_input("move 500 115; wait idle; mouse down 500 115; move 520 135; mouse up 520 135; wait idle; "
 	        "click 320 215; key RETURN");
-	direct<ui::main_screen_debug_key>(ctx, screen);
+	ui::main_screen_debug_key(screen);
 	h.check("popup_hit_test", "0x00613860", "caption_dragged", record());
 
 	// The mode's click on a tile makes the unit (perform_action's mode 12).
-	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()).as<City>());
+	const City capital(the_city_list().object(player(static_cast<uint32_t>(me)).capital()).as<City>());
 	h.require(static_cast<bool>(capital), "The player has a capital");
-	const IdList units = the_unit_list(ctx);
+	const IdList units = the_unit_list();
 	const int32_t last = units.last();
-	direct<ui::main_screen_perform_action>(ctx, screen, screen.mode().get(), capital.x().get(), capital.y().get());
+	ui::main_screen_perform_action(screen, screen.mode().get(), capital.x().get(), capital.y().get());
 	std::string made;
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit u = find_unit(units, id);
@@ -118,24 +117,23 @@ CIV3_RULE_TEST("ui_misc", "main_screen_debug_key", "0x004e3680", test_debug_mode
 // player is asked (ABANDONBASE) whether to wait, zoom to the city or
 // abandon it.
 void test_population_unit(Harness& h) {
-	Context& ctx = h.ctx();
-	const auto run = [&](const char* name, const char* steps) {
+const auto run = [&](const char* name, const char* steps) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
-		const City city(ctx, the_city_list(ctx).object(268).as<City>());
-		const int32_t me = the_main_screen(ctx).screen_player();
+		const City city(the_city_list().object(268).as<City>());
+		const int32_t me = the_main_screen().screen_player();
 		h.require(city && city.owner() == me && city.population().size() == 1 && city.yields()[City::food_surplus] == 0,
 		          "City 268 is the player's, of size 1 and no food surplus");
-		const Scenario scenario = the_scenario(ctx);
+		const Scenario scenario = the_scenario();
 		int32_t settler = -1;
 		for (int32_t t = 0; t < scenario.unit_type_count() && settler == -1; ++t)
 			if (scenario.unit_types()[static_cast<uint32_t>(t)].population_cost() > 0) settler = t;
 		city.order().type() = City::unit;
 		city.order().id() = settler;
-		city.shields() = direct<cities::order_cost>(ctx, city);
-		zoom_to_city(ctx) = 0;
+		city.shields() = cities::order_cost(city);
+		zoom_to_city() = 0;
 		h.set_game_rng(0x1234);
 		h.set_crt_rng(0x1234);
-		const IdList units = the_unit_list(ctx);
+		const IdList units = the_unit_list();
 		const int32_t x = city.x(), y = city.y();
 		const auto settlers = [&] {
 			int32_t n = 0;
@@ -147,12 +145,12 @@ void test_population_unit(Harness& h) {
 		};
 		const int32_t before = settlers();
 		h.queue_input(steps);
-		direct<cities::spawn_unit_if_done>(ctx, city);
-		const City after(ctx, the_city_list(ctx).object(268).as<City>());
+		cities::spawn_unit_if_done(city);
+		const City after(the_city_list().object(268).as<City>());
 		h.check("main_screen_confirm_population_unit", "0x004da120", name,
 		        Record().add("settler", settler).add("cost", scenario.unit_types()[static_cast<uint32_t>(settler)].population_cost().get())
 		        .add("city_kept", static_cast<bool>(after)).add("size", after ? after.population().size().get() : -1)
-		        .add("shields", after ? after.shields().get() : -1).add("zoom", zoom_to_city(ctx).get())
+		        .add("shields", after ? after.shields().get() : -1).add("zoom", zoom_to_city().get())
 		        .add("settlers_made", settlers() - before).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	run("delay", "key RETURN");
@@ -168,15 +166,14 @@ CIV3_RULE_TEST("ui_misc", "main_screen_confirm_population_unit", "0x004da120", t
 // scenario gives its second leader (player 2's) one turn; the game is a
 // hotseat one with player 2 played by a person too.
 void test_skip_first_turn(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/pacific_kamikaze.SAV");
-	const Game game = the_game(ctx);
-	const MainScreen screen = the_main_screen(ctx);
-	h.require(game.turn() == 0 && the_scenario(ctx).leaders()[1].skip_first_turn() == 1 && player(ctx, 2).id() == 2,
+h.load_save("saves/pacific_kamikaze.SAV");
+	const Game game = the_game();
+	const MainScreen screen = the_main_screen();
+	h.require(game.turn() == 0 && the_scenario().leaders()[1].skip_first_turn() == 1 && player(2).id() == 2,
 	          "Player 2's leader sits out the first turn");
 	game.is_offline_mp() = 1;
 	game.human_players() |= 1u << 2;
-	const IdList units = the_unit_list(ctx);
+	const IdList units = the_unit_list();
 	// A damaged unit that has not moved rests (status bit 1, unit_skip_turn).
 	const auto record = [&](int32_t who) {
 		int32_t count = 0, moved = 0, resting = 0;
@@ -191,10 +188,10 @@ void test_skip_first_turn(Harness& h) {
 	};
 	Record sits;
 	for (int32_t p = 1; p <= 3; ++p)
-		sits.add("sits_out" + std::to_string(p), direct<ui::main_screen_player_sits_out>(ctx, screen, p) != 0);
+		sits.add("sits_out" + std::to_string(p), ui::main_screen_player_sits_out(screen, p) != 0);
 	h.check("main_screen_player_sits_out", "0x004dfb10", "hotseat_first_turn", sits);
 	h.check("player_2_before", record(2));
-	direct<ui::main_screen_skip_units>(ctx, screen, 2);
+	ui::main_screen_skip_units(screen, 2);
 	h.check("player_2_skipped", record(2));
 	h.check("player_1_untouched", record(1));
 }
@@ -206,16 +203,15 @@ CIV3_RULE_TEST("ui_misc", "main_screen_skip_units", "0x004dfab0", test_skip_firs
 // map then draws (map_renderer_draw_pollution's craters layer, renderer
 // slot 0xc4).
 void test_craters(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	const MainScreen screen = the_main_screen(ctx);
+h.load_save("saves/benchmark_civ3complete.SAV");
+	const MainScreen screen = the_main_screen();
 	const int32_t me = screen.screen_player();
-	const Scenario scenario = the_scenario(ctx);
-	const IdList units = the_unit_list(ctx);
+	const Scenario scenario = the_scenario();
+	const IdList units = the_unit_list();
 	const auto type_of = [&](Unit u) { return scenario.unit_types()[static_cast<uint32_t>(u.type().get())]; };
 	// The first of the player's bombarding units beside a land tile in no
 	// one's territory and without a city, which it bombards.
-	Unit gun(ctx, 0);
+	Unit gun(0);
 	int32_t x = -1, y = -1;
 	constexpr int32_t steps[8][2] = {{1, 1}, {2, 0}, {1, -1}, {0, -2}, {-1, -1}, {-2, 0}, {-1, 1}, {0, 2}};
 	for (int32_t id = 0; id <= units.last() && !gun; ++id) {
@@ -223,9 +219,9 @@ void test_craters(Harness& h) {
 		if (!u || u.owner() != me || type_of(u).bombard_strength() <= 0) continue;
 		for (const auto& step : steps) {
 			const int32_t tx = u.x() + step[0], ty = u.y() + step[1];
-			if (!direct<map::in_bounds>(ctx, the_map(ctx), tx, ty)) continue;
-			const Tile t = direct<map::tile_at>(ctx, tx, ty);
-			if (t.is_water(ctx) || t.get_territory(ctx) != 0 || direct<map::city_at>(ctx, tx, ty)) continue;
+			if (!map::in_bounds(the_map(), tx, ty)) continue;
+			const Tile t = map::tile_at(tx, ty);
+			if (t.is_water() || t.get_territory() != 0 || map::city_at(tx, ty)) continue;
 			gun = u, x = tx, y = ty;
 			break;
 		}
@@ -235,17 +231,17 @@ void test_craters(Harness& h) {
 	RuleEdits<uint8_t> edits;
 	const bool edited = !type_of(gun).creates_craters();
 	if (edited) edits.set(type_of(gun).creates_craters(), uint8_t{1});
-	direct<ui::main_screen_center_on>(ctx, screen, x, y, 0, 1, uint8_t{1});
-	const auto [sx, sy] = tile_point(ctx, x, y);
+	ui::main_screen_center_on(screen, x, y, 0, 1, uint8_t{1});
+	const auto [sx, sy] = tile_point(x, y);
 	const Surface surface = screen.as<Form>().surface();
 	// The tile's pollution layer (0x8000 of map_renderer_draw_tile's
 	// layers, whose craters come first) drawn where the screen shows it.
 	// The box is cleared first: what earlier cases drew there would
 	// otherwise show around the layer.
 	const auto drawn = [&] {
-		direct<engine::surface_fill>(ctx, surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
-		direct<ui::map_renderer_draw_tile>(ctx, the_map_renderer(ctx), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
-		return pixels(ctx, surface, sx - 64, sy - 32, sx + 64, sy + 32);
+		engine::surface_fill(surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
+		ui::map_renderer_draw_tile(the_map_renderer(), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
+		return pixels(surface, sx - 64, sy - 32, sx + 64, sy + 32);
 	};
 	const uint32_t before = drawn();
 	// The bombardment as unit_attack_tile makes it (its call at 0x005b55f0),
@@ -254,13 +250,13 @@ void test_craters(Harness& h) {
 	for (uint32_t seed = 1; seed < 40; ++seed) {
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		direct<units::destroy_tile_improvements>(ctx, gun, true, x, y, territory);
-		if ((direct<map::tile_at>(ctx, x, y).has_craters(ctx, 0u) != 0)) {
+		units::destroy_tile_improvements(gun, true, x, y, territory);
+		if ((map::tile_at(x, y).has_craters(0u) != 0)) {
 			h.check("bombarded", Record().add("seed", seed).add("territory", territory).add("edited", edited).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 			break;
 		}
 	}
-	h.require((direct<map::tile_at>(ctx, x, y).has_craters(ctx, 0u) != 0), "The tile has craters");
+	h.require((map::tile_at(x, y).has_craters(0u) != 0), "The tile has craters");
 	h.check("map_renderer_draw_craters", "0x004c4500", "bombarded_tile",
 	        Record().add("x", x).add("y", y).add("sx", sx).add("sy", sy).hex("before", before).hex("after", drawn()));
 }
@@ -271,13 +267,12 @@ CIV3_RULE_TEST("ui_misc", "map_renderer_draw_craters", "0x004c4500", test_crater
 // drop list opened by its field's button): a row clicked is chosen, which
 // tells the picker's slot 8.
 void test_replay_picker(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/middle_ages_histograph.SAV");
-	const ReplayScreen replay = the_replay_screen(ctx);
+h.load_save("saves/middle_ages_histograph.SAV");
+	const ReplayScreen replay = the_replay_screen();
 	const Picker picker = replay.the_picker();
-	const VictoryStatus status = net::screens::victory_status(ctx);
+	const VictoryStatus status = net::screens::victory_status();
 	h.queue_input("click 436 446; wait idle; click 420 491; wait idle; key ESCAPE");
-	direct<ui::replay_screen_show>(ctx, replay);
+	ui::replay_screen_show(replay);
 	h.check("score_clicked", Record().add("chosen", picker.chosen().get()).add("page", status.page().get()));
 }
 
@@ -287,28 +282,27 @@ CIV3_RULE_TEST("ui_misc", "replay_picker_choose", "0x0058e530", test_replay_pick
 // opens the tile's info box (main_screen_right_click_tile, 0x004ea399),
 // which a click inside it, of either button, closes.
 void test_tile_info(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	const MainScreen screen = the_main_screen(ctx);
+h.load_save("saves/benchmark_civ3complete.SAV");
+	const MainScreen screen = the_main_screen();
 	const int32_t me = screen.screen_player();
-	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()).as<City>());
+	const City capital(the_city_list().object(player(static_cast<uint32_t>(me)).capital()).as<City>());
 	int32_t x = -1, y = -1;
 	for (int32_t d = 2; d < 12 && x < 0; d += 2) {
 		const int32_t tx = capital.x() + d, ty = capital.y();
-		if (!direct<map::city_at>(ctx, tx, ty) && !direct<ui::main_screen_unit_at>(ctx, screen, tx, ty, Unit::none(ctx))) x = tx, y = ty;
+		if (!map::city_at(tx, ty) && !ui::main_screen_unit_at(screen, tx, ty, Unit::none())) x = tx, y = ty;
 	}
 	h.require(x >= 0, "A tile east of the capital has no city and no unit");
-	direct<ui::main_screen_center_on>(ctx, screen, x, y, 0, 1, uint8_t{1});
-	const auto [sx, sy] = tile_point(ctx, x, y);
+	ui::main_screen_center_on(screen, x, y, 0, 1, uint8_t{1});
+	const auto [sx, sy] = tile_point(x, y);
 	const auto run = [&](const char* name, const char* button) {
 		// The box's place as open_tile_info gives it: half a tile left of
 		// the tile's point and 9 pixels below its top.
 		const int32_t left = sx - 64, top = sy + 9 - 32;
 		h.queue_input("click " + std::to_string(left + 100) + " " + std::to_string(top + 120) + button);
-		direct<ui::main_screen_right_click_tile>(ctx, screen, x, y, sx, sy);
+		ui::main_screen_right_click_tile(screen, x, y, sx, sy);
 		// The click ended the box's modal run, so the right-click returned.
 		h.check("tile_info_click", "0x005ab2a0", name, Record().add("x", x).add("y", y).add("sx", sx).add("sy", sy)
-		        .add("modal_count", engine::window_system(ctx).modal_count().get()));
+		        .add("modal_count", engine::window_system().modal_count().get()));
 	};
 	run("left_click", "");
 	run("right_click", " right");
@@ -322,20 +316,19 @@ CIV3_RULE_TEST("ui_misc", "tile_info_click", "0x005ab2a0", test_tile_info);
 // on a row reaches its slot 0x84. Then the list's down arrow pressed and
 // pressed again (the arrow button's repeat, the scroll bar's slot 0xc8).
 void test_pedia_list(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	const Civilopedia pedia = the_civilopedia(ctx);
+h.load_save("saves/benchmark_civ3complete.SAV");
+	const Civilopedia pedia = the_civilopedia();
 	const int32_t at = pedia.section(Civilopedia::units);
 	const CivilopediaSection head = pedia.entry(at).as<CivilopediaSection>();
 	h.queue_input("click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; "
 	        "click 300 263 right; wait idle; key ESCAPE");
-	direct<ui::civilopedia_show_entry>(ctx, pedia, at, uint8_t{1});
+	ui::civilopedia_show_entry(pedia, at, uint8_t{1});
 	const ListBox box = head.list().box();
 	// The click and the repeated press each moved the list a row.
 	h.check("list_scrolled", Record().add("top", box.top().get()));
 	// The press selected the row under it, whose entry the release opened.
 	h.check("tagged_list_box_slot_84", "0x004272b0", "units_row_3", Record().add("chosen", head.chosen().get())
-	        .add("selected", box.base().selected().get()).add("notice", list_box_notice(ctx).get())
+	        .add("selected", box.base().selected().get()).add("notice", list_box_notice().get())
 	        .add("current", pedia.current().get()));
 }
 

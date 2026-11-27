@@ -38,12 +38,9 @@ struct MenuBar : View<MenuBar, MenuBarLayout> {
 	Window menu_window(int32_t index) const { return at_address<Window>(entries()[index].menu().get()); }
 };
 
-uint32_t menu_bar_close(rc::Cpu& c, MenuBar self);
-uint32_t menu_bar_choose(rc::Cpu& c, MenuBar self, int32_t id);
-void menu_bar_hover(rc::Cpu& c, MenuBar self, int32_t x, int32_t y);
+uint32_t menu_bar_close(MenuBar self);
+uint32_t menu_bar_choose(MenuBar self, int32_t id);
+void menu_bar_hover(MenuBar self, int32_t x, int32_t y);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::menu_bar_close, menu_bar_close);
-CIV3_NATIVE(thiscall, civ3::ui::menu_bar_choose, menu_bar_choose);
-CIV3_NATIVE(thiscall, civ3::ui::menu_bar_hover, menu_bar_hover);

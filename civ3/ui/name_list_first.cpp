@@ -29,21 +29,20 @@ bool seek(NameList list, int32_t k) {
 
 } // namespace
 
-uint32_t civ3::ui::name_list_add_first(rc::Cpu& c, NameList list, gaddr<const char> name, int32_t id,
-                                      uint32_t metadata, uint32_t tag) {
+uint32_t civ3::ui::name_list_add_first(NameList list, gaddr<const char> name, int32_t id, uint32_t metadata, uint32_t tag) {
 	list.name().set(name.as<int8_t>());
 	list.unknown_20() = metadata;
 	list.tag() = tag;
-	const uint32_t result = direct<name_list_add>(c, list, id);
+	const uint32_t result = name_list_add(list, id);
 	if (result) return result;
 	int32_t slot = list.count();
 	for (int32_t i = list.count() - 1; i > 0; --i, --slot) {
 		if (!seek(list, i)) continue;
 		const int32_t count = list.count();
 		const int32_t j = slot % count;
-		const NameNode a(c, list.cursor());
+		const NameNode a(list.cursor());
 		if (!seek(list, j)) continue;
-		const NameNode b(c, list.cursor());
+		const NameNode b(list.cursor());
 		// The original's xor swap of the ids, then the items.
 		a.id() = a.id() ^ b.id();
 		b.id() = b.id() ^ a.id();
@@ -55,4 +54,3 @@ uint32_t civ3::ui::name_list_add_first(rc::Cpu& c, NameList list, gaddr<const ch
 	return 0;
 }
 
-CIV3_ADAPTER(name_list_add_first, civ3::ui::name_list_add_first);

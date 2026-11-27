@@ -356,7 +356,7 @@ struct JglSurface : View<JglSurface, JglObjectLayout> {
 	CIV3_VIRTUAL(set_palette, jgl_surface::set_palette, uint32_t(gaddr<JglPalette>))
 };
 
-inline JglSurface drawing_surface(const rc::Cpu& c, Surface surface) { return {c, surface.jgl_surface()}; }
+inline JglSurface drawing_surface(Surface surface) { return JglSurface(surface.jgl_surface()); }
 CIV3_GLOBAL(default_palette_ptr, default_palette, gaddr<Palette>);
 CIV3_GLOBAL(default_font_ptr, default_font, gaddr<struct DrawingFont>);
 CIV3_GLOBAL_INIT(surface_markup, surface_markup, uint32_t, 1);
@@ -381,6 +381,6 @@ struct JglPalette : View<JglPalette, JglObjectLayout> {
 	CIV3_VIRTUAL(entry_colour, 0x20, gaddr<uint8_t>(uint32_t))
 };
 
-inline JglPalette drawing_palette(const rc::Cpu& c, Palette palette) { return {c, palette.jgl_palette()}; }
+inline JglPalette drawing_palette(Palette palette) { return JglPalette(palette.jgl_palette()); }
 
 } // namespace civ3

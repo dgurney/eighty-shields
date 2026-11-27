@@ -19,13 +19,11 @@ namespace civ3::game {
 // anew of 100 empty slots each, the outposts' and the victory locations'
 // by their own reset; what the advisors say; each player's index; and the
 // flavours' reset. False.
-bool scenario_start_up(rc::Cpu& c, Scenario self);
+bool scenario_start_up(Scenario self);
 
 // The tiles' units emptied (0x004c9290): no free slot and none in use, each
 // slot with no next and no unit, to its capacity.
-void tile_units_reset(rc::Cpu& c, TileUnits self);
+void tile_units_reset(TileUnits self);
 
 } // namespace civ3::game
 
-CIV3_NATIVE(thiscall, civ3::game::scenario_start_up, scenario_start_up);
-CIV3_NATIVE(thiscall, civ3::game::tile_units_reset, tile_units_reset);

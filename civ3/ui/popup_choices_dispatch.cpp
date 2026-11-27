@@ -17,12 +17,12 @@ namespace {
 using Choices = PopupChoicesStorage;
 
 template <auto method, class... Args>
-uint32_t slot_result(rc::Cpu& c, Args... args) {
-	if constexpr (std::is_void_v<decltype(direct<method>(c, args...))>) {
-		direct<method>(c, args...);
+uint32_t slot_result(Args... args) {
+	if constexpr (std::is_void_v<decltype(method(args...))>) {
+		method(args...);
 		return 0u;
 	} else {
-		return direct<method>(c, args...);
+		return method(args...);
 	}
 }
 
@@ -32,287 +32,247 @@ Form grid_form(Choices self) {
 
 } // namespace
 
-gaddr<ScrollBar> popup_choices_parent_slot_20(rc::Cpu& c, Form entry) {
+gaddr<ScrollBar> popup_choices_parent_slot_20(Form entry) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::list_kind) return 0;
-	return direct<control_parent_slot_20>(c, self.list_form_entry());
+	return control_parent_slot_20(self.list_form_entry());
 }
 
-uint32_t popup_choices_parent_slot_24(rc::Cpu& c, Form entry, uint32_t value) {
+uint32_t popup_choices_parent_slot_24(Form entry, uint32_t value) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::list_kind) return value;
-	return direct<control_parent_slot_24>(c, self.list_form_entry(), value);
+	return control_parent_slot_24(self.list_form_entry(), value);
 }
 
-Word popup_choices_paint(rc::Cpu& c, Form entry) {
+Word popup_choices_paint(Form entry) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_paint>(c, self.check_form_entry());
-	case Choices::list_kind: return direct<list_box_paint>(c, self.list_form_entry());
-	case Choices::text_kind: return slot_result<text_field_group_paint>(c, self.text_form_entry());
-	case Choices::grid_kind: return direct<choice_grid_paint>(c, grid_form(self));
-	case Choices::radio_kind: return direct<radio_list_paint>(c, self.radio_form_entry());
+	case Choices::check_kind: return check_box_paint(self.check_form_entry());
+	case Choices::list_kind: return list_box_paint(self.list_form_entry());
+	case Choices::text_kind: return slot_result<text_field_group_paint>(self.text_form_entry());
+	case Choices::grid_kind: return choice_grid_paint(grid_form(self));
+	case Choices::radio_kind: return radio_list_paint(self.radio_form_entry());
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_wheel(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y) {
+uint32_t popup_choices_wheel(Form entry, int32_t delta, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::list_kind) return self.kind() - 2;
-	return slot_result<list_box_wheel>(c, self.list_form_entry(), delta, x, y);
+	return slot_result<list_box_wheel>(self.list_form_entry(), delta, x, y);
 }
 
-uint32_t popup_choices_scroll(rc::Cpu& c, Form entry, int32_t how, int32_t value) {
+uint32_t popup_choices_scroll(Form entry, int32_t how, int32_t value) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::list_kind) return self.kind() - 2;
-	return slot_result<list_box_scroll>(c, self.list_form_entry(), how, value);
+	return slot_result<list_box_scroll>(self.list_form_entry(), how, value);
 }
 
-Word popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+Word popup_choices_mouse_move(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_mouse_move>(c, self.check_form_entry(), x, y);
-	case Choices::list_kind: return direct<list_box_mouse_move>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).ptr(), x, y);
-	case Choices::radio_kind: return direct<radio_list_mouse_move>(c, self.radio_form_entry(), x, y);
+	case Choices::check_kind: return check_box_mouse_move(self.check_form_entry(), x, y);
+	case Choices::list_kind: return list_box_mouse_move(self.list_form_entry(), x, y);
+	case Choices::grid_kind: return engine_noop_2(grid_form(self).ptr(), x, y);
+	case Choices::radio_kind: return radio_list_mouse_move(self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_forget_hover(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t popup_choices_forget_hover(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_forget_hover>(c, self.check_form_entry(), x, y);
-	case Choices::list_kind: return slot_result<list_box_forget_hover>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).ptr(), x, y);
-	case Choices::radio_kind: return direct<radio_list_forget_hover>(c, self.radio_form_entry(), x, y);
+	case Choices::check_kind: return check_box_forget_hover(self.check_form_entry(), x, y);
+	case Choices::list_kind: return slot_result<list_box_forget_hover>(self.list_form_entry(), x, y);
+	case Choices::grid_kind: return engine_noop_2(grid_form(self).ptr(), x, y);
+	case Choices::radio_kind: return radio_list_forget_hover(self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_parent_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t popup_choices_parent_slot_74(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::list_kind: return slot_result<list_box_parent_slot_74>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<choice_grid_select_at>(c, grid_form(self), x, y);
+	case Choices::list_kind: return slot_result<list_box_parent_slot_74>(self.list_form_entry(), x, y);
+	case Choices::grid_kind: return choice_grid_select_at(grid_form(self), x, y);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_mouse_down(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t popup_choices_mouse_down(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_press>(c, self.check_form_entry(), x, y);
-	case Choices::list_kind: return direct<list_box_mouse_down>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<choice_grid_press_78>(c, grid_form(self), x, y);
-	case Choices::radio_kind: return direct<radio_list_mouse_down>(c, self.radio_form_entry(), x, y);
+	case Choices::check_kind: return check_box_press(self.check_form_entry(), x, y);
+	case Choices::list_kind: return list_box_mouse_down(self.list_form_entry(), x, y);
+	case Choices::grid_kind: return choice_grid_press_78(grid_form(self), x, y);
+	case Choices::radio_kind: return radio_list_mouse_down(self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_key_down(rc::Cpu& c, Form entry, uint32_t key) {
+uint32_t popup_choices_key_down(Form entry, uint32_t key) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_key_down>(c, self.check_form_entry(), key);
-	case Choices::list_kind: return direct<list_box_key_down>(c, self.list_form_entry(), key);
-	case Choices::grid_kind: return direct<choice_grid_key>(c, grid_form(self), key);
-	case Choices::radio_kind: return direct<radio_list_key_down>(c, self.radio_form_entry(), key);
+	case Choices::check_kind: return check_box_key_down(self.check_form_entry(), key);
+	case Choices::list_kind: return list_box_key_down(self.list_form_entry(), key);
+	case Choices::grid_kind: return choice_grid_key(grid_form(self), key);
+	case Choices::radio_kind: return radio_list_key_down(self.radio_form_entry(), key);
 	default: return 0;
 	}
 }
 
-uint32_t popup_choices_chosen(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t popup_choices_chosen(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_chosen>(c, self.check_form_entry(), x, y);
-	case Choices::list_kind: return slot_result<list_box_chosen>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<choice_grid_press_98>(c, grid_form(self), x, y);
-	case Choices::radio_kind: return direct<radio_list_chosen>(c, self.radio_form_entry(), x, y);
+	case Choices::check_kind: return check_box_chosen(self.check_form_entry(), x, y);
+	case Choices::list_kind: return slot_result<list_box_chosen>(self.list_form_entry(), x, y);
+	case Choices::grid_kind: return choice_grid_press_98(grid_form(self), x, y);
+	case Choices::radio_kind: return radio_list_chosen(self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_press_7c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t popup_choices_press_7c(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::grid_kind) return self.kind();
-	return direct<choice_grid_press_7c>(c, grid_form(self), x, y);
+	return choice_grid_press_7c(grid_form(self), x, y);
 }
 
 namespace {
 
 template <auto method>
-uint32_t grid_press(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+uint32_t grid_press(Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	if (self.kind() != Choices::grid_kind) return 0u;
-	return direct<method>(c, grid_form(self), x, y);
+	return method(grid_form(self), x, y);
 }
 
 } // namespace
 
-uint32_t popup_choices_press_80(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return grid_press<choice_grid_press_80>(c, entry, x, y);
+uint32_t popup_choices_press_80(Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_80>(entry, x, y);
 }
 
-uint32_t popup_choices_press_84(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return grid_press<choice_grid_press_84>(c, entry, x, y);
+uint32_t popup_choices_press_84(Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_84>(entry, x, y);
 }
 
-uint32_t popup_choices_press_88(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return grid_press<choice_grid_press_88>(c, entry, x, y);
+uint32_t popup_choices_press_88(Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_88>(entry, x, y);
 }
 
-uint32_t popup_choices_press_9c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return grid_press<choice_grid_press_9c>(c, entry, x, y);
+uint32_t popup_choices_press_9c(Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_9c>(entry, x, y);
 }
 
-uint32_t popup_choices_refresh(rc::Cpu& c, Form entry, uint32_t state) {
+uint32_t popup_choices_refresh(Form entry, uint32_t state) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_refresh>(c, self.check_form_entry(), state);
-	case Choices::list_kind: return direct<engine::engine_noop_argument>(c, state);
-	case Choices::text_kind: return slot_result<engine::text_field_set_focus>(c, self.text_form_entry(), state);
-	case Choices::grid_kind: return direct<choice_grid_refresh>(c, grid_form(self), state);
-	case Choices::radio_kind: return direct<radio_list_refresh>(c, self.radio_form_entry(), state);
+	case Choices::check_kind: return check_box_refresh(self.check_form_entry(), state);
+	case Choices::list_kind: return engine::engine_noop_argument(state);
+	case Choices::text_kind: return slot_result<engine::text_field_set_focus>(self.text_form_entry(), state);
+	case Choices::grid_kind: return choice_grid_refresh(grid_form(self), state);
+	case Choices::radio_kind: return radio_list_refresh(self.radio_form_entry(), state);
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_focus_next(rc::Cpu& c, Form entry) {
+uint32_t popup_choices_focus_next(Form entry) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
 	case Choices::check_kind:
 	case Choices::list_kind:
 	case Choices::grid_kind:
-	case Choices::radio_kind: return slot_result<engine::window_focus_next>(c, self.virtual_form().window());
-	case Choices::text_kind: return slot_result<engine::text_field_focus_next>(c, self.text_form_entry());
+	case Choices::radio_kind: return slot_result<engine::window_focus_next>(self.virtual_form().window());
+	case Choices::text_kind: return slot_result<engine::text_field_focus_next>(self.text_form_entry());
 	default: return self.kind() - 1;
 	}
 }
 
-uint32_t popup_choices_attach(rc::Cpu& c, ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t flags) {
-	return attach_popup_choices(c, Choices::from_part(entry), parent, x, y, flags, 7);
+uint32_t popup_choices_attach(ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return attach_popup_choices(Choices::from_part(entry), parent, x, y, flags, 7);
 }
 
-gaddr<ScrollBar> popup_choices_slot_18(rc::Cpu& c, Form entry) {
-	return direct<popup_choices_parent_slot_20>(c, entry.adjusted_this());
+gaddr<ScrollBar> popup_choices_slot_18(Form entry) {
+	return popup_choices_parent_slot_20(entry.adjusted_this());
 }
 
-uint32_t popup_choices_slot_1c(rc::Cpu& c, Form entry, uint32_t value) {
-	return direct<popup_choices_parent_slot_24>(c, entry.adjusted_this(), value);
+uint32_t popup_choices_slot_1c(Form entry, uint32_t value) {
+	return popup_choices_parent_slot_24(entry.adjusted_this(), value);
 }
 
-Word popup_choices_slot_58(rc::Cpu& c, Form entry) {
-	return direct<popup_choices_paint>(c, entry.adjusted_this());
+Word popup_choices_slot_58(Form entry) {
+	return popup_choices_paint(entry.adjusted_this());
 }
 
-uint32_t popup_choices_slot_64(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y) {
-	return direct<popup_choices_wheel>(c, entry.adjusted_this(), delta, x, y);
+uint32_t popup_choices_slot_64(Form entry, int32_t delta, int32_t x, int32_t y) {
+	return popup_choices_wheel(entry.adjusted_this(), delta, x, y);
 }
 
-Word popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_mouse_move>(c, entry.adjusted_this(), x, y);
+Word popup_choices_slot_6c(Form entry, int32_t x, int32_t y) {
+	return popup_choices_mouse_move(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_70(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_forget_hover>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_70(Form entry, int32_t x, int32_t y) {
+	return popup_choices_forget_hover(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_parent_slot_74>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_74(Form entry, int32_t x, int32_t y) {
+	return popup_choices_parent_slot_74(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_78(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_mouse_down>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_78(Form entry, int32_t x, int32_t y) {
+	return popup_choices_mouse_down(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_7c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_press_7c>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_7c(Form entry, int32_t x, int32_t y) {
+	return popup_choices_press_7c(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_80(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_press_80>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_80(Form entry, int32_t x, int32_t y) {
+	return popup_choices_press_80(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_84(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_press_84>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_84(Form entry, int32_t x, int32_t y) {
+	return popup_choices_press_84(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_88(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_press_88>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_88(Form entry, int32_t x, int32_t y) {
+	return popup_choices_press_88(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_90(rc::Cpu& c, Form entry, uint32_t key) {
-	return direct<popup_choices_key_down>(c, entry.adjusted_this(), key);
+uint32_t popup_choices_slot_90(Form entry, uint32_t key) {
+	return popup_choices_key_down(entry.adjusted_this(), key);
 }
 
-uint32_t popup_choices_slot_98(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_chosen>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_98(Form entry, int32_t x, int32_t y) {
+	return popup_choices_chosen(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_9c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
-	return direct<popup_choices_press_9c>(c, entry.adjusted_this(), x, y);
+uint32_t popup_choices_slot_9c(Form entry, int32_t x, int32_t y) {
+	return popup_choices_press_9c(entry.adjusted_this(), x, y);
 }
 
-uint32_t popup_choices_slot_e4(rc::Cpu& c, Form entry, int32_t how, int32_t value) {
-	return direct<popup_choices_scroll>(c, entry.adjusted_this(), how, value);
+uint32_t popup_choices_slot_e4(Form entry, int32_t how, int32_t value) {
+	return popup_choices_scroll(entry.adjusted_this(), how, value);
 }
 
-uint32_t popup_choices_slot_f0(rc::Cpu& c, Form entry, uint32_t state) {
-	return direct<popup_choices_refresh>(c, entry.adjusted_this(), state);
+uint32_t popup_choices_slot_f0(Form entry, uint32_t state) {
+	return popup_choices_refresh(entry.adjusted_this(), state);
 }
 
-uint32_t popup_choices_slot_12c(rc::Cpu& c, Form entry) {
-	return direct<popup_choices_focus_next>(c, entry.adjusted_this());
+uint32_t popup_choices_slot_12c(Form entry) {
+	return popup_choices_focus_next(entry.adjusted_this());
 }
 
-
-Word popup_choices_part_paint(rc::Cpu& c, ListBoxBase part) {
+Word popup_choices_part_paint(ListBoxBase part) {
 	const Choices self = Choices::from_part(part.adjusted_this());
-	return direct<popup_choices_paint>(c, self.form());
+	return popup_choices_paint(self.form());
 }
 
-uint32_t popup_choices_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
-	return direct<popup_choices_attach>(c, part.adjusted_this(), parent, x, y, flags);
+uint32_t popup_choices_part_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return popup_choices_attach(part.adjusted_this(), parent, x, y, flags);
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(popup_choices_parent_slot_20, civ3::ui::popup_choices_parent_slot_20);
-CIV3_ADAPTER(popup_choices_parent_slot_24, civ3::ui::popup_choices_parent_slot_24);
-CIV3_ADAPTER(popup_choices_paint, civ3::ui::popup_choices_paint);
-CIV3_ADAPTER(popup_choices_wheel, civ3::ui::popup_choices_wheel);
-CIV3_ADAPTER(popup_choices_scroll, civ3::ui::popup_choices_scroll);
-CIV3_ADAPTER(popup_choices_mouse_move, civ3::ui::popup_choices_mouse_move);
-CIV3_ADAPTER(popup_choices_forget_hover, civ3::ui::popup_choices_forget_hover);
-CIV3_ADAPTER(popup_choices_parent_slot_74, civ3::ui::popup_choices_parent_slot_74);
-CIV3_ADAPTER(popup_choices_mouse_down, civ3::ui::popup_choices_mouse_down);
-CIV3_ADAPTER(popup_choices_key_down, civ3::ui::popup_choices_key_down);
-CIV3_ADAPTER(popup_choices_chosen, civ3::ui::popup_choices_chosen);
-CIV3_ADAPTER(popup_choices_press_7c, civ3::ui::popup_choices_press_7c);
-CIV3_ADAPTER(popup_choices_press_80, civ3::ui::popup_choices_press_80);
-CIV3_ADAPTER(popup_choices_press_84, civ3::ui::popup_choices_press_84);
-CIV3_ADAPTER(popup_choices_press_88, civ3::ui::popup_choices_press_88);
-CIV3_ADAPTER(popup_choices_press_9c, civ3::ui::popup_choices_press_9c);
-CIV3_ADAPTER(popup_choices_refresh, civ3::ui::popup_choices_refresh);
-CIV3_ADAPTER(popup_choices_focus_next, civ3::ui::popup_choices_focus_next);
-CIV3_ADAPTER(popup_choices_attach, civ3::ui::popup_choices_attach);
-CIV3_ADAPTER(popup_choices_slot_18, civ3::ui::popup_choices_slot_18);
-CIV3_ADAPTER(popup_choices_slot_1c, civ3::ui::popup_choices_slot_1c);
-CIV3_ADAPTER(popup_choices_slot_58, civ3::ui::popup_choices_slot_58);
-CIV3_ADAPTER(popup_choices_slot_64, civ3::ui::popup_choices_slot_64);
-CIV3_ADAPTER(popup_choices_slot_6c, civ3::ui::popup_choices_slot_6c);
-CIV3_ADAPTER(popup_choices_slot_70, civ3::ui::popup_choices_slot_70);
-CIV3_ADAPTER(popup_choices_slot_74, civ3::ui::popup_choices_slot_74);
-CIV3_ADAPTER(popup_choices_slot_78, civ3::ui::popup_choices_slot_78);
-CIV3_ADAPTER(popup_choices_slot_7c, civ3::ui::popup_choices_slot_7c);
-CIV3_ADAPTER(popup_choices_slot_80, civ3::ui::popup_choices_slot_80);
-CIV3_ADAPTER(popup_choices_slot_84, civ3::ui::popup_choices_slot_84);
-CIV3_ADAPTER(popup_choices_slot_88, civ3::ui::popup_choices_slot_88);
-CIV3_ADAPTER(popup_choices_slot_90, civ3::ui::popup_choices_slot_90);
-CIV3_ADAPTER(popup_choices_slot_98, civ3::ui::popup_choices_slot_98);
-CIV3_ADAPTER(popup_choices_slot_9c, civ3::ui::popup_choices_slot_9c);
-CIV3_ADAPTER(popup_choices_slot_e4, civ3::ui::popup_choices_slot_e4);
-CIV3_ADAPTER(popup_choices_slot_f0, civ3::ui::popup_choices_slot_f0);
-CIV3_ADAPTER(popup_choices_slot_12c, civ3::ui::popup_choices_slot_12c);
-CIV3_ADAPTER(popup_choices_part_paint, civ3::ui::popup_choices_part_paint);
-CIV3_ADAPTER(popup_choices_part_attach, civ3::ui::popup_choices_part_attach);

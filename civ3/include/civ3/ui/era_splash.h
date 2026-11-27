@@ -57,26 +57,20 @@ namespace ui {
 // era's Civilopedia entry) and the next era's, or the era's again, the
 // script's TECH_NEW_ERA1 or 2 (a draw) with the player's title and era, the
 // choices, the buttons; then the form runs.
-void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era);
+void era_splash_show(EraSplash self, int32_t era);
 // Its slots: the drawing (0x58), a key (0x8c: Escape closes it, Return
 // takes the choice), a button (0xd4: OK takes the choice) and the timer
 // (0x118: the fade's step), and the choices' callback, which takes one.
 // Taking the science advisor (choice 0) sets the player's research to its
 // era's free tech and opens the advisor; either way the pictures go and
 // the splash closes.
-void era_splash_draw(rc::Cpu& c, EraSplash self);
-uint32_t era_splash_key(rc::Cpu& c, EraSplash self, int32_t character, int32_t key);
-void era_splash_command(rc::Cpu& c, EraSplash self, int32_t id);
-uint32_t era_splash_tick(rc::Cpu& c, EraSplash self);
-void era_splash_answer(rc::Cpu& c, int32_t choice);
+void era_splash_draw(EraSplash self);
+uint32_t era_splash_key(EraSplash self, int32_t character, int32_t key);
+void era_splash_command(EraSplash self, int32_t id);
+uint32_t era_splash_tick(EraSplash self);
+void era_splash_answer(int32_t choice);
 
 } // namespace ui
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::era_splash_show, era_splash_show);
-CIV3_NATIVE(thiscall, civ3::ui::era_splash_draw, era_splash_draw);
-CIV3_NATIVE(thiscall, civ3::ui::era_splash_key, era_splash_key);
-CIV3_NATIVE(thiscall, civ3::ui::era_splash_command, era_splash_command);
-CIV3_NATIVE(thiscall, civ3::ui::era_splash_tick, era_splash_tick);
-CIV3_NATIVE(cdecl, civ3::ui::era_splash_answer, era_splash_answer);

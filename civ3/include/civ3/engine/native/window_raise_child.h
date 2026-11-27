@@ -5,8 +5,7 @@
 
 namespace civ3::engine {
 
-uint32_t window_raise_child(rc::Cpu& c, civ3::Window window, const civ3::Window child);
+uint32_t window_raise_child(civ3::Window window, const civ3::Window child);
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::window_raise_child, window_raise_child);

@@ -21,13 +21,12 @@
 // `eh vector destructor iterator'(array, element size, count, destructor):
 // destroys the elements from the last to the first. The count is signed,
 // and none is destroyed for one below 1.
-void civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                              ElementFunction destroy) {
+void civ3::crt::eh_vector_destructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction destroy) {
 	// The original decrements the count until it is negative: a count of
 	// INT_MIN wraps to INT_MAX first.
-	const Bytes elements(c, array);
+	const Bytes elements(array);
 	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n)
-		destroy(c, (elements + n * size).ptr());
+		destroy((elements + n * size).ptr());
 }
 
 // `eh vector constructor iterator'(array, element size, count, constructor,
@@ -35,12 +34,11 @@ void civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uin
 // thiscall function. The elements are constructed from the first to the
 // last; the count is signed, and none is constructed for one below 1.
 // Returns the count of the elements constructed.
-uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                                   ElementFunction construct, ElementFunction) {
-	Bytes element(c, array);
+uint32_t civ3::crt::eh_vector_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction construct, ElementFunction) {
+	Bytes element(array);
 	int32_t index = 0;
 	for (; index < count; element = element + size, ++index)
-		construct(c, element.ptr());
+		construct(element.ptr());
 	return static_cast<uint32_t>(index);
 }
 
@@ -48,18 +46,13 @@ uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array
 // constructor, destructor): the same for a class with virtual bases, whose
 // constructor takes 1 on the stack, the flag that it constructs the virtual
 // bases too (0x0064bdea, `push edi` with edi 1).
-uint32_t civ3::crt::eh_vector_vb_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                                      VirtualBaseConstructor construct, ElementFunction) {
-	Bytes element(c, array);
+uint32_t civ3::crt::eh_vector_vb_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, VirtualBaseConstructor construct, ElementFunction) {
+	Bytes element(array);
 	int32_t index = 0;
 	for (; index < count; element = element + size, ++index)
-		construct(c, element.ptr(), 1);
+		construct(element.ptr(), 1);
 	return static_cast<uint32_t>(index);
 }
-
-CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);
-CIV3_ADAPTER(eh_vector_constructor_iterator, civ3::crt::eh_vector_constructor_iterator);
-CIV3_ADAPTER(eh_vector_vb_constructor_iterator, civ3::crt::eh_vector_vb_constructor_iterator);
 
 // _purecall (0x0064a3e7), the slot of a pure virtual function in the
 // vtables of the game's abstract classes (178 slots of .rdata, from 0x006654f0
@@ -67,10 +60,8 @@ CIV3_ADAPTER(eh_vector_vb_constructor_iterator, civ3::crt::eh_vector_vb_construc
 // construction or destruction, a bug of the game's where it happens: the C
 // runtime's fatal error R6025 (_amsg_exit(25), 0x0064a3e9), the platform's
 // end of the process.
-void pure_virtual_call_error(rc::Cpu& c) {
+void pure_virtual_call_error() {
 	constexpr uint32_t pure_virtual_call = 25;
-	platform::process::runtime_error(c, pure_virtual_call, "R6025, pure virtual function call");
+	platform::process::runtime_error(pure_virtual_call, "R6025, pure virtual function call");
 }
 
-CIV3_NATIVE(cdecl, pure_virtual_call_error, _purecall);
-CIV3_ADAPTER(_purecall, pure_virtual_call_error);

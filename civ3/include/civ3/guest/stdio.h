@@ -36,16 +36,11 @@ struct CrtFile : View<CrtFile, CrtFileLayout> {
 namespace crt {
 
 // The stream's byte operations and the runtime's standard-stream locks.
-uint32_t _filbuf(rc::Cpu& c, CrtFile file);
-uint32_t _flsbuf(rc::Cpu& c, uint32_t byte, CrtFile file);
-uint32_t _ungetc_lk(rc::Cpu& c, uint32_t byte, CrtFile file);
-uint32_t _filelength(rc::Cpu& c, uint32_t handle);
+uint32_t _filbuf(CrtFile file);
+uint32_t _flsbuf(uint32_t byte, CrtFile file);
+uint32_t _ungetc_lk(uint32_t byte, CrtFile file);
+uint32_t _filelength(uint32_t handle);
 
 } // namespace crt
 
 } // namespace civ3
-
-CIV3_NATIVE(cdecl, civ3::crt::_filbuf, _filbuf);
-CIV3_NATIVE(cdecl, civ3::crt::_flsbuf, _flsbuf);
-CIV3_NATIVE(cdecl, civ3::crt::_ungetc_lk, _ungetc_lk);
-CIV3_NATIVE(cdecl, civ3::crt::_filelength, _filelength);

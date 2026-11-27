@@ -166,115 +166,88 @@ namespace ui {
 // left cut where the heap fails), then checked (checked) and given the
 // icon `icon` (context_menu_set_state) unless none. 0, or ContextMenu's
 // error.
-int32_t context_menu_add_item(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<int8_t> text, bool checked,
-                              Sprite icon);
+int32_t context_menu_add_item(ContextMenu self, int32_t id, gaddr<int8_t> text, bool checked, Sprite icon);
 
 // A separator of `id` in the next slot. Its count goes up first: past the
 // capacity it comes down again and 1 is returned, but an id of -1 keeps it
 // up. 1 too where no slot has the id -1.
-int32_t context_menu_add_separator(rc::Cpu& c, ContextMenu self, int32_t id);
+int32_t context_menu_add_separator(ContextMenu self, int32_t id);
 
 // Lays the menu out where its size changed and opens it at (x, y) in its
 // parent or on the screen, within them, then runs its modal loop with
 // `flag` and tells its owner, if it has one, of the item chosen (its id),
 // or to close its menus where the item opens another. The chosen item, or
 // -1.
-int32_t context_menu_open(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y, int32_t flag);
+int32_t context_menu_open(ContextMenu self, int32_t x, int32_t y, int32_t flag);
 
 // An item's constructor (0x00619be0) and clear (0x00619bf0): a free slot,
 // of id -1 and nothing else.
-MenuItem context_menu_item_construct(rc::Cpu& c, MenuItem self);
-void context_menu_item_clear(rc::Cpu& c, MenuItem self);
+MenuItem context_menu_item_construct(MenuItem self);
+void context_menu_item_clear(MenuItem self);
 
 // The menu's constructor (0x00619c10), the form's then its items' and its
 // own fields; its destructor (0x00619d30), which frees its items' texts
 // before the form's, and the deleting one (0x00619d10, and 0x0061b780 for
 // its surface part), which frees it too where `flags` has bit 0.
-ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self);
-void context_menu_destruct(rc::Cpu& c, ContextMenu self);
-ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags);
-ContextMenu context_menu_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+ContextMenu context_menu_construct(ContextMenu self);
+void context_menu_destruct(ContextMenu self);
+ContextMenu context_menu_delete(ContextMenu self, uint32_t flags);
+ContextMenu context_menu_surface_delete(Surface surface, uint32_t flags);
 
 // The menu's window made for `owner` (0x00619db0), without the surface's
 // markup and with no items; window_create's result.
-int32_t context_menu_create(rc::Cpu& c, ContextMenu self, gaddr<Window> owner);
+int32_t context_menu_create(ContextMenu self, gaddr<Window> owner);
 
 // The menu emptied (0x00619e10): its items, its cursor and its fields but
 // the style and the scale of its icons, its hooks menu_hooks'.
-void context_menu_reset(rc::Cpu& c, ContextMenu self);
+void context_menu_reset(ContextMenu self);
 
 // The items' texts freed and their slots made free (0x0061a410).
-void context_menu_clear_items(rc::Cpu& c, ContextMenu self);
+void context_menu_clear_items(ContextMenu self);
 
 // An item added (0x0061a110), unchecked and of no state, then given the
 // mark `mark` (MenuItem::marked) where it is there; 0 or
 // ContextMenu::no_item.
-int32_t context_menu_add_item_and_set_color(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<int8_t> text,
-                                            int32_t mark);
+int32_t context_menu_add_item_and_set_color(ContextMenu self, int32_t id, gaddr<int8_t> text, int32_t mark);
 
 // The item at `index` hidden (0x0061a220) or shown again (0x0061a280),
 // counted out of or into the rows; 0, or an error for -1 or an index past
 // the slots in use.
-int32_t context_menu_hide(rc::Cpu& c, ContextMenu self, int32_t index);
-int32_t context_menu_show(rc::Cpu& c, ContextMenu self, int32_t index);
+int32_t context_menu_hide(ContextMenu self, int32_t index);
+int32_t context_menu_show(ContextMenu self, int32_t index);
 
 // The item of `id` disabled (0x0061a2e0, MenuItem::submenu), checked
 // (0x0061a330) or given the icon `icon` (0x0061a380, its row as high as the
 // icon's scaled height at least); 0, ContextMenu::no_item, or
 // bad_argument for no icon.
-int32_t context_menu_disable_item(rc::Cpu& c, ContextMenu self, int32_t id);
-int32_t context_menu_check(rc::Cpu& c, ContextMenu self, int32_t id);
-int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, Sprite icon);
+int32_t context_menu_disable_item(ContextMenu self, int32_t id);
+int32_t context_menu_check(ContextMenu self, int32_t id);
+int32_t context_menu_set_state(ContextMenu self, int32_t id, Sprite icon);
 // A long menu split into pages (the right-click menu's, whose class's
 // fields after the menu's are its scroll), and its More item's hook (cdecl
 // (item, menu)), civ3/ui/main_screen_slots.cpp.
-void context_menu_split(rc::Cpu& c, ContextMenu self, int32_t first, int32_t last, int32_t count);
-uint32_t context_menu_more(rc::Cpu& c, int32_t item, ContextMenu menu);
+void context_menu_split(ContextMenu self, int32_t first, int32_t last, int32_t count);
+uint32_t context_menu_more(int32_t item, ContextMenu menu);
 
 // The slot of the item of `id` (0x0061af00), searched up to the first free
 // one, or -1.
-int32_t context_menu_find(rc::Cpu& c, ContextMenu self, int32_t id);
+int32_t context_menu_find(ContextMenu self, int32_t id);
 
 // The menu's text width widened to fit the item at `index` (0x0061af30):
 // what is drawn before its text (the check mark, the scaled icon), its text
 // and, after a gap on each side, what follows its '|'.
-void context_menu_measure_item(rc::Cpu& c, ContextMenu self, int32_t index);
+void context_menu_measure_item(ContextMenu self, int32_t index);
 
 // The text width widened to fit `text` ("text|after", 0x0061b0c0), or
 // measured anew from every item where `text` is null.
-void context_menu_measure(rc::Cpu& c, ContextMenu self, gaddr<const char> text);
+void context_menu_measure(ContextMenu self, gaddr<const char> text);
 
 // The item chosen, or -1 where none is or it is disabled (0x0061b200).
-int32_t context_menu_chosen(rc::Cpu& c, ContextMenu self);
+int32_t context_menu_chosen(ContextMenu self);
 
 // A window taken off the modal windows' stack and closed (0x0061a880).
-void window_dismiss(rc::Cpu& c, Window self);
+void window_dismiss(Window self);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_item, context_menu_add_item);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_separator, context_menu_add_separator);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_open, context_menu_open);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_construct, context_menu_item_construct);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_clear, context_menu_item_clear);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_construct, context_menu_construct);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_destruct, context_menu_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_delete, context_menu_delete);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_surface_delete, context_menu_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_create, context_menu_make_window);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_reset, context_menu_reset);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_clear_items, context_menu_clear_items);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_add_item_and_set_color, context_menu_add_item_and_set_color);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_hide, context_menu_hide);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_show, context_menu_show);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_disable_item, context_menu_disable_item);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_check, context_menu_check);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_set_state, context_menu_set_state);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_split, context_menu_split);
-CIV3_NATIVE(cdecl, civ3::ui::context_menu_more, context_menu_more);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_find, context_menu_find);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure_item, context_menu_measure_item);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure, context_menu_measure);
-CIV3_NATIVE(thiscall, civ3::ui::context_menu_chosen, context_menu_chosen);
-CIV3_NATIVE(thiscall, civ3::ui::window_dismiss, window_dismiss);

@@ -24,16 +24,16 @@ ArenaVirtualBase base_of(const civ3::VptrField& vbptr) {
 	return vbptr.virtual_base<ArenaVirtualBase>(1);
 }
 
-void clear(rc::Cpu& c, PaletteList list) {
+void clear(PaletteList list) {
 	if (!list.head()) return;
 	for (int32_t i = 0; i < list.count(); ++i) {
 		const PaletteListNode node = *list.head();
 		list.current() = node.next().get();
 		const PaletteListItem item = *node.item();
-		list.free_item(c, item);
-		if (item) base_of(item.vbtable()).destroy(c, 1);
+		list.free_item(item);
+		if (item) base_of(item.vbtable()).destroy(1);
 		node.item() = nullptr;
-		if (list.head()) base_of(list.head()->vbtable()).destroy(c, 1);
+		if (list.head()) base_of(list.head()->vbtable()).destroy(1);
 		list.head() = list.current().get();
 	}
 	list.head() = nullptr;
@@ -42,19 +42,17 @@ void clear(rc::Cpu& c, PaletteList list) {
 }
 } // namespace
 
-uint32_t civ3::engine::palette_list_add(rc::Cpu& c, PaletteList list, uint32_t id) {
-	return list_template::add(c, list.as<list_template::Links>(), id, sizeof(PaletteListItemLayout),
+uint32_t civ3::engine::palette_list_add(PaletteList list, uint32_t id) {
+	return list_template::add(list.as<list_template::Links>(), id, sizeof(PaletteListItemLayout),
 	                          CIV3_VTABLE(palette_item_vbtable), CIV3_VTABLE(palette_item_virtual_vtable));
 }
-CIV3_ADAPTER(palette_list_add, civ3::engine::palette_list_add);
-
-PaletteList civ3::engine::palette_list_construct(rc::Cpu& c, PaletteList list, uint32_t construct_base) {
+PaletteList civ3::engine::palette_list_construct(PaletteList list, uint32_t construct_base) {
 	if (construct_base) {
 		list.vbtable() = CIV3_VTABLE(palette_list_vbtable);
 		const ArenaVirtualBase base = list.complete_base();
 		base.vtable() = CIV3_VTABLE(arena_object_vtable);
-		base.arena() = flc_object_arena(c);
-		flc_object_arena(c) = nullptr;
+		base.arena() = flc_object_arena();
+		flc_object_arena() = nullptr;
 	}
 	list.vtable() = CIV3_VTABLE(palette_list_base_vtable);
 	list.base().vtable() = CIV3_VTABLE(palette_list_base_virtual_vtable);
@@ -67,180 +65,131 @@ PaletteList civ3::engine::palette_list_construct(rc::Cpu& c, PaletteList list, u
 	list.base().vtable() = CIV3_VTABLE(palette_list_virtual_vtable);
 	return list;
 }
-CIV3_ADAPTER(palette_list_construct, civ3::engine::palette_list_construct);
-
-PaletteListNode civ3::engine::palette_list_node_construct(rc::Cpu& c, PaletteListNode node, uint32_t construct_base) {
+PaletteListNode civ3::engine::palette_list_node_construct(PaletteListNode node, uint32_t construct_base) {
 	if (construct_base) {
 		node.vbtable() = CIV3_VTABLE(palette_node_vbtable);
 		node.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-		node.base_arena() = flc_object_arena(c);
-		flc_object_arena(c) = nullptr;
+		node.base_arena() = flc_object_arena();
+		flc_object_arena() = nullptr;
 	}
 	base_of(node.vbtable()).vtable() = CIV3_VTABLE(palette_node_virtual_vtable);
 	return node;
 }
-CIV3_ADAPTER(palette_list_node_construct, civ3::engine::palette_list_node_construct);
-
-PaletteListItem civ3::engine::palette_list_item_construct(rc::Cpu& c, PaletteListItem item, uint32_t construct_base) {
+PaletteListItem civ3::engine::palette_list_item_construct(PaletteListItem item, uint32_t construct_base) {
 	if (construct_base) {
 		item.vbtable() = CIV3_VTABLE(palette_item_vbtable);
 		item.base().vtable() = CIV3_VTABLE(arena_object_vtable);
-		item.base().arena() = flc_object_arena(c);
-		flc_object_arena(c) = nullptr;
+		item.base().arena() = flc_object_arena();
+		flc_object_arena() = nullptr;
 	}
 	base_of(item.vbtable()).vtable() = CIV3_VTABLE(palette_item_virtual_vtable);
 	return item;
 }
-CIV3_ADAPTER(palette_list_item_construct, civ3::engine::palette_list_item_construct);
-
-void civ3::engine::palette_list_destruct(rc::Cpu& c, ArenaVirtualBase base) {
+void civ3::engine::palette_list_destruct(ArenaVirtualBase base) {
 	const PaletteList list = PaletteList::from_base(base);
 	list.vtable() = CIV3_VTABLE(palette_list_vtable);
 	list.base().vtable() = CIV3_VTABLE(palette_list_virtual_vtable);
-	clear(c, list);
+	clear(list);
 	list.last() = 0;
 	list.vtable() = CIV3_VTABLE(palette_list_base_vtable);
 	list.base().vtable() = CIV3_VTABLE(palette_list_base_virtual_vtable);
 }
-CIV3_ADAPTER(palette_list_destruct, civ3::engine::palette_list_destruct);
-
-PaletteList civ3::engine::palette_list_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+PaletteList civ3::engine::palette_list_delete(ArenaVirtualBase base, uint32_t flags) {
 	const PaletteList list = PaletteList::from_base(base);
-	civ3::direct<palette_list_destruct>(c, base);
+	palette_list_destruct(base);
 	base.vtable() = CIV3_VTABLE(arena_object_vtable);
 	const civ3::Arena arena = *base.arena();
-	flc_object_arena(c) = arena;
+	flc_object_arena() = arena;
 	if ((flags & 1) && list) {
-		if (!arena) civ3::direct<civ3::crt::free>(c, list.ptr());
-		flc_object_arena(c) = nullptr;
+		if (!arena) civ3::crt::free(list.ptr());
+		flc_object_arena() = nullptr;
 	}
 	return list;
 }
-CIV3_ADAPTER(palette_list_delete, civ3::engine::palette_list_delete);
-
-void civ3::engine::palette_manager_shutdown(rc::Cpu& c) {
-	clear(c, the_palette_list(c));
-	if (jgl_object_ptr(c)) jgl_object_ptr(c)->release_global_palette(c);
+void civ3::engine::palette_manager_shutdown() {
+	clear(the_palette_list());
+	if (jgl_object_ptr()) jgl_object_ptr()->release_global_palette();
 }
-CIV3_ADAPTER(palette_manager_shutdown, civ3::engine::palette_manager_shutdown);
-
-uint32_t civ3::engine::palette_manager_init(rc::Cpu& c) {
-	civ3::direct<palette_manager_shutdown>(c);
-	return jgl_object_ptr(c)->init_global_palette(c, primary_palette(c), secondary_palette(c));
+uint32_t civ3::engine::palette_manager_init() {
+	palette_manager_shutdown();
+	return jgl_object_ptr()->init_global_palette(primary_palette(), secondary_palette());
 }
-CIV3_ADAPTER(palette_manager_init, civ3::engine::palette_manager_init);
-
-uint32_t civ3::engine::palette_primary_initialize(rc::Cpu& c) {
-	civ3::direct<palette_primary_construct>(c);
-	return civ3::direct<palette_primary_register>(c);
+uint32_t civ3::engine::palette_primary_initialize() {
+	palette_primary_construct();
+	return palette_primary_register();
 }
-CIV3_ADAPTER(palette_primary_initialize, civ3::engine::palette_primary_initialize);
-
-civ3::Palette civ3::engine::palette_primary_construct(rc::Cpu& c) {
-	return civ3::direct<palette_construct>(c, primary_palette(c));
+civ3::Palette civ3::engine::palette_primary_construct() {
+	return palette_construct(primary_palette());
 }
-CIV3_ADAPTER(palette_primary_construct, civ3::engine::palette_primary_construct);
-
-uint32_t civ3::engine::palette_primary_register(rc::Cpu&) {
+uint32_t civ3::engine::palette_primary_register() {
 	return platform::lifetime::on_exit(&palette_primary_destruct);
 }
-CIV3_ADAPTER(palette_primary_register, civ3::engine::palette_primary_register);
-
-void civ3::engine::palette_primary_destruct(rc::Cpu& c) {
-	civ3::direct<palette_destruct>(c, primary_palette(c));
+void civ3::engine::palette_primary_destruct() {
+	palette_destruct(primary_palette());
 }
-CIV3_ADAPTER(palette_primary_destruct, civ3::engine::palette_primary_destruct);
-
-uint32_t civ3::engine::palette_secondary_initialize(rc::Cpu& c) {
-	civ3::direct<palette_secondary_construct>(c);
-	return civ3::direct<palette_secondary_register>(c);
+uint32_t civ3::engine::palette_secondary_initialize() {
+	palette_secondary_construct();
+	return palette_secondary_register();
 }
-CIV3_ADAPTER(palette_secondary_initialize, civ3::engine::palette_secondary_initialize);
-
-civ3::Palette civ3::engine::palette_secondary_construct(rc::Cpu& c) {
-	return civ3::direct<palette_construct>(c, secondary_palette(c));
+civ3::Palette civ3::engine::palette_secondary_construct() {
+	return palette_construct(secondary_palette());
 }
-CIV3_ADAPTER(palette_secondary_construct, civ3::engine::palette_secondary_construct);
-
-uint32_t civ3::engine::palette_secondary_register(rc::Cpu&) {
+uint32_t civ3::engine::palette_secondary_register() {
 	return platform::lifetime::on_exit(&palette_secondary_destruct);
 }
-CIV3_ADAPTER(palette_secondary_register, civ3::engine::palette_secondary_register);
-
-void civ3::engine::palette_secondary_destruct(rc::Cpu& c) {
-	civ3::direct<palette_destruct>(c, secondary_palette(c));
+void civ3::engine::palette_secondary_destruct() {
+	palette_destruct(secondary_palette());
 }
-CIV3_ADAPTER(palette_secondary_destruct, civ3::engine::palette_secondary_destruct);
-
-uint32_t civ3::engine::palette_list_global_initialize(rc::Cpu& c) {
-	civ3::direct<palette_list_global_construct>(c);
-	return civ3::direct<palette_list_global_register>(c);
+uint32_t civ3::engine::palette_list_global_initialize() {
+	palette_list_global_construct();
+	return palette_list_global_register();
 }
-CIV3_ADAPTER(palette_list_global_initialize, civ3::engine::palette_list_global_initialize);
-
-civ3::PaletteList civ3::engine::palette_list_global_construct(rc::Cpu& c) {
-	return civ3::direct<palette_list_construct>(c, the_palette_list(c), 1);
+civ3::PaletteList civ3::engine::palette_list_global_construct() {
+	return palette_list_construct(the_palette_list(), 1);
 }
-CIV3_ADAPTER(palette_list_global_construct, civ3::engine::palette_list_global_construct);
-
-uint32_t civ3::engine::palette_list_global_register(rc::Cpu&) {
+uint32_t civ3::engine::palette_list_global_register() {
 	return platform::lifetime::on_exit(&palette_list_global_destruct);
 }
-CIV3_ADAPTER(palette_list_global_register, civ3::engine::palette_list_global_register);
-
-void civ3::engine::palette_list_global_destruct(rc::Cpu& c) {
-	if (!(palette_list_destroyed(c) & 1)) {
-		palette_list_destroyed(c) |= 1;
-		const ArenaVirtualBase base = the_palette_list(c).complete_base();
-		civ3::direct<palette_list_destruct>(c, base);
+void civ3::engine::palette_list_global_destruct() {
+	if (!(palette_list_destroyed() & 1)) {
+		palette_list_destroyed() |= 1;
+		const ArenaVirtualBase base = the_palette_list().complete_base();
+		palette_list_destruct(base);
 		base.vtable() = CIV3_VTABLE(arena_object_vtable);
-		flc_object_arena(c) = base.arena();
+		flc_object_arena() = base.arena();
 	}
 }
-CIV3_ADAPTER(palette_list_global_destruct, civ3::engine::palette_list_global_destruct);
-
-uint32_t civ3::engine::sprite_global_initialize(rc::Cpu& c) {
-	civ3::direct<sprite_global_construct>(c);
-	return civ3::direct<sprite_global_register>(c);
+uint32_t civ3::engine::sprite_global_initialize() {
+	sprite_global_construct();
+	return sprite_global_register();
 }
-CIV3_ADAPTER(sprite_global_initialize, civ3::engine::sprite_global_initialize);
-
-civ3::Sprite civ3::engine::sprite_global_construct(rc::Cpu& c) {
-	return civ3::direct<sprite_construct>(c, global_sprite(c));
+civ3::Sprite civ3::engine::sprite_global_construct() {
+	return sprite_construct(global_sprite());
 }
-CIV3_ADAPTER(sprite_global_construct, civ3::engine::sprite_global_construct);
-
-uint32_t civ3::engine::sprite_global_register(rc::Cpu&) {
+uint32_t civ3::engine::sprite_global_register() {
 	return platform::lifetime::on_exit(&sprite_global_destruct);
 }
-CIV3_ADAPTER(sprite_global_register, civ3::engine::sprite_global_register);
-
-void civ3::engine::sprite_global_destruct(rc::Cpu& c) {
-	if (!(sprite_global_destroyed(c) & 1)) {
-		sprite_global_destroyed(c) |= 1;
-		const Sprite sprite = global_sprite(c);
+void civ3::engine::sprite_global_destruct() {
+	if (!(sprite_global_destroyed() & 1)) {
+		sprite_global_destroyed() |= 1;
+		const Sprite sprite = global_sprite();
 		sprite.vtable() = CIV3_VTABLE(sprite_vtable);
-		civ3::direct<sprite_release>(c, sprite);
+		sprite_release(sprite);
 	}
 }
-CIV3_ADAPTER(sprite_global_destruct, civ3::engine::sprite_global_destruct);
-
-uint32_t civ3::engine::palette_list_fill_item(rc::Cpu& c, const civ3::PaletteList list, const civ3::PaletteListItem item) {
-	const gaddr<void> block = civ3::direct<civ3::crt::operator_new>(c, Palette::size);
-	const Palette storage = Palette(c, block.as<Palette>());
-	const Palette palette = storage ? civ3::direct<palette_construct>(c, storage) : storage;
+uint32_t civ3::engine::palette_list_fill_item(const civ3::PaletteList list, const civ3::PaletteListItem item) {
+	const gaddr<void> block = civ3::crt::operator_new(Palette::size);
+	const Palette storage = Palette(block.as<Palette>());
+	const Palette palette = storage ? palette_construct(storage) : storage;
 	item.palette() = palette;
 	if (!palette) return 4;
 	list.made() = palette;
 	return 0;
 }
-CIV3_ADAPTER(palette_list_fill_item, civ3::engine::palette_list_fill_item);
-
-void civ3::engine::palette_list_free_item(rc::Cpu& c, PaletteList, const civ3::PaletteListItem item) {
+void civ3::engine::palette_list_free_item(PaletteList, const civ3::PaletteListItem item) {
 	if (const Palette palette = *item.palette(); palette) {
-		civ3::direct<palette_destruct>(c, palette);
-		civ3::direct<civ3::crt::operator_delete>(c, palette.ptr());
+		palette_destruct(palette);
+		civ3::crt::operator_delete(palette.ptr());
 		item.palette() = nullptr;
 	}
 }
-CIV3_ADAPTER(palette_list_free_item, civ3::engine::palette_list_free_item);

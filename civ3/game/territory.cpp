@@ -36,7 +36,6 @@ CIV3_LITERAL(claim_radii, int32_t[7], {
 } // namespace source_literals
 } // namespace
 
-
 namespace {
 
 using civ3::City;
@@ -44,8 +43,6 @@ using civ3::Field;
 using civ3::gaddr;
 using civ3::Map;
 using civ3::Tile;
-using rc::Cpu;
-
 // The terrain the pass leaves alone, and whose tiles only the cities' work
 // areas claim.
 constexpr int32_t ocean = 13;
@@ -68,14 +65,14 @@ int32_t wrapped(int32_t v, bool wraps, int32_t size) {
 	return v >= size ? v - size : v;
 }
 
-int32_t culture_total(const Cpu& c, uint32_t player) { return civ3::player(c, player).culture().total(); }
+int32_t culture_total(uint32_t player) { return civ3::player(player).culture().total(); }
 
 // Asked from `depth` below the entry esp, below the caller's kept locals.
-uint8_t territory_of(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(t.get_territory_at(c, depth));
+uint8_t territory_of(const Tile& t) {
+	return static_cast<uint8_t>(t.get_territory());
 }
-uint32_t features_of(Cpu& c, uint32_t depth, const Tile& t) {
-	return t.get_features_at(c, depth);
+uint32_t features_of(const Tile& t) {
+	return t.get_features();
 }
 
 // The tile `n` around (x, y) by neighbor_offset, whose offsets go to dx and
@@ -83,14 +80,13 @@ uint32_t features_of(Cpu& c, uint32_t depth, const Tile& t) {
 struct Place {
 	int32_t x, y;
 };
-Place neighbor(Cpu& c, const Map& map, uint32_t depth, gaddr<int32_t> dx, gaddr<int32_t> dy, int32_t n, int32_t x,
-               int32_t y, bool y_first) {
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
+Place neighbor(const Map& map, gaddr<int32_t> dx, gaddr<int32_t> dy, int32_t n, int32_t x, int32_t y, bool y_first) {
+	civ3::map::neighbor_offset(n, dx, dy);
 	const uint32_t wraps = map.wrap_flags();
 	Place p{};
-	const auto wrap_x = [&] { p.x = wrapped(plus(civ3::deref(c, dx), x), wraps & Map::wraps_x, map.width()); };
+	const auto wrap_x = [&] { p.x = wrapped(plus(civ3::deref(dx), x), wraps & Map::wraps_x, map.width()); };
 	const auto wrap_y = [&] {
-		p.y = wrapped(plus(civ3::deref(c, dy), y), wraps & Map::wraps_y, map.height());
+		p.y = wrapped(plus(civ3::deref(dy), y), wraps & Map::wraps_y, map.height());
 	};
 	if (y_first) {
 		wrap_y();
@@ -110,7 +106,7 @@ bool on_map(const Map& map, const Place& p) {
 
 namespace civ3::territory {
 
-City stronger_claim(Cpu& c, Map, City a, City b) {
+City stronger_claim(Map, City a, City b) {
 	const uint8_t owner_a = a.owner(), owner_b = b.owner();
 	const int32_t culture_a = a.culture()[owner_a], culture_b = b.culture()[owner_b];
 	if (culture_b < culture_a) return a;
@@ -120,25 +116,24 @@ City stronger_claim(Cpu& c, Map, City a, City b) {
 	case game::Order::later: return b;
 	case game::Order::same: break;
 	}
-	const int32_t total_a = culture_total(c, owner_a), total_b = culture_total(c, owner_b);
+	const int32_t total_a = culture_total(owner_a), total_b = culture_total(owner_b);
 	if (total_b < total_a) return a;
 	return total_a == total_b && owner_a < owner_b ? a : b;
 }
 
 // dx is kept in y's argument slot and dy in a local 4 below the entry esp.
-int32_t claimant_at(Cpu& c, Map map, int32_t x, int32_t y) {
+int32_t claimant_at(Map map, int32_t x, int32_t y) {
 	int32_t y_slot_storage = y;
-	constexpr uint32_t depth = 4;
-	City best = direct_at<map::city_at>(c, depth, x, y);
+	City best = map::city_at(x, y);
 	if (!best) {
 		civ3::storage_t<int32_t> dy_storage{};
 		const gaddr<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 		for (int32_t n = 0; n < around; ++n) {
-			const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
+			const Place p = neighbor(map, dx, dy, n, x, y, false);
 			if (!on_map(map, p)) continue;
-			const City city = direct_at<map::city_at>(c, depth, p.x, p.y);
+			const City city = map::city_at(p.x, p.y);
 			if (!city) continue;
-			best = best ? direct_at<stronger_claim>(c, depth, map, best, city) : city;
+			best = best ? stronger_claim(map, best, city) : city;
 		}
 		if (!best) return 0;
 	}
@@ -146,27 +141,26 @@ int32_t claimant_at(Cpu& c, Map map, int32_t x, int32_t y) {
 }
 
 // The offsets are locals 0xc and 8 below the entry esp.
-int32_t hole_owner(Cpu& c, Map map, int32_t x, int32_t y, int32_t index, int32_t owner) {
-	constexpr uint32_t depth = 0xc;
+int32_t hole_owner(Map map, int32_t x, int32_t y, int32_t index, int32_t owner) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	bool previewed = false;
 	if (index > 0) {
-		const Place p = neighbor(c, map, depth, dx, dy, index, x, y, true);
-		const int32_t claimant = direct_at<claimant_at>(c, depth, map, p.x, p.y);
+		const Place p = neighbor(map, dx, dy, index, x, y, true);
+		const int32_t claimant = claimant_at(map, p.x, p.y);
 		previewed = claimant == 0 || claimant == owner;
 	}
-	const Tile t = direct_at<map::tile_xy>(c, depth, map, x, y);
-	if (t.terrain_type(c) == ocean) return 0;
-	if (territory_of(c, depth, t) && !(features_of(c, depth, t) & unclaimed)) return 0;
+	const Tile t = map::tile_xy(map, x, y);
+	if (t.terrain_type() == ocean) return 0;
+	if (territory_of(t) && !(features_of(t) & unclaimed)) return 0;
 	// A neighbour's territory, or none (false) off the map or marked.
 	const auto side = [&](int32_t n, int32_t& v) {
-		const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
+		const Place p = neighbor(map, dx, dy, n, x, y, false);
 		if (!on_map(map, p)) return false;
-		const Tile there = direct_at<map::tile_xy>(c, depth, map, p.x, p.y);
-		if (features_of(c, depth, there) & unclaimed) return false;
-		v = previewed && index == n ? owner : territory_of(c, depth, there);
+		const Tile there = map::tile_xy(map, p.x, p.y);
+		if (features_of(there) & unclaimed) return false;
+		v = previewed && index == n ? owner : territory_of(there);
 		return true;
 	};
 	const auto pair = [&](const int32_t (&ns)[2]) {
@@ -178,7 +172,7 @@ int32_t hole_owner(Cpu& c, Map map, int32_t x, int32_t y, int32_t index, int32_t
 	const int32_t first = pair(first_pair);
 	const int32_t second = pair(second_pair);
 	if (first <= 0) return second > 0 ? second : 0;
-	if (second > 0 && first != second && culture_total(c, u32(first)) < culture_total(c, u32(second))) return second;
+	if (second > 0 && first != second && culture_total(u32(first)) < culture_total(u32(second))) return second;
 	return first;
 }
 
@@ -205,8 +199,8 @@ constexpr uint32_t replay_territory = 6;
 constexpr int32_t sea = 12;
 constexpr uint32_t safe_coast_tech = 0x2000, safe_sea_tech = 0x4000, safe_coast_wonder = 1;
 
-int32_t radius(const Cpu& c, int32_t level) {
-	return civ3::elements(c, ::source_literals::claim_radii.ptr())[u32(level)];
+int32_t radius(int32_t level) {
+	return civ3::elements(::source_literals::claim_radii.ptr())[u32(level)];
 }
 
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:
@@ -216,58 +210,57 @@ int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 }
 // These and the helpers below ask from `depth` below the entry esp, below the
 // caller's kept locals.
-Tile tile_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
+Tile tile_there(const Map& map, int32_t x, int32_t y) {
+	return civ3::map::tile(map, tile_index(map, x, y));
 }
-int16_t landmass_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return static_cast<int16_t>(tile_there(c, depth, map, x, y).get_landmass_at(c, depth));
+int16_t landmass_there(const Map& map, int32_t x, int32_t y) {
+	return static_cast<int16_t>(tile_there(map, x, y).get_landmass());
 }
-int32_t terrain_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>(tile_there(c, depth, map, x, y).terrain_type_at(c, depth));
+int32_t terrain_there(const Map& map, int32_t x, int32_t y) {
+	return static_cast<int32_t>(tile_there(map, x, y).terrain_type());
 }
-bool water_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return (static_cast<uint32_t>(tile_there(c, depth, map, x, y).is_water_at(c, depth)) & 0xFF) != 0;
+bool water_there(const Map& map, int32_t x, int32_t y) {
+	return (static_cast<uint32_t>(tile_there(map, x, y).is_water()) & 0xFF) != 0;
 }
 int32_t tile_total(const Map& map) { return map.tile_count() & 0xFFFF; }
 
-bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
-	depth)) != 0; }
+bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
 
 struct Spot {
 	int32_t x, y;
 };
-Spot spot_of(Cpu& c, const Map& map, int32_t k, const char* fn) {
+Spot spot_of(const Map& map, int32_t k, const char* fn) {
 	const int32_t half = map.width() >> 1;
-	if (half == 0) civ3::divide_error(c, fn);
+	if (half == 0) civ3::divide_error(fn);
 	const int32_t i = k & 0xFFFF;
 	const int32_t y = i / half;
 	return {(y & 1) + i % half * 2, y};
 }
 
-uint8_t territory_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return territory_of(c, depth, tile_there(c, depth, map, x, y));
+uint8_t territory_there(const Map& map, int32_t x, int32_t y) {
+	return territory_of(tile_there(map, x, y));
 }
 
-civ3::Player player_of(const Cpu& c, uint32_t i) { return civ3::player(c, i); }
-bool in_game(const Cpu& c, const civ3::Player& p) {
-	return civ3::the_game(c).player_bits() & 1u << (u32(p.id()) & 31);
+civ3::Player player_of(uint32_t i) { return civ3::player(i); }
+bool in_game(const civ3::Player& p) {
+	return civ3::the_game().player_bits() & 1u << (u32(p.id()) & 31);
 }
 
 // The players at war with `owner`, and those at war with one of `a` and `b`
 // and not the other, of those in the game.
-uint32_t at_war_with(const Cpu& c, uint32_t owner) {
+uint32_t at_war_with(uint32_t owner) {
 	uint32_t mask = 0;
 	for (int32_t i = first_player; i < players_end; ++i) {
-		const civ3::Player q = player_of(c, u32(i));
-		if (in_game(c, q) && q.at_war()[owner]) mask |= 1u << i;
+		const civ3::Player q = player_of(u32(i));
+		if (in_game(q) && q.at_war()[owner]) mask |= 1u << i;
 	}
 	return mask;
 }
-uint32_t war_differs(const Cpu& c, uint32_t a, uint32_t b) {
+uint32_t war_differs(uint32_t a, uint32_t b) {
 	uint32_t mask = 0;
 	for (int32_t i = first_player; i < players_end; ++i) {
-		const civ3::Player q = player_of(c, u32(i));
-		if (!in_game(c, q)) continue;
+		const civ3::Player q = player_of(u32(i));
+		if (!in_game(q)) continue;
 		const bool with_a = q.at_war()[a], with_b = q.at_war()[b];
 		if (with_a != with_b) mask |= 1u << i;
 	}
@@ -278,15 +271,14 @@ uint32_t war_differs(const Cpu& c, uint32_t a, uint32_t b) {
 // has: a city on it, unless `cities` is false, or a resource whose tech one
 // of the owners knows, asked in the order given, the resource read again
 // after each.
-bool counts_for_resources(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y,
-                          std::initializer_list<uint32_t> owners, bool cities = true) {
-	if (cities && civ3::direct_at<civ3::tile::has_city>(c, depth, tile_there(c, depth, map, x, y))) return true;
+bool counts_for_resources(const Map& map, int32_t x, int32_t y, std::initializer_list<uint32_t> owners, bool cities = true) {
+	if (cities && civ3::tile::has_city(tile_there(map, x, y))) return true;
 	for (const uint32_t o : owners) {
-		const Tile t = tile_there(c, depth, map, x, y);
+		const Tile t = tile_there(map, x, y);
 		const int32_t r = t.resource();
 		if (r == -1) continue;
-		const int32_t tech = civ3::the_scenario(c).resources()[u32(r)].required_tech();
-		if (civ3::direct_at<civ3::players::has_tech>(c, depth, player_of(c, o), tech) && t.resource() != -1) return true;
+		const int32_t tech = civ3::the_scenario().resources()[u32(r)].required_tech();
+		if (civ3::players::has_tech(player_of(o), tech) && t.resource() != -1) return true;
 	}
 	return false;
 }
@@ -297,87 +289,79 @@ namespace civ3::territory {
 
 // The offsets are locals 0x10 and 0xc below the entry esp; the inner loop
 // reuses them.
-void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
-	constexpr uint32_t depth = 0x10;
+void give_tile(Map map, int32_t x, int32_t y, int32_t player) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
-	const uint8_t old = territory_of(c, depth, direct_at<map::tile_xy>(c, depth, map, x, y));
+	const uint8_t old = territory_of(map::tile_xy(map, x, y));
 	if (old == u32(player)) return;
-	direct_at<map::tile_xy>(c, depth, map, x, y).set_territory(c, player);
-	direct_at<replay::add>(c, depth, the_replay(c), replay_territory, player, x, y, nullptr, old);
+	map::tile_xy(map, x, y).set_territory(player);
+	replay::add(the_replay(), replay_territory, player, x, y, nullptr, old);
 	if (static_cast<int32_t>(old) > 0) {
 		for (int32_t n = 0; n < around; ++n) {
-			const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
+			const Place p = neighbor(map, dx, dy, n, x, y, false);
 			if (!on_map(map, p)) continue;
 			bool kept = false;
 			for (int32_t m = 0; m < around && !kept; ++m) {
-				const Place q = neighbor(c, map, depth, dx, dy, m, p.x, p.y, false);
-				kept = on_map(map, q) && territory_of(c, depth, direct_at<map::tile_xy>(c, depth, map, q.x, q.y)) == old;
+				const Place q = neighbor(map, dx, dy, m, p.x, p.y, false);
+				kept = on_map(map, q) && territory_of(map::tile_xy(map, q.x, q.y)) == old;
 			}
-			if (!kept) direct_at<players::unsee_by_territory>(c, depth, player_of(c, old), p.x, p.y);
+			if (!kept) players::unsee_by_territory(player_of(old), p.x, p.y);
 		}
 	}
 	if (player <= 0) return;
 	for (int32_t n = 0; n < around; ++n) {
-		const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
-		if (on_map(map, p)) direct_at<players::see_by_territory>(c, depth, player_of(c, u32(player)), p.x, p.y);
+		const Place p = neighbor(map, dx, dy, n, x, y, false);
+		if (on_map(map, p)) players::see_by_territory(player_of(u32(player)), p.x, p.y);
 	}
-	const Player owner = player_of(c, u32(player));
-	const auto here = [&] { return direct_at<map::tile_xy>(c, depth, map, x, y); };
+	const Player owner = player_of(u32(player));
+	const auto here = [&] { return map::tile_xy(map, x, y); };
 	const auto building_in = [&](IdList list) {
-		const int16_t id = static_cast<int16_t>(here().get_building(c));
+		const int16_t id = static_cast<int16_t>(here().get_building());
 		return list.object(id);
 	};
-	if (direct_at<tile::has_colony>(c, depth, here())) {
-		if (const MapBuilding colony{c, building_in(colonies(c)).as<MapBuilding>()}) civ3::direct_at<civ3::buildings::remove_colony>(c,
-			depth, colony, true);
+	if (tile::has_colony(here())) {
+		if (const MapBuilding colony{building_in(colonies()).as<MapBuilding>()}) civ3::buildings::remove_colony(colony, true);
 	}
-	if (here().has_camp(c, 0)) civ3::direct_at<civ3::players::capture_camp>(c, depth,
-		owner, x, y);
-	if (here().has_goody_hut(c, 0))
-		civ3::direct_at<civ3::players::take_goody_hut>(c, depth, owner, x, y,
-			civ3::Unit(c, 0));
-	const auto other_owner = [&] { return static_cast<int32_t>(tile_there(c, depth, map, x, y).building_owner(c)); };
-	if (here().has_airfield(c, 0) && other_owner() != player) {
+	if (here().has_camp(0)) civ3::players::capture_camp(owner, x, y);
+	if (here().has_goody_hut(0))
+		civ3::players::take_goody_hut(owner, x, y, civ3::Unit(0));
+	const auto other_owner = [&] { return static_cast<int32_t>(tile_there(map, x, y).building_owner()); };
+	if (here().has_airfield(0) && other_owner() != player) {
 		const uint32_t was = u32(other_owner());
-		const City nearest = civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, static_cast<int32_t>(was),
-			static_cast<int32_t>(M32), static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City(c, 0));
-		const IdList units = the_unit_list(c);
+		const City nearest = civ3::map::nearest_city(x, y, static_cast<int32_t>(was), static_cast<int32_t>(M32), static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City(0));
+		const IdList units = the_unit_list();
 		for (int32_t i = 0; i <= units.last(); ++i) {
 			const Unit u = find_unit(units, i);
 			if (!u || u.x() != x || u.y() != y) continue;
-			if (civ3::the_scenario(c).unit_types()[u32(u.type())].unit_class() != biq::UnitType::air)
+			if (civ3::the_scenario().unit_types()[u32(u.type())].unit_class() != biq::UnitType::air)
 				continue;
 			// The original traces "setTerritory" first, through a function
 			// that returns at once (debug_trace).
 			if (nearest)
-				civ3::direct_at<civ3::units::rebase>(c, depth, u,
-					int32_t{static_cast<int16_t>(nearest.x().get())},
-					int32_t{static_cast<int16_t>(nearest.y().get())});
+				civ3::units::rebase(u, int32_t{static_cast<int16_t>(nearest.x().get())}, int32_t{static_cast<int16_t>(nearest.y().get())});
 			else
-				civ3::direct_at<civ3::units::despawn>(c, depth, u, 0, false, false, false,
-					false, false, false);
+				civ3::units::despawn(u, 0, false, false, false, false, false, false);
 		}
-		if (const MapBuilding airfield{c, building_in(airbases(c)).as<MapBuilding>()}) {
-			const int32_t tech = civ3::the_scenario(c).worker_jobs()[airfield_job].required_tech();
-			if (direct_at<players::has_tech>(c, depth, owner, tech))
-				civ3::direct_at<civ3::buildings::transfer_airbase>(c, depth, airfield, player);
+		if (const MapBuilding airfield{building_in(airbases()).as<MapBuilding>()}) {
+			const int32_t tech = civ3::the_scenario().worker_jobs()[airfield_job].required_tech();
+			if (players::has_tech(owner, tech))
+				civ3::buildings::transfer_airbase(airfield, player);
 			else
-				civ3::direct_at<civ3::buildings::remove_airbase>(c, depth, airfield, true);
+				civ3::buildings::remove_airbase(airfield, true);
 		}
 	}
-	if (here().has_radar(c, 0) && other_owner() != player &&
-	    tile_there(c, depth, map, x, y).has_radar(c, 0)) {
-		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).get_building(c));
-		if (const MapBuilding tower = civ3::radar_towers(c).at_address<MapBuilding>(civ3::radar_towers(c).object(id)))
-			civ3::direct_at<civ3::buildings::remove_radar_tower>(c, depth, tower);
+	if (here().has_radar(0) && other_owner() != player &&
+	    tile_there(map, x, y).has_radar(0)) {
+		const int16_t id = static_cast<int16_t>(tile_there(map, x, y).get_building());
+		if (const MapBuilding tower = civ3::radar_towers().at_address<MapBuilding>(civ3::radar_towers().object(id)))
+			civ3::buildings::remove_radar_tower(tower);
 	}
-	if (here().has_outpost(c, 0) && other_owner() != player &&
-	    tile_there(c, depth, map, x, y).has_outpost(c, 0)) {
-		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).get_building(c));
-		if (const MapBuilding outpost = civ3::outposts(c).at_address<MapBuilding>(civ3::outposts(c).object(id)))
-			civ3::direct_at<civ3::buildings::remove_outpost>(c, depth, outpost);
+	if (here().has_outpost(0) && other_owner() != player &&
+	    tile_there(map, x, y).has_outpost(0)) {
+		const int16_t id = static_cast<int16_t>(tile_there(map, x, y).get_building());
+		if (const MapBuilding outpost = civ3::outposts().at_address<MapBuilding>(civ3::outposts().object(id)))
+			civ3::buildings::remove_outpost(outpost);
 	}
 }
 
@@ -386,16 +370,15 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 // old and new owners but not the other, are told of a tile with a road
 // (roads) and of a water tile without one (waters); `lost` has the players
 // that lost a tile to another owner in the first two passes.
-void recompute_borders(Cpu& c, Map map) {
-	constexpr uint32_t depth = 0x28;
+void recompute_borders(Map map) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	bool resources = false;
 	uint32_t roads = 0, waters = 0, lost = 0;
 	const auto offset_squared = [&](int32_t n) {
-		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
-		const int32_t ox = civ3::deref(c, dx), oy = civ3::deref(c, dy);
+		map::neighbor_offset(n, dx, dy);
+		const int32_t ox = civ3::deref(dx), oy = civ3::deref(dy);
 		return static_cast<int32_t>(u32(oy) * u32(oy) + u32(ox) * u32(ox));
 	};
 	// What changes for the players when (x, y) goes from `old` to `now`. The
@@ -403,20 +386,20 @@ void recompute_borders(Cpu& c, Map map) {
 	// (0x005d53de to 0x005d5457, where the claims' pass does at 0x005d4d2d).
 	const auto changed_hands = [&](int32_t x, int32_t y, uint32_t old, uint32_t now, bool claims) {
 		if (old == 0) {
-			if (tile_there(c, depth, map, x, y).has_road(c, 0)) {
-				if (counts_for_resources(c, depth, map, x, y, {now})) resources = true;
-				roads |= at_war_with(c, now);
-			} else if (static_cast<uint32_t>(tile_there(c, depth, map, x, y).is_water(c)) & 0xFF) {
-				waters |= at_war_with(c, now);
+			if (tile_there(map, x, y).has_road(0)) {
+				if (counts_for_resources(map, x, y, {now})) resources = true;
+				roads |= at_war_with(now);
+			} else if (static_cast<uint32_t>(tile_there(map, x, y).is_water()) & 0xFF) {
+				waters |= at_war_with(now);
 			}
 			return;
 		}
 		lost |= 1u << (old & 31);
-		if (tile_there(c, depth, map, x, y).has_road(c, 0)) {
-			if (counts_for_resources(c, depth, map, x, y, {old, now}, claims)) resources = true;
-			roads |= war_differs(c, old, now);
-		} else if (static_cast<uint32_t>(tile_there(c, depth, map, x, y).is_water(c)) & 0xFF) {
-			waters |= war_differs(c, old, now);
+		if (tile_there(map, x, y).has_road(0)) {
+			if (counts_for_resources(map, x, y, {old, now}, claims)) resources = true;
+			roads |= war_differs(old, now);
+		} else if (static_cast<uint32_t>(tile_there(map, x, y).is_water()) & 0xFF) {
+			waters |= war_differs(old, now);
 		}
 	};
 
@@ -424,36 +407,36 @@ void recompute_borders(Cpu& c, Map map) {
 	// first found, unless a later one's claim wins and it is no farther
 	// than the reach of the smallest level that holds the first.
 	for (int32_t k = 0; k < tile_total(map); ++k) {
-		const Spot s = spot_of(c, map, k, "recompute_borders");
-		const bool ocean_tile = direct_at<map::tile_xy>(c, depth, map, s.x, s.y).terrain_type(c) == ocean;
+		const Spot s = spot_of(map, k, "recompute_borders");
+		const bool ocean_tile = map::tile_xy(map, s.x, s.y).terrain_type() == ocean;
 		const int32_t x = s.x & 0xFFFF, y = s.y & 0xFFFF;
-		City best{c, 0};
+		City best{0};
 		int32_t best_n = 0;
 		for (int32_t n = 0; n < claim_tiles; ++n) {
-			const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
+			const Place p = neighbor(map, dx, dy, n, x, y, false);
 			if (!on_map(map, p) || (ocean_tile && n >= area_tiles)) continue;
-			const City city = direct_at<map::city_at>(c, depth, p.x, p.y);
-			if (!city || offset_squared(n) > radius(c, city.culture_level())) continue;
+			const City city = map::city_at(p.x, p.y);
+			if (!city || offset_squared(n) > radius(city.culture_level())) continue;
 			if (!best) {
 				best_n = n;
 				best = city;
 				continue;
 			}
-			if (direct_at<stronger_claim>(c, depth, map, best, city) == best) continue;
+			if (stronger_claim(map, best, city) == best) continue;
 			int32_t level = radius_levels;
 			for (int32_t i = 0; i < radius_levels && level == radius_levels; ++i)
-				if (offset_squared(best_n) <= radius(c, i)) level = i;
-			if (offset_squared(n) > radius(c, level)) continue;
+				if (offset_squared(best_n) <= radius(i)) level = i;
+			if (offset_squared(n) > radius(level)) continue;
 			best_n = n;
 			best = city;
 		}
 		if (!best) {
-			if (territory_there(c, depth, map, s.x, s.y))
-				tile_there(c, depth, map, s.x, s.y).set_flags(c, 2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
+			if (territory_there(map, s.x, s.y))
+				tile_there(map, s.x, s.y).set_flags(2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
 			continue;
 		}
-		const uint8_t old = territory_there(c, depth, map, s.x, s.y);
-		direct_at<give_tile>(c, depth, map, x, y, best.owner());
+		const uint8_t old = territory_there(map, s.x, s.y);
+		give_tile(map, x, y, best.owner());
 		if (old != 0 && old == best.owner()) continue;
 		changed_hands(s.x, s.y, old, best.owner(), true);
 	}
@@ -463,15 +446,15 @@ void recompute_borders(Cpu& c, Map map) {
 	for (bool changed = true; changed;) {
 		changed = false;
 		for (int32_t k = 0; k < tile_total(map); ++k) {
-			const Spot s = spot_of(c, map, k, "recompute_borders");
-			const uint8_t old = territory_there(c, depth, map, s.x, s.y);
-			if (old && !(features_of(c, depth, tile_there(c, depth, map, s.x, s.y)) & unclaimed)) continue;
+			const Spot s = spot_of(map, k, "recompute_borders");
+			const uint8_t old = territory_there(map, s.x, s.y);
+			if (old && !(features_of(tile_there(map, s.x, s.y)) & unclaimed)) continue;
 			const int32_t x = s.x & 0xFFFF, y = s.y & 0xFFFF;
-			const int32_t now = direct_at<hole_owner>(c, depth, map, x, y, 0, 0);
+			const int32_t now = hole_owner(map, x, y, 0, 0);
 			if (!now) continue;
-			tile_there(c, depth, map, s.x, s.y).clear_flags(c, 2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
+			tile_there(map, s.x, s.y).clear_flags(2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
 			if (now != old) {
-				direct_at<give_tile>(c, depth, map, x, y, now);
+				give_tile(map, x, y, now);
 				changed_hands(s.x, s.y, old, u32(now), false);
 			}
 			changed = true;
@@ -480,32 +463,29 @@ void recompute_borders(Cpu& c, Map map) {
 
 	// The tiles still marked are no one's.
 	for (int32_t k = 0; k < tile_total(map); ++k) {
-		const Spot s = spot_of(c, map, k, "recompute_borders");
-		if (!(features_of(c, depth, tile_there(c, depth, map, s.x, s.y)) & unclaimed)) continue;
-		const uint8_t old = territory_there(c, depth, map, s.x, s.y);
-		tile_there(c, depth, map, s.x, s.y).clear_flags(c, 2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
-		direct_at<give_tile>(c, depth, map, s.x & 0xFFFF, s.y & 0xFFFF, 0);
-		if (tile_there(c, depth, map, s.x, s.y).has_road(c, 0)) {
-			if (counts_for_resources(c, depth, map, s.x, s.y, {old})) resources = true;
-			roads |= at_war_with(c, old);
-		} else if (static_cast<uint32_t>(tile_there(c, depth, map, s.x, s.y).is_water(c)) & 0xFF) {
-			waters |= at_war_with(c, old);
+		const Spot s = spot_of(map, k, "recompute_borders");
+		if (!(features_of(tile_there(map, s.x, s.y)) & unclaimed)) continue;
+		const uint8_t old = territory_there(map, s.x, s.y);
+		tile_there(map, s.x, s.y).clear_flags(2, unclaimed, static_cast<int32_t>(M32), static_cast<int32_t>(M32));
+		give_tile(map, s.x & 0xFFFF, s.y & 0xFFFF, 0);
+		if (tile_there(map, s.x, s.y).has_road(0)) {
+			if (counts_for_resources(map, s.x, s.y, {old})) resources = true;
+			roads |= at_war_with(old);
+		} else if (static_cast<uint32_t>(tile_there(map, s.x, s.y).is_water()) & 0xFF) {
+			waters |= at_war_with(old);
 		}
 	}
 
 	for (int32_t i = first_player; i < players_end; ++i) {
-		const Player q = player_of(c, u32(i));
-		if (!in_game(c, q)) continue;
+		const Player q = player_of(u32(i));
+		if (!in_game(q)) continue;
 		const uint32_t b = 1u << i;
-		if (lost & b) direct_at<players::refresh_unit_sight>(c, depth, q);
+		if (lost & b) players::refresh_unit_sight(q);
 		if (!(roads & b) && !(waters & b)) continue;
-		civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, depth,
-			civ3::the_trade_net(c), i, static_cast<bool>(roads & b), false,
-			static_cast<int32_t>(M32));
+		civ3::trade_net::recompute_player_connections(civ3::the_trade_net(), i, static_cast<bool>(roads & b), false, static_cast<int32_t>(M32));
 		resources = true;
 	}
-	if (resources) civ3::direct_at<civ3::trade_net::recompute_resources>(c, depth,
-		civ3::the_trade_net(c), false);
+	if (resources) civ3::trade_net::recompute_resources(civ3::the_trade_net(), false);
 }
 
 } // namespace civ3::territory
@@ -517,93 +497,82 @@ namespace civ3::players {
 // the player's cities, and 100 times that on another landmass. The cost is
 // a local 0x2c below the entry esp, at the original's place, which the
 // path's search fills and the calls after it stay below.
-void bounce_trespassers(Cpu& c, Player p, int32_t other) {
-	constexpr uint32_t depth = 0x2c;
+void bounce_trespassers(Player p, int32_t other) {
 	civ3::storage_t<int32_t> cost_storage{};
 	const gaddr<int32_t> cost = civ3::local_view<int32_t>(cost_storage).ptr();
-	const Map map = the_map(c);
-	const TradeNet net = civ3::the_trade_net(c);
-	for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
-		const Unit u = find_unit(the_unit_list(c), i);
+	const Map map = the_map();
+	const TradeNet net = civ3::the_trade_net();
+	for (int32_t i = 0; i <= the_unit_list().last(); ++i) {
+		const Unit u = find_unit(the_unit_list(), i);
 		if (!u || u.owner() != p.id()) continue;
-		if (territory_there(c, depth, map, u.x(), u.y()) != u32(other)) continue;
-		if (!direct_at<units::is_visible_to>(c, depth, u, other, 0) || u.container() != -1 ||
-		    direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality))
+		if (territory_there(map, u.x(), u.y()) != u32(other)) continue;
+		if (!units::is_visible_to(u, other, 0) || u.container() != -1 ||
+		    units::has_ability(u, biq::UnitType::hidden_nationality))
 			continue;
 		net.key_x() = -1;
 		net.key_y() = -1;
 		net.key_unit() = 0;
 		net.key_player() = -1;
 		net.key_flags() = 0;
-		const int16_t landmass = landmass_there(c, depth, map, u.x(), u.y());
+		const int16_t landmass = landmass_there(map, u.x(), u.y());
 		int32_t best = 0x7FFFFFFF, best_x = -1, best_y = -1;
 		for (int32_t k = 0; k < tile_total(map); ++k) {
-			const Spot s = spot_of(c, map, k, "bounce_trespassers");
-			const uint8_t owner = territory_there(c, depth, map, s.x, s.y);
+			const Spot s = spot_of(map, k, "bounce_trespassers");
+			const uint8_t owner = territory_there(map, s.x, s.y);
 			if (owner != 0 && owner != u32(p.id())) continue;
 			const int32_t x = s.x & 0xFFFF, y = s.y & 0xFFFF;
-			const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, -1, true);
+			const int32_t holder = map::holder_at(x, y, -1, true);
 			if (holder != -1 && holder != p.id()) continue;
-			const auto terrain = [&] { return terrain_there(c, depth, map, s.x, s.y); };
-			const biq::Terrain rules = civ3::the_scenario(c).terrains()[u32(terrain())];
+			const auto terrain = [&] { return terrain_there(map, s.x, s.y); };
+			const biq::Terrain rules = civ3::the_scenario().terrains()[u32(terrain())];
 			if (rules.impassable()) continue;
-			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::wheeled) && rules.impassable_by_wheeled()) continue;
-			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::sinks_at_sea) &&
-			    !direct_at<knows_tech_with_flags>(c, depth, player_of(c, u32(u.owner())), safe_coast_tech) &&
-			    direct_at<count_wonders_with_flag>(c, depth, player_of(c, u32(u.owner())), safe_coast_wonder, City{c, 0}) == 0 &&
+			if (units::has_ability(u, biq::UnitType::wheeled) && rules.impassable_by_wheeled()) continue;
+			if (units::has_ability(u, biq::UnitType::sinks_at_sea) &&
+			    !knows_tech_with_flags(player_of(u32(u.owner())), safe_coast_tech) &&
+			    count_wonders_with_flag(player_of(u32(u.owner())), safe_coast_wonder, City{0}) == 0 &&
 			    terrain() == sea)
 				continue;
-			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::sinks_in_ocean) &&
-			    !direct_at<knows_tech_with_flags>(c, depth, player_of(c, u32(u.owner())), safe_sea_tech) &&
+			if (units::has_ability(u, biq::UnitType::sinks_in_ocean) &&
+			    !knows_tech_with_flags(player_of(u32(u.owner())), safe_sea_tech) &&
 			    terrain() == ocean)
 				continue;
-			const int32_t kind = civ3::the_scenario(c).unit_types()[u32(u.type())].unit_class();
+			const int32_t kind = civ3::the_scenario().unit_types()[u32(u.type())].unit_class();
 			if (kind == biq::UnitType::land) {
-				if (water_there(c, depth, map, s.x, s.y)) continue;
+				if (water_there(map, s.x, s.y)) continue;
 			} else if (kind == biq::UnitType::sea) {
-				if (!water_there(c, depth, map, s.x, s.y)) continue;
+				if (!water_there(map, s.x, s.y)) continue;
 			} else if (kind == biq::UnitType::air) {
-				if (!direct_at<tile::has_city>(c, depth, tile_there(c, depth, map, s.x, s.y))) continue;
+				if (!tile::has_city(tile_there(map, s.x, s.y))) continue;
 			}
-			if (!direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), x, y, Unit{c, 0}, 0,
-			                                          trade_net::keep_arrays, cost)) {
-				const int32_t ddx = direct_at<map::distance_x>(c, depth, map, u.x(), x);
+			if (!trade_net::set_unit_path(net, u.x(), u.y(), x, y, Unit{0}, 0, trade_net::keep_arrays, cost)) {
+				const int32_t ddx = map::distance_x(map, u.x(), x);
 				const int32_t ax = ddx < 0 ? -ddx : ddx;
-				const int32_t ddy = direct_at<map::distance_y>(c, depth, map, u.y(), y);
+				const int32_t ddy = map::distance_y(map, u.y(), y);
 				const int32_t ay = ddy < 0 ? -ddy : ddy;
 				const int32_t larger = ax > ay ? ax : ay, smaller = ax < ay ? ax : ay;
-				civ3::deref(c, cost) = (larger - ((ax + ay) / 2 - smaller + 1) / 2) * 100;
+				civ3::deref(cost) = (larger - ((ax + ay) / 2 - smaller + 1) / 2) * 100;
 			}
-			const int32_t there = landmass_there(c, depth, map, s.x, s.y);
-			if (civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, p.id(), there, static_cast<int32_t>(M32),
-				static_cast<int32_t>(M32), civ3::City(c, 0)) ||
-			    civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, p.id(), static_cast<int32_t>(M32),
-					static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City(c, 0)))
-				civ3::deref(c, cost) += map::nearest_city_distance(c) / 4;
-			if (landmass_there(c, depth, map, s.x, s.y) != landmass) civ3::deref(c, cost) *= 100;
-			if (civ3::deref(c, cost) < best) {
-				best = civ3::deref(c, cost);
+			const int32_t there = landmass_there(map, s.x, s.y);
+			if (civ3::map::nearest_city(x, y, p.id(), there, static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City(0)) ||
+			    civ3::map::nearest_city(x, y, p.id(), static_cast<int32_t>(M32), static_cast<int32_t>(M32), static_cast<int32_t>(M32), civ3::City(0)))
+				civ3::deref(cost) += map::nearest_city_distance() / 4;
+			if (landmass_there(map, s.x, s.y) != landmass) civ3::deref(cost) *= 100;
+			if (civ3::deref(cost) < best) {
+				best = civ3::deref(cost);
 				best_x = x;
 				best_y = y;
 			}
 		}
 		if (best_x >= 0 && best_x < map.width() && best_y >= 0 && best_y < map.height()) {
-			civ3::direct_at<civ3::units::move>(c, depth, u, best_x, best_y);
-			civ3::direct_at<civ3::units::set_state>(c, depth, u, 0);
-		} else if (multiplayer(c, depth)) {
-			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
+			civ3::units::move(u, best_x, best_y);
+			civ3::units::set_state(u, 0);
+		} else if (multiplayer()) {
+			net::despawn(the_mp_object(), u.id(), 0, 0, 0, 0, 0);
 		} else {
-			civ3::direct_at<civ3::units::despawn>(c, depth, u, 0, false, false, false, false,
-				false, false);
+			civ3::units::despawn(u, 0, false, false, false, false, false, false);
 		}
 	}
 }
 
 } // namespace civ3::players
 
-CIV3_ADAPTER(territory_stronger_claim, civ3::territory::stronger_claim);
-CIV3_ADAPTER(territory_claimant_at, civ3::territory::claimant_at);
-CIV3_ADAPTER(territory_hole_owner, civ3::territory::hole_owner);
-CIV3_ADAPTER(territory_give_tile, civ3::territory::give_tile);
-CIV3_ADAPTER(territory_recompute_borders, civ3::territory::recompute_borders);
-CIV3_ADAPTER(territory_bounce_trespassers, civ3::players::bounce_trespassers);

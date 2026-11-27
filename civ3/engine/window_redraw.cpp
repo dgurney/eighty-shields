@@ -25,68 +25,68 @@ int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<ui
 
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
 // form has: window_create fails without its surface.
-UiRect clip(rc::Cpu& c, Form form) {
+UiRect clip(Form form) {
 	const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>();
-	return surface ? surface.bounds(c) : UiRect(c, 0);
+	return surface ? surface.bounds() : UiRect(0);
 }
 
 } // namespace
 
 // The form's rectangle (x, y, width, height) drawn again with what is over
 // it, invalidated and presented; a hidden form does nothing.
-void form_redraw(rc::Cpu& c, Window window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t) {
-	if (!direct<window_shown>(c, window)) return;
+void form_redraw(Window window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t) {
+	if (!window_shown(window)) return;
 	civ3::storage_t<UiRect> area_storage{};
 	const UiRect area = civ3::local_view<UiRect>(area_storage);
 	write(area, {x, y, plus(x, width), plus(y, height)});
-	direct_at<window_redraw_area>(c, 16, window, area);
-	direct_at<window_invalidate>(c, 16, window, area);
-	direct_at<window_present_rectangle>(c, 16, area);
+	window_redraw_area(window, area);
+	window_invalidate(window, area);
+	window_present_rectangle(area);
 }
 
 // The form's rectangle, or all of its surface's clip, drawn again.
-uint32_t window_redraw_rect(rc::Cpu& c, Form form, UiRect rect, uint32_t) {
-	const UiRect r = rect ? rect : clip(c, form);
-	direct<form_redraw>(c, form.as<Window>(), r.left(), r.top(), minus(r.right(), r.left()), minus(r.bottom(), r.top()), 0);
+uint32_t window_redraw_rect(Form form, UiRect rect, uint32_t) {
+	const UiRect r = rect ? rect : clip(form);
+	form_redraw(form.as<Window>(), r.left(), r.top(), minus(r.right(), r.left()), minus(r.bottom(), r.top()), 0);
 	return 0;
 }
 
 // The whole form drawn again: its clip's width (of the second read) and
 // height (of the first).
-void window_present(rc::Cpu& c, Form form, uint32_t) {
-	const UiRect first = clip(c, form);
-	const UiRect second = clip(c, form);
-	direct<form_redraw>(c, form.as<Window>(), 0, 0, minus(second.right(), second.left()), minus(first.bottom(), first.top()), 0);
+void window_present(Form form, uint32_t) {
+	const UiRect first = clip(form);
+	const UiRect second = clip(form);
+	form_redraw(form.as<Window>(), 0, 0, minus(second.right(), second.left()), minus(first.bottom(), first.top()), 0);
 }
 
 // A shown form's surface clip, moved to the screen, presented by jgl
 // (slot 0x30). A form without a jgl surface leaves the rectangle unset in
 // the original; a shown form always has one (window_create).
-uint32_t window_blit(rc::Cpu& c, Form form) {
+uint32_t window_blit(Form form) {
 	const Window window = form.as<Window>();
-	if (!direct<window_shown>(c, window)) return 0;
+	if (!window_shown(window)) return 0;
 
 	civ3::storage_t<UiRect> r_storage{};
 	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	write(r, {});
-	if (const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>()) surface.get_bounds_at(c, 24, r);
+	if (const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>()) surface.get_bounds(r);
 	civ3::storage_t<int32_t> y_storage{};
 	civ3::storage_t<int32_t> x_storage{};
 	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x.set(0);
 	y.set(0);
-	direct_at<window_to_screen>(c, 24, window, x.ptr(), y.ptr());
+	window_to_screen(window, x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
 	write(r, {plus(r.left(), dx), plus(r.top(), dy), plus(r.right(), dx), plus(r.bottom(), dy)});
-	return window_graphics(c)->invalidate_window_at(c, 24, r);
+	return window_graphics()->invalidate_window(r);
 }
 
 // The window's rectangle, in its own coordinates (none: everything), drawn
 // again by windows_redraw.
-void window_redraw_area(rc::Cpu& c, Window window, UiRect from) {
+void window_redraw_area(Window window, UiRect from) {
 	civ3::storage_t<int32_t> x_storage{};
 	if (!from) {
-		direct<windows_redraw>(c, from, window);
+		windows_redraw(from, window);
 		return;
 	}
 
@@ -94,12 +94,12 @@ void window_redraw_area(rc::Cpu& c, Window window, UiRect from) {
 	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x.set(0);
 	y.set(0);
-	direct_at<window_to_screen>(c, 24, window, x.ptr(), y.ptr());
+	window_to_screen(window, x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
 	civ3::storage_t<UiRect> screen_storage{};
 	const UiRect screen = civ3::local_view<UiRect>(screen_storage);
 	write(screen, {plus(from.left(), dx), plus(from.top(), dy), plus(from.right(), dx), plus(from.bottom(), dy)});
-	direct_at<windows_redraw>(c, 24, screen, window);
+	windows_redraw(screen, window);
 }
 
 // The screen's rectangle (none: everything) drawn again: each window of the
@@ -108,32 +108,25 @@ void window_redraw_area(rc::Cpu& c, Window window, UiRect from) {
 // software cursor's background saved again where the rectangle covers it.
 // The original would start from the window named at ui_defaults+0x18 and
 // stop at `from`'s owner, but nothing sets that cell.
-void windows_redraw(rc::Cpu& c, UiRect rect, Window) {
-	const int32_t count = static_cast<int32_t>(window_drawing_count(c).get());
+void windows_redraw(UiRect rect, Window) {
+	const int32_t count = static_cast<int32_t>(window_drawing_count().get());
 	if (!count) return;
 	for (int32_t i = count - 1; i >= 0; --i) {
-		const Window window = *window_drawing_order(c)[i];
-		if (!direct<window_shown>(c, window)) continue;
-		if (window.style() & Window::child) window.paint_frame(c, rect, -1);
-		Window(c, window.routing_root()).paint_surface(c, rect);
+		const Window window = *window_drawing_order()[i];
+		if (!window_shown(window)) continue;
+		if (window.style() & Window::child) window.paint_frame(rect, -1);
+		Window(window.routing_root()).paint_surface(rect);
 	}
-	if (!cursor_sprite(c)) return;
-	const int32_t cx = cursor_x(c), cy = cursor_y(c);
-	platform::Rect r{cx, cy, plus(cx, static_cast<int32_t>(cursor_width(c).get())),
-	                 plus(cy, static_cast<int32_t>(cursor_height(c).get()))};
+	if (!cursor_sprite()) return;
+	const int32_t cx = cursor_x(), cy = cursor_y();
+	platform::Rect r{cx, cy, plus(cx, static_cast<int32_t>(cursor_width().get())),
+	                 plus(cy, static_cast<int32_t>(cursor_height().get()))};
 	if (rect) {
 		r = r.intersect(read(rect));
 		if (r.empty()) return;
 	}
-	direct<surface_copy_area>(c, screen_surface(c), pending_surface(c), r.left, r.top,
-	                          minus(r.left, cx), minus(r.top, cy), minus(r.right, r.left), minus(r.bottom, r.top));
+	surface_copy_area(screen_surface(), pending_surface(), r.left, r.top, minus(r.left, cx), minus(r.top, cy), minus(r.right, r.left), minus(r.bottom, r.top));
 }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(form_redraw, civ3::engine::form_redraw);
-CIV3_ADAPTER(window_redraw_rect, civ3::engine::window_redraw_rect);
-CIV3_ADAPTER(window_present, civ3::engine::window_present);
-CIV3_ADAPTER(window_blit, civ3::engine::window_blit);
-CIV3_ADAPTER(window_redraw_area, civ3::engine::window_redraw_area);
-CIV3_ADAPTER(windows_redraw, civ3::engine::windows_redraw);

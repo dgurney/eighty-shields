@@ -3,10 +3,9 @@
 
 namespace civ3::engine {
 
-uint32_t engine_poll_movies(rc::Cpu&) {
+uint32_t engine_poll_movies() {
 	return 0;
 }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(engine_poll_movies, civ3::engine::engine_poll_movies);

@@ -29,21 +29,6 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_set_style_braces);
-CIV3_HAND_WRITTEN(surface_set_style_brackets);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_clip);
-CIV3_HAND_WRITTEN(surface_draw_frame_rect);
-CIV3_HAND_WRITTEN(surface_draw_wrapped_text);
-CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
-CIV3_HAND_WRITTEN(surface_draw_text_right_in_rect);
-CIV3_HAND_WRITTEN(form_fill_area);
-CIV3_HAND_WRITTEN(button_draw);
-CIV3_HAND_WRITTEN(surface_draw_text_fit_rect_with_font);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(game_has_debug_bit);
-
 namespace {
 
 CIV3_GLOBAL(drawing_list, list_box_drawing, civ3::gaddr<civ3::TaggedListBox>);
@@ -63,37 +48,35 @@ int32_t add(int32_t a, int32_t b) { return s32(u32(a) + u32(b)); }
 int32_t sub(int32_t a, int32_t b) { return s32(u32(a) - u32(b)); }
 int32_t mul(int32_t a, int32_t b) { return s32(u32(a) * u32(b)); }
 
-int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+int32_t quotient(int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
 	return a / b;
 }
-int32_t remainder(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+int32_t remainder(int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
 	return a % b;
 }
 
 // The row's rectangle and the frame's, where the original's frame has
 // them, 0x20 and 0x10 bytes below the entry esp; every call is made from
 // below them.
-constexpr uint32_t depth = 0x38;
 
 civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
 
 // The text styles from the part's, but for their text colours, which
 // `color` replaces where it is given.
-void set_styles(rc::Cpu& c, ListBoxBase p, civ3::Surface surface, const int32_t* color = nullptr) {
+void set_styles(ListBoxBase p, civ3::Surface surface, const int32_t* color = nullptr) {
 	const auto style = [&]<auto Fn>(uint32_t k) {
 		const int32_t text = color ? *color : p.text_colors()[k].get();
-		civ3::direct_at<Fn>(c, depth, surface, u32(text), u32(p.shadow_colors()[k]),
-		              u32(p.shadow_dx()[k]), u32(p.shadow_dy()[k]));
+		Fn(surface, u32(text), u32(p.shadow_colors()[k]), u32(p.shadow_dx()[k]), u32(p.shadow_dy()[k]));
 	};
 	style.operator()<civ3::engine::surface_set_style0>(0);
 	style.operator()<civ3::engine::surface_set_style_braces>(1);
 	style.operator()<civ3::engine::surface_set_style_brackets>(2);
 }
 
-void set_clip(rc::Cpu& c, civ3::Surface surface, UiRect rect) {
-	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, surface, rect.as<civ3::Clip>());
+void set_clip(civ3::Surface surface, UiRect rect) {
+	civ3::engine::surface_set_clip(surface, rect.as<civ3::Clip>());
 }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
@@ -121,22 +104,20 @@ civ3::gaddr<const char> cursor_name(NameList rows) {
 // The cursor's row's text in `rect`: wrapped where it takes more than a
 // line, else on one line at the left; what follows a '|' at the right, the
 // '|' cut for the while.
-void draw_text(rc::Cpu& c, ListBox b, UiRect rect) {
+void draw_text(ListBox b, UiRect rect) {
 	const NameList rows = b.base().rows();
 	const civ3::Surface surface = surface_of(b);
 	const auto text = [&]() {
 		if (!rows.first()) return;
 		if (s32(rows.current().tag()) > 1) {
-			civ3::direct_at<civ3::engine::surface_draw_wrapped_text>(c, depth, surface,
-				cursor_name(rows), rect.as<civ3::Clip>(), civ3::gaddr<civ3::gaddr<const char>>(nullptr),
+			civ3::engine::surface_draw_wrapped_text(surface, cursor_name(rows), rect.as<civ3::Clip>(), civ3::gaddr<civ3::gaddr<const char>>(nullptr),
 				civ3::gaddr<uint32_t>(nullptr));
 		} else if (const civ3::gaddr<const char> name = cursor_name(rows)) {
-			civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, depth, surface, name,
-				rect.as<civ3::Clip>(), civ3::Bytes(c, name).str().size());
+			civ3::engine::surface_draw_text_left_in_rect(surface, name, rect.as<civ3::Clip>(), civ3::Bytes(name).str().size());
 		}
 	};
 	const civ3::gaddr<const char> name = cursor_name(rows);
-	const civ3::Bytes label(c, name);
+	const civ3::Bytes label(name);
 	const size_t bar = name ? label.str().find('|') : std::string_view::npos;
 	if (bar == std::string_view::npos) {
 		text();
@@ -147,8 +128,7 @@ void draw_text(rc::Cpu& c, ListBox b, UiRect rect) {
 	text();
 	separator.set('|');
 	const auto after = label + static_cast<uint32_t>(bar + 1);
-	civ3::direct_at<civ3::engine::surface_draw_text_right_in_rect>(c, depth, surface, after.ptr<const char>(),
-		rect.as<civ3::Clip>(), static_cast<int32_t>(after.str().size()));
+	civ3::engine::surface_draw_text_right_in_rect(surface, after.ptr<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(after.str().size()));
 }
 
 } // namespace
@@ -164,7 +144,7 @@ void draw_text(rc::Cpu& c, ListBox b, UiRect rect) {
 // of the whole row; a chosen row of a focused window filled with the
 // list's colour; the text inside the frame and past the indent, and the
 // chosen row's frame lines.
-uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t row) {
+uint32_t civ3::ui::city_list_draw_row(TaggedListBox list, int32_t row) {
 	static constexpr const char* fn = "city_list_draw_row";
 	const ListBox b = list.box();
 	const ListBoxBase p = b.base();
@@ -187,10 +167,10 @@ uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t ro
 		rect.bottom() = add(rect.bottom(), down);
 	} else {
 		const int32_t at = sub(row, b.top());
-		const int32_t across = mul(add(p.column_width(), p.gap()), quotient(c, at, p.column_rows(), fn));
+		const int32_t across = mul(add(p.column_width(), p.gap()), quotient(at, p.column_rows(), fn));
 		rect.right() = add(rect.right(), across);
 		rect.left() = add(margin, across);
-		const int32_t down = mul(add(p.row_height(), p.gap()), remainder(c, at, p.column_rows(), fn));
+		const int32_t down = mul(add(p.row_height(), p.gap()), remainder(at, p.column_rows(), fn));
 		rect.top() = add(down, pad);
 		rect.bottom() = add(rect.bottom(), down);
 	}
@@ -200,29 +180,26 @@ uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t ro
 		chosen = p.selected() == row;
 	} else {
 		seek(rows, row);
-		chosen = (rows.first() ? rows.current() : civ3::NameItem::none(c)).unknown_8() != 0;
+		chosen = (rows.first() ? rows.current() : civ3::NameItem::none()).unknown_8() != 0;
 	}
-	set_clip(c, surface, rect);
-	set_styles(c, p, surface);
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
-		civ3::DrawingFont(c, p.fonts()[0]), civ3::DrawingFont(c, p.fonts()[1]), civ3::DrawingFont(c, p.fonts()[2]),
-		civ3::DrawingFont::none(c));
+	set_clip(surface, rect);
+	set_styles(p, surface);
+	civ3::engine::surface_set_font(surface, civ3::DrawingFont(p.fonts()[0]), civ3::DrawingFont(p.fonts()[1]), civ3::DrawingFont(p.fonts()[2]), civ3::DrawingFont::none());
 	form.surface().draw_style() = list.values()[u32(row)].get();
 	if (!chosen) {
-		set_styles(c, p, surface);
+		set_styles(p, surface);
 	} else {
-		set_clip(c, surface, rect);
+		set_clip(surface, rect);
 		const int32_t color = b.unknown_18() != -1 ? b.unknown_18() : s32(p.background());
-		set_styles(c, p, surface, &color);
+		set_styles(p, surface, &color);
 	}
-	const int32_t id = civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, p, row);
+	const int32_t id = civ3::ui::list_box_id_at(p, row);
 	civ3::storage_t<UiRect> frame_storage{};
 	const UiRect frame = civ3::local_view<UiRect>(frame_storage);
-	if (const civ3::engine::WindowSurface jgl = civ3::cast<civ3::engine::WindowSurface>(c, form.surface().jgl_surface().get()))
-		jgl.get_bounds_at(c, depth, frame);
+	if (const civ3::engine::WindowSurface jgl = civ3::cast<civ3::engine::WindowSurface>(form.surface().jgl_surface().get()))
+		jgl.get_bounds(frame);
 	for (int32_t k = 0; k < p.unknown_b8(); ++k) {
-		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, depth, surface, frame.as<civ3::Clip>(),
-			p.frame_colors()[0], p.frame_colors()[1]);
+		civ3::engine::surface_draw_frame_rect(surface, frame.as<civ3::Clip>(), p.frame_colors()[0], p.frame_colors()[1]);
 		frame.left() = frame.left() + 1;
 		frame.top() = frame.top() + 1;
 		frame.right() = frame.right() - 1;
@@ -231,33 +208,31 @@ uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t ro
 	seek(rows, row);
 	if (const Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b.row_draw().get()); draw) {
 		if (rect.bottom() > p.height()) return 0;
-		drawing_list(c) = list;
-		const int32_t shown = drawing_list_row(c);
-		draw.at(c, depth, form, id, add(b.top(), shown), rect.left(), rect.top(), sub(rect.bottom(), rect.top()));
+		drawing_list() = list;
+		const int32_t shown = drawing_list_row();
+		draw(form, id, add(b.top(), shown), rect.left(), rect.top(), sub(rect.bottom(), rect.top()));
 	}
 	if (const Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)> whole(b.draw_entire_row().get()); whole) {
 		const gaddr<const char> name = cursor_name(rows);
-		const int32_t at = civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, p, row);
-		if (whole.at(c, depth, form, at, row, rect, name)) return 0;
+		const int32_t at = civ3::ui::list_box_id_at(p, row);
+		if (whole(form, at, row, rect, name)) return 0;
 	}
-	if (chosen && direct_at<engine::window_is_focused>(c, depth, form.window())) {
-		set_clip(c, surface, rect);
-		if (b.row_color() != u32(-1)) civ3::direct_at<civ3::engine::form_fill_area>(c, depth,
-			form, rect, b.row_color());
+	if (chosen && engine::window_is_focused(form.window())) {
+		set_clip(surface, rect);
+		if (b.row_color() != u32(-1)) civ3::engine::form_fill_area(form, rect, b.row_color());
 	}
 	// The text inside the chosen row's frame and after the indent.
 	const int32_t inset = add(b.unknown_40(), 1);
 	rect.right() = sub(rect.right(), inset);
 	rect.left() = add(rect.left(), add(p.text_indent(), inset));
-	set_clip(c, surface, rect);
-	draw_text(c, b, rect);
+	set_clip(surface, rect);
+	draw_text(b, rect);
 	rect.left() = sub(sub(rect.left(), inset), p.text_indent());
 	rect.right() = add(rect.right(), inset);
-	set_clip(c, surface, rect);
+	set_clip(surface, rect);
 	if (!chosen) return 0;
 	for (int32_t k = 0; k < b.unknown_40(); ++k) {
-		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, depth, surface, rect.as<civ3::Clip>(),
-			u32(b.unknown_38()), u32(b.unknown_3c()));
+		civ3::engine::surface_draw_frame_rect(surface, rect.as<civ3::Clip>(), u32(b.unknown_38()), u32(b.unknown_3c()));
 		rect.left() = rect.left() + 1;
 		rect.right() = rect.right() - 1;
 		rect.top() = rect.top() + 1;
@@ -270,38 +245,34 @@ uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t ro
 // while the screen shows a city: the button's own, then the production's
 // picture, and its two lines (what the city builds and its turns) in the
 // box below it, lower for an improvement's taller picture.
-uint32_t civ3::ui::city_production_button_draw(rc::Cpu& c, Button self) {
+uint32_t civ3::ui::city_production_button_draw(Button self) {
 	// The box and the lines, locals whose addresses the original passes on.
-	constexpr uint32_t frame = 0x218;
 
 	civ3::storage_t<UiRect> box_storage{};
 	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	civ3::storage_t<CityProductionText> lines_storage{};
 	const CityProductionText lines = civ3::local_view<CityProductionText>(lines_storage);
-	const CityForm screen = the_city_form(c);
+	const CityForm screen = the_city_form();
 	box.left() = 0;
 	box.top() = 0;
 	box.right() = 0;
 	box.bottom() = 0;
 	if (!screen.city()) return 0;
-	civ3::direct_at<civ3::ui::button_draw>(c, frame, self);
-	civ3::direct_at<civ3::ui::city_form_print_production>(c, frame, screen,
-	                                                      lines, 0x100u);
-	const City city(c, screen.city());
+	civ3::ui::button_draw(self);
+	civ3::ui::city_form_print_production(screen, lines, 0x100u);
+	const City city(screen.city());
 	const int32_t type = city.order().type();
-	civ3::direct_at<civ3::ui::city_form_draw_production_art>(c, frame, screen, type,
-	                                                         city.order().id().get(), self.control().form());
+	civ3::ui::city_form_draw_production_art(screen, type, city.order().id().get(), self.control().form());
 	const civ3::Surface surface = self.control().form().surface();
-	const JglSurface image = drawing_surface(c, surface);
-	const int32_t height = image ? s32(image.height_at(c, frame)) : 0;
+	const JglSurface image = drawing_surface(surface);
+	const int32_t height = image ? s32(image.height()) : 0;
 	const int32_t top = height / 2 + (type == civ3::City::improvement ? 8 : 0x10);
 	box.top() = top;
 	box.bottom() = top + (type == civ3::City::improvement ? 0x22 : 0x1a);
 	box.left() = 0xa;
 	box.right() = 0x68;
-	const civ3::DrawingFont font = civ3::ui::font_get_at(c, frame, 0xa, 0, 0);
-	civ3::direct_at<civ3::engine::surface_draw_text_fit_rect_with_font>(c, frame, surface,
-		font, lines.order().ptr(), box.as<civ3::Clip>());
+	const civ3::DrawingFont font = civ3::ui::font_get(0xa, 0);
+	civ3::engine::surface_draw_text_fit_rect_with_font(surface, font, lines.order().ptr(), box.as<civ3::Clip>());
 	return 0;
 }
 
@@ -313,25 +284,25 @@ uint32_t civ3::ui::city_production_button_draw(rc::Cpu& c, Button self) {
 // on its order's entry: an improvement's (kind 1), a unit's (2), or that of
 // the city's queued order of the row (0, the queue's rows). Nothing for a
 // row of a negative id or another kind.
-uint32_t civ3::ui::city_list_right_press(rc::Cpu& c, Form form_base, int32_t x, int32_t y) {
+uint32_t civ3::ui::city_list_right_press(Form form_base, int32_t x, int32_t y) {
 	static constexpr const char* fn = "city_list_right_press";
-	const civ3::Form form = civ3::Form::of_vtordisp(c, form_base);
+	const civ3::Form form = civ3::Form::of_vtordisp(form_base);
 	const civ3::TaggedListBox list = civ3::containing<civ3::TaggedListBox>(form, civ3::TaggedListBox::form_at);
 	const ListBox b = list.box();
 	const ListBoxBase p = b.base();
 	const NameList rows = p.rows();
-	const civ3::City city(c, the_city_form(c).city());
-	if (city.owner() != static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) {
-		if (civ3::direct<civ3::net::is_multiplayer>(c)) return 0u;
-		if (!civ3::direct<civ3::game::has_debug_bit>(c, the_game(c), 4)) return 0u;
+	const civ3::City city(the_city_form().city());
+	if (city.owner() != static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) {
+		if (civ3::net::is_multiplayer()) return 0u;
+		if (!civ3::game::has_debug_bit(the_game(), 4)) return 0u;
 	}
 	if (!rows.count()) return 0u;
 	int32_t dy = sub(y, p.top_margin());
 	if (dy < 0) return 0u;
 	int32_t at;
 	if (p.columns() != 1) {
-		const int32_t column = quotient(c, sub(x, p.margin()), add(p.column_width(), p.gap()), fn);
-		at = add(mul(column, p.column_rows()), quotient(c, dy, add(p.row_height(), p.gap()), fn));
+		const int32_t column = quotient(sub(x, p.margin()), add(p.column_width(), p.gap()), fn);
+		at = add(mul(column, p.column_rows()), quotient(dy, add(p.row_height(), p.gap()), fn));
 	} else {
 		seek(rows, b.top() - 1);
 		at = 0;
@@ -355,8 +326,8 @@ uint32_t civ3::ui::city_list_right_press(rc::Cpu& c, Form form_base, int32_t x, 
 		if (id < 0) return 0u;
 		kind = rows.current().unknown_8();
 	}
-	const civ3::Ptr<civ3::biq::Building> buildings = civ3::the_scenario(c).buildings();
-	const civ3::Ptr<civ3::biq::UnitType> types = civ3::the_scenario(c).unit_types();
+	const civ3::Ptr<civ3::biq::Building> buildings = civ3::the_scenario().buildings();
+	const civ3::Ptr<civ3::biq::UnitType> types = civ3::the_scenario().unit_types();
 	int32_t type = kind == 1 ? civ3::City::improvement : civ3::City::unit;
 	if (kind == 0) {
 		const civ3::CityOrder order = city.queue()[u32(id)];
@@ -369,10 +340,7 @@ uint32_t civ3::ui::city_list_right_press(rc::Cpu& c, Form form_base, int32_t x, 
 	if (type == civ3::City::improvement) key = buildings[u32(id)].civilopedia().ptr();
 	else if (type == civ3::City::unit) key = types[u32(id)].civilopedia_entry().ptr();
 	else return 0u;
-	civ3::direct<civ3::ui::civilopedia_open>(c, civ3::the_civilopedia(c), key, uint8_t{1});
+	civ3::ui::civilopedia_open(civ3::the_civilopedia(), key, uint8_t{1});
 	return 0u;
 }
 
-CIV3_ADAPTER(city_list_draw_row, civ3::ui::city_list_draw_row);
-CIV3_ADAPTER(city_production_button_draw, civ3::ui::city_production_button_draw);
-CIV3_ADAPTER(city_list_right_press, civ3::ui::city_list_right_press);

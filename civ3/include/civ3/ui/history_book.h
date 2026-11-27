@@ -80,41 +80,31 @@ namespace ui {
 // missing: HISTORIAN, with nothing freed; BOOK_TITLE or HISTORY_RANK, with
 // the historians' and titles' texts freed. Else the picture read where its
 // file is not the one last read, and 0.
-int32_t history_book_load_art(rc::Cpu& c, HistoryBook self);
+int32_t history_book_load_art(HistoryBook self);
 // At a game's start (game_loop): the year of the turn's date (1 for the
 // year 0), from which the book's years count, and the book's start bit.
-void history_book_start(rc::Cpu& c, HistoryBook self);
+void history_book_start(HistoryBook self);
 // The book shown, once a game has started (else 4): a historian and a page
 // (a draw each, the next one unused from it), the page's ranks of the
 // civilizations as texts 2 up of the script's GREAT_HISTORY_BOOK, its
 // lines past the players' (as many as are in the game less one, at most
 // eight) dropped, the picture beside it, and the year of now. 0.
-int32_t history_book_show(rc::Cpu& c, HistoryBook self);
+int32_t history_book_show(HistoryBook self);
 // The pages' texts in `lines` (eight) freed.
-void history_book_free_lines(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_free_lines(HistoryBook self, gaddr<gaddr<char>> lines);
 // qsort's order of the ranks (cdecl): the greater value first.
-int32_t history_book_compare_ranks(rc::Cpu& c, HistoryRank a, HistoryRank b);
+int32_t history_book_compare_ranks(HistoryRank a, HistoryRank b);
 // The pages: the civilizations in the game (but the barbarians) ranked by
 // the page's measure, and for the first eight a text of a new block in
 // `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
 // techs known, by happiness and by cities.
-void history_book_rank_wealth(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_power(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_techs(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_happiness(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
-void history_book_rank_cities(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_wealth(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_power(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_techs(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_happiness(HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_cities(HistoryBook self, gaddr<gaddr<char>> lines);
 
 } // namespace ui
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::history_book_load_art, history_book_load_art);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_start, history_book_start);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_show, history_book_show);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_free_lines, history_book_free_lines);
-CIV3_NATIVE(cdecl, civ3::ui::history_book_compare_ranks, history_book_compare_ranks);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_rank_wealth, history_book_rank_wealth);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_rank_power, history_book_rank_power);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_rank_techs, history_book_rank_techs);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_rank_happiness, history_book_rank_happiness);
-CIV3_NATIVE(thiscall, civ3::ui::history_book_rank_cities, history_book_rank_cities);

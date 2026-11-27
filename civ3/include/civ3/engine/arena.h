@@ -42,25 +42,19 @@ CIV3_GLOBAL(object_arena, object_arena, gaddr<Arena>);
 // arena that cannot take it ends the process ("out of heap space in new
 // function"). It leaves the arena in object_arena, for the constructor to
 // keep in the object, or 0 for malloc's block.
-gaddr<void> new_in_arena(rc::Cpu& c, uint32_t size, Arena arena);
+gaddr<void> new_in_arena(uint32_t size, Arena arena);
 
 namespace engine {
 
-gaddr<uint8_t> arena_alloc(rc::Cpu& c, Arena arena, int32_t size);
-gaddr<void> arena_new(rc::Cpu& c, uint32_t size, Arena arena);
+gaddr<uint8_t> arena_alloc(Arena arena, int32_t size);
+gaddr<void> arena_new(uint32_t size, Arena arena);
 
-Arena arena_construct(rc::Cpu& c, Arena self);
-void arena_reset(rc::Cpu& c, Arena self);
-void arena_destruct(rc::Cpu& c, Arena self);
-uint32_t arena_resize(rc::Cpu& c, Arena self, uint32_t size);
+Arena arena_construct(Arena self);
+void arena_reset(Arena self);
+void arena_destruct(Arena self);
+uint32_t arena_resize(Arena self, uint32_t size);
 
 } // namespace engine
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::engine::arena_construct, arena_construct);
-CIV3_NATIVE(thiscall, civ3::engine::arena_reset, arena_reset);
-CIV3_NATIVE(thiscall, civ3::engine::arena_destruct, arena_destruct);
-CIV3_NATIVE(thiscall, civ3::engine::arena_resize, arena_resize);
-CIV3_NATIVE(thiscall, civ3::engine::arena_alloc, arena_alloc);
-CIV3_NATIVE(cdecl, civ3::engine::arena_new, arena_new);

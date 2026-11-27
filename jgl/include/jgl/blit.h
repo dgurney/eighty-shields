@@ -29,10 +29,10 @@ inline int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - s
 struct Scale {
 	int32_t x, y, unit;
 
-	explicit Scale(const rc::Cpu& c)
-	    : x(sprite_scale_x(c)),
-	      y(sprite_scale_y(c)),
-	      unit(sprite_scale_unit(c)) {}
+	explicit Scale()
+	    : x(sprite_scale_x()),
+	      y(sprite_scale_y()),
+	      unit(sprite_scale_unit()) {}
 
 	bool unscaled() const { return magnitude(x) == magnitude(unit) && magnitude(y) == magnitude(unit); }
 };
@@ -59,9 +59,9 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // The sprite's rectangle on the surface, at `at` in guest memory, clipped
 // to the surface's clip with IntersectRect from `depth` below the entry esp:
 // whether anything is left.
-inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
-	const Rect clip = surface.clip_rect_at(c, depth);
-	return platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip)) != 0;
+inline bool clip(Surface surface, Rect r) {
+	const Rect clip = surface.clip_rect();
+	return platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip)) != 0;
 }
 
 // The walk over an 8-bit sprite onto a 16-bit surface, from the scale's
@@ -70,8 +70,7 @@ inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
 // esp, where the original's frame has it. `from_pitch` and `to_pitch` are
 // the sprite's and the surface's pitches as the original read them first.
 template <class Pixel>
-uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
-                      const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
+uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect::Layout rect_storage{};
 	const Rect r = civ3::local_view<Rect>(rect_storage);
 	if (s.unscaled()) {
@@ -79,14 +78,14 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		r.top() = y;
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
-		if (!clip(c, surface, r, depth)) {
-			surface.unlock_at(c, depth, 1);
+		if (!clip(surface, r)) {
+			surface.unlock(1);
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		// Byte pointers, as the original steps through both in bytes.
 		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
-		gaddr<uint8_t> to = surface.bits16_at(c, depth).as<uint8_t>() + 2 * (to_pitch * top + left);
+		gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
@@ -97,7 +96,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 			from += next;
 			to += to_next;
 		}
-		surface.unlock_at(c, depth, 2);
+		surface.unlock(2);
 		return 0;
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
@@ -109,13 +108,13 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	r.top() = static_cast<int32_t>(top);
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
-	if (!clip(c, surface, r, depth)) {
-		surface.unlock_at(c, depth, 1);
+	if (!clip(surface, r)) {
+		surface.unlock(1);
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	gaddr<uint8_t> to = surface.bits16_at(c, depth).as<uint8_t>() + 2 * (to_pitch * to_top + to_left);
-	const uint32_t to_next = 2 * (surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left));
+	gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * to_top + to_left);
+	const uint32_t to_next = 2 * (surface.get_pitch() - (u32(r.right()) - to_left));
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	// The steps through the sprite for each pixel and row of the surface,
@@ -123,7 +122,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	// them.
 	const auto step_of = [&](int32_t scale) {
 		const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = magnitude(scale);
-		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error(c, "a sprite's blit");
+		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blit");
 		return u32(n / d);
 	};
 	const uint32_t step_x = step_of(s.x);
@@ -177,7 +176,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	surface.unlock_at(c, depth, 2);
+	surface.unlock(2);
 	return 0;
 }
 
@@ -200,8 +199,7 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 // steps through the pointers at 0x1006c118 and 0x1006c11c, where the 16-bit
 // walk's are at 0x1006c108 and 0x1006c10c; the steps are the same.
 template <class Pixel>
-uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
-                     const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
+uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect::Layout rect_storage{};
 	const Rect r = civ3::local_view<Rect>(rect_storage);
 	if (s.unscaled()) {
@@ -209,13 +207,13 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		r.top() = y;
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
-		if (!clip(c, surface, r, depth)) {
-			surface.unlock_at(c, depth, 1);
+		if (!clip(surface, r)) {
+			surface.unlock(1);
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
-		gaddr<uint8_t> to = surface.bits8_at(c, depth) + (to_pitch * top + left);
+		gaddr<uint8_t> to = surface.bits8() + (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
@@ -225,7 +223,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 			from += next;
 			to += to_next;
 		}
-		surface.unlock_at(c, depth, 2);
+		surface.unlock(2);
 		return 0;
 	}
 	const uint32_t top = u32(y) + ftol(ratios.y);
@@ -236,18 +234,18 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	r.top() = static_cast<int32_t>(top);
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
-	if (!clip(c, surface, r, depth)) {
-		surface.unlock_at(c, depth, 1);
+	if (!clip(surface, r)) {
+		surface.unlock(1);
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	gaddr<uint8_t> to = surface.bits8_at(c, depth) + (to_pitch * to_top + to_left);
-	const uint32_t to_next = surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left);
+	gaddr<uint8_t> to = surface.bits8() + (to_pitch * to_top + to_left);
+	const uint32_t to_next = surface.get_pitch() - (u32(r.right()) - to_left);
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	const auto step_of = [&](int32_t scale) {
 		const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = magnitude(scale);
-		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error(c, "a sprite's blit");
+		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blit");
 		return u32(n / d);
 	};
 	const uint32_t step_x = step_of(s.x);
@@ -295,7 +293,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	surface.unlock_at(c, depth, 2);
+	surface.unlock(2);
 	return 0;
 }
 

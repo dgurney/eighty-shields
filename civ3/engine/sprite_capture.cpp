@@ -33,24 +33,24 @@ struct Capture {
 	bool trim, replace;
 };
 
-uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
+uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 	const Surface source = a.source;
 	const int32_t x = a.x, y = a.y, width = a.width, height = a.height;
-	if (!source || !source.jgl_surface() || !drawing_surface(c, source).lock(c)) return 3;
-	civ3::direct<civ3::engine::sprite_release>(c, sprite);
+	if (!source || !source.jgl_surface() || !drawing_surface(source).lock()) return 3;
+	civ3::engine::sprite_release(sprite);
 	if (!width || !height) return 3;
-	const JglSurface jgl = drawing_surface(c, source);
+	const JglSurface jgl = drawing_surface(source);
 	// The surface stays taken on these returns, as the original leaves it.
-	if (x + width > static_cast<int32_t>(jgl ? jgl.width(c) : 0)) return 3;
-	if (y + height > static_cast<int32_t>(jgl ? jgl.height(c) : 0)) return 3;
-	const JglSprite made(c, civ3::jgl_object_ptr(c)->make_sprite(c, sprite ? sprite.jgl_sprite().ptr() : 0, a.flags));
+	if (x + width > static_cast<int32_t>(jgl ? jgl.width() : 0)) return 3;
+	if (y + height > static_cast<int32_t>(jgl ? jgl.height() : 0)) return 3;
+	const JglSprite made(civ3::jgl_object_ptr()->make_sprite(sprite ? sprite.jgl_sprite().ptr() : 0, a.flags));
 	sprite.jgl_sprite() = made;
 	sprite.flags() = a.flags;
-	made.set_key(c, a.index);
+	made.set_key(a.index);
 	sprite.height() = height;
 	sprite.width() = width;
 	const auto at = [&](int32_t px, int32_t py) {
-		return Bytes(c, jgl ? jgl.pixel8(c, px, py) : 0);
+		return Bytes(jgl ? jgl.pixel8(px, py) : 0);
 	};
 	const auto in_range = [&](const Bytes& pixel) {
 		const int32_t value = pixel.at<uint8_t>(0);
@@ -59,10 +59,10 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	const auto clear = [&](const Bytes& pixel) { return in_range(pixel) && a.trim; };
 	Bytes row = at(x, y);
 	if (!row) {
-		if (jgl) jgl.unlock(c, 1);
+		if (jgl) jgl.unlock(1);
 		return 7;
 	}
-	const uint32_t pitch = jgl ? jgl.pitch(c) : 0;
+	const uint32_t pitch = jgl ? jgl.pitch() : 0;
 	// The rows at the top that are all transparent.
 	sprite.origin_y() = 0;
 	for (int32_t r = 0; r < height; ++r) {
@@ -73,10 +73,10 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 		sprite.origin_y() += 1;
 	}
 	if (sprite.origin_y() == height) {
-		jgl.unlock(c, 2);
+		jgl.unlock(2);
 		return 9;
 	}
-	jgl.unlock(c, 1);
+	jgl.unlock(1);
 	// Those at the bottom.
 	row = at(x, y + height - 1);
 	sprite.trimmed_height() = height - sprite.origin_y();
@@ -88,10 +88,10 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 		sprite.trimmed_height() -= 1;
 	}
 	if (!sprite.trimmed_height()) {
-		jgl.unlock(c, 2);
+		jgl.unlock(2);
 		return 9;
 	}
-	jgl.unlock(c, 1);
+	jgl.unlock(1);
 	// The columns at the left: the fewest transparent pixels a row starts with.
 	row = at(x, y + sprite.origin_y());
 	sprite.origin_x() = width;
@@ -101,7 +101,7 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 		if (k < sprite.origin_x()) sprite.origin_x() = k;
 		row = row + pitch;
 	}
-	jgl.unlock(c, 1);
+	jgl.unlock(1);
 	// And at the right.
 	row = at(x, y + sprite.origin_y());
 	int32_t right = width;
@@ -111,20 +111,20 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 		if (k < right) right = k;
 		row = row + pitch;
 	}
-	jgl.unlock(c, 1);
+	jgl.unlock(1);
 	sprite.trimmed_width() = width - right - sprite.origin_x();
 	if (!sprite.trimmed_width()) return 9;
 	const uint32_t cut_width = static_cast<uint32_t>(sprite.trimmed_width().get());
 	const uint32_t cut_height = static_cast<uint32_t>(sprite.trimmed_height().get());
-	const gaddr<void> buffer = civ3::direct<civ3::crt::malloc>(c, cut_height * cut_width);
+	const gaddr<void> buffer = civ3::crt::malloc(cut_height * cut_width);
 	if (!buffer) {
-		civ3::direct<civ3::engine::sprite_release>(c, sprite);
+		civ3::engine::sprite_release(sprite);
 		return 4;
 	}
 	row = at(x + sprite.origin_x(), y + sprite.origin_y());
-	Bytes to(c, buffer);
+	Bytes to(buffer);
 	for (uint32_t r = 0; r < cut_height; ++r) {
-		to.copy_forward(c, row, cut_width);
+		to.copy_forward(row, cut_width);
 		if (a.replace) {
 			for (uint32_t k = 0; k < cut_width; ++k)
 				if (in_range(to + k)) to.at<uint8_t>(k) = static_cast<uint8_t>(a.index);
@@ -132,16 +132,15 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 		row = row + pitch;
 		to = to + cut_width;
 	}
-	const gaddr<JglPalette> palette = jgl.palette(c);
-	const uint32_t loaded = drawing_sprite(c, sprite).load(c, buffer.as<const uint8_t>(), cut_width, cut_height,
-	                                                      8, a.flags, palette);
+	const gaddr<JglPalette> palette = jgl.palette();
+	const uint32_t loaded = drawing_sprite(sprite).load(buffer.as<const uint8_t>(), cut_width, cut_height, 8, a.flags, palette);
 	if (loaded) {
 		// The copy's block stays, as the original leaves it.
-		civ3::direct<civ3::engine::sprite_release>(c, sprite);
+		civ3::engine::sprite_release(sprite);
 		return loaded;
 	}
-	civ3::direct<civ3::crt::free>(c, buffer);
-	jgl.unlock(c, 1);
+	civ3::crt::free(buffer);
+	jgl.unlock(1);
 	return 0;
 }
 
@@ -153,18 +152,12 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 // trimming, 4 where the copy's block cannot be had, else what the sprite's
 // load gives. The sprite keeps the rectangle's size, and the trimmed one and
 // where it starts in it as its cut size and origin.
-uint32_t civ3::engine::sprite_capture8(rc::Cpu& c, Sprite sprite, Surface source, int32_t x, int32_t y,
-                                       int32_t width, int32_t height, uint32_t flags, uint32_t trim) {
-	return capture(c, sprite, {source, x, y, width, height, transparent, transparent, transparent,
+uint32_t civ3::engine::sprite_capture8(Sprite sprite, Surface source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags, uint32_t trim) {
+	return capture(sprite, {source, x, y, width, height, transparent, transparent, transparent,
 	                           flags, static_cast<uint8_t>(trim) != 0, false});
 }
-CIV3_ADAPTER(sprite_capture8, civ3::engine::sprite_capture8);
-
 // The ranged capture replaces pixels from low to high with index.
-uint32_t civ3::engine::sprite_capture_scaled8(rc::Cpu& c, Sprite sprite, Surface source, int32_t x, int32_t y,
-                                              int32_t width, int32_t height, uint32_t index, int32_t low,
-                                              int32_t high, uint32_t flags, uint32_t trim) {
-	return capture(c, sprite, {source, x, y, width, height, index, low, high,
+uint32_t civ3::engine::sprite_capture_scaled8(Sprite sprite, Surface source, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t index, int32_t low, int32_t high, uint32_t flags, uint32_t trim) {
+	return capture(sprite, {source, x, y, width, height, index, low, high,
 	                           flags, static_cast<uint8_t>(trim) != 0, true});
 }
-CIV3_ADAPTER(sprite_capture_scaled8, civ3::engine::sprite_capture_scaled8);

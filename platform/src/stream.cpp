@@ -5,7 +5,6 @@
 #include "platform/stream.h"
 #include "platform/host/rounds.h"
 
-
 #include <cstdio>
 #include <mutex>
 #include <set>
@@ -84,7 +83,7 @@ void reset(Stream& s) {
 
 } // namespace
 
-Opened open(rc::Cpu& c, std::string_view path, const Mode& mode) {
+Opened open(std::string_view path, const Mode& mode) {
 	const file::OpenedStream o = file::open_stream(path, mode.access, mode.disposition, mode.append);
 	if (!o.stream) return {nullptr, o.error};
 	auto* s = new Stream;
@@ -97,8 +96,8 @@ Opened open(rc::Cpu& c, std::string_view path, const Mode& mode) {
 	if (mode.text && mode.access == (file::reading | file::writing) && std::fseek(s->f, -1, SEEK_END) == 0) {
 		const long last = std::ftell(s->f);
 		if (std::getc(s->f) == ctrl_z) {
-			const file::Position p = file::seek(c, o.handle, last, file::Origin::begin);
-			const file::Error e = p.error != file::Error::none ? p.error : file::truncate(c, o.handle);
+			const file::Position p = file::seek(o.handle, last, file::Origin::begin);
+			const file::Error e = p.error != file::Error::none ? p.error : file::truncate(o.handle);
 			if (e != file::Error::none) {
 				close(s);
 				return {nullptr, e};
@@ -201,8 +200,8 @@ bool flush_all() {
 	return ok;
 }
 
-int64_t size(rc::Cpu& c, Stream& s) {
-	const file::Position p = file::size(c, s.handle);
+int64_t size(Stream& s) {
+	const file::Position p = file::size(s.handle);
 	return p.error == file::Error::none ? p.offset : -1;
 }
 

@@ -7,8 +7,6 @@
 // against the install and writable overlay. Transfers use caller-owned buffers.
 #pragma once
 
-#include "platform/context.h"
-
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -88,7 +86,7 @@ struct Opened {
 	bool existed; // the file was there before
 };
 Opened open(std::string_view path, uint8_t access, Disposition disposition);
-Error close(rc::Cpu& c, Handle file);
+Error close(Handle file);
 
 // A file opened as open() opens one, as the host C library's stream of it in
 // binary mode, which owns its descriptor from then on: the guest C runtime's
@@ -120,12 +118,12 @@ struct Position {
 };
 // The new position. A seek past the end is allowed; a write there fills the
 // gap with zeros.
-Position seek(rc::Cpu& c, Handle file, int64_t offset, Origin origin);
-Position size(rc::Cpu& c, Handle file);
+Position seek(Handle file, int64_t offset, Origin origin);
+Position size(Handle file);
 // Cuts the file off, or extends it with zeros, at the position.
-Error truncate(rc::Cpu& c, Handle file);
+Error truncate(Handle file);
 // Writes what the host still holds of the file to its disk.
-Error commit(rc::Cpu& c, Handle file);
+Error commit(Handle file);
 
 struct Attributes {
 	Error error;
@@ -137,7 +135,7 @@ Attributes attributes(std::string_view path);
 // (GetCurrentDirectoryA's), and the move of it to the folder at `path`
 // (SetCurrentDirectoryA's): false, with the current directory as it was,
 // where `path` names no folder or one longer than Windows allows.
-std::string current_directory(rc::Cpu& c);
+std::string current_directory();
 bool set_current_directory(std::string_view path);
 // A file, not a directory.
 Error remove(std::string_view path);
@@ -153,7 +151,7 @@ struct View {
 	uint8_t* data;
 	Error error;
 };
-View map(rc::Cpu& c, Handle file, bool writable);
+View map(Handle file, bool writable);
 Error unmap(uint8_t* view);
 
 // What a directory search finds. Times are FILETIMEs, 100 ns since
@@ -178,8 +176,8 @@ struct Found {
 };
 Found find_first(std::string_view pattern);
 // The next entry, or no_more_files.
-Error find_next(rc::Cpu& c, Search search, Entry& entry);
-Error find_close(rc::Cpu& c, Search search);
+Error find_next(Search search, Entry& entry);
+Error find_close(Search search);
 
 // The HLE's. Whether `handle` is an open file or a search of the platform's,
 // and so not one of the HLE's kernel objects.

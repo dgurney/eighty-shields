@@ -45,7 +45,6 @@ std::optional<std::filesystem::path> movie_path(const std::string& guest) {
 	return platform::vfs::to_host(guest);
 }
 
-
 // BinkGetRects supplies the full decoded frame. Clip that rectangle to
 // the screen before presenting it, including when its origin is negative.
 void present(const Playback& p) {

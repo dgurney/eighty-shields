@@ -21,7 +21,6 @@
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
-
 namespace {
 
 using civ3::City;
@@ -30,8 +29,6 @@ using civ3::Player;
 using civ3::PlayerHash;
 using civ3::biq::Building;
 using civ3::biq::UnitType;
-using rc::Cpu;
-
 // A person's cost factor, which `full` asks for an AI too; the game's flag
 // of accelerated production, which halves it.
 constexpr int32_t person_factor = 10;
@@ -65,32 +62,32 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-Building building(const Cpu& c, int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; }
-UnitType unit_type(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
-int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
-civ3::biq::Rules rules(const Cpu& c) { return civ3::the_scenario(c).rules(); }
-civ3::biq::Civilization civilization(const Cpu& c, const Player& p) {
-	return civ3::the_scenario(c).civilizations()[u32(p.race())];
+Building building(int32_t b) { return civ3::the_scenario().buildings()[u32(b)]; }
+UnitType unit_type(int32_t t) { return civ3::the_scenario().unit_types()[u32(t)]; }
+int32_t building_count() { return civ3::the_scenario().building_count(); }
+civ3::biq::Rules rules() { return civ3::the_scenario().rules(); }
+civ3::biq::Civilization civilization(const Player& p) {
+	return civ3::the_scenario().civilizations()[u32(p.race())];
 }
-int32_t optimal_cities(const Cpu& c) {
-	const int32_t size = civ3::the_map(c).world().world_size();
-	return civ3::the_scenario(c).world_sizes()[u32(size)].optimal_cities();
+int32_t optimal_cities() {
+	const int32_t size = civ3::the_map().world().world_size();
+	return civ3::the_scenario().world_sizes()[u32(size)].optimal_cities();
 }
 
 // Whether it knows a tech of a record's: none, yes; the tech count, never.
-bool knows(const Cpu& c, const Player& p, int32_t tech) {
+bool knows(const Player& p, int32_t tech) {
 	if (tech == -1) return true;
-	if (tech == civ3::the_scenario(c).tech_count()) return false;
-	return (static_cast<uint32_t>(civ3::the_game(c).per_tech_1()[u32(tech)].get()) & bit(p.id())) != 0;
+	if (tech == civ3::the_scenario().tech_count()) return false;
+	return (static_cast<uint32_t>(civ3::the_game().per_tech_1()[u32(tech)].get()) & bit(p.id())) != 0;
 }
 
-bool wonder_built(Cpu& c, int32_t b) {
-	return civ3::direct<civ3::game::wonder_built>(c, civ3::the_game(c), b) != 0;
+bool wonder_built(int32_t b) {
+	return civ3::game::wonder_built(civ3::the_game(), b) != 0;
 }
 
-template <class F> void each_city(const Cpu& c, const Player& p, F f) {
-	for (int32_t i = 0; i <= civ3::the_city_list(c).last(); ++i)
-		if (const City city = civ3::find_city(civ3::the_city_list(c), i); city && int32_t{city.owner()} == p.id())
+template <class F> void each_city(const Player& p, F f) {
+	for (int32_t i = 0; i <= civ3::the_city_list().last(); ++i)
+		if (const City city = civ3::find_city(civ3::the_city_list(), i); city && int32_t{city.owner()} == p.id())
 			if (!f(city)) return;
 }
 
@@ -103,12 +100,12 @@ bool queued(const City& city, int32_t b) {
 
 // Whether the table of the improvements its cities have without building
 // them has `key`: from the bucket key_index gives, each in turn round to it.
-bool auto_has(Cpu& c, const Player& p, int32_t key) {
+bool auto_has(const Player& p, int32_t key) {
 	const PlayerHash h = p.hash();
 	if (!h.buckets().get()) return false;
-	const uint32_t start = h.bucket_for(c, key);
+	const uint32_t start = h.bucket_for(key);
 	const auto key_at = [&](uint32_t i) {
-		return civ3::Bytes(c, h.buckets().get()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
+		return civ3::Bytes(h.buckets().get()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
 	};
 	for (uint32_t i = start;;) {
 		if (key_at(i) == key) return true;
@@ -118,11 +115,11 @@ bool auto_has(Cpu& c, const Player& p, int32_t key) {
 }
 
 // The cost factor, which the costs inline.
-int32_t factor(const Cpu& c, const Player& p, bool full) {
-	const civ3::Game game = civ3::the_game(c);
+int32_t factor(const Player& p, bool full) {
+	const civ3::Game game = civ3::the_game();
 	int32_t f = (game.human_players() & bit(p.id())) || full
 	                ? person_factor
-	                : int32_t{civ3::the_scenario(c).difficulties()[u32(game.difficulty())].cost_factor()};
+	                : int32_t{civ3::the_scenario().difficulties()[u32(game.difficulty())].cost_factor()};
 	if (game.flags() & accelerated) f /= 2;
 	return f < 1 ? 1 : f;
 }
@@ -131,12 +128,12 @@ int32_t factor(const Cpu& c, const Player& p, bool full) {
 
 namespace civ3::players {
 
-int32_t food_cost_factor(rc::Cpu& c, Player p, bool full) { return factor(c, p, full); }
+int32_t food_cost_factor(Player p, bool full) { return factor(p, full); }
 
 // Neither the palace, a wonder, a small wonder, an improvement not built nor
 // a spaceship part. Its `this` is unread.
-bool improvement_is_plain(rc::Cpu& c, Player, int32_t b) {
-	const Building r = building(c, b);
+bool improvement_is_plain(Player, int32_t b) {
+	const Building r = building(b);
 	if (r.flags() & Building::center_of_empire) return false;
 	if (r.characteristics() & (Building::wonder | Building::small_wonder)) return false;
 	return !(r.flags() & not_built) && r.spaceship_part() == -1;
@@ -145,21 +142,21 @@ bool improvement_is_plain(rc::Cpu& c, Player, int32_t b) {
 // Its cost by the factor, halved where one of the civilization's traits
 // favours an improvement's characteristic, and the palace's by its cities;
 // at least 1.
-int32_t improvement_cost(rc::Cpu& c, Player p, int32_t b, bool full) {
-	int32_t cost = times(factor(c, p, full), building(c, b).cost());
-	if (!(building(c, b).characteristics() & (Building::wonder | Building::small_wonder))) {
+int32_t improvement_cost(Player p, int32_t b, bool full) {
+	int32_t cost = times(factor(p, full), building(b).cost());
+	if (!(building(b).characteristics() & (Building::wonder | Building::small_wonder))) {
 		for (const Halving h : halvings) {
-			if (static_cast<uint8_t>(civilization(c, p).has_trait(c, static_cast<int32_t>(h.trait))) &&
-			    (building(c, b).characteristics() & h.characteristic) == h.characteristic) {
+			if (static_cast<uint8_t>(civilization(p).has_trait(static_cast<int32_t>(h.trait))) &&
+			    (building(b).characteristics() & h.characteristic) == h.characteristic) {
 				cost /= 2;
 				break;
 			}
 		}
 	}
-	if (building(c, b).flags() & Building::center_of_empire) {
-		const int32_t optimal = optimal_cities(c);
+	if (building(b).flags() & Building::center_of_empire) {
+		const int32_t optimal = optimal_cities();
 		const int32_t n = times(p.city_count(), scale_per_city);
-		if (optimal == 0 || (n == INT32_MIN && optimal == -1)) divide_error(c, "player_improvement_cost");
+		if (optimal == 0 || (n == INT32_MIN && optimal == -1)) divide_error("player_improvement_cost");
 		const int32_t scale = std::clamp(n / optimal, scale_least, scale_most);
 		cost = times(scale, cost);
 	}
@@ -167,15 +164,15 @@ int32_t improvement_cost(rc::Cpu& c, Player p, int32_t b, bool full) {
 }
 
 // Its shields by the factor, in tenths; at least 1.
-int32_t unit_cost(rc::Cpu& c, Player p, int32_t type, bool full) {
-	const int32_t cost = times(factor(c, p, full), unit_type(c, type).shield_cost()) / 10;
+int32_t unit_cost(Player p, int32_t type, bool full) {
+	const int32_t cost = times(factor(p, full), unit_type(type).shield_cost()) / 10;
 	return cost < 1 ? 1 : cost;
 }
 
 // Whether its civilization may build the type; the second argument is
 // unread.
-int32_t may_build_unit_type(rc::Cpu& c, Player p, int32_t type, int32_t) {
-	return (bit(p.race()) & unit_type(c, type).available_to()) != 0;
+int32_t may_build_unit_type(Player p, int32_t type, int32_t) {
+	return (bit(p.race()) & unit_type(type).available_to()) != 0;
 }
 
 // The improvement's tech, required buildings and government; with `strict`,
@@ -185,55 +182,54 @@ int32_t may_build_unit_type(rc::Cpu& c, Player p, int32_t type, int32_t) {
 // wonder flag 0x2000; a small wonder it has not; its own flags, armies and
 // cities for small wonder flags; under mobilization only buildings of
 // characteristic 2 or not plain; and none its cities have without building.
-bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
-	if (!knows(c, p, building(c, b).required_tech())) return false;
-	if (const int32_t req = building(c, b).required_building(); req != -1) {
-		const int32_t count = building(c, b).required_building_count();
+bool can_build_improvement(Player p, int32_t b, bool strict) {
+	if (!knows(p, building(b).required_tech())) return false;
+	if (const int32_t req = building(b).required_building(); req != -1) {
+		const int32_t count = building(b).required_building_count();
 		if (count > 1 && p.building_counts()[u32(req)] < count) return false;
 	}
-	if (const int32_t gov = building(c, b).required_government(); gov != -1 && p.government() != gov) return false;
-	const Game game = the_game(c);
+	if (const int32_t gov = building(b).required_government(); gov != -1 && p.government() != gov) return false;
+	const Game game = the_game();
 	if (strict) {
-		const Building r = building(c, b);
+		const Building r = building(b);
 		const bool one_of_a_kind = (r.flags() & Building::center_of_empire) ||
 		                           (r.characteristics() & (Building::wonder | Building::small_wonder)) ||
 		                           (!(r.flags() & not_built) && r.spaceship_part() != -1);
 		if (one_of_a_kind && !(r.flags() & not_built)) {
-			constexpr uint32_t depth = 0x28;
 			civ3::storage_t<int32_t> type_storage{};
 			const Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
 			civ3::storage_t<int32_t> id_storage{};
 			const Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
 			bool building_it = false;
-			each_city(c, p, [&](const City& city) {
-				civ3::direct_at<civ3::cities::get_order>(c, depth, city, type.ptr(), id.ptr());
+			each_city(p, [&](const City& city) {
+				civ3::cities::get_order(city, type.ptr(), id.ptr());
 				building_it = (type == order_improvement && id == b) ||
 				              queued(city, b);
 				return !building_it;
 			});
 			if (building_it) return false;
 		}
-		if (const int32_t part = building(c, b).spaceship_part(); part != -1) {
+		if (const int32_t part = building(b).spaceship_part(); part != -1) {
 			int32_t count = p.spaceship_parts()[u32(part)];
-			for (int32_t j = 0; j < building_count(c); ++j) {
-				if (building(c, j).spaceship_part() != part) continue;
-				each_city(c, p, [&](const City& city) {
+			for (int32_t j = 0; j < building_count(); ++j) {
+				if (building(j).spaceship_part() != part) continue;
+				each_city(p, [&](const City& city) {
 					if (city.order().type() == order_improvement && city.order().id() == j) ++count;
 					for (int32_t i = 0; i < city.queue_count(); ++i)
 						if (city.queue()[u32(i)].type() == order_improvement && city.queue()[u32(i)].id() == j) ++count;
 					return true;
 				});
 			}
-			if (count == rules(c).spaceship_parts()[u32(part)]) return false;
+			if (count == rules().spaceship_parts()[u32(part)]) return false;
 		}
 	}
-	if (const int32_t part = building(c, b).spaceship_part(); part != -1) {
+	if (const int32_t part = building(b).spaceship_part(); part != -1) {
 		if (!(game.flags() & space_race)) return false;
-		if (direct<count_wonders_with_small_flag>(c, p, spaceship_wonder, City{c, 0}) == 0) return false;
-		if (p.spaceship_parts()[u32(part)] == rules(c).spaceship_parts()[u32(part)]) return false;
+		if (count_wonders_with_small_flag(p, spaceship_wonder, City{0}) == 0) return false;
+		if (p.spaceship_parts()[u32(part)] == rules().spaceship_parts()[u32(part)]) return false;
 	}
-	if ((building(c, b).characteristics() & Building::wonder) && wonder_built(c, b)) return false;
-	const Building r = building(c, b);
+	if ((building(b).characteristics() & Building::wonder) && wonder_built(b)) return false;
+	const Building r = building(b);
 	const bool flag_2000 = (r.wonder_flags() & wonder_flag_2000) != 0;
 	if (flag_2000 && !(game.flags() & flag_2000_allowed)) return false;
 	if ((r.characteristics() & Building::small_wonder) && p.small_wonder_cities()[u32(b)] != -1) return false;
@@ -241,10 +237,10 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 	if ((small & needs_flag_1) && !(p.flags() & 0x1)) return false;
 	if ((small & needs_flag_100) && !(p.flags() & 0x100)) return false;
 	if (p.army_count() < r.armies_required()) return false;
-	if ((small & needs_cities) && p.city_count() < optimal_cities(c) / 2) return false;
+	if ((small & needs_cities) && p.city_count() < optimal_cities() / 2) return false;
 	if (p.mobilized() == 1 && !(r.characteristics() & 0x2) && !(r.flags() & not_built) && !flag_2000 && r.spaceship_part() == -1)
 		return false;
-	return !auto_has(c, p, b);
+	return !auto_has(p, b);
 }
 
 // The type's base type of none for a person; a king only with
@@ -252,25 +248,25 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 // battle; an army within the cities per army; and for a unit that needs a
 // wonder of flag 0x100, that wonder built, or the small wonder in one of its
 // cities. `passed_on` is unread.
-bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t, bool allow_kings) {
-	if ((the_game(c).human_players() & bit(p.id())) && unit_type(c, type).base_type() != -1) return false;
-	if (!allow_kings && direct<biq::unit_type::has_ability>(c, unit_type(c, type), UnitType::king)) return false;
-	if (!(unit_type(c, type).available_to() & bit(p.race()))) return false;
-	if (!knows(c, p, unit_type(c, type).required_tech())) return false;
-	if (type == rules(c).battle_created_unit()) return false;
-	if (direct<biq::unit_type::has_ability>(c, unit_type(c, type), int32_t{UnitType::army}) &&
-	    times(int32_t{p.army_count()} + 1, rules(c).cities_per_army()) > p.city_count())
+bool can_build_unit(Player p, int32_t type, int32_t, bool allow_kings) {
+	if ((the_game().human_players() & bit(p.id())) && unit_type(type).base_type() != -1) return false;
+	if (!allow_kings && biq::unit_type::has_ability(unit_type(type), UnitType::king)) return false;
+	if (!(unit_type(type).available_to() & bit(p.race()))) return false;
+	if (!knows(p, unit_type(type).required_tech())) return false;
+	if (type == rules().battle_created_unit()) return false;
+	if (biq::unit_type::has_ability(unit_type(type), int32_t{UnitType::army}) &&
+	    times(int32_t{p.army_count()} + 1, rules().cities_per_army()) > p.city_count())
 		return false;
-	if (!direct<biq::unit_type::has_ability>(c, unit_type(c, type), UnitType::nuclear)) return true;
+	if (!biq::unit_type::has_ability(unit_type(type), UnitType::nuclear)) return true;
 	bool found = false;
-	for (int32_t j = 0; j < building_count(c); ++j) {
-		const Building r = building(c, j);
+	for (int32_t j = 0; j < building_count(); ++j) {
+		const Building r = building(j);
 		if (!(r.wonder_flags() & wonder_flag_100)) continue;
 		if (r.characteristics() & Building::wonder) {
-			if (wonder_built(c, j)) return true;
+			if (wonder_built(j)) return true;
 		} else if (r.characteristics() & Building::small_wonder) {
-			each_city(c, p, [&](const City& city) {
-				if (!direct<cities::has_improvement>(c, city, j, true)) return true;
+			each_city(p, [&](const City& city) {
+				if (!cities::has_improvement(city, j, true)) return true;
 				found = true;
 				return false;
 			});
@@ -281,10 +277,3 @@ bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t, bool allow_king
 
 } // namespace civ3::players
 
-CIV3_ADAPTER(player_food_cost_factor, civ3::players::food_cost_factor);
-CIV3_ADAPTER(player_improvement_is_plain, civ3::players::improvement_is_plain);
-CIV3_ADAPTER(player_improvement_cost, civ3::players::improvement_cost);
-CIV3_ADAPTER(player_unit_cost, civ3::players::unit_cost);
-CIV3_ADAPTER(player_may_build_unit_type, civ3::players::may_build_unit_type);
-CIV3_ADAPTER(player_can_build_improvement, civ3::players::can_build_improvement);
-CIV3_ADAPTER(player_can_build_unit, civ3::players::can_build_unit);

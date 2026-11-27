@@ -57,7 +57,6 @@
 // (platform/host/net.h), so that a session of several games stepped in turn
 // depends on its steps alone too.
 
-#include "platform/coverage.h"
 #include "platform/hash.h"
 #include "platform/log.h"
 #include "platform/host/process.h"
@@ -834,9 +833,6 @@ bool discard_steps() {
 }
 
 void init() {
-#ifdef CIV3_COVERAGE
-	platform::host::at_process_exit(coverage::write_log);
-#endif
 	profile::interval(profile::Phase::Startup, 1);
 	if (std::getenv("CIV3R_NATIVE_PROFILE")) platform::host::at_process_exit(profile::write);
 	if (const char* s = std::getenv("CIV3R_SCRIPT")) {
@@ -936,7 +932,7 @@ void looked() {
 
 } // namespace
 
-void wait_begin(const rc::Cpu&) {
+void wait_begin() {
 	looked();
 	g_idle.waiting = true;
 }
@@ -946,7 +942,7 @@ void wait_end() {
 	g_idle.last_us = platform::clock::now_us();
 }
 
-void polled(const rc::Cpu&) { looked(); }
+void polled() { looked(); }
 
 void charged(uint64_t us) { g_idle.last_us += us; }
 

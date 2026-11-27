@@ -125,10 +125,8 @@ struct Picker : View<Picker, PickerLayout> {
 
 namespace civ3::ui {
 
-gaddr<const char> snippet_picker_text(rc::Cpu& c, Picker picker, int32_t id);
-gaddr<Window> picker_set_parent(rc::Cpu& c, Picker picker, gaddr<Window> parent);
+gaddr<const char> snippet_picker_text(Picker picker, int32_t id);
+gaddr<Window> picker_set_parent(Picker picker, gaddr<Window> parent);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::snippet_picker_text, snippet_picker_text);
-CIV3_NATIVE(thiscall, civ3::ui::picker_set_parent, picker_set_parent);

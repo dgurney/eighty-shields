@@ -34,7 +34,6 @@
 #include <cstring>
 #include <string>
 
-
 namespace {
 
 using civ3::Bytes;
@@ -88,19 +87,19 @@ using civ3::crt::FormatArguments;
 using civ3::crt::FormatArgument;
 
 template <class Put>
-uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put);
+uint32_t render(const uint8_t* format, FormatArguments args, Put put);
 
 template <class... Args>
-uint32_t format_string(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format, Args... args) {
-	const std::array<FormatArgument, sizeof...(Args)> words{civ3::crt::format_argument(c, args)...};
-	return civ3::crt::format_list(c, depth, buffer, INT32_MAX, format, FormatArguments(words));
+uint32_t format_string(gaddr<char> buffer, gaddr<const char> format, Args... args) {
+	const std::array<FormatArgument, sizeof...(Args)> words{civ3::crt::format_argument(args)...};
+	return civ3::crt::format_list(buffer, INT32_MAX, format, FormatArguments(words));
 }
 
-uint32_t write_stream(rc::Cpu& c, uint32_t depth, CrtFile file, gaddr<const char> format, FormatArguments args) {
-	return render(c, static_cast<const uint8_t*>(Bytes(c, format).host()), args, [&](uint8_t ch) {
+uint32_t write_stream(CrtFile file, gaddr<const char> format, FormatArguments args) {
+	return render(static_cast<const uint8_t*>(Bytes(format).host()), args, [&](uint8_t ch) {
 		file.cnt() -= 1;
-		if (file.cnt() < 0) return civ3::direct_at<civ3::crt::_flsbuf>(c, depth, ch, file) != UINT32_MAX;
-		civ3::deref(c, file.next().get()) = ch;
+		if (file.cnt() < 0) return civ3::crt::_flsbuf(ch, file) != UINT32_MAX;
+		civ3::deref(file.next().get()) = ch;
 		file.next() = file.next().get() + 1;
 		return true;
 	});
@@ -279,45 +278,37 @@ void crop_zeros(std::string& s) {
 
 } // namespace
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                                   int32_t value) {
-	return format_string(c, depth, buffer, format, value);
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, int32_t value) {
+	return format_string(buffer, format, value);
 }
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                                   double value) {
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, double value) {
 	const uint64_t bits = std::bit_cast<uint64_t>(value);
-	return format_string(c, depth, buffer, format,
-	                                            static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32));
+	return format_string(buffer, format, static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32));
 }
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                                   int32_t value, gaddr<const char> text) {
-	return format_string(c, depth, buffer, format, value, text);
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, int32_t value, gaddr<const char> text) {
+	return format_string(buffer, format, value, text);
 }
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                            gaddr<const char> text) {
-	return format_string(c, depth, buffer, format, text);
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> text) {
+	return format_string(buffer, format, text);
 }
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                            gaddr<const char> first, gaddr<const char> second) {
-	return format_string(c, depth, buffer, format, first, second);
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> first, gaddr<const char> second) {
+	return format_string(buffer, format, first, second);
 }
 
-uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
-                            gaddr<const char> first, gaddr<const char> second, gaddr<const char> third) {
-	return format_string(c, depth, buffer, format, first, second, third);
+uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> first, gaddr<const char> second, gaddr<const char> third) {
+	return format_string(buffer, format, first, second, third);
 }
 
 // _vsnprintf's work (0x0064c042), sprintf's with a count, and fprintf's
 // (0x0064b0dc), _output's on the stream in its lock: the temporary buffer
 // that fprintf gives stdout and stderr (_stbuf) it gives no other stream.
-uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t, gaddr<char> buffer, uint32_t count,
-                                gaddr<const char> format, FormatArguments args) {
-	auto* out = reinterpret_cast<char*>(Bytes(c, buffer).contiguous_data());
-	const uint32_t written = render(c, static_cast<const uint8_t*>(Bytes(c, format).host()), args, [&](uint8_t ch) {
+uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args) {
+	auto* out = reinterpret_cast<char*>(Bytes(buffer).contiguous_data());
+	const uint32_t written = render(static_cast<const uint8_t*>(Bytes(format).host()), args, [&](uint8_t ch) {
 		if (!count) return false;
 		--count;
 		*out++ = static_cast<char>(ch);
@@ -326,19 +317,19 @@ uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t, gaddr<char> buffer, uint32
 	if (count) *out = 0;
 	return written;
 }
-uint32_t civ3::crt::print_line_format(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, gaddr<const char> line) {
-	lock_stream(c, depth, stream);
-	const Bytes text(c, line);
+uint32_t civ3::crt::print_line_format(gaddr<CrtFile> stream, gaddr<const char> line) {
+	lock_stream(stream);
+	const Bytes text(line);
 	const auto* data = reinterpret_cast<const uint8_t*>(text.contiguous_data());
 	const FormatArguments args(std::span(data, text.str().size() + 1));
-	const uint32_t written = write_stream(c, depth, CrtFile(c, stream), line, args);
-	unlock_stream(c, depth, stream);
+	const uint32_t written = write_stream(CrtFile(stream), line, args);
+	unlock_stream(stream);
 	return written;
 }
 
 namespace {
 template <class Put>
-uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put) {
+uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 	uint32_t charsout = 0;
 	std::string conversion;
 	uint8_t prefix[2]{};
@@ -440,12 +431,12 @@ uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put
 			text = static_cast<const uint8_t*>(args.pointer());
 			const uint8_t* p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = static_cast<const uint8_t*>(Bytes(c, null_wide_string(c).get()).host());
+				if (!text) text = static_cast<const uint8_t*>(Bytes(null_wide_string().get()).host());
 				bufferiswide = true;
 				for (p = text; max-- && civ3::detail::Backing::read<uint16_t>(p); p += 2) {}
 				textlen = static_cast<uint32_t>((p - text) >> 1);
 			} else {
-				if (!text) text = static_cast<const uint8_t*>(Bytes(c, null_string(c).get()).host());
+				if (!text) text = static_cast<const uint8_t*>(Bytes(null_string().get()).host());
 				for (p = text; max-- && *p; p += 1) {}
 				textlen = static_cast<uint32_t>(p - text);
 			}
@@ -479,15 +470,15 @@ uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put
 			const CountedString counted = civ3::detail::Backing::at_storage<CountedString>(args.pointer());
 			const gaddr<const char> s = counted ? counted.buffer().get() : 0;
 			if (!s) {
-				text = static_cast<const uint8_t*>(Bytes(c, null_string(c).get()).host());
+				text = static_cast<const uint8_t*>(Bytes(null_string().get()).host());
 				textlen = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(text)));
 			} else if (flags & fl_widechar) {
-				text = static_cast<const uint8_t*>(Bytes(c, s).host());
+				text = static_cast<const uint8_t*>(Bytes(s).host());
 				textlen = sx16(counted.length().get()) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
-				text = static_cast<const uint8_t*>(Bytes(c, s).host());
+				text = static_cast<const uint8_t*>(Bytes(s).host());
 				textlen = sx16(counted.length().get());
 			}
 			break;
@@ -633,7 +624,7 @@ uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put
 
 	normal_char:
 		bufferiswide = false;
-		if (Bytes(character_types(c)).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
+		if (Bytes(character_types()).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
 			ch = *format++;

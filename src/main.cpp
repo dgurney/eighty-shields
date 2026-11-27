@@ -188,8 +188,6 @@ _civ3r_call_on_stack:
 )");
 #endif
 
-
-
 int run(int argc, char** argv);
 
 } // namespace
@@ -281,7 +279,8 @@ int run(int argc, char** argv) {
 		}
 	}
 
-	start_game(initialize_game_process());
+	initialize_game_process();
+	start_game();
 }
 
 } // namespace

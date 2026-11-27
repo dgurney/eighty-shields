@@ -12,15 +12,15 @@ namespace civ3::engine {
 // text_change_case(s, how): for 1 its first character raised (toupper of
 // it as a signed char), for 2 all of it (CharUpperA); otherwise unchanged.
 // Returns s.
-gaddr<char> text_change_case(rc::Cpu& c, gaddr<char> text, int32_t how) {
-	const Bytes bytes(c, text);
+gaddr<char> text_change_case(gaddr<char> text, int32_t how) {
+	const Bytes bytes(text);
 	switch (how) {
 	case 1: {
 		const int8_t first = bytes.at<int8_t>(0);
 		bytes.at<uint8_t>(0) = static_cast<uint8_t>(crt::to_upper(static_cast<uint32_t>(static_cast<int32_t>(first))));
 		break;
 	}
-	case 2: platform::cp1252::uppercase(civ3::host_buffer(c, text)); break;
+	case 2: platform::cp1252::uppercase(civ3::host_buffer(text)); break;
 	default: break;
 	}
 	return text;
@@ -29,8 +29,8 @@ gaddr<char> text_change_case(rc::Cpu& c, gaddr<char> text, int32_t how) {
 // text_spread inserts k fill characters between
 // adjacent letters. Its callers display the string starting at text[0].
 // The backward loop also wrote before the buffer after the first letter.
-gaddr<char> text_spread(rc::Cpu& c, gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
-	const Bytes bytes(c, text);
+gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
+	const Bytes bytes(text);
 	const size_t n = bytes.str().size();
 	if (n < 2) return text;
 	size_t end = n + (n - 1) * k;
@@ -48,8 +48,8 @@ gaddr<char> text_spread(rc::Cpu& c, gaddr<char> text, uint32_t, uint8_t fill, ui
 // original's xors) to the end of the part not yet sorted, which a value's
 // span of passes walk. The original keeps the walk's index in count's
 // slot, which no caller reads.
-uint32_t sort_by_values(rc::Cpu& c, int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> values, bool descending) {
-	const Bytes index_data(c, indices), value_data(c, values);
+uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> values, bool descending) {
+	const Bytes index_data(indices), value_data(values);
 	const auto offset = [](int32_t i) { return 4 * static_cast<uint32_t>(i); };
 	const auto value = [&](int32_t i) { return value_data.at<uint32_t>(offset(i)).get(); };
 	uint32_t least = 0x7fffffff, most = 0x80000000;
@@ -86,6 +86,3 @@ uint32_t sort_by_values(rc::Cpu& c, int32_t count, gaddr<uint32_t> indices, gadd
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(text_change_case, civ3::engine::text_change_case);
-CIV3_ADAPTER(text_spread, civ3::engine::text_spread);
-CIV3_ADAPTER(sort_by_values, civ3::engine::sort_by_values);

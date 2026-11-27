@@ -710,8 +710,8 @@ uint64_t next_timer_due(uint32_t tid) {
 }
 
 // Blocks the main thread until a message may be available.
-void wait_for_input(const rc::Cpu& c, uint32_t tid) {
-	autotest::wait_begin(c);
+void wait_for_input(uint32_t tid) {
+	autotest::wait_begin();
 	if (platform::clock::deterministic()) {
 		// Nothing to do until the next timer or scripted input: jump there.
 		const uint64_t now = platform::clock::now_us();
@@ -843,7 +843,6 @@ uint32_t register_class(std::string name, uint32_t style, WindowProcedure proced
 	g_classes[platform::cp1252::to_lower(cls->name)] = cls;
 	return 0xC000 + static_cast<uint32_t>(g_classes.size());
 }
-
 
 // ---------------------------------------------------------------- windows
 
@@ -1227,22 +1226,22 @@ std::string describe() {
 
 namespace platform::timer {
 
-uint32_t start_message(rc::Cpu&, uint32_t window, uint32_t interval, Callback callback) {
+uint32_t start_message(uint32_t window, uint32_t interval, Callback callback) {
 	platform::host::rounds::effect("timer::start_message");
 	return platform::host::user::start_message_timer(window, interval, callback);
 }
 
-bool cancel_message(rc::Cpu&, uint32_t window, uint32_t id) {
+bool cancel_message(uint32_t window, uint32_t id) {
 	platform::host::rounds::effect("timer::cancel_message");
 	return platform::host::user::cancel_message_timer(window, id);
 }
 
-bool post_tick(rc::Cpu&, uint32_t window, void* timer_object) {
+bool post_tick(uint32_t window, void* timer_object) {
 	platform::host::rounds::effect("timer::post");
 	return platform::host::user::post_to_window(window, 0x401, 0, 0, timer_object);
 }
 
-bool post(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
+bool post(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
 	platform::host::rounds::effect("timer::post");
 	return platform::host::user::post_to_window(window, message, wparam, lparam);
 }
@@ -1250,41 +1249,41 @@ bool post(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t
 } // namespace platform::timer
 
 namespace platform::input {
-uint32_t cursor(rc::Cpu&) {
+uint32_t cursor() {
 	return platform::host::user::g_cursor;
 }
 
-uint32_t key_state(rc::Cpu&, uint32_t key) {
+uint32_t key_state(uint32_t key) {
 	const uint8_t s = platform::host::user::g_keys[key & 0xff];
 	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xff80 : 0) | (s & 1))));
 }
 
-uint32_t asynchronous_key_state(rc::Cpu&, uint32_t key) { return platform::host::user::asynchronous_key_state(key); }
-uint32_t virtual_key(rc::Cpu&, uint32_t code, uint32_t type) { return platform::host::user::virtual_key(code, type); }
-uint32_t metric(rc::Cpu&, uint32_t index) { return platform::host::user::metric(index); }
-uint32_t foreground_window(rc::Cpu&) { return platform::host::user::foreground_window(); }
-uint32_t confine_cursor(rc::Cpu&, bool confined) {
+uint32_t asynchronous_key_state(uint32_t key) { return platform::host::user::asynchronous_key_state(key); }
+uint32_t virtual_key(uint32_t code, uint32_t type) { return platform::host::user::virtual_key(code, type); }
+uint32_t metric(uint32_t index) { return platform::host::user::metric(index); }
+uint32_t foreground_window() { return platform::host::user::foreground_window(); }
+uint32_t confine_cursor(bool confined) {
 	platform::host::rounds::effect("input::confine_cursor");
 	return platform::host::user::confine_cursor(confined);
 }
-int32_t show_cursor(rc::Cpu&, bool visible) {
+int32_t show_cursor(bool visible) {
 	platform::host::rounds::effect("input::show_cursor");
 	return platform::host::user::show_cursor(visible);
 }
-uint32_t load_cursor(rc::Cpu&, uint32_t module, uint32_t name) { return platform::host::user::load_cursor(module, name); }
-uint32_t set_cursor(rc::Cpu&, uint32_t cursor) {
+uint32_t load_cursor(uint32_t module, uint32_t name) { return platform::host::user::load_cursor(module, name); }
+uint32_t set_cursor(uint32_t cursor) {
 	platform::host::rounds::effect("input::set_cursor");
 	return platform::host::user::set_cursor(cursor);
 }
-bool release_capture(rc::Cpu&) { return true; }
+bool release_capture() { return true; }
 } // namespace platform::input
 
 namespace platform::dialog {
-uint32_t message(rc::Cpu&, uint32_t owner, const char* text, const char* caption, uint32_t style) {
+uint32_t message(uint32_t owner, const char* text, const char* caption, uint32_t style) {
 	platform::host::rounds::effect("dialog::message");
 	return platform::host::user::message_box(owner, text, caption, style);
 }
-bool beep(rc::Cpu&, uint32_t) { return true; }
+bool beep(uint32_t) { return true; }
 } // namespace platform::dialog
 
 // ------------------------------------------------------ the platform's window
@@ -1293,32 +1292,32 @@ bool beep(rc::Cpu&, uint32_t) { return true; }
 // as the function it stands for did it.
 
 namespace platform::window {
-uint32_t icon(rc::Cpu&, uint32_t, uint32_t name) {
+uint32_t icon(uint32_t, uint32_t name) {
 	return platform::host::user::load_icon(name);
 }
 
-uint32_t drawing_context(rc::Cpu&, uint32_t window) {
+uint32_t drawing_context(uint32_t window) {
 	return platform::host::user::win(window) ? platform::host::gdi::window_dc(window) : 0;
 }
 
-uint32_t instance(rc::Cpu&, uint32_t window) {
+uint32_t instance(uint32_t window) {
 	const auto w = platform::host::user::win(window);
 	return w ? w->instance : 0;
 }
 
-uint32_t focus(rc::Cpu&) {
+uint32_t focus() {
 	return platform::host::user::foreground_window();
 }
 
 using platform::host::user::Msg;
 using platform::host::user::Window;
 
-Opened open(rc::Cpu& c, const Spec& spec) {
+Opened open(const Spec& spec) {
 	using namespace platform::host::user;
 	Opened out;
 	const uint32_t icon = load_icon(spec.icon);
 	const uint32_t brush = platform::host::gdi::stock_object(4); // BLACK_BRUSH
-	out.registered = register_class(spec.class_name, spec.class_style, [&c, proc = spec.procedure](const Message& m) { return proc(c, m); }, brush, icon) != 0;
+	out.registered = register_class(spec.class_name, spec.class_style, [proc = spec.procedure](const Message& m) { return proc(m); }, brush, icon) != 0;
 	if (!out.registered) return out;
 	// The height asked for first, as jgl.dll asks.
 	const int32_t h = static_cast<int32_t>(metric(1));
@@ -1332,14 +1331,13 @@ Opened open(rc::Cpu& c, const Spec& spec) {
 	return out;
 }
 
-uint32_t create(rc::Cpu&, uint32_t ex_style, const char* class_name, const char* title, uint32_t style, int32_t x, int32_t y,
-                int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, void* param) {
+uint32_t create(uint32_t ex_style, const char* class_name, const char* title, uint32_t style, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, void* param) {
 	platform::host::rounds::effect("window::create");
 	return platform::host::user::create_window(ex_style, class_name, title, style, x, y, width, height, parent, menu,
 	                                           instance, param);
 }
 
-bool destroy(rc::Cpu&, uint32_t window) {
+bool destroy(uint32_t window) {
 	platform::host::rounds::effect("window::destroy");
 	auto w = platform::host::user::win(window);
 	if (!w) return false;
@@ -1347,9 +1345,9 @@ bool destroy(rc::Cpu&, uint32_t window) {
 	return true;
 }
 
-bool unregister(rc::Cpu&, const char*, uint32_t) { return true; }
+bool unregister(const char*, uint32_t) { return true; }
 
-bool show(rc::Cpu&, uint32_t window, Show command) {
+bool show(uint32_t window, Show command) {
 	platform::host::rounds::effect("window::show");
 	using namespace platform::host::user;
 	auto w = win(window);
@@ -1373,7 +1371,7 @@ bool show(rc::Cpu&, uint32_t window, Show command) {
 	return was;
 }
 
-bool place(rc::Cpu&, uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t cy, uint32_t flags) {
+bool place(uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t cy, uint32_t flags) {
 	platform::host::rounds::effect("window::place");
 	using namespace platform::host::user;
 	auto w = win(window);
@@ -1400,14 +1398,14 @@ bool place(rc::Cpu&, uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t 
 	return true;
 }
 
-bool frame(rc::Cpu&, uint32_t window, Rect& rect) {
+bool frame(uint32_t window, Rect& rect) {
 	auto w = platform::host::user::win(window);
 	if (!w) return false;
 	rect = {w->x, w->y, w->x + w->w, w->y + w->h};
 	return true;
 }
 
-bool invalidate(rc::Cpu&, uint32_t window, const Rect* area, bool erase) {
+bool invalidate(uint32_t window, const Rect* area, bool erase) {
 	using namespace platform::host::user;
 	std::lock_guard lk(g_lock);
 	for (auto& [h, w] : g_windows) {
@@ -1417,7 +1415,7 @@ bool invalidate(rc::Cpu&, uint32_t window, const Rect* area, bool erase) {
 	return true;
 }
 
-bool to_client(rc::Cpu&, uint32_t window, Point& p) {
+bool to_client(uint32_t window, Point& p) {
 	const auto w = platform::host::user::win(window);
 	if (!w) return false;
 	p.x = static_cast<int32_t>(static_cast<uint32_t>(p.x) - static_cast<uint32_t>(w->x));
@@ -1425,15 +1423,15 @@ bool to_client(rc::Cpu&, uint32_t window, Point& p) {
 	return true;
 }
 
-Point pointer(rc::Cpu& c, uint32_t window) {
+Point pointer(uint32_t window) {
 	using namespace platform::host::user;
 	pump_host_events();
 	Point p{g_mouse_x, g_mouse_y};
-	if (window) to_client(c, window, p);
+	if (window) to_client(window, p);
 	return p;
 }
 
-bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove) {
+bool peek(Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove) {
 	using namespace platform::host::user;
 	pump_host_events();
 	deliver_sent();
@@ -1447,7 +1445,7 @@ bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t la
 		// The main menu waits for input like this, not in WaitMessage, and the
 		// animated end-of-game screens poll keys and mouse separately.
 		if (input) {
-			platform::host::autotest::polled(c);
+			platform::host::autotest::polled();
 			g_last_empty_poll_us = platform::clock::now_us();
 		}
 		// Polling loops must see time pass for their timers to ever fire.
@@ -1459,7 +1457,7 @@ bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t la
 	return true;
 }
 
-bool wait(rc::Cpu& c) {
+bool wait() {
 	using namespace platform::host::user;
 	const uint32_t tid = platform::host::current_thread_id();
 	for (;;) {
@@ -1470,7 +1468,7 @@ bool wait(rc::Cpu& c) {
 		}
 		Msg m;
 		if (find_message(tid, 0, 0, 0, false, &m)) return true;
-		wait_for_input(c, tid);
+		wait_for_input(tid);
 	}
 }
 
@@ -1516,7 +1514,7 @@ uint64_t begin_round_loop() {
 	return ++sequence;
 }
 
-void frame_wait(rc::Cpu&, Round round, uint64_t invocation, Still still) {
+void frame_wait(Round round, uint64_t invocation, Still still) {
 	using namespace platform::host::user;
 	namespace hr = platform::host::rounds;
 	namespace pr = platform::rounds;
@@ -1588,7 +1586,7 @@ void frame_wait(rc::Cpu&, Round round, uint64_t invocation, Still still) {
 	if (t_slot_end_us - now_us >= 1000) std::this_thread::sleep_for(std::chrono::microseconds(t_slot_end_us - now_us));
 }
 
-bool translate(rc::Cpu&, const Message& m) {
+bool translate(const Message& m) {
 	using namespace platform::host::user;
 	const uint32_t msg = m.message, vk = m.wparam, lp = m.lparam, time = m.time;
 	if (msg == WM_KEYUP || msg == WM_SYSKEYUP) return true;
@@ -1606,11 +1604,11 @@ bool translate(rc::Cpu&, const Message& m) {
 	return true;
 }
 
-uint32_t dispatch(rc::Cpu& c, const Message& m) {
+uint32_t dispatch(const Message& m) {
 	using namespace platform::host::user;
 	if (m.timer.tick) {
 		platform::host::rounds::guest_ran();
-		m.timer.tick(c, m.wparam, m.timer.user);
+		m.timer.tick(m.wparam, m.timer.user);
 		return 0;
 	}
 	auto w = win(m.window);
@@ -1618,11 +1616,11 @@ uint32_t dispatch(rc::Cpu& c, const Message& m) {
 	return call_wndproc(*w, m.message, m.wparam, m.lparam, m.timer_object, m.creation, m.copy_data);
 }
 
-uint32_t default_procedure(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
+uint32_t default_procedure(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
 	return platform::host::user::def_window_proc(window, message, wparam, lparam);
 }
 
-Paint begin_paint(rc::Cpu&, uint32_t window) {
+Paint begin_paint(uint32_t window) {
 	using namespace platform::host::user;
 	auto w = win(window);
 	if (!w) return {};
@@ -1641,11 +1639,11 @@ Paint begin_paint(rc::Cpu&, uint32_t window) {
 	return out;
 }
 
-void end_paint(rc::Cpu&, uint32_t, uint32_t dc) {
+void end_paint(uint32_t, uint32_t dc) {
 	if (auto d = platform::host::gdi::get<platform::host::gdi::DC>(dc)) d->paint_clip = false;
 }
 
-void realize_palette(rc::Cpu&, uint32_t window, uint32_t palette) {
+void realize_palette(uint32_t window, uint32_t palette) {
 	platform::host::rounds::effect("window::realize_palette");
 	// GetDC's, SelectPalette's; RealizePalette and ReleaseDC change nothing.
 	const uint32_t dc = platform::host::user::win(window) ? platform::host::gdi::window_dc(window) : 0;
@@ -1658,7 +1656,7 @@ void realize_palette(rc::Cpu&, uint32_t window, uint32_t palette) {
 
 namespace platform::display {
 
-bool describe(rc::Cpu&, uint32_t index, ModeRecord* record) {
+bool describe(uint32_t index, ModeRecord* record) {
 	if (!platform::host::display::ready()) platform::host::display::init();
 	platform::host::display::Mode m;
 	if (index == current_mode) {
@@ -1674,7 +1672,7 @@ bool describe(rc::Cpu&, uint32_t index, ModeRecord* record) {
 	return true;
 }
 
-int32_t change(rc::Cpu&, const ModeRecord* p, uint32_t) {
+int32_t change(const ModeRecord* p, uint32_t) {
 	platform::host::rounds::effect("display::change");
 	if (!p || !platform::host::user::declares_devmode(p->size)) {
 		platform::host::display::restore_desktop_mode();

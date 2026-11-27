@@ -17,8 +17,6 @@
 #include <optional>
 #include <string>
 
-namespace rc { struct Cpu; }
-
 namespace platform::text {
 
 // What an install gives: a TrueType file added for the session's text, the
@@ -28,11 +26,11 @@ enum class Install { ok, unwritable, unreadable };
 // `resource`, the font resource file that names it (Windows' old route for
 // TrueType fonts, a .fot file, written where it is missing); then every
 // window told that the fonts changed. Guest paths, as C strings.
-Install install(rc::Cpu& c, const char* resource, const char* file);
+Install install(const char* resource, const char* file);
 // The resource's fonts no longer installed.
-void uninstall(rc::Cpu& c, const char* resource);
+void uninstall(const char* resource);
 // Every window told that the fonts changed (WM_FONTCHANGE).
-void changed(rc::Cpu& c);
+void changed();
 
 // A font, as a LOGFONTA asks for one: its height (below 0 the em's, above
 // the cell's, in pixels), weight (700 is bold) and the rest, and its face.
@@ -42,12 +40,12 @@ struct Spec {
 	uint8_t charset = 0, out_precision = 0, clip_precision = 0, quality = 0, pitch_family = 0;
 	std::string face;
 };
-uint32_t create(rc::Cpu& c, const Spec& spec);
-bool destroy(rc::Cpu& c, uint32_t font);
+uint32_t create(const Spec& spec);
+bool destroy(uint32_t font);
 
 // A measuring context (0 where none can be made), and its end.
-uint32_t open_context(rc::Cpu& c);
-bool close_context(rc::Cpu& c, uint32_t context);
+uint32_t open_context();
+bool close_context(uint32_t context);
 
 // A font's metrics as TEXTMETRICA has them, in pixels.
 struct Metrics {
@@ -58,12 +56,12 @@ struct Metrics {
 // The font's metrics measured in the context, in the context's own font
 // where `font` is none (as SelectObject selects no font then): none where
 // the context is none, or the font's face has no file.
-std::optional<Metrics> metrics(rc::Cpu& c, uint32_t context, uint32_t font);
+std::optional<Metrics> metrics(uint32_t context, uint32_t font);
 // The width and height of `length` characters (code page 1252) at `text` in
 // the font, measured in the context as metrics measures.
 struct Extent {
 	int32_t width = 0, height = 0;
 };
-std::optional<Extent> extent(rc::Cpu& c, uint32_t context, uint32_t font, const char* text, uint32_t length);
+std::optional<Extent> extent(uint32_t context, uint32_t font, const char* text, uint32_t length);
 
 } // namespace platform::text

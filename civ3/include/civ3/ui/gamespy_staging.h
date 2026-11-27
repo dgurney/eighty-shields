@@ -73,30 +73,22 @@ namespace ui {
 
 // A picker's constructor (0x00496880) and destructor (0x004968a0): the
 // picker's, its class's vtable and its dword.
-GamespyPicker gamespy_picker_construct(rc::Cpu& c, GamespyPicker self);
-void gamespy_picker_destruct(rc::Cpu& c, GamespyPicker self);
+GamespyPicker gamespy_picker_construct(GamespyPicker self);
+void gamespy_picker_destruct(GamespyPicker self);
 // The room's constructor (0x00496740): its form's, its buttons', its
 // sprites', its pickers', its chat's field and its scroll bar, then its
 // vtables. Its `this`.
-GamespyStaging gamespy_staging_construct(rc::Cpu& c, GamespyStaging self);
+GamespyStaging gamespy_staging_construct(GamespyStaging self);
 // The destructor (0x004968e0): the same, back.
-void gamespy_staging_destruct(rc::Cpu& c, GamespyStaging self);
+void gamespy_staging_destruct(GamespyStaging self);
 // The deleting destructor (its vtable's slot 0, 0x004968c0) and the same
 // from its surface's (0x004997e0), and the static constructor (0x00496720)
 // and destructor (0x00496b70) of the global.
-GamespyStaging gamespy_staging_delete(rc::Cpu& c, GamespyStaging self, int32_t flags);
-GamespyStaging gamespy_staging_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
-int32_t gamespy_staging_static_initialize(rc::Cpu& c);
-void gamespy_staging_static_destroy(rc::Cpu& c);
+GamespyStaging gamespy_staging_delete(GamespyStaging self, int32_t flags);
+GamespyStaging gamespy_staging_delete_from_surface(Surface surface, int32_t flags);
+int32_t gamespy_staging_static_initialize();
+void gamespy_staging_static_destroy();
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_picker_construct, gamespy_picker_construct);
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_picker_destruct, gamespy_picker_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_staging_construct, gamespy_staging_construct);
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_staging_destruct, gamespy_staging_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_staging_delete, gamespy_staging_delete);
-CIV3_NATIVE(thiscall, civ3::ui::gamespy_staging_delete_from_surface, gamespy_staging_delete_from_surface);
-CIV3_NATIVE(cdecl, civ3::ui::gamespy_staging_static_initialize, gamespy_staging_static_initialize);
-CIV3_NATIVE(cdecl, civ3::ui::gamespy_staging_static_destroy, gamespy_staging_static_destroy);

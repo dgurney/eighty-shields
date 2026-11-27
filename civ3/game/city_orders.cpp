@@ -29,64 +29,64 @@ void copy_entry(const City& city, int32_t to, int32_t from) {
 
 namespace civ3::cities {
 
-gaddr<int32_t> get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id) {
-	if (type) deref(c, type) = city.order().type();
-	if (id) deref(c, id) = city.order().id();
+gaddr<int32_t> get_order(City city, gaddr<int32_t> type, gaddr<int32_t> id) {
+	if (type) deref(type) = city.order().type();
+	if (id) deref(id) = city.order().id();
 	// The original leaves the second pointer in eax.
 	return id;
 }
 
-int32_t order_extra_shields(rc::Cpu&, City city) {
+int32_t order_extra_shields(City city) {
 	return city.order().type() == City::improvement ? city.extra_shields().get() : 0;
 }
 
-int32_t shields_toward_order(rc::Cpu& c, City city) {
-	return at_least_0(static_cast<int32_t>(u32(city.shields()) + u32(order_extra_shields(c, city))));
+int32_t shields_toward_order(City city) {
+	return at_least_0(static_cast<int32_t>(u32(city.shields()) + u32(order_extra_shields(city))));
 }
 
-int32_t order_cost(rc::Cpu& c, City city) {
+int32_t order_cost(City city) {
 	const int32_t id = city.order().id();
-	const Player owner = player(c, city.owner());
+	const Player owner = player(city.owner());
 	switch (city.order().type()) {
 	case City::nothing: return 0;
-	case City::improvement: return direct<players::improvement_cost>(c, owner, id, false);
-	case City::unit: return direct<players::unit_cost>(c, owner, id, false);
+	case City::improvement: return players::improvement_cost(owner, id, false);
+	case City::unit: return players::unit_cost(owner, id, false);
 	// An unchecked save may supply an unknown order kind (city_read, 0x004bbed0).
 	// The original returns the city address as a cost on this path.
 	default: return 0;
 	}
 }
 
-int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored) {
-	const CityOrder o = deref(c, order);
-	return direct<turns_to_build>(c, city, o.type().get(), o.id().get(), use_stored);
+int32_t order_turns(City city, gaddr<CityOrder> order, bool use_stored) {
+	const CityOrder o = deref(order);
+	return turns_to_build(city, o.type().get(), o.id().get(), use_stored);
 }
 
 // The rally point (x, y, words) of each city of its owner's on its landmass,
 // as the original walks the city list and asks each city's tile.
-void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
-	const Map map = the_map(c);
+void set_landmass_rally(City city, int32_t x, int32_t y) {
+	const Map map = the_map();
 	const auto landmass = [&](const City& k) {
 		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{k.y()}) + ((u32(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
-		return direct<map::tile>(c, map, static_cast<int32_t>(index)).landmass_of(c);
+		return map::tile(map, static_cast<int32_t>(index)).landmass_of();
 	};
 	const int16_t land = landmass(city);
-	const IdList cities = the_city_list(c);
+	const IdList cities = the_city_list();
 	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City other(c, cities.object(i).as<City>());
+		const City other(cities.object(i).as<City>());
 		if (!other || other.owner() != city.owner() || landmass(other) != land) continue;
 		other.rally_x() = static_cast<int16_t>(x);
 		other.rally_y() = static_cast<int16_t>(y);
 	}
 }
 
-void zoom_to(rc::Cpu& c, City city, int32_t opener) {
-	direct<ui::city_form_show>(c, the_city_form(c), city, opener);
+void zoom_to(City city, int32_t opener) {
+	ui::city_form_show(the_city_form(), city, opener);
 }
 
 // Removing an entry other than the one at the count shortens the queue and
 // moves the later ones up; removing the one at the count does nothing.
-void queue_set(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, int32_t op) {
+void queue_set(City city, int32_t type, int32_t id, int32_t index, int32_t op) {
 	if (op == queue_remove) {
 		if (city.queue_count() == index) return;
 		city.queue_count() = queue_room(city.queue_count() - 1);
@@ -98,13 +98,13 @@ void queue_set(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, int
 	}
 }
 
-bool queue_has(rc::Cpu&, City city, int32_t type, int32_t id) {
+bool queue_has(City city, int32_t type, int32_t id) {
 	for (int32_t k = 0; k < city.queue_count(); ++k)
 		if (city.queue()[u32(k)].type() == type && city.queue()[u32(k)].id() == id) return true;
 	return false;
 }
 
-bool next_in_queue(rc::Cpu& c, City city) {
+bool next_in_queue(City city) {
 	if (city.queue_count() == 0) return false;
 	bool found = false;
 	int32_t type = 0, id = 0;
@@ -113,17 +113,17 @@ bool next_in_queue(rc::Cpu& c, City city) {
 		id = city.queue()[0].id();
 		city.queue_count() = queue_room(city.queue_count() - 1);
 		for (int32_t i = 0; i < city.queue_count(); ++i) copy_entry(city, i, i + 1);
-		if (type == City::improvement) found = direct<can_build_improvement>(c, city, id, 1u);
-		else if (type == City::unit) found = direct<can_build_unit>(c, city, id, true, 1, 0u);
+		if (type == City::improvement) found = can_build_improvement(city, id, 1u);
+		else if (type == City::unit) found = can_build_unit(city, id, true, 1, 0u);
 	} while (city.queue_count() != 0 && !found);
-	if (found) direct<set_production>(c, city, type, id, 1u);
+	if (found) set_production(city, type, id, 1u);
 	return found;
 }
 
 // An entry at the queue's end where `index` is -1; one before the end, or
 // past the queue's room (put last), only with `insert`, which moves the
 // entries from it on down, the last falling off a full queue.
-bool queue_add(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, bool insert) {
+bool queue_add(City city, int32_t type, int32_t id, int32_t index, bool insert) {
 	if (index == -1) index = city.queue_count();
 	if (index >= City::queue_capacity) {
 		if (!insert) return false;
@@ -147,20 +147,20 @@ namespace {
 
 constexpr uint32_t strategies = 20;
 
-bool of_strategy(const rc::Cpu& c, int32_t type, uint32_t s) {
-	return (civ3::the_scenario(c).unit_types()[u32(type)].ai_strategies() & 1u << s) != 0;
+bool of_strategy(int32_t type, uint32_t s) {
+	return (civ3::the_scenario().unit_types()[u32(type)].ai_strategies() & 1u << s) != 0;
 }
 
 } // namespace
 
-void add_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
+void add_unit_strategies(Player p, int32_t type, int32_t count) {
 	for (uint32_t s = 0; s < strategies; ++s)
-		if (of_strategy(c, type, s)) p.units_in_production()[s] = static_cast<int16_t>(p.units_in_production()[s] + count);
+		if (of_strategy(type, s)) p.units_in_production()[s] = static_cast<int16_t>(p.units_in_production()[s] + count);
 }
 
-void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
+void remove_unit_strategies(Player p, int32_t type, int32_t count) {
 	for (uint32_t s = 0; s < strategies; ++s) {
-		if (!of_strategy(c, type, s)) continue;
+		if (!of_strategy(type, s)) continue;
 		const int32_t left = static_cast<int32_t>(u32(int32_t{p.units_in_production()[s]}) - u32(count));
 		p.units_in_production()[s] = static_cast<int16_t>(at_least_0(left));
 	}
@@ -168,16 +168,3 @@ void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
 
 } // namespace civ3::players
 
-CIV3_ADAPTER(player_add_unit_strategies, civ3::players::add_unit_strategies);
-CIV3_ADAPTER(player_remove_unit_strategies, civ3::players::remove_unit_strategies);
-CIV3_ADAPTER(city_get_order, civ3::cities::get_order);
-CIV3_ADAPTER(city_order_extra_shields, civ3::cities::order_extra_shields);
-CIV3_ADAPTER(city_shields_toward_order, civ3::cities::shields_toward_order);
-CIV3_ADAPTER(city_order_cost, civ3::cities::order_cost);
-CIV3_ADAPTER(city_order_turns, civ3::cities::order_turns);
-CIV3_ADAPTER(city_zoom_to, civ3::cities::zoom_to);
-CIV3_ADAPTER(city_set_landmass_rally, civ3::cities::set_landmass_rally);
-CIV3_ADAPTER(city_queue_set, civ3::cities::queue_set);
-CIV3_ADAPTER(city_next_in_queue, civ3::cities::next_in_queue);
-CIV3_ADAPTER(city_queue_add, civ3::cities::queue_add);
-CIV3_ADAPTER(city_queue_has, civ3::cities::queue_has);

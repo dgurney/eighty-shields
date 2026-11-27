@@ -296,9 +296,9 @@ struct Tile : View<Tile, TileLayout> {
 	CIV3_VIRTUAL(terrain_type, terrain_type_slot, int32_t())
 	CIV3_VIRTUAL(upgrade, upgrade_slot, void(bool))
 
-	int16_t landmass_of(rc::Cpu& c) const { return get_landmass(c); }
-	int32_t terrain_of(rc::Cpu& c) const { return terrain_type(c); }
-	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return get_overlays(c, player); }
+	int16_t landmass_of() const { return get_landmass(); }
+	int32_t terrain_of() const { return terrain_type(); }
+	uint32_t overlays_seen_by(uint32_t player) const { return get_overlays(player); }
 };
 
 // A landmass, of land or water (a CONT record): what the queries of the
@@ -606,128 +606,93 @@ namespace map {
 
 // The tile at an index of the map's tiles, or the dummy tile for an index
 // outside them, or for a map without its tiles.
-Tile tile(rc::Cpu& c, Map map, int32_t index);
+Tile tile(Map map, int32_t index);
 // The tile at (x, y) on the game's map.
-Tile tile_at(rc::Cpu& c, int32_t x, int32_t y);
+Tile tile_at(int32_t x, int32_t y);
 // The map's vtable's lookups, which check nothing: the tile at an index of
 // the map's tiles, and at (x, y) by tile_at's index, through the vtable.
-Tile tile_unchecked(rc::Cpu& c, Map map, int32_t index);
-Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y);
+Tile tile_unchecked(Map map, int32_t index);
+Tile tile_xy(Map map, int32_t x, int32_t y);
 // The vtable's record of a landmass, by a tile's `landmass`.
-Continent continent_at(rc::Cpu& c, Map map, int32_t index);
+Continent continent_at(Map map, int32_t index);
 // x wrapped around a map that wraps east to west, and y around one that wraps
 // north to south.
-int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
-int32_t wrap_y(rc::Cpu& c, Map map, int32_t y);
+int32_t wrap_x(Map map, int32_t x);
+int32_t wrap_y(Map map, int32_t y);
 // Whether (x, y) is on the map, unwrapped.
-bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
+bool in_bounds(Map map, int32_t x, int32_t y);
 // The resource at (x, y) running out, told where `tell`, and a strategic
 // one put elsewhere (civ3/game/world_turn.cpp).
-void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell);
+void resource_runs_out(Map map, int32_t x, int32_t y, bool tell);
 // The offset of the n-th tile around a tile (0 for the tile itself), ring by
 // ring: the 8 neighbours, then the 16 around them and so on, the ring of
 // distance r from n = (2r - 1)^2 on.
-void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy);
-int32_t neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, int32_t count);
-int32_t direction_of_offset(rc::Cpu& c, int32_t dx, int32_t dy);
-int32_t neighbor_direction(rc::Cpu& c, int32_t n);
+void neighbor_offset(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy);
+int32_t neighbor_index_of_offset(int32_t dx, int32_t dy, int32_t count);
+int32_t direction_of_offset(int32_t dx, int32_t dy);
+int32_t neighbor_direction(int32_t n);
 // How far apart two x or two y coordinates are, the short way round where the
 // map wraps that way.
-int32_t distance_x(rc::Cpu& c, Map map, int32_t x1, int32_t x2);
-int32_t distance_y(rc::Cpu& c, Map map, int32_t y1, int32_t y2);
+int32_t distance_x(Map map, int32_t x1, int32_t x2);
+int32_t distance_y(Map map, int32_t y1, int32_t y2);
 // How far apart two places are, in moves between neighbouring tiles.
-int32_t distance(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+int32_t distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 // The city at (x, y) on the game's map, or none.
-City city_at(rc::Cpu& c, int32_t x, int32_t y);
+City city_at(int32_t x, int32_t y);
 // Half the sum of distance_x and distance_y.
-int32_t distance_sum(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+int32_t distance_sum(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 // The number (neighbor_offset's) of (x2, y2) around (x, y), the shorter way
 // round, whether or not the map wraps; -1 if it is not among the first
 // `limit`.
-int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit);
+int32_t neighbor_index(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit);
 // (x, y) on a picture of the game's map `width` by `height` (the advisors'
 // maps); 1 for a place off the map, else 0.
-int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
-                      int32_t height);
+int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height);
 // The tile at a point of such a picture, and the point's remainders where
 // asked (0x0057a660): 1 off the map.
-int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
-                     int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y);
+int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y);
 // The first unit on (x, y) of the game's map in the tile units' list, and its
 // next; -1 off the map.
-int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next);
+int32_t first_unit_at(int32_t x, int32_t y, gaddr<int32_t> next);
 
 // Who holds (x, y) on the game's map (civ3/game/occupancy.cpp), as player
 // ids, -1 for none. The owner of the city there, and of the colony (or other
 // building) there.
-int32_t city_owner_at(rc::Cpu& c, int32_t x, int32_t y);
-int32_t building_owner_at(rc::Cpu& c, int32_t x, int32_t y);
+int32_t city_owner_at(int32_t x, int32_t y);
+int32_t building_owner_at(int32_t x, int32_t y);
 // The owner of the first unit there that a combat would meet, one with an
 // attack or a defence, of those the player sees where `by_sight`: a unit of
 // hidden nationality not the player's counts as the barbarians', and the
 // barbarians' only where no one else's unit is there.
-int32_t combat_occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight);
 // The same of any unit there.
-int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight);
 // The holder of (x, y) as the player sees it: the owner of the city there;
 // else that of the first unit there that the player sees, where `by_sight`,
 // as units::owner_seen_by gives it, the barbarians only where theirs are all
 // there is, and on a building's tile the building's owner where it sees none;
 // and for none the barbarians (0) where the tile has a camp.
-int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight);
 // The units at (x, y) that pass a filter of three arguments,
 // or with some filters what they carry.
-int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
+int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
 // The defence bonus of the buildings at (x, y) (civ3/game/city_queries.cpp):
 // a city's, by its level and its buildings, none where some of its citizens
 // resist; else a fortress's, or a barricade's twice that. 25 more where
 // `player` (0 to 31) has the tile's bit of radar_cover.
-int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player);
+int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player);
 
 // The landmasses put in order (civ3/game/map_continents.cpp): the map's
 // slot finish_sorted_continents_slot, which copies the list's landmasses into
 // the map's records and empties the list, then the base map's, which sorts
 // their numbers (map_compare_continents' order) and renumbers the tiles.
-void finish_sorted_continents(rc::Cpu& c, Map map);
-void sort_continents(rc::Cpu& c, Map map);
+void finish_sorted_continents(Map map);
+void sort_continents(Map map);
 // qsort's comparison of two landmasses' numbers, of the map at
 // landmass_sort_map, which sort_continents sets: -1 where a's comes first
 // (land before water, then the larger), 1 where b's does, else 0.
-int32_t compare_continents(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t compare_continents(gaddr<const void> a, gaddr<const void> b);
 } // namespace map
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);
-CIV3_NATIVE(cdecl, civ3::map::tile_at, tile_at);
-CIV3_NATIVE(thiscall, civ3::map::tile_unchecked, map_tile_unchecked);
-CIV3_NATIVE(thiscall, civ3::map::tile_xy, map_tile_xy);
-CIV3_NATIVE(thiscall, civ3::map::continent_at, map_continent);
-CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
-CIV3_NATIVE(thiscall, civ3::map::finish_sorted_continents, map_finish_sorted_continents);
-CIV3_NATIVE(thiscall, civ3::map::sort_continents, map_sort_continents);
-CIV3_NATIVE(cdecl, civ3::map::compare_continents, map_compare_continents);
-CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
-CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);
-CIV3_NATIVE(cdecl, civ3::map::neighbor_offset, neighbor_offset);
-CIV3_NATIVE(thiscall, civ3::map::distance_x, map_distance_x);
-CIV3_NATIVE(thiscall, civ3::map::distance_y, map_distance_y);
-CIV3_NATIVE(thiscall, civ3::map::distance, map_distance);
-CIV3_NATIVE(cdecl, civ3::map::city_at, city_at);
-CIV3_NATIVE(thiscall, civ3::map::distance_sum, map_distance_sum);
-CIV3_NATIVE(thiscall, civ3::map::neighbor_index, map_neighbor_index);
-CIV3_NATIVE(cdecl, civ3::map::minimap_place, map_minimap_place);
-CIV3_NATIVE(cdecl, civ3::map::minimap_tile, map_minimap_tile);
-CIV3_NATIVE(cdecl, civ3::map::first_unit_at, tile_first_unit_at);
-CIV3_NATIVE(cdecl, civ3::map::city_owner_at, city_owner_at);
-CIV3_NATIVE(cdecl, civ3::map::building_owner_at, building_owner_at);
-CIV3_NATIVE(cdecl, civ3::map::combat_occupier_at, combat_occupier_at);
-CIV3_NATIVE(cdecl, civ3::map::occupier_at, occupier_at);
-CIV3_NATIVE(cdecl, civ3::map::holder_at, holder_at);
-CIV3_NATIVE(cdecl, civ3::map::count_units_at, count_units_at);
-CIV3_NATIVE(cdecl, civ3::map::building_defence_bonus_at, building_defence_bonus_at);
-CIV3_NATIVE(thiscall, civ3::map::resource_runs_out, map_resource_runs_out);
-
-CIV3_NATIVE(cdecl, civ3::map::neighbor_index_of_offset, neighbor_index_of_offset);
-CIV3_NATIVE(cdecl, civ3::map::direction_of_offset, direction_of_offset);
-CIV3_NATIVE(cdecl, civ3::map::neighbor_direction, neighbor_direction);

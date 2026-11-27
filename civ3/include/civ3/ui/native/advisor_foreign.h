@@ -5,10 +5,8 @@
 namespace civ3::ui {
 
 struct ForeignAdvisor;
-ForeignAdvisor foreign_advisor_construct(rc::Cpu& c, ForeignAdvisor a);
-void foreign_advisor_destruct(rc::Cpu& c, ForeignAdvisor a);
+ForeignAdvisor foreign_advisor_construct(ForeignAdvisor a);
+void foreign_advisor_destruct(ForeignAdvisor a);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_construct, foreign_advisor_construct);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_destruct, foreign_advisor_destruct);

@@ -493,7 +493,7 @@ struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 };
 
 CIV3_GLOBAL(the_city_form, city_form, CityForm);
-CIV3_GLOBAL_ALIAS(domestic_icons, city_form, the_city_form(GlobalMemory{}).native().icons[1]);
+CIV3_GLOBAL_ALIAS(domestic_icons, city_form, the_city_form().native().icons[1]);
 CIV3_GLOBAL(city_form_shift_held, city_form_shift_held, uint8_t);
 
 CIV3_GLOBAL(city_form_kept_log, city_form_kept_log, uint8_t);
@@ -507,41 +507,41 @@ CIV3_GLOBAL(building_icons, building_icons, gaddr<Sprite>);
 
 namespace ui {
 
-uint32_t city_production_button_right_click(rc::Cpu& c, Button button, uint32_t x, uint32_t y);
-uint32_t city_form_production_choose(rc::Cpu& c, int32_t id);
-biq::IntVector luxury_list_construct(rc::Cpu& c, biq::IntVector v);
-uint32_t luxury_list_reset(rc::Cpu& c, biq::IntVector v, uint32_t count);
+uint32_t city_production_button_right_click(Button button, uint32_t x, uint32_t y);
+uint32_t city_form_production_choose(int32_t id);
+biq::IntVector luxury_list_construct(biq::IntVector v);
+uint32_t luxury_list_reset(biq::IntVector v, uint32_t count);
 
-CityForm city_form_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
-Button city_production_button_delete(rc::Cpu& c, Button self, uint32_t flags);
-Button city_production_button_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
-ScrollBar scroll_bar_delete(rc::Cpu& c, ScrollBar self, uint32_t flags);
-ScrollBar scroll_bar_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+CityForm city_form_surface_delete(Surface surface, uint32_t flags);
+Button city_production_button_delete(Button self, uint32_t flags);
+Button city_production_button_part_delete(Surface surface, uint32_t flags);
+ScrollBar scroll_bar_delete(ScrollBar self, uint32_t flags);
+ScrollBar scroll_bar_part_delete(Surface surface, uint32_t flags);
 // The lists' methods: `base` is a list's form past its vtordisp, or its
 // list part past its own.
-TaggedListBox city_list_delete(rc::Cpu& c, Form base, uint32_t flags);
-TaggedListBox city_list_surface_delete(rc::Cpu& c, Surface base, uint32_t flags);
-TaggedListBox city_list_part_delete(rc::Cpu& c, ListBoxBase base, uint32_t flags);
-uint32_t tagged_list_box_slot_1c(rc::Cpu& c, Form base, uint32_t attach);
-uint32_t tagged_list_box_slot_64(rc::Cpu& c, Form base, int32_t delta, uint32_t keys, uint32_t position);
-uint32_t tagged_list_box_slot_6c(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_70(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_74(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_78(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_98(rc::Cpu& c, Form base, uint32_t row, uint32_t value);
-uint32_t tagged_list_box_slot_9c(rc::Cpu& c, Form base, uint32_t first, uint32_t second);
-uint32_t tagged_list_box_slot_e4(rc::Cpu& c, Form base, uint32_t first, uint32_t second);
-uint32_t tagged_list_box_slot_e8(rc::Cpu& c, Form base, int32_t direction, int32_t count);
-uint32_t tagged_list_box_slot_f0(rc::Cpu& c, Form, uint32_t focused);
-uint32_t tagged_list_box_part_attach(rc::Cpu& c, ListBoxBase base, Window parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t tagged_list_box_key_down(rc::Cpu& c, Form base, uint32_t key);
-uint32_t improvements_list_slot_74(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t improvements_list_slot_80(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
-uint32_t improvements_list_slot_84(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+TaggedListBox city_list_delete(Form base, uint32_t flags);
+TaggedListBox city_list_surface_delete(Surface base, uint32_t flags);
+TaggedListBox city_list_part_delete(ListBoxBase base, uint32_t flags);
+uint32_t tagged_list_box_slot_1c(Form base, uint32_t attach);
+uint32_t tagged_list_box_slot_64(Form base, int32_t delta, uint32_t keys, uint32_t position);
+uint32_t tagged_list_box_slot_6c(Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_70(Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_74(Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_78(Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_98(Form base, uint32_t row, uint32_t value);
+uint32_t tagged_list_box_slot_9c(Form base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e4(Form base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e8(Form base, int32_t direction, int32_t count);
+uint32_t tagged_list_box_slot_f0(Form, uint32_t focused);
+uint32_t tagged_list_box_part_attach(ListBoxBase base, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t tagged_list_box_key_down(Form base, uint32_t key);
+uint32_t improvements_list_slot_74(Form base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_80(Form base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_84(Form base, uint32_t x, uint32_t y);
 
-uint32_t city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t row);
-uint32_t city_production_button_draw(rc::Cpu& c, Button self);
-uint32_t city_list_right_press(rc::Cpu& c, Form form_base, int32_t x, int32_t y);
+uint32_t city_list_draw_row(TaggedListBox list, int32_t row);
+uint32_t city_production_button_draw(Button self);
+uint32_t city_list_right_press(Form form_base, int32_t x, int32_t y);
 
 // The city cursor is entry 13 of the art and hotspot arrays
 // (the city_cursor symbols in overrides.toml).
@@ -549,50 +549,50 @@ inline constexpr uint32_t city_cursor_index = 13;
 
 // The palette of a player's colour scheme (Player::colour).
 CIV3_GLOBAL(player_palette_schemes, player_palettes, gaddr<Palette>[32]);
-inline Palette player_palette(const rc::Cpu& c, int32_t scheme) {
-	return *player_palette_schemes(c)[static_cast<uint32_t>(scheme)];
+inline Palette player_palette(int32_t scheme) {
+	return *player_palette_schemes()[static_cast<uint32_t>(scheme)];
 }
 
 // A unit's icon in a player's colours: the first 0x40 colours of `palette`
 // copied into `colours` (a buffer of the caller's frame, three bytes a
 // colour) where it has a jgl palette, then into the icon's palette where
 // there is an icon with a jgl sprite. The calls go `depth` below c.esp.
-inline void recolour_icon(rc::Cpu& c, uint32_t depth, Palette palette, Sprite icon, gaddr<uint8_t> colours) {
+inline void recolour_icon(Palette palette, Sprite icon, gaddr<uint8_t> colours) {
 	constexpr uint32_t first = 0, count = 0x40;
-	if (const JglPalette source = drawing_palette(c, palette)) source.get_entries_at(c, depth, colours, first, count);
+	if (const JglPalette source = drawing_palette(palette)) source.get_entries(colours, first, count);
 	if (!icon) return;
-	if (const JglSprite sprite = drawing_sprite(c, icon)) {
-		const JglPalette target(c, sprite.palette_at(c, depth));
-		target.set_entries_at(c, depth, colours, first, count);
+	if (const JglSprite sprite = drawing_sprite(icon)) {
+		const JglPalette target(sprite.palette());
+		target.set_entries(colours, first, count);
 	}
 }
 
 // The unit's animation of its owner's era that the screen shows while the
 // city builds the unit, as the screen's methods inline its load.
-void load_unit_animation(rc::Cpu& c, CityForm self);
+void load_unit_animation(CityForm self);
 
 // The animation of the unit type `type` of the shown city's owner's era
 // loaded into the screen's (0x00424950, which the network's change of the
 // city's order calls), and whether it loaded (Animation::holds_art).
-bool city_form_load_unit_art(rc::Cpu& c, CityForm self, int32_t type);
+bool city_form_load_unit_art(CityForm self, int32_t type);
 
 // The shown city's citizens drawn in the screen's box of them
 // (0x00424920, which the tutorial's steps call).
-void city_form_draw_citizens(rc::Cpu& c, CityForm self);
+void city_form_draw_citizens(CityForm self);
 
 // The citizens' box laid out (0x00425730, C3X's City_Form
 // citizen box's): a head for each citizen up to 16 (one without a city),
 // centred on the screen's middle 0x200 pixels from the background's left.
-void city_form_center(rc::Cpu& c, CityForm self);
+void city_form_center(CityForm self);
 
 // The production queue's list closed where it is shown (0x0041df90), and
 // the screen refreshed.
-void city_form_close_queue(rc::Cpu& c, CityForm self);
+void city_form_close_queue(CityForm self);
 
 // The production list closed where it is shown (0x0041d9b0): its values
 // freed, its rows cleared, and the queue's list closed with it where that
 // is shown, the screen refreshed then.
-void city_form_close_production(rc::Cpu& c, CityForm self);
+void city_form_close_production(CityForm self);
 
 // The screen closed (0x00421b20) where it is open: the map's zoom as it
 // found it, the map centred on the city, the production queue's window,
@@ -601,7 +601,7 @@ void city_form_close_production(rc::Cpu& c, CityForm self);
 // the main GUI shown again where the message log was, and the key that
 // closed it to an advisor (the opener, F1 to F6) posted to the game's
 // window.
-void city_form_close(rc::Cpu& c, CityForm self);
+void city_form_close(CityForm self);
 
 // The next and the previous city of the shown one's owner (0x0041bae0,
 // 0x0041bce0), by the city list's slots round from the shown one's, where
@@ -609,8 +609,8 @@ void city_form_close(rc::Cpu& c, CityForm self);
 // the citizens' box laid out for it, the map centred two tiles above it,
 // the unit it builds loaded, its citizens drawn, the draft button shown
 // where it can draft, and the screen refreshed.
-void city_form_next_city(rc::Cpu& c, CityForm self);
-void city_form_previous_city(rc::Cpu& c, CityForm self);
+void city_form_next_city(CityForm self);
+void city_form_previous_city(CityForm self);
 
 // An order put into the city's production queue at `row`, or with `add` 0
 // the row's taken off (0x0041c170): in a network game sent to the host
@@ -619,52 +619,52 @@ void city_form_previous_city(rc::Cpu& c, CityForm self);
 // city's queue changed (city_queue_set), its chosen row the next after the
 // list's where one was added, and the queue and the production list
 // filled and laid out anew.
-void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, int32_t row, uint32_t add);
+void city_form_queue_set(CityForm self, int32_t type, int32_t id, int32_t row, uint32_t add);
 
 // The production queue's change shown (0x0041c2d0), which the network's
 // message of it gives (0x00477500), where the screen is shown or it is no
 // network game: as city_form_queue_set shows its own, the city's chosen
 // row the next after `row` where one was added (in a network game also
 // for an improvement).
-void city_form_queue_changed(rc::Cpu& c, CityForm self, int32_t type, int32_t id, uint32_t add, int32_t row);
+void city_form_queue_changed(CityForm self, int32_t type, int32_t id, uint32_t add, int32_t row);
 
 // The production list laid out again below the queue in the queue's window
 // (0x0041c400), as the queue's rows changed: its window closed, the queue's
 // box and title drawn (red with Shift held), the list resized to what the
 // queue leaves, attached again beside it and opened, the window refreshed,
 // its bar drawn and the window presented.
-void city_form_lay_out_production(rc::Cpu& c, CityForm self);
+void city_form_lay_out_production(CityForm self);
 
 // An order of the production list chosen (0x0041bee0; the list's
 // on_select, city_form_production_choose, calls it with the global): with
 // Shift, or while one is being added, into the queue at its chosen row;
 // else, but for an improvement the city has queued or builds, the city's
 // production (sent to the host in a network game).
-void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id);
+void city_form_choose_order(CityForm self, int32_t id);
 
 // The screen after the shown city drafted (0x0041bab0, which city_draft
 // calls): the draft button hidden where the city can draft no more, and the
 // screen refreshed.
-void city_form_after_draft(rc::Cpu& c, CityForm self);
+void city_form_after_draft(CityForm self);
 
 // The citizen's place among the heads the city's draw lays out
 // (0x0041f270), by mood and in each in the citizens' order, a place apart
 // between moods that have any; -1 where it is none of the city's.
-int32_t city_form_citizen_place(rc::Cpu& c, CityForm self, Citizen citizen);
+int32_t city_form_citizen_place(CityForm self, Citizen citizen);
 
 // The tip of the citizen under (x, y) in the citizens' box (0x0041f030),
 // where it is another than the one shown or `again`: for an unhappy one
 // with `popup`, first a popup of the causes of the city's unhappiness by
 // their shares; then its tip set, copied and shown over the box at x, and
 // it kept as the one shown. Off a citizen, the tip shown hidden.
-void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool popup, bool again);
+void city_form_citizen_tip(CityForm self, int32_t x, int32_t y, bool popup, bool again);
 
 // The yields of the `n`th tile of the city's area at (x, y) highlighted
 // (0x00420860): a tile of another city's area marked as worked elsewhere;
 // the tile highlighted before given back its yields, unless it is this
 // one; and the tile's yields drawn and the screen presented where it is of
 // the city's area. Whether it is this tile or of the city's area.
-bool city_form_draw_highlighted_yields(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_t n);
+bool city_form_draw_highlighted_yields(CityForm self, int32_t x, int32_t y, int32_t n);
 
 // The mouse over a tile on the map (0x004205b0), for the player's city (or
 // another's with the debug bits' 8): a tile of the city's 21 that a citizen
@@ -672,27 +672,27 @@ bool city_form_draw_highlighted_yields(rc::Cpu& c, CityForm self, int32_t x, int
 // worker's head highlighted, and for the player's city (or another's with
 // the debug bits' 4 outside a network game) the mouse's region becomes the
 // worker's, with the sound. Whether it was such a tile.
-bool city_form_hover_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+bool city_form_hover_tile(CityForm self, int32_t x, int32_t y);
 
 // The row of the units in the city under (x, y) (0x00420ae0), of 0x20
 // pixels each from the units' box's left, of the units of the city's tile,
 // or -1.
-int32_t city_form_unit_row_at(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+int32_t city_form_unit_row_at(CityForm self, int32_t x, int32_t y);
 
 // The production list's rows' values made anew (0x00425060) for the shown
 // city (city_form_city): an improvement's 1 where the city cannot build it
 // yet or has it queued or builds it, else 0 (0 for each with Shift held);
 // then the list refreshed.
-void city_form_list_refresh(rc::Cpu& c, TaggedListBox self);
+void city_form_list_refresh(TaggedListBox self);
 
 // A list's rows cleared and its part placed at `rect` (0x004256c0), with
 // the bounds' `flag`.
-void tagged_list_box_set_rect(rc::Cpu& c, TaggedListBox self, gaddr<void> rect, uint32_t flag);
+void tagged_list_box_set_rect(TaggedListBox self, gaddr<void> rect, uint32_t flag);
 
 // An improvement's icon on the screen (0x004256f0), small or `large`, the
 // improvements' art read first where it is missing or of another era or
 // culture.
-Sprite city_form_building_icon(rc::Cpu& c, CityForm self, int32_t building, bool large);
+Sprite city_form_building_icon(CityForm self, int32_t building, bool large);
 
 // The improvements' icons read (0x00425300) where the screen has none or
 // its city's owner (the screen player's without a city) is of another era
@@ -700,56 +700,54 @@ Sprite city_form_building_icon(rc::Cpu& c, CityForm self, int32_t building, bool
 // and buildings-large cut into an array each, a building's of the column of
 // its art's kind (the first, its owner's era's or its culture group's) and
 // its art's row.
-void city_form_load_improvement_art(rc::Cpu& c, CityForm self);
+void city_form_load_improvement_art(CityForm self);
 
 // The improvements' list's text of a row (0x00421190, ListBox::unknown_50,
 // cdecl): its text in the upper half of the row's box, right of the
 // improvement's icon (the icons read first). 1.
-uint32_t city_form_draw_improvement_text(rc::Cpu& c, Form form, int32_t id, int32_t row, UiRect box,
-                                         gaddr<const char> text);
+uint32_t city_form_draw_improvement_text(Form form, int32_t id, int32_t row, UiRect box, gaddr<const char> text);
 
 // The improvements' list filled and shown (0x00421cb0) in its box below its
 // heading: a row of each improvement the city has, the plain ones, those of
 // the capitalization's kind, the wonders, the small wonders and the
 // spaceship's parts, with their icons drawn by the list's callbacks.
-void city_form_fill_improvements(rc::Cpu& c, CityForm self);
+void city_form_fill_improvements(CityForm self);
 
 // A stock drawn (0x0041dfd0), of the food (`kind` 6, CityForm::food_icon)
 // or the shields (4, shield_icon): a grid of `cols` by `rows` of the kind's
 // icons in `box`, squeezed to fit it or centred across it: the `amount`'s,
 // then the empty ones; without a `mark` (-1) a starving city's food beyond
 // what it keeps lost; with one, `mark` icons in all.
-void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, int32_t cols, int32_t rows, int32_t amount,
-                          int32_t mark);
+void city_form_draw_stock(CityForm self, int32_t kind, UiRect box, int32_t cols, int32_t rows, int32_t amount, int32_t mark);
 
 // The screen's header (0x004191c0) from (x, y): the city's name across the
 // screen and its founding's date under it; at the right its owner's
 // treasury and the city's people (ten thousand of each of its sizes and its
 // food's share of the next, with commas between the thousands), and at the
 // far right the owner's government and the date, raised.
-void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+void city_form_draw_header(CityForm self, int32_t x, int32_t y);
 
 // A luxury's entry (0x0041cd60): the good and its icon.
-void luxury_entry_set(rc::Cpu& c, LuxuryEntry self, int32_t good);
+void luxury_entry_set(LuxuryEntry self, int32_t good);
 
 // The luxuries sorted by their icons (0x00425cf0): a bubble sort, passes
 // until one swaps none. The original checks each index it reads against the
 // size (vector::at), which the passes keep in range.
-void luxury_list_sort(rc::Cpu& c, LuxuryList self);
+void luxury_list_sort(LuxuryList self);
 
 // The screen's luxuries (0x0041c920) under their heading: of each luxury the
 // city has, in the order of their icons, its icon and its owner's spare
 // copies plus one, and the happy faces it gives: with a marketplace those of
 // the marketplace's table for each in turn (marketplace_luxury_faces, up to
 // eleven), squeezed into the row; else one.
-void city_form_draw_luxuries(rc::Cpu& c, CityForm self);
+void city_form_draw_luxuries(CityForm self);
 
 // The unit the city builds drawn onto `surface` (0x004249d0; the first two
 // arguments are not read) where its animation is loaded: its animation
 // advanced; the six planes (types 41 to 46) as their sprites with their
 // shadows in the owner's colours, but in a game of the setup's kind 2; else
 // the animation's frame in the owner's colours, centred.
-void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t unused, uint32_t unused2, Surface surface, int32_t type);
+void city_form_draw_unit_art(CityForm self, uint32_t unused, uint32_t unused2, Surface surface, int32_t type);
 
 // An order's row text (0x00424c50), which the production list's fill and
 // refresh add (`type` City::OrderType, `id` its record's index): a unit's
@@ -759,38 +757,38 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t unused, uint32_
 // build it in fewer turns than `turns_never`, a bar, the turns and the
 // screen's "turn" or "turns". A copy of it on the heap (malloc), or 0 where
 // it is empty; temp_str holds it.
-gaddr<char> city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t use_stored, int32_t type);
+gaddr<char> city_form_order_text(CityForm self, int32_t id, int32_t use_stored, int32_t type);
 
 // The production's picture on `form` (0x004228a0, the production button):
 // an improvement's large icon centred (the improvements' art read first),
 // or the unit's art.
-void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int32_t id, Form form);
+void city_form_draw_production_art(CityForm self, int32_t type, int32_t id, Form form);
 
 // The screen redrawn (0x0041c0b0): its production list filled
 // anew and, where the city builds a unit, the unit's animation of its
 // owner's era loaded.
-void city_form_refresh(rc::Cpu& c, CityForm self);
+void city_form_refresh(CityForm self);
 
 // The yields of the city's tiles drawn on the map of the screen
 // (0x00420c40, C3X's City_Form_draw_yields_on_worked_tiles):
 // of each of the 21 tiles around it on the map that its owner has explored
 // and that is in its owner's territory, those of its area by the map's
 // yields' drawing, those of another city's area marked.
-void city_form_draw_yields(rc::Cpu& c, CityForm self);
+void city_form_draw_yields(CityForm self);
 
 // The border of the city's area on the map of the screen (0x00420f20,
 // C3X's City_Form_draw_border_around_workable_tiles): of each
 // of the 21 tiles around it on the map in its owner's territory, a white
 // line toward each diagonal neighbour on the map that the city does not
 // control (one off its 21 tiles, or one that controls_tile denies).
-void city_form_draw_border(rc::Cpu& c, CityForm self);
+void city_form_draw_border(CityForm self);
 
 // The food's icons (0x004229f0, C3X's
 // City_Form_draw_food_income_icons): a food for each the city eats, from
 // the left of its box, and one for each of its surplus, from the right of
 // the surplus's box, each centred on its box's height and squeezed
 // together where they would overflow the box.
-void city_form_draw_food(rc::Cpu& c, CityForm self);
+void city_form_draw_food(CityForm self);
 
 // An improvement's row of the screen's list of them (0x00421240,
 // C3X's draw_improv_icons_on_city_screen), the list's callback
@@ -801,8 +799,7 @@ void city_form_draw_food(rc::Cpu& c, CityForm self);
 // (from where the first group ended), the culture it earns its owner, and,
 // for a building of characteristic 4 that its owner's government allows
 // and that is not obsolete, its happy faces, doubled by a wonder.
-void city_form_draw_improvement_icons(rc::Cpu& c, Form list, int32_t building, uint32_t unused, int32_t x,
-                                      int32_t y);
+void city_form_draw_improvement_icons(Form list, int32_t building, uint32_t unused, int32_t x, int32_t y);
 
 struct CityProductionTextLayout {
 	char order[0x100];
@@ -821,7 +818,7 @@ struct CityProductionText : View<CityProductionText, CityProductionTextLayout> {
 // the city builds, its name (asking its owner the cost of it first), and
 // the turns it takes, with the screen's texts around the count. The
 // callers pass the line's size, 0x100, which it does not read.
-void city_form_print_production(rc::Cpu& c, CityForm self, CityProductionText out, uint32_t size);
+void city_form_print_production(CityForm self, CityProductionText out, uint32_t size);
 
 // The screen opened on a city (0x004216a0, C3X's
 // City_Form_open), unless it shows one already: the main screen's state
@@ -833,7 +830,7 @@ void city_form_print_production(rc::Cpu& c, CityForm self, CityProductionText ou
 // controls' buttons set up for the player's city, or showing only for
 // another's; then the popups closed and the screen's modal loop run, which
 // returns as it closes.
-void city_form_show(rc::Cpu& c, CityForm self, City city, int32_t opener);
+void city_form_show(CityForm self, City city, int32_t opener);
 
 // The screen's keys (0x0041f6d0): with Shift and Ctrl stripped
 // from `key` (the character only lowered or raised, as the window's keys
@@ -847,7 +844,7 @@ void city_form_show(rc::Cpu& c, CityForm self, City city, int32_t opener);
 // build it, H hurries, and with the debug bits' 4 outside a network game
 // S adds 100 shields up to the order's cost, A a citizen, B an improvement
 // of the player's choice. It returns 1.
-uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint32_t key);
+uint32_t city_form_key_down(CityForm self, uint32_t character, uint32_t key);
 
 // The mouse moved over the screen (0x0041e2c0, a slot of its
 // vtable): only for the player's city (or another's outside a network game
@@ -858,7 +855,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t character, uint3
 // under it highlighted with the tile it works and its tip; over the rows
 // of the units in the city, the unit's name as a tip. It does nothing
 // to the game.
-void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+void city_form_mouse_move(CityForm self, int32_t x, int32_t y);
 
 // The screen's art read, its buttons made and its texts read (0x00417520):
 // each picture of `City Screen` that the scenario resolves to
@@ -870,7 +867,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
 // Text\labels.txt resolves anew, its sections' lines kept in blocks of the
 // heap and the regions of the mouse's sounds and tips set. The two old
 // arrays of sprites, the first two of sprite_arrays, are deleted.
-void city_form_load_art(rc::Cpu& c, CityForm self);
+void city_form_load_art(CityForm self);
 
 // The screen drawn (0x004196f0, C3X's City_Form_draw, its vtable's draw at
 // .rdata 0x00665908): its background
@@ -883,19 +880,19 @@ void city_form_load_art(rc::Cpu& c, CityForm self);
 // stocks; the luxuries, the strategic resources (or the button that shows
 // them, past 8); the units in the city with their scroll bar, the
 // pollution, the production's picture and turns, and the buttons.
-void city_form_draw(rc::Cpu& c, CityForm self);
+void city_form_draw(CityForm self);
 
 // The form made (0x00416170): its members constructed, its vtables put in,
 // its lists of their classes, nothing shown, read or held.
-CityForm city_form_construct(rc::Cpu& c, CityForm self);
+CityForm city_form_construct(CityForm self);
 
 // The form ended (0x004168c0): its texts and arrays of sprites freed, its
 // members destroyed, last constructed first.
-void city_form_destruct(rc::Cpu& c, CityForm self);
+void city_form_destruct(CityForm self);
 
 // Its deleting destructor (0x004167e0): ended, and freed where `flags`
 // has 1.
-CityForm city_form_delete(rc::Cpu& c, CityForm self, uint32_t flags);
+CityForm city_form_delete(CityForm self, uint32_t flags);
 
 // A button of the screen pressed (0x0041b6c0, its vtable's slot 0xd4), by
 // its id (CityForm::ButtonId), only the close and the City View for
@@ -905,16 +902,15 @@ CityForm city_form_delete(rc::Cpu& c, CityForm self, uint32_t flags);
 // citizen drafted (sent as a message in a network game), the governor
 // opened, or a popup of the city's strategic resources and the player's
 // count of each.
-void city_form_button(rc::Cpu& c, CityForm self, int32_t id);
+void city_form_button(CityForm self, int32_t id);
 
 // The production list's callbacks (cdecl): a row's picture (0x0041c680,
 // ListBox::row_draw), the unit's icon in its owner's colours or the
 // improvement's, at (x, y) on `form`; and a row's text (0x004237c0,
 // ListBox::unknown_50), the order's name and its turns apart at their `|`,
 // in the row's two halves: 1, or 0 for a text without one.
-void city_form_draw_production_row(rc::Cpu& c, Form form, int32_t id, int32_t row, int32_t x, int32_t y);
-uint32_t city_form_draw_production_text(rc::Cpu& c, Form form, int32_t id, int32_t row, UiRect box,
-                                        gaddr<const char> text);
+void city_form_draw_production_row(Form form, int32_t id, int32_t row, int32_t x, int32_t y);
+uint32_t city_form_draw_production_text(Form form, int32_t id, int32_t row, UiRect box, gaddr<const char> text);
 
 // The production list made and shown in the queue's window (0x0041cd80;
 // the callers' 1 is not read): the units the city can build, by era and
@@ -922,168 +918,70 @@ uint32_t city_form_draw_production_text(rc::Cpu& c, Form form, int32_t id, int32
 // kind, wonders, small wonders and the spaceship's parts), each a row of
 // its order's text, of a value of 1 where it is queued, built or not yet
 // buildable.
-void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t unused);
+void city_form_production_open(CityForm self, uint32_t unused);
 
 // The production queue's list filled and shown (0x0041da40): a row of each
 // order queued, numbered from 2, and an empty one where there is room; the
 // city's chosen row chosen.
-void city_form_queue_fill(rc::Cpu& c, CityForm self);
+void city_form_queue_fill(CityForm self);
 
 // The production queue's window shown (0x0041de90): its box and title, its
 // list where not yet shown, the production list, and its bar.
-void city_form_queue_open(rc::Cpu& c, CityForm self);
+void city_form_queue_open(CityForm self);
 
 // Each row of the production list given its order's text anew (0x004251e0),
 // the other one with `alternate`.
-void city_list_relabel(rc::Cpu& c, TaggedListBox self, uint32_t alternate);
+void city_list_relabel(TaggedListBox self, uint32_t alternate);
 
 // A key down or up (0x0041f310, the vtable's slot 0x148): for the player's
 // city (or another's outside a network game with the debug bits' 4),
 // Shift's held over the production queue shows the list's other texts and
 // the queue's other title until it is let go; the tutorial told of the key;
 // then the window's handling of it, whose result it returns.
-uint32_t city_form_key_up_down(rc::Cpu& c, CityForm self, uint32_t key, uint32_t down);
+uint32_t city_form_key_up_down(CityForm self, uint32_t key, uint32_t down);
 
 // The mouse's wheel (0x004257c0, the vtable's slot 0x64): over the units in
 // the city, their rows scrolled by one. The scroll bar's change of them
 // (0x00425830).
-void city_form_wheel(rc::Cpu& c, CityForm self, int32_t delta, int32_t x, int32_t y);
-void city_form_units_scroll(rc::Cpu& c, CityForm self, int32_t id, int32_t position);
+void city_form_wheel(CityForm self, int32_t delta, int32_t x, int32_t y);
+void city_form_units_scroll(CityForm self, int32_t id, int32_t position);
 
 // The network's messages of the screen (its connection's, mp_object): a
 // tile of the city's worked or not (0x00471940, with the tile's index
 // among its 21), an improvement sold (0x004747f0) and the queue emptied
 // (0x00474e60), each sent where the connection is up.
-void mp_send_work_tile(rc::Cpu& c, MpObject self, City city, int32_t index);
-void mp_send_sell_improvement(rc::Cpu& c, MpObject self, int32_t city, int32_t building, uint32_t flag);
-void mp_send_clear_queue(rc::Cpu& c, MpObject self, int32_t city);
+void mp_send_work_tile(MpObject self, City city, int32_t index);
+void mp_send_sell_improvement(MpObject self, int32_t city, int32_t building, uint32_t flag);
+void mp_send_clear_queue(MpObject self, int32_t city);
 
 // A press on a tile of the city's on the map (0x00420480): for the player's
 // city, or another's with the debug bits' 8, the tile among its 21 worked
 // or not (as a network message in a network game). Whether it was one.
-bool city_form_click_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+bool city_form_click_tile(CityForm self, int32_t x, int32_t y);
 
 // The left button released (0x0041fdf0, the vtable's slot 0x74): for the
 // player's city (or another's outside a network game with the debug bits'
 // 4), the production list and queue closed, then a tile of the city's or a
 // citizen clicked.
-void city_form_left_up(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+void city_form_left_up(CityForm self, int32_t x, int32_t y);
 
 // The right button pressed (0x0041ffb0, the vtable's slot 0x80): the
 // Civilopedia's topic of the part of the screen under the mouse (the
 // corruption, the citizens' moods, the culture, the resources, the
 // commerce, shields and food, the pollution, the hurry), or the menu of a
 // unit of the city's list.
-void city_form_right_click(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+void city_form_right_click(CityForm self, int32_t x, int32_t y);
 
 // The menu of the commands on the `row`th unit in the city (0x00422440):
 // woken, fortified, disbanded or upgraded (in a network game as messages,
 // a disbanding or an upgrade once the player confirms it).
-void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_t row);
+void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row);
 
 // An improvement's menu (0x00422b90): its sale where it can be sold, which
 // asks first, and its Civilopedia's entries, the improvement's and those
 // of its happy faces, its maintenance and its culture.
-void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building);
+void city_form_improvement_popup(CityForm self, int32_t building);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::mp_send_work_tile, mp_send_work_tile);
-CIV3_NATIVE(thiscall, civ3::ui::mp_send_sell_improvement, mp_send_sell_improvement);
-CIV3_NATIVE(thiscall, civ3::ui::mp_send_clear_queue, mp_send_clear_queue);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_click_tile, city_form_click_tile);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_left_up, city_form_left_up);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_right_click, city_form_right_click);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_unit_menu, city_form_unit_menu);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_improvement_popup, city_form_improvement_popup);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_button, city_form_button);
-CIV3_NATIVE(cdecl, civ3::ui::city_form_draw_production_row, city_form_draw_production_row);
-CIV3_NATIVE(cdecl, civ3::ui::city_form_draw_production_text, city_form_draw_production_text);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_production_open, city_form_production_open);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_queue_fill, city_form_queue_fill);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_queue_open, city_form_queue_open);
-CIV3_NATIVE(thiscall, civ3::ui::city_list_relabel, city_list_relabel);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_key_up_down, city_form_key_up_down);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_wheel, city_form_wheel);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_units_scroll, city_form_units_scroll);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_construct, city_form_construct);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_destruct, city_form_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_delete, city_form_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_refresh, city_form_refresh);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_yields, city_form_draw_yields);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_border, city_form_draw_border);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_food, city_form_draw_food);
-CIV3_NATIVE(cdecl, civ3::ui::city_form_draw_improvement_icons, city_form_draw_improvement_icons);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_print_production, city_form_print_production);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_show, city_form_show);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_key_down, city_form_key_down);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_mouse_move, city_form_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_load_art, city_form_load_art);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw, city_form_draw);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_center, city_form_center);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_close_queue, city_form_close_queue);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_close_production, city_form_close_production);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_close, city_form_close);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_next_city, city_form_next_city);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_previous_city, city_form_previous_city);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_queue_set, city_form_queue_set);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_queue_changed, city_form_queue_changed);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_lay_out_production, city_form_lay_out_production);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_choose_order, city_form_choose_order);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_after_draft, city_form_after_draft);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_citizen_place, city_form_citizen_place);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_citizen_tip, city_form_citizen_tip);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_highlighted_yields, city_form_draw_highlighted_yields);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_hover_tile, city_form_hover_tile);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_unit_row_at, city_form_unit_row_at);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_list_refresh, city_form_list_refresh);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_set_rect, tagged_list_box_set_rect);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_building_icon, city_form_building_icon);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_load_improvement_art, city_form_load_improvement_art);
-CIV3_NATIVE(cdecl, civ3::ui::city_form_draw_improvement_text, city_form_draw_improvement_text);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_fill_improvements, city_form_fill_improvements);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_stock, city_form_draw_stock);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_header, city_form_draw_header);
-CIV3_NATIVE(thiscall, civ3::ui::luxury_entry_set, luxury_entry_set);
-CIV3_NATIVE(thiscall, civ3::ui::luxury_list_sort, luxury_list_sort);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_luxuries, city_form_draw_luxuries);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_unit_art, city_form_draw_unit_art);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_production_art, city_form_draw_production_art);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_order_text, city_form_order_text);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_load_unit_art, city_form_load_unit_art);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_citizens, city_form_draw_citizens);
-
-CIV3_NATIVE(thiscall, civ3::ui::city_list_draw_row, city_list_draw_row);
-CIV3_NATIVE(thiscall, civ3::ui::city_production_button_draw, city_production_button_draw);
-CIV3_NATIVE(thiscall, civ3::ui::city_list_right_press, city_list_right_press);
-
-CIV3_NATIVE(thiscall, civ3::ui::city_form_surface_delete, city_form_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_production_button_delete, city_production_button_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_production_button_part_delete, city_production_button_part_delete);
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_delete, scroll_bar_delete);
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_part_delete, scroll_bar_part_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_list_delete, city_list_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_list_surface_delete, city_list_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::city_list_part_delete, city_list_part_delete);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_1c, tagged_list_box_slot_1c);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_64, tagged_list_box_slot_64);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_6c, tagged_list_box_slot_6c);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_70, tagged_list_box_slot_70);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_74, tagged_list_box_slot_74);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_78, tagged_list_box_slot_78);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_98, tagged_list_box_slot_98);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_9c, tagged_list_box_slot_9c);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_e4, tagged_list_box_slot_e4);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_e8, tagged_list_box_slot_e8);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_f0, tagged_list_box_slot_f0);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_part_attach, tagged_list_box_part_attach);
-CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_key_down, tagged_list_box_key_down);
-CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_74, improvements_list_slot_74);
-CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_80, improvements_list_slot_80);
-CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_84, improvements_list_slot_84);
-
-CIV3_NATIVE(thiscall, civ3::ui::city_production_button_right_click, city_production_button_right_click);
-CIV3_NATIVE(cdecl, civ3::ui::city_form_production_choose, city_form_production_choose);
-CIV3_NATIVE(thiscall, civ3::ui::luxury_list_construct, luxury_list_construct);
-CIV3_NATIVE(thiscall, civ3::ui::luxury_list_reset, luxury_list_reset);

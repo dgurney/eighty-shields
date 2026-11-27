@@ -69,52 +69,39 @@ struct Flavors : View<Flavors, FlavorsLayout> {
 };
 
 namespace flavor {
-uint32_t set_defaults(rc::Cpu& c, Flavor f);
-uint32_t destruct(rc::Cpu& c, Flavor f);
+uint32_t set_defaults(Flavor f);
+uint32_t destruct(Flavor f);
 
 // A flavour's record read from `file` (FLAV's reader's, for each flavour):
 // the defaults first (version 1, no name, seven relations of 0), then the
 // version, which must be 1, the name, the count, and as many relations.
-void read(rc::Cpu& c, Flavor f, gaddr<CrtFile> file);
+void read(Flavor f, gaddr<CrtFile> file);
 
 } // namespace flavor
 
 namespace flavors {
-uint32_t size(rc::Cpu& c, FlavorVector v);
+uint32_t size(FlavorVector v);
 
 // write(file): the version, the count and each flavour, after the vector is
 // made as many as the count.
-void write(rc::Cpu& c, Flavors f, gaddr<CrtFile> file);
+void write(Flavors f, gaddr<CrtFile> file);
 // The constructor (the scenario's, which makes the object on the heap),
 // its vector empty and then reset; the destructor and the scalar deleting
 // destructor, slot 0 of the vtable.
-Flavors construct(rc::Cpu& c, Flavors f);
-void destruct(rc::Cpu& c, Flavors f);
-Flavors scalar_deleting_destructor(rc::Cpu& c, Flavors f, uint32_t flags);
+Flavors construct(Flavors f);
+void destruct(Flavors f);
+Flavors scalar_deleting_destructor(Flavors f, uint32_t flags);
 // The seven default flavours, and FLAV's section read from `file`.
-void reset(rc::Cpu& c, Flavors f);
-void read(rc::Cpu& c, Flavors f, gaddr<CrtFile> file);
+void reset(Flavors f);
+void read(Flavors f, gaddr<CrtFile> file);
 // The affinity of two sets of flavours, a bit each: the mean of their
 // relations, 50 for none.
-int32_t affinity(rc::Cpu& c, Flavors f, uint32_t ours, uint32_t theirs);
+int32_t affinity(Flavors f, uint32_t ours, uint32_t theirs);
 // std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
-void vector_insert(rc::Cpu& c, FlavorVector v, gaddr<Flavor> pos, uint32_t n, Flavor value);
-gaddr<Flavor> vector_erase(rc::Cpu& c, FlavorVector v, gaddr<Flavor> first, gaddr<Flavor> last);
+void vector_insert(FlavorVector v, gaddr<Flavor> pos, uint32_t n, Flavor value);
+gaddr<Flavor> vector_erase(FlavorVector v, gaddr<Flavor> first, gaddr<Flavor> last);
 
 } // namespace flavors
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::flavors::write, flavors_write);
-CIV3_NATIVE(thiscall, civ3::biq::flavor::read, flavor_read);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::construct, flavors_construct);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::destruct, flavors_destruct);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::scalar_deleting_destructor, flavors_scalar_deleting_destructor);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::reset, flavors_reset);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::read, flavors_read);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::affinity, flavors_affinity);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_insert, flavor_vector_insert);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_erase, flavor_vector_erase);
-CIV3_NATIVE(thiscall, civ3::biq::flavor::set_defaults, flavor_set_defaults);
-CIV3_NATIVE(thiscall, civ3::biq::flavor::destruct, flavor_destruct);
-CIV3_NATIVE(thiscall, civ3::biq::flavors::size, flavor_vector_size);

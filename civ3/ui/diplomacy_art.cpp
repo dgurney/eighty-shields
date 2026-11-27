@@ -40,49 +40,36 @@ CIV3_STRING(str_maps, "MAPS");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_from_surface);
-CIV3_HAND_WRITTEN(text_open);
-CIV3_HAND_WRITTEN(text_read_line);
-CIV3_HAND_WRITTEN(text_read_field_pooled);
-CIV3_HAND_WRITTEN(text_close);
-
 namespace civ3::ui {
 
-void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
+void diplomacy_form_load_art(DiplomacyForm self) {
 	// The pictures' surface, where the original's frame has it; the calls go
 	// below it.
-	constexpr uint32_t depth = 0x2dc;
 	civ3::storage_t<Surface> surface_storage{};
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	const auto resolve = [&](gaddr<const char> name) {
-		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
+		return paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), true);
 	};
 	// A picture read where the scenario resolves it to another path than
 	// the one kept.
 	const auto read = [&](gaddr<const char> name, DiplomacyForm::Path kept) {
 		const gaddr<char> path = resolve(name), last = self.paths()[kept].ptr();
-		if (crt::same_ignoring_case(c, path, last)) return false;
-		Bytes(c, last).strcpy(Bytes(c, path));
-		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, path, civ3::Palette::none(c), 0, 0x100, 2);
+		if (crt::same_ignoring_case(path, last)) return false;
+		Bytes(last).strcpy(Bytes(path));
+		civ3::engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 2);
 		return true;
 	};
 	const auto cut = [&](Sprite sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-		civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, sprite,
-			surface, static_cast<int32_t>(x), static_cast<int32_t>(y),
-			static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+		civ3::engine::sprite_from_surface(sprite, surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	};
-	const auto done = [&] { civ3::direct_at<civ3::engine::surface_release>(c, depth, surface); };
+	const auto done = [&] { civ3::engine::surface_release(surface); };
 	const auto surface_width = [&] {
-		const JglSurface jgl(c, surface.jgl_surface());
-		return jgl ? jgl.width_at(c, depth) : 0;
+		const JglSurface jgl(surface.jgl_surface());
+		return jgl ? jgl.width() : 0;
 	};
 	const auto surface_height = [&] {
-		const JglSurface jgl(c, surface.jgl_surface());
-		return jgl ? jgl.height_at(c, depth) : 0;
+		const JglSurface jgl(surface.jgl_surface());
+		return jgl ? jgl.height() : 0;
 	};
 	// A sprite of the whole picture, its height asked first.
 	const auto whole = [&](gaddr<const char> name, DiplomacyForm::Path kept, Sprite sprite) {
@@ -96,7 +83,7 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 		cut(sprite, 0, 0, 0x1a, 0x18);
 		done();
 	};
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
+	civ3::engine::surface_construct(surface);
 	whole(::source_literals::str_art_diplomacy_talk_offer.ptr(), DiplomacyForm::talk_art_path, self.talk_art());
 	whole(::source_literals::str_art_diplomacy_consider.ptr(), DiplomacyForm::proposal_art_path, self.proposal_art());
 	whole(::source_literals::str_art_diplomacy_counter.ptr(), DiplomacyForm::trade_art_path, self.trade_art());
@@ -117,18 +104,17 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 	// the AI's moods, the categories, and the items of those whose items
 	// have names of their own (one name for all of the players' three).
 	const gaddr<char> words = resolve(::civ3::source_literals::str_diplomacy_file.ptr());
-	civ3::bytes_of(self.paths()[DiplomacyForm::words_path]).strcpy(Bytes(c, words));
-	const auto open = [&](gaddr<const char> section) { return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, words,
-		section)) == 0; };
+	civ3::bytes_of(self.paths()[DiplomacyForm::words_path]).strcpy(Bytes(words));
+	const auto open = [&](gaddr<const char> section) { return static_cast<uint32_t>(civ3::engine::text_open(words, section)) == 0; };
 	const auto name = [&] {
-		civ3::direct_at<civ3::engine::text_read_line>(c, depth);
-		return civ3::direct_at<civ3::engine::text_read_field_pooled>(c, depth);
+		civ3::engine::text_read_line();
+		return civ3::engine::text_read_field_pooled();
 	};
 	// A list made anew of `count` items, each with its line's name, or all
 	// with one line's.
 	const auto list = [&](auto items, uint32_t count, bool one) {
-		if (items.get()) direct_at<crt::operator_delete>(c, depth, items.get());
-		items.set(direct_at<crt::operator_new>(c, depth, count * static_cast<uint32_t>(sizeof(TradableItemLayout))).as<TradableItem>());
+		if (items.get()) crt::operator_delete(items.get());
+		items.set(crt::operator_new(count * static_cast<uint32_t>(sizeof(TradableItemLayout))).as<TradableItem>());
 		if (one) {
 			const gaddr<char> shared = name();
 			for (uint32_t k = 0; k < count; ++k) items[k].label().set(shared.as<int8_t>());
@@ -153,12 +139,11 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 		list(self.items()[4], 32, true);
 		if (!open(::source_literals::str_gold.ptr())) return;
 		list(self.items()[7], 2, false);
-		civ3::direct_at<civ3::engine::text_close>(c, depth);
+		civ3::engine::text_close();
 	};
 	names();
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
+	civ3::engine::surface_destruct(surface);
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(diplomacy_form_load_art, civ3::ui::diplomacy_form_load_art);

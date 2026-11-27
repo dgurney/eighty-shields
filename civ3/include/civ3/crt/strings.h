@@ -109,8 +109,8 @@ constexpr bool is_print(int8_t ch) {
 // is 0): the first bytes that differ after ASCII folding, compared unsigned,
 // as -1 or 1, or 0 for strings that are the same. The advisors sort cities'
 // names by it, whose bytes from 0x80 up the host's locale could fold.
-inline int32_t compare_ignoring_case(const rc::Cpu& c, gaddr<char> a, gaddr<char> b) {
-	const Bytes first(c, a), second(c, b);
+inline int32_t compare_ignoring_case(gaddr<char> a, gaddr<char> b) {
+	const Bytes first(a), second(b);
 	for (uint32_t k = 0;; ++k) {
 		const uint8_t x = lower_ascii(first.at<uint8_t>(k)), y = lower_ascii(second.at<uint8_t>(k));
 		if (x != y) return x < y ? -1 : 1;
@@ -120,8 +120,8 @@ inline int32_t compare_ignoring_case(const rc::Cpu& c, gaddr<char> a, gaddr<char
 
 // _strnicmp(a, b, n) == 0 in the C locale (0x0064cfc0): the first n bytes
 // the same but for ASCII case, or both strings ending before them alike.
-inline bool starts_ignoring_case(const rc::Cpu& c, gaddr<const char> a, gaddr<const char> b, uint32_t n) {
-	const Bytes first(c, a), second(c, b);
+inline bool starts_ignoring_case(gaddr<const char> a, gaddr<const char> b, uint32_t n) {
+	const Bytes first(a), second(b);
 	for (uint32_t k = 0; k < n; ++k) {
 		const uint8_t x = first.at<uint8_t>(k), y = second.at<uint8_t>(k);
 		if (lower_ascii(x) != lower_ascii(y)) return false;
@@ -142,17 +142,17 @@ inline uint32_t to_lower(uint32_t ch) {
 }
 
 // _stricmp(a, b) == 0: the same strings but for the case of ASCII letters.
-inline bool same_ignoring_case(const rc::Cpu& c, gaddr<char> a, gaddr<char> b) {
+inline bool same_ignoring_case(gaddr<char> a, gaddr<char> b) {
 #ifdef _WIN32
-	return _stricmp(Bytes(c, a).str().data(), Bytes(c, b).str().data()) == 0;
+	return _stricmp(Bytes(a).str().data(), Bytes(b).str().data()) == 0;
 #else
-	return strcasecmp(Bytes(c, a).str().data(), Bytes(c, b).str().data()) == 0;
+	return strcasecmp(Bytes(a).str().data(), Bytes(b).str().data()) == 0;
 #endif
 }
 
 // _strupr(s) in the C locale: its ASCII letters raised in place.
-inline void upper_case(const rc::Cpu& c, gaddr<char> s) {
-	const Bytes text(c, s);
+inline void upper_case(gaddr<char> s) {
+	const Bytes text(s);
 	for (uint32_t k = 0;; ++k) {
 		const uint8_t byte = text.at<uint8_t>(k);
 		if (!byte) break;
@@ -162,10 +162,10 @@ inline void upper_case(const rc::Cpu& c, gaddr<char> s) {
 
 // _itoa(value, dst, 10): the value in decimal, a minus sign first if it is
 // negative, and a terminator.
-inline void write_decimal(const rc::Cpu& c, gaddr<char> dst, int32_t value) {
+inline void write_decimal(gaddr<char> dst, int32_t value) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, value).ptr = 0;
-	Bytes(c, dst).strcpy(digits);
+	Bytes(dst).strcpy(digits);
 }
 
 // atoi: white space, one sign and decimal digits, the value wrapping as it
@@ -173,8 +173,8 @@ inline void write_decimal(const rc::Cpu& c, gaddr<char> dst, int32_t value) {
 // (civ3/engine/text_run.cpp) and popup_script read file text with no digit
 // limit, so overflow is reachable; host atoi/strtol do not specify this
 // result for strings outside their result type's range.
-inline int32_t read_decimal(const rc::Cpu& c, gaddr<const char> s) {
-	const Bytes text(c, s);
+inline int32_t read_decimal(gaddr<const char> s) {
+	const Bytes text(s);
 	uint32_t offset = 0;
 	uint8_t byte = text.at<uint8_t>(offset);
 	while (is_space(byte)) byte = text.at<uint8_t>(++offset);
@@ -187,10 +187,10 @@ inline int32_t read_decimal(const rc::Cpu& c, gaddr<const char> s) {
 }
 
 // _ultoa(value, dst, 10): the value's decimal digits and a terminator; dst.
-inline gaddr<char> write_unsigned_decimal(const rc::Cpu& c, gaddr<char> dst, uint32_t value) {
+inline gaddr<char> write_unsigned_decimal(gaddr<char> dst, uint32_t value) {
 	char digits[11];
 	*std::to_chars(digits, digits + 10, value).ptr = 0;
-	Bytes(c, dst).strcpy(digits);
+	Bytes(dst).strcpy(digits);
 	return dst;
 }
 
@@ -200,8 +200,8 @@ inline gaddr<char> write_unsigned_decimal(const rc::Cpu& c, gaddr<char> dst, uin
 // a minus sign negates the value otherwise. The world's seed is the text
 // field's (world_setup_run, 0x005dcd50), whose ten characters reach past 32
 // bits.
-inline uint32_t read_unsigned_decimal(const rc::Cpu& c, gaddr<int8_t> s) {
-	const Bytes text(c, s);
+inline uint32_t read_unsigned_decimal(gaddr<int8_t> s) {
+	const Bytes text(s);
 	uint32_t offset = 0;
 	uint8_t byte = text.at<uint8_t>(offset);
 	while (is_space(byte)) byte = text.at<uint8_t>(++offset);

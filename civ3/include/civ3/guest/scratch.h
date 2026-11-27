@@ -10,11 +10,9 @@
 
 namespace civ3 {
 
-using Context = rc::Cpu;
-
 template <class T> class Scratch {
 public:
-	explicit Scratch(rc::Cpu&, T initial = {}) : storage_(initial) {}
+	explicit Scratch(T initial = {}) : storage_(initial) {}
 	Scratch(const Scratch&) = delete;
 	Scratch& operator=(const Scratch&) = delete;
 	proxy_t<T> value() const { return detail::Backing::at_storage<proxy_t<T>>(&storage_); }
@@ -31,7 +29,7 @@ private:
 // A few screen layouts exceed the Windows thread stack limit.
 template <class V> class ScratchView {
 public:
-	explicit ScratchView(rc::Cpu&) : object_(std::make_unique<typename V::Layout>()) {}
+	ScratchView() : object_(std::make_unique<typename V::Layout>()) {}
 	V view() const { return detail::Backing::at_storage<V>(object_.get()); }
 	operator V() const { return view(); }
 	V operator->() const { return view(); }
@@ -43,8 +41,8 @@ private:
 
 class ScratchString {
 public:
-	ScratchString(rc::Cpu&, std::string_view text) : buffer_(text.size() + 1) { text.copy(buffer_.data(), text.size()); }
-	ScratchString(rc::Cpu&, uint32_t capacity) : buffer_(capacity ? capacity : 1u) {}
+	explicit ScratchString(std::string_view text) : buffer_(text.size() + 1) { text.copy(buffer_.data(), text.size()); }
+	explicit ScratchString(uint32_t capacity) : buffer_(capacity ? capacity : 1u) {}
 	gaddr<const char> ptr() const { return detail::Backing::pointer_to<gaddr<const char>>(buffer_.data()); }
 	gaddr<char> mut_ptr() const { return detail::Backing::pointer_to<gaddr<char>>(buffer_.data()); }
 	std::string_view str() const { return buffer_.data(); }

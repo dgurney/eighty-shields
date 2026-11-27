@@ -12,50 +12,49 @@ namespace civ3::ui {
 namespace {
 
 // The caret at the end of the field's text, and the field redrawn.
-void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
+void caret_to_end(TextField self) {
 	self.selection() = 0;
 	self.caret() = static_cast<int32_t>(Bytes(self.text()).str().size());
-	self.redraw_field_at(c, depth);
+	self.redraw_field();
 }
 
 } // namespace
 
-void text_field_set_text(rc::Cpu& c, TextField self, gaddr<int8_t> text) {
+void text_field_set_text(TextField self, gaddr<int8_t> text) {
 	if (!self.text()) return;
 	self.first_shown() = 0;
 	const Bytes buffer(self.text());
 	buffer.at<uint8_t>(0) = 0;
-	if (const Bytes s(c, text); s) {
+	if (const Bytes s(text); s) {
 		// The caller's string loses its last character until it fits.
 		for (size_t n = s.str().size(); n && n > self.length(); n = s.str().size())
 			s.at<uint8_t>(static_cast<uint32_t>(n) - 1) = 0;
 		buffer.strcpy(s);
 	}
-	caret_to_end(c, self);
+	caret_to_end(self);
 }
 
-void text_field_caret_to_end(rc::Cpu& c, TextField self, uint32_t depth) { caret_to_end(c, self, depth); }
+void text_field_caret_to_end(TextField self) { caret_to_end(self); }
 
-gaddr<int8_t> text_field_text(rc::Cpu&, TextField self) { return gaddr<int8_t>(self.text().get()); }
+gaddr<int8_t> text_field_text(TextField self) { return gaddr<int8_t>(self.text().get()); }
 
-gaddr<Window> control_list_current(rc::Cpu&, ControlList self) {
+gaddr<Window> control_list_current(ControlList self) {
 	return self.first() ? self.cursor()->control().get() : nullptr;
 }
 
-int32_t control_list_has(rc::Cpu& c, ControlList self, TextField control) {
+int32_t control_list_has(ControlList self, TextField control) {
 	if (!self.first()) return 0;
 	self.index() = 0;
 	self.cursor() = self.first().get();
 	for (int32_t k = 0; k < self.count(); ++k) {
-		if (ControlNode(c, self.cursor()).control() == control.as<Window>().ptr()) return 1;
+		if (ControlNode(self.cursor()).control() == control.as<Window>().ptr()) return 1;
 		self.index() += 1;
-		self.cursor() = ControlNode(c, self.cursor()).next().get();
+		self.cursor() = ControlNode(self.cursor()).next().get();
 	}
 	return 0;
 }
 
-void surface_set_markup(rc::Cpu&, Surface self, uint32_t markup) { self.markup() = markup; }
+void surface_set_markup(Surface self, uint32_t markup) { self.markup() = markup; }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(text_field_set_text, civ3::ui::text_field_set_text);

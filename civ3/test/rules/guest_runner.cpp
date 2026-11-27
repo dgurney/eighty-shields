@@ -3,7 +3,6 @@
 #include "platform/host/process.h"
 #include "civ3/test/rules/harness.h"
 
-
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/native/engine_start.h"
@@ -53,7 +52,6 @@ CIV3_GLOBAL(window_defaults_word, unknown_0074cf90, uint32_t);
 CIV3_GLOBAL(text_palette, text_palette, civ3::gaddr<civ3::Palette>);
 CIV3_GLOBAL(static_palette, static_palette, civ3::Palette);
 CIV3_GLOBAL(color_key, color_key, uint32_t);
-
 
 std::vector<civ3::rule_test::TestEntry>& registry() {
 	static std::vector<civ3::rule_test::TestEntry> list;
@@ -134,75 +132,73 @@ ExpectedFile load_expected(const fs::path& file) {
 
 // Runs WinMain's pre-loop initialization through scenario_start_up and
 // game_prepare_{start,screens}, stopping before world::game_loop.
-void init_engine_and_scenario(rc::Cpu& c) {
-	civ3::the_game(c).random().state() = 1;
-	civ3::direct<civ3::crt::srand>(c, 1u);
-	window_defaults_word(c) |= 4;
-	civ3::direct<civ3::flavors::read_prefs>(c);
-	civ3::direct<civ3::engine::debug_trace>(c);
+void init_engine_and_scenario() {
+	civ3::the_game().random().state() = 1;
+	civ3::crt::srand(1u);
+	window_defaults_word() |= 4;
+	civ3::flavors::read_prefs();
+	civ3::engine::debug_trace();
 
-	civ3::ScratchString jgl_dll(c, "jgl.dll");
-	civ3::ScratchString title(c, "Sid Meier's Civilization III: Complete");
+	civ3::ScratchString jgl_dll("jgl.dll");
+	civ3::ScratchString title("Sid Meier's Civilization III: Complete");
 	constexpr uint32_t start_flags = 0x9a87u, icon = 0x8bu;
 	const uint32_t failed =
-	    civ3::direct<civ3::engine::engine_start>(c, jgl_dll.ptr(), title.ptr(), start_flags, icon);
+	    civ3::engine::engine_start(jgl_dll.ptr(), title.ptr(), start_flags, icon);
 	if (failed) throw std::runtime_error("engine_start failed");
 
-	const uint32_t mode_failed = civ3::engine::window_graphics(c)->set_mode(c, 1024, 768, 16);
+	const uint32_t mode_failed = civ3::engine::window_graphics()->set_mode(1024, 768, 16);
 	if (mode_failed) throw std::runtime_error("window_graphics::set_mode failed");
 
-	text_palette(c).set(static_palette(c));
-	color_key(c) = 0x80007c1fu;
-	civ3::engine::window_graphics(c)->start(c);
+	text_palette().set(static_palette());
+	color_key() = 0x80007c1fu;
+	civ3::engine::window_graphics()->start();
 
-	civ3::ScratchView<civ3::UiRect> rect(c);
+	civ3::ScratchView<civ3::UiRect> rect;
 	rect->left() = 0;
 	rect->top() = 0;
 	rect->right() = 1024;
 	rect->bottom() = 768;
-	civ3::direct<civ3::unit_art::set_up>(c, civ3::the_unit_art(c), rect.view());
-	civ3::direct<civ3::game::save_version_reset>(c);
+	civ3::unit_art::set_up(civ3::the_unit_art(), rect.view());
+	civ3::game::save_version_reset();
 
-	const civ3::Scenario s = civ3::the_scenario(c);
+	const civ3::Scenario s = civ3::the_scenario();
 	s.screen_width() = 1024;
 	s.screen_height() = 768;
-	if (civ3::direct<civ3::game::scenario_start_up>(c, s)) throw std::runtime_error("scenario_start_up failed");
-	civ3::direct<civ3::game::game_prepare_start>(c);
-	civ3::direct<civ3::engine::game_prepare_screens>(c);
+	if (civ3::game::scenario_start_up(s)) throw std::runtime_error("scenario_start_up failed");
+	civ3::game::game_prepare_start();
+	civ3::engine::game_prepare_screens();
 }
 
 class RuleHarness final : public civ3::rule_test::Harness {
 public:
-	RuleHarness(rc::Cpu& cpu, fs::path repo, fs::path overlay)
-	    : cpu_(cpu), repo_(std::move(repo)), overlay_(std::move(overlay)) {}
+	RuleHarness(fs::path repo, fs::path overlay)
+	    : repo_(std::move(repo)), overlay_(std::move(overlay)) {}
 
 	void begin_test(const civ3::rule_test::TestEntry& entry, const ExpectedFile* expected) {
 		current_ = &entry;
 		expected_ = expected;
 	}
 
-	civ3::rule_test::Context& ctx() override { return cpu_; }
-
 	void load_save(std::string_view repo_relative_path) override {
 		const fs::path src = repo_ / fs::path(repo_relative_path);
 		if (!fs::exists(src)) throw std::runtime_error("save not found: " + src.string());
 		const fs::path dst = overlay_ / "Conquests" / "Saves" / "RuleTest" / "test.SAV";
 		fs::copy_file(src, dst, fs::copy_options::overwrite_existing);
-		civ3::ScratchString path(cpu_, "Saves\\RuleTest\\test.SAV");
-		const int32_t r = civ3::direct<civ3::save::load_game>(cpu_, path.ptr());
+		civ3::ScratchString path("Saves\\RuleTest\\test.SAV");
+		const int32_t r = civ3::save::load_game(path.ptr());
 		if (r != civ3::save::loaded) {
 			throw std::runtime_error("load_game failed for " + std::string(repo_relative_path) +
 			                         " (code " + std::to_string(r) + ")");
 		}
-		civ3::loading_game(cpu_) = 0;
+		civ3::loading_game() = 0;
 		// Allocate MapView tile records and surfaces just as load_game_dialog
 		// does after loading, so rules that refresh territory borders (city
 		// capture, culture expansion, founding, razing) have valid map views.
-		civ3::direct<civ3::ui::map_view_lay_out>(cpu_, civ3::net::screens::map_view(cpu_), 160, 120, uint8_t{0});
+		civ3::ui::map_view_lay_out(civ3::net::screens::map_view(), 160, 120, uint8_t{0});
 	}
 
-	void set_game_rng(uint32_t seed) override { civ3::the_game(cpu_).random().state() = seed; }
-	uint32_t game_rng() override { return civ3::the_game(cpu_).random().state().get(); }
+	void set_game_rng(uint32_t seed) override { civ3::the_game().random().state() = seed; }
+	uint32_t game_rng() override { return civ3::the_game().random().state().get(); }
 
 	// Every modal loop starts with game_prepare_screens (0x00626a20, from
 	// window_run_modal at 0x00605400), whose pump_discard_keys drops input
@@ -211,7 +207,7 @@ public:
 		platform::host::autotest::load_script("wait idle; " + std::string(steps), "rule case input");
 	}
 
-	void set_crt_rng(uint32_t seed) override { civ3::direct<civ3::crt::srand>(cpu_, seed); }
+	void set_crt_rng(uint32_t seed) override { civ3::crt::srand(seed); }
 	uint32_t crt_rng() override {
 		return civ3::crt::rand_state();
 
@@ -260,8 +256,7 @@ public:
 	void add_failure() { ++failures_; }
 
 private:
-	rc::Cpu& cpu_;
-	fs::path repo_;
+		fs::path repo_;
 	fs::path overlay_;
 	const civ3::rule_test::TestEntry* current_ = nullptr;
 	const ExpectedFile* expected_ = nullptr;
@@ -351,7 +346,6 @@ int main(int argc, char** argv) {
 		return 0;
 	}
 
-
 	std::vector<const civ3::rule_test::TestEntry*> selected;
 	std::set<std::string> selected_groups;
 	for (const auto& t : tests) {
@@ -425,18 +419,17 @@ int main(int argc, char** argv) {
 	platform::vfs::init(conquests.parent_path(), platform::vfs::kGameFolder);
 	platform::vfs::set_overlay(overlay.dir);
 
-	rc::Cpu& c = initialize_game_process();
-
-	const auto finish = [&](uint32_t code) -> int {
+	initialize_game_process();
+const auto finish = [&](uint32_t code) -> int {
 		overlay.cleanup();
 		std::fflush(nullptr);
 		platform::host::process_exit(code);
 	};
 
 	try {
-		initialize_game_objects(c);
+		initialize_game_objects();
 
-		init_engine_and_scenario(c);
+		init_engine_and_scenario();
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "error: startup failed: %s\n", e.what());
 		return finish(1);
@@ -444,11 +437,11 @@ int main(int argc, char** argv) {
 	if (opt.jgl_exit) {
 		// A failed surface allocation passes 4 at 0x10001922 to
 		// jgl.dll's exit (0x1004df00). CTest checks the child's status.
-		civ3::direct<jgl::crt::exit>(c, 4u);
+		jgl::crt::exit(4u);
 		return finish(1);
 	}
 
-	RuleHarness harness(c, opt.repo, overlay.dir);
+	RuleHarness harness(opt.repo, overlay.dir);
 	const char* stop_on_failure = std::getenv("CIV3R_RULE_FIRST_FAILURE");
 	const bool first_failure = stop_on_failure && std::string_view(stop_on_failure) == "1";
 	for (const auto* t : selected) {
@@ -468,7 +461,6 @@ int main(int argc, char** argv) {
 		}
 		if (first_failure && harness.failures() > 0) break;
 	}
-
 
 	// Verify that a completed full group visited every committed case.
 	if (opt.filter.empty() && (!first_failure || harness.failures() == 0)) {

@@ -127,37 +127,28 @@ struct Unit : View<Unit, UnitLayout> {
 // Each write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 namespace city {
-int32_t read(rc::Cpu& c, City r, gaddr<CrtFile> file);
+int32_t read(City r, gaddr<CrtFile> file);
 // The buildings where the count is not 0 and the city has them, count * 4
 // bytes (wrapping).
-int32_t write(rc::Cpu& c, City r, gaddr<CrtFile> file);
+int32_t write(City r, gaddr<CrtFile> file);
 // Whether the city's buildings hold the BLDG index.
-bool has_building(rc::Cpu& c, City r, int32_t building);
+bool has_building(City r, int32_t building);
 } // namespace city
 
 namespace colony {
-int32_t read(rc::Cpu& c, Colony r, gaddr<CrtFile> file);
-int32_t write(rc::Cpu& c, Colony r, gaddr<CrtFile> file);
+int32_t read(Colony r, gaddr<CrtFile> file);
+int32_t write(Colony r, gaddr<CrtFile> file);
 } // namespace colony
 
 namespace start_location {
-int32_t read(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file);
-int32_t write(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file);
+int32_t read(StartLocation r, gaddr<CrtFile> file);
+int32_t write(StartLocation r, gaddr<CrtFile> file);
 } // namespace start_location
 
 namespace unit {
-int32_t read(rc::Cpu& c, Unit r, gaddr<CrtFile> file);
-int32_t write(rc::Cpu& c, Unit r, gaddr<CrtFile> file);
+int32_t read(Unit r, gaddr<CrtFile> file);
+int32_t write(Unit r, gaddr<CrtFile> file);
 } // namespace unit
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::city::write, biq_city_write);
-CIV3_NATIVE(thiscall, civ3::biq::city::has_building, biq_city_has_building);
-CIV3_NATIVE(thiscall, civ3::biq::colony::write, biq_colony_write);
-CIV3_NATIVE(thiscall, civ3::biq::start_location::write, biq_start_location_write);
-CIV3_NATIVE(thiscall, civ3::biq::unit::write, biq_unit_write);
-CIV3_NATIVE(thiscall, civ3::biq::city::read, biq_city_read);
-CIV3_NATIVE(thiscall, civ3::biq::colony::read, biq_colony_read);
-CIV3_NATIVE(thiscall, civ3::biq::start_location::read, biq_start_location_read);
-CIV3_NATIVE(thiscall, civ3::biq::unit::read, biq_unit_read);

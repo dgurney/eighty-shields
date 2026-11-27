@@ -12,7 +12,6 @@
 namespace civ3::inspect {
 
 using Address = const uint8_t*;
-inline GlobalMemory memory() { return GlobalMemory{}; }
 template<class V> V object(Address address) {
 	return detail::Backing::at_storage<V>(const_cast<uint8_t*>(address));
 }

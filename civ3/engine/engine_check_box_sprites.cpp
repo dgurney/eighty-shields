@@ -10,60 +10,44 @@
 #include "civ3/engine/flc.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(sprite_construct);
-CIV3_HAND_WRITTEN(sprite_release);
-
 namespace {
 CIV3_GLOBAL(destructed_sprites, engine_check_box_sprite_destructed, uint8_t);
-civ3::Sprite construct(rc::Cpu& c, uint32_t index) {
-	return civ3::direct<civ3::engine::sprite_construct>(c,
-		civ3::engine::engine_check_box_sprites(c)[index]);
+civ3::Sprite construct(uint32_t index) {
+	return civ3::engine::sprite_construct(civ3::engine::engine_check_box_sprites()[index]);
 }
-uint32_t destroy(rc::Cpu& c, uint32_t index, uint8_t bit) {
-	const uint8_t old = destructed_sprites(c);
+uint32_t destroy(uint32_t index, uint8_t bit) {
+	const uint8_t old = destructed_sprites();
 	if (old & bit) return 0;
-	destructed_sprites(c) = old | bit;
-	const civ3::Sprite sprite = civ3::engine::engine_check_box_sprites(c)[index];
+	destructed_sprites() = old | bit;
+	const civ3::Sprite sprite = civ3::engine::engine_check_box_sprites()[index];
 	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
-	return (civ3::direct<civ3::engine::sprite_release>(c, sprite), 0u);
+	return (civ3::engine::sprite_release(sprite), 0u);
 }
 }
-uint32_t civ3::engine::engine_check_box_sprite_first_initialize(rc::Cpu& c) {
-	construct(c, 0);
+uint32_t civ3::engine::engine_check_box_sprite_first_initialize() {
+	construct(0);
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_first_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_first_initialize, civ3::engine::engine_check_box_sprite_first_initialize);
-civ3::Sprite civ3::engine::engine_check_box_sprite_first_construct(rc::Cpu& c) { return construct(c, 0); }
-CIV3_ADAPTER(engine_check_box_sprite_first_construct, civ3::engine::engine_check_box_sprite_first_construct);
-uint32_t civ3::engine::engine_check_box_sprite_first_register(rc::Cpu&) {
+civ3::Sprite civ3::engine::engine_check_box_sprite_first_construct() { return construct(0); }
+uint32_t civ3::engine::engine_check_box_sprite_first_register() {
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_first_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_first_register, civ3::engine::engine_check_box_sprite_first_register);
-uint32_t civ3::engine::engine_check_box_sprite_first_destroy(rc::Cpu& c) { return destroy(c, 0, 1); }
-CIV3_ADAPTER(engine_check_box_sprite_first_destroy, civ3::engine::engine_check_box_sprite_first_destroy);
-uint32_t civ3::engine::engine_check_box_sprite_second_initialize(rc::Cpu& c) {
-	construct(c, 1);
+uint32_t civ3::engine::engine_check_box_sprite_first_destroy() { return destroy(0, 1); }
+uint32_t civ3::engine::engine_check_box_sprite_second_initialize() {
+	construct(1);
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_second_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_second_initialize, civ3::engine::engine_check_box_sprite_second_initialize);
-civ3::Sprite civ3::engine::engine_check_box_sprite_second_construct(rc::Cpu& c) { return construct(c, 1); }
-CIV3_ADAPTER(engine_check_box_sprite_second_construct, civ3::engine::engine_check_box_sprite_second_construct);
-uint32_t civ3::engine::engine_check_box_sprite_second_register(rc::Cpu&) {
+civ3::Sprite civ3::engine::engine_check_box_sprite_second_construct() { return construct(1); }
+uint32_t civ3::engine::engine_check_box_sprite_second_register() {
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_second_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_second_register, civ3::engine::engine_check_box_sprite_second_register);
-uint32_t civ3::engine::engine_check_box_sprite_second_destroy(rc::Cpu& c) { return destroy(c, 1, 2); }
-CIV3_ADAPTER(engine_check_box_sprite_second_destroy, civ3::engine::engine_check_box_sprite_second_destroy);
-uint32_t civ3::engine::engine_check_box_sprite_third_initialize(rc::Cpu& c) {
-	construct(c, 2);
+uint32_t civ3::engine::engine_check_box_sprite_second_destroy() { return destroy(1, 2); }
+uint32_t civ3::engine::engine_check_box_sprite_third_initialize() {
+	construct(2);
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_third_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_third_initialize, civ3::engine::engine_check_box_sprite_third_initialize);
-civ3::Sprite civ3::engine::engine_check_box_sprite_third_construct(rc::Cpu& c) { return construct(c, 2); }
-CIV3_ADAPTER(engine_check_box_sprite_third_construct, civ3::engine::engine_check_box_sprite_third_construct);
-uint32_t civ3::engine::engine_check_box_sprite_third_register(rc::Cpu&) {
+civ3::Sprite civ3::engine::engine_check_box_sprite_third_construct() { return construct(2); }
+uint32_t civ3::engine::engine_check_box_sprite_third_register() {
 	return platform::lifetime::on_exit(&civ3::engine::engine_check_box_sprite_third_destroy);
 }
-CIV3_ADAPTER(engine_check_box_sprite_third_register, civ3::engine::engine_check_box_sprite_third_register);
-uint32_t civ3::engine::engine_check_box_sprite_third_destroy(rc::Cpu& c) { return destroy(c, 2, 4); }
-CIV3_ADAPTER(engine_check_box_sprite_third_destroy, civ3::engine::engine_check_box_sprite_third_destroy);
+uint32_t civ3::engine::engine_check_box_sprite_third_destroy() { return destroy(2, 4); }

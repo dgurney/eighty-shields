@@ -5,9 +5,7 @@
 
 namespace civ3::engine {
 
-uint32_t window_run_modal(rc::Cpu& c, civ3::Window window, uint32_t flags,
-                          Code<uint32_t()> poll, civ3::Window other);
+uint32_t window_run_modal(civ3::Window window, uint32_t flags, Code<uint32_t()> poll, civ3::Window other);
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::window_run_modal, window_run_modal);

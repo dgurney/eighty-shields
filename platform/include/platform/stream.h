@@ -34,7 +34,7 @@ struct Opened {
 };
 // A text stream opened for reading and writing loses a Ctrl-Z that ends the
 // file, as Windows' C runtime cuts it off.
-Opened open(rc::Cpu& c, std::string_view path, const Mode& mode);
+Opened open(std::string_view path, const Mode& mode);
 // Flushes and closes the stream, which is freed whatever the result: false
 // where the flush or the close failed.
 bool close(Stream* s);
@@ -63,7 +63,7 @@ bool flush(Stream& s);
 // none: false where one failed.
 bool flush_all();
 // The file's size, without what the stream has not written to it yet, or -1.
-int64_t size(rc::Cpu& c, Stream& s);
+int64_t size(Stream& s);
 
 bool eof(const Stream& s);
 bool error(const Stream& s);

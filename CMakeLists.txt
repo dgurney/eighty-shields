@@ -398,19 +398,8 @@ set(CIV3_WARNINGS -Wall -Wextra)
 if(CIV3_WERROR)
 	list(APPEND CIV3_WARNINGS -Werror)
 endif()
-# Compile the source dispatch tables against the same address map as the
-# hand-written functions. No game instructions are read by this step.
-find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
-set(bindings "${CMAKE_SOURCE_DIR}/src/bindings")
-set(interface_dir "${CMAKE_BINARY_DIR}/generated")
-foreach(module civ3 jgl)
-	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-		"${bindings}/interfaces.py"
-		"${CMAKE_SOURCE_DIR}/${module}/overrides.toml")
-	execute_process(COMMAND "${Python3_EXECUTABLE}" "${bindings}/interfaces.py"
-		"${module}" "${CMAKE_SOURCE_DIR}" "${interface_dir}"
-		COMMAND_ERROR_IS_FATAL ANY)
-endforeach()
+# Native symbols and proven wait tokens live in civ3/include/civ3/guest/symbols.h
+# and jgl/include/jgl/symbols.h. No game binaries or codegen are needed to configure.
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
@@ -505,8 +494,8 @@ target_link_libraries(Civ3Remaster PRIVATE platform)
 # with the game's globals.
 # The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
 # with it, for the same reasons.
-add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp)
-target_include_directories(valuehash PRIVATE civ3/include ${interface_dir} ${bindings})
+add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp civ3/state/code_identities.cpp)
+target_include_directories(valuehash PRIVATE civ3/include jgl/include)
 if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
 endif()
@@ -514,9 +503,23 @@ target_link_libraries(valuehash PRIVATE platform)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
 if(CIV3_COVERAGE)
-	foreach(t handwritten_civ3 handwritten_jgl platform valuehash Civ3Remaster)
-		target_compile_definitions(${t} PRIVATE CIV3_COVERAGE)
-	endforeach()
+	if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		foreach(t handwritten_civ3 handwritten_jgl)
+			target_compile_options(${t} PRIVATE -fprofile-instr-generate -fcoverage-mapping)
+		endforeach()
+		foreach(t Civ3Remaster rule_tests)
+			target_link_options(${t} PRIVATE -fprofile-instr-generate)
+		endforeach()
+	elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		foreach(t handwritten_civ3 handwritten_jgl)
+			target_compile_options(${t} PRIVATE --coverage)
+		endforeach()
+		foreach(t Civ3Remaster rule_tests)
+			target_link_options(${t} PRIVATE --coverage)
+		endforeach()
+	else()
+		message(FATAL_ERROR "CIV3_COVERAGE requires Clang or GCC")
+	endif()
 endif()
 
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
@@ -602,9 +605,6 @@ target_link_libraries(rule_tests PRIVATE
 	handwritten_civ3 handwritten_jgl
 	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
 )
-if(CIV3_COVERAGE)
-	target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
-endif()
 target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # One test per group, so that ctest runs the groups side by side; each run
 # has its own temporary overlay. rule_tests_groups fails when the binary

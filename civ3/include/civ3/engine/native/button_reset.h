@@ -5,8 +5,7 @@
 
 namespace civ3::engine {
 
-void button_destruct_members(rc::Cpu& c, civ3::Button button);
+void button_destruct_members(civ3::Button button);
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::button_destruct_members, button_destruct_members);

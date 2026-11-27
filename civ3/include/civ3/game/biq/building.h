@@ -183,20 +183,16 @@ struct Building : View<Building, BuildingLayout> {
 
 namespace building {
 
-uint32_t civilopedia_kind(rc::Cpu& c, uint32_t index);
+uint32_t civilopedia_kind(uint32_t index);
 
-uint32_t init(rc::Cpu& c, Building b);
-int32_t read(rc::Cpu& c, Building b, gaddr<CrtFile> file);
+uint32_t init(Building b);
+int32_t read(Building b, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Building b, gaddr<CrtFile> file);
+int32_t write(Building b, gaddr<CrtFile> file);
 
 } // namespace building
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::building::write, biq_building_write);
-CIV3_NATIVE(thiscall, civ3::biq::building::init, biq_building_init);
-CIV3_NATIVE(thiscall, civ3::biq::building::read, biq_building_read);
-CIV3_NATIVE(cdecl, civ3::biq::building::civilopedia_kind, building_civilopedia_kind);

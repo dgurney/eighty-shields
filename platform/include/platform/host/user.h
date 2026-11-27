@@ -7,8 +7,6 @@
 #include <functional>
 #include <string>
 
-namespace rc { struct Cpu; }
-
 namespace platform::window { struct Message; }
 
 namespace platform::host::user {

@@ -118,20 +118,20 @@ struct Record : View<Record, RecordLayout> {
 };
 
 CIV3_GLOBAL(player_records, mp_player_record_base, embed<Record>[count]);
-inline Record record(const rc::Cpu& c, uint32_t k) { return player_records(c)[k]; }
+inline Record record(uint32_t k) { return player_records()[k]; }
 
 // The machine's DirectPlay id, the player it plays and its setup slot.
-inline uint32_t id_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).id(); }
-inline int32_t player_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).player(); }
-inline int32_t slot_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).slot(); }
+inline uint32_t id_of(int32_t k) { return record(static_cast<uint32_t>(k)).id(); }
+inline int32_t player_of(int32_t k) { return record(static_cast<uint32_t>(k)).player(); }
+inline int32_t slot_of(int32_t k) { return record(static_cast<uint32_t>(k)).slot(); }
 
 // The record (1 to 8) of the machine that plays `player`: the first with
 // the player and an id, or 9, past them, where none has both (the senders'
 // loop, mp_send_clear_deal's at 0x00472c32).
-inline int32_t machine_of(const rc::Cpu& c, int32_t player) {
+inline int32_t machine_of(int32_t player) {
 	uint32_t k = 1;
 	for (; k <= machines; ++k) {
-		const Record candidate = record(c, k);
+		const Record candidate = record(k);
 		if (candidate.player() == player && candidate.id()) break;
 	}
 	return static_cast<int32_t>(k);
@@ -142,11 +142,11 @@ inline int32_t machine_of(const rc::Cpu& c, int32_t player) {
 // machine's (MpObject::unknown_1c), else the first of 1 to 8 whose id is this
 // machine's (the network layer's getter of globals::mp_local_id, 0x0049a340,
 // which each step of the loop calls), or 0.
-inline int32_t local_slot(const rc::Cpu& c) {
-	if (!the_mp_object(c).unknown_1c()) return the_main_screen(c).screen_player().get();
-	const uint32_t local = net::net_globals::mp_local_id(c).get();
+inline int32_t local_slot() {
+	if (!the_mp_object().unknown_1c()) return the_main_screen().screen_player().get();
+	const uint32_t local = net::net_globals::mp_local_id().get();
 	for (uint32_t k = 1; k <= machines; ++k)
-		if (record(c, k).id() == local) return static_cast<int32_t>(k);
+		if (record(k).id() == local) return static_cast<int32_t>(k);
 	return 0;
 }
 
@@ -156,8 +156,7 @@ namespace civ3::net {
 
 // The record's constructor (0x00484830), which the setup's message of a
 // record makes one in its frame with (0x0048fb69).
-void player_record_reset(rc::Cpu& c, mp_player::Record self);
+void player_record_reset(mp_player::Record self);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(thiscall, civ3::net::player_record_reset, mp_player_record_reset);

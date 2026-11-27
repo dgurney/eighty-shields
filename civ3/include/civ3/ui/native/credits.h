@@ -5,14 +5,10 @@
 
 namespace civ3::ui {
 
-Credits credits_delete(rc::Cpu& c, Credits self, uint32_t flags);
-Credits credits_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
+Credits credits_delete(Credits self, uint32_t flags);
+Credits credits_delete_from_surface(Surface surface, uint32_t flags);
 
-uint32_t credits_destruct(rc::Cpu& c, civ3::Credits self);
+uint32_t credits_destruct(civ3::Credits self);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::credits_destruct, credits_destruct);
-
-CIV3_NATIVE(thiscall, civ3::ui::credits_delete, credits_delete);
-CIV3_NATIVE(thiscall, civ3::ui::credits_delete_from_surface, credits_delete_from_surface);

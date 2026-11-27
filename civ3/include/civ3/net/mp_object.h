@@ -267,16 +267,16 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 inline constexpr SavedRange<MpObject> mp_object_block = CIV3_SAVED(MpObject, step, progress_to);
 
 CIV3_GLOBAL(the_mp_object, mp_object, MpObject);
-CIV3_GLOBAL_ALIAS(mp_animation_queues, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().animation_queues);
-CIV3_GLOBAL_ALIAS(mp_attacks, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().attacks);
-CIV3_GLOBAL_ALIAS(mp_city_flags, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().city_flags);
-CIV3_GLOBAL_ALIAS(mp_meetings, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().meetings);
-CIV3_GLOBAL_ALIAS(mp_paused, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().paused);
-CIV3_GLOBAL_ALIAS(mp_pending_deal, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().pending_deal);
-CIV3_GLOBAL_ALIAS(mp_player_marks, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().player_marks);
-CIV3_GLOBAL_ALIAS(mp_running, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().running);
-CIV3_GLOBAL_ALIAS(mp_turn_done, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().turn_done);
-CIV3_GLOBAL_ALIAS(mp_turn_player, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().turn_player);
-CIV3_GLOBAL_ALIAS(mp_waiting, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().waiting);
+CIV3_GLOBAL_ALIAS(mp_animation_queues, mp_object, the_mp_object().native().animation_queues);
+CIV3_GLOBAL_ALIAS(mp_attacks, mp_object, the_mp_object().native().attacks);
+CIV3_GLOBAL_ALIAS(mp_city_flags, mp_object, the_mp_object().native().city_flags);
+CIV3_GLOBAL_ALIAS(mp_meetings, mp_object, the_mp_object().native().meetings);
+CIV3_GLOBAL_ALIAS(mp_paused, mp_object, the_mp_object().native().paused);
+CIV3_GLOBAL_ALIAS(mp_pending_deal, mp_object, the_mp_object().native().pending_deal);
+CIV3_GLOBAL_ALIAS(mp_player_marks, mp_object, the_mp_object().native().player_marks);
+CIV3_GLOBAL_ALIAS(mp_running, mp_object, the_mp_object().native().running);
+CIV3_GLOBAL_ALIAS(mp_turn_done, mp_object, the_mp_object().native().turn_done);
+CIV3_GLOBAL_ALIAS(mp_turn_player, mp_object, the_mp_object().native().turn_player);
+CIV3_GLOBAL_ALIAS(mp_waiting, mp_object, the_mp_object().native().waiting);
 
 } // namespace civ3

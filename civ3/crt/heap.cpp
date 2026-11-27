@@ -12,42 +12,37 @@ uint32_t rounded(uint32_t size) {
 
 } // namespace
 
-civ3::gaddr<void> civ3::crt::malloc(rc::Cpu& c, uint32_t size) {
+civ3::gaddr<void> civ3::crt::malloc(uint32_t size) {
 	if (size > 0xffffffe0u) return nullptr;
-	return pointer_from_host<void>(c, platform::heap::allocate(rounded(size)));
+	return pointer_from_host<void>(platform::heap::allocate(rounded(size)));
 }
 
-civ3::gaddr<void> civ3::crt::operator_new(rc::Cpu& c, uint32_t size) {
+civ3::gaddr<void> civ3::crt::operator_new(uint32_t size) {
 	// _callnewh (0x0064f6d5) reads _pnhHeap (0x00ccf484), but no instruction of the
 	// executable writes it or takes its address: its image value is null.
 	// A failed allocation therefore has no handler to call or retry.
-	return malloc(c, size);
+	return malloc(size);
 }
 
 // What the original leaves in eax: the heap's release result, or for a null
 // block the exception chain's head, which its path last loaded.
-civ3::Word civ3::crt::free(rc::Cpu& c, gaddr<void> block) {
+civ3::Word civ3::crt::free(gaddr<void> block) {
 	if (block) {
-		platform::heap::release(host_buffer(c, block));
+		platform::heap::release(host_buffer(block));
 		return 1;
 	}
 	return 0xffffffffu;
 }
 
-civ3::Word civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) { return free(c, block); }
+civ3::Word civ3::crt::operator_delete(gaddr<void> block) { return free(block); }
 
-civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block, uint32_t size) {
-	if (!block) return malloc(c, size);
+civ3::gaddr<void> civ3::crt::realloc(gaddr<void> block, uint32_t size) {
+	if (!block) return malloc(size);
 	if (!size) {
-		free(c, block);
+		free(block);
 		return nullptr;
 	}
 	if (size > 0xffffffe0u) return nullptr;
-	return pointer_from_host<void>(c, platform::heap::reallocate(host_buffer(c, block), rounded(size)));
+	return pointer_from_host<void>(platform::heap::reallocate(host_buffer(block), rounded(size)));
 }
 
-CIV3_ADAPTER(malloc, civ3::crt::malloc);
-CIV3_ADAPTER(operator_new, civ3::crt::operator_new);
-CIV3_ADAPTER(free, civ3::crt::free);
-CIV3_ADAPTER(operator_delete, civ3::crt::operator_delete);
-CIV3_ADAPTER(realloc, civ3::crt::realloc);

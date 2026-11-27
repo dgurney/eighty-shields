@@ -14,7 +14,6 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/victory_status.h"
 
-
 namespace civ3::ui::victory_text {
 
 // Text\labels.txt's #LABELS that the screen shows, by their byte offset in
@@ -94,45 +93,45 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 inline int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 inline uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-inline int32_t screen_player(const rc::Cpu& c) { return the_main_screen(c).screen_player(); }
-inline Player player_at(const rc::Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
-inline bool in_game(const rc::Cpu& c, int32_t id) { return (the_game(c).player_bits() & bit(id)) != 0; }
-inline biq::GameSetup game_setup(const rc::Cpu& c) { return the_scenario(c).game_setup(); }
+inline int32_t screen_player() { return the_main_screen().screen_player(); }
+inline Player player_at(int32_t p) { return civ3::player(u32(p)); }
+inline bool in_game(int32_t id) { return (the_game().player_bits() & bit(id)) != 0; }
+inline biq::GameSetup game_setup() { return the_scenario().game_setup(); }
 
-inline bool multiplayer(rc::Cpu& c, uint32_t depth = 0) {
-	return direct_at<net::is_multiplayer>(c, depth);
+inline bool multiplayer() {
+	return net::is_multiplayer();
 }
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
-inline bool alliances_win(rc::Cpu& c, uint32_t depth) {
-	return direct_at<biq::game_setup::has_alliances>(c, depth, game_setup(c)) &&
-	       game_setup(c).alliance_victory_type() != 0;
+inline bool alliances_win() {
+	return biq::game_setup::has_alliances(game_setup()) &&
+	       game_setup().alliance_victory_type() != 0;
 }
-inline int32_t alliance_of(rc::Cpu& c, uint32_t depth, int32_t race) {
-	return direct_at<biq::game_setup::civ_alliance>(c, depth, game_setup(c), race);
+inline int32_t alliance_of(int32_t race) {
+	return biq::game_setup::civ_alliance(game_setup(), race);
 }
 // An alliance's name (the scenario's GAME record's).
-inline gaddr<char> alliance_name(const rc::Cpu& c, int32_t alliance) {
-	return game_setup(c).alliance_names()[u32(alliance)].ptr();
+inline gaddr<char> alliance_name(int32_t alliance) {
+	return game_setup().alliance_names()[u32(alliance)].ptr();
 }
 
 // Whether the screen shows the player: all of them where the debug bit is
 // set outside a network game (the original's inlined game_has_debug_bit,
 // which asks is_multiplayer again and clears the network's bits), or once
 // the game is over, else the screen's player and those it has met.
-inline bool shown(rc::Cpu& c, uint32_t depth, VictoryStatus self, int32_t p) {
-	if (!multiplayer(c, depth) && direct_at<game::has_debug_bit>(c, depth, the_game(c), debug_see_all)) return true;
-	const int32_t sp = screen_player(c);
-	return self.game_over() || p == sp || (player_at(c, sp).contact()[u32(p)] & 1);
+inline bool shown(VictoryStatus self, int32_t p) {
+	if (!multiplayer() && game::has_debug_bit(the_game(), debug_see_all)) return true;
+	const int32_t sp = screen_player();
+	return self.game_over() || p == sp || (player_at(sp).contact()[u32(p)] & 1);
 }
 
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
-inline gaddr<char> label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const gaddr<const char> line = text_labels(c)[offset / ::civ3::labels::original_pointer_size].get();
-	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), line);
+inline gaddr<char> label_text(uint32_t offset) {
+	const gaddr<const char> line = text_labels()[offset / ::civ3::labels::original_pointer_size].get();
+	return engine::text_buffer_check_ptr(the_text_buffer(), line);
 }
-inline uint32_t length(const rc::Cpu& c, gaddr<const char> text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
-inline void append(const rc::Cpu& c, gaddr<char> to, gaddr<const char> text) { Bytes(c, to).strcat(Bytes(c, text)); }
+inline uint32_t length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
+inline void append(gaddr<char> to, gaddr<const char> text) { Bytes(to).strcat(Bytes(text)); }
 
 } // namespace civ3::ui::victory_text

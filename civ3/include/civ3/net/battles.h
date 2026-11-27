@@ -65,7 +65,7 @@ struct CaptureMessage : View<CaptureMessage, CaptureMessageLayout> {
 // battle ends, the living are sent as moved and the dead as despawned by the
 // machines that play them. Whether a battle was fought; true where the
 // battles could not run at all.
-bool fight_attacks(rc::Cpu& c, MpObject self, bool again);
+bool fight_attacks(MpObject self, bool again);
 // (0x0046bf10, mp_play_animations) The queued animations and moves played in
 // the order of their times, while the network object's `animating` holds off
 // the cities' events: first the main screen's network tick and the waiting
@@ -76,9 +76,7 @@ bool fight_attacks(rc::Cpu& c, MpObject self, bool again);
 // tile's centre, or of another animation than none or idle, slides back
 // there (unit_animate_battle_move, 0x0046cd74). A move queued meanwhile
 // starts both queues again.
-void play_animations(rc::Cpu& c, MpObject self);
+void play_animations(MpObject self);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(thiscall, civ3::net::fight_attacks, mp_fight);
-CIV3_NATIVE(thiscall, civ3::net::play_animations, mp_play_animations);

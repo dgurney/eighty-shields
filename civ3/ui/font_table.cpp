@@ -9,15 +9,11 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/guest/override.h"
 
-
-uint32_t civ3::ui::font_table_static_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::font_table_construct>(c, font_table(c));
+uint32_t civ3::ui::font_table_static_initialize() {
+	civ3::engine::font_table_construct(font_table());
 	return platform::lifetime::on_exit(&font_table_static_destroy);
 }
-CIV3_ADAPTER(font_table_static_initialize, civ3::ui::font_table_static_initialize);
-
-void civ3::ui::font_table_static_destroy(rc::Cpu& c) {
-	font_table(c).vtable() = CIV3_VTABLE(font_table_vtable);
-	direct<engine::font_table_release>(c, font_table(c));
+void civ3::ui::font_table_static_destroy() {
+	font_table().vtable() = CIV3_VTABLE(font_table_vtable);
+	engine::font_table_release(font_table());
 }
-CIV3_ADAPTER(font_table_static_destroy, civ3::ui::font_table_static_destroy);

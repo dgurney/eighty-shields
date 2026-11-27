@@ -22,114 +22,76 @@ CIV3_GLOBAL(diplomacy_music, diplomacy_music, civ3::SoundProxy);
 CIV3_GLOBAL(title_music, title_music, civ3::SoundProxy);
 } // namespace
 
-uint32_t civ3::game::unused_playlist_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_playlist_proxy_construct>(c,
-		unused_playlist_proxy(c));
+uint32_t civ3::game::unused_playlist_initialize() {
+	civ3::engine::sound_playlist_proxy_construct(unused_playlist_proxy());
 	return platform::lifetime::on_exit(&unused_playlist_destroy);
 }
-CIV3_ADAPTER(unused_playlist_initialize, civ3::game::unused_playlist_initialize);
-uint32_t civ3::game::unused_playlist_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_playlist_proxy_destroy>(c,
-		unused_playlist_proxy(c));
+uint32_t civ3::game::unused_playlist_destroy() {
+	return civ3::engine::sound_playlist_proxy_destroy(unused_playlist_proxy());
 }
-CIV3_ADAPTER(unused_playlist_destroy, civ3::game::unused_playlist_destroy);
-
-uint32_t civ3::game::menu_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, menu_music(c));
+uint32_t civ3::game::menu_sound_initialize() {
+	civ3::engine::sound_wave_construct(menu_music());
 	return platform::lifetime::on_exit(&menu_sound_destroy);
 }
-CIV3_ADAPTER(menu_sound_initialize, civ3::game::menu_sound_initialize);
-uint32_t civ3::game::menu_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, menu_music(c));
+uint32_t civ3::game::menu_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(menu_music());
 }
-CIV3_ADAPTER(menu_sound_destroy, civ3::game::menu_sound_destroy);
-
-uint32_t civ3::game::credits_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, credits_music(c));
+uint32_t civ3::game::credits_sound_initialize() {
+	civ3::engine::sound_wave_construct(credits_music());
 	return platform::lifetime::on_exit(&credits_sound_destroy);
 }
-CIV3_ADAPTER(credits_sound_initialize, civ3::game::credits_sound_initialize);
-uint32_t civ3::game::credits_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, credits_music(c));
+uint32_t civ3::game::credits_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(credits_music());
 }
-CIV3_ADAPTER(credits_sound_destroy, civ3::game::credits_sound_destroy);
-
-uint32_t civ3::game::unit_sounds_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>{unit_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 5,
-		civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::unit_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{unit_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 5, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return platform::lifetime::on_exit(&unit_sounds_destroy);
 }
-CIV3_ADAPTER(unit_sounds_initialize, civ3::game::unit_sounds_initialize);
-uint32_t civ3::game::unit_sounds_destroy(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{unit_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 5,
-		civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::unit_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{unit_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 5, civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return 0;
 }
-CIV3_ADAPTER(unit_sounds_destroy, civ3::game::unit_sounds_destroy);
-
-uint32_t civ3::game::interface_sounds_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>{interface_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 63,
-		civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::interface_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return platform::lifetime::on_exit(&interface_sounds_destroy);
 }
-CIV3_ADAPTER(interface_sounds_initialize, civ3::game::interface_sounds_initialize);
-uint32_t civ3::game::interface_sounds_destroy(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{interface_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 63,
-		civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::interface_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return 0;
 }
-CIV3_ADAPTER(interface_sounds_destroy, civ3::game::interface_sounds_destroy);
-
-uint32_t civ3::game::diplomacy_sounds_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>{diplomacy_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 3,
-		civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::diplomacy_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{diplomacy_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 3, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return platform::lifetime::on_exit(&diplomacy_sounds_destroy);
 }
-CIV3_ADAPTER(diplomacy_sounds_initialize, civ3::game::diplomacy_sounds_initialize);
-uint32_t civ3::game::diplomacy_sounds_destroy(rc::Cpu& c) {
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{diplomacy_sounds(c).ptr()}, sizeof(civ3::SoundProxyLayout), 3,
-		civ3::code_of<&civ3::engine::sound_wave_destroy>());
+uint32_t civ3::game::diplomacy_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{diplomacy_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 3, civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return 0;
 }
-CIV3_ADAPTER(diplomacy_sounds_destroy, civ3::game::diplomacy_sounds_destroy);
-
-uint32_t civ3::game::button_hover_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, button_hover_sound(c));
+uint32_t civ3::game::button_hover_sound_initialize() {
+	civ3::engine::sound_wave_construct(button_hover_sound());
 	return platform::lifetime::on_exit(&button_hover_sound_destroy);
 }
-CIV3_ADAPTER(button_hover_sound_initialize, civ3::game::button_hover_sound_initialize);
-uint32_t civ3::game::button_hover_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, button_hover_sound(c));
+uint32_t civ3::game::button_hover_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(button_hover_sound());
 }
-CIV3_ADAPTER(button_hover_sound_destroy, civ3::game::button_hover_sound_destroy);
-
-uint32_t civ3::game::ok_click_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, ok_click_sound(c));
+uint32_t civ3::game::ok_click_sound_initialize() {
+	civ3::engine::sound_wave_construct(ok_click_sound());
 	return platform::lifetime::on_exit(&ok_click_sound_destroy);
 }
-CIV3_ADAPTER(ok_click_sound_initialize, civ3::game::ok_click_sound_initialize);
-uint32_t civ3::game::ok_click_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, ok_click_sound(c));
+uint32_t civ3::game::ok_click_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(ok_click_sound());
 }
-CIV3_ADAPTER(ok_click_sound_destroy, civ3::game::ok_click_sound_destroy);
-
-uint32_t civ3::game::diplomacy_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, diplomacy_music(c));
+uint32_t civ3::game::diplomacy_sound_initialize() {
+	civ3::engine::sound_wave_construct(diplomacy_music());
 	return platform::lifetime::on_exit(&diplomacy_sound_destroy);
 }
-CIV3_ADAPTER(diplomacy_sound_initialize, civ3::game::diplomacy_sound_initialize);
-uint32_t civ3::game::diplomacy_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, diplomacy_music(c));
+uint32_t civ3::game::diplomacy_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(diplomacy_music());
 }
-CIV3_ADAPTER(diplomacy_sound_destroy, civ3::game::diplomacy_sound_destroy);
-
-uint32_t civ3::game::title_sound_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_construct>(c, title_music(c));
+uint32_t civ3::game::title_sound_initialize() {
+	civ3::engine::sound_wave_construct(title_music());
 	return platform::lifetime::on_exit(&title_sound_destroy);
 }
-CIV3_ADAPTER(title_sound_initialize, civ3::game::title_sound_initialize);
-uint32_t civ3::game::title_sound_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_destroy>(c, title_music(c));
+uint32_t civ3::game::title_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(title_music());
 }
-CIV3_ADAPTER(title_sound_destroy, civ3::game::title_sound_destroy);
-

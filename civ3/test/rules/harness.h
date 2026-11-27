@@ -1,7 +1,7 @@
 // Harness for reference-free rule-logic unit tests (#460).
 //
 // Test sources (civ3/test/rules/*_test.cpp) include this header and the game's
-// typed views and native declarations. They contain no `rc::` names and no
+// typed views and native declarations.
 // guest addresses (enforced by ctest's guest_boundary), so the same test code
 // compiles and runs on the guest build, the reference recording build
 // (rule_tests_reference), and the native branch (#443).
@@ -18,11 +18,6 @@
 #include <vector>
 
 namespace civ3::rule_test {
-
-// Execution context passed to typed views, global accessors, and civ3::direct.
-// Defined by civ3/include/civ3/guest/scratch.h so this header stays unchanged
-// on the native branch (#443).
-using Context = civ3::Context;
 
 // Scenario loads can reuse the previous default rules (0x0059ab50).
 // Restore temporary BIQ changes before the next fixture loads.
@@ -83,8 +78,6 @@ private:
 class Harness {
 public:
 	virtual ~Harness() = default;
-
-	virtual Context& ctx() = 0;
 
 	// Loads a committed save (path relative to repository root, e.g.
 	// "saves/huns_fall_of_rome_battles.SAV") into a fresh game state.

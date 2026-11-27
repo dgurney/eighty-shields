@@ -10,8 +10,8 @@
 namespace civ3::biq {
 
 // What the constructors' clamps give: clamp_int(value, lo, hi).
-inline int32_t clamped(rc::Cpu& c, int32_t value, int32_t lo, int32_t hi) {
-	return direct<clamp_int>(c, value, lo, hi);
+inline int32_t clamped(int32_t value, int32_t lo, int32_t hi) {
+	return clamp_int(value, lo, hi);
 }
 
 // The resize of a section's array of records with a destructor (PRTO's,
@@ -23,26 +23,25 @@ inline int32_t clamped(rc::Cpu& c, int32_t value, int32_t lo, int32_t hi) {
 // fields belong to the scenario. Returns what the original
 // leaves in eax.
 template <class V>
-uint32_t resize_array(rc::Cpu& c, Ptr<V> array, Field<int32_t> count_field, int32_t count,
-                      crt::ElementFunction construct, crt::ElementFunction destruct) {
+uint32_t resize_array(Ptr<V> array, Field<int32_t> count_field, int32_t count, crt::ElementFunction construct, crt::ElementFunction destruct) {
 	constexpr uint32_t size = elem_size<V>;
 	constexpr uint32_t header = std::max(alignof(typename V::Layout), sizeof(uint32_t));
 	// The array's pointer, which is null where no old array is freed.
 	uint32_t result = 0;
 	if (const gaddr<uint8_t> old = array.get().template as<uint8_t>()) {
-		direct<crt::eh_vector_destructor_iterator>(c, old, size, deref(c, (old - header).template as<uint32_t>()).get(), destruct);
-		result = direct<crt::operator_delete>(c, old - header).integer();
+		crt::eh_vector_destructor_iterator(old, size, deref((old - header).template as<uint32_t>()).get(), destruct);
+		result = crt::operator_delete(old - header).integer();
 	}
 	array = nullptr;
 	if (count > 0) {
 		const gaddr<uint8_t> block =
-			direct<crt::operator_new>(c, static_cast<uint32_t>(count) * size + header).template as<uint8_t>();
+			crt::operator_new(static_cast<uint32_t>(count) * size + header).template as<uint8_t>();
 		// The original keeps the block in its argument's slot, for its unwind.
 		// operator new's result, the null block where it fails.
 		result = 0;
 		if (block) {
-			deref(c, block.template as<uint32_t>()) = static_cast<uint32_t>(count);
-			result = direct<crt::eh_vector_constructor_iterator>(c, block + header, size, count, construct, destruct);
+			deref(block.template as<uint32_t>()) = static_cast<uint32_t>(count);
+			result = crt::eh_vector_constructor_iterator(block + header, size, count, construct, destruct);
 			array.set((block + header).template as<layout_t<V>>());
 		}
 	}
@@ -56,15 +55,15 @@ uint32_t resize_array(rc::Cpu& c, Ptr<V> array, Field<int32_t> count_field, int3
 // an array without its count (none for 0 or less, or if the allocation
 // fails).
 template <auto init, class V>
-void resize_records(rc::Cpu& c, Ptr<V> array, Field<int32_t> count_field, int32_t count) {
-	if (array) direct<crt::operator_delete>(c, array.get());
+void resize_records(Ptr<V> array, Field<int32_t> count_field, int32_t count) {
+	if (array) crt::operator_delete(array.get());
 	array = nullptr;
 	if (count > 0) {
-		const gaddr<layout_t<V>> block = direct<crt::operator_new>(c, static_cast<uint32_t>(count) * elem_size<V>)
+		const gaddr<layout_t<V>> block = crt::operator_new(static_cast<uint32_t>(count) * elem_size<V>)
 		                                     .template as<layout_t<V>>();
 		// The original keeps the block in its argument's slot, for its unwind.
 		if (block)
-			for (int32_t k = 0; k < count; ++k) direct<init>(c, V(c, block.plus(k)));
+			for (int32_t k = 0; k < count; ++k) init(V(block.plus(k)));
 		array.set(block);
 	}
 	count_field = count;

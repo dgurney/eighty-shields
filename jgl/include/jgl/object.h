@@ -97,30 +97,25 @@ namespace object {
 
 // The base constructor (0x10001310): the base's vtable, and the object added
 // to the list.
-Object construct(rc::Cpu& c, Object self);
+Object construct(Object self);
 
 // The base destructor (0x10001350): the base's vtable, and the object's node
 // taken out of the list and deleted.
-void destruct(rc::Cpu& c, Object self);
+void destruct(Object self);
 
 // The list's add (0x100014b0): a new node of `object` at the ring's end,
 // which becomes the cursor. Returns the node.
-civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uint8_t flag);
+civ3::gaddr<ObjectNode> list_add(ObjectList list, Object object, uint8_t flag);
 
 // Deletes each object of the list in turn (0x10001410, which graphsy's
 // slot 0x0c calls), through its own scalar deleting destructor, until none
 // is left. Returns the count, 0.
-int32_t list_delete_all(rc::Cpu& c);
+int32_t list_delete_all();
 
 // The node's scalar deleting destructor (0x10001530).
-ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t flags);
+ObjectNode node_scalar_deleting_destructor(ObjectNode node, uint32_t flags);
 
 } // namespace object
 
 } // namespace jgl
 
-JGL_NATIVE(thiscall, jgl::object::construct, object_construct);
-JGL_NATIVE(thiscall, jgl::object::destruct, object_destruct);
-JGL_NATIVE(thiscall, jgl::object::list_add, object_list_add);
-JGL_NATIVE(cdecl, jgl::object::list_delete_all, object_list_delete_all);
-JGL_NATIVE(thiscall, jgl::object::node_scalar_deleting_destructor, object_node_delete);

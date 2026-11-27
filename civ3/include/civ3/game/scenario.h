@@ -275,38 +275,38 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
 CIV3_GLOBAL(the_scenario, scenario, Scenario);
-CIV3_GLOBAL_ALIAS(scenario_city_level_max_size, scenario, the_scenario(GlobalMemory{}).native().rules.value.city_level_max_size);
-CIV3_GLOBAL_ALIAS(scenario_map_sections_loaded, scenario, the_scenario(GlobalMemory{}).native().sections_loaded[1]);
-CIV3_GLOBAL_ALIAS(explosion_shade_tables, scenario, the_scenario(::civ3::GlobalMemory{}).native().explosion_palette);
-CIV3_GLOBAL_ALIAS(fighter, scenario, the_scenario(::civ3::GlobalMemory{}).native().fighter);
-CIV3_GLOBAL_ALIAS(map_renderer, scenario, the_scenario(::civ3::GlobalMemory{}).native().map.value.renderer.value);
-CIV3_GLOBAL_ALIAS(map, scenario, the_scenario(::civ3::GlobalMemory{}).native().map);
-CIV3_GLOBAL_ALIAS(scenario_file, scenario, the_scenario(::civ3::GlobalMemory{}).native().file);
-CIV3_GLOBAL_ALIAS(scenario_rules_choice, scenario, the_scenario(::civ3::GlobalMemory{}).native().rules_kind);
+CIV3_GLOBAL_ALIAS(scenario_city_level_max_size, scenario, the_scenario().native().rules.value.city_level_max_size);
+CIV3_GLOBAL_ALIAS(scenario_map_sections_loaded, scenario, the_scenario().native().sections_loaded[1]);
+CIV3_GLOBAL_ALIAS(explosion_shade_tables, scenario, the_scenario().native().explosion_palette);
+CIV3_GLOBAL_ALIAS(fighter, scenario, the_scenario().native().fighter);
+CIV3_GLOBAL_ALIAS(map_renderer, scenario, the_scenario().native().map.value.renderer.value);
+CIV3_GLOBAL_ALIAS(map, scenario, the_scenario().native().map);
+CIV3_GLOBAL_ALIAS(scenario_file, scenario, the_scenario().native().file);
+CIV3_GLOBAL_ALIAS(scenario_rules_choice, scenario, the_scenario().native().rules_kind);
 
 namespace biq {
-gaddr<char> researcher_name(rc::Cpu& c, Scenario s, uint32_t index);
-void resources_resize(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t terrains_resize(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t unit_types_resize(rc::Cpu& c, Scenario s, int32_t count);
-void resize_buildings(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_cities(rc::Cpu& c, Scenario s, int32_t count);
-void resize_citizens(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_civilizations(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_colonies(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_cultures(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_difficulties(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_eras(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_espionage(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_experience(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_governments(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_leaders(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_start_locations(rc::Cpu& c, Scenario s, int32_t count);
-void resize_techs(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_units(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count);
-Word resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count);
-void find_lowest_culture_ratio(rc::Cpu& c, Scenario s);
+gaddr<char> researcher_name(Scenario s, uint32_t index);
+void resources_resize(Scenario s, int32_t count);
+uint32_t terrains_resize(Scenario s, int32_t count);
+uint32_t unit_types_resize(Scenario s, int32_t count);
+void resize_buildings(Scenario s, int32_t count);
+uint32_t resize_cities(Scenario s, int32_t count);
+void resize_citizens(Scenario s, int32_t count);
+uint32_t resize_civilizations(Scenario s, int32_t count);
+uint32_t resize_colonies(Scenario s, int32_t count);
+Word resize_cultures(Scenario s, int32_t count);
+Word resize_difficulties(Scenario s, int32_t count);
+Word resize_eras(Scenario s, int32_t count);
+Word resize_espionage(Scenario s, int32_t count);
+Word resize_experience(Scenario s, int32_t count);
+Word resize_governments(Scenario s, int32_t count);
+uint32_t resize_leaders(Scenario s, int32_t count);
+uint32_t resize_start_locations(Scenario s, int32_t count);
+void resize_techs(Scenario s, int32_t count);
+uint32_t resize_units(Scenario s, int32_t count);
+Word resize_worker_jobs(Scenario s, int32_t count);
+Word resize_world_sizes(Scenario s, int32_t count);
+void find_lowest_culture_ratio(Scenario s);
 }
 
 // Also in the tester, which keeps every address of the image at its
@@ -314,26 +314,3 @@ void find_lowest_culture_ratio(rc::Cpu& c, Scenario s);
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::biq::find_lowest_culture_ratio, scenario_find_lowest_culture_ratio);
-
-CIV3_NATIVE(thiscall, civ3::biq::resize_buildings, scenario_resize_buildings);
-CIV3_NATIVE(thiscall, civ3::biq::resize_cities, scenario_resize_cities);
-CIV3_NATIVE(thiscall, civ3::biq::resize_citizens, scenario_resize_citizens);
-CIV3_NATIVE(thiscall, civ3::biq::resize_civilizations, scenario_resize_civilizations);
-CIV3_NATIVE(thiscall, civ3::biq::resize_colonies, scenario_resize_colonies);
-CIV3_NATIVE(thiscall, civ3::biq::resize_cultures, scenario_resize_cultures);
-CIV3_NATIVE(thiscall, civ3::biq::resize_difficulties, scenario_resize_difficulties);
-CIV3_NATIVE(thiscall, civ3::biq::resize_eras, scenario_resize_eras);
-CIV3_NATIVE(thiscall, civ3::biq::resize_espionage, scenario_resize_espionage);
-CIV3_NATIVE(thiscall, civ3::biq::resize_experience, scenario_resize_experience);
-CIV3_NATIVE(thiscall, civ3::biq::resize_governments, scenario_resize_governments);
-CIV3_NATIVE(thiscall, civ3::biq::resize_leaders, scenario_resize_leaders);
-CIV3_NATIVE(thiscall, civ3::biq::resize_start_locations, scenario_resize_start_locations);
-CIV3_NATIVE(thiscall, civ3::biq::resize_techs, scenario_resize_techs);
-CIV3_NATIVE(thiscall, civ3::biq::resize_units, scenario_resize_units);
-CIV3_NATIVE(thiscall, civ3::biq::resize_worker_jobs, scenario_resize_worker_jobs);
-CIV3_NATIVE(thiscall, civ3::biq::resize_world_sizes, scenario_resize_world_sizes);
-CIV3_NATIVE(thiscall, civ3::biq::unit_types_resize, unit_types_resize);
-CIV3_NATIVE(thiscall, civ3::biq::terrains_resize, terrains_resize);
-CIV3_NATIVE(thiscall, civ3::biq::resources_resize, resources_resize);
-CIV3_NATIVE(thiscall, civ3::biq::researcher_name, scenario_researcher_name);

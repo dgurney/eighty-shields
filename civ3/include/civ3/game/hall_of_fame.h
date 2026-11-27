@@ -324,56 +324,55 @@ namespace hall_of_fame {
 // The record's constructor, before WinMain: its entries ten cleared ones,
 // the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
 // and the file made where it cannot be opened (create), but not read.
-CampaignRecord record_construct(rc::Cpu& c, CampaignRecord record);
+CampaignRecord record_construct(CampaignRecord record);
 // Its destructor at the exit: each entry destroyed through its slot 0 (with
 // 0), the entries' storage freed, then the record's DataIO.
-void record_destruct(rc::Cpu& c, CampaignRecord record);
+void record_destruct(CampaignRecord record);
 // The file made from what the folder of Conquests!' scenarios holds: an
 // entry for each BIQ file whose name starts with a campaign's, not won
 // yet, and the file written after each. Whether it added any.
-bool record_create(rc::Cpu& c, CampaignRecord record);
+bool record_create(CampaignRecord record);
 // The entries cleared and read again from the file, or the file made. 1.
-bool record_reload(rc::Cpu& c, CampaignRecord record);
+bool record_reload(CampaignRecord record);
 // A win of the campaign `name` (the scenario's file name without its folder
 // and extension): the record read again (or made), and the campaign's
 // entry, if it has one, takes the win where its score weighed by its
 // difficulty is not above the new one's; the file is then written. Whether
 // the entry took it.
-bool record_add(rc::Cpu& c, CampaignRecord record, int32_t campaign, gaddr<const char> name, int32_t civilization,
-                int32_t score, int32_t difficulty, int32_t victory, int32_t race);
+bool record_add(CampaignRecord record, int32_t campaign, gaddr<const char> name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
 // The Campaigns screen set up: the record read again (or made), the
 // background and the buttons, the Hall of Fame and Next ones only with
 // `show_next`. 1.
-bool screen_init(rc::Cpu& c, CampaignScreen screen, uint8_t show_next);
+bool screen_init(CampaignScreen screen, uint8_t show_next);
 // The screen's constructor (0x004a9c00), its show (set up with `show_next`,
 // opened over the popups closed, and run), whose result is 1 where Next
 // closed it; its paint (the vtable's slot 0x58) and the table of the
 // record it draws; the search of Conquests!' folder for the file of the
 // campaign `name` into next_path; and its buttons (slot 0xd4).
-CampaignScreen screen_construct(rc::Cpu& c, CampaignScreen self);
-void screen_destruct(rc::Cpu& c, CampaignScreen self);
-int32_t screen_show(rc::Cpu& c, CampaignScreen self, uint8_t show_next);
-void screen_paint(rc::Cpu& c, CampaignScreen self);
-void screen_draw_table(rc::Cpu& c, CampaignScreen self);
-bool screen_find_next(rc::Cpu& c, CampaignScreen self, gaddr<const char> name);
-void screen_button(rc::Cpu& c, CampaignScreen self, int32_t id);
-uint32_t screen_list_chosen(rc::Cpu& c, CampaignScreen self, int32_t id);
+CampaignScreen screen_construct(CampaignScreen self);
+void screen_destruct(CampaignScreen self);
+int32_t screen_show(CampaignScreen self, uint8_t show_next);
+void screen_paint(CampaignScreen self);
+void screen_draw_table(CampaignScreen self);
+bool screen_find_next(CampaignScreen self, gaddr<const char> name);
+void screen_button(CampaignScreen self, int32_t id);
+uint32_t screen_list_chosen(CampaignScreen self, int32_t id);
 // A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 // the same): Escape and Return close the screen, each with its sound. 1.
-uint32_t screen_key_down(rc::Cpu& c, Form self, int32_t character, int32_t key);
+uint32_t screen_key_down(Form self, int32_t character, int32_t key);
 
 // A campaign's score weighed by its difficulty (cdecl), and whether every
 // campaign of the record is won.
-int32_t score(rc::Cpu& c, int32_t score, int32_t difficulty);
-bool record_all_won(rc::Cpu& c, CampaignRecord record);
+int32_t score(int32_t score, int32_t difficulty);
+bool record_all_won(CampaignRecord record);
 
 // The game's end appends a line to HighScores.cv3: the screen player's
 // leader's name (its spaces '_'), race, score, difficulty, the end's kind
 // and whether the player won.
-void scores_write(rc::Cpu& c, HallOfFame hall, int32_t victory, int32_t won);
+void scores_write(HallOfFame hall, int32_t victory, int32_t won);
 // The Hall of Fame's lists emptied, and the file's lines read into the
 // first, by score, up to the end of the file (which stays open).
-void scores_read(rc::Cpu& c, HallOfFame hall);
+void scores_read(HallOfFame hall);
 
 // The Hall of Fame's screen (civ3/ui/hall_of_fame_screen.cpp). Its set-up:
 // the background, the form made in the middle of the screen and shown over
@@ -381,8 +380,8 @@ void scores_read(rc::Cpu& c, HallOfFame hall);
 // names and of the heads, the order by score and the scores read; 1. Its
 // show (game_end's and the Campaigns screen's): set up, opened over the
 // popups closed, and run.
-bool hall_set_up(rc::Cpu& c, HallOfFame self);
-void hall_show(rc::Cpu& c, HallOfFame self);
+bool hall_set_up(HallOfFame self);
+void hall_show(HallOfFame self);
 // Its drawing (its vtable's slot 0x58): white, the background, the title
 // and the check box, the civilizations, the table and the button. The
 // title with the check box (checked where all_checked) and its label; the
@@ -393,48 +392,48 @@ void hall_show(rc::Cpu& c, HallOfFame self);
 // score, name, civilization, difficulty and kind of end, with "(Won)" or
 // "(Lost)"; and the heads, the one under the mouse and the column's in
 // their colours.
-void hall_draw(rc::Cpu& c, HallOfFame self);
-void hall_draw_title(rc::Cpu& c, HallOfFame self);
-void hall_draw_civilizations(rc::Cpu& c, HallOfFame self);
-void hall_draw_table(rc::Cpu& c, HallOfFame self);
-void hall_draw_heads(rc::Cpu& c, HallOfFame self);
+void hall_draw(HallOfFame self);
+void hall_draw_title(HallOfFame self);
+void hall_draw_civilizations(HallOfFame self);
+void hall_draw_table(HallOfFame self);
+void hall_draw_heads(HallOfFame self);
 // The shown list made again: a copy of each score of a civilization checked
 // (of all where none or all are), sorted by the column.
-void hall_fill_shown(rc::Cpu& c, HallOfFame self);
+void hall_fill_shown(HallOfFame self);
 // Its vtable's timer (slot 0x118: refreshed while the check box is checked
 // or after it cleared them all; 1), button (0xd4: any closes it), mouse
 // (0x6c: what it is over, refreshed with the feedback's sound where that
 // is new) and left button (0x74: a civilization's box checked or not, a
 // head's column chosen or its order reversed, the corner's box closing the
 // form, the check box checking all or none).
-uint32_t hall_tick(rc::Cpu& c, HallOfFame self);
-void hall_command(rc::Cpu& c, HallOfFame self, int32_t id);
-void hall_mouse_move(rc::Cpu& c, HallOfFame self, int32_t x, int32_t y);
-void hall_left_down(rc::Cpu& c, HallOfFame self, int32_t x, int32_t y);
+uint32_t hall_tick(HallOfFame self);
+void hall_command(HallOfFame self, int32_t id);
+void hall_mouse_move(HallOfFame self, int32_t x, int32_t y);
+void hall_left_down(HallOfFame self, int32_t x, int32_t y);
 // A copy of `from` put in the list before the first score not above its
 // own.
-void scores_insert(rc::Cpu& c, HighScoreList list, HighScore from);
+void scores_insert(HighScoreList list, HighScore from);
 // The list sorted by a column (0 to 4, the heads'; none for another), the
 // other way where `reversed`.
-void scores_sort(rc::Cpu& c, HighScoreList list, int32_t column, int32_t reversed);
+void scores_sort(HighScoreList list, int32_t column, int32_t reversed);
 // The scalar deleting destructors of a high score (its vtable's slot 0)
 // and of a list, which deletes its scores.
-HighScore score_delete(rc::Cpu& c, HighScore self, uint8_t flags);
-HighScoreList score_list_delete(rc::Cpu& c, HighScoreList self, uint8_t flags);
+HighScore score_delete(HighScore self, uint8_t flags);
+HighScoreList score_list_delete(HighScoreList self, uint8_t flags);
 // The sort's orders (cdecl, of two places of its array of scores): by score
 // (the higher first), by name, civilization or kind of end (their texts
 // with the German letters spelt out, then by score), by difficulty (the
 // higher first, then by score), and each the other way.
-int32_t order_score(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_score_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_name(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_name_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_civilization(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_civilization_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_difficulty(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_difficulty_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_victory(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
-int32_t order_victory_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_score(gaddr<const void> a, gaddr<const void> b);
+int32_t order_score_reverse(gaddr<const void> a, gaddr<const void> b);
+int32_t order_name(gaddr<const void> a, gaddr<const void> b);
+int32_t order_name_reverse(gaddr<const void> a, gaddr<const void> b);
+int32_t order_civilization(gaddr<const void> a, gaddr<const void> b);
+int32_t order_civilization_reverse(gaddr<const void> a, gaddr<const void> b);
+int32_t order_difficulty(gaddr<const void> a, gaddr<const void> b);
+int32_t order_difficulty_reverse(gaddr<const void> a, gaddr<const void> b);
+int32_t order_victory(gaddr<const void> a, gaddr<const void> b);
+int32_t order_victory_reverse(gaddr<const void> a, gaddr<const void> b);
 
 } // namespace hall_of_fame
 
@@ -442,59 +441,12 @@ namespace ui {
 
 // A text drawn at (x, y) in the surface's font (surface_draw_text): its
 // result, or x for none.
-uint32_t surface_draw_string(rc::Cpu& c, Surface self, gaddr<const char> text, int32_t x, int32_t y);
+uint32_t surface_draw_string(Surface self, gaddr<const char> text, int32_t x, int32_t y);
 // `from` copied to `to` (cdecl) with the German letters spelt out (ß, ä, ö
 // and ü as ss, ae, oe and ue): the place of its terminator.
-gaddr<char> spell_out_umlauts(rc::Cpu& c, gaddr<char> to, gaddr<const char> from);
+gaddr<char> spell_out_umlauts(gaddr<char> to, gaddr<const char> from);
 
 } // namespace ui
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_construct, campaign_record_construct);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_destruct, campaign_record_destruct);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_create, campaign_record_create);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_reload, campaign_record_reload);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_add, campaign_record_add);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_init, campaign_screen_init);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_construct, campaign_screen_construct);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_destruct, campaign_screen_destruct);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_show, campaign_screen_show);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_paint, campaign_screen_paint);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_draw_table, campaign_screen_draw_table);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_find_next, campaign_screen_find_next);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_button, campaign_screen_button);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_list_chosen, campaign_screen_list_chosen);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_key_down, campaign_screen_key_down);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_write, high_scores_write);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::score, campaign_score);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_all_won, campaign_record_all_won);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_read, high_scores_read);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_set_up, hall_of_fame_set_up);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_show, hall_of_fame_show);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_draw, hall_of_fame_draw);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_draw_title, hall_of_fame_draw_title);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_draw_civilizations, hall_of_fame_draw_civilizations);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_draw_table, hall_of_fame_draw_table);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_draw_heads, hall_of_fame_draw_heads);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_fill_shown, hall_of_fame_fill_shown);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_tick, hall_of_fame_tick);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_command, hall_of_fame_command);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_mouse_move, hall_of_fame_mouse_move);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_left_down, hall_of_fame_left_up);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_insert, high_scores_insert);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_sort, high_scores_sort);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::score_delete, high_score_delete);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::score_list_delete, high_score_list_delete);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_score, high_score_order_score);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_score_reverse, high_score_order_score_reverse);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_name, high_score_order_name);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_name_reverse, high_score_order_name_reverse);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_civilization, high_score_order_civilization);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_civilization_reverse, high_score_order_civilization_reverse);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_difficulty, high_score_order_difficulty);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_difficulty_reverse, high_score_order_difficulty_reverse);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_victory, high_score_order_victory);
-CIV3_NATIVE(cdecl, civ3::hall_of_fame::order_victory_reverse, high_score_order_victory_reverse);
-CIV3_NATIVE(thiscall, civ3::ui::surface_draw_string, surface_draw_string);
-CIV3_NATIVE(cdecl, civ3::ui::spell_out_umlauts, spell_out_umlauts);

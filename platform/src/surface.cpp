@@ -103,8 +103,6 @@ std::string describe() {
 }
 #endif
 
-
-
 uint32_t window_dc(uint32_t hwnd) {
 	make_stock();
 	{
@@ -479,7 +477,7 @@ uint32_t select_palette(uint32_t hdc, uint32_t palette) {
 
 namespace platform::window {
 
-bool present(rc::Cpu&, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y) {
+bool present(uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y) {
 	return platform::host::gdi::copy(dc, area, source, {source_x, source_y, source_x + area.width(), source_y + area.height()});
 }
 
@@ -488,11 +486,11 @@ bool present(rc::Cpu&, uint32_t dc, const Rect& area, uint32_t source, int32_t s
 namespace platform::display {
 
 // The LOGPALETTE's entries change no pixel of the 16-bit display.
-uint32_t make_palette(rc::Cpu&, std::span<const std::byte>) { return platform::host::gdi::new_object(std::make_shared<platform::host::gdi::Palette>()); }
-bool delete_palette(rc::Cpu&, uint32_t palette) { return platform::host::gdi::delete_object(palette); }
+uint32_t make_palette(std::span<const std::byte>) { return platform::host::gdi::new_object(std::make_shared<platform::host::gdi::Palette>()); }
+bool delete_palette(uint32_t palette) { return platform::host::gdi::delete_object(palette); }
 
 // The virtual display uses the DIB's colour table for indexed pixels.
-uint32_t animate_palette(rc::Cpu&, uint32_t, uint32_t, std::span<const std::byte>) { return 1; }
+uint32_t animate_palette(uint32_t, uint32_t, std::span<const std::byte>) { return 1; }
 
 } // namespace platform::display
 
@@ -500,23 +498,23 @@ namespace platform::surface {
 using namespace platform::host;
 using namespace platform::host::gdi;
 
-uint32_t create_context(rc::Cpu&) {
+uint32_t create_context() {
 	return new_memory_dc();
 }
 
-uint32_t delete_context(rc::Cpu&, uint32_t context) {
+uint32_t delete_context(uint32_t context) {
 	return delete_dc(context) ? 1 : 0;
 }
 
-uint32_t remove(rc::Cpu&, uint32_t object) {
+uint32_t remove(uint32_t object) {
 	return delete_object(object) ? 1 : 0;
 }
 
-uint32_t stock(rc::Cpu&, uint32_t index) {
+uint32_t stock(uint32_t index) {
 	return stock_object(index);
 }
 
-uint32_t select(rc::Cpu&, uint32_t context, uint32_t object) {
+uint32_t select(uint32_t context, uint32_t object) {
 	auto dc = get<DC>(context);
 	auto obj = get_object(object);
 	if (!dc || !obj) return 0;
@@ -539,11 +537,11 @@ uint32_t select(rc::Cpu&, uint32_t context, uint32_t object) {
 	return prev;
 }
 
-uint32_t background_mode(rc::Cpu&, uint32_t context, uint32_t mode) {
+uint32_t background_mode(uint32_t context, uint32_t mode) {
 	return set_bk_mode(context, static_cast<int32_t>(mode));
 }
 
-uint32_t text_color(rc::Cpu&, uint32_t context, uint32_t color) {
+uint32_t text_color(uint32_t context, uint32_t color) {
 	auto dc = get<DC>(context);
 	if (!dc) return 0xFFFFFFFF;
 	const uint32_t prev = dc->text_color;
@@ -551,7 +549,7 @@ uint32_t text_color(rc::Cpu&, uint32_t context, uint32_t color) {
 	return prev;
 }
 
-uint32_t text_alignment(rc::Cpu&, uint32_t context, uint32_t align) {
+uint32_t text_alignment(uint32_t context, uint32_t align) {
 	auto dc = get<DC>(context);
 	if (!dc) return 0xFFFFFFFF; // GDI_ERROR
 	const uint32_t prev = dc->text_align;
@@ -559,7 +557,7 @@ uint32_t text_alignment(rc::Cpu&, uint32_t context, uint32_t align) {
 	return prev;
 }
 
-Attachment attach(rc::Cpu& c, uint32_t context, const BitmapInfoHeader& info, std::span<const uint32_t> colors) {
+Attachment attach(uint32_t context, const BitmapInfoHeader& info, std::span<const uint32_t> colors) {
 	const int32_t w = info.width, h = info.height;
 	const uint32_t bpp = info.bit_count, compression = info.compression;
 	// jgl creates BI_RGB sections of 8 bpp and of the display's depth, which
@@ -586,10 +584,10 @@ Attachment attach(rc::Cpu& c, uint32_t context, const BitmapInfoHeader& info, st
 		for (size_t i = 0; i < count; ++i) b->colors[i] = colors[i] & 0xffffff;
 	}
 	const uint32_t bitmap = new_object(b);
-	return {bitmap, select(c, context, bitmap), b->bits.get()};
+	return {bitmap, select(context, bitmap), b->bits.get()};
 }
 
-uint32_t set_colors(rc::Cpu&, uint32_t context, uint32_t first, std::span<const uint32_t> colors) {
+uint32_t set_colors(uint32_t context, uint32_t first, std::span<const uint32_t> colors) {
 	auto dc = get<DC>(context);
 	if (!dc || !dc->bitmap || dc->bitmap->bpp > 8) return 0;
 	if (first >= dc->bitmap->colors.size()) return 0;
@@ -598,19 +596,19 @@ uint32_t set_colors(rc::Cpu&, uint32_t context, uint32_t first, std::span<const 
 	return static_cast<uint32_t>(count);
 }
 
-uint32_t stretch(rc::Cpu&, uint32_t destination, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t source, uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh) {
+uint32_t stretch(uint32_t destination, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t source, uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh) {
 	const Rect dst{int32_t(x), int32_t(y), int32_t(x + width), int32_t(y + height)};
 	const Rect src{int32_t(sx), int32_t(sy), int32_t(sx + sw), int32_t(sy + sh)};
 	return platform::host::gdi::copy(destination, dst, source, src);
 }
 
-uint32_t create_region(rc::Cpu&, Rect rect) {
+uint32_t create_region(Rect rect) {
 	auto r = std::make_shared<Region>();
 	r->rect = rect;
 	return new_object(r);
 }
 
-uint32_t select_clip(rc::Cpu&, uint32_t context, uint32_t region) {
+uint32_t select_clip(uint32_t context, uint32_t region) {
 	auto dc = get<DC>(context);
 	if (!dc) return 0;
 	if (!region) {
@@ -624,7 +622,7 @@ uint32_t select_clip(rc::Cpu&, uint32_t context, uint32_t region) {
 	return r->rect.empty() ? 1 : 2;
 }
 
-uint32_t palette(rc::Cpu&, uint32_t context, uint32_t selected) {
+uint32_t palette(uint32_t context, uint32_t selected) {
 	return select_palette(context, selected);
 }
 

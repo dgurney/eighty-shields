@@ -444,7 +444,6 @@ uint32_t delete_sound(Sound& sound) {
 	return SND_OK;
 }
 
-
 void start_timer(uint32_t flags) {
 	rounds::effect("sound");
 	std::lock_guard lock(engine().mx);

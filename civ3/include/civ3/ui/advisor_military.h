@@ -223,99 +223,99 @@ CIV3_GLOBAL(the_military_advisor, military_advisor, MilitaryAdvisor);
 // into new rows, filled with copies of a row, assigned a row and copied
 // backward; and the table's erase, insert, resize and free. The reset
 // empties it and makes as many rows as the scenario has unit types.
-UnitRow unit_row_make(rc::Cpu& c, UnitRow self);
-void unit_row_reset(rc::Cpu& c, UnitRow self);
-void unit_row_copy(rc::Cpu& c, UnitRow to, UnitRow from);
-UnitRow unit_row_assign(rc::Cpu& c, UnitRow self, UnitRow other);
-int32_t unit_rows_size(rc::Cpu& c, UnitRows self);
-void unit_rows_destroy(rc::Cpu& c, UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last);
-gaddr<UnitRow> unit_rows_copy(rc::Cpu& c, UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last, gaddr<UnitRow> to);
-void unit_rows_fill_n(rc::Cpu& c, UnitRows self, gaddr<UnitRow> to, uint32_t n, UnitRow value);
-void unit_rows_fill(rc::Cpu& c, gaddr<UnitRow> first, gaddr<UnitRow> last, UnitRow value);
-gaddr<UnitRow> unit_rows_copy_backward(rc::Cpu& c, gaddr<UnitRow> first, gaddr<UnitRow> last, gaddr<UnitRow> to);
-gaddr<UnitRow> unit_rows_erase(rc::Cpu& c, UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last);
-void unit_rows_insert(rc::Cpu& c, UnitRows self, gaddr<UnitRow> at, uint32_t n, UnitRow value);
-void unit_rows_resize(rc::Cpu& c, UnitRows self, uint32_t n, UnitRow value);
-void unit_rows_free(rc::Cpu& c, UnitRows self);
-void unit_rows_reset(rc::Cpu& c, UnitRows self);
+UnitRow unit_row_make(UnitRow self);
+void unit_row_reset(UnitRow self);
+void unit_row_copy(UnitRow to, UnitRow from);
+UnitRow unit_row_assign(UnitRow self, UnitRow other);
+int32_t unit_rows_size(UnitRows self);
+void unit_rows_destroy(UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last);
+gaddr<UnitRow> unit_rows_copy(UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last, gaddr<UnitRow> to);
+void unit_rows_fill_n(UnitRows self, gaddr<UnitRow> to, uint32_t n, UnitRow value);
+void unit_rows_fill(gaddr<UnitRow> first, gaddr<UnitRow> last, UnitRow value);
+gaddr<UnitRow> unit_rows_copy_backward(gaddr<UnitRow> first, gaddr<UnitRow> last, gaddr<UnitRow> to);
+gaddr<UnitRow> unit_rows_erase(UnitRows self, gaddr<UnitRow> first, gaddr<UnitRow> last);
+void unit_rows_insert(UnitRows self, gaddr<UnitRow> at, uint32_t n, UnitRow value);
+void unit_rows_resize(UnitRows self, uint32_t n, UnitRow value);
+void unit_rows_free(UnitRows self);
+void unit_rows_reset(UnitRows self);
 
 // The player the screen shows (its 0x35c4), or -1.
-int32_t military_advisor_shown_player(rc::Cpu& c, MilitaryAdvisor self);
+int32_t military_advisor_shown_player(MilitaryAdvisor self);
 
 // The text of a script's snippet made an advisor's word (0x0042b580), but
 // for advisor 6, which has none.
-void advisor_say_snippet(rc::Cpu& c, AdvisorWords self, int32_t advisor, gaddr<const char> snippet);
+void advisor_say_snippet(AdvisorWords self, int32_t advisor, gaddr<const char> snippet);
 
 // Where the screen's panels lie: the six rows of the cities' and of the
 // types' four columns, and their two scroll bars' places.
-void military_advisor_lay_out_rows(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_lay_out_rows(MilitaryAdvisor self);
 
 // Whether `unit` is the player's but of another civilization: taken, so
 // that it shows among the captured [guess].
-bool military_unit_captured(rc::Cpu& c, MilitaryAdvisor self, int32_t player, Unit unit);
+bool military_unit_captured(MilitaryAdvisor self, int32_t player, Unit unit);
 
 // `text` drawn in `rect` with `font`, unless it is null.
-void military_draw_text_in(rc::Cpu& c, Surface surface, DrawingFont font, gaddr<const char> text, Clip rect);
+void military_draw_text_in(Surface surface, DrawingFont font, gaddr<const char> text, Clip rect);
 
 // A table of rows emptied.
-void unit_rows_clear(rc::Cpu& c, UnitRows rows);
+void unit_rows_clear(UnitRows rows);
 
 // Which advisor it is: 2, the military one.
-int32_t military_advisor_kind(rc::Cpu& c, MilitaryAdvisor self);
+int32_t military_advisor_kind(MilitaryAdvisor self);
 
 // Whether the screen wants closing when asked [guess].
-bool military_advisor_closing(rc::Cpu& c, MilitaryAdvisor self);
+bool military_advisor_closing(MilitaryAdvisor self);
 
 // Its constructor: the advisors' base, its tables of rows, as many as the
 // unit types, its buttons, region map, sprites and scroll bars, and its
 // vtables.
-MilitaryAdvisor military_advisor_construct(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_destruct(rc::Cpu& c, MilitaryAdvisor self);
+MilitaryAdvisor military_advisor_construct(MilitaryAdvisor self);
+void military_advisor_destruct(MilitaryAdvisor self);
 
 // The destructor that frees it, from the form and from its surface.
-MilitaryAdvisor military_advisor_delete(rc::Cpu& c, MilitaryAdvisor self, int32_t flags);
-MilitaryAdvisor military_advisor_surface_delete(rc::Cpu& c, Surface surface, int32_t flags);
+MilitaryAdvisor military_advisor_delete(MilitaryAdvisor self, int32_t flags);
+MilitaryAdvisor military_advisor_surface_delete(Surface surface, int32_t flags);
 
 // The screen's panels: the upkeep's three lines (0x0056e830); the tabs of
 // the two lists, coloured by which is chosen and which the pointer is on
 // (0x0056ec30); the title and the two players' headings, with whether the
 // other is at war (0x0056f0a0); and the leaders' panel, with the first of
 // the player's leaders by its picture and name (0x0056f6b0).
-void military_advisor_draw_maintenance(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_draw_tabs(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_draw_titles(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_draw_leaders(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_draw_maintenance(MilitaryAdvisor self);
+void military_advisor_draw_tabs(MilitaryAdvisor self);
+void military_advisor_draw_titles(MilitaryAdvisor self);
+void military_advisor_draw_leaders(MilitaryAdvisor self);
 
 // A scroll bar's step (0x0056f970): `id` says which list's row or page and
 // which way; the last bar goes on to the window it is in.
-void military_advisor_scrolled(rc::Cpu& c, MilitaryAdvisor self, int32_t id);
+void military_advisor_scrolled(MilitaryAdvisor self, int32_t id);
 
 // The map at the top of the screen, with lines through the tile (x, y) when
 // it has one (0x00570010).
-void military_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int32_t y);
+void military_advisor_draw_map(Form self, bool redraw, int32_t x, int32_t y);
 
 // A scroll bar's new position (0x005748f0 as it is dragged, 0x00574ae0 as
 // it stops): `id` says which list's page, which panel's row or which panel,
 // and a page's change starts each row's list again.
-void military_advisor_scroll_tracked(rc::Cpu& c, MilitaryAdvisor self, int32_t id, uint32_t position);
-void military_advisor_scroll_set(rc::Cpu& c, MilitaryAdvisor self, int32_t id, uint32_t position);
+void military_advisor_scroll_tracked(MilitaryAdvisor self, int32_t id, uint32_t position);
+void military_advisor_scroll_set(MilitaryAdvisor self, int32_t id, uint32_t position);
 
 // The bottom panels' headings (0x00574ce0) and their rows (0x00575000): the
 // units the player has taken from other civilizations and lost to them, and
 // the same of the player it shows.
-void military_advisor_draw_panel_headings(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_draw_taken_units(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_draw_panel_headings(MilitaryAdvisor self);
+void military_advisor_draw_taken_units(MilitaryAdvisor self);
 
 // A type's row of the list by type (0x00572fd0): its name, the player's
 // units of it from the row's scroll, and their count. The list by type
 // (0x00572990), made anew from the units when it is not the player's, each
 // type of no family (its record's 0xa0 is -1) that has one of its own.
-void military_advisor_draw_type_row(rc::Cpu& c, MilitaryAdvisor self, int32_t i, int32_t row_on_page, int32_t player);
-void military_advisor_list_by_type(rc::Cpu& c, MilitaryAdvisor self, int32_t player);
+void military_advisor_draw_type_row(MilitaryAdvisor self, int32_t i, int32_t row_on_page, int32_t player);
+void military_advisor_list_by_type(MilitaryAdvisor self, int32_t player);
 // The four lists' scroll bars (0x005741c0): each shown, with a range past
 // its page's six rows, where the list has rows off its page and its view is
 // the one chosen; else hidden.
-void military_advisor_arrange(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_arrange(MilitaryAdvisor self);
 
 // What is under the pointer (0x005701c0): the unit, else the city, in the
 // out arguments. On the leaders' panel the leader chosen or the player's
@@ -324,105 +324,44 @@ void military_advisor_arrange(rc::Cpu& c, MilitaryAdvisor self);
 // player may see them (0x00576610); on a list's row (0x00570680) the unit at
 // its column, or past them the city that builds one, of the city's row
 // (0x00570780) or the type's (0x00570a70).
-void military_advisor_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out_unit,
+void military_advisor_hit(MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out_unit,
                           gaddr<gaddr<City>> out_city);
-void military_advisor_panels_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out);
-void military_advisor_taken_unit(rc::Cpu& c, MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t player);
-void military_advisor_lost_unit(rc::Cpu& c, MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t player);
-bool military_advisor_sees(rc::Cpu& c, MilitaryAdvisor self, int32_t player);
-void military_advisor_row_hit(rc::Cpu& c, MilitaryAdvisor self, UiRect rect, int32_t x, int32_t y, int32_t row, int32_t list,
-                              gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
-void military_advisor_city_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column,
-                                   gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
-void military_advisor_type_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column,
-                                   gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
+void military_advisor_panels_hit(MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out);
+void military_advisor_taken_unit(MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t player);
+void military_advisor_lost_unit(MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t player);
+bool military_advisor_sees(MilitaryAdvisor self, int32_t player);
+void military_advisor_row_hit(MilitaryAdvisor self, UiRect rect, int32_t x, int32_t y, int32_t row, int32_t list, gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
+void military_advisor_city_row_hit(MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
+void military_advisor_type_row_hit(MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
 
 // The pointer's input: its wheel over a list's page, a row or a bottom panel
 // (0x00575fa0); its moving, which lights the tabs and notes what it is on
 // (0x0056fbc0); its right button, which opens the unit's menu or the city's
 // production (0x005710d0); and its left, which chooses a tab or the player
 // shown, or goes to a leader, a unit or a city (0x00571d00).
-void military_advisor_wheel(rc::Cpu& c, MilitaryAdvisor self, int32_t delta, int32_t x, int32_t y);
-void military_advisor_mouse_move(rc::Cpu& c, Advisor self, int32_t x, int32_t y);
-void military_advisor_right_click(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y);
-void military_advisor_left_click(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y);
+void military_advisor_wheel(MilitaryAdvisor self, int32_t delta, int32_t x, int32_t y);
+void military_advisor_mouse_move(Advisor self, int32_t x, int32_t y);
+void military_advisor_right_click(MilitaryAdvisor self, int32_t x, int32_t y);
+void military_advisor_left_click(MilitaryAdvisor self, int32_t x, int32_t y);
 
 // The menu of the players to show (0x00570e20), and a unit's (0x005711c0):
 // its stats, and to wake and centre on it, fortify, disband, upgrade or read
 // of it, each of which the rules decide; those change the lists, which start
 // anew.
-void military_advisor_choose_player(rc::Cpu& c, MilitaryAdvisor self);
-void military_advisor_unit_menu(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, Unit unit);
+void military_advisor_choose_player(MilitaryAdvisor self);
+void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit unit);
 
 // The screen's parts made and its state cleared (0x0056da90, its form's slot
 // 0x184).
-void military_advisor_reset(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_reset(MilitaryAdvisor self);
 
 // The screen's whole draw (0x005736d0, its form's slot 0x58).
-void military_advisor_draw(rc::Cpu& c, MilitaryAdvisor self);
+void military_advisor_draw(MilitaryAdvisor self);
 
 // A city's row in a list (0x00572340), and the rows of a player's cities
 // from the list's scroll (0x00572190).
-void military_advisor_draw_city_row(rc::Cpu& c, MilitaryAdvisor self, City city, int32_t row, bool, uint32_t unused);
-void military_advisor_draw_cities(rc::Cpu& c, MilitaryAdvisor self, int32_t player);
+void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row, bool, uint32_t unused);
+void military_advisor_draw_cities(MilitaryAdvisor self, int32_t player);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::unit_row_make, unit_row_make);
-CIV3_NATIVE(thiscall, civ3::ui::unit_row_reset, unit_row_reset);
-CIV3_NATIVE(cdecl, civ3::ui::unit_row_copy, unit_row_copy);
-CIV3_NATIVE(thiscall, civ3::ui::unit_row_assign, unit_row_assign);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_size, unit_rows_size);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_destroy, unit_rows_destroy);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_copy, unit_rows_copy);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_fill_n, unit_rows_fill_n);
-CIV3_NATIVE(cdecl, civ3::ui::unit_rows_fill, unit_rows_fill);
-CIV3_NATIVE(cdecl, civ3::ui::unit_rows_copy_backward, unit_rows_copy_backward);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_erase, unit_rows_erase);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_insert, unit_rows_insert);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_resize, unit_rows_resize);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_free, unit_rows_free);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_reset, unit_rows_reset);
-CIV3_NATIVE(thiscall, civ3::ui::advisor_say_snippet, advisor_say_snippet);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_lay_out_rows, military_advisor_lay_out_rows);
-CIV3_NATIVE(thiscall, civ3::ui::military_unit_captured, military_unit_captured);
-CIV3_NATIVE(thiscall, civ3::ui::military_draw_text_in, military_draw_text_in);
-CIV3_NATIVE(thiscall, civ3::ui::unit_rows_clear, unit_rows_clear);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_construct, military_advisor_construct);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_destruct, military_advisor_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_arrange, military_advisor_arrange);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_hit, military_advisor_hit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_panels_hit, military_advisor_panels_hit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_taken_unit, military_advisor_taken_unit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_lost_unit, military_advisor_lost_unit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_sees, military_advisor_sees);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_row_hit, military_advisor_row_hit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_city_row_hit, military_advisor_city_row_hit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_type_row_hit, military_advisor_type_row_hit);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_kind, military_advisor_kind);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_closing, military_advisor_closing);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_delete, military_advisor_delete);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_surface_delete, military_advisor_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_maintenance, military_advisor_draw_maintenance);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_tabs, military_advisor_draw_tabs);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_titles, military_advisor_draw_titles);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_leaders, military_advisor_draw_leaders);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_scrolled, military_advisor_scrolled);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_map, military_advisor_draw_map);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_city_row, military_advisor_draw_city_row);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_cities, military_advisor_draw_cities);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_scroll_tracked, military_advisor_scroll_tracked);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_scroll_set, military_advisor_scroll_set);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_panel_headings, military_advisor_draw_panel_headings);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_taken_units, military_advisor_draw_taken_units);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw_type_row, military_advisor_draw_type_row);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_list_by_type, military_advisor_list_by_type);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_wheel, military_advisor_wheel);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_mouse_move, military_advisor_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_right_click, military_advisor_right_click);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_left_click, military_advisor_left_click);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_choose_player, military_advisor_choose_player);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_unit_menu, military_advisor_unit_menu);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_reset, military_advisor_reset);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw, military_advisor_draw);
-CIV3_NATIVE(thiscall, civ3::ui::military_advisor_shown_player, military_advisor_shown_player);

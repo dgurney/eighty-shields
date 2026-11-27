@@ -31,14 +31,13 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 
-
 namespace civ3::net {
 
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
-int32_t screen_player(const rc::Cpu& c) { return civ3::the_main_screen(c).screen_player().get(); }
+int32_t screen_player() { return civ3::the_main_screen().screen_player().get(); }
 
 // The most hit points and move points that the checks count (clamp_int's
 // bound).
@@ -46,28 +45,28 @@ constexpr int32_t most_points = 9999;
 
 // Whether this machine is the session's host (0x0047b550, the network
 // interface's jump to is_multiplayer_host), `depth` below the entry esp.
-bool host(rc::Cpu& c, uint32_t depth) {
-	return direct_at<is_multiplayer_host>(c, depth);
+bool host() {
+	return is_multiplayer_host();
 }
 
 // Whether a person plays the player: its id's bit of the game's human players.
-bool human(const rc::Cpu& c, int32_t owner) {
-	const int32_t id = player(c, u32(owner)).id();
-	return (the_game(c).human_players() >> (u32(id) & 31) & 1) != 0;
+bool human(int32_t owner) {
+	const int32_t id = player(u32(owner)).id();
+	return (the_game().human_players() >> (u32(id) & 31) & 1) != 0;
 }
 
-int32_t clamped(rc::Cpu& c, uint32_t depth, int32_t v) {
-	return civ3::direct_at<civ3::clamp_int>(c, depth, v, 0, most_points);
+int32_t clamped(int32_t v) {
+	return civ3::clamp_int(v, 0, most_points);
 }
 
 // The unit's hit points left, unclamped.
-int32_t hit_points(rc::Cpu& c, uint32_t depth, Unit u) {
-	return minus(direct_at<units::max_hit_points>(c, depth, u), u.damage());
+int32_t hit_points(Unit u) {
+	return minus(units::max_hit_points(u), u.damage());
 }
 
 // The other unit of the unit's network battle (unit_opponent, inlined), and
 // the end of its part in it (unit_opponent_set's none).
-Unit opponent(const rc::Cpu& c, Unit u) { return find_unit(the_unit_list(c), u.opponent()); }
+Unit opponent(Unit u) { return find_unit(the_unit_list(), u.opponent()); }
 void forget_opponent(Unit u) { u.opponent() = -1; }
 
 // The animation's next kind (method_set_dword_at_8 on the unit's animation,
@@ -77,154 +76,148 @@ void set_kind(Unit u, int32_t kind) { u.animation().queued_kind() = kind; }
 
 // The byte of the battle tiles' buffer (mp_object's battle_tiles) of a place:
 // one a pair of tiles, by half the map's width.
-uint32_t battle_tile(const rc::Cpu& c, int32_t x, int32_t y) {
-	const Map map = the_map(c);
+uint32_t battle_tile(int32_t x, int32_t y) {
+	const Map map = the_map();
 	return (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
 }
 
 // mp_fight's frame: the tile's holders toward the attack at 0xa8 below the
 // entry esp and those of a war's confirmation at 0x14, its messages at 0x58
 // and 0x94, and the calls below 0xc4.
-constexpr uint32_t fight_depth = 0xc4;
 
 // A dead unit's death sent to the others where this machine plays it: its
 // owner is the screen player, or on the host an AI. The original's first
 // such message goes through mp_send_to_all of the network object, its second
 // through the inlined test.
-void send_death(rc::Cpu& c, int32_t id, bool inlined) {
-	const Unit v = find_unit(the_unit_list(c), id);
+void send_death(int32_t id, bool inlined) {
+	const Unit v = find_unit(the_unit_list(), id);
 	if (!v) return;
-	if (v.owner() != screen_player(c) && (!host(c, fight_depth) || human(c, v.owner()))) return;
+	if (v.owner() != screen_player() && (!host() || human(v.owner()))) return;
 	civ3::storage_t<DespawnMessage> m_storage{};
 	const DespawnMessage m = civ3::local_view<DespawnMessage>(m_storage);
-	direct_at<message_make>(c, fight_depth, m.head(), m.kind, u32(sizeof(DespawnMessage::Layout)), 0u,
-	                        int32_t{to_all});
+	message_make(m.head(), m.kind, u32(sizeof(DespawnMessage::Layout)), 0u, int32_t{to_all});
 	m.unit() = id;
 	m.player() = 0;
 	m.count_loss() = 0;
 	m.lose_aircraft_passengers() = 0;
 	m.keep_landmass() = 0;
 	m.keep_landmass_too() = 0;
-	if (inlined) send_to_all(c, fight_depth, the_mp_object(c), m.head());
-	else direct_at<send_message_to_all>(c, fight_depth, the_mp_object(c), m.head());
+	if (inlined) send_to_all(the_mp_object(), m.head());
+	else send_message_to_all(the_mp_object(), m.head());
 }
 
 // The battle of the waiting attacker `u`, where it may be fought this round.
 // Whether its tiles were marked.
-bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
-	const uint32_t depth = fight_depth;
-	if (clamped(c, depth, hit_points(c, depth, u)) == 0) return false;
-	const Map map = the_map(c);
-	if (direct_at<map::in_bounds>(c, depth, map, u.x().get(), u.y().get()) && opponent(c, u)) {
-		const Unit o = opponent(c, u);
-		if (!direct_at<map::in_bounds>(c, depth, map, o.x().get(), o.y().get())) return false;
+bool fight_one(MpObject self, Unit u) {
+	if (clamped(hit_points(u)) == 0) return false;
+	const Map map = the_map();
+	if (map::in_bounds(map, u.x().get(), u.y().get()) && opponent(u)) {
+		const Unit o = opponent(u);
+		if (!map::in_bounds(map, o.x().get(), o.y().get())) return false;
 	}
 	self.fighting() = 1;
 	civ3::storage_t<TileHolders> target_storage{};
 	const TileHolders target = civ3::local_view<TileHolders>(target_storage);
-	direct_at<units::holders_toward>(c, depth, u, u.attack_direction().get(), target.ptr().as<TileHolders>());
-	const MainScreen screen = the_main_screen(c);
-	if (u == civ3::the_main_screen(c).current_unit().get()) direct_at<ui::main_screen_select_unit>(c, depth, screen, Unit::none(c), 0u);
-	const gaddr<Unit> current = civ3::the_main_screen(c).current_unit().get();
-	if (opponent(c, u) == current) direct_at<ui::main_screen_select_unit>(c, depth, screen, Unit::none(c), 0u);
+	units::holders_toward(u, u.attack_direction().get(), target.ptr().as<TileHolders>());
+	const MainScreen screen = the_main_screen();
+	if (u == civ3::the_main_screen().current_unit().get()) ui::main_screen_select_unit(screen, Unit::none(), 0u);
+	const gaddr<Unit> current = civ3::the_main_screen().current_unit().get();
+	if (opponent(u) == current) ui::main_screen_select_unit(screen, Unit::none(), 0u);
 	if (!self.battle_tiles().get()) return false;
-	const uint32_t at = battle_tile(c, u.x(), u.y());
+	const uint32_t at = battle_tile(u.x(), u.y());
 	if (self.battle_tiles()[at].get()) return false;
-	if (Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(c, target.x(), target.y())).get()) return false;
+	if (Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(target.x(), target.y())).get()) return false;
 	self.battle_tiles()[at].set(1);
-	Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(c, target.x(), target.y())) = 1;
-	if (!direct_at<fighter::fight>(c, depth, the_fighter(c), u, u.attack_direction().get(), Unit{c, 0})) return true;
+	Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(target.x(), target.y())) = 1;
+	if (!fighter::fight(the_fighter(), u, u.attack_direction().get(), Unit{0})) return true;
 	set_kind(u, battle_over);
-	if (opponent(c, u)) set_kind(opponent(c, u), battle_over);
-	const int32_t won = direct_at<units::after_win>(c, depth, u, target.x().get(), target.y().get(), target.holder().get());
+	if (opponent(u)) set_kind(opponent(u), battle_over);
+	const int32_t won = units::after_win(u, target.x().get(), target.y().get(), target.holder().get());
 	if (won == 2) {
 		// The unit stays where it fought from, on the map, and the tile it
 		// won toward is another: the host moves it in.
 		const int32_t x = u.x(), y = u.y();
 		if (x >= 0 && x < map.width() && y >= 0 && y < map.height() && (x != target.x() || y != target.y())) {
-			const City city = direct_at<map::city_at>(c, depth, target.x().get(), target.y().get());
+			const City city = map::city_at(target.x().get(), target.y().get());
 			if (city) self.city_flags()[u32(city.id())] = 0;
-			if (host(c, depth)) {
+			if (host()) {
 				const int32_t direction = u.attack_direction();
 				const int32_t used = u.moves_used();
-				if (clamped(c, depth, minus(direct_at<units::max_move_points>(c, depth, u), used)) != 0) {
+				if (clamped(minus(units::max_move_points(u), used)) != 0) {
 					bool go = true;
 					// Into a tile of a player at peace, only with the war
 					// confirmed.
-					if (direct_at<units::can_move_to_adjacent_tile>(c, depth, u, direction, false) == 9) {
+					if (units::can_move_to_adjacent_tile(u, direction, false) == 9) {
 						civ3::storage_t<TileHolders> there_storage{};
 						const TileHolders there = civ3::local_view<TileHolders>(there_storage);
-						direct_at<units::holders_toward>(c, depth, u, direction, there.ptr().as<TileHolders>());
-						go = direct_at<units::confirm_war>(c, depth, u, there.holder().get(), true);
+						units::holders_toward(u, direction, there.ptr().as<TileHolders>());
+						go = units::confirm_war(u, there.holder().get(), true);
 					}
 					if (go) {
 						civ3::storage_t<CaptureMessage> m_storage{};
 						const CaptureMessage m = civ3::local_view<CaptureMessage>(m_storage);
-						const int32_t player = screen_player(c);
-						direct_at<message_make>(c, depth, m.head(), m.kind, u32(sizeof(CaptureMessage::Layout)), 0u,
-						                        int32_t{to_all});
+						const int32_t player = screen_player();
+						message_make(m.head(), m.kind, u32(sizeof(CaptureMessage::Layout)), 0u, int32_t{to_all});
 						m.player() = player;
 						m.unit() = u.id();
 						m.direction() = direction;
 						m.x() = u.x().get();
 						m.y() = u.y().get();
-						direct_at<send_message_to_all>(c, depth, self, m.head());
+						send_message_to_all(self, m.head());
 					}
 				}
 			}
 		}
 	} else if (won == 3) {
-		u.moves_used() += static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).rules().road_movement_rate().get()));
+		u.moves_used() += static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().rules().road_movement_rate().get()));
 	}
-	if (opponent(c, u)) {
-		set_kind(opponent(c, u), battle_over);
-		forget_opponent(opponent(c, u));
-		direct_at<units::set_network_ready>(c, depth, opponent(c, u), true);
+	if (opponent(u)) {
+		set_kind(opponent(u), battle_over);
+		forget_opponent(opponent(u));
+		units::set_network_ready(opponent(u), true);
 	}
 	set_kind(u, battle_over);
 	forget_opponent(u);
-	direct_at<units::set_network_ready>(c, depth, u, true);
+	units::set_network_ready(u, true);
 	return true;
 }
 
 // Whether the attack of `u` is over: the unit ready or dead, or its opponent
 // so.
-bool attack_over(rc::Cpu& c, Unit u) {
-	const uint32_t depth = fight_depth;
-	if (u.network_ready() || hit_points(c, depth, u) <= 0) return true;
-	if (!opponent(c, u)) return false;
-	const Unit o = opponent(c, u);
-	return o.network_ready() || hit_points(c, depth, o) <= 0;
+bool attack_over(Unit u) {
+	if (u.network_ready() || hit_points(u) <= 0) return true;
+	if (!opponent(u)) return false;
+	const Unit o = opponent(u);
+	return o.network_ready() || hit_points(o) <= 0;
 }
 
 // The end of the over attack of `u`: both units out of the battle and ready,
 // the living sent as moved, the dead as despawned.
-void end_attack(rc::Cpu& c, MpObject self, Unit u) {
-	const uint32_t depth = fight_depth;
-	const Unit o = opponent(c, u);
-	if (opponent(c, u)) {
-		forget_opponent(opponent(c, u));
-		direct_at<units::set_network_ready>(c, depth, opponent(c, u), true);
+void end_attack(MpObject self, Unit u) {
+	const Unit o = opponent(u);
+	if (opponent(u)) {
+		forget_opponent(opponent(u));
+		units::set_network_ready(opponent(u), true);
 	}
 	forget_opponent(u);
-	direct_at<units::set_network_ready>(c, depth, u, true);
-	if (hit_points(c, depth, u) > 0) {
-		direct_at<send_unit_moved>(c, depth, self, u, 0);
+	units::set_network_ready(u, true);
+	if (hit_points(u) > 0) {
+		send_unit_moved(self, u, 0);
 		forget_opponent(u);
-		direct_at<units::set_network_ready>(c, depth, u, true);
+		units::set_network_ready(u, true);
 	}
-	if (o && hit_points(c, depth, o) > 0) {
-		direct_at<send_unit_moved>(c, depth, self, o, 0);
+	if (o && hit_points(o) > 0) {
+		send_unit_moved(self, o, 0);
 		forget_opponent(o);
-		direct_at<units::set_network_ready>(c, depth, o, true);
+		units::set_network_ready(o, true);
 	}
-	if (hit_points(c, depth, u) <= 0) send_death(c, u.id(), false);
-	if (o && hit_points(c, depth, o) <= 0) send_death(c, o.id(), true);
+	if (hit_points(u) <= 0) send_death(u.id(), false);
+	if (o && hit_points(o) <= 0) send_death(o.id(), true);
 }
 
 // The node taken off the list and deleted (its slot 0, the scalar deleting
 // destructor).
-void remove_node(rc::Cpu& c, UnitIdList list, UnitIdNode node) {
+void remove_node(UnitIdList list, UnitIdNode node) {
 	const UnitIdNode prev = *node.prev(), next = *node.next();
 	if (!prev) {
 		if (!next) {
@@ -241,15 +234,13 @@ void remove_node(rc::Cpu& c, UnitIdList list, UnitIdNode node) {
 		prev.next() = next;
 		next.prev() = prev;
 	}
-	node.delete_node_at(c, fight_depth, 1);
+	node.delete_node(1);
 	list.count() -= 1;
 }
 
 // mp_play_animations' frame: its messages, by the case that makes them, and
 // the holders and the neighbour's offsets that its callees fill, all below
 // the entry esp; the calls below 0x2d4.
-constexpr uint32_t play_depth = 0x2d4;
-
 
 // The unit's attack's animation toward a direction of its own, and the
 // animations of the kinds that hide the unit's other drawing while they play
@@ -335,45 +326,42 @@ struct AirdropMessage : View<AirdropMessage, AirdropMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::airdrop;
 };
 
-
 // A death's message (0x0047aa60, inlined) of the unit, `at` below the entry
 // esp, sent through mp_send_to_all.
-void send_despawn(rc::Cpu& c, MpObject self, int32_t id, int32_t player, uint8_t flag_1) {
+void send_despawn(MpObject self, int32_t id, int32_t player, uint8_t flag_1) {
 	DespawnMessage::Layout storage{};
-	const DespawnMessage m = make_message<DespawnMessage>(c, storage);
+	const DespawnMessage m = make_message<DespawnMessage>(storage);
 	m.unit() = id;
 	m.player() = player;
 	m.count_loss() = 0;
 	m.lose_aircraft_passengers() = flag_1;
 	m.keep_landmass() = 0;
 	m.keep_landmass_too() = 0;
-	direct_at<send_message_to_all>(c, play_depth, self, m.head());
+	send_message_to_all(self, m.head());
 }
 
-bool window_open(rc::Cpu& c, Window window) { return civ3::direct_at<civ3::engine::window_shown>(c, play_depth,
-	window) != 0; }
+bool window_open(Window window) { return civ3::engine::window_shown(window) != 0; }
 
 // The direction of an offset, whose callee at 0x004066e0 takes two stack
 // arguments.
-int32_t direction_of(rc::Cpu& c, int32_t dx, int32_t dy) {
-	return direct_at<map::direction>(c, play_depth, dx, dy);
+int32_t direction_of(int32_t dx, int32_t dy) {
+	return map::direction(dx, dy);
 }
 
 // Whether this machine plays the unit's owner: it is the screen player, or on
 // the host an AI's (the human bit first, as the original tests it).
-bool plays(rc::Cpu& c, Unit u) {
-	return u.owner() == screen_player(c) || (!human(c, u.owner()) && host(c, play_depth));
+bool plays(Unit u) {
+	return u.owner() == screen_player() || (!human(u.owner()) && host());
 }
 
 // The state of the two queues' walk that its entries share: the other unit
 // of an action 3 or 6, which the original keeps in a local of its frame from
 // one entry to the next (0x0046c19a, 0x0046c274, 0x0046c651).
 struct Walk {
-	rc::Cpu& c;
-	MpObject self;
+		MpObject self;
 	mp::Queues q;
 	IdList units;
-	Unit other{c, 0};
+	Unit other{0};
 	bool other_set = false;
 
 	Unit unit(int32_t id) const { return find_unit(units, id); }
@@ -426,7 +414,7 @@ void Walk::play(uint32_t a) {
 	if (u) {
 		const int32_t kind = q.kind()[a];
 		if (kind == kind_12 || kind == Animation::fortify) {
-			net_globals::animating(c) = 1;
+			net_globals::animating() = 1;
 			u.unknown_1dc() = 1;
 		}
 		q.played()[a] = 1;
@@ -434,14 +422,14 @@ void Walk::play(uint32_t a) {
 		const bool attack_like = action == 1 || action == 3 || action == 4 || action == 5 || action == 9 ||
 		                         action == 6 || action == 7 || action == 8;
 		if (attack_like) {
-			if (!window_open(c, screens::city_form(c).as<Window>()) && !window_open(c, screens::advisors(c).as<Window>()) &&
-			    !direct_at<units::has_ability>(c, play_depth, u, int32_t{biq::UnitType::nuclear}) &&
-			    !direct_at<units::has_ability>(c, play_depth, u, int32_t{biq::UnitType::cruise_missile})) {
+			if (!window_open(screens::city_form().as<Window>()) && !window_open(screens::advisors().as<Window>()) &&
+			    !units::has_ability(u, int32_t{biq::UnitType::nuclear}) &&
+			    !units::has_ability(u, int32_t{biq::UnitType::cruise_missile})) {
 				u.unknown_1dc() = 1;
 				switch (q.action()[a]) {
 				case 1: {
 					const int32_t dx = minus(q.by()[a], u.x()), dy = minus(q.facing()[a], u.y());
-					direct_at<units::play_attack_animation>(c, play_depth, u, direction_of(c, dx, dy));
+					units::play_attack_animation(u, direction_of(dx, dy));
 					u.unknown_1dc() = 0;
 					break;
 				}
@@ -450,30 +438,27 @@ void Walk::play(uint32_t a) {
 					set_other(o);
 					if (o) {
 						const int32_t dx = minus(o.x(), u.x()), dy = minus(o.y(), u.y());
-						direct_at<units::play_attack_animation>(c, play_depth, u, direction_of(c, dx, dy));
+						units::play_attack_animation(u, direction_of(dx, dy));
 					}
 					u.unknown_1dc() = 0;
 					break;
 				}
 				case 4:
-					direct_at<units::play_attack_animation>(c, play_depth, u, facing_down);
+					units::play_attack_animation(u, facing_down);
 					u.unknown_1dc() = 0;
 					break;
 				case 5:
 				case 9:
-					if (u.owner() == screen_player(c))
-						direct_at<ui::main_screen_map_message>(
-						    c, play_depth, the_main_screen(c), q.by()[a].get(), q.facing()[a].get(),
-						    gaddr<const char>(q.action()[a] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
-						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()),
-						    0);
+					if (u.owner() == screen_player())
+						ui::main_screen_map_message(the_main_screen(), q.by()[a].get(), q.facing()[a].get(), gaddr<const char>(q.action()[a] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
+						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()), 0);
 					break;
 				case 6: set_other(unit(q.other()[a])); break;
 				default: break;
 				}
 			}
-		} else if (!window_open(c, screens::city_form(c).as<Window>()) && !window_open(c, screens::advisors(c).as<Window>())) {
-			direct_at<ui::animator_play_unit>(c, play_depth, the_animator(c), u, q.kind()[a].get(), uint8_t{0});
+		} else if (!window_open(screens::city_form().as<Window>()) && !window_open(screens::advisors().as<Window>())) {
+			ui::animator_play_unit(the_animator(), u, q.kind()[a].get(), uint8_t{0});
 		}
 		after(a, u);
 	}
@@ -487,41 +472,40 @@ void Walk::after(uint32_t a, Unit u) {
 	const int32_t kind = q.kind()[a];
 	if (kind == kind_12 || kind == Animation::fortify || q.action()[a] == 1) {
 		u.unknown_1dc() = 0;
-		net_globals::animating(c) = 0;
+		net_globals::animating() = 0;
 	}
 	if (q.flag_b()[a] && q.kind()[a] != kind_12 && q.action()[a] != 6) {
 		set_kind(u, battle_over);
-		direct_at<ui::animator_run>(c, play_depth, the_animator(c));
-		net_globals::animating(c) = 0;
+		ui::animator_run(the_animator());
+		net_globals::animating() = 0;
 	}
-	if (q.player()[a] != -1 && plays(c, u)) {
+	if (q.player()[a] != -1 && plays(u)) {
 		const int32_t player = q.player()[a], id = u.id();
 		const Unit v = unit(id);
-		if (v && (v.owner() == screen_player(c) ||
-		          (host(c, play_depth) &&
-		           !(civ3::direct_at<civ3::players::is_human>(c, play_depth,
-		            civ3::player(c, u32(v.owner()))) & 0xff))))
-			send_despawn(c, self, id, player, 0);
+		if (v && (v.owner() == screen_player() ||
+		          (host() &&
+		           !(civ3::players::is_human(civ3::player(u32(v.owner()))) & 0xff))))
+			send_despawn(self, id, player, 0);
 	}
-	if (q.unit()[a] == -1 || !plays(c, u)) return;
+	if (q.unit()[a] == -1 || !plays(u)) return;
 	switch (q.action()[a]) {
 	case 0:
-		if (self.steps_since_reset() > 3) direct_at<send_build_city>(c, play_depth, self, u);
+		if (self.steps_since_reset() > 3) send_build_city(self, u);
 		else set_kind(u, battle_over);
 		break;
 	case 1: {
 		const int32_t id = u.id();
 		const int32_t y = unit(id).y();
-		const int32_t x = Unit(c, direct_at<id_list::object>(c, play_depth, the_unit_list(c), id).as<Unit>()).x();
+		const int32_t x = Unit(id_list::object(the_unit_list(), id).as<Unit>()).x();
 		OrderMessage::Layout storage{};
-		const OrderMessage m = make_message<OrderMessage>(c, storage);
+		const OrderMessage m = make_message<OrderMessage>(storage);
 		m.unit() = id;
 		m.by() = q.by()[a];
 		m.facing() = q.facing()[a];
 		m.flag() = q.byte_38268()[a];
 		m.x() = x;
 		m.y() = y;
-		direct_at<send_message_to_all>(c, play_depth, self, m.head());
+		send_message_to_all(self, m.head());
 		break;
 	}
 	case 2: {
@@ -529,51 +513,51 @@ void Walk::after(uint32_t a, Unit u) {
 		if (!o) break;
 		const int32_t direction = q.facing()[a];
 		const int32_t used = o.moves_used();
-		if (clamped(c, play_depth, minus(direct_at<units::max_move_points>(c, play_depth, o), used)) == 0) break;
-		if (direct_at<units::can_move_to_adjacent_tile>(c, play_depth, o, direction, false) == 9) {
+		if (clamped(minus(units::max_move_points(o), used)) == 0) break;
+		if (units::can_move_to_adjacent_tile(o, direction, false) == 9) {
 			const TileHolders there = civ3::local_view<TileHolders>(there_storage);
-			direct_at<units::holders_toward>(c, play_depth, o, direction, there.ptr().as<TileHolders>());
-			if (!direct_at<units::confirm_war>(c, play_depth, o, there.holder().get(), true)) break;
+			units::holders_toward(o, direction, there.ptr().as<TileHolders>());
+			if (!units::confirm_war(o, there.holder().get(), true)) break;
 		}
-		const int32_t player = screen_player(c);
+		const int32_t player = screen_player();
 		CaptureMessage::Layout storage{};
-		const CaptureMessage m = make_message<CaptureMessage>(c, storage);
+		const CaptureMessage m = make_message<CaptureMessage>(storage);
 		m.player() = player;
 		m.unit() = o.id();
 		m.direction() = direction;
 		m.x() = o.x();
 		m.y() = o.y();
-		direct_at<send_message_to_all>(c, play_depth, self, m.head());
+		send_message_to_all(self, m.head());
 		break;
 	}
 	case 3: {
 		const Unit o = unit(q.by()[a]);
 		set_other(o);
-		if (hit_points(c, play_depth, u) <= 0 || !o || hit_points(c, play_depth, o) <= 0) break;
+		if (hit_points(u) <= 0 || !o || hit_points(o) <= 0) break;
 		PairMessage::Layout storage{};
-		const PairMessage m = make_message<PairMessage>(c, storage, MessageKind::defensive_bombard);
+		const PairMessage m = make_message<PairMessage>(storage, MessageKind::defensive_bombard);
 		m.unit() = u.id();
 		m.other() = o.id();
-		direct_at<send_message_to_all>(c, play_depth, self, m.head());
+		send_message_to_all(self, m.head());
 		break;
 	}
 	case 4: {
-		const int32_t player = screen_player(c);
+		const int32_t player = screen_player();
 		CommandMessage::Layout storage{};
-		const CommandMessage m = make_message<CommandMessage>(c, storage);
+		const CommandMessage m = make_message<CommandMessage>(storage);
 		m.player() = player;
 		m.unit() = u.id();
 		m.command() = action_4_command;
 		m.x() = u.x();
 		m.y() = u.y();
-		send_to_all(c, play_depth, self, m.head());
+		send_to_all(self, m.head());
 		break;
 	}
 	case 5:
 	case 9: {
 		const Unit v = unit(u.id());
-		if (v && (v.owner() == screen_player(c) || (host(c, play_depth) && !human(c, v.owner()))))
-			send_despawn(c, self, u.id(), 0, 1);
+		if (v && (v.owner() == screen_player() || (host() && !human(v.owner()))))
+			send_despawn(self, u.id(), 0, 1);
 		break;
 	}
 	case 6: {
@@ -592,24 +576,24 @@ void Walk::after(uint32_t a, Unit u) {
 			other_id = own ? own.id().get() : -1;
 		}
 		InterceptedMessage::Layout storage{};
-		const InterceptedMessage m = make_message<InterceptedMessage>(c, storage);
+		const InterceptedMessage m = make_message<InterceptedMessage>(storage);
 		m.unit() = u.id();
 		m.other() = other_id;
 		m.x() = q.by()[a];
 		m.y() = q.facing()[a];
 		m.flag() = q.flag_b()[a];
-		send_to_all(c, play_depth, self, m.head());
+		send_to_all(self, m.head());
 		break;
 	}
 	case 7:
 	case 8: {
 		AirdropMessage::Layout storage{};
-		const AirdropMessage m = make_message<AirdropMessage>(c, storage);
+		const AirdropMessage m = make_message<AirdropMessage>(storage);
 		m.unit() = u.id();
 		m.x() = q.by()[a];
 		m.y() = q.facing()[a];
 		m.flag() = q.action()[a] == 7 ? 1 : 0;
-		send_to_all(c, play_depth, self, m.head());
+		send_to_all(self, m.head());
 		break;
 	}
 	default: break;
@@ -629,12 +613,11 @@ void Walk::move(uint32_t m) {
 	if (u) {
 		q.move_done()[m] = 1;
 		// The original passes the queued bytes as full stack words.
-		direct_at<units::animate_move>(c, play_depth, u, q.move_x()[m], q.move_y()[m],
-		                              q.move_step()[m], q.move_follow()[m], q.move_fast()[m]);
+		units::animate_move(u, q.move_x()[m], q.move_y()[m], q.move_step()[m], q.move_follow()[m], q.move_fast()[m]);
 		if (q.move_unit()[m] != -1) {
 			const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-			direct_at<map::neighbor_offset>(c, play_depth, q.move_step()[m].get(), dx.ptr(), dy.ptr());
-			const Map map = the_map(c);
+			map::neighbor_offset(q.move_step()[m].get(), dx.ptr(), dy.ptr());
+			const Map map = the_map();
 			int32_t x = static_cast<int32_t>(u32(q.move_x()[m]) + u32(dx.get()));
 			if (map.wrap_flags() & Map::wraps_x) {
 				if (x < 0) x = static_cast<int32_t>(u32(map.width()) + u32(x));
@@ -646,14 +629,14 @@ void Walk::move(uint32_t m) {
 				else if (y >= map.height()) y = minus(y, map.height());
 			}
 			const int32_t py = static_cast<int32_t>(u32(y) << 6) / 2, px = static_cast<int32_t>(u32(x) << 7) / 2;
-			direct_at<engine::animation_set_position>(c, play_depth, u.animation(), px, py);
-			direct_at<animations::set_target>(c, play_depth, u.animation(), px, py);
-			if (direct_at<units::has_ability>(c, play_depth, u, int32_t{biq::UnitType::army})) {
+			engine::animation_set_position(u.animation(), px, py);
+			animations::set_target(u.animation(), px, py);
+			if (units::has_ability(u, int32_t{biq::UnitType::army})) {
 				const int32_t top = u.army_top_defender();
 				if (top != -1) {
 					const Unit d = unit(top);
 					if (d) {
-						direct_at<animations::set_target>(c, play_depth, d.animation(), px, py);
+						animations::set_target(d.animation(), px, py);
 						set_kind(d, battle_over);
 					}
 				}
@@ -668,20 +651,19 @@ void Walk::move(uint32_t m) {
 	const bool centred = an.x() == static_cast<int32_t>(u32(u.x()) << 7) / 2 + 0x40 &&
 	                     an.y() == static_cast<int32_t>(u32(u.y()) << 6) / 2 + 0x20;
 	if (!centred || (an.queued_kind() != Animation::idle && an.queued_kind() != 0))
-		direct_at<units::animate_battle_move>(c, play_depth, u, u.x().get(), u.y().get(), 1, 1);
+		units::animate_battle_move(u, u.x().get(), u.y().get(), 1, 1);
 }
 
 } // namespace
 
-void play_animations(rc::Cpu& c, MpObject self) {
+void play_animations(MpObject self) {
 	self.animating() = 1;
 	const UnitIdList attacks = self.attacks();
-	const auto modal = [&] { return engine::window_system(c).modal_count() != 0; };
-	if (!modal() && attacks.count() == 0) direct_at<ui::main_screen_mp_tick>(c, play_depth, the_main_screen(c));
-	if (attacks.count() != 0) direct_at<ui::animator_run>(c, play_depth, the_animator(c));
-	if (!modal()) civ3::direct_at<civ3::ui::main_screen_edge_scroll>(c, play_depth,
-		civ3::the_main_screen(c));
-	Walk w{c, self, self.animation_queues(), the_unit_list(c)};
+	const auto modal = [&] { return engine::window_system().modal_count() != 0; };
+	if (!modal() && attacks.count() == 0) ui::main_screen_mp_tick(the_main_screen());
+	if (attacks.count() != 0) ui::animator_run(the_animator());
+	if (!modal()) civ3::ui::main_screen_edge_scroll(civ3::the_main_screen());
+	Walk w{self, self.animation_queues(), the_unit_list()};
 	const mp::Queues q = w.q;
 	uint32_t last_move = 0, last = 0;
 	for (uint32_t i = 0; i < mp::queue_entries; ++i) {
@@ -705,29 +687,29 @@ void play_animations(rc::Cpu& c, MpObject self) {
 	self.animating() = 0;
 }
 
-bool fight_attacks(rc::Cpu& c, MpObject self, bool again) {
+bool fight_attacks(MpObject self, bool again) {
 	bool fought = false;
 	if (self.fought() && !again) return false;
 	if (!self.battle_tiles().get() || self.animating()) return true;
 	const gaddr<uint8_t> tiles = self.battle_tiles().get();
-	const uint32_t n = the_map(c).tile_count();
-	Bytes(c, tiles).fill(0, n);
+	const uint32_t n = the_map().tile_count();
+	Bytes(tiles).fill(0, n);
 	const UnitIdList list = self.attacks();
-	const IdList units = the_unit_list(c);
+	const IdList units = the_unit_list();
 	for (UnitIdNode at = *list.first(); at; at = *at.next()) {
 		const Unit u = find_unit(units, at.id());
-		if (u && fight_one(c, self, u)) fought = true;
+		if (u && fight_one(self, u)) fought = true;
 	}
 	for (UnitIdNode at = *list.first(); at;) {
 		const UnitIdNode node = at;
 		const Unit u = find_unit(units, node.id());
-		if (u && !attack_over(c, u)) {
+		if (u && !attack_over(u)) {
 			at = *node.next();
 			continue;
 		}
-		if (u) end_attack(c, self, u);
+		if (u) end_attack(self, u);
 		at = *node.next();
-		remove_node(c, list, node);
+		remove_node(list, node);
 	}
 	self.fighting() = 0;
 	self.fought() = 1;
@@ -736,5 +718,3 @@ bool fight_attacks(rc::Cpu& c, MpObject self, bool again) {
 
 } // namespace civ3::net
 
-CIV3_ADAPTER(mp_fight, civ3::net::fight_attacks);
-CIV3_ADAPTER(mp_play_animations, civ3::net::play_animations);

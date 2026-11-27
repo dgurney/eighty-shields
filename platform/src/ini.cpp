@@ -92,7 +92,7 @@ std::optional<std::string> key_of(const std::string& raw) {
 
 } // namespace
 
-std::optional<std::string> get(rc::Cpu&, std::string_view file, std::string_view section, std::string_view key) {
+std::optional<std::string> get(std::string_view file, std::string_view section, std::string_view key) {
 	std::lock_guard lk(g_lock);
 	for (const auto& a : g_answers)
 		if (ieq(a.section, section) && ieq(a.key, key)) return a.value;
@@ -109,7 +109,7 @@ std::optional<std::string> get(rc::Cpu&, std::string_view file, std::string_view
 	return std::nullopt;
 }
 
-bool set(rc::Cpu&, std::string_view file, std::string_view section, std::string_view key, std::string_view value) {
+bool set(std::string_view file, std::string_view section, std::string_view key, std::string_view value) {
 	platform::host::rounds::effect("ini::set");
 	std::lock_guard lk(g_lock);
 	auto lines = read_lines(file);

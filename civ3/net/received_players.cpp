@@ -21,26 +21,26 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // Whether the player is in the game: its id's bit of Game::player_bits, the
 // test the handlers make with the player's id, not its index.
-bool in_game(const rc::Cpu& c, Player p) { return (the_game(c).player_bits() >> (u32(p.id()) & 31) & 1) != 0; }
+bool in_game(Player p) { return (the_game().player_bits() >> (u32(p.id()) & 31) & 1) != 0; }
 
 } // namespace
 
-void receive_preferences(rc::Cpu& c, MpObject, PreferencesMessage message) {
-	player(c, u32(message.player())).repeat_unit_production() = message.set().get();
+void receive_preferences(MpObject, PreferencesMessage message) {
+	player(u32(message.player())).repeat_unit_production() = message.set().get();
 }
 
-void receive_research(rc::Cpu& c, MpObject, ResearchMessage message) {
-	player(c, u32(message.player())).research_bulbs() = message.bulbs().get();
+void receive_research(MpObject, ResearchMessage message) {
+	player(u32(message.player())).research_bulbs() = message.bulbs().get();
 }
 
-void receive_diplomacy(rc::Cpu& c, MpObject, DiplomacyMessage message) {
-	Field<uint32_t> contact = player(c, u32(message.player())).contact()[u32(message.other())];
+void receive_diplomacy(MpObject, DiplomacyMessage message) {
+	Field<uint32_t> contact = player(u32(message.player())).contact()[u32(message.other())];
 	if (message.clear()) contact &= ~message.bits().get();
 	else contact |= message.bits().get();
 }
 
-void receive_palace(rc::Cpu& c, MpObject, PalaceMessage message) {
-	const Palace palace = the_palaces(c)[u32(message.player())];
+void receive_palace(MpObject, PalaceMessage message) {
+	const Palace palace = the_palaces()[u32(message.player())];
 	palace.levels_built() = message.levels_built().get();
 	palace.achievements() = message.achievements().get();
 	palace.levels_offered() = message.levels_offered().get();
@@ -48,24 +48,24 @@ void receive_palace(rc::Cpu& c, MpObject, PalaceMessage message) {
 	for (uint32_t k = 0; k < 32; ++k) palace.parts()[k] = message.parts()[k].get();
 }
 
-void receive_unit_status(rc::Cpu& c, MpObject, UnitStatusMessage message) {
-	const Unit unit = find_unit(the_unit_list(c), message.unit());
+void receive_unit_status(MpObject, UnitStatusMessage message) {
+	const Unit unit = find_unit(the_unit_list(), message.unit());
 	if (unit) unit.status() |= message.bits().get();
 }
 
-void receive_contacts(rc::Cpu& c, MpObject, ContactsMessage message) {
+void receive_contacts(MpObject, ContactsMessage message) {
 	// Each dword cleared and then or'ed with the message's, which sets it.
 	for (uint32_t p = 0; p < ContactsMessage::taken; ++p) {
 		for (uint32_t k = 0; k < ContactsMessage::taken; ++k) {
-			Field<uint32_t> contact = player(c, p).contact()[k];
+			Field<uint32_t> contact = player(p).contact()[k];
 			contact = 0;
 			contact |= message.contact()[p][k].get();
 		}
 	}
 }
 
-void receive_abandon_city(rc::Cpu& c, MpObject, AbandonCityMessage message) {
-	const MpAbandons abandons = the_mp_abandons(c);
+void receive_abandon_city(MpObject, AbandonCityMessage message) {
+	const MpAbandons abandons = the_mp_abandons();
 	const int32_t id = message.city();
 	for (uint32_t k = 0; k < MpAbandons::count; ++k)
 		if (abandons.city()[k] == id) return;
@@ -76,54 +76,54 @@ void receive_abandon_city(rc::Cpu& c, MpObject, AbandonCityMessage message) {
 		// The steps: its size level and one, the level inlined
 		// (cities::size_level, 0x00427540); where the city list does not
 		// hold the city they stay as they were.
-		const City city = find_city(the_city_list(c), id);
+		const City city = find_city(the_city_list(), id);
 		if (city) {
 			const int32_t size = city.population().size();
-			const int32_t town = the_scenario(c).rules().city_level_max_size()[0];
-			const int32_t metropolis = the_scenario(c).rules().city_level_max_size()[1];
+			const int32_t town = the_scenario().rules().city_level_max_size()[0];
+			const int32_t metropolis = the_scenario().rules().city_level_max_size()[1];
 			abandons.steps()[k] = (size > metropolis ? 2 : size > town ? 1 : 0) + 1;
 		}
 		return;
 	}
 }
 
-void receive_request_end(rc::Cpu& c, MpObject self, MessageHead) {
+void receive_request_end(MpObject self, MessageHead) {
 	if (self.end_requested()) return;
 	self.end_requested() = 1;
-	direct<victory::check>(c, true);
+	victory::check(true);
 }
 
-void receive_run_game(rc::Cpu& c, MpObject, RunGameMessage message) {
-	direct<players::run_unit_orders>(c, player(c, u32(message.player())), false);
+void receive_run_game(MpObject, RunGameMessage message) {
+	players::run_unit_orders(player(u32(message.player())), false);
 }
 
-void receive_wake_transported(rc::Cpu& c, MpObject, WakeTransportedMessage message) {
+void receive_wake_transported(MpObject, WakeTransportedMessage message) {
 	const int32_t id = message.transport();
-	if (find_unit(the_unit_list(c), id)) direct<ui::main_screen_wake_transported>(c, the_main_screen(c), id);
+	if (find_unit(the_unit_list(), id)) ui::main_screen_wake_transported(the_main_screen(), id);
 }
 
-void receive_check_elimination(rc::Cpu& c, MpObject self, CheckEliminationMessage message) {
-	if (!in_game(c, player(c, u32(message.player())))) return;
+void receive_check_elimination(MpObject self, CheckEliminationMessage message) {
+	if (!in_game(player(u32(message.player())))) return;
 	self.elimination_step() = self.step().get();
-	direct<players::check_elimination>(c, player(c, u32(message.player())), -1, 0, true);
+	players::check_elimination(player(u32(message.player())), -1, 0, true);
 }
 
-void receive_queue_add(rc::Cpu& c, MpObject, QueueAddMessage message) {
-	const City city = find_city(the_city_list(c), message.city());
-	if (city) direct<cities::queue_add>(c, city, message.type().get(), message.id().get(), message.index().get(), true);
+void receive_queue_add(MpObject, QueueAddMessage message) {
+	const City city = find_city(the_city_list(), message.city());
+	if (city) cities::queue_add(city, message.type().get(), message.id().get(), message.index().get(), true);
 }
 
-void receive_landmass_rally(rc::Cpu& c, MpObject, LandmassRallyMessage message) {
-	const City city = find_city(the_city_list(c), message.city());
+void receive_landmass_rally(MpObject, LandmassRallyMessage message) {
+	const City city = find_city(the_city_list(), message.city());
 	if (!city) return;
-	direct<cities::set_landmass_rally>(c, city, message.x().get(), message.y().get());
+	cities::set_landmass_rally(city, message.x().get(), message.y().get());
 }
 
 } // namespace civ3::net
 
 namespace civ3::ui {
 
-void main_screen_set_debug_unit(rc::Cpu&, MainScreen self, int32_t player, int32_t type, int32_t experience) {
+void main_screen_set_debug_unit(MainScreen self, int32_t player, int32_t type, int32_t experience) {
 	self.debug_player() = player;
 	self.debug_type() = type;
 	self.debug_experience() = experience;
@@ -131,17 +131,3 @@ void main_screen_set_debug_unit(rc::Cpu&, MainScreen self, int32_t player, int32
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(mp_receive_preferences, civ3::net::receive_preferences);
-CIV3_ADAPTER(mp_receive_research, civ3::net::receive_research);
-CIV3_ADAPTER(mp_receive_diplomacy, civ3::net::receive_diplomacy);
-CIV3_ADAPTER(mp_receive_palace, civ3::net::receive_palace);
-CIV3_ADAPTER(mp_receive_unit_status, civ3::net::receive_unit_status);
-CIV3_ADAPTER(mp_receive_contacts, civ3::net::receive_contacts);
-CIV3_ADAPTER(mp_receive_abandon_city, civ3::net::receive_abandon_city);
-CIV3_ADAPTER(mp_receive_request_end, civ3::net::receive_request_end);
-CIV3_ADAPTER(mp_receive_run_game, civ3::net::receive_run_game);
-CIV3_ADAPTER(mp_receive_wake_transported, civ3::net::receive_wake_transported);
-CIV3_ADAPTER(mp_receive_check_elimination, civ3::net::receive_check_elimination);
-CIV3_ADAPTER(mp_receive_queue_add, civ3::net::receive_queue_add);
-CIV3_ADAPTER(mp_receive_landmass_rally, civ3::net::receive_landmass_rally);
-CIV3_ADAPTER(main_screen_set_debug_unit, civ3::ui::main_screen_set_debug_unit);

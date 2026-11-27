@@ -2,9 +2,7 @@
 #include "civ3/engine/native/window_manager.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(windows_update);
-
-uint32_t civ3::engine::window_raise_child(rc::Cpu& c, const civ3::Window window, const civ3::Window child) {
+uint32_t civ3::engine::window_raise_child(const civ3::Window window, const civ3::Window child) {
 	if (child && !(child.flags() & 0x2000000)) {
 		int32_t index = 0;
 		while (index < window.descendant_count() && window.descendants()[index] != child) ++index;
@@ -12,8 +10,7 @@ uint32_t civ3::engine::window_raise_child(rc::Cpu& c, const civ3::Window window,
 			for (; index > 0; --index) window.descendants()[index] = window.descendants()[index - 1];
 			window.descendants()[0] = child;
 		}
-		civ3::direct<civ3::engine::windows_update>(c);
+		civ3::engine::windows_update();
 	}
 	return 0;
 }
-CIV3_ADAPTER(window_raise_child, civ3::engine::window_raise_child);

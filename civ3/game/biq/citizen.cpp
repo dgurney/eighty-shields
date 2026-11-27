@@ -6,7 +6,6 @@
 #include "civ3/game/biq/writer.h"
 #include "records.h"
 
-
 namespace {
 
 using civ3::Scenario;
@@ -15,7 +14,7 @@ using civ3::biq::Citizen;
 } // namespace
 
 // The constructor: not the default, no names, no tech, no effects.
-civ3::biq::Citizen civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
+civ3::biq::Citizen civ3::biq::citizen::construct(Citizen z) {
 	z.unread() = 0;
 	z.is_default() = 0;
 	z.name() = "";
@@ -31,8 +30,8 @@ civ3::biq::Citizen civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
-int32_t civ3::biq::citizen::read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
-	civ3::biq::RecordReader r(c, file, z.unread().ptr());
+int32_t civ3::biq::citizen::read(Citizen z, gaddr<CrtFile> file) {
+	civ3::biq::RecordReader r(file, z.unread().ptr());
 	r.read_length();
 	r.field(z.is_default().ptr(), 4);
 	r.field(z.name().ptr(), 0x20) && r.field(z.civilopedia().ptr(), 0x20) && r.field(z.plural().ptr(), 0x20);
@@ -46,24 +45,18 @@ int32_t civ3::biq::citizen::read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
 // constructed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last record, or what the original's
 // path leaves in eax.
-void civ3::biq::resize_citizens(rc::Cpu& c, Scenario s, int32_t count) {
-	civ3::biq::resize_records<citizen::construct>(c, s.citizens(), s.citizen_count(), count);
+void civ3::biq::resize_citizens(Scenario s, int32_t count) {
+	civ3::biq::resize_records<citizen::construct>(s.citizens(), s.citizen_count(), count);
 }
-
-CIV3_ADAPTER(scenario_resize_citizens, civ3::biq::resize_citizens);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the rates as one as it reads them. Returns fseek's
 // result.
-int32_t civ3::biq::citizen::write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
-	RecordWriter w(c, file);
+int32_t civ3::biq::citizen::write(Citizen z, gaddr<CrtFile> file) {
+	RecordWriter w(file);
 	w.fields(z.is_default(), z.name(), z.civilopedia(), z.plural(), z.required_tech());
 	w.field(z.luxury().ptr(), 0xc);
 	w.fields(z.corruption(), z.construction());
 	return w.finish();
 }
 
-CIV3_ADAPTER(biq_citizen_write, civ3::biq::citizen::write);
-
-CIV3_ADAPTER(biq_citizen_construct, civ3::biq::citizen::construct);
-CIV3_ADAPTER(biq_citizen_read, civ3::biq::citizen::read);

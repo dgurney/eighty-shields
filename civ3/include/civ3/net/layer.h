@@ -113,9 +113,9 @@ struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 
 	// The iterator at `next` of the block whose place in the map is `node`
 	// (0x0049ca10).
-	void set(const rc::Cpu& c, MessageBlock to, gaddr<MessageBlock> at) const {
-		first() = deref(c, at).get();
-		last() = deref(c, at).get().plus(block_size);
+	void set(MessageBlock to, gaddr<MessageBlock> at) const {
+		first() = deref(at).get();
+		last() = deref(at).get().plus(block_size);
 		next() = to;
 		node() = at;
 	}
@@ -249,10 +249,10 @@ inline constexpr uint32_t enum_interval_ms = 1500;
 // given `name`, the player's id `id` and `word`: a departed player's
 // (the handler's destroy, 0x0049bbd3, with DirectPlay's reason), or a
 // joining one's. None where all eight hold an id.
-void slot_add(rc::Cpu& c, gaddr<const char> name, PlayerId id, uint32_t word);
+void slot_add(gaddr<const char> name, PlayerId id, uint32_t word);
 // (0x00495ab0, mp_local_player_slot) This machine's record
 // (mp_player::local_slot).
-int32_t local_player_slot(rc::Cpu& c);
+int32_t local_player_slot();
 // (0x00495b00, mp_departures_handle) The first of the setup's slots that
 // names a player gone whose record is found handled: in the setup, the
 // record's slot emptied (mp_session_remove_player); in a game, the
@@ -262,154 +262,121 @@ int32_t local_player_slot(rc::Cpu& c);
 // the log and the record and the network object's replies of the player
 // emptied; then the slot emptied. Where no slot's player is found, every
 // slot emptied. Whether one was handled.
-uint8_t departures_handle(rc::Cpu& c);
+uint8_t departures_handle();
 
 // (0x0047b470, mp_message_next) The next message that came, taken from the
 // queue, or with `peek` left in it; none where the queue is empty
 // (0x0049b100, inlined).
-gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek);
+gaddr<MessageHead> message_next(uint8_t peek);
 // (0x0047b480, mp_message_return) A received message's buffer given back
 // (0x0049b270, inlined); 0, or the session's error.
-uint32_t message_return(rc::Cpu& c, gaddr<MessageHead> message);
+uint32_t message_return(gaddr<MessageHead> message);
 // (0x0047b490, mp_message_send) `message` sent to `to` (net::Destination
 // or a record 1 to 8) with `flags`: its head's sender, destination and
 // addressee set, then the layer's send.
-uint32_t message_send(rc::Cpu& c, int32_t to, MessageHead message, uint32_t flags);
+uint32_t message_send(int32_t to, MessageHead message, uint32_t flags);
 // (0x0049b290, mp_layer_send) `message` sent to its head's addressee with
 // its head's flags: the head's sequence and time set first. The HRESULT.
-uint32_t layer_send(rc::Cpu& c, MessageHead message);
+uint32_t layer_send(MessageHead message);
 
 // (0x0047b530, mp_layer_is_multiplayer) and (0x0047b550,
 // mp_layer_is_host): the network interface's jumps to is_multiplayer and
 // is_multiplayer_host.
-uint8_t layer_is_multiplayer(rc::Cpu& c);
-uint8_t layer_is_host(rc::Cpu& c);
+uint8_t layer_is_multiplayer();
+uint8_t layer_is_host();
 // (0x0049a340, mp_layer_local_id) globals::mp_local_id.
-PlayerId layer_local_id(rc::Cpu& c);
+PlayerId layer_local_id();
 
 // (0x0047b560, mp_host_begin) The layer started for the application
 // `guid`: the session's network started with the layer's handler, the
 // session's description made, and a search for hosts on the local network
 // begun. 0 or the error. `unused` is not read.
-uint32_t host_begin(rc::Cpu& c, gaddr<const uint8_t> guid, uint32_t unused);
+uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t unused);
 // (0x0049a920, mp_host_session) This machine's player named `player` and a
 // session named `session` hosted, the search ended. The HRESULT.
-uint32_t host_session(rc::Cpu& c, gaddr<const char> player, gaddr<const char> session);
+uint32_t host_session(gaddr<const char> player, gaddr<const char> session);
 // (0x0049a850, mp_set_player_name) This machine's player named `name`.
-uint32_t set_player_name(rc::Cpu& c, gaddr<const char> name);
+uint32_t set_player_name(gaddr<const char> name);
 // (0x0049ae60, mp_join_found_host) The session of the `index`th host
 // found joined as `name`, while its entry is fresh; with `wait` the join's
 // result is waited for.
-uint32_t join_found_host(rc::Cpu& c, gaddr<const char> name, int32_t index, uint8_t wait);
+uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait);
 // (0x0049af20, mp_connect) The session at `address`, a host name or
 // address, on port 0x8fe or, for an odd `attempt`, 0x8ff, joined as
 // `name`.
-uint32_t connect(rc::Cpu& c, gaddr<const char> name, gaddr<const char> address, uint8_t wait, int32_t attempt);
+uint32_t connect(gaddr<const char> name, gaddr<const char> address, uint8_t wait, int32_t attempt);
 // (0x0049af60, mp_connect_ip) The same at the IPv4 address `ip`, its first
 // byte the first number.
-uint32_t connect_ip(rc::Cpu& c, gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t attempt);
+uint32_t connect_ip(gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t attempt);
 // (0x0049ad80, mp_join_complete) Where the join's result has come and is
 // 0, what a join that waited does after it (the search ended); the
 // result.
-uint32_t join_complete(rc::Cpu& c);
+uint32_t join_complete();
 // (0x0049c600, mp_cancel_connect) The join under way ended; its result
 // comes as cancelled. 0, as CancelAsyncOperation's.
-uint32_t cancel_connect(rc::Cpu& c);
+uint32_t cancel_connect();
 // (0x00499940, mp_close) The session left, the network stopped and the
 // layer's state emptied. 0, or where the layer was not started its
 // HRESULT.
-uint32_t close(rc::Cpu& c);
+uint32_t close();
 // (0x0047b520, mp_host_end) mp_close.
-uint32_t host_end(rc::Cpu& c);
+uint32_t host_end();
 
 // (0x0049b4e0, mp_hosts_expire) The hosts found that last answered more
 // than three enumeration intervals ago dropped.
-void hosts_expire(rc::Cpu& c);
+void hosts_expire();
 // (0x0049b580, mp_host_reply) The `index`th host's answer, none past the
 // last. (0x0049b5f0, mp_host_round_trip) Its round trip in ms, 0 past the
 // last.
-gaddr<const void> host_reply(rc::Cpu& c, int32_t index);
-uint32_t host_round_trip(rc::Cpu& c, int32_t index);
+gaddr<const void> host_reply(int32_t index);
+uint32_t host_round_trip(int32_t index);
 // (0x0049b660, mp_set_search_reply) What a host answers a search with:
 // `size` bytes at `reply` (mp_session_describe's).
-void set_search_reply(rc::Cpu& c, gaddr<const void> reply, uint32_t size);
+void set_search_reply(gaddr<const void> reply, uint32_t size);
 
 // The static initialisers' (0x0047b510, 0x00499810, 0x0049b030 and
 // 0x0049b440) and the exit's destructors of the queue and the list
 // (0x0049b050, 0x0049b480).
-void layer_initialize(rc::Cpu& c);
-uint32_t layer_log_initialize(rc::Cpu& c);
-uint32_t received_initialize(rc::Cpu& c);
-void received_destroy(rc::Cpu& c);
-uint32_t hosts_initialize(rc::Cpu& c);
-void hosts_destroy(rc::Cpu& c);
+void layer_initialize();
+uint32_t layer_log_initialize();
+uint32_t received_initialize();
+void received_destroy();
+uint32_t hosts_initialize();
+void hosts_destroy();
 
 // (0x0058aad0, remark_group_add) The debug remarks' group `name` added
 // where it is not one already, then the command line's /R switches read
 // again; 0.
-uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name);
+uint32_t remark_group_add(gaddr<const char> name);
 
 // (0x0049bcf0, voice_transmit_stop), (0x0049bda0, voice_transmit_start)
 // and (0x0049bd20, voice_transmit_to, civ3/ui/diplomacy_window.cpp): voice
 // is never ready (above).
-uint32_t voice_transmit_stop(rc::Cpu& c);
-uint32_t voice_transmit_start(rc::Cpu& c);
+uint32_t voice_transmit_stop();
+uint32_t voice_transmit_start();
 
 // ---------------------------------------------------------------- inside the layer
 
 // The queue's append of a received message (0x0049c640, inlined), and its
 // take (0x0049b100), which layer.cpp's handler and close share.
-void received_push(rc::Cpu& c, MessageHead message);
+void received_push(MessageHead message);
 // The queue's first element dropped, its block freed where it was its last
 // and the map where it was the queue's (mp_close's loop, 0x00499a93).
-void received_drop_front(rc::Cpu& c);
+void received_drop_front();
 // A remark of the layer's group (0x00499900): whether the remarks print one
 // of `level`; and the remark printed with its arguments, a guest pointer or
 // integer each, called `depth` below esp (past a local it points to).
-bool remark_on(rc::Cpu& c, uint32_t level);
-void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args, uint32_t depth = 0);
+bool remark_on(uint32_t level);
+void remark(uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args);
 // The hosts' entries freed and the list emptied (0x0049a6e0, 0x00499a14).
-void hosts_clear(rc::Cpu& c);
+void hosts_clear();
 // The hosts' entry `index` from the first, none past the last, under the
 // list's lock, with the layer's remark of it (0x0049ae76, 0x0049b580,
 // 0x0049b5f0).
-HostEntry host_at(rc::Cpu& c, int32_t index);
+HostEntry host_at(int32_t index);
 // The address of the found host whose entry is `entry` forgotten, as the
 // original releases the entry's IDirectPlay8Address (layer.cpp).
-void forget_host(rc::Cpu& c, HostEntry entry);
+void forget_host(HostEntry entry);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(cdecl, civ3::net::slot_add, mp_slot_add);
-CIV3_NATIVE(cdecl, civ3::net::local_player_slot, mp_local_player_slot);
-CIV3_NATIVE(cdecl, civ3::net::departures_handle, mp_departures_handle);
-CIV3_NATIVE(cdecl, civ3::net::message_next, mp_message_next);
-CIV3_NATIVE(cdecl, civ3::net::message_return, mp_message_return);
-CIV3_NATIVE(cdecl, civ3::net::message_send, mp_message_send);
-CIV3_NATIVE(cdecl, civ3::net::layer_send, mp_layer_send);
-CIV3_NATIVE(cdecl, civ3::net::layer_is_multiplayer, mp_layer_is_multiplayer);
-CIV3_NATIVE(cdecl, civ3::net::layer_is_host, mp_layer_is_host);
-CIV3_NATIVE(cdecl, civ3::net::layer_local_id, mp_layer_local_id);
-CIV3_NATIVE(stdcall, civ3::net::host_begin, mp_host_begin);
-CIV3_NATIVE(cdecl, civ3::net::host_session, mp_host_session);
-CIV3_NATIVE(cdecl, civ3::net::set_player_name, mp_set_player_name);
-CIV3_NATIVE(cdecl, civ3::net::join_found_host, mp_join_found_host);
-CIV3_NATIVE(cdecl, civ3::net::connect, mp_connect);
-CIV3_NATIVE(cdecl, civ3::net::connect_ip, mp_connect_ip);
-CIV3_NATIVE(cdecl, civ3::net::join_complete, mp_join_complete);
-CIV3_NATIVE(cdecl, civ3::net::cancel_connect, mp_cancel_connect);
-CIV3_NATIVE(cdecl, civ3::net::close, mp_close);
-CIV3_NATIVE(cdecl, civ3::net::host_end, mp_host_end);
-CIV3_NATIVE(cdecl, civ3::net::hosts_expire, mp_hosts_expire);
-CIV3_NATIVE(cdecl, civ3::net::host_reply, mp_host_reply);
-CIV3_NATIVE(cdecl, civ3::net::host_round_trip, mp_host_round_trip);
-CIV3_NATIVE(cdecl, civ3::net::set_search_reply, mp_set_search_reply);
-CIV3_NATIVE(cdecl, civ3::net::layer_initialize, mp_layer_initialize);
-CIV3_NATIVE(cdecl, civ3::net::layer_log_initialize, mp_layer_log_initialize);
-CIV3_NATIVE(cdecl, civ3::net::received_initialize, mp_received_initialize);
-CIV3_NATIVE(cdecl, civ3::net::received_destroy, mp_received_destroy);
-CIV3_NATIVE(cdecl, civ3::net::hosts_initialize, mp_hosts_initialize);
-CIV3_NATIVE(cdecl, civ3::net::hosts_destroy, mp_hosts_destroy);
-CIV3_NATIVE(cdecl, civ3::net::remark_group_add, remark_group_add);
-CIV3_NATIVE(cdecl, civ3::net::voice_transmit_stop, voice_transmit_stop);
-CIV3_NATIVE(cdecl, civ3::net::voice_transmit_start, voice_transmit_start);

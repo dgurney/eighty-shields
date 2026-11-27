@@ -451,43 +451,40 @@ struct GamePopup : View<GamePopup, GamePopupLayout> {
 
 namespace ui {
 
-uint32_t game_popup_read_script(rc::Cpu& c, GamePopup self, gaddr<const char> path, gaddr<const char> key,
-                                int32_t choice, gaddr<const char> text, uint32_t flags, gaddr<Window> frame);
-void game_popup_center_on_city(rc::Cpu& c, GamePopup self, gaddr<const char> number);
-void close_popups(rc::Cpu& c, bool force);
+uint32_t game_popup_read_script(GamePopup self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, gaddr<Window> frame);
+void game_popup_center_on_city(GamePopup self, gaddr<const char> number);
+void close_popups(bool force);
 
 // The game's popup form (popup): what most of the game's messages and
 // questions are shown on.
-gaddr<Popup> get_popup_form(rc::Cpu& c);
+gaddr<Popup> get_popup_form();
 
 // The popup's picture (its 0x13d8) dropped where it is `picture`, a sprite
 // of its caller's frame that is about to go, so that no later show draws a
 // sprite that is gone (docs/re/departures.md, "The game popup's picture
 // after its caller").
-void popup_drop_picture(rc::Cpu& c, Popup popup, Sprite picture);
+void popup_drop_picture(Popup popup, Sprite picture);
 
 // The popup's text: through its vtable's slot 0x170 (Popup's text slot),
 // from the script `script`'s entry `key`, with its flags, and 0 for the
 // slot's last argument. What the slot returns.
-int32_t popup_set_text_key(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
-                           gaddr<const char> b, uint32_t flags);
+int32_t popup_set_text_key(Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags);
 
 // The same with all six of the slot's arguments.
-int32_t popup_form_set_text(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
-                            gaddr<const char> b, uint32_t flags, gaddr<Window> c6);
+int32_t popup_form_set_text(Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags, gaddr<Window> c6);
 
 // A line of the popup's text, its alignment from a leading "^" (alone 3,
 // before another byte 1, "^^" 2), first (`first`) or
 // last in its list. 1 if the list took it, 0 if not, 3 for no text.
-int32_t popup_add_text(rc::Cpu& c, Popup self, gaddr<const char> text, bool first);
+int32_t popup_add_text(Popup self, gaddr<const char> text, bool first);
 
 // A choice in the popup's list, `text` with its `value`, as the list's kind
 // takes one. 0 for a kind that takes none.
-int32_t popup_add_choice(rc::Cpu& c, gaddr<void> choices, gaddr<const char> text, int32_t value);
+int32_t popup_add_choice(gaddr<void> choices, gaddr<const char> text, int32_t value);
 
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.
-Popup popup_construct(rc::Cpu& c, Popup self);
+Popup popup_construct(Popup self);
 
 // Lays the popup out and runs it, unless it is quiet or `no_run`: its
 // window, its OK, Cancel and choices' buttons, its texts' and buttons'
@@ -495,7 +492,7 @@ Popup popup_construct(rc::Cpu& c, Popup self);
 // or the loop's own (popup_cancelled) where it was cancelled, -1 with a
 // Cancel button; -1 if it cannot be shown, 0 if it is not, or the error of
 // one of its steps.
-int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a);
+int32_t popup_show(Popup self, int32_t no_run, int32_t a);
 
 // The game's popup form's slot can_show (0x19c), which popup_show asks
 // first: in a network game whose AI turn runs [guess] with no screen open
@@ -506,47 +503,29 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a);
 // format, and either the advisor's head of the screen player's era and its
 // mood with the advisor's sound, or (centred) its place in the middle of
 // the screen; 1.
-int32_t popup_begin_showing(rc::Cpu& c, GamePopup self);
+int32_t popup_begin_showing(GamePopup self);
 
 // The popup reset to its defaults, its lists and members emptied
 // (civ3/ui/popup_reset.cpp), and the start of its filling: the reset, its
 // flags, its choices' kind and their arena of `bytes`; 0, or 4 if the
 // arena cannot have them.
-void popup_reset(rc::Cpu& c, Popup self);
-uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t bytes);
+void popup_reset(Popup self);
+uint32_t popup_clear_choices(Popup self, uint32_t flags, int32_t bytes);
 
 // The popup's slots ready (0x184) and place (0x58), which popup_show calls
 // (civ3/ui/popup_layout.cpp): its text measured and its size laid out, 0
 // or the choices' layout's error; and its background, picture and text
 // drawn.
-uint32_t popup_prepare(rc::Cpu& c, Popup self);
+uint32_t popup_prepare(Popup self);
 
 // The popup's slot 0x170 (civ3/ui/popup_script.cpp): its text, choices,
 // look and sounds from a section of a script (Text\script.txt), after
 // a reset and the start of its filling unless the flags have 0x80. 0 at
 // the section's end, 1 if the section is not found or the file ends, 3
 // without a section, or the start's error.
-uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr<const char> key, int32_t choice,
-                           gaddr<const char> text, uint32_t flags, gaddr<Window> frame);
-void popup_draw_text(rc::Cpu& c, Popup self);
+uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, gaddr<Window> frame);
+void popup_draw_text(Popup self);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(cdecl, civ3::ui::get_popup_form, get_popup_form);
-CIV3_NATIVE(thiscall, civ3::ui::popup_set_text_key, popup_set_text_key);
-CIV3_NATIVE(thiscall, civ3::ui::popup_form_set_text, popup_form_set_text);
-CIV3_NATIVE(thiscall, civ3::ui::popup_add_text, popup_add_text);
-CIV3_NATIVE(thiscall, civ3::ui::popup_add_choice, popup_add_choice);
-CIV3_NATIVE(thiscall, civ3::ui::popup_construct, popup_construct);
-CIV3_NATIVE(thiscall, civ3::ui::popup_show, popup_show);
-CIV3_NATIVE(thiscall, civ3::ui::popup_begin_showing, popup_begin_showing);
-CIV3_NATIVE(thiscall, civ3::ui::popup_reset, popup_reset);
-CIV3_NATIVE(thiscall, civ3::ui::popup_clear_choices, popup_clear_choices);
-CIV3_NATIVE(thiscall, civ3::ui::popup_prepare, popup_prepare);
-CIV3_NATIVE(thiscall, civ3::ui::popup_draw_text, popup_draw_text);
-CIV3_NATIVE(thiscall, civ3::ui::popup_read_script, popup_read_script);
-
-CIV3_NATIVE(thiscall, civ3::ui::game_popup_center_on_city, game_popup_center_on_city);
-CIV3_NATIVE(thiscall, civ3::ui::game_popup_read_script, game_popup_read_script);
-CIV3_NATIVE(cdecl, civ3::ui::close_popups, close_popups);

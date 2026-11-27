@@ -83,24 +83,24 @@ struct IdList : View<IdList, IdListLayout> {
 namespace id_list {
 
 // The game's lookup (0x00437870): IdList::object.
-gaddr<void> object(rc::Cpu& c, IdList list, int32_t id);
+gaddr<void> object(IdList list, int32_t id);
 
 // The list made of `capacity` free slots, its objects handed to the
 // deferred deletion and its old slots given back first.
-void reset(rc::Cpu& c, IdList list, int32_t capacity);
+void reset(IdList list, int32_t capacity);
 
 // Its capacity doubled: the slots copied into new ones, the rest free and
 // empty, the old given back.
-void grow(rc::Cpu& c, IdList list);
+void grow(IdList list);
 
 // Every slot emptied, its object deleted (its vtable's slot 0, with 1) or,
 // where `deferred`, handed to the deferred deletion; no free list.
-void clear(rc::Cpu& c, IdList list, bool deferred);
+void clear(IdList list, bool deferred);
 
 // An object's list-item base put in the list that deferred_deletions_flush deletes
 // later (deferred_deletions): in a free slot, else after the last, the list
 // made at its first use and grown where it is full. None for null.
-void deferred_delete(rc::Cpu& c, gaddr<IdItem> item);
+void deferred_delete(gaddr<IdItem> item);
 
 // An object put in the list as the game's makers inline the list's insert
 // (the airbases', radar towers' and outposts' and a player's new city): at
@@ -110,22 +110,16 @@ void deferred_delete(rc::Cpu& c, gaddr<IdItem> item);
 // `last` that holds the base's address alone (an object at 0) has it
 // handed to the deferred deletion. The list's calls are `depth` below
 // c.esp.
-gaddr<void> insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std::function<gaddr<void>()>& make);
+gaddr<void> insert(IdList list, int32_t& id, const std::function<gaddr<void>()>& make);
 // An object put in the list at `id`, as insert does for an id and the
 // save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
 // the list's slots made where it has none; where the slot is at or below
 // `last` and holds an item, that item handed to the deferred deletion and
 // the object put in its place; else the list grown to hold `id`, the slots
 // between its last and `id` made free, and the slot taken off the free list.
-// The list's calls are `depth` below c.esp.
-void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, gaddr<void> obj);
+void put(IdList list, int32_t id, gaddr<void> obj);
 
 } // namespace id_list
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::id_list::object, id_list_object);
-CIV3_NATIVE(thiscall, civ3::id_list::reset, id_list_reset);
-CIV3_NATIVE(thiscall, civ3::id_list::grow, id_list_grow);
-CIV3_NATIVE(thiscall, civ3::id_list::clear, id_list_clear);
-CIV3_NATIVE(thiscall, civ3::id_list::deferred_delete, deferred_delete);

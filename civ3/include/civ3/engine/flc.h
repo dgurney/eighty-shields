@@ -215,7 +215,7 @@ struct JglSprite : View<JglSprite, FlcMediaObjectLayout> {
 	CIV3_VIRTUAL(height, jgl_sprite::height, uint32_t())
 };
 
-inline JglSprite drawing_sprite(const rc::Cpu& c, Sprite sprite) { return {c, sprite.jgl_sprite()}; }
+inline JglSprite drawing_sprite(Sprite sprite) { return JglSprite(sprite.jgl_sprite()); }
 
 struct FlcAttachment : View<FlcAttachment, FlcMediaObjectLayout> {
 	using View::View;

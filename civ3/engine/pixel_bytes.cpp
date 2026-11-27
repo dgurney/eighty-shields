@@ -8,16 +8,14 @@
 // color_red_byte(pixel): its red.
 namespace civ3::engine {
 
-uint32_t color_red_byte(rc::Cpu&, int32_t pixel) {
+uint32_t color_red_byte(int32_t pixel) {
 	return static_cast<uint32_t>(pixel >> 7) & 0xf8;
 }
 
 // color_green_byte(pixel): its green.
-uint32_t color_green_byte(rc::Cpu&, int32_t pixel) {
+uint32_t color_green_byte(int32_t pixel) {
 	return static_cast<uint32_t>(pixel >> 2) & 0xf8;
 }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(color_red_byte, civ3::engine::color_red_byte);
-CIV3_ADAPTER(color_green_byte, civ3::engine::color_green_byte);

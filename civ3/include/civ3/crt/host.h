@@ -5,12 +5,9 @@
 
 namespace civ3::crt {
 
-[[noreturn]] void exit(rc::Cpu& c, uint32_t status);
-uint32_t _lock(rc::Cpu& c, uint32_t index);
-uint32_t _unlock(rc::Cpu& c, uint32_t index);
+[[noreturn]] void exit(uint32_t status);
+uint32_t _lock(uint32_t index);
+uint32_t _unlock(uint32_t index);
 
 } // namespace civ3::crt
 
-CIV3_NATIVE(cdecl, civ3::crt::exit, exit);
-CIV3_NATIVE(cdecl, civ3::crt::_lock, _lock);
-CIV3_NATIVE(cdecl, civ3::crt::_unlock, _unlock);

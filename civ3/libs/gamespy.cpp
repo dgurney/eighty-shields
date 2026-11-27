@@ -49,99 +49,70 @@ PendingConnect pending;
 // qr_init(&qrec, ip, base port, game name, secret key, the four query
 // callbacks, user data): 0 for success. The record is the SDK's, which the
 // game only passes back to qr_think, qr_send_statechanged and qr_shutdown.
-uint32_t gamespy_qr_init(rc::Cpu& c, gaddr<uint32_t> record, gaddr<const char>, uint32_t, gaddr<const char>, gaddr<const char>,
-                         uint32_t, uint32_t, uint32_t, uint32_t, gaddr<void>) {
-	if (civ3::Bytes(c, record)) deref(c, record) = 0;
+uint32_t gamespy_qr_init(gaddr<uint32_t> record, gaddr<const char>, uint32_t, gaddr<const char>, gaddr<const char>, uint32_t, uint32_t, uint32_t, uint32_t, gaddr<void>) {
+	if (civ3::Bytes(record)) deref(record) = 0;
 	return 0;
 }
 
 // qr_think(qrec): answers queries that never come, and sends heartbeats to
 // a master server that is gone.
-uint32_t gamespy_qr_think(rc::Cpu&, uint32_t) {
+uint32_t gamespy_qr_think(uint32_t) {
 	return 0;
 }
 
 // qr_send_statechanged(qrec): a heartbeat to the master server.
-uint32_t gamespy_qr_send_statechanged(rc::Cpu&, uint32_t) {
+uint32_t gamespy_qr_send_statechanged(uint32_t) {
 	return 0;
 }
 
 // qr_shutdown(qrec).
-uint32_t gamespy_qr_shutdown(rc::Cpu&, uint32_t) {
+uint32_t gamespy_qr_shutdown(uint32_t) {
 	return 0;
 }
 
 // ptTrackUsage(user ID, game ID, version, subscriber count, blocking): an
 // HTTP request to GameSpy, which fails; the staging screen ignores the
 // result.
-uint32_t gamespy_pt_track_usage(rc::Cpu&, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+uint32_t gamespy_pt_track_usage(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
 	return 0;
 }
 
 // peerInitialize(callbacks): the peer.
-uint32_t civ3::gamespy::peer_initialize(rc::Cpu&, gaddr<void>) {
+uint32_t civ3::gamespy::peer_initialize(gaddr<void>) {
 	pending = {};
 	return peer_handle;
 }
 
 // peerSetTitle(peer, title, secret key, ...): 1 for success.
-uint32_t civ3::gamespy::peer_set_title(rc::Cpu&, uint32_t, gaddr<const char>, gaddr<const char>,
-                               gaddr<const char>, gaddr<const char>, uint32_t, gaddr<void>, gaddr<void>) {
+uint32_t civ3::gamespy::peer_set_title(uint32_t, gaddr<const char>, gaddr<const char>, gaddr<const char>, gaddr<const char>, uint32_t, gaddr<void>, gaddr<void>) {
 	return 1;
 }
 
 // peerConnect(peer, nick, profile ID, nick error callback, connect
 // callback, param, blocking). The game connects without blocking.
-uint32_t civ3::gamespy::peer_connect(rc::Cpu&, uint32_t peer, gaddr<const char>, uint32_t, uint32_t,
-                             ConnectCallback callback, gaddr<void> param, uint32_t) {
+uint32_t civ3::gamespy::peer_connect(uint32_t peer, gaddr<const char>, uint32_t, uint32_t, ConnectCallback callback, gaddr<void> param, uint32_t) {
 	pending = {peer, callback, param};
 	return 0;
 }
 
 // peerThink(peer): reports the failed connect, as callback(peer, success =
 // 0, param); the game's callback reads only `success`.
-uint32_t civ3::gamespy::peer_think(rc::Cpu& c, uint32_t peer) {
+uint32_t civ3::gamespy::peer_think(uint32_t peer) {
 	if (pending.callback && pending.peer == peer) {
 		const PendingConnect p = std::exchange(pending, {});
-		p.callback(c, p.peer, 0, p.param);
+		p.callback(p.peer, 0, p.param);
 	}
 	return 0;
 }
 
 // peerIsConnected(peer).
-uint32_t civ3::gamespy::peer_is_connected(rc::Cpu&, uint32_t) {
+uint32_t civ3::gamespy::peer_is_connected(uint32_t) {
 	return 0;
 }
 
 // peerShutdown(peer).
-uint32_t civ3::gamespy::peer_shutdown(rc::Cpu&, uint32_t) {
+uint32_t civ3::gamespy::peer_shutdown(uint32_t) {
 	pending = {};
 	return 0;
 }
 
-CIV3_NATIVE(cdecl, gamespy_qr_init, gamespy_qr_init);
-CIV3_ADAPTER(gamespy_qr_init, gamespy_qr_init);
-
-CIV3_NATIVE(cdecl, gamespy_qr_think, gamespy_qr_think);
-CIV3_ADAPTER(gamespy_qr_think, gamespy_qr_think);
-
-CIV3_NATIVE(cdecl, gamespy_qr_send_statechanged, gamespy_qr_send_statechanged);
-CIV3_ADAPTER(gamespy_qr_send_statechanged, gamespy_qr_send_statechanged);
-
-CIV3_NATIVE(cdecl, gamespy_qr_shutdown, gamespy_qr_shutdown);
-CIV3_ADAPTER(gamespy_qr_shutdown, gamespy_qr_shutdown);
-
-CIV3_NATIVE(cdecl, gamespy_pt_track_usage, gamespy_pt_track_usage);
-CIV3_ADAPTER(gamespy_pt_track_usage, gamespy_pt_track_usage);
-
-CIV3_ADAPTER(gamespy_peer_initialize, civ3::gamespy::peer_initialize);
-
-CIV3_ADAPTER(gamespy_peer_set_title, civ3::gamespy::peer_set_title);
-
-CIV3_ADAPTER(gamespy_peer_connect, civ3::gamespy::peer_connect);
-
-CIV3_ADAPTER(gamespy_peer_think, civ3::gamespy::peer_think);
-
-CIV3_ADAPTER(gamespy_peer_is_connected, civ3::gamespy::peer_is_connected);
-
-CIV3_ADAPTER(gamespy_peer_shutdown, civ3::gamespy::peer_shutdown);

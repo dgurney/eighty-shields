@@ -110,82 +110,66 @@ JGL_GLOBAL_INIT(sprite_scale_unit, sprite_scale_unit, int32_t, 1);
 
 namespace sprite {
 
-Sprite construct(rc::Cpu& c, Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite>> holder);
-void destruct(rc::Cpu& c, Sprite self);
+Sprite construct(Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite>> holder);
+void destruct(Sprite self);
 
 // Sprite slot 0x44: draws the sprite onto `surface` with its top left
 // corner at (x, y), with `palette` for its own if not null.
-uint32_t draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
+uint32_t draw(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
 
 // Sprite slot 0x5c, which draws the 8-bit sprites' index 0xfe too.
-uint32_t draw_direct(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                     civ3::gaddr<Palette> palette);
+uint32_t draw_direct(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
 
 // The draws of each kind of sprite onto a surface, which draw() and
 // draw_direct() pick.
-uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
-uint32_t draw_direct_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_direct_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y);
+uint32_t draw_direct_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y);
 
 // An 8-bit sprite's shape onto an 8-bit surface in one palette index (sprite
 // slot 0x74's draw of 8-bit sprites onto 8-bit surfaces): `colour` where the
 // sprite has an index below 0xfe.
-uint32_t draw_keyed_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint8_t colour);
+uint32_t draw_keyed_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, uint8_t colour);
 
 // Sprite slot 0x50 (jgl/sprite_blit_more.cpp): the sprite onto `onto`, its
 // pixels lightened by `under`'s through the 8-bit `alpha` sprite.
-uint32_t draw_alpha(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x, int32_t y,
-                    civ3::gaddr<Palette> palette);
-uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x,
-                            int32_t y);
+uint32_t draw_alpha(Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
+uint32_t draw_alpha_8_to_16(Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x, int32_t y);
 
 // Sprite slot 0x58 (jgl/sprite_blit_more.cpp): the sprite onto a 16-bit
 // surface, blended with what is there through the 8-bit `mask` sprite.
-uint32_t draw_masked(rc::Cpu& c, Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y,
-                     civ3::gaddr<Palette> palette);
+uint32_t draw_masked(Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette);
 
 // Sprite slots 0x8c and 0x88: the sprite onto `onto`, its indices from
 // 0xe0 on as levels of `shades`, a table of each level's 16-bit pixels, of
 // the pixel under it, `under`'s where `onto` has the key colour.
-uint32_t draw_blended(rc::Cpu& c, Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y,
-                      civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
-uint32_t draw_blended_scaled(rc::Cpu& c, Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y,
-                             int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades,
-                             civ3::gaddr<Palette> palette);
-uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades,
-                              Surface onto);
-uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t x, int32_t y,
-                                     int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface onto);
+uint32_t draw_blended(Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
+uint32_t draw_blended_scaled(Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
+uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Surface onto);
+uint32_t draw_blended_scaled_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y, int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface onto);
 
 // Sprite slot 0x74 (jgl/sprite_blit_effects.cpp): the 8-bit sprite's pixels
 // below index 0xfe drawn in one colour, the low byte of `colour` as an index
 // onto an 8-bit surface; onto a 16-bit one, the low 16 bits of `colour` as a
 // pixel where it is below 0, else that index's pixel in the sprite's palette.
 // A 16-bit sprite is not drawn.
-uint32_t draw_keyed(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour,
-                    civ3::gaddr<Palette> palette);
+uint32_t draw_keyed(Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour, civ3::gaddr<Palette> palette);
 
 // Sprite slots 0x7c and 0x84: the sprite's pixels drawn as what `table`
 // gives for each with the surface's pixel under it; only onto a 16-bit
 // surface.
-uint32_t draw_shaded(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                     civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
-uint32_t draw_filtered(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                       civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
+uint32_t draw_shaded(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
+uint32_t draw_filtered(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
 
 // Their draws of each kind of sprite onto a 16-bit surface.
-uint32_t draw_keyed_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour);
-uint32_t draw_shaded_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                             civ3::gaddr<const uint16_t> table);
-uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                        civ3::gaddr<const uint16_t> table);
-uint32_t draw_filtered_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                               civ3::gaddr<const uint16_t> table);
+uint32_t draw_keyed_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour);
+uint32_t draw_shaded_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
+uint32_t draw_filtered_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
 // The 16-bit sprites' draw of slot 0x84 (0x1000aa40), which draws nothing.
-uint32_t draw_unsupported_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                             civ3::gaddr<const uint16_t> table);
+uint32_t draw_unsupported_16(Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table);
 // Sprite slot 0x94: draws an 8-bit sprite onto a 16-bit `surface` with its
 // top left corner at (x, y), each pixel blended with the surface's, and
 // nothing onto an 8-bit one. `level_bits` is a float, the sprite's share from
@@ -193,58 +177,14 @@ uint32_t draw_unsupported_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t
 // if not null, takes the place of the sprite's own. Where the low byte of
 // `skip_last_eight` is not 0, the indices 0xf8 to 0xfe are left out too, as
 // 0xff always is.
-uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits,
-                          civ3::gaddr<Palette> palette, uint32_t skip_last_eight);
+uint32_t draw_translucent(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits, civ3::gaddr<Palette> palette, uint32_t skip_last_eight);
 
 // An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `Sixteenths` of
 // the sprite's and the rest the surface's (jgl.dll has one function for each).
 template <uint32_t Sixteenths>
-uint32_t draw_translucent_555(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
-                              uint32_t skip_last_eight);
+uint32_t draw_translucent_555(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t skip_last_eight);
 
 } // namespace sprite
 
 } // namespace jgl
 
-JGL_NATIVE(thiscall, jgl::sprite::draw, sprite_blit);
-JGL_NATIVE(thiscall, jgl::sprite::draw_16, sprite_blit_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_8_to_16, sprite_blit_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_direct, sprite_blit_direct);
-JGL_NATIVE(thiscall, jgl::sprite::draw_direct_8_to_16, sprite_blit_direct_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_keyed, sprite_blit_keyed);
-JGL_NATIVE(thiscall, jgl::sprite::draw_keyed_8_to_16, sprite_blit_keyed_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_shaded, sprite_blit_shaded);
-JGL_NATIVE(thiscall, jgl::sprite::draw_shaded_8_to_16, sprite_blit_shaded_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_shaded_16, sprite_blit_shaded_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_filtered, sprite_blit_filtered);
-JGL_NATIVE(thiscall, jgl::sprite::draw_filtered_8_to_16, sprite_blit_filtered_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent, sprite_blit_translucent);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<1>, sprite_blit_translucent_555_1);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<2>, sprite_blit_translucent_555_2);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<3>, sprite_blit_translucent_555_3);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<4>, sprite_blit_translucent_555_4);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<5>, sprite_blit_translucent_555_5);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<6>, sprite_blit_translucent_555_6);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<7>, sprite_blit_translucent_555_7);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<8>, sprite_blit_translucent_555_8);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<9>, sprite_blit_translucent_555_9);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<10>, sprite_blit_translucent_555_10);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<11>, sprite_blit_translucent_555_11);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<12>, sprite_blit_translucent_555_12);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<13>, sprite_blit_translucent_555_13);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<14>, sprite_blit_translucent_555_14);
-JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<15>, sprite_blit_translucent_555_15);
-JGL_NATIVE(thiscall, jgl::sprite::draw_8_to_8, sprite_blit_8_to_8);
-JGL_NATIVE(thiscall, jgl::sprite::draw_direct_8_to_8, sprite_blit_direct_8_to_8);
-JGL_NATIVE(thiscall, jgl::sprite::draw_keyed_8_to_8, sprite_blit_keyed_8_to_8);
-JGL_NATIVE(thiscall, jgl::sprite::draw_alpha, sprite_blit_alpha);
-JGL_NATIVE(thiscall, jgl::sprite::draw_alpha_8_to_16, sprite_blit_alpha_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_masked, sprite_blit_masked);
-JGL_NATIVE(thiscall, jgl::sprite::draw_blended, sprite_blit_blended);
-JGL_NATIVE(thiscall, jgl::sprite::draw_blended_scaled, sprite_blit_blended_scaled);
-JGL_NATIVE(thiscall, jgl::sprite::draw_blended_8_to_16, sprite_blit_blended_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_blended_scaled_8_to_16, sprite_blit_blended_scaled_8_to_16);
-JGL_NATIVE(thiscall, jgl::sprite::draw_unsupported_16, sprite_blit_unsupported_16);
-
-JGL_NATIVE(thiscall, jgl::sprite::construct, sprite_object_construct);
-JGL_NATIVE(thiscall, jgl::sprite::destruct, sprite_object_destruct);

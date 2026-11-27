@@ -222,71 +222,71 @@ namespace ui {
 // released (the start-up, and the close button and keys as it closes): the
 // hit map's surface, the roads', buildings', houses' and walls' sprites,
 // and no building hovered; the plots' and towers' stay.
-AerialView aerial_view_construct(rc::Cpu& c, AerialView self);
-void aerial_view_destruct(rc::Cpu& c, AerialView self);
-void aerial_view_free_art(rc::Cpu& c, AerialView self);
-void aerial_view_release(rc::Cpu& c, AerialView self);
+AerialView aerial_view_construct(AerialView self);
+void aerial_view_destruct(AerialView self);
+void aerial_view_free_art(AerialView self);
+void aerial_view_release(AerialView self);
 // The size of the plan (AerialView::layout): the one the city's size gives
 // (0 to the first city level's maximum, 1 to the second's, 2 above), or a
 // larger one where the city has a building that the largest plan has a lot
 // for and its own has none (its search reads one row and one lot past the
 // plan, into the next plan's table and, for the largest, what follows it).
-void aerial_view_choose_layout(rc::Cpu& c, AerialView self);
+void aerial_view_choose_layout(AerialView self);
 // The background of the terrain and the plan's size read into its sprite
 // (none for a terrain other than the four), and the roads' grid made anew
 // from the plan unless `keep_roads`; the plan's size it read first. The era
 // is never read.
-int32_t aerial_view_load_background(rc::Cpu& c, AerialView self, int32_t era, uint8_t keep_roads);
+int32_t aerial_view_load_background(AerialView self, int32_t era, uint8_t keep_roads);
 
 // The Civilopedia key of the original game's building `art` ("BLDG_Palace"
 // for 0 and 0x4e, BLDG_Empty for one it has no name for, unsigned, so a
 // negative one too), the string of the image; `this` is never read.
-gaddr<const char> aerial_view_art_key(rc::Cpu& c, int32_t art);
+gaddr<const char> aerial_view_art_key(int32_t art);
 // The scenario's first building whose Civilopedia key is `key`, case
 // ignored, else 0x4f + art.
-int32_t aerial_view_building_of_key(rc::Cpu& c, gaddr<const char> key, int32_t art);
+int32_t aerial_view_building_of_key(gaddr<const char> key, int32_t art);
 // The scenario's building that has the original game's building `art`'s
 // picture: the one that took the art (art_of) first, else the first of its
 // key (aerial_view_building_of_key).
-int32_t aerial_view_building_of(rc::Cpu& c, AerialView self, int32_t art);
+int32_t aerial_view_building_of(AerialView self, int32_t art);
 // Whether the city has the art slot `building`: a building of the scenario's
 // that may stand here (one that must be near a river only by water), or for
 // the second palace's 0x4e the palace, the building that took art 0 or else
 // the first of its key.
-bool aerial_view_city_has(rc::Cpu& c, AerialView self, int32_t building);
+bool aerial_view_city_has(AerialView self, int32_t building);
 
 // The view's art, by the Civilopedia key of the original game's building
 // `art` (aerial_view_art_key), and the scenario's building of that key: the
 // one that took the art (art_of) first, else the first of the key, else
 // 0x4f + art.
-int32_t aerial_view_art_of(rc::Cpu& c, AerialView self, int32_t building);
-bool aerial_view_claim_art(rc::Cpu& c, AerialView self, int32_t building, int32_t art);
-bool aerial_view_has_art(rc::Cpu& c, AerialView self, int32_t art);
+int32_t aerial_view_art_of(AerialView self, int32_t building);
+bool aerial_view_claim_art(AerialView self, int32_t building, int32_t art);
+bool aerial_view_has_art(AerialView self, int32_t art);
 
 // The window's methods: its scalar deleting destructor (slot 0), and from
 // its surface's place (the second vtable's slot 3); its paint (0x58); the
 // mouse moved over it (0x6c), with the building under it named; a click
 // (0x74) and a right click (0x80) on a building, its Civilopedia page; the
 // close button (0xd4, id 2); Escape and Return close it (0x8c).
-AerialView aerial_view_delete(rc::Cpu& c, AerialView self, int32_t flags);
-AerialView aerial_view_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
-void aerial_view_paint(rc::Cpu& c, AerialView self);
-void aerial_view_mouse_move(rc::Cpu& c, AerialView self, int32_t x, int32_t y);
-void aerial_view_left_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y);
-void aerial_view_right_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y);
-void aerial_view_command(rc::Cpu& c, AerialView self, int32_t id);
-uint32_t aerial_view_key(rc::Cpu& c, AerialView self, int32_t character, int32_t key);
+AerialView aerial_view_delete(AerialView self, int32_t flags);
+AerialView aerial_view_delete_from_surface(Surface surface, int32_t flags);
+void aerial_view_paint(AerialView self);
+void aerial_view_mouse_move(AerialView self, int32_t x, int32_t y);
+void aerial_view_left_up(AerialView self, int32_t x, int32_t y);
+void aerial_view_right_up(AerialView self, int32_t x, int32_t y);
+void aerial_view_command(AerialView self, int32_t id);
+uint32_t aerial_view_key(AerialView self, int32_t character, int32_t key);
 
 // Opens the view on `city` (none, or a game set up for the scenario's
 // editor, does nothing): its era, its art, its window over the middle of
 // the screen, run until it closes.
-void aerial_view_open(rc::Cpu& c, AerialView self, gaddr<City> city);
+void aerial_view_open(AerialView self, gaddr<City> city);
 // The city's site and art: its plan's size, its culture's art, its
 // terrain and water, the roads' and the buildings' art.
-void aerial_view_set_city(rc::Cpu& c, AerialView self, gaddr<City> city);
+void aerial_view_set_city(AerialView self, gaddr<City> city);
 // The terrain and water around the city (Water), and whether the
 // terrain changed; `initial` reloads the background whatever it was.
-uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uint8_t initial);
+uint8_t aerial_view_read_site(AerialView self, gaddr<City> city, uint8_t initial);
 
 // The art (civ3/ui/aerial_view_art.cpp): the terrain's river, coast and
 // harbour (by its water); the roads (of the era); the buildings' (all their
@@ -295,16 +295,15 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 // Conquests' landmarks', the wonders' and the culture's; and two
 // forwarders, to pcx_read and scenario_resolve, that its later sheets
 // read through.
-void aerial_view_load_terrain(rc::Cpu& c, AerialView self);
-void aerial_view_load_roads(rc::Cpu& c, AerialView self);
-void aerial_view_load_buildings(rc::Cpu& c, AerialView self);
-void aerial_view_load_harbor_towers(rc::Cpu& c, AerialView self);
-void aerial_view_load_walls(rc::Cpu& c, AerialView self);
-void aerial_view_load_wonders(rc::Cpu& c, AerialView self);
-void aerial_view_load_cultures(rc::Cpu& c, AerialView self);
-int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t first, int32_t count,
-                             int32_t flags);
-gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char> name, uint32_t fatal);
+void aerial_view_load_terrain(AerialView self);
+void aerial_view_load_roads(AerialView self);
+void aerial_view_load_buildings(AerialView self);
+void aerial_view_load_harbor_towers(AerialView self);
+void aerial_view_load_walls(AerialView self);
+void aerial_view_load_wonders(AerialView self);
+void aerial_view_load_cultures(AerialView self);
+int32_t aerial_view_pcx_read(Surface surface, gaddr<const char> path, int32_t first, int32_t count, int32_t flags);
+gaddr<char> aerial_view_resolve(Scenario scenario, gaddr<const char> name, uint32_t fatal);
 
 // The drawing (civ3/ui/aerial_view_draw.cpp): the terrain's pieces; the
 // water's lots; the city, lot by lot; the walls behind and in front; a
@@ -314,72 +313,21 @@ gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char>
 // lot; the road's nearest corner to a lot and the road's way to it; and
 // whether a lot is drawn by its distance from the middle. A chance is a
 // float's bits, as the stack holds it.
-void aerial_view_draw_terrain(rc::Cpu& c, AerialView self, int32_t terrain, int32_t water);
-void aerial_view_draw_water(rc::Cpu& c, AerialView self);
-void aerial_view_draw_city(rc::Cpu& c, AerialView self);
-void aerial_view_draw_walls_behind(rc::Cpu& c, AerialView self);
-void aerial_view_draw_walls_front(rc::Cpu& c, AerialView self);
-void aerial_view_draw_landmark(rc::Cpu& c, AerialView self, int32_t art);
-void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t column, int32_t spread,
-                             uint32_t chance, uint8_t roads);
-void aerial_view_draw_roads(rc::Cpu& c, AerialView self);
-void aerial_view_plan_roads(rc::Cpu& c, AerialView self);
-void aerial_view_road_to(rc::Cpu& c, AerialView self, int32_t shape, int32_t row, int32_t column);
-void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t column, int32_t what, uint32_t kind);
-void aerial_view_nearest_road(rc::Cpu& c, AerialView self, int32_t row, int32_t column, gaddr<int32_t> road_row,
-                              gaddr<int32_t> road_column);
-uint32_t aerial_view_route(rc::Cpu& c, AerialView self, int32_t row, int32_t column, int32_t to_row,
-                           int32_t to_column, int32_t from_row, int32_t from_column, int32_t row_done,
-                           int32_t column_done);
-uint8_t aerial_view_lot_drawn(rc::Cpu& c, AerialView self, int32_t row, int32_t column, uint32_t chance);
+void aerial_view_draw_terrain(AerialView self, int32_t terrain, int32_t water);
+void aerial_view_draw_water(AerialView self);
+void aerial_view_draw_city(AerialView self);
+void aerial_view_draw_walls_behind(AerialView self);
+void aerial_view_draw_walls_front(AerialView self);
+void aerial_view_draw_landmark(AerialView self, int32_t art);
+void aerial_view_draw_houses(AerialView self, int32_t row, int32_t column, int32_t spread, uint32_t chance, uint8_t roads);
+void aerial_view_draw_roads(AerialView self);
+void aerial_view_plan_roads(AerialView self);
+void aerial_view_road_to(AerialView self, int32_t shape, int32_t row, int32_t column);
+void aerial_view_draw_lot(AerialView self, int32_t row, int32_t column, int32_t what, uint32_t kind);
+void aerial_view_nearest_road(AerialView self, int32_t row, int32_t column, gaddr<int32_t> road_row, gaddr<int32_t> road_column);
+uint32_t aerial_view_route(AerialView self, int32_t row, int32_t column, int32_t to_row, int32_t to_column, int32_t from_row, int32_t from_column, int32_t row_done, int32_t column_done);
+uint8_t aerial_view_lot_drawn(AerialView self, int32_t row, int32_t column, uint32_t chance);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_construct, aerial_view_construct);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_destruct, aerial_view_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_free_art, aerial_view_free_art);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_release, aerial_view_release);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_choose_layout, aerial_view_choose_layout);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_background, aerial_view_load_background);
-CIV3_NATIVE(stdcall, civ3::ui::aerial_view_art_key, aerial_view_art_key);
-CIV3_NATIVE(stdcall, civ3::ui::aerial_view_building_of_key, aerial_view_building_of_key);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_building_of, aerial_view_building_of);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_city_has, aerial_view_city_has);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_art_of, aerial_view_art_of);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_claim_art, aerial_view_claim_art);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_has_art, aerial_view_has_art);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_delete, aerial_view_delete);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_delete_from_surface, aerial_view_delete_from_surface);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_paint, aerial_view_paint);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_mouse_move, aerial_view_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_left_up, aerial_view_left_up);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_right_up, aerial_view_right_up);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_command, aerial_view_command);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_key, aerial_view_key);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_open, aerial_view_open);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_set_city, aerial_view_set_city);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_read_site, aerial_view_read_site);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_terrain, aerial_view_load_terrain);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_roads, aerial_view_load_roads);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_buildings, aerial_view_load_buildings);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_harbor_towers, aerial_view_load_harbor_towers);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_walls, aerial_view_load_walls);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_wonders, aerial_view_load_wonders);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_load_cultures, aerial_view_load_cultures);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_pcx_read, aerial_view_pcx_read);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_resolve, aerial_view_resolve);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_terrain, aerial_view_draw_terrain);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_water, aerial_view_draw_water);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_city, aerial_view_draw_city);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_walls_behind, aerial_view_draw_walls_behind);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_walls_front, aerial_view_draw_walls_front);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_landmark, aerial_view_draw_landmark);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_houses, aerial_view_draw_houses);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_roads, aerial_view_draw_roads);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_plan_roads, aerial_view_plan_roads);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_road_to, aerial_view_road_to);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_draw_lot, aerial_view_draw_lot);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_nearest_road, aerial_view_nearest_road);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_route, aerial_view_route);
-CIV3_NATIVE(thiscall, civ3::ui::aerial_view_lot_drawn, aerial_view_lot_drawn);

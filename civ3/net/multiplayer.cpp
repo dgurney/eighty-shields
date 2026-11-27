@@ -18,32 +18,26 @@ CIV3_GLOBAL(session_state, multiplayer_state, civ3::net::LayerState);
 
 } // namespace
 
-bool civ3::net::is_multiplayer(rc::Cpu& c) {
-	const civ3::net::LayerState state = session_state(c);
+bool civ3::net::is_multiplayer() {
+	const civ3::net::LayerState state = session_state();
 	return state == civ3::net::layer_host || state == civ3::net::layer_joined;
 }
 
 // The host counts from the call to Host on, while is_multiplayer counts a
 // session only once Host or Connect has returned.
-bool civ3::net::is_multiplayer_host(rc::Cpu& c) {
-	const civ3::net::LayerState state = session_state(c);
+bool civ3::net::is_multiplayer_host() {
+	const civ3::net::LayerState state = session_state();
 	return state == civ3::net::layer_host || state == civ3::net::layer_hosting;
 }
 
 // The original calls is_multiplayer and inverts al.
-bool civ3::net::is_single_player(rc::Cpu& c) { return !civ3::direct<is_multiplayer>(c); }
-
-CIV3_ADAPTER(is_multiplayer, civ3::net::is_multiplayer);
-CIV3_ADAPTER(is_multiplayer_host, civ3::net::is_multiplayer_host);
-CIV3_ADAPTER(is_single_player, civ3::net::is_single_player);
+bool civ3::net::is_single_player() { return !is_multiplayer(); }
 
 namespace civ3::net {
 
-void player_record_reset(rc::Cpu& c, mp_player::Record self) {
-	(void)c;
-	self.reset();
+void player_record_reset(mp_player::Record self) {
+		self.reset();
 }
 
 } // namespace civ3::net
 
-CIV3_ADAPTER(mp_player_record_reset, civ3::net::player_record_reset);

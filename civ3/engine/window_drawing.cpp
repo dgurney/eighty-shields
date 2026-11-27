@@ -45,7 +45,7 @@ bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 CIV3_GLOBAL(frame_palette, window_palette, gaddr<Palette>);
 CIV3_GLOBAL(frame_colour_key, color_key, uint32_t);
 
-WindowSurface surface_bounds(rc::Cpu&, Surface surface) {
+WindowSurface surface_bounds(Surface surface) {
 	return surface.jgl_surface()->as<WindowSurface>();
 }
 
@@ -56,15 +56,15 @@ WindowSurface surface_bounds(rc::Cpu&, Surface surface) {
 // heights, at least 1, the sides' the border's width by what is between),
 // each in the default palette and cleared to the colour key, then drawn
 // (slot 0x138 with -1).
-void window_draw_frame(rc::Cpu& c, Window w) {
-	direct<debug_trace>(c);
+void window_draw_frame(Window w) {
+	debug_trace();
 	if (!(w.style() & Window::child)) return;
 	const int32_t top = std::max(frame_top(w), 1), bottom = std::max(frame_bottom(w), 1);
 	auto make = [&](Surface address, int32_t width, int32_t height) {
 		const Surface surface = address;
-		direct<surface_init>(c, surface, u(width), u(height), 0, 1, 0, 0);
-		direct<surface_set_palette>(c, surface, *frame_palette(c));
-		direct<surface_clear>(c, surface, frame_colour_key(c));
+		surface_init(surface, u(width), u(height), 0, 1, 0, 0);
+		surface_set_palette(surface, *frame_palette());
+		surface_clear(surface, frame_colour_key());
 	};
 	make(*w.frame_surfaces()[0], sub(w.right(), w.left()), top);
 	if (w.frame_bottom()) make(*w.frame_surfaces()[3], sub(w.right(), w.left()), bottom);
@@ -73,7 +73,7 @@ void window_draw_frame(rc::Cpu& c, Window w) {
 		make(*w.frame_surfaces()[2], w.frame_top(), side);
 		make(*w.frame_surfaces()[1], w.frame_top(), side);
 	}
-	w.draw_frame_surfaces(c, -1);
+	w.draw_frame_surfaces(-1);
 }
 
 // The window's slot 0x138 (which: -1 for all, or 0 top, 1 right, 2 bottom,
@@ -84,8 +84,7 @@ void window_draw_frame(rc::Cpu& c, Window w) {
 // lines each; on the top the title, within the border, in the title's
 // style and font, left, right or centred; each then given to slot 0x11c.
 // The surfaces' clips are fetched into a local nothing reads.
-void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
-	constexpr uint32_t depth = 0x58;
+void window_draw_frame_parts(Window w, int32_t which) {
 	if (!(w.style() & Window::child) || !(w.flags() & 0x11)) return;
 	const int32_t top = frame_top(w), bottom = frame_bottom(w);
 	const int32_t width = sub(w.right(), w.left()), height = sub(w.bottom(), w.top());
@@ -97,15 +96,15 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 	civ3::storage_t<UiRect> r_storage{};
 	const UiRect r = civ3::local_view<UiRect>(r_storage), unread_clip = civ3::local_view<UiRect>(unread_clip_storage);
 	auto fetch_clip = [&](Surface f) {
-		if (const WindowSurface jgl = surface_bounds(c, f)) jgl.get_bounds_at(c, depth, unread_clip);
+		if (const WindowSurface jgl = surface_bounds(f)) jgl.get_bounds(unread_clip);
 	};
 	auto end = [&](Surface f) {
-		if (const JglSurface jgl = drawing_surface(c, f)) jgl.reset_clip_at(c, depth);
+		if (const JglSurface jgl = drawing_surface(f)) jgl.reset_clip();
 	};
 	auto background = [&](Surface f, int32_t x, int32_t y) {
 		if (const Sprite sprite = *w.background_sprite())
-			direct_at<surface_tile>(c, depth, f, sprite.as<Surface>(), u(x), u(y), 0, 0, u(width), u(height));
-		else direct_at<surface_clear>(c, depth, f, w.background_color());
+			surface_tile(f, sprite.as<Surface>(), u(x), u(y), 0, 0, u(width), u(height));
+		else surface_clear(f, w.background_color());
 	};
 	// The bevels: `margin` rectangles from the outer one inwards in light
 	// over dark, then from the inner one outwards in dark over light.
@@ -113,65 +112,64 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 		platform::Rect b{dx, dy, add(width, dx), add(height, dy)};
 		for (int32_t i = 0; i < w.frame_margin(); ++i) {
 			write(r, b);
-			direct_at<surface_draw_frame_rect>(c, depth, f, r.as<Clip>(), w.frame_light(), w.frame_dark());
+			surface_draw_frame_rect(f, r.as<Clip>(), w.frame_light(), w.frame_dark());
 			b = {add(b.left, 1), add(b.top, 1), sub(b.right, 1), sub(b.bottom, 1)};
 		}
 		write(r, b);
 		b = {add(inner_left, dx), add(inner_top, dy), add(inner_right, dx), add(inner_bottom, dy)};
 		write(r, b);
 		for (int32_t i = 0; i < w.frame_margin(); ++i) {
-			direct_at<surface_draw_frame_rect>(c, depth, f, r.as<Clip>(), w.frame_dark(), w.frame_light());
+			surface_draw_frame_rect(f, r.as<Clip>(), w.frame_dark(), w.frame_light());
 			b = {sub(b.left, 1), sub(b.top, 1), add(b.right, 1), add(b.bottom, 1)};
 			write(r, b);
 		}
 	};
-	if (const Surface f{c, w.frame_surfaces()[0]}; f && part(which, 0)) {
+	if (const Surface f{w.frame_surfaces()[0]}; f && part(which, 0)) {
 		fetch_clip(f);
 		background(f, 0, 0);
 		bevels(f, 0, 0);
 		if (w.title().get()) {
-			if (const WindowSurface jgl = surface_bounds(c, f)) jgl.get_bounds_at(c, depth, r);
+			if (const WindowSurface jgl = surface_bounds(f)) jgl.get_bounds(r);
 			const int32_t m = w.frame_margin();
 			write(r, {add(r.left(), m), add(r.top(), m), sub(r.right(), m), sub(r.bottom(), m)});
-			direct_at<surface_set_style0>(c, depth, f, u(w.title_colors()[0]), u(w.title_colors()[1]),
-			                             u(w.title_colors()[2]), u(w.title_colors()[3]));
-			const DrawingFont no_font(c, 0);
-			direct_at<surface_set_font>(c, depth, f, DrawingFont(c, w.title_font()), no_font, no_font, no_font);
+			surface_set_style0(f, u(w.title_colors()[0]), u(w.title_colors()[1]), u(w.title_colors()[2]), u(w.title_colors()[3]));
+			const DrawingFont no_font(0);
+			surface_set_font(f, DrawingFont(w.title_font()), no_font, no_font, no_font);
 			const Clip clip = r.as<Clip>();
-			direct_at<surface_set_clip>(c, depth, f, clip);
+			surface_set_clip(f, clip);
 			r.left() = add(r.left(), w.title_indent());
 			if (const Bytes title(w.title()); title) {
 				const int32_t length = static_cast<int32_t>(title.str().size());
 				const gaddr<const char> text = title.ptr<const char>();
-				if (w.flags() & 0x10000) direct_at<surface_draw_text_left_in_rect>(c, depth, f, text, clip, length);
-				else if (w.flags() & 0x40000) direct_at<surface_draw_text_right_in_rect>(c, depth, f, text, clip, length);
-				else direct_at<surface_draw_text_in_rect>(c, depth, f, text, clip, length);
+				if (w.flags() & 0x10000) surface_draw_text_left_in_rect(f, text, clip, length);
+				else if (w.flags() & 0x40000) surface_draw_text_right_in_rect(f, text, clip, length);
+				else surface_draw_text_in_rect(f, text, clip, length);
 			}
 		}
 		end(f);
-		w.present_frame_part_at(c, depth, f, 0);
+		w.present_frame_part(f, 0);
 	}
-	if (const Surface f{c, w.frame_surfaces()[3]}; f && part(which, 2)) {
+	if (const Surface f{w.frame_surfaces()[3]}; f && part(which, 2)) {
 		fetch_clip(f);
 		background(f, 0, sub(height, bottom));
 		bevels(f, 0, sub(bottom, height));
 		end(f);
-		w.present_frame_part_at(c, depth, f, 2);
+		w.present_frame_part(f, 2);
 	}
-	if (const Surface f{c, w.frame_surfaces()[2]}; f && part(which, 3)) {
+	if (const Surface f{w.frame_surfaces()[2]}; f && part(which, 3)) {
 		fetch_clip(f);
 		end(f);
 		background(f, 0, top);
 		bevels(f, 0, sub(0, top));
 		end(f);
-		w.present_frame_part_at(c, depth, f, 3);
+		w.present_frame_part(f, 3);
 	}
-	if (const Surface f{c, w.frame_surfaces()[1]}; f && part(which, 1)) {
+	if (const Surface f{w.frame_surfaces()[1]}; f && part(which, 1)) {
 		fetch_clip(f);
 		background(f, sub(width, w.frame_top()), top);
 		bevels(f, add(sub(w.left(), w.right()), w.frame_top()), sub(0, top));
 		end(f);
-		w.present_frame_part_at(c, depth, f, 1);
+		w.present_frame_part(f, 1);
 	}
 }
 
@@ -181,9 +179,8 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 // with the colour around it. The original's fills around a centred surface
 // take its place as their sizes, which is right only at the screen's
 // corner; the rewrite keeps them.
-void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
-	constexpr uint32_t depth = 0x48;
-	const Surface screen = screen_surface(c), image = *w.client_background_surface();
+void window_draw_background(Window w, UiRect rect) {
+	const Surface screen = screen_surface(), image = *w.client_background_surface();
 
 	civ3::storage_t<UiRect> saved_clip_storage{};
 	civ3::storage_t<UiRect> cut_storage{};
@@ -194,20 +191,20 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	write(area, a);
 	if (!image) {
 		if (rect) write(area, a.intersect(read(rect)));
-		direct_at<surface_fill_rect>(c, depth, screen, area.as<Clip>(), w.client_background_color());
+		surface_fill_rect(screen, area.as<Clip>(), w.client_background_color());
 		return;
 	}
-	if (const WindowSurface jgl = surface_bounds(c, screen)) jgl.get_clip_at(c, depth, saved_clip);
+	if (const WindowSurface jgl = surface_bounds(screen)) jgl.get_clip(saved_clip);
 	if (rect) {
 		write(cut, a.intersect(read(rect)));
-		direct_at<surface_set_clip>(c, depth, screen, cut.as<Clip>());
+		surface_set_clip(screen, cut.as<Clip>());
 	} else {
-		direct_at<surface_set_clip>(c, depth, screen, area.as<Clip>());
+		surface_set_clip(screen, area.as<Clip>());
 	}
-	const WindowSurface iw_surface = surface_bounds(c, image);
-	const int32_t iw = iw_surface ? s(iw_surface.width_at(c, depth)) : 0;
-	const WindowSurface ih_surface = surface_bounds(c, image);
-	const int32_t ih = ih_surface ? s(ih_surface.height_at(c, depth)) : 0;
+	const WindowSurface iw_surface = surface_bounds(image);
+	const int32_t iw = iw_surface ? s(iw_surface.width()) : 0;
+	const WindowSurface ih_surface = surface_bounds(image);
+	const int32_t ih = ih_surface ? s(ih_surface.height()) : 0;
 	const int32_t aw = sub(a.right, a.left), ah = sub(a.bottom, a.top);
 	auto half = [](int32_t v) { return v / 2; };
 	int32_t x = add(half(sub(aw, iw)), a.left);
@@ -217,25 +214,25 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 		auto offset = [&](int32_t at, int32_t size) {
 			if (at <= 0) return sub(0, at);
 			const int32_t magnitude = at < 0 ? sub(0, at) : at;
-			if (size == 0 || (magnitude == INT32_MIN && size == -1)) civ3::divide_error(c, "window_draw_background");
+			if (size == 0 || (magnitude == INT32_MIN && size == -1)) civ3::divide_error("window_draw_background");
 			return sub(size, magnitude % size);
 		};
 		x = offset(x, iw);
 		y = offset(y, ih);
-		direct_at<surface_tile>(c, depth, screen, image, u(x), u(y), u(a.left), u(a.top), u(aw), u(ah));
+		surface_tile(screen, image, u(x), u(y), u(a.left), u(a.top), u(aw), u(ah));
 	} else {
 		const uint32_t color = w.client_background_color();
-		direct_at<surface_fill>(c, depth, screen, u(a.left), u(a.top), u(aw), u(y), color);
-		direct_at<surface_fill>(c, depth, screen, u(a.left), u(add(a.top, y)), u(x), u(ih), color);
-		direct_at<surface_fill>(c, depth, screen, u(add(add(a.left, x), iw)), u(add(a.top, y)), u(sub(sub(aw, x), iw)), u(ih), color);
-		direct_at<surface_fill>(c, depth, screen, u(a.left), u(add(add(a.top, y), ih)), u(aw), u(sub(sub(a.bottom, y), ih)), color);
-		const WindowSurface h_surface = surface_bounds(c, image);
-		const int32_t h = h_surface ? s(h_surface.height_at(c, depth)) : 0;
-		const WindowSurface w_surface = surface_bounds(c, image);
-		const int32_t wd = w_surface ? s(w_surface.width_at(c, depth)) : 0;
-		direct_at<surface_copy_area>(c, depth, image, screen, 0, 0, u(add(a.left, x)), u(add(a.top, y)), u(wd), u(h));
+		surface_fill(screen, u(a.left), u(a.top), u(aw), u(y), color);
+		surface_fill(screen, u(a.left), u(add(a.top, y)), u(x), u(ih), color);
+		surface_fill(screen, u(add(add(a.left, x), iw)), u(add(a.top, y)), u(sub(sub(aw, x), iw)), u(ih), color);
+		surface_fill(screen, u(a.left), u(add(add(a.top, y), ih)), u(aw), u(sub(sub(a.bottom, y), ih)), color);
+		const WindowSurface h_surface = surface_bounds(image);
+		const int32_t h = h_surface ? s(h_surface.height()) : 0;
+		const WindowSurface w_surface = surface_bounds(image);
+		const int32_t wd = w_surface ? s(w_surface.width()) : 0;
+		surface_copy_area(image, screen, 0, 0, u(add(a.left, x)), u(add(a.top, y)), u(wd), u(h));
 	}
-	direct_at<surface_set_clip>(c, depth, screen, saved_clip.as<Clip>());
+	surface_set_clip(screen, saved_clip.as<Clip>());
 }
 
 // The window's slot 0x140 (rect, which): a shown framed window's frame
@@ -244,30 +241,27 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 // within its parent's area, or outer rectangle (flag 0x8000), on the
 // screen. The original would draw into the surface at ui_defaults+0x14
 // instead where one is set, which nothing sets.
-void window_draw_frame_to_screen(rc::Cpu& c, Window w, UiRect rect, int32_t which) {
-	constexpr uint32_t depth = 0x28;
+void window_draw_frame_to_screen(Window w, UiRect rect, int32_t which) {
 	if (!(w.flags() & 0x11)) return;
-	if (!civ3::direct<civ3::engine::window_shown>(c, w)) return;
-	if (const Ptr<JglObject> jgl = jgl_object_ptr(c)) jgl->set_sprite_scale_at(c, depth, 1, 1, 1);
+	if (!civ3::engine::window_shown(w)) return;
+	if (const Ptr<JglObject> jgl = jgl_object_ptr()) jgl->set_sprite_scale(1, 1, 1);
 
 	civ3::storage_t<int32_t> py_storage{};
 	civ3::storage_t<int32_t> px_storage{};
 	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
 	px = 0;
 	py = 0;
-	direct_at<window_origin_to_screen>(c, depth, w, px.ptr(), py.ptr());
+	window_origin_to_screen(w, px.ptr(), py.ptr());
 	civ3::storage_t<UiRect> r_storage{};
 	const UiRect r = civ3::local_view<UiRect>(r_storage);
-	const Surface screen = screen_surface(c);
+	const Surface screen = screen_surface();
 	if (const Window parent = w.parent()->as<Window>(); parent && (w.flags() & 0x20)) {
 		if (w.flags() & 0x8000) {
 			write(r, {0, 0, sub(parent.right(), parent.left()), sub(parent.bottom(), parent.top())});
-			civ3::direct_at<civ3::engine::window_invalidate_child>(c, depth, parent,
-				r);
+			civ3::engine::window_invalidate_child(parent, r);
 		} else {
 			write(r, {0, 0, sub(parent.area_right(), parent.area_left()), sub(parent.area_bottom(), parent.area_top())});
-			civ3::direct_at<civ3::engine::window_invalidate>(c, depth, parent,
-				r);
+			civ3::engine::window_invalidate(parent, r);
 		}
 		if (rect) {
 			const platform::Rect cut = read(r).intersect(read(rect));
@@ -278,30 +272,26 @@ void window_draw_frame_to_screen(rc::Cpu& c, Window w, UiRect rect, int32_t whic
 	} else if (rect) {
 		write(r, read(rect));
 		which = -1;
-	} else if (const WindowSurface jgl = surface_bounds(c, screen)) {
-		jgl.get_bounds_at(c, depth, r);
+	} else if (const WindowSurface jgl = surface_bounds(screen)) {
+		jgl.get_bounds(r);
 	} else {
 		// Without the screen's jgl surface the original leaves the
 		// rectangle unset, and the clip and the copies then do nothing.
 		write(r, {});
 	}
-	direct_at<surface_set_clip>(c, depth, screen, r.as<Clip>());
+	surface_set_clip(screen, r.as<Clip>());
 	const int32_t top = frame_top(w);
 	const uint32_t x = u(px), y = u(py);
-	if (const Surface f{c, w.frame_surfaces()[0]}; f && part(which, 0))
-		direct_at<surface_copy_at>(c, depth, f, screen, x, y);
-	if (const Surface f{c, w.frame_surfaces()[3]}; f && part(which, 2))
-		direct_at<surface_copy_at>(c, depth, f, screen, x, u(sub(sub(w.bottom(), w.top()), frame_bottom(w))) + y);
-	if (const Surface f{c, w.frame_surfaces()[2]}; f && part(which, 3))
-		direct_at<surface_copy_at>(c, depth, f, screen, x, y + u(top));
-	if (const Surface f{c, w.frame_surfaces()[1]}; f && part(which, 1))
-		direct_at<surface_copy_at>(c, depth, f, screen, u(sub(sub(w.right(), w.left()), w.frame_top())) + x, y + u(top));
-	if (const JglSurface jgl = drawing_surface(c, screen)) jgl.reset_clip_at(c, depth);
+	if (const Surface f{w.frame_surfaces()[0]}; f && part(which, 0))
+		surface_copy_at(f, screen, x, y);
+	if (const Surface f{w.frame_surfaces()[3]}; f && part(which, 2))
+		surface_copy_at(f, screen, x, u(sub(sub(w.bottom(), w.top()), frame_bottom(w))) + y);
+	if (const Surface f{w.frame_surfaces()[2]}; f && part(which, 3))
+		surface_copy_at(f, screen, x, y + u(top));
+	if (const Surface f{w.frame_surfaces()[1]}; f && part(which, 1))
+		surface_copy_at(f, screen, u(sub(sub(w.right(), w.left()), w.frame_top())) + x, y + u(top));
+	if (const JglSurface jgl = drawing_surface(screen)) jgl.reset_clip();
 }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(window_draw_frame, civ3::engine::window_draw_frame);
-CIV3_ADAPTER(window_draw_frame_parts, civ3::engine::window_draw_frame_parts);
-CIV3_ADAPTER(window_draw_background, civ3::engine::window_draw_background);
-CIV3_ADAPTER(window_draw_frame_to_screen, civ3::engine::window_draw_frame_to_screen);

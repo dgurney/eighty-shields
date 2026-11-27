@@ -236,9 +236,7 @@ inline constexpr uint32_t head_size = sizeof(MessageHeadLayout);
 // its due step and time from the network object; then `message` (the
 // network layer's 0x0049aff0, and 0x0046f640 and 0x0046f650 on mp_object,
 // inlined).
-MessageHead message_make(rc::Cpu& c, MessageHead message, MessageKind kind, uint32_t size, uint32_t flags,
-                         int32_t to);
+MessageHead message_make(MessageHead message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(thiscall, civ3::net::message_make, mp_message_make);

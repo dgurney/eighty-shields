@@ -33,158 +33,146 @@ CIV3_STRING(str_prince_enslave, "PRINCE_ENSLAVE");
 } // namespace source_literals
 } // namespace
 
-
 namespace {
 
 using civ3::gaddr;
 using civ3::Field;
 using civ3::Unit;
 using civ3::biq::UnitType;
-using rc::Cpu;
-
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) != 0; }
-bool host(Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer_host>(c)) != 0; }
-int32_t screen(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
-UnitType type_of(const Cpu& c, int32_t type) {
-	return civ3::the_scenario(c).unit_types()[u32(type)];
+bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
+bool host() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
+int32_t screen() { return civ3::the_main_screen().screen_player(); }
+UnitType type_of(int32_t type) {
+	return civ3::the_scenario().unit_types()[u32(type)];
 }
-gaddr<char> name_of(const Cpu& c, Unit u) {
-	return u.name().bytes()[0] ? u.name().ptr() : type_of(c, u.type()).name().ptr();
+gaddr<char> name_of(Unit u) {
+	return u.name().bytes()[0] ? u.name().ptr() : type_of(u.type()).name().ptr();
 }
-void text(Cpu& c, uint32_t index, gaddr<char> value) {
-	civ3::direct<civ3::engine::text_param_string>(c, index, value, -1, -1);
+void text(uint32_t index, gaddr<char> value) {
+	civ3::engine::text_param_string(index, value, -1, -1);
 }
-void message(Cpu& c, int32_t x, int32_t y, gaddr<const char> key, bool hidden) {
-	civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), x, y, key,
-		static_cast<int32_t>(hidden));
+void message(int32_t x, int32_t y, gaddr<const char> key, bool hidden) {
+	civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, static_cast<int32_t>(hidden));
 }
-int32_t draw(Cpu& c, uint32_t n) { return civ3::direct<civ3::random::draw>(c, civ3::the_game(c).random(), n); }
+int32_t draw(uint32_t n) { return civ3::random::draw(civ3::the_game().random(), n); }
 // A winner that will advance uses the loser's place only when that place
 // has at most one defender left; otherwise its own place is shown.
-bool at_loser(Cpu& c, Unit loser, bool advancing) {
+bool at_loser(Unit loser, bool advancing) {
 	if (!advancing) return false;
-	const bool water = civ3::direct<civ3::tile::is_water>(c, civ3::direct<civ3::map::tile_at>(c, loser.x(), loser.y()));
-	return civ3::direct<civ3::map::count_units_at>(c, loser.x(), loser.y(), 6, -1, water, -1) <= 1;
+	const bool water = civ3::tile::is_water(civ3::map::tile_at(loser.x(), loser.y()));
+	return civ3::map::count_units_at(loser.x(), loser.y(), 6, -1, water, -1) <= 1;
 }
-void status(Cpu& c, Unit u, uint32_t flag) {
-	if (!multiplayer(c)) u.status() |= flag;
-	else if (host(c)) civ3::direct<civ3::net::send_unit_status>(c, civ3::the_mp_object(c), u.id(), flag);
+void status(Unit u, uint32_t flag) {
+	if (!multiplayer()) u.status() |= flag;
+	else if (host()) civ3::net::send_unit_status(civ3::the_mp_object(), u.id(), flag);
 }
-Unit spawn(Cpu& c, Unit u, int32_t type, int32_t x, int32_t y, bool leader, int32_t race) {
-	return civ3::direct<civ3::players::spawn_unit>(c, civ3::player(c, u32(u.owner())),
-		type, x, y, -1, -1, 1, static_cast<int32_t>(leader), race);
+Unit spawn(Unit u, int32_t type, int32_t x, int32_t y, bool leader, int32_t race) {
+	return civ3::players::spawn_unit(civ3::player(u32(u.owner())), type, x, y, -1, -1, 1, static_cast<int32_t>(leader), race);
 }
 
 } // namespace
 
 namespace civ3::units {
 
-void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
-	if (!loser || civ3::player(c, u32(u.owner())).id() == 0) return;
+void score_kill(Unit u, Unit loser, bool advancing) {
+	if (!loser || civ3::player(u32(u.owner())).id() == 0) return;
 	const int32_t race = loser.race();
-	civ3::direct<civ3::players::count_aggression>(c, player(c, u32(u.owner())), loser.owner(),
-		2);
-	const Unit container = find_unit(the_unit_list(c), u.container());
-	if (container && direct<has_ability>(c, container, 0x12))
-		civ3::player(c, u32(u.owner())).flags() |= 1;
-	if (direct<has_ability>(c, u, 0xf) && loser.owner() != 0 &&
-	    civ3::player(c, u32(u.owner())).golden_age_end() == -1)
-		direct<players::start_golden_age>(c, player(c, u32(u.owner())));
+	civ3::players::count_aggression(player(u32(u.owner())), loser.owner(), 2);
+	const Unit container = find_unit(the_unit_list(), u.container());
+	if (container && has_ability(container, 0x12))
+		civ3::player(u32(u.owner())).flags() |= 1;
+	if (has_ability(u, 0xf) && loser.owner() != 0 &&
+	    civ3::player(u32(u.owner())).golden_age_end() == -1)
+		players::start_golden_age(player(u32(u.owner())));
 	const int32_t experience = u.experience();
 	if (experience < 3) {
 		int32_t chance = experience == 0 ? 2 : experience == 1 ? 4 : 8;
 		if (loser.owner() == 0) chance *= 2;
-		const int32_t owner_race = civ3::player(c, u32(u.owner())).race();
-		const biq::Civilization civ = civ3::the_scenario(c).civilizations()[u32(owner_race)];
-		if (static_cast<uint8_t>(civ.has_trait(c, 0))) chance /= 2;
-		if ((u.status() & 2) || draw(c, u32(chance)) == 0) {
-			if (!multiplayer(c)) {
+		const int32_t owner_race = civ3::player(u32(u.owner())).race();
+		const biq::Civilization civ = civ3::the_scenario().civilizations()[u32(owner_race)];
+		if (static_cast<uint8_t>(civ.has_trait(0))) chance /= 2;
+		if ((u.status() & 2) || draw(u32(chance)) == 0) {
+			if (!multiplayer()) {
 				u.experience() += 1;
-				if (u.owner() == screen(c)) {
+				if (u.owner() == screen()) {
 					const gaddr<const char> key = u.experience() == 1 ? ::civ3::source_literals::str_unit_promotion_regular.ptr() :
 					                     u.experience() == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr() : ::civ3::source_literals::str_unit_promotion_elite.ptr();
-					civ3::bytes_of(civ3::temp_str(c)).strcpy(civ3::Bytes(c, key));
-					text(c, 0, name_of(c, u));
-					const bool there = at_loser(c, loser, advancing);
-					message(c, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), civ3::temp_str(c).ptr(), false);
+					civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
+					text(0, name_of(u));
+					const bool there = at_loser(loser, advancing);
+					message(there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), civ3::temp_str().ptr(), false);
 					if (u.animation().holds_art() &&
-					    (civ3::direct<civ3::game::preferences_for>(c, civ3::the_game(c),
-							type_of(c, u.type()).unit_class()) & 0x400) &&
-					    type_of(c, u.type()).unit_class() != UnitType::air) {
-						civ3::direct<civ3::ui::animator_play_unit>(c, civ3::the_animator(c),
-							u, 9, 0);
+					    (civ3::game::preferences_for(civ3::the_game(), type_of(u.type()).unit_class()) & 0x400) &&
+					    type_of(u.type()).unit_class() != UnitType::air) {
+						civ3::ui::animator_play_unit(civ3::the_animator(), u, 9, 0);
 					}
 				}
-			} else if (host(c)) {
-				direct<net::send_unit_experience>(c, the_mp_object(c), u.id(), experience + 1);
+			} else if (host()) {
+				net::send_unit_experience(the_mp_object(), u.id(), experience + 1);
 			}
 		} else {
-			status(c, u, 2);
+			status(u, 2);
 		}
-	} else if (type_of(c, u.type()).unit_class() == UnitType::land && loser.owner() != 0 && !(u.status() & Unit::made_leader) &&
-	           (!container || !direct<has_ability>(c, container, 0x12))) {
-		const int32_t leader_type = civ3::the_scenario(c).rules().battle_created_unit();
-		if (civ3::player(c, u32(u.owner())).unit_type_counts()[u32(leader_type)] == 0) {
-			const bool wonder = direct<players::count_wonders_with_small_flag>(c, player(c, u32(u.owner())), 1, City{c, 0}) > 0;
+	} else if (type_of(u.type()).unit_class() == UnitType::land && loser.owner() != 0 && !(u.status() & Unit::made_leader) &&
+	           (!container || !has_ability(container, 0x12))) {
+		const int32_t leader_type = civ3::the_scenario().rules().battle_created_unit();
+		if (civ3::player(u32(u.owner())).unit_type_counts()[u32(leader_type)] == 0) {
+			const bool wonder = players::count_wonders_with_small_flag(player(u32(u.owner())), 1, City{0}) > 0;
 			const uint32_t chance = (wonder ? 12u : 16u) * (advancing ? 1u : 2u);
-			if (draw(c, chance) == 0) {
-				const bool there = at_loser(c, loser, advancing);
-				const Unit leader = spawn(c, u, leader_type, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), true, -1);
+			if (draw(chance) == 0) {
+				const bool there = at_loser(loser, advancing);
+				const Unit leader = spawn(u, leader_type, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), true, -1);
 				if (leader) {
-					if (u.owner() == screen(c)) {
-						text(c, 0, name_of(c, leader));
-						message(c, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), ::source_literals::str_new_military_leader.ptr(), false);
-						if (!multiplayer(c)) civ3::direct<civ3::ui::main_screen_name_unit>(c,
-							civ3::the_main_screen(c), u, 1);
+					if (u.owner() == screen()) {
+						text(0, name_of(leader));
+						message(there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), ::source_literals::str_new_military_leader.ptr(), false);
+						if (!multiplayer()) civ3::ui::main_screen_name_unit(civ3::the_main_screen(), u, 1);
 					}
 					// 0x005bf780 pushes all three of the leader's fields as dwords.
-					civ3::direct<civ3::replay::add>(c, civ3::the_replay(c), 0xd,
-						leader.owner(), leader.x(), leader.y(), name_of(c, leader), 0);
+					civ3::replay::add(civ3::the_replay(), 0xd, leader.owner(), leader.x(), leader.y(), name_of(leader), 0);
 				}
-				status(c, u, Unit::made_leader);
+				status(u, Unit::made_leader);
 			}
 		}
 	}
-	const UnitType type = type_of(c, u.type());
+	const UnitType type = type_of(u.type());
 	if ((type.actions()[1] & 0x10040000) && type.enslave_results_in() != -1) {
-		Unit captured{c, 0};
-		const bool water = direct<tile::is_water>(c, direct<map::tile_at>(c, u.x(), u.y()));
-		if (water && (the_game(c).flags() & 0x24000) && civ3::the_scenario(c).game_setup().capture_any_flag() &&
-		    type_of(c, loser.type()).unit_class() == UnitType::sea) {
-			for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
-				const Unit flag = find_unit(the_unit_list(c), id);
+		Unit captured{0};
+		const bool water = tile::is_water(map::tile_at(u.x(), u.y()));
+		if (water && (the_game().flags() & 0x24000) && civ3::the_scenario().game_setup().capture_any_flag() &&
+		    type_of(loser.type()).unit_class() == UnitType::sea) {
+			for (int32_t id = 0; id <= the_unit_list().last(); ++id) {
+				const Unit flag = find_unit(the_unit_list(), id);
 				if (!flag || flag.captive_race() == -1 || flag.container() != loser.id()) continue;
-				if (!captured) captured = spawn(c, u, loser.type(), u.x(), u.y(), false, loser.race());
-				const Unit made = spawn(c, u, flag.type(), u.x(), u.y(), false, -1);
+				if (!captured) captured = spawn(u, loser.type(), u.x(), u.y(), false, loser.race());
+				const Unit made = spawn(u, flag.type(), u.x(), u.y(), false, -1);
 				made.captive_race() = flag.captive_race();
 				made.container() = captured.id();
-				direct<set_state>(c, made, 1);
-				if (direct<has_ability>(c, captured, 0x12)) direct<load_into_army>(c, captured, made);
-				if (u.owner() == screen(c)) {
-					text(c, 0, type_of(c, u.type()).name().ptr());
-					text(c, 1, type_of(c, flag.type()).name().ptr());
-					message(c, u.x(), u.y(), ::source_literals::str_prince_enslave.ptr(), true);
-					civ3::direct<civ3::game::play_sound_effect>(c, 0x35);
+				set_state(made, 1);
+				if (has_ability(captured, 0x12)) load_into_army(captured, made);
+				if (u.owner() == screen()) {
+					text(0, type_of(u.type()).name().ptr());
+					text(1, type_of(flag.type()).name().ptr());
+					message(u.x(), u.y(), ::source_literals::str_prince_enslave.ptr(), true);
+					civ3::game::play_sound_effect(0x35);
 				}
 			}
 		}
-		if (!captured && draw(c, 100) < 33 && type_of(c, u.type()).enslave_results_in() != -1) {
-			const int32_t enslaved_type = type_of(c, u.type()).enslave_results_in();
-			const Unit made = spawn(c, u, enslaved_type, u.x(), u.y(), false, race);
-			if (made && u.owner() == screen(c)) {
-				text(c, 0, type_of(c, u.type()).name().ptr());
-				text(c, 1, type_of(c, enslaved_type).name().ptr());
-				message(c, u.x(), u.y(), ::source_literals::str_normal_enslave.ptr(), true);
-				civ3::direct<civ3::game::play_sound_effect>(c,
-					type_of(c, loser.type()).unit_class() == UnitType::sea ? 0x35u : 0x34u);
+		if (!captured && draw(100) < 33 && type_of(u.type()).enslave_results_in() != -1) {
+			const int32_t enslaved_type = type_of(u.type()).enslave_results_in();
+			const Unit made = spawn(u, enslaved_type, u.x(), u.y(), false, race);
+			if (made && u.owner() == screen()) {
+				text(0, type_of(u.type()).name().ptr());
+				text(1, type_of(enslaved_type).name().ptr());
+				message(u.x(), u.y(), ::source_literals::str_normal_enslave.ptr(), true);
+				civ3::game::play_sound_effect(type_of(loser.type()).unit_class() == UnitType::sea ? 0x35u : 0x34u);
 			}
 		}
 	}
-	if (u.experience() == 3 && type_of(c, u.type()).unit_class() == UnitType::sea)
-		civ3::player(c, u32(u.owner())).flags() |= 0x100;
+	if (u.experience() == 3 && type_of(u.type()).unit_class() == UnitType::sea)
+		civ3::player(u32(u.owner())).flags() |= 0x100;
 }
 
 } // namespace civ3::units
 
-CIV3_ADAPTER(unit_score_kill, civ3::units::score_kill);

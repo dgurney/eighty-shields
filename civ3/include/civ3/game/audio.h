@@ -109,14 +109,13 @@ struct AudioPreferences : View<AudioPreferences, AudioPreferencesLayout> {
 	CheckBox effects_box() const { return box(32); }
 
 	// The vtable thunk receives the preferences form's surface.
-	static AudioPreferences from_surface(rc::Cpu&, Surface surface) {
+	static AudioPreferences from_surface(Surface surface) {
 		return civ3::containing<AudioPreferences>(surface, uint32_t{offsetof(FormLayout, surface)});
 	}
 };
 namespace game {
-uint32_t play_sound_effect(rc::Cpu& c, uint32_t effect);
+uint32_t play_sound_effect(uint32_t effect);
 } // namespace game
 
 } // namespace civ3
 
-CIV3_NATIVE(cdecl, civ3::game::play_sound_effect, play_sound_effect);

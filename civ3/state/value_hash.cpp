@@ -102,11 +102,10 @@ template <class T, class V> ImageObject image_object(V v, uint32_t id) {
 	return {inspect::address(v), sizeof(T), id, &original::offset<T>};
 }
 std::optional<uint32_t> image_symbol(inspect::Address address) {
-	const GlobalMemory memory = inspect::memory();
 	static const ImageObject objects[] = {
-		image_object<GameLayout>(the_game(memory), globals::game),
-		image_object<ScenarioLayout>(the_scenario(memory), globals::scenario),
-		image_object<PlayerLayout[Player::count]>(the_players(memory), globals::players),
+		image_object<GameLayout>(the_game(), globals::game),
+		image_object<ScenarioLayout>(the_scenario(), globals::scenario),
+		image_object<PlayerLayout[Player::count]>(the_players(), globals::players),
 	};
 	for (const auto& object : objects) {
 		const auto delta = reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(object.first);
@@ -348,7 +347,7 @@ private:
 	// before it had a type of its own: an address in the image, the same in
 	// every process.
 	void any(const VptrField& f) { image_word(f.get() ? f.get().table()->identity : 0); }
-	template <class Sig, Convention C> void any(const CodeField<Sig, C>& f) { image_word(f.get() ? function_identities().at(f.get().target()) : 0); }
+	template <class Sig> void any(const CodeField<Sig>& f) { image_word(f.get() ? function_identities().at(f.get().target()) : 0); }
 	// A word that holds a pointer or an integer by the path that set it.
 	void any(const WordField& f) {
 		const auto word = f.get().bits();
@@ -714,10 +713,9 @@ template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, i
 
 // The walk of the game's state, from its static objects.
 void walk(Hasher& h) {
-	const GlobalMemory memory = inspect::memory();
-	const Scenario scenario = the_scenario(memory);
+const Scenario scenario = the_scenario();
 	const Map map = scenario.map();
-	const IdList units = the_unit_list(memory), cities = the_city_list(memory);
+	const IdList units = the_unit_list(), cities = the_city_list();
 
 	h.building_count = scenario.building_count();
 	h.unit_type_count = scenario.unit_type_count();
@@ -760,9 +758,9 @@ void walk(Hasher& h) {
 	sections(h, "UNIT", scenario.units(), scenario.unit_count());
 	sections(h, "WSIZ", scenario.world_sizes(), scenario.world_size_count());
 
-	h("game", the_game(memory));
+	h("game", the_game());
 	h("scenario", scenario);
-	h("players", the_players(memory));
+	h("players", the_players());
 	h("unit_list", units);
 	h.group("units", [&] {
 		for (int32_t id = 0; id <= units.last(); ++id)
@@ -773,9 +771,9 @@ void walk(Hasher& h) {
 		for (int32_t id = 0; id <= cities.last(); ++id)
 			if (inspect::Address a = inspect::address(cities.object(id))) h.at(id, inspect::object<City>(a));
 	});
-	h("tile_units", the_tile_units(memory));
-	h("trade_net", the_trade_net(memory));
-	h("replay", the_replay(memory));
+	h("tile_units", the_tile_units());
+	h("trade_net", the_trade_net());
+	h("replay", the_replay());
 	// The C runtime's rand state.
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		h.host_dword("holdrand", state());
@@ -788,7 +786,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	if (const char* chat = std::getenv("CIV3R_HASH_CHAT"); chat && *chat) {
 		// Multiplayer replays can check the text delivered to the chat log
 		// (0x00554050) without hashing its fonts or when it was drawn.
-		const MainGui gui = the_main_gui(inspect::memory());
+		const MainGui gui = the_main_gui();
 		const uint32_t count = gui.message_from().count;
 		const uint32_t first = gui.next_message();
 		h.group("received_chat", [&] {
@@ -803,13 +801,13 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	}
 	// Back removes the golden-age row from the event list (0x0058f950).
 	// Track the list contents' count while Summary Replay is open.
-	const ReplayScreen replay = the_replay_screen(inspect::memory());
+	const ReplayScreen replay = the_replay_screen();
 	if (replay.form().window().style() & Window::open_style)
 		h("summary_replay_event_count", replay.events().base().rows().count());
 
 	// Reopening the lobby's Filters screen loads the checked boxes and
 	// ping cap that Apply kept (0x0047d580, 0x0047b850).
-	const MpFilters filters = the_mp_filters(inspect::memory());
+	const MpFilters filters = the_mp_filters();
 	if (filters.form().window().style() & Window::open_style) {
 		h("mp_filter_boxes", filters.checked());
 		h("mp_filter_ping", filters.ping());

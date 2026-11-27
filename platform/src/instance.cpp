@@ -56,12 +56,12 @@ uint32_t release_mutex(uint32_t handle) {
 // another copy of the game in the same process tree finds by its name.
 namespace platform::process {
 
-uint32_t lock_instance(rc::Cpu&, const char* name, bool& running) {
+uint32_t lock_instance(const char* name, bool& running) {
 	const uint32_t handle = platform::host::create_mutex(name, true);
 	running = handle && platform::host::last_error() == platform::host::ERROR_ALREADY_EXISTS;
 	return handle;
 }
 
-uint32_t unlock_instance(rc::Cpu&, uint32_t handle) { return platform::host::release_mutex(handle); }
+uint32_t unlock_instance(uint32_t handle) { return platform::host::release_mutex(handle); }
 
 } // namespace platform::process

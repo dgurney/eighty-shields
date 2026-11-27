@@ -10,8 +10,6 @@
 // them over a table of its guest memory.
 #pragma once
 
-#include "platform/context.h"
-
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,10 +18,10 @@
 namespace platform::ini {
 
 // A key's value, or none.
-std::optional<std::string> get(rc::Cpu& c, std::string_view file, std::string_view section, std::string_view key);
+std::optional<std::string> get(std::string_view file, std::string_view section, std::string_view key);
 // Sets a key, making its section and the file if need be; false if the file
 // cannot be written.
-bool set(rc::Cpu& c, std::string_view file, std::string_view section, std::string_view key, std::string_view value);
+bool set(std::string_view file, std::string_view section, std::string_view key, std::string_view value);
 
 // The HLE's. The names of a file's sections, or of a section's keys, in the
 // file's order.

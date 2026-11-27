@@ -36,9 +36,7 @@ CIV3_STRING(str_requested_size, "Requested size: ");
 #include <charconv>
 #include <cstdlib>
 
-
 namespace {
-
 
 // MessageBoxA's arguments: no owner window, and MB_OK.
 constexpr uint32_t no_window = 0, mb_ok = 0;
@@ -46,16 +44,16 @@ constexpr uint32_t no_window = 0, mb_ok = 0;
 constexpr uint32_t out_of_heap = 3;
 
 // Shows `message` and ends the process, as both allocation failures do.
-[[noreturn]] void abort_with(rc::Cpu& c, gaddr<const char> message, gaddr<const char> caption) {
-	platform::dialog::message(c, no_window, civ3::host_text(c, message), civ3::host_text(c, caption), mb_ok);
-	civ3::direct<civ3::crt::exit>(c, out_of_heap);
+[[noreturn]] void abort_with(gaddr<const char> message, gaddr<const char> caption) {
+	platform::dialog::message(no_window, civ3::host_text(message), civ3::host_text(caption), mb_ok);
+	civ3::crt::exit(out_of_heap);
 	std::abort();
 }
 
 // operator new's failure, where the arena could not take the object: "out of
 // heap space in new function".
-[[noreturn]] void new_failed(rc::Cpu& c) {
-	abort_with(c, ::source_literals::str_out_of_heap.ptr(), ::source_literals::str_aborting.ptr());
+[[noreturn]] void new_failed() {
+	abort_with(::source_literals::str_out_of_heap.ptr(), ::source_literals::str_aborting.ptr());
 }
 
 // The original's arena keeps `next` where it was when realloc moves its
@@ -89,20 +87,20 @@ void append_number(const civ3::Bytes& text, const char* label, uint32_t bytes, u
 // The arena's message before it ends the process, in the game's temporary
 // string: what it has and what was asked of it, built with the temporary
 // string's functions, which the compiler inlined.
-[[noreturn]] void heap_shortage(rc::Cpu& c, const civ3::Arena& arena, uint32_t size) {
+[[noreturn]] void heap_shortage(const civ3::Arena& arena, uint32_t size) {
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
 	constexpr uint32_t shortage_bytes = 33, label_bytes = 12, requested_bytes = 17;
-	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str(c));
+	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str());
 	text.at<uint8_t>(0) = 0;
 	text.copy(::source_literals::str_heap_shortage.get(), shortage_bytes);
-	civ3::direct<civ3::engine::append_newline>(c, text.ptr<char>());
+	civ3::engine::append_newline(text.ptr<char>());
 	append_number(text, ::source_literals::str_base_size.get(), label_bytes, static_cast<uint32_t>(arena.size().get()));
-	civ3::direct<civ3::engine::append_newline>(c, text.ptr<char>());
+	civ3::engine::append_newline(text.ptr<char>());
 	append_number(text, ::source_literals::str_free_size.get(), label_bytes, static_cast<uint32_t>(arena.free().get()));
-	civ3::direct<civ3::engine::append_newline>(c, text.ptr<char>());
+	civ3::engine::append_newline(text.ptr<char>());
 	append_number(text, ::source_literals::str_requested_size.get(), requested_bytes, size);
-	abort_with(c, text.ptr<char>(), ::source_literals::str_heap_notice.ptr());
+	abort_with(text.ptr<char>(), ::source_literals::str_heap_notice.ptr());
 }
 
 } // namespace
@@ -111,13 +109,13 @@ void append_number(const civ3::Bytes& text, const char* label, uint32_t bytes, u
 // grows by 0x400 bytes at a time until they fit, but for a fixed one, which
 // returns 0; a growth that fails ends the process. The buffer can move as it
 // grows, and `next` is not moved with it.
-civ3::gaddr<uint8_t> civ3::engine::arena_alloc(rc::Cpu& c, Arena arena, int32_t size) {
+civ3::gaddr<uint8_t> civ3::engine::arena_alloc(Arena arena, int32_t size) {
 	while (arena.free() < size) {
 		if (arena.flags() & civ3::Arena::fixed) return 0;
 		const gaddr<uint8_t> buffer = arena.buffer().get();
 		const uint32_t grown_size = static_cast<uint32_t>(arena.size().get() + civ3::Arena::growth);
-		const civ3::gaddr<void> grown = civ3::direct<civ3::crt::realloc>(c, buffer, grown_size);
-		if (!grown) heap_shortage(c, arena, static_cast<uint32_t>(size));
+		const civ3::gaddr<void> grown = civ3::crt::realloc(buffer, grown_size);
+		if (!grown) heap_shortage(arena, static_cast<uint32_t>(size));
 		note_moved(arena, buffer, grown);
 		arena.buffer().set(grown.as<uint8_t>());
 		arena.size() += civ3::Arena::growth;
@@ -133,22 +131,19 @@ civ3::gaddr<uint8_t> civ3::engine::arena_alloc(rc::Cpu& c, Arena arena, int32_t 
 // in the arena, or malloc's for none (0 if it fails). It leaves the arena in
 // object_arena, for the constructor to keep in the object, or 0 for malloc's
 // block.
-civ3::gaddr<void> civ3::new_in_arena(rc::Cpu& c, uint32_t size, civ3::Arena arena) {
+civ3::gaddr<void> civ3::new_in_arena(uint32_t size, civ3::Arena arena) {
 	if (arena) {
-		const civ3::gaddr<uint8_t> block = civ3::direct<civ3::engine::arena_alloc>(c, arena, static_cast<int32_t>(size));
-		if (!block) new_failed(c);
-		object_arena(c).set(arena);
+		const civ3::gaddr<uint8_t> block = civ3::engine::arena_alloc(arena, static_cast<int32_t>(size));
+		if (!block) new_failed();
+		object_arena().set(arena);
 		return block;
 	}
-	const civ3::gaddr<void> block = civ3::direct<civ3::crt::malloc>(c, size);
-	if (block) object_arena(c) = nullptr;
+	const civ3::gaddr<void> block = civ3::crt::malloc(size);
+	if (block) object_arena() = nullptr;
 	return block;
 }
 
-civ3::gaddr<void> civ3::engine::arena_new(rc::Cpu& c, uint32_t size, Arena arena) {
-	return civ3::new_in_arena(c, size, arena);
+civ3::gaddr<void> civ3::engine::arena_new(uint32_t size, Arena arena) {
+	return civ3::new_in_arena(size, arena);
 }
-
-CIV3_ADAPTER(arena_alloc, civ3::engine::arena_alloc);
-CIV3_ADAPTER(arena_new, civ3::engine::arena_new);
 

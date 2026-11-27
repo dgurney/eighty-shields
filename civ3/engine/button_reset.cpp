@@ -10,14 +10,14 @@ namespace {
 CIV3_GLOBAL(button_art, button_art, civ3::gaddr<void>[10][3]);
 }
 
-void civ3::engine::button_destruct_members(rc::Cpu& c, const civ3::Button button) {
+void civ3::engine::button_destruct_members(const civ3::Button button) {
 	button.unknown_630() = 1000;
-	civ3::direct<civ3::engine::timer_reset>(c, button.control().hover_timer());
+	civ3::engine::timer_reset(button.control().hover_timer());
 	button.control().unknown_578() = 0;
 	button.control().unknown_574() = 0;
 	button.unknown_634() = -1;
-	civ3::direct<civ3::ui::control_reset>(c, button.control());
-	const civ3::proxy_t<civ3::gaddr<void>[10][3]> defaults = button_art(c);
+	civ3::ui::control_reset(button.control());
+	const civ3::proxy_t<civ3::gaddr<void>[10][3]> defaults = button_art();
 	for (uint32_t i = 0; i < 3; ++i) {
 		button.unknown_63c()[i] = -1;
 		button.state_fills()[i] = defaults[0][i].get().as<civ3::SurfaceFrame>();
@@ -26,4 +26,3 @@ void civ3::engine::button_destruct_members(rc::Cpu& c, const civ3::Button button
 		button.images()[i] = 0;
 	}
 }
-CIV3_ADAPTER(button_destruct_members, civ3::engine::button_destruct_members);

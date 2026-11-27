@@ -23,8 +23,6 @@ namespace {
 
 using civ3::Map;
 using civ3::Tile;
-using rc::Cpu;
-
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The FOURCC of the GOOD section, which the record lookup takes.
@@ -42,69 +40,68 @@ namespace civ3::map {
 // old ones freed and `count` new ones made by slot 0x4c, all freed again
 // where that fails. The count is kept to 16 bits, and the map's unknown_160
 // is its square root. A count of 0 frees the tiles and answers false.
-bool allocate_tiles(Cpu& c, Map map, uint32_t count) {
+bool allocate_tiles(Map map, uint32_t count) {
 	const uint16_t n = static_cast<uint16_t>(count);
 	if (n == map.tile_count()) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i)
-			map.tile_unchecked(c, static_cast<int32_t>(i)).reset(c, ocean);
+			map.tile_unchecked(static_cast<int32_t>(i)).reset(ocean);
 		return true;
 	}
-	map.free_tiles(c);
+	map.free_tiles();
 	map.tile_count() = n;
-	map.unknown_160() = static_cast<int32_t>(direct<engine::integer_square_root>(c, static_cast<int32_t>(n)));
+	map.unknown_160() = static_cast<int32_t>(engine::integer_square_root(static_cast<int32_t>(n)));
 	if (!map.tile_count()) return false;
-	map.tiles().set(direct<crt::operator_new>(c, u32(map.tile_count()) * sizeof(gaddr<Tile>)).as<gaddr<Tile>>());
-	const bool made = static_cast<uint8_t>(map.make_tiles(c, map.tiles().get())) != 0;
-	if (!made) map.free_tiles(c);
+	map.tiles().set(crt::operator_new(u32(map.tile_count()) * sizeof(gaddr<Tile>)).as<gaddr<Tile>>());
+	const bool made = static_cast<uint8_t>(map.make_tiles(map.tiles().get())) != 0;
+	if (!made) map.free_tiles();
 	return made;
 }
 
 // Half the map's width times its height, halved towards zero.
-uint32_t allocate_tiles_for_size(Cpu& c, Map map) {
+uint32_t allocate_tiles_for_size(Map map) {
 	const int32_t area = static_cast<int32_t>(u32(map.height()) * u32(map.width()));
-	return map.allocate_tiles(c, u32(area / 2));
+	return map.allocate_tiles(u32(area / 2));
 }
 
-int32_t city_site_value(Cpu& c, Map, int32_t x, int32_t y) {
-	return direct<ai::city_site_value>(c, the_game(c), x, y, no_player, true, gaddr<int32_t>(nullptr));
+int32_t city_site_value(Map, int32_t x, int32_t y) {
+	return ai::city_site_value(the_game(), x, y, no_player, true, gaddr<int32_t>(nullptr));
 }
 
-uint32_t progress_step(Cpu& c, Map) { return (civ3::direct<civ3::ui::message_log_progress>(c,
-	civ3::the_main_gui(c), 1, nullptr), 0u); }
+uint32_t progress_step(Map) { return (civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr), 0u); }
 
 // Each tile deleted through its vtable, then the array; no tiles either way.
-void free_tiles(Cpu& c, Map map) {
+void free_tiles(Map map) {
 	if (map.tiles()) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i) {
 			if (const Tile t = *map.tiles()[i]) {
-				t.scalar_deleting_destructor(c, 1);
+				t.scalar_deleting_destructor(1);
 				map.tiles()[i] = nullptr;
 			}
 		}
-		direct<crt::operator_delete>(c, map.tiles().get());
+		crt::operator_delete(map.tiles().get());
 		map.tiles().set(nullptr);
 	}
 	map.tile_count() = 0;
 }
 
-uint8_t zoomed(Cpu& c, Map) { return civ3::the_scenario(c).map_zoomed().get(); }
+uint8_t zoomed(Map) { return civ3::the_scenario().map_zoomed().get(); }
 
-Tile tile_xy_forward(Cpu& c, Map map, int32_t x, int32_t y) {
-	return map.tile_xy(c, x, y);
+Tile tile_xy_forward(Map map, int32_t x, int32_t y) {
+	return map.tile_xy(x, y);
 }
 
 // A tile constructed in each of `count` new blocks of the heap, the tile's
 // constructor inlined; a block that fails is a null tile. Answers false for
 // no array or where a block failed.
-bool make_tiles(Cpu& c, Map map, gaddr<gaddr<Tile>> tiles) {
+bool make_tiles(Map map, gaddr<gaddr<Tile>> tiles) {
 	bool failed = !tiles;
 	if (failed) return false;
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
-		Tile made = Tile::none(c);
-		if (const Tile block{c, direct<crt::operator_new>(c, sizeof(Tile::Layout)).as<Tile>()}) {
+		Tile made = Tile::none();
+		if (const Tile block{crt::operator_new(sizeof(Tile::Layout)).as<Tile>()}) {
 			const Tile t = block;
-			civ3::direct<civ3::game::tile_base_construct>(c, t);
-			civ3::direct<civ3::engine::dataio_construct>(c, t.io());
+			civ3::game::tile_base_construct(t);
+			civ3::engine::dataio_construct(t.io());
 			t.vtable() = CIV3_VTABLE(tile_vtable);
 			t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
 			t.effect() = nullptr;
@@ -112,20 +109,20 @@ bool make_tiles(Cpu& c, Map map, gaddr<gaddr<Tile>> tiles) {
 			made = t;
 		}
 		failed |= !made;
-		civ3::elements(c, tiles)[i] = made;
+		civ3::elements(tiles)[i] = made;
 	}
 	return !failed;
 }
 
 // The base's: a tile's base in each block. Answers 1 for all made, else 0.
-uint32_t base_make_tiles(Cpu& c, Map map, gaddr<gaddr<Tile>> tiles) {
+uint32_t base_make_tiles(Map map, gaddr<gaddr<Tile>> tiles) {
 	bool failed = !tiles;
 	if (!failed) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i) {
-			Tile made = Tile::none(c);
-			if (const Tile block{c, direct<crt::operator_new>(c, sizeof(Tile::Layout)).as<Tile>()})
-				made = civ3::direct<civ3::game::tile_base_construct>(c, block);
-			civ3::elements(c, tiles)[i] = made;
+			Tile made = Tile::none();
+			if (const Tile block{crt::operator_new(sizeof(Tile::Layout)).as<Tile>()})
+				made = civ3::game::tile_base_construct(block);
+			civ3::elements(tiles)[i] = made;
 			failed |= !made;
 		}
 	}
@@ -135,72 +132,56 @@ uint32_t base_make_tiles(Cpu& c, Map map, gaddr<gaddr<Tile>> tiles) {
 // The resources' counts made anew, one per GOOD record, all 0; the tiles
 // made for the map's size (slot 0x4) and its wraps set to 5 (both ways,
 // and bit 2 [what: not known]). True where the tiles' allocation failed.
-uint8_t base_prepare_generation(Cpu& c, Map map) {
-	const uint32_t goods = map.scenario_record(c, good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
+uint8_t base_prepare_generation(Map map) {
+	const uint32_t goods = map.scenario_record(good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
 	if (map.resource_counts()) {
-		direct<crt::operator_delete>(c, map.resource_counts().get());
+		crt::operator_delete(map.resource_counts().get());
 		map.resource_counts().set(nullptr);
 	}
 	if (goods) {
-		map.resource_counts().set(direct<crt::operator_new>(c, goods * 4).as<int32_t>());
+		map.resource_counts().set(crt::operator_new(goods * 4).as<int32_t>());
 		for (uint32_t k = 0; k < goods; ++k) map.resource_counts()[k] = 0;
 	}
-	const auto made = static_cast<uint8_t>(map.allocate_tiles_for_size(c));
+	const auto made = static_cast<uint8_t>(map.allocate_tiles_for_size());
 	map.wrap_flags() = 5;
 	return made == 0 ? 1 : 0;
 }
 
-uint8_t prepare_generation(Cpu& c, Map map) {
-	const uint8_t ok = direct<base_prepare_generation>(c, map);
-	civ3::direct<civ3::trade_net::set_up>(c, civ3::the_trade_net(c));
+uint8_t prepare_generation(Map map) {
+	const uint8_t ok = base_prepare_generation(map);
+	civ3::trade_net::set_up(civ3::the_trade_net());
 	return ok;
 }
 
-int32_t resource_count(Cpu&, Map map, int32_t resource) { return map.resource_counts()[u32(resource)]; }
+int32_t resource_count(Map map, int32_t resource) { return map.resource_counts()[u32(resource)]; }
 
-void set_resource_count(Cpu&, Map map, int32_t resource, int32_t count) {
+void set_resource_count(Map map, int32_t resource, int32_t count) {
 	map.resource_counts()[u32(resource)] = count;
 }
 
 // The counts made anew, one per GOOD record, of the tiles' resources that
 // are below the count; the original clears the new array twice.
-void alloc_resource_counts(Cpu& c, Map map) {
-	const uint32_t goods = map.scenario_record(c, good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
+void alloc_resource_counts(Map map) {
+	const uint32_t goods = map.scenario_record(good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
 	if (map.resource_counts()) {
-		direct<crt::operator_delete>(c, map.resource_counts().get());
+		crt::operator_delete(map.resource_counts().get());
 		map.resource_counts().set(nullptr);
 	}
-	if (goods) map.resource_counts().set(direct<crt::operator_new>(c, goods * 4).as<int32_t>());
+	if (goods) map.resource_counts().set(crt::operator_new(goods * 4).as<int32_t>());
 	for (uint32_t k = 0; k < goods; ++k) map.resource_counts()[k] = 0;
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
-		const Tile t = map.tile_unchecked(c, static_cast<int32_t>(i));
-		const int32_t r = static_cast<int32_t>(t.get_resource(c));
+		const Tile t = map.tile_unchecked(static_cast<int32_t>(i));
+		const int32_t r = static_cast<int32_t>(t.get_resource());
 		if (r != -1 && r < static_cast<int32_t>(goods)) ++map.resource_counts()[u32(r)];
 	}
 }
 
-int32_t continent_count_of(Cpu&, Map map) { return continent_count(map); }
+int32_t continent_count_of(Map map) { return continent_count(map); }
 
 // The scenario's record lookup, whichever map it is asked of.
-uint32_t scenario_record_of(Cpu& c, Map, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
-	return u32(direct<scenario::record>(c, civ3::the_scenario(c), tag, index, out));
+uint32_t scenario_record_of(Map, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) {
+	return u32(scenario::record(civ3::the_scenario(), tag, index, out));
 }
 
 } // namespace civ3::map
 
-CIV3_ADAPTER(map_allocate_tiles, civ3::map::allocate_tiles);
-CIV3_ADAPTER(map_allocate_tiles_for_size, civ3::map::allocate_tiles_for_size);
-CIV3_ADAPTER(map_city_site_value, civ3::map::city_site_value);
-CIV3_ADAPTER(map_progress_step, civ3::map::progress_step);
-CIV3_ADAPTER(map_free_tiles, civ3::map::free_tiles);
-CIV3_ADAPTER(map_zoomed_slot, civ3::map::zoomed);
-CIV3_ADAPTER(map_tile_xy_forward, civ3::map::tile_xy_forward);
-CIV3_ADAPTER(map_make_tiles, civ3::map::make_tiles);
-CIV3_ADAPTER(map_base_make_tiles, civ3::map::base_make_tiles);
-CIV3_ADAPTER(map_base_prepare_generation, civ3::map::base_prepare_generation);
-CIV3_ADAPTER(map_prepare_generation, civ3::map::prepare_generation);
-CIV3_ADAPTER(map_resource_count, civ3::map::resource_count);
-CIV3_ADAPTER(map_set_resource_count, civ3::map::set_resource_count);
-CIV3_ADAPTER(map_alloc_resource_counts, civ3::map::alloc_resource_counts);
-CIV3_ADAPTER(map_continent_count, civ3::map::continent_count_of);
-CIV3_ADAPTER(map_scenario_record, civ3::map::scenario_record_of);

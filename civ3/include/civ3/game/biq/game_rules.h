@@ -158,26 +158,26 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 
 namespace game_setup {
 
-uint32_t set_playable_civ_count(rc::Cpu& c, GameSetup g, uint32_t count);
-uint32_t destruct(rc::Cpu& c, GameSetup g);
-uint32_t reset(rc::Cpu& c, GameSetup g);
-int32_t read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits);
+uint32_t set_playable_civ_count(GameSetup g, uint32_t count);
+uint32_t destruct(GameSetup g);
+uint32_t reset(GameSetup g);
+int32_t read(GameSetup g, gaddr<CrtFile> file, uint32_t version_bits);
 
 // The alliance of a playable civilization (a RACE record's index): its
 // entry in civ_alliances, 0 for one that is not playable.
-int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
+int32_t civ_alliance(GameSetup g, int32_t civ);
 
 // Whether any playable civilization is in an alliance (an entry of
 // civ_alliances not 0).
-bool has_alliances(rc::Cpu& c, GameSetup g);
+bool has_alliances(GameSetup g);
 
 // Whether a civilization (a RACE record's index) may be played: one of the
 // playable civilizations, or any where the list is empty.
-bool is_playable(rc::Cpu& c, GameSetup g, int32_t civ);
+bool is_playable(GameSetup g, int32_t civ);
 
 // write(file): the record's length and fields (writer.h), as the reader
 // reads the newer format. Returns fseek's result.
-int32_t write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file);
+int32_t write(GameSetup g, gaddr<CrtFile> file);
 
 } // namespace game_setup
 
@@ -327,28 +327,17 @@ struct Rules : View<Rules, RulesLayout> {
 
 namespace rules {
 
-int32_t read(rc::Cpu& c, Rules r, gaddr<CrtFile> f);
+int32_t read(Rules r, gaddr<CrtFile> f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
+int32_t write(Rules r, gaddr<CrtFile> file);
 // The culture level of a total of culture points: the first level i whose
 // border_expansion_multiplier << i is not below it, else the last
 // (culture_level_count - 1, 0 for none).
-int32_t culture_level(rc::Cpu& c, Rules r, int32_t points);
+int32_t culture_level(Rules r, int32_t points);
 
 } // namespace rules
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::has_alliances, game_setup_has_alliances);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::is_playable, game_setup_is_playable);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
-CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
-CIV3_NATIVE(thiscall, civ3::biq::rules::culture_level, rules_culture_level);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::set_playable_civ_count, biq_game_setup_set_playable_civ_count);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::destruct, biq_game_setup_destruct);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::reset, biq_game_setup_reset);
-CIV3_NATIVE(thiscall, civ3::biq::game_setup::read, biq_game_setup_read);
-CIV3_NATIVE(thiscall, civ3::biq::rules::read, biq_rules_read);

@@ -27,15 +27,13 @@ struct Experience : View<Experience, ExperienceLayout> {
 
 namespace experience {
 
-int32_t read(rc::Cpu& c, Experience r, gaddr<CrtFile> file);
+int32_t read(Experience r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Experience r, gaddr<CrtFile> file);
+int32_t write(Experience r, gaddr<CrtFile> file);
 
 } // namespace experience
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::experience::write, biq_experience_write);
-CIV3_NATIVE(thiscall, civ3::biq::experience::read, biq_experience_read);

@@ -260,10 +260,10 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 };
 
 CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
-CIV3_GLOBAL_ALIAS(mp_session_joining, mp_session, the_mp_session(GlobalMemory{}).native().session_joining);
-CIV3_GLOBAL_ALIAS(mp_session_name, mp_session, the_mp_session(GlobalMemory{}).native().session_name);
-CIV3_GLOBAL_ALIAS(mp_session_name_flag, mp_session, the_mp_session(GlobalMemory{}).native().session_name_flag);
-CIV3_GLOBAL_ALIAS(mp_lock, mp_session, the_mp_session(GlobalMemory{}).native().lock);
+CIV3_GLOBAL_ALIAS(mp_session_joining, mp_session, the_mp_session().native().session_joining);
+CIV3_GLOBAL_ALIAS(mp_session_name, mp_session, the_mp_session().native().session_name);
+CIV3_GLOBAL_ALIAS(mp_session_name_flag, mp_session, the_mp_session().native().session_name_flag);
+CIV3_GLOBAL_ALIAS(mp_lock, mp_session, the_mp_session().native().lock);
 
 namespace mp_setup {
 
@@ -272,11 +272,11 @@ CIV3_GLOBAL(slot_names, mp_slot_names, char[slots][0x104]);
 CIV3_GLOBAL(slot_words, mp_slot_words, uint32_t[2][slots]);
 
 // The slots emptied: the name and the two words.
-inline void clear_slots(rc::Cpu& c) {
+inline void clear_slots() {
 	for (uint32_t k = 0; k < slots; ++k) {
-		slot_names(c)[k].bytes()[0] = 0;
-		slot_words(c)[0][k] = 0;
-		slot_words(c)[1][k] = 0;
+		slot_names()[k].bytes()[0] = 0;
+		slot_words()[0][k] = 0;
+		slot_words()[1][k] = 0;
 	}
 }
 
@@ -375,8 +375,8 @@ struct MpSetup : View<MpSetup, MpSetupLayout> {
 };
 
 CIV3_GLOBAL(the_mp_setup, mp_setup, MpSetup);
-CIV3_GLOBAL_ALIAS(mp_load_path, mp_setup, the_mp_setup(::civ3::GlobalMemory{}).native().load_path);
-CIV3_GLOBAL_ALIAS(mp_session_address, mp_setup, the_mp_setup(::civ3::GlobalMemory{}).native().session_address);
+CIV3_GLOBAL_ALIAS(mp_load_path, mp_setup, the_mp_setup().native().load_path);
+CIV3_GLOBAL_ALIAS(mp_session_address, mp_setup, the_mp_setup().native().session_address);
 
 } // namespace mp_setup
 } // namespace civ3

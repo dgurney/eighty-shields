@@ -40,9 +40,9 @@ int32_t span(bool wraps, int32_t size, int32_t a, int32_t b) {
 
 namespace civ3::map {
 
-Tile tile(rc::Cpu& c, Map map, int32_t index) {
-	if (!map.tiles() || index < 0) return dummy_tile(c);
-	if (index >= map.tile_count()) return dummy_tile(c);
+Tile tile(Map map, int32_t index) {
+	if (!map.tiles() || index < 0) return dummy_tile();
+	if (index >= map.tile_count()) return dummy_tile();
 	return *map.tiles()[static_cast<uint32_t>(index)];
 }
 
@@ -51,36 +51,36 @@ Tile tile(rc::Cpu& c, Map map, int32_t index) {
 // keeps the index's low word, whatever that makes of coordinates outside the
 // map. (Only bit 31 tells the arithmetic shift from a logical one, and no bit
 // of the product above 15 reaches the index.)
-Tile tile_at(rc::Cpu& c, int32_t x, int32_t y) {
-	const Map map = the_map(c);
+Tile tile_at(int32_t x, int32_t y) {
+	const Map map = the_map();
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return civ3::direct<tile>(c, map, static_cast<int32_t>(index));
+	return tile(map, static_cast<int32_t>(index));
 }
 
-Tile tile_unchecked(rc::Cpu&, Map map, int32_t index) { return *map.tiles()[static_cast<uint32_t>(index)]; }
+Tile tile_unchecked(Map map, int32_t index) { return *map.tiles()[static_cast<uint32_t>(index)]; }
 
 // The original computes tile_at's index and calls the next slot.
-Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y) {
+Tile tile_xy(Map map, int32_t x, int32_t y) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return map.tile_unchecked(c, static_cast<int32_t>(index));
+	return map.tile_unchecked(static_cast<int32_t>(index));
 }
 
 // Unchecked.
-Continent continent_at(rc::Cpu&, Map map, int32_t index) { return map.continents()[static_cast<uint32_t>(index)]; }
+Continent continent_at(Map map, int32_t index) { return map.continents()[static_cast<uint32_t>(index)]; }
 
-int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x); }
+int32_t wrap_x(Map map, int32_t x) { return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x); }
 
 // Its callers read the upper halves of what the original leaves in ecx and
 // edx: y on a map that wraps, and the height where y is not negative.
-int32_t wrap_y(rc::Cpu&, Map map, int32_t y) {
+int32_t wrap_y(Map map, int32_t y) {
 	const bool wraps = map.wrap_flags() & Map::wraps_y;
 	const int32_t height = map.height();
 	return wrap(wraps, height, y);
 }
 
-bool in_bounds(rc::Cpu&, Map map, int32_t x, int32_t y) {
+bool in_bounds(Map map, int32_t x, int32_t y) {
 	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
 }
 
@@ -91,10 +91,10 @@ bool in_bounds(rc::Cpu&, Map map, int32_t x, int32_t y) {
 // north one; in the others along the four sides only, and then the corners,
 // north, east, south and west. A negative n gives (n, n). The original has
 // paths that write nothing, for a p past 8r, which no n reaches.
-void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
+void neighbor_offset(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
 	const auto set = [&](int32_t x, int32_t y) {
-		civ3::deref(c, dx) = x;
-		civ3::deref(c, dy) = y;
+		civ3::deref(dx) = x;
+		civ3::deref(dy) = y;
 	};
 	// The smallest r with (2r + 1)^2 above n, 0 for an n below 1. The
 	// square wraps, so that above 46339^2 - 1 the original never finds one.
@@ -129,11 +129,11 @@ void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy
 	if (p == r8) return set(sub(0, r2), 0);
 }
 
-int32_t distance_x(rc::Cpu&, Map map, int32_t x1, int32_t x2) {
+int32_t distance_x(Map map, int32_t x1, int32_t x2) {
 	return span(map.wrap_flags() & Map::wraps_x, map.width(), x1, x2);
 }
 
-int32_t distance_y(rc::Cpu&, Map map, int32_t y1, int32_t y2) {
+int32_t distance_y(Map map, int32_t y1, int32_t y2) {
 	return span(map.wrap_flags() & Map::wraps_y, map.height(), y1, y2);
 }
 
@@ -143,7 +143,7 @@ int32_t distance_y(rc::Cpu&, Map map, int32_t y1, int32_t y2) {
 // smaller, give or take the rounding of the original's halvings (towards
 // zero). Each difference is made positive again after the wrap, which only
 // a negative size leaves negative.
-int32_t distance(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+int32_t distance(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
 	const uint32_t wraps = map.wrap_flags();
 	const int32_t dx = magnitude(span(wraps & Map::wraps_x, map.width(), x1, x2));
 	const int32_t dy = magnitude(span(wraps & Map::wraps_y, map.height(), y1, y2));
@@ -153,14 +153,14 @@ int32_t distance(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t 
 
 // Half the sum of the two distances, each the short way round where the map
 // wraps that way; the sum wraps, and halves towards zero.
-int32_t distance_sum(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+int32_t distance_sum(Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
 	const uint32_t wraps = map.wrap_flags();
 	return add(span(wraps & Map::wraps_x, map.width(), x1, x2), span(wraps & Map::wraps_y, map.height(), y1, y2)) / 2;
 }
 
 // The offset taken the shorter way round, whether or not the map wraps
 // that way, then its number among the first `limit`.
-int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit) {
+int32_t neighbor_index(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit) {
 	const auto around = [](int32_t d, int32_t size) {
 		if (d > size / 2) return sub(d, size);
 		if (d < -(size / 2)) return add(d, size);
@@ -168,24 +168,23 @@ int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, in
 	};
 	const int32_t dx = around(sub(x2, x), map.width());
 	const int32_t dy = around(sub(y2, y), map.height());
-	return direct<neighbor_index_of_offset>(c, dx, dy, limit);
+	return neighbor_index_of_offset(dx, dy, limit);
 }
 
 // (x, y), wrapped once, on a picture `width` by `height` of the game's map:
 // x by the map's width and y by its height less one, as the original
 // divides them. Answers 1 for a place off the map, which writes nothing.
-int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
-                      int32_t height) {
-	const Map map = the_map(c);
+int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height) {
+	const Map map = the_map();
 	const uint32_t wraps = map.wrap_flags();
 	x = wrap(wraps & Map::wraps_x, map.width(), x);
 	y = wrap(wraps & Map::wraps_y, map.height(), y);
-	if (!in_bounds(c, map, x, y)) return 1;
-	civ3::deref(c, out_x) = mul(x, width) / map.width();
+	if (!in_bounds(map, x, y)) return 1;
+	civ3::deref(out_x) = mul(x, width) / map.width();
 	// A map of one row divides by zero, as the original's idiv does.
 	const int32_t rows = sub(map.height(), 1);
-	if (!rows) civ3::divide_error(c, "map_minimap_place");
-	civ3::deref(c, out_y) = mul(y, height) / rows;
+	if (!rows) civ3::divide_error("map_minimap_place");
+	civ3::deref(out_y) = mul(y, height) / rows;
 	return 0;
 }
 
@@ -196,86 +195,65 @@ int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, ga
 // for a tile off the map, which it still writes. The original keeps the
 // first quotient in width's slot, which no caller reads; it reads the
 // results back from their pointers, as this does.
-int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
-                     int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y) {
-	const Map map = the_map(c);
+int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y) {
+	const Map map = the_map();
 	const int32_t across = mul(mul(map.width(), px), height);
 	const int32_t down = mul(mul(sub(map.height(), 1), py), width);
 	const int32_t d = mul(mul(width, height), 2);
 	const int32_t half = d / 2;
-	if (!d) civ3::divide_error(c, "map_minimap_tile");
+	if (!d) civ3::divide_error("map_minimap_tile");
 	const auto quotient = [&](int32_t v, gaddr<int32_t> rem) {
-		if (rem) civ3::deref(c, rem) = v % d;
+		if (rem) civ3::deref(rem) = v % d;
 		if (v < 0) v = sub(v, d);
 		return v / d;
 	};
 	const int32_t a = quotient(add(sub(across, down), half), rem_x);
 	const int32_t b = quotient(add(add(down, across), half), rem_y);
-	civ3::deref(c, out_x) = add(b, a);
-	civ3::deref(c, out_y) = sub(b, a);
-	if (civ3::deref(c, out_x).get() >= map.width()) civ3::deref(c, out_x) = sub(civ3::deref(c, out_x).get(), map.width());
-	if (rem_x && civ3::deref(c, rem_x).get() < 0) civ3::deref(c, rem_x) = add(civ3::deref(c, rem_x).get(), d);
-	if (rem_y && civ3::deref(c, rem_y).get() < 0) civ3::deref(c, rem_y) = add(civ3::deref(c, rem_y).get(), d);
-	const int32_t x = civ3::deref(c, out_x).get(), y = civ3::deref(c, out_y).get();
+	civ3::deref(out_x) = add(b, a);
+	civ3::deref(out_y) = sub(b, a);
+	if (civ3::deref(out_x).get() >= map.width()) civ3::deref(out_x) = sub(civ3::deref(out_x).get(), map.width());
+	if (rem_x && civ3::deref(rem_x).get() < 0) civ3::deref(rem_x) = add(civ3::deref(rem_x).get(), d);
+	if (rem_y && civ3::deref(rem_y).get() < 0) civ3::deref(rem_y) = add(civ3::deref(rem_y).get(), d);
+	const int32_t x = civ3::deref(out_x).get(), y = civ3::deref(out_y).get();
 	return x >= 0 && x < map.width() && y >= 0 && y < map.height() ? 0 : 1;
 }
 
 // The unit the tile units' list holds first at (x, y), its next in `next`
 // where that is not null; -1 off the map, which writes nothing.
-int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next) {
-	const Map map = the_map(c);
-	if (!in_bounds(c, map, x, y)) return -1;
+int32_t first_unit_at(int32_t x, int32_t y, gaddr<int32_t> next) {
+	const Map map = the_map();
+	if (!in_bounds(map, x, y)) return -1;
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const auto unit = static_cast<int32_t>(t.get_unit(c));
-	return civ3::direct<tile_units::get>(c, the_tile_units(c), unit, next);
+	const Tile t = tile(map, static_cast<int32_t>(index));
+	const auto unit = static_cast<int32_t>(t.get_unit());
+	return tile_units::get(the_tile_units(), unit, next);
 }
 
 // The original inlines tile_at, after checking the bounds, and the city
 // list's lookup.
-City city_at(rc::Cpu& c, int32_t x, int32_t y) {
-	const Map map = the_map(c);
-	if (!in_bounds(c, map, x, y)) return {c, 0};
+City city_at(int32_t x, int32_t y) {
+	const Map map = the_map();
+	if (!in_bounds(map, x, y)) return City::none();
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const int16_t id = static_cast<int16_t>(t.get_city(c));
-	return find_city(the_city_list(c), id);
+	const Tile t = tile(map, static_cast<int32_t>(index));
+	const int16_t id = static_cast<int16_t>(t.get_city());
+	return find_city(the_city_list(), id);
 }
 
 } // namespace civ3::map
 
-CIV3_ADAPTER(map_tile, civ3::map::tile);
-CIV3_ADAPTER(tile_at, civ3::map::tile_at);
-CIV3_ADAPTER(map_tile_unchecked, civ3::map::tile_unchecked);
-CIV3_ADAPTER(map_tile_xy, civ3::map::tile_xy);
-CIV3_ADAPTER(map_continent, civ3::map::continent_at);
-CIV3_ADAPTER(map_wrap_x, civ3::map::wrap_x);
-CIV3_ADAPTER(map_wrap_y, civ3::map::wrap_y);
-CIV3_ADAPTER(map_in_bounds, civ3::map::in_bounds);
-CIV3_ADAPTER(neighbor_offset, civ3::map::neighbor_offset);
-CIV3_ADAPTER(map_distance_x, civ3::map::distance_x);
-CIV3_ADAPTER(map_distance_y, civ3::map::distance_y);
-CIV3_ADAPTER(map_distance, civ3::map::distance);
-CIV3_ADAPTER(city_at, civ3::map::city_at);
-CIV3_ADAPTER(map_distance_sum, civ3::map::distance_sum);
-CIV3_ADAPTER(map_neighbor_index, civ3::map::neighbor_index);
-CIV3_ADAPTER(map_minimap_place, civ3::map::minimap_place);
-CIV3_ADAPTER(map_minimap_tile, civ3::map::minimap_tile);
-CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);
-
 // neighbor_index_of_offset(dx, dy, count): the first n below count whose
 // neighbor_offset is (dx, dy), or -1. The offsets go into the arguments'
 // slots of count and dy, as the original's.
-int32_t civ3::map::neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, int32_t count) {
+int32_t civ3::map::neighbor_index_of_offset(int32_t dx, int32_t dy, int32_t count) {
 	int32_t count_slot_storage = count;
 	int32_t dy_slot_storage = dy;
-	constexpr uint32_t depth = 0x10;
 	const civ3::gaddr<int32_t> ox = civ3::local_view<int32_t>(count_slot_storage).ptr(), oy = civ3::local_view<int32_t>(dy_slot_storage).ptr();
 	for (int32_t n = 0; n < count; ++n) {
-		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, ox, oy);
-		if (dx == civ3::deref(c, ox).get() && dy == civ3::deref(c, oy).get())
+		civ3::map::neighbor_offset(n, ox, oy);
+		if (dx == civ3::deref(ox).get() && dy == civ3::deref(oy).get())
 			return n;
 	}
 	return -1;
@@ -287,7 +265,7 @@ int32_t civ3::map::neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, 
 // where |dy| is more than 1.5 |dx|, else the diagonal of the signs (0 as
 // positive), as the machine's integers wrap. The original keeps the sign of
 // dx in its argument's slot, which no caller reads.
-int32_t civ3::map::direction_of_offset(rc::Cpu&, int32_t dx, int32_t dy) {
+int32_t civ3::map::direction_of_offset(int32_t dx, int32_t dy) {
 	const auto magnitude = [](int32_t v) {
 		const uint32_t s = static_cast<uint32_t>(v >> 31);
 		return static_cast<int32_t>((static_cast<uint32_t>(v) ^ s) - s);
@@ -307,16 +285,12 @@ int32_t civ3::map::direction_of_offset(rc::Cpu&, int32_t dx, int32_t dy) {
 // neighbor_direction(n): the direction of the n-th tile around one,
 // direction_of_offset's of its offset for the rings past the first, whose
 // n is its direction. The offset goes into a local and the argument's slot.
-int32_t civ3::map::neighbor_direction(rc::Cpu& c, int32_t n) {
+int32_t civ3::map::neighbor_direction(int32_t n) {
 	int32_t n_slot_storage = n;
-	constexpr uint32_t depth = 4;
 	if (n < 9) return n;
 	civ3::storage_t<int32_t> dx_storage{};
 	const civ3::gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(n_slot_storage).ptr();
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
-	return direct_at<direction_of_offset>(c, depth, deref(c, dx), deref(c, dy));
+	civ3::map::neighbor_offset(n, dx, dy);
+	return direction_of_offset(deref(dx), deref(dy));
 }
 
-CIV3_ADAPTER(neighbor_index_of_offset, civ3::map::neighbor_index_of_offset);
-CIV3_ADAPTER(direction_of_offset, civ3::map::direction_of_offset);
-CIV3_ADAPTER(neighbor_direction, civ3::map::neighbor_direction);

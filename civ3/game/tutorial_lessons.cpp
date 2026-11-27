@@ -30,20 +30,6 @@
 #include "civ3/ui/native/screen_statics.h"
 #include "civ3/ui/regions.h"
 
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(window_move);
-CIV3_HAND_WRITTEN(window_set_host);
-CIV3_HAND_WRITTEN(window_show);
-CIV3_HAND_WRITTEN(surface_copy_rects);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(opengl_init);
-CIV3_HAND_WRITTEN(opengl_set_color);
-CIV3_HAND_WRITTEN(opengl_set_line_width);
-CIV3_HAND_WRITTEN(opengl_set_opacity);
-CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_HAND_WRITTEN(tutorial_popup_delete);
-CIV3_HAND_WRITTEN(game_popup_hide_head);
-
 namespace civ3::tutorial {
 
 namespace {
@@ -63,105 +49,94 @@ constexpr uint32_t job_mine = 0, job_irrigate = 1, job_road = 3;
 constexpr uint32_t popup_window_at = 0x2208;
 
 // A lesson's key (tutorial_keys).
-gaddr<const char> key(rc::Cpu& c, int32_t lesson) {
-	return image_strings::tutorial_keys(c)[u32(lesson)].get();
+gaddr<const char> key(int32_t lesson) {
+	return image_strings::tutorial_keys()[u32(lesson)].get();
 }
 
 // The tutorial's text file resolved in the scenario's folders.
-gaddr<char> script(rc::Cpu& c, uint32_t depth) {
-	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, the_scenario(c),
-		::civ3::image_strings::tutorial_file(c).get(), true);
+gaddr<char> script() {
+	return civ3::paths::scenario_resolve(the_scenario(), ::civ3::image_strings::tutorial_file().get(), true);
 }
 
 // A lesson as the lessons inline it where the tutorial runs: its text set
 // by the popup's text slot (0x170), the lesson's flag (where `flag`) and
 // the popup shown.
-void show(rc::Cpu& c, uint32_t depth, Tutorial self, int32_t lesson, bool flag) {
+void show(Tutorial self, int32_t lesson, bool flag) {
 	if (!self.on()) return;
 	const Popup popup = self.lesson_popup().popup();
-	const gaddr<char> path = script(c, depth);
-	const gaddr<const char> lesson_key = key(c, lesson);
-	popup.set_script_text_at(c, depth, path, lesson_key, -1, 0, 0, 0);
+	const gaddr<char> path = script();
+	const gaddr<const char> lesson_key = key(lesson);
+	popup.set_script_text(path, lesson_key, -1, 0, 0, 0);
 	if (flag) popup.flags() |= lesson_flag;
-	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
+	civ3::ui::popup_show(popup, 0, 0);
 }
 
 // A unit's tile's index on the map, as the original inlines it.
-uint32_t index_of(rc::Cpu& c, Unit u) {
-	return (u32(the_map(c).width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+uint32_t index_of(Unit u) {
+	return (u32(the_map().width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
 }
 
 // The unit's tile.
-Tile tile_of(rc::Cpu& c, uint32_t depth, Unit u) { return civ3::direct_at<civ3::map::tile>(c, depth,
-	the_map(c), static_cast<int32_t>(index_of(c, u))); }
+Tile tile_of(Unit u) { return civ3::map::tile(the_map(), static_cast<int32_t>(index_of(u))); }
 
 // The city nearest the unit of its owner on its landmass (find_nearest_city),
 // or 0. The original pushes only the first four of its seven arguments: the
 // last three are the landmass's, which the tile's slot 0xb8 leaves pushed.
 // Here all seven are passed, which puts the same values in the same slots.
-City nearest_city(rc::Cpu& c, uint32_t depth, Unit u) {
-	const Tile tile = tile_of(c, depth, u);
-	const int16_t landmass = tile.landmass_before_city_search_at(c, depth, -1, -1, civ3::City::none(c));
-	return civ3::direct_at<civ3::map::nearest_city>(c, depth, u.x(), u.y(), u.owner(), int32_t{landmass},
-		static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City::none(c));
+City nearest_city(Unit u) {
+	const Tile tile = tile_of(u);
+	const int16_t landmass = tile.landmass_before_city_search(-1, -1, civ3::City::none());
+	return civ3::map::nearest_city(u.x(), u.y(), u.owner(), int32_t{landmass}, static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City::none());
 }
 
 // Whether the unit's owner can do the job on its tile.
-bool can_do(rc::Cpu& c, uint32_t depth, Unit u, uint32_t job) {
-	return static_cast<uint8_t>(civ3::direct_at<civ3::players::can_do_worker_job>(c, depth,
-		civ3::player(c, u32(u.owner())), static_cast<int32_t>(job), u.x(), u.y(), false)) != 0;
+bool can_do(Unit u, uint32_t job) {
+	return static_cast<uint8_t>(civ3::players::can_do_worker_job(civ3::player(u32(u.owner())), static_cast<int32_t>(job), u.x(), u.y(), false)) != 0;
 }
 
 // A text parameter set (text_param_string) to `text`.
-void param(rc::Cpu& c, uint32_t depth, uint32_t index, gaddr<char> text) {
-	civ3::direct_at<civ3::engine::text_param_string>(c, depth, index, text, static_cast<int32_t>(none),
-		static_cast<int32_t>(none));
+void param(uint32_t index, gaddr<char> text) {
+	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
 // Of the tutorial's texts, the one of a lake within the unit's reach or not
 // (its 2788 and 2784).
-gaddr<char> lake_text(rc::Cpu& c, uint32_t depth, Tutorial self, Unit u) {
-	const bool lake = static_cast<uint8_t>(civ3::direct_at<civ3::map::lake_within>(c, depth,
-		the_map(c), u.x(), u.y(), 9)) != 0;
+gaddr<char> lake_text(Tutorial self, Unit u) {
+	const bool lake = static_cast<uint8_t>(civ3::map::lake_within(the_map(), u.x(), u.y(), 9)) != 0;
 	return self.texts()[lake ? 1 : 0];
 }
 
 // The GOOD record of a resource.
-biq::Resource good(rc::Cpu& c, int32_t r) { return the_scenario(c).resources()[u32(r)]; }
+biq::Resource good(int32_t r) { return the_scenario().resources()[u32(r)]; }
 
 // The first resource of the unit's eight neighbours and its tile, in
 // neighbour order, that is a luxury or not (by `luxury`), tradable and of a
 // tech its owner knows; the neighbours' offsets written to the unit's
 // argument slot (its x) and below the original's frame, as their addresses
 // are passed on.
-int32_t resource_near(rc::Cpu& c, Unit u, bool luxury) {
+int32_t resource_near(Unit u, bool luxury) {
 	civ3::storage_t<int32_t> dx_storage{};
-	constexpr uint32_t depth = 0x18;
 
 	civ3::storage_t<int32_t> dy_storage{};
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	const Map map = the_map(c);
+	const Map map = the_map();
 	const auto wrap = [&](int32_t v, int32_t size, uint32_t flag) {
 		if (!(map.wrap_flags() & flag)) return v;
 		return v < 0 ? size + v : v >= size ? v - size : v;
 	};
 	for (int32_t k = 0; k < 9; ++k) {
-		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+		civ3::map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const int32_t x = wrap(u.x() + dx.get(), map.width(), Map::wraps_x);
 		const int32_t y = wrap(u.y() + dy.get(), map.height(), Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		const Tile tile = civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
-			static_cast<int32_t>(index));
-		const auto r = static_cast<int32_t>(tile.get_resource_at(c, depth));
+		const Tile tile = civ3::map::tile(the_map(), static_cast<int32_t>(index));
+		const auto r = static_cast<int32_t>(tile.get_resource());
 		if (r == -1) continue;
-		if ((static_cast<uint8_t>(civ3::direct_at<civ3::biq::resource::is_luxury>(c, depth,
-			good(c, r))) != 0) != luxury) continue;
-		if (!civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-			good(c, r))) continue;
-		const int32_t tech = good(c, r).required_tech();
-		if (civ3::direct_at<civ3::players::has_tech>(c, depth,
-			civ3::player(c, u32(u.owner())), tech))
+		if ((static_cast<uint8_t>(civ3::biq::resource::is_luxury(good(r))) != 0) != luxury) continue;
+		if (!civ3::biq::resource::is_tradable(good(r))) continue;
+		const int32_t tech = good(r).required_tech();
+		if (civ3::players::has_tech(civ3::player(u32(u.owner())), tech))
 			return r;
 	}
 	return -1;
@@ -171,12 +146,11 @@ int32_t resource_near(rc::Cpu& c, Unit u, bool luxury) {
 // (the production button's middle, the shields' stock's corner a little to
 // the right, the citizens' top middle), each in a box of the frame's: the
 // code at 0x005b1ba0, which tutorial_popup_paint jumps to.
-void draw_pointers(rc::Cpu& c, Tutorial self) {
-	constexpr uint32_t depth = 0x1c;
+void draw_pointers(Tutorial self) {
 	civ3::storage_t<UiRect> box_storage{};
 	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const Window popup = self.lesson_popup().as<Window>();
-	const CityForm form = civ3::the_city_form(c);
+	const CityForm form = civ3::the_city_form();
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		box.left() = left;
 		box.top() = top;
@@ -189,20 +163,20 @@ void draw_pointers(rc::Cpu& c, Tutorial self) {
 		const int32_t x1 = middle(), y1 = popup.bottom();
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = (b[3] - b[1]) / 2 + b[1];
 		put(x1 - 5, y1, x2, form.unknown_687c()[1]);
-		direct_at<draw_pointer>(c, depth + 4, self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
+		draw_pointer(self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
 	}
 	if (self.showing()[1]) {
 		const civ3::Array<civ3::Field<int32_t>, 4> b = form.shields_stock_box();
 		const int32_t x1 = middle() + 0xf, y1 = popup.bottom();
 		put(x1 - 5, y1, b[0], form.unknown_687c()[1]);
-		direct_at<draw_pointer>(c, depth, self, x1, y1, b[0], b[1], form.as<Window>(), box.as<civ3::Clip>());
+		draw_pointer(self, x1, y1, b[0], b[1], form.as<Window>(), box.as<civ3::Clip>());
 	}
 	if (self.showing()[2]) {
 		const civ3::Array<civ3::Field<int32_t>, 4> b = form.citizens_box();
 		const int32_t x1 = middle(), y1 = popup.bottom();
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = b[1];
 		put(x1 - 5, y1, x2, y2);
-		direct_at<draw_pointer>(c, depth, self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
+		draw_pointer(self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
 	}
 }
 
@@ -211,24 +185,21 @@ void draw_pointers(rc::Cpu& c, Tutorial self) {
 // (0x005b0cf0) A lesson where the tutorial runs: its text by `lesson_key`,
 // the popup's window moved to where the popup wants to be where `flags`'
 // bit 0 says, the flags joined to the popup's, and the popup shown.
-void show_lesson(rc::Cpu& c, Tutorial self, gaddr<const char> lesson_key, uint32_t flags) {
-	constexpr uint32_t depth = 0xc;
+void show_lesson(Tutorial self, gaddr<const char> lesson_key, uint32_t flags) {
 	if (!self.on()) return;
 	const Popup popup = self.lesson_popup().popup();
 	const Popup p = popup;
-	(void)p.set_script_text_at(c, depth, script(c, depth), lesson_key, -1, 0, 0, 0);
-	if (flags & 1) civ3::direct_at<civ3::engine::window_move>(c, depth,
-		self.member_at<civ3::Window>(popup_window_at), u32(p.want_x()), u32(p.want_y()));
+	(void)p.set_script_text(script(), lesson_key, -1, 0, 0, 0);
+	if (flags & 1) civ3::engine::window_move(self.member_at<civ3::Window>(popup_window_at), u32(p.want_x()), u32(p.want_y()));
 	p.flags() |= flags;
-	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
+	civ3::ui::popup_show(popup, 0, 0);
 }
 
 // (0x005b0d80) The lesson's popup taken down where it shows, as a key
 // pressed on the main screen asks.
-void key_check(rc::Cpu& c, Tutorial self) {
+void key_check(Tutorial self) {
 	const Window popup = self.lesson_popup().as<Window>();
-	if (civ3::direct_at<civ3::engine::window_shown>(c, 4, popup)) civ3::direct_at<civ3::ui::popup_reset>(c, 0,
-		popup.as<civ3::Popup>());
+	if (civ3::engine::window_shown(popup)) civ3::ui::popup_reset(popup.as<civ3::Popup>());
 }
 
 // (0x005b0da0) Where the tutorial runs, the lesson of the selected unit, any
@@ -237,13 +208,11 @@ void key_check(rc::Cpu& c, Tutorial self) {
 // a strategic resource near it with the unit type that needs it, a strategic
 // luxury near it, and connecting cities once its owner has two; another
 // unit's of the first military unit, if it can attack, then one city's.
-void unit_lessons(rc::Cpu& c, Tutorial self) {
-	constexpr uint32_t depth = 0xc;
+void unit_lessons(Tutorial self) {
 	if (!self.on()) return;
-	const Window popup = the_tutorial(c).lesson_popup().as<Window>();
-	if (civ3::direct_at<civ3::engine::window_shown>(c, depth, popup)) civ3::direct_at<civ3::ui::popup_reset>(c, depth,
-		popup.as<civ3::Popup>());
-	const Unit u(c, civ3::the_main_screen(c).current_unit().get());
+	const Window popup = the_tutorial().lesson_popup().as<Window>();
+	if (civ3::engine::window_shown(popup)) civ3::ui::popup_reset(popup.as<civ3::Popup>());
+	const Unit u(civ3::the_main_screen().current_unit().get());
 	if (!u) return;
 	const Popup own_popup = self.lesson_popup().popup();
 	// The first lessons' own showing: their text by popup_set_text_key (or
@@ -251,52 +220,50 @@ void unit_lessons(rc::Cpu& c, Tutorial self) {
 	// and the popup shown.
 	const auto first = [&](int32_t lesson) {
 		if (self.on()) {
-			const gaddr<char> path = script(c, depth);
+			const gaddr<char> path = script();
 			if (lesson == Tutorial::first_military_unit)
-				civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, own_popup, path,
-					key(c, lesson), static_cast<int32_t>(none), nullptr, 0, nullptr);
+				civ3::ui::popup_form_set_text(own_popup, path, key(lesson), static_cast<int32_t>(none), nullptr, 0, nullptr);
 			else
-				civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, own_popup, path,
-					key(c, lesson), static_cast<int32_t>(none), nullptr, 0);
+				civ3::ui::popup_set_text_key(own_popup, path, key(lesson), static_cast<int32_t>(none), nullptr, 0);
 			own_popup.flags() |= lesson_flag;
-			civ3::direct_at<civ3::ui::popup_show>(c, depth, own_popup, 0, 0);
+			civ3::ui::popup_show(own_popup, 0, 0);
 		}
 		self.given()[lesson] += 1;
 	};
 	const int32_t type = u.type();
 	if (type == 0) {
 		if (!self.given()[Tutorial::first_message]) return first(Tutorial::first_message);
-		direct_at<city_site_lesson>(c, depth, self, u);
+		city_site_lesson(self, u);
 		return;
 	}
 	if (type != 1) {
-		const biq::UnitType t = civ3::the_scenario(c).unit_types()[u32(type)];
+		const biq::UnitType t = civ3::the_scenario().unit_types()[u32(type)];
 		if (t.attack() && !self.given()[Tutorial::first_military_unit])
 			return first(Tutorial::first_military_unit);
-		direct_at<one_city_lesson>(c, depth, self, u);
+		one_city_lesson(self, u);
 		return;
 	}
 	if (!self.given()[Tutorial::first_move]) return first(Tutorial::first_move);
-	if (direct_at<irrigate_lesson>(c, depth, self, u)) return;
-	if (direct_at<mine_lesson>(c, depth, self, u)) return;
-	if (direct_at<road_lesson>(c, depth, self, u)) return;
+	if (irrigate_lesson(self, u)) return;
+	if (mine_lesson(self, u)) return;
+	if (road_lesson(self, u)) return;
 	if (!self.given()[Tutorial::strategic_resource]) {
-		const int32_t r = direct_at<strategic_resource_near>(c, depth, self, u);
+		const int32_t r = strategic_resource_near(self, u);
 		if (r != -1) {
-			param(c, depth, 0, good(c, r).name().ptr());
-			const int32_t needing = direct_at<unit_type_needing>(c, depth, self, r);
+			param(0, good(r).name().ptr());
+			const int32_t needing = unit_type_needing(self, r);
 			if (needing != -1) {
-				param(c, depth, 1, the_scenario(c).unit_types()[u32(needing)].name().ptr());
-				direct_at<show_lesson>(c, depth, self, key(c, Tutorial::strategic_resource), lesson_flag);
+				param(1, the_scenario().unit_types()[u32(needing)].name().ptr());
+				show_lesson(self, key(Tutorial::strategic_resource), lesson_flag);
 				self.given()[Tutorial::strategic_resource] += 1;
 				return;
 			}
 		}
 	}
-	if (direct_at<luxury_lesson>(c, depth, self, u)) return;
+	if (luxury_lesson(self, u)) return;
 	if (self.given()[Tutorial::connect_cities]) return;
-	if (civ3::player(c, u32(u.owner())).city_count() < 2) return;
-	direct_at<show_lesson>(c, depth, self, key(c, Tutorial::connect_cities), lesson_flag);
+	if (civ3::player(u32(u.owner())).city_count() < 2) return;
+	show_lesson(self, key(Tutorial::connect_cities), lesson_flag);
 	self.given()[Tutorial::connect_cities] += 1;
 }
 
@@ -305,9 +272,8 @@ void unit_lessons(rc::Cpu& c, Tutorial self) {
 // calls for (city_site_kind), the fresh water's with whether a lake is near;
 // whether one was. The kind writes its other answer over the unit's
 // argument slot, as the original passes it.
-bool city_site_lesson(rc::Cpu& c, Tutorial self, Unit u) {
+bool city_site_lesson(Tutorial self, Unit u) {
 	civ3::storage_t<int32_t> other_storage{};
-	constexpr uint32_t depth = 0x38;
 
 	civ3::storage_t<int32_t[11]> site_storage{};
 	const auto site = civ3::local_view<int32_t[11]>(site_storage);
@@ -316,29 +282,27 @@ bool city_site_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 	int32_t given = 0;
 	for (int32_t k = Tutorial::good_city_site; k < Tutorial::good_city_site + 5; ++k) given += self.given()[k];
 	if (given >= 2) return false;
-	civ3::direct_at<civ3::ai::city_site_value>(c, depth, the_game(c), u.x(), u.y(), u.owner(),
-		false, site.ptr().as<int32_t>());
-	const int32_t lesson = direct_at<city_site_kind>(c, depth, self, site.ptr().as<int32_t>(), other.ptr());
+	civ3::ai::city_site_value(the_game(), u.x(), u.y(), u.owner(), false, site.ptr().as<int32_t>());
+	const int32_t lesson = city_site_kind(self, site.ptr().as<int32_t>(), other.ptr());
 	if (lesson >= 22) return false;
-	if (lesson == Tutorial::good_city_site + 3) param(c, depth, 0, lake_text(c, depth, self, u));
-	show(c, depth, self, lesson, true);
+	if (lesson == Tutorial::good_city_site + 3) param(0, lake_text(self, u));
+	show(self, lesson, true);
 	return true;
 }
 
 // (0x005b1170) Of a worker whose owner can irrigate its tile, the first
 // time: with the nearest city's name and whether a lake is near. The unit's
 // x is written over its argument slot, as the original keeps it there.
-bool irrigate_lesson(rc::Cpu& c, Tutorial self, Unit u) {
+bool irrigate_lesson(Tutorial self, Unit u) {
 	civ3::storage_t<int32_t> result_storage{};
-	constexpr uint32_t depth = 0xc;
 	if (self.given()[Tutorial::irrigate]) return false;
-	if (!can_do(c, depth, u, job_irrigate)) return false;
+	if (!can_do(u, job_irrigate)) return false;
 	civ3::local_view<int32_t>(result_storage) = u.x().get();
-	const City city = nearest_city(c, depth + 4, u);
+	const City city = nearest_city(u);
 	if (!city) return false;
-	param(c, depth, 0, city.name().ptr());
-	param(c, depth, 1, lake_text(c, depth, self, u));
-	show(c, depth, self, Tutorial::irrigate, true);
+	param(0, city.name().ptr());
+	param(1, lake_text(self, u));
+	show(self, Tutorial::irrigate, true);
 	self.given()[Tutorial::irrigate] += 1;
 	return true;
 }
@@ -346,52 +310,49 @@ bool irrigate_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 // (0x005b12d0) Of a worker whose owner can mine its tile of mountains or
 // hills, the first time: with the terrain's text (its 2790 and 278c) and
 // the nearest city's name.
-bool mine_lesson(rc::Cpu& c, Tutorial self, Unit u) {
-	constexpr uint32_t depth = 0xc;
+bool mine_lesson(Tutorial self, Unit u) {
 	if (self.given()[Tutorial::mine]) return false;
-	if (!can_do(c, depth, u, job_mine)) return false;
-	const auto terrain = [&] { return static_cast<int32_t>(tile_of(c, depth, u).terrain_type_at(c, depth)); };
+	if (!can_do(u, job_mine)) return false;
+	const auto terrain = [&] { return static_cast<int32_t>(tile_of(u).terrain_type()); };
 	gaddr<char> text;
 	if (terrain() == Tile::mountains) text = self.texts()[3];
 	else if (terrain() == Tile::hills) text = self.texts()[2];
 	else return false;
-	param(c, depth, 0, text);
-	const City city = nearest_city(c, depth + 4, u);
+	param(0, text);
+	const City city = nearest_city(u);
 	if (!city) return false;
-	param(c, depth, 1, city.name().ptr());
-	show(c, depth, self, Tutorial::mine, true);
+	param(1, city.name().ptr());
+	show(self, Tutorial::mine, true);
 	self.given()[Tutorial::mine] += 1;
 	return true;
 }
 
 // (0x005b1480) Of a worker off a city whose owner can build a road on its
 // tile, the first time: with the nearest city's name.
-bool road_lesson(rc::Cpu& c, Tutorial self, Unit u) {
-	constexpr uint32_t depth = 0xc;
-	if (civ3::direct_at<civ3::map::city_at>(c, depth, u.x(), u.y())) return false;
+bool road_lesson(Tutorial self, Unit u) {
+	if (civ3::map::city_at(u.x(), u.y())) return false;
 	if (self.given()[Tutorial::road]) return false;
-	if (!can_do(c, depth, u, job_road)) return false;
-	if (civ3::direct_at<civ3::tile::has_city>(c, depth, tile_of(c, depth, u))) return false;
-	const City city = nearest_city(c, depth + 4, u);
+	if (!can_do(u, job_road)) return false;
+	if (civ3::tile::has_city(tile_of(u))) return false;
+	const City city = nearest_city(u);
 	if (!city) return false;
-	param(c, depth, 0, city.name().ptr());
-	show(c, depth, self, Tutorial::road, true);
+	param(0, city.name().ptr());
+	show(self, Tutorial::road, true);
 	self.given()[Tutorial::road] += 1;
 	return true;
 }
 
 // (0x005b15f0) Of a worker near a strategic luxury (luxury_near), the first
 // time: with its name and the nearest city's.
-bool luxury_lesson(rc::Cpu& c, Tutorial self, Unit u) {
-	constexpr uint32_t depth = 0xc;
+bool luxury_lesson(Tutorial self, Unit u) {
 	if (self.given()[Tutorial::strategic_luxury]) return false;
-	const int32_t r = direct_at<luxury_near>(c, depth, self, u);
+	const int32_t r = luxury_near(self, u);
 	if (r == -1) return false;
-	param(c, depth + 4, 0, good(c, r).name().ptr());
-	const City city = nearest_city(c, depth + 4, u);
+	param(0, good(r).name().ptr());
+	const City city = nearest_city(u);
 	if (!city) return false;
-	param(c, depth, 1, city.name().ptr());
-	show(c, depth, self, Tutorial::strategic_luxury, true);
+	param(1, city.name().ptr());
+	show(self, Tutorial::strategic_luxury, true);
 	self.given()[Tutorial::strategic_luxury] += 1;
 	return true;
 }
@@ -399,16 +360,15 @@ bool luxury_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 // (0x005b1710) Of a unit whose owner has one city, of more than three
 // citizens, the first time: with the city's name; the only lesson that
 // leaves the popup's flags.
-bool one_city_lesson(rc::Cpu& c, Tutorial self, Unit u) {
-	constexpr uint32_t depth = 0xc;
+bool one_city_lesson(Tutorial self, Unit u) {
 	if (self.given()[Tutorial::one_city]) return false;
-	if (civ3::player(c, u32(u.owner())).city_count() != 1) return false;
-	const City city = nearest_city(c, depth + 4, u);
+	if (civ3::player(u32(u.owner())).city_count() != 1) return false;
+	const City city = nearest_city(u);
 	if (!city) return false;
 	const IdList citizens = city.citizens();
 	if (citizens.last() - citizens.free_count() + 1 <= 3) return false;
-	param(c, depth, 0, city.name().ptr());
-	show(c, depth, self, Tutorial::one_city, false);
+	param(0, city.name().ptr());
+	show(self, Tutorial::one_city, false);
 	self.given()[Tutorial::one_city] += 1;
 	return true;
 }
@@ -417,32 +377,30 @@ bool one_city_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 // from (x1, y1) to (x2, y2) on `window`'s surface, the screen's surface put
 // back over `box` first and the window made the host while it draws; the
 // main screen the host after.
-void draw_pointer(rc::Cpu& c, Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, Window window, Clip box) {
-	constexpr uint32_t depth = 4;
+void draw_pointer(Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, Window window, Clip box) {
 	if (!self.city_lessons_given()) return;
 	const Form target = window.as<Form>();
-	const Surface surface = target ? target.surface() : Surface(c, 0);
-	if (box) civ3::direct_at<civ3::engine::surface_copy_rects>(c, depth, civ3::the_main_screen(c).surface(),
-		surface, box, box);
+	const Surface surface = target ? target.surface() : Surface(0);
+	if (box) civ3::engine::surface_copy_rects(civ3::the_main_screen().surface(), surface, box, box);
 	if (!window) return;
-	const LineRenderer lines = the_line_renderer(c);
-	civ3::direct_at<civ3::engine::window_set_host>(c, depth, window);
-	civ3::direct_at<civ3::engine::window_show>(c, depth + 4, window);
-	civ3::direct_at<civ3::engine::opengl_init>(c, depth, lines, surface);
-	civ3::direct_at<civ3::engine::opengl_set_line_width>(c, depth, lines, 4);
+	const LineRenderer lines = the_line_renderer();
+	civ3::engine::window_set_host(window);
+	civ3::engine::window_show(window);
+	civ3::engine::opengl_init(lines, surface);
+	civ3::engine::opengl_set_line_width(lines, 4);
 	// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::direct_at<civ3::engine::opengl_set_color>(c, depth, lines, 0x80007c00u);
-	civ3::direct_at<civ3::engine::opengl_set_opacity>(c, depth, lines, 0xff);
-	civ3::direct_at<civ3::engine::opengl_draw_line>(c, depth, lines, x1, y1, x2, y2);
-	civ3::direct_at<civ3::engine::window_set_host>(c, depth, civ3::the_main_screen(c).as<civ3::Window>());
-	civ3::direct_at<civ3::engine::window_show>(c, depth + 4, civ3::the_main_screen(c).as<civ3::Window>());
+	civ3::engine::opengl_set_color(lines, 0x80007c00u);
+	civ3::engine::opengl_set_opacity(lines, 0xff);
+	civ3::engine::opengl_draw_line(lines, x1, y1, x2, y2);
+	civ3::engine::window_set_host(civ3::the_main_screen().as<civ3::Window>());
+	civ3::engine::window_show(civ3::the_main_screen().as<civ3::Window>());
 }
 
 // (0x005b1d10) The first unit type that needs `resource` among its three,
 // or -1; its tutorial is unread.
-int32_t unit_type_needing(rc::Cpu& c, Tutorial, int32_t resource) {
-	const Scenario scenario = the_scenario(c);
+int32_t unit_type_needing(Tutorial, int32_t resource) {
+	const Scenario scenario = the_scenario();
 	const int32_t count = scenario.unit_type_count();
 	for (int32_t t = 0; t < count; ++t) {
 		const biq::UnitType type = scenario.unit_types()[u32(t)];
@@ -461,8 +419,8 @@ int32_t unit_type_needing(rc::Cpu& c, Tutorial, int32_t resource) {
 // first above 3): the resources', the food's, the commerce's, the fresh
 // water's, the coast's, or for a first count of the three the resources'
 // where it is set.
-int32_t city_site_kind(rc::Cpu& c, Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other) {
-	const auto values = elements(c, site);
+int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other) {
+	const auto values = elements(site);
 	const auto at = [&](uint32_t k) { return values[k].get(); };
 	int32_t best = 0, sum = at(0);
 	for (uint32_t k = 1; k < 5; ++k) {
@@ -476,14 +434,14 @@ int32_t city_site_kind(rc::Cpu& c, Tutorial self, gaddr<int32_t> site, gaddr<int
 		int32_t given = 0;
 		for (uint32_t k = 0; k < 22; ++k) given += self.given()[k];
 		if (given > 1) {
-			deref(c, other) = 4;
+			deref(other) = 4;
 			return no_lesson;
 		}
 	}
 	int32_t most = 0;
 	for (uint32_t k = 0; k < 3; ++k)
 		if (at(5 + u32(most)) < at(5 + k)) most = static_cast<int32_t>(k);
-	deref(c, other) = most;
+	deref(other) = most;
 	switch (best) {
 	case 0: return 2;
 	case 2: return 3;
@@ -496,47 +454,29 @@ int32_t city_site_kind(rc::Cpu& c, Tutorial self, gaddr<int32_t> site, gaddr<int
 }
 
 // (0x005b1e90, 0x005b1fd0) A strategic resource or luxury near the unit.
-int32_t strategic_resource_near(rc::Cpu& c, Tutorial, Unit u) { return resource_near(c, u, false); }
-int32_t luxury_near(rc::Cpu& c, Tutorial, Unit u) { return resource_near(c, u, true); }
+int32_t strategic_resource_near(Tutorial, Unit u) { return resource_near(u, false); }
+int32_t luxury_near(Tutorial, Unit u) { return resource_near(u, true); }
 
 // (0x005b2110, the popup's slot 0x1a4) The city screen refreshed where it
 // shows while the popup does, then the game popup's own (game_popup_hide_head).
-void popup_close(rc::Cpu& c, Window popup) {
-	if (civ3::direct_at<civ3::engine::window_shown>(c, 4, popup) && civ3::direct_at<civ3::engine::window_shown>(c, 4,
-		civ3::the_city_form(c).form().window()))
-		civ3::direct_at<civ3::ui::window_refresh>(c, 4, civ3::the_city_form(c).form());
-	civ3::direct_at<civ3::ui::game_popup_hide_head>(c, 0, popup.as<civ3::GamePopup>());
+void popup_close(Window popup) {
+	if (civ3::engine::window_shown(popup) && civ3::engine::window_shown(civ3::the_city_form().form().window()))
+		civ3::ui::window_refresh(civ3::the_city_form().form());
+	civ3::ui::game_popup_hide_head(popup.as<civ3::GamePopup>());
 }
 
 // (0x005b2140, the popup's slot 0x58) Its text drawn, then the lessons'
 // pointers.
-void popup_paint(rc::Cpu& c, Popup popup) {
-	civ3::direct_at<civ3::ui::popup_draw_text>(c, 0, popup);
-	draw_pointers(c, the_tutorial(c));
+void popup_paint(Popup popup) {
+	civ3::ui::popup_draw_text(popup);
+	draw_pointers(the_tutorial());
 }
 
 // (0x005b2150, the popup's part's slot 0xc) The popup's deletion, of the
 // popup the part (at its 0x274) belongs to.
-GamePopup popup_part_delete(rc::Cpu& c, Surface part, uint32_t flags) {
-	return direct<ui::tutorial_popup_delete>(c, Form::from_surface(part).as<GamePopup>(), flags);
+GamePopup popup_part_delete(Surface part, uint32_t flags) {
+	return ui::tutorial_popup_delete(Form::from_surface(part).as<GamePopup>(), flags);
 }
 
 } // namespace civ3::tutorial
 
-CIV3_ADAPTER(tutorial_show_lesson, civ3::tutorial::show_lesson);
-CIV3_ADAPTER(tutorial_key_check, civ3::tutorial::key_check);
-CIV3_ADAPTER(tutorial_unit_lessons, civ3::tutorial::unit_lessons);
-CIV3_ADAPTER(tutorial_city_site_lesson, civ3::tutorial::city_site_lesson);
-CIV3_ADAPTER(tutorial_irrigate_lesson, civ3::tutorial::irrigate_lesson);
-CIV3_ADAPTER(tutorial_mine_lesson, civ3::tutorial::mine_lesson);
-CIV3_ADAPTER(tutorial_road_lesson, civ3::tutorial::road_lesson);
-CIV3_ADAPTER(tutorial_luxury_lesson, civ3::tutorial::luxury_lesson);
-CIV3_ADAPTER(tutorial_one_city_lesson, civ3::tutorial::one_city_lesson);
-CIV3_ADAPTER(tutorial_draw_pointer, civ3::tutorial::draw_pointer);
-CIV3_ADAPTER(tutorial_unit_type_needing, civ3::tutorial::unit_type_needing);
-CIV3_ADAPTER(tutorial_city_site_kind, civ3::tutorial::city_site_kind);
-CIV3_ADAPTER(tutorial_strategic_resource_near, civ3::tutorial::strategic_resource_near);
-CIV3_ADAPTER(tutorial_luxury_near, civ3::tutorial::luxury_near);
-CIV3_ADAPTER(tutorial_popup_close, civ3::tutorial::popup_close);
-CIV3_ADAPTER(tutorial_popup_paint, civ3::tutorial::popup_paint);
-CIV3_ADAPTER(tutorial_popup_part_delete, civ3::tutorial::popup_part_delete);

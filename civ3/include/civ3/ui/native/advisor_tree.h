@@ -4,8 +4,7 @@
 
 namespace civ3::ui {
 
-uint32_t tech_tree_static_init(rc::Cpu& c);
+uint32_t tech_tree_static_init();
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(cdecl, civ3::ui::tech_tree_static_init, tech_tree_static_init);

@@ -40,22 +40,22 @@ void write(UiRect r, const platform::Rect& v) {
 
 CIV3_GLOBAL(form_palette, window_palette, gaddr<Palette>);
 
-int32_t width(rc::Cpu& c, Surface surface) {
-	const JglSurface drawing = drawing_surface(c, surface);
-	return drawing ? s(drawing.width(c)) : 0;
+int32_t width(Surface surface) {
+	const JglSurface drawing = drawing_surface(surface);
+	return drawing ? s(drawing.width()) : 0;
 }
-int32_t height(rc::Cpu& c, Surface surface) {
-	const JglSurface drawing = drawing_surface(c, surface);
-	return drawing ? s(drawing.height(c)) : 0;
+int32_t height(Surface surface) {
+	const JglSurface drawing = drawing_surface(surface);
+	return drawing ? s(drawing.height()) : 0;
 }
 
-UiRect clip(rc::Cpu& c, Surface surface) {
+UiRect clip(Surface surface) {
 	const WindowSurface drawing = surface.jgl_surface()->as<WindowSurface>();
-	return drawing ? drawing.bounds(c) : UiRect(c, 0);
+	return drawing ? drawing.bounds() : UiRect(0);
 }
 
-void lock_screen(rc::Cpu& c, uint32_t depth = 0) {
-	if (const Ptr<JglObject> drawing = jgl_object_ptr(c)) drawing->set_sprite_scale_at(c, depth, 1, 1, 1);
+void lock_screen() {
+	if (const Ptr<JglObject> drawing = jgl_object_ptr()) drawing->set_sprite_scale(1, 1, 1);
 }
 
 // The frame's height above its client area: the title's for a window of a
@@ -71,15 +71,15 @@ enum FrameSprite : uint32_t {
 	bottom_edge = 6, title_edge = 7, top_left = 8, top_right = 9, top_edge = 10,
 };
 
-void draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y) {
-	direct<sprite_draw>(c, sprite, surface, u(x), u(y), Palette(c, 0));
+void draw(Sprite sprite, Surface surface, int32_t x, int32_t y) {
+	sprite_draw(sprite, surface, u(x), u(y), Palette(0));
 }
-void tile(rc::Cpu& c, Surface surface, Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-	direct<surface_tile_sprite>(c, surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
+void tile(Surface surface, Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
+	surface_tile_sprite(surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
 }
-void clear(rc::Cpu& c, Surface surface) {
+void clear(Surface surface) {
 	const WindowSurface drawing = surface.jgl_surface()->as<WindowSurface>();
-	direct<surface_clear>(c, surface, drawing ? drawing.clear_colour(c) : 0xff);
+	surface_clear(surface, drawing ? drawing.clear_colour() : 0xff);
 }
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 
@@ -89,10 +89,10 @@ bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
 // given to jgl (slot 0x30) at its place on the screen. A shown form has
 // its surface (window_create fails without it), whose clip the original
 // passes to IntersectRect unchecked.
-void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
-	if (!direct<window_shown>(c, form.window())) return;
+void form_blit_rect(Form form, UiRect rectangle) {
+	if (!window_shown(form.window())) return;
 	if (!rectangle) {
-		direct<window_blit>(c, form);
+		window_blit(form);
 		return;
 	}
 
@@ -100,7 +100,7 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	const WindowSurface drawing = form.surface().jgl_surface()->as<WindowSurface>();
 	if (!drawing) return;
-	const platform::Rect cut = read(rectangle).intersect(read(drawing.bounds(c)));
+	const platform::Rect cut = read(rectangle).intersect(read(drawing.bounds()));
 	write(r, cut);
 	if (cut.empty()) return;
 	civ3::storage_t<int32_t> y_storage{};
@@ -108,10 +108,10 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 	Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x = 0;
 	y = 0;
-	direct_at<window_to_screen>(c, 28, form.window(), x.ptr(), y.ptr());
+	window_to_screen(form.window(), x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
 	write(r, {s(u(cut.left) + u(dx)), s(u(cut.top) + u(dy)), s(u(cut.right) + u(dx)), s(u(cut.bottom) + u(dy))});
-	window_graphics(c)->invalidate_window_at(c, 28, r);
+	window_graphics()->invalidate_window(r);
 }
 
 // A form's slot 0x13c: its surface copied into the screen at its place,
@@ -119,35 +119,33 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 // say so (flag 0x1000000), else its area's size from its corner. The
 // rectangle it is given is unused. The original would draw into the
 // surface at ui_defaults+0x14 instead where one is set, which nothing sets.
-void form_draw_to_screen(rc::Cpu& c, Form form, UiRect) {
-	constexpr uint32_t depth = 36;
+void form_draw_to_screen(Form form, UiRect) {
 	const Window w = form.window();
-	lock_screen(c, depth);
+	lock_screen();
 
 	civ3::storage_t<UiRect> r_storage{};
 	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	write(r, read(w.clip_area()));
-	const Surface screen = screen_surface(c);
-	direct_at<surface_set_clip>(c, depth, screen, r.as<Clip>());
+	const Surface screen = screen_surface();
+	surface_set_clip(screen, r.as<Clip>());
 	civ3::storage_t<int32_t> py_storage{};
 	civ3::storage_t<int32_t> px_storage{};
 	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
 	px = 0;
 	py = 0;
-	direct_at<window_to_screen>(c, depth, w, px.ptr(), py.ptr());
+	window_to_screen(w, px.ptr(), py.ptr());
 	const uint32_t x = u(px), y = u(py);
 	const Surface surface = form.surface();
 	if (w.flags() & 0x1000000) {
 		const uint32_t alpha = w.blit_alpha(), filter = w.blit_filter(), shade = w.blit_shade();
-		if (alpha) direct_at<surface_copy_blended>(c, depth, surface, screen, x, y, alpha);
-		else if (shade) direct_at<surface_copy_shaded>(c, depth, surface, screen, x, y, shade);
-		else if (filter) direct_at<surface_copy_filtered>(c, depth, surface, screen, x, y, filter);
-		else direct_at<surface_copy_at>(c, depth, surface, screen, x, y);
+		if (alpha) surface_copy_blended(surface, screen, x, y, alpha);
+		else if (shade) surface_copy_shaded(surface, screen, x, y, shade);
+		else if (filter) surface_copy_filtered(surface, screen, x, y, filter);
+		else surface_copy_at(surface, screen, x, y);
 	} else {
-		direct_at<surface_copy_area>(c, depth, surface, screen, 0, 0, x, y,
-		                             u(w.area_right()) - u(w.area_left()), u(w.area_bottom()) - u(w.area_top()));
+		surface_copy_area(surface, screen, 0, 0, x, y, u(w.area_right()) - u(w.area_left()), u(w.area_bottom()) - u(w.area_top()));
 	}
-	if (const JglSurface drawing = drawing_surface(c, screen)) drawing.reset_clip_at(c, depth);
+	if (const JglSurface drawing = drawing_surface(screen)) drawing.reset_clip();
 }
 
 // A form's slot 0x16c (how, width, height): unless `how` is 1, its surface
@@ -155,30 +153,30 @@ void form_draw_to_screen(rc::Cpu& c, Form form, UiRect) {
 // in the default palette, its background surface too (flag 0x40000000),
 // then its frame made (slot 0x134) and drawn (0x140), the window fitted to
 // the surface's clip and refreshed where shown (0x124).
-uint32_t form_resize_surface(rc::Cpu& c, Form form, uint32_t how, uint32_t wd, uint32_t ht) {
+uint32_t form_resize_surface(Form form, uint32_t how, uint32_t wd, uint32_t ht) {
 	if (how == 1) return 1;
 	const Window w = form.window();
 	const Surface surface = form.surface();
 	if (!wd || !ht) {
-		wd = u(width(c, surface));
-		ht = u(height(c, surface));
+		wd = u(width(surface));
+		ht = u(height(surface));
 	}
-	const uint32_t bar = scroll_bar_width(c);
+	const uint32_t bar = scroll_bar_width();
 	if (w.flags() & 8) wd -= bar;
 	if (w.flags() & 4) ht -= bar;
-	direct<surface_init>(c, surface, wd, ht, u(surface.kind()), 1, 0, 0);
-	direct<surface_set_palette>(c, surface, *form_palette(c));
-	const Surface background(c, form.background_surface());
+	surface_init(surface, wd, ht, u(surface.kind()), 1, 0, 0);
+	surface_set_palette(surface, *form_palette());
+	const Surface background(form.background_surface());
 	if ((w.flags() & 0x40000000) && background) {
-		direct<surface_create>(c, background, wd, ht, 0);
-		direct<surface_set_palette>(c, background, *form_palette(c));
+		surface_create(background, wd, ht, 0);
+		surface_set_palette(background, *form_palette());
 	}
-	w.draw_frame(c);
-	w.paint_frame(c, UiRect::none(c), -1);
-	const UiRect first = clip(c, surface);
-	const UiRect second = clip(c, surface);
-	direct<window_fit>(c, w, u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top()));
-	if (direct<window_shown>(c, w)) w.refresh(c);
+	w.draw_frame();
+	w.paint_frame(UiRect::none(), -1);
+	const UiRect first = clip(surface);
+	const UiRect second = clip(surface);
+	window_fit(w, u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top()));
+	if (window_shown(w)) w.refresh();
 	return 0u;
 }
 
@@ -187,88 +185,84 @@ uint32_t form_resize_surface(rc::Cpu& c, Form form, uint32_t how, uint32_t wd, u
 // its sprites (corners drawn, edges tiled between them), the top's with
 // its title through the background hook and slot 0x168, each given to slot
 // 0x11c; any other draws the window's frame (window_draw_frame_parts).
-uint32_t form_draw_frame_parts(rc::Cpu& c, Form form, int32_t which) {
+uint32_t form_draw_frame_parts(Form form, int32_t which) {
 	const Window w = form.window();
 	if (!(w.style() & Window::child)) return 0u;
-	lock_screen(c);
+	lock_screen();
 	const bool title = (w.flags() & titled) && !(w.flags() & untitled);
 	const int32_t top = frame_top(w);
-	const auto sprite = [&](FrameSprite i) { return Sprite(c, form.frame_sprites()[i]); };
+	const auto sprite = [&](FrameSprite i) { return Sprite(form.frame_sprites()[i]); };
 	const Sprite edge = sprite(title ? title_edge : top_edge);
 	const Sprite left = sprite(title ? title_left : top_left);
 	const Sprite right = sprite(title ? title_right : top_right);
 	const int32_t bottom = frame_bottom(w);
 	if (!(w.flags() & 0x10000000)) {
-		direct<window_draw_frame_parts>(c, w, which);
+		window_draw_frame_parts(w, which);
 		return 0u;
 	}
 	const auto sw = [](Sprite art) { return art.width().get(); };
 	const auto sh = [](Sprite art) { return art.height().get(); };
-	if (const Surface f{c, w.frame_surfaces()[0]}; f && part(which, 0)) {
-		clear(c, f);
-		if (left) draw(c, left, f, 0, 0);
-		if (right) draw(c, right, f, s(u(width(c, f)) - u(sw(right))), 0);
+	if (const Surface f{w.frame_surfaces()[0]}; f && part(which, 0)) {
+		clear(f);
+		if (left) draw(left, f, 0, 0);
+		if (right) draw(right, f, s(u(width(f)) - u(sw(right))), 0);
 		if (edge && right && left) {
 			const int32_t span = s(u(w.right()) - u(w.left()) - u(sw(right)) - u(sw(left)));
-			tile(c, f, edge, sw(left), 0, span, height(c, f));
+			tile(f, edge, sw(left), 0, span, height(f));
 		}
 		if (w.title() && (w.flags() & titled)) {
 			if (const Code<void(gaddr<Form>, gaddr<const char>, Surface)> hook = form.background_hook())
-				hook(c, form.ptr(), w.title().get().as<const char>(), f);
-			form.draw_caption(c, w.title().get().as<const char>(), f);
+				hook(form.ptr(), w.title().get().as<const char>(), f);
+			form.draw_caption(w.title().get().as<const char>(), f);
 		}
-		w.present_frame_part(c, f, 0);
+		w.present_frame_part(f, 0);
 	}
-	if (const Surface f{c, w.frame_surfaces()[3]}; f && part(which, 2)) {
-		clear(c, f);
-		if (const Sprite bl = sprite(bottom_left)) draw(c, bl, f, 0, s(u(height(c, f)) - u(sh(bl))));
+	if (const Surface f{w.frame_surfaces()[3]}; f && part(which, 2)) {
+		clear(f);
+		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, s(u(height(f)) - u(sh(bl))));
 		if (const Sprite br = sprite(bottom_right)) {
-			const int32_t h = height(c, f);
-			draw(c, br, f, s(u(width(c, f)) - u(sw(br))), s(u(h) - u(sh(br))));
+			const int32_t h = height(f);
+			draw(br, f, s(u(width(f)) - u(sw(br))), s(u(h) - u(sh(br))));
 		}
 		if (const Sprite be = sprite(bottom_edge); be && sprite(bottom_left) && sprite(bottom_right)) {
 			const int32_t x = sw(sprite(bottom_left));
-			const int32_t h = height(c, f);
+			const int32_t h = height(f);
 			const int32_t y = s(u(h) - u(sh(be)));
-			const int32_t span = s(u(width(c, f)) - u(sw(sprite(bottom_right))) - u(sw(sprite(bottom_left))));
-			tile(c, f, be, x, y, span, sh(be));
+			const int32_t span = s(u(width(f)) - u(sw(sprite(bottom_right))) - u(sw(sprite(bottom_left))));
+			tile(f, be, x, y, span, sh(be));
 		}
-		w.present_frame_part(c, f, 2);
+		w.present_frame_part(f, 2);
 	}
-	if (const Surface f{c, w.frame_surfaces()[2]}; f && part(which, 3)) {
-		clear(c, f);
-		if (left) draw(c, left, f, 0, s(0u - u(top)));
-		if (const Sprite bl = sprite(bottom_left)) draw(c, bl, f, 0, s(u(height(c, f)) - u(sh(bl)) + u(bottom)));
+	if (const Surface f{w.frame_surfaces()[2]}; f && part(which, 3)) {
+		clear(f);
+		if (left) draw(left, f, 0, s(0u - u(top)));
+		if (const Sprite bl = sprite(bottom_left)) draw(bl, f, 0, s(u(height(f)) - u(sh(bl)) + u(bottom)));
 		if (const Sprite le = sprite(left_edge); le && left && sprite(bottom_left)) {
 			const int32_t y = s(u(sh(left)) - u(top));
-			const int32_t h = height(c, f);
+			const int32_t h = height(f);
 			const int32_t span = s(u(h) - u(sh(sprite(bottom_left))) - u(sh(left)) + u(bottom) + u(top));
-			tile(c, f, le, 0, y, w.frame_top(), span);
+			tile(f, le, 0, y, w.frame_top(), span);
 		}
-		w.present_frame_part(c, f, 3);
+		w.present_frame_part(f, 3);
 	}
-	if (const Surface f{c, w.frame_surfaces()[1]}; f && part(which, 1)) {
-		clear(c, f);
-		if (right) draw(c, right, f, s(u(width(c, f)) - u(sw(right))), s(0u - u(top)));
+	if (const Surface f{w.frame_surfaces()[1]}; f && part(which, 1)) {
+		clear(f);
+		if (right) draw(right, f, s(u(width(f)) - u(sw(right))), s(0u - u(top)));
 		if (const Sprite br = sprite(bottom_right)) {
-			const int32_t x = s(u(width(c, f)) - u(sw(br)));
-			const int32_t h = height(c, f);
-			draw(c, br, f, x, s(u(h) - u(sh(br)) + u(bottom)));
+			const int32_t x = s(u(width(f)) - u(sw(br)));
+			const int32_t h = height(f);
+			draw(br, f, x, s(u(h) - u(sh(br)) + u(bottom)));
 		}
 		if (const Sprite re = sprite(right_edge); re && right && sprite(bottom_right)) {
-			const int32_t x = s(u(width(c, f)) - u(sw(re)));
+			const int32_t x = s(u(width(f)) - u(sw(re)));
 			const int32_t y = s(u(sh(right)) - u(top));
-			const int32_t h = height(c, f);
+			const int32_t h = height(f);
 			const int32_t span = s(u(h) - u(sh(sprite(bottom_right))) - u(sh(right)) + u(bottom) + u(top));
-			tile(c, f, re, x, y, sw(re), span);
+			tile(f, re, x, y, sw(re), span);
 		}
-		w.present_frame_part(c, f, 1);
+		w.present_frame_part(f, 1);
 	}
 	return 0u;
 }
 } // namespace civ3::engine
 
-CIV3_ADAPTER(form_blit_rect, civ3::engine::form_blit_rect);
-CIV3_ADAPTER(form_draw_to_screen, civ3::engine::form_draw_to_screen);
-CIV3_ADAPTER(form_resize_surface, civ3::engine::form_resize_surface);
-CIV3_ADAPTER(form_draw_frame_parts, civ3::engine::form_draw_frame_parts);

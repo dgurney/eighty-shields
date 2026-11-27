@@ -112,20 +112,13 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 // open. Close and the destructor return nothing: the originals' eax (1 or 0
 // for a file closed, and -1 without one) is read by none of their callers.
 namespace engine {
-MappedFile mapped_file_construct(rc::Cpu& c, MappedFile file);
-void mapped_file_destruct(rc::Cpu& c, MappedFile file);
-MappedFile mapped_file_delete(rc::Cpu& c, MappedFile file, uint32_t flags);
-gaddr<uint8_t> mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t sequential);
-gaddr<uint8_t> mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t size,
-                                  uint32_t sequential);
-void mapped_file_close(rc::Cpu& c, MappedFile file);
+MappedFile mapped_file_construct(MappedFile file);
+void mapped_file_destruct(MappedFile file);
+MappedFile mapped_file_delete(MappedFile file, uint32_t flags);
+gaddr<uint8_t> mapped_file_open(MappedFile file, gaddr<const char> path, uint32_t sequential);
+gaddr<uint8_t> mapped_file_create(MappedFile file, gaddr<const char> path, uint32_t size, uint32_t sequential);
+void mapped_file_close(MappedFile file);
 } // namespace engine
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_construct, mapped_file_construct);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_destruct, mapped_file_destruct);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_open, mapped_file_open);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_create, mapped_file_create);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_close, mapped_file_close);
-CIV3_NATIVE(thiscall, civ3::engine::mapped_file_delete, mapped_file_delete);

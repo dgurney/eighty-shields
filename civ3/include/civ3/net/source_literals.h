@@ -10,5 +10,4 @@ namespace civ3::source_literals {
 CIV3_STRING(str_mp_diploreject, "MP_DIPLOREJECT");
 CIV3_STRING(str_resynch_save, "Saves\\resynch.sav");
 
-
 } // namespace civ3::source_literals

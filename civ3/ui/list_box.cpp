@@ -20,7 +20,6 @@
 
 #include <strings.h>
 
-
 namespace civ3::ui {
 
 namespace {
@@ -29,73 +28,70 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 // idiv's quotient, which traps as the original's does.
-int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+int32_t quotient(int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
 	return a / b;
 }
 
 // The holder of the parent told of the change, where it has one.
-void update_holder(rc::Cpu& c, Window parent) {
+void update_holder(Window parent) {
 	const WindowEventHook hook = *parent.event_hooks()[32];
-	if (hook) hook.notify(c);
+	if (hook) hook.notify();
 }
 
 // The scroll bar scrolled to `top`: the one across for a box of columns.
-void scroll_to(rc::Cpu& c, ListBoxBase b, Form w, int32_t top) {
-	if (b.columns() > 1) direct<engine::window_scroll_h_to>(c, w.window(), top);
-	else direct<engine::window_scroll_v_to>(c, w.window(), top);
+void scroll_to(ListBoxBase b, Form w, int32_t top) {
+	if (b.columns() > 1) engine::window_scroll_h_to(w.window(), top);
+	else engine::window_scroll_v_to(w.window(), top);
 }
 
 // The scroll bar's range, of the rows or of the columns, and its page.
-void scroll_ranges(rc::Cpu& c, ListBoxBase b, Form w, uint32_t flags) {
+void scroll_ranges(ListBoxBase b, Form w, uint32_t flags) {
 	const int32_t count = b.rows().count();
 	if (flags & ListBox::scrolls_down) {
-		civ3::direct<civ3::engine::window_scroll_v_range>(c, w.window(), 0, minus(count, 1));
-		direct<engine::window_scroll_v_page>(c, w.window(), minus(b.column_rows(), 1));
+		civ3::engine::window_scroll_v_range(w.window(), 0, minus(count, 1));
+		engine::window_scroll_v_page(w.window(), minus(b.column_rows(), 1));
 	} else if (flags & ListBox::scrolls_across) {
-		direct<engine::window_scroll_h_range>(c, w.window(), 0, quotient(c, count, b.column_rows(), "list_box_scroll_ranges") - 1);
-		direct<engine::window_scroll_h_page>(c, w.window(), b.columns());
+		engine::window_scroll_h_range(w.window(), 0, quotient(count, b.column_rows(), "list_box_scroll_ranges") - 1);
+		engine::window_scroll_h_page(w.window(), b.columns());
 	}
 }
 
 } // namespace
 
-int32_t list_box_add(rc::Cpu& c, ListBox self, gaddr<const char> text, int32_t id, uint32_t single) {
+int32_t list_box_add(ListBox self, gaddr<const char> text, int32_t id, uint32_t single) {
 	if (!text) return 3;
 	const ListBoxBase b = self.base();
 	const Surface surface = self.window().surface();
-	civ3::direct<civ3::engine::surface_set_font>(c, surface,
-		civ3::DrawingFont(c, b.fonts()[0]), civ3::DrawingFont(c, b.fonts()[1]), civ3::DrawingFont(c, b.fonts()[2]),
-		civ3::DrawingFont(c, 0));
-	const int32_t width = static_cast<int32_t>(u32(b.width()) - u32(scroll_bar_width(c)) -
+	civ3::engine::surface_set_font(surface, civ3::DrawingFont(b.fonts()[0]), civ3::DrawingFont(b.fonts()[1]), civ3::DrawingFont(b.fonts()[2]), civ3::DrawingFont(0));
+	const int32_t width = static_cast<int32_t>(u32(b.width()) - u32(scroll_bar_width()) -
 	                                           u32(b.text_indent()));
-	if (width > 0) civ3::direct<civ3::engine::surface_wrap>(c, surface, text, width, nullptr,
-		nullptr);
+	if (width > 0) civ3::engine::surface_wrap(surface, text, width, nullptr, nullptr);
 	int32_t lines = width ? static_cast<int32_t>(surface.lines().get()) : 1;
 	self.lines() = plus(self.lines(), lines);
 	if (single & 0xff) lines = 1;
-	return name_list_add_named(c, b.rows(), text, id, 0, u32(lines));
+	return name_list_add_named(b.rows(), text, id, 0, u32(lines));
 }
 
-int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text) {
+int32_t list_box_find(ListBox self, gaddr<const char> text) {
 	const NameList rows = self.base().rows();
 	if (!rows.count() || !text) return -1;
 	const int32_t at = rows.index();
 	int32_t found = -1;
 	for (int32_t k = 0; k < rows.count(); ++k) {
-		if (!strcasecmp(Bytes(c, name_list_next_name(c, rows)).str().data(), Bytes(c, text).str().data())) {
+		if (!strcasecmp(Bytes(name_list_next_name(rows)).str().data(), Bytes(text).str().data())) {
 			found = rows.index();
 			break;
 		}
 	}
-	direct<name_list_seek>(c, rows, at);
+	name_list_seek(rows, at);
 	return found;
 }
 
-void list_box_clear(rc::Cpu& c, ListBox self) {
+void list_box_clear(ListBox self) {
 	const ListBoxBase b = self.base();
-	civ3::direct<civ3::engine::form_reset>(c, self.window());
-	civ3::direct<civ3::ui::list_part_reset>(c, b);
+	civ3::engine::form_reset(self.window());
+	civ3::ui::list_part_reset(b);
 	self.mouse_x() = -1;
 	self.mouse_y() = -1;
 	self.unknown_0c() = 0;
@@ -103,8 +99,8 @@ void list_box_clear(rc::Cpu& c, ListBox self) {
 	self.top() = 0;
 	self.shown() = 0;
 	self.lines() = 0;
-	const ListBoxLook look = the_list_box_look(c);
-	const ListBoxSettings settings = the_list_box_settings(c);
+	const ListBoxLook look = the_list_box_look();
+	const ListBoxSettings settings = the_list_box_settings();
 	self.unknown_38() = look.frame_light().get();
 	self.unknown_3c() = settings.frame_dark().get();
 	self.unknown_40() = look.frame_width().get();
@@ -121,12 +117,12 @@ void list_box_clear(rc::Cpu& c, ListBox self) {
 	self.layout() = 0;
 }
 
-void list_box_select(rc::Cpu& c, ListBox self, int32_t id) {
+void list_box_select(ListBox self, int32_t id) {
 	const NameList rows = self.base().rows();
-	direct<list_box_select_row>(c, self, name_list_find_id(c, rows, id) ? rows.index() : -1, 1);
+	list_box_select_row(self, name_list_find_id(rows, id) ? rows.index() : -1, 1);
 }
 
-void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify) {
+void list_box_select_row(ListBox self, int32_t row, int32_t notify) {
 	const ListBoxBase b = self.base();
 	const Form w = self.window();
 	if (row == b.selected() && !self.selecting()) return;
@@ -146,57 +142,57 @@ void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify) 
 				moved = true;
 			}
 		}
-		if (moved && b.rows().count() > self.shown()) scroll_to(c, b, w, self.top());
+		if (moved && b.rows().count() > self.shown()) scroll_to(b, w, self.top());
 		if (const Code<void(int32_t)> on_select(self.on_select()); on_select)
-			on_select(c, direct<list_box_selected_id>(c, b));
+			on_select(list_box_selected_id(b));
 		if (notify && w.window().parent()) {
-			const int32_t id = direct<list_box_id_at>(c, b, row);
-			w.window().parent()->window().list_selection(c, id);
-			const uint32_t notice = list_box_notice(c);
-			const int32_t chosen = direct<list_box_id_at>(c, b, row);
-			w.window().parent()->window().list_selection_notice(c, chosen, notice);
-			update_holder(c, w.window().parent()->window());
+			const int32_t id = list_box_id_at(b, row);
+			w.window().parent()->window().list_selection(id);
+			const uint32_t notice = list_box_notice();
+			const int32_t chosen = list_box_id_at(b, row);
+			w.window().parent()->window().list_selection_notice(chosen, notice);
+			update_holder(w.window().parent()->window());
 		}
 	}
-	w.as<::civ3::Window>().refresh(c);
+	w.as<::civ3::Window>().refresh();
 }
 
-int32_t list_box_refresh(rc::Cpu& c, ListBox self) {
+int32_t list_box_refresh(ListBox self) {
 	const ListBoxBase b = self.base();
 	const Form w = self.window();
-	const uint32_t shown = civ3::direct<civ3::engine::window_shown>(c, w.as<civ3::Window>());
+	const uint32_t shown = civ3::engine::window_shown(w.as<civ3::Window>());
 	// Its id goes unused, but the rows' cursor moves to it.
-	direct<list_box_selected_id>(c, b);
+	list_box_selected_id(b);
 	const int32_t layout = self.layout();
 	const int32_t selected = b.selected();
-	direct<list_box_draw>(c, self);
+	list_box_draw(self);
 	if (layout != self.layout()) {
-		if (const int32_t error = list_box_set_up(c, self, w.window().parent()->window(), w.window().flags()))
+		if (const int32_t error = list_box_set_up(self, w.window().parent()->window(), w.window().flags()))
 			return error;
-		direct<list_box_select_row>(c, self, selected == -1 ? -1 : 0, 1);
-		platform::input::release_capture(c);
-		if (shown) direct<window_open>(c, w.window(), 0u);
+		list_box_select_row(self, selected == -1 ? -1 : 0, 1);
+		platform::input::release_capture();
+		if (shown) window_open(w.window(), 0u);
 	} else {
-		direct<list_box_select_row>(c, self, selected, 1);
+		list_box_select_row(self, selected, 1);
 	}
-	scroll_ranges(c, b, w, w.window().flags());
+	scroll_ranges(b, w, w.window().flags());
 	if (const Code<void(int32_t)> on_select(self.on_select()); on_select)
-		on_select(c, direct<list_box_selected_id>(c, b));
+		on_select(list_box_selected_id(b));
 	if (const Window parent = w.window().parent()->as<Window>())
-		parent.list_selection(c, direct<list_box_selected_id>(c, b));
-	if (const Form parent = *w.window().parent()) update_holder(c, parent.window());
-	if (shown) w.as<::civ3::Window>().refresh(c);
+		parent.list_selection(list_box_selected_id(b));
+	if (const Form parent = *w.window().parent()) update_holder(parent.window());
+	if (shown) w.as<::civ3::Window>().refresh();
 	return 0;
 }
 
-int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, Window parent, int32_t x, int32_t y, uint32_t flags) {
+int32_t list_box_attach(ListBoxBase self, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	const ListBox box = ListBox::from_part(self);
 	const ListBoxBase b = box.base();
 	const Form w = box.window();
 	flags = (flags & ~(ListBox::scrolls_across | ListBox::scrolls_down)) | ListBox::always;
 	w.window().flags() = flags;
-	if (const int32_t drawn = direct<list_box_draw>(c, box)) {
+	if (const int32_t drawn = list_box_draw(box)) {
 		if (drawn != 7) return drawn;
 		// The box's own size.
 		b.window_width() = b.width();
@@ -209,17 +205,15 @@ int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, Window parent, int32_t x, 
 	if (box.lines() > box.shown()) flags |= b.columns() > 1 ? ListBox::scrolls_across : ListBox::scrolls_down;
 	if (!(parent.flags() & ListBox::parent_flag)) flags |= ListBox::flag_100000;
 	if (flags & ListBox::flag_40) flags |= ListBox::flag_800;
-	if (const uint32_t error = civ3::direct<civ3::engine::window_create>(c, w, x, y,
-		b.window_width(), b.window_height(), nullptr, flags, parent, civ3::Window(c, 0),
-		civ3::engine::WindowFrameMetrics(c, 0)))
+	if (const uint32_t error = civ3::engine::window_create(w, x, y, b.window_width(), b.window_height(), nullptr, flags, parent, civ3::Window(0), civ3::engine::WindowFrameMetrics(0)))
 		return static_cast<int32_t>(error);
-	scroll_ranges(c, b, w, flags);
+	scroll_ranges(b, w, flags);
 	if (!b.rows().count()) {
 		box.top() = 0;
 	} else {
 		while (b.selected() >= plus(box.top(), box.shown())) box.top() = plus(box.top(), b.step());
 	}
-	if (box.lines() > box.shown()) scroll_to(c, b, w, box.top());
+	if (box.lines() > box.shown()) scroll_to(b, w, box.top());
 	const Surface surface = w.surface();
 	for (uint32_t k = 0; k < 3; ++k) {
 		surface.text_colors()[k] = b.text_colors()[k].get();
@@ -227,36 +221,33 @@ int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, Window parent, int32_t x, 
 		surface.shadow_dx()[k] = b.shadow_dx()[k].get();
 		surface.shadow_dy()[k] = b.shadow_dy()[k].get();
 	}
-	civ3::direct<civ3::engine::surface_set_font>(c, surface,
-		civ3::DrawingFont(c, b.fonts()[0]), civ3::DrawingFont(c, b.fonts()[1]), civ3::DrawingFont(c, b.fonts()[2]),
-		civ3::DrawingFont(c, 0));
-	civ3::direct<civ3::engine::window_scroll_v_to>(c, w.as<civ3::Window>(), box.top());
-	direct<engine::window_scroll_h_to>(c, w.window(), quotient(c, box.top(), b.columns(), "list_box_attach"));
+	civ3::engine::surface_set_font(surface, civ3::DrawingFont(b.fonts()[0]), civ3::DrawingFont(b.fonts()[1]), civ3::DrawingFont(b.fonts()[2]), civ3::DrawingFont(0));
+	civ3::engine::window_scroll_v_to(w.as<civ3::Window>(), box.top());
+	engine::window_scroll_h_to(w.window(), quotient(box.top(), b.columns(), "list_box_attach"));
 	return 0;
 }
 
-int32_t list_box_set_up(rc::Cpu& c, ListBox self, Window parent, uint32_t flags, uint32_t depth) {
+int32_t list_box_set_up(ListBox self, Window parent, uint32_t flags) {
 	const ListBoxBase b = self.base();
-	return direct_at<list_box_attach>(c, depth, self.standalone_part(), parent, b.x(), b.y(),
-	                                  flags);
+	return list_box_attach(self.standalone_part(), parent, b.x(), b.y(), flags);
 }
 
-int32_t list_box_selected(rc::Cpu&, ListBoxBase self) { return self.selected(); }
+int32_t list_box_selected(ListBoxBase self) { return self.selected(); }
 
-int32_t list_box_selected_id(rc::Cpu& c, ListBoxBase self) { return direct<list_box_id_at>(c, self, self.selected()); }
+int32_t list_box_selected_id(ListBoxBase self) { return list_box_id_at(self, self.selected()); }
 
-int32_t list_box_id_at(rc::Cpu& c, ListBoxBase self, int32_t row) {
+int32_t list_box_id_at(ListBoxBase self, int32_t row) {
 	const NameList rows = self.rows();
-	direct<name_list_seek>(c, rows, row);
-	return name_list_cursor_id(c, rows);
+	name_list_seek(rows, row);
+	return name_list_cursor_id(rows);
 }
 
-gaddr<char> name_list_next_name(rc::Cpu& c, NameList self) {
-	direct<name_list_next>(c, self);
-	return self.cursor() ? name_list_cursor_name(c, self) : gaddr<char>(nullptr);
+gaddr<char> name_list_next_name(NameList self) {
+	name_list_next(self);
+	return self.cursor() ? name_list_cursor_name(self) : gaddr<char>(nullptr);
 }
 
-int32_t name_list_find_id(rc::Cpu&, NameList self, int32_t id) {
+int32_t name_list_find_id(NameList self, int32_t id) {
 	if (!self.first()) return 0;
 	const int32_t count = self.count();
 	self.index() = 0;
@@ -271,12 +262,3 @@ int32_t name_list_find_id(rc::Cpu&, NameList self, int32_t id) {
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(list_box_add, civ3::ui::list_box_add);
-CIV3_ADAPTER(list_box_find, civ3::ui::list_box_find);
-CIV3_ADAPTER(list_box_clear, civ3::ui::list_box_clear);
-CIV3_ADAPTER(list_box_select, civ3::ui::list_box_select);
-CIV3_ADAPTER(list_box_select_row, civ3::ui::list_box_select_row);
-CIV3_ADAPTER(list_box_refresh, civ3::ui::list_box_refresh);
-CIV3_ADAPTER(list_box_attach, civ3::ui::list_box_attach);
-CIV3_ADAPTER(list_box_selected_id, civ3::ui::list_box_selected_id);
-CIV3_ADAPTER(list_box_id_at, civ3::ui::list_box_id_at);

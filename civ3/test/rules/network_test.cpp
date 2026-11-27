@@ -11,8 +11,7 @@ using namespace civ3::rule_test;
 template <auto Query>
 void test_network_phases(Harness& h) {
 	h.load_save("saves/rome_multiplayer.SAV");
-	Context& ctx = h.ctx();
-	Field<net::LayerState> phase = net::net_globals::multiplayer_state(ctx);
+Field<net::LayerState> phase = net::net_globals::multiplayer_state();
 	const net::LayerState previous = phase;
 	// Original layer startup, host, join and close write these phases
 	// (0x00499f89, 0x0049aa15/0x0049aa3d, 0x0049ac44/0x0049ac9f,
@@ -32,7 +31,7 @@ void test_network_phases(Harness& h) {
 	};
 	for (const Case& state : phases) {
 		phase = state.value;
-		const bool answer = direct<Query>(ctx);
+		const bool answer = Query();
 		phase = previous;
 		h.check(state.name, Record().add("answer", answer));
 	}

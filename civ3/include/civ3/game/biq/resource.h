@@ -46,25 +46,19 @@ struct Resource : View<Resource, ResourceLayout> {
 
 namespace resource {
 
-gaddr<int32_t> construct(rc::Cpu& c, Resource r);
-int32_t read(rc::Cpu& c, Resource r, gaddr<CrtFile> file);
+gaddr<int32_t> construct(Resource r);
+int32_t read(Resource r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Resource r, gaddr<CrtFile> file);
+int32_t write(Resource r, gaddr<CrtFile> file);
 // Its type: a luxury or a strategic resource is one that trades, a bonus
 // one does not.
-bool is_tradable(rc::Cpu& c, Resource r);
-bool is_luxury(rc::Cpu& c, Resource r);
-bool is_strategic(rc::Cpu& c, Resource r);
+bool is_tradable(Resource r);
+bool is_luxury(Resource r);
+bool is_strategic(Resource r);
 
 } // namespace resource
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::resource::write, resource_write);
-CIV3_NATIVE(thiscall, civ3::biq::resource::is_tradable, resource_is_tradable);
-CIV3_NATIVE(thiscall, civ3::biq::resource::is_luxury, resource_is_luxury);
-CIV3_NATIVE(thiscall, civ3::biq::resource::is_strategic, resource_is_strategic);
-CIV3_NATIVE(thiscall, civ3::biq::resource::construct, resource_construct);
-CIV3_NATIVE(thiscall, civ3::biq::resource::read, resource_read);

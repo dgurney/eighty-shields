@@ -79,50 +79,26 @@ struct RegionMap : View<RegionMap, RegionMapLayout> {
 };
 
 namespace ui {
-bool rect_contains(rc::Cpu& c, int32_t x, int32_t y, UiRect rect);
-int32_t region_map_at(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
-	                  gaddr<uint32_t> id, gaddr<uint32_t> detail);
-int32_t region_map_at_rect(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
-	                       gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect rect);
-RegionEntry region_entry_construct(rc::Cpu& c, RegionEntry entry);
-void region_entry_clear(rc::Cpu& c, RegionEntry entry);
-void region_entry_destruct(rc::Cpu& c, RegionEntry entry);
-gaddr<void> region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags);
-void region_map_initialize(rc::Cpu& c, RegionMap map);
-void region_map_clear(rc::Cpu& c, RegionMap map);
-RegionMap table_construct(rc::Cpu& c, RegionMap map);
-void table_destruct(rc::Cpu& c, RegionMap map);
-void region_map_reset(rc::Cpu& c, RegionMap map, uint32_t capacity);
-void region_map_grow(rc::Cpu& c, RegionMap map);
-int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
-	                  int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> tooltip);
+bool rect_contains(int32_t x, int32_t y, UiRect rect);
+int32_t region_map_at(RegionMap map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail);
+int32_t region_map_at_rect(RegionMap map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect rect);
+RegionEntry region_entry_construct(RegionEntry entry);
+void region_entry_clear(RegionEntry entry);
+void region_entry_destruct(RegionEntry entry);
+gaddr<void> region_entry_delete(RegionEntry entry, uint8_t flags);
+void region_map_initialize(RegionMap map);
+void region_map_clear(RegionMap map);
+RegionMap table_construct(RegionMap map);
+void table_destruct(RegionMap map);
+void region_map_reset(RegionMap map, uint32_t capacity);
+void region_map_grow(RegionMap map);
+int32_t region_map_add(RegionMap map, int32_t id, int32_t detail, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> tooltip);
 
-void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index);
-void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, Window owner);
-void region_map_hide_tip(rc::Cpu& c, RegionMap map);
-void region_map_timer(rc::Cpu& c, int32_t index, RegionMap map);
-RegionMap table_delete(rc::Cpu& c, RegionMap map, uint8_t flags);
+void region_map_show_tip(RegionMap map, int32_t index);
+void region_map_hover(RegionMap map, int32_t id, int32_t detail, Window owner);
+void region_map_hide_tip(RegionMap map);
+void region_map_timer(int32_t index, RegionMap map);
+RegionMap table_delete(RegionMap map, uint8_t flags);
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(cdecl, civ3::ui::rect_contains, rect_contains);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_at, region_map_at);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_at_rect, region_map_at_rect);
-
-CIV3_NATIVE(thiscall, civ3::ui::region_entry_construct, region_entry_construct);
-CIV3_NATIVE(thiscall, civ3::ui::region_entry_clear, region_entry_clear);
-CIV3_NATIVE(thiscall, civ3::ui::region_entry_destruct, region_entry_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::region_entry_delete, region_entry_delete);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_initialize, region_map_initialize);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_clear, region_map_clear);
-CIV3_NATIVE(thiscall, civ3::ui::table_construct, table_construct);
-CIV3_NATIVE(thiscall, civ3::ui::table_destruct, table_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_reset, region_map_reset);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_grow, region_map_grow);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_add, region_map_add);
-
-CIV3_NATIVE(thiscall, civ3::ui::region_map_show_tip, region_map_show_tip);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_hover, region_map_hover);
-CIV3_NATIVE(thiscall, civ3::ui::region_map_hide_tip, region_map_hide_tip);
-CIV3_NATIVE(cdecl, civ3::ui::region_map_timer, region_map_timer);
-CIV3_NATIVE(thiscall, civ3::ui::table_delete, table_delete);

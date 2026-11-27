@@ -295,7 +295,7 @@ Error close_stream(Handle file, std::FILE* stream) {
 	return std::fclose(stream) == 0 ? Error::none : from_errno(errno);
 }
 
-Error close(rc::Cpu&, Handle file) {
+Error close(Handle file) {
 	int fd;
 	{
 		std::lock_guard lk(g_lock);
@@ -342,7 +342,7 @@ Transfer write(Handle h, const void* buffer, uint32_t count) {
 	return {done, Error::none};
 }
 
-Position seek(rc::Cpu&, Handle file, int64_t offset, Origin origin) {
+Position seek(Handle file, int64_t offset, Origin origin) {
 	const auto [fd, denied] = fd_of(file);
 	if (denied != Error::none) return {0, denied};
 	int whence;
@@ -357,7 +357,7 @@ Position seek(rc::Cpu&, Handle file, int64_t offset, Origin origin) {
 	return {r, Error::none};
 }
 
-Position size(rc::Cpu&, Handle file) {
+Position size(Handle file) {
 	const auto [fd, denied] = fd_of(file);
 	if (denied != Error::none) return {0, denied};
 	sys_stat_t st;
@@ -365,7 +365,7 @@ Position size(rc::Cpu&, Handle file) {
 	return {static_cast<int64_t>(st.st_size), Error::none};
 }
 
-Error truncate(rc::Cpu&, Handle file) {
+Error truncate(Handle file) {
 	platform::host::rounds::effect("file::truncate");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return denied;
@@ -377,13 +377,13 @@ Error truncate(rc::Cpu&, Handle file) {
 	return Error::none;
 }
 
-Error commit(rc::Cpu&, Handle file) {
+Error commit(Handle file) {
 	const auto [fd, denied] = fd_of(file);
 	if (denied != Error::none) return denied;
 	return sys_commit(fd) ? Error::none : from_errno(errno);
 }
 
-std::string current_directory(rc::Cpu&) { return vfs::cwd(); }
+std::string current_directory() { return vfs::cwd(); }
 
 // Windows' limit, MAX_PATH less the '\' it adds and the NUL, which keeps the
 // folder within the MAX_PATH bytes the game copies it into.
@@ -495,7 +495,7 @@ Found find_first(std::string_view pattern) {
 	return {kSearchBase + 4 * static_cast<Search>(it - g_searches.begin()), Error::none, std::move(first)};
 }
 
-Error find_next(rc::Cpu&, Search search, Entry& entry) {
+Error find_next(Search search, Entry& entry) {
 	std::lock_guard lk(g_lock);
 	const auto i = search_slot(search);
 	if (!i) return Error::invalid_handle;
@@ -505,7 +505,7 @@ Error find_next(rc::Cpu&, Search search, Entry& entry) {
 	return Error::none;
 }
 
-Error find_close(rc::Cpu&, Search search) {
+Error find_close(Search search) {
 	std::lock_guard lk(g_lock);
 	const auto i = search_slot(search);
 	if (!i) return Error::invalid_handle;
@@ -513,11 +513,11 @@ Error find_close(rc::Cpu&, Search search) {
 	return Error::none;
 }
 
-View map(rc::Cpu& c, Handle file, bool writable) {
+View map(Handle file, bool writable) {
 	// Windows maps for writing only a file open for reading and writing.
 	if (const auto [fd, denied] = fd_of(file, writable ? reading | writing : reading); denied != Error::none)
 		return {0, denied};
-	const Position p = size(c, file);
+	const Position p = size(file);
 	if (p.error != Error::none) return {0, p.error};
 	// File lengths are 32-bit in the game's mapped-file record.
 	if (p.offset <= 0 || p.offset > UINT32_MAX) return {nullptr, Error::other};

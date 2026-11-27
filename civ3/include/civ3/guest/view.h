@@ -4,7 +4,6 @@
 
 #include "civ3/guest/hand_written.h"
 #include "platform/log.h"
-#include "platform/context.h"
 
 #include <array>
 #include <bit>
@@ -50,6 +49,10 @@ template <uint32_t Id> inline constinit NativeTable native_table{Id, nullptr, nu
 
 namespace detail {
 
+struct RawStorage {
+	void* pointer;
+};
+
 struct Backing {
 	template <class X> static uint8_t* pointer(const X& x) {
 		if constexpr (requires { x.storage; }) return reinterpret_cast<uint8_t*>(x.storage);
@@ -59,7 +62,8 @@ struct Backing {
 		return P(static_cast<uint8_t*>(const_cast<void*>(p)));
 	}
 	template <class P> static P at_storage(void* pointer) {
-		return P(pointer);
+		if constexpr (requires { typename P::Layout; }) return P(RawStorage{pointer});
+		else return P(pointer);
 	}
 	template <class T> static T read(const void* pointer) {
 		std::array<std::byte, sizeof(T)> raw;
@@ -528,11 +532,12 @@ template <class Derived, class L> struct View {
 	using Layout = L;
 	L& native() const { return *storage; }
 
-	// The structure a guest pointer points to, as *p.
-	View(const rc::Cpu&, gaddr<Derived> p) : View(static_cast<void*>(detail::Backing::pointer(p))) {}
+	// The structure a pointer points to, as *p.
+	explicit View(std::nullptr_t) : storage(nullptr) {}
+	View(gaddr<Derived> p) : storage(static_cast<L*>(static_cast<void*>(detail::Backing::pointer(p)))) {}
 	template <std::same_as<gaddr<const Derived>> P>
-	View(const rc::Cpu&, P p) : View(static_cast<void*>(detail::Backing::pointer(p))) {}
-	static Derived none(const rc::Cpu&) { return detail::Backing::at_storage<Derived>(nullptr); }
+	View(P p) : storage(static_cast<L*>(static_cast<void*>(detail::Backing::pointer(p)))) {}
+	static Derived none() { return detail::Backing::at_storage<Derived>(nullptr); }
 	gaddr<Derived> ptr() const { return detail::Backing::pointer_to<gaddr<Derived>>(storage); }
 	explicit operator bool() const { return storage != nullptr; }
 	friend bool operator==(const View& a, const View& b) { return a.storage == b.storage; }
@@ -562,7 +567,7 @@ template <class Derived, class L> struct View {
 
 private:
 	friend struct detail::Backing;
-	explicit View(void* p) : storage(static_cast<L*>(p)) {}
+	explicit View(detail::RawStorage s) : storage(static_cast<L*>(s.pointer)) {}
 	L* storage;
 };
 
@@ -575,10 +580,7 @@ template <class Base> void set_vtordisp(Base base, uint32_t displacement) {
 // x as a U: the structure or field that x refers to (a view or a proxy), or
 // that a guest pointer x points to, reinterpreted as U, as a reinterpret_cast
 // of its pointer is.
-template <class U, class X> U cast(const rc::Cpu&, const X& x) {
-	return detail::Backing::at_storage<U>(detail::Backing::pointer(x));
-}
-template <class U, class X> requires(!detail::is_gaddr_v<X>) U cast(const X& x) {
+template <class U, class X> U cast(const X& x) {
 	return detail::Backing::at_storage<U>(detail::Backing::pointer(x));
 }
 

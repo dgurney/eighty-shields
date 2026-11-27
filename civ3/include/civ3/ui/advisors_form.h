@@ -97,7 +97,7 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 };
 
 CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
-CIV3_GLOBAL_ALIAS(advisor_background, advisors, the_advisors(GlobalMemory{}).form().surface().native());
+CIV3_GLOBAL_ALIAS(advisor_background, advisors, the_advisors().form().surface().native());
 
 CIV3_GLOBAL(science_advisor_page, science_advisor_page, uint32_t);
 CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);
@@ -106,72 +106,55 @@ namespace ui {
 
 // The screen shown refreshed, and shown if it asks to be; the science
 // advisor's (5) refreshed once more through its own slot.
-void advisors_refresh(rc::Cpu& c, AdvisorsForm self);
+void advisors_refresh(AdvisorsForm self);
 
 // Whether the screen shown agrees to close; it is closed if so, and the
 // map told to redraw (the global map_redraw).
-bool advisors_can_close(rc::Cpu& c, AdvisorsForm self);
+bool advisors_can_close(AdvisorsForm self);
 
 // A poll of the window (slot 0x118): the network's, then the screen's,
 // but for screen 6, which has none.
-int32_t advisors_poll(rc::Cpu& c, AdvisorsForm self);
+int32_t advisors_poll(AdvisorsForm self);
 
 // A key (slot 0x8c): the screen's first; Return and Escape close the form,
 // F1 to F6 choose a tab, F7 to F11 close it and leave the key to be sent on
 // to the main screen. Always 1.
-int32_t advisors_key(rc::Cpu& c, AdvisorsForm self, int32_t character, int32_t key);
+int32_t advisors_key(AdvisorsForm self, int32_t character, int32_t key);
 
 // The mouse (slots 0x74, 0x6c and 0x80): a left release chooses the tab under it,
 // a move lights it, and each goes on to the screen, in its coordinates.
-void advisors_left_up(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
-void advisors_mouse_move(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
-void advisors_right_up(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
+void advisors_left_up(AdvisorsForm self, int32_t x, int32_t y);
+void advisors_mouse_move(AdvisorsForm self, int32_t x, int32_t y);
+void advisors_right_up(AdvisorsForm self, int32_t x, int32_t y);
 
 // The tab under the mouse lit with its tooltip, the last one put back.
 // Whether there is one.
-bool advisors_hover_tabs(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
+bool advisors_hover_tabs(AdvisorsForm self, int32_t x, int32_t y);
 
 // The form drawn (slot 0x58): the background of the screen, the advisor's
 // picture, the tabs and the screen.
-void advisors_draw(rc::Cpu& c, AdvisorsForm self);
+void advisors_draw(AdvisorsForm self);
 
 // The form's button (slot 0xd4): its first closes the form.
-void advisors_button(rc::Cpu& c, AdvisorsForm self, int32_t id);
+void advisors_button(AdvisorsForm self, int32_t id);
 
 // Slot 0x64, for a screen that is shown.
-void advisors_pass_on(rc::Cpu& c, AdvisorsForm self, uint32_t a, uint32_t b, uint32_t d);
+void advisors_pass_on(AdvisorsForm self, uint32_t a, uint32_t b, uint32_t d);
 
 // Its close (slot 8), where the screen agrees.
-void advisors_close(rc::Cpu& c, AdvisorsForm self);
+void advisors_close(AdvisorsForm self);
 
 // The advisor `which` chosen, and the form opened, run till it closes where
 // it is not shown; a key left for the main screen then posted to it.
-void advisors_open(rc::Cpu& c, AdvisorsForm self, int32_t which);
+void advisors_open(AdvisorsForm self, int32_t which);
 
 // Its constructor, destructor, deleting destructor (slot 0) and that one's
 // thunk for the form's surface.
-AdvisorsForm advisors_construct(rc::Cpu& c, AdvisorsForm self);
-void advisors_destruct(rc::Cpu& c, AdvisorsForm self);
-AdvisorsForm advisors_delete(rc::Cpu& c, AdvisorsForm self, uint32_t flags);
-AdvisorsForm advisors_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+AdvisorsForm advisors_construct(AdvisorsForm self);
+void advisors_destruct(AdvisorsForm self);
+AdvisorsForm advisors_delete(AdvisorsForm self, uint32_t flags);
+AdvisorsForm advisors_surface_delete(Surface surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::advisors_refresh, advisors_refresh);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_can_close, advisors_can_close);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_poll, advisors_poll);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_key, advisors_key);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_left_up, advisors_left_up);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_mouse_move, advisors_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_right_up, advisors_right_up);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_hover_tabs, advisors_hover_tabs);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_draw, advisors_draw);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_button, advisors_button);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_pass_on, advisors_pass_on);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_close, advisors_close);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_open, advisors_open);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_construct, advisors_construct);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_destruct, advisors_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_delete, advisors_delete);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_surface_delete, advisors_surface_delete);

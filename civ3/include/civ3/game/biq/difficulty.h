@@ -54,15 +54,13 @@ struct Difficulty : View<Difficulty, DifficultyLayout> {
 
 namespace difficulty {
 
-int32_t read(rc::Cpu& c, Difficulty r, gaddr<CrtFile> file);
+int32_t read(Difficulty r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Difficulty r, gaddr<CrtFile> file);
+int32_t write(Difficulty r, gaddr<CrtFile> file);
 
 } // namespace difficulty
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::difficulty::write, biq_difficulty_write);
-CIV3_NATIVE(thiscall, civ3::biq::difficulty::read, biq_difficulty_read);

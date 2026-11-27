@@ -66,51 +66,37 @@ namespace ui {
 
 // The box's constructor (0x0061de30): its virtual bases' where it is the
 // most derived class, their vtables and its own fields. Its `this`.
-CheckBox check_box_construct(rc::Cpu& c, CheckBox self, uint32_t most_derived);
+CheckBox check_box_construct(CheckBox self, uint32_t most_derived);
 
 // The destructor of its form's part (0x0061df10, `this` the form): its
 // vtables back, then the reset.
-void check_box_destruct(rc::Cpu& c, Form self);
-void check_box_complete_destruct(rc::Cpu& c, CheckBox self);
+void check_box_destruct(Form self);
+void check_box_complete_destruct(CheckBox self);
 
 // The box emptied (0x0061df70): its fields and pictures, the list's part's
 // reset and its cursor's refresh.
-void check_box_reset(rc::Cpu& c, CheckBox self);
+void check_box_reset(CheckBox self);
 
 // A row of `text` and `id` added (0x0061e130), its mark `checked`; 0, 4
 // where the list's add fails, or 3 without a text.
-int32_t check_box_set_text(rc::Cpu& c, CheckBox self, gaddr<const char> text, int32_t id, uint32_t checked);
+int32_t check_box_set_text(CheckBox self, gaddr<const char> text, int32_t id, uint32_t checked);
 
 // The mark of the row of `id` turned over (0x0061e1a0) or set (0x0061e200,
 // `on` or not), and whether it is set (0x0061e290): the rows' cursor on the
 // row, or past the last where none has the id. The same by the row's
 // index (0x0061e1d0, 0x0061e300, 0x0061e340).
-void check_box_toggle_id(rc::Cpu& c, CheckBox self, int32_t id);
-void check_box_mark_id(rc::Cpu& c, CheckBox self, int32_t id, uint32_t on);
-uint32_t check_box_marked_id(rc::Cpu& c, CheckBox self, int32_t id);
-void check_box_toggle(rc::Cpu& c, CheckBox self, uint32_t row);
-void check_box_mark(rc::Cpu& c, CheckBox self, uint32_t row, uint32_t on);
-uint32_t check_box_marked(rc::Cpu& c, CheckBox self, uint32_t row);
+void check_box_toggle_id(CheckBox self, int32_t id);
+void check_box_mark_id(CheckBox self, int32_t id, uint32_t on);
+uint32_t check_box_marked_id(CheckBox self, int32_t id);
+void check_box_toggle(CheckBox self, uint32_t row);
+void check_box_mark(CheckBox self, uint32_t row, uint32_t on);
+uint32_t check_box_marked(CheckBox self, uint32_t row);
 
 // All the marks set from `mask` (0x0061e360) and the box drawn anew.
-void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask);
+void check_box_set_checked(CheckBox self, uint32_t mask);
 
-uint32_t check_box_measure(rc::Cpu& c, CheckBox self);
+uint32_t check_box_measure(CheckBox self);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::check_box_construct, check_box_construct);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_destruct, check_box_form_part_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_complete_destruct, check_box_complete_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_reset, check_box_reset);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_set_text, check_box_set_text);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_toggle_id, check_box_toggle_id);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_mark_id, check_box_mark_id);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_marked_id, check_box_marked_id);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_toggle, check_box_toggle);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_mark, check_box_mark);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_marked, check_box_marked);
-CIV3_NATIVE(thiscall, civ3::ui::check_box_set_checked, check_box_set_checked);
-
-CIV3_NATIVE(thiscall, civ3::ui::check_box_measure, check_box_measure);

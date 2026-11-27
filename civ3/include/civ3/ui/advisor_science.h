@@ -47,38 +47,29 @@ struct ScienceAdvisor : View<ScienceAdvisor, ScienceAdvisorLayout> {
 namespace ui {
 
 // A click on it (slot 0x74), the base class's.
-void science_advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y);
+void science_advisor_click(Advisor self, int32_t x, int32_t y);
 
 // A key (slot 0x8c): the arrow keys and the keypad's turn the page where its
 // arrow shows. Whether it was one of them.
-int32_t science_advisor_key(rc::Cpu& c, ScienceAdvisor self, int32_t character, int32_t key);
+int32_t science_advisor_key(ScienceAdvisor self, int32_t character, int32_t key);
 
 // An arrow clicked (slot 0xd4): 0 the next page, 1 the one before.
-void science_advisor_button(rc::Cpu& c, ScienceAdvisor self, int32_t id);
+void science_advisor_button(ScienceAdvisor self, int32_t id);
 
 // Made anew (slot 0x184): the fade cleared, its fonts and colours, and its
 // arrows made.
-void science_advisor_reset(rc::Cpu& c, ScienceAdvisor self);
+void science_advisor_reset(ScienceAdvisor self);
 
 // Its constructor and destructor.
-ScienceAdvisor science_advisor_construct(rc::Cpu& c, ScienceAdvisor self);
-void science_advisor_destruct(rc::Cpu& c, ScienceAdvisor self);
+ScienceAdvisor science_advisor_construct(ScienceAdvisor self);
+void science_advisor_destruct(ScienceAdvisor self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
-ScienceAdvisor science_advisor_delete(rc::Cpu& c, ScienceAdvisor self, uint32_t flags);
-ScienceAdvisor science_advisor_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+ScienceAdvisor science_advisor_delete(ScienceAdvisor self, uint32_t flags);
+ScienceAdvisor science_advisor_surface_delete(Surface surface, uint32_t flags);
 
 // Drawn (slot 0x58): the form cleared, the columns' lines, and the word box.
-void science_advisor_draw(rc::Cpu& c, ScienceAdvisor self);
+void science_advisor_draw(ScienceAdvisor self);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_click, science_advisor_click);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_key, science_advisor_key);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_button, science_advisor_button);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_reset, science_advisor_reset);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_construct, science_advisor_construct);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_destruct, science_advisor_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_delete, science_advisor_delete);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_surface_delete, science_advisor_surface_delete);
-CIV3_NATIVE(thiscall, civ3::ui::science_advisor_draw, science_advisor_draw);

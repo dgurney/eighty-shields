@@ -79,15 +79,13 @@ struct Leader : View<Leader, LeaderLayout> {
 
 namespace leader {
 
-int32_t read(rc::Cpu& c, Leader r, gaddr<CrtFile> f);
+int32_t read(Leader r, gaddr<CrtFile> f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Leader r, gaddr<CrtFile> file);
+int32_t write(Leader r, gaddr<CrtFile> file);
 
 } // namespace leader
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::leader::write, biq_leader_write);
-CIV3_NATIVE(thiscall, civ3::biq::leader::read, biq_leader_read);

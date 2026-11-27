@@ -9,7 +9,7 @@
 // _initptd (0x0064dc80) seeds with 1, and which of _getptd's callers only
 // rand (0x0064a20e) and srand (0x0064a201) read or write; here it is the
 // host thread's, which is the guest thread's: each guest thread is a host
-// thread of its own (rc::attach_thread binds one to the calling host thread,
+// Each thread has its own seed; the main thread's is the global seed.
 // runtime/src/thread.cpp), the main one (src/main.cpp) and those of
 // timeSetEvent's timers (platform/src/callback_timer.cpp), which run only
 // timer_callback_tick (civ3/engine/timer.cpp), whose direct callback nothing
@@ -37,12 +37,10 @@ thread_local uint32_t holdrand = 1;
 
 uint32_t civ3::crt::rand_state() { return holdrand; }
 
-void civ3::crt::srand(rc::Cpu&, uint32_t seed) { holdrand = seed; }
+void civ3::crt::srand(uint32_t seed) { holdrand = seed; }
 
-uint32_t civ3::crt::rand(rc::Cpu&) {
+uint32_t civ3::crt::rand() {
 	holdrand = holdrand * 214013u + 2531011u;
 	return holdrand >> 16 & 0x7FFF;
 }
 
-CIV3_ADAPTER(srand, civ3::crt::srand);
-CIV3_ADAPTER(rand, civ3::crt::rand);

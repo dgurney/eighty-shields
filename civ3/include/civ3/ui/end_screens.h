@@ -148,9 +148,9 @@ namespace ui {
 // winner's LOVED_ icon, keyed. Its draw (slot 0x58): the leaders, the
 // remark and its bubble, which come and fade on its own timer, a new one
 // drawn at random (rand) from the labels its speaker's fate gives.
-void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t winner);
-void victory_screen_set_up(rc::Cpu& c, VictoryScreen self);
-void victory_screen_draw(rc::Cpu& c, VictoryScreen self);
+void victory_screen_show(VictoryScreen self, int32_t kind, int32_t winner);
+void victory_screen_set_up(VictoryScreen self);
+void victory_screen_draw(VictoryScreen self);
 
 // The Historical Ranking's run (thiscall): its set-up (0x00589370: the
 // screen's rectangle, its pictures and the warrior's FLCs), its three
@@ -164,37 +164,22 @@ void victory_screen_draw(rc::Cpu& c, VictoryScreen self);
 // Its input: the close box (0x3b8, 0x2ce on the screen) as the mouse moves
 // over it; a click on it ends the phase (a click elsewhere keeps it going);
 // Enter ends the phase and Escape the ranking.
-void rank_view_show(rc::Cpu& c, RankView self);
-void rank_view_set_up(rc::Cpu& c, RankView self);
-void rank_view_draw(rc::Cpu& c, RankView self);
-void rank_view_draw_wait(rc::Cpu& c, RankView self, int32_t elapsed);
-void rank_view_draw_smash(rc::Cpu& c, RankView self, int32_t elapsed);
-void rank_view_draw_result(rc::Cpu& c, RankView self, int32_t elapsed);
-void rank_view_mouse_move(rc::Cpu& c, RankView self, int32_t x, int32_t y);
-void rank_view_click(rc::Cpu& c, RankView self, int32_t x, int32_t y);
-uint32_t rank_view_key_down(rc::Cpu& c, RankView self, uint32_t character, uint32_t key);
+void rank_view_show(RankView self);
+void rank_view_set_up(RankView self);
+void rank_view_draw(RankView self);
+void rank_view_draw_wait(RankView self, int32_t elapsed);
+void rank_view_draw_smash(RankView self, int32_t elapsed);
+void rank_view_draw_result(RankView self, int32_t elapsed);
+void rank_view_mouse_move(RankView self, int32_t x, int32_t y);
+void rank_view_click(RankView self, int32_t x, int32_t y);
+uint32_t rank_view_key_down(RankView self, uint32_t character, uint32_t key);
 // Its destructor (0x004f1a60, which the end inlines): its FLC players, FLCs
 // and sprites, the last first, then its form.
-void rank_view_destruct(rc::Cpu& c, RankView self);
-gaddr<RankView> rank_view_delete(rc::Cpu& c, RankView self, uint32_t flags);
-gaddr<RankView> rank_view_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
+void rank_view_destruct(RankView self);
+gaddr<RankView> rank_view_delete(RankView self, uint32_t flags);
+gaddr<RankView> rank_view_part_delete(Surface part, uint32_t flags);
 
 } // namespace ui
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::victory_screen_show, victory_screen_show);
-CIV3_NATIVE(thiscall, civ3::ui::victory_screen_set_up, victory_screen_set_up);
-CIV3_NATIVE(thiscall, civ3::ui::victory_screen_draw, victory_screen_draw);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_show, rank_view_show);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_set_up, rank_view_set_up);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_draw, rank_view_draw);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_draw_wait, rank_view_draw_wait);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_draw_smash, rank_view_draw_smash);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_draw_result, rank_view_draw_result);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_mouse_move, rank_view_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_click, rank_view_click);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_key_down, rank_view_key_down);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_destruct, rank_view_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_delete, rank_view_delete);
-CIV3_NATIVE(thiscall, civ3::ui::rank_view_part_delete, rank_view_part_delete);

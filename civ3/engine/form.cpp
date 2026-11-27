@@ -7,7 +7,6 @@
 #include <algorithm>
 #include "civ3/crt/runtime.h"
 
-
 namespace {
 
 using BackgroundHook = civ3::Code<void(civ3::gaddr<civ3::Form>, civ3::gaddr<const char>, civ3::Surface)>;
@@ -18,60 +17,50 @@ void vtables(civ3::Form form) {
 	form.surface().vtable() = CIV3_VTABLE(form_surface_vtable);
 }
 
-void clear_frame(rc::Cpu& c, civ3::Form form) {
+void clear_frame(civ3::Form form) {
 	form.draw_hook() = 0;
 	form.window().minimum_frame_width() = 0;
 	form.window().minimum_frame_height() = 0;
 	for (uint32_t i = 0; i < 15; ++i) form.frame_sprites()[i] = nullptr;
-	form.background_hook() = default_background_hook(c).get();
+	form.background_hook() = default_background_hook().get();
 }
 
 } // namespace
 
-civ3::Form civ3::engine::form_construct(rc::Cpu& c, const civ3::Form form) {
-	civ3::direct<civ3::engine::window_construct>(c, form.as<civ3::Window>());
-	direct<surface_construct>(c, form.surface());
+civ3::Form civ3::engine::form_construct(const civ3::Form form) {
+	civ3::engine::window_construct(form.as<civ3::Window>());
+	surface_construct(form.surface());
 	vtables(form);
-	clear_frame(c, form);
+	clear_frame(form);
 	form.background_surface() = 0;
 	return form;
 }
-CIV3_ADAPTER(form_construct, civ3::engine::form_construct);
-
-uint32_t civ3::engine::form_destruct(rc::Cpu& c, const civ3::Form form) {
+uint32_t civ3::engine::form_destruct(const civ3::Form form) {
 	vtables(form);
 	form.draw_hook() = 0;
-	direct<surface_destruct>(c, form.surface());
-	return civ3::direct<civ3::engine::window_destruct>(c, form.as<civ3::Window>());
+	surface_destruct(form.surface());
+	return civ3::engine::window_destruct(form.as<civ3::Window>());
 }
-CIV3_ADAPTER(form_destruct, civ3::engine::form_destruct);
-
-civ3::Form civ3::engine::form_delete(rc::Cpu& c, Form form, uint32_t flags) {
-	direct<form_destruct>(c, form);
-	if (flags & 1) direct<crt::operator_delete>(c, form.ptr());
+civ3::Form civ3::engine::form_delete(Form form, uint32_t flags) {
+	form_destruct(form);
+	if (flags & 1) crt::operator_delete(form.ptr());
 	return form;
 }
-CIV3_ADAPTER(form_delete, civ3::engine::form_delete);
-
 // The surface entry at 0x00603310 is reached with the embedded surface as this.
-civ3::Form civ3::engine::form_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
-	return direct<form_delete>(c, Form::from_surface(surface), flags);
+civ3::Form civ3::engine::form_surface_delete(Surface surface, uint32_t flags) {
+	return form_delete(Form::from_surface(surface), flags);
 }
-CIV3_ADAPTER(form_surface_delete, civ3::engine::form_surface_delete);
-
-uint32_t civ3::engine::form_reset(rc::Cpu& c, const civ3::Form form) {
-	civ3::direct<civ3::engine::window_reset>(c, form.as<civ3::Window>());
-	direct<surface_release>(c, form.surface());
-	clear_frame(c, form);
+uint32_t civ3::engine::form_reset(const civ3::Form form) {
+	civ3::engine::window_reset(form.as<civ3::Window>());
+	surface_release(form.surface());
+	clear_frame(form);
 	if (const Surface background = *form.background_surface()) {
-		background.delete_owned(c, 1);
+		background.delete_owned(1);
 		form.background_surface() = 0;
 	}
 	return 0;
 }
-CIV3_ADAPTER(form_reset, civ3::engine::form_reset);
-
-uint32_t civ3::engine::form_measure_frame(rc::Cpu&, const civ3::Form form) {
+uint32_t civ3::engine::form_measure_frame(const civ3::Form form) {
 	const uint32_t first = form.window().flags() & 0x10 ? 0 : 8;
 	const uint32_t second = first ? 9 : 2;
 	const civ3::Sprite top_left = *form.frame_sprites()[first], top_right = *form.frame_sprites()[second];
@@ -85,4 +74,3 @@ uint32_t civ3::engine::form_measure_frame(rc::Cpu&, const civ3::Form form) {
 	form.window().minimum_frame_height() = std::max(sum(tl.height(), bl.height()), sum(tr.height(), br.height()));
 	return 0;
 }
-CIV3_ADAPTER(form_measure_frame, civ3::engine::form_measure_frame);

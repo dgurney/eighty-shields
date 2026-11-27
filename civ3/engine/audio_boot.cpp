@@ -6,56 +6,42 @@
 #include "civ3/guest/override.h"
 #include "civ3/crt/host.h"
 
-civ3::SoundDevice civ3::engine::sound_wave_static_construct(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_manager_construct>(c,
-		civ3::the_sound_wave_manager(c));
+civ3::SoundDevice civ3::engine::sound_wave_static_construct() {
+	return civ3::engine::sound_wave_manager_construct(civ3::the_sound_wave_manager());
 }
-CIV3_ADAPTER(sound_wave_static_construct, civ3::engine::sound_wave_static_construct);
-uint32_t civ3::engine::sound_wave_static_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_wave_manager_destroy>(c, civ3::the_sound_wave_manager(c));
+uint32_t civ3::engine::sound_wave_static_destroy() {
+	return civ3::engine::sound_wave_manager_destroy(civ3::the_sound_wave_manager());
 }
-CIV3_ADAPTER(sound_wave_static_destroy, civ3::engine::sound_wave_static_destroy);
-uint32_t civ3::engine::sound_wave_register_exit(rc::Cpu&) {
+uint32_t civ3::engine::sound_wave_register_exit() {
 	return platform::lifetime::on_exit(&civ3::engine::sound_wave_static_destroy);
 }
-CIV3_ADAPTER(sound_wave_register_exit, civ3::engine::sound_wave_register_exit);
-uint32_t civ3::engine::sound_wave_static_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_wave_manager_construct>(c,
-		civ3::the_sound_wave_manager(c));
+uint32_t civ3::engine::sound_wave_static_initialize() {
+	civ3::engine::sound_wave_manager_construct(civ3::the_sound_wave_manager());
 	return platform::lifetime::on_exit(&civ3::engine::sound_wave_static_destroy);
 }
-CIV3_ADAPTER(sound_wave_static_initialize, civ3::engine::sound_wave_static_initialize);
-civ3::SoundDevice civ3::engine::sound_midi_static_construct(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_midi_manager_construct>(c, civ3::the_sound_midi_manager(c));
+civ3::SoundDevice civ3::engine::sound_midi_static_construct() {
+	return civ3::engine::sound_midi_manager_construct(civ3::the_sound_midi_manager());
 }
-CIV3_ADAPTER(sound_midi_static_construct, civ3::engine::sound_midi_static_construct);
-uint32_t civ3::engine::sound_midi_static_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_midi_manager_destroy>(c, civ3::the_sound_midi_manager(c));
+uint32_t civ3::engine::sound_midi_static_destroy() {
+	return civ3::engine::sound_midi_manager_destroy(civ3::the_sound_midi_manager());
 }
-CIV3_ADAPTER(sound_midi_static_destroy, civ3::engine::sound_midi_static_destroy);
-uint32_t civ3::engine::sound_midi_register_exit(rc::Cpu&) {
+uint32_t civ3::engine::sound_midi_register_exit() {
 	return platform::lifetime::on_exit(&civ3::engine::sound_midi_static_destroy);
 }
-CIV3_ADAPTER(sound_midi_register_exit, civ3::engine::sound_midi_register_exit);
-uint32_t civ3::engine::sound_midi_static_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_midi_manager_construct>(c, civ3::the_sound_midi_manager(c));
+uint32_t civ3::engine::sound_midi_static_initialize() {
+	civ3::engine::sound_midi_manager_construct(civ3::the_sound_midi_manager());
 	return platform::lifetime::on_exit(&civ3::engine::sound_midi_static_destroy);
 }
-CIV3_ADAPTER(sound_midi_static_initialize, civ3::engine::sound_midi_static_initialize);
-civ3::SoundDevice civ3::engine::sound_input_static_construct(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_input_manager_construct>(c, civ3::the_sound_input_manager(c));
+civ3::SoundDevice civ3::engine::sound_input_static_construct() {
+	return civ3::engine::sound_input_manager_construct(civ3::the_sound_input_manager());
 }
-CIV3_ADAPTER(sound_input_static_construct, civ3::engine::sound_input_static_construct);
-uint32_t civ3::engine::sound_input_static_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sound_input_manager_destroy>(c, civ3::the_sound_input_manager(c));
+uint32_t civ3::engine::sound_input_static_destroy() {
+	return civ3::engine::sound_input_manager_destroy(civ3::the_sound_input_manager());
 }
-CIV3_ADAPTER(sound_input_static_destroy, civ3::engine::sound_input_static_destroy);
-uint32_t civ3::engine::sound_input_register_exit(rc::Cpu&) {
+uint32_t civ3::engine::sound_input_register_exit() {
 	return platform::lifetime::on_exit(&civ3::engine::sound_input_static_destroy);
 }
-CIV3_ADAPTER(sound_input_register_exit, civ3::engine::sound_input_register_exit);
-uint32_t civ3::engine::sound_input_static_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::engine::sound_input_manager_construct>(c, civ3::the_sound_input_manager(c));
+uint32_t civ3::engine::sound_input_static_initialize() {
+	civ3::engine::sound_input_manager_construct(civ3::the_sound_input_manager());
 	return platform::lifetime::on_exit(&civ3::engine::sound_input_static_destroy);
 }
-CIV3_ADAPTER(sound_input_static_initialize, civ3::engine::sound_input_static_initialize);

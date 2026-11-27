@@ -116,23 +116,19 @@ JGL_LITERAL(system_colours_last, Rgbquad[10],
              {0xff, 0xff, 0x00, 0}, {0xff, 0xff, 0xff, 0}});
 
 namespace palette {
-uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n);
-uint32_t renew(rc::Cpu& c, Palette palette);
+uint32_t random_below(civ3::gaddr<uint32_t> seed, uint32_t n);
+uint32_t renew(Palette palette);
 
 // Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
 // into `quads`, each reserved byte 0.
-void colour_table(rc::Cpu& c, Palette palette, civ3::gaddr<void> quads);
+void colour_table(Palette palette, civ3::gaddr<void> quads);
 
 } // namespace palette
 
 } // namespace jgl
 
-JGL_NATIVE(thiscall, jgl::palette::random_below, random_below);
-JGL_NATIVE(thiscall, jgl::palette::renew, palette_renew);
-JGL_NATIVE(thiscall, jgl::palette::colour_table, palette_colour_table);
-
 namespace jgl::palette {
-Palette construct(rc::Cpu& c, Palette self, PaletteHolder holder);
+Palette construct(Palette self, PaletteHolder holder);
+void destruct(Palette self);
 }
 
-JGL_NATIVE(thiscall, jgl::palette::construct, palette_object_construct);

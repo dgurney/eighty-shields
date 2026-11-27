@@ -18,15 +18,13 @@ int32_t seek_id(ListBoxBase self, int32_t id) {
 }
 }
 
-void list_part_select_id(rc::Cpu&, ListBoxBase self, int32_t id) {
+void list_part_select_id(ListBoxBase self, int32_t id) {
 	self.selected() = seek_id(self, id);
 }
 
-int32_t list_part_find_id(rc::Cpu&, ListBoxBase self, int32_t id) {
+int32_t list_part_find_id(ListBoxBase self, int32_t id) {
 	return seek_id(self, id);
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(list_part_select_id, civ3::ui::list_part_select_id);
-CIV3_ADAPTER(list_part_find_id, civ3::ui::list_part_find_id);

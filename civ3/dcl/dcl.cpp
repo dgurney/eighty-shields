@@ -213,8 +213,6 @@ uint32_t shr(uint32_t value, uint32_t bits) { return value >> (bits & 31); }
 // argument slots and return address where it passes on frame locals.
 constexpr uint32_t compress_entry = 16 + 8;
 constexpr uint32_t compress_calls = compress_entry + 0x14 + 16;
-constexpr uint32_t expand_entry = 12 + 8;
-constexpr uint32_t expand_calls = expand_entry + 8 + 16;
 
 // Each pair is indexed by its hash. The counting sort leaves each bucket's
 // offsets in ascending order so find_rep can advance past older candidates.
@@ -222,7 +220,7 @@ uint32_t hash_pair(const ImplodeWork& w, uint32_t pos) {
 	return w.window()[pos] * 4 + w.window()[pos + 1] * 5;
 }
 
-void sort_buffer(rc::Cpu&, const ImplodeWork& w, uint32_t begin, uint32_t end) {
+void sort_buffer(const ImplodeWork& w, uint32_t begin, uint32_t end) {
 	const Array<Field<uint16_t>, 0x900> buckets = w.pair_index();
 	civ3::bytes_of(buckets).fill(0, 0x900 * sizeof(uint16_t));
 	uint32_t pos = begin;
@@ -343,12 +341,11 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 	}
 }
 
-void flush_buf(rc::Cpu& c, const ImplodeWork& w, uint32_t entry) {
+void flush_buf(const ImplodeWork& w) {
 	civ3::storage_t<uint32_t> count_storage{};
 	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	count.set(0x800);
-	w.write_buf().at(c, entry + 8 + 12, w.out_buf().ptr().as<const uint8_t>(), count.ptr().as<const uint32_t>(),
-	                 w.param().get());
+	w.write_buf()(w.out_buf().ptr().as<const uint8_t>(), count.ptr().as<const uint32_t>(), w.param().get());
 	const uint32_t bytes = w.out_bytes() - 0x800;
 	const uint8_t first = w.out_buf()[0x800];
 	const uint8_t partial = w.out_buf()[0x800 + bytes];
@@ -358,10 +355,10 @@ void flush_buf(rc::Cpu& c, const ImplodeWork& w, uint32_t entry) {
 	if (w.out_bits()) w.out_buf()[w.out_bytes()] = partial;
 }
 
-void output_bits(rc::Cpu& c, const ImplodeWork& w, uint32_t nbits, uint32_t code, uint32_t entry) {
+void output_bits(const ImplodeWork& w, uint32_t nbits, uint32_t code, uint32_t entry) {
 	const uint32_t calls = entry + 16;
 	if (nbits > 8) {
-		output_bits(c, w, 8, code, calls + 16);
+		output_bits(w, 8, code, calls + 16);
 		nbits -= 8;
 		code >>= 8;
 	}
@@ -379,21 +376,20 @@ void output_bits(rc::Cpu& c, const ImplodeWork& w, uint32_t nbits, uint32_t code
 		w.out_bits() = total & 7;
 		if (!(total & 7)) ++w.out_bytes();
 	}
-	if (w.out_bytes() >= 0x800) flush_buf(c, w, calls + 8);
+	if (w.out_bytes() >= 0x800) flush_buf(w);
 }
 
-void output_code(rc::Cpu& c, const ImplodeWork& w, uint32_t code) {
-	output_bits(c, w, w.code_bits()[code], w.codes()[code], compress_calls + 16);
+void output_code(const ImplodeWork& w, uint32_t code) {
+	output_bits(w, w.code_bits()[code], w.codes()[code], compress_calls + 16);
 }
 
-void output_end(rc::Cpu& c, const ImplodeWork& w) {
-	output_code(c, w, dcl::end_of_data);
+void output_end(const ImplodeWork& w) {
+	output_code(w, dcl::end_of_data);
 	if (w.out_bits()) ++w.out_bytes();
-	w.write_buf().at(c, compress_calls, w.out_buf().ptr().as<const uint8_t>(),
-	                 w.out_bytes().ptr().as<const uint32_t>(), w.param().get());
+	w.write_buf()(w.out_buf().ptr().as<const uint8_t>(), w.out_bytes().ptr().as<const uint32_t>(), w.param().get());
 }
 
-void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
+void write_cmp_data(const ImplodeWork& w) {
 	civ3::storage_t<uint32_t> to_read_storage{};
 	const Local<uint32_t> to_read = civ3::local_view<uint32_t>(to_read_storage);
 	uint32_t phase = 0;
@@ -410,11 +406,9 @@ void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
 		uint32_t read = 0;
 		do {
 			to_read.set(remaining);
-			const uint32_t got = w.read_buf().at(c, compress_calls,
-				(window + (w.dict_size() + read + max_rep)).ptr<uint8_t>(),
-				to_read.ptr().as<const uint32_t>(), w.param().get());
+			const uint32_t got = w.read_buf()((window + (w.dict_size() + read + max_rep)).ptr<uint8_t>(), to_read.ptr().as<const uint32_t>(), w.param().get());
 			if (!got) {
-				if (!read && !phase) return output_end(c, w);
+				if (!read && !phase) return output_end(w);
 				ended = true;
 				break;
 			}
@@ -424,13 +418,13 @@ void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
 		const uint32_t dict = w.dict_size();
 		const uint32_t end = read + dict + (ended ? max_rep : 0);
 		if (phase == 0) {
-			sort_buffer(c, w, pos, end + 1);
+			sort_buffer(w, pos, end + 1);
 			phase = w.dict_size() == 0x1000 ? 1 : 2;
 		} else if (phase == 1) {
-			sort_buffer(c, w, pos - dict + max_rep, end + 1);
+			sort_buffer(w, pos - dict + max_rep, end + 1);
 			++phase;
 		} else {
-			sort_buffer(c, w, pos - dict, end + 1);
+			sort_buffer(w, pos - dict, end + 1);
 		}
 		while (end > pos) {
 			uint32_t len = find_rep(w, pos);
@@ -455,30 +449,30 @@ void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
 					w.distance() = distance;
 					break;
 				}
-				output_code(c, w, w.window()[pos++]);
+				output_code(w, w.window()[pos++]);
 				literal = !len;
 			}
 			if (literal) {
-				output_code(c, w, w.window()[pos++]);
+				output_code(w, w.window()[pos++]);
 				continue;
 			}
-			output_code(c, w, len + length_code_base);
+			output_code(w, len + length_code_base);
 			const uint32_t bits = len == 2 ? 2u : w.dict_bits();
 			const uint32_t high = shr(w.distance(), bits);
-			output_bits(c, w, w.dist_bits()[high], w.dist_codes()[high], compress_calls + 16);
+			output_bits(w, w.dist_bits()[high], w.dist_codes()[high], compress_calls + 16);
 			const uint32_t mask = len == 2 ? 3u : w.dict_mask();
 			const uint32_t low_bits = len == 2 ? 2u : w.dict_bits();
 			pos += len;
-			output_bits(c, w, low_bits, mask & w.distance(), compress_calls + 16);
+			output_bits(w, low_bits, mask & w.distance(), compress_calls + 16);
 		}
 		if (ended) break;
 		pos -= 0x1000;
 		window.copy(window + 0x1000, w.dict_size() + max_rep);
 	}
-	output_end(c, w);
+	output_end(w);
 }
 
-bool waste_bits(rc::Cpu& c, const ExplodeWork& w, uint32_t nbits, uint32_t depth) {
+bool waste_bits(const ExplodeWork& w, uint32_t nbits) {
 	const uint32_t extra = w.extra_bits();
 	if (extra >= nbits) {
 		w.extra_bits() = extra - nbits;
@@ -488,8 +482,7 @@ bool waste_bits(rc::Cpu& c, const ExplodeWork& w, uint32_t nbits, uint32_t depth
 	w.bit_buf() = shr(w.bit_buf(), extra);
 	if (w.in_pos() == w.in_bytes()) {
 		w.in_pos() = 0x800;
-		const uint32_t got = w.read_buf().at(c, depth + 12 + 12, w.in_buf().ptr().as<uint8_t>(),
-		                                    w.in_pos().ptr().as<const uint32_t>(), w.param().get());
+		const uint32_t got = w.read_buf()(w.in_buf().ptr().as<uint8_t>(), w.in_pos().ptr().as<const uint32_t>(), w.param().get());
 		w.in_bytes() = got;
 		if (!got) return true;
 		w.in_pos() = 0;
@@ -505,52 +498,50 @@ bool waste_bits(rc::Cpu& c, const ExplodeWork& w, uint32_t nbits, uint32_t depth
 	return false;
 }
 
-uint32_t decode_lit(rc::Cpu& c, const ExplodeWork& w) {
-	constexpr uint32_t depth = expand_calls + 8 + 12;
+uint32_t decode_lit(const ExplodeWork& w) {
 	if (w.bit_buf() & 1) {
-		if (waste_bits(c, w, 1, depth)) return dcl::decode_error;
+		if (waste_bits(w, 1)) return dcl::decode_error;
 		const uint32_t group = w.length_codes()[w.bit_buf() & 0xff];
-		if (waste_bits(c, w, w.len_bits()[group], depth)) return dcl::decode_error;
+		if (waste_bits(w, w.len_bits()[group])) return dcl::decode_error;
 		const uint32_t extra = w.ex_len_bits()[group];
 		if (!extra) return group + 0x100;
 		const uint32_t offset = (shl(1, extra) - 1) & w.bit_buf();
 		// The input may end right after the end code's extra bits.
-		if (waste_bits(c, w, extra, depth) && group + offset != 0x10e) return dcl::decode_error;
+		if (waste_bits(w, extra) && group + offset != 0x10e) return dcl::decode_error;
 		return w.len_base()[group] + offset + 0x100;
 	}
-	if (waste_bits(c, w, 1, depth)) return dcl::decode_error;
+	if (waste_bits(w, 1)) return dcl::decode_error;
 	const uint32_t low = w.bit_buf() & 0xff;
-	if (w.mode() == dcl::binary) return waste_bits(c, w, 8, depth) ? dcl::decode_error : low;
+	if (w.mode() == dcl::binary) return waste_bits(w, 8) ? dcl::decode_error : low;
 	uint32_t literal;
 	if (!low) {
-		if (waste_bits(c, w, 8, depth)) return dcl::decode_error;
+		if (waste_bits(w, 8)) return dcl::decode_error;
 		literal = w.ascii_codes_8()[w.bit_buf() & 0xff];
 	} else {
 		literal = w.ascii_codes()[low];
 		if (literal == 0xff) {
 			if (low & 0x3f) {
-				if (waste_bits(c, w, 4, depth)) return dcl::decode_error;
+				if (waste_bits(w, 4)) return dcl::decode_error;
 				literal = w.ascii_codes_4()[w.bit_buf() & 0xff];
 			} else {
-				if (waste_bits(c, w, 6, depth)) return dcl::decode_error;
+				if (waste_bits(w, 6)) return dcl::decode_error;
 				literal = w.ascii_codes_6()[w.bit_buf() & 0x7f];
 			}
 		}
 	}
-	return waste_bits(c, w, w.ascii_bits()[literal], depth) ? dcl::decode_error : literal;
+	return waste_bits(w, w.ascii_bits()[literal]) ? dcl::decode_error : literal;
 }
 
-uint32_t decode_dist(rc::Cpu& c, const ExplodeWork& w, uint32_t length) {
-	constexpr uint32_t depth = expand_calls + 12 + 8;
+uint32_t decode_dist(const ExplodeWork& w, uint32_t length) {
 	const uint32_t high = w.dist_pos_codes()[w.bit_buf() & 0xff];
-	if (waste_bits(c, w, w.dist_bits()[high], depth)) return 0;
+	if (waste_bits(w, w.dist_bits()[high])) return 0;
 	const uint32_t low_bits = length == 2 ? 2u : w.dict_bits();
 	const uint32_t mask = length == 2 ? 3u : w.dict_mask();
 	const uint32_t distance = shl(high, low_bits) | (w.bit_buf() & mask);
-	return waste_bits(c, w, low_bits, depth) ? 0 : distance + 1;
+	return waste_bits(w, low_bits) ? 0 : distance + 1;
 }
 
-uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
+uint32_t expand(const ExplodeWork& w) {
 
 	civ3::storage_t<uint32_t> count_storage{};
 	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
@@ -561,14 +552,14 @@ uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
 	w.out_pos() = 0x1000;
 	uint32_t literal;
 	for (;;) {
-		literal = decode_lit(c, w);
+		literal = decode_lit(w);
 		if (literal >= dcl::end_of_data) break;
 		if (literal < 0x100) {
 			w.out_buf()[w.out_pos()] = literal;
 			++w.out_pos();
 		} else {
 			const uint32_t length = literal - length_code_base;
-			const uint32_t distance = decode_dist(c, w, length);
+			const uint32_t distance = decode_dist(w, length);
 			if (!distance) {
 				literal = dcl::decode_error;
 				break;
@@ -581,14 +572,13 @@ uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
 		}
 		if (w.out_pos() >= 0x2000) {
 			count.set(0x1000);
-			w.write_buf().at(c, expand_calls, block.ptr<const uint8_t>(), count.ptr().as<const uint32_t>(),
-			                 w.param().get());
+			w.write_buf()(block.ptr<const uint8_t>(), count.ptr().as<const uint32_t>(), w.param().get());
 			output.copy(block, w.out_pos() - 0x1000);
 			w.out_pos() -= 0x1000;
 		}
 	}
 	last.set(w.out_pos() - 0x1000);
-	w.write_buf().at(c, expand_calls, block.ptr<const uint8_t>(), last.ptr().as<const uint32_t>(), w.param().get());
+	w.write_buf()(block.ptr<const uint8_t>(), last.ptr().as<const uint32_t>(), w.param().get());
 	return literal;
 }
 
@@ -606,7 +596,7 @@ void gen_decode_tabs(const Bytes& table, const uint8_t (&bits)[N], const uint8_t
 		fill_decode_table(table, codes[i], 0x100, bits[i], i);
 }
 
-void gen_asc_tabs(rc::Cpu&, const ExplodeWork& w) {
+void gen_asc_tabs(const ExplodeWork& w) {
 	for (uint32_t ch = 0x100; ch-- > 0;) {
 		uint32_t bits = w.ascii_bits()[ch];
 		const uint32_t code = explode_ascii_codes.get()[ch];
@@ -631,38 +621,33 @@ void gen_asc_tabs(rc::Cpu&, const ExplodeWork& w) {
 	}
 }
 
-
-
 } // namespace
 
 // crc32(buffer, &size, &crc): the CRC-32 of the buffer's bytes, continued
 // from *crc, by the reflected polynomial's table but without the usual
 // inversions before and after. *crc is left alone: the result is returned.
-uint32_t civ3::dcl::crc32(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior) {
-	const uint32_t length = deref(c, size);
-	uint32_t crc = deref(c, prior);
-	const Bytes bytes(c, buffer);
-	const auto table = crc_table(c);
+uint32_t civ3::dcl::crc32(gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior) {
+	const uint32_t length = deref(size);
+	uint32_t crc = deref(prior);
+	const Bytes bytes(buffer);
+	const auto table = crc_table();
 	for (uint32_t k = 0; k < length; ++k)
 		crc = table[(static_cast<uint8_t>(bytes.at<uint8_t>(k)) ^ crc) & 0xFF] ^ crc >> 8;
 	return crc;
 }
 
-CIV3_ADAPTER(crc32, civ3::dcl::crc32);
-
-uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, gaddr<Param> param,
-                            gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
+uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork w, gaddr<Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
 	w.read_buf() = read;
 	w.write_buf() = write;
-	w.dict_size() = deref(c, dict_size);
-	w.mode() = deref(c, mode);
+	w.dict_size() = deref(dict_size);
+	w.mode() = deref(mode);
 	w.param().set(param);
 	// The callback context can be a frame local. The next user of the freed
 	// work buffer writes this slot before reading it (docs/re/heap.md).
 
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
-	switch (deref(c, dict_size)) {
+	switch (deref(dict_size)) {
 	case 0x1000:
 		++w.dict_bits();
 		w.dict_mask() |= 0x20;
@@ -677,7 +662,7 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 		return invalid_dictsize;
 	}
 	uint32_t i = 0;
-	switch (deref(c, mode)) {
+	switch (deref(mode)) {
 	case binary:
 		for (; i < 0x100; ++i) {
 			w.code_bits()[i] = 9;
@@ -706,18 +691,17 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 	}
 	civ3::bytes_of(w.dist_codes()).copy(implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
 	civ3::bytes_of(w.dist_bits()).copy(implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
-	write_cmp_data(c, w);
+	write_cmp_data(w);
 	return ok;
 }
 
-uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, gaddr<Param> param) {
+uint32_t civ3::dcl::explode(Read read, Write write, ExplodeWork w, gaddr<Param> param) {
 	w.read_buf() = read;
 	w.write_buf() = write;
 	w.param().set(param);
 
 	w.in_pos() = 0x800;
-	const uint32_t got = w.read_buf().at(c, 12, w.in_buf().ptr().as<uint8_t>(),
-	                                    w.in_pos().ptr().as<const uint32_t>(), w.param().get());
+	const uint32_t got = w.read_buf()(w.in_buf().ptr().as<uint8_t>(), w.in_pos().ptr().as<const uint32_t>(), w.param().get());
 	w.in_bytes() = got;
 	if (got <= 4) return bad_data;
 	w.mode() = w.in_buf()[0];
@@ -733,7 +717,7 @@ uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, g
 		break;
 	case ascii:
 		civ3::bytes_of(w.ascii_bits()).copy(explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
-		gen_asc_tabs(c, w);
+		gen_asc_tabs(w);
 		break;
 	default:
 		return invalid_mode;
@@ -744,8 +728,6 @@ uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, g
 	civ3::bytes_of(w.len_base()).copy(explode_len_base.get(), sizeof(explode_len_base.get()));
 	civ3::bytes_of(w.dist_bits()).copy(explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
 	gen_decode_tabs(civ3::bytes_of(w.dist_pos_codes()), explode_dist_bits.get(), explode_dist_codes.get());
-	return expand(c, w) == decode_error ? aborted : ok;
+	return expand(w) == decode_error ? aborted : ok;
 }
 
-CIV3_ADAPTER(implode, civ3::dcl::implode);
-CIV3_ADAPTER(explode, civ3::dcl::explode);

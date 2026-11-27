@@ -4,10 +4,8 @@
 
 namespace civ3::ui {
 
-uint32_t error_message(rc::Cpu& c, gaddr<const char> key, int32_t code);
-uint32_t game_shutdown(rc::Cpu& c);
+uint32_t error_message(gaddr<const char> key, int32_t code);
+uint32_t game_shutdown();
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(cdecl, civ3::ui::game_shutdown, game_shutdown);
-CIV3_NATIVE(cdecl, civ3::ui::error_message, error_message);

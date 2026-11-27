@@ -59,17 +59,17 @@ struct WindowSystemState : View<WindowSystemState, WindowSystemStateLayout> {
 };
 
 CIV3_GLOBAL(window_system, ui_defaults, WindowSystemState);
-CIV3_GLOBAL_ALIAS(engine_after_key_hook, ui_defaults, window_system(::civ3::GlobalMemory{}).native().after_key);
-CIV3_GLOBAL_ALIAS(engine_key_hook, ui_defaults, window_system(::civ3::GlobalMemory{}).native().key_hook);
-CIV3_GLOBAL_ALIAS(ok_click_hook, ui_defaults, window_system(::civ3::GlobalMemory{}).native().ok_click);
-CIV3_GLOBAL_ALIAS(cancel_click_hook, ui_defaults, window_system(::civ3::GlobalMemory{}).native().cancel_click);
-CIV3_GLOBAL_ALIAS(button_hover_hook, ui_defaults, window_system(::civ3::GlobalMemory{}).native().button_hover);
-CIV3_GLOBAL_ALIAS(engine_input_root, ui_defaults, window_system(::civ3::GlobalMemory{}).native().fallback_input);
-CIV3_GLOBAL_ALIAS(engine_left_down_callback, ui_defaults, window_system(::civ3::GlobalMemory{}).native().left_press_callback);
-CIV3_GLOBAL_ALIAS(hovered_window, ui_defaults, window_system(::civ3::GlobalMemory{}).native().hovered_window);
-CIV3_GLOBAL_ALIAS(hovered_window2, ui_defaults, window_system(::civ3::GlobalMemory{}).native().secondary_hovered_window);
-CIV3_GLOBAL_ALIAS(modal_window, ui_defaults, window_system(::civ3::GlobalMemory{}).native().modal_window);
-CIV3_GLOBAL_ALIAS(window_handling, ui_defaults, window_system(::civ3::GlobalMemory{}).native().handling);
+CIV3_GLOBAL_ALIAS(engine_after_key_hook, ui_defaults, window_system().native().after_key);
+CIV3_GLOBAL_ALIAS(engine_key_hook, ui_defaults, window_system().native().key_hook);
+CIV3_GLOBAL_ALIAS(ok_click_hook, ui_defaults, window_system().native().ok_click);
+CIV3_GLOBAL_ALIAS(cancel_click_hook, ui_defaults, window_system().native().cancel_click);
+CIV3_GLOBAL_ALIAS(button_hover_hook, ui_defaults, window_system().native().button_hover);
+CIV3_GLOBAL_ALIAS(engine_input_root, ui_defaults, window_system().native().fallback_input);
+CIV3_GLOBAL_ALIAS(engine_left_down_callback, ui_defaults, window_system().native().left_press_callback);
+CIV3_GLOBAL_ALIAS(hovered_window, ui_defaults, window_system().native().hovered_window);
+CIV3_GLOBAL_ALIAS(hovered_window2, ui_defaults, window_system().native().secondary_hovered_window);
+CIV3_GLOBAL_ALIAS(modal_window, ui_defaults, window_system().native().modal_window);
+CIV3_GLOBAL_ALIAS(window_handling, ui_defaults, window_system().native().handling);
 CIV3_GLOBAL(modal_windows, modal_windows, gaddr<Window>[4]);
 CIV3_GLOBAL(modal_companions, modal_others, gaddr<Window>[4]);
 

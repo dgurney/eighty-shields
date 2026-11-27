@@ -42,13 +42,13 @@ static void debug_output(const char* text) {
 
 namespace platform::process {
 
-const char* command_line(rc::Cpu&) {
+const char* command_line() {
 	static const std::string line = "\"" + std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe\"";
 	return line.c_str();
 }
-void debug_output(rc::Cpu&, const char* text) { platform::host::debug_output(text); }
+void debug_output(const char* text) { platform::host::debug_output(text); }
 
-uint32_t format_last_error(rc::Cpu&, char*, uint32_t) {
+uint32_t format_last_error(char*, uint32_t) {
 	platform::host::set_last_error(platform::host::ERROR_CALL_NOT_IMPLEMENTED);
 	return 0;
 }
@@ -67,10 +67,10 @@ void uncaught_throw(uint32_t site, const char* type, std::string_view what) {
 	platform::fatal("Uncaught C++ exception at %08x: %s (%.*s)", site, type, static_cast<int>(what.size()), what.data());
 }
 
-void runtime_error(rc::Cpu& c, uint32_t number, std::string_view message) {
+void runtime_error(uint32_t number, std::string_view message) {
 	const std::string text(message);
 	PLATFORM_ERROR("C runtime error %u: %s", number, text.c_str());
-	platform::lifetime::terminate(c, 255);
+	platform::lifetime::terminate(255);
 	std::abort();
 }
 
@@ -78,7 +78,7 @@ void runtime_error(rc::Cpu& c, uint32_t number, std::string_view message) {
 
 namespace platform::module {
 
-Handle game(rc::Cpu&) { return 0x400000; }
+Handle game() { return 0x400000; }
 
 uint32_t file_name(char* buffer, uint32_t size) {
 	if (!buffer || !size) return 0;

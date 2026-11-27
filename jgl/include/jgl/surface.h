@@ -208,12 +208,12 @@ namespace surface {
 // The constructor (0x100015f0), of the block of 0x4d4 bytes that graphsy slot
 // 0x7c makes for `holder`: no pixels, DC or palette yet, an 8-bit
 // BITMAPINFO of 256 colours, and added to the list of objects.
-Surface construct(rc::Cpu& c, Surface self, EngineSurface holder);
+Surface construct(Surface self, EngineSurface holder);
 // The destructor (0x10001710): its holder's pointer to it cleared, its DC,
 // DIB section and clip region deleted, and out of the list of objects; and
 // the scalar deleting destructor (0x100015d0, slot 0x00).
-void destruct(rc::Cpu& c, Surface self);
-Surface scalar_deleting_destructor(rc::Cpu& c, Surface self, uint32_t flags);
+void destruct(Surface self);
+Surface scalar_deleting_destructor(Surface self, uint32_t flags);
 
 // Slot 0x04: a DIB section of `width` by `height` with rows top down, of
 // `bits` bits a pixel (0 for the display's, or 8 where it has none), in a
@@ -221,21 +221,21 @@ Surface scalar_deleting_destructor(rc::Cpu& c, Surface self, uint32_t flags);
 // is made, 0x17 for bits of no pitch (the DIB section kept). A surface of
 // that size and bits already (or any, for 0) is kept as it is. Where no DIB
 // section is made, it says so in a message box and ends the program.
-uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
+uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
 // Slot 0x08: its DC (with its first bitmap selected back), DIB section and
 // clip region deleted. Returns DeleteObject's result for the clip region,
 // or 0 without one.
-uint32_t destroy(rc::Cpu& c, Surface self);
+uint32_t destroy(Surface self);
 
 // Slots 0x28 and 0x2c: its DC, held once more, and `count` holds undone,
 // which returns the holds left (none once they are 0 or fewer).
-uint32_t hold_dc(rc::Cpu& c, Surface self);
-int32_t release_dc(rc::Cpu& c, Surface self, int32_t count);
+uint32_t hold_dc(Surface self);
+int32_t release_dc(Surface self, int32_t count);
 
 // Slot 0x34: the clip, `rect` within its bounds, and the DC's clip region to
 // it (none for the whole surface). 0, 3 without a rect, 1 where it misses the
 // bounds or no region is made.
-uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect);
+uint32_t set_clip(Surface self, Rect rect);
 
 // Slot 0x38, for an 8-bit surface: the rectangle of `width` by `height` at
 // (x, y) of it drawn onto `onto` at (to_x, to_y), clipped to both, behind
@@ -243,51 +243,30 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect);
 // (a 16-bit surface's pixel of it in the surface's palette). 0, or 0x17 for
 // surfaces of other bits, 3 without `onto` or its pixels, 0x10 without a
 // palette, 1 for an unknown 16-bit format.
-uint32_t draw_behind(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y,
-                     int32_t width, int32_t height, uint32_t key);
+uint32_t draw_behind(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
 // Its draws onto a 16-bit surface (0x10006a90) and an 8-bit one (0x10007340).
-uint32_t draw_behind_8_to_16(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x,
-                             int32_t to_y, int32_t width, int32_t height, uint32_t key);
-uint32_t draw_behind_8_to_8(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x,
-                            int32_t to_y, int32_t width, int32_t height, uint32_t key);
+uint32_t draw_behind_8_to_16(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
+uint32_t draw_behind_8_to_8(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
 
 // Slot 0x40: its rectangle `from` stretched onto `onto`'s `to`, with
 // StretchBlt. 0, 0x10 without one of the three, 7 where a DC is not held.
-uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to);
+uint32_t stretch_to(Surface self, Surface onto, Rect from, Rect to);
 
 // The text slots, each on its DC: the font of the jgl font that `font` holds
 // (0xa8; the exe passes its font's +4), the system font back (0xac), the
 // colour as a palette index (0xb0, DIBINDEX) or as RGB (0xb4), and TextOutA
 // (0xb8). Each returns 0.
-uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<civ3::gaddr<Font>> font);
-uint32_t deselect_font(rc::Cpu& c, Surface self);
-uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index);
-uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t blue);
-uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
+uint32_t select_font(Surface self, civ3::gaddr<civ3::gaddr<Font>> font);
+uint32_t deselect_font(Surface self);
+uint32_t text_index(Surface self, uint16_t index);
+uint32_t text_rgb(Surface self, uint8_t red, uint8_t green, uint8_t blue);
+uint32_t text_out(Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
 
 // Slot 0xec: its palette, and the DIB section's colours set from it, unless
 // they were for its serial number already.
-uint32_t set_palette(rc::Cpu& c, Surface self, Palette palette);
+uint32_t set_palette(Surface self, Palette palette);
 
 } // namespace surface
 
 } // namespace jgl
 
-JGL_NATIVE(thiscall, jgl::surface::construct, jgl_surface_construct);
-JGL_NATIVE(thiscall, jgl::surface::destruct, jgl_surface_destruct);
-JGL_NATIVE(thiscall, jgl::surface::scalar_deleting_destructor, jgl_surface_delete);
-JGL_NATIVE(thiscall, jgl::surface::create, jgl_surface_create);
-JGL_NATIVE(thiscall, jgl::surface::destroy, jgl_surface_destroy);
-JGL_NATIVE(thiscall, jgl::surface::hold_dc, jgl_surface_hold_dc);
-JGL_NATIVE(thiscall, jgl::surface::release_dc, jgl_surface_release_dc);
-JGL_NATIVE(thiscall, jgl::surface::set_clip, jgl_surface_set_clip);
-JGL_NATIVE(thiscall, jgl::surface::draw_behind, jgl_surface_draw_behind);
-JGL_NATIVE(thiscall, jgl::surface::draw_behind_8_to_16, jgl_surface_draw_behind_8_to_16);
-JGL_NATIVE(thiscall, jgl::surface::draw_behind_8_to_8, jgl_surface_draw_behind_8_to_8);
-JGL_NATIVE(thiscall, jgl::surface::stretch_to, jgl_surface_stretch_to);
-JGL_NATIVE(thiscall, jgl::surface::select_font, jgl_surface_select_font);
-JGL_NATIVE(thiscall, jgl::surface::deselect_font, jgl_surface_deselect_font);
-JGL_NATIVE(thiscall, jgl::surface::text_index, jgl_surface_text_index);
-JGL_NATIVE(thiscall, jgl::surface::text_rgb, jgl_surface_text_rgb);
-JGL_NATIVE(thiscall, jgl::surface::text_out, jgl_surface_text_out);
-JGL_NATIVE(thiscall, jgl::surface::set_palette, jgl_surface_set_palette);

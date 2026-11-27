@@ -11,34 +11,20 @@
 
 #include <climits>
 
-
 namespace civ3::ui {
-bool edit_field_caret_fits(rc::Cpu& c, TextField field);
-int32_t edit_field_hit(rc::Cpu& c, TextField field, int32_t x, int32_t y,
-	gaddr<gaddr<const char>> lines, int32_t line_count);
-int32_t edit_field_character(rc::Cpu& c, TextField field, int32_t character, uint32_t key);
-int32_t edit_field_key(rc::Cpu& c, TextField field, uint32_t key);
-void edit_field_press(rc::Cpu& c, TextField field, int32_t x, int32_t y);
-void edit_field_release(rc::Cpu& c, TextField field, int32_t x, int32_t y);
-void edit_field_mouse_move(rc::Cpu& c, TextField field, int32_t x, int32_t y);
-void edit_field_wrap(rc::Cpu& c, TextField field, gaddr<gaddr<const char>> lines, gaddr<int32_t> count);
-void edit_field_caret_point(rc::Cpu& c, TextField field, gaddr<gaddr<const char>> lines, int32_t count,
+bool edit_field_caret_fits(TextField field);
+int32_t edit_field_hit(TextField field, int32_t x, int32_t y, gaddr<gaddr<const char>> lines, int32_t line_count);
+int32_t edit_field_character(TextField field, int32_t character, uint32_t key);
+int32_t edit_field_key(TextField field, uint32_t key);
+void edit_field_press(TextField field, int32_t x, int32_t y);
+void edit_field_release(TextField field, int32_t x, int32_t y);
+void edit_field_mouse_move(TextField field, int32_t x, int32_t y);
+void edit_field_wrap(TextField field, gaddr<gaddr<const char>> lines, gaddr<int32_t> count);
+void edit_field_caret_point(TextField field, gaddr<gaddr<const char>> lines, int32_t count,
 	int32_t offset, gaddr<int32_t> x, gaddr<int32_t> y);
-void edit_field_paint(rc::Cpu& c, TextField field);
-int32_t text_field_line_at(rc::Cpu& c, TextField field, int32_t offset, gaddr<gaddr<const char>> lines, int32_t count);
+void edit_field_paint(TextField field);
+int32_t text_field_line_at(TextField field, int32_t offset, gaddr<gaddr<const char>> lines, int32_t count);
 } // namespace civ3::ui
-
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_caret_fits, edit_field_caret_fits);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_hit, edit_field_hit);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_character, edit_field_character);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_key, edit_field_key);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_press, edit_field_press);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_release, edit_field_release);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_mouse_move, edit_field_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_wrap, edit_field_wrap);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_caret_point, edit_field_caret_point);
-CIV3_NATIVE(thiscall, civ3::ui::edit_field_paint, edit_field_paint);
-CIV3_NATIVE(thiscall, civ3::ui::text_field_line_at, text_field_line_at);
 
 namespace civ3::edit_field {
 
@@ -75,30 +61,29 @@ constexpr uint32_t mask_size = 0x100, line_capacity = 0x400;
 
 inline Surface surface(TextField f) { return f.form().surface(); }
 
-inline int32_t surface_width(rc::Cpu& c, Surface at, uint32_t depth) {
-	const JglSurface jgl = drawing_surface(c, at);
-	return jgl ? jgl.width_at(c, depth) : 0;
+inline int32_t surface_width(Surface at) {
+	const JglSurface jgl = drawing_surface(at);
+	return jgl ? jgl.width() : 0;
 }
-inline int32_t surface_height(rc::Cpu& c, Surface at, uint32_t depth) {
-	const JglSurface jgl = drawing_surface(c, at);
-	return jgl ? jgl.height_at(c, depth) : 0;
-}
-
-inline int32_t line_height(rc::Cpu& c, TextField f, uint32_t depth) {
-	return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_line_height>(c, depth,
-		surface(f)));
+inline int32_t surface_height(Surface at) {
+	const JglSurface jgl = drawing_surface(at);
+	return jgl ? jgl.height() : 0;
 }
 
-inline int32_t divide(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT_MIN && b == -1)) divide_error(c, fn);
+inline int32_t line_height(TextField f) {
+	return static_cast<int32_t>(civ3::engine::surface_line_height(surface(f)));
+}
+
+inline int32_t divide(int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT_MIN && b == -1)) divide_error(fn);
 	return a / b;
 }
 
 // Its lines: its height in lines, at least 1, measured again where it is.
-inline int32_t rows(rc::Cpu& c, TextField f, uint32_t depth, const char* fn) {
+inline int32_t rows(TextField f, const char* fn) {
 	const auto measure = [&] {
-		const int32_t height = surface_height(c, surface(f), depth);
-		return divide(c, height, line_height(c, f, depth), fn);
+		const int32_t height = surface_height(surface(f));
+		return divide(height, line_height(f), fn);
 	};
 	if (measure() < 1) return 1;
 	return measure();
@@ -107,9 +92,9 @@ inline int32_t rows(rc::Cpu& c, TextField f, uint32_t depth, const char* fn) {
 // The text as asterisks, in the buffer at `at` (an strcat onto it emptied,
 // then each character replaced): the original's local, whose address it
 // passes on.
-inline void mask(rc::Cpu& c, TextField f, gaddr<char> at) {
+inline void mask(TextField f, gaddr<char> at) {
 	const Bytes text(f.text());
-	const Bytes buffer(c, at);
+	const Bytes buffer(at);
 	const size_t n = text.str().size();
 	buffer.at<uint8_t>(0) = 0;
 	buffer.copy(text, n + 1);

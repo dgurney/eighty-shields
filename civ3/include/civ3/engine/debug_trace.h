@@ -4,8 +4,7 @@
 
 namespace civ3::engine {
 
-uint32_t debug_trace(rc::Cpu& c);
+uint32_t debug_trace();
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(cdecl, civ3::engine::debug_trace, debug_trace);

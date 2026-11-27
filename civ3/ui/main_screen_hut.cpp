@@ -53,26 +53,24 @@ namespace civ3::ui {
 // settlers with the player's government, or the tech (`value` its name,
 // `extra` its index) with its Civilopedia link and icon on the game's
 // popup form.
-void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
-                             Word value, int32_t extra) {
-	constexpr uint32_t depth = 0x0c;
+void main_screen_hut_message(MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) {
 	const auto count = [&] { return static_cast<int32_t>(value.integer()); };
 	const auto text = [&] { return value.pointer<char>(); };
 	const auto mine = [&] { return player == self.screen_player(); };
 	if (!mine() || u32(kind) > barbarians) return;
 	const auto param = [&](uint32_t index, gaddr<char> text) {
-		direct_at<engine::text_param_string>(c, depth, index, gaddr<const char>(text), none, none);
+		engine::text_param_string(index, gaddr<const char>(text), none, none);
 	};
 	const auto tribe_name = [&] {
-		const biq::Civilization barbarians_civ = civ3::the_scenario(c).civilizations()[0];
+		const biq::Civilization barbarians_civ = civ3::the_scenario().civilizations()[0];
 		param(0, barbarians_civ.city_names()[u32(tribe)].text().ptr());
 	};
 	const auto tell = [&](gaddr<const char> key) {
-		if (mine()) direct_at<main_screen_map_message>(c, depth, self, x, y, gaddr<const char>(key), 1);
+		if (mine()) main_screen_map_message(self, x, y, gaddr<const char>(key), 1);
 	};
 	switch (kind) {
 	case gold:
-		direct_at<engine::text_param_int>(c, depth, 0, count());
+		engine::text_param_int(0, count());
 		tribe_name();
 		return tell(::source_literals::str_goody_money.ptr());
 	case maps: tribe_name(); return tell(::source_literals::str_goody_maps.ptr());
@@ -81,7 +79,7 @@ void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_
 	case settlers: {
 		tribe_name();
 		param(1, text());
-		const biq::Government government = civ3::the_scenario(c).governments()[u32(civ3::player(c, u32(player)).government())];
+		const biq::Government government = civ3::the_scenario().governments()[u32(civ3::player(u32(player)).government())];
 		param(2, government.name().ptr());
 		return tell(::source_literals::str_goody_settlers.ptr());
 	}
@@ -91,16 +89,15 @@ void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_
 		return tell(::source_literals::str_goody_mercenaries.ptr());
 	case tech: {
 		tribe_name();
-		const int32_t link = direct_at<civilopedia_find>(c, depth, civ3::the_civilopedia(c), text(), pedia_tech);
-		direct_at<engine::text_param_link>(c, depth, 0, text(), link);
-		const Popup form = Popup(c, direct_at<get_popup_form>(c, depth));
-		const uint32_t flags = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_text : 0;
-		form.set_script_text_at(c, depth, script_path(c).ptr().as<const char>(),
-		                        ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
-		const Sprite icon = tech_icons(c)[u32(extra)];
+		const int32_t link = civilopedia_find(civ3::the_civilopedia(), text(), pedia_tech);
+		engine::text_param_link(0, text(), link);
+		const Popup form = Popup(get_popup_form());
+		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
+		form.set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
+		const Sprite icon = tech_icons()[u32(extra)];
 		form.unknown_13d8() = form.picture_grid().pictures().count() == 0 ? icon.ptr() : gaddr<Sprite>(nullptr);
-		direct_at<popup_picture_set>(c, depth, form.picture_grid(), icon.ptr().as<Sprite>(), gaddr<const char>(nullptr), extra);
-		if (mine()) direct_at<popup_show>(c, depth, form, 0, 0);
+		popup_picture_set(form.picture_grid(), icon.ptr().as<Sprite>(), gaddr<const char>(nullptr), extra);
+		if (mine()) popup_show(form, 0, 0);
 		return;
 	}
 	case barbarians:
@@ -112,4 +109,3 @@ void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(main_screen_hut_message, civ3::ui::main_screen_hut_message);

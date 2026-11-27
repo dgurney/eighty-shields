@@ -36,7 +36,6 @@ CIV3_STRING(str_name_link, "$LINK<%s=%d>");
 #include "civ3/ui/civilopedia_page.h"
 #include "civ3/ui/scroll_bar.h"
 
-
 namespace civ3::ui {
 
 using namespace civilopedia_page;
@@ -66,17 +65,17 @@ uint32_t row_label(int32_t kind) {
 
 } // namespace
 
-CivilopediaEntry civilopedia_tech_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	direct<civilopedia_tech_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+CivilopediaEntry civilopedia_tech_delete(CivilopediaEntry self, uint32_t flags) {
+	civilopedia_tech_destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
-void civilopedia_tech_destruct(rc::Cpu& c, CivilopediaEntry self) {
-	destruct(c, self, CIV3_VTABLE(civilopedia_tech_vtable));
+void civilopedia_tech_destruct(CivilopediaEntry self) {
+	destruct(self, CIV3_VTABLE(civilopedia_tech_vtable));
 }
 
-void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
+void civilopedia_tech_page(CivilopediaEntry self) {
 	uint8_t key_storage[0x104]{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
@@ -84,23 +83,23 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
-	const Page page(c, depth);
+	const Page page(depth);
 	const Civilopedia pedia = page.pedia;
 	const ScrollBar rows_bar = pedia.row_scroll(), columns_bar = pedia.column_scroll();
-	const biq::Tech tech = civ3::the_scenario(c).techs()[u32(self.record())];
+	const biq::Tech tech = civ3::the_scenario().techs()[u32(self.record())];
 	record_at(self) = tech.ptr();
 	page.head(self, 0x80002108);
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
-		rows_bar.as<::civ3::Window>().close_at(c, depth);
-		columns_bar.as<::civ3::Window>().close_at(c, depth);
+		rows_bar.as<::civ3::Window>().close();
+		columns_bar.as<::civ3::Window>().close();
 		pedia.page_scrolled() = 0;
 		page.paragraphs(self.more_lines(), self.more_count());
 		return;
 	}
 	const auto kind_of = [&](CivilopediaAllowed n) -> int32_t { return pedia.entry(n.entry()).kind(); };
-	const auto next = [&](CivilopediaAllowed n) { return CivilopediaAllowed(c, n.next().get()); };
-	const auto first_allowed = [&] { return CivilopediaAllowed(c, self.allowed().get()); };
+	const auto next = [&](CivilopediaAllowed n) { return CivilopediaAllowed(n.next().get()); };
+	const auto first_allowed = [&] { return CivilopediaAllowed(self.allowed().get()); };
 
 	// The techs it requires, in the box of as many.
 	int32_t required = 0;
@@ -117,9 +116,7 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The techs it allows, the first run of them in its list: in the box
 	// of as many, or more than four as their names, each a link.
 	if (const gaddr<char> text = page.label(labels::allows_heading))
-		civ3::direct_at<civ3::engine::surface_draw_text_right_with_font>(c, depth, page.surface,
-			civ3::DrawingFont(c, page.font(heading_font)), text, 0x1d6, 0xf3,
-			static_cast<int32_t>(page.length(text)));
+		civ3::engine::surface_draw_text_right_with_font(page.surface, civ3::DrawingFont(page.font(heading_font)), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
 	CivilopediaAllowed techs = first_allowed();
 	while (techs && kind_of(techs) != CivilopediaEntry::tech) techs = next(techs);
 	int32_t allowed = 0;
@@ -127,19 +124,16 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	if (allowed > 4) {
 		int32_t y = 0x108;
 		for (int32_t k = 0; k < allowed; ++k, techs = next(techs)) {
-			civ3::temp_str(c).bytes()[0] = 0;
-			civ3::crt::format(c, civ3::temp_str(c).ptr(), ::source_literals::str_name_link.ptr(),
-				civ3::crt::string_arg(c, pedia.entry(techs.entry()).name().ptr()),
-				static_cast<int32_t>(u32(techs.entry())));
-			y = s32(civ3::direct_at<civ3::engine::surface_draw_wrapped_right>(c, depth,
-				page.surface, civ3::temp_str(c).ptr(), 0x1f4, y, 0x85));
+			civ3::temp_str().bytes()[0] = 0;
+			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_name_link.ptr(), civ3::crt::string_arg(pedia.entry(techs.entry()).name().ptr()), static_cast<int32_t>(u32(techs.entry())));
+			y = s32(civ3::engine::surface_draw_wrapped_right(page.surface, civ3::temp_str().ptr(), 0x1f4, y, 0x85));
 		}
 	} else if (allowed) {
 		page.draw_sprite(pedia.advance_boxes()[u32(4 - allowed) * 2 + 1], 0x11a, 0x108);
 		for (int32_t k = 0; k < allowed; ++k, techs = next(techs))
 			page.link_at(techs.entry(), 0x16e, advance_tops[allowed][k] - 0x66, 4);
 	}
-	direct_at<civilopedia_tech_draw_link>(c, depth, self, 0xf5, 0x162, 5);
+	civilopedia_tech_draw_link(self, 0xf5, 0x162, 5);
 
 	// The rest of what it allows: a row per run of a kind, three rows of
 	// four at a time, which the two scroll bars move.
@@ -161,15 +155,15 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	widest = std::max(widest, run);
 	if (!pedia.page_scrolled()) {
 		if (rows > 3) {
-			civ3::direct_at<civ3::ui::scroll_bar_defaults_large>(c, depth);
-			direct_at<scroll_bar_set_range>(c, depth, rows_bar, 0, rows - 3);
-			rows_bar.as<::civ3::Window>().open_at(c, depth, 0);
+			civ3::ui::scroll_bar_defaults_large();
+			scroll_bar_set_range(rows_bar, 0, rows - 3);
+			rows_bar.as<::civ3::Window>().open(0);
 			pedia.row() = 0;
 		}
 		if (widest > 4) {
-			civ3::direct_at<civ3::ui::scroll_bar_defaults_large>(c, depth);
-			direct_at<scroll_bar_set_range>(c, depth, columns_bar, 0, widest - 4);
-			columns_bar.as<::civ3::Window>().open_at(c, depth, 0);
+			civ3::ui::scroll_bar_defaults_large();
+			scroll_bar_set_range(columns_bar, 0, widest - 4);
+			columns_bar.as<::civ3::Window>().open(0);
 			pedia.column() = 0;
 		}
 		pedia.page_scrolled() = 1;
@@ -181,9 +175,9 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	for (int32_t row = 0; row < rows && row < pedia.row() + 3; ++row) {
 		page.plain_blue_links();
 		const int32_t kind = kind_of(n);
-		civ3::temp_str(c).bytes()[0] = 0;
-		if (const uint32_t heading = row_label(kind)) civ3::bytes_of(civ3::temp_str(c)).strcpy(::civ3::Bytes(c, page.label(heading)));
-		if (row >= pedia.row()) page.text(civ3::temp_str(c).ptr(), 0x33, y + 3 + (row == pedia.row() ? 1 : 0));
+		civ3::temp_str().bytes()[0] = 0;
+		if (const uint32_t heading = row_label(kind)) civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(page.label(heading)));
+		if (row >= pedia.row()) page.text(civ3::temp_str().ptr(), 0x33, y + 3 + (row == pedia.row() ? 1 : 0));
 		int32_t x = 0x85;
 		for (int32_t at = 0; at < pedia.column() + 4 && kind_of(n) == kind; ++at) {
 			if (row >= pedia.row() && at >= pedia.column()) {
@@ -203,29 +197,27 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	if (blank) page.cover(1);
 }
 
-void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, int32_t style) {
-	const Page page(c, 0);
+void civilopedia_tech_draw_link(CivilopediaEntry self, int32_t x, int32_t y, int32_t style) {
+	const Page page(0);
 	const gaddr<char> name = self.name().ptr();
-	const auto set_font = [&] { civ3::direct<civ3::engine::surface_set_font>(c, page.surface,
-		civ3::DrawingFont(c, page.font(heading_font)), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
-		civ3::DrawingFont(c, 0)); };
+	const auto set_font = [&] { civ3::engine::surface_set_font(page.surface, civ3::DrawingFont(page.font(heading_font)), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0)); };
 	// The name in temp_str, cut until it fits with an ellipsis after it.
 	const auto cut = [&] {
 		for (uint32_t keep = page.length(name) - 1;; --keep) {
-			civ3::bytes_of(civ3::temp_str(c)).strcpy(::civ3::Bytes(c, name));
-			civ3::temp_str(c).bytes()[keep] = 0;
-			Bytes(c, civ3::temp_str(c).ptr() + page.length(civ3::temp_str(c).ptr())).copy(::civ3::source_literals::str_ellipsis.get(), 4);
-			if (page.text_width(civ3::temp_str(c).ptr()) <= 0x82) return;
+			civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(name));
+			civ3::temp_str().bytes()[keep] = 0;
+			Bytes(civ3::temp_str().ptr() + page.length(civ3::temp_str().ptr())).copy(::civ3::source_literals::str_ellipsis.get(), 4);
+			if (page.text_width(civ3::temp_str().ptr()) <= 0x82) return;
 		}
 	};
-	self.draw_icon(c, x, y, the_civilopedia(c).form());
+	self.draw_icon(x, y, the_civilopedia().form());
 	switch (style) {
 	case 1: {
 		const DrawingFont default_font = *page.surface.fonts()[0];
 		const int32_t top = (0x21 - default_font.baseline_height() - page.baseline(heading_font)) / 2;
 		page.text_in(*page.font(heading_font), name, x + 0x25, top + y);
-		page.format_number(labels::cost, s32(u32(biq::Tech(c, record_at(self).get().as<biq::Tech>()).cost()) * 10));
-		page.text(civ3::temp_str(c).ptr(), x + 0x25, y + page.baseline(heading_font) + top + 3);
+		page.format_number(labels::cost, s32(u32(biq::Tech(record_at(self).get().as<biq::Tech>()).cost()) * 10));
+		page.text(civ3::temp_str().ptr(), x + 0x25, y + page.baseline(heading_font) + top + 3);
 		return;
 	}
 	case 2:
@@ -235,7 +227,7 @@ void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, in
 		set_font();
 		if (page.text_width(name) > 0x82) {
 			cut();
-			page.text_right(civ3::temp_str(c).ptr(), x + 0x24, y + 0x26);
+			page.text_right(civ3::temp_str().ptr(), x + 0x24, y + 0x26);
 		} else {
 			page.text_right(name, x + 0x24, y + 0x26);
 		}
@@ -244,7 +236,7 @@ void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, in
 		set_font();
 		if (page.text_width(name) >= 0x82) {
 			cut();
-			page.text(civ3::temp_str(c).ptr(), x, y + 0x26);
+			page.text(civ3::temp_str().ptr(), x, y + 0x26);
 		} else {
 			page.text(name, x, y + 0x26);
 		}
@@ -260,89 +252,67 @@ void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, in
 	}
 }
 
-void civilopedia_tech_link(rc::Cpu& c, CivilopediaEntry self) {
+void civilopedia_tech_link(CivilopediaEntry self) {
 	for (uint32_t k = 0; k < 4; ++k) {
-		const int32_t required = biq::Tech(c, record_at(self).get().as<biq::Tech>()).prerequisites()[k];
+		const int32_t required = biq::Tech(record_at(self).get().as<biq::Tech>()).prerequisites()[k];
 		if (required == -1) return;
-		allow_by(c, self, CivilopediaEntry::tech, required);
+		allow_by(self, CivilopediaEntry::tech, required);
 	}
 }
 
-void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
+void civilopedia_tech_picture(CivilopediaEntry self, int32_t x, int32_t y) {
 	// The picture's sprite, where the original's frame has it; the calls
 	// go below it.
-	constexpr uint32_t depth = 0x38;
 	civ3::storage_t<Sprite> picture_storage{};
 	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
-	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, picture);
-	civ3::direct_at<civ3::ui::tech_picture>(c, depth, the_tech_tree(c), self.record(), picture);
-	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, picture,
-		form_surface(c), u32(x + 1), u32(y + 1), civ3::Palette(c, 0));
-	civ3::direct_at<civ3::engine::sprite_release>(c, depth, picture);
-	end_sprite(c, depth, picture);
+	civ3::engine::sprite_construct(picture);
+	civ3::ui::tech_picture(the_tech_tree(), self.record(), picture);
+	civ3::engine::sprite_draw(picture, form_surface(), u32(x + 1), u32(y + 1), civ3::Palette(0));
+	civ3::engine::sprite_release(picture);
+	end_sprite(picture);
 }
 
-void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form form) {
-	small_ground(c, form, x, y, 0x80004210);
-	civ3::direct<civ3::engine::sprite_draw>(c, tech_icons(c)[u32(self.record())],
-		window_surface(form), u32(x + 2), u32(y + 2), civ3::Palette(c, 0));
+void civilopedia_tech_icon(CivilopediaEntry self, int32_t x, int32_t y, Form form) {
+	small_ground(form, x, y, 0x80004210);
+	civ3::engine::sprite_draw(tech_icons()[u32(self.record())], window_surface(form), u32(x + 2), u32(y + 2), civ3::Palette(0));
 }
 
-void civilopedia_tech_leave(rc::Cpu& c, CivilopediaEntry) {
-	const Civilopedia pedia = the_civilopedia(c);
-	pedia.row_scroll().as<::civ3::Window>().close(c);
+void civilopedia_tech_leave(CivilopediaEntry) {
+	const Civilopedia pedia = the_civilopedia();
+	pedia.row_scroll().as<::civ3::Window>().close();
 	pedia.row() = 0;
-	pedia.column_scroll().as<::civ3::Window>().close(c);
+	pedia.column_scroll().as<::civ3::Window>().close();
 	pedia.column() = 0;
 	pedia.page_scrolled() = 0;
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(civilopedia_tech_delete, civ3::ui::civilopedia_tech_delete);
-CIV3_ADAPTER(civilopedia_tech_destruct, civ3::ui::civilopedia_tech_destruct);
-CIV3_ADAPTER(civilopedia_tech_page, civ3::ui::civilopedia_tech_page);
-CIV3_ADAPTER(civilopedia_tech_draw_link, civ3::ui::civilopedia_tech_draw_link);
-CIV3_ADAPTER(civilopedia_tech_link, civ3::ui::civilopedia_tech_link);
-CIV3_ADAPTER(civilopedia_tech_picture, civ3::ui::civilopedia_tech_picture);
-CIV3_ADAPTER(civilopedia_tech_icon, civ3::ui::civilopedia_tech_icon);
-CIV3_ADAPTER(civilopedia_tech_leave, civ3::ui::civilopedia_tech_leave);
-
 // tech_picture(tech, sprite): the tech's large picture in `sprite`, 128 by
 // 128, from the PediaIcons entry of its Civilopedia key and _LARGE, which
 // the key's temp_str holds; a missing entry is the fatal
 // PEDIAICONS_MISSING_ENTRY. Its `this` (the tech tree) is unread; its
 // surface is a local 0x2c4 below the entry esp, as the original's.
-void civ3::ui::tech_picture(rc::Cpu& c, Form, int32_t tech, Sprite sprite) {
+void civ3::ui::tech_picture(Form, int32_t tech, Sprite sprite) {
 	civ3::storage_t<Surface> surface_storage{};
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	constexpr uint32_t depth = 0x2cc, inner = 0x2c4;
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
-	const gaddr<char> key = civ3::temp_str(c).ptr();
-	::civ3::Bytes(c, key).strcpy(civ3::bytes_of(civ3::the_scenario(c).techs()[static_cast<uint32_t>(tech)].civilopedia()));
-	::civ3::Bytes(c, key).strcat(::civ3::Bytes(c, ::source_literals::str_large.ptr()));
-	const auto resolve = [&](uint32_t at, gaddr<const char> name) {
-		return civ3::direct_at<civ3::paths::scenario_resolve>(c, at, civ3::the_scenario(c),
-			name, true);
+	civ3::engine::surface_construct(surface);
+	const gaddr<char> key = civ3::temp_str().ptr();
+	::civ3::Bytes(key).strcpy(civ3::bytes_of(civ3::the_scenario().techs()[static_cast<uint32_t>(tech)].civilopedia()));
+	::civ3::Bytes(key).strcat(::civ3::Bytes(::source_literals::str_large.ptr()));
+	const auto resolve = [&](gaddr<const char> name) {
+		return civ3::paths::scenario_resolve(civ3::the_scenario(), name, true);
 	};
-	if (!civ3::direct_at<civ3::engine::text_open>(c, depth,
-		resolve(depth + 4, ::civ3::source_literals::str_pedia_icons.ptr()), civ3::temp_str(c).ptr())) {
-		const civ3::gaddr<char> line = civ3::direct_at<civ3::engine::text_read_line>(c, inner);
-		civ3::direct_at<civ3::engine::pcx_read>(c, inner, surface, resolve(inner, line), civ3::Palette::none(c),
-			0, 0x100, 1);
-		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, inner, sprite,
-			surface, 0, 0, 0x80, 0x80, 1, 1);
-		civ3::direct_at<civ3::engine::surface_release>(c, inner, surface);
+	if (!civ3::engine::text_open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), civ3::temp_str().ptr())) {
+		const civ3::gaddr<char> line = civ3::engine::text_read_line();
+		civ3::engine::pcx_read(surface, resolve(line), civ3::Palette::none(), 0, 0x100, 1);
+		civ3::engine::sprite_copy_surface(sprite, surface, 0, 0, 0x80, 0x80, 1, 1);
+		civ3::engine::surface_release(surface);
 	} else {
 		constexpr uint32_t none = 0xffffffffu;
-		civ3::direct_at<civ3::engine::text_param_string>(c, inner, 0,
-			resolve(inner + 8, ::civ3::source_literals::str_pedia_icons.ptr()), static_cast<int32_t>(none),
-			static_cast<int32_t>(none));
-		civ3::direct_at<civ3::engine::text_param_string>(c, inner + 0x10, 1, civ3::temp_str(c).ptr(),
-			static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::direct_at<civ3::ui::error_message>(c, inner + 0x20,
-			::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
+		civ3::engine::text_param_string(0, resolve(::civ3::source_literals::str_pedia_icons.ptr()), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	}
-	civ3::direct_at<civ3::engine::surface_destruct>(c, inner, surface);
+	civ3::engine::surface_destruct(surface);
 }
-CIV3_ADAPTER(tech_picture, civ3::ui::tech_picture);

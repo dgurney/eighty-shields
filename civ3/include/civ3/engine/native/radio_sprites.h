@@ -4,8 +4,7 @@
 
 namespace civ3::engine {
 
-uint32_t engine_radio_sprites_shutdown(rc::Cpu& c);
+uint32_t engine_radio_sprites_shutdown();
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(cdecl, civ3::engine::engine_radio_sprites_shutdown, engine_radio_sprites_shutdown);

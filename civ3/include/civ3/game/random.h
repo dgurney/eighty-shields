@@ -23,13 +23,11 @@ struct Random : View<Random, RandomLayout> {
 namespace random {
 
 // Steps the state: the next fraction, from 0 to 32767 / 32768.
-double step(rc::Cpu& c, Random rng);
+double step(Random rng);
 // A number from 0 to limit - 1, of the limit's low word.
-int32_t draw(rc::Cpu& c, Random rng, uint32_t limit);
+int32_t draw(Random rng, uint32_t limit);
 
 } // namespace random
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::random::step, random_step);
-CIV3_NATIVE(thiscall, civ3::random::draw, random_int);

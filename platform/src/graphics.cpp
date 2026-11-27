@@ -153,18 +153,18 @@ void draw(const Context& ctx) {
 namespace platform::graphics {
 using namespace platform::host;
 
-uint32_t choose_pixel_format(rc::Cpu&, [[maybe_unused]] uint32_t dc_handle) {
+uint32_t choose_pixel_format([[maybe_unused]] uint32_t dc_handle) {
 	auto dc = gdi::get<gdi::DC>(dc_handle);
 	if (!dc || !dc->bitmap || dc->bitmap->bpp != 16 || !dc->bitmap->top_down) unexpected("ChoosePixelFormat");
 	return 1;
 }
 
-uint32_t set_pixel_format(rc::Cpu&, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t format) {
+uint32_t set_pixel_format([[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t format) {
 	gdi::get<gdi::DC>(dc)->pixel_format = static_cast<int32_t>(format);
 	return 1;
 }
 
-uint32_t create(rc::Cpu&, [[maybe_unused]] uint32_t dc) {
+uint32_t create([[maybe_unused]] uint32_t dc) {
 	// The game sets a surface's pixel format once (a flag at +0x28 of its own
 	// surface object, exe 0x0064e26a), but jgl replaces a surface's DC when it
 	// resizes it. Windows refuses a DC without a pixel format, and the game
@@ -181,7 +181,7 @@ uint32_t create(rc::Cpu&, [[maybe_unused]] uint32_t dc) {
 	return h;
 }
 
-uint32_t bind(rc::Cpu&, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t context) {
+uint32_t bind([[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t context) {
 	if (!context) {
 		t_current.reset();
 		return 1;
@@ -197,7 +197,7 @@ uint32_t bind(rc::Cpu&, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t 
 	return 1;
 }
 
-uint32_t destroy(rc::Cpu&, [[maybe_unused]] uint32_t context) {
+uint32_t destroy([[maybe_unused]] uint32_t context) {
 	std::lock_guard lk(g_lock);
 	auto it = g_contexts.find(context);
 	if (it == g_contexts.end() || it->second == t_current) unexpected("wglDeleteContext");
@@ -205,7 +205,7 @@ uint32_t destroy(rc::Cpu&, [[maybe_unused]] uint32_t context) {
 	return 1;
 }
 
-uint32_t enable(rc::Cpu&, [[maybe_unused]] uint32_t capability) {
+uint32_t enable([[maybe_unused]] uint32_t capability) {
 	switch (capability) {
 	// Lines are always drawn smooth and blended: the game enables both on
 	// every context before drawing (exe 0x0062b400).
@@ -219,46 +219,46 @@ uint32_t enable(rc::Cpu&, [[maybe_unused]] uint32_t capability) {
 	return 0;
 }
 
-uint32_t disable(rc::Cpu&, [[maybe_unused]] uint32_t capability) {
+uint32_t disable([[maybe_unused]] uint32_t capability) {
 	if (capability != GL_LINE_STIPPLE) unexpected("glDisable");
 	if (Context* ctx = t_current.get()) ctx->line.stipple = false;
 	return 0;
 }
 
-uint32_t hint(rc::Cpu&, [[maybe_unused]] uint32_t target, [[maybe_unused]] uint32_t mode) { return 0; }
+uint32_t hint([[maybe_unused]] uint32_t target, [[maybe_unused]] uint32_t mode) { return 0; }
 
-uint32_t blend(rc::Cpu&, [[maybe_unused]] uint32_t source, [[maybe_unused]] uint32_t destination) {
+uint32_t blend([[maybe_unused]] uint32_t source, [[maybe_unused]] uint32_t destination) {
 	if (source != GL_SRC_ALPHA || destination != GL_ONE_MINUS_SRC_ALPHA) unexpected("glBlendFunc");
 	return 0;
 }
 
-uint32_t line_width(rc::Cpu&, [[maybe_unused]] float width) {
+uint32_t line_width([[maybe_unused]] float width) {
 	if (Context* ctx = t_current.get()) ctx->line.width = width;
 	return 0;
 }
 
-uint32_t line_stipple(rc::Cpu&, [[maybe_unused]] uint32_t factor, [[maybe_unused]] uint32_t pattern) {
+uint32_t line_stipple([[maybe_unused]] uint32_t factor, [[maybe_unused]] uint32_t pattern) {
 	if (factor != 5 || pattern != 0xAAAA) unexpected("glLineStipple");
 	return 0;
 }
 
-uint32_t color(rc::Cpu&, [[maybe_unused]] float red, [[maybe_unused]] float green, [[maybe_unused]] float blue, [[maybe_unused]] float alpha) {
+uint32_t color([[maybe_unused]] float red, [[maybe_unused]] float green, [[maybe_unused]] float blue, [[maybe_unused]] float alpha) {
 	if (Context* ctx = t_current.get()) ctx->color = {red, green, blue, alpha};
 	return 0;
 }
 
-uint32_t matrix_mode(rc::Cpu&, [[maybe_unused]] uint32_t mode) {
+uint32_t matrix_mode([[maybe_unused]] uint32_t mode) {
 	if (mode != GL_PROJECTION && mode != GL_MODELVIEW) unexpected("glMatrixMode");
 	bound("glMatrixMode").projection_mode = mode == GL_PROJECTION;
 	return 0;
 }
 
-uint32_t identity(rc::Cpu&) {
+uint32_t identity() {
 	bound("glLoadIdentity").matrix() = kIdentity;
 	return 0;
 }
 
-uint32_t ortho(rc::Cpu&, [[maybe_unused]] double left, [[maybe_unused]] double right, [[maybe_unused]] double bottom, [[maybe_unused]] double top, [[maybe_unused]] double near_plane, [[maybe_unused]] double far_plane) {
+uint32_t ortho([[maybe_unused]] double left, [[maybe_unused]] double right, [[maybe_unused]] double bottom, [[maybe_unused]] double top, [[maybe_unused]] double near_plane, [[maybe_unused]] double far_plane) {
 	Context& ctx = bound("glOrtho");
 	const double l = left, r = right, b = bottom, t = top;
 	PLATFORM_DEBUG("glOrtho(%g, %g, %g, %g, %g, %g)", l, r, b, t, near_plane, far_plane);
@@ -266,13 +266,13 @@ uint32_t ortho(rc::Cpu&, [[maybe_unused]] double left, [[maybe_unused]] double r
 	return 0;
 }
 
-uint32_t begin(rc::Cpu&, [[maybe_unused]] uint32_t primitive) {
+uint32_t begin([[maybe_unused]] uint32_t primitive) {
 	if (primitive != GL_LINES) unexpected("glBegin");
 	if (Context* ctx = t_current.get()) ctx->verts.clear();
 	return 0;
 }
 
-uint32_t vertex(rc::Cpu&, [[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y) {
+uint32_t vertex([[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y) {
 	Context* ctx = t_current.get();
 	if (!ctx) return 0;
 	const double vx = x, vy = y;
@@ -281,11 +281,11 @@ uint32_t vertex(rc::Cpu&, [[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y
 	return 0;
 }
 
-uint32_t end(rc::Cpu&) {
+uint32_t end() {
 	if (Context* ctx = t_current.get()) draw(*ctx);
 	return 0;
 }
 
-uint32_t flush(rc::Cpu&) { return 0; }
+uint32_t flush() { return 0; }
 
 } // namespace platform::graphics

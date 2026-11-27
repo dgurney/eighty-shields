@@ -6,10 +6,6 @@
 #include <cstdio>
 #include <string>
 
-namespace rc {
-struct Cpu;
-}
-
 namespace platform::host::autotest {
 
 // The modal and pump functions on the current thread, for the controller's
@@ -37,9 +33,9 @@ void tick(); // runs due steps; main thread. Blocks for the controller's next st
 uint64_t next_due_us(); // when the running or next step may be done, UINT64_MAX if none
 // The main thread looked for input and found none (`c` at the call): it
 // blocks in WaitMessage until wait_end, or polled with PeekMessage.
-void wait_begin(const rc::Cpu& c);
+void wait_begin();
 void wait_end();
-void polled(const rc::Cpu& c);
+void polled();
 // The main thread spent `us` in a modelled cost (gdi32's window blits), which
 // is not work: it does not count towards the gaps between looks for input.
 void charged(uint64_t us);

@@ -281,7 +281,7 @@ struct Game : View<Game, GameLayout> {
 };
 
 CIV3_GLOBAL(the_game, game, Game);
-CIV3_GLOBAL_ALIAS(ai_patrol, game, the_game(::civ3::GlobalMemory{}).native().ai_patrol);
+CIV3_GLOBAL_ALIAS(ai_patrol, game, the_game().native().ai_patrol);
 
 // The new-game setup: the choices of the setup's screens, which the game
 // keeps in conquests.ini between games (civ3/game/prefs.cpp) and a new game
@@ -415,69 +415,69 @@ struct NewGame : View<NewGame, NewGameLayout> {
 };
 
 CIV3_GLOBAL(the_new_game, new_game, NewGame);
-CIV3_GLOBAL_ALIAS(clean_map, new_game, the_new_game(::civ3::GlobalMemory{}).native().clean_map);
-CIV3_GLOBAL_ALIAS(main_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().main_volume);
-CIV3_GLOBAL_ALIAS(music_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().music_volume);
-CIV3_GLOBAL_ALIAS(sound_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().sound_volume);
+CIV3_GLOBAL_ALIAS(clean_map, new_game, the_new_game().native().clean_map);
+CIV3_GLOBAL_ALIAS(main_volume, new_game, the_new_game().native().main_volume);
+CIV3_GLOBAL_ALIAS(music_volume, new_game, the_new_game().native().music_volume);
+CIV3_GLOBAL_ALIAS(sound_volume, new_game, the_new_game().native().sound_volume);
 
 namespace game {
 
 // The id of the city that has a wonder, by its BLDG record's index; the
 // callers look it up in the city list.
-int32_t wonder_city(rc::Cpu& c, Game g, int32_t building);
+int32_t wonder_city(Game g, int32_t building);
 // The turn of a year, of a game of years: -1 for one before the start or a
 // game of months or weeks; within a part of the time scale its years over
 // that part's per turn, without the turns of the parts before, as the
 // original has it (cdecl).
-int32_t year_to_turn(rc::Cpu& c, int32_t year);
+int32_t year_to_turn(int32_t year);
 // Their setters: the city's id, and the byte of whether it is built.
-void set_wonder_city(rc::Cpu& c, Game g, int32_t building, int32_t city);
-void set_wonder_built(rc::Cpu& c, Game g, int32_t building, uint8_t built);
+void set_wonder_city(Game g, int32_t building, int32_t city);
+void set_wonder_built(Game g, int32_t building, uint8_t built);
 // Whether a wonder is built, by its BLDG record's index (the original reads
 // the byte without checking the index).
-uint8_t wonder_built(rc::Cpu& c, Game g, int32_t building);
+uint8_t wonder_built(Game g, int32_t building);
 // The kinds of game set-up (thiscall on the game, which it does not read):
 // bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
 // its own (not the default rules that it loaded).
-bool has_setup_kind(rc::Cpu& c, Game unread, uint8_t kinds);
+bool has_setup_kind(Game unread, uint8_t kinds);
 
 // Whether the debug bits hold all of `bits`; in a network game the cheats'
 // bits 4 and 8 are cleared first (0x00427310).
-bool has_debug_bit(rc::Cpu& c, Game self, uint32_t bits);
+bool has_debug_bit(Game self, uint32_t bits);
 // The game's preferences for a unit of a class: without the battles'
 // animations and the like for an air unit (class 2) in a network game.
-uint32_t preferences_for(rc::Cpu& c, Game g, int32_t unit_class);
+uint32_t preferences_for(Game g, int32_t unit_class);
 // The AI players' negotiations of a turn (thiscall on the game, which it
 // does not read): each AI player in the game, from one that the turn moves
 // on, negotiates with all.
-void ai_diplomacy(rc::Cpu& c, Game unread);
+void ai_diplomacy(Game unread);
 // The AI's trade rate of the game's difficulty.
-int32_t ai_trade_margin(rc::Cpu& c, Game g);
+int32_t ai_trade_margin(Game g);
 
 // The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
 // (vtable 0x0066cb04), its write, read and size, which return the record's
 // bytes; and the allocations of its arrays that the read makes after
 // freeing them, of `count` continents (which it sets) and of the TECH and
 // BLDG records' counts, unfilled.
-int32_t write(rc::Cpu& c, Game g, gaddr<uint8_t> bytes);
-int32_t read(rc::Cpu& c, Game g, gaddr<const uint8_t> bytes);
-int32_t record_size(rc::Cpu& c, Game g);
-void allocate_continents(rc::Cpu& c, Game g, int32_t count);
-void allocate_tech_array(rc::Cpu& c, Game g);
-void allocate_wonder_arrays(rc::Cpu& c, Game g);
+int32_t write(Game g, gaddr<uint8_t> bytes);
+int32_t read(Game g, gaddr<const uint8_t> bytes);
+int32_t record_size(Game g);
+void allocate_continents(Game g, int32_t count);
+void allocate_tech_array(Game g);
+void allocate_wonder_arrays(Game g);
 // The arrays freed and made anew for the scenario's counts: by tech, the
 // wonders' (as none), the kinds of builds' (with their kinds filled), and
 // the allocation and the free of those.
-void reset_tech_array(rc::Cpu& c, Game g);
-void reset_wonder_arrays(rc::Cpu& c, Game g);
-void reset_building_arrays(rc::Cpu& c, Game g);
-void allocate_kind_arrays(rc::Cpu& c, Game g);
-void free_kind_arrays(rc::Cpu& c, Game g);
+void reset_tech_array(Game g);
+void reset_wonder_arrays(Game g);
+void reset_building_arrays(Game g);
+void allocate_kind_arrays(Game g);
+void free_kind_arrays(Game g);
 // The kinds of builds that a BLDG, a PRTO or a TECH record is
 // (civ3/game/build_kinds.cpp), those its often counts for with `often`.
-int32_t building_kinds(rc::Cpu& c, Game g, int32_t building, bool often);
-int32_t unit_type_kinds(rc::Cpu& c, Game g, int32_t type, bool often);
-int32_t tech_kinds(rc::Cpu& c, Game g, int32_t tech);
+int32_t building_kinds(Game g, int32_t building, bool often);
+int32_t unit_type_kinds(Game g, int32_t type, bool often);
+int32_t tech_kinds(Game g, int32_t tech);
 
 // How a city's founding date compares with another's, as the original's
 // comparisons of them go (corruption's distance to the capital, the claims of
@@ -493,80 +493,42 @@ Order compare_founding(const Date& a, const Date& b);
 // A turn's date: its year, and its month or week, by the GAME section's
 // time scale (civ3/game/turn_loop.cpp).
 namespace date {
-void set_turn(rc::Cpu& c, Date d, int32_t turn);
+void set_turn(Date d, int32_t turn);
 // A date reset to the time scale's start (its year in eax), and the time
 // units `turn` turns come to (civ3/game/dates.cpp).
-uint32_t construct(rc::Cpu& c, Date d);
-int32_t units_at_turn(rc::Cpu& c, Date unread, uint32_t turn);
+uint32_t construct(Date d);
+int32_t units_at_turn(Date unread, uint32_t turn);
 // The date at `turn` of a scale of weeks: its week and year; the week from 1.
-uint32_t set_turn_weeks(rc::Cpu& c, Date d, uint32_t turn);
+uint32_t set_turn_weeks(Date d, uint32_t turn);
 } // namespace date
 
 // The history book's years since its last showing (thiscall on the book,
 // civ3/game/turn_loop.cpp).
 namespace history {
-int32_t years_since(rc::Cpu& c, gaddr<void> book);
+int32_t years_since(gaddr<void> book);
 } // namespace history
 
 // The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
 // resources that run out every fifth turn, and the volcanoes and global
 // warming.
 namespace world {
-void plague(rc::Cpu& c);
-void resource_upkeep(rc::Cpu& c);
-void climate(rc::Cpu& c);
+void plague();
+void resource_upkeep();
+void climate();
 // Lava over (x, y), as an eruption sends it (civ3/game/world_turn.cpp).
-void volcano_lava(rc::Cpu& c, int32_t x, int32_t y);
+void volcano_lava(int32_t x, int32_t y);
 // The turn loop's (civ3/game/turn_loop.cpp): the turn between the players'
 // (perform_interturn), and the two most cultured cities marked.
-void interturn(rc::Cpu& c);
-void mark_culture_leaders(rc::Cpu& c);
+void interturn();
+void mark_culture_leaders();
 // The players' power ranking [guess: its use] (thiscall on the game).
-void power_ranking(rc::Cpu& c, Game game);
+void power_ranking(Game game);
 // The people's turns (hotseat and play by email's too), and the game's loop
 // of starts and turns (`mode` 0 a new game, else a loaded one's, 0x521 for
 // none [guess]).
-void people_turns(rc::Cpu& c);
-void game_loop(rc::Cpu& c, int32_t mode);
+void people_turns();
+void game_loop(int32_t mode);
 } // namespace world
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
-CIV3_NATIVE(thiscall, civ3::game::set_wonder_city, game_set_wonder_city);
-CIV3_NATIVE(cdecl, civ3::game::year_to_turn, year_to_turn);
-CIV3_NATIVE(thiscall, civ3::game::set_wonder_built, game_set_wonder_built);
-CIV3_NATIVE(thiscall, civ3::game::ai_trade_margin, game_ai_trade_margin);
-CIV3_NATIVE(thiscall, civ3::game::write, game_write);
-CIV3_NATIVE(thiscall, civ3::game::read, game_read);
-CIV3_NATIVE(thiscall, civ3::game::record_size, game_record_size);
-CIV3_NATIVE(thiscall, civ3::game::allocate_continents, game_allocate_continents);
-CIV3_NATIVE(thiscall, civ3::game::allocate_tech_array, game_allocate_tech_array);
-CIV3_NATIVE(thiscall, civ3::game::allocate_wonder_arrays, game_allocate_wonder_arrays);
-CIV3_NATIVE(thiscall, civ3::game::reset_tech_array, game_reset_tech_array);
-CIV3_NATIVE(thiscall, civ3::game::reset_wonder_arrays, game_reset_wonder_arrays);
-CIV3_NATIVE(thiscall, civ3::game::reset_building_arrays, game_reset_building_arrays);
-CIV3_NATIVE(thiscall, civ3::game::allocate_kind_arrays, game_allocate_kind_arrays);
-CIV3_NATIVE(thiscall, civ3::game::free_kind_arrays, game_free_kind_arrays);
-CIV3_NATIVE(thiscall, civ3::game::building_kinds, game_building_kinds);
-CIV3_NATIVE(thiscall, civ3::game::unit_type_kinds, game_unit_type_kinds);
-CIV3_NATIVE(thiscall, civ3::game::tech_kinds, game_tech_kinds);
-CIV3_NATIVE(thiscall, civ3::game::wonder_built, game_wonder_built);
-CIV3_NATIVE(thiscall, civ3::game::has_setup_kind, game_has_setup_kind);
-CIV3_NATIVE(thiscall, civ3::game::has_debug_bit, game_has_debug_bit);
-CIV3_NATIVE(thiscall, civ3::game::preferences_for, game_preferences_for);
-CIV3_NATIVE(thiscall, civ3::game::ai_diplomacy, game_ai_diplomacy);
-CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
-CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
-CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);
-CIV3_NATIVE(cdecl, civ3::world::volcano_lava, volcano_lava);
-CIV3_NATIVE(cdecl, civ3::world::interturn, perform_interturn);
-CIV3_NATIVE(cdecl, civ3::world::mark_culture_leaders, world_mark_culture_leaders);
-CIV3_NATIVE(thiscall, civ3::world::power_ranking, game_power_ranking);
-CIV3_NATIVE(thiscall, civ3::date::set_turn, date_set_turn);
-CIV3_NATIVE(thiscall, civ3::date::construct, date_construct);
-CIV3_NATIVE(thiscall, civ3::date::units_at_turn, date_units_at_turn);
-CIV3_NATIVE(thiscall, civ3::date::set_turn_weeks, date_set_turn_weeks);
-CIV3_NATIVE(thiscall, civ3::history::years_since, history_years_since);
-CIV3_NATIVE(cdecl, civ3::world::people_turns, game_people_turns);
-CIV3_NATIVE(cdecl, civ3::world::game_loop, game_loop);

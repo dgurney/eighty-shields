@@ -37,7 +37,6 @@ static void put(const fs::path& p, std::string_view bytes) {
 static stream::Mode reading(bool text) { return {file::reading, file::Disposition::open_existing, false, text}; }
 
 int main() {
-	rc::Cpu c{};
 	uint8_t buf[100];
 	const auto text_at = [&](uint32_t n) { return std::string(reinterpret_cast<const char*>(buf), n); };
 
@@ -57,7 +56,7 @@ int main() {
 	// Text mode: CR LF reads as LF, a CR before anything else or at the end
 	// as CR, and a Ctrl-Z ends what is read, until a seek.
 	put(install / "a.txt", std::string("one\r\ntwo\r\rthree\rx\r\n\r\nlast\x1atail\r", 31));
-	stream::Opened o = stream::open(c, "a.txt", reading(true));
+	stream::Opened o = stream::open("a.txt", reading(true));
 	CHECK(o.stream && o.error == file::Error::none);
 	stream::Stream& s = *o.stream;
 	CHECK(stream::read_line(s, buf, 100) == 4 && text_at(4) == "one\n");
@@ -85,21 +84,21 @@ int main() {
 	CHECK(stream::close(o.stream));
 
 	// Binary mode is the file's bytes.
-	o = stream::open(c, "A.TXT", reading(false));
+	o = stream::open("A.TXT", reading(false));
 	CHECK(o.stream);
 	CHECK(stream::read(*o.stream, buf, 100) == 31 && text_at(5) == "one\r\n" && stream::eof(*o.stream));
 	CHECK(stream::seek(*o.stream, -4, 2) && stream::tell(*o.stream) == 27 && !stream::eof(*o.stream));
 	CHECK(!stream::seek(*o.stream, -40, 1) && stream::tell(*o.stream) == 27);
-	CHECK(stream::size(c, *o.stream) == 31);
+	CHECK(stream::size(*o.stream) == 31);
 	// Not opened for writing.
 	CHECK(!stream::put(*o.stream, 'x') && stream::error(*o.stream));
 	stream::clear(*o.stream);
 	CHECK(!stream::error(*o.stream));
 	CHECK(stream::close(o.stream));
-	CHECK(stream::open(c, "none.txt", reading(true)).error == file::Error::not_found);
+	CHECK(stream::open("none.txt", reading(true)).error == file::Error::not_found);
 
 	// Writing in text mode makes each LF a CR LF, into the overlay.
-	o = stream::open(c, "w.txt", {file::writing, file::Disposition::create_always, false, true});
+	o = stream::open("w.txt", {file::writing, file::Disposition::create_always, false, true});
 	CHECK(o.stream);
 	std::memcpy(buf, "a\nb\n", 4);
 	CHECK(stream::write(*o.stream, buf, 4) == 4);
@@ -111,7 +110,7 @@ int main() {
 	// Appending, and a text stream that also reads cuts a Ctrl-Z that ends
 	// the file off.
 	put(install / "log.txt", "old\r\n\x1a");
-	o = stream::open(c, "log.txt", {file::reading | file::writing, file::Disposition::open_always, true, true});
+	o = stream::open("log.txt", {file::reading | file::writing, file::Disposition::open_always, true, true});
 	CHECK(o.stream);
 	std::memcpy(buf, "new\n", 4);
 	CHECK(stream::write(*o.stream, buf, 4) == 4);
@@ -120,7 +119,7 @@ int main() {
 	CHECK(contents(install / "log.txt") == "old\r\n\x1a");
 	// A binary one keeps it.
 	put(install / "log.bin", "old\x1a");
-	o = stream::open(c, "log.bin", {file::writing, file::Disposition::open_always, true, false});
+	o = stream::open("log.bin", {file::writing, file::Disposition::open_always, true, false});
 	CHECK(o.stream);
 	CHECK(stream::put(*o.stream, '!'));
 	// flush_all writes what a stream holds, without closing it.

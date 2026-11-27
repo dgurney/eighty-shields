@@ -15,7 +15,6 @@ namespace {
 
 std::mutex lock;
 std::vector<Destructor> callbacks;
-rc::Cpu* game_context;
 uint32_t exit_status;
 
 void finish() {
@@ -32,13 +31,12 @@ void destroy_last() {
 		callbacks.pop_back();
 	}
 	platform::host::rounds::guest_ran();
-	callback(*game_context);
+	callback();
 }
 
 } // namespace
 
-void start(rc::Cpu& c) {
-	game_context = &c;
+void start() {
 	if (std::atexit(finish)) platform::fatal("cannot register the game's process lifetime");
 }
 
@@ -50,7 +48,7 @@ int on_exit(Destructor callback) {
 	return -1;
 }
 
-void terminate(rc::Cpu&, uint32_t status) { platform::host::process_exit(status); }
+void terminate(uint32_t status) { platform::host::process_exit(status); }
 
 void exit(uint32_t status) {
 	PLATFORM_DEBUG("native process exit, code %u", status);

@@ -11,12 +11,12 @@ using civ3::Surface;
 namespace graphics = platform::graphics;
 
 // PIXELFORMATDESCRIPTOR as filled by opengl_init (0x0062b1a0).
-void color(rc::Cpu& c, LineRenderer line) {
-	graphics::color(c, line.rgba()[0], line.rgba()[1], line.rgba()[2], line.rgba()[3]);
+void color(LineRenderer line) {
+	graphics::color(line.rgba()[0], line.rgba()[1], line.rgba()[2], line.rgba()[3]);
 }
 } // namespace
 
-civ3::LineRenderer civ3::engine::opengl_construct(rc::Cpu&, const civ3::LineRenderer line) {
+civ3::LineRenderer civ3::engine::opengl_construct(const civ3::LineRenderer line) {
 	line.vtable() = CIV3_VTABLE(line_renderer_vtable);
 	// The shared renderer uses NT's top-down DIB convention on every host.
 	line.nt_dib_order() = 1;
@@ -25,104 +25,81 @@ civ3::LineRenderer civ3::engine::opengl_construct(rc::Cpu&, const civ3::LineRend
 	for (uint32_t i = 0; i < 4; ++i) line.rgba()[i] = 1.0f;
 	return line;
 }
-CIV3_ADAPTER(opengl_construct, civ3::engine::opengl_construct);
-
-void civ3::engine::opengl_destruct(rc::Cpu&, LineRenderer line) {
+void civ3::engine::opengl_destruct(LineRenderer line) {
 	line.vtable() = CIV3_VTABLE(line_renderer_vtable);
 }
-CIV3_ADAPTER(opengl_destruct, civ3::engine::opengl_destruct);
-
-LineRenderer civ3::engine::opengl_delete(rc::Cpu& c, LineRenderer line, uint32_t flags) {
-	civ3::direct<opengl_destruct>(c, line);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, line.ptr());
+LineRenderer civ3::engine::opengl_delete(LineRenderer line, uint32_t flags) {
+	opengl_destruct(line);
+	if (flags & 1) civ3::crt::operator_delete(line.ptr());
 	return line;
 }
-CIV3_ADAPTER(opengl_delete, civ3::engine::opengl_delete);
-
-uint32_t civ3::engine::opengl_init(rc::Cpu& c, LineRenderer line, Surface surface) {
-	const uint32_t dc = drawing_surface(c, surface).device_context(c);
+uint32_t civ3::engine::opengl_init(LineRenderer line, Surface surface) {
+	const uint32_t dc = drawing_surface(surface).device_context();
 	if (!dc) return 2;
-	if (line.active()) civ3::direct<opengl_close>(c, line);
+	if (line.active()) opengl_close(line);
 	if (!surface.pixel_format_set()) {
-		const uint32_t format = graphics::choose_pixel_format(c, dc);
-		if (!format || !graphics::set_pixel_format(c, dc, format)) return 2;
+		const uint32_t format = graphics::choose_pixel_format(dc);
+		if (!format || !graphics::set_pixel_format(dc, format)) return 2;
 		surface.pixel_format_set() = 1;
 	}
-	line.context() = graphics::create(c, dc);
-	if (!line.context() || !graphics::bind(c, dc, line.context())) return 2;
+	line.context() = graphics::create(dc);
+	if (!line.context() || !graphics::bind(dc, line.context())) return 2;
 	line.active() = 1;
-	civ3::direct<opengl_configure>(c, line);
-	graphics::matrix_mode(c, 0x1701);
-	const int32_t height = surface.jgl_surface() ? drawing_surface(c, surface).height(c) : 0;
-	const int32_t width = surface.jgl_surface() ? drawing_surface(c, surface).width(c) : 0;
-	graphics::ortho(c, 0, width, line.nt_dib_order() ? 0 : height, line.nt_dib_order() ? height : 0, -1, 1);
-	graphics::matrix_mode(c, 0x1700);
-	graphics::identity(c);
+	opengl_configure(line);
+	graphics::matrix_mode(0x1701);
+	const int32_t height = surface.jgl_surface() ? drawing_surface(surface).height() : 0;
+	const int32_t width = surface.jgl_surface() ? drawing_surface(surface).width() : 0;
+	graphics::ortho(0, width, line.nt_dib_order() ? 0 : height, line.nt_dib_order() ? height : 0, -1, 1);
+	graphics::matrix_mode(0x1700);
+	graphics::identity();
 	return 0;
 }
-CIV3_ADAPTER(opengl_init, civ3::engine::opengl_init);
-
-void civ3::engine::opengl_close(rc::Cpu& c, const civ3::LineRenderer line) {
+void civ3::engine::opengl_close(const civ3::LineRenderer line) {
 	if (line.context()) {
-		graphics::bind(c, 0, 0);
-		graphics::destroy(c, line.context());
+		graphics::bind(0, 0);
+		graphics::destroy(line.context());
 		line.context() = 0;
 	}
 	line.active() = 0;
 }
-CIV3_ADAPTER(opengl_close, civ3::engine::opengl_close);
-
-void civ3::engine::opengl_configure(rc::Cpu& c, LineRenderer line) {
+void civ3::engine::opengl_configure(LineRenderer line) {
 	if (line.context()) {
-		graphics::hint(c, 0xc50, 0x1101);
-		graphics::enable(c, 0xb20);
-		graphics::hint(c, 0xc52, 0x1102);
-		graphics::enable(c, 0xbe2);
-		graphics::blend(c, 0x302, 0x303);
+		graphics::hint(0xc50, 0x1101);
+		graphics::enable(0xb20);
+		graphics::hint(0xc52, 0x1102);
+		graphics::enable(0xbe2);
+		graphics::blend(0x302, 0x303);
 	}
 }
-CIV3_ADAPTER(opengl_configure, civ3::engine::opengl_configure);
-
-void civ3::engine::opengl_draw_line(rc::Cpu& c, LineRenderer, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-	graphics::begin(c, 1);
-	graphics::vertex(c, x1, y1);
-	graphics::vertex(c, x2, y2);
-	graphics::end(c);
-	graphics::flush(c);
+void civ3::engine::opengl_draw_line(LineRenderer, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	graphics::begin(1);
+	graphics::vertex(x1, y1);
+	graphics::vertex(x2, y2);
+	graphics::end();
+	graphics::flush();
 }
-CIV3_ADAPTER(opengl_draw_line, civ3::engine::opengl_draw_line);
-
 // The pixel's channels as RGB555's: the original asks jgl's IsRGB565 (slot
 // 0xb4) for its red and its green, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
-void civ3::engine::opengl_set_color(rc::Cpu& c, const civ3::LineRenderer line, const uint32_t pixel) {
+void civ3::engine::opengl_set_color(const civ3::LineRenderer line, const uint32_t pixel) {
 
 	constexpr float scale=1.0f/255.0f;
 	line.rgba()[0]=static_cast<float>((pixel>>7)&0xf8)*scale;
 	line.rgba()[1]=static_cast<float>((pixel>>2)&0xf8)*scale;
 	line.rgba()[2]=static_cast<float>(static_cast<uint8_t>(pixel<<3))*scale;
-	color(c,line);
+	color(line);
 }
-CIV3_ADAPTER(opengl_set_color, civ3::engine::opengl_set_color);
-
-void civ3::engine::opengl_set_opacity(rc::Cpu& c, LineRenderer line, uint8_t opacity) {
+void civ3::engine::opengl_set_opacity(LineRenderer line, uint8_t opacity) {
 	line.rgba()[3] = static_cast<float>(opacity) * (1.0f / 255.0f);
-	color(c, line);
+	color(line);
 }
-CIV3_ADAPTER(opengl_set_opacity, civ3::engine::opengl_set_opacity);
-
-void civ3::engine::opengl_set_line_width(rc::Cpu& c, LineRenderer, int32_t width) {
-	graphics::line_width(c, static_cast<float>(width));
+void civ3::engine::opengl_set_line_width(LineRenderer, int32_t width) {
+	graphics::line_width(static_cast<float>(width));
 }
-CIV3_ADAPTER(opengl_set_line_width, civ3::engine::opengl_set_line_width);
-
-void civ3::engine::opengl_stipple_on(rc::Cpu& c, LineRenderer) {
-	graphics::enable(c, 0xb24);
-	graphics::line_stipple(c, 5, 0xaaaa);
+void civ3::engine::opengl_stipple_on(LineRenderer) {
+	graphics::enable(0xb24);
+	graphics::line_stipple(5, 0xaaaa);
 }
-CIV3_ADAPTER(opengl_stipple_on, civ3::engine::opengl_stipple_on);
-
-void civ3::engine::opengl_stipple_off(rc::Cpu& c, LineRenderer) {
-	graphics::disable(c, 0xb24);
+void civ3::engine::opengl_stipple_off(LineRenderer) {
+	graphics::disable(0xb24);
 }
-CIV3_ADAPTER(opengl_stipple_off, civ3::engine::opengl_stipple_off);

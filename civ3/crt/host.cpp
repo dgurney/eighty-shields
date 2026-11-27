@@ -15,18 +15,15 @@ std::array<std::recursive_mutex, 48> locks;
 
 } // namespace
 
-uint32_t civ3::crt::_lock(rc::Cpu&, uint32_t index) {
+uint32_t civ3::crt::_lock(uint32_t index) {
 	locks[index].lock();
 	return 0;
 }
 
-uint32_t civ3::crt::_unlock(rc::Cpu&, uint32_t index) {
+uint32_t civ3::crt::_unlock(uint32_t index) {
 	locks[index].unlock();
 	return 0;
 }
 
-void civ3::crt::exit(rc::Cpu&, uint32_t status) { platform::lifetime::exit(status); }
+void civ3::crt::exit(uint32_t status) { platform::lifetime::exit(status); }
 
-CIV3_ADAPTER(exit, civ3::crt::exit);
-CIV3_ADAPTER(_lock, civ3::crt::_lock);
-CIV3_ADAPTER(_unlock, civ3::crt::_unlock);

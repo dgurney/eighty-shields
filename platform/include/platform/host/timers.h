@@ -5,8 +5,6 @@
 #include <cstdint>
 #include <functional>
 
-namespace rc { struct Cpu; }
-
 namespace platform::host {
 using TimerAction = std::function<void(uint32_t)>;
 uint32_t start_callback_timer(uint32_t interval, bool periodic, TimerAction action);

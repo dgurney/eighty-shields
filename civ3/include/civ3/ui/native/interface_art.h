@@ -5,8 +5,7 @@
 
 namespace civ3::ui {
 
-civ3::ImprovementArt improvement_art_construct(rc::Cpu& c, civ3::ImprovementArt art);
+civ3::ImprovementArt improvement_art_construct(civ3::ImprovementArt art);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::improvement_art_construct, improvement_art_construct);

@@ -32,7 +32,6 @@ static std::string contents(const fs::path& p) {
 }
 
 int main() {
-	rc::Cpu c{};
 	char buf[100];
 
 #ifdef _WIN32
@@ -57,19 +56,19 @@ int main() {
 	CHECK(file::is_open(f.handle));
 	file::Transfer t = file::read(f.handle, buf, 100);
 	CHECK(t.error == Error::none && t.bytes == 9 && std::memcmp(buf, "install a", 9) == 0);
-	CHECK(file::size(c, f.handle).offset == 9);
+	CHECK(file::size(f.handle).offset == 9);
 	// A seek before the start fails and leaves the position; past the end is allowed.
-	CHECK(file::seek(c, f.handle, -1, file::Origin::begin).error == Error::negative_seek);
-	CHECK(file::seek(c, f.handle, 0, file::Origin::current).offset == 9);
-	CHECK(file::seek(c, f.handle, 20, file::Origin::begin).offset == 20);
+	CHECK(file::seek(f.handle, -1, file::Origin::begin).error == Error::negative_seek);
+	CHECK(file::seek(f.handle, 0, file::Origin::current).offset == 9);
+	CHECK(file::seek(f.handle, 20, file::Origin::begin).offset == 20);
 	char host[4];
 	CHECK(file::read(f.handle, host, 4).bytes == 0);
 	// Only what the file was opened for.
 	CHECK(file::write(f.handle, "x", 1).error == Error::access_denied);
-	CHECK(file::truncate(c, f.handle) == Error::access_denied);
-	CHECK(file::close(c, f.handle) == Error::none);
+	CHECK(file::truncate(f.handle) == Error::access_denied);
+	CHECK(file::close(f.handle) == Error::none);
 	CHECK(!file::is_open(f.handle));
-	CHECK(file::close(c, f.handle) == Error::invalid_handle);
+	CHECK(file::close(f.handle) == Error::invalid_handle);
 	CHECK(file::read(f.handle, host, 4).error == Error::invalid_handle);
 
 	// The dispositions.
@@ -90,16 +89,16 @@ int main() {
 	// writes past the end fill the gap with zeros; truncate cuts at the position.
 	f = file::open("Saves\\b.sav", file::reading | file::writing, Disposition::open_always);
 	CHECK(f.error == Error::none && f.existed);
-	CHECK(file::seek(c, f.handle, 0, file::Origin::end).offset == 9);
+	CHECK(file::seek(f.handle, 0, file::Origin::end).offset == 9);
 	CHECK(file::write(f.handle, "!", 1).bytes == 1);
-	CHECK(file::seek(c, f.handle, 2, file::Origin::current).offset == 12);
+	CHECK(file::seek(f.handle, 2, file::Origin::current).offset == 12);
 	std::memcpy(buf, "xy", 2);
 	CHECK(file::write(f.handle, buf, 2).bytes == 2);
-	CHECK(file::size(c, f.handle).offset == 14);
-	CHECK(file::seek(c, f.handle, 10, file::Origin::begin).offset == 10);
-	CHECK(file::truncate(c, f.handle) == Error::none);
-	CHECK(file::commit(c, f.handle) == Error::none);
-	CHECK(file::close(c, f.handle) == Error::none);
+	CHECK(file::size(f.handle).offset == 14);
+	CHECK(file::seek(f.handle, 10, file::Origin::begin).offset == 10);
+	CHECK(file::truncate(f.handle) == Error::none);
+	CHECK(file::commit(f.handle) == Error::none);
+	CHECK(file::close(f.handle) == Error::none);
 	CHECK(contents(overlay / "Saves" / "b.SAV") == std::string("install b!", 10));
 	CHECK(contents(install / "Saves" / "b.SAV") == "install b");
 
@@ -109,11 +108,11 @@ int main() {
 	const file::Opened g = file::open("Saves\\new.SAV", file::writing, Disposition::create_always);
 	CHECK(g.error == Error::none && g.existed && g.handle != f.handle);
 	CHECK(file::write(g.handle, "new", 3).bytes == 3);
-	file::close(c, g.handle);
-	file::close(c, f.handle);
+	file::close(g.handle);
+	file::close(f.handle);
 	const file::Opened h = file::open("Saves\\new.sav", file::reading, Disposition::open_existing);
 	CHECK(h.handle == f.handle);
-	file::close(c, h.handle);
+	file::close(h.handle);
 
 	// Attributes, directories, renames and deletions.
 	CHECK(file::attributes("Saves").directory);
@@ -142,10 +141,10 @@ int main() {
 		do {
 			out.push_back(e.name);
 			if (e.name == "b.SAV") CHECK(e.size == 10 && !e.directory && e.written > 116444736000000000ull);
-		} while (file::find_next(c, f.search, e) == Error::none);
-		CHECK(file::find_next(c, f.search, e) == Error::no_more_files);
-		CHECK(file::find_close(c, f.search) == Error::none);
-		CHECK(file::find_close(c, f.search) == Error::invalid_handle);
+		} while (file::find_next(f.search, e) == Error::none);
+		CHECK(file::find_next(f.search, e) == Error::no_more_files);
+		CHECK(file::find_close(f.search) == Error::none);
+		CHECK(file::find_close(f.search) == Error::invalid_handle);
 		return out;
 	};
 	CHECK((names("Saves\\*") == std::vector<std::string>{".", "..", "b.SAV", "Dir", "Made", "New.sav"}));
@@ -155,8 +154,8 @@ int main() {
 
 	// Windows' seek methods but no other.
 	f = file::open("Saves\\b.sav", file::reading, Disposition::open_existing);
-	CHECK(file::seek(c, f.handle, 0, static_cast<file::Origin>(3)).error == Error::invalid_parameter);
-	file::close(c, f.handle);
+	CHECK(file::seek(f.handle, 0, static_cast<file::Origin>(3)).error == Error::invalid_parameter);
+	file::close(f.handle);
 
 	fs::remove_all(root);
 	if (!g_fail) std::printf("platform file_test: ok\n");

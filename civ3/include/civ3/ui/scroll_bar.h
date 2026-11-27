@@ -109,22 +109,13 @@ CIV3_GLOBAL(scroll_track_sprite, scroll_track_sprite, Sprite);
 CIV3_GLOBAL(small_scroll_track_sprite, small_scroll_track_sprite, Sprite);
 
 namespace ui {
-int32_t scroll_bar_defaults_large(rc::Cpu& c);
-int32_t scroll_bar_defaults_small(rc::Cpu& c);
-void scroll_bar_mouse_leave(rc::Cpu& c, ScrollBar self, int32_t x, int32_t y);
-void scroll_bar_set_range(rc::Cpu& c, ScrollBar self, int32_t minimum, int32_t maximum);
-void scroll_bar_set_position(rc::Cpu& c, ScrollBar self, int32_t position);
-void scroll_bar_reset_thumb(rc::Cpu& c, ScrollBar self);
-void scroll_bar_set_button_size(rc::Cpu& c, ScrollBar self, int32_t size);
+int32_t scroll_bar_defaults_large();
+int32_t scroll_bar_defaults_small();
+void scroll_bar_mouse_leave(ScrollBar self, int32_t x, int32_t y);
+void scroll_bar_set_range(ScrollBar self, int32_t minimum, int32_t maximum);
+void scroll_bar_set_position(ScrollBar self, int32_t position);
+void scroll_bar_reset_thumb(ScrollBar self);
+void scroll_bar_set_button_size(ScrollBar self, int32_t size);
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_set_range, scroll_bar_set_range);
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_set_position, scroll_bar_set_position);
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_reset_thumb, scroll_bar_reset_thumb);
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_set_button_size, scroll_bar_set_button_size);
-
-CIV3_NATIVE(cdecl, civ3::ui::scroll_bar_defaults_large, scroll_bar_defaults_large);
-CIV3_NATIVE(cdecl, civ3::ui::scroll_bar_defaults_small, scroll_bar_defaults_small);
-
-CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_mouse_leave, scroll_bar_mouse_leave);

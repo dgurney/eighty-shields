@@ -12,7 +12,7 @@ struct PointerVector : View<PointerVector, PointerVectorLayout> {
 	using View::View;
 	CIV3_FIELDS(first, last, end)
 	uint32_t size() const { return first() ? last().get().elements_since(first().get()) : 0; }
-	void append(rc::Cpu& c, gaddr<void> item) const;
+	void append(gaddr<void> item) const;
 };
 
 struct MapMessage;

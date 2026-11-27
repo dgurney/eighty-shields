@@ -19,8 +19,7 @@ namespace civ3::net {
 // did not connect and nobody cancelled, the connect cancelled and the join
 // tried again, on the other port, until one of them; the connect cancelled
 // after a cancel too. Whether it connected.
-uint8_t connect_direct(rc::Cpu& c, MpJoining self, gaddr<const char> name, gaddr<const char> address);
+uint8_t connect_direct(MpJoining self, gaddr<const char> name, gaddr<const char> address);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(thiscall, civ3::net::connect_direct, mp_connect_direct);

@@ -382,109 +382,109 @@ struct SellImprovementMessage : View<SellImprovementMessage, SellImprovementMess
 
 // (0x00478e80, mp_receive_preferences) Sets whether the sending player's
 // cities build the previous unit again.
-void receive_preferences(rc::Cpu& c, MpObject self, PreferencesMessage message);
+void receive_preferences(MpObject self, PreferencesMessage message);
 // (0x00479c40, mp_receive_research) The player's research_bulbs set.
-void receive_research(rc::Cpu& c, MpObject self, ResearchMessage message);
+void receive_research(MpObject self, ResearchMessage message);
 // (0x00479d30, mp_receive_diplomacy) The bits of the player's contact with
 // the other set or cleared.
-void receive_diplomacy(rc::Cpu& c, MpObject self, DiplomacyMessage message);
+void receive_diplomacy(MpObject self, DiplomacyMessage message);
 // (0x00479da0, mp_receive_palace) The player's palace's fields set.
-void receive_palace(rc::Cpu& c, MpObject self, PalaceMessage message);
+void receive_palace(MpObject self, PalaceMessage message);
 // (0x0047a1f0, mp_receive_unit_status) The bits or'ed into the status of the
 // unit, where the unit list holds it.
-void receive_unit_status(rc::Cpu& c, MpObject self, UnitStatusMessage message);
+void receive_unit_status(MpObject self, UnitStatusMessage message);
 // (0x0047a590, mp_receive_contacts) The first 8 contacts of the first 8
 // players set to the message's.
-void receive_contacts(rc::Cpu& c, MpObject self, ContactsMessage message);
+void receive_contacts(MpObject self, ContactsMessage message);
 // (0x004787e0, mp_receive_abandon_city) The city queued for its
 // abandonment, unless it is queued already: in the first free entry, for
 // as many steps as its size level and one.
-void receive_abandon_city(rc::Cpu& c, MpObject self, AbandonCityMessage message);
+void receive_abandon_city(MpObject self, AbandonCityMessage message);
 // (0x0047a510, mp_receive_request_end) The first request to end the game
 // noted, and the victory check run for it.
-void receive_request_end(rc::Cpu& c, MpObject self, MessageHead message);
+void receive_request_end(MpObject self, MessageHead message);
 // (0x00479bb0, mp_receive_run_game) The player's units' orders run.
-void receive_run_game(rc::Cpu& c, MpObject self, RunGameMessage message);
+void receive_run_game(MpObject self, RunGameMessage message);
 // (0x00479b70, mp_receive_wake_transported) The transport's units woken,
 // where the unit list holds it.
-void receive_wake_transported(rc::Cpu& c, MpObject self, WakeTransportedMessage message);
+void receive_wake_transported(MpObject self, WakeTransportedMessage message);
 // (0x00479cc0, mp_receive_check_elimination) For a player in the game, the
 // step noted and its elimination checked.
-void receive_check_elimination(rc::Cpu& c, MpObject self, CheckEliminationMessage message);
+void receive_check_elimination(MpObject self, CheckEliminationMessage message);
 // (0x00478b80, mp_receive_queue_add) The order added to the city's queue,
 // where the city list holds it.
-void receive_queue_add(rc::Cpu& c, MpObject self, QueueAddMessage message);
+void receive_queue_add(MpObject self, QueueAddMessage message);
 // (0x0047a5f0, mp_receive_landmass_rally) The rally point of the city's
 // landmass set, where the city list holds it.
-void receive_landmass_rally(rc::Cpu& c, MpObject self, LandmassRallyMessage message);
+void receive_landmass_rally(MpObject self, LandmassRallyMessage message);
 
 // (0x00477590, mp_receive_unit_set_state) The unit's orders set and its turn
 // run, then its state sent on where the game type sends them; and the
 // selected unit's wait (after_command, received_units.cpp).
-void receive_unit_set_state(rc::Cpu& c, MpObject self, UnitSetStateMessage message);
+void receive_unit_set_state(MpObject self, UnitSetStateMessage message);
 // (0x00477260, mp_receive_go_to) The unit moved where the sender had it, its
 // go-to set and its turn run, then as receive_unit_set_state.
-void receive_go_to(rc::Cpu& c, MpObject self, GoToMessage message);
+void receive_go_to(MpObject self, GoToMessage message);
 // (0x00478190, mp_receive_unit_target) The unit moved where the sender had
 // it and its command at the tile issued, then as receive_unit_set_state.
-void receive_unit_target(rc::Cpu& c, MpObject self, UnitTargetMessage message);
+void receive_unit_target(MpObject self, UnitTargetMessage message);
 // (0x004784d0, mp_receive_join) The unit moved where the sender had it and,
 // unless a battle holds it or is fought at either tile, joined to the tile's
 // units; then the selected unit's wait.
-void receive_join(rc::Cpu& c, MpObject self, JoinMessage message);
+void receive_join(MpObject self, JoinMessage message);
 // (0x00478900, mp_receive_nuke) The unit's nuclear attack, shot down or not.
-void receive_nuke(rc::Cpu& c, MpObject self, NukeMessage message);
+void receive_nuke(MpObject self, NukeMessage message);
 // (0x00478ac0, mp_receive_air_bombard) The unit's bombardment of the tile,
 // and its moves taken as the sender's were.
-void receive_air_bombard(rc::Cpu& c, MpObject self, AirBombardMessage message);
+void receive_air_bombard(MpObject self, AirBombardMessage message);
 // (0x00476fb0, mp_receive_unit) Unless a battle holds it, the unit's turn
 // started and run, then sent on: its move, of a person's unit without orders
 // that is not automated, else its state, unless it moves with a group; and
 // the selected unit's wait.
-void receive_unit(rc::Cpu& c, MpObject self, UnitMessage message);
+void receive_unit(MpObject self, UnitMessage message);
 // (0x00476e60, mp_receive_unit_command) The unit moved where the sender had
 // it and its command issued; for the commands that leave it on the map, its
 // turn run and its move (for 0x10000100) or state sent on where the game
 // type sends them; the city screen's units scrolled where it is shown; and
 // the selected unit's wait. Nothing for a unit the list no longer holds.
-void receive_unit_command(rc::Cpu& c, MpObject self, UnitCommandMessage message);
+void receive_unit_command(MpObject self, UnitCommandMessage message);
 // (0x004771a0, mp_receive_unit_wake) Of a unit with hit points left: the
 // next unit selected where its owner sits out the turn, else the unit moved
 // where the sender had it and woken, and the main interface redrawn.
-void receive_unit_wake(rc::Cpu& c, MpObject self, UnitWakeMessage message);
+void receive_unit_wake(MpObject self, UnitWakeMessage message);
 // (0x00478250, mp_receive_unit_order) Of a unit with hit points left: moved
 // where the sender had it, and unless it attacked this turn its bombardment
 // of the tile, then its state (by the main screen's command, with the
 // command's action) or its move sent on; and the selected unit's wait.
-void receive_unit_order(rc::Cpu& c, MpObject self, BombardTileMessage message);
+void receive_unit_order(MpObject self, BombardTileMessage message);
 // (0x0047a670, mp_receive_rebase) The unit loaded into the carrier where
 // the list holds both, and the selected unit's wait where the unit is the
 // screen player's.
-void receive_rebase(rc::Cpu& c, MpObject self, RebaseMessage message);
+void receive_rebase(MpObject self, RebaseMessage message);
 // (0x0047a440, mp_receive_attack) The unit moved where the sender had it,
 // its attack_direction set, its network flag cleared and its id added to the
 // network object's attacks.
-void receive_attack(rc::Cpu& c, MpObject self, AttackMessage message);
+void receive_attack(MpObject self, AttackMessage message);
 // (0x00477330, mp_receive_rate_change) The player's luxury or science rate
 // moved: lowered by at most what it has, which tax gains; raised to at most
 // the government's cap, the other two lowered to keep the ten; then, for the
 // screen player with the domestic advisor shown, the slider's sound and the
 // advisor redrawn.
-void receive_rate_change(rc::Cpu& c, MpObject self, RateChangeMessage message);
+void receive_rate_change(MpObject self, RateChangeMessage message);
 // (0x00479be0, mp_receive_city_owner) The governor's settings of the city,
 // where the list holds it and its owner is still the message's.
-void receive_city_owner(rc::Cpu& c, MpObject self, CityOwnerMessage message);
+void receive_city_owner(MpObject self, CityOwnerMessage message);
 // (0x00477620, mp_receive_specialist_type) The citizen's worker type set,
 // its mood a specialist's for another than the default citizen, the city's
 // food and yields recomputed, and the city screen redrawn for the screen
 // player's city where it is shown.
-void receive_specialist_type(rc::Cpu& c, MpObject self, SpecialistTypeMessage message);
+void receive_specialist_type(MpObject self, SpecialistTypeMessage message);
 // (0x00478bd0, mp_receive_expression) The other party's expression shown,
 // where the diplomacy screen is.
-void receive_expression(rc::Cpu& c, MpObject self, ExpressionMessage message);
+void receive_expression(MpObject self, ExpressionMessage message);
 // (0x00479e00, mp_receive_pillage) The tile's improvements destroyed by the
 // unit, where the list holds it.
-void receive_pillage(rc::Cpu& c, MpObject self, PillageMessage message);
+void receive_pillage(MpObject self, PillageMessage message);
 
 // (0x004768c0, mp_receive_battle) Of a unit the list holds and no battle
 // holds, where none is fought at either tile and a city there has its flag
@@ -492,54 +492,54 @@ void receive_pillage(rc::Cpu& c, MpObject self, PillageMessage message);
 // step needs one and their treaty (bit 4) allows it, then the unit's step
 // where it may take it; its move sent on where it has no moves left, and
 // then the selected unit's wait.
-void receive_battle(rc::Cpu& c, MpObject self, BattleMessage message);
+void receive_battle(MpObject self, BattleMessage message);
 // (0x00476a90, mp_receive_capture) The same of a step that may capture:
 // the tile's city flagged where units are there, the holder's war declared
 // (none's too) unless their treaty forbids it; a step that only blitz
 // limits (8) taken where no battle and no unit is there; a city of another
 // captured by the unit, or else the step taken and the unit's moves left
 // cut to whole moves.
-void receive_capture(rc::Cpu& c, MpObject self, CaptureMessage message);
+void receive_capture(MpObject self, CaptureMessage message);
 // (0x004761e0, mp_receive_found_city) The unit's city founded where the
 // sender had it, unless the site is blocked (the unit's flag of its sent
 // founding, 0x200, cleared then, or where the founding fails), with the
 // governor's settings, the AI's choice of its production, the trade net's
 // roads, the screen player's notice and the city sent on.
-void receive_found_city(rc::Cpu& c, MpObject self, FoundCityMessage message);
+void receive_found_city(MpObject self, FoundCityMessage message);
 // (0x004785c0, mp_receive_air_action) The unit moved where the sender had
 // it and its mission carried out; then the selected unit's wait.
-void receive_air_action(rc::Cpu& c, MpObject self, AirActionMessage message);
+void receive_air_action(MpObject self, AirActionMessage message);
 // (0x00478b30, mp_receive_airdrop) The airdrop's end: the passengers
 // dropped or the unit landed, where the list holds it.
-void receive_airdrop(rc::Cpu& c, MpObject self, AirdropMessage message);
+void receive_airdrop(MpObject self, AirdropMessage message);
 // (0x00478890, mp_receive_defensive_bombard) The bombarder's damage of the
 // attacker, and the attacker's unknown_244 cleared, where the list holds
 // both.
-void receive_defensive_bombard(rc::Cpu& c, MpObject self, DefensiveBombardMessage message);
+void receive_defensive_bombard(MpObject self, DefensiveBombardMessage message);
 // (0x00478970, mp_receive_missile_tile) The missile's strike of the tile,
 // then the missile gone.
-void receive_missile_tile(rc::Cpu& c, MpObject self, MissileTileMessage message);
+void receive_missile_tile(MpObject self, MissileTileMessage message);
 // (0x004789d0, mp_receive_interception) The air combat of the two, where
 // the list holds both.
-void receive_interception(rc::Cpu& c, MpObject self, InterceptionMessage message);
+void receive_interception(MpObject self, InterceptionMessage message);
 // (0x00478a40, mp_receive_intercepted) Its end, by the outcome the sender
 // had.
-void receive_intercepted(rc::Cpu& c, MpObject self, InterceptedMessage message);
+void receive_intercepted(MpObject self, InterceptedMessage message);
 // (0x00479e50, mp_receive_unit_experience) The unit moved where the sender
 // had it and promoted; for the screen player's, the promotion's notice and,
 // where its art is held and the preferences of its class (0x400) show it,
 // the promotion's animation (9) queued, of land and sea units.
-void receive_unit_experience(rc::Cpu& c, MpObject self, UnitExperienceMessage message);
+void receive_unit_experience(MpObject self, UnitExperienceMessage message);
 // (0x00476d80, mp_receive_production) The city's production set where it
 // can build it; then the city screen's list, art and window redrawn where
 // it is shown, else the map marked for its redraw.
-void receive_production(rc::Cpu& c, MpObject self, ProductionMessage message);
+void receive_production(MpObject self, ProductionMessage message);
 // (0x00477500, mp_receive_queue_set) The change of the city's queue made,
 // and the city screen's list changed where the city is the screen
 // player's and the screen is shown. The owner is read of a city the list
 // no longer holds too, at address 0x28 (0x00477550), as the original does
 // (a bug kept: a city lost before the message's step would reach it).
-void receive_queue_set(rc::Cpu& c, MpObject self, QueueSetMessage message);
+void receive_queue_set(MpObject self, QueueSetMessage message);
 // (0x00478350, mp_receive_city_citizens) Of a city the list holds: a draft
 // for no citizen; the other made a specialist of the kind where only it is
 // given; the citizen's worker type set where only it is, its mood a
@@ -548,62 +548,61 @@ void receive_queue_set(rc::Cpu& c, MpObject self, QueueSetMessage message);
 // made a specialist, the other's tile left and the citizen's taken
 // instead. A citizen the list does not hold is read and written at
 // address 0, as the original does.
-void receive_city_citizens(rc::Cpu& c, MpObject self, CityCitizensMessage message);
+void receive_city_citizens(MpObject self, CityCitizensMessage message);
 // (0x00478c00, mp_receive_clear_queue) The city's queue emptied.
-void receive_clear_queue(rc::Cpu& c, MpObject self, ClearQueueMessage message);
+void receive_clear_queue(MpObject self, ClearQueueMessage message);
 // (0x0047a230, mp_receive_spaceship_choice) The choice of the spaceship
 // screen of a city the list holds: for the screen player, the screen
 // closed and the city shown; or the part taken out of the other city's
 // queue (or its production, which the AI chooses anew where its queue is
 // empty) and built in this one now, next or last.
-void receive_spaceship_choice(rc::Cpu& c, MpObject self, SpaceshipChoiceMessage message);
+void receive_spaceship_choice(MpObject self, SpaceshipChoiceMessage message);
 // (0x0047a530, mp_receive_capture_city) The city taken by the player as a
 // culture flip (player_do_capture_city's converted, not involuntary).
-void receive_capture_city(rc::Cpu& c, MpObject self, CaptureCityMessage message);
+void receive_capture_city(MpObject self, CaptureCityMessage message);
 // (0x00477090, mp_receive_goals) The player's research goals set to the
 // message's, then its research the first of them.
-void receive_goals(rc::Cpu& c, MpObject self, GoalsMessage message);
+void receive_goals(MpObject self, GoalsMessage message);
 // (0x0047a920, mp_goals_message_ring) The message's ring of goals copied
 // into `out`, which it returns.
-Ring goals_message_ring(rc::Cpu& c, GoalsMessage self, Ring out);
+Ring goals_message_ring(GoalsMessage self, Ring out);
 // (0x00479c70, mp_receive_unlock_technology) The tech unlocked for the
 // player; for the screen player, the mark of its own sending cleared first.
-void receive_unlock_technology(rc::Cpu& c, MpObject self, UnlockTechnologyMessage message);
+void receive_unlock_technology(MpObject self, UnlockTechnologyMessage message);
 // (0x0047a640, mp_receive_alliance_peace) The player's peace with the other's
 // alliance (player_make_alliance_peace).
-void receive_alliance_peace(rc::Cpu& c, MpObject self, AlliancePeaceMessage message);
+void receive_alliance_peace(MpObject self, AlliancePeaceMessage message);
 // (0x0047a4c0, mp_receive_end_deal_item) The item of the player's deal with
 // the other ended.
-void receive_end_deal_item(rc::Cpu& c, MpObject self, EndDealItemMessage message);
+void receive_end_deal_item(MpObject self, EndDealItemMessage message);
 // (0x00478710, mp_receive_end_deals) Each one's deals with the other ended;
 // where the diplomacy screen is shown and either is the screen player, the
 // screen left and the meeting over.
-void receive_end_deals(rc::Cpu& c, MpObject self, EndDealsMessage message);
+void receive_end_deals(MpObject self, EndDealsMessage message);
 // (0x00478110, mp_receive_espionage) The mission carried out; then, where
 // the espionage screen is to open anew (EspionageState::restart) and the
 // screens let it, it opens on the row selected, else it is marked closed.
-void receive_espionage(rc::Cpu& c, MpObject self, EspionageMessage message);
+void receive_espionage(MpObject self, EspionageMessage message);
 // (0x00477c70, mp_receive_accept_deal) The acceptance noted, of the screen
 // player (they_have_not_accepted) or the other (we_have_not_accepted): the
 // first marks it, the second, where the other side has accepted too,
 // completes the deal: sent by the lower of the two players, both marks set
 // anew, the message log's word of it, the screen left and the meeting
 // over. Then the screen redrawn where it is open.
-void receive_accept_deal(rc::Cpu& c, MpObject self, AcceptDealMessage message);
+void receive_accept_deal(MpObject self, AcceptDealMessage message);
 // (0x00477df0, mp_receive_offer) Where the diplomacy screen is open, the
 // table's change made, and both marks of the acceptance set anew.
-void receive_offer(rc::Cpu& c, MpObject self, OfferMessage message);
+void receive_offer(MpObject self, OfferMessage message);
 // (0x00477e90, mp_receive_deal) The deal applied to both players, each with
 // lists of the offers made in its frame (player_apply_trade), which it then
 // deletes.
-void receive_deal(rc::Cpu& c, MpObject self, DealMessage message);
+void receive_deal(MpObject self, DealMessage message);
 // (0x004780f0, mp_receive_clear_deal) The diplomacy screen's table cleared,
 // where it is open.
-void receive_clear_deal(rc::Cpu& c, MpObject self, MessageHead message);
+void receive_clear_deal(MpObject self, MessageHead message);
 // (0x0056aa40, player_carry_out_espionage) A mission of the agent of a kind
 // (1 or 2) set up and carried out, where the city list holds the city.
-void player_carry_out_espionage(rc::Cpu& c, Player self, int32_t chance, int32_t city, int32_t unknown_34,
-                                int32_t cost, int32_t mission, int32_t agent);
+void player_carry_out_espionage(Player self, int32_t chance, int32_t city, int32_t unknown_34, int32_t cost, int32_t mission, int32_t agent);
 // (0x00476330, mp_receive_step) The turn's step, the host's (kind 0x0c):
 // the battles fought (up to 501 rounds of mp_fight), the cities taken by
 // the foreign units in them, and while this machine waits: on the host the
@@ -619,17 +618,17 @@ void player_carry_out_espionage(rc::Cpu& c, Player self, int32_t chance, int32_t
 // 0x00476694), each unit without moves left sent on; on the host the players' contacts sent. Then the autosave, the
 // deferred deletions, the main screen's units, and the bar of the players'
 // panel from this step to the next's due one.
-void receive_step(rc::Cpu& c, MpObject self, MessageHead message);
+void receive_step(MpObject self, MessageHead message);
 // (0x00476840, mp_step_interval_of) The steps' interval: the GAME record's
 // mp_base_time with mp_unit_time and mp_city_time of the most units and
 // cities a player has (mp_weigh_players), doubled for the turn timer 0 and
 // three quarters for 2, doubled, halved in a game of type 2; kept as the
 // interval where `set`.
-int32_t step_interval_of(rc::Cpu& c, MpObject self, bool set);
+int32_t step_interval_of(MpObject self, bool set);
 // (0x004699d0, mp_take_occupied_cities) Each city on whose tile a player's
 // units stand but none of its owner's: taken by the last of them, the
 // barbarians' units aside.
-void take_occupied_cities(rc::Cpu& c, MpObject self);
+void take_occupied_cities(MpObject self);
 // (0x004f5160, mp_world_turn) The world's part of a network game's turn,
 // which the host's step runs in a game of type 2: the plague, the climate,
 // the resources' upkeep and the culture's leaders; outside a network game
@@ -638,16 +637,16 @@ void take_occupied_cities(rc::Cpu& c, MpObject self);
 // averages, the turn counted, the history's record of it, the main
 // interface and the map redrawn, the units' art refreshed and the deferred
 // deletions flushed.
-void world_turn(rc::Cpu& c);
+void world_turn();
 // (0x0046f8b0, mp_handle_message) A held message handed to its kind's
 // handler, once its step has come: the handlers of received*.cpp, and the
 // kinds the switch handles itself.
-void handle_message(rc::Cpu& c, MpObject self, MessageHead message);
+void handle_message(MpObject self, MessageHead message);
 // (0x00478fe0, mp_receive_un_election) The election's candidates kept,
 // and this machine's person's ballot on a popup of the frame (abstain or a
 // candidate in the game, by the leaders' names), whose choice is sent to
 // all as its vote (un_vote).
-void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message);
+void receive_un_election(MpObject self, UnElectionMessage message);
 // (0x00479370, mp_receive_un_vote) The voter's vote kept; once as many have
 // voted as people play, the AIs' votes, the results on a popup of the frame
 // (each player in the game's vote), and the winner: the first candidate
@@ -655,7 +654,7 @@ void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message);
 // diplomatic victory ends the game (game_end), and outside a network game
 // asks the person on a second popup whether to go back to the menu; else
 // the popup form's word that no one won.
-void receive_un_vote(rc::Cpu& c, MpObject self, UnVoteMessage message);
+void receive_un_vote(MpObject self, UnVoteMessage message);
 } // namespace civ3::net
 
 namespace civ3::ui {
@@ -663,15 +662,15 @@ namespace civ3::ui {
 // (0x0047a8f0, main_screen_set_debug_unit) The player, the type and the
 // experience of the units that the debug mode's command makes, which the
 // handler of a received create_unit sets before it makes the unit.
-void main_screen_set_debug_unit(rc::Cpu& c, MainScreen self, int32_t player, int32_t type, int32_t experience);
+void main_screen_set_debug_unit(MainScreen self, int32_t player, int32_t type, int32_t experience);
 // (0x0051c550, diplomacy_form_set_expression) The other party's leader's
 // mood by a received expression: 10 for 2, 50 for 1, else 90.
-void diplomacy_form_set_expression(rc::Cpu& c, DiplomacyForm self, int32_t expression);
+void diplomacy_form_set_expression(DiplomacyForm self, int32_t expression);
 
 // (0x004da000, main_screen_city_founded) A city's founding noticed on the
 // map, with its name and today's date, and the map zoomed to it where
 // `zoom`.
-void main_screen_city_founded(rc::Cpu& c, MainScreen self, City city, bool zoom);
+void main_screen_city_founded(MainScreen self, City city, bool zoom);
 
 // The diplomacy screen's table in a network game (civ3/ui/diplomacy_network.cpp),
 // as the received offers change it. An offer is of a category, a sub (an
@@ -680,118 +679,37 @@ void main_screen_city_founded(rc::Cpu& c, MainScreen self, City city, bool zoom)
 // alliance, an embargo) put on both sides of the table, unless either side
 // has it: its item offered by both and counted out of both; for a treaty,
 // what can be traded assembled anew.
-void diplomacy_form_offer_mutual(rc::Cpu& c, DiplomacyForm self, int32_t category, int32_t sub, int32_t amount,
-                                 gaddr<TradableItem> items);
+void diplomacy_form_offer_mutual(DiplomacyForm self, int32_t category, int32_t sub, int32_t amount, gaddr<TradableItem> items);
 // (0x0051b820, diplomacy_form_offer_one) An offer put on the side of `from`'s
 // party, ours for the screen player, unless it has it already.
-void diplomacy_form_offer_one(rc::Cpu& c, DiplomacyForm self, int32_t category, int32_t sub, int32_t amount,
-                              gaddr<TradableItem> items, int32_t from);
+void diplomacy_form_offer_one(DiplomacyForm self, int32_t category, int32_t sub, int32_t amount, gaddr<TradableItem> items, int32_t from);
 // (0x0051b930, diplomacy_form_withdraw_mutual) A mutual offer taken off: its
 // item no longer offered and counted back on both sides; peace (category 0,
 // sub 0) ends the two parties' deals instead (mp_send_end_deals); else the
 // other side's offers like it and the offer itself, on `from`'s side,
 // deleted.
-void diplomacy_form_withdraw_mutual(rc::Cpu& c, DiplomacyForm self, int32_t category, int32_t sub, int32_t amount,
-                                    gaddr<TradableItem> items, TripleNode offer, int32_t from);
+void diplomacy_form_withdraw_mutual(DiplomacyForm self, int32_t category, int32_t sub, int32_t amount, gaddr<TradableItem> items, TripleNode offer, int32_t from);
 // (0x0051bb60, diplomacy_form_receive_put) A received offer of `from` put on
 // the table, then the screen drawn.
-void diplomacy_form_receive_put(rc::Cpu& c, DiplomacyForm self, int32_t from, int32_t category, int32_t sub,
-                                int32_t amount);
+void diplomacy_form_receive_put(DiplomacyForm self, int32_t from, int32_t category, int32_t sub, int32_t amount);
 // (0x0051bc80, diplomacy_form_receive_clear) The side of `from`'s party
 // cleared: the other side's offers that it has too deleted and counted back,
 // its own deleted, its first row reset; then what can be traded assembled,
 // the choices of what to say reset and the screen drawn.
-void diplomacy_form_receive_clear(rc::Cpu& c, DiplomacyForm self, int32_t from);
+void diplomacy_form_receive_clear(DiplomacyForm self, int32_t from);
 // (0x0051c060, diplomacy_form_receive_withdraw) The offer at `index` of the
 // side of `from`'s party taken off, where its item is offered: a mutual one
 // on both sides, else its item's mark of that side cleared and counted back.
-void diplomacy_form_receive_withdraw(rc::Cpu& c, DiplomacyForm self, int32_t from, int32_t category, int32_t sub,
-                                     int32_t amount, int32_t index);
+void diplomacy_form_receive_withdraw(DiplomacyForm self, int32_t from, int32_t category, int32_t sub, int32_t amount, int32_t index);
 // (0x0051c300, diplomacy_form_send_deal) The table sent as the deal
 // (mp_send_deal, each side's offers in arrays of the frame) and the other's
 // machine told to clear it (mp_send_clear_deal).
-void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self);
+void diplomacy_form_send_deal(DiplomacyForm self);
 // (0x0051c6b0, diplomacy_form_clear_deal) The table cleared: the AI's
 // proposal over, both sides' offers deleted; a meeting ended, its deals with
 // it (sent to the others in a network game); the first rows reset, what can
 // be traded assembled and the screen marked drawn.
-void diplomacy_form_clear_deal(rc::Cpu& c, DiplomacyForm self);
+void diplomacy_form_clear_deal(DiplomacyForm self);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::net::receive_preferences, mp_receive_preferences);
-CIV3_NATIVE(thiscall, civ3::net::receive_research, mp_receive_research);
-CIV3_NATIVE(thiscall, civ3::net::receive_diplomacy, mp_receive_diplomacy);
-CIV3_NATIVE(thiscall, civ3::net::receive_palace, mp_receive_palace);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_status, mp_receive_unit_status);
-CIV3_NATIVE(thiscall, civ3::net::receive_contacts, mp_receive_contacts);
-CIV3_NATIVE(thiscall, civ3::net::receive_abandon_city, mp_receive_abandon_city);
-CIV3_NATIVE(thiscall, civ3::net::receive_request_end, mp_receive_request_end);
-CIV3_NATIVE(thiscall, civ3::net::receive_run_game, mp_receive_run_game);
-CIV3_NATIVE(thiscall, civ3::net::receive_wake_transported, mp_receive_wake_transported);
-CIV3_NATIVE(thiscall, civ3::net::receive_check_elimination, mp_receive_check_elimination);
-CIV3_NATIVE(thiscall, civ3::net::receive_queue_add, mp_receive_queue_add);
-CIV3_NATIVE(thiscall, civ3::net::receive_landmass_rally, mp_receive_landmass_rally);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_set_state, mp_receive_unit_set_state);
-CIV3_NATIVE(thiscall, civ3::net::receive_go_to, mp_receive_go_to);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_target, mp_receive_unit_target);
-CIV3_NATIVE(thiscall, civ3::net::receive_join, mp_receive_join);
-CIV3_NATIVE(thiscall, civ3::net::receive_nuke, mp_receive_nuke);
-CIV3_NATIVE(thiscall, civ3::net::receive_air_bombard, mp_receive_air_bombard);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit, mp_receive_unit);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_command, mp_receive_unit_command);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_wake, mp_receive_unit_wake);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_order, mp_receive_unit_order);
-CIV3_NATIVE(thiscall, civ3::net::receive_rebase, mp_receive_rebase);
-CIV3_NATIVE(thiscall, civ3::net::receive_attack, mp_receive_attack);
-CIV3_NATIVE(thiscall, civ3::net::receive_rate_change, mp_receive_rate_change);
-CIV3_NATIVE(thiscall, civ3::net::receive_city_owner, mp_receive_city_owner);
-CIV3_NATIVE(thiscall, civ3::net::receive_specialist_type, mp_receive_specialist_type);
-CIV3_NATIVE(thiscall, civ3::net::receive_expression, mp_receive_expression);
-CIV3_NATIVE(thiscall, civ3::net::receive_pillage, mp_receive_pillage);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_set_expression, diplomacy_form_set_expression);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_set_debug_unit, main_screen_set_debug_unit);
-CIV3_NATIVE(thiscall, civ3::net::receive_battle, mp_receive_battle);
-CIV3_NATIVE(thiscall, civ3::net::receive_capture, mp_receive_capture);
-CIV3_NATIVE(thiscall, civ3::net::receive_found_city, mp_receive_found_city);
-CIV3_NATIVE(thiscall, civ3::net::receive_air_action, mp_receive_air_action);
-CIV3_NATIVE(thiscall, civ3::net::receive_airdrop, mp_receive_airdrop);
-CIV3_NATIVE(thiscall, civ3::net::receive_defensive_bombard, mp_receive_defensive_bombard);
-CIV3_NATIVE(thiscall, civ3::net::receive_missile_tile, mp_receive_missile_tile);
-CIV3_NATIVE(thiscall, civ3::net::receive_interception, mp_receive_interception);
-CIV3_NATIVE(thiscall, civ3::net::receive_intercepted, mp_receive_intercepted);
-CIV3_NATIVE(thiscall, civ3::net::receive_unit_experience, mp_receive_unit_experience);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_city_founded, main_screen_city_founded);
-CIV3_NATIVE(thiscall, civ3::net::receive_production, mp_receive_production);
-CIV3_NATIVE(thiscall, civ3::net::receive_queue_set, mp_receive_queue_set);
-CIV3_NATIVE(thiscall, civ3::net::receive_city_citizens, mp_receive_city_citizens);
-CIV3_NATIVE(thiscall, civ3::net::receive_clear_queue, mp_receive_clear_queue);
-CIV3_NATIVE(thiscall, civ3::net::receive_spaceship_choice, mp_receive_spaceship_choice);
-CIV3_NATIVE(thiscall, civ3::net::receive_capture_city, mp_receive_capture_city);
-CIV3_NATIVE(thiscall, civ3::net::receive_goals, mp_receive_goals);
-CIV3_NATIVE(thiscall, civ3::net::goals_message_ring, mp_goals_message_ring);
-CIV3_NATIVE(thiscall, civ3::net::receive_unlock_technology, mp_receive_unlock_technology);
-CIV3_NATIVE(thiscall, civ3::net::receive_alliance_peace, mp_receive_alliance_peace);
-CIV3_NATIVE(thiscall, civ3::net::receive_end_deal_item, mp_receive_end_deal_item);
-CIV3_NATIVE(thiscall, civ3::net::receive_end_deals, mp_receive_end_deals);
-CIV3_NATIVE(thiscall, civ3::net::receive_espionage, mp_receive_espionage);
-CIV3_NATIVE(thiscall, civ3::net::receive_accept_deal, mp_receive_accept_deal);
-CIV3_NATIVE(thiscall, civ3::net::receive_offer, mp_receive_offer);
-CIV3_NATIVE(thiscall, civ3::net::receive_deal, mp_receive_deal);
-CIV3_NATIVE(thiscall, civ3::net::receive_clear_deal, mp_receive_clear_deal);
-CIV3_NATIVE(thiscall, civ3::net::player_carry_out_espionage, player_carry_out_espionage);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_offer_mutual, diplomacy_form_offer_mutual);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_offer_one, diplomacy_form_offer_one);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_withdraw_mutual, diplomacy_form_withdraw_mutual);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_receive_put, diplomacy_form_receive_put);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_receive_clear, diplomacy_form_receive_clear);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_receive_withdraw, diplomacy_form_receive_withdraw);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_send_deal, diplomacy_form_send_deal);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_clear_deal, diplomacy_form_clear_deal);
-CIV3_NATIVE(thiscall, civ3::net::receive_step, mp_receive_step);
-CIV3_NATIVE(thiscall, civ3::net::step_interval_of, mp_step_interval_of);
-CIV3_NATIVE(thiscall, civ3::net::take_occupied_cities, mp_take_occupied_cities);
-CIV3_NATIVE(cdecl, civ3::net::world_turn, mp_world_turn);
-CIV3_NATIVE(thiscall, civ3::net::handle_message, mp_handle_message);
-CIV3_NATIVE(thiscall, civ3::net::receive_un_election, mp_receive_un_election);
-CIV3_NATIVE(thiscall, civ3::net::receive_un_vote, mp_receive_un_vote);

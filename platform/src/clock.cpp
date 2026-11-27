@@ -3,7 +3,6 @@
 #include "platform/clock.h"
 #include "platform/host/rounds.h"
 
-
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -134,7 +133,7 @@ Calendar calendar(bool local) {
 } // namespace platform::clock
 
 namespace platform::timer {
-void sleep(rc::Cpu&, uint32_t ms) {
+void sleep(uint32_t ms) {
 	platform::host::rounds::effect("timer::sleep");
 	if (platform::clock::deterministic()) {
 		platform::clock::advance_us(ms ? ms * 1000ull : 100);

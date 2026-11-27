@@ -6,13 +6,13 @@
 
 namespace civ3::ui {
 
-void domestic_advisor_reset_for_game(rc::Cpu&, DomesticAdvisor self) {
+void domestic_advisor_reset_for_game(DomesticAdvisor self) {
 	self.first_city() = 0;
 	self.city_count() = 0;
 	for (uint32_t i = 0; i < decltype(self.city_ids())::count; ++i) self.city_ids()[i] = -1;
 }
 
-void trade_advisor_reset_for_game(rc::Cpu&, TradeAdvisor self) {
+void trade_advisor_reset_for_game(TradeAdvisor self) {
 	self.offset_unconnected() = 0;
 	self.offset_connected() = 0;
 	self.offset_civs() = 0;
@@ -20,7 +20,7 @@ void trade_advisor_reset_for_game(rc::Cpu&, TradeAdvisor self) {
 	for (uint32_t i = 0; i < decltype(self.civ_ids())::count; ++i) self.civ_ids()[i] = -1;
 }
 
-void military_advisor_reset_for_game(rc::Cpu&, MilitaryAdvisor self) {
+void military_advisor_reset_for_game(MilitaryAdvisor self) {
 	self.hovered_unit() = 0;
 	self.sounded_unit() = 0;
 	self.hovered_city() = 0;
@@ -44,16 +44,16 @@ void military_advisor_reset_for_game(rc::Cpu&, MilitaryAdvisor self) {
 	for (uint32_t i = 0; i < decltype(self.panel_row_limits())::count; ++i) self.panel_row_limits()[i] = 0;
 }
 
-void foreign_advisor_reset_for_game(rc::Cpu& c, ForeignAdvisor self) {
+void foreign_advisor_reset_for_game(ForeignAdvisor self) {
 	const ForeignRecord record = self.record();
 	record.mode() = 0;
 	for (uint32_t i = 0; i < decltype(self.best_unit())::count; ++i) self.best_unit()[i] = -1;
-	if (loading_game(c)) return;
+	if (loading_game()) return;
 	for (uint32_t i = 0; i < decltype(record.mode_0_boxes())::count; ++i) record.mode_0_boxes()[i] = i < 2;
 	for (uint32_t i = 0; i < decltype(record.mode_1_boxes())::count; ++i) record.mode_1_boxes()[i] = i < 2;
 }
 
-void culture_advisor_reset_for_game(rc::Cpu&, CultureAdvisor self) {
+void culture_advisor_reset_for_game(CultureAdvisor self) {
 	self.first_city() = 0;
 	self.city_count() = 0;
 	self.selected_row() = 0;
@@ -67,8 +67,3 @@ void culture_advisor_reset_for_game(rc::Cpu&, CultureAdvisor self) {
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(domestic_advisor_reset_for_game, civ3::ui::domestic_advisor_reset_for_game);
-CIV3_ADAPTER(trade_advisor_reset_for_game, civ3::ui::trade_advisor_reset_for_game);
-CIV3_ADAPTER(military_advisor_reset_for_game, civ3::ui::military_advisor_reset_for_game);
-CIV3_ADAPTER(foreign_advisor_reset_for_game, civ3::ui::foreign_advisor_reset_for_game);
-CIV3_ADAPTER(culture_advisor_reset_for_game, civ3::ui::culture_advisor_reset_for_game);

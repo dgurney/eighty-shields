@@ -236,7 +236,7 @@ uint32_t wait_for(const std::vector<std::shared_ptr<KObject>>& objs, bool all, u
 	}
 }
 
-bool signal_event(rc::Cpu&, uint32_t handle, bool set) {
+bool signal_event(uint32_t handle, bool set) {
 	auto event = handle_as<Event>(handle);
 	if (!event) return false;
 	std::lock_guard lock(g_dispatch);

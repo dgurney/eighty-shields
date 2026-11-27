@@ -216,16 +216,14 @@ inline constexpr uint32_t timer = 0x0401, network = 0x0402;
 } // namespace message
 
 namespace window {
-uint32_t dispatch(rc::Cpu& c, const platform::window::Message& m);
-uint32_t procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam);
-uint32_t on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer);
+uint32_t dispatch(const platform::window::Message& m);
+uint32_t procedure(uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam);
+uint32_t on_palette_changed(uint32_t window, uint32_t changer);
 } // namespace window
 
 // The engine obtains its graphics interface once JGL's display lists are ready.
-void initialize_display_lists(rc::Cpu& c);
-Graphsy open_graphics(rc::Cpu& c);
+void initialize_display_lists();
+Graphsy open_graphics();
 
 } // namespace jgl
 
-JGL_NATIVE(stdcall, jgl::window::procedure, graphsy_window_procedure);
-JGL_NATIVE(cdecl, jgl::window::on_palette_changed, graphsy_on_palette_changed);

@@ -18,23 +18,14 @@
 #include <string>
 
 namespace jgl::font {
-void destruct(rc::Cpu& c, Font self);
-Font delete_object(rc::Cpu& c, Font self, uint32_t flags);
-Font delete_from_base(rc::Cpu& c, Object self, uint32_t flags);
-uint32_t release(rc::Cpu& c, Font self);
-uint32_t load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size,
-              uint32_t style);
-uint32_t create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style);
-int32_t text_width(rc::Cpu& c, Font self, civ3::gaddr<const char> text, uint32_t length);
+void destruct(Font self);
+Font delete_object(Font self, uint32_t flags);
+Font delete_from_base(Object self, uint32_t flags);
+uint32_t release(Font self);
+uint32_t load(Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style);
+uint32_t create(Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style);
+int32_t text_width(Font self, civ3::gaddr<const char> text, uint32_t length);
 }
-
-JGL_NATIVE(thiscall, jgl::font::destruct, font_object_destruct);
-JGL_NATIVE(thiscall, jgl::font::delete_object, font_object_delete);
-JGL_NATIVE(thiscall, jgl::font::delete_from_base, font_object_delete_from_base);
-JGL_NATIVE(thiscall, jgl::font::release, font_object_release);
-JGL_NATIVE(thiscall, jgl::font::load, font_object_load);
-JGL_NATIVE(thiscall, jgl::font::create, font_object_create);
-JGL_NATIVE(thiscall, jgl::font::text_width, font_object_text_width);
 
 namespace {
 
@@ -59,10 +50,10 @@ constexpr uint32_t no_face = 3, no_path = 0x10, out_of_memory = 4, not_made = 0x
 
 // The constructor (0x1003c190): of `holder`'s, with no font, its base
 // registered in jgl's list of objects.
-Font jgl::font::construct(rc::Cpu& c, Font self, FontHolder holder) {
+Font jgl::font::construct(Font self, FontHolder holder) {
 	const Font f = self;
 	f.vtable() = JGL_VTABLE(font_base_vtable);
-	civ3::direct<jgl::object::construct>(c, f.object());
+	jgl::object::construct(f.object());
 	f.object().vtable() = JGL_VTABLE(font_object_vtable);
 	f.holder() = holder;
 	f.vtable() = JGL_VTABLE(font_vtable);
@@ -76,42 +67,42 @@ Font jgl::font::construct(rc::Cpu& c, Font self, FontHolder holder) {
 
 // The destructor (0x1003c200): its holder's pointer to it cleared, its font
 // released (slot 0x0c's, called directly), then its base's.
-void jgl::font::destruct(rc::Cpu& c, Font self) {
+void jgl::font::destruct(Font self) {
 	const Font f = self;
 	f.vtable() = JGL_VTABLE(font_vtable);
 	f.object().vtable() = JGL_VTABLE(font_object_vtable);
 	if (const FontHolder holder = *f.holder()) holder.font() = 0;
-	civ3::direct<jgl::font::release>(c, f);
-	civ3::direct<jgl::object::destruct>(c, f.object());
+	jgl::font::release(f);
+	jgl::object::destruct(f.object());
 	f.vtable() = JGL_VTABLE(font_base_vtable);
 }
 
 // Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
-Font jgl::font::delete_object(rc::Cpu& c, Font self, uint32_t flags) {
-	civ3::direct<jgl::font::destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
+Font jgl::font::delete_object(Font self, uint32_t flags) {
+	jgl::font::destruct(self);
+	if (flags & 1) jgl::crt::operator_delete(self.ptr());
 	return self;
 }
 
 // Its base's slot 0x00 (0x1003c710), through which jgl's list of objects
 // deletes it (object_list_delete_all): slot 0x00 of the font the base is in.
-Font jgl::font::delete_from_base(rc::Cpu& c, Object self, uint32_t flags) {
-	return civ3::direct<jgl::font::delete_object>(c, civ3::containing<Font>(self, offsetof(FontLayout, object)), flags);
+Font jgl::font::delete_from_base(Object self, uint32_t flags) {
+	return jgl::font::delete_object(civ3::containing<Font>(self, offsetof(FontLayout, object)), flags);
 }
 
 // Slot 0x0c (0x1003c5b0): its font deleted, and its font file no longer
 // installed, where they are.
-uint32_t jgl::font::release(rc::Cpu& c, Font self) {
+uint32_t jgl::font::release(Font self) {
 	const Font f = self;
 	if (const uint32_t font = f.font()) {
-		platform::text::destroy(c, font);
+		platform::text::destroy(font);
 		f.font() = 0;
 	}
 	if (const gaddr<char> resource = f.resource().get()) {
-		platform::text::uninstall(c, civ3::host_text(c, resource));
-		civ3::direct<jgl::crt::free>(c, resource);
+		platform::text::uninstall(civ3::host_text(resource));
+		jgl::crt::free(resource);
 		f.resource() = nullptr;
-		platform::text::changed(c);
+		platform::text::changed();
 		return 1;
 	}
 	return 0;
@@ -123,18 +114,17 @@ uint32_t jgl::font::release(rc::Cpu& c, Font self) {
 // 0x10 without a path or face, 4 where the heap has no room for the name,
 // 0xd where the resource cannot be written, 0x1c where the file is not a
 // font; else slot 0x08's result.
-uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face,
-                         uint32_t size, uint32_t style) {
+uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
-	f.release_font(c);
+	f.release_font();
 	if (!path || !face) return no_path;
-	const civ3::Bytes source(c, path);
+	const civ3::Bytes source(path);
 	const uint32_t length = static_cast<uint32_t>(source.str().size());
-	const civ3::gaddr<void> resource = civ3::direct<jgl::crt::malloc>(c, length + 1);
+	const civ3::gaddr<void> resource = jgl::crt::malloc(length + 1);
 	f.resource().set(resource.as<char>());
 	if (!resource) return out_of_memory;
 	// The path's last four characters (its ".ttf") made ".fot", in place.
-	const civ3::Bytes resource_name(c, resource);
+	const civ3::Bytes resource_name(resource);
 	resource_name.strcpy(source);
 	const uint32_t end = static_cast<uint32_t>(resource_name.str().size());
 	resource_name.at<uint8_t>(end - 4) = 0;
@@ -142,20 +132,20 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
 	// The file's full path, as the original makes it of GetCurrentDirectoryA's
 	// and the path, in its buffer of 0x104 bytes where its frame has it, which
 	// holds any current directory the platform gives the game, the install's.
-	const std::string full = platform::file::current_directory(c) + "\\" + std::string(source.str().substr(0, 0x10000));
-	constexpr uint32_t file_depth = 0x104, call_depth = 0x114;
+	const std::string full = platform::file::current_directory() + "\\" + std::string(source.str().substr(0, 0x10000));
+	constexpr uint32_t file_depth = 0x104;
 	civ3::storage_t<char[file_depth]> file_storage{};
 	const civ3::Text<file_depth> file = civ3::local_view<char[file_depth]>(file_storage);
 	civ3::bytes_of(file).strcpy(full.c_str());
 	const platform::text::Install installed =
-		civ3::platform_at<platform::text::install>(c, call_depth, civ3::host_text(c, resource), civ3::host_text(c, file.ptr()));
+		platform::text::install(civ3::host_text(resource), civ3::host_text(file.ptr()));
 	if (installed != platform::text::Install::ok) {
-		civ3::direct<jgl::crt::free>(c, resource);
+		jgl::crt::free(resource);
 		f.resource() = nullptr;
 		return installed == platform::text::Install::unwritable ? not_made : not_a_font;
 	}
 	f.flags() |= jgl::font_flag::installed;
-	return f.make_font(c, face, size, style);
+	return f.make_font(face, size, style);
 }
 
 // Slot 0x08 (0x1003c270): the font of `face`, `size` pixels high (its em),
@@ -163,11 +153,11 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
 // written to its holder. 3 without a face, 0xd where the font is not made.
 // Of an installed file's font only the font goes, and the holder's metrics
 // but for its internal leading; else slot 0x0c releases it all.
-uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
+uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
 	if (!face) return no_face;
 	if (!(f.flags() & jgl::font_flag::installed)) {
-		f.release_font(c);
+		f.release_font();
 	} else {
 		const FontHolder holder = *f.holder();
 		holder.baseline_height() = 0;
@@ -175,7 +165,7 @@ uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, 
 		holder.ascent() = 0;
 		holder.descent() = 0;
 		if (const uint32_t font = f.font()) {
-			platform::text::destroy(c, font);
+			platform::text::destroy(font);
 			f.font() = 0;
 		}
 	}
@@ -185,14 +175,14 @@ uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, 
 	spec.italic = (style & italic) != 0;
 	spec.underline = (style & underlined) != 0;
 	spec.out_precision = truetype_only;
-	spec.face = civ3::deref(c, face.as<const char[face_size]>()).get();
-	const uint32_t font = platform::text::create(c, spec);
+	spec.face = civ3::deref(face.as<const char[face_size]>()).get();
+	const uint32_t font = platform::text::create(spec);
 	f.font() = font;
 	if (!font) return not_made;
 	// A font the platform cannot measure (its face without a file) gets no
 	// metrics: the original's would be the TEXTMETRICA that GetTextMetricsA
 	// left unwritten.
-	const platform::text::Metrics m = platform::text::metrics(c, measuring_dc(c), font).value_or(platform::text::Metrics{});
+	const platform::text::Metrics m = platform::text::metrics(measuring_dc(), font).value_or(platform::text::Metrics{});
 	const FontHolder holder = *f.holder();
 	holder.line_height() = m.height + m.external_leading;
 	holder.baseline_height() = m.ascent - m.internal_leading;
@@ -207,18 +197,10 @@ uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, 
 // font where it has none (its SelectObject of no font selects nothing), as
 // the platform does; where the context cannot measure, its width would be
 // the SIZE that GetTextExtentPoint32A left unwritten.
-int32_t jgl::font::text_width(rc::Cpu& c, Font self, civ3::gaddr<const char> text, uint32_t length) {
+int32_t jgl::font::text_width(Font self, civ3::gaddr<const char> text, uint32_t length) {
 	if (!text) return 0;
 	const std::optional<platform::text::Extent> e =
-		platform::text::extent(c, measuring_dc(c), self.font(), civ3::host_text(c, text), length);
+		platform::text::extent(measuring_dc(), self.font(), civ3::host_text(text), length);
 	return e ? e->width : 0;
 }
 
-JGL_ADAPTER(font_object_construct, jgl::font::construct);
-JGL_ADAPTER(font_object_destruct, jgl::font::destruct);
-JGL_ADAPTER(font_object_delete, jgl::font::delete_object);
-JGL_ADAPTER(font_object_delete_from_base, jgl::font::delete_from_base);
-JGL_ADAPTER(font_object_release, jgl::font::release);
-JGL_ADAPTER(font_object_load, jgl::font::load);
-JGL_ADAPTER(font_object_create, jgl::font::create);
-JGL_ADAPTER(font_object_text_width, jgl::font::text_width);

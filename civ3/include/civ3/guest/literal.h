@@ -155,7 +155,7 @@ public:
 			&detail::variable<Id, T>, sizeof(T)) {
 		std::memcpy(&detail::variable<Id, T>, &initial.v, sizeof(T));
 	}
-	proxy_t<T> operator()(const rc::Cpu&) const {
+	proxy_t<T> operator()() const {
 		return detail::Backing::at_storage<proxy_t<T>>(detail::global_data<Id, T>());
 	}
 

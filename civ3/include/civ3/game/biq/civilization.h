@@ -161,32 +161,24 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 
 namespace civilization {
 
-int32_t read(rc::Cpu& c, Civilization r, gaddr<CrtFile> file);
+int32_t read(Civilization r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Civilization r, gaddr<CrtFile> file);
+int32_t write(Civilization r, gaddr<CrtFile> file);
 // A colour scheme's colour, dark [guess: by its place between the
 // civilization's 0x42 and the bright 0x44], bright and text colours as
 // pixels of the screen's format, methods whose record is unread; the player
 // that plays the civilization, or -1; and its bit of the game's races in
 // play, not 0 where one does (civ3/game/player_names.cpp).
-uint32_t civ_color(rc::Cpu& c, Civilization unread, int32_t scheme);
-uint32_t dark_color(rc::Cpu& c, Civilization unread, int32_t scheme);
-uint32_t color(rc::Cpu& c, Civilization unread, int32_t scheme);
-uint32_t text_color(rc::Cpu& c, Civilization unread, int32_t scheme);
-int32_t player(rc::Cpu& c, Civilization r);
-uint32_t in_play(rc::Cpu& c, Civilization r);
+uint32_t civ_color(Civilization unread, int32_t scheme);
+uint32_t dark_color(Civilization unread, int32_t scheme);
+uint32_t color(Civilization unread, int32_t scheme);
+uint32_t text_color(Civilization unread, int32_t scheme);
+int32_t player(Civilization r);
+uint32_t in_play(Civilization r);
 
 } // namespace civilization
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::civilization::write, biq_civilization_write);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::civ_color, civilization_civ_color);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::dark_color, civilization_dark_color);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::color, civilization_color);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::text_color, civilization_text_color);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::player, race_player);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::in_play, race_in_play);
-CIV3_NATIVE(thiscall, civ3::biq::civilization::read, biq_civilization_read);

@@ -21,8 +21,7 @@ constexpr int32_t end = -1;
 // The stream as _input reads it: the buffer's next byte, then _filbuf
 // (0x00651083), and a byte but EOF given back with _ungetc_lk (0x0065109d).
 struct Stream {
-	rc::Cpu& c;
-	uint32_t depth;
+		uint32_t depth;
 	gaddr<CrtFile> file;
 	int32_t get();
 	void unget(int32_t byte);
@@ -32,10 +31,9 @@ struct Stream {
 // count is the string's length (0x0064addc), gives EOF there however often
 // it is read.
 struct Text {
-	const rc::Cpu& c;
-	gaddr<const uint8_t> at;
+		gaddr<const uint8_t> at;
 	int32_t get() {
-		const uint8_t b = deref(c, at);
+		const uint8_t b = deref(at);
 		if (!b) return end;
 		at += 1;
 		return b;

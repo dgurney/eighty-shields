@@ -162,94 +162,76 @@ namespace ui {
 // The constructor, with `complete` set for a complete object: then also its
 // vbtable and the arena object of its virtual base, which takes the arena
 // of the object being made (object_arena, then cleared). Its `this`.
-NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete);
+NameList name_list_construct(NameList self, int32_t complete);
 
 // The clear: each node's item given to the list's slot 4 (its free), then
 // each item and node deleted through its virtual base; the list then
 // empty. A list with no first node is left as it is.
-void name_list_clear(rc::Cpu& c, NameList self);
+void name_list_clear(NameList self);
 
 // The cursor's node taken out: its item given to the list's slot 4 and
 // deleted, the node deleted, the cursor on to the next node.
-void name_list_remove_cursor(rc::Cpu& c, NameList self);
+void name_list_remove_cursor(NameList self);
 
 // The base class's constructor (the list's fields but the staged ones,
 // and the base's vtables), with `complete` set for a complete object: then
 // also its vbtable and the arena object of its virtual base (at base_size),
 // which takes object_arena, then cleared. Its `this`.
-NameList name_list_base_construct(rc::Cpu& c, NameList self, int32_t complete);
+NameList name_list_base_construct(NameList self, int32_t complete);
 
 // The base's destructor: the base's vtables, the clear, and the index 0.
-void name_list_base_destruct(rc::Cpu& c, NameList self);
+void name_list_base_destruct(NameList self);
 
 // The destructor of its virtual base's arena object (popup_list_destruct):
 // the arena list's, then the object's vtable, and the arena it held made
 // the one being deleted (object_arena).
-void name_list_destruct_base(rc::Cpu& c, NameList self);
+void name_list_destruct_base(NameList self);
 
 // The count.
-int32_t name_list_count(rc::Cpu& c, NameList self);
+int32_t name_list_count(NameList self);
 
 // The cursor at index `at` (from the end for a negative one), with the
 // index of its node: 1, or 0 where the list is too short.
-int32_t name_list_seek(rc::Cpu& c, NameList self, int32_t at);
+int32_t name_list_seek(NameList self, int32_t at);
 
 // The cursor on to the next node (back to index 0 past the last), and that
 // node's item; none for an empty list.
-gaddr<NameItem> name_list_next(rc::Cpu& c, NameList self);
+gaddr<NameItem> name_list_next(NameList self);
 
 // The cursor's id, or 0 for an empty list.
-int32_t name_list_cursor_id(rc::Cpu& c, NameList self);
+int32_t name_list_cursor_id(NameList self);
 
 // The cursor's name, or none for an empty list.
-gaddr<char> name_list_cursor_name(rc::Cpu& c, NameList self);
+gaddr<char> name_list_cursor_name(NameList self);
 
 // An item of `name`, `value`'s id, `unknown_20` and `tag` added, as the
 // staged fields take it: add's result. Inlined in the original: add is
 // called from `depth` bytes below c.esp, below the caller's frame
 // (civ3::call_at).
-int32_t name_list_add_named(rc::Cpu& c, NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20,
-                            uint32_t tag, uint32_t depth = 0);
+int32_t name_list_add_named(NameList self, gaddr<const char> name, int32_t id, uint32_t unknown_20, uint32_t tag);
 
 // The list sorted by name, a selection sort that swaps nodes' places
 // (name_list_swap): without case for `mode` 1, else by strcmp.
-void name_list_sort(rc::Cpu& c, NameList self, int32_t mode);
+void name_list_sort(NameList self, int32_t mode);
 
 // The vtable's slots: the item's fill from the staged fields (its name a
 // copy, in the list's arena if it has one; 4 if none is made), and the free
 // of an item's name where the list has no arena.
-int32_t name_list_fill_item(rc::Cpu& c, NameList self, NameItem item);
-void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
+int32_t name_list_fill_item(NameList self, NameItem item);
+void name_list_free_item(NameList self, NameItem item);
 
-uint32_t name_list_add(rc::Cpu& c, NameList self, int32_t id);
+uint32_t name_list_add(NameList self, int32_t id);
 
-uint32_t name_list_add_first(rc::Cpu& c, NameList list, gaddr<const char> text, int32_t id, uint32_t metadata, uint32_t tag);
+uint32_t name_list_add_first(NameList list, gaddr<const char> text, int32_t id, uint32_t metadata, uint32_t tag);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::name_list_clear, name_list_clear);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_remove_cursor, name_list_remove_cursor);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_base_construct, name_list_base_construct);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_construct, name_list_construct);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_destruct_base, popup_list_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_seek, name_list_seek);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_next, name_list_next);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_sort, name_list_sort);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_fill_item, name_list_fill_item);
-CIV3_NATIVE(thiscall, civ3::ui::name_list_free_item, name_list_free_item);
-
-CIV3_NATIVE(thiscall, civ3::ui::name_list_add, name_list_add);
 namespace civ3::ui {
-void arena_list_destruct(rc::Cpu& c, gaddr<void> arena_base);
+void arena_list_destruct(gaddr<void> arena_base);
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::arena_list_destruct, arena_list_destruct);
-
 namespace civ3::ui {
-void name_list_virtual_base_destruct(rc::Cpu& c, gaddr<void> base);
+void name_list_virtual_base_destruct(gaddr<void> base);
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::name_list_virtual_base_destruct, name_list_base_destruct);
-
-CIV3_NATIVE(thiscall, civ3::ui::name_list_add_first, name_list_add_first);

@@ -7,10 +7,9 @@
 
 // clamp_int(value, low, high). Where high is below low, low wins: the
 // original tests that first.
-int32_t civ3::clamp_int(rc::Cpu&, int32_t value, int32_t low, int32_t high) {
+int32_t civ3::clamp_int(int32_t value, int32_t low, int32_t high) {
 	if (high < low || value < low) return low;
 	if (value > high) return high;
 	return value;
 }
 
-CIV3_ADAPTER(clamp_int, civ3::clamp_int);

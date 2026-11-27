@@ -97,8 +97,6 @@ using civ3::biq::Civilization;
 using civ3::biq::Government;
 using civ3::biq::UnitType;
 using civ3::biq::WorkerJob;
-using rc::Cpu;
-
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The barbarians' raid: the shields up to which it takes a citizen or gold
 // rather than the production, and the sound of a raid (play_city_sound's
@@ -162,122 +160,117 @@ int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-Player player_of(const Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
-int32_t screen_player(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
-bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
-	depth)) != 0; }
-uint32_t network(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? civ3::Popup::not_now : 0u; }
-bool human(const Cpu& c, int32_t id) { return (civ3::the_game(c).human_players() & bit(id)) != 0; }
-Civilization civ_of(const Cpu& c, int32_t race) {
-	return civ3::the_scenario(c).civilizations()[u32(race)];
+Player player_of(int32_t p) { return civ3::player(u32(p)); }
+int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
+bool multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; }
+uint32_t network() { return multiplayer() ? civ3::Popup::not_now : 0u; }
+bool human(int32_t id) { return (civ3::the_game().human_players() & bit(id)) != 0; }
+Civilization civ_of(int32_t race) {
+	return civ3::the_scenario().civilizations()[u32(race)];
 }
-Building building(const Cpu& c, int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; }
-int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
-UnitType type_of(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
-int32_t level_size(const Cpu& c, uint32_t k) {
-	return civ3::the_scenario(c).rules().city_level_max_size()[k];
+Building building(int32_t b) { return civ3::the_scenario().buildings()[u32(b)]; }
+int32_t building_count() { return civ3::the_scenario().building_count(); }
+UnitType type_of(int32_t t) { return civ3::the_scenario().unit_types()[u32(t)]; }
+int32_t level_size(uint32_t k) {
+	return civ3::the_scenario().rules().city_level_max_size()[k];
 }
 // The city's level, as the original inlines city_size_level.
-int32_t inlined_size_level(const Cpu& c, const City& city) {
+int32_t inlined_size_level(const City& city) {
 	const int32_t size = city.population().size();
-	return size > level_size(c, 1) ? 2 : size > level_size(c, 0) ? 1 : 0;
+	return size > level_size(1) ? 2 : size > level_size(0) ? 1 : 0;
 }
 // A relation of `p` with another (Player::relations).
 Field<int32_t> relation(const Player& p, int32_t other, uint32_t k) { return p.relations()[u32(other)][k]; }
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
-int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
-	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
+int32_t quotient(int32_t a, int32_t b, const char* fn) {
+	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(fn);
 	return a / b;
 }
 
-void set_gold(Cpu& c, uint32_t depth, const Player& p, int32_t total) {
-	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
+void set_gold(const Player& p, int32_t total) {
+	civ3::players::split_treasury(p.gold_key(), p.gold_rest(), total);
 }
 int32_t gold(const Player& p) { return plus(p.gold_rest(), p.gold_key()); }
 
-void text_param(Cpu& c, uint32_t depth, uint32_t index, gaddr<const char> text) {
-	civ3::direct_at<civ3::engine::text_param_string>(c, depth, index, text, static_cast<int32_t>(none),
-		static_cast<int32_t>(none));
+void text_param(uint32_t index, gaddr<const char> text) {
+	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-void int_param(Cpu& c, uint32_t depth, uint32_t index, int32_t value) {
-	civ3::direct_at<civ3::engine::text_param_int>(c, depth, index, value);
+void int_param(uint32_t index, int32_t value) {
+	civ3::engine::text_param_int(index, value);
 }
 // The leader's title of a player of its government and gender, as the
 // original inlines player_leader_gender; the noun and adjective of its
 // civilization, as it inlines player_civ_noun and player_civ_adjective.
-gaddr<char> ruler_title(Cpu& c, uint32_t depth, const Player& p) {
+gaddr<char> ruler_title(const Player& p) {
 	const int32_t gender = p.custom_leader_name().bytes()[0] ? p.custom_gender().get()
-	                                                                     : civ_of(c, p.race()).leader_gender().get();
-	return civ3::direct_at<civ3::biq::government::leader_title>(c, depth, civ3::biq::government::leader_title_receiver(c).ptr(),
-		p.government(), gender);
+	                                                                     : civ_of(p.race()).leader_gender().get();
+	return civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), p.government(), gender);
 }
-gaddr<const char> noun(Cpu& c, uint32_t depth, const Player& p) {
+gaddr<const char> noun(const Player& p) {
 	if (p.custom_noun().bytes()[0]) return p.custom_noun().ptr();
-	return civ_of(c, p.race()).get_noun_at(c, depth);
+	return civ_of(p.race()).get_noun();
 }
-gaddr<const char> adjective(Cpu& c, uint32_t depth, const Player& p) {
+gaddr<const char> adjective(const Player& p) {
 	if (p.custom_adjective().bytes()[0]) return p.custom_adjective().ptr();
-	return civ_of(c, p.race()).get_adjective_at(c, depth);
+	return civ_of(p.race()).get_adjective();
 }
 // A raiding barbarian's tribe: the first RACE record's city names, 0x18
 // bytes each.
-gaddr<const char> tribe_name(const Cpu& c, const Unit& u) {
-	return civ3::the_scenario(c).civilizations()[0].city_names()[u32(u.barbarian_tribe())].text().ptr();
+gaddr<const char> tribe_name(const Unit& u) {
+	return civ3::the_scenario().civilizations()[0].city_names()[u32(u.barbarian_tribe())].text().ptr();
 }
 
 // The popup's text through its virtual method, popup_form_set_text or
 // popup_set_text_key, and its show.
-void popup_text(Cpu& c, uint32_t depth, ::civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flag = network(c, depth);
-	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(none), 0, flag, 0);
+void popup_text(::civ3::Popup popup, gaddr<const char> key) {
+	const uint32_t flag = network();
+	popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flag, 0);
 }
-void popup_form_text(Cpu& c, uint32_t depth, civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flag = network(c, depth);
-	civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr(), key,
-		static_cast<int32_t>(none), nullptr, flag, nullptr);
+void popup_form_text(civ3::Popup popup, gaddr<const char> key) {
+	const uint32_t flag = network();
+	civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flag, nullptr);
 }
-void popup_key(Cpu& c, uint32_t depth, civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flag = network(c, depth);
-	civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, popup, civ3::script_path(c).ptr(), key,
-		static_cast<int32_t>(none), nullptr, flag);
+void popup_key(civ3::Popup popup, gaddr<const char> key) {
+	const uint32_t flag = network();
+	civ3::ui::popup_set_text_key(popup, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flag);
 }
-int32_t show(Cpu& c, uint32_t depth, civ3::Popup popup) {
-	return civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
+int32_t show(civ3::Popup popup) {
+	return civ3::ui::popup_show(popup, 0, 0);
 }
 
 // The C runtime's strcat into the game's temporary string.
-void append(Cpu& c, gaddr<const char> s) {
-	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str(c)), source(c, s);
+void append(gaddr<const char> s) {
+	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str()), source(s);
 	text.strcat(source);
 }
 // The city's great wonders as a link in the temporary string, the text's
 // fourth parameter: each wonder's link starts the string anew, so only the
 // last one's is in it. Whether it has one.
-bool wonders_param(Cpu& c, uint32_t depth, const City& city) {
+bool wonders_param(const City& city) {
 	bool any = false;
-	for (int32_t b = 0; b < building_count(c); ++b) {
-		if ((building(c, b).characteristics() & 0xff & Building::wonder) != Building::wonder) continue;
-		if (!civ3::direct_at<civ3::cities::has_improvement>(c, depth, city, b, false)) continue;
-		civ3::temp_str(c).bytes()[0] = 0;
-		append(c, ::civ3::source_literals::str_link_open.ptr());
-		append(c, building(c, b).name().ptr());
-		append(c, ::civ3::source_literals::str_link_equals.ptr());
-		append(c, building(c, b).civilopedia().ptr());
-		append(c, ::civ3::source_literals::str_link_close.ptr());
+	for (int32_t b = 0; b < building_count(); ++b) {
+		if ((building(b).characteristics() & 0xff & Building::wonder) != Building::wonder) continue;
+		if (!civ3::cities::has_improvement(city, b, false)) continue;
+		civ3::temp_str().bytes()[0] = 0;
+		append(::civ3::source_literals::str_link_open.ptr());
+		append(building(b).name().ptr());
+		append(::civ3::source_literals::str_link_equals.ptr());
+		append(building(b).civilopedia().ptr());
+		append(::civ3::source_literals::str_link_close.ptr());
 		any = true;
 	}
-	if (any) text_param(c, depth, 3, civ3::temp_str(c).ptr());
+	if (any) text_param(3, civ3::temp_str().ptr());
 	return any;
 }
 
 // The loser's count of cities lost, and its end checked: in the game of
 // elimination it is out with as many as the game's count.
-void count_loss(Cpu& c, uint32_t depth, const Player& loser, int32_t landmass, int32_t taker) {
+void count_loss(const Player& loser, int32_t landmass, int32_t taker) {
 	loser.cities_lost() += 1;
-	const Game game = civ3::the_game(c);
+	const Game game = civ3::the_game();
 	const bool out = (game.flags() & elimination_games) && loser.cities_lost() >= game.unknown_340()[cities_to_eliminate];
-	civ3::direct_at<civ3::players::check_elimination>(c, depth, loser, landmass, taker, out);
+	civ3::players::check_elimination(loser, landmass, taker, out);
 }
 
 } // namespace
@@ -285,112 +278,106 @@ void count_loss(Cpu& c, uint32_t depth, const Player& loser, int32_t landmass, i
 namespace civ3::players {
 
 // The city order's type and id are below the entry esp, at -4 and -8.
-bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, bool converted) {
-	constexpr uint32_t depth = 8;
+bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted) {
 
 	civ3::storage_t<int32_t> order_id_storage{};
 	civ3::storage_t<int32_t> order_type_storage{};
 	const auto order_type = civ3::local_view<int32_t>(order_type_storage), order_id = civ3::local_view<int32_t>(order_id_storage);
 	int32_t bonus = 0;
-	const civ3::Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
+	const civ3::Popup popup(civ3::ui::get_popup_form());
 	bool wonders = false;
 	const int32_t owner = city.owner();
-	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
-	const int32_t landmass = static_cast<int16_t>(here.get_landmass_at(c, depth));
+	const Tile here = map::tile_at(city.x(), city.y());
+	const int32_t landmass = static_cast<int16_t>(here.get_landmass());
 	const int32_t level = city.culture_level();
-	const Player loser = player_of(c, owner);
+	const Player loser = player_of(owner);
 
 	if (p.id() == 0) {
 		if (!u) return true;
 		const auto count_owners = [&] {
-			return civ3::direct_at<civ3::cities::count_citizens_of_race>(c, depth,
-				city, civ3::player(c, owner).race());
+			return civ3::cities::count_citizens_of_race(city, civ3::player(owner).race());
 		};
 		const auto owner_gold = [&] {
-			return plus(civ3::player(c, owner).gold_rest(),
-			            civ3::player(c, owner).gold_key());
+			return plus(civ3::player(owner).gold_rest(),
+			            civ3::player(owner).gold_key());
 		};
 		bool production = false;
-		if (direct_at<cities::size_level>(c, depth, city) <= town &&
-		    civ3::direct_at<civ3::cities::bombard_defence>(c, depth, city) > 0) {
+		if (cities::size_level(city) <= town &&
+		    civ3::cities::bombard_defence(city) > 0) {
 			// The walls go.
-			const int32_t b = civ3::direct_at<civ3::cities::bombard_building>(c, depth,
-				city, nullptr);
-			if (b != -1 && owner == screen_player(c)) {
-				text_param(c, depth, 0, ruler_title(c, depth, loser));
-				text_param(c, depth, 1, city.name().ptr());
-				text_param(c, depth, 2, tribe_name(c, u));
-				text_param(c, depth, 3, building(c, b).name().ptr());
-				direct_at<game::play_city_sound>(c, depth, raid_sound);
-				popup_key(c, depth, popup, ::source_literals::str_barbarian_destroy_walls.ptr());
-				show(c, depth, popup);
+			const int32_t b = civ3::cities::bombard_building(city, nullptr);
+			if (b != -1 && owner == screen_player()) {
+				text_param(0, ruler_title(loser));
+				text_param(1, city.name().ptr());
+				text_param(2, tribe_name(u));
+				text_param(3, building(b).name().ptr());
+				game::play_city_sound(raid_sound);
+				popup_key(popup, ::source_literals::str_barbarian_destroy_walls.ptr());
+				show(popup);
 			}
 		} else if (city.shields() > raid_shields || (count_owners() <= 1 && owner_gold() == 0)) {
 			production = true;
 		} else if (count_owners() > 1) {
 			// A citizen.
-			direct_at<cities::remove_population>(c, depth, city, 1, civ3::player(c, owner).race(), false);
-			if (owner == screen_player(c)) {
-				text_param(c, depth, 0, city.name().ptr());
-				text_param(c, depth, 1, tribe_name(c, u));
-				popup_form_text(c, depth, popup, ::source_literals::str_barbarian_capture_city_population.ptr());
-				direct_at<game::play_city_sound>(c, depth, raid_sound);
-				show(c, depth, popup);
+			cities::remove_population(city, 1, civ3::player(owner).race(), false);
+			if (owner == screen_player()) {
+				text_param(0, city.name().ptr());
+				text_param(1, tribe_name(u));
+				popup_form_text(popup, ::source_literals::str_barbarian_capture_city_population.ptr());
+				game::play_city_sound(raid_sound);
+				show(popup);
 			}
 		} else {
 			// The gold of a city of its owner's: at least 1 of what there is.
-			int32_t taken = quotient(c, owner_gold(), civ3::player(c, owner).city_count(),
-			                         "player_capture_city");
+			int32_t taken = quotient(owner_gold(), civ3::player(owner).city_count(), "player_capture_city");
 			if (taken == 0) taken = owner_gold() > 1 ? 1 : owner_gold();
-			civ3::players::split_treasury(c, depth, civ3::player(c, owner).gold_key(),
-			                              civ3::player(c, owner).gold_rest(), minus(owner_gold(), taken));
-			if (owner == screen_player(c)) {
-				text_param(c, depth, 0, city.name().ptr());
-				text_param(c, depth, 1, tribe_name(c, u));
-				int_param(c, depth, 0, taken);
-				popup_form_text(c, depth, popup, ::source_literals::str_barbarian_capture_city_gold.ptr());
-				direct_at<game::play_city_sound>(c, depth, raid_sound);
-				show(c, depth, popup);
+			civ3::players::split_treasury(civ3::player(owner).gold_key(), civ3::player(owner).gold_rest(), minus(owner_gold(), taken));
+			if (owner == screen_player()) {
+				text_param(0, city.name().ptr());
+				text_param(1, tribe_name(u));
+				int_param(0, taken);
+				popup_form_text(popup, ::source_literals::str_barbarian_capture_city_gold.ptr());
+				game::play_city_sound(raid_sound);
+				show(popup);
 			}
 		}
 		if (production) {
 			// The production: the shields, or what an order with none
 			// costs.
-			const auto cost = [&] { return civ3::direct_at<civ3::cities::order_cost>(c, depth,
-				city); };
+			const auto cost = [&] { return civ3::cities::order_cost(city); };
 			city.shields() = cost() > 0 ? 0 : cost();
-			if (owner == screen_player(c)) {
-				text_param(c, depth, 0, city.name().ptr());
-				text_param(c, depth, 1, tribe_name(c, u));
-				civ3::direct_at<civ3::cities::get_order>(c, depth, city, order_type.ptr(), order_id.ptr());
+			if (owner == screen_player()) {
+				text_param(0, city.name().ptr());
+				text_param(1, tribe_name(u));
+				civ3::cities::get_order(city, order_type.ptr(), order_id.ptr());
 				const int32_t type = order_type, id = order_id;
 				if (type == order_improvement)
-					text_param(c, depth, 2, building(c, id).name().ptr());
+					text_param(2, building(id).name().ptr());
 				else if (type == order_unit)
-					text_param(c, depth, 2, type_of(c, id).name().ptr());
-				popup_key(c, depth, popup, ::source_literals::str_barbarian_capture_city_production.ptr());
-				direct_at<game::play_city_sound>(c, depth, raid_sound);
-				show(c, depth, popup);
+					text_param(2, type_of(id).name().ptr());
+				popup_key(popup, ::source_literals::str_barbarian_capture_city_production.ptr());
+				game::play_city_sound(raid_sound);
+				show(popup);
 			}
 		}
-		direct_at<units::despawn>(c, depth, u, 0, false, false, false, false, false, false);
+		units::despawn(u, 0, false, false, false, false, false, false);
 		return true;
 	}
 
-	if (multiplayer(c, depth)) {
-		const City listed(c, direct_at<id_list::object>(c, depth, the_city_list(c), city.id()).as<City>());
-		if (listed) net::net_globals::city_flags(c)[u32(listed.id())] = 1;
-		direct_at<net::forget_city>(c, depth, the_mp_object(c), city.id());
+	if (multiplayer()) {
+		const City listed(id_list::object(the_city_list(), city.id()).as<City>());
+		if (listed) net::net_globals::city_flags()[u32(listed.id())] = 1;
+		net::forget_city(the_mp_object(), city.id());
 	}
 
 	if (converted) {
 		// The city's people go over to the taker: a person is asked, unless
 		// in a network game, where the answer is a pending message; the AI
 		// asks its accepts_converted_city.
-		wonders = wonders_param(c, depth, city);
-		if (p.id() == screen_player(c)) {
-			if (multiplayer(c, depth)) {
-				const MpObject mp = the_mp_object(c);
+		wonders = wonders_param(city);
+		if (p.id() == screen_player()) {
+			if (multiplayer()) {
+				const MpObject mp = the_mp_object();
 				mp.deferred_popup() = wonders ? pending_wonder : pending_plain;
 				mp.deferred_args()[2] = owner;
 				mp.deferred_args()[1] = p.id();
@@ -398,47 +385,45 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 				mp.deferred_args()[3] = -1;
 				return false;
 			}
-			text_param(c, depth, 0, ruler_title(c, depth, p));
-			text_param(c, depth, 1, city.name().ptr());
-			popup_form_text(c, depth, popup, wonders ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
-			if (show(c, depth, popup) == 1) {
+			text_param(0, ruler_title(p));
+			text_param(1, city.name().ptr());
+			popup_form_text(popup, wonders ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
+			if (show(popup) == 1) {
 				relation(loser, p.id(), refused) += 1;
 				return false;
 			}
-			return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
+			return do_capture_city(p, city, involuntary, converted);
 		}
-		if (!human(c, p.id()) && !static_cast<uint8_t>(p.accepts_converted_city_at(c, depth, city))) {
-			if (owner == screen_player(c)) {
-				text_param(c, depth, 0, ruler_title(c, depth, loser));
-				text_param(c, depth, 1, city.name().ptr());
-				text_param(c, depth, 2, adjective(c, depth, p));
-				text_param(c, depth, 3, noun(c, depth, p));
-				popup_form_text(c, depth, popup, ::source_literals::str_they_refused_to_convert_city.ptr());
-				show(c, depth, popup);
+		if (!human(p.id()) && !static_cast<uint8_t>(p.accepts_converted_city(city))) {
+			if (owner == screen_player()) {
+				text_param(0, ruler_title(loser));
+				text_param(1, city.name().ptr());
+				text_param(2, adjective(p));
+				text_param(3, noun(p));
+				popup_form_text(popup, ::source_literals::str_they_refused_to_convert_city.ptr());
+				show(popup);
 			}
 			relation(loser, p.id(), refused) += 1;
 			return false;
 		}
-		if (human(c, p.id()) && multiplayer(c, depth)) return false;
-		if (owner == screen_player(c)) {
-			text_param(c, depth, 0, ruler_title(c, depth, loser));
-			text_param(c, depth, 1, city.name().ptr());
-			text_param(c, depth, 2, noun(c, depth, p));
-			popup_form_text(c, depth, popup,
-			                wonders ? ::source_literals::str_they_convert_city_with_wonder.ptr() : ::source_literals::str_they_convert_city.ptr());
-			show(c, depth, popup);
+		if (human(p.id()) && multiplayer()) return false;
+		if (owner == screen_player()) {
+			text_param(0, ruler_title(loser));
+			text_param(1, city.name().ptr());
+			text_param(2, noun(p));
+			popup_form_text(popup, wonders ? ::source_literals::str_they_convert_city_with_wonder.ptr() : ::source_literals::str_they_convert_city.ptr());
+			show(popup);
 		}
-		return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
+		return do_capture_city(p, city, involuntary, converted);
 	}
-	if (!involuntary) return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
+	if (!involuntary) return do_capture_city(p, city, involuntary, converted);
 
 	// Taken by force: the loser's counts of it, the score, and the gold.
-	if (p.id() != 0 && civ3::player(c, owner).id() != 0 && owner != p.id()) {
+	if (p.id() != 0 && civ3::player(owner).id() != 0 && owner != p.id()) {
 		relation(loser, p.id(), taken_13) += taken_weight;
-		civ3::direct_at<civ3::players::set_relation>(c, depth, loser, u32(p.id()), taken_14,
-			plus(relation(loser, p.id(), taken_14), taken_weight));
+		civ3::players::set_relation(loser, u32(p.id()), taken_14, plus(relation(loser, p.id(), taken_14), taken_weight));
 	}
-	const Game game = the_game(c);
+	const Game game = the_game();
 	if (game.flags() & score_games) {
 		p.victory_points()[0] += times(game.unknown_340()[city_points], city.population().size());
 		p.unknown_15b8()[3] += times(game.unknown_340()[city_points], city.population().size());
@@ -446,96 +431,94 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	// All of the gold of a last city, else a share by its level, twice that
 	// for a unit that plunders.
 	int32_t taken;
-	if (civ3::player(c, owner).city_count() == 1) {
+	if (civ3::player(owner).city_count() == 1) {
 		taken = gold(loser);
 	} else {
-		taken = quotient(c, gold(loser), civ3::player(c, owner).city_count(), "player_capture_city");
-		const int32_t at = inlined_size_level(c, city);
+		taken = quotient(gold(loser), civ3::player(owner).city_count(), "player_capture_city");
+		const int32_t at = inlined_size_level(city);
 		if (at == town)
 			taken /= 2;
 		else if (at == city_level)
 			taken = times(taken, 3) / 4;
-		if (u && (type_of(c, u.type()).actions()[UnitType::special_actions] & plunders)) bonus = taken;
+		if (u && (type_of(u.type()).actions()[UnitType::special_actions] & plunders)) bonus = taken;
 	}
-	set_gold(c, depth, p, plus(plus(plus(p.gold_rest(), bonus), taken), p.gold_key()));
-	set_gold(c, depth, loser, minus(gold(loser), taken));
+	set_gold(p, plus(plus(plus(p.gold_rest(), bonus), taken), p.gold_key()));
+	set_gold(loser, minus(gold(loser), taken));
 
 	// A city of none of the taker's citizens and none of its culture: a lone
 	// citizen of the loser's in a city of the first cultural level is
 	// destroyed with it, else the city loses a citizen.
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::cities::count_citizens_of_race>(c, depth, city, p.race())) == 0 &&
+	if (static_cast<uint32_t>(civ3::cities::count_citizens_of_race(city, p.race())) == 0 &&
 	    city.culture()[u32(p.id())] == 0) {
 		if (city.population().size() == 1) {
-			if (civ3::direct_at<civ3::cities::count_citizens_of_race>(c, depth,
-				city, civ3::player(c, owner).race()) == 1 &&
+			if (civ3::cities::count_citizens_of_race(city, civ3::player(owner).race()) == 1 &&
 			    level == 1) {
-				if (p.id() == screen_player(c)) {
-					text_param(c, depth, 0, ruler_title(c, depth, p));
-					text_param(c, depth, 1, city.name().ptr());
-					int_param(c, depth, 0, plus(bonus, taken));
-					popup_text(c, depth, popup, ::source_literals::str_we_destroy_city_gold.ptr());
-					show(c, depth, popup);
-				} else if (owner == screen_player(c)) {
-					text_param(c, depth, 0, ruler_title(c, depth, loser));
-					text_param(c, depth, 1, city.name().ptr());
-					text_param(c, depth, 2, noun(c, depth, p));
-					int_param(c, depth, 0, taken);
-					popup_text(c, depth, popup, ::source_literals::str_they_destroy_city_gold.ptr());
-					show(c, depth, popup);
+				if (p.id() == screen_player()) {
+					text_param(0, ruler_title(p));
+					text_param(1, city.name().ptr());
+					int_param(0, plus(bonus, taken));
+					popup_text(popup, ::source_literals::str_we_destroy_city_gold.ptr());
+					show(popup);
+				} else if (owner == screen_player()) {
+					text_param(0, ruler_title(loser));
+					text_param(1, city.name().ptr());
+					text_param(2, noun(p));
+					int_param(0, taken);
+					popup_text(popup, ::source_literals::str_they_destroy_city_gold.ptr());
+					show(popup);
 				}
-				direct_at<cities::raze>(c, depth, city, p.id(), false);
-				count_loss(c, depth, loser, landmass, p.id());
+				cities::raze(city, p.id(), false);
+				count_loss(loser, landmass, p.id());
 				return false;
 			}
 		} else {
-			if (p.id() != 0 && civ3::player(c, owner).id() != 0 && owner != p.id()) {
+			if (p.id() != 0 && civ3::player(owner).id() != 0 && owner != p.id()) {
 				relation(loser, p.id(), taken_13) += 1;
 				relation(loser, p.id(), taken_14) += 1;
 			}
-			direct_at<cities::remove_population>(c, depth, city, 1, -1, false);
+			cities::remove_population(city, 1, -1, false);
 		}
 	}
 
 	// Kept or razed: a person on the screen chooses, the AI by its razes_captured_city.
-	wonders = wonders_param(c, depth, city);
-	if (p.id() == screen_player(c) && !multiplayer(c, depth)) {
-		text_param(c, depth, 0, ruler_title(c, depth, p));
-		text_param(c, depth, 1, city.name().ptr());
-		int_param(c, depth, 0, plus(bonus, taken));
-		popup_text(c, depth, popup, wonders ? ::source_literals::str_seize_city_with_wonder.ptr() : ::source_literals::str_we_capture_city_gold.ptr());
-		if (show(c, depth, popup) != 1) return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
-		direct_at<raze_captured_city>(c, depth, p, city);
-		count_loss(c, depth, loser, landmass, p.id());
+	wonders = wonders_param(city);
+	if (p.id() == screen_player() && !multiplayer()) {
+		text_param(0, ruler_title(p));
+		text_param(1, city.name().ptr());
+		int_param(0, plus(bonus, taken));
+		popup_text(popup, wonders ? ::source_literals::str_seize_city_with_wonder.ptr() : ::source_literals::str_we_capture_city_gold.ptr());
+		if (show(popup) != 1) return do_capture_city(p, city, involuntary, converted);
+		raze_captured_city(p, city);
+		count_loss(loser, landmass, p.id());
 		return false;
 	}
-	if (!human(c, p.id()) && static_cast<uint8_t>(p.razes_captured_city_at(c, depth, city))) {
-		if (owner == screen_player(c)) {
-			text_param(c, depth, 0, ruler_title(c, depth, loser));
-			text_param(c, depth, 1, city.name().ptr());
-			text_param(c, depth, 2, noun(c, depth, p));
-			int_param(c, depth, 0, taken);
-			popup_text(c, depth, popup, wonders ? ::source_literals::str_city_razed_with_wonder.ptr() : ::source_literals::str_they_raze_city_gold.ptr());
-			show(c, depth, popup);
+	if (!human(p.id()) && static_cast<uint8_t>(p.razes_captured_city(city))) {
+		if (owner == screen_player()) {
+			text_param(0, ruler_title(loser));
+			text_param(1, city.name().ptr());
+			text_param(2, noun(p));
+			int_param(0, taken);
+			popup_text(popup, wonders ? ::source_literals::str_city_razed_with_wonder.ptr() : ::source_literals::str_they_raze_city_gold.ptr());
+			show(popup);
 		}
-		direct_at<raze_captured_city>(c, depth, p, city);
-		count_loss(c, depth, loser, landmass, p.id());
+		raze_captured_city(p, city);
+		count_loss(loser, landmass, p.id());
 		return false;
 	}
-	if (owner == screen_player(c)) {
-		text_param(c, depth, 0, ruler_title(c, depth, loser));
-		text_param(c, depth, 1, city.name().ptr());
-		text_param(c, depth, 2, noun(c, depth, p));
-		int_param(c, depth, 0, taken);
-		popup_text(c, depth, popup, wonders ? ::source_literals::str_city_lost_with_wonder.ptr() : ::source_literals::str_they_capture_city_gold.ptr());
-		show(c, depth, popup);
+	if (owner == screen_player()) {
+		text_param(0, ruler_title(loser));
+		text_param(1, city.name().ptr());
+		text_param(2, noun(p));
+		int_param(0, taken);
+		popup_text(popup, wonders ? ::source_literals::str_city_lost_with_wonder.ptr() : ::source_literals::str_they_capture_city_gold.ptr());
+		show(popup);
 	}
-	return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
+	return do_capture_city(p, city, involuntary, converted);
 }
 
 // The copy of the city's CTPG is a local at -0x3c to -0xc, a sea's
 // direction at -0x44 and neighbor_offset's offsets at -0x4c and -0x48.
-bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool converted) {
-	constexpr uint32_t depth = 0x4c;
+bool do_capture_city(Player p, City city, bool involuntary, bool converted) {
 
 	civ3::storage_t<CityCtpg> saved_storage{};
 	const CityCtpg saved = civ3::local_view<CityCtpg>(saved_storage);
@@ -546,8 +529,8 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 
 	// The city's CTPG is kept through the change and put back after it.
-	civ3::direct_at<civ3::game::city_ctpg_construct>(c, depth, saved);
-	direct_at<engine::dataio_assign>(c, depth, saved.io(), city.ctpg().io());
+	civ3::game::city_ctpg_construct(saved);
+	engine::dataio_assign(saved.io(), city.ctpg().io());
 	saved.unknown_1c() = city.ctpg().unknown_1c();
 	saved.unknown_20() = city.ctpg().unknown_20();
 	saved.year() = city.ctpg().year();
@@ -555,65 +538,64 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	saved.losses() = city.ctpg().losses();
 	const int32_t owner = city.owner();
 	const int32_t level = city.culture_level();
-	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
-	const int32_t landmass = static_cast<int16_t>(here.get_landmass_at(c, depth));
-	const Player loser = player_of(c, owner);
-	const auto has = [&](int32_t b) { return direct_at<cities::has_improvement>(c, depth, city, b, false); };
-	const auto remove = [&](int32_t b) { direct_at<cities::add_or_remove_improvement>(c, depth, city, b, 0u, 0u); };
+	const Tile here = map::tile_at(city.x(), city.y());
+	const int32_t landmass = static_cast<int16_t>(here.get_landmass());
+	const Player loser = player_of(owner);
+	const auto has = [&](int32_t b) { return cities::has_improvement(city, b, false); };
+	const auto remove = [&](int32_t b) { cities::add_or_remove_improvement(city, b, 0u, 0u); };
 	const auto unprotected = [&](int32_t b) {
-		return static_cast<uint8_t>(civ3::direct_at<civ3::cities::has_unprotected_improvement>(c, depth,
-			city, b)) != 0;
+		return static_cast<uint8_t>(civ3::cities::has_unprotected_improvement(city, b)) != 0;
 	};
 
 	// The capital: the spaceship lost, the loser's new capital, the palace
 	// gone.
-	if (city.id() == civ3::player(c, owner).capital()) {
-		direct_at<lose_spaceship>(c, depth, loser, p.id());
+	if (city.id() == civ3::player(owner).capital()) {
+		lose_spaceship(loser, p.id());
 		loser.capital_taker() = p.id();
 		loser.capital_loss_turns() = 1;
-		direct_at<choose_capital>(c, depth, loser, city);
-		for (int32_t b = 0; b < building_count(c); ++b)
-			if (has(b) && (building(c, b).flags() & palace)) remove(b);
+		choose_capital(loser, city);
+		for (int32_t b = 0; b < building_count(); ++b)
+			if (has(b) && (building(b).flags() & palace)) remove(b);
 	}
 	// The buildings of culture go, and by force without the taker's
 	// citizens a building in 4 more; the small wonders.
-	for (int32_t b = 0; b < building_count(c); ++b)
-		if (unprotected(b) && building(c, b).culture() > 0) remove(b);
+	for (int32_t b = 0; b < building_count(); ++b)
+		if (unprotected(b) && building(b).culture() > 0) remove(b);
 	if (involuntary && !converted &&
-	    static_cast<uint32_t>(civ3::direct_at<civ3::cities::count_citizens_of_race>(c, depth, city, p.race())) == 0) {
-		for (int32_t b = 0; b < building_count(c); ++b) {
+	    static_cast<uint32_t>(civ3::cities::count_citizens_of_race(city, p.race())) == 0) {
+		for (int32_t b = 0; b < building_count(); ++b) {
 			if (!unprotected(b)) continue;
-			if ((direct_at<random::draw>(c, depth, the_game(c).random(), sacked) & 0xffff) == 0) remove(b);
+			if ((random::draw(the_game().random(), sacked) & 0xffff) == 0) remove(b);
 		}
 	}
-	for (int32_t b = 0; b < building_count(c); ++b)
-		if (has(b) && (building(c, b).characteristics() & 0xff & small_wonder) == small_wonder) remove(b);
+	for (int32_t b = 0; b < building_count(); ++b)
+		if (has(b) && (building(b).characteristics() & 0xff & small_wonder) == small_wonder) remove(b);
 
 	// The players' cities by landmass that it was [guess: their targets].
-	const Game game = the_game(c);
+	const Game game = the_game();
 	for (uint32_t k = 1; k < Player::count; ++k) {
-		const Player q = player(c, k);
+		const Player q = player(k);
 		if (!(game.player_bits() & bit(q.id()))) continue;
 		if (q.unknown_1608()[u32(landmass)] == city.id()) q.unknown_1608()[u32(landmass)] = -1;
 		if (q.unknown_160c()[u32(landmass)] == city.id()) q.unknown_160c()[u32(landmass)] = -1;
 	}
 	// The units it was the city of wake.
-	const IdList units = the_unit_list(c);
+	const IdList units = the_unit_list();
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u = find_unit(units, i);
-		if (u && u.ai_city() == city.id()) direct_at<units::wake>(c, depth, u);
+		if (u && u.ai_city() == city.id()) units::wake(u);
 	}
-	direct_at<cities::set_production>(c, depth, city, 0, -1, 0u);
+	cities::set_production(city, 0, -1, 0u);
 
 	// The counts of its buildings, cities and cities by landmass, and its
 	// owner.
-	for (int32_t b = 0; b < building_count(c); ++b) {
+	for (int32_t b = 0; b < building_count(); ++b) {
 		if (!has(b)) continue;
-		Field<int16_t> lost = civ3::player(c, owner).building_counts()[u32(b)];
+		Field<int16_t> lost = civ3::player(owner).building_counts()[u32(b)];
 		if (lost > 0) lost -= 1;
 		p.building_counts()[u32(b)] += 1;
 	}
-	civ3::player(c, owner).city_count() -= 1;
+	civ3::player(owner).city_count() -= 1;
 	p.city_count() += 1;
 	loser.cities_on_landmass()[u32(landmass)] -= 1;
 	p.cities_on_landmass()[u32(landmass)] += 1;
@@ -621,12 +603,12 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 
 	// Its tile's roads, with the railroad where the taker knows its tech.
 	const int32_t x = city.x(), y = city.y();
-	const Map map = the_map(c);
+	const Map map = the_map();
 	const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
-	if (direct_at<tile::road_bonus>(c, depth, direct_at<map::tile>(c, depth, map, index))) {
-		const auto jobs = civ3::the_scenario(c).worker_jobs();
-		const bool railroad = direct_at<has_tech>(c, depth, p, jobs[railroad_job].required_tech());
-		direct_at<map::tile>(c, depth, map, index).set_flags_at(c, depth, 0, railroad ? road_and_railroad : road, x, y);
+	if (tile::road_bonus(map::tile(map, index))) {
+		const auto jobs = civ3::the_scenario().worker_jobs();
+		const bool railroad = has_tech(p, jobs[railroad_job].required_tech());
+		map::tile(map, index).set_flags(0, railroad ? road_and_railroad : road, x, y);
 	}
 
 	// The loser's units there: by force they go; else they go home to its
@@ -635,60 +617,57 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u = find_unit(units, i);
 		if (!u || u.x() != city.x() || u.y() != city.y() || u.owner() != owner) continue;
-		if (direct_at<units::containing_army>(c, depth, u)) continue;
+		if (units::containing_army(u)) continue;
 		if (involuntary) {
-			direct_at<units::despawn>(c, depth, u, p.id(), false, false, false, false, false, false);
+			units::despawn(u, p.id(), false, false, false, false, false, false);
 			continue;
 		}
-		const City capital = find_city(the_city_list(c), civ3::player(c, owner).capital());
+		const City capital = find_city(the_city_list(), civ3::player(owner).capital());
 		if (capital) {
-			direct_at<units::set_state>(c, depth, u, no_orders);
+			units::set_state(u, no_orders);
 			bool home = true;
-			if (type_of(c, u.type()).unit_class() == sea) {
-				const int32_t s = civ3::direct_at<civ3::cities::largest_adjacent_sea>(c, depth,
-					capital);
+			if (type_of(u.type()).unit_class() == sea) {
+				const int32_t s = civ3::cities::largest_adjacent_sea(capital);
 				if (s == -1 || map.continents()[u32(s)].tile_count() <= small_sea) {
 					home = false;
-					civ3::direct_at<civ3::map::sea_direction>(c, depth, civ3::the_map(c),
-						int32_t{city.x()}, int32_t{city.y()}, owner, direction.ptr(), nullptr);
+					civ3::map::sea_direction(civ3::the_map(), int32_t{city.x()}, int32_t{city.y()}, owner, direction.ptr(), nullptr);
 					const int32_t dir = direction;
 					if (dir) {
-						direct_at<map::neighbor_offset>(c, depth, dir, dx.ptr(), dy.ptr());
-						const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), dx));
-						const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), dy));
+						map::neighbor_offset(dir, dx.ptr(), dy.ptr());
+						const int32_t nx = map::wrap_x(map, plus(city.x(), dx));
+						const int32_t ny = map::wrap_y(map, plus(city.y(), dy));
 						if (nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height())
-							direct_at<units::move>(c, depth, u, nx, ny);
+							units::move(u, nx, ny);
 					}
 				}
 			}
-			if (home) direct_at<units::move>(c, depth, u, capital.x(), capital.y());
+			if (home) units::move(u, capital.x(), capital.y());
 		}
 		if (u.x() == city.x() && u.y() == city.y())
-			direct_at<units::despawn>(c, depth, u, owner, false, false, false, false, false, false);
+			units::despawn(u, owner, false, false, false, false, false, false);
 	}
-	if (multiplayer(c, depth)) direct_at<net::send_city>(c, depth, the_mp_object(c), city.id(), 0);
+	if (multiplayer()) net::send_city(the_mp_object(), city.id(), 0);
 
 	// The taker's first city is its capital, with the palace.
 	if (p.city_count() == 1) {
-		civ3::direct_at<civ3::players::set_capital>(c, depth, p, city);
-		for (int32_t b = 0; b < building_count(c); ++b) {
-			if (!(building(c, b).flags() & palace)) continue;
-			direct_at<cities::add_or_remove_improvement>(c, depth, city, b, 1u, 0u);
+		civ3::players::set_capital(p, city);
+		for (int32_t b = 0; b < building_count(); ++b) {
+			if (!(building(b).flags() & palace)) continue;
+			cities::add_or_remove_improvement(city, b, 1u, 0u);
 			break;
 		}
 	}
-	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, depth, p);
-	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, depth, loser);
+	civ3::players::recompute_auto_improvements(p);
+	civ3::players::recompute_auto_improvements(loser);
 
 	// Its fields anew: no food, no shields toward its new order, its grace,
 	// the unhappiness of the draft and of rushing halved by force but
 	// between people, its status bits, propaganda and CTPG.
 	city.food() = 0;
-	const auto cost = [&] { return civ3::direct_at<civ3::cities::order_cost>(c, depth,
-		city); };
+	const auto cost = [&] { return civ3::cities::order_cost(city); };
 	city.shields() = cost() > 0 ? 0 : cost();
-	direct_at<cities::set_flip_grace>(c, depth, city, involuntary && !converted ? grace_taken : grace_other);
-	if (involuntary && (!human(c, p.id()) || !human(c, civ3::player(c, owner).id()))) {
+	cities::set_flip_grace(city, involuntary && !converted ? grace_taken : grace_other);
+	if (involuntary && (!human(p.id()) || !human(civ3::player(owner).id()))) {
 		city.draft_unhappy_turns() = city.draft_unhappy_turns() / 2;
 		city.rush_unhappy_turns() = city.rush_unhappy_turns() / 2;
 	}
@@ -708,116 +687,105 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	city.ctpg().year() = saved.year();
 	city.ctpg().infected() = saved.infected();
 	city.ctpg().losses() = saved.losses();
-	direct_at<cities::release_animation>(c, depth, city, false);
+	cities::release_animation(city, false);
 
 	// Its governor, a network game's person's left to the network.
-	if (multiplayer(c, depth) && human(c, civ3::player(c, city.owner()).id())) {
-		if (int32_t{city.owner()} == screen_player(c))
-			direct_at<net::send_city_owner>(c, depth, the_mp_object(c), city.id(), screen_player(c));
+	if (multiplayer() && human(civ3::player(city.owner()).id())) {
+		if (int32_t{city.owner()} == screen_player())
+			net::send_city_owner(the_mp_object(), city.id(), screen_player());
 	} else {
-		direct_at<cities::set_default_governor>(c, depth, city);
+		cities::set_default_governor(city);
 	}
 	// Its culture: the loser's, with the GAME section's rule, else its own
 	// income anew.
-	if (civ3::the_scenario(c).game_setup().retain_culture()) {
+	if (civ3::the_scenario().game_setup().retain_culture()) {
 		const int32_t kept = city.culture()[u32(owner)];
 		city.culture()[u32(int32_t{city.owner()})] = kept > 0 ? kept : 0;
 	} else {
-		direct_at<cities::recompute_culture_income>(c, depth, city);
+		cities::recompute_culture_income(city);
 	}
-	civ3::direct_at<civ3::cities::recompute_cultural_level>(c, depth, city, true, false, false);
-	const auto governments = civ3::the_scenario(c).governments();
-	if (governments[u32(p.government())].force_resettlement()) direct_at<cities::force_resettlement>(c, depth, city);
-	direct_at<cities::capture_citizens>(c, depth, city, p.id(), owner, involuntary, converted);
-	direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
-	direct_at<players::recompute_maintenance>(c, depth, p);
-	direct_at<players::recompute_maintenance>(c, depth, loser);
-	city.assign_citizens_at(c, depth, 0);
-	city.ai_set_production_at(c, depth, 0);
-	direct_at<replay::add>(c, depth, the_replay(c), replay_taken, p.id().get(),
-	                                       static_cast<int16_t>(city.x()), static_cast<int16_t>(city.y()), city.name().ptr(), 0);
+	civ3::cities::recompute_cultural_level(city, true, false, false);
+	const auto governments = civ3::the_scenario().governments();
+	if (governments[u32(p.government())].force_resettlement()) cities::force_resettlement(city);
+	cities::capture_citizens(city, p.id(), owner, involuntary, converted);
+	cities::recompute_yields_and_happiness(city);
+	players::recompute_maintenance(p);
+	players::recompute_maintenance(loser);
+	city.assign_citizens(0);
+	city.ai_set_production(0);
+	replay::add(the_replay(), replay_taken, p.id().get(), static_cast<int16_t>(city.x()), static_cast<int16_t>(city.y()), city.name().ptr(), 0);
 
 	// A defender for a converted city, or one that changed hands between
 	// AIs; the taker on the screen sees a city taken by force.
-	if (converted || (!involuntary && !human(c, p.id()) && !human(c, civ3::player(c, owner).id()))) {
-		const uint32_t type = static_cast<uint32_t>(city.best_defender_at(c, depth, 0, 1));
-		civ3::direct_at<civ3::players::spawn_unit>(c, depth, p, static_cast<int32_t>(type),
-			int32_t{city.x()}, int32_t{city.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0,
-			static_cast<int32_t>(none));
+	if (converted || (!involuntary && !human(p.id()) && !human(civ3::player(owner).id()))) {
+		const uint32_t type = static_cast<uint32_t>(city.best_defender(0, 1));
+		civ3::players::spawn_unit(p, static_cast<int32_t>(type), int32_t{city.x()}, int32_t{city.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	}
-	if (involuntary && p.id() == screen_player(c) && !multiplayer(c, depth))
-		civ3::direct_at<civ3::cities::zoom_to>(c, depth, city, 0);
+	if (involuntary && p.id() == screen_player() && !multiplayer())
+		civ3::cities::zoom_to(city, 0);
 
 	// The map around it refreshed: the original looks for a tile of the area
 	// that the screen player sees, but its index is the flag, which is not 0
 	// past the last tile, so the refresh always comes.
 	for (int32_t k = 0; k < area_tiles; ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, dx.ptr(), dy.ptr());
 		const int32_t nx = plus(city.x(), dx);
 		const int32_t ny = plus(city.y(), dy);
 		const int32_t wx = !(map.wrap_flags() & Map::wraps_x) ? nx : nx < 0 ? plus(nx, map.width()) : nx >= map.width() ? minus(nx, map.width()) : nx;
 		const int32_t wy = !(map.wrap_flags() & Map::wraps_y) ? ny : ny < 0 ? plus(ny, map.height()) : ny >= map.height() ? minus(ny, map.height()) : ny;
 		if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height()) continue;
 		const int32_t at = static_cast<int32_t>((u32(map.width() >> 1) * u32(wy) + ((u32(wx) & 0xffff) >> 1)) & 0xffff);
-		const int32_t viewer = civ3::player(c, screen_player(c)).id();
-		if (direct_at<map::tile>(c, depth, map, at).explored() & bit(viewer)) break;
+		const int32_t viewer = civ3::player(screen_player()).id();
+		if (map::tile(map, at).explored() & bit(viewer)) break;
 	}
-	civ3::direct_at<civ3::ui::map_view_refresh>(c, depth, civ3::net::screens::map_view(c), int32_t{city.x()},
-		int32_t{city.y()}, level);
-	civ3::the_animator(c).map_redraw() = 1;
+	civ3::ui::map_view_refresh(civ3::net::screens::map_view(), int32_t{city.x()}, int32_t{city.y()}, level);
+	civ3::the_animator().map_redraw() = 1;
 
-	count_loss(c, depth, loser, landmass, p.id());
+	count_loss(loser, landmass, p.id());
 	for (uint32_t k = 1; k < Player::count; ++k) {
-		const Player q = player(c, k);
-		if (game.player_bits() & bit(q.id())) civ3::direct_at<civ3::players::recompute_landmasses>(c, depth,
-			q, true);
+		const Player q = player(k);
+		if (game.player_bits() & bit(q.id())) civ3::players::recompute_landmasses(q, true);
 	}
-	direct_at<engine::dataio_destruct>(c, depth, saved.io());
+	engine::dataio_destruct(saved.io());
 	return false;
 }
 
-void raze_captured_city(rc::Cpu& c, Player p, City city) {
-	constexpr uint32_t depth = 0;
+void raze_captured_city(Player p, City city) {
 	const int32_t owner = city.owner();
-	civ3::player(c, owner).relations()[u32(p.id())][Player::abandoned_cities] += 1;
+	civ3::player(owner).relations()[u32(p.id())][Player::abandoned_cities] += 1;
 	for (int32_t n = city.population().size() / 2; n > 0; --n) {
-		civ3::direct_at<civ3::players::spawn_unit>(c, depth, p,
-			static_cast<int32_t>(civ3::the_scenario(c).rules().captured_unit()), int32_t{city.x()},
-			int32_t{city.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0,
-			civ3::player(c, city.owner()).race());
+		civ3::players::spawn_unit(p, static_cast<int32_t>(civ3::the_scenario().rules().captured_unit()), int32_t{city.x()}, int32_t{city.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, civ3::player(city.owner()).race());
 	}
-	direct_at<cities::raze>(c, depth, city, p.id(), false);
+	cities::raze(city, p.id(), false);
 }
 
 // neighbor_offset's offsets are at -8 and -4.
-void choose_capital(rc::Cpu& c, Player p, City lost) {
-	constexpr uint32_t depth = 8;
+void choose_capital(Player p, City lost) {
 
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	City best{c, 0};
+	City best{0};
 	int32_t most = 0;
-	const IdList cities = the_city_list(c);
-	const Map map = the_map(c);
+	const IdList cities = the_city_list();
+	const Map map = the_map();
 	for (int32_t i = 0; i <= cities.last(); ++i) {
 		const City city = find_city(cities, i);
 		if (!city || city == lost || int32_t{city.owner()} != p.id()) continue;
 		const int32_t race = p.race();
 		int32_t score = city.population().size();
-		score = plus(score, direct_at<map::count_units_at>(c, depth, city.x(), city.y(), capital_units, -1, 0, -1));
-		score = plus(score, times(civ3::direct_at<civ3::cities::count_citizens_of_race>(c,
-			depth, city, race), 2));
+		score = plus(score, map::count_units_at(city.x(), city.y(), capital_units, -1, 0, -1));
+		score = plus(score, times(civ3::cities::count_citizens_of_race(city, race), 2));
 		for (int32_t k = 1; k < capital_tiles; ++k) {
-			direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+			map::neighbor_offset(k, dx.ptr(), dy.ptr());
 			int32_t x = plus(city.x(), dx);
 			if (map.wrap_flags() & Map::wraps_x) x = x < 0 ? plus(x, map.width()) : x >= map.width() ? minus(x, map.width()) : x;
 			int32_t y = plus(city.y(), dy);
 			if (map.wrap_flags() & Map::wraps_y) y = y < 0 ? plus(y, map.height()) : y >= map.height() ? minus(y, map.height()) : y;
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-			const City near = direct_at<map::city_at>(c, depth, x, y);
+			const City near = map::city_at(x, y);
 			if (!near || near == lost || int32_t{near.owner()} != p.id()) continue;
-			score = plus(score, plus(inlined_size_level(c, near), 1));
+			score = plus(score, plus(inlined_size_level(near), 1));
 		}
 		if (score > most) {
 			most = score;
@@ -825,81 +793,76 @@ void choose_capital(rc::Cpu& c, Player p, City lost) {
 		}
 	}
 	if (!best) {
-		civ3::direct_at<civ3::players::set_capital>(c, depth, p, civ3::City(c, 0));
+		civ3::players::set_capital(p, civ3::City(0));
 		return;
 	}
-	civ3::direct_at<civ3::players::set_capital>(c, depth, p, best);
-	for (int32_t b = 0; b < building_count(c); ++b) {
-		if (!(building(c, b).flags() & palace)) continue;
-		direct_at<cities::add_or_remove_improvement>(c, depth, best, b, 1u, 0u);
+	civ3::players::set_capital(p, best);
+	for (int32_t b = 0; b < building_count(); ++b) {
+		if (!(building(b).flags() & palace)) continue;
+		cities::add_or_remove_improvement(best, b, 1u, 0u);
 		return;
 	}
 }
 
-void lose_spaceship(rc::Cpu& c, Player p, int32_t taker) {
-	constexpr uint32_t depth = 0;
-	const civ3::Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
+void lose_spaceship(Player p, int32_t taker) {
+	const civ3::Popup popup(civ3::ui::get_popup_form());
 	bool lost = false;
-	for (int32_t k = 0; k < civ3::the_scenario(c).rules().spaceship_part_count(); ++k) {
+	for (int32_t k = 0; k < civ3::the_scenario().rules().spaceship_part_count(); ++k) {
 		if (p.spaceship_parts()[u32(k)] <= 0) continue;
 		p.spaceship_parts()[u32(k)] = 0;
 		lost = true;
 	}
 	if (!lost) return;
-	if (p.id() == screen_player(c)) {
-		text_param(c, depth, 0, noun(c, depth, player_of(c, taker)));
-		popup_text(c, depth, popup, ::source_literals::str_lostspaceship.ptr());
-	} else if (taker == screen_player(c)) {
-		text_param(c, depth, 0, adjective(c, depth, p));
-		popup_text(c, depth, popup, ::source_literals::str_destroyedspaceship.ptr());
+	if (p.id() == screen_player()) {
+		text_param(0, noun(player_of(taker)));
+		popup_text(popup, ::source_literals::str_lostspaceship.ptr());
+	} else if (taker == screen_player()) {
+		text_param(0, adjective(p));
+		popup_text(popup, ::source_literals::str_destroyedspaceship.ptr());
 	} else {
 		return;
 	}
-	show(c, depth, popup);
+	show(popup);
 }
 
 } // namespace civ3::players
 
 namespace civ3::cities {
 
-void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool involuntary, bool converted) {
-	constexpr uint32_t depth = 0;
-	const civ3::Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
+void capture_citizens(City city, int32_t taker, int32_t loser, bool involuntary, bool converted) {
+	const civ3::Popup popup(civ3::ui::get_popup_form());
 	int32_t resisting = 0;
 	const IdList zs = city.citizens();
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const Citizen z{c, zs.object(i).as<Citizen>()};
+		const Citizen z{zs.object(i).as<Citizen>()};
 		if (!z) continue;
-		direct_at<citizens::set_owner>(c, depth, z, taker);
+		citizens::set_owner(z, taker);
 		if (involuntary) {
-			if (!converted && civ3::direct_at<civ3::citizens::update_resistance>(c, depth,
-				z, true))
+			if (!converted && civ3::citizens::update_resistance(z, true))
 				++resisting;
-		} else if (z.race() == civ3::player(c, loser).race()) {
+		} else if (z.race() == civ3::player(loser).race()) {
 			z.race() = z.owner_race();
-			z.race_turn() = the_game(c).turn();
+			z.race_turn() = the_game().turn();
 			z.owner_race() = -1;
 			z.owner_turn() = -1;
 		}
 	}
-	if (screen_player(c) != int32_t{city.owner()} || resisting <= 0) return;
-	int_param(c, depth, 0, resisting);
+	if (screen_player() != int32_t{city.owner()} || resisting <= 0) return;
+	int_param(0, resisting);
 	const int32_t owner = city.owner();
-	const int32_t government = civ3::player(c, owner).government();
-	const uint32_t gender = static_cast<uint32_t>(civ3::direct_at<civ3::players::leader_gender>(c, depth,
-		player_of(c, owner)));
-	text_param(c, depth, 0, civ3::direct_at<civ3::biq::government::leader_title>(c, depth, civ3::biq::government::leader_title_receiver(c).ptr(),
-		government, static_cast<int32_t>(gender)));
-	text_param(c, depth, 1, city.name().ptr());
-	popup_text(c, depth, popup, ::source_literals::str_resisters.ptr());
-	show(c, depth, popup);
+	const int32_t government = civ3::player(owner).government();
+	const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(player_of(owner)));
+	text_param(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	text_param(1, city.name().ptr());
+	popup_text(popup, ::source_literals::str_resisters.ptr());
+	show(popup);
 }
 
-void release_animation(rc::Cpu& c, City city, bool force) {
+void release_animation(City city, bool force) {
 	const int32_t kind = city.animation_id();
 	if (!kind) return;
 	if (!force && kind == kept_animation && city.ctpg().infected()) return;
-	direct_at<engine::unit_animation_release>(c, 0, the_unit_art(c), city.animation());
+	engine::unit_animation_release(the_unit_art(), city.animation());
 	city.animation_id() = 0;
 }
 
@@ -907,53 +870,41 @@ void release_animation(rc::Cpu& c, City city, bool force) {
 
 namespace civ3::citizens {
 
-void set_owner(rc::Cpu& c, Citizen z, int32_t player) {
-	const int32_t race = civ3::player(c, player).race();
+void set_owner(Citizen z, int32_t player) {
+	const int32_t race = civ3::player(player).race();
 	if (race != z.race()) {
 		z.owner_race() = race;
-		z.owner_turn() = the_game(c).turn();
+		z.owner_turn() = the_game().turn();
 		return;
 	}
-	direct<set_resisting>(c, z, false);
+	set_resisting(z, false);
 	z.owner_race() = -1;
 	z.owner_turn() = -1;
 }
 
 // The flag is compared and stored as the byte it is.
-void set_resisting(rc::Cpu& c, Citizen z, bool resisting) {
-	constexpr uint32_t depth = 0;
+void set_resisting(Citizen z, bool resisting) {
 	if (z.status() == static_cast<uint8_t>(resisting)) return;
-	const City city = find_city(the_city_list(c), z.city_id());
+	const City city = find_city(the_city_list(), z.city_id());
 	if (!city) return;
 	z.status() = static_cast<uint8_t>(resisting);
-	city.assign_citizens_at(c, depth, 0);
-	const int32_t worker = the_scenario(c).default_citizen();
+	city.assign_citizens(0);
+	const int32_t worker = the_scenario().default_citizen();
 	if (z.status()) {
 		if (z.worker_type() != worker)
-			civ3::direct_at<civ3::cities::reset_specialists>(c, depth, city, 1, z.index());
+			civ3::cities::reset_specialists(city, 1, z.index());
 		else
-			civ3::direct_at<civ3::cities::stop_working_tile>(c, depth, city, z.tile().get());
-		city.assign_citizens_at(c, depth, 0);
+			civ3::cities::stop_working_tile(city, z.tile().get());
+		city.assign_citizens(0);
 		z.mood() = Citizen::resisting;
 		return;
 	}
 	z.mood() = z.worker_type() == worker ? Citizen::content : Citizen::specialist;
-	if (int32_t{city.owner()} != screen_player(c)) return;
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::cities::resisting_citizens>(c, depth, city,
-		static_cast<int32_t>(none)))) return;
-	text_param(c, depth, 0, city.name().ptr());
-	civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c),
-		int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
+	if (int32_t{city.owner()} != screen_player()) return;
+	if (static_cast<uint32_t>(civ3::cities::resisting_citizens(city, static_cast<int32_t>(none)))) return;
+	text_param(0, city.name().ptr());
+	civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
 }
 
 } // namespace civ3::citizens
 
-CIV3_ADAPTER(player_capture_city, civ3::players::capture_city);
-CIV3_ADAPTER(player_do_capture_city, civ3::players::do_capture_city);
-CIV3_ADAPTER(player_raze_captured_city, civ3::players::raze_captured_city);
-CIV3_ADAPTER(player_choose_capital, civ3::players::choose_capital);
-CIV3_ADAPTER(player_lose_spaceship, civ3::players::lose_spaceship);
-CIV3_ADAPTER(city_capture_citizens, civ3::cities::capture_citizens);
-CIV3_ADAPTER(city_release_animation, civ3::cities::release_animation);
-CIV3_ADAPTER(citizen_set_owner, civ3::citizens::set_owner);
-CIV3_ADAPTER(citizen_set_resisting, civ3::citizens::set_resisting);

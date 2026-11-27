@@ -14,8 +14,8 @@
 namespace civ3 {
 
 struct Bytes {
-	template <class V> Bytes(const rc::Cpu&, gaddr<V> p) : Bytes(detail::Backing::pointer(p)) {}
-	Bytes(const rc::Cpu&, std::nullptr_t) : Bytes(nullptr) {}
+	template <class V> Bytes(gaddr<V> p) : Bytes(detail::Backing::pointer(p)) {}
+	Bytes(std::nullptr_t) : Bytes(static_cast<void*>(nullptr)) {}
 	template <class V> explicit Bytes(const Ptr<V>& p) : Bytes(detail::Backing::pointer(p.get())) {}
 
 	explicit operator bool() const { return storage != nullptr; }
@@ -51,7 +51,7 @@ struct Bytes {
 
 	// The file writers copy whole dwords before trailing bytes. When the
 	// destination overlaps a later source word, it sees the preceding write.
-	void copy_dwords_forward(rc::Cpu&, Bytes src, uint32_t count) const {
+	void copy_dwords_forward(Bytes src, uint32_t count) const {
 		const size_t bytes = size_t{count} * sizeof(uint32_t);
 		if (disjoint(src, bytes) || storage <= src.storage) {
 			copy(src, bytes);
@@ -60,8 +60,8 @@ struct Bytes {
 		for (size_t i = 0; i < bytes; i += sizeof(uint32_t))
 			detail::Backing::write(storage + i, detail::Backing::read<uint32_t>(src.storage + i));
 	}
-	void copy_forward(rc::Cpu& c, Bytes src, uint32_t n) const {
-		copy_dwords_forward(c, src, n / 4);
+	void copy_forward(Bytes src, uint32_t n) const {
+		copy_dwords_forward(src, n / 4);
 		for (uint32_t i = n - n % 4; i < n; ++i) storage[i] = src.storage[i];
 	}
 
@@ -74,7 +74,7 @@ struct Bytes {
 	}
 
 	template <class T>
-	Bytes repeat(rc::Cpu&, uint32_t value, uint32_t count) const {
+	Bytes repeat(uint32_t value, uint32_t count) const {
 		uint8_t* next = storage;
 		for (uint32_t i = 0; i < count; ++i, next += sizeof(T)) detail::Backing::write(next, static_cast<T>(value));
 		return Bytes(next);
@@ -86,20 +86,15 @@ private:
 	uint8_t* storage;
 };
 
-// The bytes of a structure or field in place (a view or a proxy), as a cast
-// of its pointer to char*.
 template <class X> Bytes bytes_of(const X& x) {
 	return detail::Backing::at_storage<Bytes>(detail::Backing::pointer(x));
 }
 
-// What a guest pointer points to, as *p: a view, a scalar's Local or another
-// layout type's proxy, read-only or not as the code uses it.
-template <class T> auto deref(const rc::Cpu&, gaddr<T> p) {
+template <class T> auto deref(gaddr<T> p) {
 	return detail::place_storage<std::remove_const_t<T>>(detail::Backing::pointer(p));
 }
 
-// A dynamically sized array at p. Its owning record or algorithm has the count.
-template <class T> auto elements(const rc::Cpu&, gaddr<T> p) {
+template <class T> auto elements(gaddr<T> p) {
 	using E = std::remove_const_t<T>;
 	using P = std::conditional_t<detail::has_layout<E>, E, proxy_t<E>>;
 	return detail::Backing::at_storage<Array<P, 0>>(detail::Backing::pointer(p));

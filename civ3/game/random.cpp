@@ -26,15 +26,13 @@ double fraction(uint32_t bits) { return bits * 0x1p-15; }
 
 namespace civ3::random {
 
-double step(rc::Cpu&, Random rng) { return fraction(advance(rng)); }
+double step(Random rng) { return fraction(advance(rng)); }
 
 // 0 for a limit of 0 or a multiple of 0x10000.
-int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
+int32_t draw(Random rng, uint32_t limit) {
 	limit &= 0xFFFF;
-	return civ3::ftol(civ3::direct<step>(c, rng) * static_cast<double>(limit));
+	return civ3::ftol(step(rng) * static_cast<double>(limit));
 }
 
 } // namespace civ3::random
 
-CIV3_ADAPTER(random_step, civ3::random::step);
-CIV3_ADAPTER(random_int, civ3::random::draw);

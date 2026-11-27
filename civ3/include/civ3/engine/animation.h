@@ -281,11 +281,11 @@ struct Animation : View<Animation, AnimationLayout> {
 
 namespace engine {
 
-void animation_set_position(rc::Cpu& c, Animation animation, int32_t x, int32_t y);
-bool animation_complete(rc::Cpu& c, AnimationSummary summary);
-void animation_arrive(rc::Cpu& c, AnimationSummary summary);
-uint32_t unit_type_art_has(rc::Cpu& c, UnitTypeArt art, uint32_t kind);
-uint32_t unit_type_art_stop_sound(rc::Cpu& c, UnitTypeArt art, uint32_t kind, Animation animation);
+void animation_set_position(Animation animation, int32_t x, int32_t y);
+bool animation_complete(AnimationSummary summary);
+void animation_arrive(AnimationSummary summary);
+uint32_t unit_type_art_has(UnitTypeArt art, uint32_t kind);
+uint32_t unit_type_art_stop_sound(UnitTypeArt art, uint32_t kind, Animation animation);
 
 } // namespace engine
 
@@ -293,35 +293,25 @@ namespace animations {
 
 // Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
 // as animation_set_position puts x and y: 64 and 32 more.
-void set_target(rc::Cpu& c, Animation self, int32_t x, int32_t y);
+void set_target(Animation self, int32_t x, int32_t y);
 
 // Its art's value of `kind` (0x004058b0): the element of the art's array at
 // 0x1e4, unchecked: the kind's FLC header's frames_per_direction, or 1, as
 // the INI's reader adds them (0x00404ff3, 0x00404db6).
-int32_t art_frame_count(rc::Cpu& c, gaddr<UnitTypeArt> info, int32_t kind);
+int32_t art_frame_count(gaddr<UnitTypeArt> info, int32_t kind);
 
 // Its art's frame length of `kind` (0x004058c0): the float element of
 // frame_lengths, returned as double in ST(0).
-double art_frame_length(rc::Cpu& c, UnitTypeArt info, int32_t kind);
+double art_frame_length(UnitTypeArt info, int32_t kind);
 
 // The units' art's load (unit_art_load_animation) of an effect's animation
 // of `kind` into `animation` (0x004069e0), a city's or a tile's effect's:
 // 1 disorder, 2 fireworks, 3 to 6 the hits, 7 a miss, 8 a miss on water,
 // 9 smoulder, 10 an eruption, 11 plague; nothing for another, which
 // returns kind - 1.
-uint32_t load_effect(rc::Cpu& c, UnitArt art, Animation animation, int32_t kind);
+uint32_t load_effect(UnitArt art, Animation animation, int32_t kind);
 
 } // namespace animations
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::animations::set_target, animation_set_target);
-CIV3_NATIVE(thiscall, civ3::animations::art_frame_count, unit_type_art_frame_count);
-CIV3_NATIVE(thiscall, civ3::animations::art_frame_length, unit_type_art_frame_length);
-CIV3_NATIVE(thiscall, civ3::animations::load_effect, effect_animation_load);
-
-CIV3_NATIVE(thiscall, civ3::engine::animation_set_position, animation_set_position);
-CIV3_NATIVE(thiscall, civ3::engine::animation_complete, animation_complete);
-CIV3_NATIVE(thiscall, civ3::engine::animation_arrive, animation_arrive);
-CIV3_NATIVE(thiscall, civ3::engine::unit_type_art_has, unit_type_art_has);
-CIV3_NATIVE(thiscall, civ3::engine::unit_type_art_stop_sound, unit_type_art_stop_sound);

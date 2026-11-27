@@ -14,22 +14,21 @@ uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 // draw_sprite_frame(rect, frame): the corners drawn at the rectangle's corners, the
 // edges tiled between them, and the pattern over the inside; each part's
 // area also tiled from the pattern, masked, where the frame has one.
-uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Clip rect, SurfaceFrame frame) {
+uint32_t civ3::engine::surface_draw_sprite_frame(Surface surface, Clip rect, SurfaceFrame frame) {
 	if (!rect || !frame) return 0u;
-	if (const JglObject jgl = *jgl_object_ptr(c); jgl) jgl.set_sprite_scale(c, 1, 1, 1);
+	if (const JglObject jgl = *jgl_object_ptr(); jgl) jgl.set_sprite_scale(1, 1, 1);
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (const Surface pattern = *frame.background(); pattern)
-			civ3::direct<surface_tile_masked>(c, surface, pattern,
-			                                  u(x), u(y), u(x), u(y), u(w), u(h), frame.key());
+			surface_tile_masked(surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h), frame.key());
 	};
 	const auto corner = [&](Sprite sprite, int32_t x, int32_t y) {
 		if (!sprite) return;
-		civ3::direct<sprite_draw>(c, sprite, surface, u(x), u(y), Palette(c, 0));
+		sprite_draw(sprite, surface, u(x), u(y), Palette(0));
 		masked(x, y, sprite.width(), sprite.height());
 	};
 	const auto edge = [&](Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::direct<surface_tile_sprite>(c, surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
+		surface_tile_sprite(surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
 		masked(x, y, w, h);
 	};
 	corner(*frame.corners()[0], left, top);
@@ -69,6 +68,5 @@ uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Cl
 	if (frame.horizontal()[0]) y += frame.horizontal()[0]->height(), h -= frame.horizontal()[0]->height();
 	if (frame.vertical()[1]) w -= frame.vertical()[1]->width();
 	if (frame.horizontal()[1]) h -= frame.horizontal()[1]->height();
-	return civ3::direct<surface_tile>(c, surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h));
+	return surface_tile(surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h));
 }
-CIV3_ADAPTER(surface_draw_sprite_frame, civ3::engine::surface_draw_sprite_frame);

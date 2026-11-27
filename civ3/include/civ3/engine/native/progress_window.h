@@ -39,22 +39,14 @@ struct ProgressWindow : View<ProgressWindow, ProgressWindowLayout> {
 
 namespace civ3::engine {
 
-ProgressWindow progress_window_construct(rc::Cpu&, gaddr<ProgressWindow> storage);
-void progress_window_reset(rc::Cpu&, ProgressWindow);
-uint32_t progress_window_open(rc::Cpu&, ProgressWindow, UiRect, Window parent, int32_t steps, DrawingFont);
-uint32_t progress_window_draw_frame(rc::Cpu&, ProgressWindow, int32_t part);
-ProgressWindow progress_window_delete(rc::Cpu&, ProgressWindow, uint32_t flags);
-ProgressWindow progress_window_surface_delete(rc::Cpu&, Surface, uint32_t flags);
-uint32_t progress_window_step(rc::Cpu&, ProgressWindow, int32_t steps, gaddr<const char> label);
-uint32_t progress_window_paint(rc::Cpu&, ProgressWindow);
+ProgressWindow progress_window_construct(gaddr<ProgressWindow> storage);
+void progress_window_reset(ProgressWindow);
+uint32_t progress_window_open(ProgressWindow, UiRect, Window parent, int32_t steps, DrawingFont);
+uint32_t progress_window_draw_frame(ProgressWindow, int32_t part);
+ProgressWindow progress_window_delete(ProgressWindow, uint32_t flags);
+ProgressWindow progress_window_surface_delete(Surface, uint32_t flags);
+uint32_t progress_window_step(ProgressWindow, int32_t steps, gaddr<const char> label);
+uint32_t progress_window_paint(ProgressWindow);
 
 } // namespace civ3::engine
 
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_construct, progress_window_construct);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_reset, progress_window_reset);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_open, progress_window_open);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_draw_frame, progress_window_draw_frame);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_delete, progress_window_delete);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_surface_delete, progress_window_surface_delete);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_step, progress_window_step);
-CIV3_NATIVE(thiscall, civ3::engine::progress_window_paint, progress_window_paint);

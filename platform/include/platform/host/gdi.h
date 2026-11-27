@@ -12,7 +12,6 @@ namespace platform::host::gdi {
 
 using Rect = platform::Rect;
 
-
 struct Object {
 	virtual ~Object() = default;
 	virtual const char* kind() const = 0;

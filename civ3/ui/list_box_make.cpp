@@ -25,15 +25,15 @@ void set_vtables(civ3::ListBox box) {
 
 // The constructor (complete: also the virtual bases): the box's fields
 // from its look and settings, its list part's +0xb8 set.
-civ3::ListBox civ3::ui::list_box_construct(rc::Cpu& c, ListBox self, uint32_t most_derived) {
+civ3::ListBox civ3::ui::list_box_construct(ListBox self, uint32_t most_derived) {
 	if (most_derived) {
 		self.vbtable() = CIV3_VTABLE(list_box_vbtable);
-		civ3::direct<civ3::engine::form_construct>(c, self.standalone_form());
-		civ3::direct<list_part_construct>(c, self.standalone_part());
+		civ3::engine::form_construct(self.standalone_form());
+		list_part_construct(self.standalone_part());
 	}
 	set_vtables(self);
-	const ListBoxLook look = the_list_box_look(c);
-	const ListBoxSettings settings = the_list_box_settings(c);
+	const ListBoxLook look = the_list_box_look();
+	const ListBoxSettings settings = the_list_box_settings();
 	self.mouse_x() = -1;
 	self.mouse_y() = -1;
 	self.frame() = 0;
@@ -59,13 +59,10 @@ civ3::ListBox civ3::ui::list_box_construct(rc::Cpu& c, ListBox self, uint32_t mo
 	self.look() = 0;
 	return self;
 }
-CIV3_ADAPTER(list_box_construct, civ3::ui::list_box_construct);
-
 // The destructor's body, entered at the form (+0x64): the box's vtables
 // put back and its clear.
-void civ3::ui::list_box_destruct(rc::Cpu& c, Form form) {
+void civ3::ui::list_box_destruct(Form form) {
 	const ListBox box = ListBox::from_form(form);
 	set_vtables(box);
-	civ3::direct<list_box_clear>(c, box);
+	list_box_clear(box);
 }
-CIV3_ADAPTER(list_box_destruct, civ3::ui::list_box_destruct);

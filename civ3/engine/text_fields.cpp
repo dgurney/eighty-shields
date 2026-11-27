@@ -54,56 +54,48 @@ bool same_ignoring_case(std::string_view a, std::string_view b) {
 
 // init(size): the line and field buffers, of `size` bytes each, after the
 // reader's earlier ones are freed: 0, or 4 if the heap has no room for one.
-uint32_t civ3::engine::text_reader_init(rc::Cpu& c, TextReader reader, uint32_t size) {
-	civ3::direct<text_reader_base_destruct>(c, reader);
-	reader.line().set(civ3::direct<crt::malloc>(c, size).as<char>());
+uint32_t civ3::engine::text_reader_init(TextReader reader, uint32_t size) {
+	text_reader_base_destruct(reader);
+	reader.line().set(crt::malloc(size).as<char>());
 	if (!reader.line().get()) return 4;
-	reader.field().set(civ3::direct<crt::malloc>(c, size).as<char>());
+	reader.field().set(crt::malloc(size).as<char>());
 	return reader.field().get() ? 0 : 4;
 }
-CIV3_ADAPTER(text_reader_init, civ3::engine::text_reader_init);
-
 // The reader's release of its file and buffers, which its destructors call.
-uint32_t civ3::engine::text_reader_base_destruct(rc::Cpu& c, const civ3::TextReader reader) {
-	civ3::direct<text_reader_close>(c, reader);
+uint32_t civ3::engine::text_reader_base_destruct(const civ3::TextReader reader) {
+	text_reader_close(reader);
 	if (reader.line().get()) {
-		civ3::direct<crt::free>(c, civ3::gaddr<void>(reader.line().get()));
+		crt::free(civ3::gaddr<void>(reader.line().get()));
 		reader.line() = nullptr;
 	}
 	if (reader.field().get()) {
-		civ3::direct<crt::free>(c, civ3::gaddr<void>(reader.field().get()));
+		crt::free(civ3::gaddr<void>(reader.field().get()));
 		reader.field() = nullptr;
 	}
 	return 0;
 }
-CIV3_ADAPTER(text_reader_base_destruct, civ3::engine::text_reader_base_destruct);
-
 // The deleting destructor (slot 0): the reader's vtable put back, its
 // release, then the block freed where the flags' bit 0 asks.
-TextReader civ3::engine::text_reader_delete(rc::Cpu& c, TextReader reader, uint32_t flags) {
+TextReader civ3::engine::text_reader_delete(TextReader reader, uint32_t flags) {
 	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
-	civ3::direct<text_reader_base_destruct>(c, reader);
-	if (flags & 1) civ3::direct<crt::operator_delete>(c, reader.ptr());
+	text_reader_base_destruct(reader);
+	if (flags & 1) crt::operator_delete(reader.ptr());
 	return reader;
 }
-CIV3_ADAPTER(text_reader_delete, civ3::engine::text_reader_delete);
-
 // The global reader's constructor allocates its line and field buffers.
-TextReader civ3::engine::text_reader_construct_sized(rc::Cpu& c, TextReader reader, uint32_t size) {
+TextReader civ3::engine::text_reader_construct_sized(TextReader reader, uint32_t size) {
 	reader.name().bytes()[0] = 0;
 	reader.next() = nullptr;
 	reader.stream() = nullptr;
 	reader.line() = nullptr;
 	reader.field() = nullptr;
 	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
-	civ3::direct<text_reader_init>(c, reader, size);
+	text_reader_init(reader, size);
 	return reader;
 }
-CIV3_ADAPTER(text_reader_construct_sized, civ3::engine::text_reader_construct_sized);
-
 // read_field(): the line from `next` up to a comma or its end, trimmed, in
 // the field buffer, which it returns; `next` goes on past the comma.
-gaddr<char> civ3::engine::text_reader_read_field(rc::Cpu& c, TextReader reader) {
+gaddr<char> civ3::engine::text_reader_read_field(TextReader reader) {
 	const Bytes next(reader.next());
 	const Bytes field(reader.field());
 	uint32_t offset = 0;
@@ -115,143 +107,102 @@ gaddr<char> civ3::engine::text_reader_read_field(rc::Cpu& c, TextReader reader) 
 	field.at<uint8_t>(offset) = 0;
 	if (next.at<uint8_t>(offset)) ++offset;
 	reader.next().set((next + offset).ptr<char>());
-	civ3::direct<string_trim>(c, field.ptr<char>());
+	string_trim(field.ptr<char>());
 	return field.ptr<char>();
 }
-CIV3_ADAPTER(text_reader_read_field, civ3::engine::text_reader_read_field);
-
 // The labels keep their text as copies in the global string pool.
-gaddr<char> civ3::engine::text_reader_read_line_pooled(rc::Cpu& c, TextReader reader) {
-	const gaddr<const char> line = civ3::direct<text_reader_read_line>(c, reader);
-	return civ3::direct<string_pool_add>(c, the_text_buffer(c), line);
+gaddr<char> civ3::engine::text_reader_read_line_pooled(TextReader reader) {
+	const gaddr<const char> line = text_reader_read_line(reader);
+	return string_pool_add(the_text_buffer(), line);
 }
-CIV3_ADAPTER(text_reader_read_line_pooled, civ3::engine::text_reader_read_line_pooled);
-
-gaddr<char> civ3::engine::text_reader_read_field_pooled(rc::Cpu& c, TextReader reader) {
-	const gaddr<char> field = civ3::direct<text_reader_read_field>(c, reader);
-	return civ3::direct<string_pool_add>(c, the_text_buffer(c), field.as<const char>());
+gaddr<char> civ3::engine::text_reader_read_field_pooled(TextReader reader) {
+	const gaddr<char> field = text_reader_read_field(reader);
+	return string_pool_add(the_text_buffer(), field.as<const char>());
 }
-CIV3_ADAPTER(text_reader_read_field_pooled, civ3::engine::text_reader_read_field_pooled);
-
-uint32_t civ3::engine::text_reader_read_number(rc::Cpu& c, TextReader reader) {
-	const gaddr<char> field = civ3::direct<text_reader_read_field>(c, reader);
-	return civ3::direct<parse_engine_number>(c, field);
+uint32_t civ3::engine::text_reader_read_number(TextReader reader) {
+	const gaddr<char> field = text_reader_read_field(reader);
+	return parse_engine_number(field);
 }
-CIV3_ADAPTER(text_reader_read_number, civ3::engine::text_reader_read_number);
-
-uint32_t civ3::engine::text_reader_read_bits(rc::Cpu& c, TextReader reader) {
-	const gaddr<char> field = civ3::direct<text_reader_read_field>(c, reader);
-	return civ3::direct<parse_binary>(c, field);
+uint32_t civ3::engine::text_reader_read_bits(TextReader reader) {
+	const gaddr<char> field = text_reader_read_field(reader);
+	return parse_binary(field);
 }
-CIV3_ADAPTER(text_reader_read_bits, civ3::engine::text_reader_read_bits);
-
-int32_t civ3::engine::text_close(rc::Cpu& c) {
-	return civ3::direct<text_reader_close>(c, the_text_reader(c));
+int32_t civ3::engine::text_close() {
+	return text_reader_close(the_text_reader());
 }
-CIV3_ADAPTER(text_close, civ3::engine::text_close);
-
-gaddr<char> civ3::engine::text_read_line_pooled(rc::Cpu& c) {
-	return civ3::direct<text_reader_read_line_pooled>(c, the_text_reader(c));
+gaddr<char> civ3::engine::text_read_line_pooled() {
+	return text_reader_read_line_pooled(the_text_reader());
 }
-CIV3_ADAPTER(text_read_line_pooled, civ3::engine::text_read_line_pooled);
-
-gaddr<char> civ3::engine::text_read_field(rc::Cpu& c) {
-	return civ3::direct<text_reader_read_field>(c, the_text_reader(c));
+gaddr<char> civ3::engine::text_read_field() {
+	return text_reader_read_field(the_text_reader());
 }
-CIV3_ADAPTER(text_read_field, civ3::engine::text_read_field);
-
-gaddr<char> civ3::engine::text_read_field_pooled(rc::Cpu& c) {
-	return civ3::direct<text_reader_read_field_pooled>(c, the_text_reader(c));
+gaddr<char> civ3::engine::text_read_field_pooled() {
+	return text_reader_read_field_pooled(the_text_reader());
 }
-CIV3_ADAPTER(text_read_field_pooled, civ3::engine::text_read_field_pooled);
-
-uint32_t civ3::engine::text_read_number(rc::Cpu& c) {
-	return civ3::direct<text_reader_read_number>(c, the_text_reader(c));
+uint32_t civ3::engine::text_read_number() {
+	return text_reader_read_number(the_text_reader());
 }
-CIV3_ADAPTER(text_read_number, civ3::engine::text_read_number);
-
-uint32_t civ3::engine::text_read_bits(rc::Cpu& c) {
-	return civ3::direct<text_reader_read_bits>(c, the_text_reader(c));
+uint32_t civ3::engine::text_read_bits() {
+	return text_reader_read_bits(the_text_reader());
 }
-CIV3_ADAPTER(text_read_bits, civ3::engine::text_read_bits);
-
 // The global reader's static constructor, with buffers of 0x200 bytes, and
 // its destructor at exit.
-int32_t civ3::engine::text_reader_global_init(rc::Cpu& c) {
-	civ3::direct<text_reader_global_construct>(c);
-	return civ3::direct<text_reader_global_register>(c);
+int32_t civ3::engine::text_reader_global_init() {
+	text_reader_global_construct();
+	return text_reader_global_register();
 }
-CIV3_ADAPTER(text_reader_global_init, civ3::engine::text_reader_global_init);
-
-TextReader civ3::engine::text_reader_global_construct(rc::Cpu& c) {
-	return civ3::direct<text_reader_construct_sized>(c, the_text_reader(c), 0x200);
+TextReader civ3::engine::text_reader_global_construct() {
+	return text_reader_construct_sized(the_text_reader(), 0x200);
 }
-CIV3_ADAPTER(text_reader_global_construct, civ3::engine::text_reader_global_construct);
-
-int32_t civ3::engine::text_reader_global_register(rc::Cpu&) {
+int32_t civ3::engine::text_reader_global_register() {
 	return platform::lifetime::on_exit(&text_reader_global_destruct);
 }
-CIV3_ADAPTER(text_reader_global_register, civ3::engine::text_reader_global_register);
-
-void civ3::engine::text_reader_global_destruct(rc::Cpu& c) {
-	const TextReader reader = the_text_reader(c);
+void civ3::engine::text_reader_global_destruct() {
+	const TextReader reader = the_text_reader();
 	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
-	civ3::direct<text_reader_base_destruct>(c, reader);
+	text_reader_base_destruct(reader);
 }
-CIV3_ADAPTER(text_reader_global_destruct, civ3::engine::text_reader_global_destruct);
-
 // The preferences' static initialization at 0x0060e600 and 0x0060e620
 // captures the buffers allocated by the global reader's constructor.
-gaddr<char> civ3::engine::prefs_value_init(rc::Cpu& c) {
-	const gaddr<char> line = the_text_reader(c).line().get();
-	prefs_value(c).set(line);
+gaddr<char> civ3::engine::prefs_value_init() {
+	const gaddr<char> line = the_text_reader().line().get();
+	prefs_value().set(line);
 	return line;
 }
-CIV3_ADAPTER(prefs_value_init, civ3::engine::prefs_value_init);
-
-gaddr<char> civ3::engine::prefs_value2_init(rc::Cpu& c) {
-	const gaddr<char> field = the_text_reader(c).field().get();
-	prefs_value2(c).set(field);
+gaddr<char> civ3::engine::prefs_value2_init() {
+	const gaddr<char> field = the_text_reader().field().get();
+	prefs_value2().set(field);
 	return field;
 }
-CIV3_ADAPTER(prefs_value2_init, civ3::engine::prefs_value2_init);
-
 // ------------------------------------------------------------ the key indexes
 
-civ3::TextIndex civ3::engine::text_index_construct(rc::Cpu& c, const civ3::TextIndex index) {
-	civ3::direct<civ3::engine::arena_construct>(c, index.arena());
+civ3::TextIndex civ3::engine::text_index_construct(const civ3::TextIndex index) {
+	civ3::engine::arena_construct(index.arena());
 	index.vtable() = CIV3_VTABLE(text_index_vtable);
 	index.count() = 0;
 	index.name().bytes()[0] = 0;
 	return index;
 }
-CIV3_ADAPTER(text_index_construct, civ3::engine::text_index_construct);
-
-void civ3::engine::text_index_destruct(rc::Cpu& c, const civ3::TextIndex index) {
+void civ3::engine::text_index_destruct(const civ3::TextIndex index) {
 	index.vtable() = CIV3_VTABLE(text_index_vtable);
 	index.count() = 0;
 	index.name().bytes()[0] = 0;
-	civ3::direct<arena_destruct>(c, index.arena());
+	arena_destruct(index.arena());
 }
-CIV3_ADAPTER(text_index_destruct, civ3::engine::text_index_destruct);
-
-TextIndex civ3::engine::text_index_delete(rc::Cpu& c, TextIndex index, uint32_t flags) {
-	civ3::direct<text_index_destruct>(c, index);
-	if (flags & 1) civ3::direct<crt::operator_delete>(c, index.ptr());
+TextIndex civ3::engine::text_index_delete(TextIndex index, uint32_t flags) {
+	text_index_destruct(index);
+	if (flags & 1) crt::operator_delete(index.ptr());
 	return index;
 }
-CIV3_ADAPTER(text_index_delete, civ3::engine::text_index_delete);
-
 // lookup(name, key): the offset that the index has for `key` (its `#`
 // left off), if it is the index of the file `name` (".txt" added to a name
 // without a dot), compared without case; -1 otherwise. The index has keys:
 // its caller looks only in those whose count is not 0.
-int32_t civ3::engine::text_index_lookup(rc::Cpu& c, TextIndex index, gaddr<const char> filename,
-                                      gaddr<const char> key) {
-	std::string name(Bytes(c, filename).str());
+int32_t civ3::engine::text_index_lookup(TextIndex index, gaddr<const char> filename, gaddr<const char> key) {
+	std::string name(Bytes(filename).str());
 	if (name.find('.') == std::string::npos) name += ::civ3::source_literals::str_txt.get();
 	if (!same_ignoring_case(name, civ3::bytes_of(index.name()).str())) return -1;
-	const Bytes key_text(c, key);
+	const Bytes key_text(key);
 	const std::string_view wanted = (key_text + (key_text.at<uint8_t>(0) == '#')).str();
 	Bytes entry(index.arena().buffer());
 	int32_t left = index.count();
@@ -262,178 +213,134 @@ int32_t civ3::engine::text_index_lookup(rc::Cpu& c, TextIndex index, gaddr<const
 	} while (--left != 0);
 	return -1;
 }
-CIV3_ADAPTER(text_index_lookup, civ3::engine::text_index_lookup);
-
 // The offset from the first nonempty index that has the key, or -1.
-int32_t civ3::engine::text_index_find(rc::Cpu& c, gaddr<const char> name, gaddr<const char> key) {
+int32_t civ3::engine::text_index_find(gaddr<const char> name, gaddr<const char> key) {
 	for (uint32_t k = 0; k < TextIndex::count_of; ++k) {
-		const TextIndex index = the_text_indexes(c)[k];
+		const TextIndex index = the_text_indexes()[k];
 		if (!index.count()) continue;
-		const int32_t offset = civ3::direct<text_index_lookup>(c, index, name, key);
+		const int32_t offset = text_index_lookup(index, name, key);
 		if (offset >= 0) return offset;
 	}
 	return -1;
 }
-CIV3_ADAPTER(text_index_find, civ3::engine::text_index_find);
-
 // The indexes' static constructor and their destructor at exit.
-int32_t civ3::engine::text_indexes_init(rc::Cpu& c) {
-	civ3::direct<text_indexes_construct>(c);
-	return civ3::direct<text_indexes_register>(c);
+int32_t civ3::engine::text_indexes_init() {
+	text_indexes_construct();
+	return text_indexes_register();
 }
-CIV3_ADAPTER(text_indexes_init, civ3::engine::text_indexes_init);
-
-uint32_t civ3::engine::text_indexes_construct(rc::Cpu& c) {
-	return civ3::direct<crt::eh_vector_constructor_iterator>(
-		c, the_text_indexes(c).ptr(), TextIndex::size, TextIndex::count_of,
-		civ3::code_of<&text_index_construct>(), civ3::code_of<&text_index_destruct>());
+uint32_t civ3::engine::text_indexes_construct() {
+	return crt::eh_vector_constructor_iterator(the_text_indexes().ptr(), TextIndex::size, TextIndex::count_of, civ3::code_of<&text_index_construct>(), civ3::code_of<&text_index_destruct>());
 }
-CIV3_ADAPTER(text_indexes_construct, civ3::engine::text_indexes_construct);
-
-int32_t civ3::engine::text_indexes_register(rc::Cpu&) {
+int32_t civ3::engine::text_indexes_register() {
 	return platform::lifetime::on_exit(&text_indexes_destruct);
 }
-CIV3_ADAPTER(text_indexes_register, civ3::engine::text_indexes_register);
-
-void civ3::engine::text_indexes_destruct(rc::Cpu& c) {
-	civ3::direct<crt::eh_vector_destructor_iterator>(
-		c, the_text_indexes(c).ptr(), TextIndex::size, TextIndex::count_of,
-		civ3::code_of<&text_index_destruct>());
+void civ3::engine::text_indexes_destruct() {
+	crt::eh_vector_destructor_iterator(the_text_indexes().ptr(), TextIndex::size, TextIndex::count_of, civ3::code_of<&text_index_destruct>());
 }
-CIV3_ADAPTER(text_indexes_destruct, civ3::engine::text_indexes_destruct);
-
 // ------------------------------------------------------------ the string pool
 
-civ3::StringPool civ3::engine::string_pool_construct(rc::Cpu& c, const civ3::StringPool pool) {
-	civ3::direct<civ3::engine::arena_construct>(c, pool.arena());
+civ3::StringPool civ3::engine::string_pool_construct(const civ3::StringPool pool) {
+	civ3::engine::arena_construct(pool.arena());
 	pool.arena().vtable() = CIV3_VTABLE(string_pool_vtable);
 	pool.filled() = 0;
 	return pool;
 }
-CIV3_ADAPTER(string_pool_construct, civ3::engine::string_pool_construct);
-
-void civ3::engine::string_pool_destruct(rc::Cpu& c, StringPool pool) {
-	civ3::direct<arena_destruct>(c, pool.arena());
+void civ3::engine::string_pool_destruct(StringPool pool) {
+	arena_destruct(pool.arena());
 }
-CIV3_ADAPTER(string_pool_destruct, civ3::engine::string_pool_destruct);
-
-StringPool civ3::engine::string_pool_delete(rc::Cpu& c, StringPool pool, uint32_t flags) {
-	civ3::direct<string_pool_destruct>(c, pool);
-	if (flags & 1) civ3::direct<crt::operator_delete>(c, pool.ptr());
+StringPool civ3::engine::string_pool_delete(StringPool pool, uint32_t flags) {
+	string_pool_destruct(pool);
+	if (flags & 1) crt::operator_delete(pool.ptr());
 	return pool;
 }
-CIV3_ADAPTER(string_pool_delete, civ3::engine::string_pool_delete);
-
-uint32_t civ3::engine::string_pool_clear(rc::Cpu& c, StringPool pool) {
-	civ3::direct<arena_reset>(c, pool.arena());
+uint32_t civ3::engine::string_pool_clear(StringPool pool) {
+	arena_reset(pool.arena());
 	pool.filled() = 0;
 	return 0;
 }
-CIV3_ADAPTER(string_pool_clear, civ3::engine::string_pool_clear);
-
 // 0x0060f5f0 reserves "-Nil-" at the start of each newly reset pool.
-bool civ3::engine::string_pool_reset(rc::Cpu& c, StringPool pool, uint32_t size) {
-	if (pool.filled()) civ3::direct<string_pool_clear>(c, pool);
-	if (civ3::direct<arena_resize>(c, pool.arena(), size)) return true;
-	civ3::direct<string_pool_add>(c, pool, ::source_literals::str_nil.ptr());
+bool civ3::engine::string_pool_reset(StringPool pool, uint32_t size) {
+	if (pool.filled()) string_pool_clear(pool);
+	if (arena_resize(pool.arena(), size)) return true;
+	string_pool_add(pool, ::source_literals::str_nil.ptr());
 	pool.filled() = 1;
 	return false;
 }
-CIV3_ADAPTER(string_pool_reset, civ3::engine::string_pool_reset);
-
-gaddr<char> civ3::engine::string_pool_add(rc::Cpu& c, StringPool pool, gaddr<const char> text) {
-	const Bytes source(c, text);
+gaddr<char> civ3::engine::string_pool_add(StringPool pool, gaddr<const char> text) {
+	const Bytes source(text);
 	const uint32_t size = static_cast<uint32_t>(source.str().size()) + 1;
-	const gaddr<uint8_t> copy = civ3::direct<arena_alloc>(c, pool.arena(), static_cast<int32_t>(size));
-	Bytes(c, copy).copy(source, size);
+	const gaddr<uint8_t> copy = arena_alloc(pool.arena(), static_cast<int32_t>(size));
+	Bytes(copy).copy(source, size);
 	return copy.as<char>();
 }
-CIV3_ADAPTER(string_pool_add, civ3::engine::string_pool_add);
-
 // check_ptr(p): p if it is in the pool's buffer, past its start, the start
 // for an address up to it, and 0 past its end.
-civ3::gaddr<char> civ3::engine::text_buffer_check_ptr(rc::Cpu&, StringPool pool, gaddr<const char> text) {
+civ3::gaddr<char> civ3::engine::text_buffer_check_ptr(StringPool pool, gaddr<const char> text) {
 	const Arena arena = pool.arena();
 	const gaddr<char> start = arena.buffer().get().as<char>();
 	if (text <= start) return start;
 	const gaddr<char> end = start + static_cast<uint32_t>(arena.size());
 	return text <= end ? text.as<char>() : gaddr<char>(nullptr);
 }
-CIV3_ADAPTER(text_buffer_check_ptr, civ3::engine::text_buffer_check_ptr);
-
 // The labels' array, which the label file's load allocates, freed.
-void civ3::engine::text_labels_free(rc::Cpu& c) {
-	const gaddr<void> labels = civ3::text_labels(c).get();
+void civ3::engine::text_labels_free() {
+	const gaddr<void> labels = civ3::text_labels().get();
 	if (labels) {
-		civ3::direct<crt::operator_delete>(c, labels);
-		civ3::text_labels(c) = nullptr;
+		crt::operator_delete(labels);
+		civ3::text_labels() = nullptr;
 	}
-	text_label_count(c) = 0;
+	text_label_count() = 0;
 }
-CIV3_ADAPTER(text_labels_free, civ3::engine::text_labels_free);
-
 // 0x005506a0 caches the resolved path before it opens #LABELS, then
 // allocates a pointer table for the file's pooled lines.
-bool civ3::engine::labels_load(rc::Cpu& c) {
-	constexpr uint32_t depth = 4, count = 0x362;
-	const gaddr<char> path = civ3::direct_at<civ3::paths::scenario_resolve>(
-		c, depth, the_scenario(c), ::civ3::source_literals::str_labels_txt.ptr(), true);
-	const Bytes loaded_path = civ3::bytes_of(loaded_labels_path(c));
-	if (crt::same_ignoring_case(c, path, loaded_path.ptr<const char>().as<char>())) return false;
-	loaded_path.strcpy(Bytes(c, path));
-	civ3::direct_at<string_pool_reset>(c, depth, the_text_buffer(c), 0xc320);
-	civ3::direct_at<text_labels_free>(c, depth);
-	if (civ3::direct_at<text_open>(c, depth, path.as<const char>(), ::source_literals::str_labels.ptr())) return true;
-	text_label_count(c) = count;
-	const gaddr<void> labels = civ3::direct_at<crt::operator_new>(c, depth, sizeof(gaddr<const char>) * count);
-	civ3::text_labels(c).set(labels.as<gaddr<const char>>());
+bool civ3::engine::labels_load() {
+	constexpr uint32_t count = 0x362;
+	const gaddr<char> path = civ3::paths::scenario_resolve(the_scenario(), ::civ3::source_literals::str_labels_txt.ptr(), true);
+	const Bytes loaded_path = civ3::bytes_of(loaded_labels_path());
+	if (crt::same_ignoring_case(path, loaded_path.ptr<const char>().as<char>())) return false;
+	loaded_path.strcpy(Bytes(path));
+	string_pool_reset(the_text_buffer(), 0xc320);
+	text_labels_free();
+	if (text_open(path.as<const char>(), ::source_literals::str_labels.ptr())) return true;
+	text_label_count() = count;
+	const gaddr<void> labels = crt::operator_new(sizeof(gaddr<const char>) * count);
+	civ3::text_labels().set(labels.as<gaddr<const char>>());
 	if (!labels) return true;
-	for (uint32_t k = 0; k < text_label_count(c); ++k) {
-		const gaddr<char> line = civ3::direct_at<text_read_line_pooled>(c, depth);
-		civ3::text_labels(c)[k].set(line);
+	for (uint32_t k = 0; k < text_label_count(); ++k) {
+		const gaddr<char> line = text_read_line_pooled();
+		civ3::text_labels()[k].set(line);
 	}
-	civ3::direct_at<text_close>(c, depth);
+	text_close();
 	return false;
 }
-CIV3_ADAPTER(labels_load, civ3::engine::labels_load);
-
 // The text buffer's static constructor and its destructor at exit.
-int32_t civ3::engine::text_buffer_init(rc::Cpu& c) {
-	civ3::direct<text_buffer_construct>(c);
-	return civ3::direct<text_buffer_register>(c);
+int32_t civ3::engine::text_buffer_init() {
+	text_buffer_construct();
+	return text_buffer_register();
 }
-CIV3_ADAPTER(text_buffer_init, civ3::engine::text_buffer_init);
-
-StringPool civ3::engine::text_buffer_construct(rc::Cpu& c) {
-	return civ3::direct<string_pool_construct>(c, the_text_buffer(c));
+StringPool civ3::engine::text_buffer_construct() {
+	return string_pool_construct(the_text_buffer());
 }
-CIV3_ADAPTER(text_buffer_construct, civ3::engine::text_buffer_construct);
-
-int32_t civ3::engine::text_buffer_register(rc::Cpu&) {
+int32_t civ3::engine::text_buffer_register() {
 	return platform::lifetime::on_exit(&text_buffer_destruct);
 }
-CIV3_ADAPTER(text_buffer_register, civ3::engine::text_buffer_register);
-
-void civ3::engine::text_buffer_destruct(rc::Cpu& c) {
-	civ3::direct<string_pool_destruct>(c, the_text_buffer(c));
+void civ3::engine::text_buffer_destruct() {
+	string_pool_destruct(the_text_buffer());
 }
-CIV3_ADAPTER(text_buffer_destruct, civ3::engine::text_buffer_destruct);
-
 // Match the first keyword prefix in the image table's order (0x0060f6f0).
-int32_t civ3::engine::script_keyword(rc::Cpu& c, gaddr<gaddr<char>> cursor) {
+int32_t civ3::engine::script_keyword(gaddr<gaddr<char>> cursor) {
 	if (!cursor) return -1;
-	const Ptr<Field<char>> next = deref(c, cursor);
+	const Ptr<Field<char>> next = deref(cursor);
 	const Bytes script(next);
-	const auto words = image_strings::script_keywords(c);
+	const auto words = image_strings::script_keywords();
 	for (uint32_t k = 0; k < words.count; ++k) {
 		const gaddr<const char> word = words[k].get();
-		const uint32_t size = static_cast<uint32_t>(Bytes(c, word).str().size());
-		if (!crt::starts_ignoring_case(c, script.ptr<const char>(), word, size)) continue;
+		const uint32_t size = static_cast<uint32_t>(Bytes(word).str().size());
+		if (!crt::starts_ignoring_case(script.ptr<const char>(), word, size)) continue;
 		const gaddr<char> rest = (script + size).ptr<char>();
 		next.set(rest);
-		civ3::direct<string_trim>(c, rest);
+		string_trim(rest);
 		return static_cast<int32_t>(k);
 	}
 	return -1;
 }
-CIV3_ADAPTER(script_keyword, civ3::engine::script_keyword);

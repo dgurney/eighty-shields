@@ -22,20 +22,13 @@ struct GameMenu : View<GameMenu, GameMenuLayout> {
 
 CIV3_GLOBAL(the_game_menu, game_menu, GameMenu);
 
-GamePopup game_menu_construct(rc::Cpu& c, GamePopup self);
-void game_menu_destruct(rc::Cpu& c, GamePopup self);
-GamePopup game_menu_delete(rc::Cpu& c, GamePopup self, uint32_t flags);
-GamePopup game_menu_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
-uint32_t game_menu_key(rc::Cpu& c, GameMenu self, uint32_t character, uint32_t key);
-uint32_t game_menu_show_map(rc::Cpu& c, GameMenu self);
-uint32_t game_menu_show(rc::Cpu& c, GameMenu self);
+GamePopup game_menu_construct(GamePopup self);
+void game_menu_destruct(GamePopup self);
+GamePopup game_menu_delete(GamePopup self, uint32_t flags);
+GamePopup game_menu_part_delete(Surface part, uint32_t flags);
+uint32_t game_menu_key(GameMenu self, uint32_t character, uint32_t key);
+uint32_t game_menu_show_map(GameMenu self);
+uint32_t game_menu_show(GameMenu self);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_construct, game_menu_construct);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_destruct, game_menu_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_delete, game_menu_delete);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_part_delete, game_menu_part_delete);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_key, game_menu_key);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_show_map, game_menu_show_map);
-CIV3_NATIVE(thiscall, civ3::ui::game_menu_show, game_menu_show);

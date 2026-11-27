@@ -30,7 +30,6 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
 
-
 namespace {
 
 // CNSL file words in GOG 1.22, from the timer constructor (0x00620500)
@@ -50,122 +49,105 @@ using civ3::gaddr;
 
 // The array of `n` objects of `size` bytes at `at` destroyed back to front,
 // each by `destructor` (the compiler's `eh vector destructor iterator`).
-void destroy_array(rc::Cpu& c, gaddr<void> at, uint32_t size, uint32_t n, civ3::crt::ElementFunction destructor) {
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, at, size, static_cast<int32_t>(n), destructor);
+void destroy_array(gaddr<void> at, uint32_t size, uint32_t n, civ3::crt::ElementFunction destructor) {
+	civ3::crt::eh_vector_destructor_iterator(at, size, static_cast<int32_t>(n), destructor);
 }
 
 // A button's destructor as the compiler inlines it: its form's vtables, its
 // members', then its base's.
-void destroy_button_inline(rc::Cpu& c, civ3::Button button) {
+void destroy_button_inline(civ3::Button button) {
 	const civ3::Control control = button.control();
 	const civ3::Form form = control.form();
 	form.window().vtable() = CIV3_VTABLE(button_vtable);
 	form.surface().vtable() = CIV3_VTABLE(button_part_vtable);
-	civ3::direct<civ3::engine::button_destruct_members>(c, button);
-	civ3::direct<civ3::ui::button_base_destruct>(c, control);
+	civ3::engine::button_destruct_members(button);
+	civ3::ui::button_base_destruct(control);
 }
 
-void erase_vector(rc::Cpu& c, civ3::PointerVector vector) {
+void erase_vector(civ3::PointerVector vector) {
 	const auto first = vector.first().get();
-	civ3::direct<civ3::game::method_noop_2>(c, first, vector.last().get());
+	civ3::game::method_noop_2(first, vector.last().get());
 	vector.last().set(first);
 }
 
-void free_vector(rc::Cpu& c, civ3::PointerVector vector) {
-	civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(vector.first().get()));
+void free_vector(civ3::PointerVector vector) {
+	civ3::crt::operator_delete(gaddr<void>(vector.first().get()));
 	vector.first() = nullptr;
 	vector.last() = nullptr;
 	vector.end() = nullptr;
 }
-
 
 } // namespace
 
 // The main interface's destructor (0x004edf50): its vtables, its command
 // buttons reset (main_gui_reset_commands), its popup reset where it has
 // one, then its members from the last.
-void civ3::ui::main_gui_destruct(rc::Cpu& c, const MainGui self) {
+void civ3::ui::main_gui_destruct(const MainGui self) {
 	const MainGui gui_view = self;
 	gui_view.form().window().vtable() = CIV3_VTABLE(main_gui_vtable);
 	gui_view.form().surface().vtable() = CIV3_VTABLE(main_gui_part_vtable);
-	direct<main_gui_reset_commands>(c, gui_view);
-	if (const Popup popup = Popup(c, gui_view.notice().get().as<Popup>())) {
-		direct<popup_reset>(c, popup);
+	main_gui_reset_commands(gui_view);
+	if (const Popup popup = Popup(gui_view.notice().get().as<Popup>())) {
+		popup_reset(popup);
 		gui_view.notice() = nullptr;
 	}
-	destroy_array(c, gui_view.command_buttons().ptr(), sizeof(CommandButtonLayout), 0x2a, civ3::code_of<&civ3::ui::command_button_destruct>());
+	destroy_array(gui_view.command_buttons().ptr(), sizeof(CommandButtonLayout), 0x2a, civ3::code_of<&civ3::ui::command_button_destruct>());
 	for (const EngineTimer timer : {gui_view.second_timer(), gui_view.timer()})
-		direct<engine::timer_destruct>(c, timer);
-	destroy_array(c, gui_view.images().ptr(), sizeof(SpriteLayout), decltype(gui_view.images())::count,
-	              code_of<&engine::sprite_destruct>());
-	direct<engine::sprite_destruct>(c, gui_view.player_list_divider());
-	direct<engine::sprite_destruct>(c, gui_view.game_end_image());
-	civ3::direct<civ3::engine::form_destruct>(c, gui_view.progress().form());
-	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{.choices = civ3::ui::Inline::once}>(
-		c, 0, gui_view.notice_window());
-	civ3::direct<civ3::ui::map_view_destruct>(c, civ3::MapView(c, gui_view.navigator().ptr().as<civ3::MapView>()));
-	destroy_array(c, gui_view.screen_buttons().ptr(), sizeof(ButtonLayout), 7, civ3::code_of<&civ3::ui::button_destruct>());
-	destroy_array(c, gui_view.navigator_buttons().ptr(), sizeof(ButtonLayout), 8, civ3::code_of<&civ3::ui::button_destruct>());
+		engine::timer_destruct(timer);
+	destroy_array(gui_view.images().ptr(), sizeof(SpriteLayout), decltype(gui_view.images())::count, code_of<&engine::sprite_destruct>());
+	engine::sprite_destruct(gui_view.player_list_divider());
+	engine::sprite_destruct(gui_view.game_end_image());
+	civ3::engine::form_destruct(gui_view.progress().form());
+	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{.choices = civ3::ui::Inline::once}>(gui_view.notice_window());
+	civ3::ui::map_view_destruct(civ3::MapView(gui_view.navigator().ptr().as<civ3::MapView>()));
+	destroy_array(gui_view.screen_buttons().ptr(), sizeof(ButtonLayout), 7, civ3::code_of<&civ3::ui::button_destruct>());
+	destroy_array(gui_view.navigator_buttons().ptr(), sizeof(ButtonLayout), 8, civ3::code_of<&civ3::ui::button_destruct>());
 	for (const Button button : {gui_view.civilopedia_button(), gui_view.map_button(),
 	                            gui_view.menu_button(), gui_view.advisors_button()})
-		destroy_button_inline(c, button);
-	civ3::direct<civ3::engine::form_destruct>(c, self.as<civ3::Form>());
+		destroy_button_inline(button);
+	civ3::engine::form_destruct(self.as<civ3::Form>());
 	return;
 }
-CIV3_ADAPTER(main_gui_destruct, civ3::ui::main_gui_destruct);
-
 // A command button's destructor (0x004ee430), a button's inlined.
-void civ3::ui::command_button_destruct(rc::Cpu& c, Button button) {
-	destroy_button_inline(c, button);
+void civ3::ui::command_button_destruct(Button button) {
+	destroy_button_inline(button);
 }
-CIV3_ADAPTER(command_button_destruct, civ3::ui::command_button_destruct);
-
 // The progress window's destructor (0x004ee420), the form's tail jump.
-void civ3::ui::progress_window_destruct(rc::Cpu& c, Form form) {
-	civ3::direct<civ3::engine::form_destruct>(c, form);
+void civ3::ui::progress_window_destruct(Form form) {
+	civ3::engine::form_destruct(form);
 }
-CIV3_ADAPTER(progress_window_destruct, civ3::ui::progress_window_destruct);
-
 // The map message installs its vtable before destroying its timer at
 // 0x004ee4d0. The deleting destructor at 0x004ee530 then tests its flags.
-void civ3::ui::map_message_destruct(rc::Cpu& c, MapMessage message) {
+void civ3::ui::map_message_destruct(MapMessage message) {
 	message.vtable() = CIV3_VTABLE(map_message_vtable);
-	civ3::direct<civ3::engine::timer_destruct>(c, message.timer());
+	civ3::engine::timer_destruct(message.timer());
 }
-CIV3_ADAPTER(map_message_destruct, civ3::ui::map_message_destruct);
-
-civ3::MapMessage civ3::ui::map_message_delete(rc::Cpu& c, MapMessage message, uint32_t flags) {
-	civ3::direct<map_message_destruct>(c, message);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, message.ptr());
+civ3::MapMessage civ3::ui::map_message_delete(MapMessage message, uint32_t flags) {
+	map_message_destruct(message);
+	if (flags & 1) civ3::crt::operator_delete(message.ptr());
 	return message;
 }
-CIV3_ADAPTER(map_message_delete, civ3::ui::map_message_delete);
-
 // The redraw list destroys each point in [first, last) at 0x004ed380.
-void civ3::ui::map_list_destroy_range(rc::Cpu& c, gaddr<Point16> first, gaddr<Point16> last) {
+void civ3::ui::map_list_destroy_range(gaddr<Point16> first, gaddr<Point16> last) {
 	for (gaddr<Point16> at = first; at != last; at = at.plus(1)) {
-		const Point16 point(c, at);
+		const Point16 point(at);
 		point.x() = -1;
 		point.y() = -1;
 	}
 }
-CIV3_ADAPTER(map_list_destroy_range, civ3::ui::map_list_destroy_range);
-
 // The animator's destructor (0x004ee8c0): its vectors of a strike's units,
 // of the animations and of a strike's effects erased (their elements'
 // destroy is method_noop_2's), its animation's destructor, then their
 // storage freed in their members' reverse order.
-void civ3::ui::animator_destruct(rc::Cpu& c, const civ3::Animator self) {
+void civ3::ui::animator_destruct(const civ3::Animator self) {
 	const civ3::Animator animator = self;
 	for (const civ3::PointerVector vector : {animator.battle_units(), animator.animations(), animator.battle_effects()})
-		erase_vector(c, vector);
-	civ3::direct<civ3::engine::animation_destruct>(c, animator.marker());
+		erase_vector(vector);
+	civ3::engine::animation_destruct(animator.marker());
 	for (const civ3::PointerVector vector : {animator.battle_units(), animator.battle_effects(), animator.animations()})
-		free_vector(c, vector);
+		free_vector(vector);
 	return;
 }
-CIV3_ADAPTER(animator_destruct, civ3::ui::animator_destruct);
-
 // The CNSL block at the main screen spans 0x4dbc..0x4e9f.
 // Its timer uses the screen as its first argument and a packed tile as
 // its second (main_screen_left_down). Saved process addresses and timer
@@ -213,27 +195,24 @@ void civ3::ui::console_fields(DataIO io, const civ3::SavedFields& fields) {
 // vtables, no unit selected (main_screen_select_unit), its fields set, the
 // selectable units' nodes deleted (there are none) and the CNSL record's
 // fourcc and block, its 0x4dbc to 0x4e98.
-civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScreen self) {
+civ3::MainScreen civ3::ui::main_screen_construct(const civ3::MainScreen self) {
 	// Below the four registers it saves and its two locals.
-	constexpr uint32_t depth = 0x24;
 	const civ3::MainScreen s = self;
-	civ3::direct_at<civ3::engine::form_construct>(c, depth, self.as<civ3::Form>());
-	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, s.cnsl());
-	civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, s.map_messages().ptr(),
-	                                                          sizeof(civ3::MapMessageLayout), int32_t{0x32},
-	                                                          civ3::code_of<&civ3::ui::map_message_construct>(), civ3::code_of<&civ3::ui::map_message_destruct>());
+	civ3::engine::form_construct(self.as<civ3::Form>());
+	civ3::engine::dataio_construct(s.cnsl());
+	civ3::crt::eh_vector_constructor_iterator(s.map_messages().ptr(), sizeof(civ3::MapMessageLayout), int32_t{0x32}, civ3::code_of<&civ3::ui::map_message_construct>(), civ3::code_of<&civ3::ui::map_message_destruct>());
 	s.current_unit_holder_vtable() = CIV3_VTABLE(current_unit_holder_vtable);
 	s.current_unit() = 0;
-	civ3::direct_at<civ3::engine::timer_construct>(c, depth, s.click_timer());
-	civ3::direct_at<civ3::engine::timer_construct>(c, depth, s.hold_timer());
-	civ3::direct_at<civ3::engine::form_construct>(c, depth, s.turn_window());
-	direct_at<main_gui_construct>(c, depth, civ3::cast<MainGui>(c, s.main_gui()));
+	civ3::engine::timer_construct(s.click_timer());
+	civ3::engine::timer_construct(s.hold_timer());
+	civ3::engine::form_construct(s.turn_window());
+	main_gui_construct(civ3::cast<MainGui>(s.main_gui()));
 	const civ3::UnitIdList units = s.selectable();
 	units.vtable() = CIV3_VTABLE(unit_ids_vtable);
 	units.first() = 0;
 	units.last() = 0;
 	units.count() = 0;
-	civ3::direct_at<civ3::engine::timer_construct>(c, depth, s.turn_timer());
+	civ3::engine::timer_construct(s.turn_timer());
 	// The redraw list's vector: its allocator, an empty class's byte that
 	// nothing reads, is 0 (the original copies a byte of its frame that
 	// nothing sets), and its pointers null.
@@ -245,11 +224,11 @@ civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScr
 	list.end() = nullptr;
 	s.mouse_x() = 0;
 	s.mouse_y() = 0;
-	civ3::direct_at<civ3::ui::animator_construct>(c, depth, civ3::cast<civ3::Animator>(c, s.animator()));
+	civ3::ui::animator_construct(civ3::cast<civ3::Animator>(s.animator()));
 	s.vtable() = CIV3_VTABLE(main_screen_vtable);
 	s.surface().vtable() = CIV3_VTABLE(main_screen_part_vtable);
 	s.cnsl().vtable() = CIV3_VTABLE(main_screen_cnsl_vtable);
-	civ3::direct_at<civ3::ui::main_screen_select_unit>(c, depth, s, civ3::Unit::none(c), 0u);
+	civ3::ui::main_screen_select_unit(s, civ3::Unit::none(), 0u);
 	s.site_unit() = -1;
 	s.site_x() = -1;
 	s.site_y() = -1;
@@ -275,8 +254,8 @@ civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScr
 	s.mode() = 0;
 	for (civ3::UnitIdNode node = *units.first(); node;) {
 		const civ3::gaddr<civ3::UnitIdNode> next = node.next();
-		node.delete_node_at(c, depth, 1);
-		node = civ3::UnitIdNode(c, next);
+		node.delete_node(1);
+		node = civ3::UnitIdNode(next);
 	}
 	units.first() = 0;
 	units.last() = 0;
@@ -292,54 +271,50 @@ civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScr
 	saved_hold_timer_vtable = gog_timer_vtable_word;
 	return self;
 }
-CIV3_ADAPTER(main_screen_construct, civ3::ui::main_screen_construct);
-
 // The main screen's destructor (0x004df360): its vtables; the redraw list
 // erased, its points set to -1, the animator's end, its points destroyed
 // again (none are left) and its storage freed; the turn's timer; the
 // selectable units' nodes each deleted (their slot 0, with 1); then the
 // interface, the turn's window, two timers, the unit holder's vtable and
 // unit, the map's messages, the CNSL record and the form.
-void civ3::ui::main_screen_destruct(rc::Cpu& c, const MainScreen self) {
+void civ3::ui::main_screen_destruct(const MainScreen self) {
 	const MainScreen s = self;
 	s.vtable() = CIV3_VTABLE(main_screen_vtable);
 	s.surface().vtable() = CIV3_VTABLE(main_screen_part_vtable);
 	s.cnsl().vtable() = CIV3_VTABLE(main_screen_cnsl_vtable);
 	const MapRedrawList list = s.map_list();
 	const gaddr<Point16> first = list.first();
-	direct<map_list_destroy_range>(c, first, list.last().get());
+	map_list_destroy_range(first, list.last().get());
 	list.last() = first;
-	direct<animator_destruct>(c, civ3::cast<civ3::Animator>(c, s.animator()));
+	animator_destruct(civ3::cast<civ3::Animator>(s.animator()));
 	for (gaddr<Point16> address = list.first(); address != list.last(); address = address.plus(1)) {
-		const Point16 point(c, address);
+		const Point16 point(address);
 		point.x() = -1;
 		point.y() = -1;
 	}
-	direct<crt::operator_delete>(c, list.first().get());
+	crt::operator_delete(list.first().get());
 	list.first() = nullptr;
 	list.last() = nullptr;
 	list.end() = nullptr;
-	civ3::direct<civ3::engine::timer_destruct>(c, s.turn_timer());
+	civ3::engine::timer_destruct(s.turn_timer());
 	const civ3::UnitIdList units = s.selectable();
 	units.vtable() = CIV3_VTABLE(unit_ids_vtable);
 	for (civ3::UnitIdNode node = *units.first(); node;) {
 		const civ3::gaddr<civ3::UnitIdNode> next = node.next();
-		node.delete_node(c, 1);
-		node = civ3::UnitIdNode(c, next);
+		node.delete_node(1);
+		node = civ3::UnitIdNode(next);
 	}
 	units.first() = 0;
 	units.last() = 0;
 	units.count() = 0;
-	civ3::direct<civ3::ui::main_gui_destruct>(c, civ3::cast<MainGui>(c, s.main_gui()));
-	civ3::direct<civ3::engine::form_destruct>(c, s.turn_window());
-	civ3::direct<civ3::engine::timer_destruct>(c, s.hold_timer());
-	civ3::direct<civ3::engine::timer_destruct>(c, s.click_timer());
+	civ3::ui::main_gui_destruct(civ3::cast<MainGui>(s.main_gui()));
+	civ3::engine::form_destruct(s.turn_window());
+	civ3::engine::timer_destruct(s.hold_timer());
+	civ3::engine::timer_destruct(s.click_timer());
 	s.current_unit_holder_vtable() = CIV3_VTABLE(current_unit_holder_vtable);
 	s.current_unit() = 0;
-	destroy_array(c, s.map_messages().ptr(), sizeof(civ3::MapMessageLayout), 0x32,
-	              civ3::code_of<&civ3::ui::map_message_destruct>());
-	civ3::direct<civ3::engine::dataio_destruct>(c, s.cnsl());
-	civ3::direct<civ3::engine::form_destruct>(c, self.as<civ3::Form>());
+	destroy_array(s.map_messages().ptr(), sizeof(civ3::MapMessageLayout), 0x32, civ3::code_of<&civ3::ui::map_message_destruct>());
+	civ3::engine::dataio_destruct(s.cnsl());
+	civ3::engine::form_destruct(self.as<civ3::Form>());
 	return;
 }
-CIV3_ADAPTER(main_screen_destruct, civ3::ui::main_screen_destruct);

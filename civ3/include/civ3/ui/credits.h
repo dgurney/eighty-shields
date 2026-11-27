@@ -106,14 +106,14 @@ namespace ui {
 // freed, the four sprites deleted (in the order 0, 2, 1, 3), the entries
 // destroyed (0x004f7650: their sprite, at 0x80, released) and deleted; no
 // count, and the scroll back at 0x54.
-void credits_free(rc::Cpu& c, Credits self);
-void credits_entry_destruct(rc::Cpu& c, CreditsEntry entry);
+void credits_free(Credits self);
+void credits_entry_destruct(CreditsEntry entry);
 // (0x004f7670) The credits' window centred on the screen, its scroll font and
 // line height, and its close button with its sprites and Exit tooltip.
-void credits_set_up(rc::Cpu& c, Credits self);
+void credits_set_up(Credits self);
 // (0x004f77b0) Its background, logos, #XCREDIT entries and #CREDITS lines
 // loaded from Text\complete_credits.txt and art\Credits\.
-void credits_load(rc::Cpu& c, Credits self);
+void credits_load(Credits self);
 // (0x004f7d80) A frame of the credits' stage: the text's font and colour
 // set; in the pictures' stage the background, then 2 s after it started each
 // entry for 5 s, faded in over 2 s with its lines in their grey, then held,
@@ -122,16 +122,16 @@ void credits_load(rc::Cpu& c, Credits self);
 // "$bink" and "$mss" their logos; once they have all gone up, the pointer
 // hidden, the button closed and the background faded out, a sixteenth a step
 // every 80 ms, the credits done at its end.
-void credits_draw(rc::Cpu& c, Credits self);
+void credits_draw(Credits self);
 // (0x004f89c0, its slot 0x58) Its paint once its stages started: the
 // scroll moved on by an eighth of the text's line height, and the
 // frame drawn.
-void credits_paint(rc::Cpu& c, Credits self);
+void credits_paint(Credits self);
 // (0x004f8970, its slot 0x8c) A key: Escape and Return end the credits; 1.
-uint32_t credits_key(rc::Cpu& c, Credits self, int32_t character, int32_t key);
+uint32_t credits_key(Credits self, int32_t character, int32_t key);
 // (0x004f89a0, its slot 0xd4) A button: its button (0) ends the credits.
 // It gives back the id, as the original leaves it in eax.
-uint32_t credits_command(rc::Cpu& c, Credits self, int32_t id);
+uint32_t credits_command(Credits self, int32_t id);
 // (0x004f8a00) The credits shown until they are done: set up, the window
 // shown with its sound, loaded, opened with its button, at the first stage
 // and the input drained; then a tick whenever more than 50 ms passed since
@@ -140,17 +140,8 @@ uint32_t credits_command(rc::Cpu& c, Credits self, int32_t id);
 // them where the original spins on the clock; at the end the sound, the
 // window closed and its form reset, the main screen shown, and the pointer
 // shown again.
-void credits_run(rc::Cpu& c, Credits self);
+void credits_run(Credits self);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::credits_free, credits_free);
-CIV3_NATIVE(thiscall, civ3::ui::credits_entry_destruct, credits_entry_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::credits_set_up, credits_set_up);
-CIV3_NATIVE(thiscall, civ3::ui::credits_load, credits_load);
-CIV3_NATIVE(thiscall, civ3::ui::credits_draw, credits_draw);
-CIV3_NATIVE(thiscall, civ3::ui::credits_paint, credits_paint);
-CIV3_NATIVE(thiscall, civ3::ui::credits_key, credits_key);
-CIV3_NATIVE(thiscall, civ3::ui::credits_command, credits_command);
-CIV3_NATIVE(thiscall, civ3::ui::credits_run, credits_run);

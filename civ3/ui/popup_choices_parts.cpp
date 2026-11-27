@@ -12,50 +12,48 @@ namespace civ3::ui {
 
 using Choices = PopupChoicesStorage;
 
-Choices popup_choices_construct(rc::Cpu& c, Choices self, uint32_t most_derived) {
+Choices popup_choices_construct(Choices self, uint32_t most_derived) {
 	if (most_derived) {
 		self.list_vbtable() = CIV3_VTABLE(popup_choices_vbtable);
 		self.radio_vbtable() = CIV3_VTABLE(popup_choices_radio_vbtable);
 		self.check_box_vbtable() = CIV3_VTABLE(popup_choices_check_vbtable);
 		self.grid().vbtable() = CIV3_VTABLE(popup_choices_grid_vbtable);
 		self.text_fields().vbtable() = CIV3_VTABLE(popup_choices_field_vbtable);
-		direct<engine::form_construct>(c, self.form());
-		direct<list_part_construct>(c, self.part());
+		engine::form_construct(self.form());
+		list_part_construct(self.part());
 	}
-	direct<list_box_construct>(c, self.list_box(), 0);
-	direct<radio_list_construct>(c, self.radio_list(), 0);
-	direct<check_box_construct>(c, self.check_box(), 0);
-	direct<choice_grid_construct>(c, self.grid(), 0);
-	direct<text_field_group_construct>(c, self.text_fields(), 0);
+	list_box_construct(self.list_box(), 0);
+	radio_list_construct(self.radio_list(), 0);
+	check_box_construct(self.check_box(), 0);
+	choice_grid_construct(self.grid(), 0);
+	text_field_group_construct(self.text_fields(), 0);
 	self.install_vtables();
 	return self;
 }
 
-uint32_t attach_popup_choices(rc::Cpu& c, Choices self, Window parent, int32_t x, int32_t y, uint32_t flags,
-                              uint32_t no_choice) {
+uint32_t attach_popup_choices(Choices self, Window parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice) {
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_attach>(c, self.check_part_entry(), parent, x, y, flags);
-	case Choices::list_kind: return direct<list_box_attach>(c, self.list_part_entry(), parent, x, y, flags);
-	case Choices::text_kind: return direct<text_field_group_make>(c, self.text_part_entry(), parent, x, y, flags);
-	case Choices::grid_kind: return direct<choice_grid_attach>(c, self.grid_part_entry(), parent, x, y, flags);
-	case Choices::radio_kind: return direct<radio_list_attach>(c, self.radio_part_entry(), parent, x, y, flags);
+	case Choices::check_kind: return check_box_attach(self.check_part_entry(), parent, x, y, flags);
+	case Choices::list_kind: return list_box_attach(self.list_part_entry(), parent, x, y, flags);
+	case Choices::text_kind: return text_field_group_make(self.text_part_entry(), parent, x, y, flags);
+	case Choices::grid_kind: return choice_grid_attach(self.grid_part_entry(), parent, x, y, flags);
+	case Choices::radio_kind: return radio_list_attach(self.radio_part_entry(), parent, x, y, flags);
 	default: return no_choice;
 	}
 }
 
-uint32_t popup_choices_set_kind(rc::Cpu& c, Choices self, uint32_t kind, Window parent, int32_t x, int32_t y,
-                                uint32_t flags) {
+uint32_t popup_choices_set_kind(Choices self, uint32_t kind, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	self.kind() = kind & Choices::kind_mask;
-	return attach_popup_choices(c, self, parent, x, y, flags, 3);
+	return attach_popup_choices(self, parent, x, y, flags, 3);
 }
 
-uint32_t popup_choices_measure(rc::Cpu& c, Choices self) {
+uint32_t popup_choices_measure(Choices self) {
 	switch (self.kind().get()) {
-	case Choices::check_kind: return direct<check_box_measure>(c, self.check_box());
-	case Choices::list_kind: return direct<list_box_draw>(c, self.list_box());
-	case Choices::text_kind: return direct<text_field_group_layout>(c, self.text_fields());
-	case Choices::grid_kind: return direct<choice_grid_layout>(c, self.grid());
-	case Choices::radio_kind: return direct<radio_list_measure>(c, self.radio_list());
+	case Choices::check_kind: return check_box_measure(self.check_box());
+	case Choices::list_kind: return list_box_draw(self.list_box());
+	case Choices::text_kind: return text_field_group_layout(self.text_fields());
+	case Choices::grid_kind: return choice_grid_layout(self.grid());
+	case Choices::radio_kind: return radio_list_measure(self.radio_list());
 	default: {
 		const ListBoxBase part = self.virtual_part();
 		part.window_width() = 0;
@@ -65,7 +63,7 @@ uint32_t popup_choices_measure(rc::Cpu& c, Choices self) {
 	}
 }
 
-uint32_t popup_choices_count(rc::Cpu&, Choices self) {
+uint32_t popup_choices_count(Choices self) {
 	switch (self.kind().get()) {
 	case Choices::check_kind:
 	case Choices::list_kind:
@@ -79,33 +77,27 @@ uint32_t popup_choices_count(rc::Cpu&, Choices self) {
 namespace {
 
 template <auto set_part, auto set_grid, class T>
-uint32_t prepare(rc::Cpu& c, Choices self, T value) {
-	direct<radio_list_reset>(c, self.radio_list());
-	if (const uint32_t error = direct<set_part>(c, self.radio_list().base(), value)) return error;
-	direct<list_box_clear>(c, self.list_box());
-	if (const uint32_t error = direct<set_part>(c, self.virtual_part(), value)) return error;
-	direct<check_box_reset>(c, self.check_box());
-	if (const uint32_t error = direct<set_part>(c, self.check_box().base(), value)) return error;
-	if (const uint32_t error = direct<set_grid>(c, self.grid(), value)) return error;
-	direct<text_field_group_reset>(c, self.text_fields());
-	return direct<set_part>(c, self.text_fields().part(), value);
+uint32_t prepare(Choices self, T value) {
+	radio_list_reset(self.radio_list());
+	if (const uint32_t error = set_part(self.radio_list().base(), value)) return error;
+	list_box_clear(self.list_box());
+	if (const uint32_t error = set_part(self.virtual_part(), value)) return error;
+	check_box_reset(self.check_box());
+	if (const uint32_t error = set_part(self.check_box().base(), value)) return error;
+	if (const uint32_t error = set_grid(self.grid(), value)) return error;
+	text_field_group_reset(self.text_fields());
+	return set_part(self.text_fields().part(), value);
 }
 
 } // namespace
 
-uint32_t popup_choices_set_allocation(rc::Cpu& c, Choices self, int32_t bytes) {
-	return prepare<list_part_set_allocation, choice_grid_prepare>(c, self, bytes);
+uint32_t popup_choices_set_allocation(Choices self, int32_t bytes) {
+	return prepare<list_part_set_allocation, choice_grid_prepare>(self, bytes);
 }
 
-uint32_t popup_choices_set_arena(rc::Cpu& c, Choices self, gaddr<Arena> arena) {
-	return prepare<list_part_set_arena, choice_grid_set_arena>(c, self, arena);
+uint32_t popup_choices_set_arena(Choices self, gaddr<Arena> arena) {
+	return prepare<list_part_set_arena, choice_grid_set_arena>(self, arena);
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(popup_choices_construct, civ3::ui::popup_choices_construct);
-CIV3_ADAPTER(popup_choices_set_kind, civ3::ui::popup_choices_set_kind);
-CIV3_ADAPTER(popup_choices_measure, civ3::ui::popup_choices_measure);
-CIV3_ADAPTER(popup_choices_count, civ3::ui::popup_choices_count);
-CIV3_ADAPTER(popup_choices_set_allocation, civ3::ui::popup_choices_set_allocation);
-CIV3_ADAPTER(popup_choices_set_arena, civ3::ui::popup_choices_set_arena);

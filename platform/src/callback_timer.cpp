@@ -107,15 +107,15 @@ uint32_t cancel_callback_timer(uint32_t id) {
 
 namespace platform::timer {
 
-uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t, Callback callback, bool periodic) {
+uint32_t start_callback(uint32_t interval, uint32_t, Callback callback, bool periodic) {
 	platform::host::rounds::effect("timer::start_callback");
-	return platform::host::start_callback_timer(interval, periodic, [&c, callback](uint32_t id) {
+	return platform::host::start_callback_timer(interval, periodic, [callback](uint32_t id) {
 		platform::host::rounds::guest_ran();
-		callback.tick(c, id, callback.user);
+		callback.tick(id, callback.user);
 	});
 }
 
-uint32_t cancel_callback(rc::Cpu&, uint32_t id) {
+uint32_t cancel_callback(uint32_t id) {
 	platform::host::rounds::effect("timer::cancel_callback");
 	return platform::host::cancel_callback_timer(id);
 }

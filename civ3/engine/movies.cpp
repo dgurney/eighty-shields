@@ -11,51 +11,45 @@ namespace movie = platform::movie;
 CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
 }
 
-MoviePlayer movie_player_construct(rc::Cpu&, MoviePlayer player) {
+MoviePlayer movie_player_construct(MoviePlayer player) {
 	player.vtable() = CIV3_VTABLE(movie_player_vtable);
 	player.native().playback = nullptr;
 	player.window() = 0;
 	return player;
 }
 
-MoviePlayer movie_player_delete(rc::Cpu& c, MoviePlayer player, uint32_t flags) {
-	direct<movie_player_destruct>(c, player);
-	if (flags & 1) direct<crt::operator_delete>(c, player.ptr());
+MoviePlayer movie_player_delete(MoviePlayer player, uint32_t flags) {
+	movie_player_destruct(player);
+	if (flags & 1) crt::operator_delete(player.ptr());
 	return player;
 }
 
-void movie_player_destruct(rc::Cpu&, MoviePlayer player) {
+void movie_player_destruct(MoviePlayer player) {
 	player.vtable() = CIV3_VTABLE(movie_player_vtable);
 	movie::close(player.native().playback);
 	player.native().playback = nullptr;
 }
 
-uint32_t movie_player_play(rc::Cpu& c, MoviePlayer player, gaddr<const char> path, int32_t x, int32_t y,
-                           gaddr<void>) {
+uint32_t movie_player_play(MoviePlayer player, gaddr<const char> path, int32_t x, int32_t y, gaddr<void>) {
 	if (!player.window()) return 7;
-	player.native().playback = movie::open(civ3::host_text(c, path), player.window(), x, y);
+	player.native().playback = movie::open(civ3::host_text(path), player.window(), x, y);
 	if (!player.native().playback) return 1;
-	key_swallowed(c) = 1;
-	platform::input::show_cursor(c, false);
+	key_swallowed() = 1;
+	platform::input::show_cursor(false);
 	for (;;) {
 		while (movie::waiting(*player.native().playback)) {
-			direct<pump_keyboard>(c);
-			direct<pump_mouse>(c);
+			pump_keyboard();
+			pump_mouse();
 		}
-		if (!key_swallowed(c)) break;
-		if (!(direct<movie_player_frame>(c, player) & 0xff)) break;
+		if (!key_swallowed()) break;
+		if (!(movie_player_frame(player) & 0xff)) break;
 	}
-	platform::input::show_cursor(c, true);
+	platform::input::show_cursor(true);
 	return 0;
 }
 
-uint32_t movie_player_frame(rc::Cpu&, MoviePlayer player) {
+uint32_t movie_player_frame(MoviePlayer player) {
 	return movie::frame(*player.native().playback);
 }
 } // namespace civ3::engine
 
-CIV3_ADAPTER(movie_player_construct, civ3::engine::movie_player_construct);
-CIV3_ADAPTER(movie_player_delete, civ3::engine::movie_player_delete);
-CIV3_ADAPTER(movie_player_destruct, civ3::engine::movie_player_destruct);
-CIV3_ADAPTER(movie_player_play, civ3::engine::movie_player_play);
-CIV3_ADAPTER(movie_player_frame, civ3::engine::movie_player_frame);

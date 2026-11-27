@@ -26,8 +26,6 @@
 #include <optional>
 #include <type_traits>
 
-namespace rc { struct Cpu; }
-
 // The holder of the proofs that a round of the original's code keeps nothing
 // of its own from one round to the next (Round), which the recompiler writes
 // into civ3_names.h. jgl.dll's code has none, as it has no Spin
@@ -70,7 +68,7 @@ struct Message {
 	const CopyData* copy_data = nullptr;
 };
 
-using Procedure = uint32_t (*)(rc::Cpu&, const Message&);
+using Procedure = uint32_t (*)(const Message&);
 
 // The game's window, as jgl.dll makes it: a class of the name, the class
 // style (Windows' CS_ bits, among them CS_DBLCLKS, which makes a second
@@ -102,51 +100,49 @@ struct Opened {
 // made at the screen's top left over all of it; its procedure gets the
 // messages of its creation (WM_NCCREATE, WM_CREATE, WM_SIZE, WM_MOVE) before
 // this returns. No window is made where the class is not registered.
-Opened open(rc::Cpu& c, const Spec& spec);
+Opened open(const Spec& spec);
 // Creates a window (CreateWindowExA's): a registered class, or a built-in
 // control class such as the file browser's invisible LISTBOX.
-uint32_t create(rc::Cpu& c, uint32_t ex_style, const char* class_name, const char* title, uint32_t style, int32_t x,
-                int32_t y, int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance,
-                void* param);
+uint32_t create(uint32_t ex_style, const char* class_name, const char* title, uint32_t style, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, void* param);
 // The window destroyed, its procedure getting WM_DESTROY and WM_NCDESTROY,
 // its timers gone: false for no window.
-bool destroy(rc::Cpu& c, uint32_t window);
+bool destroy(uint32_t window);
 // The class forgotten, once its windows are gone.
-bool unregister(rc::Cpu& c, const char* class_name, uint32_t instance);
+bool unregister(const char* class_name, uint32_t instance);
 
 // ShowWindow's commands that jgl.dll gives.
 enum class Show : uint32_t { hide = 0, normal = 1, maximized = 3, minimized = 6 };
 // The window shown or hidden; whether it was visible before.
-bool show(rc::Cpu& c, uint32_t window, Show command);
+bool show(uint32_t window, Show command);
 // The window moved and sized, at the top of the others (SetWindowPos's
 // HWND_TOP, its flags the SWP_ bits): false for no window.
-bool place(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags);
+bool place(uint32_t window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags);
 // The window's rectangle in screen coordinates written to the RECT at `rect`:
 // false for no window, which leaves it.
-bool frame(rc::Cpu& c, uint32_t window, Rect& rect);
+bool frame(uint32_t window, Rect& rect);
 // The area of the window that the RECT at `area` gives (all of it for null)
 // to be painted, and erased first where `erase`; window 0 is every window.
-bool invalidate(rc::Cpu& c, uint32_t window, const Rect* area, bool erase);
+bool invalidate(uint32_t window, const Rect* area, bool erase);
 // The pointer's place in the window's client coordinates (in the screen's
 // where there is no window), after the host's events are taken in, as
 // GetCursorPos takes them.
-bool to_client(rc::Cpu& c, uint32_t window, Point& p);
-Point pointer(rc::Cpu& c, uint32_t window);
+bool to_client(uint32_t window, Point& p);
+Point pointer(uint32_t window);
 
 // The next message of the calling thread's queue for the window (0: any)
 // whose number is from `first` to `last` (both 0: any), taken off the queue
 // where `remove`. Each peek takes in the host's events and presents what
 // changed; one that finds nothing advances the virtual clock.
-bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove);
+bool peek(Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove);
 // Waits until the queue has a message.
-bool wait(rc::Cpu& c);
+bool wait();
 // A key's character posted (WM_CHAR, WM_SYSCHAR) for a key down message.
-bool translate(rc::Cpu& c, const Message& m);
+bool translate(const Message& m);
 // The message given to its window's procedure (a WM_TIMER with a callback
 // to the callback), with what it returned.
-uint32_t dispatch(rc::Cpu& c, const Message& m);
+uint32_t dispatch(const Message& m);
 // What Windows does with a message the window procedure leaves.
-uint32_t default_procedure(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
+uint32_t default_procedure(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
 // WM_PAINT's painting: the window's drawing context (0 for no window),
 // clipped to the area to be painted, which is no longer to be painted; the
@@ -157,21 +153,21 @@ struct Paint {
 	Rect area;
 	bool erase = false;
 };
-Paint begin_paint(rc::Cpu& c, uint32_t window);
-void end_paint(rc::Cpu& c, uint32_t window, uint32_t dc);
+Paint begin_paint(uint32_t window);
+void end_paint(uint32_t window, uint32_t dc);
 // The palette selected into the window's drawing and realized.
-void realize_palette(rc::Cpu& c, uint32_t window, uint32_t palette);
+void realize_palette(uint32_t window, uint32_t palette);
 
 // `area` of the drawing context `dc` copied from the drawing context
 // `source` at (source_x, source_y): where `dc` is the window's, the frame is
 // presented and the copy charged its modelled cost. False where either is
 // not a drawing context.
-bool present(rc::Cpu& c, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y);
+bool present(uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y);
 
-uint32_t focus(rc::Cpu& c);
-uint32_t instance(rc::Cpu& c, uint32_t window);
-uint32_t drawing_context(rc::Cpu& c, uint32_t window);
-uint32_t icon(rc::Cpu& c, uint32_t module, uint32_t name);
+uint32_t focus();
+uint32_t instance(uint32_t window);
+uint32_t drawing_context(uint32_t window);
+uint32_t icon(uint32_t module, uint32_t name);
 
 // The proof that a cycle of the original's code, a round of a loop that
 // redraws, writes no memory but its calls' arguments and return addresses,
@@ -217,5 +213,5 @@ private:
 // memory, no clock query, no message dispatched). CIV3R_WAITS=spin makes it
 // return at once in real time, the original's rounds.
 uint64_t begin_round_loop();
-void frame_wait(rc::Cpu& c, Round round, uint64_t invocation, Still still);
+void frame_wait(Round round, uint64_t invocation, Still still);
 } // namespace platform::window

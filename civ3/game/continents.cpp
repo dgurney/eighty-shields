@@ -24,15 +24,12 @@ CIV3_STRING(str_cont, "CONT");
 } // namespace source_literals
 } // namespace
 
-
 namespace {
 
 using civ3::Continent;
 using civ3::IdList;
 using civ3::IdSlot;
 using civ3::Map;
-using rc::Cpu;
-
 // The landmass list's slots that an empty list gets on its first addition,
 // and on its first addition after the map's addition finds it empty.
 constexpr int32_t first_capacity = 100;
@@ -53,11 +50,11 @@ void clear_slots(const IdList& list) {
 
 // What the map's addition and completion inline: the list emptied, each
 // item it holds handed to the deferred deletion.
-void release_slots(Cpu& c, const IdList& list) {
+void release_slots(const IdList& list) {
 	for (int32_t i = 0; i < list.capacity(); ++i) {
 		const IdSlot slot = list.slots()[u32(i)];
 		slot.next_free() = -1;
-		if (const civ3::gaddr<civ3::IdItem> item = slot.item().get()) civ3::direct<civ3::id_list::deferred_delete>(c, item);
+		if (const civ3::gaddr<civ3::IdItem> item = slot.item().get()) civ3::id_list::deferred_delete(item);
 		slot.item() = 0;
 	}
 }
@@ -79,21 +76,19 @@ struct ContinentArray : civ3::View<ContinentArray, ContinentArrayLayout> {
 	using View::View;
 	CIV3_FIELDS(count, first)
 
-	static ContinentArray containing(const Cpu&, Continent first) {
+	static ContinentArray containing(Continent first) {
 		return civ3::containing<ContinentArray>(first, static_cast<uint32_t>(offsetof(Layout, first)));
 	}
 };
 
-Continent new_continents(Cpu& c, uint32_t count) {
+Continent new_continents(uint32_t count) {
 	using namespace civ3;
-	const auto block = direct<crt::operator_new>(c, count * sizeof(Continent::Layout) + offsetof(ContinentArrayLayout, first));
-	if (!block) return {c, 0};
-	const ContinentArray array = ContinentArray(c, block.as<ContinentArray>());
+	const auto block = crt::operator_new(count * sizeof(Continent::Layout) + offsetof(ContinentArrayLayout, first));
+	if (!block) return Continent::none();
+	const ContinentArray array = ContinentArray(block.as<ContinentArray>());
 	array.count() = static_cast<int32_t>(count);
 	const Continent first = array.first();
-	direct<crt::eh_vector_constructor_iterator>(c, first.ptr(), sizeof(Continent::Layout),
-	                                           static_cast<int32_t>(count), code_of<&continent::construct>(),
-	                                           code_of<&map_object::destruct>());
+	crt::eh_vector_constructor_iterator(first.ptr(), sizeof(Continent::Layout), static_cast<int32_t>(count), code_of<&continent::construct>(), code_of<&map_object::destruct>());
 	return first;
 }
 
@@ -108,19 +103,19 @@ void copy_landmass(const Continent& to, const Continent& from) {
 
 namespace civ3::continent {
 
-Continent construct(Cpu& c, Continent self) {
-	civ3::direct<civ3::engine::dataio_construct>(c, self.io());
+Continent construct(Continent self) {
+	civ3::engine::dataio_construct(self.io());
 	self.item_vtable() = CIV3_VTABLE(list_item_vtable);
 	self.io().vtable() = CIV3_VTABLE(continent_vtable);
 	self.item_vtable() = CIV3_VTABLE(continent_item_vtable);
 	self.is_land() = 1;
 	self.tile_count() = 0;
 	self.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cont.get()), true);
-	self.io().set_block(c, self, civ3::continent_block);
+	self.io().set_block(self, civ3::continent_block);
 	return self;
 }
 
-void reset(Cpu&, Continent self, int32_t water) {
+void reset(Continent self, int32_t water) {
 	self.is_land() = water == 0 ? 1 : 0;
 	self.tile_count() = 0;
 }
@@ -128,19 +123,19 @@ void reset(Cpu&, Continent self, int32_t water) {
 // The fields are read a byte at a time, `fread(field, 1, 4, f)`, the record's
 // length kept in the argument's slot; land and no tiles where the record is
 // too short for them.
-int32_t read(Cpu& c, Continent self, gaddr<CrtFile> file) {
+int32_t read(Continent self, gaddr<CrtFile> file) {
 	civ3::storage_t<uint32_t> length_at_storage{};
 	civ3::Local<uint32_t> length_at = civ3::local_view<uint32_t>(length_at_storage);
-	direct<crt::fread>(c, length_at.ptr(), 4, 1, file);
+	crt::fread(length_at.ptr(), 4, 1, file);
 	self.is_land() = 1;
 	self.tile_count() = 0;
 	uint32_t left = length_at.get();
 	for (const Field<int32_t>& field : {self.is_land(), self.tile_count()}) {
 		if (left < 4) break;
-		left -= direct<crt::fread>(c, field.ptr(), 1, 4, file);
+		left -= crt::fread(field.ptr(), 1, 4, file);
 		length_at = left;
 	}
-	return direct<crt::fseek>(c, file, static_cast<int32_t>(left), 1);
+	return crt::fseek(file, static_cast<int32_t>(left), 1);
 }
 
 } // namespace civ3::continent
@@ -149,46 +144,45 @@ namespace civ3::map_object {
 
 // A null object's base is no 0x1c past it but at 0, where the original writes
 // the vtable then; its callers never pass one.
-void destruct(Cpu& c, Continent self) {
+void destruct(Continent self) {
 	self.item_vtable() = CIV3_VTABLE(list_item_vtable);
-	civ3::direct<civ3::engine::dataio_destruct>(c, self.io());
+	civ3::engine::dataio_destruct(self.io());
 }
 
-Continent scalar_deleting_destructor(Cpu& c, Continent self, uint32_t flags) {
-	direct<destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+Continent scalar_deleting_destructor(Continent self, uint32_t flags) {
+	destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
 // The landmass's vector deleting destructor (its DataIO's slot 0): with bit
 // 1 of `flags`, the array it starts, of the count before it, taken down and
 // deleted where bit 0 is set; else the landmass alone.
-Continent vector_deleting_destructor(Cpu& c, Continent self, uint32_t flags) {
+Continent vector_deleting_destructor(Continent self, uint32_t flags) {
 	if (flags & 2) {
-		const ContinentArray array = ContinentArray::containing(c, self);
-		direct<crt::eh_vector_destructor_iterator>(c, self.ptr(), sizeof(Continent::Layout),
-		                                           array.count(), code_of<&map_object::destruct>());
-		if (flags & 1) direct<crt::operator_delete>(c, array.ptr());
+		const ContinentArray array = ContinentArray::containing(self);
+		crt::eh_vector_destructor_iterator(self.ptr(), sizeof(Continent::Layout), array.count(), code_of<&map_object::destruct>());
+		if (flags & 1) crt::operator_delete(array.ptr());
 		return array.as<Continent>();
 	}
-	direct<destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
 // The landmass's list item's slot 0: its vector deleting destructor.
-Continent continent_item_delete(Cpu& c, IdItem item, uint32_t flags) {
-	return direct<vector_deleting_destructor>(c, civ3::containing<Continent>(item, IdList::item_base), flags);
+Continent continent_item_delete(IdItem item, uint32_t flags) {
+	return vector_deleting_destructor(civ3::containing<Continent>(item, IdList::item_base), flags);
 }
 
 // The list item's slot 0 of each other class: the deleting destructor of
 // the object the item is part of.
-Continent item_delete(Cpu& c, IdItem item, uint32_t flags) {
-	return direct<scalar_deleting_destructor>(c, civ3::containing<Continent>(item, IdList::item_base), flags);
+Continent item_delete(IdItem item, uint32_t flags) {
+	return scalar_deleting_destructor(civ3::containing<Continent>(item, IdList::item_base), flags);
 }
 
-int32_t record_size(Cpu& c, Continent self) {
-	return static_cast<int32_t>(civ3::direct<civ3::engine::dataio_record_size>(c, self.io()));
+int32_t record_size(Continent self) {
+	return static_cast<int32_t>(civ3::engine::dataio_record_size(self.io()));
 }
 
 } // namespace civ3::map_object
@@ -198,10 +192,10 @@ namespace civ3::map {
 // The list grown by doubling where it is full and has no free slot, and the
 // new landmass put in the first free slot or the next. The object is the
 // heap's, and the slot holds no item where its allocation fails.
-Continent landmass_list_add(Cpu& c, IdList list, gaddr<int32_t> id_out) {
+Continent landmass_list_add(IdList list, gaddr<int32_t> id_out) {
 	if (!list.slots()) {
 		list.capacity() = first_capacity;
-		list.slots().set(direct<crt::operator_new>(c, u32(first_capacity) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
+		list.slots().set(crt::operator_new(u32(first_capacity) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		reset_counts(list);
 		clear_slots(list);
 	}
@@ -209,11 +203,11 @@ Continent landmass_list_add(Cpu& c, IdList list, gaddr<int32_t> id_out) {
 	if (list.last() == capacity - 1 && list.free_count() == 0) {
 		const gaddr<IdSlot> old = list.slots().get();
 		list.capacity() = capacity * 2;
-		list.slots().set(direct<crt::operator_new>(c, u32(list.capacity()) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
+		list.slots().set(crt::operator_new(u32(list.capacity()) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		for (int32_t i = 0; i < list.capacity(); ++i) {
 			const IdSlot slot = list.slots()[u32(i)];
 			if (i < capacity) {
-				const IdSlot from(c, old.plus(i));
+				const IdSlot from(old.plus(i));
 				slot.next_free() = from.next_free();
 				slot.item() = from.item();
 			} else {
@@ -221,7 +215,7 @@ Continent landmass_list_add(Cpu& c, IdList list, gaddr<int32_t> id_out) {
 				slot.item() = nullptr;
 			}
 		}
-		direct<crt::operator_delete>(c, old);
+		crt::operator_delete(old);
 	}
 	int32_t id;
 	if (list.free_count() > 0) {
@@ -232,82 +226,82 @@ Continent landmass_list_add(Cpu& c, IdList list, gaddr<int32_t> id_out) {
 		id = ++list.last();
 	}
 	gaddr<IdItem> item = nullptr;
-	if (const Continent block{c, direct<crt::operator_new>(c, sizeof(Continent::Layout)).as<Continent>()})
-		if (const Continent made = direct<continent::construct>(c, block))
+	if (const Continent block{crt::operator_new(sizeof(Continent::Layout)).as<Continent>()})
+		if (const Continent made = continent::construct(block))
 			item = (civ3::bytes_of(made) + IdList::item_base).ptr<IdItem>();
 	list.slots()[u32(id)].item() = item;
 	list.slots()[u32(id)].next_free() = -1;
-	if (id_out) civ3::deref(c, id_out) = u32(id);
+	if (id_out) civ3::deref(id_out) = u32(id);
 	const gaddr<IdItem> held = list.slots()[u32(id)].item().get();
-	return held ? civ3::containing<Continent>(IdItem(c, held), IdList::item_base) : Continent::none(c);
+	return held ? civ3::containing<Continent>(IdItem(held), IdList::item_base) : Continent::none();
 }
 
 // The array is the heap's, with its count before it, as `new Continent[n]`
 // makes one; none for none, or where its allocation fails.
-void make_continents(Cpu& c, Map map, int32_t count) {
+void make_continents(Map map, int32_t count) {
 	if (map.continents()) {
-		map.continents()->delete_vector(c, delete_array);
+		map.continents()->delete_vector(delete_array);
 		map.continents().set(0);
 	}
 	map.stored_continent_count() = static_cast<uint16_t>(count);
-	if (!static_cast<uint32_t>(map.continent_count(c))) return;
-	const uint32_t n = static_cast<uint32_t>(map.continent_count(c));
-	map.continents() = new_continents(c, n);
+	if (!static_cast<uint32_t>(map.continent_count())) return;
+	const uint32_t n = static_cast<uint32_t>(map.continent_count());
+	map.continents() = new_continents(n);
 }
 
-void clear_continents(Cpu& c, Map map) {
-	direct<make_continents>(c, map, 0);
+void clear_continents(Map map) {
+	make_continents(map, 0);
 	map.largest_sea() = -1;
 }
 
 // A copy of `from` added to the list; where the map counts no landmass, the
 // list made anew first with a slot.
-Continent add_continent(Cpu& c, Map map, Continent from) {
+Continent add_continent(Map map, Continent from) {
 	const IdList list = map.landmasses();
-	if (!static_cast<uint32_t>(map.continent_count(c))) {
+	if (!static_cast<uint32_t>(map.continent_count())) {
 		if (list.slots()) {
 			reset_counts(list);
-			release_slots(c, list);
-			direct<crt::operator_delete>(c, gaddr<void>(list.slots().get()));
+			release_slots(list);
+			crt::operator_delete(gaddr<void>(list.slots().get()));
 			list.slots().set(0);
 		}
 		list.capacity() = 1;
-		list.slots().set(direct<crt::operator_new>(c, sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
+		list.slots().set(crt::operator_new(sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		reset_counts(list);
 		clear_slots(list);
 	}
-	const Continent made = direct<landmass_list_add>(c, list, gaddr<int32_t>(nullptr));
+	const Continent made = landmass_list_add(list, gaddr<int32_t>(nullptr));
 	copy_landmass(made, from);
 	return made;
 }
 
 // The list copied into a new array, in the order of its slots, and emptied.
-void finish_continents(Cpu& c, Map map) {
-	direct<make_continents>(c, map, static_cast<int32_t>(map.continent_count(c)));
+void finish_continents(Map map) {
+	make_continents(map, static_cast<int32_t>(map.continent_count()));
 	const IdList list = map.landmasses();
 	uint32_t k = 0;
 	for (int32_t i = 0; i <= list.last(); ++i) {
 		if (const Continent at = list.at_address<Continent>(list.object(i))) copy_landmass(map.continents()[k++], at);
 	}
 	reset_counts(list);
-	if (list.slots()) release_slots(c, list);
+	if (list.slots()) release_slots(list);
 }
 
 // Slot 0x20: the landmasses put in the order of `order` (the new index's
 // old one), through a copy of them in a new array, and the first sea of the
 // new order kept as the largest where the map has none.
-void reorder_continents(Cpu& c, Map map, gaddr<int32_t> order) {
-	const auto count = [&] { return static_cast<int32_t>(map.continent_count(c)); };
+void reorder_continents(Map map, gaddr<int32_t> order) {
+	const auto count = [&] { return static_cast<int32_t>(map.continent_count()); };
 	const uint32_t n = u32(count());
-	const Continent copy = new_continents(c, n);
-	const auto copies = civ3::elements(c, copy.ptr().as<Continent>());
+	const Continent copy = new_continents(n);
+	const auto copies = civ3::elements(copy.ptr().as<Continent>());
 	for (int32_t i = 0; i < count(); ++i)
-		copy_landmass(copies[u32(i)], map.continent(c, i));
+		copy_landmass(copies[u32(i)], map.continent(i));
 	for (int32_t i = 0; i < count(); ++i) {
-		copy_landmass(map.continents()[u32(i)], copies[u32(civ3::elements(c, order)[u32(i)])]);
+		copy_landmass(map.continents()[u32(i)], copies[u32(civ3::elements(order)[u32(i)])]);
 		if (map.largest_sea() == -1 && !map.continents()[u32(i)].is_land()) map.largest_sea() = i;
 	}
-	if (copy) copy.delete_vector(c, delete_array);
+	if (copy) copy.delete_vector(delete_array);
 }
 
 } // namespace civ3::map
@@ -315,40 +309,19 @@ void reorder_continents(Cpu& c, Map map, gaddr<int32_t> order) {
 namespace civ3::game {
 
 // The game's array of a value per landmass, made anew of `count` zeros.
-void resize_continents(Cpu& c, Game game, int32_t count) {
+void resize_continents(Game game, int32_t count) {
 	if (game.per_continent()) {
-		direct<crt::operator_delete>(c, gaddr<void>(game.per_continent().get()));
+		crt::operator_delete(gaddr<void>(game.per_continent().get()));
 		game.per_continent().set(0);
 		game.continent_count() = 0;
 	}
 	game.continent_count() = count;
-	if (count) game.per_continent().set(direct<crt::operator_new>(c, u32(count) * 4).as<int32_t>());
+	if (count) game.per_continent().set(crt::operator_new(u32(count) * 4).as<int32_t>());
 	for (int32_t i = 0; i < count; ++i) game.per_continent()[u32(i)] = 0;
 }
 
 } // namespace civ3::game
 
-CIV3_ADAPTER(continent_construct, civ3::continent::construct);
-CIV3_ADAPTER(continent_reset, civ3::continent::reset);
-CIV3_ADAPTER(continent_read, civ3::continent::read);
-CIV3_ADAPTER(map_object_destruct, civ3::map_object::destruct);
-CIV3_ADAPTER(map_object_scalar_deleting_destructor, civ3::map_object::scalar_deleting_destructor);
-CIV3_ADAPTER(map_object_record_size, civ3::map_object::record_size);
-CIV3_ADAPTER(landmass_list_add, civ3::map::landmass_list_add);
-CIV3_ADAPTER(map_make_continents, civ3::map::make_continents);
-CIV3_ADAPTER(map_clear_continents, civ3::map::clear_continents);
-CIV3_ADAPTER(map_add_continent, civ3::map::add_continent);
-CIV3_ADAPTER(map_finish_continents, civ3::map::finish_continents);
-CIV3_ADAPTER(map_reorder_continents, civ3::map::reorder_continents);
-CIV3_ADAPTER(game_resize_continents, civ3::game::resize_continents);
-
 // The item vtables' slot 0 of the victory location, the colony, the
 // airfield, the outpost and the radar tower: each its own function of the
 // same code.
-CIV3_ADAPTER(continent_vector_deleting_destructor, civ3::map_object::vector_deleting_destructor);
-CIV3_ADAPTER(continent_item_delete, civ3::map_object::continent_item_delete);
-CIV3_ADAPTER(victory_location_item_delete, civ3::map_object::item_delete);
-CIV3_ADAPTER(colony_item_delete, civ3::map_object::item_delete);
-CIV3_ADAPTER(airfield_item_delete, civ3::map_object::item_delete);
-CIV3_ADAPTER(outpost_item_delete, civ3::map_object::item_delete);
-CIV3_ADAPTER(radar_tower_item_delete, civ3::map_object::item_delete);

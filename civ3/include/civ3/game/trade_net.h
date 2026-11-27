@@ -90,7 +90,7 @@ namespace trade_net {
 
 // Whether two cities are connected for a player, or for -1 for either city's
 // owner. A city is connected to itself, and none to no city.
-bool connected(rc::Cpu& c, TradeNet net, City a, City b, int32_t player);
+bool connected(TradeNet net, City a, City b, int32_t player);
 
 // The path search's flags, by what the movement cost and the search do with
 // them.
@@ -118,8 +118,7 @@ enum PathFlag : uint32_t {
 // a third of a move along a road), and the rules that `flags` ask for and
 // the unit's (none) set. `steps` are the search's (or none), whose moves
 // left at the start cap the cost.
-int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
-                      int32_t player, uint32_t flags, int32_t direction, gaddr<PathStep> steps);
+int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u, int32_t player, uint32_t flags, int32_t direction, gaddr<PathStep> steps);
 // The direction (neighbor_offset's 1 to 8) of the first step of a unit's
 // (or none's) shortest path from (x, y) to (to_x, to_y) for a player, by the
 // steps' costs, or 0 for none; its cost in move points in `length` (-1 for
@@ -129,74 +128,55 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 // arrays; with roads_only, the search marks the tiles it reaches with
 // roads from the city at (x, y) as connected to it for the player, and
 // gives 0.
-int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
-                      int32_t player, uint32_t flags, gaddr<int32_t> length);
+int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u, int32_t player, uint32_t flags, gaddr<int32_t> length);
 
 // The network's arrays freed, and the network deleted where bit 0 of
 // `flags` is set; and the path finder's (0x0066c8f8's slot 0).
-void free_arrays(rc::Cpu& c, TradeNet net);
-TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
-PathFinder path_finder_scalar_deleting_destructor(rc::Cpu& c, PathFinder finder, uint32_t flags);
+void free_arrays(TradeNet net);
+TradeNet scalar_deleting_destructor(TradeNet net, uint32_t flags);
+PathFinder path_finder_scalar_deleting_destructor(PathFinder finder, uint32_t flags);
 // The direction, 1 to 8, back from (x, y) toward its last search's start,
 // of the kept searches' steps or the others', or 0 where it did not reach
 // the tile (0x00581330).
-int32_t back_direction(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, uint8_t kept);
+int32_t back_direction(TradeNet net, int32_t x, int32_t y, uint8_t kept);
 
 // The search's key cleared, the arrays made anew for the map's tiles, and no
 // connections.
-void set_up(rc::Cpu& c, TradeNet net);
+void set_up(TradeNet net);
 // Whether the tile at (x, y) is connected to the city for its owner: the
 // city the tile's roads reach, connected to it.
-bool tile_connected(rc::Cpu& c, TradeNet net, City city, int32_t x, int32_t y);
+bool tile_connected(TradeNet net, City city, int32_t x, int32_t y);
 // Every player but the barbarians in the game's connections recomputed
 // without their roads' search, then the resources; the sea routes keep off
 // enemies' units where `avoid_enemy_units`.
-void recompute_city_connections(rc::Cpu& c, TradeNet net, int32_t avoid_enemy_units);
+void recompute_city_connections(TradeNet net, int32_t avoid_enemy_units);
 // The player's connections recomputed: by roads (searched anew where
 // `by_roads`, of every city or of `city` alone), by air and by sea (keeping
 // off tiles enemies' units hold where `avoid_enemy_units`).
-void recompute_player_connections(rc::Cpu& c, TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units,
-                                  int32_t city);
+void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
 // Cities a and b (slots of the city list) joined for the player, and every
 // city joined to either joined to the others.
-void join_connections(rc::Cpu& c, TradeNet net, int32_t player, int32_t a, int32_t b);
+void join_connections(TradeNet net, int32_t player, int32_t a, int32_t b);
 // A road built or removed at (x, y): each player's cities that the tile's
 // roads reach brought up to date, then the resources.
-void road_changed(rc::Cpu& c, TradeNet net, int32_t x, int32_t y);
+void road_changed(TradeNet net, int32_t x, int32_t y);
 // The resources of the players' cities and their trades made anew from the
 // tiles whose resources their roads reach, and unless `quiet` the screen
 // player told of its first luxury and strategic resource reached.
-void recompute_resources(rc::Cpu& c, TradeNet net, bool quiet);
+void recompute_resources(TradeNet net, bool quiet);
 // The resource `good` that the player's city `city` reaches: given to the
 // player's cities joined to it and, by its capital, traded or kept.
-void connect_resource(rc::Cpu& c, TradeNet net, int32_t good, int32_t player, int32_t city);
+void connect_resource(TradeNet net, int32_t good, int32_t player, int32_t city);
 
 // A city gone (civ3/game/city_raze.cpp): the connections of each player in
 // the game, and of `player`, that is not at war with `player` recomputed
 // without the city, then the resources.
-void remove_city(rc::Cpu& c, TradeNet net, int32_t city, int32_t player);
+void remove_city(TradeNet net, int32_t city, int32_t player);
 // A city added (civ3/game/city_raze.cpp): each player's connections from it
 // recomputed, then the resources.
-void add_city(rc::Cpu& c, TradeNet net, City city);
+void add_city(TradeNet net, City city);
 
 } // namespace trade_net
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);
-CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
-CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
-CIV3_NATIVE(thiscall, civ3::trade_net::back_direction, trade_net_back_direction);
-CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
-CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
-CIV3_NATIVE(thiscall, civ3::trade_net::free_arrays, trade_net_free_arrays);
-CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
-CIV3_NATIVE(thiscall, civ3::trade_net::set_up, trade_net_set_up);
-CIV3_NATIVE(thiscall, civ3::trade_net::road_changed, trade_net_road_changed);
-CIV3_NATIVE(thiscall, civ3::trade_net::join_connections, trade_net_join_connections);
-CIV3_NATIVE(thiscall, civ3::trade_net::recompute_resources, trade_net_recompute_resources);
-CIV3_NATIVE(thiscall, civ3::trade_net::connect_resource, trade_net_connect_resource);
-CIV3_NATIVE(thiscall, civ3::trade_net::tile_connected, trade_net_tile_connected);
-CIV3_NATIVE(thiscall, civ3::trade_net::recompute_city_connections, trade_net_recompute_city_connections);
-CIV3_NATIVE(thiscall, civ3::trade_net::recompute_player_connections, trade_net_recompute_player_connections);
-CIV3_NATIVE(thiscall, civ3::trade_net::path_finder_scalar_deleting_destructor, path_finder_scalar_deleting_destructor);

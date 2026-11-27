@@ -3,7 +3,6 @@
 
 #include "platform/ini.h"
 
-
 #include <algorithm>
 #include <charconv>
 #include <cstdio>

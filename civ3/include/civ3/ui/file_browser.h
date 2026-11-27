@@ -124,8 +124,8 @@ namespace ui {
 // instead), and runs its window's modal loop. Then, where it was not
 // cancelled, its start folder is the one it was in. The file's path, or
 // none where it was cancelled or has no window.
-gaddr<char> file_browser_save(rc::Cpu& c, FileBrowser self);
-gaddr<char> file_browser_load(rc::Cpu& c, FileBrowser self);
+gaddr<char> file_browser_save(FileBrowser self);
+gaddr<char> file_browser_load(FileBrowser self);
 
 // The browser moved to `folder` (from the one it shows, as Windows resolves
 // a path from the current directory) and its folders and files listed in
@@ -134,7 +134,7 @@ gaddr<char> file_browser_load(rc::Cpu& c, FileBrowser self);
 // case, and the files with its extensions. Where `folder` is not one, the
 // folder it was in is listed anew. 1 where it moved, 0 where it did not or
 // none is given, and 1 where its list box cannot be set up.
-int32_t file_browser_list(rc::Cpu& c, FileBrowser self, gaddr<const char> folder);
+int32_t file_browser_list(FileBrowser self, gaddr<const char> folder);
 
 // The browser's OK: the name in its text field, or the
 // row chosen in its list box, is a folder to move to or a file (its
@@ -142,67 +142,53 @@ int32_t file_browser_list(rc::Cpu& c, FileBrowser self, gaddr<const char> folder
 // path, unless it is not there to load, or is there to save but the player
 // keeps it, or has a character that a name cannot have, which a popup says
 // (the script jackal.txt); the focus goes back to the control that had it.
-void file_browser_accept(rc::Cpu& c, FileBrowser self);
+void file_browser_accept(FileBrowser self);
 
 // A control of its window clicked (0x0062abe0, FileBrowser::Control):
 // OK accepts, Cancel closes the browser cancelled, and up moves to the
 // folder above.
-void file_browser_clicked(rc::Cpu& c, FileBrowser self, int32_t id);
+void file_browser_clicked(FileBrowser self, int32_t id);
 
 // The constructor (0x00628c20): its parts made, no file or extensions,
 // "." to start in, no window or LISTBOX.
-FileBrowser file_browser_construct(rc::Cpu& c, FileBrowser self);
+FileBrowser file_browser_construct(FileBrowser self);
 
 // Its close (0x00628cf0): its buttons, text field and list box reset, its
 // strings as the constructor leaves them, its icons released, and its
 // LISTBOX destroyed.
-void file_browser_close(rc::Cpu& c, FileBrowser self);
+void file_browser_close(FileBrowser self);
 
 // Its icons read from jackal.pcx (0x006290d0), or blank ones where it cannot
 // be read: 0, or the first failure's error. Its callers pass the browser in
 // ecx, which it does not read.
-int32_t file_browser_load_icons(rc::Cpu& c);
+int32_t file_browser_load_icons();
 
 // Its extensions' setter (0x00629620): `extension`, with its dot,
 // added: 0, or 1 where it has four, 0x10 where there is none and 3 where it
 // is longer than four bytes.
-int32_t file_browser_add_extension(rc::Cpu& c, FileBrowser self, gaddr<const char> extension);
+int32_t file_browser_add_extension(FileBrowser self, gaddr<const char> extension);
 
 // The folder it opens in set (0x006297f0), or cleared where there is none:
 // 0, or 3 where it is longer than 0x104 bytes.
-int32_t file_browser_set_start_folder(rc::Cpu& c, FileBrowser self, gaddr<const char> folder);
+int32_t file_browser_set_start_folder(FileBrowser self, gaddr<const char> folder);
 
 // The file it opens on set from a path (0x006296c0), or cleared: its name
 // after its last '\', and the folder before it as its start folder (none
 // for a path without a folder), with the '\' of a drive's folder. 0, or 3
 // where it is longer than 0x104 bytes.
-int32_t file_browser_set_file(rc::Cpu& c, FileBrowser self, gaddr<const char> path);
+int32_t file_browser_set_file(FileBrowser self, gaddr<const char> path);
 
 // Whether a file of `name` is left out of its list (0x00629860): where it
 // has extensions, one whose name has none of them, without case, after its
 // last '.'.
-bool file_browser_hides(rc::Cpu& c, FileBrowser self, gaddr<const char> name);
+bool file_browser_hides(FileBrowser self, gaddr<const char> name);
 
 // Cancel (0x0062abc0): it closes cancelled.
-uint32_t file_browser_cancel(rc::Cpu& c, FileBrowser self);
+uint32_t file_browser_cancel(FileBrowser self);
 
 // OK (0x0062ac80), whose argument nothing reads.
-void file_browser_ok(rc::Cpu& c, FileBrowser self, uint32_t);
+void file_browser_ok(FileBrowser self, uint32_t);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_save, file_browser_save);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_load, file_browser_load);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_list, file_browser_list);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_accept, file_browser_accept);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_clicked, file_browser_clicked);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_construct, file_browser_construct);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_close, file_browser_close);
-CIV3_NATIVE(cdecl, civ3::ui::file_browser_load_icons, file_browser_load_icons);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_add_extension, file_browser_add_extension);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_start_folder, file_browser_set_start_folder);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_set_file, file_browser_set_file);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_hides, file_browser_hides);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_cancel, file_browser_cancel);
-CIV3_NATIVE(thiscall, civ3::ui::file_browser_ok, file_browser_ok);

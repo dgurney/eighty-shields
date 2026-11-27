@@ -45,8 +45,6 @@ using civ3::City;
 using civ3::Field;
 using civ3::Tile;
 using civ3::biq::Terrain;
-using rc::Cpu;
-
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The players' flag that the screen's player has seen the disease's popup,
 // after which it hears of it in the map's messages.
@@ -65,11 +63,11 @@ constexpr int32_t area_tiles = 21, terrain_slots = 14;
 constexpr int32_t jungle = 8, flood_plain = 4;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-int32_t screen_player(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
-Field<uint32_t> player_flags(const Cpu& c, int32_t p) { return civ3::player(c, p).flags(); }
-Terrain terrain(const Cpu& c, int32_t t) { return civ3::the_scenario(c).terrains()[u32(t)]; }
-int32_t draw(Cpu& c, uint32_t depth, int32_t range) {
-	return direct_at<civ3::random::draw>(c, depth, civ3::the_game(c).random(), u32(range)) & 0xffff;
+int32_t screen_player() { return civ3::the_main_screen().screen_player(); }
+Field<uint32_t> player_flags(int32_t p) { return civ3::player(p).flags(); }
+Terrain terrain(int32_t t) { return civ3::the_scenario().terrains()[u32(t)]; }
+int32_t draw(int32_t range) {
+	return civ3::random::draw(civ3::the_game().random(), u32(range)) & 0xffff;
 }
 
 } // namespace
@@ -83,31 +81,28 @@ namespace civ3::cities {
 // instead. Closed by OK, the map zooms to the city; the player is told of
 // it from then on in the map's messages. The first argument is not read;
 // the game popup is at its place in the original's frame.
-void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
-	constexpr uint32_t depth = 0x26d4;
+void disease_popup(City city, uint32_t, int32_t terrain_index) {
 
 	const uint8_t own = city.owner();
-	if (int32_t{own} != screen_player(c)) return;
+	if (int32_t{own} != screen_player()) return;
 	// Its test of a network game is before two of its pushes.
-	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth - 8)) {
-		const MpObject mp = the_mp_object(c);
+	if (civ3::net::is_multiplayer()) {
+		const MpObject mp = the_mp_object();
 		mp.deferred_popup() = mp_request_disease;
 		mp.deferred_args()[0] = city.id();
 		for (uint32_t i = 1; i < 4; ++i) mp.deferred_args()[i] = -1;
 		return;
 	}
-	const auto text = [&](uint32_t i, gaddr<const char> s) { civ3::direct_at<civ3::engine::text_param_string>(c, depth, i, s,
-		static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto text = [&](uint32_t i, gaddr<const char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	text(0, city.name().ptr());
-	const int32_t government = civ3::player(c, own).government();
-	const int32_t gender = direct_at<civ3::players::leader_gender>(c, depth + 8, player(c, own));
-	text(1, civ3::direct_at<civ3::biq::government::leader_title>(c, depth, civ3::biq::government::leader_title_receiver(c).ptr(), government,
-		static_cast<int32_t>(gender)));
-	const int32_t era = civ3::player(c, own).era();
-	text(2, direct_at<biq::researcher_name>(c, depth, the_scenario(c), u32(era)));
-	civ3::temp_str(c).bytes()[0] = 0;
+	const int32_t government = civ3::player(own).government();
+	const int32_t gender = civ3::players::leader_gender(player(own));
+	text(1, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	const int32_t era = civ3::player(own).era();
+	text(2, biq::researcher_name(the_scenario(), u32(era)));
+	civ3::temp_str().bytes()[0] = 0;
 	const auto terrain_text = [&](int32_t t) {
-		text(3, direct_at<biq::terrain::name>(c, depth + 8, terrain(c, t)));
+		text(3, biq::terrain::name(terrain(t)));
 	};
 	gaddr<const char> key = nullptr;
 	switch (city.disease_kind()) {
@@ -124,26 +119,25 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 		if (terrain_index != -1) {
 			terrain_text(terrain_index);
 		} else {
-			const gaddr<const char> label = civ3::text_labels(c)[labels::terrain / 4].get();
-			text(3, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-				civ3::the_text_buffer(c), label));
+			const gaddr<const char> label = civ3::text_labels()[labels::terrain / 4].get();
+			text(3, civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label));
 		}
 		key = ::source_literals::str_verbose_disease_terrain.ptr();
 		break;
 	default: break;
 	}
-	if (key) civ3::bytes_of(civ3::temp_str(c)).strcpy(civ3::Bytes(c, key));
+	if (key) civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	ui::construct_game_popup(c, depth, popup);
-	popup.as<::civ3::Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), civ3::temp_str(c).ptr(), static_cast<int32_t>(none), 0, 0, 0);
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::zoom_to_city(c) = 1;
-	player_flags(c, screen_player(c)) |= disease_told;
+	ui::construct_game_popup(popup);
+	popup.as<::civ3::Popup>().set_script_text(civ3::script_path().ptr(), civ3::temp_str().ptr(), static_cast<int32_t>(none), 0, 0, 0);
+	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::zoom_to_city() = 1;
+	player_flags(screen_player()) |= disease_told;
 	ui::destruct_game_popup<ui::GamePopupInlines{.choices = ui::Inline::once,
 	                                             .texts = ui::Inline::whole,
 	                                             .name_list = ui::Inline::whole,
 	                                             .cancel_button = ui::Inline::once,
-	                                             .ok_button = ui::Inline::once}>(c, depth, popup);
+	                                             .ok_button = ui::Inline::once}>(popup);
 }
 
 // The disease's turn. A diseased city of more than one citizen loses one,
@@ -154,28 +148,25 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 // draws, below 768 less 512 per cent of its terrain's strength, until one
 // draws at most the city's size: then a city of more than one citizen is
 // diseased (of kind 3) and loses one, as above.
-void disease(rc::Cpu& c, City city) {
-	constexpr uint32_t depth = 0x58;
+void disease(City city) {
 
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	const bool screens = int32_t{city.owner()} == screen_player(c);
+	const bool screens = int32_t{city.owner()} == screen_player();
 	const auto tell = [&] {
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(), static_cast<int32_t>(none),
-			static_cast<int32_t>(none));
-		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c),
-			int32_t{city.x()}, int32_t{city.y()}, ::source_literals::str_summary_disease.ptr(), 1);
+		civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::source_literals::str_summary_disease.ptr(), 1);
 	};
 	if (city.diseased()) {
 		if (city.population().size() > 1) {
-			direct_at<remove_population>(c, depth, city, 1, -1, false);
+			remove_population(city, 1, -1, false);
 			if (screens) {
-				if (player_flags(c, screen_player(c)) & disease_told) tell();
-				else direct_at<disease_popup>(c, depth, city, 0u, -1);
+				if (player_flags(screen_player()) & disease_told) tell();
+				else disease_popup(city, 0u, -1);
 			}
 		}
-		if (draw(c, depth, 0x80) > city.population().size()) {
+		if (draw(0x80) > city.population().size()) {
 			city.diseased() = 0;
 			city.disease_kind() = 0;
 		}
@@ -183,23 +174,23 @@ void disease(rc::Cpu& c, City city) {
 	}
 	int32_t counts[terrain_slots] = {};
 	int32_t total = 0;
-	const Map map = the_map(c);
+	const Map map = the_map();
 	for (int32_t n = 0; n < area_tiles; ++n) {
-		direct_at<map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
-		const int32_t x = direct_at<map::wrap_x>(c, depth, map, static_cast<int32_t>(u32(city.x()) + u32(dx)));
-		const int32_t y = direct_at<map::wrap_y>(c, depth, map, static_cast<int32_t>(u32(city.y()) + u32(dy)));
+		map::neighbor_offset(n, dx.ptr(), dy.ptr());
+		const int32_t x = map::wrap_x(map, static_cast<int32_t>(u32(city.x()) + u32(dx)));
+		const int32_t y = map::wrap_y(map, static_cast<int32_t>(u32(city.y()) + u32(dy)));
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + (u32(x) >> 1)) & 0xffff);
-		const Tile t = direct_at<map::tile>(c, depth, map, index);
-		if (int32_t{direct_at<map::tile>(c, depth, map, index).city_area()} != city.id()) continue;
-		const auto kind = [&] { return static_cast<int32_t>(t.terrain_type_at(c, depth)); };
+		const Tile t = map::tile(map, index);
+		if (int32_t{map::tile(map, index).city_area()} != city.id()) continue;
+		const auto kind = [&] { return static_cast<int32_t>(t.terrain_type()); };
 		// The original's bound passes one past the last terrain, whose
 		// record it reads past the scenario's 14; where that counts, the
 		// original's count lands on its return address (docs/re/departures.md,
 		// "A disease of a terrain past the records"), and the rewrite counts
 		// nothing.
-		if (kind() < 0 || kind() > the_scenario(c).terrain_count()) continue;
-		if (!direct_at<biq::terrain::causes_disease>(c, depth, terrain(c, kind()))) continue;
+		if (kind() < 0 || kind() > the_scenario().terrain_count()) continue;
+		if (!biq::terrain::causes_disease(terrain(kind()))) continue;
 		// One call for the bound and the count, as the original's one call
 		// for its count.
 		const int32_t counted = kind();
@@ -207,9 +198,9 @@ void disease(rc::Cpu& c, City city) {
 		++counts[counted];
 		++total;
 	}
-	if (direct_at<players::has_tech>(c, depth, player(c, city.owner()), disease_cure_tech)) {
+	if (players::has_tech(player(city.owner()), disease_cure_tech)) {
 		for (int32_t k = 0; k < terrain_slots; ++k) {
-			if (k >= the_scenario(c).terrain_count() || !direct_at<biq::terrain::disease_cured>(c, depth, terrain(c, k))) continue;
+			if (k >= the_scenario().terrain_count() || !biq::terrain::disease_cured(terrain(k))) continue;
 			total -= counts[k];
 			counts[k] = 0;
 		}
@@ -217,26 +208,26 @@ void disease(rc::Cpu& c, City city) {
 	if (total <= 0) return;
 	for (int32_t k = 0; k < terrain_slots; ++k) {
 		while (counts[k] > 0) {
-			if (direct_at<biq::terrain::disease_strength>(c, depth, terrain(c, k)) <= 0) {
+			if (biq::terrain::disease_strength(terrain(k)) <= 0) {
 				counts[k] = 0;
 				break;
 			}
 			// The original asks the strength again.
-			const int32_t strength = direct_at<biq::terrain::disease_strength>(c, depth, terrain(c, k));
+			const int32_t strength = biq::terrain::disease_strength(terrain(k));
 			const int32_t odds = 0x300 - static_cast<int32_t>(u32(strength) << 9) / 100;
-			if (draw(c, depth, odds) <= city.population().size()) {
+			if (draw(odds) <= city.population().size()) {
 				if (city.population().size() <= 1) return;
 				city.diseased() = 1;
 				city.disease_kind() = 3;
 				if (screens) {
-					if ((player_flags(c, screen_player(c)) & disease_told) &&
-					    !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth))) {
+					if ((player_flags(screen_player()) & disease_told) &&
+					    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 						tell();
 					} else {
-						direct_at<disease_popup>(c, depth, city, 0u, k);
+						disease_popup(city, 0u, k);
 					}
 				}
-				direct_at<remove_population>(c, depth, city, 1, -1, false);
+				remove_population(city, 1, -1, false);
 				return;
 			}
 			--counts[k];
@@ -251,43 +242,41 @@ void disease(rc::Cpu& c, City city) {
 // player sees MELTDOWN (OK zooms to the city), a network game's request
 // instead. The game popup and the neighbours' offsets are at their places
 // in the original's frame.
-void meltdown(rc::Cpu& c, City city) {
-	constexpr uint32_t depth = 0x26dc;
+void meltdown(City city) {
 
 	if (!(city.status() & 1)) return;
 	int32_t plants = 0;
-	const civ3::Ptr<biq::Building> buildings = civ3::the_scenario(c).buildings();
-	for (int32_t b = 0; b < the_scenario(c).building_count(); ++b) {
-		if (!direct_at<has_improvement>(c, depth, city, b, true)) continue;
-		if (direct_at<improvement_obsolete>(c, depth, city, b)) continue;
+	const civ3::Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
+	for (int32_t b = 0; b < the_scenario().building_count(); ++b) {
+		if (!has_improvement(city, b, true)) continue;
+		if (improvement_obsolete(city, b)) continue;
 		if (buildings[u32(b)].flags() & biq::Building::melts_down) ++plants;
 	}
 	bool melts = false;
-	for (int32_t k = 0; k < plants && !melts; ++k) melts = draw(c, depth, 100) < 10;
+	for (int32_t k = 0; k < plants && !melts; ++k) melts = draw(100) < 10;
 	if (!melts) return;
-	the_game(c).nuclear_events() += 1;
+	the_game().nuclear_events() += 1;
 	const int32_t size = city.population().size();
-	if (size / 2 < size) direct_at<remove_population>(c, depth, city, size / 2, -1, true);
+	if (size / 2 < size) remove_population(city, size / 2, -1, true);
 	{
 		// Its loop's push of ebp, below which the offsets and the calls go.
-		constexpr uint32_t loop = depth + 4;
 		civ3::storage_t<int32_t> dy_storage{};
 		civ3::storage_t<int32_t> dx_storage{};
 		const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-		const Map map = the_map(c);
+		const Map map = the_map();
 		for (int32_t n = 1; n < 9; ++n) {
-			direct_at<map::neighbor_offset>(c, loop, n, dx.ptr(), dy.ptr());
-			const int32_t x = direct_at<map::wrap_x>(c, loop, map, static_cast<int32_t>(u32(city.x()) + u32(dx)));
-			const int32_t y = direct_at<map::wrap_y>(c, loop, map, static_cast<int32_t>(u32(city.y()) + u32(dy)));
+			map::neighbor_offset(n, dx.ptr(), dy.ptr());
+			const int32_t x = map::wrap_x(map, static_cast<int32_t>(u32(city.x()) + u32(dx)));
+			const int32_t y = map::wrap_y(map, static_cast<int32_t>(u32(city.y()) + u32(dy)));
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + (u32(x) >> 1)) & 0xffff);
-			if (static_cast<uint8_t>(direct_at<map::tile>(c, loop, map, index).is_water_at(c, loop))) continue;
-			direct_at<map::tile>(c, loop, map, index).set_flags_at(c, loop, 0, Tile::pollution, x, y);
+			if (static_cast<uint8_t>(map::tile(map, index).is_water())) continue;
+			map::tile(map, index).set_flags(0, Tile::pollution, x, y);
 		}
 	}
-	if (int32_t{city.owner()} != screen_player(c)) return;
-	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
-		const MpObject mp = the_mp_object(c);
+	if (int32_t{city.owner()} != screen_player()) return;
+	if (civ3::net::is_multiplayer()) {
+		const MpObject mp = the_mp_object();
 		mp.deferred_popup() = mp_request_meltdown;
 		mp.deferred_args()[0] = city.id();
 		for (uint32_t i = 1; i < 4; ++i) mp.deferred_args()[i] = -1;
@@ -295,20 +284,16 @@ void meltdown(rc::Cpu& c, City city) {
 	}
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	ui::construct_game_popup(c, depth, popup);
-	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(), static_cast<int32_t>(none),
-		static_cast<int32_t>(none));
-	popup.popup().set_script_text_at(c, depth, civ3::script_path(c).ptr().as<const char>(), ::civ3::source_literals::str_meltdown.ptr(), -1, 0, 0, 0);
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0)) == 1) civ3::zoom_to_city(c) = 1;
+	ui::construct_game_popup(popup);
+	civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	popup.popup().set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_meltdown.ptr(), -1, 0, 0, 0);
+	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 1) civ3::zoom_to_city() = 1;
 	ui::destruct_game_popup<ui::GamePopupInlines{.choices = ui::Inline::once,
 	                                             .texts = ui::Inline::once,
 	                                             .name_list = ui::Inline::once,
 	                                             .cancel_button = ui::Inline::once,
-	                                             .ok_button = ui::Inline::once}>(c, depth, popup);
+	                                             .ok_button = ui::Inline::once}>(popup);
 }
 
 } // namespace civ3::cities
 
-CIV3_ADAPTER(city_meltdown, civ3::cities::meltdown);
-CIV3_ADAPTER(city_disease_popup, civ3::cities::disease_popup);
-CIV3_ADAPTER(city_disease, civ3::cities::disease);

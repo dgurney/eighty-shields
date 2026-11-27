@@ -16,7 +16,6 @@
 #include "civ3/guest/frame.h"
 #include "version.h"
 
-
 namespace {
 namespace source_literals {
 
@@ -26,14 +25,13 @@ CIV3_STRING(str_unknown, "Unknown");
 } // namespace source_literals
 } // namespace
 
-
 namespace {
 
 using civ3::biq::GameSetup;
 using civ3::biq::Rules;
 
-int32_t clamp(rc::Cpu& c, int32_t v, int32_t lo, int32_t hi) {
-	return civ3::direct<civ3::clamp_int>(c, v, lo, hi);
+int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
+	return civ3::clamp_int(v, lo, hi);
 }
 
 // The GAME object's timescale, as reset sets it: the turns of each of its
@@ -43,28 +41,26 @@ constexpr int32_t timescale_units[7] = {50, 40, 25, 20, 10, 5, 2};
 
 } // namespace
 
-civ3::biq::GameSetup civ3::game::biq_game_setup_construct(rc::Cpu& c, const civ3::biq::GameSetup g) {
+civ3::biq::GameSetup civ3::game::biq_game_setup_construct(const civ3::biq::GameSetup g) {
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.fantasy_mode() = 0;
-	civ3::direct<civ3::biq::game_setup::reset>(c, g);
+	civ3::biq::game_setup::reset(g);
 	return g;
 }
-CIV3_ADAPTER(biq_game_setup_construct, civ3::game::biq_game_setup_construct);
-
 // set_playable_civ_count(n): both arrays freed, and n of each allocated, the
 // civilizations -1 and the alliances 0. Returns what the original leaves:
 // n for a positive n, else 0.
-uint32_t civ3::biq::game_setup::set_playable_civ_count(rc::Cpu& c, GameSetup g, uint32_t n) {
-	if (const gaddr<int32_t> civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, civs);
-	if (const gaddr<int32_t> alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, alliances);
+uint32_t civ3::biq::game_setup::set_playable_civ_count(GameSetup g, uint32_t n) {
+	if (const gaddr<int32_t> civs = g.playable_civs().get()) civ3::crt::operator_delete(civs);
+	if (const gaddr<int32_t> alliances = g.civ_alliances().get()) civ3::crt::operator_delete(alliances);
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.playable_civ_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g.playable_civs().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).as<int32_t>());
+	g.playable_civs().set(civ3::crt::operator_new(n << 2).as<int32_t>());
 	g.civ_alliances().set((
-		civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(g.playable_civ_count()) << 2)).as<int32_t>());
+		civ3::crt::operator_new(static_cast<uint32_t>(g.playable_civ_count()) << 2)).as<int32_t>());
 	int32_t i = 0;
 	while (i < g.playable_civ_count()) {
 		g.playable_civs()[static_cast<uint32_t>(i)] = -1;
@@ -74,18 +70,18 @@ uint32_t civ3::biq::game_setup::set_playable_civ_count(rc::Cpu& c, GameSetup g, 
 	return static_cast<uint32_t>(i);
 }
 
-uint32_t civ3::biq::game_setup::destruct(rc::Cpu& c, GameSetup g) {
-	return direct<set_playable_civ_count>(c, g, 0u);
+uint32_t civ3::biq::game_setup::destruct(GameSetup g) {
+	return set_playable_civ_count(g, 0u);
 }
 
 // reset(): the defaults of a new scenario, as the editor's [guess]: every
 // civilization's alliances and arrays gone, the standard timescale from 4000
 // BC, the victory points, no folders, alliances or plague but its name, and
 // the multiplayer times. Leaves fantasy_mode and search_path. Returns nothing.
-uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
+uint32_t civ3::biq::game_setup::reset(GameSetup g) {
 	g.use_default_rules() = 1;
 	g.default_victory_conditions() = 1;
-	direct<set_playable_civ_count>(c, g, 0u);
+	set_playable_civ_count(g, 0u);
 	g.rules() = 0;
 	g.place_captured_units() = 1;
 	g.auto_place_kings() = 1;
@@ -93,14 +89,14 @@ uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.debug_mode() = 0;
 	g.use_time_limit() = 0;
 	g.base_time_unit() = 0;
-	g.start_month() = clamp(c, 1, 1, 12);
-	g.start_week() = clamp(c, 1, 1, 52);
-	g.start_year() = clamp(c, -4000, -10000, 10000);
+	g.start_month() = clamp(1, 1, 12);
+	g.start_week() = clamp(1, 1, 52);
+	g.start_year() = clamp(-4000, -10000, 10000);
 	if (!g.start_year()) g.start_year() = 1;
-	g.minute_time_limit() = clamp(c, 0, 0, 1440);
-	g.turn_limit() = clamp(c, 540, 1, 1000);
-	for (uint32_t k = 0; k < 7; ++k) g.turns_per_timescale_part()[k] = clamp(c, timescale_turns[k], 0, 1000);
-	for (uint32_t k = 0; k < 7; ++k) g.time_units_per_turn()[k] = clamp(c, timescale_units[k], 0, 1000);
+	g.minute_time_limit() = clamp(0, 0, 1440);
+	g.turn_limit() = clamp(540, 1, 1000);
+	for (uint32_t k = 0; k < 7; ++k) g.turns_per_timescale_part()[k] = clamp(timescale_turns[k], 0, 1000);
+	for (uint32_t k = 0; k < 7; ++k) g.time_units_per_turn()[k] = clamp(timescale_units[k], 0, 1000);
 	g.victory_point_limit() = 50000;
 	g.city_elimination_count() = 1;
 	g.one_city_culture_win_limit() = 20000;
@@ -135,7 +131,7 @@ uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.unknown_1b90() = -1;
 	g.unknown_1b94() = 0;
 	// An inlined strcpy: the string and its NUL, and nothing after them.
-	Bytes(c, g.scenario_name().ptr()).strcpy(::source_literals::str_unknown.get());
+	Bytes(g.scenario_name().ptr()).strcpy(::source_literals::str_unknown.get());
 	g.retain_culture() = 0;
 	g.eruption_period() = 5000;
 	g.mp_base_time() = 24;
@@ -146,12 +142,12 @@ uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 
 // reset(): the defaults of the rules, nothing allocated. Leaves unknown_90,
 // unknown_94 and unknown_cc. Returns shield_cost_in_gold, the last clamp's.
-uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
+uint32_t civ3::game::biq_rules_reset(const civ3::biq::Rules r) {
 	r.unread() = 0;
 	r.default_difficulty() = 0;
-	r.air_intercept_chance() = clamp(c, 0, 0, 100);
-	r.stealth_intercept_chance() = clamp(c, 0, 0, 100);
-	r.road_movement_rate() = clamp(c, 1, 1, 1000);
+	r.air_intercept_chance() = clamp(0, 0, 100);
+	r.stealth_intercept_chance() = clamp(0, 0, 100);
+	r.road_movement_rate() = clamp(1, 1, 1000);
 	r.advanced_barbarian() = -1;
 	r.basic_barbarian() = -1;
 	r.barbarian_sea_unit() = -1;
@@ -162,38 +158,38 @@ uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.start_unit_1() = -1;
 	r.start_unit_2() = -1;
 	r.flag_unit() = -1;
-	r.cities_per_army() = clamp(c, 1, 1, 1000);
-	r.riot_chance() = clamp(c, 0, 0, 100);
-	r.draft_turn_penalty() = clamp(c, 0, 0, 1000);
-	r.citizens_per_happy_face() = clamp(c, 1, 1, 1000);
-	r.hurry_turn_penalty() = clamp(c, 0, 0, 1000);
-	r.love_king_min_population() = clamp(c, 0, 0, 1000);
-	r.border_expansion_multiplier() = clamp(c, 1, 1, 1000000);
-	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	r.cities_per_army() = clamp(1, 1, 1000);
+	r.riot_chance() = clamp(0, 0, 100);
+	r.draft_turn_penalty() = clamp(0, 0, 1000);
+	r.citizens_per_happy_face() = clamp(1, 1, 1000);
+	r.hurry_turn_penalty() = clamp(0, 0, 1000);
+	r.love_king_min_population() = clamp(0, 0, 1000);
+	r.border_expansion_multiplier() = clamp(1, 1, 1000000);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::crt::operator_delete(names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	r.forest_shields() = clamp(c, 0, 0, 1000);
-	r.starting_treasury() = clamp(c, 0, 0, 1000000);
-	r.food_per_citizen() = clamp(c, 1, 1, 100);
-	r.building_defence_bonus() = clamp(c, 0, 0, 1000);
-	r.citizen_defence_bonus() = clamp(c, 0, 0, 1000);
-	r.fortress_defence_bonus() = clamp(c, 0, 0, 1000);
-	r.fortification_defence_bonus() = clamp(c, 0, 0, 1000);
-	r.river_defence_bonus() = clamp(c, 0, 0, 1000);
+	r.forest_shields() = clamp(0, 0, 1000);
+	r.starting_treasury() = clamp(0, 0, 1000000);
+	r.food_per_citizen() = clamp(1, 1, 100);
+	r.building_defence_bonus() = clamp(0, 0, 1000);
+	r.citizen_defence_bonus() = clamp(0, 0, 1000);
+	r.fortress_defence_bonus() = clamp(0, 0, 1000);
+	r.fortification_defence_bonus() = clamp(0, 0, 1000);
+	r.river_defence_bonus() = clamp(0, 0, 1000);
 	for (uint32_t k = 0; k < 3; ++k) {
-		r.city_level_defence_bonus()[k] = clamp(c, 0, 0, 1000);
-		r.city_level_max_size()[k] = clamp(c, 0, 0, 1000);
+		r.city_level_defence_bonus()[k] = clamp(0, 0, 1000);
+		r.city_level_max_size()[k] = clamp(0, 0, 1000);
 		r.city_level_names()[k] = "";
 	}
 	r.default_money_resource() = -1;
-	r.shield_value_in_gold() = clamp(c, 1, 1, 1000);
+	r.shield_value_in_gold() = clamp(1, 1, 1000);
 	r.citizen_value_in_shields() = 1;
-	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
+	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::crt::operator_delete(parts);
 	r.spaceship_parts() = nullptr;
-	r.spaceship_part_count() = clamp(c, 0, 0, Rules::max_spaceship_part_count);
+	r.spaceship_part_count() = clamp(0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()))
-		r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).as<int32_t>());
-	const int32_t cost = clamp(c, 1, 1, 1000);
+		r.spaceship_parts().set(civ3::crt::operator_new(n << 2).as<int32_t>());
+	const int32_t cost = clamp(1, 1, 1000);
 	r.upgrade_cost() = 1;
 	r.border_factor() = 1;
 	r.max_research_turns() = 1;
@@ -203,42 +199,36 @@ uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.golden_age_turns() = 0;
 	return static_cast<uint32_t>(cost);
 }
-CIV3_ADAPTER(biq_rules_reset, civ3::game::biq_rules_reset);
-
 // The destructor: both arrays freed, the vtable the class's own. Returns
 // what the original leaves: the last delete's result, or 0 without the
 // spaceship parts.
-uint32_t civ3::game::biq_rules_destruct(rc::Cpu& c, const civ3::biq::Rules r) {
+uint32_t civ3::game::biq_rules_destruct(const civ3::biq::Rules r) {
 	r.vtable() = CIV3_VTABLE(rules_vtable);
-	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::crt::operator_delete(names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
 	uint32_t result = 0;
 	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) {
-		civ3::direct<civ3::crt::operator_delete>(c, parts);
+		civ3::crt::operator_delete(parts);
 		result = 0u;
 	}
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
 	return result;
 }
-CIV3_ADAPTER(biq_rules_destruct, civ3::game::biq_rules_destruct);
-
 // The vtable's scalar deleting destructor(flags): the destructor's work, and
 // the object deleted if bit 0 is set. Returns the object.
-civ3::biq::Rules civ3::game::biq_rules_scalar_deleting_destructor(rc::Cpu& c, const civ3::biq::Rules r, const uint32_t flags) {
+civ3::biq::Rules civ3::game::biq_rules_scalar_deleting_destructor(const civ3::biq::Rules r, const uint32_t flags) {
 	r.vtable() = CIV3_VTABLE(rules_vtable);
-	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::crt::operator_delete(names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
+	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::crt::operator_delete(parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, r.ptr());
+	if (flags & 1) civ3::crt::operator_delete(r.ptr());
 	return r;
 }
-CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_deleting_destructor);
-
 // The GAME record's reader (civ3/include/civ3/game/biq/reader.h), given the
 // version as a float: the playable civilizations reallocated by the setter
 // from the count in the file, the timescale and the folders, then for a
@@ -247,14 +237,14 @@ CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_
 // the record ends before it, eruption_period 5000 where it or unknown_1b90 is
 // missing. What is left of the length is kept in the file's argument slot,
 // which the length is read into. Returns fseek's result.
-int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits) {
+int32_t civ3::biq::game_setup::read(GameSetup g, gaddr<CrtFile> file, uint32_t version_bits) {
 	uint32_t version_bits_slot_storage = version_bits;
 
-	RecordReader in(c, file);
+	RecordReader in(file);
 	in.read_length();
 	if (in.group({{g.use_default_rules().ptr(), 4}, {g.default_victory_conditions().ptr(), 4}}) && in.left() >= 4) {
 		in.field(g.playable_civ_count().ptr(), 4);
-		direct<set_playable_civ_count>(c, g, static_cast<uint32_t>(g.playable_civ_count().get()));
+		set_playable_civ_count(g, static_cast<uint32_t>(g.playable_civ_count().get()));
 	}
 	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.playable_civs())
 		in.field(g.playable_civs().get(), n << 2);
@@ -307,19 +297,19 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 // levels' names reallocated from their counts in the file (the parts' clamped
 // to 0 to 100), the rest in groups in the file's order. Returns fseek's
 // result.
-int32_t civ3::biq::rules::read(rc::Cpu& c, Rules r, gaddr<CrtFile> f) {
-	civ3::biq::RecordReader in(c, f, r.unread().ptr());
+int32_t civ3::biq::rules::read(Rules r, gaddr<CrtFile> f) {
+	civ3::biq::RecordReader in(f, r.unread().ptr());
 	in.read_length(r.unread().ptr());
 	in.field(r.city_level_names().ptr(), 0x60);
 	if (in.left() >= 4) {
 		in.field(r.spaceship_part_count().ptr(), 4);
 		const int32_t n = r.spaceship_part_count();
-		if (const gaddr<int32_t> old = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
+		if (const gaddr<int32_t> old = r.spaceship_parts().get()) civ3::crt::operator_delete(old);
 		r.spaceship_parts() = nullptr;
 		constexpr int32_t most = Rules::max_spaceship_part_count;
 		r.spaceship_part_count() = n < 0 ? 0 : n > most ? most : n;
 		if (const uint32_t m = static_cast<uint32_t>(r.spaceship_part_count().get()))
-			r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, m << 2).as<int32_t>());
+			r.spaceship_parts().set(civ3::crt::operator_new(m << 2).as<int32_t>());
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 		in.field(r.spaceship_parts().get(), n << 2);
@@ -341,10 +331,10 @@ int32_t civ3::biq::rules::read(rc::Cpu& c, Rules r, gaddr<CrtFile> f) {
 		in.field(r.culture_level_count().ptr(), 4);
 		const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get());
 		if (const gaddr<civ3::biq::CultureLevelName> old = r.culture_level_names().get())
-			civ3::direct<civ3::crt::operator_delete>(c, old);
+			civ3::crt::operator_delete(old);
 		r.culture_level_names() = nullptr;
 		r.culture_level_count() = static_cast<int32_t>(n);
-		if (n) r.culture_level_names().set(civ3::direct<civ3::crt::operator_new>(c, n << 6).as<civ3::biq::CultureLevelName>());
+		if (n) r.culture_level_names().set(civ3::crt::operator_new(n << 6).as<civ3::biq::CultureLevelName>());
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get()); n && r.culture_level_names())
 		in.field(r.culture_level_names().get(), n << 6);
@@ -359,8 +349,8 @@ int32_t civ3::biq::rules::read(rc::Cpu& c, Rules r, gaddr<CrtFile> f) {
 // record has both a count and the array. The counts are written as they are:
 // the reader clamps the parts' to 0 to 100 and allocates for the names'.
 // Returns fseek's result.
-int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
-	RecordWriter w(c, file);
+int32_t civ3::biq::rules::write(Rules r, gaddr<CrtFile> file) {
+	RecordWriter w(file);
 	w.fields(r.city_level_names(), r.spaceship_part_count());
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 		w.field(r.spaceship_parts().get(), n << 2);
@@ -382,16 +372,13 @@ int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
 }
 
 namespace civ3::biq::rules {
-int32_t culture_level(rc::Cpu&, Rules r, int32_t points) {
+int32_t culture_level(Rules r, int32_t points) {
 	const int32_t count = r.culture_level_count();
 	for (int32_t i = 0; i < count; ++i)
 		if (points <= static_cast<int32_t>((1u << (i & 31)) * static_cast<uint32_t>(r.border_expansion_multiplier()))) return i;
 	return count == 0 ? 0 : count - 1;
 }
 } // namespace civ3::biq::rules
-
-CIV3_ADAPTER(biq_rules_write, civ3::biq::rules::write);
-CIV3_ADAPTER(rules_culture_level, civ3::biq::rules::culture_level);
 
 // write(file): the GAME record (civ3/include/civ3/game/biq/writer.h), always
 // of the newer format: the reader's fields in its order, those it reads out
@@ -401,8 +388,8 @@ CIV3_ADAPTER(rules_culture_level, civ3::biq::rules::culture_level);
 // The strings and the alliances' names go whole, past their NULs, as the
 // object holds them. Returns fseek's
 // result.
-int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file) {
-	RecordWriter w(c, file);
+int32_t civ3::biq::game_setup::write(GameSetup g, gaddr<CrtFile> file) {
+	RecordWriter w(file);
 	w.fields(g.use_default_rules(), g.default_victory_conditions(), g.playable_civ_count());
 	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.playable_civs())
 		w.field(g.playable_civs().get(), n << 2);
@@ -424,13 +411,11 @@ int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> fil
 	return w.finish();
 }
 
-CIV3_ADAPTER(biq_game_setup_write, civ3::biq::game_setup::write);
-
 namespace civ3::biq::game_setup {
 
 // The original looks for the civilization twice, the second time for its
 // index: the first's test of the count is the only one.
-int32_t civ_alliance(rc::Cpu&, GameSetup g, int32_t civ) {
+int32_t civ_alliance(GameSetup g, int32_t civ) {
 	const int32_t n = g.playable_civ_count();
 	if (!n) return 0;
 	for (int32_t i = 0; i < n; ++i)
@@ -438,14 +423,14 @@ int32_t civ_alliance(rc::Cpu&, GameSetup g, int32_t civ) {
 	return 0;
 }
 
-bool has_alliances(rc::Cpu&, GameSetup g) {
+bool has_alliances(GameSetup g) {
 	const int32_t n = g.playable_civ_count();
 	for (int32_t i = 0; i < n; ++i)
 		if (g.civ_alliances()[static_cast<uint32_t>(i)] != 0) return true;
 	return false;
 }
 
-bool is_playable(rc::Cpu&, GameSetup g, int32_t civ) {
+bool is_playable(GameSetup g, int32_t civ) {
 	const int32_t n = g.playable_civ_count();
 	if (!n) return true;
 	for (int32_t i = 0; i < n; ++i)
@@ -455,13 +440,3 @@ bool is_playable(rc::Cpu&, GameSetup g, int32_t civ) {
 
 } // namespace civ3::biq::game_setup
 
-CIV3_ADAPTER(game_setup_is_playable, civ3::biq::game_setup::is_playable);
-CIV3_ADAPTER(biq_game_setup_civ_alliance, civ3::biq::game_setup::civ_alliance);
-CIV3_ADAPTER(game_setup_has_alliances, civ3::biq::game_setup::has_alliances);
-
-CIV3_ADAPTER(biq_game_setup_set_playable_civ_count, civ3::biq::game_setup::set_playable_civ_count);
-CIV3_ADAPTER(biq_game_setup_destruct, civ3::biq::game_setup::destruct);
-CIV3_ADAPTER(biq_game_setup_reset, civ3::biq::game_setup::reset);
-CIV3_ADAPTER(biq_game_setup_read, civ3::biq::game_setup::read);
-
-CIV3_ADAPTER(biq_rules_read, civ3::biq::rules::read);

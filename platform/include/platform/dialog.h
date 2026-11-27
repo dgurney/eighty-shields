@@ -10,8 +10,6 @@
 
 #include <cstdint>
 
-#include "platform/context.h"
-
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,7 +43,7 @@ struct Request {
 // A file the guest cannot name (a character that code page 1252 lacks, or a
 // path of MAX_PATH bytes or more) is refused with a message, and the dialog
 // shown again.
-std::optional<std::string> choose(rc::Cpu& c, const Request& request);
+std::optional<std::string> choose(const Request& request);
 
 // For scripted sessions: what the next dialog answers in the place of the
 // player, a host path (UTF-8), or none to cancel. Answers are taken in the
@@ -54,9 +52,9 @@ std::optional<std::string> choose(rc::Cpu& c, const Request& request);
 void answer(std::optional<std::string> host_path);
 
 // Shows a message with the original button choices and returned button id.
-uint32_t message(rc::Cpu& c, uint32_t owner, const char* text, const char* caption, uint32_t style);
+uint32_t message(uint32_t owner, const char* text, const char* caption, uint32_t style);
 
 // Plays a system alert sound (MessageBeep's).
-bool beep(rc::Cpu& c, uint32_t kind);
+bool beep(uint32_t kind);
 
 } // namespace platform::dialog

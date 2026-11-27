@@ -20,9 +20,9 @@ struct FormatArgument {
 	explicit FormatArgument(const void* address, bool can_write = false) : pointer(address), writable(can_write) {}
 };
 
-template <class T> FormatArgument format_argument(const rc::Cpu&, T value) { return FormatArgument(value); }
-template <class T> FormatArgument format_argument(const rc::Cpu& c, gaddr<T> pointer) {
-	return FormatArgument(Bytes(c, pointer).host(), !std::is_const_v<T>);
+template <class T> FormatArgument format_argument(T value) { return FormatArgument(value); }
+template <class T> FormatArgument format_argument(gaddr<T> pointer) {
+	return FormatArgument(Bytes(pointer).host(), !std::is_const_v<T>);
 }
 
 class FormatArguments {
@@ -75,7 +75,6 @@ private:
 	std::span<const uint8_t> line_;
 };
 
-uint32_t format_list(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, uint32_t count,
-                     gaddr<const char> format, FormatArguments args);
+uint32_t format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args);
 
 } // namespace civ3::crt

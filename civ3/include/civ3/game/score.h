@@ -80,14 +80,13 @@ namespace score {
 // twice, plus the land tiles of its territory and its future techs. Each
 // part that is asked for is stored: the happy citizens, the content and
 // specialists, the territory and the future techs.
-int32_t turn_score(rc::Cpu& c, int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content,
-                   gaddr<int32_t> territory, gaddr<int32_t> future_techs);
+int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content, gaddr<int32_t> territory, gaddr<int32_t> future_techs);
 // Each player's averages of its score and its parts over the turns, up to
 // Game::last_player; then, with Game::flags 0x2000, the victory locations'
 // holders and their points (thiscall on the game).
-void update_averages(rc::Cpu& c, Game game);
+void update_averages(Game game);
 // The culture a civilization needs to win (thiscall on the game).
-int32_t culture_to_win(rc::Cpu& c, Game game);
+int32_t culture_to_win(Game game);
 
 } // namespace score
 
@@ -95,32 +94,22 @@ namespace history {
 
 // The turn's record: the most cultured cities, then the turn added (thiscall
 // on the history).
-void record_turn(rc::Cpu& c, History h);
-void rank_cities(rc::Cpu& c, History h);
-void add_turn(rc::Cpu& c, History h);
+void record_turn(History h);
+void rank_cities(History h);
+void add_turn(History h);
 // A turn's constructor (thiscall): its arrays of `count`, filled from the
 // players in the game; returns the turn.
-HistoryTurn construct_turn(rc::Cpu& c, HistoryTurn t, int32_t turn, int32_t year, int32_t count);
+HistoryTurn construct_turn(HistoryTurn t, int32_t turn, int32_t year, int32_t count);
 // The HIST record (civ3/game/history_record.cpp), the history's DataIO
 // slots (vtable 0x0066d500), which serialize_game_data calls directly:
 // its write, its read (of the turns appended to the list, which the save's
 // read has the history's clear empty first) and its size, each the
 // record's bytes.
-int32_t write(rc::Cpu& c, History h, gaddr<uint8_t> bytes);
-int32_t read(rc::Cpu& c, History h, gaddr<const uint8_t> bytes);
-int32_t record_size(rc::Cpu& c, History h);
+int32_t write(History h, gaddr<uint8_t> bytes);
+int32_t read(History h, gaddr<const uint8_t> bytes);
+int32_t record_size(History h);
 
 } // namespace history
 
 } // namespace civ3
 
-CIV3_NATIVE(stdcall, civ3::score::turn_score, game_turn_score);
-CIV3_NATIVE(thiscall, civ3::score::update_averages, game_update_score_averages);
-CIV3_NATIVE(thiscall, civ3::score::culture_to_win, game_culture_to_win);
-CIV3_NATIVE(thiscall, civ3::history::record_turn, history_record_turn);
-CIV3_NATIVE(thiscall, civ3::history::rank_cities, history_rank_cities);
-CIV3_NATIVE(thiscall, civ3::history::add_turn, history_add_turn);
-CIV3_NATIVE(thiscall, civ3::history::construct_turn, history_construct_turn);
-CIV3_NATIVE(thiscall, civ3::history::write, history_write);
-CIV3_NATIVE(thiscall, civ3::history::read, history_read);
-CIV3_NATIVE(thiscall, civ3::history::record_size, history_record_size);

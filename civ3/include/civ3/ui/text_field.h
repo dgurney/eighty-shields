@@ -89,29 +89,28 @@ namespace ui {
 // left alone; otherwise the text, cut (in the caller's string, a character
 // at a time from its end) to the field's length, is copied into it, the
 // caret put at its end and the field redrawn.
-void text_field_set_text(rc::Cpu& c, TextField self, gaddr<int8_t> text);
+void text_field_set_text(TextField self, gaddr<int8_t> text);
 
 // The caret at the text's end and the field redrawn, inlined in the
 // original: the redraw is called from `depth` bytes below c.esp, below the
 // caller's frame (civ3::call_at).
-void text_field_caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0);
+void text_field_caret_to_end(TextField self);
 
 // The field's text.
-gaddr<int8_t> text_field_text(rc::Cpu& c, TextField self);
+gaddr<int8_t> text_field_text(TextField self);
 
 // The control the list's cursor is on, or none for an
 // empty list.
-gaddr<Window> control_list_current(rc::Cpu& c, ControlList self);
+gaddr<Window> control_list_current(ControlList self);
 
 // Whether `control` is in the list, the cursor on it
 // (past the end without it).
-int32_t control_list_has(rc::Cpu& c, ControlList self, TextField control);
+int32_t control_list_has(ControlList self, TextField control);
 
 // The surface's markup: whether its text is read with
 // it.
-void surface_set_markup(rc::Cpu& c, Surface self, uint32_t markup);
+void surface_set_markup(Surface self, uint32_t markup);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::text_field_set_text, text_field_set_text);

@@ -55,13 +55,12 @@ void fill(const Bytes& base, uint32_t table, int32_t step, Start start) {
 // the palette's first 16 colours other than (0, 0, 255) the blend from that
 // colour weighted by its index toward every colour weighted by 256 less it.
 // 0x10000 bytes a table.
-void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_out, gaddr<const char> path) {
-	const Ptr<Field<uint8_t>> out = deref(c, tables_out);
+void civ3::engine::shade_tables_make(gaddr<gaddr<uint8_t>> tables_out, gaddr<const char> path) {
+	const Ptr<Field<uint8_t>> out = deref(tables_out);
 	if (out) return;
 	// The palette, the surface it is read with and the palette's RGB
 	// entries, where the original's frame has them, as their addresses are
 	// passed on; the calls go below them.
-	constexpr uint32_t depth = 0x71c;
 
 	civ3::storage_t<Palette> palette_storage{};
 	const Palette palette = civ3::local_view<Palette>(palette_storage);
@@ -69,11 +68,11 @@ void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_ou
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::storage_t<uint8_t[3 * Palette::entries]> rgb_storage{};
 	const Array<Field<uint8_t>, 3 * Palette::entries> rgb = civ3::local_view<uint8_t[3 * Palette::entries]>(rgb_storage);
-	direct_at<palette_construct>(c, depth, palette);
-	direct_at<surface_construct>(c, depth, surface);
-	direct_at<pcx_read>(c, depth, surface, path, palette, 0, Palette::entries, 0);
-	const JglPalette jgl_palette(c, palette.jgl_palette());
-	if (jgl_palette) jgl_palette.get_entries_at(c, depth, rgb.ptr(), 0, Palette::entries);
+	palette_construct(palette);
+	surface_construct(surface);
+	pcx_read(surface, path, palette, 0, Palette::entries, 0);
+	const JglPalette jgl_palette(palette.jgl_palette());
+	if (jgl_palette) jgl_palette.get_entries(rgb.ptr(), 0, Palette::entries);
 	// Without a palette (the PCX not read: the install without the file)
 	// the original reads its buffer unset; it has no colours here
 	// (docs/re/departures.md, "The shade tables without a palette").
@@ -86,7 +85,7 @@ void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_ou
 		colours[found++] = {i, r, g, b};
 	}
 	const int32_t tables = found + shades;
-	out.set(direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(tables) << 16).as<uint8_t>());
+	out.set(crt::operator_new(static_cast<uint32_t>(tables) << 16).as<uint8_t>());
 	const Bytes base(out);
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;
@@ -98,7 +97,6 @@ void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_ou
 		const int32_t from[3] = {colour.r * weight, colour.g * weight, colour.b * weight};
 		fill(base, static_cast<uint32_t>(t) << 15, (0x100 - weight) * 8, [&](int i) { return from[i]; });
 	}
-	direct_at<surface_destruct>(c, depth, surface);
-	direct_at<palette_destruct>(c, depth, palette);
+	surface_destruct(surface);
+	palette_destruct(palette);
 }
-CIV3_ADAPTER(shade_tables_make, civ3::engine::shade_tables_make);

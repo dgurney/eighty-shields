@@ -37,31 +37,30 @@ struct Links : View<Links, LinksLayout> {
 
 // The item and node constructors inlined by add (0x004017e0 and
 // 0x00401130). Each item's virtual base is the last field of its layout.
-inline gaddr<void> make(rc::Cpu& c, uint32_t size, Arena arena, Vtable vbtable, Vtable vtable) {
-	const gaddr<void> object = new_in_arena(c, size, arena);
+inline gaddr<void> make(uint32_t size, Arena arena, Vtable vbtable, Vtable vtable) {
+	const gaddr<void> object = new_in_arena(size, arena);
 	if (!object) return object;
-	const Bytes bytes(c, object);
+	const Bytes bytes(object);
 	const VptrField table = bytes.at<vptr>(0);
 	table.set(vbtable);
 	const ArenaVirtualBase base = bytes.at<ArenaVirtualBase>(size - sizeof(ArenaVirtualBaseLayout));
 	base.vtable() = CIV3_VTABLE(arena_object_vtable);
-	base.arena() = flc_object_arena(c);
-	flc_object_arena(c) = nullptr;
+	base.arena() = flc_object_arena();
+	flc_object_arena() = nullptr;
 	table.virtual_base<ArenaVirtualBase>(1).vtable() = vtable;
 	return object;
 }
 
 // If allocating a node or an item fails, add leaves the list as far as it
 // got. In particular, the old tail's next is written before the null check.
-inline uint32_t add(rc::Cpu& c, Links list, uint32_t id, uint32_t item_size, Vtable item_vbtable, Vtable item_vtable) {
+inline uint32_t add(Links list, uint32_t id, uint32_t item_size, Vtable item_vbtable, Vtable item_vtable) {
 	constexpr uint32_t out_of_memory = 4;
 	const auto arena = [&] {
 		if (list.arena()) return *list.arena();
 		return *list.vbtable().virtual_base<ArenaVirtualBase>(1).arena();
 	};
 	const auto new_node = [&] {
-		return PaletteListNode(c, make(c, PaletteListNode::size, arena(),
-		                              CIV3_VTABLE(name_node_vbtable), CIV3_VTABLE(name_node_vtable)).as<PaletteListNode>());
+		return PaletteListNode(make(PaletteListNode::size, arena(), CIV3_VTABLE(name_node_vbtable), CIV3_VTABLE(name_node_vtable)).as<PaletteListNode>());
 	};
 	const bool empty = !list.count();
 	const PaletteListNode first = *list.head();
@@ -82,10 +81,10 @@ inline uint32_t add(rc::Cpu& c, Links list, uint32_t id, uint32_t item_size, Vta
 		list.cursor() = node;
 		node.key() = id;
 	}
-	const gaddr<void> item = make(c, item_size, arena(), item_vbtable, item_vtable);
+	const gaddr<void> item = make(item_size, arena(), item_vbtable, item_vtable);
 	node.item() = item.as<PaletteListItem>();
 	if (!item) return out_of_memory;
-	list.fill_item(c, item);
+	list.fill_item(item);
 	if (empty) list.cursor() = node;
 	list.index() = list.count();
 	list.count() += 1;
@@ -93,8 +92,8 @@ inline uint32_t add(rc::Cpu& c, Links list, uint32_t id, uint32_t item_size, Vta
 }
 
 // The name and picture list callers still expose their original signatures.
-inline uint32_t add(rc::Cpu& c, Links self, uint32_t id, const ListItemKind& kind) {
-	return add(c, self, id, kind.size, kind.vbtable, kind.vtable);
+inline uint32_t add(Links self, uint32_t id, const ListItemKind& kind) {
+	return add(self, id, kind.size, kind.vbtable, kind.vtable);
 }
 
 } // namespace list_template

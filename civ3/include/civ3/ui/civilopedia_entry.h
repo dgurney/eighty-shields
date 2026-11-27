@@ -9,8 +9,8 @@
 namespace civ3::ui {
 
 // An entry's name and its small picture's path (0x004cd720, 0x004cd730).
-gaddr<char> civilopedia_entry_name(rc::Cpu& c, CivilopediaEntry self);
-gaddr<char> civilopedia_entry_small_picture(rc::Cpu& c, CivilopediaEntry self);
+gaddr<char> civilopedia_entry_name(CivilopediaEntry self);
+gaddr<char> civilopedia_entry_small_picture(CivilopediaEntry self);
 
 // The paragraphs of the section `key` of the text file `path`, or of
 // Text\Civilopedia.txt where that file has it not (0x004cd740), read
@@ -20,65 +20,49 @@ gaddr<char> civilopedia_entry_small_picture(rc::Cpu& c, CivilopediaEntry self);
 // between. `lines` gets an array of the heap's strings and `count` their
 // number; neither is set where the section is missing or empty (`lines` is
 // 0 then).
-void civilopedia_entry_read_text(rc::Cpu& c, gaddr<const char> path, gaddr<const char> key, TextReader reader,
-                                 gaddr<uint32_t> lines, gaddr<int32_t> count, uint8_t skip_first);
+void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, TextReader reader, gaddr<uint32_t> lines, gaddr<int32_t> count, uint8_t skip_first);
 
 // An entry's links put in the order its page shows them, by the linked
 // entries' kinds (0x004cda00): the techs, governments, small wonders, great
 // wonders, improvements, units, resources and worker jobs, each kind's
 // last first; those of other kinds are dropped.
-void civilopedia_entry_sort_allowed(rc::Cpu& c, CivilopediaEntry self);
+void civilopedia_entry_sort_allowed(CivilopediaEntry self);
 
 // An entry as another's page shows it (0x004cdc00): its small picture at
 // (x, y) of the form, and its name in the form's small font by `style`: to
 // the picture's right (1, 2), right-aligned under it (3), left-aligned (4),
 // wrapped in 0x5a pixels (5), centred in them (6), or centred under it;
 // styles 3, 4 and 6 cut a name too wide and end it with "...".
-void civilopedia_entry_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, int32_t style);
+void civilopedia_entry_draw_link(CivilopediaEntry self, int32_t x, int32_t y, int32_t style);
 
 // A concept's or a civilization's entry (vtable civilopedia_concept_vtable).
 // Its deleting destructor and destructor (0x004ce040, 0x004ce060): its
 // texts and links freed.
-CivilopediaEntry civilopedia_concept_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
-void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self);
+CivilopediaEntry civilopedia_concept_delete(CivilopediaEntry self, uint32_t flags);
+void civilopedia_concept_destruct(CivilopediaEntry self);
 // Its page (0x004ce140): its kind's bar, its large picture and its name;
 // its texts read where they are not yet; then its text's paragraphs, or its
 // description's where its second page is shown and it has one.
-void civilopedia_concept_page(rc::Cpu& c, CivilopediaEntry self);
+void civilopedia_concept_page(CivilopediaEntry self);
 // Its pictures (0x004ce420, 0x004ce570): its own, or the Civilopedia's
 // icon where it has none, read and drawn at (x, y) of the Civilopedia, and
 // the small one in a red square of `form`.
-void civilopedia_concept_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form form);
+void civilopedia_concept_picture(CivilopediaEntry self, int32_t x, int32_t y);
+void civilopedia_concept_icon(CivilopediaEntry self, int32_t x, int32_t y, Form form);
 
 // The entry of what has no text (vtable civilopedia_invalid_vtable): as a
 // concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows its
 // text and then its description, and its pictures (0x004d7110, 0x004d7150)
 // are a black square of the Civilopedia and a red one of `form`.
-CivilopediaEntry civilopedia_invalid_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
-void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self);
-void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self);
-void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form form);
+CivilopediaEntry civilopedia_invalid_delete(CivilopediaEntry self, uint32_t flags);
+void civilopedia_invalid_destruct(CivilopediaEntry self);
+void civilopedia_invalid_page(CivilopediaEntry self);
+void civilopedia_invalid_picture(CivilopediaEntry self, int32_t x, int32_t y);
+void civilopedia_invalid_icon(CivilopediaEntry self, int32_t x, int32_t y, Form form);
 
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).
-int8_t civilopedia_first_letter(const rc::Cpu& c, gaddr<char> name);
+int8_t civilopedia_first_letter(gaddr<char> name);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_entry_name, civilopedia_entry_name);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_entry_small_picture, civilopedia_entry_small_picture);
-CIV3_NATIVE(stdcall, civ3::ui::civilopedia_entry_read_text, civilopedia_entry_read_text);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_entry_sort_allowed, civilopedia_entry_sort_allowed);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_entry_draw_link, civilopedia_entry_draw_link);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_concept_delete, civilopedia_concept_delete);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_concept_destruct, civilopedia_concept_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_concept_page, civilopedia_concept_page);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_concept_picture, civilopedia_concept_picture);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_concept_icon, civilopedia_concept_icon);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_delete, civilopedia_invalid_delete);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_destruct, civilopedia_invalid_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_page, civilopedia_invalid_page);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_picture, civilopedia_invalid_picture);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_icon, civilopedia_invalid_icon);

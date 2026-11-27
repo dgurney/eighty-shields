@@ -23,8 +23,6 @@
 namespace {
 
 using civ3::Game;
-using rc::Cpu;
-
 // A flag's kinds, and those it adds with `often`.
 struct Kinds {
 	uint32_t flag;
@@ -82,12 +80,12 @@ namespace civ3::game {
 // The buildings it gives in every city and on its continent add their own
 // kinds, as far as they chain. The original reads the records without
 // checking the indices.
-int32_t building_kinds(Cpu& c, Game g, int32_t building, bool often) {
-	const Scenario s = the_scenario(c);
+int32_t building_kinds(Game g, int32_t building, bool often) {
+	const Scenario s = the_scenario();
 	const biq::Building b = s.buildings()[static_cast<uint32_t>(building)];
 	int32_t k = 0;
-	if (b.gain_in_every_city() != -1) k = direct<building_kinds>(c, g, b.gain_in_every_city().get(), often);
-	if (b.gain_on_continent() != -1) k |= direct<building_kinds>(c, g, b.gain_on_continent().get(), often);
+	if (b.gain_in_every_city() != -1) k = building_kinds(g, b.gain_in_every_city().get(), often);
+	if (b.gain_on_continent() != -1) k |= building_kinds(g, b.gain_on_continent().get(), often);
 	k |= of(b.flags(), often, building_flags);
 	k |= of(b.wonder_flags(), often, wonder_flags);
 	k |= of(b.small_wonder_flags(), often, small_wonder_flags);
@@ -103,26 +101,26 @@ int32_t building_kinds(Cpu& c, Game g, int32_t building, bool often) {
 	return k;
 }
 
-int32_t unit_type_kinds(Cpu& c, Game, int32_t type, bool often) {
-	return of(the_scenario(c).unit_types()[static_cast<uint32_t>(type)].ai_strategies(), often, unit_strategies);
+int32_t unit_type_kinds(Game, int32_t type, bool often) {
+	return of(the_scenario().unit_types()[static_cast<uint32_t>(type)].ai_strategies(), often, unit_strategies);
 }
 
-int32_t tech_kinds(Cpu& c, Game g, int32_t tech) {
-	const Scenario s = the_scenario(c);
+int32_t tech_kinds(Game g, int32_t tech) {
+	const Scenario s = the_scenario();
 	int32_t k = of(s.techs()[static_cast<uint32_t>(tech)].flags(), false, tech_flags);
-	const Map map = the_map(c);
+	const Map map = the_map();
 	for (uint32_t j = 0; j < map_jobs; ++j)
 		if (s.worker_jobs()[j].required_tech() == tech) k |= of(map.jobs()[j].adds(), false, job_adds);
 	for (int32_t i = 0; i < s.resource_count(); ++i) {
 		const biq::Resource r = s.resources()[static_cast<uint32_t>(i)];
 		if (r.required_tech() != tech) continue;
-		if (direct<biq::resource::is_tradable>(c, r)) k |= 0x1000;
-		if (direct<biq::resource::is_strategic>(c, r)) k |= 0x100;
-		if (direct<biq::resource::is_luxury>(c, r)) k |= 0x200;
+		if (biq::resource::is_tradable(r)) k |= 0x1000;
+		if (biq::resource::is_strategic(r)) k |= 0x100;
+		if (biq::resource::is_luxury(r)) k |= 0x200;
 	}
 	const int32_t types = s.unit_type_count();
 	for (int32_t i = 0; i < types; ++i)
-		if (s.unit_types()[static_cast<uint32_t>(i)].required_tech() == tech) k |= direct<unit_type_kinds>(c, g, i, true);
+		if (s.unit_types()[static_cast<uint32_t>(i)].required_tech() == tech) k |= unit_type_kinds(g, i, true);
 	const int32_t governments = s.government_count();
 	for (int32_t i = 0; i < governments; ++i) {
 		const biq::Government gov = s.governments()[static_cast<uint32_t>(i)];
@@ -132,7 +130,7 @@ int32_t tech_kinds(Cpu& c, Game g, int32_t tech) {
 	}
 	const int32_t buildings = s.building_count();
 	for (int32_t i = 0; i < buildings; ++i)
-		if (s.buildings()[static_cast<uint32_t>(i)].required_tech() == tech) k |= direct<building_kinds>(c, g, i, true);
+		if (s.buildings()[static_cast<uint32_t>(i)].required_tech() == tech) k |= building_kinds(g, i, true);
 	const int32_t citizens = s.citizen_count();
 	for (int32_t i = 0; i < citizens; ++i) {
 		const biq::Citizen z = s.citizens()[static_cast<uint32_t>(i)];
@@ -146,6 +144,3 @@ int32_t tech_kinds(Cpu& c, Game g, int32_t tech) {
 
 } // namespace civ3::game
 
-CIV3_ADAPTER(game_building_kinds, civ3::game::building_kinds);
-CIV3_ADAPTER(game_unit_type_kinds, civ3::game::unit_type_kinds);
-CIV3_ADAPTER(game_tech_kinds, civ3::game::tech_kinds);

@@ -18,36 +18,28 @@ namespace civ3::biq {
 
 class RecordWriter {
 public:
-	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f, uint32_t depth = 0)
-		: c_(c), f_(f), depth_(depth), start_(direct_at<crt::ftell>(c, depth, f)) {
-		direct_at<crt::fwrite>(c, depth, local_view<uint32_t>(written_).ptr(), 4u, 1u, f);
+	explicit RecordWriter(gaddr<CrtFile> f)
+		: f_(f), start_(crt::ftell(f)) {
+		crt::fwrite(local_view<uint32_t>(written_).ptr(), 4u, 1u, f);
 	}
 
-	// `size` bytes at `at`: fields that the original writes as one.
-	void field(gaddr<const void> at, uint32_t size) { written_ += direct_at<crt::fwrite>(c_, depth_, at, 1u, size, f_); }
+	void field(gaddr<const void> at, uint32_t size) { written_ += crt::fwrite(at, 1u, size, f_); }
 
-	// Fields of a view, one after the other, each as many bytes as its type.
 	template <class... F> void fields(const F&... f) { (field(f.ptr(), elem_size<F>), ...); }
 
-	// What the fields' fwrites gave so far, which PRTO's write tests before
-	// each int of its lists.
 	uint32_t written() const { return written_; }
 
-	// The length written at its place, and the file left where the record
-	// ends. Returns the last fseek's result.
 	int32_t finish() {
-		const int32_t end = direct_at<crt::ftell>(c_, depth_, f_);
-		direct_at<crt::fseek>(c_, depth_, f_, start_, seek_set);
-		direct_at<crt::fwrite>(c_, depth_, local_view<uint32_t>(written_).ptr(), 4u, 1u, f_);
-		return direct_at<crt::fseek>(c_, depth_, f_, end, seek_set);
+		const int32_t end = crt::ftell(f_);
+		crt::fseek(f_, start_, seek_set);
+		crt::fwrite(local_view<uint32_t>(written_).ptr(), 4u, 1u, f_);
+		return crt::fseek(f_, end, seek_set);
 	}
 
 private:
 	static constexpr int32_t seek_set = 0;
 
-	rc::Cpu& c_;
 	gaddr<CrtFile> f_;
-	uint32_t depth_;
 	int32_t start_;
 	uint32_t written_ = 0;
 };

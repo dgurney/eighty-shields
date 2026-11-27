@@ -15,7 +15,6 @@
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/host/guest.h"
-#include "platform/coverage.h"
 #include "platform/log.h"
 
 #include <SDL3/SDL.h>
@@ -77,9 +76,6 @@ struct Windows {
 	bool inspector = false, log = false;
 	bool damage = false; // outlines of the screen's damage, over the game
 } g_open;
-// Whether the build counts calls (CIV3_COVERAGE): the Coverage section is
-// only there if it does.
-bool g_has_coverage = false;
 
 // ------------------------------------------------------------ performance
 
@@ -198,41 +194,6 @@ struct Hashes {
 
 platform::heap::Usage g_heap_usage{};
 Clock::time_point g_heaps_at;
-
-// --------------------------------------------------------------- coverage
-
-struct CoverageRow {
-	const char* module;
-	uint32_t addr;
-	const char* name;
-	uint64_t total;
-	uint64_t per_second;
-};
-std::vector<platform::coverage::Count> g_cov_prev;
-std::vector<CoverageRow> g_cov_rows;
-size_t g_cov_functions = 0, g_cov_ever = 0;
-Clock::time_point g_cov_at;
-
-void update_coverage() {
-	if (g_cov_at != Clock::time_point{} && seconds_since(g_cov_at) < 1.0) return;
-	const double dt = g_cov_at == Clock::time_point{} ? 1.0 : seconds_since(g_cov_at);
-	g_cov_at = Clock::now();
-	std::vector<platform::coverage::Count> now;
-	platform::coverage::snapshot(now);
-	g_cov_functions = now.size();
-	g_cov_rows.clear();
-	g_cov_ever = 0;
-	for (size_t i = 0; i < now.size(); ++i) {
-		const uint64_t before = i < g_cov_prev.size() ? g_cov_prev[i].calls : now[i].calls;
-		if (now[i].calls) ++g_cov_ever;
-		if (now[i].calls > before)
-			g_cov_rows.push_back({now[i].module, now[i].addr, now[i].name, now[i].calls,
-			                      static_cast<uint64_t>((now[i].calls - before) / dt)});
-	}
-	std::sort(g_cov_rows.begin(), g_cov_rows.end(),
-	          [](const CoverageRow& a, const CoverageRow& b) { return a.per_second > b.per_second; });
-	g_cov_prev = std::move(now);
-}
 
 // -------------------------------------------------------------- inspector
 
@@ -750,37 +711,6 @@ void log_window() {
 	ImGui::End();
 }
 
-void coverage_section() {
-	update_coverage();
-	ImGui::TextWrapped("%zu of %zu functions called so far; %zu in the last second", g_cov_ever, g_cov_functions,
-	                   g_cov_rows.size());
-	if (ImGui::BeginTable("cov", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
-	                      ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 16))) {
-		ImGui::TableSetupScrollFreeze(0, 1);
-		ImGui::TableSetupColumn("Calls/s");
-		ImGui::TableSetupColumn("Total");
-		ImGui::TableSetupColumn("Address");
-		ImGui::TableSetupColumn("Function", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableHeadersRow();
-		ImGuiListClipper clip;
-		clip.Begin(static_cast<int>(g_cov_rows.size()));
-		while (clip.Step())
-			for (int k = clip.DisplayStart; k < clip.DisplayEnd; ++k) {
-				const CoverageRow& r = g_cov_rows[k];
-				ImGui::TableNextRow();
-				ImGui::TableNextColumn();
-				ImGui::Text("%" PRIu64, r.per_second);
-				ImGui::TableNextColumn();
-				ImGui::Text("%" PRIu64, r.total);
-				ImGui::TableNextColumn();
-				ImGui::Text("%08x", r.addr);
-				ImGui::TableNextColumn();
-				ImGui::Text("%s (%s)", r.name, r.module);
-			}
-		ImGui::EndTable();
-	}
-}
-
 // The main window: what is small enough to read at a glance, in sections
 // that open and close, and the switches for the large windows.
 void main_window() {
@@ -807,7 +737,6 @@ void main_window() {
 	if (ImGui::CollapsingHeader("Performance", ImGuiTreeNodeFlags_DefaultOpen)) performance_section();
 	if (ImGui::CollapsingHeader("Runtime")) runtime_section();
 	if (ImGui::CollapsingHeader("Game")) game_section();
-	if (g_has_coverage && ImGui::CollapsingHeader("Coverage")) coverage_section();
 	ImGui::End();
 }
 
@@ -850,9 +779,6 @@ void common_init(SDL_Window* window, const PresenterInfo& presenter) {
 	g_window = window;
 	g_presenter = presenter;
 	platform::set_log_sink(log_sink);
-	std::vector<platform::coverage::Count> counts;
-	platform::coverage::snapshot(counts);
-	g_has_coverage = !counts.empty();
 }
 
 } // namespace

@@ -8,8 +8,8 @@ CIV3_GLOBAL(the_window_hook_defaults, window_hook_defaults, WindowHookDefaults);
 } // namespace
 
 // The reset at 0x0062bf30 copies the same defaults as the constructor.
-void window_hooks_reset(rc::Cpu& c, WindowHooks hooks) {
-	const WindowHookDefaults defaults = the_window_hook_defaults(c);
+void window_hooks_reset(WindowHooks hooks) {
+	const WindowHookDefaults defaults = the_window_hook_defaults();
 	hooks.hook4() = defaults.hook4();
 	hooks.hook8() = defaults.hook8();
 	hooks.opened_hook() = defaults.opened_hook();
@@ -17,13 +17,11 @@ void window_hooks_reset(rc::Cpu& c, WindowHooks hooks) {
 	for (uint32_t i = 0; i < 34; ++i) hooks.event_hooks()[i] = defaults.event_hooks()[i];
 }
 
-WindowHooks window_hooks_construct(rc::Cpu& c, WindowHooks hooks) {
+WindowHooks window_hooks_construct(WindowHooks hooks) {
 	hooks.vtable() = CIV3_VTABLE(window_hooks_vtable);
-	window_hooks_reset(c, hooks);
+	window_hooks_reset(hooks);
 	return hooks;
 }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(window_hooks_construct, civ3::engine::window_hooks_construct);
-CIV3_ADAPTER(window_hooks_reset, civ3::engine::window_hooks_reset);

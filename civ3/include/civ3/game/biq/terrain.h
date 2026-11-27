@@ -120,31 +120,23 @@ struct Terrain : View<Terrain, TerrainLayout> {
 
 namespace terrain {
 
-int32_t read(rc::Cpu& c, Terrain t, gaddr<CrtFile> stream);
+int32_t read(Terrain t, gaddr<CrtFile> stream);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file);
+int32_t write(Terrain t, gaddr<CrtFile> file);
 // Whether it has its bits of the resources that can appear on it.
-bool has_resource_bits(rc::Cpu& c, Terrain t);
+bool has_resource_bits(Terrain t);
 // Its disease (0x005e8d10, 0x005e8d50 and 0x005e8d70): whether it causes
 // it (1 or 0), its strength, and whether the cure spares its cities.
-int32_t causes_disease(rc::Cpu& c, Terrain t);
-int32_t disease_strength(rc::Cpu& c, Terrain t);
-int32_t disease_cured(rc::Cpu& c, Terrain t);
+int32_t causes_disease(Terrain t);
+int32_t disease_strength(Terrain t);
+int32_t disease_cured(Terrain t);
 // Its name and its landmark's name, in place.
-gaddr<const char> name(rc::Cpu& c, Terrain t);
-gaddr<const char> landmark_name(rc::Cpu& c, Terrain t);
+gaddr<const char> name(Terrain t);
+gaddr<const char> landmark_name(Terrain t);
 
 } // namespace terrain
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::terrain::write, terrain_write);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::has_resource_bits, terrain_has_resource_bits);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::causes_disease, terrain_causes_disease);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_strength, terrain_disease_strength);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_cured, terrain_disease_cured);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::name, terrain_name);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::landmark_name, terrain_landmark_name);
-CIV3_NATIVE(thiscall, civ3::biq::terrain::read, terrain_read);

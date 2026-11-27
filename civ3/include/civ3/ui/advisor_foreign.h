@@ -49,10 +49,10 @@ inline constexpr SavedRange<ForeignRecord> foreign_block = CIV3_SAVED(ForeignRec
 namespace civ3::ui {
 
 struct ForeignAdvisor;
-ForeignAdvisor foreign_advisor_delete(rc::Cpu& c, ForeignAdvisor self, uint32_t flags);
-ForeignAdvisor foreign_advisor_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
-ForeignAdvisor foreign_advisor_dataio_delete(rc::Cpu& c, DataIO record, uint32_t flags);
-uint32_t window_scroll_tracked(rc::Cpu& c, Window self, uint32_t bar, uint32_t position);
+ForeignAdvisor foreign_advisor_delete(ForeignAdvisor self, uint32_t flags);
+ForeignAdvisor foreign_advisor_base_delete(Surface surface, uint32_t flags);
+ForeignAdvisor foreign_advisor_dataio_delete(DataIO record, uint32_t flags);
+uint32_t window_scroll_tracked(Window self, uint32_t bar, uint32_t position);
 
 // The F4 screen, with its serialized choices and the fields owned by its
 // drawing, input and show paths.
@@ -153,67 +153,67 @@ CIV3_GLOBAL(the_foreign_advisor, foreign_advisor, ForeignAdvisor);
 
 // Whether the screen may tell of the two: the debug bits' 4 outside a network
 // game, one of them the player, or both met with an embassy or spy with one.
-bool foreign_advisor_knows_pair(rc::Cpu& c, ForeignAdvisor self, int32_t a, int32_t b);
+bool foreign_advisor_knows_pair(ForeignAdvisor self, int32_t a, int32_t b);
 // The same of three.
-bool foreign_advisor_knows_triple(rc::Cpu& c, ForeignAdvisor self, int32_t a, int32_t b, int32_t d);
+bool foreign_advisor_knows_triple(ForeignAdvisor self, int32_t a, int32_t b, int32_t d);
 // The lines that a triangle of three places crosses, counted so that the next
 // lines between those places go aside.
-void foreign_advisor_count_crossing(rc::Cpu& c, ForeignAdvisor self, int32_t a, int32_t b, int32_t d);
+void foreign_advisor_count_crossing(ForeignAdvisor self, int32_t a, int32_t b, int32_t d);
 // A line between two places.
-void foreign_advisor_draw_line(rc::Cpu& c, ForeignAdvisor self, int32_t a, int32_t b, uint32_t color);
+void foreign_advisor_draw_line(ForeignAdvisor self, int32_t a, int32_t b, uint32_t color);
 // A dashed triangle: an alliance or embargo of two against a third.
-void foreign_advisor_draw_triangle(rc::Cpu& c, ForeignAdvisor self, int32_t a, int32_t b, int32_t d, uint32_t color);
+void foreign_advisor_draw_triangle(ForeignAdvisor self, int32_t a, int32_t b, int32_t d, uint32_t color);
 // The lines of the relations tab.
-void foreign_advisor_draw_relations(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_relations(ForeignAdvisor self);
 // The lines of the trade tab.
-void foreign_advisor_draw_trade(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_trade(ForeignAdvisor self);
 // The leaders' pictures, by mood, and their highlights.
-void foreign_advisor_draw_leaders(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_leaders(ForeignAdvisor self);
 // The relations tab's legends and check boxes.
-void foreign_advisor_draw_relations_panel(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_relations_panel(ForeignAdvisor self);
 // The trade tab's.
-void foreign_advisor_draw_trade_panel(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_trade_panel(ForeignAdvisor self);
 // The deals tab: both sides' items of the place chosen, with their turns left.
-void foreign_advisor_draw_deals_panel(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_deals_panel(ForeignAdvisor self);
 // The title.
-void foreign_advisor_draw_title(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_title(ForeignAdvisor self);
 // The leaders' names.
-void foreign_advisor_draw_names(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_names(ForeignAdvisor self);
 // The check-all and check-none words.
-void foreign_advisor_draw_buttons(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw_buttons(ForeignAdvisor self);
 // The screen drawn (slot 0x58).
-void foreign_advisor_draw(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_draw(ForeignAdvisor self);
 // A poll (slot 0x118): redrawn where a check box changed.
-int32_t foreign_advisor_poll(rc::Cpu& c, ForeignAdvisor self);
+int32_t foreign_advisor_poll(ForeignAdvisor self);
 // Whether it may close (slot 0x178): its art released, outside diplomacy.
-bool foreign_advisor_can_close(rc::Cpu& c, ForeignAdvisor self);
+bool foreign_advisor_can_close(ForeignAdvisor self);
 // Which advisor it is (slot 0x170).
-int32_t foreign_advisor_kind(rc::Cpu& c, uint32_t self);
+int32_t foreign_advisor_kind(uint32_t self);
 // Whether it left for the diplomacy screen (slot 0x174).
-bool foreign_advisor_in_diplomacy(rc::Cpu& c, ForeignAdvisor self);
+bool foreign_advisor_in_diplomacy(ForeignAdvisor self);
 // The deals' scroll bar moved (slot 0xe8).
-void foreign_advisor_scrolled(rc::Cpu& c, ForeignAdvisor self, int32_t unused, int32_t position);
+void foreign_advisor_scrolled(ForeignAdvisor self, int32_t unused, int32_t position);
 // Its state as it is made (slot 0x184).
-void foreign_advisor_reset(rc::Cpu& c, Advisor self);
+void foreign_advisor_reset(Advisor self);
 // Opens the close button and, if the screen player has met more than seven
 // active non-barbarian players, opens the "more civs" button (0x0052fb40).
-void foreign_advisor_arrange(rc::Cpu& c, ForeignAdvisor self);
+void foreign_advisor_arrange(ForeignAdvisor self);
 // The pointer moved (slot 0x6c); a leader newly under it gets a word.
-void foreign_advisor_on_move(rc::Cpu& c, ForeignAdvisor self, int32_t x, int32_t y);
+void foreign_advisor_on_move(ForeignAdvisor self, int32_t x, int32_t y);
 // The left button (slot 0x74): a tab, a leader or the check-all words.
-void foreign_advisor_on_left(rc::Cpu& c, ForeignAdvisor self, int32_t x, int32_t y);
+void foreign_advisor_on_left(ForeignAdvisor self, int32_t x, int32_t y);
 // A control's press (slot 0xd4): MORE_CIVS's menu of those not listed.
-void foreign_advisor_on_button(rc::Cpu& c, ForeignAdvisor self, int32_t id);
+void foreign_advisor_on_button(ForeignAdvisor self, int32_t id);
 // A double click (slot 0x98): diplomacy with the leader.
-void foreign_advisor_on_double(rc::Cpu& c, Window self, int32_t x, int32_t y);
+void foreign_advisor_on_double(Window self, int32_t x, int32_t y);
 // The right button (slot 0x80): the Civilopedia, or with shift the menu.
-void foreign_advisor_on_right(rc::Cpu& c, ForeignAdvisor self, int32_t x, int32_t y);
+void foreign_advisor_on_right(ForeignAdvisor self, int32_t x, int32_t y);
 
 // The screen's next word's kind on a leader (0x00535680): its count of
 // words said (0x3754) turned to the next of 0, 1 and 2.
-int32_t foreign_advisor_next_word_kind(rc::Cpu& c, ForeignAdvisor self);
+int32_t foreign_advisor_next_word_kind(ForeignAdvisor self);
 // The first of its eight leaders spoken to (0x005356b0), or 0 for none.
-int32_t foreign_advisor_first_spoken(rc::Cpu& c, ForeignAdvisor self);
+int32_t foreign_advisor_first_spoken(ForeignAdvisor self);
 // The foreign advisor's word on the leader `which` of those it compares
 // (0x00534cf0), or with -1 on one that rand picks of those the player has
 // met past the first, of a kind rand picks; the advisor's text then made
@@ -228,42 +228,7 @@ int32_t foreign_advisor_first_spoken(rc::Cpu& c, ForeignAdvisor self);
 // (FA_IMPORT_GOOD, else FA_NO_SURPLUS) and kind 2 one the player could
 // sell them (FA_EXPORT_GOOD, else FA_WE_NO_SURPLUS); without one,
 // FA_NO_CAN_TRADE. Whether a leader was there to speak of.
-bool foreign_advice_text(rc::Cpu& c, Advisor self, int32_t which, int32_t kind);
+bool foreign_advice_text(Advisor self, int32_t which, int32_t kind);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_knows_pair, foreign_advisor_knows_pair);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_knows_triple, foreign_advisor_knows_triple);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_count_crossing, foreign_advisor_count_crossing);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_line, foreign_advisor_draw_line);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_triangle, foreign_advisor_draw_triangle);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_relations, foreign_advisor_draw_relations);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_trade, foreign_advisor_draw_trade);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_leaders, foreign_advisor_draw_leaders);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_relations_panel, foreign_advisor_draw_relations_panel);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_trade_panel, foreign_advisor_draw_trade_panel);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_deals_panel, foreign_advisor_draw_deals_panel);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_title, foreign_advisor_draw_title);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_names, foreign_advisor_draw_names);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw_buttons, foreign_advisor_draw_buttons);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_draw, foreign_advisor_draw);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_poll, foreign_advisor_poll);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_can_close, foreign_advisor_can_close);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_kind, foreign_advisor_kind);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_in_diplomacy, foreign_advisor_in_diplomacy);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_scrolled, foreign_advisor_scrolled);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_reset, foreign_advisor_reset);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_arrange, foreign_advisor_arrange);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_move, foreign_advisor_on_move);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_left, foreign_advisor_on_left);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_button, foreign_advisor_on_button);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_double, foreign_advisor_on_double);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_right, foreign_advisor_on_right);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_next_word_kind, foreign_advisor_next_word_kind);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_first_spoken, foreign_advisor_first_spoken);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advice_text, foreign_advice_text);
-
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_delete, foreign_advisor_delete);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_base_delete, foreign_advisor_base_delete);
-CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_dataio_delete, foreign_advisor_dataio_delete);
-CIV3_NATIVE(thiscall, civ3::ui::window_scroll_tracked, window_scroll_tracked);

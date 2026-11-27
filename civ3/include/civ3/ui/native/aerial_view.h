@@ -4,10 +4,8 @@
 
 namespace civ3::ui {
 
-uint32_t aerial_view_static_init(rc::Cpu& c);
-void aerial_view_static_destruct(rc::Cpu& c);
+uint32_t aerial_view_static_init();
+void aerial_view_static_destruct();
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(cdecl, civ3::ui::aerial_view_static_init, aerial_view_static_init);
-CIV3_NATIVE(cdecl, civ3::ui::aerial_view_static_destruct, aerial_view_static_destruct);

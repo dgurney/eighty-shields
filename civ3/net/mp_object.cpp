@@ -11,7 +11,6 @@
 namespace {
 namespace source_literals {
 
-
 } // namespace source_literals
 } // namespace
 
@@ -27,7 +26,6 @@ namespace source_literals {
 #include "civ3/net/received.h"
 #include "civ3/net/senders.h"
 
-
 namespace civ3::net {
 
 namespace {
@@ -40,23 +38,23 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // A list's nodes deleted by their vtable's slot 0 (the scalar deleting
 // destructor, with 1), each one's next read first, and the list emptied,
 // as the destructor and the reset inline it.
-void empty_list(rc::Cpu& c, TripleList list) {
+void empty_list(TripleList list) {
 	for (TripleNode node = *list.head(); node;) {
 		const TripleNode item = node;
 		const gaddr<TripleNode> next = item.next().get();
-		item.delete_with(c, 1);
-		node = TripleNode(c, next);
+		item.delete_with(1);
+		node = TripleNode(next);
 	}
 	list.head() = nullptr;
 	list.tail() = nullptr;
 	list.count() = 0;
 }
-void empty_list(rc::Cpu& c, UnitIdList list) {
+void empty_list(UnitIdList list) {
 	for (UnitIdNode node = *list.first(); node;) {
 		const UnitIdNode item = node;
 		const gaddr<UnitIdNode> next = item.next();
-		item.delete_node(c, 1);
-		node = UnitIdNode(c, next);
+		item.delete_node(1);
+		node = UnitIdNode(next);
 	}
 	list.first() = 0;
 	list.last() = 0;
@@ -65,9 +63,9 @@ void empty_list(rc::Cpu& c, UnitIdList list) {
 
 } // namespace
 
-MpObject construct(rc::Cpu& c, MpObject self) {
-	civ3::direct<civ3::engine::dataio_construct>(c, self.as<civ3::DataIO>());
-	direct<queue_construct>(c, self.queue());
+MpObject construct(MpObject self) {
+	civ3::engine::dataio_construct(self.as<civ3::DataIO>());
+	queue_construct(self.queue());
 	const UnitIdList attacks = self.attacks();
 	attacks.vtable() = CIV3_VTABLE(unit_ids_vtable);
 	attacks.first() = 0;
@@ -87,47 +85,46 @@ MpObject construct(rc::Cpu& c, MpObject self) {
 	self.progress_from() = 0;
 	self.progress_to() = 0;
 	self.io().fourcc() = fourcc("PEER");
-	self.io().set_block(c, self, civ3::mp_object_block);
+	self.io().set_block(self, civ3::mp_object_block);
 	self.battle_tiles() = nullptr;
 	return self;
 }
 
-void destruct(rc::Cpu& c, MpObject self) {
+void destruct(MpObject self) {
 	self.io().vtable() = CIV3_VTABLE(mp_object_vtable);
-	if (self.battle_tiles()) direct<crt::operator_delete>(c, gaddr<void>(self.battle_tiles().get()));
+	if (self.battle_tiles()) crt::operator_delete(gaddr<void>(self.battle_tiles().get()));
 	for (const TripleList list : {self.pending_deal().their_offers(), self.pending_deal().our_offers()}) {
 		list.vtable() = CIV3_VTABLE(triple_list_vtable);
-		empty_list(c, list);
+		empty_list(list);
 	}
 	self.attacks().vtable() = CIV3_VTABLE(unit_ids_vtable);
-	empty_list(c, self.attacks());
-	direct<queue_destruct>(c, self.queue());
-	civ3::direct<civ3::engine::dataio_destruct>(c, self.as<civ3::DataIO>());
+	empty_list(self.attacks());
+	queue_destruct(self.queue());
+	civ3::engine::dataio_destruct(self.as<civ3::DataIO>());
 }
 
-MpObject delete_object(rc::Cpu& c, MpObject self, uint32_t flags) {
-	direct<destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+MpObject delete_object(MpObject self, uint32_t flags) {
+	destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
-int32_t read(rc::Cpu& c, MpObject self, gaddr<CrtFile> file) {
+int32_t read(MpObject self, gaddr<CrtFile> file) {
 	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
-	const int32_t result = static_cast<int32_t>(civ3::direct<civ3::engine::dataio_read>(c,
-		self.as<civ3::DataIO>(), file));
+	const int32_t result = static_cast<int32_t>(civ3::engine::dataio_read(self.as<civ3::DataIO>(), file));
 	if (self.game_type() == unkept_type) self.game_type() = 0;
 	return result;
 }
 
-void reset(rc::Cpu& c, MpObject self) {
+void reset(MpObject self) {
 	// The latency that a game starts from (MpObject::latency's floor is 50
 	// too), the end of the turn's step before any, the pauses a player has,
 	// the elimination step's start and the turn timer's slow and fast.
 	constexpr int32_t start_latency = 0x32, no_end_turn_step = -2, start_pauses = 3, start_elimination_step = -100;
 	constexpr int32_t timer_slow = 0, timer_fast = 2;
-	direct<queue_clear>(c, self.queue());
-	net_globals::mp_popup(c).set(0);
+	queue_clear(self.queue());
+	net_globals::mp_popup().set(0);
 	self.unknown_1c() = 1;
 	self.turn_begun() = 0;
 	self.running() = 0;
@@ -167,26 +164,26 @@ void reset(rc::Cpu& c, MpObject self) {
 	self.fighting() = 0;
 	self.animating() = 0;
 	self.waiting() = 0;
-	empty_list(c, deal.our_offers());
-	empty_list(c, deal.their_offers());
+	empty_list(deal.our_offers());
+	empty_list(deal.their_offers());
 	// The turn's time where the game starts from a saved game (0x0046848f),
 	// else 0: the setup's base time and its times by the most cities and the
 	// most units of a player (0x0046f670 counts them unless it has this step,
 	// which the reset has just made it), twice that or three quarters as the
 	// setup's timer is slow or fast, doubled, and halved in a game of type 2.
 	int32_t interval = 0;
-	if (mp_setup::the_mp_setup(c).game_kind() == mp_setup::saved_game) {
-		const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
+	if (mp_setup::the_mp_setup().game_kind() == mp_setup::saved_game) {
+		const biq::GameSetup setup = civ3::the_scenario().game_setup();
 		const int32_t base = setup.mp_base_time();
-		direct<weigh_players>(c, self);
+		weigh_players(self);
 		interval = static_cast<int32_t>(u32(self.most_cities()) * u32(setup.mp_city_time()) + u32(base) +
 		                                u32(self.most_idle_units()) * u32(setup.mp_unit_time()));
-		if (setup_timer(c) == timer_slow)
+		if (setup_timer() == timer_slow)
 			interval = static_cast<int32_t>(u32(interval) * 2);
-		else if (setup_timer(c) == timer_fast)
+		else if (setup_timer() == timer_fast)
 			interval = static_cast<int32_t>(u32(interval / 4) * 3);
 		interval = static_cast<int32_t>(u32(interval) * 2);
-		if (game_type(c) == game_type_2) interval /= 2;
+		if (game_type() == game_type_2) interval /= 2;
 	}
 	self.interval() = interval;
 	self.we_have_not_accepted() = 1;
@@ -204,10 +201,10 @@ void reset(rc::Cpu& c, MpObject self) {
 	}
 	// The bytes by tech and by city (globals::mp_tech_flags, mp_city_flags).
 	constexpr uint32_t flags = 0x200;
-	for (uint32_t k = 0; k < flags; ++k) net_globals::tech_flags(c)[k] = 0;
-	for (uint32_t k = 0; k < flags; ++k) net_globals::city_flags(c)[k] = 1;
-	const MpMeetings meetings = the_meetings(c);
-	mp::reset_queues(c);
+	for (uint32_t k = 0; k < flags; ++k) net_globals::tech_flags()[k] = 0;
+	for (uint32_t k = 0; k < flags; ++k) net_globals::city_flags()[k] = 1;
+	const MpMeetings meetings = the_meetings();
+	mp::reset_queues();
 	for (uint32_t p = 0; p < players; ++p) {
 		meetings.asked()[p] = 0;
 		meetings.kinds()[p] = -1;
@@ -221,7 +218,7 @@ void reset(rc::Cpu& c, MpObject self) {
 		self.un_voted()[p] = 0;
 		self.run_sent()[p] = 0;
 	}
-	const MpAbandons abandons = the_mp_abandons(c);
+	const MpAbandons abandons = the_mp_abandons();
 	for (uint32_t k = 0; k < MpAbandons::count; ++k) {
 		abandons.city()[k] = -1;
 		abandons.steps()[k] = -1;
@@ -229,22 +226,15 @@ void reset(rc::Cpu& c, MpObject self) {
 	}
 	// The low byte of the meetings' tenth kind (0x0074af60 + 0x7a29c), which
 	// the reset clears alone.
-	Bytes(c, meetings.kinds()[9].ptr()).at<uint8_t>(0) = 0;
+	Bytes(meetings.kinds()[9].ptr()).at<uint8_t>(0) = 0;
 }
 
-int32_t init(rc::Cpu& c) {
-	direct<construct>(c, the_mp_object(c));
+int32_t init() {
+	construct(the_mp_object());
 	return platform::lifetime::on_exit(&civ3::net::end);
 }
 
-void end(rc::Cpu& c) { direct<destruct>(c, the_mp_object(c)); }
+void end() { destruct(the_mp_object()); }
 
 } // namespace civ3::net
 
-CIV3_ADAPTER(mp_object_construct, civ3::net::construct);
-CIV3_ADAPTER(mp_object_destruct, civ3::net::destruct);
-CIV3_ADAPTER(mp_object_delete, civ3::net::delete_object);
-CIV3_ADAPTER(mp_object_read, civ3::net::read);
-CIV3_ADAPTER(mp_reset, civ3::net::reset);
-CIV3_ADAPTER(mp_object_init, civ3::net::init);
-CIV3_ADAPTER(mp_object_end, civ3::net::end);

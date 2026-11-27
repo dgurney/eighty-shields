@@ -42,7 +42,6 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/guest/override.h"
 
-
 namespace civ3::ui {
 
 namespace {
@@ -54,62 +53,51 @@ constexpr uint32_t black = 0x80000000, plain = 0x80007ff9, lit = 0x80005960, mar
                    message = 0x80007fd9;
 
 struct Draw {
-	rc::Cpu& c;
-	MpSession self;
+		MpSession self;
 	uint32_t depth = 0;
 
 	Surface surface() const { return self.form().surface(); }
 	gaddr<char> label(uint32_t offset) const {
-		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::the_text_buffer(c), civ3::text_labels(c)[(offset) / 4].get());
+		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
 	}
 	// The screen's text made `text`, as the originals' inlined strcpy.
 	gaddr<char> set_text(gaddr<char> text) const {
 		self.text().bytes()[0] = 0;
-		civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(c, text));
+		civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(text));
 		return self.text().ptr();
 	}
 	gaddr<char> text() const { return self.text().ptr(); }
 	void clear() const { self.text().bytes()[0] = 0; }
 	// `s` added to the screen's text, as the originals' inlined strcat.
-	void append(gaddr<char> s) const { ::civ3::Bytes(c, text() + length()).strcpy(::civ3::Bytes(c, s)); }
-	uint32_t length() const { return static_cast<uint32_t>(::civ3::Bytes(c, text()).str().size()); }
+	void append(gaddr<char> s) const { ::civ3::Bytes(text() + length()).strcpy(::civ3::Bytes(s)); }
+	uint32_t length() const { return static_cast<uint32_t>(::civ3::Bytes(text()).str().size()); }
 	void font(int32_t size) const {
-		const DrawingFont f = civ3::ui::font_get_at(c, depth, size, 0, 0);
-		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface(),
-			f, civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
+		const DrawingFont f = civ3::ui::font_get(size, 0);
+		civ3::engine::surface_set_font(surface(), f, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	}
-	void style(uint32_t colour) const { civ3::direct_at<civ3::engine::surface_set_style0>(c, depth,
-		surface(), colour, ~0u, 2, 2); }
-	void spread() const { civ3::direct_at<civ3::engine::text_spread>(c, depth, text(), 0x104, 0x20, 2); }
+	void style(uint32_t colour) const { civ3::engine::surface_set_style0(surface(), colour, ~0u, 2, 2); }
+	void spread() const { civ3::engine::text_spread(text(), 0x104, 0x20, 2); }
 	void text_at(int32_t x, int32_t y) const {
-		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, surface(), text(), u32(x),
-			u32(y), static_cast<int32_t>(length()));
+		civ3::engine::surface_draw_text(surface(), text(), u32(x), u32(y), static_cast<int32_t>(length()));
 	}
 	void centred(int32_t x, int32_t y, int32_t width) const {
-		civ3::direct_at<civ3::engine::surface_draw_text_centered>(c, depth, surface(), text(),
-			u32(x), u32(y), u32(width), static_cast<int32_t>(length()));
+		civ3::engine::surface_draw_text_centered(surface(), text(), u32(x), u32(y), u32(width), static_cast<int32_t>(length()));
 	}
 	void in_rect(UiRect rect) const {
-		civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, surface(), text(),
-			rect.as<Clip>(), static_cast<int32_t>(length()));
+		civ3::engine::surface_draw_text_in_rect(surface(), text(), rect.as<Clip>(), static_cast<int32_t>(length()));
 	}
 	void in(int32_t x, int32_t y, int32_t w, int32_t h) const {
-		civ3::direct_at<civ3::engine::surface_draw_text_in>(c, depth, surface(), text(), u32(x),
-			u32(y), u32(w), u32(h), static_cast<int32_t>(length()));
+		civ3::engine::surface_draw_text_in(surface(), text(), u32(x), u32(y), u32(w), u32(h), static_cast<int32_t>(length()));
 	}
 	void sprite(const Sprite& s, int32_t x, int32_t y) const {
-		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, s, surface(),
-			u32(x), u32(y), civ3::Palette::none(c));
+		civ3::engine::sprite_draw(s, surface(), u32(x), u32(y), civ3::Palette::none());
 	}
 	void fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t colour) const {
-		civ3::direct_at<civ3::engine::window_fill_rect>(c, depth, self.as<civ3::Form>(), u32(x), u32(y), u32(w),
-			u32(h), colour);
+		civ3::engine::window_fill_rect(self.as<civ3::Form>(), u32(x), u32(y), u32(w), u32(h), colour);
 	}
-	bool hosts() const { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) != 0; }
+	bool hosts() const { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
 	int32_t width(gaddr<const char> s) const {
-		return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_text_width>(c, depth,
-			surface(), s));
+		return static_cast<int32_t>(civ3::engine::surface_text_width(surface(), s));
 	}
 	// The text cut to fit `room` pixels with the ellipsis after it, as the
 	// originals inline it: measured twice before the first cut.
@@ -123,59 +111,58 @@ struct Draw {
 			do self.text().bytes()[length() - 1] = 0;
 			while (!fits());
 		}
-		::civ3::Bytes(c, text() + length()).strcpy(::civ3::Bytes(c, ::civ3::source_literals::str_ellipsis.ptr()));
+		::civ3::Bytes(text() + length()).strcpy(::civ3::Bytes(::civ3::source_literals::str_ellipsis.ptr()));
 	}
 	// The local machine's record (1 to 8), as mp_local_player_slot finds
 	// it, inlined: the screen player where the network object does not
 	// match machines by their ids, else the record of this machine's id, or
 	// 0.
 	int32_t local_slot() const {
-		if (!civ3::the_mp_object(c).unknown_1c()) return civ3::the_main_screen(c).screen_player();
+		if (!civ3::the_mp_object().unknown_1c()) return civ3::the_main_screen().screen_player();
 		for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k)
-			if (mp_player::record(c, k).id() == civ3::direct_at<civ3::net::layer_local_id>(c, depth)) return k;
+			if (mp_player::record(k).id() == civ3::net::layer_local_id()) return k;
 		return 0;
 	}
 	// Whether a local record is found, as the host settings' first search
 	// stops: the screen player's is one where it is not 0.
 	bool found_local_slot() const {
-		if (!civ3::the_mp_object(c).unknown_1c()) return civ3::the_main_screen(c).screen_player() != 0;
+		if (!civ3::the_mp_object().unknown_1c()) return civ3::the_main_screen().screen_player() != 0;
 		for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k)
-			if (mp_player::record(c, k).id() == civ3::direct_at<civ3::net::layer_local_id>(c, depth)) return true;
+			if (mp_player::record(k).id() == civ3::net::layer_local_id()) return true;
 		return false;
 	}
 	// Whether a local record is found, as the originals' first search
 	// stops: the screen player's is one where it is positive.
 	bool has_local_slot() const {
-		if (!civ3::the_mp_object(c).unknown_1c()) return civ3::the_main_screen(c).screen_player() > 0;
+		if (!civ3::the_mp_object().unknown_1c()) return civ3::the_main_screen().screen_player() > 0;
 		for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k)
-			if (mp_player::record(c, k).id() == civ3::direct_at<civ3::net::layer_local_id>(c, depth)) return k > 0;
+			if (mp_player::record(k).id() == civ3::net::layer_local_id()) return k > 0;
 		return false;
 	}
 };
 
-int32_t game_type(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).game_type(); }
-bool offline(const rc::Cpu& c) { return game_type(c) == 3 || game_type(c) == 4; }
-bool human_leader(const rc::Cpu& c) {
-	return civ3::the_scenario(c).leader_count() > 0 &&
-	       civ3::the_scenario(c).first_human_player() > -1;
+int32_t game_type() { return mp_setup::the_mp_setup().game_type(); }
+bool offline() { return game_type() == 3 || game_type() == 4; }
+bool human_leader() {
+	return civ3::the_scenario().leader_count() > 0 &&
+	       civ3::the_scenario().first_human_player() > -1;
 }
 
 } // namespace
 
-void mp_session_draw(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self};
+void mp_session_draw(MpSession self) {
+	const Draw d{self};
 	d.style(black);
-	direct<mp_session_draw_frame>(c, self);
+	mp_session_draw_frame(self);
 	d.font(0xe);
-	if (!d.hosts() || mp_player::record(c, d.local_slot()).ready()) direct<mp_session_draw_settings>(c, self);
-	else direct<mp_session_draw_host_settings>(c, self);
-	direct<mp_session_draw_messages>(c, self);
+	if (!d.hosts() || mp_player::record(d.local_slot()).ready()) mp_session_draw_settings(self);
+	else mp_session_draw_host_settings(self);
+	mp_session_draw_messages(self);
 }
 
-void mp_session_draw_frame(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self};
-	civ3::direct_at<civ3::engine::sprite_draw>(c, 0, self.background(),
-		self ? d.surface() : civ3::Surface::none(c), 0, 0, civ3::Palette::none(c));
+void mp_session_draw_frame(MpSession self) {
+	const Draw d{self};
+	civ3::engine::sprite_draw(self.background(), self ? d.surface() : civ3::Surface::none(), 0, 0, civ3::Palette::none());
 	d.style(black);
 	// The title and the parts' headings, spread out.
 	d.font(0x18);
@@ -203,7 +190,7 @@ void mp_session_draw_frame(rc::Cpu& c, MpSession self) {
 	d.text_at(0x17e, 0x67);
 	d.set_text(d.label(0x720));
 	d.text_at(0x2ae, 0x67);
-	if (!offline(c)) {
+	if (!offline()) {
 		d.set_text(d.label(0x54));
 		d.font(0xa);
 		d.centred(0x3c9, 0x69, 0x18);
@@ -211,7 +198,7 @@ void mp_session_draw_frame(rc::Cpu& c, MpSession self) {
 	// The game's name, cut to fit.
 	d.style(d.hosts() && self.unknown_6210f() ? lit : plain);
 	d.font(0x10);
-	d.set_text(mp_setup::the_mp_setup(c).session_address().ptr());
+	d.set_text(mp_setup::the_mp_setup().session_address().ptr());
 	d.fit(0x10a);
 	d.centred(0x2e, 0x7b, 0x10a);
 	d.style(plain);
@@ -227,11 +214,11 @@ void mp_session_draw_frame(rc::Cpu& c, MpSession self) {
 		d.in_rect(self.unknown_rects()[0]);
 	}
 	d.style(black);
-	if (!offline(c)) {
+	if (!offline()) {
 		const UiRect own = self.own_row();
 		if (self.unknown_62100()) {
 			// The local row's mark, framed where the row is placed.
-			if (d.has_local_slot() && !platform::rect::empty(civ3::rect_storage(c, own))) {
+			if (d.has_local_slot() && !platform::rect::empty(civ3::rect_storage(own))) {
 				d.fill(own.left() - 2, own.top() - 2, own.right() - own.left() + 4, own.bottom() - own.top() + 4, mark);
 			}
 			d.sprite(self.unknown_sprites_25898()[1], own.left(), own.top());
@@ -239,23 +226,23 @@ void mp_session_draw_frame(rc::Cpu& c, MpSession self) {
 		// The hosts' ready marks, at their rows (this machine's where the
 		// mouse is not over it, framed).
 		for (int32_t k = 1; k <= 8; ++k) {
-			const mp_player::Record record = mp_player::record(c, k);
+			const mp_player::Record record = mp_player::record(k);
 			if (k == d.local_slot() && self.unknown_62100()) continue;
 			if (record.kind() != mp_player::remote) continue;
-			if (k == d.local_slot() && !platform::rect::empty(civ3::rect_storage(c, own)))
+			if (k == d.local_slot() && !platform::rect::empty(civ3::rect_storage(own)))
 				d.fill(0x3c7, 0x79 + MpSession::row_height * (k - 1) - 2, own.right() - own.left() + 4,
 				       own.bottom() - own.top() + 4, mark);
 			d.sprite(record.ready() ? self.unknown_sprites_25898()[2] : self.unknown_sprites_25898()[0], 0x3c9,
 			         0x79 + MpSession::row_height * (k - 1));
 		}
 	}
-	direct<mp_session_draw_rules>(c, self);
-	if (human_leader(c) || (!offline(c) && self.from_save())) direct<mp_session_draw_numbers>(c, self);
+	mp_session_draw_rules(self);
+	if (human_leader() || (!offline() && self.from_save())) mp_session_draw_numbers(self);
 	d.style(black);
 }
 
-void mp_session_draw_numbers(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self};
+void mp_session_draw_numbers(MpSession self) {
+	const Draw d{self};
 	// The local row's spot framed (its record's row, 0x0048a584).
 	if (d.has_local_slot()) {
 		const UiRect r = self.number_spots()[u32(d.local_slot() - 1)];
@@ -267,27 +254,27 @@ void mp_session_draw_numbers(rc::Cpu& c, MpSession self) {
 	// game or a scenario of human leaders. The original goes on past the
 	// eight rows to a ninth, whose spot is the words after them (kept).
 	for (int32_t k = 0; k < 9; ++k) {
-		const mp_player::Record record = mp_player::record(c, k + 1);
+		const mp_player::Record record = mp_player::record(k + 1);
 		const UiRect r = self.number_spots()[u32(k)];
 		const int32_t kind = record.kind();
 		bool shown = kind == mp_player::remote ||
-		             ((kind == mp_player::ai || kind == mp_player::person) && offline(c));
-		if (!shown && (self.from_save() || human_leader(c))) shown = kind == mp_player::ai;
+		             ((kind == mp_player::ai || kind == mp_player::person) && offline());
+		if (!shown && (self.from_save() || human_leader())) shown = kind == mp_player::ai;
 		if (!shown) continue;
 		d.style(black);
 		const int32_t local = d.local_slot();
 		const bool lit_row = (k == local - 1 && self.unknown_62103()) || k == self.unknown_73f50();
 		d.sprite(lit_row ? self.unknown_sprites_2591c()[1] : self.unknown_sprites_2591c()[0], r.left(), r.top());
 		self.text().bytes()[0] = 0;
-		crt::write_decimal(c, d.text().as<char>(), record.player());
+		crt::write_decimal(d.text().as<char>(), record.player());
 		d.in_rect(r);
 	}
 }
 
-void mp_session_draw_rules(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self};
+void mp_session_draw_rules(MpSession self) {
+	const Draw d{self};
 	d.font(0xe);
-	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
+	const biq::GameSetup setup = civ3::the_scenario().game_setup();
 	for (int32_t k = 0; k < 18; ++k) {
 		const uint32_t rule = static_cast<uint32_t>(::civ3::source_literals::mp_setup_rules.get()[u32(k)]);
 		const int32_t row = k % 9 - self.rules_scroll();
@@ -297,25 +284,24 @@ void mp_session_draw_rules(rc::Cpu& c, MpSession self) {
 		bool editable;
 		if (setup.default_victory_conditions() != 0) editable = setup.use_default_rules() != 0 || (rule & 0x1001f);
 		else editable = setup.use_default_rules() != 0 && (rule & 0x6ffe0);
-		if (!editable) editable = mp_setup::the_mp_setup(c).game_kind() == 3;
+		if (!editable) editable = mp_setup::the_mp_setup().game_kind() == 3;
 		if (editable && rule == 0x20000) editable = false;
-		if (the_mp_session(c).from_save()) editable = false;
+		if (the_mp_session().from_save()) editable = false;
 		if (row < 0 || row >= 5) continue;
 		const int32_t y = 0x1d3 + 23 * (row % 5);
 		const int32_t x = k < 9 ? 0x17e : 0x2a0;
-		Sprite box = Sprite::none(c);
-		if (mp_setup::the_mp_setup(c).rules() & rule) {
+		Sprite box = Sprite::none();
+		if (mp_setup::the_mp_setup().rules() & rule) {
 			d.style(checked);
-			box = check_box_sprites(c)[2];
+			box = check_box_sprites()[2];
 		} else if (self.unknown_73f44() == k) {
 			d.style(lit);
-			box = check_box_sprites(c)[1];
+			box = check_box_sprites()[1];
 		} else {
 			d.style(black);
-			box = check_box_sprites(c)[0];
+			box = check_box_sprites()[0];
 		}
-		if (editable) civ3::direct_at<civ3::engine::sprite_draw>(c, 0, box,
-			d.surface(), u32(x), u32(y), civ3::Palette::none(c));
+		if (editable) civ3::engine::sprite_draw(box, d.surface(), u32(x), u32(y), civ3::Palette::none());
 		d.set_text(d.label(0x89c + 4 * u32(k)));
 		d.text_at(x + 0x14, y);
 	}
@@ -325,53 +311,49 @@ void mp_session_draw_rules(rc::Cpu& c, MpSession self) {
 namespace {
 
 // The game's players in the game (Game::player_bits), read each time.
-bool in_game(const rc::Cpu& c, Player p) {
-	return (the_game(c).player_bits() >> (static_cast<uint32_t>(p.id()) & 31)) & 1;
+bool in_game(Player p) {
+	return (the_game().player_bits() >> (static_cast<uint32_t>(p.id()) & 31)) & 1;
 }
 
-biq::Leader scenario_leader(const rc::Cpu& c, int32_t k) {
-	return {c, civ3::the_scenario(c).leaders().get().plus(k)};
+biq::Leader scenario_leader(int32_t k) {
+	return {civ3::the_scenario().leaders().get().plus(k)};
 }
 
-biq::Civilization civilization(const rc::Cpu& c, int32_t civ) {
-	return civ3::the_scenario(c).civilizations()[u32(civ)];
+biq::Civilization civilization(int32_t civ) {
+	return civ3::the_scenario().civilizations()[u32(civ)];
 }
 
-int32_t civ_count(const rc::Cpu& c) { return civ3::the_scenario(c).civilization_count(); }
+int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
 
 // A civilization's name for a row, added to the screen's text: a mark
 // (label 0xd80) for each of a scenario's human leaders of it, then its name.
 void add_civilization(const Draw& d, int32_t civ) {
-	rc::Cpu& c = d.c;
-	if (human_leader(c)) {
-		for (int32_t i = 0; i < civ3::the_scenario(c).leader_count(); ++i) {
-			const biq::Leader l = scenario_leader(c, i);
+	if (human_leader()) {
+		for (int32_t i = 0; i < civ3::the_scenario().leader_count(); ++i) {
+			const biq::Leader l = scenario_leader(i);
 			if (l.civ() == civ && l.human() == 0) d.append(d.label(0xd80));
 		}
 	}
-	d.append(civilization(c, civ).get_name_at(c, d.depth).as<char>());
+	d.append(civilization(civ).get_name().as<char>());
 }
 
 // A row's blinking mark of a player not yet joined: label 0x10 for 3 s,
 // label 0 for the next 3.
 gaddr<char> waiting(const Draw& d) {
-	return d.label(platform_at<platform::timer::milliseconds>(d.c, d.depth) % 6000 < 3000 ? 0x10 : 0);
+	return d.label(platform::timer::milliseconds() % 6000 < 3000 ? 0x10 : 0);
 }
 
 } // namespace
 
-void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self, 0x38};
-	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
+void mp_session_draw_host_settings(MpSession self) {
+	const Draw d{self, 0x38};
+	const mp_setup::MpSetup game = mp_setup::the_mp_setup();
 	const Array<MpSetupSlot, 11> settings = self.settings();
 	const Array<MpSetupSlot, 8> players = self.players();
 	const Array<MpSetupSlot, 8> civs = self.civs();
-	const auto close = [&](const MpSetupSlot& s) { civ3::direct_at<civ3::ui::picker_field_close>(c, d.depth,
-		s.picker()); };
-	const auto select = [&](const MpSetupSlot& s, int32_t id) { civ3::direct_at<civ3::ui::picker_select>(c, d.depth,
-		s.as<civ3::Picker>(), id); };
-	const auto reset = [&](const MpSetupSlot& s) { civ3::direct_at<civ3::ui::picker_reset>(c, d.depth,
-		s.as<civ3::Picker>()); };
+	const auto close = [&](const MpSetupSlot& s) { civ3::ui::picker_field_close(s.picker()); };
+	const auto select = [&](const MpSetupSlot& s, int32_t id) { civ3::ui::picker_select(s.as<civ3::Picker>(), id); };
+	const auto reset = [&](const MpSetupSlot& s) { civ3::ui::picker_reset(s.as<civ3::Picker>()); };
 	const auto reset_shown = [&](const MpSetupSlot& s) {
 		if (s.picker().enabled()) reset(s);
 	};
@@ -380,7 +362,7 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 	// loaded (and the game not one of its maps' [what: not known,
 	// unknown_ccd]) or a saved game, their texts: the map's barbarians,
 	// and label 0x1c0 for the others.
-	if ((civ3::the_scenario(c).sections_loaded()[1].get() == 0 || self.unknown_ccd()) && !self.from_save()) {
+	if ((civ3::the_scenario().sections_loaded()[1].get() == 0 || self.unknown_ccd()) && !self.from_save()) {
 		select(settings[3], game.world_size());
 		select(settings[4], game.barbarians() + 1);
 		select(settings[5], game.landmass());
@@ -395,7 +377,7 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 		for (int32_t k = 3; k <= 10; ++k) {
 			uint32_t label = 0x1c0;
 			if (k == 4) {
-				const int32_t barbarians = civ3::the_map(c).world().chosen_barbarian_activity();
+				const int32_t barbarians = civ3::the_map().world().chosen_barbarian_activity();
 				label = barbarians == 4 ? 0x884 : 0x81c + 4 * u32(barbarians);
 			}
 			d.set_text(d.label(label));
@@ -408,7 +390,7 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 	reset_shown(settings[1]);
 	select(settings[2], game.turn_timer());
 	reset_shown(settings[2]);
-	if (!offline(c)) {
+	if (!offline()) {
 		d.set_text(d.label(0x58));
 		d.font(0xa);
 		d.style(plain);
@@ -420,22 +402,22 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 		// A saved game's players: the rows' players by their places, the
 		// civilizations of the players the records play.
 		for (int32_t k = 0; k < 8; ++k) {
-			const mp_player::Record r = mp_player::record(c, k + 1);
-			const Player row = player(c, u32(k + 1));
+			const mp_player::Record r = mp_player::record(k + 1);
+			const Player row = player(u32(k + 1));
 			const int32_t y = 0x7e + 0x23 * k;
-			if (!offline(c)) {
+			if (!offline()) {
 				if (r.kind() == mp_player::remote) close(players[u32(k)]);
-				else if (in_game(c, row)) reset(players[u32(k)]);
+				else if (in_game(row)) reset(players[u32(k)]);
 				else close(players[u32(k)]);
 			} else {
 				close(players[u32(k)]);
-				if (in_game(c, row)) {
+				if (in_game(row)) {
 					d.clear();
 					if (!self.ready()[u32(k + 1)] && r.kind() == mp_player::remote && k != 0) {
 						d.style(mark);
 						d.append(waiting(d));
 					} else {
-						d.append(civ3::direct_at<civ3::players::leader_name>(c, d.depth, row));
+						d.append(civ3::players::leader_name(row));
 					}
 					d.in(0x17e, y, 0x125, 0xc);
 					d.style(black);
@@ -444,21 +426,20 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 			close(civs[u32(k)]);
 			const auto civ_text = [&] {
 				d.clear();
-				const int32_t race = player(c, u32(r.player())).race();
+				const int32_t race = player(u32(r.player())).race();
 				if (race > 0) add_civilization(d, race);
 				d.in(0x2ae, y, 0xd2, 0xc);
 			};
 			const int32_t kind = r.kind();
 			if (kind == mp_player::remote || kind == mp_player::ai) {
-				if (!offline(c)) {
+				if (!offline()) {
 					d.clear();
 					// A record whose player is out of the game takes the
 					// first one in it; the original marks the change at the
 					// player's index, past the nine flags for most players.
-					if (!in_game(c, player(c, u32(r.player())))) {
+					if (!in_game(player(u32(r.player())))) {
 						for (int32_t p = 1; p < 32; ++p) {
-							if (!civ3::direct_at<civ3::players::in_game>(c, d.depth,
-								player(c, u32(p)))) continue;
+							if (!civ3::players::in_game(player(u32(p)))) continue;
 							r.player() = p;
 							self.owes_record()[u32(p)] = 1;
 							break;
@@ -468,15 +449,14 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 						d.style(mark);
 						d.append(waiting(d));
 					} else {
-						d.append(civ3::direct_at<civ3::players::leader_name>(c, d.depth,
-							player(c, u32(r.player()))));
+						d.append(civ3::players::leader_name(player(u32(r.player()))));
 						d.fit(0xfb);
 					}
 					d.in(0x17e, y, 0x125, 0xc);
 					d.style(black);
 				}
 				civ_text();
-			} else if (offline(c) && in_game(c, player(c, u32(r.player())))) {
+			} else if (offline() && in_game(player(u32(r.player())))) {
 				civ_text();
 			}
 		}
@@ -485,7 +465,7 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 	// A new game's slots: the players' kinds and civilizations, the hosts'
 	// rows as texts.
 	for (int32_t k = 0; k < 8; ++k) {
-		const mp_player::Record r = mp_player::record(c, k + 1);
+		const mp_player::Record r = mp_player::record(k + 1);
 		const int32_t y = 0x7e + 0x23 * k;
 		const MpSetupSlot& civ_slot = civs[u32(k)];
 		// The civilization's text: random (label 0x884), none (label
@@ -493,7 +473,7 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 		const auto civ_text = [&](int32_t civ, bool none_shown) {
 			close(civ_slot);
 			d.clear();
-			if (civ >= civ_count(c)) d.append(d.label(0x884));
+			if (civ >= civ_count()) d.append(d.label(0x884));
 			else if (none_shown ? civ <= 0 : civ == -1) d.append(d.label(0x1e0));
 			else if (civ > 0) add_civilization(d, civ);
 			d.in(0x2ae, y, 0xd2, 0xc);
@@ -503,12 +483,12 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 		const auto random = [&] {
 			int32_t civ = r.civ();
 			if (civ == -3 || civ == -2) {
-				civ = civ_count(c);
+				civ = civ_count();
 				r.civ() = civ;
 			}
 			return civ;
 		};
-		const auto leader_random = [&] { return scenario_leader(c, r.player() - 1).civ() == -3; };
+		const auto leader_random = [&] { return scenario_leader(r.player() - 1).civ() == -3; };
 		if (r.kind() == mp_player::remote && self.joined()[u32(k + 1)]) {
 			close(players[u32(k)]);
 			d.clear();
@@ -527,19 +507,19 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 				d.clear();
 				const int32_t civ = r.civ();
 				if (civ <= 0) continue;
-				if (civ >= civ_count(c)) d.append(d.label(0x884));
+				if (civ >= civ_count()) d.append(d.label(0x884));
 				else add_civilization(d, civ);
 				d.in(0x2ae, y, 0xd2, 0xc);
-			} else if (human_leader(c)) {
+			} else if (human_leader()) {
 				if (leader_random()) {
-					if (r.civ() < 0) r.civ() = civ_count(c);
+					if (r.civ() < 0) r.civ() = civ_count();
 					select(civ_slot, r.civ());
 					reset(civ_slot);
 				} else {
 					civ_text(random(), true);
 				}
 			} else {
-				if (r.civ() <= 0) r.civ() = civ_count(c);
+				if (r.civ() <= 0) r.civ() = civ_count();
 				select(civ_slot, r.civ());
 				reset(civ_slot);
 			}
@@ -549,17 +529,17 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 		select(players[u32(k)], kind);
 		reset(players[u32(k)]);
 		if (kind != mp_player::ai && kind != mp_player::person) {
-			if (human_leader(c)) {
+			if (human_leader()) {
 				close(civ_slot);
 			} else {
-				if (r.civ() <= 0) r.civ() = civ_count(c);
+				if (r.civ() <= 0) r.civ() = civ_count();
 				select(civ_slot, r.civ());
 				reset(civ_slot);
 			}
 			continue;
 		}
-		if (r.civ() <= 0) r.civ() = civ_count(c);
-		if (human_leader(c) && !leader_random()) {
+		if (r.civ() <= 0) r.civ() = civ_count();
+		if (human_leader() && !leader_random()) {
 			civ_text(random(), false);
 		} else {
 			select(civ_slot, r.civ());
@@ -568,18 +548,15 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 	}
 }
 
-void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
-	const Draw d{c, self, 0x30};
-	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
+void mp_session_draw_settings(MpSession self) {
+	const Draw d{self, 0x30};
+	const mp_setup::MpSetup game = mp_setup::the_mp_setup();
 	const Array<MpSetupSlot, 11> settings = self.settings();
 	const Array<MpSetupSlot, 8> players = self.players();
 	const Array<MpSetupSlot, 8> civs = self.civs();
-	const auto close = [&](const MpSetupSlot& s) { civ3::direct_at<civ3::ui::picker_field_close>(c, d.depth,
-		s.picker()); };
-	const auto select = [&](const MpSetupSlot& s, int32_t id) { civ3::direct_at<civ3::ui::picker_select>(c, d.depth,
-		s.as<civ3::Picker>(), id); };
-	const auto reset = [&](const MpSetupSlot& s) { civ3::direct_at<civ3::ui::picker_reset>(c, d.depth,
-		s.as<civ3::Picker>()); };
+	const auto close = [&](const MpSetupSlot& s) { civ3::ui::picker_field_close(s.picker()); };
+	const auto select = [&](const MpSetupSlot& s, int32_t id) { civ3::ui::picker_select(s.as<civ3::Picker>(), id); };
+	const auto reset = [&](const MpSetupSlot& s) { civ3::ui::picker_reset(s.as<civ3::Picker>()); };
 	for (uint32_t k = 0; k < 11; ++k) close(settings[k]);
 	d.font(0xe);
 	// The settings as texts: the map's as a scenario's or saved game's map
@@ -594,7 +571,7 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 	const int32_t timer = game.turn_timer();
 	setting(d.label(timer == -1 || timer == 3 ? 0x1e0 : 0xc4 + 4 * u32(timer)), 0x10a);
 	const auto fixed = [&] {
-		return (civ3::the_scenario(c).sections_loaded()[1].get() != 0 && !self.unknown_ccd()) || self.from_save();
+		return (civ3::the_scenario().sections_loaded()[1].get() != 0 && !self.unknown_ccd()) || self.from_save();
 	};
 	const auto chosen = [&](int32_t value, uint32_t names) { return d.label(value == 3 ? 0x884 : names + 4 * u32(value)); };
 	if (fixed()) {
@@ -602,12 +579,12 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 	} else {
 		const int32_t size = game.world_size();
 		setting(size == 5 ? d.label(0x884)
-		                  : biq::WorldSize(c, civ3::the_scenario(c).world_sizes().get().plus(size))
+		                  : biq::WorldSize(civ3::the_scenario().world_sizes().get().plus(size))
 		                        .name()
 		                        .ptr(),
 		        0x137);
 	}
-	const int32_t barbarians = fixed() ? civ3::the_map(c).world().chosen_barbarian_activity().get() : game.barbarians().get();
+	const int32_t barbarians = fixed() ? civ3::the_map().world().chosen_barbarian_activity().get() : game.barbarians().get();
 	setting(d.label(barbarians == 4 ? 0x884 : 0x81c + 4 * u32(barbarians)), 0x164);
 	setting(fixed() ? d.label(0x1c0) : d.label(game.landmass() == 3 ? 0x884 : 0x844 - 4 * u32(game.landmass())), 0x191);
 	setting(fixed() ? d.label(0x1c0) : chosen(game.ocean_coverage(), 0x830), 0x1be);
@@ -615,27 +592,27 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 	setting(fixed() ? d.label(0x1c0) : d.label(game.temperature() == 3 ? 0x884 : 0x864 - 4 * u32(game.temperature())), 0x218);
 	setting(fixed() ? d.label(0x1c0) : chosen(game.age(), 0x86c), 0x245);
 	setting(fixed() ? d.label(0x1c0)
-	                : biq::Difficulty(c, civ3::the_scenario(c).difficulties().get().plus(game.difficulty()))
+	                : biq::Difficulty(civ3::the_scenario().difficulties().get().plus(game.difficulty()))
 	                      .name()
 	                      .ptr(),
 	        0x272);
-	if (offline(c)) {
+	if (offline()) {
 		// A hotseat or e-mail game's rows: a saved game's players by their
 		// places, a new game's records.
 		for (int32_t k = 0; k < 8; ++k) {
-			const mp_player::Record r = mp_player::record(c, k + 1);
-			const Player row = player(c, u32(k + 1));
+			const mp_player::Record r = mp_player::record(k + 1);
+			const Player row = player(u32(k + 1));
 			const int32_t y = 0x7e + 0x23 * k;
 			close(players[u32(k)]);
 			close(civs[u32(k)]);
 			d.clear();
 			const bool loaded = self.from_save();
-			if (loaded && in_game(c, row)) {
+			if (loaded && in_game(row)) {
 				// The leader's name, but the blinking mark where the row's
 				// machine has [what: not known, unknown_73f9c], the row is
 				// not a host's, or it is the first.
 				if (!self.ready()[u32(k + 1)] && r.kind() == mp_player::remote && k != 0) {
-					d.append(civ3::direct_at<civ3::players::leader_name>(c, d.depth, row));
+					d.append(civ3::players::leader_name(row));
 				} else {
 					d.style(mark);
 					d.append(waiting(d));
@@ -656,11 +633,11 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 			d.in(0x17e, y, 0xfb, 0xc);
 			d.style(black);
 			d.clear();
-			if (self.from_save() && in_game(c, row) && row.id() != 0) {
+			if (self.from_save() && in_game(row) && row.id() != 0) {
 				add_civilization(d, row.race());
 			} else {
 				const int32_t civ = r.civ();
-				if (civ >= civ_count(c)) d.append(d.label(0x884));
+				if (civ >= civ_count()) d.append(d.label(0x884));
 				else if (civ > 0) add_civilization(d, civ);
 			}
 			d.in(0x2ae, y, 0xd2, 0xc);
@@ -671,17 +648,16 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 		// A saved network game's rows, as the host's draw shows them, but
 		// for the pickers closed.
 		for (int32_t k = 0; k < 8; ++k) {
-			const mp_player::Record r = mp_player::record(c, k + 1);
+			const mp_player::Record r = mp_player::record(k + 1);
 			const int32_t y = 0x7e + 0x23 * k;
 			close(players[u32(k)]);
 			close(civs[u32(k)]);
 			const int32_t kind = r.kind();
 			if (kind != mp_player::remote && kind != mp_player::ai) continue;
 			d.clear();
-			if (!in_game(c, player(c, u32(r.player())))) {
+			if (!in_game(player(u32(r.player())))) {
 				for (int32_t p = 1; p < 32; ++p) {
-					if (!civ3::direct_at<civ3::players::in_game>(c, d.depth,
-						player(c, u32(p)))) continue;
+					if (!civ3::players::in_game(player(u32(p)))) continue;
 					r.player() = p;
 					self.owes_record()[u32(p)] = 1;
 					break;
@@ -691,13 +667,12 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 				d.style(mark);
 				d.append(waiting(d));
 			} else {
-				d.append(civ3::direct_at<civ3::players::leader_name>(c, d.depth,
-					player(c, u32(r.player()))));
+				d.append(civ3::players::leader_name(player(u32(r.player()))));
 			}
 			d.in(0x17e, y, 0x125, 0xc);
 			d.style(black);
 			d.clear();
-			const int32_t race = player(c, u32(r.player())).race();
+			const int32_t race = player(u32(r.player())).race();
 			if (race > 0) add_civilization(d, race);
 			d.in(0x2ae, y, 0xd2, 0xc);
 		}
@@ -707,7 +682,7 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 	// civilizations, but the pickers of this machine's own row while it is
 	// not ready.
 	for (int32_t k = 0; k < 8; ++k) {
-		const mp_player::Record r = mp_player::record(c, k + 1);
+		const mp_player::Record r = mp_player::record(k + 1);
 		const int32_t y = 0x7e + 0x23 * k;
 		const MpSetupSlot& civ_slot = civs[u32(k)];
 		close(players[u32(k)]);
@@ -719,13 +694,13 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 		// without leaders"), where the rewrite takes the record's.
 		const auto civ_text = [&] {
 			int32_t shown = r.civ();
-			if (human_leader(c) && (shown == -3 || shown == -2)) {
-				shown = civ_count(c);
+			if (human_leader() && (shown == -3 || shown == -2)) {
+				shown = civ_count();
 				r.civ() = shown;
 			}
 			d.clear();
 			const int32_t civ = r.civ();
-			if (civ >= civ_count(c)) d.append(d.label(0x884));
+			if (civ >= civ_count()) d.append(d.label(0x884));
 			else if (shown == -1) d.append(d.label(0x1e0));
 			else if (civ > 0) add_civilization(d, civ);
 			d.in(0x2ae, y, 0xd2, 0xc);
@@ -745,21 +720,21 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 			d.append(d.label(0x14));
 		}
 		d.in(0x17e, y, 0x125, 0xc);
-		if ((d.found_local_slot() && k + 1 != d.local_slot()) || mp_player::record(c, d.local_slot()).ready()) {
+		if ((d.found_local_slot() && k + 1 != d.local_slot()) || mp_player::record(d.local_slot()).ready()) {
 			close(civ_slot);
 			civ_text();
-		} else if (human_leader(c) && scenario_leader(c, r.player() - 1).civ() != -3) {
+		} else if (human_leader() && scenario_leader(r.player() - 1).civ() != -3) {
 			close(civ_slot);
 			civ_text();
 		} else {
-			if (r.civ() < 0) r.civ() = civ_count(c);
+			if (r.civ() < 0) r.civ() = civ_count();
 			select(civ_slot, r.civ());
 			reset(civ_slot);
 		}
 	}
 }
 
-void mp_session_draw_messages(rc::Cpu& c, MpSession self) {
+void mp_session_draw_messages(MpSession self) {
 	// The surface's clip as it was and the messages' clip, where the
 	// original's frame has them; the calls go below them.
 	constexpr uint32_t depth = 0x34;
@@ -767,40 +742,35 @@ void mp_session_draw_messages(rc::Cpu& c, MpSession self) {
 	civ3::storage_t<UiRect> clip_storage{};
 	civ3::storage_t<UiRect> saved_storage{};
 	const UiRect saved = civ3::local_view<UiRect>(saved_storage), clip = civ3::local_view<UiRect>(clip_storage);
-	const Draw d{c, self, depth};
+	const Draw d{self, depth};
 	const Surface surface = self.form().surface();
-	if (const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>()) jgl.get_clip_at(c, depth, saved);
-	self.chat_field().as<::civ3::Window>().refresh_at(c, depth);
-	const DrawingFont f2 = civ3::ui::font_get_at(c, depth, 0x10, 2, 0);
-	const DrawingFont f1 = civ3::ui::font_get_at(c, depth, 0x10, 1, 0);
-	const DrawingFont f0 = civ3::ui::font_get_at(c, depth, 0x10, 0, 0);
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
-		f0, f1, f2, civ3::DrawingFont::none(c));
+	if (const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>()) jgl.get_clip(saved);
+	self.chat_field().as<::civ3::Window>().refresh();
+	const DrawingFont f2 = civ3::ui::font_get(0x10, 2);
+	const DrawingFont f1 = civ3::ui::font_get(0x10, 1);
+	const DrawingFont f0 = civ3::ui::font_get(0x10, 0);
+	civ3::engine::surface_set_font(surface, f0, f1, f2, civ3::DrawingFont::none());
 	const auto ring = [](int32_t v) { return v % 256; };
 	const int32_t last = self.last_message();
 	const int32_t shown = ring(last - self.first_message() + 0x100);
 	int32_t k = ring(self.messages_scroll() - shown + last + 0xff);
 	if (self.messages()[u32(k)].get().empty()) return;
-	const auto line = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_line_height>(c, depth,
-		surface)); };
+	const auto line = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
 	const int32_t five = 5 * line();
 	const int32_t top = 0x2c0 - 5 * line();
 	clip.left() = 0x17e;
 	clip.top() = top;
 	clip.right() = 0x3c2;
 	clip.bottom() = top + five;
-	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, surface,
-		clip.as<civ3::Clip>());
+	civ3::engine::surface_set_clip(surface, clip.as<civ3::Clip>());
 	const auto colour = [&](int32_t m) {
 		const int32_t own = self.message_colors()[u32(m)];
 		d.style(own ? u32(own) : message);
 	};
 	const auto draw = [&](int32_t m, int32_t y) {
-		return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_draw_wrapped_at>(c, depth,
-			surface, self.messages()[u32(m)].ptr(), 0x17e, y, 0x244));
+		return static_cast<int32_t>(civ3::engine::surface_draw_wrapped_at(surface, self.messages()[u32(m)].ptr(), 0x17e, y, 0x244));
 	};
-	const auto restore = [&] { civ3::direct_at<civ3::engine::surface_set_clip>(c, depth,
-		surface, saved.as<civ3::Clip>()); };
+	const auto restore = [&] { civ3::engine::surface_set_clip(surface, saved.as<civ3::Clip>()); };
 	Field<int32_t> lines = self.message_lines()[u32(k)];
 	if (lines == -1) {
 		// The newest message, not yet measured: drawn on the last line, and
@@ -832,10 +802,3 @@ void mp_session_draw_messages(rc::Cpu& c, MpSession self) {
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(mp_session_draw, civ3::ui::mp_session_draw);
-CIV3_ADAPTER(mp_session_draw_frame, civ3::ui::mp_session_draw_frame);
-CIV3_ADAPTER(mp_session_draw_numbers, civ3::ui::mp_session_draw_numbers);
-CIV3_ADAPTER(mp_session_draw_rules, civ3::ui::mp_session_draw_rules);
-CIV3_ADAPTER(mp_session_draw_messages, civ3::ui::mp_session_draw_messages);
-CIV3_ADAPTER(mp_session_draw_host_settings, civ3::ui::mp_session_draw_host_settings);
-CIV3_ADAPTER(mp_session_draw_settings, civ3::ui::mp_session_draw_settings);

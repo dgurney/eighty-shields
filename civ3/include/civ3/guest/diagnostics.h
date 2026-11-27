@@ -26,8 +26,8 @@ enum class DiagnosticSite : uint32_t {
 	platform::process::uncaught_throw(static_cast<uint32_t>(site), type, what);
 }
 
-[[noreturn]] inline void trap_at(rc::Cpu& c, DiagnosticSite site, const char* reason) {
-	trap_at_address(c, static_cast<uint32_t>(site), reason);
+[[noreturn]] inline void trap_at(DiagnosticSite site, const char* reason) {
+	trap_at_address(static_cast<uint32_t>(site), reason);
 }
 
 } // namespace civ3

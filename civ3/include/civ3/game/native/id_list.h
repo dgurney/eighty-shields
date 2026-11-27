@@ -4,8 +4,7 @@
 
 namespace civ3::game {
 
-void deferred_deletions_flush(rc::Cpu& c);
+void deferred_deletions_flush();
 
 } // namespace civ3::game
 
-CIV3_NATIVE(cdecl, civ3::game::deferred_deletions_flush, deferred_deletions_flush);

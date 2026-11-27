@@ -11,28 +11,26 @@ namespace {
 // The destinations of the twelve pieces cut from Art/Scroll.PCX.
 constexpr uint32_t button_slots[12] = {3, 4, 5, 9, 10, 11, 0, 1, 2, 6, 7, 8};
 
-int32_t set_defaults(rc::Cpu& c, Array<Sprite, 12> buttons, Sprite thumb, Sprite track) {
-	const ScrollBarLiveDefaults defaults = the_scroll_bar_live_defaults(c);
+int32_t set_defaults(Array<Sprite, 12> buttons, Sprite thumb, Sprite track) {
+	const ScrollBarLiveDefaults defaults = the_scroll_bar_live_defaults();
 	const int32_t width = thumb.width();
 	for (uint32_t k = 0; k < 12; ++k)
 		defaults.arrows()[button_slots[k]] = buttons[k];
 	defaults.thumb() = thumb;
 	defaults.track() = track;
-	scroll_bar_width(c) = width;
+	scroll_bar_width() = width;
 	return width;
 }
 
 } // namespace
 
-int32_t scroll_bar_defaults_large(rc::Cpu& c) {
-	return set_defaults(c, scroll_arrow_sprites(c), scroll_thumb_sprite(c), scroll_track_sprite(c));
+int32_t scroll_bar_defaults_large() {
+	return set_defaults(scroll_arrow_sprites(), scroll_thumb_sprite(), scroll_track_sprite());
 }
 
-int32_t scroll_bar_defaults_small(rc::Cpu& c) {
-	return set_defaults(c, small_scroll_arrow_sprites(c), small_scroll_thumb_sprite(c), small_scroll_track_sprite(c));
+int32_t scroll_bar_defaults_small() {
+	return set_defaults(small_scroll_arrow_sprites(), small_scroll_thumb_sprite(), small_scroll_track_sprite());
 }
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(scroll_bar_defaults_large, civ3::ui::scroll_bar_defaults_large);
-CIV3_ADAPTER(scroll_bar_defaults_small, civ3::ui::scroll_bar_defaults_small);

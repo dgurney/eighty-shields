@@ -132,7 +132,7 @@ namespace ui {
 
 // Whether the Conquests screen's choice can be played: its scenario's
 // file (campaign_path, at its 0x1aa8) opens for reading.
-bool campaign_chosen(rc::Cpu& c, CampaignScreen self);
+bool campaign_chosen(CampaignScreen self);
 
 // The main menu (0x0054f5d0), from the start of the game: the
 // volumes from the preferences, the version and its remark (Text\version.txt),
@@ -146,7 +146,7 @@ bool campaign_chosen(rc::Cpu& c, CampaignScreen self);
 // hall of fame [guess] (7), a network game (8: its type, the session or
 // lobby, or a hotseat or e-mail game's names) and the credits (9). It
 // returns the game's quit code.
-int32_t game_start(rc::Cpu& c, uint8_t quick);
+int32_t game_start(uint8_t quick);
 
 // The interface's art loaded as the title screen first shows
 // (0x0054b180): the popups' background hook set, then each
@@ -157,7 +157,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick);
 // boxes' states; the controls' styles and sizes [guess]; the popups' own
 // art (popup_load_art); and the combo boxes' top bar and buttons. A
 // failed read of the background or a combo box's picture ends it.
-void title_load_art(rc::Cpu& c);
+void title_load_art();
 
 // The player setup screen's art (0x005819d0), its form at
 // `self`: the pictures of art\playersetup cut (the background, by whose
@@ -170,7 +170,7 @@ void title_load_art(rc::Cpu& c);
 // civilizations listed; its Continue, Back, Description and Game Limits
 // buttons; a scenario's human leader [guess] and turn limit; and the
 // chosen civilization's leader animated.
-void player_setup_load_art(rc::Cpu& c, PlayerSetup self, uint8_t new_game);
+void player_setup_load_art(PlayerSetup self, uint8_t new_game);
 
 // The world setup screen's art (0x005dcf70): the pictures of
 // art\worldsetup cut (the background, by whose size the window is put in
@@ -181,7 +181,7 @@ void player_setup_load_art(rc::Cpu& c, PlayerSetup self, uint8_t new_game);
 // last game's actual ones for a new game, `new_game`); its Continue and
 // Back buttons; and the seed's field, its colours by the screen's pixel
 // format. The world is not read.
-void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
+void world_setup_load_art(WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
 // The world setup screen run (0x005dcd50): its art and window
 // for `world` (world_setup_load_art, `new_game`: a new game's rather than
@@ -191,7 +191,7 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics worl
 // of it (h * 33 + c); a random world size (5) drawn from rand; and each
 // choice, clamped, made the world's. Its art released; it returns its
 // result (-1 cancelled).
-int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
+int32_t world_setup_run(WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
 // The world setup screen's life: its constructor (its form, its sprites,
 // its seed's field, its two buttons and its hit map), its destructor, its
@@ -200,11 +200,11 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 // (its hit map and its sprites, the climate's and the temperature's
 // buttons but their first state's three released three times each and the
 // other states' not at all; its cursor refreshed).
-WorldSetup world_setup_construct(rc::Cpu& c, WorldSetup self);
-void world_setup_destruct(rc::Cpu& c, WorldSetup self);
-WorldSetup world_setup_delete(rc::Cpu& c, WorldSetup self, int32_t flags);
-WorldSetup world_setup_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
-uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self);
+WorldSetup world_setup_construct(WorldSetup self);
+void world_setup_destruct(WorldSetup self);
+WorldSetup world_setup_delete(WorldSetup self, int32_t flags);
+WorldSetup world_setup_delete_from_surface(Surface surface, int32_t flags);
+uint32_t world_setup_release_art(WorldSetup self);
 
 // The screen drawn (slot 0x58): its background and title, its choices
 // (the landmass and water, the barbarians, the world sizes, the
@@ -212,13 +212,13 @@ uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self);
 // Each choice draws its heading, its large picture where it has one, its
 // buttons, each plain, under the mouse or chosen, with its text, and its
 // spots on the hit map.
-void world_setup_draw(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_sizes(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_barbarians(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_landmass(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_climate(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_temperature(rc::Cpu& c, WorldSetup self);
-void world_setup_draw_age(rc::Cpu& c, WorldSetup self);
+void world_setup_draw(WorldSetup self);
+void world_setup_draw_sizes(WorldSetup self);
+void world_setup_draw_barbarians(WorldSetup self);
+void world_setup_draw_landmass(WorldSetup self);
+void world_setup_draw_climate(WorldSetup self);
+void world_setup_draw_temperature(WorldSetup self);
+void world_setup_draw_age(WorldSetup self);
 
 // The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
 // the spot under the mouse kept, with the sound of a new one; a click's
@@ -227,10 +227,10 @@ void world_setup_draw_age(rc::Cpu& c, WorldSetup self);
 // and a chosen one after a random one makes them the middle); Return
 // accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
 // buttons, each with its sound, closing the screen.
-void world_setup_mouse_move(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
-void world_setup_left_up(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
-uint32_t world_setup_key(rc::Cpu& c, WorldSetup self, int32_t character, int32_t key);
-void world_setup_command(rc::Cpu& c, WorldSetup self, int32_t id);
+void world_setup_mouse_move(WorldSetup self, int32_t x, int32_t y);
+void world_setup_left_up(WorldSetup self, int32_t x, int32_t y);
+uint32_t world_setup_key(WorldSetup self, int32_t character, int32_t key);
+void world_setup_command(WorldSetup self, int32_t id);
 
 // A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a
@@ -239,31 +239,8 @@ void world_setup_command(rc::Cpu& c, WorldSetup self, int32_t id);
 // the others clamp the new game's settings into the map's world, a random
 // world size (5) drawn from rand. Whether it was cancelled (the world
 // setup, or the setup without the screen).
-bool main_menu_new_game(rc::Cpu& c, int32_t mode);
+bool main_menu_new_game(int32_t mode);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_load_art, world_setup_load_art);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_run, world_setup_run);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_construct, world_setup_construct);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_destruct, world_setup_destruct);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_delete, world_setup_delete);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_delete_from_surface, world_setup_delete_from_surface);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_release_art, world_setup_release_art);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw, world_setup_draw);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_sizes, world_setup_draw_sizes);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_barbarians, world_setup_draw_barbarians);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_landmass, world_setup_draw_landmass);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_climate, world_setup_draw_climate);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_temperature, world_setup_draw_temperature);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_age, world_setup_draw_age);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_mouse_move, world_setup_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_left_up, world_setup_left_up);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_key, world_setup_key);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_command, world_setup_command);
-CIV3_NATIVE(cdecl, civ3::ui::main_menu_new_game, main_menu_new_game);
-CIV3_NATIVE(cdecl, civ3::ui::title_load_art, title_load_art);
-CIV3_NATIVE(cdecl, civ3::ui::game_start, game_start);
-CIV3_NATIVE(thiscall, civ3::ui::campaign_chosen, campaign_chosen);
-CIV3_NATIVE(thiscall, civ3::ui::player_setup_load_art, player_setup_load_art);

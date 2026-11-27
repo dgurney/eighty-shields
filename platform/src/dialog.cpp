@@ -109,7 +109,7 @@ void answer(std::optional<std::string> host_path) {
 	g_answers.push_back(std::move(host_path));
 }
 
-std::optional<std::string> choose(rc::Cpu&, const Request& r) {
+std::optional<std::string> choose(const Request& r) {
 	platform::host::rounds::effect("dialog::choose");
 	PLATFORM_INFO("file dialog: %s, starting at %s", r.kind == Kind::save ? "save" : "open", start(r).c_str());
 	for (;;) {

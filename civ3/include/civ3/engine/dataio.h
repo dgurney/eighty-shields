@@ -31,11 +31,9 @@
 namespace civ3 {
 struct DataIO;
 namespace engine {
-uint32_t dataio_set_block(rc::Cpu& c, DataIO io, gaddr<void> begin, gaddr<void> last, uint32_t last_size);
+uint32_t dataio_set_block(DataIO io, gaddr<void> begin, gaddr<void> last, uint32_t last_size);
 }
 }
-CIV3_NATIVE(thiscall, civ3::engine::dataio_set_block, dataio_set_block);
-
 namespace civ3 {
 
 // The bytes of an object that one of its records holds: from the field at
@@ -192,18 +190,15 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	// set_block(first, last, last_size): the block of the saved range `r` of
 	// `object`, which the DataIO is part of (or the DataIO's call from
 	// `depth` below the caller's entry).
-	template <class V> void set_block(rc::Cpu& c, const V& object, const SavedRange<V>& r) const {
-		set_block_at(c, 0, object, r);
-	}
-	template <class V> void set_block_at(rc::Cpu& c, uint32_t depth, const V& object, const SavedRange<V>& r) const {
+	template <class V> void set_block(const V& object, const SavedRange<V>& r) const {
 		const Bytes range = civ3::bytes_of(object);
-		direct_at<engine::dataio_set_block>(c, depth, *this, (range + r.native_first).ptr(), (range + r.native_last).ptr(), r.last_size);
+		engine::dataio_set_block(*this, (range + r.native_first).ptr(), (range + r.native_last).ptr(), r.last_size);
 		size() = static_cast<int32_t>(r.size());
 	}
 	CIV3_VIRTUAL(serialize_record, serialize, uint32_t(bool, gaddr<void>))
 	// Writes the object's record at `bytes`, or reads it from there.
-	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, gaddr<void> bytes) const {
-		return serialize_record(c, to_bytes, bytes);
+	uint32_t serialize_at(bool to_bytes, gaddr<void> bytes) const {
+		return serialize_record(to_bytes, bytes);
 	}
 	CIV3_VIRTUAL(read, read_slot, uint32_t(gaddr<void>))
 	CIV3_VIRTUAL(record_size, record_size_slot, uint32_t())
@@ -256,8 +251,8 @@ void visit_saved_fields(const V& object, uint32_t first, uint32_t end, const Byt
 
 // UNIT and LEAD saves before their single-block formats carry additional
 // headerless ranges after the record. Only their declared fields are read.
-template <class V> void copy_saved(rc::Cpu& c, const V& object, const SavedRange<V>& r, gaddr<void> from, uint32_t n) {
-	detail::visit_saved_fields(object, r.first, r.first + n, Bytes(c, from),
+template <class V> void copy_saved(const V& object, const SavedRange<V>& r, gaddr<void> from, uint32_t n) {
+	detail::visit_saved_fields(object, r.first, r.first + n, Bytes(from),
 		[](Bytes field, Bytes payload, uint32_t count) { field.copy(payload, count); });
 }
 

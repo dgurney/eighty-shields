@@ -8,8 +8,7 @@
 
 namespace civ3::net {
 
-MessageHead message_make(rc::Cpu& c, MessageHead message, MessageKind kind, uint32_t size, uint32_t flags,
-                         int32_t to) {
+MessageHead message_make(MessageHead message, MessageKind kind, uint32_t size, uint32_t flags, int32_t to) {
 	// The layer's part (0x0049aff0): the size, 0 taken for 0x28 there and
 	// then for the head alone here (0x0047b443); the dwords that
 	// mp_message_send and the layer's send fill are left.
@@ -22,12 +21,11 @@ MessageHead message_make(rc::Cpu& c, MessageHead message, MessageKind kind, uint
 	message.buffer() = 0;
 	message.label() = 0;
 	// The network object's (0x0046f640, 0x0046f650, on mp_object).
-	const MpObject mp = the_mp_object(c);
+	const MpObject mp = the_mp_object();
 	message.due_step() = static_cast<uint32_t>(mp.step().get()) + 2;
-	message.time() = platform::timer::milliseconds(c) - mp.step_began();
+	message.time() = platform::timer::milliseconds() - mp.step_began();
 	return message;
 }
 
 } // namespace civ3::net
 
-CIV3_ADAPTER(mp_message_make, civ3::net::message_make);

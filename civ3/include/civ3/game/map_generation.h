@@ -64,21 +64,20 @@ namespace noise {
 // at each finer level, each the average of the two or four around it at the
 // level above plus a random offset that halves level by level; then, where
 // `carve` is a noise map, the seams it gives (carve below). Returns `seed`.
-int32_t fill(rc::Cpu& c, NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint32_t flags,
-             int32_t seed, NoiseMap carve);
+int32_t fill(NoiseMap n, int32_t width, int32_t height, int32_t frequency, uint32_t flags, int32_t seed, NoiseMap carve);
 // Fades the noise map towards 0 in a band 16 cells wide on each side of a
 // seam from north to south at x = 0, wrapped, offset in each row y by
 // `by`'s cell at (96, y): water between the land's east and west edges.
 // With the noise map's two_seams, a second band at x = 64, offset by `by`'s
 // cell at (32, y), which splits the land in two.
-void carve(rc::Cpu& c, NoiseMap n, NoiseMap by);
+void carve(NoiseMap n, NoiseMap by);
 // The noise map's value at the tile (x, y), from 0 to 255 (or 0 to 99 with
 // the flag `percent`): the four cells around the tile's place in the grid,
 // interpolated.
-int32_t at(rc::Cpu& c, NoiseMap n, int32_t x, int32_t y);
+int32_t at(NoiseMap n, int32_t x, int32_t y);
 // The least cell value that `percent` (0 to 100) of the 128 by 64 cells are
 // below, as near as a bisection of the bytes finds it; 0 for 0.
-int32_t threshold(rc::Cpu& c, NoiseMap n, uint8_t percent);
+int32_t threshold(NoiseMap n, uint8_t percent);
 
 } // namespace noise
 
@@ -90,25 +89,25 @@ namespace map {
 // stand for a base terrain with a feature or a landmark (`landmark_terrain`
 // below); the map's unknown_164 and seed cleared. With `renumber` the
 // landmasses are found again (slot 0x7c) and the terrain fixed (slot 0x80).
-void reset_terrain(rc::Cpu& c, Map map, int32_t terrain, bool renumber);
+void reset_terrain(Map map, int32_t terrain, bool renumber);
 // Each world setting's actual value: the chosen one, clamped, or drawn
 // where it is "random" (WorldCharacteristics).
-void finalize_settings(rc::Cpu& c, Map map);
+void finalize_settings(Map map);
 // Land (grassland) and water (sea and ocean) from noise maps by the final
 // landmass and ocean coverage; up to ten maps until the largest landmasses'
 // sizes suit the landmass.
-void make_land(rc::Cpu& c, Map map);
+void make_land(Map map);
 // For continents only: the second landmass's tiles within a few tiles of the
 // first's become sea, so that the two are apart.
-void separate_continents(rc::Cpu& c, Map map);
+void separate_continents(Map map);
 // Water next to land becomes coast, and ocean next to coast sea (but where
 // its features have bit 22).
-void make_coasts(rc::Cpu& c, Map map);
+void make_coasts(Map map);
 // Slot 0x7c: the landmasses found again, the water's by the four tiles that
 // share an edge with a tile and the land's by all eight neighbours, each
 // tile's landmass set, a CONT record added to the map for each, and the
 // records sorted (the land's first, the largest first).
-void find_landmasses(rc::Cpu& c, Map map);
+void find_landmasses(Map map);
 
 } // namespace map
 
@@ -130,12 +129,12 @@ namespace map {
 // a tile of it without rivers, at random, becomes coast where it and its
 // eight neighbours on the map are land with an irrigation bonus, else where
 // they are land. Then the landmasses are found again (slot 0x7c).
-void make_lakes(rc::Cpu& c, Map map);
+void make_lakes(Map map);
 // The rivers: each landmass a share of 3 rivers in 200 tiles (but one for
 // each landmass of 37 tiles or more), started at the corners on its coast
 // whose land around is the most worth one, at least four tiles apart, and
 // traced inland by river_course; then each tile's corner bits.
-void make_rivers(rc::Cpu& c, Map map);
+void make_rivers(Map map);
 // One step of a river's course: the edge whose middle is (x, y) gets the
 // river, and the course goes on to the corner ahead in `direction` and from
 // there by river_fork, `length` steps from the river's mouth. A course
@@ -146,57 +145,43 @@ void make_rivers(rc::Cpu& c, Map map);
 // steps since the river last forked, `turn` how far it has turned right (-2
 // to 2), `straight` the steps it has gone straight. Whether the river ends
 // at a source.
-bool river_course(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length,
-                  int32_t since_fork, int32_t turn, int32_t straight);
+bool river_course(Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight);
 // From the corner (x, y): the course goes on along one, two or three of the
 // edges to the left of `direction`, ahead and to the right, by `scores`
 // (each river_edge_appeal's, or -1), the best first; it forks in two or
 // three, at random, only 2 or more steps past its last fork. Whether one of
 // them ends at a source.
-bool river_fork(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork,
-                int32_t turn, int32_t straight, gaddr<int32_t> scores);
+bool river_fork(Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight, gaddr<int32_t> scores);
 // How much the river wants the edge whose middle is (x, y), going in
 // `direction` along it: -1 where a tile beside it is not land on the map, or
 // those beside the next two edges ahead have a river or are off the map;
 // else the sum of river_tile_appeal over the 49 tiles around each of the
 // two tiles beside the edge three ahead, divided by `divisor` where it is
 // above 0.
-int32_t river_edge_appeal(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length,
-                          int32_t divisor);
+int32_t river_edge_appeal(Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t divisor);
 // How much a river `length` steps from its mouth wants the tile (x, y): -10
 // off the map or on water, else by its terrain (in the first 4 steps the
 // lowland, from 8 on mountains most) plus a draw of -5 to 5, the sum
 // doubled for `rank` 2 and quadrupled for 1, plus another such draw. The
 // draws are the tile's own: a generator seeded with the map's seed and the
 // tile's index.
-int32_t river_tile_appeal(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t length, int32_t rank);
+int32_t river_tile_appeal(Map map, int32_t x, int32_t y, int32_t length, int32_t rank);
 // The river added to (add_river_edge) or taken off (clear_river_edge) the
 // edge whose middle is (x, y): the bits of that edge of the two tiles beside
 // it, of those on the map. `ne_sw` is whether the edge runs from north-east
 // to south-west (the tiles south-east and north-west of the middle), else
 // it runs from north-west to south-east (the tiles north-east and
 // south-west of it).
-void add_river_edge(rc::Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw);
-void clear_river_edge(rc::Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw);
+void add_river_edge(Map map, int32_t x, int32_t y, bool ne_sw);
+void clear_river_edge(Map map, int32_t x, int32_t y, bool ne_sw);
 // Whether a river runs between the tile (x, y) and the tile (x2, y2) at one
 // of its corners: along the two edges on either side of the corner, of
 // either tile or of the tiles beside them.
-bool river_crosses(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2);
+bool river_crosses(Map map, int32_t x, int32_t y, int32_t x2, int32_t y2);
 
 } // namespace map
 
 } // namespace civ3
-
-CIV3_NATIVE(thiscall, civ3::noise::fill, noise_map_fill);
-CIV3_NATIVE(thiscall, civ3::noise::carve, noise_map_carve);
-CIV3_NATIVE(thiscall, civ3::noise::at, noise_map_at);
-CIV3_NATIVE(thiscall, civ3::noise::threshold, noise_map_threshold);
-CIV3_NATIVE(thiscall, civ3::map::reset_terrain, map_reset_terrain);
-CIV3_NATIVE(thiscall, civ3::map::finalize_settings, map_finalize_settings);
-CIV3_NATIVE(thiscall, civ3::map::make_land, map_make_land);
-CIV3_NATIVE(thiscall, civ3::map::separate_continents, map_separate_continents);
-CIV3_NATIVE(thiscall, civ3::map::make_coasts, map_make_coasts);
-CIV3_NATIVE(thiscall, civ3::map::find_landmasses, map_find_landmasses);
 
 // The land's terrain and its fixes (#222, civ3/game/map_terrain.cpp): the
 // steps of Map_impl_generate that turn the land, all grassland, into its
@@ -205,11 +190,11 @@ namespace civ3::map {
 
 // Hills (5), mountains (6) and volcanoes (10) on grassland, where a noise
 // map is in bands whose shares of the cells the final age picks.
-void make_hills(rc::Cpu& c, Map map);
+void make_hills(Map map);
 // Each landmass's tiles grouped into regions of a few tiles each, in the
 // tiles' shuffled order (grow_region), in the map's tile_regions, and the
 // count of each landmass's regions in its landmass_regions.
-void make_regions(rc::Cpu& c, Map map);
+void make_regions(Map map);
 // Region `region` of the landmass at (x, y), grown from that tile: sixteen
 // walks of up to three steps to the next tile of the same landmass and the
 // same kind (hills and mountains or not) that is in no region, or in this
@@ -217,55 +202,37 @@ void make_regions(rc::Cpu& c, Map map);
 // itself join the region most of the four tiles that share an edge with
 // them are in. The landmass's count of regions is one more where it kept a
 // tile.
-void grow_region(rc::Cpu& c, Map map, int32_t x, int32_t y, uint16_t region);
+void grow_region(Map map, int32_t x, int32_t y, uint16_t region);
 // The terrain of each region by its climate: from its first tile's latitude,
 // a noise map and its nearness to water, desert (0), plains (1), grassland
 // (2), tundra (3), jungle (8) or marsh (9), spread over the region
 // (spread_terrain), with the features' pine forests (bit 21) where it is
 // cold; then forests (7) from a second noise map, and the snow-capped
 // mountains (bit 20) near tundra or other snow-capped mountains.
-void make_climate(rc::Cpu& c, Map map);
+void make_climate(Map map);
 // `terrain` set at (x, y), unless it is grassland (2) or the tile is hills,
 // mountains or a volcano, then at each neighbour of the same landmass and
 // region that `visited` (a byte per tile) has not, and so on. Hills,
 // mountains and volcanoes keep their terrain and stop the spread.
-void spread_terrain(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited);
+void spread_terrain(Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited);
 // One grassland tile in three (by a draw of 3) without a resource gets the
 // bonus shield (bit 16 of the features), over the tiles in a shuffled order;
 // the generator is seeded with the seed plus 0x8cf78, times `factor` (1).
-void add_bonus_grassland(rc::Cpu& c, Map map, int32_t factor);
+void add_bonus_grassland(Map map, int32_t factor);
 // Slot 0x80: the terrain fixed where its art can't draw it
 // (fix_tundra_and_coasts, then choose_terrain_art), and the Extras chore.
-void fix_terrain(rc::Cpu& c, Map map);
+void fix_terrain(Map map);
 // Tundra next to land other than tundra or grassland becomes grassland (and
 // forest again where it was forest), and sea or ocean next to land becomes
 // coast; a tile marked as kept (bit 22 of the features) changes its
 // neighbour instead.
-void fix_tundra_and_coasts(rc::Cpu& c, Map map);
+void fix_tundra_and_coasts(Map map);
 // Each tile's art (set_art): the art set and the picture of the four base
 // terrains that meet at its north corner. Where four different ones meet,
 // the tile takes the base terrain of one of the tiles above it first (up to
 // three tries), then the art set 6 if that didn't help; the landmasses are
 // found again where the third try changed one.
-void choose_terrain_art(rc::Cpu& c, Map map);
+void choose_terrain_art(Map map);
 
 } // namespace civ3::map
 
-CIV3_NATIVE(thiscall, civ3::map::make_hills, map_make_hills);
-CIV3_NATIVE(thiscall, civ3::map::make_regions, map_make_regions);
-CIV3_NATIVE(thiscall, civ3::map::grow_region, map_grow_region);
-CIV3_NATIVE(thiscall, civ3::map::make_climate, map_make_climate);
-CIV3_NATIVE(thiscall, civ3::map::spread_terrain, map_spread_terrain);
-CIV3_NATIVE(thiscall, civ3::map::add_bonus_grassland, map_add_bonus_grassland);
-CIV3_NATIVE(thiscall, civ3::map::fix_terrain, map_fix_terrain);
-CIV3_NATIVE(thiscall, civ3::map::fix_tundra_and_coasts, map_fix_tundra_and_coasts);
-CIV3_NATIVE(thiscall, civ3::map::choose_terrain_art, map_choose_terrain_art);
-CIV3_NATIVE(thiscall, civ3::map::make_lakes, map_make_lakes);
-CIV3_NATIVE(thiscall, civ3::map::make_rivers, map_make_rivers);
-CIV3_NATIVE(thiscall, civ3::map::river_course, map_river_course);
-CIV3_NATIVE(thiscall, civ3::map::river_fork, map_river_fork);
-CIV3_NATIVE(thiscall, civ3::map::river_edge_appeal, map_river_edge_appeal);
-CIV3_NATIVE(thiscall, civ3::map::river_tile_appeal, map_river_tile_appeal);
-CIV3_NATIVE(thiscall, civ3::map::add_river_edge, map_add_river_edge);
-CIV3_NATIVE(thiscall, civ3::map::clear_river_edge, map_clear_river_edge);
-CIV3_NATIVE(thiscall, civ3::map::river_crosses, map_river_crosses);

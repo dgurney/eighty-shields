@@ -65,19 +65,18 @@ namespace path_finder {
 // The search: the fields set, then
 // the units', the cities' and the tiles' searches its kinds ask for, in that
 // order, the first that finds one answering; -1 for none.
-int32_t find(rc::Cpu& c, PathFinder f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit,
-             int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
+int32_t find(PathFinder f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
 // Whether (x, y) is one of the (2 * range + 1)^2 places around (from_x,
 // from_y), on the map, as the map wraps.
-bool in_range(rc::Cpu& c, PathFinder f, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
+bool in_range(PathFinder f, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
 // The searches: of the units, the highest owner as the player sees one
 // (units::owner_seen_by) of those that count, -1 for none; of the cities,
 // the first one's owner; of the tiles, the first one's territory, whose
 // overlays have a bit of `overlays`, as the player knows them (with
 // `known_only`), else those or its features.
-int32_t find_unit(rc::Cpu& c, PathFinder f);
-int32_t find_city(rc::Cpu& c, PathFinder f);
-int32_t find_tile(rc::Cpu& c, PathFinder f, uint32_t overlays, bool known_only);
+int32_t find_unit(PathFinder f);
+int32_t find_city(PathFinder f);
+int32_t find_tile(PathFinder f, uint32_t overlays, bool known_only);
 
 } // namespace path_finder
 
@@ -86,15 +85,9 @@ namespace units {
 // Whether a bombard may hit it: with a defence, and a land unit or a ship
 // with more than a hit point left unless the bombard is lethal to its
 // class.
-bool bombard_may_hit(rc::Cpu& c, Unit u, bool lethal_land, bool lethal_sea);
+bool bombard_may_hit(Unit u, bool lethal_land, bool lethal_sea);
 
 } // namespace units
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::path_finder::find, path_finder_find);
-CIV3_NATIVE(thiscall, civ3::path_finder::in_range, path_finder_in_range);
-CIV3_NATIVE(thiscall, civ3::path_finder::find_unit, path_finder_find_unit);
-CIV3_NATIVE(thiscall, civ3::path_finder::find_city, path_finder_find_city);
-CIV3_NATIVE(thiscall, civ3::path_finder::find_tile, path_finder_find_tile);
-CIV3_NATIVE(thiscall, civ3::units::bombard_may_hit, unit_bombard_may_hit);

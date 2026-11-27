@@ -3,8 +3,6 @@
 
 #include "platform/host/rounds.h"
 
-
-
 #include <SDL3/SDL.h>
 
 #include <atomic>

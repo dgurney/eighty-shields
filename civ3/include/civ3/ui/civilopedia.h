@@ -304,30 +304,30 @@ namespace ui {
 
 // The entry of a kind's `index`th item (0x004cbba0), which
 // the game's texts link to: the kind's table (0x3618) read at `index`.
-int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t kind);
+int32_t civilopedia_link(Civilopedia self, int32_t index, int32_t kind);
 
 // The record (0x004cbbf0) and the kind (0x004cbbc0) of the entry a link
 // names, -1 for a link below 0 or past the count; a link of the count
 // passes, reading the pointer after the last.
-int32_t civilopedia_link_record(rc::Cpu& c, Civilopedia self, int32_t link);
-int32_t civilopedia_link_kind(rc::Cpu& c, Civilopedia self, int32_t link);
+int32_t civilopedia_link_record(Civilopedia self, int32_t link);
+int32_t civilopedia_link_kind(Civilopedia self, int32_t link);
 
 // The place of the entry of a kind (CivilopediaEntry::kind) whose name is
 // `name` (0x004cbb20), -1 for none.
-int32_t civilopedia_find(rc::Cpu& c, Civilopedia self, gaddr<const char> name, int32_t kind);
+int32_t civilopedia_find(Civilopedia self, gaddr<const char> name, int32_t kind);
 // Its entries freed, and the tables of links of the first sixteen kinds.
-void civilopedia_clear(rc::Cpu& c, Civilopedia self);
+void civilopedia_clear(Civilopedia self);
 // The entries' order (qsort's comparison, of two places in the entries'
 // array): by their names, German letters spelt out, raised and without a
 // leading "THE ", then by their keys raised.
-int32_t civilopedia_compare(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t civilopedia_compare(gaddr<const void> a, gaddr<const void> b);
 // The index of the entry of `key`, or -1.
-int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, gaddr<const char> key);
+int32_t civilopedia_find_key(Civilopedia self, gaddr<const char> key);
 
 // The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 // C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
-void civilopedia_open(rc::Cpu& c, Civilopedia self, gaddr<const char> key, uint8_t remember);
+void civilopedia_open(Civilopedia self, gaddr<const char> key, uint8_t remember);
 
 // The Civilopedia at entry `index` (0x004cbc20): the page
 // shown left; the entry made current where 0 <= index <= count (one past
@@ -337,7 +337,7 @@ void civilopedia_open(rc::Cpu& c, Civilopedia self, gaddr<const char> key, uint8
 // shown, where `remember`, drops the history after its step and adds one
 // for a new entry; then it turns the page (sound 0x1a, unless a button
 // sounded) and redraws.
-void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t remember);
+void civilopedia_show_entry(Civilopedia self, int32_t index, uint8_t remember);
 
 // The Civilopedia opened (0x004ccf10): its fonts; the art of
 // art\civilopedia cut (the pages' cover-ups into globals, its eight
@@ -345,7 +345,7 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 // three parts and the advances' eight boxes); its window made in the
 // middle of the screen, its close and three arrow buttons and its two
 // scroll bars; then opened (sound 0x15) and run.
-void civilopedia_show(rc::Cpu& c, Civilopedia self);
+void civilopedia_show(Civilopedia self);
 
 // The Civilopedia's entries read (0x004c9930), once a session
 // where `keep` and the two files (`texts`, Text\Civilopedia.txt's, and
@@ -360,19 +360,8 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self);
 // where its key is empty. Sorted, each kind's table of them filled, their
 // icons' two lines read (#ICON_<key>), and each added to the lists of
 // what its record needs, which are then sorted.
-void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gaddr<const char> icons, uint8_t keep);
+void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const char> icons, uint8_t keep);
 
 } // namespace ui
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_find, civilopedia_find);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_clear, civilopedia_clear);
-CIV3_NATIVE(cdecl, civ3::ui::civilopedia_compare, civilopedia_compare);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_find_key, civilopedia_find_key);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link, civilopedia_link);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_record, civilopedia_link_record);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_kind, civilopedia_link_kind);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_open, civilopedia_open);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_show_entry, civilopedia_show_entry);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_show, civilopedia_show);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_read, civilopedia_read);

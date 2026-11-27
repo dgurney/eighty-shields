@@ -15,7 +15,7 @@ namespace civ3::ui {
 // what can be traded and the player's choices anew and the leader's mood
 // up; or its refusal (0x19), after which the player cannot ask again
 // [guess], with the mood down.
-void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self);
+void diplomacy_form_ask_peace(DiplomacyForm self);
 
 // The deal on the table made (0x005171f0): `counted`, each side's count of
 // trades with the other raised; the two sides' offers applied to both
@@ -25,7 +25,7 @@ void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self);
 // offered, the two's deals in progress ended; then what can be traded
 // anew, for an AI the player's choices and the leader's mood up, and the
 // message log refreshed.
-void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted);
+void diplomacy_form_accept_deal(DiplomacyForm self, bool counted);
 
 // The player's proposal put to the AI (0x00517610), a demand (`how` 0), a
 // trade (1) or a gift (2), by its answer to the deal (slot 0x94). Accepted:
@@ -36,28 +36,22 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted);
 // counts there too and gets 0x29; anything else refused gets the answer
 // as its words, about the third player the answer names. A refusal turns
 // the leader's mood down.
-void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how);
+void diplomacy_form_propose_deal(DiplomacyForm self, int32_t how);
 
 // The foreign advisor's word on trade with the other party (0x00517ee0),
 // into the advisors' words: none at war; DIPLOADVICETRADE_OUREMBARGO or
 // _THEIREMBARGO where one has an embargo against the other; none with a
 // trade route to it; else _LAND or _WATER by whether the capitals share a
 // landmass.
-void diplomacy_form_advise_trade(rc::Cpu& c, DiplomacyForm self);
+void diplomacy_form_advise_trade(DiplomacyForm self);
 
 // Whether its capital and q's are on one landmass (0x00501390); not
 // without both.
-bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q);
+bool player_capitals_share_landmass(Player p, int32_t q);
 
 // A network game's message of peace between two players' alliances
 // (0x00476040, kind 0x72), on the network object.
-void mp_send_alliance_peace(rc::Cpu& c, MpObject self, int32_t from, int32_t to);
+void mp_send_alliance_peace(MpObject self, int32_t from, int32_t to);
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ask_peace, diplomacy_form_ask_peace);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_accept_deal, diplomacy_form_accept_deal);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_propose_deal, diplomacy_form_propose_deal);
-CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_advise_trade, diplomacy_form_advise_trade);
-CIV3_NATIVE(thiscall, civ3::ui::player_capitals_share_landmass, player_capitals_share_landmass);
-CIV3_NATIVE(thiscall, civ3::ui::mp_send_alliance_peace, mp_send_alliance_peace);

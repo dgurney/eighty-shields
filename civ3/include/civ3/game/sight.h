@@ -16,44 +16,31 @@ namespace civ3::players {
 
 // The player has explored the tile (its bit of `explored`, counted in
 // tiles_discovered) and is shown its overlays as they are now.
-void reveal_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
+void reveal_tile(Player p, int32_t x, int32_t y);
 // The player sees the tile through its units (visible[0]), its colonies,
 // airfields, radar towers and outposts (visible[1]), its territory
 // (visible[2]) or air reconnaissance (visible_by_recon), or no longer does.
-void see_by_units(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void unsee_by_units(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void see_by_buildings(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void unsee_by_buildings(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void see_by_territory(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void unsee_by_territory(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void see_by_air_recon(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void unsee_by_air_recon(rc::Cpu& c, Player p, int32_t x, int32_t y);
+void see_by_units(Player p, int32_t x, int32_t y);
+void unsee_by_units(Player p, int32_t x, int32_t y);
+void see_by_buildings(Player p, int32_t x, int32_t y);
+void unsee_by_buildings(Player p, int32_t x, int32_t y);
+void see_by_territory(Player p, int32_t x, int32_t y);
+void unsee_by_territory(Player p, int32_t x, int32_t y);
+void see_by_air_recon(Player p, int32_t x, int32_t y);
+void unsee_by_air_recon(Player p, int32_t x, int32_t y);
 // The player's bit of the tile's radar_cover, which only its radar towers
 // set and clear: the defence bonus of the buildings at a place adds 25 for
 // it.
-void set_radar_cover(rc::Cpu& c, Player p, int32_t x, int32_t y);
-void clear_radar_cover(rc::Cpu& c, Player p, int32_t x, int32_t y);
+void set_radar_cover(Player p, int32_t x, int32_t y);
+void clear_radar_cover(Player p, int32_t x, int32_t y);
 // Whether one of the player's buildings sees (x, y): a radar tower within
 // the 25 tiles around it (neighbor_offset's first 25), and unless
 // `radar_only` a colony or an airfield within the 9, or an outpost within
 // the 25, or the 49 on mountains.
-bool building_sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y, bool radar_only);
+bool building_sees_tile(Player p, int32_t x, int32_t y, bool radar_only);
 // Each of the player's units sees again, and the main screen's player's
 // view is redrawn where the player is in the game.
-void refresh_unit_sight(rc::Cpu& c, Player p);
+void refresh_unit_sight(Player p);
 
 } // namespace civ3::players
 
-CIV3_NATIVE(thiscall, civ3::players::reveal_tile, sight_reveal_tile);
-CIV3_NATIVE(thiscall, civ3::players::see_by_units, sight_see_by_units);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_units, sight_unsee_by_units);
-CIV3_NATIVE(thiscall, civ3::players::see_by_buildings, sight_see_by_buildings);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_buildings, sight_unsee_by_buildings);
-CIV3_NATIVE(thiscall, civ3::players::see_by_territory, sight_see_by_territory);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_territory, sight_unsee_by_territory);
-CIV3_NATIVE(thiscall, civ3::players::see_by_air_recon, sight_see_by_air_recon);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_air_recon, sight_unsee_by_air_recon);
-CIV3_NATIVE(thiscall, civ3::players::set_radar_cover, sight_set_radar_cover);
-CIV3_NATIVE(thiscall, civ3::players::clear_radar_cover, sight_clear_radar_cover);
-CIV3_NATIVE(thiscall, civ3::players::building_sees_tile, sight_building_sees_tile);
-CIV3_NATIVE(thiscall, civ3::players::refresh_unit_sight, sight_refresh_unit_sight);

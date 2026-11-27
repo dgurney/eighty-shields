@@ -31,121 +31,114 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 
-
 namespace civ3::ui {
 
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t civ_count(const rc::Cpu& c) { return civ3::the_scenario(c).civilization_count(); }
-int32_t map_civs(const rc::Cpu& c) { return civ3::the_map(c).civ_count(); }
-int32_t leader_count(const rc::Cpu& c) { return civ3::the_scenario(c).leader_count(); }
-int32_t human_leader(const rc::Cpu& c) { return civ3::the_scenario(c).first_human_player(); }
-biq::Leader leader_at(rc::Cpu& c, int32_t k) {
-	return biq::Leader(c, civ3::the_scenario(c).leaders().get().plus(k));
+int32_t civ_count() { return civ3::the_scenario().civilization_count(); }
+int32_t map_civs() { return civ3::the_map().civ_count(); }
+int32_t leader_count() { return civ3::the_scenario().leader_count(); }
+int32_t human_leader() { return civ3::the_scenario().first_human_player(); }
+biq::Leader leader_at(int32_t k) {
+	return biq::Leader(civ3::the_scenario().leaders().get().plus(k));
 }
 // Whether the scenario has leaders and one of them is the human's.
-bool has_human_leader(const rc::Cpu& c) { return leader_count(c) > 0 && human_leader(c) > -1; }
+bool has_human_leader() { return leader_count() > 0 && human_leader() > -1; }
 
 // The other players the screen shows: as many as the map has players, of
 // the scenario's civilizations less random, but the first.
-int32_t players(const rc::Cpu& c) { return std::min(map_civs(c), civ_count(c) - 1) - 1; }
+int32_t players() { return std::min(map_civs(), civ_count() - 1) - 1; }
 
-bool playable(rc::Cpu& c, int32_t civ) {
-	return static_cast<uint32_t>(civ3::direct<civ3::biq::game_setup::is_playable>(c, civ3::the_scenario(c).game_setup(), civ)) != 0;
+bool playable(int32_t civ) {
+	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(civ3::the_scenario().game_setup(), civ)) != 0;
 }
 
 Field<int32_t> civ_of(PlayerSetup self, int32_t k) { return self.civs()[u32(k)]; }
 
 uint32_t bit(int32_t k) { return 1u << (u32(k) & 31); }
 
-gaddr<char> label(rc::Cpu& c, uint32_t offset) {
-	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::the_text_buffer(c),
-		civ3::text_labels(c)[(offset) / 4].get());
+gaddr<char> label(uint32_t offset) {
+	return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
 }
 
 } // namespace
 
-PlayerSetup player_setup_screen_construct(rc::Cpu& c, PlayerSetup self) {
-	civ3::direct<civ3::engine::form_construct>(c, self.as<civ3::Form>());
-	civ3::direct<civ3::engine::surface_construct>(c, self.leader_surface());
-	direct<leader_art_construct>(c, self.leader());
-	civ3::direct<civ3::engine::sprite_construct>(c, self.background());
-	civ3::direct<civ3::engine::sprite_construct>(c, self.leader_frame());
+PlayerSetup player_setup_screen_construct(PlayerSetup self) {
+	civ3::engine::form_construct(self.as<civ3::Form>());
+	civ3::engine::surface_construct(self.leader_surface());
+	leader_art_construct(self.leader());
+	civ3::engine::sprite_construct(self.background());
+	civ3::engine::sprite_construct(self.leader_frame());
 	for (const Sprite sprites : {self.description_box()[0], self.custom_leader_buttons()[0]})
-		direct<crt::eh_vector_constructor_iterator>(c, sprites.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(),
-		                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(sprites.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	for (const Button b : {self.ok_button(), self.back_button(), self.description_button(), self.limits_button()})
-		direct<button_construct>(c, b);
-	civ3::direct<civ3::engine::surface_construct>(c, self.hit_map());
-	direct<crt::eh_vector_constructor_iterator>(c, self.pickers()[0].ptr(), PlayerSetupPicker::size, 32,
-	                                            ::civ3::code_of<&::civ3::ui::player_setup_picker_construct>(), civ3::code_of<&civ3::ui::picker_destruct_thunk>());
+		button_construct(b);
+	civ3::engine::surface_construct(self.hit_map());
+	crt::eh_vector_constructor_iterator(self.pickers()[0].ptr(), PlayerSetupPicker::size, 32, ::civ3::code_of<&::civ3::ui::player_setup_picker_construct>(), civ3::code_of<&civ3::ui::picker_destruct_thunk>());
 	self.form().window().vtable() = CIV3_VTABLE(player_setup_vtable);
 	self.form().surface().vtable() = CIV3_VTABLE(player_setup_surface_vtable);
 	self.free_civs().set(nullptr);
 	return self;
 }
 
-void player_setup_screen_destruct(rc::Cpu& c, PlayerSetup self) {
+void player_setup_screen_destruct(PlayerSetup self) {
 	self.form().window().vtable() = CIV3_VTABLE(player_setup_vtable);
 	self.form().surface().vtable() = CIV3_VTABLE(player_setup_surface_vtable);
-	direct<crt::eh_vector_destructor_iterator>(c, self.pickers()[0].ptr(), PlayerSetupPicker::size, 32,
-	                                           civ3::code_of<&civ3::ui::picker_destruct_thunk>());
-	civ3::direct<civ3::engine::surface_destruct>(c, self.hit_map());
+	crt::eh_vector_destructor_iterator(self.pickers()[0].ptr(), PlayerSetupPicker::size, 32, civ3::code_of<&civ3::ui::picker_destruct_thunk>());
+	civ3::engine::surface_destruct(self.hit_map());
 	for (const Button b : {self.limits_button(), self.description_button(), self.back_button(), self.ok_button()})
-		destruct_popup_button<Inline::once>(c, 0, b);
+		destruct_popup_button<Inline::once>(b);
 	for (const Sprite sprites : {self.custom_leader_buttons()[0], self.description_box()[0]})
-		direct<crt::eh_vector_destructor_iterator>(c, sprites.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(sprites.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	for (const Sprite s : {self.leader_frame(), self.background()}) {
 		s.vtable() = CIV3_VTABLE(sprite_vtable);
-		civ3::direct<civ3::engine::sprite_release>(c, s);
+		civ3::engine::sprite_release(s);
 	}
-	direct<leader_art_destruct>(c, self.leader());
-	civ3::direct<civ3::engine::surface_destruct>(c, self.leader_surface());
-	civ3::direct<civ3::engine::form_destruct>(c, self.as<civ3::Form>());
+	leader_art_destruct(self.leader());
+	civ3::engine::surface_destruct(self.leader_surface());
+	civ3::engine::form_destruct(self.as<civ3::Form>());
 }
 
-PlayerSetup player_setup_delete(rc::Cpu& c, PlayerSetup self, int32_t flags) {
-	direct<player_setup_screen_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+PlayerSetup player_setup_delete(PlayerSetup self, int32_t flags) {
+	player_setup_screen_destruct(self);
+	if (flags & 1) crt::operator_delete(self.ptr());
 	return self;
 }
 
-PlayerSetup player_setup_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags) {
-	return direct<player_setup_delete>(c, Form::from_surface(surface).as<PlayerSetup>(), flags);
+PlayerSetup player_setup_delete_from_surface(Surface surface, int32_t flags) {
+	return player_setup_delete(Form::from_surface(surface).as<PlayerSetup>(), flags);
 }
 
-PlayerSetupPicker player_setup_picker_construct(rc::Cpu& c, PlayerSetupPicker self) {
-	civ3::direct<civ3::ui::picker_construct>(c, self.as<civ3::Picker>());
+PlayerSetupPicker player_setup_picker_construct(PlayerSetupPicker self) {
+	civ3::ui::picker_construct(self.as<civ3::Picker>());
 	self.picker().vtable() = CIV3_VTABLE(player_setup_picker_vtable);
 	return self;
 }
 
-int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ_out, gaddr<int32_t> civs,
-                                gaddr<CustomLeaderLayout> leader, uint8_t new_game) {
-	player_setup_current(c).set(self);
+int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<int32_t> civs, gaddr<CustomLeaderLayout> leader, uint8_t new_game) {
+	player_setup_current().set(self);
 	self.civs().set(civs);
-	civ3::bytes_of(self.custom_leader()).copy(::civ3::Bytes(c, leader), sizeof(CustomLeaderLayout));
-	direct<player_setup_load_art>(c, self, new_game);
-	direct<window_open>(c, self.as<Window>(), 0u);
+	civ3::bytes_of(self.custom_leader()).copy(::civ3::Bytes(leader), sizeof(CustomLeaderLayout));
+	player_setup_load_art(self, new_game);
+	window_open(self.as<Window>(), 0u);
 	for (const Button b : {self.back_button(), self.ok_button(), self.description_button(), self.limits_button()})
-		b.as<::civ3::Window>().open(c, 0);
-	civ3::direct<civ3::ui::close_popups>(c, false);
-	self.as<::civ3::Window>().run_polled(c, 0, ::civ3::code_of<&::civ3::ui::player_setup_animate>(), nullptr);
-	direct<player_setup_place_players>(c, self);
+		b.as<::civ3::Window>().open(0);
+	civ3::ui::close_popups(false);
+	self.as<::civ3::Window>().run_polled(0, ::civ3::code_of<&::civ3::ui::player_setup_animate>(), nullptr);
+	player_setup_place_players(self);
 	// The choices kept: the difficulty and the aggression, the limits (a
 	// turn limit of 1 to 1000, 540 for none) and the victory conditions,
 	// the defaults where they are 0, the rules (but 0x20000 in the new
 	// game's) and the players' civilizations.
-	const Game game = the_game(c);
-	const NewGame settings = the_new_game(c);
+	const Game game = the_game();
+	const NewGame settings = the_new_game();
 	game.difficulty() = self.difficulty();
 	settings.difficulty() = self.difficulty();
 	game.aggression() = self.aggression();
 	settings.aggression() = self.aggression();
-	game.turn_limit() = civ3::direct<civ3::clamp_int>(c,
-		self.turn_limit() ? self.turn_limit() : 0x21c, 1, 1000);
+	game.turn_limit() = civ3::clamp_int(self.turn_limit() ? self.turn_limit() : 0x21c, 1, 1000);
 	const auto or_else = [](int32_t v, int32_t fallback) { return v ? v : fallback; };
 	game.victory_point_limit() = or_else(self.victory()[0], 50000);
 	game.unknown_340()[0] = or_else(self.victory()[1], 1);
@@ -158,146 +151,144 @@ int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ
 	game.flags() = 0;
 	game.flags() = self.rules();
 	settings.rules() = self.rules() & ~0x20000u;
-	if (self.civilization() > civ_count(c) || self.civilization() <= 0) self.civilization() = civ_count(c);
-	deref(c, civ_out) = self.civilization().get();
+	if (self.civilization() > civ_count() || self.civilization() <= 0) self.civilization() = civ_count();
+	deref(civ_out) = self.civilization().get();
 	settings.factions()[0] = self.civilization();
-	const auto opponents = Bytes(c, civs).at<int32_t[decltype(settings.factions())::count]>(0);
-	for (int32_t k = 1; k < std::min(map_civs(c), civ_count(c) - 1); ++k)
+	const auto opponents = Bytes(civs).at<int32_t[decltype(settings.factions())::count]>(0);
+	for (int32_t k = 1; k < std::min(map_civs(), civ_count() - 1); ++k)
 		settings.factions()[u32(k)] = opponents[u32(k - 1)].get();
-	::civ3::Bytes(c, leader).copy(civ3::bytes_of(self.custom_leader()), sizeof(CustomLeaderLayout));
+	::civ3::Bytes(leader).copy(civ3::bytes_of(self.custom_leader()), sizeof(CustomLeaderLayout));
 	// Its art let go of.
-	if (const gaddr<uint8_t> list = self.free_civs().get()) direct<crt::operator_delete>(c, gaddr<void>(list));
+	if (const gaddr<uint8_t> list = self.free_civs().get()) crt::operator_delete(gaddr<void>(list));
 	self.free_civs().set(nullptr);
 	self.fixed_players() = 0;
-	civ3::direct<civ3::engine::surface_release>(c, self.hit_map());
-	civ3::direct<civ3::engine::sprite_release>(c, self.leader_frame());
-	for (uint32_t k = 0; k < 3; ++k) civ3::direct<civ3::engine::sprite_release>(c,
-		self.description_box()[k]);
-	if (self.civilization() != civ_count(c)) direct<leader_art_close>(c, self.leader());
-	civ3::direct<civ3::engine::sprite_release>(c, self.background());
-	civ3::direct<civ3::engine::form_reset>(c, self.as<civ3::Form>());
-	player_setup_current(c).set(0);
+	civ3::engine::surface_release(self.hit_map());
+	civ3::engine::sprite_release(self.leader_frame());
+	for (uint32_t k = 0; k < 3; ++k) civ3::engine::sprite_release(self.description_box()[k]);
+	if (self.civilization() != civ_count()) leader_art_close(self.leader());
+	civ3::engine::sprite_release(self.background());
+	civ3::engine::form_reset(self.as<civ3::Form>());
+	player_setup_current().set(0);
 	return self.result() == 0 ? 1 : -1;
 }
 
-uint32_t player_setup_animate(rc::Cpu& c) {
-	const PlayerSetup self = *player_setup_current(c);
-	self.leader_time() = direct<leader_art_draw>(c, self.leader(), self.leader_time().get(), self.leader_surface());
-	if (self.civilization() != civ_count(c))
-		civ3::direct<civ3::engine::surface_copy_at>(c, self.leader_surface(),
-			self.form().surface(), 0x19e, 0x19);
-	civ3::direct<civ3::engine::pump_messages_idle>(c);
-	self.as<::civ3::Window>().present(c);
+uint32_t player_setup_animate() {
+	const PlayerSetup self = *player_setup_current();
+	self.leader_time() = leader_art_draw(self.leader(), self.leader_time().get(), self.leader_surface());
+	if (self.civilization() != civ_count())
+		civ3::engine::surface_copy_at(self.leader_surface(), self.form().surface(), 0x19e, 0x19);
+	civ3::engine::pump_messages_idle();
+	self.as<::civ3::Window>().present();
 	return 1;
 }
 
-void player_setup_place_players(rc::Cpu& c, PlayerSetup self) {
+void player_setup_place_players(PlayerSetup self) {
 	Field<int32_t> civ = self.civilization();
 	// The players moved up over the gaps: the first gap from the front
 	// takes the last player from the back, which the scenario swaps too (its
 	// players by their numbers, the human leader's skipped).
-	int32_t first = 0, last = std::min(map_civs(c), civ_count(c) - 1) - 2;
+	int32_t first = 0, last = std::min(map_civs(), civ_count() - 1) - 2;
 	while (first < last) {
 		if (civ_of(self, first) != 0)
-			while (first < std::min(map_civs(c), civ_count(c) - 1) - 1 && civ_of(self, first) != 0) ++first;
+			while (first < std::min(map_civs(), civ_count() - 1) - 1 && civ_of(self, first) != 0) ++first;
 		while (civ_of(self, last) == 0 && last > 0) --last;
 		if (civ_of(self, first) == 0 && civ_of(self, last) != 0) {
 			if (last <= first) break;
 			civ_of(self, first) = civ_of(self, last).get();
 			civ_of(self, last) = 0;
 			int32_t a = first + 1, b = last + 1;
-			if (has_human_leader(c)) {
-				if (first < human_leader(c)) a = first;
-				if (last < human_leader(c)) b = last;
+			if (has_human_leader()) {
+				if (first < human_leader()) a = first;
+				if (last < human_leader()) b = last;
 			}
-			civ3::direct<civ3::scenario::swap_players>(c, civ3::the_scenario(c), a, b);
+			civ3::scenario::swap_players(civ3::the_scenario(), a, b);
 		}
 	}
-	if (!has_human_leader(c)) return;
+	if (!has_human_leader()) return;
 	const auto humans = [&] {
 		int32_t n = 0;
-		for (int32_t k = 0; k < leader_count(c); ++k)
-			if (leader_at(c, k).human()) ++n;
+		for (int32_t k = 0; k < leader_count(); ++k)
+			if (leader_at(k).human()) ++n;
 		return n;
 	};
 	if (humans() <= 1) return;
 	// A random civilization: one of the human leaders', drawn, where any is.
-	if (civ == civ_count(c)) {
+	if (civ == civ_count()) {
 		const uint32_t n = u32(humans()) & 0xffff;
 		uint32_t pick = 0;
-		if (n) pick = u32(static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c)) % static_cast<int32_t>(n)) & 0xffff;
-		for (int32_t k = 0; k < leader_count(c) && static_cast<int32_t>(pick) > 0; ++k)
-			if (leader_at(c, k).human()) {
+		if (n) pick = u32(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(n)) & 0xffff;
+		for (int32_t k = 0; k < leader_count() && static_cast<int32_t>(pick) > 0; ++k)
+			if (leader_at(k).human()) {
 				--pick;
-				civ = leader_at(c, k).civ().get();
+				civ = leader_at(k).civ().get();
 			}
 	}
 	// The leader of the player's civilization made the first, and the
 	// others' civilizations theirs.
-	if (leader_at(c, 0).civ() == civ) return;
-	for (int32_t k = 1; k < leader_count(c); ++k)
-		if (leader_at(c, k).civ() == civ) {
-			civ3::direct<civ3::scenario::swap_players>(c, civ3::the_scenario(c), 0, k);
+	if (leader_at(0).civ() == civ) return;
+	for (int32_t k = 1; k < leader_count(); ++k)
+		if (leader_at(k).civ() == civ) {
+			civ3::scenario::swap_players(civ3::the_scenario(), 0, k);
 			break;
 		}
-	for (int32_t k = 1; k < leader_count(c); ++k) civ_of(self, k - 1) = leader_at(c, k).civ().get();
+	for (int32_t k = 1; k < leader_count(); ++k) civ_of(self, k - 1) = leader_at(k).civ().get();
 }
 
-void player_setup_list_civs(rc::Cpu& c, PlayerSetup self, uint8_t new_game) {
-	const NewGame settings = the_new_game(c);
-	uint32_t taken = self.civilization() != civ_count(c) && self.civilization() != 0 ? bit(self.civilization()) : 0;
-	for (int32_t k = 0; k < players(c); ++k) {
+void player_setup_list_civs(PlayerSetup self, uint8_t new_game) {
+	const NewGame settings = the_new_game();
+	uint32_t taken = self.civilization() != civ_count() && self.civilization() != 0 ? bit(self.civilization()) : 0;
+	for (int32_t k = 0; k < players(); ++k) {
 		if (civ_of(self, k) != -1) continue;
 		const int32_t v = new_game ? settings.final_civs()[1 + u32(k)].get() : settings.factions()[1 + u32(k)].get();
-		const int32_t count = civ_count(c);
+		const int32_t count = civ_count();
 		if (v == 0 || v == count) {
 			civ_of(self, k) = v;
-		} else if (v >= 0 && v <= count && playable(c, v) && !(taken & bit(v))) {
+		} else if (v >= 0 && v <= count && playable(v) && !(taken & bit(v))) {
 			civ_of(self, k) = v;
-			if (civ_of(self, k) != civ_count(c) && civ_of(self, k) != 0) taken |= bit(civ_of(self, k));
-		} else if (k >= 7 && !direct<game::has_setup_kind>(c, the_game(c), uint8_t{2})) {
+			if (civ_of(self, k) != civ_count() && civ_of(self, k) != 0) taken |= bit(civ_of(self, k));
+		} else if (k >= 7 && !game::has_setup_kind(the_game(), uint8_t{2})) {
 			civ_of(self, k) = 0;
 		} else {
-			civ_of(self, k) = civ_count(c);
+			civ_of(self, k) = civ_count();
 		}
 	}
 }
 
-void player_setup_make_civ_list(rc::Cpu& c, PlayerSetup self) {
-	const uint32_t n = u32(civ_count(c) + 1);
-	const gaddr<void> list = direct<crt::operator_new>(c, n);
+void player_setup_make_civ_list(PlayerSetup self) {
+	const uint32_t n = u32(civ_count() + 1);
+	const gaddr<void> list = crt::operator_new(n);
 	self.free_civs().set(list.as<uint8_t>());
-	::civ3::Bytes(c, list).fill(1, n);
-	for (int32_t k = 0; k < leader_count(c); ++k) {
-		const biq::Leader l = leader_at(c, k);
+	::civ3::Bytes(list).fill(1, n);
+	for (int32_t k = 0; k < leader_count(); ++k) {
+		const biq::Leader l = leader_at(k);
 		if (!l.human() && l.civ() > -1) self.free_civs()[u32(l.civ().get())].set(0);
 	}
 	const int32_t civ = self.civilization();
-	const bool kept = (civ == civ_count(c) || playable(c, civ)) &&
-	                  !(has_human_leader(c) && self.free_civs().get() &&
+	const bool kept = (civ == civ_count() || playable(civ)) &&
+	                  !(has_human_leader() && self.free_civs().get() &&
 	                    !self.free_civs()[u32(civ)].get());
-	if (!kept) self.civilization() = civ_count(c);
+	if (!kept) self.civilization() = civ_count();
 }
 
-void player_setup_count_civs(rc::Cpu& c, PlayerSetup self) {
+void player_setup_count_civs(PlayerSetup self) {
 	uint32_t leaders_civs = 0;
-	for (int32_t k = 0; k < leader_count(c); ++k)
-		if (const int32_t v = leader_at(c, k).civ(); v > -1) leaders_civs |= bit(v);
-	for (int32_t k = 0; k < players(c); ++k) {
-		const int32_t v = leader_at(c, k < human_leader(c) ? k : k + 1).civ();
+	for (int32_t k = 0; k < leader_count(); ++k)
+		if (const int32_t v = leader_at(k).civ(); v > -1) leaders_civs |= bit(v);
+	for (int32_t k = 0; k < players(); ++k) {
+		const int32_t v = leader_at(k < human_leader() ? k : k + 1).civ();
 		if (v == -3) {
 			const int32_t own = civ_of(self, k);
-			if (own == 0 || (leaders_civs & bit(own)) || !playable(c, own)) civ_of(self, k) = civ_count(c);
+			if (own == 0 || (leaders_civs & bit(own)) || !playable(own)) civ_of(self, k) = civ_count();
 			continue;
 		}
-		civ_of(self, k) = v == -2 ? civ_count(c) : v;
+		civ_of(self, k) = v == -2 ? civ_count() : v;
 		self.fixed_players() = self.fixed_players() | bit(k);
 	}
 }
 
-void player_setup_read_rules(rc::Cpu& c, PlayerSetup self) {
-	const biq::GameSetup rules_of = civ3::the_scenario(c).game_setup();
-	const uint32_t settings = the_new_game(c).rules();
+void player_setup_read_rules(PlayerSetup self) {
+	const biq::GameSetup rules_of = civ3::the_scenario().game_setup();
+	const uint32_t settings = the_new_game().rules();
 	if (rules_of.default_victory_conditions() && rules_of.use_default_rules()) {
 		self.rules() = settings;
 		self.rules() = settings & ~0x20000u;
@@ -305,7 +296,7 @@ void player_setup_read_rules(rc::Cpu& c, PlayerSetup self) {
 		self.rules() = 0;
 		const uint32_t low = (rules_of.default_victory_conditions() ? settings : rules_of.rules().get()) & 0x1001f;
 		self.rules() = low;
-		self.rules() = ((rules_of.use_default_rules() ? the_new_game(c).rules().get() : rules_of.rules().get()) & 0x6ffe0) | low;
+		self.rules() = ((rules_of.use_default_rules() ? the_new_game().rules().get() : rules_of.rules().get()) & 0x6ffe0) | low;
 	}
 	const int32_t victory[] = {
 		rules_of.victory_point_limit(), rules_of.city_elimination_count(), rules_of.one_city_culture_win_limit(),
@@ -316,8 +307,8 @@ void player_setup_read_rules(rc::Cpu& c, PlayerSetup self) {
 	for (uint32_t k = 0; k < self.victory().count; ++k) self.victory()[k] = victory[k];
 }
 
-void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self) {
-	const int32_t n = players(c);
+void player_setup_fill_lists(PlayerSetup self) {
+	const int32_t n = players();
 	if (n > 0) {
 		// Columns of up to eight, each as wide as 0x111 shares out, its rows
 		// as high as 0x140 shares out.
@@ -327,24 +318,24 @@ void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self) {
 			const PlayerSetupPicker p = self.pickers()[u32(k)];
 			const int32_t x = k / per_column * width + 0x295, y = k % per_column * row + 0x77;
 			const auto add = [&](gaddr<const char> text, int32_t value) {
-				civ3::direct<civ3::ui::picker_add>(c, p.picker(), text, value);
+				civ3::ui::picker_add(p.picker(), text, value);
 			};
-			const auto none = [&] { add(label(c, 0x354), 0); };
-			const auto random = [&] { add(label(c, 0x884), civ_count(c)); };
+			const auto none = [&] { add(label(0x354), 0); };
+			const auto random = [&] { add(label(0x884), civ_count()); };
 			const int32_t v = civ_of(self, k);
 			// Its own civilization first (none, random or its name), then random
 			// and none.
 			if (v == 0) {
 				none();
 				random();
-			} else if (v == civ_count(c)) {
+			} else if (v == civ_count()) {
 				random();
 				none();
 			} else {
 				// Its name and random, or random alone past the scenario's.
-				if (v < civ_count(c)) {
-					const biq::Civilization record = civ3::the_scenario(c).civilizations()[u32(v)];
-					add(record.get_name(c), v);
+				if (v < civ_count()) {
+					const biq::Civilization record = civ3::the_scenario().civilizations()[u32(v)];
+					add(record.get_name(), v);
 				}
 				random();
 			}
@@ -354,19 +345,18 @@ void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self) {
 			p.x() = x;
 			p.y() = y;
 			p.height() = 100;
-			civ3::direct<civ3::ui::picker_create>(c, p.picker(), x, y, width, 100,
-				self.as<civ3::Window>(), 0);
+			civ3::ui::picker_create(p.picker(), x, y, width, 100, self.as<civ3::Window>(), 0);
 			// The drop list's row area, by its vbtable's third entry.
 			const ListBoxBase font_list = p.picker().drop().box().base();
-			const DrawingFont list_font = civ3::ui::font_get_at(c, 0, 0xe, 0, 0);
-			direct<ui::list_part_set_fonts>(c, font_list, list_font, civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
+			const DrawingFont list_font = civ3::ui::font_get(0xe, 0);
+			ui::list_part_set_fonts(font_list, list_font, civ3::DrawingFont::none(), civ3::DrawingFont::none());
 			const Surface font_surface = p.picker().field().form().surface();
-			const DrawingFont main_font = civ3::ui::font_get_at(c, 0, 0xe, 0, 0);
-			direct<engine::surface_set_font>(c, font_surface, main_font, DrawingFont::none(c), DrawingFont::none(c), DrawingFont::none(c));
-			civ3::direct<civ3::ui::picker_reset>(c, p.as<civ3::Picker>());
-			if (has_human_leader(c) && (self.fixed_players() & bit(k))) {
-				civ3::direct<civ3::ui::picker_enable>(c, p.as<civ3::Picker>(), 0);
-				civ3::direct<civ3::ui::picker_field_close>(c, p.picker());
+			const DrawingFont main_font = civ3::ui::font_get(0xe, 0);
+			engine::surface_set_font(font_surface, main_font, DrawingFont::none(), DrawingFont::none(), DrawingFont::none());
+			civ3::ui::picker_reset(p.as<civ3::Picker>());
+			if (has_human_leader() && (self.fixed_players() & bit(k))) {
+				civ3::ui::picker_enable(p.as<civ3::Picker>(), 0);
+				civ3::ui::picker_field_close(p.picker());
 			}
 		}
 	}
@@ -375,16 +365,3 @@ void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self) {
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(player_setup_screen_construct, civ3::ui::player_setup_screen_construct);
-CIV3_ADAPTER(player_setup_screen_destruct, civ3::ui::player_setup_screen_destruct);
-CIV3_ADAPTER(player_setup_delete, civ3::ui::player_setup_delete);
-CIV3_ADAPTER(player_setup_delete_from_surface, civ3::ui::player_setup_delete_from_surface);
-CIV3_ADAPTER(player_setup_picker_construct, civ3::ui::player_setup_picker_construct);
-CIV3_ADAPTER(player_setup_screen_run, civ3::ui::player_setup_screen_run);
-CIV3_ADAPTER(player_setup_animate, civ3::ui::player_setup_animate);
-CIV3_ADAPTER(player_setup_place_players, civ3::ui::player_setup_place_players);
-CIV3_ADAPTER(player_setup_list_civs, civ3::ui::player_setup_list_civs);
-CIV3_ADAPTER(player_setup_make_civ_list, civ3::ui::player_setup_make_civ_list);
-CIV3_ADAPTER(player_setup_count_civs, civ3::ui::player_setup_count_civs);
-CIV3_ADAPTER(player_setup_read_rules, civ3::ui::player_setup_read_rules);
-CIV3_ADAPTER(player_setup_fill_lists, civ3::ui::player_setup_fill_lists);

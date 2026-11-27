@@ -8,45 +8,39 @@
 #include "jgl/graphsy.h"
 
 namespace civ3::engine {
-uint32_t engine_release_jgl(rc::Cpu& c) {
-	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->release(c);
-	window_graphics(c) = nullptr;
+uint32_t engine_release_jgl() {
+	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->release();
+	window_graphics() = nullptr;
 	return 0;
 }
 
-WindowGraphics engine_load_jgl(rc::Cpu& c, gaddr<const char> path) {
+WindowGraphics engine_load_jgl(gaddr<const char> path) {
 	// WinMain (0x0056c30b) requests the linked JGL implementation by name.
-	if (!path) return {c, 0};
-	const WindowGraphics graphics = jgl::open_graphics(c).as<WindowGraphics>();
-	if (!graphics) engine_release_jgl(c);
-	window_graphics(c) = graphics;
+	if (!path) return WindowGraphics::none();
+	const WindowGraphics graphics = jgl::open_graphics().as<WindowGraphics>();
+	if (!graphics) engine_release_jgl();
+	window_graphics() = graphics;
 	return graphics;
 }
 
-uint32_t engine_ui_init(rc::Cpu& c) {
+uint32_t engine_ui_init() {
 	// Its region-table destructors flush timer messages even with no active
 	// timer. Keep this lifetime: an empty drawing surface still pumps events.
-	constexpr uint32_t depth = sizeof(SurfaceLayout);
 	civ3::storage_t<Surface> temporary_storage{};
 	const Surface temporary = civ3::local_view<Surface>(temporary_storage);
-	direct_at<surface_construct>(c, depth, temporary);
-	for (uint32_t i = 0; i < 4; ++i) modal_windows(c)[i] = nullptr;
-	direct_at<debug_trace>(c, depth);
-	direct_at<surface_destruct>(c, depth, temporary);
+	surface_construct(temporary);
+	for (uint32_t i = 0; i < 4; ++i) modal_windows()[i] = nullptr;
+	debug_trace();
+	surface_destruct(temporary);
 	return 0;
 }
 
-uint32_t engine_ui_shutdown(rc::Cpu& c) {
-	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->shutdown(c);
+uint32_t engine_ui_shutdown() {
+	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->shutdown();
 	return 0;
 }
 
-void window_show(rc::Cpu& c, Window window) { input_root(c) = window; }
+void window_show(Window window) { input_root() = window; }
 
 } // namespace civ3::engine
 
-CIV3_ADAPTER(engine_release_jgl, civ3::engine::engine_release_jgl);
-CIV3_ADAPTER(engine_load_jgl, civ3::engine::engine_load_jgl);
-CIV3_ADAPTER(engine_ui_init, civ3::engine::engine_ui_init);
-CIV3_ADAPTER(engine_ui_shutdown, civ3::engine::engine_ui_shutdown);
-CIV3_ADAPTER(window_show, civ3::engine::window_show);

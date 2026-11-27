@@ -214,9 +214,7 @@ struct SaveReplyMessage : View<SaveReplyMessage, SaveReplyMessageLayout> {
 
 // (0x004966f0, setup_records_copy) Record `k` of the message copied to
 // `out`, which it returns.
-gaddr<mp_player::RecordLayout> setup_records_copy(rc::Cpu& c, SetupRecordsMessage self,
-                                                   gaddr<mp_player::RecordLayout> out, int32_t k);
+gaddr<mp_player::RecordLayout> setup_records_copy(SetupRecordsMessage self, gaddr<mp_player::RecordLayout> out, int32_t k);
 
 } // namespace civ3::net
 
-CIV3_NATIVE(thiscall, civ3::net::setup_records_copy, setup_records_copy);

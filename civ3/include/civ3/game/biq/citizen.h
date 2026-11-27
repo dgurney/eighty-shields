@@ -42,17 +42,14 @@ struct Citizen : View<Citizen, CitizenLayout> {
 
 namespace citizen {
 
-Citizen construct(rc::Cpu& c, Citizen z);
-int32_t read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file);
+Citizen construct(Citizen z);
+int32_t read(Citizen z, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file);
+int32_t write(Citizen z, gaddr<CrtFile> file);
 
 } // namespace citizen
 
 } // namespace civ3::biq
 
-CIV3_NATIVE(thiscall, civ3::biq::citizen::write, biq_citizen_write);
-CIV3_NATIVE(thiscall, civ3::biq::citizen::construct, biq_citizen_construct);
-CIV3_NATIVE(thiscall, civ3::biq::citizen::read, biq_citizen_read);

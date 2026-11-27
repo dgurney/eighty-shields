@@ -6,30 +6,28 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/override.h"
 
-uint32_t civ3::engine::text_list_fill_item(rc::Cpu& c, const civ3::NameList list, const civ3::PictureItem item) {
+uint32_t civ3::engine::text_list_fill_item(const civ3::NameList list, const civ3::PictureItem item) {
 	item.picture() = list.name().get().as<civ3::Sprite>();
-	const civ3::Bytes source(c, list.unknown_20().get().pointer<const char>());
+	const civ3::Bytes source(list.unknown_20().get().pointer<const char>());
 	if (!source) item.text() = nullptr;
 	else {
 		const uint32_t length = static_cast<uint32_t>(source.str().size()) + 1;
 		const civ3::Arena arena = *list.arena();
-		const civ3::gaddr<void> buffer = arena ? civ3::direct<arena_alloc>(c, arena, static_cast<int32_t>(length)) :
-			civ3::direct<civ3::crt::malloc>(c, length);
+		const civ3::gaddr<void> buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
+			civ3::crt::malloc(length);
 		item.text() = buffer;
 		if (!buffer) return 4;
-		const civ3::Bytes destination(c, buffer);
+		const civ3::Bytes destination(buffer);
 		destination.at<uint8_t>(0) = 0;
-		destination.copy_forward(c, source, length);
+		destination.copy_forward(source, length);
 	}
 	item.kind() = list.tag().get();
 	return 0;
 }
-CIV3_ADAPTER(text_list_fill_item, civ3::engine::text_list_fill_item);
-uint32_t civ3::engine::text_list_free_item(rc::Cpu& c, civ3::NameList list, civ3::PictureItem item) {
+uint32_t civ3::engine::text_list_free_item(civ3::NameList list, civ3::PictureItem item) {
 	if (!list.arena()) {
 		const civ3::gaddr<void> text = item.text();
-		if (text) civ3::direct<civ3::crt::free>(c, text);
+		if (text) civ3::crt::free(text);
 	}
 	return 0;
 }
-CIV3_ADAPTER(text_list_free_item, civ3::engine::text_list_free_item);

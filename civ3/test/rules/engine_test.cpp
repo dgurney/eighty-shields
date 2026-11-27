@@ -49,22 +49,21 @@ constexpr uint32_t seed = 0x2468ace1;
 // Sacrifice, the scenario's tech of that flag, and hold a captured Mayan
 // Worker.
 void test_sacrifice_wait(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/aztecs_captive_worker.SAV");
-	const Game game = the_game(ctx);
-	const IdList units = the_unit_list(ctx);
-	Unit captive(ctx, 0);
+h.load_save("saves/aztecs_captive_worker.SAV");
+	const Game game = the_game();
+	const IdList units = the_unit_list();
+	Unit captive(0);
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit u = find_unit(units, id);
-		if (u && u.owner() != 0 && player(ctx, static_cast<uint32_t>(u.owner().get())).race() != u.race()) {
+		if (u && u.owner() != 0 && player(static_cast<uint32_t>(u.owner().get())).race() != u.race()) {
 			captive = u;
 			break;
 		}
 	}
 	h.require(static_cast<bool>(captive), "The saved game has a captured unit of another race");
 	const int32_t owner_id = captive.owner();
-	const Player owner = player(ctx, static_cast<uint32_t>(owner_id));
-	h.require(direct<players::knows_tech_with_flags>(ctx, owner, 0x100000u),
+	const Player owner = player(static_cast<uint32_t>(owner_id));
+	h.require(players::knows_tech_with_flags(owner, 0x100000u),
 	          "The captive's owner knows Ritual Sacrifice");
 
 	// An AI's captive: the capture spawns the taken unit for the winner
@@ -75,32 +74,32 @@ void test_sacrifice_wait(Harness& h) {
 	for (int32_t i = 1; i < 32 && ai_id < 0; ++i) {
 		const uint32_t bit = 1u << i;
 		if ((game.player_bits() & bit) && !(game.human_players() & bit) &&
-		    player(ctx, static_cast<uint32_t>(i)).race() != captive.race())
+		    player(static_cast<uint32_t>(i)).race() != captive.race())
 			ai_id = i;
 	}
 	h.require(ai_id >= 0, "The game has an AI civilization of another race");
 	int32_t sacrifice = -1;
-	const Scenario scenario = the_scenario(ctx);
+	const Scenario scenario = the_scenario();
 	for (int32_t t = 0; t < scenario.tech_count() && sacrifice < 0; ++t)
 		if (scenario.techs()[static_cast<uint32_t>(t)].flags() & 0x100000u) sacrifice = t;
 	h.require(sacrifice >= 0, "The scenario has a tech of flag 0x100000");
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
-	direct<players::unlock_technology>(ctx, player(ctx, static_cast<uint32_t>(ai_id)), sacrifice, 0u, 1u, 0u);
-	h.require(direct<players::knows_tech_with_flags>(ctx, player(ctx, static_cast<uint32_t>(ai_id)), 0x100000u),
+	players::unlock_technology(player(static_cast<uint32_t>(ai_id)), sacrifice, 0u, 1u, 0u);
+	h.require(players::knows_tech_with_flags(player(static_cast<uint32_t>(ai_id)), 0x100000u),
 	          "The AI knows Ritual Sacrifice");
-	const Player ai = player(ctx, static_cast<uint32_t>(ai_id));
-	Unit beside(ctx, 0);
+	const Player ai = player(static_cast<uint32_t>(ai_id));
+	Unit beside(0);
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit u = find_unit(units, id);
-		if (u && u.owner() == ai_id && !direct<map::city_at>(ctx, u.x(), u.y())) {
+		if (u && u.owner() == ai_id && !map::city_at(u.x(), u.y())) {
 			beside = u;
 			break;
 		}
 	}
 	h.require(static_cast<bool>(beside), "The AI has a unit outside its cities");
 	const auto spawn = [&](int32_t x, int32_t y) {
-		return direct<players::spawn_unit>(ctx, ai, captive.type(), x, y, -1, -1, 1, 0, captive.race());
+		return players::spawn_unit(ai, captive.type(), x, y, -1, -1, 1, 0, captive.race());
 	};
 	const Unit field = spawn(beside.x(), beside.y());
 	h.require(static_cast<bool>(field), "The capture's spawn makes the AI's captive in the field");
@@ -108,7 +107,7 @@ void test_sacrifice_wait(Harness& h) {
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		const int32_t id = u.id();
-		const bool dead = direct<units::ai_dispatch>(ctx, u);
+		const bool dead = units::ai_dispatch(u);
 		const Unit after = find_unit(units, id);
 		Record r;
 		r.add("ai", ai_id).add("dead", dead).add("exists", static_cast<bool>(after));
@@ -127,14 +126,13 @@ CIV3_RULE_TEST("engine", "unit_ai_dispatch", "0x004611f0", test_sacrifice_wait);
 // (0x005921ff). The case writes a saved city's record, drops its DATE and
 // reads it back as minor 3.
 void test_old_founding_date(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/rome_multiplayer.SAV");
-	const IdList cities = the_city_list(ctx);
-	City city(ctx, 0);
+h.load_save("saves/rome_multiplayer.SAV");
+	const IdList cities = the_city_list();
+	City city(0);
 	for (int32_t id = 0; id <= cities.last() && !city; ++id) city = find_city(cities, id);
 	h.require(static_cast<bool>(city), "The saved game has a city");
-	const int32_t minor = save_minor(ctx);
-	const biq::GameSetup setup = the_scenario(ctx).game_setup();
+	const int32_t minor = save_minor();
+	const biq::GameSetup setup = the_scenario().game_setup();
 	const int32_t start = setup.start_year();
 	for (const auto& [name, year] : {
 	         std::pair<const char*, int32_t>{"start_year", start},
@@ -143,15 +141,15 @@ void test_old_founding_date(Harness& h) {
 	         std::pair<const char*, int32_t>{"before_start", start - 50},
 	     }) {
 		city.old_founding_year() = year;
-		const uint32_t size = direct<game::city_record_size>(ctx, city);
-		const ScratchString buffer(ctx, std::string(size + 16, '\0'));
-		const uint32_t written = direct<game::city_write>(ctx, city, buffer.ptr().as<void>());
+		const uint32_t size = game::city_record_size(city);
+		const ScratchString buffer(std::string(size + 16, '\0'));
+		const uint32_t written = game::city_write(city, buffer.ptr().as<void>());
 		const DataIO date = city.founded().io();
-		const uint32_t date_size = date.record_size(ctx);
-		const ScratchString date_buffer(ctx, std::string(date_size + 16, '\0'));
-		h.require(date.write(ctx, date_buffer.ptr().as<void>()) == date_size, "The DATE record is written alone");
-		const Array<Field<uint8_t>, 0> bytes = elements(ctx, buffer.ptr().as<uint8_t>());
-		const Array<Field<uint8_t>, 0> date_bytes = elements(ctx, date_buffer.ptr().as<uint8_t>());
+		const uint32_t date_size = date.record_size();
+		const ScratchString date_buffer(std::string(date_size + 16, '\0'));
+		h.require(date.write(date_buffer.ptr().as<void>()) == date_size, "The DATE record is written alone");
+		const Array<Field<uint8_t>, 0> bytes = elements(buffer.ptr().as<uint8_t>());
+		const Array<Field<uint8_t>, 0> date_bytes = elements(date_buffer.ptr().as<uint8_t>());
 		std::string record, date_record;
 		for (uint32_t i = 0; i < written; ++i) record += static_cast<char>(bytes[i].get());
 		for (uint32_t i = 0; i < date_size; ++i) date_record += static_cast<char>(date_bytes[i].get());
@@ -159,10 +157,10 @@ void test_old_founding_date(Harness& h) {
 		h.require(at != std::string::npos && record.find(date_record, at + 1) == std::string::npos,
 		          "The city's record holds its DATE once");
 		record.erase(at, date_record.size());
-		const ScratchString old(ctx, record);
-		save_minor(ctx) = 3;
-		const uint32_t read = direct<game::city_read>(ctx, city, old.ptr().as<void>());
-		save_minor(ctx) = minor;
+		const ScratchString old(record);
+		save_minor() = 3;
+		const uint32_t read = game::city_read(city, old.ptr().as<void>());
+		save_minor() = minor;
 		const Date founded = city.founded();
 		h.check("year_to_turn", "0x005df710", name,
 		        Record().add("year", year).add("read_all", read == record.size()).add("date_year", founded.year().get())
@@ -196,23 +194,22 @@ std::string flavor_section(int32_t count) {
 }
 
 void test_flavor_counts(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/rome_multiplayer.SAV");
-	const biq::Flavors flavors(ctx, the_scenario(ctx).flavors().get());
+h.load_save("saves/rome_multiplayer.SAV");
+	const biq::Flavors flavors(the_scenario().flavors().get());
 	h.require(flavors.count() == biq::Flavors::default_relation_count, "The saved rules have seven flavours");
-	const ScratchString saved_path(ctx, R"(C:\Civ3\Conquests\rule-flavors-saved.bin)");
-	const ScratchString path(ctx, R"(C:\Civ3\Conquests\rule-flavors.bin)");
-	const ScratchString write_mode(ctx, "w+b"), read_mode(ctx, "rb");
+	const ScratchString saved_path(R"(C:\Civ3\Conquests\rule-flavors-saved.bin)");
+	const ScratchString path(R"(C:\Civ3\Conquests\rule-flavors.bin)");
+	const ScratchString write_mode("w+b"), read_mode("rb");
 	const auto open = [&](const ScratchString& p, const ScratchString& mode) {
-		const gaddr<CrtFile> file = direct<crt::fopen>(ctx, p.ptr(), mode.ptr());
+		const gaddr<CrtFile> file = crt::fopen(p.ptr(), mode.ptr());
 		h.require(file != 0, "The test overlay opens the flavour file");
 		return file;
 	};
 	// The rules' own flavours, put back after the case: a later fixture's
 	// load may keep these rules.
 	gaddr<CrtFile> file = open(saved_path, write_mode);
-	direct<biq::flavors::write>(ctx, flavors, file);
-	direct<crt::fclose>(ctx, file);
+	biq::flavors::write(flavors, file);
+	crt::fclose(file);
 
 	const auto describe = [&] {
 		const biq::FlavorVector v = flavors.flavors();
@@ -232,13 +229,13 @@ void test_flavor_counts(Harness& h) {
 	};
 	const auto read_section = [&](int32_t count) {
 		const std::string body = flavor_section(count);
-		const ScratchString data(ctx, body);
+		const ScratchString data(body);
 		gaddr<CrtFile> out = open(path, write_mode);
-		direct<crt::fwrite>(ctx, data.ptr(), 1u, static_cast<uint32_t>(body.size()), out);
-		direct<crt::fclose>(ctx, out);
+		crt::fwrite(data.ptr(), 1u, static_cast<uint32_t>(body.size()), out);
+		crt::fclose(out);
 		gaddr<CrtFile> in = open(path, read_mode);
-		direct<biq::flavors::read>(ctx, flavors, in);
-		direct<crt::fclose>(ctx, in);
+		biq::flavors::read(flavors, in);
+		crt::fclose(in);
 	};
 	// Six flavours: the erase of the reset's seventh destroys it
 	// (flavor_destruct, 0x0052dd45 in flavor_vector_erase).
@@ -248,12 +245,12 @@ void test_flavor_counts(Harness& h) {
 	h.check("flavor_vector_erase", "0x0052dcc0", "read_fewer_than_seven", describe());
 	read_section(9);
 	h.check("flavor_vector_insert", "0x0052d900", "read_more_than_seven", describe());
-	direct<biq::flavors::reset>(ctx, flavors);
+	biq::flavors::reset(flavors);
 	h.check("flavor_vector_erase", "0x0052dcc0", "reset_after_nine", describe());
 
 	file = open(saved_path, read_mode);
-	direct<biq::flavors::read>(ctx, flavors, file);
-	direct<crt::fclose>(ctx, file);
+	biq::flavors::read(flavors, file);
+	crt::fclose(file);
 	h.check("restored", describe());
 }
 
@@ -266,20 +263,19 @@ CIV3_RULE_TEST("engine", "flavors_read", "0x0052d2c0", test_flavor_counts);
 // interval through timer_set_method (0x0060b9ea in button_timer_event);
 // later ticks press the arrow again (slot 0x78).
 void test_scroll_arrow_repeat(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/middle_ages_histograph.SAV");
-	const VictoryStatus screen = net::screens::victory_status(ctx);
-	const History history = the_history(ctx);
+h.load_save("saves/middle_ages_histograph.SAV");
+	const VictoryStatus screen = net::screens::victory_status();
+	const History history = the_history();
 	screen.game_over() = 1;
-	direct<ui::victory_status_set_up>(ctx, screen, false);
+	ui::victory_status_set_up(screen, false);
 	h.require(history.first() && history.last(), "The saved game has a history range");
 	screen.range_from() = history.first()->turn();
 	screen.range_to() = history.last()->turn();
-	direct<ui::window_open>(ctx, screen.form().window(), 0u);
-	direct<ui::victory_status_key_down>(ctx, screen, 's', 0x53);
-	direct<ui::victory_status_draw>(ctx, screen);
+	ui::window_open(screen.form().window(), 0u);
+	ui::victory_status_key_down(screen, 's', 0x53);
+	ui::victory_status_draw(screen);
 	const ScrollBar bar = screen.scroll_bar();
-	h.require(direct<engine::window_shown>(ctx, bar.as<Window>()), "The ranking scrollbar is shown");
+	h.require(engine::window_shown(bar.as<Window>()), "The ranking scrollbar is shown");
 	const Control arrow = bar.last().as<Control>();
 	const auto record = [&] {
 		const EngineTimer timer = arrow.repeat_timer();
@@ -288,20 +284,19 @@ void test_scroll_arrow_repeat(Harness& h) {
 		    .add("timer_interval", timer.interval().get()).add("thumb", bar.position().get())
 		    .add("top", screen.scroll().get());
 	};
-	direct<ui::button_press>(ctx, arrow, 0u, 0u);
+	ui::button_press(arrow, 0u, 0u);
 	h.check("button_press", "0x0060b400", "arrow_held", record());
-	direct<ui::button_timer_event>(ctx, arrow, 1u);
+	ui::button_timer_event(arrow, 1u);
 	h.check("timer_set_method", "0x00620600", "first_tick_restarts_repeat", record());
-	direct<ui::button_timer_event>(ctx, arrow, 2u);
+	ui::button_timer_event(arrow, 2u);
 	h.check("button_timer_event", "0x0060b900", "repeat_tick_presses_again", record());
-	direct<ui::button_release>(ctx, arrow, 0u, 0u);
+	ui::button_release(arrow, 0u, 0u);
 	h.check("button_release", "0x0060b530", "arrow_released", record());
 
-	screen.form().window().close(ctx);
+	screen.form().window().close();
 }
 
 CIV3_RULE_TEST("engine", "button_timer_event", "0x0060b900", test_scroll_arrow_repeat);
-
 
 // Sound Effects ticked again in a cancelled Preferences dialog
 // (preferences_close, 0x00588536) disables mixer channel 1. With effects
@@ -311,10 +306,9 @@ CIV3_RULE_TEST("engine", "button_timer_event", "0x0060b900", test_scroll_arrow_r
 // (sound_amb_release) are not members here: the rule runner's AMB opens
 // do not leave one in the channel, so its members are the game's waves.
 void test_effects_channel_off(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/pacific_kamikaze.SAV");
-	const civ3::SoundDevice mixer = the_sound_wave_manager(ctx);
-	const SoundChannel channel = the_sound_wave_manager(ctx).channel(1u);
+h.load_save("saves/pacific_kamikaze.SAV");
+	const civ3::SoundDevice mixer = the_sound_wave_manager();
+	const SoundChannel channel = the_sound_wave_manager().channel(1u);
 	const auto members = [&] {
 		int32_t n = 0;
 		for (SoundMember at = *channel.first(); at && at.sound().get();
@@ -323,13 +317,13 @@ void test_effects_channel_off(Harness& h) {
 		return n;
 	};
 	Record r;
-	r.add("disabled_at_load", direct<engine::sound_mixer_disabled>(ctx, mixer, 1u));
-	direct<engine::sound_mixer_enable>(ctx, mixer, 1u);
-	r.add("disabled_ticked", direct<engine::sound_mixer_disabled>(ctx, mixer, 1u)).add("members", members());
-	r.add("result", direct<engine::sound_mixer_disable>(ctx, mixer, 1u));
-	r.add("disabled_after", direct<engine::sound_mixer_disabled>(ctx, mixer, 1u)).add("members_after", members());
+	r.add("disabled_at_load", engine::sound_mixer_disabled(mixer, 1u));
+	engine::sound_mixer_enable(mixer, 1u);
+	r.add("disabled_ticked", engine::sound_mixer_disabled(mixer, 1u)).add("members", members());
+	r.add("result", engine::sound_mixer_disable(mixer, 1u));
+	r.add("disabled_after", engine::sound_mixer_disabled(mixer, 1u)).add("members_after", members());
 	h.check("effects_channel_disabled", r);
-	direct<engine::sound_mixer_enable>(ctx, mixer, 1u);
+	engine::sound_mixer_enable(mixer, 1u);
 }
 
 CIV3_RULE_TEST("engine", "sound_mixer_disable", "0x005f9480", test_effects_channel_off);
@@ -340,21 +334,20 @@ CIV3_RULE_TEST("engine", "sound_mixer_disable", "0x005f9480", test_effects_chann
 // engine_sink_left_down (0x0063049c) starts the drag, and each move goes to
 // window_drag (0x0063032c) until the release. Escape then cancels it.
 void test_popup_drag(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/rome_multiplayer.SAV");
-	const Popup popup(ctx, direct<ui::get_popup_form>(ctx));
-	const ScratchString key(ctx, "EDITORUNIT");
-	popup.set_script_text(ctx, script_path(ctx).ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
-	const ScratchString choice(ctx, "Warrior");
-	direct<ui::popup_add_choice>(ctx, popup.choices(), choice.ptr(), 0);
-	direct<ui::popup_set_position>(ctx, popup, 200, 200);
+h.load_save("saves/rome_multiplayer.SAV");
+	const Popup popup(ui::get_popup_form());
+	const ScratchString key("EDITORUNIT");
+	popup.set_script_text(script_path().ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
+	const ScratchString choice("Warrior");
+	ui::popup_add_choice(popup.choices(), choice.ptr(), 0);
+	ui::popup_set_position(popup, 200, 200);
 	h.queue_input("mouse down 260 201; move 300 260; move 340 300; mouse up 340 300; key ESCAPE");
-	const int32_t result = direct<ui::popup_show>(ctx, popup, 0, 0);
+	const int32_t result = ui::popup_show(popup, 0, 0);
 	const Window w = popup.form().window();
 	h.check("window_drag", "0x006094b0", "popup_frame_dragged",
 	        Record().add("result", result).add("left", w.left().get()).add("top", w.top().get())
 	            .add("right", w.right().get()).add("bottom", w.bottom().get())
-	            .add("shown", direct<engine::window_shown>(ctx, w) != 0));
+	            .add("shown", engine::window_shown(w) != 0));
 }
 
 CIV3_RULE_TEST("engine", "window_hit_frame", "0x00608770", test_popup_drag);
@@ -368,30 +361,29 @@ CIV3_RULE_TEST("engine", "window_hit_frame", "0x00608770", test_popup_drag);
 // (0x00555cd8); the GUI's constructor sets 6 (0x00558b36) and the notice
 // leaves it, so the click restores nothing.
 void test_notice_restore(Harness& h) {
-	Context& ctx = h.ctx();
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	const MainScreen screen = the_main_screen(ctx);
-	const MainGui gui = the_main_gui(ctx);
+h.load_save("saves/benchmark_civ3complete.SAV");
+	const MainScreen screen = the_main_screen();
+	const MainGui gui = the_main_gui();
 	const int32_t me = screen.screen_player();
 	int32_t rival = -1;
 	for (int32_t i = 1; i < 32 && rival < 0; ++i)
-		if (i != me && (the_game(ctx).player_bits() & (1u << i)) &&
-		    (player(ctx, static_cast<uint32_t>(me)).contact()[static_cast<uint32_t>(i)] & 1))
+		if (i != me && (the_game().player_bits() & (1u << i)) &&
+		    (player(static_cast<uint32_t>(me)).contact()[static_cast<uint32_t>(i)] & 1))
 			rival = i;
 	h.require(rival > 0, "The screen player has met a rival");
-	const Scenario scenario = the_scenario(ctx);
+	const Scenario scenario = the_scenario();
 	int32_t wonder = -1;
 	for (int32_t b = 0; b < scenario.building_count() && wonder < 0; ++b)
 		if (scenario.buildings()[static_cast<uint32_t>(b)].characteristics() & biq::Building::wonder) wonder = b;
 	h.require(wonder >= 0, "The rules have a great wonder");
 	// The player's preference for travelers' reports (0x4000000).
-	the_game(ctx).preferences() = the_game(ctx).preferences() | 0x4000000u;
+	the_game().preferences() = the_game().preferences() | 0x4000000u;
 	const auto texts = [&](Record& r, const std::string& prefix) {
-		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), snippet_state::strings(ctx)[k].get());
-		r.add(prefix + "link", snippet_state::links(ctx)[0].text().get()).add(prefix + "target", snippet_state::links(ctx)[0].target().get());
+		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), snippet_state::strings()[k].get());
+		r.add(prefix + "link", snippet_state::links()[0].text().get()).add(prefix + "target", snippet_state::links()[0].target().get());
 	};
 	h.queue_input("key ESCAPE");
-	direct<ui::main_screen_wonder_started>(ctx, screen, rival, wonder);
+	ui::main_screen_wonder_started(screen, rival, wonder);
 	Record shown;
 	shown.add("rival", rival).add("wonder", wonder).add("notice", gui.notice().get() != 0)
 	    .add("notice_shown", gui.notice_shown().get()).add("advisor", gui.notice_advisor().get())
@@ -400,10 +392,10 @@ void test_notice_restore(Harness& h) {
 	h.check("main_gui_show_notice", "0x005565b0", "travelers_report_notice", shown);
 
 	// Another popup's parameters in between.
-	const ScratchString other(ctx, "Intervening");
-	direct<engine::text_param_string>(ctx, 0u, other.ptr(), -1, -1);
-	direct<engine::text_param_string>(ctx, 1u, other.ptr(), -1, -1);
-	direct<ui::main_gui_click_players_panel>(ctx, gui, 2, 760);
+	const ScratchString other("Intervening");
+	engine::text_param_string(0u, other.ptr(), -1, -1);
+	engine::text_param_string(1u, other.ptr(), -1, -1);
+	ui::main_gui_click_players_panel(gui, 2, 760);
 	Record clicked;
 	clicked.add("notice", gui.notice().get() != 0).add("notice_shown", gui.notice_shown().get());
 	texts(clicked, "text");

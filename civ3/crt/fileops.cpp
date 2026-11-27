@@ -46,7 +46,7 @@ int32_t timet(uint64_t filetime) {
 
 // What a search found, as _finddata_t holds it: FILE_ATTRIBUTE_NORMAL is no
 // attributes, and of the size only the low 32 bits.
-void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
+void fill(FindData data, const file::Entry& e) {
 	const uint32_t attrib = file::windows_attributes(e.directory, e.read_only);
 	data.attrib() = attrib == file_attribute_normal ? 0 : attrib;
 	data.time_create() = timet(e.created);
@@ -54,21 +54,21 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 	data.time_write() = timet(e.written);
 	data.size() = static_cast<uint32_t>(e.size);
 	// strcpy's: the name and its NUL, nothing after.
-	civ3::Bytes(c, data.name().ptr()).strcpy(e.name.c_str());
+	civ3::Bytes(data.name().ptr()).strcpy(e.name.c_str());
 }
 
 } // namespace
 
 // Deletes a file: 0, or -1.
-int32_t civ3::crt::remove(rc::Cpu& c, gaddr<const char> path) {
-	return file::remove(civ3::Bytes(c, path).str()) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::remove(gaddr<const char> path) {
+	return file::remove(civ3::Bytes(path).str()) == file::Error::none ? 0 : -1;
 }
 
 // 0 if the path exists and, where mode asks for write permission (bit 1, the
 // only one looked at), is not read-only; otherwise -1. A directory passes
 // like a file.
-int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
-	const file::Attributes a = file::attributes(civ3::Bytes(c, path).str());
+int32_t civ3::crt::_access(gaddr<const char> path, int32_t mode) {
+	const file::Attributes a = file::attributes(civ3::Bytes(path).str());
 	if (a.error != file::Error::none) return -1;
 	return a.read_only && mode & access_write ? -1 : 0;
 }
@@ -78,46 +78,38 @@ int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
 // conquests.mb read-only, which changes nothing it reads, and LSANS.fot
 // writable before it deletes it, which the platform deletes either way. 0
 // if the path is there, or -1.
-int32_t civ3::crt::_chmod(rc::Cpu& c, gaddr<const char> path, int32_t) {
-	return file::attributes(civ3::Bytes(c, path).str()).error == file::Error::none ? 0 : -1;
+int32_t civ3::crt::_chmod(gaddr<const char> path, int32_t) {
+	return file::attributes(civ3::Bytes(path).str()).error == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::_mkdir(rc::Cpu& c, gaddr<const char> path) {
-	return file::make_directory(civ3::Bytes(c, path).str()) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::_mkdir(gaddr<const char> path) {
+	return file::make_directory(civ3::Bytes(path).str()) == file::Error::none ? 0 : -1;
 }
 
 // Not onto a file that is there.
-int32_t civ3::crt::rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> to) {
-	return file::rename(civ3::Bytes(c, from).str(), civ3::Bytes(c, to).str()) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::rename(gaddr<const char> from, gaddr<const char> to) {
+	return file::rename(civ3::Bytes(from).str(), civ3::Bytes(to).str()) == file::Error::none ? 0 : -1;
 }
 
 // A search of the files that `pattern` names, with the first in `data`: its
 // handle, or -1 where there is none, no directory or another error.
-int32_t civ3::crt::_findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data) {
-	const file::Found f = file::find_first(civ3::Bytes(c, pattern).str());
+int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData data) {
+	const file::Found f = file::find_first(civ3::Bytes(pattern).str());
 	if (f.error != file::Error::none) return -1;
-	fill(c, data, f.entry);
+	fill(data, f.entry);
 	return static_cast<int32_t>(f.search);
 }
 
 // The search's next file in `data`: 0, or -1 after the last or for another
 // error.
-int32_t civ3::crt::_findnext(rc::Cpu& c, int32_t search, FindData data) {
+int32_t civ3::crt::_findnext(int32_t search, FindData data) {
 	file::Entry e;
-	if (file::find_next(c, static_cast<uint32_t>(search), e) != file::Error::none) return -1;
-	fill(c, data, e);
+	if (file::find_next(static_cast<uint32_t>(search), e) != file::Error::none) return -1;
+	fill(data, e);
 	return 0;
 }
 
-int32_t civ3::crt::_findclose(rc::Cpu& c, int32_t search) {
-	return file::find_close(c, static_cast<uint32_t>(search)) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::_findclose(int32_t search) {
+	return file::find_close(static_cast<uint32_t>(search)) == file::Error::none ? 0 : -1;
 }
 
-CIV3_ADAPTER(remove, civ3::crt::remove);
-CIV3_ADAPTER(_access, civ3::crt::_access);
-CIV3_ADAPTER(_chmod, civ3::crt::_chmod);
-CIV3_ADAPTER(_mkdir, civ3::crt::_mkdir);
-CIV3_ADAPTER(rename, civ3::crt::rename);
-CIV3_ADAPTER(_findfirst, civ3::crt::_findfirst);
-CIV3_ADAPTER(_findnext, civ3::crt::_findnext);
-CIV3_ADAPTER(_findclose, civ3::crt::_findclose);

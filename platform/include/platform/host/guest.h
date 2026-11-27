@@ -1,11 +1,9 @@
 // Process environment and Win32 error values shared by platform services.
 #pragma once
-#include "platform/context.h"
 #include <cstdint>
 #include <string>
 
 namespace platform::host {
-using rc::Cpu;
 // ---------------------------------------------------------- last error
 
 void set_last_error(uint32_t err);

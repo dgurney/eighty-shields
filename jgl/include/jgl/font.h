@@ -83,7 +83,6 @@ struct Font : civ3::View<Font, FontLayout> {
 } // namespace jgl
 
 namespace jgl::font {
-Font construct(rc::Cpu& c, Font self, FontHolder holder);
+Font construct(Font self, FontHolder holder);
 }
 
-JGL_NATIVE(thiscall, jgl::font::construct, font_object_construct);
