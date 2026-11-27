@@ -179,7 +179,12 @@ uint32_t civ3::ui::main_menu_draw() {
 	style(0x80007fff, none, 2, 2);
 
 	{
-		const int32_t x = civ3::the_scenario().screen_width().get() / 4;
+		// The original (0x0054f01c) takes a quarter of the screen's width,
+		// which on its only title screen, 1024 wide, is a quarter of the
+		// title's. On a wider screen that quarter falls left of the title's
+		// and puts the lines, centred in 0x400, over the items, so here it
+		// is the title's, centred as place() centres the items.
+		const int32_t x = (civ3::the_scenario().screen_width().get() - 0x400) / 2 + 0x400 / 4;
 		int32_t y = (civ3::the_scenario().screen_height().get() - title.height()) / 2 + 0x2c3;
 		for (const uint32_t line : {civ3::labels::copyright_1, civ3::labels::copyright_2, civ3::labels::copyright_3,
 		                            civ3::labels::copyright_4}) {
