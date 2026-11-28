@@ -1,4 +1,4 @@
-# Expected machine-independent session hashes for `golden verify` (#458).
+# Expected machine-independent session hashes for `golden verify`.
 # Written by `golden record`.
 # Do not edit by hand; re-run `golden record [build]` when a session or save changes.
 #

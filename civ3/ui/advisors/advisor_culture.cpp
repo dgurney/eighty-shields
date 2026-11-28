@@ -753,8 +753,8 @@ void culture_advisor_sort(Form self) {
 	civ3::storage_t<int32_t> wonders_storage{};
 	const auto wonders = civ3::local_view<int32_t>(wonders_storage), others = civ3::local_view<int32_t>(others_storage);
 	std::array<int16_t, 0x200> order{};
-	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
-	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").
+	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at 0
+	// rather than an unset local where none does at all.
 	int32_t chosen = 0;
 	for (int32_t out = 0; out < self.as<CultureAdvisor>().city_count().get(); ++out) {
 		const CultureAdvisor advisor = self.as<CultureAdvisor>();

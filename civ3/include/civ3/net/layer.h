@@ -17,7 +17,7 @@
 // objects, its buffers and its statistics are gone: only the original's
 // network code named their globals.
 //
-// DirectPlay Voice is not part of the remaster (#435). The original's voice
+// DirectPlay Voice is not implemented. The original's voice
 // start-up fails under it, as DirectPlay Voice's COM classes are not
 // registered, and every caller ignores the failure: voice_ready stays
 // clear, and the voice functions return DVERR_NOTINITIALIZED.

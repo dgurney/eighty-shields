@@ -1,6 +1,4 @@
-// Pilot unit test for rule logic (#460): combat odds (fighter_odds, 0x004a0ed0).
-// Uses only step 2's typed views, accessors, and civ3::direct on real saves,
-// with zero guest-machine references.
+// Unit test for combat odds (fighter_odds, 0x004a0ed0).
 
 #include "civ3/test/rules/harness.h"
 

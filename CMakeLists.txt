@@ -15,8 +15,8 @@ if(IOS)
 	enable_language(OBJCXX) # platform/src/window/haptic_ios.mm
 endif()
 
-# The repository's git hooks (tools/hooks/install.sh, docs/testing.md, "The
-# hooks"), in a git checkout where bash is: not in a copy without git.
+# Install the repository's git hooks (tools/hooks/install.sh) in a git checkout
+# when bash is available.
 if(EXISTS "${CMAKE_SOURCE_DIR}/.git")
 	find_program(CIV3_BASH bash)
 	mark_as_advanced(CIV3_BASH)
@@ -393,9 +393,8 @@ if(civ3_pgo_use)
 	cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL civ3_pgo_depend)
 endif()
 
-# Coverage (docs/ARCHITECTURE.md, "Testing aids"): every function counts its
-# calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
-# the golden master's sessions run.
+# Coverage: every function counts its calls, which CIV3R_COVERAGE=<file> writes
+# at exit for measuring which code the golden master's sessions run.
 option(CIV3_COVERAGE "Count calls of the hand-written functions" OFF)
 # The warnings of the hand-written code, which fail the build: a warning
 # there has hidden a bug that only one host's build compiles (an is_dir
@@ -422,8 +421,8 @@ if(WIN32)
 	add_compile_options(-fno-math-errno)
 endif()
 
-# rc/guest.h handles how ARM64 differs from x86-64 (NaN bit patterns,
-# unaligned atomics); other hosts are unknown (docs/ARCHITECTURE.md, "Host CPU").
+# Only x86-64 and ARM64 hosts are supported; other architectures have not been
+# verified for NaN bit patterns and unaligned atomics.
 if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|aarch64|arm64|ARM64)$")
 	message(FATAL_ERROR "Only x86-64 and ARM64 hosts are supported (this is ${CMAKE_SYSTEM_PROCESSOR}).")
 endif()
@@ -562,7 +561,7 @@ if(IOS)
 endif()
 enable_testing()
 set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler family for the golden gate")
-# No JSON in the tooling, but the configuration files its tools dictate (#396).
+# Disallow JSON in the tooling except for tool-mandated configuration files.
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME json_ban_self COMMAND json_ban_test --self-test)
@@ -570,7 +569,7 @@ add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/vide
 target_include_directories(gl_raster_test PRIVATE platform/src/video)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
-# Rule-logic unit tests (#460): run game logic headless on real saves against
+# Rule-logic unit tests: run game logic headless on real saves against
 # expectations recorded from the original binary.
 set(CIV3_RULE_TEST_SOURCES
 	civ3/test/rules/combat_pilot_test.cpp
@@ -686,10 +685,9 @@ add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
 	"-DGIT=${CIV3_IDENTITY_GIT}" "-DSCRIPT=${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
 	"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/core/build_version.h.in"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/build_version_test.cmake")
-# The agents' Stop hook against made-up runs and sessions (#388), the heavy
-# lock's watchdog, disk floor and drain on a lock of their own (#389), and the
-# git hooks, the gate's key and the agents' Bash hook on repositories of their
-# own (#390).
+# Test the agents' Stop hook against isolated runs and sessions, the heavy lock
+# watchdog/disk floor/drain on its own lock, and the git/Bash hooks and gate key
+# on temporary repositories.
 if(NOT WIN32)
 	add_test(NAME stop_hook COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/stop_hook_test.sh")
 	add_test(NAME heavy COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/heavy_test.sh")

@@ -94,7 +94,7 @@ void fill(civ3::gaddr<void> to, uint8_t byte, uint32_t n) {
 }
 
 // The packet loops of byte_run and delta_flc are the largest part of a war
-// turn's drawing (#385), and their packets are short, so each one's copy or
+// turn's drawing, and their packets are short, so each one's copy or
 // fill is done at once, not a dword or a byte at a time, where that writes
 // the same bytes: where neither range wraps past the end of the guest's
 // memory, and for a copy, with the direction flag clear, where the

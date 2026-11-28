@@ -258,8 +258,8 @@ uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = width; k != 0;) {
-			// Index 0xff draws nothing, so eight of it are passed over at
-			// once (#385). Nothing is written between their reads, so this
+			// Index 0xff draws nothing, so skip eight transparent pixels at
+			// once. Nothing is written between their reads, so this
 			// reads what the pixel loop would.
 			if (k >= 8 && civ3::Bytes(from).fits(8) && civ3::Bytes(from).at<uint64_t>(0).get() == ~uint64_t{0}) {
 				k -= 8;

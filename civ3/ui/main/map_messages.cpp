@@ -116,10 +116,8 @@ void map_message_show(MapMessage self, int32_t x, int32_t y, gaddr<const char> k
 				// Inside a masked drain of the queue (the diplomacy screen's
 				// pump_messages_idle, 0x0051b270) the timer's ticks are
 				// dropped (engine_sink_timer), and nothing the loop handles
-				// clears the mask, so the original waits forever. Its first
-				// second is ended here as its tick would end it
-				// (docs/re/departures.md, "A map message's wait in a masked
-				// drain", #273).
+				// clears the mask, so the original waits forever. End the first
+				// second here once its duration elapses, as the timer tick would.
 				if (engine::engine_pump_mask().get() &&
 				    platform::timer::milliseconds() - self.shown_at().get() >= first_second)
 					map_message_first_second(self);

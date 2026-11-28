@@ -1,5 +1,5 @@
-//! The golden master (docs/ARCHITECTURE.md, "Testing aids") and the tools around saved
-//! games and a running game: `civ3-golden`.
+//! The golden master harness and tools around saved games and a running game:
+//! `civ3-golden`.
 
 pub mod check;
 #[cfg(unix)]

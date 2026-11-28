@@ -161,8 +161,8 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 	Bytes input(in), output(out);
 	if (!input || !output) return 3;
 	const Bytes result = output;
-	// A numeric plural selector does not set gender. Treat its unset first
-	// gender-dependent selection as masculine (docs/re/departures.md).
+	// A numeric plural selector does not set gender; treat an unset first
+	// gender-dependent selection as masculine.
 	uint32_t gender = 0;
 	const auto advance = [&](Bytes next) {
 		input = next;

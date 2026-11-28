@@ -478,8 +478,7 @@ struct Map : View<Map, MapLayout> {
 		neighbor_index_slot = 0x070,
 		// (): the landmasses found again (map::find_landmasses).
 		find_landmasses_slot = 0x07c,
-		// (): the terrain's fixes after a reset (0x005ebe80,
-		// #222).
+		// (): the terrain's fixes after a reset (0x005ebe80).
 		fix_terrain_slot = 0x080,
 		// (index) -> &continents[index], unchecked (map::continent_at).
 		continent_slot = 0x084,
@@ -552,7 +551,7 @@ namespace map {
 // outside them, or for a map without its tiles. It and the helpers below
 // (map_tile 0x005d16a0, map_wrap_x 0x00426c00, map_in_bounds 0x00426bd0)
 // are inline because the path search's enemy scans call them for every tile
-// they look at (#63).
+// they inspect.
 inline Tile tile(const Map& map, int32_t index) {
 	if (!map.tiles() || index < 0) return dummy_tile();
 	if (index >= map.tile_count()) return dummy_tile();

@@ -1,7 +1,6 @@
-// Drawing of the antialiased lines Civ3 draws with OpenGL, for the opengl32
-// HLE (opengl32.cpp): view-volume clipping, coverage and blending into RGB555.
-// It depends only on FreeType, so it can be tested on its own. See
-// docs/opengl.md.
+// Drawing of the antialiased lines Civ3 draws with OpenGL: view-volume
+// clipping, coverage and blending into RGB555. Depends only on FreeType so it
+// can be tested standalone.
 #pragma once
 
 #include <ft2build.h>

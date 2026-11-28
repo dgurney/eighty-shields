@@ -1,5 +1,5 @@
-// An AI city's turn (#216): the
-// sale of the improvements that a better one replaces (its slot 0x14), and
+// An AI city's turn: the sale of the improvements that a better one replaces
+// (its slot 0x14), and
 // its defence, drafts, rushes and upgrades of its order (slot 0x18). The
 // offsets that neighbor_offset gives, the walk of its tile's units and the
 // order whose turns it asks for stay at the original's places below the

@@ -78,9 +78,8 @@ void resize_relations(const IntVector& v, uint32_t n, gaddr<int32_t> zero) {
 	else if (v.first() && n < size) v.last().set(v.first().get().plus(static_cast<int32_t>(n)));
 }
 
-// The readers' throw on a version not 1, of the int at `at`: the
-// platform's end of the process (the game catches none,
-// docs/ARCHITECTURE.md's "Exceptions"; platform::process::uncaught_throw),
+// The readers' throw on a version not 1, of the int at `at`: the game never
+// catches C++ exceptions, so terminate via platform::process::uncaught_throw
 // where the original calls _CxxThrowException (`thrown`).
 [[noreturn]] void throw_int_at(uint32_t, civ3::DiagnosticSite thrown, gaddr<uint32_t> at, uint32_t value) {
 	Bytes(at).at<uint32_t>(0) = value;

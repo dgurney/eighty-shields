@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# The key of the gate's receipts (AGENTS.md, "Checkpoints"; docs/testing.md,
-# "Receipts"): the git tree of a checkout's content with the paths that are no
-# input of the gate removed. The same content gives the same key as a commit,
+# Computes the receipt key for the gate: the git tree of a checkout's content
+# with non-input paths removed. The same content gives the same key as a commit,
 # as a checkout with it uncommitted, and as a copy without git (a `git archive`
 # copy, Boat's source snapshot), so a run of any of them counts for the others.
 #

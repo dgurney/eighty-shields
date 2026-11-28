@@ -1,7 +1,6 @@
-// The decisions of platform::window::frame_wait (docs/ARCHITECTURE.md,
-// "Repeated rounds waited out"), pure so that the game's platform and the
-// tester's (tools/tester/platform/frame_wait.cpp) take the same ones, and
-// ctest's rounds test checks them: whether real time sleeps after a round,
+// Pure decision logic for platform::window::frame_wait, shared between the
+// game's platform and the tester (tools/tester/platform/frame_wait.cpp) and
+// checked by ctest's rounds test: whether real time sleeps after a round,
 // whether a round is one that real time drops, and the slot of a round that
 // is not slept after.
 #pragma once

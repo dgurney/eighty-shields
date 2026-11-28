@@ -510,7 +510,7 @@ int32_t weakest_target_city(Player p, int32_t landmass) {
 	return found ? found.id() : -1;
 }
 
-// Its slot 0x60 (#63): its units' standing orders, those with moves left
+// Player vtable slot 0x60: its units' standing orders, those with moves left
 // that a network game is not busy with. The first pass carries out the
 // workers' jobs (states first_job to last_job, Unit::take_turn_slot); the other
 // runs passes 0 to 14 of the others' orders (Unit::standing_orders_slot), but

@@ -90,8 +90,8 @@ root=/home/user/civ3-tests
 boat resume "$sandbox" --ttl 7200 > /dev/null
 boat extend "$sandbox" --ttl 7200 > /dev/null
 
-# A passing run's receipt of `golden gate` counts here as a local run's
-# (docs/testing.md, "Receipts") where its key is that of what was uploaded.
+# A passing remote `golden gate` receipt counts locally when its key matches
+# what was uploaded.
 install_receipt() {
 	local results=$1 uploaded receipt key receipts
 	uploaded=$(sed -n 's/^inputs: //p' "$results/source.txt")

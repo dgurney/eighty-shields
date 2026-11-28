@@ -4,8 +4,8 @@
 //! the overlay. Its own conquests.ini keeps the install's preferences out of the run
 //! but for the lines the session names (`ini`), and its "Latest Save" opens the Load dialog in a folder that holds only this save,
 //! so the install's saves don't affect the hashes either. An empty Hall of Fame (a
-//! line per score) hides the install's, and an empty campaigns' record, which the
-//! game cannot map and so makes anew as it starts (#165), the install's. The overlay
+//! line per score) hides the install's, and an empty campaigns' record (which the
+//! game cannot map and so makes anew as it starts) hides the install's. The overlay
 //! hides what the install holds in its Saves folder (CIV3R_OVERLAY_HIDE), whose
 //! listing the Save dialog shows and the autosaves' rotation reads, so that only the
 //! session's own saves are there.

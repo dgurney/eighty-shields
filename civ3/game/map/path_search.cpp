@@ -444,8 +444,8 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 	}
 
 	// A goal whose step is outside the array, as a unit's cleared go-to
-	// (-1, -1) gives, is never reached: the original reads the heap there
-	// (docs/re/departures.md, "A path to a goal outside the steps").
+	// (-1, -1) gives, is never reached; the original reads out-of-bounds
+	// heap memory there.
 	const bool goal_in = static_cast<uint32_t>(to) < static_cast<uint32_t>(map.tile_count());
 	const PathStep head = item(0);
 	// The search's enemy scans remembered while it explores, which changes

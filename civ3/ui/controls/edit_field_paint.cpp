@@ -255,8 +255,8 @@ void civ3::ui::edit_field_paint(TextField f) {
 	const int32_t anchor_line = fr.line_at(anchor, lines, count());
 	const auto start_of = [&](int32_t k) { return line(fr.first_line() + k); };
 	if (caret_line == anchor_line) {
-		// The original reads the caret's top from a local that it sets only
-		// where the caret's line is shown (docs/re/departures.md).
+		// The original reads the caret's top from a local set only when the
+		// caret's line is visible; compute it directly otherwise.
 		const int32_t top = caret_shown ? caret_top : line_height * caret_line - half;
 		const int32_t from = anchor > caret ? caret : anchor, to = anchor > caret ? anchor : caret;
 		const gaddr<const char> start = start_of(caret_line);

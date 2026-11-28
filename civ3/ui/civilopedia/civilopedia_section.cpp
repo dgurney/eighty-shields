@@ -131,8 +131,8 @@ CivilopediaSection civilopedia_section_construct(CivilopediaSection self, int32_
 	e.more_lines() = 0;
 	self.paged() = 0;
 	self.listed() = 0;
-	// The original leaves this as the heap had it, and its first choice
-	// reads it (docs/re/departures.md, "A section's head's chosen row").
+	// The original leaves this unset on the heap, and its first choice
+	// reads it; initialize to -1.
 	self.chosen() = -1;
 	// Its name and key copied whole, then cut to their fields.
 	civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));

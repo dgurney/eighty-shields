@@ -1144,8 +1144,8 @@ void domestic_advisor_sort(Form self) {
 	advisor.sorted_column() = sorted;
 	advisor.sorted_ascending()[sorted] = advisor.ascending()[sorted];
 	std::array<int16_t, 0x200> order{};
-	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
-	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").
+	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at 0
+	// rather than an unset local where none does at all.
 	int32_t chosen = 0;
 	for (int32_t out = 0; out < advisor.city_count().get(); ++out) {
 		const auto ascending = [&] { return advisor.ascending()[advisor.column().get()].get() == 1; };

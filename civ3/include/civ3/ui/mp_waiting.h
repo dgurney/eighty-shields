@@ -5,7 +5,7 @@
 // the button, it drops the player it waits on (or this machine's, where it
 // waits for all). The network game's poll opens it (0x0046eaff) and closes
 // it (0x00468bc7, 0x0046eab5); its set-up (0x0047d940), run (0x0047db00)
-// and close (0x0047de70) are the received messages' (#237).
+// and close (0x0047de70) are driven by received messages.
 #pragma once
 
 #include "civ3/engine/flc.h"

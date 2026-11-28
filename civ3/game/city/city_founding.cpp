@@ -260,8 +260,7 @@ City create_city(Player p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr
 	if (!city) return city;
 	// Until its set-up the city is no player's: the corruption of the city
 	// that stops working the tile counts its owner's cities in the list,
-	// which holds this one, whose owner the original leaves as the heap had
-	// it (docs/re/departures.md, "A new city's owner before its set-up").
+	// where the original leaves this new city's owner unset on the heap.
 	city.owner() = no_player;
 
 	// Others' units there leave the game.
@@ -414,8 +413,7 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 	// The original leaves the order's id (City+0x4c) unset until
 	// ai_set_production calls set_production(0, -1, 0): stale heap bytes
 	// of -1 make set_production return early. Use -2 ("no order yet") so
-	// nothing reads unset heap bytes and the first set_production runs
-	// (docs/re/departures.md, "A new city's order").
+	// nothing reads unset heap bytes and the first set_production runs.
 	city.order().type() = City::nothing;
 	city.order().id() = -2;
 	city.queue_count() = civ3::clamp_int(0, 0, static_cast<int32_t>(queue_most));
@@ -427,15 +425,14 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 	city.disease_kind() = 0;
 	city.draft_count() = 0;
 	city.draft_unhappy_turns() = 0;
-	// Not set by the original, which leaves the heap's bytes until the
-	// first upkeep (docs/re/departures.md, "A new city's teleports").
+	// The original leaves teleports unset on the heap until the first upkeep.
 	city.teleports() = 0;
 	civ3::cities::reset_specialists(city, city.population().specialists(), static_cast<int32_t>(none));
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;
 	for (uint32_t k = 0; k < 12; ++k) city.yields()[k] = 0;
 	// add_or_remove_improvement below calls recompute_production before tile
-	// yields are tallied (docs/re/heap.md, "What the game reads").
+	// yields are tallied.
 	for (uint32_t k = 0; k < 3; ++k) city.tile_yields()[k] = 0;
 	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
 	city.hud_drawn() = 0;

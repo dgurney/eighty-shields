@@ -8,7 +8,7 @@
 // what arrives waits apart until a step begins (take), and a step ends only
 // once what it sent has reached the transport of every machine it was sent
 // to (flush): a session that steps each machine in turn is then the same
-// however its processes and sockets were scheduled, as #88's multiplayer
+// however its processes and sockets were scheduled, as the multiplayer
 // harness needs (tools/tester/crates/golden/src/mp.rs). Without deterministic
 // mode what arrives reaches the queue at once, and neither call is needed.
 #pragma once

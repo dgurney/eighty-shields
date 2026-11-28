@@ -25,9 +25,8 @@ const MAGIC: &[u8] = b"CIV3\0\x1a";
 pub type Unset = (&'static [u8; 4], usize, &'static [(usize, usize)]);
 
 /// The bytes of a record's data that come from memory the game never set, by FOURCC
-/// and size (a record's parts share its FOURCC), as inclusive ranges: what the heap
-/// poison changed in the golden master's and the stack audit's saves
-/// (docs/re/heap.md, "The saves"). tools/tester/data/waivers.txt counts the ranges.
+/// and size (a record's parts share its FOURCC), as inclusive ranges identified by
+/// heap-poisoning runs. tools/tester/data/waivers.txt counts the ranges.
 pub static UNSET: &[Unset] = &[
     (b"AIBS", 0x14, &[(0x11, 0x13)]),
     (b"CITY", 0x10, &[(0x09, 0x0b)]),
@@ -47,8 +46,8 @@ pub static UNSET: &[Unset] = &[
 /// from one the game set can take; a value outside them descends from the heap's, and
 /// is unset as `UNSET`'s bytes are. A new city's teleports (CITY of 8 bytes, City+0x36c
 /// with the record's version after it): nothing sets it before the city's first upkeep
-/// (0x004be999) but the rewrite's set-up (docs/re/departures.md, "A new city's
-/// teleports"). From a set 0 (the upkeep, the set-up) a teleport makes it 1 (0x004c0ff0,
+/// (0x004be999) besides city founding's initialization. From a set 0 (the upkeep,
+/// the set-up) a teleport makes it 1 (0x004c0ff0,
 /// called at 0x005c4e50 on the path that city_can_teleport, 0x004c0f00, let through only
 /// where the count was below 1, a signed test): so 0 or 1. Before that upkeep the
 /// original's heap value decides whether the city can be teleported to, and a teleport

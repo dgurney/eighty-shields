@@ -11,8 +11,7 @@
 // inlined by both, the load's twice and to two depths: each calls what its original
 // calls, in its order.
 //
-// The C runtime's strchr and strstr, which the originals call on the path, are the
-// host's (docs/ARCHITECTURE.md, "Native functions"); the string copies and
+// Use host strchr and strstr on the path; the string copies and
 // lstrcpynA, which the originals inline or import, are written out here.
 
 #include "civ3/game/image_strings.h"

@@ -150,10 +150,8 @@ civ3::Bytes find_key(civ3::TextReader reader, civ3::Bytes section, civ3::Bytes k
 // profile_int(section, key, default, path) (0x00427b00): the number after
 // the key's " = ", as sscanf's " = %d" (0x0068421c) reads it into a
 // local of the original's frame, or `default` where the key is not found.
-// Where sscanf reads no number the original returns what the local held
-// before, which the stack decides; the rewrite returns `default` there, as
-// for a key it does not find (docs/re/departures.md, "An INI's number that
-// is no number").
+// Where sscanf reads no number the original returns whatever the stack local
+// held; return `fallback` instead, as for a missing key.
 int32_t civ3::ini_file::profile_int(IniFile file, gaddr<const char> section, gaddr<const char> key, int32_t fallback, gaddr<const char> path) {
 	const Bytes name(key);
 	const Bytes line = find_key(file.reader(), Bytes(section), name, path);

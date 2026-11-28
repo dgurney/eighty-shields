@@ -125,10 +125,8 @@ void split(const CxxString s) {
 	set_size(s, n);
 }
 
-// _Xlen: a throw of the int -1 from a local below the entry esp, the
-// platform's end of the process (docs/ARCHITECTURE.md, "Exceptions";
-// platform::process::uncaught_throw), where _Xlen calls _CxxThrowException
-// (0x00499803).
+// _Xlen: throws int -1 in the original (0x00499803). The game never catches
+// C++ exceptions, so terminate via platform::process::uncaught_throw.
 [[noreturn]] void throw_length() {
 	civ3::uncaught_throw_at(civ3::DiagnosticSite::string_length_throw, "int", "-1");
 }

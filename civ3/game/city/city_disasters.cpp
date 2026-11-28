@@ -176,11 +176,9 @@ void disease(City city) {
 		const Tile t = map::tile(map, index);
 		if (int32_t{map::tile(map, index).city_area()} != city.id()) continue;
 		const auto kind = [&] { return static_cast<int32_t>(t.terrain_type()); };
-		// The original's bound passes one past the last terrain, whose
-		// record it reads past the scenario's 14; where that counts, the
-		// original's count lands on its return address (docs/re/departures.md,
-		// "A disease of a terrain past the records"), and the rewrite counts
-		// nothing.
+		// The original's bound passes one past the last terrain, reading past
+		// the scenario's 14 records and corrupting its return address if
+		// counted; ignore out-of-range terrain kinds.
 		if (kind() < 0 || kind() > the_scenario().terrain_count()) continue;
 		if (!biq::terrain::causes_disease(civ3::scenario::terrain(kind()))) continue;
 		// One call for the bound and the count, as the original's one call

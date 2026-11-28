@@ -1,4 +1,4 @@
-// No JSON in the tooling (#396). Large JSON files made the checkpoint
+// No JSON in the tooling. Large JSON files made the checkpoint
 // receipts slow, and an allowance that an agent can argue for is where the
 // next one comes from, so the ban has no exceptions beyond the configuration
 // files whose format their tools dictate, named here: .vscode/'s (the

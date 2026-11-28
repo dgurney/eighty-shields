@@ -1,9 +1,9 @@
-//! The multiplayer harness (#88): plays sessions of two or more games on this machine
+//! Multiplayer harness: plays sessions of two or more games on this machine
 //! that play one network game together (platform/net.h), and compares what each game
 //! left between builds, as `golden check` does for one game.
 //!
-//! The games run in deterministic mode, each with its own overlay and control socket
-//! (docs/ARCHITECTURE.md, "Testing aids"). A game stops between the steps it is sent,
+//! The games run in deterministic mode, each with its own overlay and control
+//! socket. A game stops between the steps it is sent,
 //! sees only what the others sent before its step began, and answers a step only once
 //! what it sent has reached the other games' transports (platform/host/net.h). The
 //! harness sends one step to one game at a time and waits for its answer, so a
@@ -234,8 +234,8 @@ fn tail(path: &Path) -> String {
     lines[lines.len().saturating_sub(15)..].join("\n")
 }
 
-/// Where a play's control sockets are: a Unix socket's path is short (docs/
-/// ARCHITECTURE.md, "Testing aids"), and the session's folder may be deep.
+/// Where a play's control sockets live: Unix socket paths are limited in length
+/// (103 bytes on macOS), and the session's folder may be deep.
 fn sockets(p: &Play) -> PathBuf {
     std::env::temp_dir().join(format!("civ3mp-{}-{}", std::process::id(), p.port))
 }

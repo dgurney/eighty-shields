@@ -777,10 +777,8 @@ void spaceship_screen_fill(Form self) {
 	const uint32_t me = static_cast<uint32_t>(civ3::the_main_screen().screen_player().get());
 	const Player p = player(me);
 	// The scenario may have fewer kinds of part than the screen's ten: the
-	// original reads on past the player's array into the heap, where the
-	// rewrite takes them as not built (docs/re/departures.md, "The spaceship
-	// screen's parts past the scenario's"). With none the array is null, which
-	// both fault on.
+	// original reads on past the player's array into the heap; treat those as
+	// not built. With none the array is null, which both fault on.
 	const int32_t kinds = civ3::the_scenario().rules().spaceship_part_count();
 	ship.built() = 0;
 	for (uint32_t k = 0; k < 10; ++k) {

@@ -708,8 +708,7 @@ void aerial_view_load_cultures(AerialView self) {
 	// Whether it is one of the five that have names. Its caller passes any
 	// culture above -1 (0x0040cf53), and a scenario's RACE record may give
 	// another, unchecked: the original then names the palace's and the
-	// walls' files from a buffer nothing set, which loads none here
-	// (docs/re/departures.md, "The City View's unnamed culture").
+	// walls' files from an unset buffer; load none here.
 	const bool named = static_cast<uint32_t>(culture) < 5;
 	// The culture's column of each sheet.
 	{

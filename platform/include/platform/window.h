@@ -13,7 +13,7 @@
 // Each call pumps and advances the deterministic mode's virtual clock exactly
 // as the Win32 function it stands for does: a peek as PeekMessageA, a wait as
 // WaitMessage, a presentation as a BitBlt to the window, with its modelled
-// cost (docs/presentation.md, "The cost of a blit to the window").
+// blit cost.
 //
 // Windows, drawing contexts and the guest's strings and RECTs are guest
 // values (uint32_t handles and addresses), as the game keeps them.
@@ -169,14 +169,11 @@ uint32_t instance(uint32_t window);
 uint32_t drawing_context(uint32_t window);
 uint32_t icon(uint32_t module, uint32_t name);
 
-// The proof that a cycle of the original's code, a round of a loop that
-// redraws, writes no memory but its calls' arguments and return addresses,
-// leaves esp where it found it and carries nothing from one round to the next
-// in the registers or the flags (docs/ARCHITECTURE.md, "Repeated rounds
-// waited out"): the recompiler proves each round that overrides.toml declares
-// and writes its token, `civ3::rounds::Proven::<function>_<wait>`, which
-// nothing else can make. It carries the address of the cycle's first block. A
-// type of its own, so that neither wait takes the other's token.
+// Proof token that a redrawing loop's round writes no memory besides call
+// arguments and return addresses, preserves esp, and carries no register or
+// flag state across rounds: only `civ3::rounds::Proven` can construct one. It
+// carries the address of the cycle's first block, and is distinct from Spin so
+// neither wait accepts the other's token.
 class Round {
 public:
 	constexpr uint32_t address() const { return address_; }

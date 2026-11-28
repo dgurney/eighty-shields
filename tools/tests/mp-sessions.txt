@@ -1,4 +1,4 @@
-# The multiplayer harness's sessions (#88), which `civ3-tester golden mp`
+# Multiplayer harness sessions, which `civ3-tester golden mp`
 # plays: games on this machine that play one network game together. Plain
 # data: tools/tester/crates/golden/src/mp.rs reads it. The format is
 # tools/tests/golden-sessions.txt's (`name = text`, `+=`, `for`, `def`,
@@ -112,7 +112,7 @@
 #   pixel position of a unit with a queued move. The move's end then puts
 #   the Worker's animation at the tile it had moved to, where the Worker no
 #   longer is, so mp_play_animations (0x0046bf10) slides it back to its tile
-#   at 0x0046cd74 (#411), on both machines. Bob's view must show the Worker:
+#   at 0x0046cd74, on both machines. Bob's view must show the Worker:
 #   elsewhere his game's animation of the move ends at once, before the
 #   road's step.
 #

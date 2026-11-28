@@ -1,6 +1,6 @@
-// Native replacement of the game's sound.dll (see docs/audio.md): a
-// software mixer that reproduces the original DLL's objects, command queue
-// and state machines. miniaudio decodes, SDL3 plays.
+// Native replacement of the game's sound.dll: a software mixer that
+// reproduces the original DLL's objects, command queue and state machines.
+// miniaudio decodes, SDL3 plays.
 //
 // Threading: every guest call runs on the game's main thread and takes
 // Engine::mx; file reading and decoding happen before taking it. The mixer

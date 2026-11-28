@@ -36,8 +36,7 @@ uint32_t screen_pitch(); // in pixels
 void damage(int x, int y, int w, int h);
 // Presents if anything changed (respecting the fps cap and vsync pacing).
 // Does not wait for vblank or for frames in flight: a frame that cannot go out
-// yet stays pending for a later call (docs/presentation.md lists the stalls
-// that remain). Cheap when idle. Only the main thread presents; calls from
+// yet stays pending for a later call. Cheap when idle. Only the main thread presents; calls from
 // other threads leave the frame pending. `force` redraws the window even if
 // the screen did not change (resize, expose).
 void present(bool force = false);

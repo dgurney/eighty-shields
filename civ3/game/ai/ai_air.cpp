@@ -454,7 +454,7 @@ void ai_air_transport(Unit u) {
 }
 
 // 0x0044f400 reuses the last path length on the fallback pass.
-// If the first pass never searched, there is no length to reuse (#291).
+// If the first pass never searched, there is no length to reuse.
 civ3::MapBuilding ai_captive_home(Unit u) {
 	const int16_t land = map::tile_at(u.x(), u.y()).get_landmass();
 	const IdList places = civ3::victory_locations();

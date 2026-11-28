@@ -395,8 +395,7 @@ gaddr<Popup> get_popup_form();
 
 // The popup's picture (its 0x13d8) dropped where it is `picture`, a sprite
 // of its caller's frame that is about to go, so that no later show draws a
-// sprite that is gone (docs/re/departures.md, "The game popup's picture
-// after its caller").
+// dangling sprite.
 void popup_drop_picture(Popup popup, Sprite picture);
 
 // The popup's text: through its vtable's slot 0x170 (Popup's text slot),

@@ -1,12 +1,12 @@
-//! Committed expected session hashes (`tools/tests/golden-hashes.txt`, #458):
+//! Committed expected session hashes (`tools/tests/golden-hashes.txt`):
 //! records the machine-independent hashes (`value hash`, `--unset` `save`, and
 //! `file` lines) of every single-player and multiplayer session and checks any
 //! single build against them without needing a second build.
 //!
-//! Screen hashes and memory hashes are excluded: #457 confirmed that value,
-//! `--unset` save, and file hashes match across x86-64 GCC, x86-64 Clang,
-//! arm64 Linux, and macOS Apple Silicon, whereas memory hashes are
-//! build-specific and screen hashes depend on FreeType and host `libm`.
+//! Screen hashes and memory hashes are excluded: value, `--unset` save, and
+//! file hashes match across x86-64 GCC, x86-64 Clang, arm64 Linux, and macOS
+//! Apple Silicon, whereas memory hashes are build-specific and screen hashes
+//! depend on FreeType and host `libm`.
 
 use crate::check;
 use crate::key;
@@ -22,7 +22,7 @@ use std::path::Path;
 pub const FILE: &str = "tools/tests/golden-hashes.txt";
 
 const HEADER: &str = "\
-# Expected machine-independent session hashes for `golden verify` (#458).
+# Expected machine-independent session hashes for `golden verify`.
 # Written by `golden record`.
 # Do not edit by hand; re-run `golden record [build]` when a session or save changes.
 #

@@ -617,8 +617,7 @@ void mp_session_draw_settings(MpSession self) {
 		const MpSetupSlot& civ_slot = civs[k];
 		close(players[k]);
 		d.clear();
-		// Original reads an unset local when !human_leader(); use r.civ() instead
-		// (docs/re/departures.md, "The setup screen's civilization without leaders").
+		// Original reads an unset local when !human_leader(); use r.civ() instead.
 		const auto civ_text = [&] {
 			int32_t shown = r.civ();
 			if (human_leader() && (shown == -3 || shown == -2)) {

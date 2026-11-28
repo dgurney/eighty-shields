@@ -162,8 +162,8 @@ uint32_t civ3::engine::dataio_write(const civ3::DataIO io, gaddr<void> bytes) {
 #if defined(__clang__)
 #if __has_feature(memory_sanitizer)
 	// DataIO writes fixed records that carry unset fields zero-filled by
-	// platform::heap (docs/re/heap.md, "The saves"). Clear shadow only on the
-	// serialized output buffer so live game objects stay poisoned.
+	// platform::heap. Clear shadow only on the serialized output buffer so
+	// live game objects stay poisoned.
 	__msan_unpoison((record + DataIO::header).host(), n);
 #endif
 #endif

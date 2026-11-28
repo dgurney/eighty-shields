@@ -12,12 +12,10 @@
 // file::set_current_directory and current_directory): it takes the current
 // directory as it opens (`opened_in`) and sets it back as it closes, keeps a
 // copy of it before each move (`folder`) to go back to where the move fails,
-// and lists and looks up the names it is given relative to it. #169 had it
-// keep its folder to itself unless something opens a relative name while it
-// is open. None is known (the modal loop's timers open no file by their
-// direct calls; their calls through pointers are not all followed), but
-// moving it as the original does leaves no such case to rule out, and lets
-// the shadow check run the originals on what it leaves.
+// and lists and looks up the names it is given relative to it. Moving the
+// process working directory directly rather than tracking a private folder
+// avoids missing any indirect callback that opens a relative name while the
+// modal loop runs.
 //
 // The searches, `_access` and the last errors they leave are those of the
 // original's calls, one for one: a search of an existing file that is no
@@ -429,10 +427,9 @@ void file_browser_clicked(FileBrowser self, int32_t id) {
 		::civ3::Window(self.window()).end_modal();
 		break;
 	case FileBrowser::ok:
-		// The focus taken back by the text field, where it lost it while the
-		// browser runs: a control lost before is gone or another window's,
-		// whatever its address (docs/re/departures.md, "The file browser's
-		// lost focus").
+		// Restore focus to the text field only if it lost focus while this
+		// browser ran: an earlier lost_focus pointer may belong to a destroyed
+		// or unrelated window that reused the same address.
 		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
 		    civ3::same_place(lost_focus().get(), self.field()))
 			control_list_has(Window(self.window()).controls(), self.field());

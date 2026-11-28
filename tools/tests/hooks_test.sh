@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/hooks against temporary repositories (#390): the inputs' key agrees for
+# Tests tools/hooks against temporary repositories: the inputs' key agrees for
 # a commit, a checkout with the same content uncommitted, a `git archive` copy
 # and Boat's snapshot, and only an input changes it; pre-push wants the gate's
 # receipts for a push to main that touches the gate's paths, and only then;

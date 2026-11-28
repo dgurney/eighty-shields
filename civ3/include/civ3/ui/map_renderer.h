@@ -373,9 +373,8 @@ void map_renderer_draw_screen(MapRenderer self, int32_t player, Surface surface,
 // The animator's redraw of the tiles on the main screen's list to redraw
 // (0x004c4c50): with the debug bits showing everything, the whole of the
 // renderer copied to `surface`; else, where the list holds a tile, the
-// rectangle of its tiles (from an empty one: docs/re/departures.md, "The
-// map's changed tiles' rectangle"), within the renderer's surface, copied
-// and fogged.
+// bounding rectangle of its tiles (starting from an empty rect instead of an
+// unset stack rect), within the renderer's surface, copied and fogged.
 void map_renderer_draw_changed(MapRenderer self, int32_t player, Surface surface);
 // The fog over the tiles under `rect` on the main screen, or the screen's
 // tiles for none (0x004c4ef0), unless the debug bits show everything: each

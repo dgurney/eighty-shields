@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The agents' PreToolUse hook of their shell tool (.claude/settings.json,
 # .codex/hooks.json): refuses a command line that would get past the git hooks
-# of tools/hooks (AGENTS.md, "Testing"): git commit with --no-verify or -n,
+# in tools/hooks: git commit with --no-verify or -n,
 # git push or git merge with --no-verify, and what sets or unsets
 # core.hooksPath (git -c, --config-env, git config, GIT_CONFIG_* variables).
 # Reading core.hooksPath and tools/hooks/install.sh pass.

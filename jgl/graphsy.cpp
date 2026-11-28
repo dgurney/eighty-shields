@@ -441,7 +441,7 @@ int32_t jgl::graphsy::height(Graphsy self) { return self.height(); }
 // for (0x10001868).
 int32_t jgl::graphsy::bits(Graphsy self) { return self.bits(); }
 
-// The vtables' stubs that are called (#378 drops the others): 0x1003be40,
+// The vtable stubs that are actually called: 0x1003be40,
 // the surface's slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments
 // and return 0x18; and 0x1003be50, the sprite's slot 0x24 and the surface's
 // 0x30, which take one and leave eax as the caller had it.

@@ -1,10 +1,8 @@
-// Harness for reference-free rule-logic unit tests (#460).
+// Harness for rule-logic unit tests.
 //
 // Test sources (civ3/test/rules/*_test.cpp) include this header and the game's
-// typed views and native declarations.
-// guest addresses (enforced by ctest's guest_boundary), so the same test code
-// compiles and runs on the guest build, the reference recording build
-// (rule_tests_reference), and the native branch (#443).
+// typed views and native declarations so they run game logic headless on real
+// saves against committed expected outputs.
 #pragma once
 
 #include "civ3/guest/override.h"

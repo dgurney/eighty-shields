@@ -399,8 +399,8 @@ fn setting(name: &str) -> Option<f64> {
 /// The limits for a machine with `total_kib` of memory, unless CIV3R_MEM_FLOOR_MB,
 /// CIV3R_MEM_PRESSURE or CIV3R_DISK_FLOOR_MB say otherwise.
 ///
-/// The memory floor is a twentieth of the memory, at least 1 GiB. The freezes and
-/// out-of-memory kills of #389 came on a machine of 62 GB and 7 GB of swap when a
+/// The memory floor is a twentieth of the memory, at least 1 GiB. Freezes and
+/// out-of-memory kills happened on a machine of 62 GB and 7 GB of swap when a
 /// run's processes (once a 55.8 GB tester) took the memory and then the swap; it
 /// idles with about 50 GB available. A twentieth, 3.1 GB there, ends such a run
 /// while the desktop still has room, and the minimum keeps a small machine's floor

@@ -1,4 +1,4 @@
-// The staging screen's setup (#238): its poll and the handler of the setup's
+// The staging screen's setup: its poll and the handler of the setup's
 // messages, what they send (net/setup_messages.h), the files a game
 // transfers, the records' and the setup's changes that the handler and the
 // setup screen share, and the game's start from the setup. The sources are

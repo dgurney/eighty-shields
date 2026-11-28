@@ -49,7 +49,7 @@ struct Config {
 	bool allow_uncompared_builds = false;
 	// Debugging
 	bool skip_intro = false;
-	// Full-window blits per second the game is charged for (docs/presentation.md).
+	// Full-window blits per second the game is charged for.
 	int update_rate = 60;
 };
 

@@ -228,9 +228,9 @@ void make_regions(Map map) {
 		map.landmass_regions()[k & 0xffff] = 0;
 	rng.state() = static_cast<uint32_t>(map.seed()) + 0xd431;
 	shuffle_words(map, rng, order);
-	// The words grow_region keeps at its frame's end: no region before the
-	// map's first look, where the original's hold what the shuffle left at
-	// that depth (docs/re/departures.md, "The map's first region choice").
+	// The four neighbour-region words grow_region carries across calls: start
+	// at no region (0xffff) before the map's first look instead of reading
+	// whatever shuffle_words left on the original's stack.
 	std::array<uint16_t, 4> around{0xffff, 0xffff, 0xffff, 0xffff};
 	around_carried = &around;
 	struct Done {
@@ -300,9 +300,9 @@ void make_regions(Map map) {
 // four tiles joined, it gives tiles away again (below): the four words at
 // the end of the frame hold the regions of the tiles around one, set only
 // for those on the map, so that one off the map keeps the last value
-// there, of an earlier look or call, as in the original; before the map's
-// first look make_regions sets them to no region (docs/re/departures.md,
-// "The map's first region choice").
+// there, of an earlier look or call, as in the original; make_regions
+// initializes them to no region before the first look instead of leaving
+// stack garbage.
 void grow_region(Map map, int32_t x, int32_t y, uint16_t region) {
 	civ3::storage_t<Random> rng_storage{};
 	const Random rng = civ3::local_view<Random>(rng_storage);

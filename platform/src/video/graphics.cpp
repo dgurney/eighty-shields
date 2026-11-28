@@ -1,6 +1,6 @@
 // OPENGL32 and the pixel-format calls of GDI32: the part of Microsoft's
 // generic (software) OpenGL 1.1 that Civ3 uses. All of the game's GL calls are
-// in its line object, exe 0x0062b1a0..0x0062b5f0 (docs/opengl.md). It draws
+// in its line object (exe 0x0062b1a0..0x0062b5f0). It draws
 // antialiased, alpha-blended GL_LINES, some of them stippled, into the 16-bpp
 // DIB of a jgl surface. Lines are rasterised at glEnd (gl_raster.cpp), then
 // blended and dithered into the DIB. A call the game never makes traps,
@@ -101,8 +101,8 @@ void draw(const Context& ctx) {
 	auto dc = gdi::get<gdi::DC>(ctx.hdc);
 	if (!dc || !dc->bitmap) platform::fatal("glEnd: the current context's DC or its DIB is gone");
 	const gdi::Bitmap& bm = *dc->bitmap;
-	// Window row y is the DIB's yth scanline in memory, as with NT's generic
-	// implementation; in a top-down DIB that is display row y (docs/opengl.md).
+	// Window row y is the DIB's yth scanline in memory, matching NT's generic
+	// software OpenGL; in a top-down DIB that is display row y.
 	const gl::SpanFn blend = [&](int32_t y, int32_t x, int32_t len, float coverage) {
 		gl::blend_span(bm.row(y), y, x, len, ctx.color, coverage);
 	};

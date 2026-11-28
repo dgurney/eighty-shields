@@ -1,5 +1,5 @@
 // The players' scan for an enemy near a tile, which the path search's
-// movement cost calls for every tile it explores (#63), and the memo of its
+// movement cost calls for every tile it explores, and the memo of its
 // work that one path search keeps (civ3/include/civ3/game/enemy_scan.h).
 
 #include "civ3/game/enemy_scan.h"

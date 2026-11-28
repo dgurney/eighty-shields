@@ -1,9 +1,6 @@
 // The players' tables of the improvements their cities have without
-// building them (civ3/include/civ3/game/player.h's PlayerHash): the
-// table's allocation and its growth and shrinking, which put its keys back
-// in, and the table filled from the great wonders a player has. The
-// table's other slots (its destructor, whether it is too full or too empty,
-// a key's first bucket) are #331's.
+// building them (civ3/include/civ3/game/player.h's PlayerHash): allocation,
+// growth and shrinking, and populating from the player's great wonders.
 
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"

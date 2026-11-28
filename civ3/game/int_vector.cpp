@@ -280,8 +280,7 @@ namespace {
 
 // The vectors' range error (MSVC 6's _Xran): an out_of_range of "invalid
 // vector<T> subscript" built in the frame and thrown, which the game never
-// catches (docs/ARCHITECTURE.md, "Exceptions"): the throw is the platform's
-// end of the process (platform::process::uncaught_throw), and the
+// catches, so terminate via platform::process::uncaught_throw; the
 // exception's base, which only a catch would read, is not made, as its
 // constructor is the C++ runtime's (exception::exception, 0x0064a918). Its
 // strings' allocators, empty classes, take 0. `thrown` is the original's

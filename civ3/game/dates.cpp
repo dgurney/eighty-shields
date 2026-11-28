@@ -135,7 +135,7 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 	civ3::engine::text_param_string(0, civ3::labels::get(label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t calendar = date_calendar().get();
 	const bool mayan = calendar != 0;
-	// A date of no unit appends it empty (docs/re/departures.md, "A Mayan date of no unit").
+	// Zero-initialize so a date with no unit appends an empty string rather than unset stack bytes.
 	char mayan_text[0x100] = {};
 	const auto copy_text = [&](const civ3::Text<0x108>& from) {
 		const size_t length = from.get().copy(mayan_text, sizeof mayan_text - 1);

@@ -5,8 +5,8 @@
 # its message; the disk floor refuses a run; `golden stop` makes a new run
 # refuse and `golden resume` lets it through; heavy.sh's limit_jobs stops
 # starting jobs while the runs drain; `golden stop --now` ends a holder, a
-# process of its run that left its tree (on Linux only, docs/testing.md, "The
-# heavy lock"), and a waiter. It needs nothing of the game: tools/tests/tool.sh
+# process of its run that left its tree (on Linux only), and a waiter. It needs
+# nothing of the game: tools/tests/tool.sh
 # builds the golden master's tool. ctest runs it (CMakeLists.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)

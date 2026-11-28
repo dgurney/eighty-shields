@@ -1,5 +1,3 @@
-// The AI's choice of a city's production (#216).
-
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/clamp.h"

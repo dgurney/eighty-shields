@@ -24,11 +24,9 @@ clock::Calendar local_time();
 void sleep(uint32_t ms);
 uint32_t milliseconds();
 
-// The proof that a cycle of the original's code calls nothing but the clock
-// and writes no memory (docs/ARCHITECTURE.md, "Spins waited out"): the
-// recompiler proves each wait that overrides.toml declares and writes its
-// token, `civ3::spins::Proven::<function>_<wait>`, which nothing else can
-// make. It carries the address of the cycle's first block.
+// Proof token that a cycle of the original's code calls nothing but the clock
+// and writes no memory: only `civ3::spins::Proven` can construct one. It
+// carries the address of the cycle's first block.
 class Spin {
 public:
 	constexpr uint32_t address() const { return address_; }

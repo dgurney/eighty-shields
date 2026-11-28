@@ -9,8 +9,8 @@
 // the main menu, Escape's quit: the `exit` and `savedialog` sessions).
 //
 // The original's constructors register an exception frame for the members
-// built so far; guest exceptions are never dispatched (docs/ARCHITECTURE.md,
-// "Exceptions"), so the frames and their funclets are left out. The
+// built so far; guest exceptions are never dispatched, so the frames and
+// their funclets are omitted. The
 // destructor inlines the RULE object's and the landmasses' list's
 // destructors: RULE's is called by its name (biq_rules_destruct), whose
 // writes are the same (the inlined copy's clamp_int(0, 0, 100) for the

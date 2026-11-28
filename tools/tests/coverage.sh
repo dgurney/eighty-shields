@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the golden master's sessions on a build configured with -DCIV3_COVERAGE=ON
-# (docs/ARCHITECTURE.md, "Testing aids") using compiler coverage instrumentation
+# using compiler coverage instrumentation
 # (Clang -fprofile-instr-generate -fcoverage-mapping or GCC --coverage).
 #
 #   tools/tests/coverage.sh [--mp] [--sessions=<list>] <build> <out>

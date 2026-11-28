@@ -1,6 +1,4 @@
-// Unit tests for combat rule logic (#461).
-// Uses only step 2's typed views, accessors, civ3::direct, and civ3::Scratch*
-// on real saves from saves/, with zero guest-machine references.
+// Unit tests for combat rule logic.
 
 #include "civ3/test/rules/harness.h"
 
@@ -154,8 +152,7 @@ bool find_or_stage_adjacent_siege(int32_t attacker_owner, auto unit_pred, City& 
 
 // ---------------------------------------------------------------------------
 // 1. Target preference comparators (prefer_defender, prefer_attacker,
-//    prefer_weaker_defender) — covers #465 unreached prefer_attacker &
-//    prefer_weaker_defender.
+//    prefer_weaker_defender).
 // ---------------------------------------------------------------------------
 void test_prefer_comparators(Harness& h) {
 h.load_save("saves/rome_unit_actions.SAV");
@@ -206,7 +203,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 		h.check("prefer_defender_matrix", r);
 	}
 
-	// prefer_attacker (#465 unreached): higher strength, equal strength tie-breakers, positive flag.
+	// prefer_attacker: higher strength, equal strength tie-breakers, positive flag.
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
@@ -221,7 +218,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 		h.check("prefer_attacker_matrix", r);
 	}
 
-	// prefer_weaker_defender (#465 unreached): lower strength, tie-breakers, king handling.
+	// prefer_weaker_defender: lower strength, tie-breakers, king handling.
 	{
 		h.set_game_rng(kSeedA);
 		Record r;
@@ -241,7 +238,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 
 // ---------------------------------------------------------------------------
 // 2. fighter_can_defend, fighter_choose_defender,
-//    fighter_choose_weakest_defender (#465), fighter_bombard_defender,
+//    fighter_choose_weakest_defender, fighter_bombard_defender,
 //    fighter_air_bombard_targets, fighter_shows_battle.
 // ---------------------------------------------------------------------------
 void test_defender_selection(Harness& h) {
@@ -298,7 +295,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 		h.check("can_defend_cases", r);
 	}
 
-	// choose_defender & choose_weakest_defender (#465) on Rome's multi-unit stack and off-map.
+	// choose_defender & choose_weakest_defender on Rome's multi-unit stack and off-map.
 	{
 		h.set_game_rng(kSeedA);
 		const Unit best = fighter::choose_defender(f, rome.x(), rome.y());
@@ -443,7 +440,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 }
 
 // ---------------------------------------------------------------------------
-// 4. fighter_begin, fighter_begin_against, unit_opponent_set & unit_opponent (#465)
+// 4. fighter_begin, fighter_begin_against, unit_opponent_set & unit_opponent
 // ---------------------------------------------------------------------------
 void test_begin_and_opponent(Harness& h) {
 h.load_save("saves/huns_fall_of_rome_battles.SAV");
@@ -486,7 +483,7 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		h.check("fighter_begin_against_explicit", r);
 	}
 
-	// unit_opponent_set (#465 unreached) & unit_opponent.
+	// unit_opponent_set & unit_opponent.
 	{
 		h.set_game_rng(kSeedA);
 		const int32_t set_ret = units::set_opponent(marauder.battle(), def);
@@ -911,10 +908,10 @@ h.load_save("saves/huns_fall_of_rome_battles.SAV");
 
 // ---------------------------------------------------------------------------
 // 10. Bombardment suite: bombard_roll, collateral_damage, bombard_city,
-//     bombard_tile, missile_bombard, special_bombard (#465),
+//     bombard_tile, missile_bombard, special_bombard,
 //     check_bombard_target, prepare_bombard, bombard_direction, bombard,
-//     cruise_missile, auto_bombard, city_takes_special_bombard (#465),
-//     city_stops_stealth_attack (#465).
+//     cruise_missile, auto_bombard, city_takes_special_bombard,
+//     city_stops_stealth_attack.
 // ---------------------------------------------------------------------------
 void test_bombardment(Harness& h) {
 const Fighter f = the_fighter();
@@ -1071,8 +1068,8 @@ const Fighter f = the_fighter();
 		h.check("cruise_missile_and_missile_bombard", r);
 	}
 
-	// 10e. fighter_special_bombard (#465), city_takes_special_bombard (#465),
-	//      and city_stops_stealth_attack (#465).
+	// 10e. fighter_special_bombard, city_takes_special_bombard,
+	//      and city_stops_stealth_attack.
 	{
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		disable_animations();
@@ -1201,7 +1198,7 @@ const Fighter f = the_fighter();
 		h.check("sam_try_flying_over_seed_" + std::to_string(i), r);
 	}
 
-	// 11c. unit_air_recon, unit_clear_air_recon, unit_can_precision_strike (#465), unit_precision_strike.
+	// 11c. unit_air_recon, unit_clear_air_recon, unit_can_precision_strike, unit_precision_strike.
 	{
 		h.load_save("saves/rome_unit_actions.SAV");
 		disable_animations();

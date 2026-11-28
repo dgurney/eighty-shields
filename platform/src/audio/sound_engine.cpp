@@ -7,8 +7,7 @@
 // callback does all of it: it drains the same commands, steps fades,
 // runs the AMB sequencer and mixes every voice at the output rate. The
 // observable state machine (when IsPlaying turns on and off, which calls
-// fail with which code, what is destroyed when) follows the original; see
-// docs/audio.md for what was simplified.
+// fail with which code, what is destroyed when) follows the original.
 
 #include "platform/log.h"
 #include "platform/host/sound.h"
@@ -42,8 +41,8 @@ std::unordered_map<std::string, uint32_t> g_wav_fail; // host path -> error
 std::unordered_map<std::string, std::weak_ptr<const Mp3Data>> g_mp3_cache;
 
 bool read_file(const std::filesystem::path& p, std::vector<uint8_t>& out) {
-	// ArcherRun.amb reaches its unit directory here; libstdc++ 13 reports
-	// INT64_MAX for that stream's length (#359).
+	// ArcherRun.amb resolves to its unit directory here; libstdc++ 13 reports
+	// INT64_MAX for a directory stream's length, so reject non-regular files.
 	std::error_code error;
 	if (!std::filesystem::is_regular_file(p, error)) return false;
 	std::ifstream in(p, std::ios::binary);

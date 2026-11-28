@@ -1,6 +1,6 @@
 // The players' scan for an enemy near a tile (players::find_enemy_near,
 // 0x00449810, civ3/game/combat/enemy_scan.cpp), and the memo of its work that
-// one path search keeps (#63).
+// one path search keeps.
 #pragma once
 
 #include "civ3/game/player.h"
@@ -34,12 +34,11 @@ namespace civ3::players {
 //   count_wonders_with_flag, has_road_for, building_defence_bonus_at, the
 //   terrain's costs and bonuses, max_move_points) only read, and draw no
 //   random numbers; the scans themselves write only their `found`.
-// - The game runs on one thread (docs/ARCHITECTURE.md, "Network sessions":
-//   the transport thread hands events to it), so the installed memo is a
-//   plain pointer.
+// - The game runs on one thread (the network transport thread hands events
+//   to it), so the installed memo is a plain pointer.
 // In deterministic mode the memo is checked, not trusted: every scan is also
-// made in full and the two must agree (docs/ARCHITECTURE.md, "Remembered
-// enemy scans"). CIV3R_SCAN_MEMO=off, check or on overrides that.
+// made in full and the two must agree. CIV3R_SCAN_MEMO=off, check or on
+// overrides that.
 struct EnemyScanMemo {
 	// What the remembered answers depend on: the centre's on all of it, a
 	// tile's verdict on the player and the flags, a landmass on none. A

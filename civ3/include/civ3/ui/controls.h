@@ -329,8 +329,7 @@ void window_end_modal(Window self);
 void window_refresh(Form self);
 void window_focus(Window self, Window control);
 
-// Updates focus_lost and tracks write count so FileBrowser distinguishes newly lost focus
-// (docs/re/departures.md, "The file browser's lost focus").
+// Updates focus_lost and tracks write count so FileBrowser distinguishes newly lost focus.
 void set_focus_lost(Window control);
 uint64_t focus_lost_writes();
 

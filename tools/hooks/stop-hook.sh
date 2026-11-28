@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The agents' Stop hook: refuses to let an agent end its turn while a build, a
 # test or a heavy run that its session started still runs or waits for the heavy
-# lock (AGENTS.md, "Don't end a turn"; docs/testing.md, "The stop hook").
+# lock.
 # .claude/settings.json runs it as `stop-hook.sh claude`, .codex/hooks.json as
 # `stop-hook.sh codex`, with the hook's input on stdin. It exits 2 with the runs
 # on stderr to refuse, and 0 with no output to let the turn end.

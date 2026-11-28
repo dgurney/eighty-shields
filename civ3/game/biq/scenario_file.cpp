@@ -29,10 +29,9 @@
 // gives the path's copy, and the scenario's name, the bytes after it, and a
 // long description the temporary file its name, which is then left behind.
 // It calls decompress, the loader and itself from where the original does:
-// explode leaves the address of
-// decompress's streams in its freed work buffer, whose bytes the heap keeps
-// (docs/re/heap.md), as in save.cpp, and the loader's locals hold what was
-// there before them.
+// explode leaves the address of decompress's streams in its freed work
+// buffer, whose bytes the heap keeps (as in save.cpp), and the loader's
+// locals hold what was there before them.
 //
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.

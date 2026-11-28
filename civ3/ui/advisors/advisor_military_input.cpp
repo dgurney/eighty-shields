@@ -215,7 +215,7 @@ void military_advisor_mouse_move(Advisor self, int32_t x, int32_t y) {
 	city_at = nullptr;
 	const bool hit = civ3::ui::region_map_at(self.as<MilitaryAdvisor>().hit_regions(), x, y, region_at.ptr(), gaddr<uint32_t>(nullptr)) != -1;
 	// The original reads its local even where the map found no region and
-	// left it unset (docs/re/departures.md, "The military advisor's cursor").
+	// left it unset; use -1 instead.
 	const int32_t region = hit ? static_cast<int32_t>(region_at.get()) : -1;
 	if (hit) {
 		switch (static_cast<uint32_t>(region)) {

@@ -3,8 +3,8 @@
 // their classes' vtables (slot 0: the destructor, then the object freed for
 // flags bit 0), the destructors under them, the player's arrays allocated,
 // cleared and freed, a date of a turn and an espionage constructed. The
-// originals' exception registrations are left out, as everywhere
-// ("Hand-written functions" in docs/ARCHITECTURE.md).
+// originals' exception registrations are omitted because guest C++ exceptions
+// are never dispatched.
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/object_lifetimes.h"

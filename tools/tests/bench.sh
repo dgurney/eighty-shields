@@ -8,8 +8,8 @@
 # game: a build whose hashes differ plays another game, whatever its speed.
 #   tools/tests/bench.sh <build> [session ...]   (default: benchmark doomstacked hugeworld)
 #
-# The virtual clock of deterministic mode stands in for the presentation's
-# waits (docs/presentation.md), so the wall time is the game's work.
+# The virtual clock of deterministic mode stands in for presentation waits,
+# so the wall time measures the game's work.
 # Needs CIV3_DIR: the install the build was made from. BENCH_KEEP=1 keeps the
 # sessions' overlays and logs, in the folder it names.
 {

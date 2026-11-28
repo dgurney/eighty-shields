@@ -393,9 +393,8 @@ void draw_conditions(VictoryStatus self) {
 		victory_status_leaders(self, values.ptr(), mine.ptr(), best.ptr(), with_alliances);
 	};
 	// The screen player's value: none where it has no entry (-1, out of the
-	// game while the alliances win together), where the original reads the
-	// frame's dword below the values (docs/re/departures.md, "The victory
-	// status of a player out of the game").
+	// game while the alliances win together), where the original reads out of
+	// bounds below the values array.
 	const auto own_value = [&] { return mine < 0 ? 0 : values[mine].get(); };
 	// A victory's row: its name, the condition's label and value, the
 	// screen player's label and value, and the leading rival's.

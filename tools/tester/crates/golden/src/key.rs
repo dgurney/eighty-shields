@@ -8,8 +8,8 @@ fn file_hash(path: &Path) -> Result<String, String> {
     std::fs::read(path).map(|d| sha256(&d)).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The staleness key of a single-player session for `tools/tests/golden-hashes.txt`
-/// (#458): hashes only the session's own expanded definition and its referenced save
+/// The staleness key of a single-player session for `tools/tests/golden-hashes.txt`:
+/// hashes only the session's own expanded definition and its referenced save
 /// and seed files.
 pub fn session_key(s: &Session, repo: &Path) -> Result<String, String> {
     let mut lines = vec![format!("sp\t{}\t{}", s.name, s.hashes)];
@@ -22,8 +22,8 @@ pub fn session_key(s: &Session, repo: &Path) -> Result<String, String> {
     Ok(sha256(lines.join("\n").as_bytes()))
 }
 
-/// The staleness key of a multiplayer session for `tools/tests/golden-hashes.txt`
-/// (#458): hashes its expanded definition and every save file it loads.
+/// The staleness key of a multiplayer session for `tools/tests/golden-hashes.txt`:
+/// hashes its expanded definition and every save file it loads.
 #[cfg(unix)]
 pub fn mp_session_key(s: &crate::mp::Session, repo: &Path) -> Result<String, String> {
     let mut lines = vec![format!("mp\t{}\t{}", s.name, s.games)];

@@ -91,6 +91,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 
 - **Style:** C++20, tabs, comments explaining why rather than what, and no placeholder
   TODOs.
+- **Self-contained comments:** Never reference GitHub issue numbers (`#123`) or Markdown
+  files (`docs/*.md`, `AGENTS.md`, `README.md`) in code comments. If a comment is worth
+  keeping, it must stand on its own without external pointers.
 - **Typed views:** game structures live in `civ3/include/civ3/` (`game/`, `ui/`,
   `engine/`, `crt/`, `dcl/`) with a `Layout` struct and a view
   (`civ3/include/civ3/guest/view.h`) listing fields in `CIV3_FIELDS(...)`. Never deduce

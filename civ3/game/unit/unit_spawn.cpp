@@ -131,8 +131,8 @@ void init(Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 	// (Unit+0x64): stale heap bytes of 0 return early (skipping the idle
 	// animation reset) and 0x10 (Unit::go_to) takes the go-to branch for
 	// the screen player's unit. Start at -1 ("no state yet") so
-	// set_state(0) neither returns early nor takes the go-to branch
-	// (docs/re/departures.md, "A new unit's state").
+	// set_state(0) neither returns early nor takes the go-to branch on unset
+	// heap bytes.
 	u.state() = -1;
 	set_state(u, 0);
 	const MainScreen screen = the_main_screen();

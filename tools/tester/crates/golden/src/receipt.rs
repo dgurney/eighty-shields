@@ -1,6 +1,5 @@
-//! The gate's receipts (AGENTS.md, "Checkpoints"; docs/testing.md, "Receipts"): a
-//! passing run of `golden gate` leaves one for the inputs it ran on, which
-//! `tools/hooks/pre-push` requires of a push to `main`. A receipt is a few
+//! Gate receipts: a passing run of `golden gate` leaves one for the inputs it
+//! ran on, which `tools/hooks/pre-push` requires of a push to `main`. A receipt is a few
 //! `name = value` lines in `<key>.gate` of the per-user receipts directory, keyed
 //! by the git tree of the inputs (`tools/hooks/inputs-tree.sh`), so every
 //! checkout and copy of the same content shares it.

@@ -291,9 +291,8 @@ void Session::created(pn::Player p) {
 	platform::sync::leave(civ3::Bytes(net_globals::players_lock().ptr()).host());
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
-	// a name of fewer than three characters leaves bytes of what the frame
-	// held there (docs/re/departures.md, "A player's context past a short
-	// name").
+	// a name of fewer than three characters leaves trailing stack bytes in
+	// the original; zero-pad instead.
 	uint32_t context = 0;
 	for (size_t k = 0; k < std::min<size_t>(name.size(), 4); ++k) context |= uint32_t{static_cast<uint8_t>(name[k])} << (8 * k);
 	contexts[p] = context;
@@ -395,8 +394,8 @@ void Session::host_found(const pn::Event& e) {
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
 // object finds machines' players and its connect data is the game's,
 // "Firaxis" (eight bytes, its NUL included), and is told so, or that it is
-// not welcome. A shorter connect data is not the game's (docs/re/departures.md,
-// "A join's connect data shorter than the game's").
+// not welcome. Reject connect data shorter than 8 bytes instead of reading
+// past the buffer.
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	if (!the_mp_object().unknown_1c()) return {};
 	const std::vector<uint8_t> ours = guest_bytes(::source_literals::str_mp_join_data.ptr(), 8);

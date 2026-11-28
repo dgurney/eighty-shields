@@ -72,9 +72,8 @@ void civ3::engine::shade_tables_make(gaddr<gaddr<uint8_t>> tables_out, gaddr<con
 	pcx_read(surface, path, palette, 0, Palette::entries, 0);
 	const JglPalette jgl_palette(palette.jgl_palette());
 	if (jgl_palette) jgl_palette.get_entries(rgb.ptr(), 0, Palette::entries);
-	// Without a palette (the PCX not read: the install without the file)
-	// the original reads its buffer unset; it has no colours here
-	// (docs/re/departures.md, "The shade tables without a palette").
+	// Without a palette (e.g., missing PCX file) the original reads its buffer
+	// unset; treat it as having no colours.
 	Colour colours[most_colours];
 	int32_t found = 0;
 	for (int32_t i = 0; jgl_palette && i < 0x100 && found < most_colours; ++i) {

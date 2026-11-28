@@ -322,9 +322,8 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 	}
 	// The title, a local of the frame whose address the popup copies from,
 	// with room for 0x103 letters below the return address: two names of
-	// the labels' 0x104 each can be longer, which the original writes over
-	// its return address, and the rewrite cuts (docs/re/departures.md, "An
-	// advisor's title past its local").
+	// the labels' 0x104 each can be longer, which overflows the original's
+	// return address; truncate to fit.
 	constexpr uint32_t title_room = 0x104;
 	civ3::storage_t<char[title_room]> title_text_storage{};
 	const Text<title_room> title_text = civ3::local_view<char[title_room]>(title_text_storage);

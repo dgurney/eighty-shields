@@ -1,4 +1,4 @@
-//! Verifies that loading and immediately saving preserves game state (#459).
+//! Verifies that loading and immediately saving preserves game state.
 
 use crate::play::{self, Job, Options};
 use crate::save::{self, Record};

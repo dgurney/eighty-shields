@@ -497,8 +497,8 @@ void do_production(City city) {
 		// queue_add and queue_set fill with 1 or 2), the city screen's and the
 		// main screen's rows (1 or 2: 0x0041bffa, 0x004e7a92) or a network
 		// game's order of another copy's (0x00476dfd). But a save's city record
-		// gives it unchecked (city_read's first block), and such an order costs
-		// nothing here (docs/re/departures.md, "A city's order of no kind").
+		// gives it unchecked (city_read's first block); treat any other order
+		// kind as costing nothing instead of reading unset memory.
 		const int32_t type = type_at, id = id_at;
 		const int32_t cost = type == improvement || type == unit ? cost_of(city, type, id, 0) : 0;
 		city.shields() = total < cost ? total : cost_now(city);

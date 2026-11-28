@@ -47,9 +47,8 @@ void records_take_leaders() {
 	const int32_t n = civ3::the_scenario().leader_count().get();
 	for (int32_t k = 0; k < n; ++k) {
 		// The original tests the dword 0x70 bytes into the record, the next
-		// record's custom_civ_data (0x00493e2e); past the last record that is
-		// the heap's, which the rewrite takes as 0 (docs/re/departures.md,
-		// "The leaders' names past the last record").
+		// record's custom_civ_data (0x00493e2e); past the last record that
+		// reads out-of-bounds heap memory, so treat it as 0.
 		if (k + 1 >= n || leader(static_cast<uint32_t>(k) + 1).custom_civ_data() == 0) continue;
 		const biq::Leader l = leader(static_cast<uint32_t>(k));
 		const mp_player::Record r = mp_player::record(static_cast<uint32_t>(k) + 1);

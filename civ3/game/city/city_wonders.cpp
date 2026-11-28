@@ -1,4 +1,4 @@
-// The production popups and wonders (#331): the confirmation of a switch of
+// Production popups and wonders: the confirmation of a switch of
 // production, another player's wonder begun, as the travelers report it on
 // the main screen, and a player's golden age once its great wonders cover
 // every trait of its civilization.

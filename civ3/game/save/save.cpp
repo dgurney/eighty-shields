@@ -27,9 +27,8 @@
 // bytes, and the Save dialog's buffers, at the places the original's frames
 // have them, so that a read past what was written reads
 // what the original's would; the rest at places of their own. The DCL's
-// work buffers are allocated and freed as the original does, as the heap's
-// later blocks, and what the saves hold of stale heap memory, depend on it
-// (docs/re/heap.md).
+// work buffers are allocated and freed as the original does, as later heap
+// blocks and stale heap bytes in saves depend on it.
 //
 // The autosaves are named by the turn's date: the rotation removes the one of
 // the turn `Max Autosaves` turns back by its name, without looking at the

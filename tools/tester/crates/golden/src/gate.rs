@@ -1,4 +1,4 @@
-//! The gate that uses committed expectations (#467).
+//! Gate runner that verifies builds against committed expectations.
 
 use crate::{absolute, check, heavy, receipt, repo_root, roundtrip_build, verify, verify_build};
 use std::io::Write;

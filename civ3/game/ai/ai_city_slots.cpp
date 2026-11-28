@@ -1,5 +1,5 @@
-// The AI city's vtable slots (City::Slot, civ3/include/civ3/game/city.h)
-// that #331 hand-writes: whether it keeps a defender of a type, whether it
+// AI city vtable slots (City::Slot, civ3/include/civ3/game/city.h):
+// whether it keeps a defender of a type, whether it
 // has enough defenders, a polluted tile of its own, the tile it gives up
 // first and its citizens' assignment, the tiles without a worker's job, its
 // supported units, the rush of its unit, the wonder it takes over, the

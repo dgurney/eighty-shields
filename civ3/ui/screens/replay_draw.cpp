@@ -61,8 +61,7 @@ ReplayCityTile slot(uint32_t i) {
 // the count of tiles, which grows, the slots grown by ten where it reaches
 // theirs. The original's new slots take a pair of its frame that nothing
 // sets (0x0058b9b7, 0x0058ba71), which decides whether they count as free:
-// the rewrite takes them free, as the slots its razed cities free are
-// (docs/re/departures.md, "The replay's new slots for founded cities").
+// initialize them as free, matching the slots freed by razed cities.
 void keep(int32_t x, int32_t y) {
 	civ3::storage_t<ReplayCityTile> fill_storage{};
 	const ReplayCityTile fill = civ3::local_view<ReplayCityTile>(fill_storage);

@@ -557,8 +557,7 @@ void Walk::after(uint32_t a, Unit u) {
 		// (0x0046c19a, 0x0046c27a, 0x0046c64d) it is 0, and the read at its
 		// 0x20 faults as the original's does (a bug kept). Where no look-up
 		// of this call set it, the original reads its frame's unset local;
-		// the rewrite takes the entry's own other unit, or -1 for none
-		// (docs/re/departures.md, "An interception's other unit").
+		// the rewrite takes the entry's own other unit, or -1 for none.
 		int32_t other_id;
 		if (other_set) {
 			other_id = other.id().get();

@@ -113,9 +113,8 @@ FileWindow file_window_construct(FileWindow self) {
 // field's, OK's and Cancel's rectangles, OK's and Cancel's widths by their
 // sprites' trimmed widths) and the icons of Art\file.pcx; then its list's and
 // text field's looks and its buttons shown. The frame is drawn in the
-// rectangle the surface's JGL surface gives, and not without one, where the
-// original's rectangle is what its stack held (docs/re/departures.md, "The
-// file window's frame without a JGL surface").
+// rectangle the surface's JGL surface gives, and skip it without one (where
+// the original uses an unset stack rectangle).
 void file_window_create(FileWindow self) {
 
 	civ3::storage_t<Surface> surface_storage{};

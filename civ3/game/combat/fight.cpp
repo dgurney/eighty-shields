@@ -250,9 +250,8 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		net::forget_unit(the_mp_object(), b.def().id());
 	}
 	// The animation the defender returns to: its fortification, or idle. A
-	// sentry keeps its orders, and the original never sets its animation,
-	// taking what its frame held (0x004a6f28, 0x004a706c): the rewrite takes
-	// idle (docs/re/departures.md, "A sentry's animation after a battle").
+	// sentry keeps its orders, and the original never sets its animation
+	// (0x004a6f28, 0x004a706c), reading an unset stack local; default to idle.
 	int32_t kind = idle;
 	if (b.def().state() == fortified)
 		kind = fortify;

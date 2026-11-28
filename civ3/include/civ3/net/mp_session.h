@@ -2,8 +2,8 @@
 // vtable 0x00667540 that 0x00496010 constructs): the players' slots, the
 // setup's choices, its log of lines, and what it has still to send each
 // machine, as far as the setup's messages and transfers read and write it
-// (civ3/net/setup_*.cpp). Its slots' widgets and drawing are the setup
-// screen's (mp_setup_screen, #283).
+// (civ3/net/setup_*.cpp). Its slots' widgets and drawing belong to
+// mp_setup_screen.
 #pragma once
 
 #include "civ3/net/mp_setup.h"

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Refuses a push to the remote's main that touches the gate's paths without the
-# gate's receipts for the pushed tree (AGENTS.md, "The gate" and "Checkpoints";
-# docs/testing.md, "Receipts"). A receipt is keyed by the tree's inputs
+# Refuses a push to the remote's main that touches the gate's paths without
+# a gate receipt for the pushed tree. A receipt is keyed by the tree's inputs
 # (tools/hooks/inputs-tree.sh), so a rebase that changes nothing keeps it, and a
 # frozen copy's run counts for the same content. Only the pushed tip needs one.
 # Pushes to other branches pass: the gate is what goes to main.
@@ -15,8 +14,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 receipts=${XDG_STATE_HOME:-$HOME/.local/state}
 receipts=$receipts/civ3-receipts
 
-# The paths whose change needs the gate, after AGENTS.md's table: the game's
-# code (civ3/, jgl/) and the test tooling (tools/tester/).
+# The paths whose change needs the gate: the game's code (civ3/, jgl/) and the
+# test tooling (tools/tester/).
 gated() {
 	case $1 in
 	civ3/* | jgl/* | tools/tester/*) return 0 ;;

@@ -82,7 +82,7 @@ uint32_t civ3::biq::building::init(Building b) {
 	b.unit_frequency() = 1;
 	b.armies_required() = 0;
 	// Older .bic files omit flavours and OR converted bits into it; start at 0
-	// (docs/re/departures.md, "A legacy building's flavours").
+	// rather than reading unset heap bytes.
 	b.flavours() = 0;
 	return static_cast<uint32_t>(result);
 }

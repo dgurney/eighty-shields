@@ -1,5 +1,5 @@
 # Verifies Alt+F4 / window close behaviour across the main menu, main map
-# confirmation (cancel and confirm), open modal screens, and the AI turn (#412).
+# confirmation (cancel and confirm), open modal screens, and the AI turn.
 
 string(RANDOM LENGTH 12 rand_tag)
 set(work "${CMAKE_CURRENT_BINARY_DIR}/window_close_test_${rand_tag}")

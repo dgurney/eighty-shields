@@ -1,7 +1,4 @@
-// The platform's file system: files opened by the guest's paths, and the
-// directories they are in. Hand-written code calls it directly, and the
-// HLE's Win32 file functions are adapters on it (docs/ARCHITECTURE.md,
-// "Writing HLE code").
+// Platform file system: opens files and directories by guest paths.
 //
 // Paths use Windows-1252 names rooted at C:\Civ3. The VFS resolves them
 // against the install and writable overlay. Transfers use caller-owned buffers.

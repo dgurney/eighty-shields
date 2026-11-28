@@ -98,10 +98,10 @@ civ3::biq::Terrain civ3::game::terrain_construct(const civ3::biq::Terrain t) {
 	t.allow_outposts() = 1;
 	t.allow_radar_towers() = 1;
 	t.disease_strength() = Terrain::default_disease_strength;
-	// The original clears only the low four bits of flags (docs/re/heap.md,
-	// "What the game reads") and leaves landmark fields unset until read or
-	// defaulted (where strncpy leaves byte 31 untouched). Zero them so
-	// legacy .bic reloads and BIQ writes read no unset heap bytes.
+	// The original clears only the low four bits of flags and leaves landmark
+	// fields unset until read or defaulted (where strncpy leaves byte 31
+	// untouched). Zero them so legacy .bic reloads and BIQ writes read no unset
+	// heap bytes.
 	t.landmark_enabled() = 0;
 	t.landmark_food() = 0;
 	t.landmark_shields() = 0;

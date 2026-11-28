@@ -89,7 +89,7 @@ GamePopup game_popup_surface_delete(Surface self, uint32_t flags) {
 uint32_t popup_slot_1ac(uint32_t, uint32_t) { return 0u; }
 
 // "map_center <n>": centers on an explored city matching entered_text[n].
-// Unparseable numbers do nothing (docs/re/departures.md).
+// Unparseable numbers do nothing instead of reading an unset local.
 void game_popup_center_on_city(GamePopup, gaddr<const char> number) {
 	int32_t n;
 	if (std::sscanf(Bytes(number).str().data(), "%d", &n) != 1) return;

@@ -1,7 +1,7 @@
-# Inventory for #465: the 848 hand-written functions that no recorded replay reached at 4504974a2cb6e5518dadd906b8fe99d9138e2dff,
-# each with one disposition. Names are current (matched by address); sources: archived #465 and #470-#473 comments, the drafts
-# corrected by the unreachability review, the rule cases in civ3/test/rules/expected/, and the replays of 55f79dbee.
-# jgl.dll entries (#474) are not in this inventory.
+# Inventory of the 848 hand-written functions that no recorded replay reached at 4504974a2cb6e5518dadd906b8fe99d9138e2dff,
+# each with one disposition. Names are current (matched by address), compiled from the unreachability review,
+# the rule cases in civ3/test/rules/expected/, and the replays of 55f79dbee.
+# jgl.dll entries are not in this inventory.
 # Five GameSpy query-reporting stubs (gamespy_qr_*, gamespy_pt_track_usage) were later deleted, which leaves 843.
 #
 # disposition                        game engine/crt         ui        net        jgl      total
@@ -119,7 +119,7 @@
 0x00426ec0 game_popup_surface_delete civ3/ui/popup/game_popup.cpp
 	unreachable: only surface slot 0x006663fc; surface-slot 0xc deletes (0x0060201b, 0x00603cbd-0x00603cff) act on separate surfaces; the heap GamePopup (mp_chat) is deleted through its form slot 0x00472672
 0x00426f10 tagged_list_box_slot_18 civ3/ui/city/city_form_life.cpp
-	unreachable: slot 0x18 dispatched only at 0x006042be/0x00604366 behind test al,0x40 (0x006042b6, 0x0060435e); no window or list is created with flag 0x40 (#367 audit; review of 0x00426f20)
+	unreachable: slot 0x18 dispatched only at 0x006042be/0x00604366 behind test al,0x40 (0x006042b6, 0x0060435e); no window or list is created with flag 0x40 (review of 0x00426f20)
 0x00426f20 control_parent_slot_20 civ3/ui/controls/list_box_form.cpp
 	unreachable: called only by slot-0x18 thunks 0x00426f16, 0x00619013, 0x00622256; slot 0x18 dispatched only behind flag 0x40 (0x006042b6, 0x0060435e), no caller sets 0x40; own test 0x00426f2d
 0x00426f50 tagged_list_box_slot_1c civ3/ui/city/city_form_life.cpp
@@ -1057,7 +1057,7 @@
 0x005b06b0 tutorial_delete civ3/ui/screens/screen_statics.cpp
 	unreachable: slot 0x0066f8e8 only (installs 0x005b0637, 0x005b08f2); static tutorial 0x00c9c440 (0x005b05a5), shutdown 0x005b05c0 in place
 0x005b06d0 tutorial_popup_destruct civ3/ui/screens/screen_statics.cpp
-	unreachable: refs only tutorial_popup_delete 0x005b08b3 (unreachable, #470) and unwind funclet jump 0x00661bf9; shutdown destroys the popup inline
+	unreachable: refs only tutorial_popup_delete 0x005b08b3 (unreachable) and unwind funclet jump 0x00661bf9; shutdown destroys the popup inline
 0x005b08b0 tutorial_popup_delete civ3/game/tutorial_lessons.cpp, civ3/ui/screens/screen_statics.cpp
 	unreachable: slot 0x0066f910 (and jump 0x005b2156); one tutorial ctor on static 0x005b05a5 (tables 0x005b0624, 0x005b062a), shutdown 0x005b05c0 in place
 0x005b2150 tutorial_popup_part_delete civ3/game/tutorial_lessons.cpp

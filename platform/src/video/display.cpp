@@ -64,8 +64,7 @@ public:
 	// The screen changed size (display mode switch). Contents are undefined
 	// until the next upload.
 	virtual void resize_screen(uint32_t w, uint32_t h) = 0;
-	// Draws into the window. Does not wait for vblank or for frames in flight
-	// (docs/presentation.md lists the stalls that remain).
+	// Draws into the window without waiting for vblank or frames in flight.
 	virtual Result present(const Rect* damage) = 0;
 	// Draws into an offscreen w x h image and reads it back, waiting for the
 	// GPU (debugging only). Null on failure, with the SDL error set.

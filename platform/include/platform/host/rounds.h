@@ -1,7 +1,7 @@
-// What the platform sees of a round of a loop that redraws, for
-// platform::window::frame_wait (platform/rounds.h; docs/ARCHITECTURE.md,
-// "Repeated rounds waited out"): the clock's readings, the guest code the
-// platform runs and the effects that guest code asks for besides drawing.
+// What the platform sees of a round of a redrawing loop, for
+// platform::window::frame_wait (platform/rounds.h): the clock's readings, the
+// guest code the platform runs and the effects that guest code asks for besides
+// drawing.
 #pragma once
 
 #include "platform/rounds.h"

@@ -28,9 +28,8 @@ uint8_t connect_direct(MpJoining self, gaddr<const char> name, gaddr<const char>
 	// The log's line, where the original's frame has it: 0x100 bytes below
 	// the return address (0x0047af15). A line longer than that, of an
 	// address and a name of 239 characters or more together, overruns the
-	// original's frame and its return address; the rewrite's frame is then
-	// as deep as the line, the calls below it (docs/re/departures.md, "The
-	// Direct IP log line past its frame").
+	// original's frame and its return address; allocate enough room for the
+	// full line instead.
 	const std::string_view address_text = Bytes(address).str();
 	const std::string_view name_text = Bytes(name).str();
 	const uint32_t length = static_cast<uint32_t>(

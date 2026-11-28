@@ -175,10 +175,10 @@ int32_t draw(int32_t civ_count) {
 // The game's bug, kept: the other players have no race until they start,
 // after every choice, so the culturally linked choice never finds their
 // culture, and only its draw is left. The original compares the culture
-// group of the RACE array's record before the first, whatever the heap holds
-// there (docs/re/departures.md, "The culture of a player not started"): in
-// its random-map games no group, the same, and in a scenario it can be the
-// American group, which brings in the Americas' civilizations. The network
+// group of the RACE array's record before the first (reading stale heap
+// memory): in random-map games that yields no group, the same, and in a
+// scenario it can be the American group, which brings in the Americas'
+// civilizations. The network
 // game's start (0x005a1b20) compares the civilizations chosen in its lobby,
 // as the option was meant to.
 int32_t random_civ(int32_t i, int32_t count, const uint8_t (&placed)[32]) {

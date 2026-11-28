@@ -1224,9 +1224,8 @@ void resize(IntVector v, uint32_t n, civ3::LuxuryEntry entry) {
 
 } // namespace
 
-// The allocator's byte, an empty class's, which the original copies from
-// its frame where nothing set it ([esp+3] at 0x0041c868), is the empty
-// allocator's 0 (#350, dead-copies.toml).
+// The allocator's byte, an empty class's, is initialized to 0; the original
+// copies an unset stack byte ([esp+3] at 0x0041c868).
 civ3::biq::IntVector civ3::ui::luxury_list_construct(IntVector v) {
 	civ3::storage_t<LuxuryEntry> initial_storage{};
 	const LuxuryEntry initial = civ3::local_view<LuxuryEntry>(initial_storage);

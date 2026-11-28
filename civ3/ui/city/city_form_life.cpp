@@ -3,9 +3,8 @@
 // and destructor of the form and its members, the deleting destructors of
 // its classes, and the thunks of its vtables' slots.
 //
-// The constructor and the destructor keep the original's exception state
-// out: guest exceptions are never dispatched (docs/ARCHITECTURE.md,
-// "Exceptions"), so the unwind funclets that read it never run.
+// The constructor and the destructor omit the original's exception state:
+// guest exceptions are never dispatched, so the unwind funclets never run.
 
 #include "platform/lifetime.h"
 #include "civ3/guest/bytes.h"

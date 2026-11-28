@@ -43,10 +43,10 @@
 #   player founds a city, changes its production and citizens on the city
 #   screen, automates the worker and plays on to 3750 BC, autosaving at the
 #   start of each turn. The overlay starts with the rotation session's five
-#   autosaves of another game, which the new game's start removes (#158).
+#   autosaves of another game, which the new game's start removes.
 # - idleworkers: saves/idle_workers_gog.SAV, whose end-of-turn wait runs the
-#   path search of two idle automated workers on every pass of the turn loop
-#   (#63), then the AI's turn.
+#   path search of two idle automated workers on every pass of the turn loop,
+#   then the AI's turn.
 # - victory: saves/hiewatha_close_to_score_win.SAV. The last turn ends in a
 #   win on score; the session goes through the end-of-game screens (the
 #   replay, demographics, victory status, Historical Ranking, Hall of Fame),
@@ -61,7 +61,7 @@
 # - battles: saves/huns_fall_of_rome_battles.SAV, the "3 Fall of Rome"
 #   scenario's Huns with Catapults and Marauders (collateral damage, which no
 #   unit of the standard rules has) placed in debug mode next to Sassanid
-#   Arbela and Byzantine Nisibis (#122). A Catapult is ordered to bombard
+#   Arbela and Byzantine Nisibis. A Catapult is ordered to bombard
 #   Arbela automatically (declaring war), another bombards an irrigated tile
 #   with no units, a Marauder takes Arbela, whose governor the player keeps,
 #   and another takes Nisibis, which, of size 1, is destroyed. Two turns end:
@@ -73,7 +73,7 @@
 #   in debug mode on the lake west of Singara and a Sassanid Spearman on land
 #   next to it. The Marauder attacks the Spearman (declaring war): with
 #   blitz, it gets the attack bonus of an amphibious attack from water in
-#   the battle's odds, which no unit of a standard ruleset reaches (#123).
+#   the battle's odds, which no unit of a standard ruleset reaches.
 #   A turn ends.
 # - government: saves/iroquois_democracy_war_weary.SAV, the idleworkers save
 #   with the player made a Democracy at war with Egypt at a war weariness of
@@ -86,22 +86,22 @@
 # - scenario: the "1 Mesopotamia" scenario of Conquests!, started from the
 #   main menu as Egypt: its file has a map (WCHR, WMAP, TILE, CONT), its
 #   start locations, cities and units and its players, so that every reader
-#   of the scenario's sections runs (#160). A turn ends, autosaving at the
+#   of the scenario's sections runs. A turn ends, autosaving at the
 #   start of each.
 # - rotation: saves/idle_workers_gog.SAV (1345 AD) again, with the overlay
 #   starting with the autosaves of the five turns up to it, 1325 to 1345 AD,
 #   copies of the save. A turn ends, and the game autosaves 1350 AD and
-#   removes the autosave of five turns before, 1325 AD, by its name (#158):
+#   removes the autosave of five turns before, 1325 AD, by its name:
 #   the five that are left are hashed, and the session fails where 1325 AD
 #   is still there.
 # - campaign: saves/huns_victory_point_limit.SAV, the battles save with the
 #   game's victory point limit lowered to 1. A Marauder takes Arbela and the
 #   turn ends: the next starts with the Huns' Victory Point Victory, in a
 #   campaign of Conquests! (Fall of Rome), whose win the campaigns' record
-#   keeps and the Campaigns screen shows (#165). The session goes through the
+#   keeps and the Campaigns screen shows. The session goes through the
 #   end-of-game screens and back to the main menu.
 # - scenariolist: Civ-Content's Load Scenario list, of the Scenarios folders
-#   of Conquests, Play the World and Civilization III (#166): the choice of a
+#   of Conquests, Play the World and Civilization III: the choice of a
 #   file of each of the three games, then Earth (Standard).bic, which becomes
 #   Latest Scenario; the player's set-up is cancelled, and the list opened
 #   again finds Latest Scenario, whose OK starts it as Egypt. A turn ends,
@@ -110,7 +110,7 @@
 #   the troops leave: the player agrees to withdraw them, then demands that
 #   Germany's leave the player's territory, which Germany agrees to, so that
 #   each side's units that the other sees in its territory are moved out
-#   (Leader_bounce_trespassing_units, #172). The AI plays its turn.
+#   (Leader_bounce_trespassing_units). The AI plays its turn.
 # - borders: saves/rome_borders_buildings.SAV, a Quick Start game set up in
 #   debug mode (Rome with every tech, America given them all, Roman
 #   buildings and units around Washington and Madrid). A Worker builds a
@@ -120,11 +120,11 @@
 #   the turn Washington's borders grow over Rome's outpost and its airfield
 #   with two Fighters, which America, knowing the airfield's tech, keeps
 #   (the Fighters go to Antium), and Madrid's over Rome's airfield, which
-#   Spain, without it, removes (#172).
+#   Spain, without it, removes.
 # - unitactions: saves/rome_unit_actions.SAV, the borders save set up again
 #   in debug mode with the air units, transports, great leaders and
 #   workers that the other sessions never set to work, and America given
-#   Rome's colony, an airfield, the radar tower and an outpost (#177). A
+#   Rome's colony, an airfield, the radar tower and an outpost. A
 #   Fighter rebases from the airfield by Washington to Veii, a Stealth
 #   Bomber's precision strike on Washington declares war on America, and
 #   another Fighter flies a recon. From Rome a Paratrooper airdrops east of
@@ -141,7 +141,7 @@
 # - fate: saves/rome_city_fate.SAV, the borders save set up in debug mode
 #   with Roman cities, Modern Armor by Madrid and Cuzco, barbarian Horsemen
 #   by four Roman cities, and edited for culture flips, the Incas' end and
-#   an eruption (#185). Veii sells its Temple; the Modern Armor takes Madrid,
+#   an eruption. Veii sells its Temple; the Modern Armor takes Madrid,
 #   Spain's only city, which the player razes, and Cuzco, the Incas', which
 #   the player keeps: Spain comes back with a new city (Game::flags 0x80)
 #   and the Incas, already come back once, are destroyed. In the turns that
@@ -158,7 +158,7 @@
 # - wonders: saves/rome_city_wonders.SAV, the fate save's base set up again
 #   with wonders in Madrid, Cuzco, Veii, Brundisium and three new Roman
 #   cities by the Aztecs' Modern Armor, at war with Rome, and edited for
-#   Veii's flip (#185). The Modern Armor takes Madrid and its Pyramids,
+#   Veii's flip. The Modern Armor takes Madrid and its Pyramids,
 #   which the player razes, and Cuzco and its Colossus, which the player
 #   keeps, and the player gives Syracuse to America in diplomacy. In the
 #   turns that follow, the Aztecs take Jerusalem with Sun Tzu's Art of War,
@@ -168,29 +168,29 @@
 #   culture, which the player takes.
 # - plague: saves/huns_plague_resources.SAV, the battles save with its
 #   scenario's plague made to start in 324 AD, its resources made to run out
-#   at every check and 1000 years a turn (#191). Two turns end: the plague
+#   at every check and 1000 years a turn. Two turns end: the plague
 #   strikes every city and ends, resources run out, and the history book
 #   (Great_Books.txt) comes once 1000 years have passed since the load.
 # - era: saves/iroquois_new_era.SAV, the idleworkers save with the
 #   Iroquois, the Byzantines and the Greeks (both scientific) given the
 #   Middle Ages' techs but Magnetism, which they research with its cost
-#   in hand (#191). The turn ends and all three enter the Industrial Ages:
+#   in hand. The turn ends and all three enter the Industrial Ages:
 #   the player sees the era's splash, the scientific civilisations get a
 #   free tech, and the second to enter sets off the barbarians' uprising.
 # - revolution: saves/iroquois_democracy_research.SAV, the idleworkers save
-#   with the Iroquois researching Democracy with its cost in hand (#191).
+#   with the Iroquois researching Democracy with its cost in hand.
 #   The turn ends, and the player takes the offer of a revolution that comes
 #   with the new government; asks for one again during the anarchy, chooses
 #   Democracy at its end and asks for a revolution once more, declining it.
 # - goldenwonder: saves/rome_golden_ages.SAV, the borders save set up in
 #   debug mode with the Colossus in Rome, Sun Tzu's Art of War about to be
-#   finished there, and a Legionary next to an American Warrior (#191). The
+#   finished there, and a Legionary next to an American Warrior. The
 #   turn ends: the wonder completes the Romans' traits and starts a golden
 #   age.
 # - goldenbattle: the same save; the Legionary, Rome's unique unit, defeats
 #   the Warrior, which starts a golden age, and the turn ends.
 # - table: saves/xerxes_war_few_turns_from_score_win.SAV, Persia at war with
-#   America and China, at peace with Greece and Japan (#200). The player sits
+#   America and China, at peace with Greece and Japan. The player sits
 #   at the diplomacy table: Japan refuses a mutual protection pact, counters
 #   an offer of luxuries with military alliances against America and China,
 #   which the player accepts (Japan declares both wars), refuses an alliance
@@ -201,28 +201,28 @@
 #   alliance against it) and refuses a demand, Greece refuses one of a tech,
 #   and the player declares war on America while their peace still runs.
 #   The turn ends, into 2047 AD.
-# - peace: the table's save again (#200). Japan accepts an alliance
+# - peace: the table's save again. Japan accepts an alliance
 #   against America for Furs, Dyes and 800 gold (declaring war on it),
 #   swaps world maps and refuses the player's demand of gold; America makes
 #   peace for gold, which breaks Japan's alliance against it, and answers a
 #   proposal. The turn ends, into 2047 AD.
 # - tribute: saves/xerxes_rich_rivals_tribute.SAV, the table's save with
 #   Greece and Japan given the treasuries that put them at the top of the
-#   power ranking (#200). The turn ends, into 2047 AD: Greece demands
+#   power ranking. The turn ends, into 2047 AD: Greece demands
 #   tribute, which the player refuses (the answer's default), and rolls to
 #   declare war over it, and an AI proposes a deal.
 # - warplan: saves/xerxes_rich_rivals_war_plan.SAV, the same with another
 #   random state: the turn ends, into 2047 AD, and an AI at peace picks a
-#   player to plot war against (#200).
+#   player to plot war against.
 # - plotwar: saves/idle_workers_war_plan.SAV, the idleworkers save with
 #   another random state: three turns end, to 1360 AD, and an AI at peace
-#   picks a player to plot war against (#200).
+#   picks a player to plot war against.
 # - intruders: saves/rome_city_wonders.SAV, played without a move: the turn
 #   ends, into 3650 BC, and an AI threatens the player's units that stand in
-#   its territory (#200); the session ends at Spain's warning about them.
+#   its territory; the session ends at Spain's warning about them.
 # - spyai: saves/xerxes_rich_rivals_spies.SAV, the tribute save with Greece
 #   and Japan made hostile to Persia by spies of its caught in the past, and
-#   another random state (#208). The AI spies only on people, and the more
+#   another random state. The AI spies only on people, and the more
 #   hostile it is the more it does. In
 #   the three turns that end, into 2047 AD, an AI establishes an embassy,
 #   steals a tech, plants a spy, sabotages a city's production and has a
@@ -231,7 +231,7 @@
 #   another random state: an AI plants a spy and exposes Persia's.
 # - spies: saves/xerxes_espionage.SAV, the table's save with Persia given
 #   1,000,000 gold, its embassy and spy with Japan taken away, a Greek spy
-#   in Persia and Greece made a Despotism (#208). From Persepolis' Conduct
+#   in Persia and Greece made a Despotism. From Persepolis' Conduct
 #   Espionage the player runs each of the nine missions: an embassy with
 #   Japan, a spy planted there (caught), investigating Athens, stealing a
 #   tech from Greece, its world map and its plans, propaganda in Athens
@@ -239,15 +239,15 @@
 #   and exposing Greece's spy; propaganda against Japan, a Democracy and so
 #   immune, which the screen refuses to set up. The turn ends.
 # - princess: saves/rome_princess_captured.SAV, a game of Capture the
-#   Princess (#293) a few turns in, whose Chinese hold Rome's captured
-#   Princess and keep a Helicopter in Beijing (saves/README.md). Two
+#   Princess a few turns in, whose Chinese hold Rome's captured
+#   Princess and keep a Helicopter in Beijing. Two
 #   turns, the first answering the palace's offer: the air transport's AI
 #   and the AIs' turns of a princess game.
 # - aiflag: saves/middle_ages_flags.SAV, a game of Reverse Capture the Flag
-#   ("4 MP Middle Ages.biq", #292) whose AIs carry relics: Germany's in
+#   ("4 MP Middle Ages.biq") whose AIs carry relics: Germany's in
 #   a city on Sicily, in one on the mainland and aboard a Galley, none of
 #   which may enter Jerusalem, its only victory location, and an Abbasid
-#   one, which may (saves/README.md). Six turns: the carriers' way home
+#   one, which may. Six turns: the carriers' way home
 #   (0x0044f760, to the victory location 0x0044f400 names, and the naval
 #   transport's), Germany's empty Galley's search of a port while its
 #   captive is in a city, and in the fifth the Abbasid relic delivered to
@@ -257,7 +257,7 @@
 # - tinyworld, smallworld, largeworld, hugeworld, randomworld: the Custom
 #   game from the main menu's New Game, whose World Setup generates a map
 #   from the seed typed in and the settings chosen, which the player plays
-#   for a turn (#220). Between them and newgame (Quick Start: Standard,
+#   for a turn. Between them and newgame (Quick Start: Standard,
 #   Roaming, Continents at 70% water, Normal, Temperate, 4 billion years)
 #   every world size and every value of each world setting is generated,
 #   "random" among them, in the WCHR record's numbers, in its order:
@@ -278,12 +278,12 @@
 # - pacific: Civ-Content's Load Scenario list again, with Conquests' "9 MP
 #   WWII in the Pacific.biq", whose map has 108 cities and 9 colonies
 #   (CITY, CLNY), 455 units and 5 start locations: the start of a scenario
-#   that places colonies and cities, which no other session's does (#220).
+#   that places colonies and cities, which no other session's does.
 #   China's turn ends, and the session stops at the first question of the
 #   AI's turns, an American offer of a trade.
 # - domination, culturecity, culture, wonderwin: saves/iroquois_*.SAV, the
 #   idleworkers save edited so that the victory check ends the game when
-#   the turn ends (#228): the
+#   the turn ends: the
 #   GAME's shares of the land and of the population for domination lowered
 #   to 1%, the culture of one city to win lowered to 1 (an AI's city has
 #   it first: the person's cultural defeat), the Iroquois' culture raised
@@ -320,12 +320,12 @@
 #   Setup, with the Civilopedia and the game limits, the founding of Athens,
 #   the city screen, the six advisors and the science advisor's choice, a
 #   few turns, the preferences, retiring with the end-of-game screens and
-#   the Hall of Fame, then the Hall of Fame from the main menu (#240). A
+#   the Hall of Fame, then the Hall of Fame from the main menu. A
 #   hash takes each screen. It was the stack audit's but for its save, which
 #   the Save dialog's listing of the install's Saves folder would make depend
 #   on the install.
 # - interface: saves/xerxes_espionage.SAV: the main screen's controls that
-#   the other sessions don't use (#240). From the military advisor's units
+#   the other sessions don't use. From the military advisor's units
 #   the player picks a Pikeman in Logrono, activates it from the tile's
 #   right-click menu and upgrades every Pikeman (Shift+U, Yes), presses a
 #   unit's command button and the status panel, opens a tile's info (a
@@ -334,12 +334,12 @@
 # - engineinput: the same save, with Pasargadae renamed through its popup:
 #   typing, held-Shift selection, copy, cut, paste and caret editing. The
 #   domestic advisor's city list scrolls by wheel and by dragging its bar.
-#   A turn ends, so the renamed city is checked in the autosave (#275).
+#   A turn ends, so the renamed city is checked in the autosave.
 #   The game loses and regains focus before the rename.
 # - enginesound: the same save, with all three volume sliders dragged and
 #   music, effects and all sounds toggled off and on in Preferences. A
-#   turn ends with the restored sound settings (#275).
-# - civilopedia: the same save: the Civilopedia (#277), every one of its 480
+#   turn ends with the restored sound settings.
+# - civilopedia: the same save: the Civilopedia, every one of its 480
 #   entries. From the main screen's button, each section's head and, by the
 #   next arrow, each entry of its kind: the tribes, advances, great and small
 #   wonders, city improvements, governments, units, worker actions, terrains,
@@ -369,7 +369,7 @@
 #   quits through the game's own exit, which frees the entries, that one
 #   too, as no other session does.
 # - trade: saves/benchmark_civ3complete.SAV, Persia at peace with six
-#   civilizations (#277): the diplomacy screen's table, as far as one game
+#   civilizations: the diplomacy screen's table, as far as one game
 #   reaches it. With the Inca: the advisor's word and screen, the two lists'
 #   categories opened and closed, scrolled, and right-clicked into the
 #   Civilopedia; a deal that can't be done, a counter-offer declined; gold
@@ -386,13 +386,13 @@
 #   gold. With America: a tech they won't sell, their counter-offer for Coal
 #   taken, a loan refused. The turn ends, into 2051 AD.
 # - terms: saves/doomstack_almost_dead.sav, the Iroquois' last city at war
-#   with five (#277): the peace an AI that is winning grants. Arabia won't
+#   with five: the peace an AI that is winning grants. Arabia won't
 #   talk of peace for a threat, names its price (0x0043d610: all the gold),
 #   refuses the counter-proposal of peace alone and is paid; Egypt's price
 #   is refused, peace is put on the table, which alone opens the rest of the
 #   lists, taken off it, and offered at Egypt's own price (an insult), then
 #   taken at it; Babylon signs for nothing.
-# - labor: saves/rome_borders_buildings.SAV (#277): the lists' last
+# - labor: saves/rome_borders_buildings.SAV: the lists' last
 #   categories, which no late game has. A Worker walks into Rome, the
 #   capital, whose Workers can be traded; with America, the contact with
 #   Spain, Veii and the Workers are right-clicked, put on the table and
@@ -400,12 +400,12 @@
 #   Spain buys the contact with America and gets a Worker as a gift;
 #   America's Worker can't be bought, demanded or had for gold a turn (an
 #   insult); Tab and Escape.
-# - locked: saves/pacific_victory_points.SAV, whose alliances are locked
-#   (#277): the Netherlands' peace treaty renegotiated, after which every way
+# - locked: saves/pacific_victory_points.SAV, whose alliances are locked:
+#   the Netherlands' peace treaty renegotiated, after which every way
 #   out of the screen is the war that the alliance forbids (the Military
 #   Advisor's refusal, four times), and signed again; Japan, the enemy,
 #   refuses the envoy.
-# - cityscreen: saves/xerxes_espionage.SAV (#315): the city screen's
+# - cityscreen: saves/xerxes_espionage.SAV: the city screen's
 #   controls. The map's production menu; a citizen's right-click menu in the
 #   domestic advisor (Draft Citizen); on the city screen the citizens
 #   hovered and clicked, a specialist right-clicked, a worked tile toggled;
@@ -418,15 +418,15 @@
 #   city, all and the continent's, never and often and the default for new
 #   cities; then the turn ends, in which the governor chooses production.
 # - cityviewrom, cityviewamr, cityvieweur: saves/rome_city_wonders.SAV,
-#   saves/idle_workers_gog.SAV and saves/celts_un_vote.SAV (#315): the City
+#   saves/idle_workers_gog.SAV and saves/celts_un_vote.SAV: the City
 #   View in the art of the other cultures than cityscreen's (MEA): Rome's,
 #   the Iroquois' and the Celts'; of small, medium and large cities on
 #   grassland, plains, desert and tundra, by rivers and on the coast, with
 #   walls, harbours and wonders, and in the Iroquois' a wonder's and an
 #   improvement's tips and Civilopedia entries.
 # - cityviewanc, cityviewmid, cityviewind, cityviewmod:
-#   saves/persia_cultures_ancient.SAV, _middle_ages, _industrial and _modern
-#   (#315): one game whose five civilizations, one of each culture group,
+#   saves/persia_cultures_ancient.SAV, _middle_ages, _industrial and _modern:
+#   one game whose five civilizations, one of each culture group,
 #   are in each save in the Ancient, Middle, Industrial and Modern era. The
 #   City View, whose art is the owner's culture's and era's, of the nine
 #   Persian cities (MEA: tundra, plains, desert and grassland, small to
@@ -434,10 +434,10 @@
 #   aqueducts, airports, power plants, walls and wonders) and of the
 #   Chinese (FEA), Roman (ROM), German (EUR) and Aztec (AMR) capitals,
 #   which a Diplomatic investigation opens.
-# - cityviewfort: saves/hiewatha_close_to_score_win.SAV (#315): the City
+# - cityviewfort: saves/hiewatha_close_to_score_win.SAV: the City
 #   View of a small desert city, a coastal fortress and an intelligence
 #   agency, which no other session's views have.
-# - cityviewspy: saves/xerxes_espionage.SAV (#315): the Japanese (FEA) and
+# - cityviewspy: saves/xerxes_espionage.SAV: the Japanese (FEA) and
 #   Greek (ROM) palaces, in the City Views of Kyoto and Athens that an
 #   embassy and investigations open; the era saves' Chinese and Roman
 #   capitals have none built.
@@ -504,8 +504,7 @@
 # - wondergains: saves/rome_wonder_gains.SAV: a player whose wonders give
 #   its cities more improvements than its table's first buckets hold.
 # - tradefreeze: saves/trade_freeze.SAV: a deal for a city whose citizens
-#   stop resisting, shown inside the diplomacy screen's drain of the queue
-#   (#273).
+#   stop resisting, shown inside the diplomacy screen's drain of the queue.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -607,8 +606,8 @@ campaign = $campaigned;hash;quit
 # up and two up, Earth (Huge).bic (Civilization III's), and Earth
 # (Standard).bic, and OK; cancel the player's set-up, open the list again
 # on Latest Scenario, OK, Egypt, culturally linked start locations off
-# (their random rivals' choice is a departure: docs/re/departures.md, "The
-# culture of a player not started") and OK, close the scenario's
+# (culturally linked random rivals would otherwise read before the RACE array)
+# and OK, close the scenario's
 # introduction, end the turn.
 scenariolist = wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle
 scenariolist += ;key END;wait idle;key PAGEUP;wait idle;key UP;wait idle;key UP;wait idle;click 186 157;wait idle
@@ -913,7 +912,7 @@ session hugeworld 2 autosaves=2 script=$(world 4 4 r r r r 4444);$played
 session randomworld 2 autosaves=2 script=$(world 5 5 2 0 2 1 55555);$played
 session pacific 2 script=$pacific
 
-# The end of the game's screens after its popup (#228): the leaders' screen,
+# The end of the game's screens after its popup: the leaders' screen,
 # the replay (skipped to its end), the demographics, the victory status, the
 # Historical Ranking (which ignores clicks until its animation is over) and
 # the Hall of Fame, where a hash takes the game's end. `played` plays the
@@ -1031,7 +1030,7 @@ enginesound += ;click 110 561;wait idle;click 110 592;wait idle;click 110 622;wa
 enginesound += $engine_turn;hash;quit
 session enginesound 5 save=saves/xerxes_espionage.SAV script=$enginesound
 
-# Nuclear strikes (#281): Washington's population and units, an empty
+# Nuclear strikes: Washington's population and units, an empty
 # sea tile, then a tile whose blast removes the neighbouring airfield and
 # its aircraft. The third selection is still visible after the sea
 # strike centres the map, so selecting it does not centre the map again.
@@ -1085,7 +1084,7 @@ aisdi += ;click 603 246;key RETURN;wait idle;hash;key shift+RETURN;wait idle
 aisdi += $(returns 3);wait 2000;wait idle$(returns 2);hash;quit
 session aisdi 3 save=saves/rome_air_missile_sdi.SAV script=$aisdi
 
-# advisors: every advisor's controls in a late game of Persia's (#276). The
+# advisors: every advisor's controls in a late game of Persia's. The
 # domestic advisor's scroll bar, sort headers, citizens, sliders and word; the
 # trade advisor's scroll bar, a resource's tooltip and Civilopedia entry and a
 # partner; the military advisor's unit menu's upgrade and fortify, two scroll
@@ -1233,7 +1232,7 @@ scenariopedia += $(pedia_kind 529 70)$(pedia_row 567);key ESCAPE;wait idle;hash
 scenariopedia += ;key ESCAPE;wait idle;click 440 224;key RETURN;wait idle
 session scenariopedia 257 autosaves=0 save=saves/huns_fall_of_rome_battles.SAV script=$scenariopedia
 
-# savedialog: the Save dialog (#282), which lists only the session's saves, as
+# savedialog: the Save dialog, which lists only the session's saves, as
 # the overlay hides the install's. Ctrl+S saves the game as Dialog; again, a
 # click on Dialog.SAV and Return bring the warning that it exists, declined and
 # then accepted; the dialog once more, cancelled. Ctrl+L loads Dialog.SAV, and
@@ -1252,7 +1251,7 @@ session savedialog 4 autosaves=0 saved=1 save=saves/xerxes_espionage.SAV script=
 exit = wait idle;hash;click 252 719;wait idle;click 252 719;wait idle
 session exit 1 autosaves=0 script=$exit
 
-# The diplomacy screen's table (#277). `at` and `right` click and wait;
+# The diplomacy screen's table. `at` and `right` click and wait;
 # `amount` answers the gold's box: three Backspaces clear what it offers, then
 # the digits and OK. Diplomacy is the advisors' bar's 1001 665, and Return
 # takes the list's first leader. A list's rows are 17 apart from 233, theirs
@@ -1517,7 +1516,7 @@ locked += $(at 400 647);hash$(at 400 542);hash
 # Japan, the alliance's enemy, refuses the envoy
 locked += $(at 1001 665)$(at 300 251);key RETURN;wait idle;hash;key RETURN;wait idle;hash;quit
 session locked 9 autosaves=0 save=saves/pacific_victory_points.SAV script=$locked
-# The city screen of Pasargadae (its menu's Zoom at 580 521; #315), the
+# The city screen of Pasargadae (its menu's Zoom at 580 521), the
 # production list at 815..1024 x 210..480, its scroll bar at 1006, the queue
 # above it from 168, the garrison's units from 300 742, the citizens' heads
 # from 190 455, the improvements from 55 538; the eye (City View) at 905 40,
@@ -1602,7 +1601,7 @@ session cityviewamr 11 autosaves=0 save=saves/idle_workers_gog.SAV script=$cityv
 cityvieweur = $load;key F1;wait idle$(at 142 325);hash$view$(next 1)$view$(next 3)$view$(next 11)$view$(next 8)$view
 cityvieweur += ;key ESCAPE;wait idle;hash;quit
 session cityvieweur 7 autosaves=0 save=saves/celts_un_vote.SAV script=$cityvieweur
-# Each era's City View (#315): the nine Persian cities from the domestic
+# Each era's City View: the nine Persian cities from the domestic
 # advisor's first (Antioch) on, then the four rivals' capitals that a
 # Diplomatic investigation (the espionage screen's Investigate City, Safely,
 # Execute) opens, each civilization's row 58 below the last from 117.
@@ -1615,7 +1614,7 @@ session cityviewanc 15 autosaves=0 save=saves/persia_cultures_ancient.SAV script
 session cityviewmid 15 autosaves=0 save=saves/persia_cultures_middle_ages.SAV script=$cityviewera
 session cityviewind 15 autosaves=0 save=saves/persia_cultures_industrial.SAV script=$cityviewera
 session cityviewmod 15 autosaves=0 save=saves/persia_cultures_modern.SAV script=$cityviewera
-# What the eras' sessions leave undrawn (#315): the Iroquois' Edfu (desert,
+# What the eras' sessions leave undrawn: the Iroquois' Edfu (desert,
 # small), Lisbon (a coastal fortress) and Salamanca (an intelligence
 # agency), the domestic advisor's list scrolled down by its arrow (one row
 # a click, nine rows shown); the Japanese and Greek palaces, in Kyoto (an
@@ -1630,8 +1629,7 @@ for civ in 291 233: cityviewspy += $(investigate $civ)$view;key ESCAPE;wait idle
 cityviewspy += ;click 996 740;wait idle;hash;quit
 session cityviewspy 3 autosaves=0 save=saves/xerxes_espionage.SAV script=$cityviewspy
 
-# The main screen's orders, keys and menus that no other session uses
-# (the hand-written functions of #331 to #342 that no session reached).
+# The main screen's orders, keys and menus that no other session uses.
 orders = $load;hash;key ctrl+g;wait idle;key ctrl+g;wait idle;key w;wait idle;key w;wait idle;key shift+p
 orders += ;wait idle;click 300 200 right;wait idle;key shift+b;wait idle;click 300 200 right;wait idle
 orders += 3*{;key w;wait idle};key shift+y;wait idle;key shift+n;wait idle;key ctrl+a;key BACKSPACE;type Huey
@@ -1722,7 +1720,7 @@ session mayan 1 ini=FDTPrefs=3 script=$mayan
 sacrifice = $load;hash;click 510 385 right;wait idle;click 620 469;wait idle;click 468 702;wait idle
 sacrifice += ;key RETURN;wait idle;wait 5000;wait idle;key RETURN;wait idle;hash;quit
 session sacrifice 2 autosaves=0 save=saves/aztecs_captive_worker.SAV script=$sacrifice
-# telepads (#294): saves/aztecs_telepads.SAV, whose rules let Spearmen
+# telepads: saves/aztecs_telepads.SAV, whose rules let Spearmen
 # teleport by Scouts and Temples. A Spearman's Teleport (T) onto the two
 # Scouts' tile, the telepad picked of the two in its popup; the other's into
 # Tenochtitlan, by its Temple; the turn ended, the treasury's warning closed.
@@ -1807,39 +1805,39 @@ session productionpicker 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$p
 # growthlimit: 1774 AD, turn 352, a multiple of 32. The turn ended, its six
 # reports of cities' builds answered, the end of the turn's growth reaches
 # Pamplona, at its size limit with a full food box, which asks whether to
-# build the Aqueduct that lifts it (city_queue_has, #367).
+# build the Aqueduct that lifts it (city_queue_has).
 growthlimit = $load;hash;key shift+RETURN;wait 20000;wait idle$(returns 6);hash;quit
 session growthlimit 2 autosaves=0 save=saves/iroquois_growth_limit.SAV script=$growthlimit
 # stealthattack: WWII in the Pacific in July 1942. The turn ended, AI units
 # make stealth attacks on tiles of two or more units they may attack, each
-# choosing its target by their values (unit_ai_target_value, #367).
+# choosing its target by their values (unit_ai_target_value).
 stealthattack = $load;hash;key shift+RETURN;wait 20000;wait idle;hash;quit
 session stealthattack 2 autosaves=0 save=saves/pacific_stealth_attack.SAV script=$stealthattack
-# wondergains (#367): 2825 BC, Rome with nine wonders whose rules give it 18
+# wondergains: 2825 BC, Rome with nine wonders whose rules give it 18
 # improvements without building them. The load rebuilds the players' tables
 # of those improvements, and Rome's grows past its first 32 buckets at the
 # 18th key (player_hash_grow); the turn ended as railroad's.
 wondergains = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
 session wondergains 2 save=saves/rome_wonder_gains.SAV script=$wondergains
-# tradefreeze (#273): 1752 AD, the Iroquois at war with Carthage. The
+# tradefreeze: 1752 AD, the Iroquois at war with Carthage. The
 # diplomacy screen with Carthage, a deal of peace both ways and Vitoria, its
 # last tradeable city, accepted: Vitoria's Iroquois citizens stop resisting,
 # and the last one's "RESISTANCEENDS" map message, shown inside the screen's
-# masked drain of the queue, ends its wait after its first second
-# (docs/re/departures.md, "A map message's wait in a masked drain"). Two
+# masked drain of the queue, ends its wait after its first second instead of
+# hanging while timer ticks are masked. Two
 # seconds waited out, the screen left, the turn ended.
 tradefreeze = $load;hash$(at 1001 665)$(at 300 199);key RETURN;wait idle$(at 400 457)
 tradefreeze += $(at 120 234)$(at 860 234)$(at 80 234)$(at 100 251)$(at 846 251)$(at 388 466)$(at 62 370)$(at 75 387);hash
 tradefreeze += $(at 400 664);wait 2000;wait idle;hash$(at 400 542);hash;key shift+RETURN;wait 20000;wait idle;hash;quit
 session tradefreeze 5 autosaves=0 save=saves/trade_freeze.SAV script=$tradefreeze
 
-# alliancegraph (#319): Victory Status's Show list selects Victory Points,
+# alliancegraph: Victory Status's Show list selects Victory Points,
 # which draws the alliance graph at 0x00546000, then Power and Culture.
 histograph = ;key F8;wait idle
 for row in 720 741 759: histograph += ;click 307 680;wait idle;click 225 $row;wait idle;hash
 session alliancegraph 3 autosaves=0 save=saves/pacific_turn_limit.SAV script=$load$histograph;quit
 
-# palaceplace and palacedecline (#319): after the revolution, accept the
+# palaceplace and palacedecline: after the revolution, accept the
 # offer and place a part in the selected style, or decline the offer.
 # The hover and placement use the hit map (0x0057ca80 and 0x0057c990).
 palaceoffer = $load$(returns 2)
@@ -1849,7 +1847,7 @@ palacedecline = $palaceoffer;click 672 214;wait idle;hash;quit
 session palaceplace 3 save=saves/iroquois_democracy_war_weary.SAV script=$palaceplace
 session palacedecline 1 save=saves/iroquois_democracy_war_weary.SAV script=$palacedecline
 
-# historybooks (#319): the plague save's turns are a millennium apart,
+# historybooks: the plague save's turns are a millennium apart,
 # enough to publish each turn after the first (turn_loop.cpp, history::years_since).
 # On turns three and four, agree to withdraw troops and end the audiences.
 # The book rotates through all five topics before repeating (0x0053e900).
@@ -1861,7 +1859,7 @@ historybooks += 2*{;key RETURN;wait idle;key shift+RETURN;wait idle;hash}
 historybooks += ;key RETURN;wait idle;quit
 session historybooks 5 autosaves=5 save=saves/huns_plague_resources.SAV script=$historybooks
 
-# hallreplay (#319): see the regular game's Score, Power and Culture,
+# hallreplay: see the regular game's Score, Power and Culture,
 # retire for the first score, then reload and win on score for a second.
 # Step the replay backwards and rewind (0x0058bcf0), and sort the Hall
 # of Fame by each column both ways (comparators of 0x00541880).
@@ -1876,7 +1874,7 @@ for col in 272 335 562 649 758: hallreplay += 2*{;click $col 229;wait idle;hash}
 hallreplay += ;quit
 session hallreplay 15 autosaves=0 save=saves/hiewatha_close_to_score_win.SAV script=$hallreplay
 
-# samintercept (#323): declare war by bombing Washington. Its SAM shoots
+# samintercept: declare war by bombing Washington. Its SAM shoots
 # down the bomber in view (unit_try_flying_over_tile, unit_air.cpp).
 # Then hold Shift through the settler's eastward move. Following is
 # suppressed while animation stays on (unit_move.cpp); unit_animate_move
@@ -1888,17 +1886,17 @@ samintercept += ;click 603 246;key RETURN;wait idle;hash;click 511 316 right;wai
 samintercept += ;keydown shift;wait idle;key RIGHT;wait idle;keyup shift;wait idle;hash;quit
 session samintercept 2 autosaves=0 save=saves/rome_sam_interception.SAV script=$samintercept
 
-# kamikaze (#323): bombard the Destroyer off Iwo Jima. The scenario's
+# kamikaze: bombard the Destroyer off Iwo Jima. The scenario's
 # Kamikaze INI sets ShowAttackAnimOnce. Its strike takes that flag's true
 # path (0x00403430), and its movement reads Fast Speed (0x00402a43).
 kamikaze = $load;click 512 380 right;wait idle;click 636 441;wait idle
 kamikaze += ;key b;wait idle;move 640 445;wait idle;click 640 445;wait idle;hash;quit
 session kamikaze 1 autosaves=0 save=saves/pacific_kamikaze.SAV script=$kamikaze
 
-# hotseat, hotseatload and pbem (#235): two human players on one machine,
+# hotseat, hotseatload and pbem: two human players on one machine,
 # set up from Multiplayer on the main menu. The game type's choice (Hotseat
 # 338 269, PBEM 338 295) hosts a session that game_start closes at Launch,
-# so these games run with multiplayer_state 0 and send nothing (#89); what
+# so these games run with multiplayer_state 0 and send nothing; what
 # they reach is the setup screen, the game type 3 or 4 at 0x00990390, the
 # hand-over between the people and, for PBEM, its save and load each turn.
 # The setup: slot 2 made a human player named Second, a tiny Pangaea, the
