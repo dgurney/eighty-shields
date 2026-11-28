@@ -339,7 +339,11 @@ Multiplayer runs over `platform/include/platform/net.h` and
   different platforms and CPUs play together as long as their build
   identities match; mismatched builds are refused with a clear message
   (overridable via `AllowUncomparedBuilds=1` in `[Network]` of
-  `civ3remaster.ini` when no key was available at build time).
+  `civ3remaster.ini` when no key was available at build time). Search
+  datagrams carry the protocol version too, so machines of other versions
+  ignore each other's searches.
+- Player names and session names and passwords travel as the game's own
+  bytes, unchanged.
 - Every machine simulates the full game in lockstep from the host's seed.
   The only host-libm transcendentals (`std::sin` in Historical Ranking and
   `pow` in PNG gamma) do not affect game state.

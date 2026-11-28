@@ -115,23 +115,23 @@ struct Machine {
 	Address at() { return {"127.0.0.1", node.port()}; }
 };
 
-static Description game(const char* name, uint32_t max = 8, uint32_t flags = Description::migrate_host) {
+static Description game(const char* name, uint32_t max = 8, bool migrate_host = true) {
 	Description d;
-	d.flags = flags;
+	d.migrate_host = migrate_host;
 	d.max_players = max;
-	d.name = std::u16string(name, name + std::string(name).size());
+	d.name = name;
 	d.application[0] = 0x3c;
 	return d;
 }
 
-static PlayerInfo named(const char16_t* name) {
+static PlayerInfo named(const char* name) {
 	PlayerInfo i;
 	i.name = name;
 	return i;
 }
 
 // The host accepts `j`: j's join reaches it, its answer reaches j.
-static void admit(Machine& host, Machine& j, const char16_t* name, std::vector<Machine*> others = {}) {
+static void admit(Machine& host, Machine& j, const char* name, std::vector<Machine*> others = {}) {
 	CHECK(j.node.join(host.at(), named(name), bytes("Firaxis"), false) == Result::pending);
 	CHECK(j.flush());
 	host.step();
@@ -155,7 +155,7 @@ static void hosting_alone() {
 	CHECK(n.start(&r) == Result::already_started);
 	CHECK(n.send(everyone, bytes("x"), true) == Result::no_session);
 
-	PlayerInfo me = named(u"Player");
+	PlayerInfo me = named("Player");
 	CHECK(n.set_local_info(me) == Result::ok);
 	Description d = game("Player's_Game");
 	d.players = 99; // ignored
@@ -169,18 +169,18 @@ static void hosting_alone() {
 	CHECK(local == 1);
 	CHECK(n.players() == std::vector<Player>{local});
 	const auto info = n.player_info(local);
-	CHECK(info && info->name == u"Player" && info->local && info->host);
+	CHECK(info && info->name == "Player" && info->local && info->host);
 	CHECK(!n.player_info(local + 1));
 	CHECK(n.host(d, me) == Result::in_session);
 	CHECK(!n.host_addresses().empty() && n.host_addresses()[0].port == n.port());
 
 	const auto got = n.description();
-	CHECK(got && got->name == u"Player's_Game" && got->max_players == 8 && got->players == 1);
+	CHECK(got && got->name == "Player's_Game" && got->max_players == 8 && got->players == 1);
 	CHECK(got && got->instance != Guid{});
 
-	me.name = u"Renamed";
+	me.name = "Renamed";
 	CHECK(n.set_local_info(me) == Result::ok);
-	CHECK(n.player_info(local)->name == u"Renamed" && n.player_info(local)->host);
+	CHECK(n.player_info(local)->name == "Renamed" && n.player_info(local)->host);
 
 	CHECK(n.find_hosts(Guid{}, std::nullopt, {}) == Result::pending);
 	n.stop_finding();
@@ -216,9 +216,9 @@ static void hosting_alone() {
 	n.dispatch();
 	r.clear();
 
-	d.name = u"Other";
+	d.name = "Other";
 	CHECK(n.set_description(d) == Result::ok);
-	CHECK(n.description()->name == u"Other" && n.description()->instance == got->instance);
+	CHECK(n.description()->name == "Other" && n.description()->instance == got->instance);
 	n.dispatch();
 	CHECK(r.events.size() == 1 && r.events[0].kind == Event::Kind::description_changed);
 	r.clear();
@@ -228,7 +228,7 @@ static void hosting_alone() {
 	CHECK(n.send(everyone, bytes("late"), true) == Result::ok);
 	CHECK(n.leave() == Result::ok);
 	CHECK(r.events.size() == 1 && r.events[0].kind == Event::Kind::player_destroyed &&
-	      r.events[0].player == local && r.events[0].reason == reason_normal);
+	      r.events[0].player == local && r.events[0].reason == Reason::left);
 	CHECK(r.info_then.size() == 1 && r.info_then[0]);
 	n.dispatch();
 	CHECK(r.events.size() == 1);
@@ -248,7 +248,7 @@ static void hosting_alone() {
 
 static void join_fails() {
 	Machine j("nobody's", 47140);
-	PlayerInfo me = named(u"Joiner");
+	PlayerInfo me = named("Joiner");
 	// Nothing listens there: the link is lost at its timeout, and the failure
 	// is due no sooner than DirectPlay would give up.
 	CHECK(j.node.join({"127.0.0.1", 47139}, me, bytes("Firaxis"), false) == Result::pending);
@@ -275,12 +275,12 @@ static void join_fails() {
 static void session() {
 	Machine a("host", 47160), b("b", 47180), c("c", 47200);
 	a.r.join_reply = bytes("come in");
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	a.r.clear();
 
 	// B joins: the host's game is asked, then B hears of every player, itself
 	// last, before its join_result, and the host of B.
-	admit(a, b, u"Bob");
+	admit(a, b, "Bob");
 	CHECK(a.r.join_data.size() == 1 && a.r.join_data[0] == bytes("Firaxis"));
 	CHECK(a.r.events.size() == 1 && a.r.events[0].kind == Event::Kind::player_created && a.r.events[0].player == 2);
 	CHECK(a.r.info_then[0]);
@@ -292,13 +292,13 @@ static void session() {
 		      b.r.events[2].data == bytes("come in"));
 	}
 	CHECK(b.node.players() == (std::vector<Player>{1, 2}));
-	CHECK(b.node.player_info(1)->host && !b.node.player_info(1)->local && b.node.player_info(1)->name == u"Alice");
-	CHECK(b.node.player_info(2)->local && !b.node.player_info(2)->host && b.node.player_info(2)->name == u"Bob");
-	CHECK(a.node.player_info(2)->name == u"Bob" && !a.node.player_info(2)->local);
-	CHECK(b.node.description()->name == u"Game" && b.node.description()->players == 2);
+	CHECK(b.node.player_info(1)->host && !b.node.player_info(1)->local && b.node.player_info(1)->name == "Alice");
+	CHECK(b.node.player_info(2)->local && !b.node.player_info(2)->host && b.node.player_info(2)->name == "Bob");
+	CHECK(a.node.player_info(2)->name == "Bob" && !a.node.player_info(2)->local);
+	CHECK(b.node.description()->name == "Game" && b.node.description()->players == 2);
 
 	// C joins: B hears of it from the host.
-	admit(a, c, u"Carol", {&b});
+	admit(a, c, "Carol", {&b});
 	CHECK(c.r.count(Event::Kind::player_created) == 3 && c.r.last(Event::Kind::join_result)->result == Result::ok);
 	CHECK(b.r.last(Event::Kind::player_created)->player == 3);
 	CHECK(a.node.players() == (std::vector<Player>{1, 2, 3}));
@@ -336,10 +336,10 @@ static void session() {
 	b.r.clear();
 
 	// A renamed player is renamed on the others.
-	CHECK(c.node.set_local_info(named(u"Caroline")) == Result::ok);
+	CHECK(c.node.set_local_info(named("Caroline")) == Result::ok);
 	CHECK(c.flush());
 	a.step(), b.step();
-	CHECK(a.node.player_info(3)->name == u"Caroline" && b.node.player_info(3)->name == u"Caroline");
+	CHECK(a.node.player_info(3)->name == "Caroline" && b.node.player_info(3)->name == "Caroline");
 
 	// C leaves: its players go before leave() returns; the others hear of it.
 	c.r.clear();
@@ -348,7 +348,7 @@ static void session() {
 	CHECK(c.flush());
 	a.step();
 	CHECK(a.r.last(Event::Kind::player_destroyed) && a.r.last(Event::Kind::player_destroyed)->player == 3 &&
-	      a.r.last(Event::Kind::player_destroyed)->reason == reason_normal);
+	      a.r.last(Event::Kind::player_destroyed)->reason == Reason::left);
 	CHECK(a.r.info_then.back());
 	CHECK(a.flush());
 	b.step();
@@ -356,7 +356,7 @@ static void session() {
 
 	// A machine that joins later takes the next id.
 	Machine d("d", 47220);
-	admit(a, d, u"Dave", {&b});
+	admit(a, d, "Dave", {&b});
 	CHECK(d.node.players() == (std::vector<Player>{1, 2, 4}));
 
 	// D's network goes: the host notices at the link's timeout, and so do
@@ -366,7 +366,7 @@ static void session() {
 	CHECK(a.node.wait_players(2, 5000, error));
 	a.step();
 	CHECK(a.r.last(Event::Kind::player_destroyed)->player == 4 &&
-	      a.r.last(Event::Kind::player_destroyed)->reason == reason_connection_lost);
+	      a.r.last(Event::Kind::player_destroyed)->reason == Reason::connection_lost);
 	CHECK(a.flush());
 	b.step();
 	CHECK(b.r.last(Event::Kind::player_destroyed)->player == 4 && b.node.players() == (std::vector<Player>{1, 2}));
@@ -374,22 +374,22 @@ static void session() {
 
 static void refusals() {
 	Machine a("host", 47240), b("b", 47260);
-	CHECK(a.node.host(game("Small", 2), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Small", 2), named("Alice")) == Result::ok);
 	// The game's handler refuses, with its reply.
 	a.r.accept = false;
 	a.r.join_reply = bytes("go away");
-	admit(a, b, u"Bob");
+	admit(a, b, "Bob");
 	CHECK(b.r.events.size() == 1 && b.r.events[0].kind == Event::Kind::join_result &&
 	      b.r.events[0].result == Result::not_allowed && b.r.events[0].data == bytes("go away"));
 	CHECK(a.node.players().size() == 1);
 	// A full session: the handler isn't asked.
 	a.r.accept = true;
 	b.r.clear();
-	admit(a, b, u"Bob");
+	admit(a, b, "Bob");
 	CHECK(b.r.last(Event::Kind::join_result)->result == Result::ok);
 	Machine c("c", 47280);
 	const size_t asked = a.r.join_data.size();
-	admit(a, c, u"Carol", {&b});
+	admit(a, c, "Carol", {&b});
 	CHECK(c.r.last(Event::Kind::join_result)->result == Result::session_full);
 	CHECK(a.r.join_data.size() == asked);
 
@@ -398,8 +398,8 @@ static void refusals() {
 	other.inputs_key = "0123456789abcdef0123456789abcdef01234567";
 	Machine e("other build", 47300, other);
 	Machine f("host 2", 47320);
-	CHECK(f.node.host(game("Game"), named(u"Fran")) == Result::ok);
-	admit(f, e, u"Eve");
+	CHECK(f.node.host(game("Game"), named("Fran")) == Result::ok);
+	admit(f, e, "Eve");
 	CHECK(e.r.last(Event::Kind::join_result) && e.r.last(Event::Kind::join_result)->result == Result::other_build);
 	CHECK(f.node.players().size() == 1 && f.r.join_data.empty());
 	const auto said_e = e.node.told(), said_f = f.node.told();
@@ -410,7 +410,7 @@ static void refusals() {
 	      said_f[0].find(other.inputs_key) != std::string::npos);
 	// Told once: the game's join tries again and again.
 	e.r.clear();
-	admit(f, e, u"Eve");
+	admit(f, e, "Eve");
 	CHECK(e.r.last(Event::Kind::join_result)->result == Result::other_build && e.node.told().size() == 1);
 	CHECK(f.node.told().size() == 1);
 	CHECK(hn::identity_differences(other, other, true).empty());
@@ -425,8 +425,8 @@ static void uncompared() {
 	CHECK(!unknown.comparable() && hn::identity().comparable());
 	{
 		Machine h("uncompared host", 47740, unknown), j("uncompared joiner", 47760, unknown);
-		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
-		admit(h, j, u"Jo");
+		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
+		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) &&
 		      j.r.last(Event::Kind::join_result)->result == Result::uncompared_build);
 		CHECK(h.node.players().size() == 1 && h.r.join_data.empty());
@@ -439,8 +439,8 @@ static void uncompared() {
 	{
 		// The host allows it, the joiner doesn't: refused all the same.
 		Machine h("allowing host", 47780, unknown, true, true), j("unwilling joiner", 47800, unknown);
-		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
-		admit(h, j, u"Jo");
+		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
+		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) &&
 		      j.r.last(Event::Kind::join_result)->result == Result::uncompared_build);
 		CHECK(h.node.players().size() == 1);
@@ -448,16 +448,16 @@ static void uncompared() {
 	{
 		// Both allow it.
 		Machine h("allowing host", 47820, unknown, true, true), j("allowing joiner", 47840, unknown, true, true);
-		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
-		admit(h, j, u"Jo");
+		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
+		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::ok);
 		CHECK(h.node.players().size() == 2 && h.r.join_data.size() == 1);
 	}
 	{
 		// A build with the key and one without are other builds, allowed or not.
 		Machine h("keyed host", 47860, hn::identity(), true, true), j("unkeyed joiner", 47880, unknown, true, true);
-		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
-		admit(h, j, u"Jo");
+		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
+		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::other_build);
 		const auto said = j.node.told();
 		CHECK(said.size() == 1 && said[0].find("knows the source code it was made from, and this one doesn't") !=
@@ -588,7 +588,7 @@ static void reader_bounds() {
 		w::Reader r(b);
 		CHECK(r.bytes().empty() && !r.ok);
 		w::Reader s(b);
-		CHECK(s.wstr().empty() && !s.ok);
+		CHECK(s.str(w::kMaxText).empty() && !s.ok);
 	}
 	{
 		// Within the packet but past the ceiling.
@@ -600,15 +600,17 @@ static void reader_bounds() {
 		CHECK(s.bytes().size() == big.size() && s.done());
 	}
 	{
-		const auto b = w::Writer{}.wstr(std::u16string(w::kMaxText + 1, u'n')).b;
+		// A name's bytes go as they are, NULs and bytes past 0x7f included.
+		const std::string name("N\xe9\x80\0\xff", 5);
+		const auto a = w::Writer{}.info(PlayerInfo{name, {}}).b;
+		w::Reader q(a);
+		CHECK(q.info().name == name && q.done());
+		const auto b = w::Writer{}.str(std::string(w::kMaxText + 1, 'n')).b;
 		w::Reader r(b);
-		CHECK(r.wstr().empty() && !r.ok);
-		const auto c = w::Writer{}.u32(3).u16('a').u16('b').u8('c').b; // three units, two and a half there
-		w::Reader s(c);
-		CHECK(s.wstr().empty() && !s.ok);
+		CHECK(r.str(w::kMaxText).empty() && !r.ok);
 	}
 	{
-		PlayerInfo i = named(u"Bob");
+		PlayerInfo i = named("Bob");
 		i.data.assign(w::kMaxBlob + 1, 0);
 		const auto b = w::Writer{}.info(i).b;
 		w::Reader r(b);
@@ -616,7 +618,7 @@ static void reader_bounds() {
 		CHECK(!r.ok && !w::fits(i));
 		Description d = game("Game");
 		CHECK(w::fits(d));
-		d.password = std::u16string(w::kMaxText + 1, u'p');
+		d.password = std::string(w::kMaxText + 1, 'p');
 		CHECK(!w::fits(d));
 	}
 	{
@@ -625,13 +627,24 @@ static void reader_bounds() {
 		r.u8();
 		CHECK(r.ok && !r.done());
 	}
+	{
+		auto b = w::Writer{}.description(game("Game")).b;
+		b[0] = 2; // migrate_host's byte
+		w::Reader r(b);
+		r.description();
+		CHECK(!r.ok);
+		const auto c = w::Writer{}.u8(3).b;
+		w::Reader s(c);
+		s.reason();
+		CHECK(!s.ok);
+	}
 	// What this machine would send that others would refuse, it refuses.
 	Machine a("ceilings", 47600);
-	PlayerInfo long_name = named(u"");
-	long_name.name.assign(w::kMaxText + 1, u'x');
+	PlayerInfo long_name = named("");
+	long_name.name.assign(w::kMaxText + 1, 'x');
 	CHECK(a.node.set_local_info(long_name) == Result::not_allowed);
 	CHECK(a.node.host(game("Game"), long_name) == Result::not_allowed);
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	std::vector<uint8_t> huge(size_t{w::kMaxMessage} + 1);
 	CHECK(a.node.send(everyone, huge, true) == Result::not_allowed);
 }
@@ -641,31 +654,31 @@ static void reader_bounds() {
 // and the session goes on.
 static void malformed_to_host() {
 	Machine a("host", 47620), b("b", 47640);
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	const Player alice = a.node.players()[0];
 	a.r.clear();
 	Raw x(a.node.port());
 	const hn::Identity me = hn::identity();
-	PlayerInfo long_name = named(u"");
-	long_name.name.assign(w::kMaxText + 1, u'x');
+	PlayerInfo long_name = named("");
+	long_name.name.assign(w::kMaxText + 1, 'x');
 	const std::vector<std::vector<uint8_t>> nonsense = {
 		{},
 		{200},
 		kind(w::Kind::join).b,
 		kind(w::Kind::join).u32(me.protocol).u32(40).b, // the identity cut short
 		kind(w::Kind::join).b + identity_of(me).b,      // no flag, info or data
-		kind(w::Kind::join).b + identity_of(me).u8(0).info(named(u"Mallory")).u32(0xffffffffu).b,
+		kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Mallory")).u32(0xffffffffu).b,
 		kind(w::Kind::join).b + identity_of(me).u8(0).info(long_name).bytes({}).b,
-		kind(w::Kind::join).b + identity_of(me).u8(0).info(named(u"Mallory")).bytes({}).u8(0).b, // a byte too many
+		kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Mallory")).bytes({}).u8(0).b, // a byte too many
 		kind(w::Kind::welcome).u32(9).u32(alice).b,
 		kind(w::Kind::refuse).u32(1).bytes({}).b + identity_of(me).b,
-		kind(w::Kind::joined).u32(9).info(named(u"Mallory")).address({"1.2.3.4", 1}).b,
-		kind(w::Kind::left).u32(alice).u32(1).b,
+		kind(w::Kind::joined).u32(9).info(named("Mallory")).address({"1.2.3.4", 1}).b,
+		kind(w::Kind::left).u32(alice).reason(Reason::left).b,
 		kind(w::Kind::send).u32(everyone).bytes(bytes("before joining")).b,
 		kind(w::Kind::deliver).u32(alice).bytes(bytes("forged")).b,
-		kind(w::Kind::info).info(named(u"Mallory")).b,
+		kind(w::Kind::info).info(named("Mallory")).b,
 		kind(w::Kind::description).description(game("Mallory's")).b,
-		kind(w::Kind::end).u32(3).b,
+		kind(w::Kind::end).reason(Reason::session_ended).b,
 		kind(w::Kind::rejoin).u32(alice).b,
 		kind(w::Kind::rejoin).u32(77).b,
 		kind(w::Kind::flushed).u32(12345).b,
@@ -677,7 +690,7 @@ static void malformed_to_host() {
 	CHECK(a.r.events.empty() && a.r.join_data.empty() && a.node.players().size() == 1);
 
 	// Two joins on one link: the game is asked once, and one player joins.
-	const auto join = kind(w::Kind::join).b + identity_of(me).u8(0).info(named(u"Xavier")).bytes(bytes("Firaxis")).b;
+	const auto join = kind(w::Kind::join).b + identity_of(me).u8(0).info(named("Xavier")).bytes(bytes("Firaxis")).b;
 	x.send(join);
 	x.send(join);
 	CHECK(x.sync());
@@ -686,7 +699,7 @@ static void malformed_to_host() {
 	CHECK(a.flush());
 	CHECK(x.has(uint8_t(w::Kind::welcome)));
 	const Player xavier = a.node.players()[1];
-	admit(a, b, u"Bob");
+	admit(a, b, "Bob");
 	CHECK(a.node.players().size() == 3);
 	a.r.clear(), b.r.clear();
 
@@ -696,9 +709,9 @@ static void malformed_to_host() {
 	x.send(kind(w::Kind::send).u32(everyone).u32(100).u8(1).b);
 	x.send(kind(w::Kind::send).u32(everyone).bytes(bytes("x")).u8(0).b);
 	x.send(kind(w::Kind::info).info(long_name).b);
-	x.send(kind(w::Kind::left).u32(alice).u32(1).b);
-	x.send(kind(w::Kind::joined).u32(50).info(named(u"Ghost")).address({"1.2.3.4", 1}).b);
-	x.send(kind(w::Kind::end).u32(3).b);
+	x.send(kind(w::Kind::left).u32(alice).reason(Reason::left).b);
+	x.send(kind(w::Kind::joined).u32(50).info(named("Ghost")).address({"1.2.3.4", 1}).b);
+	x.send(kind(w::Kind::end).reason(Reason::session_ended).b);
 	x.send(kind(w::Kind::rejoin).u32(xavier).b);
 	CHECK(x.sync());
 	CHECK(a.flush());
@@ -727,22 +740,22 @@ static void malformed_to_host() {
 // machine that reaches its port: nothing changes.
 static void malformed_to_member() {
 	Machine a("host", 47660), b("b", 47680);
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
-	admit(a, b, u"Bob");
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
+	admit(a, b, "Bob");
 	const Player alice = a.node.players()[0], bob = a.node.players()[1];
 	b.r.clear();
 	Raw s(b.node.port());
 	s.send(kind(w::Kind::deliver).u32(alice).bytes(bytes("forged")).b);
-	s.send(kind(w::Kind::joined).u32(50).info(named(u"Ghost")).address({"1.2.3.4", 1}).b);
-	s.send(kind(w::Kind::left).u32(alice).u32(1).b);
-	s.send(kind(w::Kind::info).u32(alice).info(named(u"Mallory")).b);
+	s.send(kind(w::Kind::joined).u32(50).info(named("Ghost")).address({"1.2.3.4", 1}).b);
+	s.send(kind(w::Kind::left).u32(alice).reason(Reason::left).b);
+	s.send(kind(w::Kind::info).u32(alice).info(named("Mallory")).b);
 	s.send(kind(w::Kind::description).description(game("Mallory's")).b);
 	s.send(kind(w::Kind::welcome).u32(bob).u32(alice).b);
-	s.send(kind(w::Kind::end).u32(3).b);
+	s.send(kind(w::Kind::end).reason(Reason::session_ended).b);
 	CHECK(s.sync());
 	b.step();
-	CHECK(b.r.events.empty() && b.node.players().size() == 2 && b.node.player_info(alice)->name == u"Alice");
-	CHECK(b.node.description()->name == u"Game");
+	CHECK(b.r.events.empty() && b.node.players().size() == 2 && b.node.player_info(alice)->name == "Alice");
+	CHECK(b.node.description()->name == "Game");
 	// Its host's own, but naming no member, itself, or its host.
 	CHECK(a.node.send(everyone, bytes("real"), false) == Result::ok);
 	CHECK(a.flush());
@@ -755,12 +768,12 @@ static void malformed_to_member() {
 static void malformed_welcome() {
 	Raw fake(47700, true);
 	Machine j("joiner", 47720);
-	CHECK(j.node.join({"127.0.0.1", 47700}, named(u"Jo"), bytes("Firaxis"), false) == Result::pending);
+	CHECK(j.node.join({"127.0.0.1", 47700}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
 	CHECK(fake.accept());
 	const auto welcome = [](Player you, Player host, std::vector<Player> ids, uint32_t count) {
 		w::Writer m = kind(w::Kind::welcome);
 		m.u32(you).u32(host).description(game("Fake")).u32(count);
-		for (Player id : ids) m.u32(id).info(named(u"P")).address({"127.0.0.1", 47700});
+		for (Player id : ids) m.u32(id).info(named("P")).address({"127.0.0.1", 47700});
 		return m.bytes({}).b;
 	};
 	fake.send(welcome(2, 1, {1}, 1));                      // this machine isn't a member
@@ -786,10 +799,60 @@ static void malformed_welcome() {
 	CHECK(j.node.players().empty());
 }
 
+// Machines of the previous protocol version, which sent names as UTF-16 and
+// described sessions with DirectPlay's flags, and this one refuse each other
+// as other builds, on either side of the join, and each says why.
+static void other_protocol() {
+	hn::Identity old = hn::identity();
+	old.protocol = w::kProtocol - 1;
+	const auto old_info = [](const char* name) {
+		w::Writer m;
+		m.u32(static_cast<uint32_t>(std::string(name).size()));
+		for (const char* c = name; *c; ++c) m.u16(uint8_t(*c));
+		return m.bytes({});
+	};
+	{
+		Machine h("host", 47960);
+		CHECK(h.node.host(game("Game"), named("Alice")) == Result::ok);
+		Raw j(h.node.port());
+		j.send(kind(w::Kind::join).b + identity_of(old).u8(0).b + old_info("Old").bytes(bytes("Firaxis")).b);
+		CHECK(j.await([&] {
+			return std::any_of(j.got.begin(), j.got.end(), [](const auto& b) {
+				w::Reader r(b);
+				return r.u8() == uint8_t(w::Kind::refuse) && r.u32() == uint32_t(Result::other_build);
+			});
+		}));
+		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		     h.node.told().empty() && std::chrono::steady_clock::now() < until;) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			h.step();
+		}
+		CHECK(h.node.players().size() == 1 && h.r.join_data.empty());
+		const auto said = h.node.told();
+		CHECK(said.size() == 1 && said[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
+	}
+	{
+		Raw fake(47980, true);
+		Machine j("joiner", 47900);
+		CHECK(j.node.join({"127.0.0.1", 47980}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
+		CHECK(fake.accept());
+		fake.send(kind(w::Kind::refuse).u32(uint32_t(Result::other_build)).bytes({}).b + identity_of(old).b);
+		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		     j.r.events.empty() && std::chrono::steady_clock::now() < until;) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			j.step();
+		}
+		CHECK(j.r.events.size() == 1 && j.r.events[0].kind == Event::Kind::join_result &&
+		      j.r.events[0].result == Result::other_build);
+		const auto said = j.node.told();
+		CHECK(said.size() == 1 && said[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
+	}
+}
+
 // Datagrams from anywhere on the network: a host answers only a well-formed search.
 static void malformed_datagrams() {
 	Machine a("host", 47740 + 200);
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	enet_initialize();
 	ENetSocket s = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
 	CHECK(s != ENET_SOCKET_NULL);
@@ -803,15 +866,23 @@ static void malformed_datagrams() {
 		enet_socket_send(s, &to, &b, 1);
 	};
 	const std::vector<uint8_t> magic(w::kMagic, w::kMagic + 4);
-	const auto of = [&](w::Datagram k) { return magic + std::vector<uint8_t>{uint8_t(k)}; };
+	const auto of = [](w::Datagram k) { return w::datagram(k, {}); };
 	dgram({'C', '3', 'R'});
 	dgram(magic);
+	dgram(magic + w::Writer{}.u32(w::kProtocol).b);
 	dgram(of(w::Datagram::query));
 	dgram(of(w::Datagram::query) + w::Writer{}.u32(1).u8(0).guid({}).u32(0xffffffffu).b);
 	dgram(of(w::Datagram::query) + w::Writer{}.u32(2).u8(0).guid({}).bytes({}).u8(9).b);
 	dgram(of(w::Datagram::answer) + w::Writer{}.u32(3).u8(0).b);
 	dgram(of(w::Datagram::ack) + w::Writer{}.u32(4).b);
-	dgram(magic + std::vector<uint8_t>{99, 1, 2, 3});
+	dgram(of(w::Datagram(99)) + std::vector<uint8_t>{1, 2, 3});
+	// Searches of the previous version, which put the kind straight after the
+	// magic, and a well-formed search of another version: each asks for an
+	// ack, and neither is answered.
+	dgram(magic + w::Writer{}.u8(uint8_t(w::Datagram::query)).u32(6).u8(1).guid({}).bytes(bytes("q")).b);
+	auto other = w::datagram(w::Datagram::query, w::Writer{}.u32(7).u8(1).guid({}).bytes(bytes("q")).b);
+	other[4] = uint8_t(w::kProtocol + 1);
+	dgram(other);
 	// A well-formed one that asks for an ack, which comes after the rest
 	// were read.
 	dgram(of(w::Datagram::query) + w::Writer{}.u32(5).u8(1).guid({}).bytes(bytes("q")).b);
@@ -828,6 +899,7 @@ static void malformed_datagrams() {
 		const int n = enet_socket_receive(s, &from, &b, 1);
 		w::Reader r({buf, n > 0 ? size_t(n) : 0});
 		for (int k = 0; k < 4; ++k) r.u8();
+		CHECK(r.u32() == w::kProtocol);
 		acked = r.u8() == uint8_t(w::Datagram::ack) && r.u32() == 5 && r.u8() == 0 && r.done();
 	}
 	CHECK(acked);
@@ -838,9 +910,9 @@ static void malformed_datagrams() {
 
 static void migration() {
 	Machine a("host", 47340), b("b", 47360), c("c", 47380);
-	CHECK(a.node.host(game("Game"), named(u"Alice")) == Result::ok);
-	admit(a, b, u"Bob");
-	admit(a, c, u"Carol", {&b});
+	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
+	admit(a, b, "Bob");
+	admit(a, c, "Carol", {&b});
 	b.r.clear(), c.r.clear();
 	// The host leaves: B joined first, so B hosts, and C goes to it.
 	CHECK(a.node.leave() == Result::ok);
@@ -848,7 +920,7 @@ static void migration() {
 	CHECK(b.r.events.size() == 2);
 	if (b.r.events.size() == 2) {
 		CHECK(b.r.events[0].kind == Event::Kind::player_destroyed && b.r.events[0].player == 1 &&
-		      b.r.events[0].reason == reason_normal);
+		      b.r.events[0].reason == Reason::left);
 		CHECK(b.r.events[1].kind == Event::Kind::host_migrated && b.r.events[1].player == 2);
 	}
 	CHECK(b.node.player_info(2)->host && b.node.players() == (std::vector<Player>{2, 3}));
@@ -867,25 +939,25 @@ static void migration() {
 	CHECK(c.r.events.size() == 1 && c.r.events[0].player == 2);
 	// A new machine joins the new host.
 	Machine d("d", 47400);
-	admit(b, d, u"Dave", {&c});
+	admit(b, d, "Dave", {&c});
 	CHECK(d.node.players() == (std::vector<Player>{2, 3, 4}) && c.node.players().size() == 3);
 
 	// Without migrate_host the host's departure ends the session.
 	Machine e("host 2", 47420), f("f", 47440);
-	CHECK(e.node.host(game("Game", 8, 0), named(u"Eve")) == Result::ok);
-	admit(e, f, u"Fran");
+	CHECK(e.node.host(game("Game", 8, false), named("Eve")) == Result::ok);
+	admit(e, f, "Fran");
 	f.r.clear();
 	CHECK(e.node.leave() == Result::ok);
 	f.step();
 	CHECK(f.r.count(Event::Kind::player_destroyed) == 2 && f.r.events.back().kind == Event::Kind::session_ended &&
-	      f.r.events.back().reason == reason_session_terminated);
+	      f.r.events.back().reason == Reason::session_ended);
 	CHECK(f.node.players().empty() && !f.node.description());
 }
 
 static void finding() {
 	Machine a("host", 47460), d("finder", 47480);
 	Description g = game("Lan game");
-	CHECK(a.node.host(g, named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(g, named("Alice")) == Result::ok);
 	a.r.find_reply = bytes("setup");
 	// On the local network: deterministic mode asks the hosts in the LAN
 	// directory; the host's game answers in its step, the finder hears it in
@@ -898,7 +970,7 @@ static void finding() {
 	CHECK(a.flush());
 	d.step();
 	const Event* found = d.r.last(Event::Kind::host_found);
-	CHECK(found && found->found.description.name == u"Lan game" && found->found.host.port == a.node.port() &&
+	CHECK(found && found->found.description.name == "Lan game" && found->found.host.port == a.node.port() &&
 	      found->data == bytes("setup") && found->found.description.players == 1 && found->found.round_trip_ms == 20);
 	// Asked again at DirectPlay's interval while the search goes on.
 	const uint64_t next = d.node.next_due_us();
@@ -935,7 +1007,7 @@ static void finding() {
 	CHECK(d.r.count(Event::Kind::host_found) == 1);
 	d.node.stop_finding();
 	// The found host is joined at its address.
-	admit(a, d, u"Dave");
+	admit(a, d, "Dave");
 	CHECK(d.r.last(Event::Kind::join_result)->result == Result::ok);
 }
 
@@ -943,7 +1015,7 @@ static void finding() {
 // a search on the local network reaches a host on this machine.
 static void ungated() {
 	Machine a("host", 47500, hn::identity(), false), b("b", 47520, hn::identity(), false);
-	CHECK(a.node.host(game("Live"), named(u"Alice")) == Result::ok);
+	CHECK(a.node.host(game("Live"), named("Alice")) == Result::ok);
 	const auto until = [](auto done) {
 		for (int i = 0; i < 300 && !done(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		return done();
@@ -957,7 +1029,7 @@ static void ungated() {
 		return f.r.count(Event::Kind::host_found) > 0;
 	}));
 	f.node.stop_finding();
-	CHECK(b.node.join(a.at(), named(u"Bob"), {}, false) == Result::pending);
+	CHECK(b.node.join(a.at(), named("Bob"), {}, false) == Result::pending);
 	CHECK(until([&] {
 		a.node.dispatch();
 		b.node.dispatch();
@@ -989,6 +1061,7 @@ int main() {
 	malformed_to_host();
 	malformed_to_member();
 	malformed_welcome();
+	other_protocol();
 	malformed_datagrams();
 	migration();
 	finding();

@@ -2,13 +2,12 @@
 // it from 0x0047b300): the game's side of a network session. The original
 // drives DirectPlay 8's peer through its COM objects; this one calls the
 // platform's session (platform/net.h) directly, and its handler takes the
-// platform's events where the original's took DirectPlay's messages
-// (hle/src/dplay8.cpp is the table of correspondences, and still serves
-// the builds without hand-written code). civ3/net/layer.cpp holds what
-// talks to the session, civ3/net/layer_state.cpp the layer's own state
-// that the game reads (the queue of received messages, the hosts found,
-// the setup's slots of players gone) and civ3/net/departures.cpp what the
-// game does when a player has gone.
+// platform's events where the original's took DirectPlay's messages.
+// civ3/net/layer.cpp holds what talks to the session,
+// civ3/net/layer_state.cpp the layer's own state that the game reads (the
+// queue of received messages, the hosts found, the setup's slots of players
+// gone) and civ3/net/departures.cpp what the game does when a player has
+// gone.
 //
 // What the layer keeps in guest memory is what the game reads: the state
 // of the session (globals::multiplayer_state), this machine's and the
@@ -65,7 +64,6 @@ inline constexpr uint32_t class_not_registered = 0x80040154; // REGDB_E_CLASSNOT
 inline constexpr uint32_t already_connected = 0x80158060;
 inline constexpr uint32_t already_initialized = 0x80158080;
 inline constexpr uint32_t buffer_too_small = 0x80158100;
-inline constexpr uint32_t connection_lost = 0x80158160;
 inline constexpr uint32_t host_rejected = 0x80158260;
 inline constexpr uint32_t invalid_address = 0x80158370;
 inline constexpr uint32_t invalid_handle = 0x80158360;
@@ -226,8 +224,7 @@ CIV3_GLOBAL(the_hosts, mp_hosts, HostList);
 inline constexpr uint32_t host_kept_intervals = 3;
 // TCP/IP's enumeration interval, DPN_SP_CAPS' dwDefaultEnumRetryInterval,
 // which the original takes from GetSPCaps (0x0049a54e) into
-// globals::mp_enum_interval: DirectPlay's default, which the HLE's adapter
-// answers too (hle/src/dplay8.cpp, peer_get_sp_caps).
+// globals::mp_enum_interval: DirectPlay's default.
 inline constexpr uint32_t enum_interval_ms = 1500;
 
 // ---------------------------------------------------------------- the game's functions
@@ -261,11 +258,12 @@ gaddr<MessageHead> message_next(uint8_t peek);
 uint32_t message_return(gaddr<MessageHead> message);
 // (0x0047b490, mp_message_send) `message` sent to `to` (net::Destination
 // or a record 1 to 8) with `flags`: its head's sender, destination and
-// addressee set, then the layer's send.
-uint32_t message_send(int32_t to, MessageHead message, uint32_t flags);
+// addressee set, then the layer's send. The original's HRESULT, which no
+// caller reads, is not kept.
+void message_send(int32_t to, MessageHead message, uint32_t flags);
 // (0x0049b290, mp_layer_send) `message` sent to its head's addressee with
-// its head's flags: the head's sequence and time set first. The HRESULT.
-uint32_t layer_send(MessageHead message);
+// its head's flags: the head's sequence and time set first.
+void layer_send(MessageHead message);
 
 // (0x0047b530, mp_layer_is_multiplayer) and (0x0047b550,
 // mp_layer_is_host): the network interface's jumps to is_multiplayer and
@@ -278,13 +276,14 @@ PlayerId layer_local_id();
 // (0x0047b560, mp_host_begin) The layer started for the application
 // `guid`: the session's network started with the layer's handler, the
 // session's description made, and a search for hosts on the local network
-// begun. 0 or the error. `unused` is not read.
-uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t unused);
+// begun. `unused` is not read. The original's HRESULT, which no caller
+// reads, is not kept, nor are those of the next two.
+void host_begin(gaddr<const uint8_t> guid, uint32_t unused);
 // (0x0049a920, mp_host_session) This machine's player named `player` and a
-// session named `session` hosted, the search ended. The HRESULT.
-uint32_t host_session(gaddr<const char> player, gaddr<const char> session);
+// session named `session` hosted, the search ended.
+void host_session(gaddr<const char> player, gaddr<const char> session);
 // (0x0049a850, mp_set_player_name) This machine's player named `name`.
-uint32_t set_player_name(gaddr<const char> name);
+void set_player_name(gaddr<const char> name);
 // (0x0049ae60, mp_join_found_host) The session of the `index`th host
 // found joined as `name`, while its entry is fresh; with `wait` the join's
 // result is waited for.

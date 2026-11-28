@@ -2,10 +2,8 @@
 // hosting, the joins, the sends and the close on the platform's session
 // (platform/net.h), and the handler of its events, which does for each what
 // the original's handler (0x0049b9c0) does for the DirectPlay message that
-// the HLE's adapter makes of it (hle/src/dplay8.cpp). Where the original
-// calls one of DirectPlay's methods, this calls what the adapter calls in its
-// place, in the same order, so that a session with the original's layer on
-// the adapter and one with this layer play the same game.
+// stands for it. Where the original calls one of DirectPlay's methods, this
+// calls the platform's call that stands for it, in the same order.
 //
 // Dropped with DirectPlay's objects: its service providers, its addresses
 // and their URLs, its capabilities and connection statistics, the
@@ -66,14 +64,13 @@ namespace {
 
 namespace pn = platform::net;
 
-bool failed(uint32_t hr) { return static_cast<int32_t>(hr) < 0; }
-
 int32_t state() { return static_cast<int32_t>(net_globals::multiplayer_state().get()); }
 void set_state(LayerState s) { net_globals::multiplayer_state() = s; }
 
-// The HRESULT that the adapter's methods make of the session's results
-// (hle/src/dplay8.cpp, hresult).
-uint32_t hresult(pn::Result r) {
+// The HRESULT that DirectPlay's Connect gives for what the platform's join
+// gives: the game keeps it (globals::mp_join_result and the joining screen's
+// result) and tells by its sign whether the join failed.
+uint32_t join_hresult(pn::Result r) {
 	switch (r) {
 	case pn::Result::ok: return hr::ok;
 	case pn::Result::pending: return hr::pending;
@@ -93,30 +90,36 @@ uint32_t hresult(pn::Result r) {
 	return hr::no_connection;
 }
 
-// The game's strings as DirectPlay's: each byte widened with its sign, as
-// `movsx ax, byte` does (0x0049a93d), to the NUL or 0x104 characters.
-constexpr uint32_t max_text = 0x104;
-std::u16string widen(gaddr<const char> text) {
-	std::u16string s;
-	if (!text) return s;
-	const Bytes bytes(text);
+// The DirectPlay values that the game keeps: DPNSESSION_MIGRATE_HOST, of a
+// found host's copy of its description, and DPNDESTROYPLAYERREASON_NORMAL,
+// _CONNECTIONLOST and _SESSIONTERMINATED, of a departed player's slot.
+constexpr uint32_t session_migrate_host = 4;
+uint32_t destroy_reason(pn::Reason r) {
+	switch (r) {
+	case pn::Reason::left: return 1;
+	case pn::Reason::connection_lost: return 2;
+	case pn::Reason::session_ended: return 3;
+	}
+	return 1;
+}
+
+// The game's strings as the session carries them: their bytes, to the NUL
+// or 0x104 of them, the most that the original widens for DirectPlay
+// (0x0049a93d) and narrows back (0x0049b939).
+constexpr size_t max_text = 0x104;
+std::string text(gaddr<const char> at) {
+	std::string s;
+	if (!at) return s;
+	const Bytes bytes(at);
 	for (uint32_t k = 0; k < max_text; ++k) {
-		const int8_t b = bytes.at<int8_t>(k);
-		if (!b) break;
-		s.push_back(static_cast<char16_t>(static_cast<int16_t>(b)));
+		const uint8_t c = bytes.at<uint8_t>(k);
+		if (!c) break;
+		s.push_back(static_cast<char>(c));
 	}
 	return s;
 }
-// And back: each character's low byte, to the NUL or 0x104 characters
-// (0x0049b939).
-std::string narrow(const std::u16string& s) {
-	std::string out;
-	for (char16_t ch : s) {
-		if (out.size() == max_text || !(ch & 0xff)) break;
-		out.push_back(static_cast<char>(ch & 0xff));
-	}
-	return out;
-}
+// The same of another machine's string, which may hold anything.
+std::string text(const std::string& s) { return s.substr(0, std::min(s.find('\0'), max_text)); }
 
 std::vector<uint8_t> guest_bytes(gaddr<const void> at, uint32_t n) {
 	const Bytes bytes(at);
@@ -133,14 +136,11 @@ std::vector<uint8_t> guest_text(gaddr<const char> text) {
 	}
 }
 
-// Where the handler's name of a player sits below esp, as the original's
-// frame holds it (0x0049b92e): its callees take its address.
-
 class Session final : public pn::Listener {
 public:
 	bool started = false;
 	// The local player's information, SetPeerInfo's, which hosting and
-	// joining take (the adapter's Peer::local).
+	// joining take.
 	pn::PlayerInfo local;
 	// The layer's description (the original's at 0x009afccc), which hosting
 	// gives the session and which the description's read refreshes.
@@ -154,7 +154,7 @@ public:
 	// message's head takes (0x0049bc5f).
 	std::map<pn::Player, uint32_t> contexts;
 	// The received messages' blocks, by the handle that their heads keep, of
-	// a heap of the layer's own, as the adapter's are of the HLE's.
+	// a heap of the layer's own.
 	std::map<uint32_t, gaddr<void>> buffers;
 	// The found hosts' addresses, by their entries (the entries' own field
 	// holds the original's address object).
@@ -166,7 +166,7 @@ public:
 
 private:
 	void created(pn::Player p);
-	void destroyed(pn::Player p, uint32_t reason);
+	void destroyed(pn::Player p, pn::Reason reason);
 	void received(pn::Player p, const std::vector<uint8_t>& data);
 	void host_found(const pn::Event& e);
 };
@@ -176,21 +176,23 @@ Session& session() {
 	return s;
 }
 
-// A process-wide count, which the adapter keeps too (hle/src/dplay8.cpp,
-// next_buffer), so that the handles a saved game's held messages keep are the
-// same with this layer and without it.
+// A process-wide count of the received messages' handles, which a saved
+// game's held messages keep.
 uint32_t next_buffer = 1;
 
 // The description read anew from the session (0x0049a000): DirectPlay's
-// GetApplicationDesc, which fails outside a session; its remark.
-uint32_t description_read() {
+// GetApplicationDesc, which fails outside a session; its remark, which
+// prints DirectPlay's wide name, each byte widened with its sign.
+void description_read() {
 	const auto d = pn::description();
-	if (!d) return hr::no_connection;
+	if (!d) return;
 	session().description = *d;
 	if (remark_on(1)) {
-		remark(1, ::source_literals::str_mp_description.ptr(), {crt::FormatArgument(d->name.c_str()), d->players, d->max_players, d->flags});
+		std::u16string name;
+		for (const char c : d->name) name.push_back(static_cast<char16_t>(static_cast<int16_t>(static_cast<int8_t>(c))));
+		remark(1, ::source_literals::str_mp_description.ptr(),
+		       {crt::FormatArgument(name.c_str()), d->players, d->max_players, d->migrate_host ? session_migrate_host : 0});
 	}
-	return hr::ok;
 }
 
 // The voice's start (0x0049c130) as it goes without DirectPlay Voice: its
@@ -222,21 +224,23 @@ void session_begun() {
 uint32_t join(gaddr<const char> name, uint8_t wait) {
 	Session& s = session();
 	if (!s.host_address) return hr::invalid_address;
-	s.local.name = widen(name);
-	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return hresult(r);
+	s.local.name = text(name);
+	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return join_hresult(r);
 	set_state(layer_joining);
 	const std::vector<uint8_t> data = guest_bytes(::source_literals::str_mp_join_data.ptr(), 8);
-	const uint32_t result = hresult(pn::join(*s.host_address, s.local, data, wait != 0));
+	const pn::Result r = pn::join(*s.host_address, s.local, data, wait != 0);
+	const bool joined = r == pn::Result::ok || r == pn::Result::pending;
+	const uint32_t result = join_hresult(r);
 	net_globals::mp_join_result() = result;
-	set_state(failed(result) ? layer_started : layer_joined);
-	if (!failed(result) && wait) session_begun();
+	set_state(joined ? layer_joined : layer_started);
+	if (joined && wait) session_begun();
 	return result;
 }
 
 // The join's address made from the host's name or address `host` and `port`
-// (0x0049a5d0), as the adapter makes the platform's of DirectPlay's.
+// (0x0049a5d0).
 void set_host_address(gaddr<const char> host, uint32_t port) {
-	session().host_address = pn::Address{narrow(widen(host)), static_cast<uint16_t>(port)};
+	session().host_address = pn::Address{text(host), static_cast<uint16_t>(port)};
 	remark(2, ::source_literals::str_mp_port.ptr(), {port});
 }
 
@@ -253,10 +257,9 @@ void Session::event(const pn::Event& e) {
 	case pn::Event::Kind::description_changed: description_read(); break;
 	case pn::Event::Kind::host_found: host_found(e); break;
 	case pn::Event::Kind::join_result: {
-		// DPNMSG_CONNECT_COMPLETE's result, as the adapter makes it.
-		const uint32_t result = e.result == pn::Result::ok ? hr::ok
-		                        : e.result == pn::Result::not_allowed ? hr::host_rejected
-		                                                              : hresult(e.result);
+		// DPNMSG_CONNECT_COMPLETE's result: a host's refusal is
+		// DPNERR_HOSTREJECTEDCONNECTION.
+		const uint32_t result = e.result == pn::Result::not_allowed ? hr::host_rejected : join_hresult(e.result);
 		net_globals::mp_join_result() = result;
 		trace_value(result);
 		break;
@@ -283,7 +286,7 @@ void Session::created(pn::Player p) {
 	}
 	if (info->host) net_globals::mp_host_id() = p;
 	if (info->local) net_globals::mp_local_id() = p;
-	std::string name = narrow(info->name);
+	std::string name = text(info->name);
 	const gaddr<char> at = pointer_from_host<char>(name.data());
 	net_globals::players_lock().lock();
 	session_add_player(the_mp_session(), at, p);
@@ -297,15 +300,15 @@ void Session::created(pn::Player p) {
 	contexts[p] = context;
 }
 
-// DPNMSG_DESTROY_PLAYER (0x0049bb40): the player's name, id and reason in
-// the first free of the setup's slots, whose name and id the poll's
-// departures take; nothing reads the reason (stored at 0x0047b34f).
-void Session::destroyed(pn::Player p, uint32_t reason) {
+// DPNMSG_DESTROY_PLAYER (0x0049bb40): the player's name, id and DirectPlay's
+// reason in the first free of the setup's slots, whose name and id the
+// poll's departures take; nothing reads the reason (stored at 0x0047b34f).
+void Session::destroyed(pn::Player p, pn::Reason reason) {
 	if (const auto info = pn::player_info(p)) {
-		std::string name = narrow(info->name);
+		std::string name = text(info->name);
 		const gaddr<char> at = pointer_from_host<char>(name.data());
 		net_globals::players_lock().lock();
-		slot_add(at, p, reason);
+		slot_add(at, p, destroy_reason(reason));
 		net_globals::players_lock().unlock();
 	}
 	contexts.erase(p);
@@ -334,7 +337,7 @@ void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 // marked to expire and a new entry made after the others.
 void Session::host_found(const pn::Event& e) {
 	const pn::Description& d = e.found.description;
-	const std::string name = narrow(d.name);
+	const std::string name = text(d.name);
 	const uint32_t at = platform::timer::ticks();
 	const uint32_t size = static_cast<uint32_t>(e.data.size());
 	const auto describe = [&](HostEntry entry) {
@@ -342,7 +345,7 @@ void Session::host_found(const pn::Event& e) {
 		entry.round_trip() = e.found.round_trip_ms;
 		const SessionDescription copy = entry.description();
 		copy.size() = sizeof(SessionDescriptionLayout);
-		copy.flags() = d.flags;
+		copy.flags() = d.migrate_host ? session_migrate_host : 0;
 		for (uint32_t k = 0; k < 16; ++k) copy.instance()[k] = d.instance[k], copy.application()[k] = d.application[k];
 		copy.max_players() = d.max_players;
 		copy.players() = d.players;
@@ -417,20 +420,22 @@ void forget_host(HostEntry entry) { session().found.erase(entry.ptr()); }
 
 // ---------------------------------------------------------------- the start and the close
 
-uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t) {
+void host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	Session& s = session();
 	// The start-up (0x00499d00): the network started for the handler (the
 	// original initializes its three critical sections first, which the host
 	// locks that stand for them don't need), the description of a session that keeps going when its host
 	// leaves, of eight players at most.
-	if (const auto r = pn::start(&s); r != pn::Result::ok) return hresult(r);
+	if (pn::start(&s) != pn::Result::ok) return;
 	s.started = true;
 	s.description = {};
-	s.description.flags = pn::Description::migrate_host;
+	s.description.migrate_host = true;
 	if (guid)
 		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = Bytes(guid).at<uint8_t>(k);
 	s.description.max_players = 8;
-	s.description.name = ::source_literals::str_mp_default_session.get();
+	// The default name is DirectPlay's wide string of ASCII.
+	const auto& default_name = ::source_literals::str_mp_default_session.get();
+	s.description.name.assign(std::begin(default_name), std::end(default_name) - 1);
 	set_state(layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
@@ -446,8 +451,7 @@ uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	s.found.clear();
 	net_globals::hosts_lock().unlock();
 	s.host_address.reset();
-	const uint32_t result = hresult(pn::find_hosts(s.description.application, std::nullopt, {}));
-	return failed(result) ? result : 0;
+	pn::find_hosts(s.description.application, std::nullopt, {});
 }
 
 uint32_t close() {
@@ -498,24 +502,23 @@ uint32_t host_end() { return close(); }
 
 // ---------------------------------------------------------------- hosting and joining
 
-uint32_t host_session(gaddr<const char> player, gaddr<const char> name) {
+void host_session(gaddr<const char> player, gaddr<const char> name) {
 	Session& s = session();
-	s.local.name = widen(player);
-	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return hresult(r);
+	s.local.name = text(player);
+	if (pn::set_local_info(s.local) != pn::Result::ok) return;
 	s.host_address = pn::Address{};
-	s.description.name = widen(name);
+	s.description.name = text(name);
 	set_state(layer_hosting);
-	const uint32_t result = hresult(pn::host(s.description, s.local));
-	set_state(failed(result) ? layer_started : layer_host);
-	if (!failed(result)) session_begun();
-	return result;
+	const pn::Result r = pn::host(s.description, s.local);
+	const bool hosted = r == pn::Result::ok || r == pn::Result::pending;
+	set_state(hosted ? layer_host : layer_started);
+	if (hosted) session_begun();
 }
 
-uint32_t set_player_name(gaddr<const char> name) {
+void set_player_name(gaddr<const char> name) {
 	Session& s = session();
-	s.local.name = widen(name);
-	const uint32_t result = hresult(pn::set_local_info(s.local));
-	return failed(result) ? result : 0;
+	s.local.name = text(name);
+	pn::set_local_info(s.local);
 }
 
 uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
@@ -557,22 +560,19 @@ uint32_t cancel_connect() {
 
 // ---------------------------------------------------------------- the messages
 
-uint32_t layer_send(MessageHead message) {
+void layer_send(MessageHead message) {
 	const uint32_t size = message.size();
 	const uint32_t sent = net_globals::mp_messages_sent().get() + 1;
 	net_globals::mp_messages_sent() = sent;
 	net_globals::mp_bytes_sent() = net_globals::mp_bytes_sent().get() + message.size();
 	message.sequence() = sent;
 	message.sent_at() = platform::timer::milliseconds() - net_globals::mp_layer_started().get();
-	// DPNSEND_SYNC and DPNSEND_NOLOOPBACK of the head's flags.
-	constexpr uint32_t sync = 0x80000000, no_loopback = 0x20;
-	const uint32_t flags = message.send_flags();
-	uint32_t result = hr::uninitialized;
-	if (session().started) {
-		const auto r = pn::send(message.to_id(), guest_bytes(message.ptr(), size), !(flags & no_loopback));
-		result = r != pn::Result::ok ? hresult(r) : flags & sync ? hr::ok : hr::pending;
-	}
-	if (result == hr::connection_lost || !failed(result)) {
+	// DPNSEND_NOLOOPBACK of the head's flags. Its DPNSEND_SYNC (0x80000000)
+	// changed only the HRESULT, which no caller reads.
+	constexpr uint32_t no_loopback = 0x20;
+	const bool loopback = !(message.send_flags() & no_loopback);
+	const pn::Result r = session().started ? pn::send(message.to_id(), guest_bytes(message.ptr(), size), loopback) : pn::Result::not_started;
+	if (r == pn::Result::ok || r == pn::Result::pending) {
 		// The original's statistics of the session's players every ten
 		// seconds, where the remarks of level 3 print, were DirectPlay's
 		// (GetSendQueueInfo, GetConnectionInfo).
@@ -581,7 +581,6 @@ uint32_t layer_send(MessageHead message) {
 		remark(3, ::source_literals::str_mp_sent.ptr(), {message.sequence(), at / 1000, at % 1000, static_cast<uint32_t>(static_cast<int32_t>(message.kind().get())),
 		                                    static_cast<uint32_t>(message.to()), message.size()});
 	}
-	return result;
 }
 
 uint32_t message_return(gaddr<MessageHead> message) {

@@ -202,7 +202,7 @@ Result Node::host(const Description& description, const PlayerInfo& local) {
 	local_info_.local = local_info_.host = true;
 	local_ = host_ = next_++;
 	role_ = Role::hosting;
-	const bool migrate = description_.flags & Description::migrate_host;
+	const bool migrate = description_.migrate_host;
 	const bool listening = transport().start_hosting(local_, migrate, local_info_);
 	if (!listening) PLATFORM_WARN("net: hosting without a network: no other machine can join");
 	else PLATFORM_INFO("net: hosting at port %u", port());
@@ -353,7 +353,7 @@ Result Node::leave() {
 	lk.unlock();
 	leave_quietly();
 	lk.lock();
-	end_session(reason_normal, true);
+	end_session(Reason::left, true);
 	{
 		std::lock_guard ilk(inbox_lock_);
 		inbox_.clear();
@@ -361,7 +361,7 @@ Result Node::leave() {
 	return Result::ok;
 }
 
-void Node::end_session(uint32_t reason, bool with_events) {
+void Node::end_session(Reason reason, bool with_events) {
 	while (with_events && !members_.empty()) {
 		Event destroyed{Event::Kind::player_destroyed};
 		destroyed.player = members_.back().id;
@@ -628,7 +628,7 @@ void Node::act(Arrival& a) {
 	}
 	case K::ended: {
 		if (role_ != Role::member) return;
-		end_session(a.reason == reason_connection_lost ? reason_connection_lost : reason_session_terminated, true);
+		end_session(a.reason == Reason::connection_lost ? Reason::connection_lost : Reason::session_ended, true);
 		Event e{Event::Kind::session_ended};
 		e.reason = a.reason;
 		deliver(e);

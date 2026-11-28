@@ -13,7 +13,7 @@
 namespace platform::net::wire {
 
 // Protocol version compared during handshake; bump on any wire format or semantic change.
-inline constexpr uint32_t kProtocol = 3;
+inline constexpr uint32_t kProtocol = 4;
 // ENet negotiates the smaller channel count. A version 2 host offers one
 // channel and needs its longer join header to report the version mismatch.
 inline constexpr size_t kChannels = 2;
@@ -45,7 +45,7 @@ enum class Kind : uint8_t {
 // far shorter in the game (a player's name, the session's name and password).
 inline constexpr uint32_t kMaxMessage = 64u << 20; // a game's message, a join's data, an answer's reply
 inline constexpr uint32_t kMaxBlob = 64u << 10;    // a player's data, a description's reserved parts
-inline constexpr uint32_t kMaxText = 1024;         // a name or password, in UTF-16 units
+inline constexpr uint32_t kMaxText = 1024;         // a name or password
 inline constexpr uint32_t kMaxShort = 256;         // an identity's parts, an address's host
 inline constexpr uint32_t kMaxMembers = 32;        // a welcome's members: the transport's peers
 // A whole packet on a link: a message with its kind and addressing. ENet's
@@ -53,7 +53,9 @@ inline constexpr uint32_t kMaxMembers = 32;        // a welcome's members: the t
 // waiting to be read.
 inline constexpr size_t kMaxPacket = size_t{kMaxMessage} + (64u << 10);
 
-// Searches go outside ENet, as datagrams on its socket that begin with this.
+// Searches go outside ENet, as datagrams on its socket that begin with this
+// and the protocol's version, so that machines of other versions ignore each
+// other's searches.
 inline constexpr char kMagic[4] = {'C', '3', 'R', 'n'};
 enum class Datagram : uint8_t {
 	query = 1, // nonce, wants an ack, application, data
@@ -78,20 +80,16 @@ struct Writer {
 	Writer& str(const std::string& s) {
 		return bytes({reinterpret_cast<const uint8_t*>(s.data()), s.size()});
 	}
-	Writer& wstr(const std::u16string& s) {
-		u32(static_cast<uint32_t>(s.size()));
-		for (char16_t c : s) u16(c);
-		return *this;
-	}
 	Writer& guid(const Guid& g) {
 		b.insert(b.end(), g.begin(), g.end());
 		return *this;
 	}
 	Writer& description(const Description& d) {
-		u32(d.flags).guid(d.instance).guid(d.application).u32(d.max_players).u32(d.players);
-		return wstr(d.name).wstr(d.password).bytes(d.reserved).bytes(d.application_reserved);
+		u8(d.migrate_host).guid(d.instance).guid(d.application).u32(d.max_players).u32(d.players);
+		return str(d.name).str(d.password).bytes(d.reserved).bytes(d.application_reserved);
 	}
-	Writer& info(const PlayerInfo& i) { return wstr(i.name).bytes(i.data); }
+	Writer& info(const PlayerInfo& i) { return str(i.name).bytes(i.data); }
+	Writer& reason(Reason r) { return u8(uint8_t(r)); }
 	Writer& address(const Address& a) { return str(a.host).u16(a.port); }
 	Writer& identity(const host::net::Identity& i) {
 		return u32(i.protocol).str(i.inputs_key);
@@ -133,12 +131,16 @@ struct Reader {
 		const auto v = bytes(max);
 		return {v.begin(), v.end()};
 	}
-	std::u16string wstr(uint32_t max = kMaxText) {
-		const uint32_t n = u32();
-		if (!fits(n, max) || !need(size_t{n} * 2)) return {};
-		std::u16string s;
-		for (uint32_t i = 0; i < n; ++i) s.push_back(static_cast<char16_t>(u16()));
-		return s;
+	// A byte that is 0 or 1.
+	bool boolean() {
+		const uint8_t v = u8();
+		if (v > 1) ok = false;
+		return v == 1;
+	}
+	Reason reason() {
+		const uint8_t v = u8();
+		if (v > uint8_t(Reason::session_ended)) ok = false;
+		return static_cast<Reason>(v);
 	}
 	Guid guid() {
 		Guid g{};
@@ -150,20 +152,20 @@ struct Reader {
 	}
 	Description description() {
 		Description d;
-		d.flags = u32();
+		d.migrate_host = boolean();
 		d.instance = guid();
 		d.application = guid();
 		d.max_players = u32();
 		d.players = u32();
-		d.name = wstr();
-		d.password = wstr();
+		d.name = str(kMaxText);
+		d.password = str(kMaxText);
 		d.reserved = bytes(kMaxBlob);
 		d.application_reserved = bytes(kMaxBlob);
 		return d;
 	}
 	PlayerInfo info() {
 		PlayerInfo i;
-		i.name = wstr();
+		i.name = str(kMaxText);
 		i.data = bytes(kMaxBlob);
 		return i;
 	}
@@ -187,9 +189,17 @@ struct Reader {
 	bool done() const { return ok && at == b.size(); }
 };
 
+// A datagram: the magic, the protocol's version, the kind and the body.
+inline std::vector<uint8_t> datagram(Datagram kind, const std::vector<uint8_t>& body) {
+	Writer w;
+	w.b.assign(kMagic, kMagic + 4);
+	w.u32(kProtocol).u8(uint8_t(kind)).b.insert(w.b.end(), body.begin(), body.end());
+	return w.b;
+}
+
 // Whether what this machine gives the session is within what a reader takes,
 // so that no other machine refuses it.
-inline bool fits(const std::u16string& s) { return s.size() <= kMaxText; }
+inline bool fits(const std::string& s) { return s.size() <= kMaxText; }
 inline bool fits(const PlayerInfo& i) { return fits(i.name) && i.data.size() <= kMaxBlob; }
 inline bool fits(const Description& d) {
 	return fits(d.name) && fits(d.password) && d.reserved.size() <= kMaxBlob && d.application_reserved.size() <= kMaxBlob;

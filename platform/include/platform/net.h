@@ -2,11 +2,9 @@
 // messages between them, and the description that its host gives it. Each
 // process takes part in at most one session at a time.
 //
-// The game's network layer was written for DirectPlay 8's peer, which the
-// HLE's COM objects adapt to this interface (hle/src/dplay8.cpp) for the
-// builds without hand-written code; the hand-written layer (civ3/net/layer.cpp)
-// calls it directly. What a call does follows that peer's rules, as far as
-// the game can tell them apart:
+// The game's network layer (civ3/net/layer.cpp) was written for DirectPlay
+// 8's peer, and what a call does follows that peer's rules, as far as the
+// game can tell them apart:
 //
 // - Hosting creates the local player, and its player_created reaches the
 //   listener before host() returns.
@@ -29,18 +27,18 @@
 //   0x00499d00), the host's departure makes the player that joined first
 //   of those left the host, which host_migrated says; otherwise it ends the
 //   session.
-// - Every other event waits in a queue until dispatch(), which the platform's
-//   message pump calls on the game's thread (platform/src/window.cpp). In
-//   deterministic mode, what other machines send reaches the queue only
-//   between the steps of the session's script (platform/host/net.h), so that
-//   a scripted session replays the same, as the timers do. A failed join's
-//   result is due when DirectPlay would give up.
+// - Every other event waits in a queue until dispatch(), which the
+//   platform's message pump calls on the game's thread. In deterministic
+//   mode, what other machines send reaches the queue only between the steps
+//   of the session's script (platform/host/net.h), so that a scripted
+//   session replays the same, as the timers do. A failed join's result is
+//   due when DirectPlay would give up.
 //
-// The backend (platform/src/net_node.cpp) serves a session on this machine
-// alone, for hot seat and play by e-mail, and one with other machines that
-// run the same build of the remaster, over UDP with ENet: on the local
-// network, found by broadcast, or at an address (Direct IP). It speaks its own
-// protocol, not DirectPlay's.
+// The backend (platform/src/net/net_node.cpp) serves a session on this
+// machine alone, for hot seat and play by e-mail, and one with other
+// machines that run the same build of the remaster, over UDP with ENet: on
+// the local network, found by broadcast, or at an address (Direct IP). It
+// speaks its own protocol, not DirectPlay's.
 #pragma once
 
 #include <array>
@@ -75,21 +73,22 @@ enum class Result {
 	cancelled,        // stopped before it ended
 };
 
-// A session's description, as its host sets it. The game's fields are kept
-// as it gives them.
+// A session's description, as its host sets it. Names and passwords are the
+// game's bytes, carried unchanged.
 struct Description {
-	enum : uint32_t { migrate_host = 4 }; // DPNSESSION_MIGRATE_HOST
-	uint32_t flags = 0;
+	// The host's departure moves hosting to another player rather than ending
+	// the session.
+	bool migrate_host = false;
 	Guid instance{};    // made by host() when all zero
 	Guid application{};
 	uint32_t max_players = 0; // 0: no limit
 	uint32_t players = 0;     // ignored when set; the session's count when read
-	std::u16string name, password;
+	std::string name, password;
 	std::vector<uint8_t> reserved, application_reserved;
 };
 
 struct PlayerInfo {
-	std::u16string name;
+	std::string name;
 	std::vector<uint8_t> data;
 	bool local = false, host = false; // ignored when set
 };
@@ -100,6 +99,10 @@ struct Address {
 	std::string host;
 	uint16_t port = 0;
 };
+
+// Why a player went or the session ended: it left, its connection was lost,
+// or the session it was in ended.
+enum class Reason : uint8_t { left, connection_lost, session_ended };
 
 struct Event {
 	enum class Kind {
@@ -115,7 +118,7 @@ struct Event {
 	explicit Event(Kind k) : kind(k) {}
 	Kind kind;
 	Player player = 0;
-	uint32_t reason = 0;
+	Reason reason = Reason::left;
 	Result result = Result::ok;
 	std::vector<uint8_t> data;
 	struct Found {
@@ -124,11 +127,6 @@ struct Event {
 		uint32_t round_trip_ms = 0;
 	} found;
 };
-
-// Reasons of player_destroyed and session_ended, as DirectPlay numbers them:
-// left, lost, with the session that ended, removed by the host. The game's
-// handler reads none of them (0x0049b9c0).
-enum : uint32_t { reason_normal = 1, reason_connection_lost = 2, reason_session_terminated = 3, reason_host_dropped = 4 };
 
 // Who hears the session's events. It may call back into this interface. A
 // host is asked for its answers to other machines' joins and searches, on the

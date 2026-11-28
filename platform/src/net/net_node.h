@@ -60,7 +60,7 @@ struct Arrival {
 	explicit Arrival(Kind k) : kind(k) {}
 	Kind kind;
 	Player player = 0, you = 0, host = 0;
-	uint32_t reason = 0;
+	Reason reason = Reason::left;
 	Result result = Result::ok;
 	std::vector<uint8_t> data;
 	Description description;
@@ -157,7 +157,7 @@ private:
 	void deliver(const Event& e);
 	void act(Arrival& a);
 	void act_as_host(Arrival& a);
-	void end_session(uint32_t reason, bool with_events);
+	void end_session(Reason reason, bool with_events);
 	void reset_session();
 	Member* find(Player id);
 	void query_round(uint64_t now);

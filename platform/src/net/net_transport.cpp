@@ -108,13 +108,6 @@ ENetBuffer buffer(const std::vector<uint8_t>& d) {
 	return b;
 }
 
-std::vector<uint8_t> datagram(wire::Datagram kind, const std::vector<uint8_t>& body) {
-	std::vector<uint8_t> d(wire::kMagic, wire::kMagic + 4);
-	d.push_back(static_cast<uint8_t>(kind));
-	d.insert(d.end(), body.begin(), body.end());
-	return d;
-}
-
 struct EnetTransport final : Transport {
 	struct Link {
 		uint32_t id = 0;
@@ -199,7 +192,7 @@ struct EnetTransport final : Transport {
 			changed.notify_all();
 			return;
 		}
-		const auto d = datagram(wire::Datagram::wake, {});
+		const auto d = wire::datagram(wire::Datagram::wake, {});
 		ENetBuffer b = buffer(d);
 		const ENetAddress to = loopback(p);
 		enet_socket_send(waker, &to, &b, 1);
@@ -306,7 +299,7 @@ struct EnetTransport final : Transport {
 		call([this] {
 			const bool hosting = mode == Mode::hosting;
 			const auto bye = wire::Writer{}.u8(uint8_t(wire::Kind::bye)).b;
-			const auto end = wire::Writer{}.u8(uint8_t(wire::Kind::end)).u32(reason_session_terminated).b;
+			const auto end = wire::Writer{}.u8(uint8_t(wire::Kind::end)).reason(Reason::session_ended).b;
 			std::vector<uint32_t> going;
 			for (auto& [id, l] : links) {
 				if (l->state == Link::State::closing) continue;
@@ -347,7 +340,7 @@ struct EnetTransport final : Transport {
 
 	void send_description(Description d) override {
 		post([this, d = std::move(d)] {
-			migrate = d.flags & Description::migrate_host;
+			migrate = d.migrate_host;
 			to_members(wire::Writer{}.u8(uint8_t(wire::Kind::description)).description(d).b, self);
 		});
 	}
@@ -370,7 +363,7 @@ struct EnetTransport final : Transport {
 			roster.push_back(entry);
 			members_known = static_cast<uint32_t>(roster.size());
 			if (!l) {
-				departed(id, reason_connection_lost);
+				departed(id, Reason::connection_lost);
 				return;
 			}
 			l->accepted = true;
@@ -592,7 +585,7 @@ struct EnetTransport final : Transport {
 	}
 
 	void gone(Link* l, bool bye) {
-		const uint32_t reason = bye ? reason_normal : reason_connection_lost;
+		const Reason reason = bye ? Reason::left : Reason::connection_lost;
 		if (l->joining) {
 			l->joining = false;
 			if (mode == Mode::joining) {
@@ -613,20 +606,20 @@ struct EnetTransport final : Transport {
 		}
 	}
 
-	void departed(Player id, uint32_t reason) {
+	void departed(Player id, Reason reason) {
 		routes.erase(id);
 		awaiting.erase(id);
 		held.erase(id);
 		std::erase_if(roster, [&](const Arrival::Member& m) { return m.id == id; });
 		members_known = static_cast<uint32_t>(roster.size());
-		to_members(wire::Writer{}.u8(uint8_t(wire::Kind::left)).u32(id).u32(reason).b, 0);
+		to_members(wire::Writer{}.u8(uint8_t(wire::Kind::left)).u32(id).reason(reason).b, 0);
 		Arrival a{Arrival::Kind::left};
 		a.player = id;
 		a.reason = reason;
 		hand(std::move(a));
 	}
 
-	void lost_host(Player old, uint32_t reason) {
+	void lost_host(Player old, Reason reason) {
 		std::erase_if(roster, [&](const Arrival::Member& m) { return m.id == old; });
 		members_known = static_cast<uint32_t>(roster.size());
 		if (!migrate || roster.empty()) {
@@ -634,7 +627,7 @@ struct EnetTransport final : Transport {
 			roster.clear();
 			members_known = 0;
 			Arrival a{Arrival::Kind::ended};
-			a.reason = reason == reason_normal ? reason_session_terminated : reason_connection_lost;
+			a.reason = reason == Reason::left ? Reason::session_ended : Reason::connection_lost;
 			hand(std::move(a));
 			return;
 		}
@@ -662,7 +655,7 @@ struct EnetTransport final : Transport {
 		Address at = next.address;
 		Link* nl = connect(at);
 		if (!nl) {
-			lost_host(next.id, reason_connection_lost);
+			lost_host(next.id, Reason::connection_lost);
 			return;
 		}
 		nl->to_host = true;
@@ -784,7 +777,7 @@ struct EnetTransport final : Transport {
 			self = a.you;
 			host_id = a.host;
 			host_link = l->id;
-			migrate = a.description.flags & Description::migrate_host;
+			migrate = a.description.migrate_host;
 			roster = a.members;
 			members_known = static_cast<uint32_t>(roster.size());
 			hand(std::move(a));
@@ -818,7 +811,7 @@ struct EnetTransport final : Transport {
 		}
 		case wire::Kind::left: {
 			const Player id = r.u32();
-			const uint32_t reason = r.u32();
+			const Reason reason = r.reason();
 			if (!r.done() || !from_host || !known(id) || id == self || id == host_id) return;
 			std::erase_if(roster, [&](const Arrival::Member& m) { return m.id == id; });
 			members_known = static_cast<uint32_t>(roster.size());
@@ -867,7 +860,7 @@ struct EnetTransport final : Transport {
 			return;
 		}
 		case wire::Kind::end: {
-			const uint32_t reason = r.u32();
+			const Reason reason = r.reason();
 			if (!r.done() || !from_host) return;
 			mode = Mode::idle;
 			roster.clear();
@@ -923,9 +916,11 @@ struct EnetTransport final : Transport {
 	int intercept(ENetHost* h) {
 		const uint8_t* d = h->receivedData;
 		const size_t n = h->receivedDataLength;
-		if (n < 5 || std::memcmp(d, wire::kMagic, 4) != 0) return 0;
-		const auto kind = static_cast<wire::Datagram>(d[4]);
-		wire::Reader r({d + 5, n - 5});
+		if (n < 4 || std::memcmp(d, wire::kMagic, 4) != 0) return 0;
+		wire::Reader r({d + 4, n - 4});
+		const uint32_t protocol = r.u32();
+		const auto kind = static_cast<wire::Datagram>(r.u8());
+		if (!r.ok || protocol != wire::kProtocol) return 1;
 		const ENetAddress from = h->receivedAddress;
 		switch (kind) {
 		case wire::Datagram::wake: break;
@@ -967,7 +962,7 @@ struct EnetTransport final : Transport {
 	}
 
 	void ack_to(const ENetAddress& to, uint32_t nonce, uint8_t which) {
-		raw(to, datagram(wire::Datagram::ack, wire::Writer{}.u32(nonce).u8(which).b));
+		raw(to, wire::datagram(wire::Datagram::ack, wire::Writer{}.u32(nonce).u8(which).b));
 	}
 
 	void raw(const ENetAddress& to, const std::vector<uint8_t>& d) {
@@ -985,7 +980,7 @@ struct EnetTransport final : Transport {
 	void query(const std::optional<Address>& at, uint32_t nonce, const Guid& app, const std::vector<uint8_t>& data) {
 		if (!host) return;
 		const bool acked = opt.gated;
-		const auto d = datagram(wire::Datagram::query, wire::Writer{}.u32(nonce).u8(acked).guid(app).bytes(data).b);
+		const auto d = wire::datagram(wire::Datagram::query, wire::Writer{}.u32(nonce).u8(acked).guid(app).bytes(data).b);
 		const auto game_port = [&](uint16_t p) -> uint16_t {
 			return p >= 2302 && p < 2302 + kPorts ? static_cast<uint16_t>(opt.port_base + (p - 2302))
 			       : p                             ? p
@@ -1026,7 +1021,7 @@ struct EnetTransport final : Transport {
 		if (enet_address_set_host_ip(&a, to.host.c_str()) != 0) return;
 		a.port = to.port;
 		const auto bytes =
-		    datagram(wire::Datagram::answer, wire::Writer{}.u32(nonce).u8(opt.gated).description(d).bytes(data).b);
+		    wire::datagram(wire::Datagram::answer, wire::Writer{}.u32(nonce).u8(opt.gated).description(d).bytes(data).b);
 		if (opt.gated) reliable_raw(a, bytes, nonce, 1);
 		else raw(a, bytes);
 	}
@@ -1050,7 +1045,7 @@ struct EnetTransport final : Transport {
 		std::vector<Player> late;
 		for (const auto& [id, deadline] : awaiting)
 			if (int32_t(t - deadline) >= 0) late.push_back(id);
-		for (Player id : late) departed(id, reason_connection_lost);
+		for (Player id : late) departed(id, Reason::connection_lost);
 		std::vector<uint32_t> done;
 		for (auto it = waits.begin(); it != waits.end();) {
 			Wait& w = it->second;

@@ -109,7 +109,7 @@ uint8_t layer_is_host() { return static_cast<uint8_t>(civ3::net::is_multiplayer_
 
 // ---------------------------------------------------------------- the sends
 
-uint32_t message_send(int32_t to, MessageHead message, uint32_t flags) {
+void message_send(int32_t to, MessageHead message, uint32_t flags) {
 	message.from() = local_player_slot();
 	message.to() = to;
 	message.send_flags() = flags;
@@ -119,7 +119,7 @@ uint32_t message_send(int32_t to, MessageHead message, uint32_t flags) {
 	case to_self: message.to_id() = net_globals::mp_local_id().get(); break;
 	default: message.to_id() = mp_player::id_of(to);
 	}
-	return layer_send(message);
+	layer_send(message);
 }
 
 // ---------------------------------------------------------------- the queue of received messages
