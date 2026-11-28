@@ -2,15 +2,15 @@
 // reproduces the original DLL's objects, command queue and state machines.
 // miniaudio decodes, SDL3 plays.
 //
-// Threading: every guest call runs on the game's main thread and takes
+// Threading: every call from the game runs on its main thread and takes
 // Engine::mx; file reading and decoding happen before taking it. The mixer
 // runs on SDL's audio thread under the same lock (on the main thread's message
 // pump in deterministic mode): it plays the role of the original 30 ms
 // multimedia timer (command queues, sequencer, fades) and of its mixing. It
-// never calls guest code.
+// never calls game code.
 #pragma once
 
-#include "platform/sound.h"
+#include "platform/audio.h"
 #include "platform/log.h"
 #include "platform/host/rounds.h"
 
@@ -26,24 +26,7 @@ struct ma_decoder;
 
 namespace platform::host::snd {
 
-// SNDERR values.
-enum : uint32_t {
-	SND_OK = 0,
-	SND_DISABLED = 1,
-	SND_NO_DEVICE = 3,
-	SND_FILE = 8,
-	SND_PARAM = 0xa,
-	SND_UNSUPPORTED = 0xb,
-	SND_EXISTS = 0xc,
-	SND_ALREADY_PLAYING = 0xe,
-	SND_PENDING = 0xf,
-	SND_BAD_WAVE = 0x12,
-	SND_NOT_LOADED = 0x13,
-	SND_NOT_PLAYING = 0x14,
-	SND_FADE_IDLE = 0x15,
-	SND_EMPTY_SLOT = 0x24,
-	SND_DELETE_PENDING = 0x28,
-};
+namespace audio = ::platform::audio;
 
 constexpr double kTickMs = 30.0; // the original timer period; fades are specified per tick
 
@@ -71,12 +54,12 @@ struct DecoderDeleter {
 using Decoder = std::unique_ptr<ma_decoder, DecoderDeleter>;
 
 // A sound file read and ready to install in a WaveSound: a WAV, or an MP3
-// with its decoder. `err` is SND_FILE (cannot open) or SND_BAD_WAVE.
+// with its decoder. `err` is audio::file_error (cannot open) or audio::bad_wave.
 struct WaveData {
 	std::shared_ptr<const Pcm> pcm;
 	std::shared_ptr<const Mp3Data> mp3;
 	Decoder dec;
-	uint32_t err = SND_OK;
+	uint32_t err = audio::ok;
 };
 
 // Reads a sound file (cached by host path). Touches no engine state, so
@@ -97,7 +80,7 @@ struct Instance {
 	double delay_ms = 0;
 };
 
-// The type-1 wave sound engine. Used for the guest's type-1 objects,
+// The type-1 wave sound engine. Used for the game's type-1 objects,
 // playlist tracks and AMB instruments. Flag names follow the original's
 // voice engine (+0x58 "ef", +0x5c "e2" and the base +0x58 "bf").
 class WaveSound {
@@ -111,8 +94,8 @@ public:
 
 	WaveSound();
 
-	std::shared_ptr<Sound> sound;   // guest object, 0 for internal sounds
-	std::string name;     // +0x50, the path create_sound stored
+	std::shared_ptr<audio::Controls> controls; // the game's object, null for internal sounds
+	std::string name;     // +0x50, the path create() stored
 	uint32_t type = 1;    // +0x54
 	uint32_t ef = 0, e2 = 0, bf = 0;
 	int loop_field = 0;   // base +0x30
@@ -177,7 +160,6 @@ public:
 	void set_fade_down(uint32_t ms);
 	void set_fade_up(uint32_t ms);
 	uint32_t start_fade();
-	uint32_t fade_in();
 	void ramp(int end, int start, uint32_t ms);
 	int start_instance();          // the static path of Play; returns the index or -1
 	uint32_t play(WaveData* reload); // slot 7; `reload`: `name` read for a deferred-load sound
@@ -199,7 +181,7 @@ private:
 
 class Playlist {
 public:
-	std::shared_ptr<Sound> sound;
+	std::shared_ptr<audio::Controls> controls;
 	WaveSound* current = nullptr; // +0xf8
 	WaveSound* pending = nullptr; // +0xfc
 	int music_volume = 127;       // +0x108
@@ -240,13 +222,13 @@ public:
 	std::deque<MidiCmd> midi_cmds;
 	double midi_elapsed = 0;          // Midi_Device +0x34
 
-	// The guest handles that identify a wave or playlist to sound.dll.
-	std::unordered_map<Sound*, WaveSound*> waves;
-	std::unordered_map<Sound*, std::unique_ptr<Playlist>> playlists;
+	// The engine objects behind the game's waves and playlists, by their controls.
+	std::unordered_map<audio::Controls*, WaveSound*> waves;
+	std::unordered_map<audio::Controls*, std::unique_ptr<Playlist>> playlists;
 
 	// Destruction requested on the audio thread; finished on the main thread.
 	std::vector<std::unique_ptr<WaveSound>> wave_graveyard;
-	std::vector<std::shared_ptr<Sound>> released_sounds;
+	std::vector<std::shared_ptr<audio::Controls>> released_controls;
 
 	bool open_output(); // false: no audio device; the exe then runs without sound
 	void close_output();
@@ -258,7 +240,7 @@ public:
 	void remove_active(WaveSound* w);
 	bool is_active(WaveSound* w) const;
 	void destroy_playlist(Playlist* p);
-	void destroy_wave(WaveSound* w); // a type-1 object of the guest or an internal one
+	void destroy_wave(WaveSound* w); // a type-1 object of the game or an internal one
 	void collect();                  // main thread: free what the audio thread released
 
 	void wave_tick();
@@ -279,28 +261,31 @@ void advance_virtual_time();
 void amb_command(AmbSound* s, int type); // Midi_Device commands 1 start, 2 stop, 3 release, 4 delete
 void amb_tick(AmbSound* s, double dt);   // a started sequence advances
 void amb_collect_instruments();          // main thread: free unused instruments
-void amb_create(std::shared_ptr<Sound> sound);
-bool amb_delete(Sound& sound);
 void amb_shutdown_all();
 
-template <uint32_t Result> uint32_t constant(Sound&, const MethodArgs&) { return Result; }
+// The game's handle on one engine object. It finds the object by its
+// controls, so an object the engine destroyed, on either thread, is simply
+// absent; the handle then answers as a released object does. It holds the
+// controls by reference: the game owns them next to the handle.
+class Handle : public audio::Sound {
+public:
+	explicit Handle(audio::Controls& controls) : controls(controls) {}
+	audio::Controls& controls;
+	// audio::destroy for this kind, with the lock held and collect() done.
+	virtual uint32_t destroy() = 0;
+};
 
-template <Method F> uint32_t changing(Sound& sound, const MethodArgs& args) {
-	rounds::effect("sound");
-	return F(sound, args);
-}
+std::unique_ptr<audio::Sound> amb_create(std::shared_ptr<audio::Controls> controls);
 
-template <const char* Class, int Slot, uint32_t Result> uint32_t unreached(Sound&, const MethodArgs&) {
-	static const bool warned = [] {
-		PLATFORM_WARN("sound: %s slot %d called", Class, Slot);
-		return true;
-	}();
-	(void)warned;
-	return Result;
-}
+// A call the original class answered with its "unreached" stub: logged once
+// per kind and slot, with the stub's result.
+uint32_t unreached(const char* kind, int slot, uint32_t result);
+// A call this kind does not have, which the game never makes: logged once
+// per kind and method.
+uint32_t unsupported(const char* kind, const char* method);
 
-template <class Map> auto find_sound(Map& objects, Sound& sound, const char* name) -> decltype(&*objects.begin()->second) {
-	const auto it = objects.find(&sound);
+template <class Map> auto find_sound(Map& objects, audio::Controls& controls, const char* name) -> decltype(&*objects.begin()->second) {
+	const auto it = objects.find(&controls);
 	if (it == objects.end()) {
 		PLATFORM_ERROR("sound: %s method called on a released object", name);
 		return nullptr;
@@ -308,10 +293,12 @@ template <class Map> auto find_sound(Map& objects, Sound& sound, const char* nam
 	return &*it->second;
 }
 
+// Inside a Handle's method: the lock, the collection of what the audio thread
+// released, and the engine object, or `missing` when it is gone.
 #define SND_SELF(var, objects, name, missing) \
 	std::lock_guard snd_lock_(::platform::host::snd::engine().mx); \
 	::platform::host::snd::engine().collect(); \
-	auto* var = ::platform::host::snd::find_sound(objects, self, name); \
+	auto* var = ::platform::host::snd::find_sound(objects, controls, name); \
 	if (!var) return missing
 
 } // namespace platform::host::snd

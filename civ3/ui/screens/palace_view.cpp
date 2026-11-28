@@ -344,7 +344,7 @@ void palace_view_hover(PalaceView self, int32_t x, int32_t y) {
 	// The sound of a part under the mouse, where its file is loaded (the
 	// interface sound's inner object's slot 0x60).
 	const SoundProxy sound = interface_sounds()[sound_hover];
-	if (const SoundProxy inner = *sound.inner(); inner && inner.is_loaded()) {
+	if (const SoundProxy inner = *sound.inner(); inner && civ3::engine::library_sound(inner).is_loaded()) {
 		const Palace palace = palace_of(self);
 		if (may_build(self, palace.built(), self.hover()) && palace.levels_to_build())
 			civ3::game::play_sound_effect(sound_hover);

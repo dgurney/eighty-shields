@@ -111,7 +111,7 @@ int32_t diplomacy_form_poll(DiplomacyForm self) {
 
 void diplomacy_form_open(DiplomacyForm self, uint32_t how) {
 	if (civ3::engine::window_shown(civ3::the_right_click_menu().form().window())) window_dismiss(civ3::the_right_click_menu().form().window());
-	if (const SoundProxy music = *map_music()) music.set_fade_parameters(0, ~0u, 3000);
+	if (const SoundProxy music = *map_music()) music.as<civ3::SoundPlaylist>().fade(0, ~0u, 3000);
 	self.book_cursor() = 0;
 	if (self.other() > 0) {
 		// The tune of the other's culture group: the early or the late one by
@@ -129,7 +129,7 @@ void diplomacy_form_open(DiplomacyForm self, uint32_t how) {
 		const gaddr<char> path = paths::scenario_resolve(the_scenario(), gaddr<const char>(name), true);
 		civ3::engine::sound_wave_open(tune, path, 0x102);
 		if (const SoundProxy inner = *tune.inner()) {
-			if (inner.is_loaded()) civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, tune);
+			if (civ3::engine::library_sound(inner).is_loaded()) civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, tune);
 		}
 		civ3::engine::sound_fade_parameters(tune, ~0u, 0, 1500);
 		civ3::engine::sound_play(tune);
@@ -141,7 +141,7 @@ void diplomacy_form_leave(DiplomacyForm self, uint8_t keep_art) {
 	self.open() = 0;
 	self.as<::civ3::Window>().end_modal();
 	window_close(self.as<Window>());
-	if (const SoundProxy music = *map_music()) music.set_fade_parameters(~0u, 0, 2000);
+	if (const SoundProxy music = *map_music()) music.as<civ3::SoundPlaylist>().fade(~0u, 0, 2000);
 	civ3::engine::sound_fade_out(diplomacy_music(), 2000);
 	if (!keep_art) leader_art_close(self.leader());
 	if (!civ3::net::is_multiplayer()) return;

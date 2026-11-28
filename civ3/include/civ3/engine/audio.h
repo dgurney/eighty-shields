@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/guest/code.h"
-#include "platform/sound.h"
+#include "platform/audio.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/native.h"
@@ -45,26 +45,16 @@ struct SoundProxy : View<SoundProxy, SoundProxyLayout> {
 	CIV3_VIRTUAL(play, 0x1c, uint32_t())
 	CIV3_VIRTUAL(stop, 0x20, uint32_t())
 	CIV3_VIRTUAL(start_fade, 0x28, uint32_t())
-	CIV3_VIRTUAL(set_fade_parameters, 0x34, uint32_t(uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(set_volume, 0x40, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_pan, 0x44, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_loop, 0x48, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_delay, 0x4c, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_fade_up_duration, 0x54, uint32_t(uint32_t))
 	CIV3_VIRTUAL(is_looping, 0x58, uint32_t())
 	CIV3_VIRTUAL(is_playing, 0x5c, uint32_t())
-	CIV3_VIRTUAL(is_loaded, 0x60, uint32_t())
-	CIV3_VIRTUAL(set_playback_flags, 0x6c, uint32_t(uint32_t))
 	CIV3_VIRTUAL(playback_flags, 0x70, uint32_t())
 	CIV3_VIRTUAL(sound_type, 0x78, uint32_t())
 	CIV3_VIRTUAL(link_loaded_sound, 0x7c, uint32_t())
 	CIV3_VIRTUAL(unlink_loaded_sound, 0x80, uint32_t())
-	CIV3_VIRTUAL(load_from_stream, 0x84, uint32_t())
 	CIV3_VIRTUAL(prepare_open, 0x88, uint32_t(gaddr<const char>, uint32_t))
-	CIV3_VIRTUAL(set_music_volume, 0x8c, uint32_t(uint32_t))
-	CIV3_VIRTUAL(set_pitch, 0x9c, uint32_t(uint32_t))
-	CIV3_VIRTUAL(length_ms, 0xc8, uint32_t())
-	CIV3_VIRTUAL(set_frequency, 0xec, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_external_position, 0x130, uint32_t(uint32_t))
 	CIV3_VIRTUAL(finish_open, 0x8c, uint32_t())
 };
@@ -102,7 +92,7 @@ struct SoundDeviceLayout {
 	uint32_t volume;
 	uint32_t reserved_c;
 	uint32_t reserved_10;
-	platform::host::snd::Device device;
+	platform::audio::Device device;
 	uint32_t reserved_18;
 	uint32_t reserved_1c;
 	uint32_t reserved_20;
@@ -129,8 +119,11 @@ struct SoundPlaylistLayout {
 struct SoundPlaylist : View<SoundPlaylist, SoundPlaylistLayout> {
 	using View::View;
 	CIV3_FIELDS(tracks)
-	CIV3_VIRTUAL(select_track, 0x84, uint32_t(uint32_t))
-	CIV3_VIRTUAL(track_playing, 0x88, uint8_t())
+	// The sound library's playlist methods the game calls on map music.
+	CIV3_VIRTUAL(fade, 0x34, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(queue_track, 0x84, uint32_t(uint32_t))
+	CIV3_VIRTUAL(is_busy, 0x88, uint8_t())
+	CIV3_VIRTUAL(set_music_volume, 0x8c, uint32_t(uint32_t))
 };
 } // namespace civ3
 
@@ -156,6 +149,10 @@ CIV3_GLOBAL(sound_module, sound_module, uint32_t);
 } // namespace civ3
 
 namespace civ3::engine {
+
+// The sound library's object behind a guest pointer from sound_object_create:
+// a proxy's inner sound, or map music.
+platform::audio::Sound& library_sound(civ3::SoundProxy sound);
 
 uint32_t sound_stream_play(civ3::SoundProxy sound);
 uint32_t sound_flags(civ3::SoundProxy sound);

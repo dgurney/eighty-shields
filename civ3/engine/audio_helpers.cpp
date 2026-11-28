@@ -13,7 +13,7 @@ uint32_t civ3::engine::debug_trace() { return 0; }
 uint32_t civ3::engine::biq_record_destruct() { return 0; }
 uint32_t civ3::engine::sound_fade_parameters(civ3::SoundProxy self, uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
 	const civ3::SoundProxy inner = *self.inner();
-	return inner ? inner.set_fade_parameters(target_volume, start_volume, duration) : 0;
+	return inner ? civ3::engine::library_sound(inner).fade(target_volume, start_volume, duration) : 0;
 }
 uint32_t civ3::engine::sound_amb_open(civ3::SoundProxy sound, gaddr<const char> filename, uint32_t flags) {
 	if (flags & 1) sound.wave_flags() |= 2;
@@ -25,15 +25,15 @@ uint32_t civ3::engine::sound_amb_release(SoundProxy self) {
 }
 uint32_t civ3::engine::sound_stream_set_external_position(civ3::SoundProxy self, uint32_t position) {
 	const civ3::SoundProxy inner = *self.inner();
-	if (inner) inner.set_external_position(position);
+	if (inner) civ3::engine::library_sound(inner).set_frame(position);
 	return 0;
 }
 uint32_t civ3::engine::sound_input_device_shutdown(const civ3::SoundDevice device) {
-	namespace snd = platform::host::snd;
-	if (device.device().get() != snd::Device::none) {
-		snd::shutdown_device(device.device().get());
-		snd::delete_device(device.device().get());
-		device.device() = snd::Device::none;
+	namespace audio = platform::audio;
+	if (device.device().get() != audio::Device::none) {
+		audio::shutdown_device(device.device().get());
+		audio::delete_device(device.device().get());
+		device.device() = audio::Device::none;
 	}
 	return 0;
 }

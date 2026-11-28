@@ -308,7 +308,7 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 		}
 	}
 	if (const SoundProxy music = *civ3::map_music(); music) {
-		music.as<SoundPlaylist>().select_track(0);
+		music.as<SoundPlaylist>().queue_track(0);
 		result = engine::sound_mixer_add(the_sound_wave_manager(), 0, music);
 	}
 	previous_music_track() = -1;
@@ -359,10 +359,10 @@ uint32_t civ3::game::advisor_close() {
 	const int32_t intro = static_cast<int32_t>(music_introductions().get());
 	if (custom < 1) {
 		const int32_t next = track + 1 == intro + 5 ? intro : track + 1;
-		if (music.as<SoundPlaylist>().select_track(static_cast<uint32_t>(next))) return 0;
+		if (music.as<SoundPlaylist>().queue_track(static_cast<uint32_t>(next))) return 0;
 	} else {
 		const uint32_t next = custom_music_next().get();
-		if (music.as<SoundPlaylist>().select_track(next)) return 0;
+		if (music.as<SoundPlaylist>().queue_track(next)) return 0;
 		custom_music_next() = next + 1 == static_cast<uint32_t>(custom) ? 0 : next + 1;
 	}
 	if (custom < 1) {
@@ -377,7 +377,7 @@ uint32_t civ3::game::advisor_close() {
 }
 uint32_t civ3::game::sound_stop() {
 	const SoundProxy music = *civ3::map_music();
-	if (!music || music.as<SoundPlaylist>().track_playing()) return 0;
+	if (!music || music.as<SoundPlaylist>().is_busy()) return 0;
 	if (static_cast<int32_t>(custom_music_tracks().get()) < 1) {
 		const int32_t count = static_cast<int32_t>(music_introductions().get());
 		if (count <= static_cast<int32_t>(previous_music_track().get()) && count > 0)

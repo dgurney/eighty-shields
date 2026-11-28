@@ -78,15 +78,15 @@ const uint8_t* find_chunk(const std::vector<uint8_t>& f, const char* id, uint32_
 // Non-PCM formats, which the original would have misread, go through
 // miniaudio's decoder.
 uint32_t parse_wav(const std::vector<uint8_t>& f, Pcm& out) {
-	if (f.size() < 12 || std::memcmp(&f[0], "RIFF", 4) || std::memcmp(&f[8], "WAVE", 4)) return SND_BAD_WAVE;
+	if (f.size() < 12 || std::memcmp(&f[0], "RIFF", 4) || std::memcmp(&f[8], "WAVE", 4)) return audio::bad_wave;
 	uint32_t fmt_size = 0, data_size = 0, smpl_size = 0;
 	const uint8_t* fmt = find_chunk(f, "fmt ", &fmt_size);
-	if (!fmt || fmt_size < 16) return SND_BAD_WAVE;
+	if (!fmt || fmt_size < 16) return audio::bad_wave;
 	const uint8_t* data = find_chunk(f, "data", &data_size);
-	if (!data) return SND_BAD_WAVE;
+	if (!data) return audio::bad_wave;
 	const uint16_t tag = le16(fmt), channels = le16(fmt + 2), align = le16(fmt + 12), bits = le16(fmt + 14);
 	const uint32_t rate = le32(fmt + 4);
-	if (!channels || !rate || !align) return SND_BAD_WAVE;
+	if (!channels || !rate || !align) return audio::bad_wave;
 	out.rate = rate;
 	out.data_bytes = data_size;
 	if (const uint8_t* smpl = find_chunk(f, "smpl", &smpl_size); smpl && smpl_size >= 36) {
@@ -100,7 +100,7 @@ uint32_t parse_wav(const std::vector<uint8_t>& f, Pcm& out) {
 	}
 	if (tag == 1 && (bits == 16 || bits == 8) && channels <= 2) {
 		const uint32_t bytes = bits / 8;
-		if (align < channels * bytes) return SND_BAD_WAVE;
+		if (align < channels * bytes) return audio::bad_wave;
 		out.channels = channels;
 		out.frames = data_size / align;
 		out.data.resize(static_cast<size_t>(out.frames) * channels);
@@ -114,7 +114,7 @@ uint32_t parse_wav(const std::vector<uint8_t>& f, Pcm& out) {
 		ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, 0, 0);
 		cfg.encodingFormat = ma_encoding_format_wav;
 		ma_decoder dec;
-		if (ma_decoder_init_memory(f.data(), f.size(), &cfg, &dec) != MA_SUCCESS) return SND_BAD_WAVE;
+		if (ma_decoder_init_memory(f.data(), f.size(), &cfg, &dec) != MA_SUCCESS) return audio::bad_wave;
 		out.channels = std::min<uint32_t>(dec.outputChannels, 2);
 		out.rate = dec.outputSampleRate;
 		std::vector<int16_t> tmp(4096 * dec.outputChannels);
@@ -129,7 +129,7 @@ uint32_t parse_wav(const std::vector<uint8_t>& f, Pcm& out) {
 	if (out.has_loop && (out.loop_start >= out.frames || out.loop_end <= out.loop_start)) out.has_loop = false;
 	if (out.has_loop) out.loop_end = std::min(out.loop_end, out.frames);
 	out.length_ms = static_cast<uint32_t>(static_cast<uint64_t>(out.frames) * 1000 / out.rate);
-	return SND_OK;
+	return audio::ok;
 }
 
 // Pitch tables of the original (0x1005b6e8): 2^(n/12) for n = -12..12. The
@@ -164,7 +164,7 @@ void balance(int32_t v16, int pan, float* gl, float* gr) {
 std::shared_ptr<const Pcm> load_wav(const std::string& guest_path, uint32_t* err) {
 	const auto host = platform::vfs::to_host(guest_path);
 	if (!host) {
-		*err = SND_FILE;
+		*err = audio::file_error;
 		return nullptr;
 	}
 	const std::string key = host->string();
@@ -179,9 +179,9 @@ std::shared_ptr<const Pcm> load_wav(const std::string& guest_path, uint32_t* err
 	}
 	std::vector<uint8_t> bytes;
 	auto pcm = std::make_shared<Pcm>();
-	uint32_t e = read_file(*host, bytes) ? parse_wav(bytes, *pcm) : SND_FILE;
+	uint32_t e = read_file(*host, bytes) ? parse_wav(bytes, *pcm) : audio::file_error;
 	std::lock_guard lk(g_cache_mx);
-	if (e != SND_OK) {
+	if (e != audio::ok) {
 		PLATFORM_DEBUG("sound: cannot load %s (error %#x)", guest_path.c_str(), e);
 		g_wav_fail[key] = e;
 		*err = e;
@@ -238,7 +238,7 @@ WaveData read_wave(const std::string& guest_path) {
 		if (d.mp3) d.dec = open_decoder(*d.mp3);
 		if (!d.dec) {
 			d.mp3.reset();
-			d.err = SND_FILE;
+			d.err = audio::file_error;
 		}
 		return d;
 	}
@@ -254,7 +254,7 @@ WaveSound::WaveSound() { set_fade_down(1000); }
 // first, even if the new file fails.
 uint32_t WaveSound::install(WaveData d) {
 	if (loaded()) unload();
-	if (d.err != SND_OK) return d.err;
+	if (d.err != audio::ok) return d.err;
 	if (d.dec) {
 		mp3 = std::move(d.mp3);
 		dec = std::move(d.dec);
@@ -263,7 +263,7 @@ uint32_t WaveSound::install(WaveData d) {
 		e2 |= E2_MP3 | E2_DS;
 		ef |= EF_LOADED;
 		length_ms = 0; // the original never computes it for MP3s
-		return SND_OK;
+		return audio::ok;
 	}
 	pcm = std::move(d.pcm);
 	src_rate = pcm->rate;
@@ -273,7 +273,7 @@ uint32_t WaveSound::install(WaveData d) {
 	if (is_ds()) ef &= ~EF_STATIC; // one DirectSound buffer: a single voice
 	ef |= EF_LOADED;
 	stream_pos = 0;
-	return SND_OK;
+	return audio::ok;
 }
 
 // FUN_1003bd30 + FUN_10035810: free the data.
@@ -390,20 +390,9 @@ void WaveSound::set_fade_up(uint32_t ms) {
 
 // Slot 10 (FUN_10036220): fade in the direction of the last rate set.
 uint32_t WaveSound::start_fade() {
-	if (!(ef & EF_ACTIVE) || (ef & EF_DONE)) return SND_FADE_IDLE;
+	if (!(ef & EF_ACTIVE) || (ef & EF_DONE)) return audio::fade_idle;
 	ef |= EF_FADING;
-	return SND_OK;
-}
-
-// Slot 12 (FUN_100362e0): fade up from silence to the current volume.
-uint32_t WaveSound::fade_in() {
-	if (!(ef & EF_ACTIVE) || (ef & EF_DONE)) return SND_FADE_IDLE;
-	ef |= EF_FADING;
-	target = level;
-	level = 0;
-	e2 |= E2_FADE_UP;
-	if (step > 0) step = -step;
-	return SND_OK;
+	return audio::ok;
 }
 
 // Slot 13 (FUN_1003c2f0 / FUN_100363d0): from `start` to `end`. 0 is
@@ -452,23 +441,23 @@ void WaveSound::prime_stream() {
 // 16 instances are busy.
 uint32_t WaveSound::play(WaveData* reload) {
 	Engine& en = engine();
-	if ((ef & EF_ACTIVE) && !(ef & EF_STATIC)) return SND_ALREADY_PLAYING;
-	if (!en.wave_dev) return SND_DISABLED;
-	if (del_pending) return SND_DELETE_PENDING;
+	if ((ef & EF_ACTIVE) && !(ef & EF_STATIC)) return audio::already_playing;
+	if (!en.wave_dev) return audio::disabled;
+	if (del_pending) return audio::delete_pending;
 	if (!loaded()) {
 		rewind();
-		if (!(bf & BF_DEFERRED)) return SND_NOT_PLAYING;
+		if (!(bf & BF_DEFERRED)) return audio::not_playing;
 		// No `reload` only if the timer unloaded the sound after the caller looked.
-		if (install(reload ? std::move(*reload) : read_wave(name)) != SND_OK) return SND_FILE;
+		if (install(reload ? std::move(*reload) : read_wave(name)) != audio::ok) return audio::file_error;
 	}
 	if (is_static()) start_instance();
-	if (ef & EF_ACTIVE) return SND_OK;
+	if (ef & EF_ACTIVE) return audio::ok;
 	if (is_ds()) {
 		ef &= ~EF_DONE;
 		prime_stream();
 	}
 	en.post(WaveCmd{1, this});
-	return SND_OK;
+	return audio::ok;
 }
 
 // Commands 2/3/4: out of the mix, every instance reset.
@@ -876,9 +865,9 @@ void Engine::destroy_wave(WaveSound* w) {
 	}
 	for (WaveSound* a : active)
 		if (a->successor == w) a->successor = nullptr;
-	if (w->sound) {
-		waves.erase(w->sound.get());
-		released_sounds.push_back(std::move(w->sound));
+	if (w->controls) {
+		waves.erase(w->controls.get());
+		released_controls.push_back(std::move(w->controls));
 	}
 	wave_graveyard.emplace_back(w);
 }
@@ -888,14 +877,14 @@ void Engine::destroy_playlist(Playlist* p) {
 		if (a->owner == p) a->owner = nullptr;
 	for (auto& cmd : wave_cmds)
 		if (cmd.list == p) cmd.list = nullptr;
-	auto* sound = p->sound.get();
-	released_sounds.push_back(std::move(p->sound));
-	playlists.erase(sound);
+	auto* controls = p->controls.get();
+	released_controls.push_back(std::move(p->controls));
+	playlists.erase(controls);
 }
 
 void Engine::collect() {
 	wave_graveyard.clear();
-	released_sounds.clear();
+	released_controls.clear();
 	amb_collect_instruments();
 }
 
