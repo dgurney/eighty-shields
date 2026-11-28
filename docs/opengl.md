@@ -1,15 +1,18 @@
 # OpenGL: software line rendering
 
 Civ3 uses Microsoft's generic (software) OpenGL 1.1 for one job: drawing 2-D
-lines into the 16-bit RGB555 DIB section of a jgl surface. The HLE implements
-exactly the calls and arguments the game uses. The lines are rasterised with
-FreeType and written straight into the DIB.
+lines into the 16-bit RGB555 DIB section of a jgl surface. The platform layer
+replaces it with line pens (`platform/include/platform/lines.h`), which draw
+what the game's GL calls drew. The lines are rasterised with FreeType and
+written straight into the DIB.
 
 | File | Contents |
 |---|---|
-| `platform/src/video/graphics.cpp` | `ChoosePixelFormat`, `SetPixelFormat`, WGL contexts, GL state and transform |
+| `platform/include/platform/lines.h` | The interface: pens opened on a drawing context, each with its own colour, width and dash |
+| `platform/src/video/graphics.cpp` | Pens: preparing a DC, opening and closing pens, their state, and the game's projection and viewport arithmetic for each line |
 | `platform/src/video/gl_raster.h`, `gl_raster.cpp` | View-volume clipping, coverage of a smooth (optionally stippled) line through FreeType's antialiasing rasteriser, blending and dithering into RGB555 |
-| `hle/test/gl_raster_test.cpp` | Unit test of `gl_raster.cpp` (`ctest --test-dir build`) |
+| `civ3/engine/graphics/lines.cpp` | The game's line object, on pens |
+| `platform/test/gl_raster_test.cpp` | Unit test of `gl_raster.cpp` (`ctest --test-dir build`) |
 
 ## What the game does
 
@@ -18,7 +21,7 @@ Every GL and WGL call in the game is in its line object at exe
 call sites there, and jgl.dll and sound.dll make no GL calls.
 
 - `FUN_0062b110` (constructor): `GetVersionExA`; sets the flag at `this+4`
-  when `dwMajorVersion >= 5`. Our `GetVersionExA` reports XP 5.1, so the flag is set.
+  when `dwMajorVersion >= 5`. The remaster's constructor always sets it (`nt_dib_order`), as on XP.
 - `FUN_0062b1a0(surface)` (init): takes the surface's memory DC (surface
   vtbl+0x28). The first time for each surface (a flag at +0x28 of the exe's own
   surface object, not the jgl surface):
@@ -62,56 +65,68 @@ The Histograph (F8, Score/Power/Culture) uses no GL. The replay screen
 
 ## Design
 
-Only what the game does is implemented. Anything else traps with the caller's
-address, because it would mean the analysis above is wrong:
-- another `glBegin` mode, capability, blend function, stipple pattern or
-  matrix mode;
-- an unknown context handle, or deleting the current context (the game
-  releases it first);
-- a DC that is not a top-down 16-bpp DIB;
-- `glMatrixMode`, `glLoadIdentity` or `glOrtho` without a current context
-  (the game calls them only right after a successful `wglMakeCurrent`).
+### Pens
 
-The arguments of `glHint`, `glLineWidth`, `glColor4f`, `glOrtho`,
-`glVertex2i` and `SetPixelFormat` are not checked. The game passes only
-values that are handled: widths 1 to 6, colours in [0, 1], and an orthographic
-box the size of the surface.
+`platform::lines` has no GL in its interface: no constants, matrices,
+begin/vertex/end, hints or capabilities. A pen stands for one of the game's
+GL contexts with the state the game gives it, and every call names its pen.
+A call with pen 0 does nothing.
 
-### Pixel format and contexts
+- `prepare(dc)` stands for `ChoosePixelFormat` and `SetPixelFormat`. It
+  stores the one pixel format in `gdi::DC::pixel_format`, and stops the
+  program if the DC is not that of a top-down 16-bpp DIB.
+- `open(dc)` stands for `wglCreateContext` and `wglMakeCurrent`. The pen
+  starts as a new GL context does: white, alpha 1, width 1, not stippled,
+  whatever colour the game's object holds. Handles count up from
+  0x00010000, as the game keeps them in its object. On a DC that was never
+  prepared, `open` fails as `wglCreateContext` does on Windows: it logs a
+  warning and returns 0. That can happen if jgl recreated a surface's DC
+  after the game set the surface's format flag; the game then draws no
+  lines on it.
+- `close(pen)` stands for `wglDeleteContext`.
+- `color`, `width` and `dashed` stand for `glColor4f`, `glLineWidth` and
+  `glEnable`/`glDisable(GL_LINE_STIPPLE)` with the game's only pattern.
+- `line(pen, ...)` stands for one `glBegin(GL_LINES)`..`glEnd` pair.
+  Pens always draw smooth, blended lines, as every context the game makes
+  is set up that way (`FUN_0062b400`).
 
-There is one pixel format, number 1. `ChoosePixelFormat` returns it for the
-DC of a top-down 16-bpp DIB, and `SetPixelFormat` stores it in
-`gdi::DC::pixel_format`. `wglCreateContext` on a DC without a pixel format
-fails as on Windows: it logs a warning and returns 0. That can happen if jgl
-recreated a surface's DC after the game set the surface's format flag. The
-game then draws no lines: its later `gl*` calls, made without a current
-context, do nothing, as on Windows.
+The game's drawing, colour, width and stipple functions ignore their object
+and act on the thread's current context. `lines.cpp` keeps that on the game
+side: a `thread_local` pen, set by a successful init and cleared by a close
+that has a context, is the pen all of those functions use. The game has one
+line object, the global at 0x00a52634 under several names, so on the thread
+that ran its init the pen is the object's own; on any other thread the
+functions do nothing, as without a current context.
 
-`wglMakeCurrent` binds a context to the calling thread (`thread_local`) and the
-given DC, and sets the viewport to the DIB's size. GL does that the first time
-a context is made current, which is the only time for each of the game's
-contexts. `wglMakeCurrent(0, 0)` releases it. Without a current context, "all
-OpenGL calls are ignored" (Microsoft's wglMakeCurrent documentation).
+Closing or drawing with an unknown nonzero pen, or drawing after its DC's
+DIB is gone, stops the program, because it would mean the analysis above is
+wrong. The colours, widths and coordinates are not checked. The game passes
+only values that are handled: widths 1 to 6 and colours in [0, 1].
 
 ### Transform and clipping
 
-`glMatrixMode`, `glLoadIdentity` and `glOrtho` act on the projection and
-modelview matrices. Only the x and y rows are kept: with identities and
-orthographic projections, z and w never affect x and y. `glVertex2i` stores
-normalised device coordinates. At `glEnd` each segment is clipped to the view
-volume, the square `-1 <= x, y <= 1` (Liang-Barsky), and mapped through the
-viewport to window coordinates.
+`open` records the DIB's size, the viewport GL sets the first time a context
+is made current. The game's projection is `glOrtho(0, w, 0, h, -1, 1)` with
+`w` and `h` from jgl's surface (slots 0xd8 and 0xdc). Those are the bounds
+that jgl's `create` sets with the same width and height it makes the DIB
+with, so they are the DIB's size, and `line` takes them from the pen. It
+does GL's arithmetic: each end is taken to normalised device coordinates
+with glOrtho's matrix, the segment is clipped to the view volume, the
+square `-1 <= x, y <= 1` (Liang-Barsky), and mapped back through the
+viewport to window coordinates. Doing the same arithmetic keeps the clipped
+end points, and so the coverage, rounding as they did.
 
 ### Window rows and DIB scanlines
 
-GL window coordinates have `y` up from the bottom of the drawable. The HLE
-puts window row `y` in the DIB's `y`th scanline in memory, which in a top-down
+GL window coordinates have `y` up from the bottom of the drawable. Pens
+put window row `y` in the DIB's `y`th scanline in memory, which in a top-down
 DIB is display row `y`. This is inferred from the game itself: on 2000/XP it
 uses `glOrtho(0, w, 0, h)` with top-down screen coordinates. That only lands
 lines in the right place if NT's generic implementation addresses a DIB's
 scanlines in memory order. On 9x the game flips the projection instead, which
-implies that implementation honoured the top-down orientation. The HLE
-reports XP, so only the NT behaviour is modelled.
+implies that implementation honoured the top-down orientation. The game is
+taken to run on XP, so only the NT behaviour is modelled: `lines.h` takes row 0 at
+the top.
 
 With integer vertices, a game coordinate `y` is the boundary between display
 rows `y - 1` and `y`. A width-1 horizontal line therefore covers both rows at 50%.
@@ -143,7 +158,7 @@ For each pixel of a span:
    threshold `(i + 0.5) / 16`, indexed by window `x & 3` and `y & 3`.
 4. The RGB555 pixel is written into the DIB.
 
-Everything is drawn at `glEnd`; `glFlush` does nothing.
+Each line is drawn when `line` is called.
 
 Pixel ownership is the DIB only. A GDI clip region selected into the DC
 (jgl's `SetClip`) does not limit GL. Microsoft's wglMakeCurrent documentation
@@ -155,7 +170,7 @@ choice does not show on the screens tested.
 
 ## Test evidence
 
-Unit test (`hle/test/gl_raster_test.cpp`, run by `ctest --test-dir build`):
+Unit test (`platform/test/gl_raster_test.cpp`, run by `ctest --test-dir build`):
 all checks pass.
 
 - A width-1 horizontal line on a pixel edge gives two rows at 0.5 (within
@@ -197,10 +212,15 @@ previous, more general implementation, and the GL stub.
 - No traps and no `wglCreateContext` failures. Every context is bound to a
   1024x768 RGB555 jgl surface with `glOrtho(0, 1024, 0, 768, -1, 1)`.
 
+When the GL calls were replaced by pens, the same kind of headless run
+(benchmark save; map, F4, map, F7, F5, F4, F7, map) gave byte-identical
+screenshots and the same 272 traced lines before and after, with GCC and
+Clang, and every pen opened on a 1024x768 surface with no refused opens.
+
 ## Known gaps
 
 - Microsoft's rasterisation algorithms are not public. The coverage, the
   stipple on smooth lines and the dither matrix follow the OpenGL 1.1
   specification and a standard ordered dither, so edge pixels can differ
   slightly from real Windows output.
-- The 9x scanline order is not modelled. `GetVersionExA` reports XP.
+- The 9x scanline order is not modelled; the game is taken to run on XP.

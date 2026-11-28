@@ -1,89 +1,54 @@
-// OPENGL32 and the pixel-format calls of GDI32: the part of Microsoft's
-// generic (software) OpenGL 1.1 that Civ3 uses. All of the game's GL calls are
-// in its line object (exe 0x0062b1a0..0x0062b5f0). It draws
-// antialiased, alpha-blended GL_LINES, some of them stippled, into the 16-bpp
-// DIB of a jgl surface. Lines are rasterised at glEnd (gl_raster.cpp), then
-// blended and dithered into the DIB. A call the game never makes traps,
-// because it would mean the reverse engineering is wrong. Without a current
-// context "all OpenGL calls are ignored" (wglMakeCurrent documentation), which
-// is what the game gets when wglCreateContext fails.
+// Line pens (platform/lines.h): what Microsoft's generic (software) OpenGL 1.1
+// did for Civ3, whose only use of it is its line object (exe
+// 0x0062b1a0..0x0062b5f0). That object draws antialiased, alpha-blended
+// GL_LINES, some of them stippled, into the 16-bpp DIB of a jgl surface. Here
+// each line is rasterised as it is drawn (gl_raster.cpp), then blended and
+// dithered into the DIB.
+//
+// A pen is one of the game's GL contexts with the state the game gives it:
+// the colour, the line width and the stipple. It always draws with what the
+// game sets on every context before drawing (exe 0x0062b400): smooth lines,
+// blended with GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA. The game's projection,
+// glOrtho(0, w, 0, h, -1, 1) with w and h the DIB's size, is kept as
+// arithmetic in line(), so that clipping and coverage round as they did.
 
 #include "platform/log.h"
 #include "gl_raster.h"
-#include "platform/graphics.h"
+#include "platform/lines.h"
 
 #include "platform/host/gdi.h"
 
 #include <array>
-#include <bit>
 #include <memory>
 #include <mutex>
-#include <string>
 #include <unordered_map>
-#include <vector>
 
 namespace platform::host {
 
 namespace {
 
-enum : uint32_t {
-	GL_LINES = 0x0001,
-	GL_SRC_ALPHA = 0x0302,
-	GL_ONE_MINUS_SRC_ALPHA = 0x0303,
-	GL_LINE_SMOOTH = 0x0B20,
-	GL_LINE_STIPPLE = 0x0B24,
-	GL_BLEND = 0x0BE2,
-	GL_MODELVIEW = 0x1700,
-	GL_PROJECTION = 0x1701,
-};
-
-constexpr uint32_t ERROR_INVALID_PIXEL_FORMAT = 2000;
-
-[[noreturn]] void unexpected(const char* api) {
-	platform::fatal("%s: a call Civ3 does not make (docs/opengl.md)", api);
-}
-
-// The x and y rows of a GL matrix, column-major: (x, y) maps to
-// (m[0] x + m[2] y + m[4], m[1] x + m[3] y + m[5]). The game only loads
-// identities and glOrtho, so z and w never feed into x and y.
-using Mat = std::array<double, 6>;
-constexpr Mat kIdentity{1, 0, 0, 1, 0, 0};
-
-Mat mul(const Mat& a, const Mat& b) {
-	return {a[0] * b[0] + a[2] * b[1],        a[1] * b[0] + a[3] * b[1],        a[0] * b[2] + a[2] * b[3],
-	        a[1] * b[2] + a[3] * b[3],        a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]};
-}
-
 using gl::Vec;
 
-struct Context {
+struct Pen {
 	uint32_t hdc = 0;
-	int32_t width = 0, height = 0; // the viewport: the DIB, set by wglMakeCurrent
-	bool projection_mode = false;  // glMatrixMode
-	Mat projection = kIdentity, modelview = kIdentity;
+	// The DIB's size when the pen was opened: GL's viewport, which it sets to
+	// the drawable the first time a context is made current.
+	int32_t width = 0, height = 0;
 	std::array<float, 4> color{1, 1, 1, 1};
 	gl::LineStyle line;
-	std::vector<Vec> verts; // since glBegin, in normalised device coordinates
-
-	Mat& matrix() { return projection_mode ? projection : modelview; }
 };
 
 std::mutex g_lock;
-std::unordered_map<uint32_t, std::shared_ptr<Context>> g_contexts;
-uint32_t g_next_context = 0x00010000;
-thread_local std::shared_ptr<Context> t_current;
+std::unordered_map<uint32_t, std::shared_ptr<Pen>> g_pens;
+// wglCreateContext's handles, which the game keeps in its line object.
+uint32_t g_next_pen = 0x00010000;
 
-// The current context, for calls the game makes only right after a
-// successful wglMakeCurrent (exe 0x0064e390..0x0064e43c).
-Context& bound(const char* api) {
-	if (!t_current) platform::fatal("%s without a current context (docs/opengl.md)", api);
-	return *t_current;
-}
-
-std::shared_ptr<Context> find_context(uint32_t h, const char* api) {
+// A pen the game has opened and not closed; 0 for none.
+std::shared_ptr<Pen> find(uint32_t pen, const char* call) {
+	if (!pen) return nullptr;
 	std::lock_guard lk(g_lock);
-	auto it = g_contexts.find(h);
-	if (it == g_contexts.end()) unexpected(api);
+	auto it = g_pens.find(pen);
+	if (it == g_pens.end()) platform::fatal("lines::%s(%08x): no such pen", call, pen);
 	return it->second;
 }
 
@@ -96,196 +61,91 @@ FT_Library freetype() {
 	return ft;
 }
 
-// Draws the segments collected since glBegin into the context's DIB.
-void draw(const Context& ctx) {
-	auto dc = gdi::get<gdi::DC>(ctx.hdc);
-	if (!dc || !dc->bitmap) platform::fatal("glEnd: the current context's DC or its DIB is gone");
-	const gdi::Bitmap& bm = *dc->bitmap;
-	// Window row y is the DIB's yth scanline in memory, matching NT's generic
-	// software OpenGL; in a top-down DIB that is display row y.
-	const gl::SpanFn blend = [&](int32_t y, int32_t x, int32_t len, float coverage) {
-		gl::blend_span(bm.row(y), y, x, len, ctx.color, coverage);
-	};
-	for (size_t i = 0; i + 1 < ctx.verts.size(); i += 2) {
-		Vec a = ctx.verts[i], b = ctx.verts[i + 1];
-		if (!gl::clip_segment(a, b)) continue;
-		const double x0 = (a.x + 1) * ctx.width / 2, y0 = (a.y + 1) * ctx.height / 2;
-		const double x1 = (b.x + 1) * ctx.width / 2, y1 = (b.y + 1) * ctx.height / 2;
-		PLATFORM_TRACE("gl line (%g, %g)-(%g, %g) rgba %.3f %.3f %.3f %.3f width %g%s", x0, y0, x1, y1, ctx.color[0], ctx.color[1],
-		         ctx.color[2], ctx.color[3], ctx.line.width, ctx.line.stipple ? " stipple" : "");
-		if (const FT_Error err = gl::raster_line(freetype(), ctx.line, x0, y0, x1, y1, bm.width, bm.height, blend))
-			platform::fatal("FreeType failed to rasterise a GL line (error %d)", err);
-	}
-}
-
 } // namespace
-
-// ---------------------------------------------------------- pixel formats
-
-// The only pixel format: generic RGBA into a 16-bpp DIB. The game asks for it
-// (PFD_DRAW_TO_BITMAP | PFD_SUPPORT_OPENGL, 16 bits) on the DC of a 16-bpp
-// jgl surface, a top-down RGB555 DIB.
-
-// -------------------------------------------------------------------- WGL
-
-// The game makes the context it has just created current on the same DC, and
-// releases it with (0, 0) before deleting it (exe 0x0062b1a0, 0x0062b3d0).
-
-// ---------------------------------------------------------------- state
-
-// Hints never have to change the output. The game's two (fastest perspective
-// correction, nicest line smoothing) change nothing here.
-
-// The blending gl::blend_span does.
-
-// The pattern is built into gl::raster_line.
-
-// ------------------------------------------------------------- matrices
-
-// Six doubles: 48 bytes of arguments.
-
-// ----------------------------------------------------------- primitives
-
-// Lines are drawn at glEnd.
 
 } // namespace platform::host
 
-namespace platform::graphics {
+namespace platform::lines {
 using namespace platform::host;
 
-uint32_t choose_pixel_format([[maybe_unused]] uint32_t dc_handle) {
+// The only pixel format the game asks for (PFD_DRAW_TO_BITMAP |
+// PFD_SUPPORT_OPENGL, 16 colour bits), on the DC of a 16-bpp jgl surface, a
+// top-down RGB555 DIB.
+void prepare(uint32_t dc_handle) {
 	auto dc = gdi::get<gdi::DC>(dc_handle);
-	if (!dc || !dc->bitmap || dc->bitmap->bpp != 16 || !dc->bitmap->top_down) unexpected("ChoosePixelFormat");
-	return 1;
+	if (!dc || !dc->bitmap || dc->bitmap->bpp != 16 || !dc->bitmap->top_down)
+		platform::fatal("lines::prepare(%08x): not the DC of a top-down 16-bpp DIB", dc_handle);
+	dc->pixel_format = 1;
 }
 
-uint32_t set_pixel_format([[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t format) {
-	gdi::get<gdi::DC>(dc)->pixel_format = static_cast<int32_t>(format);
-	return 1;
-}
-
-uint32_t create([[maybe_unused]] uint32_t dc) {
-	// The game sets a surface's pixel format once (a flag at +0x28 of its own
-	// surface object, exe 0x0064e26a), but jgl replaces a surface's DC when it
-	// resizes it. Windows refuses a DC without a pixel format, and the game
-	// then draws no lines on it.
-	if (!gdi::get<gdi::DC>(dc)->pixel_format) {
-		PLATFORM_WARN("wglCreateContext(%08x): the DC has no pixel format, so no GL lines on it", dc);
-		set_last_error(ERROR_INVALID_PIXEL_FORMAT);
+uint32_t open(uint32_t dc_handle) {
+	auto dc = gdi::get<gdi::DC>(dc_handle);
+	if (!dc) platform::fatal("lines::open(%08x): no such DC", dc_handle);
+	// jgl replaces a surface's DC when it resizes the surface, but the game
+	// prepares a surface only once. Windows refuses a context on a DC without
+	// a pixel format, and the game then draws no lines on it.
+	if (!dc->pixel_format) {
+		PLATFORM_WARN("lines::open(%08x): the DC was never prepared, so no lines on it", dc_handle);
 		return 0;
 	}
+	if (!dc->bitmap) platform::fatal("lines::open(%08x): the DC has no DIB", dc_handle);
+	auto pen = std::make_shared<Pen>();
+	pen->hdc = dc_handle;
+	pen->width = dc->bitmap->width;
+	pen->height = dc->bitmap->height;
 	std::lock_guard lk(g_lock);
-	const uint32_t h = g_next_context++;
-	g_contexts[h] = std::make_shared<Context>();
-	PLATFORM_DEBUG("wglCreateContext(%08x) = %08x", dc, h);
+	const uint32_t h = g_next_pen++;
+	g_pens[h] = std::move(pen);
+	PLATFORM_DEBUG("lines::open(%08x) = %08x, %dx%d", dc_handle, h, dc->bitmap->width, dc->bitmap->height);
 	return h;
 }
 
-uint32_t bind([[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t context) {
-	if (!context) {
-		t_current.reset();
-		return 1;
-	}
-	auto ctx = find_context(context, "wglMakeCurrent");
-	ctx->hdc = dc;
-	// GL sets the viewport to the drawable when a context is first made
-	// current, which is the only time for each of the game's contexts.
-	const gdi::Bitmap& bm = *gdi::get<gdi::DC>(dc)->bitmap;
-	ctx->width = bm.width;
-	ctx->height = bm.height;
-	t_current = std::move(ctx);
-	return 1;
-}
-
-uint32_t destroy([[maybe_unused]] uint32_t context) {
+void close(uint32_t pen) {
+	if (!pen) return;
 	std::lock_guard lk(g_lock);
-	auto it = g_contexts.find(context);
-	if (it == g_contexts.end() || it->second == t_current) unexpected("wglDeleteContext");
-	g_contexts.erase(it);
-	return 1;
+	if (!g_pens.erase(pen)) platform::fatal("lines::close(%08x): no such pen", pen);
 }
 
-uint32_t enable([[maybe_unused]] uint32_t capability) {
-	switch (capability) {
-	// Lines are always drawn smooth and blended: the game enables both on
-	// every context before drawing (exe 0x0062b400).
-	case GL_LINE_SMOOTH:
-	case GL_BLEND: break;
-	case GL_LINE_STIPPLE:
-		if (Context* ctx = t_current.get()) ctx->line.stipple = true;
-		break;
-	default: unexpected("glEnable");
-	}
-	return 0;
+void color(uint32_t pen, float red, float green, float blue, float alpha) {
+	if (auto p = find(pen, "color")) p->color = {red, green, blue, alpha};
 }
 
-uint32_t disable([[maybe_unused]] uint32_t capability) {
-	if (capability != GL_LINE_STIPPLE) unexpected("glDisable");
-	if (Context* ctx = t_current.get()) ctx->line.stipple = false;
-	return 0;
+void width(uint32_t pen, float width) {
+	if (auto p = find(pen, "width")) p->line.width = width;
 }
 
-uint32_t hint([[maybe_unused]] uint32_t target, [[maybe_unused]] uint32_t mode) { return 0; }
-
-uint32_t blend([[maybe_unused]] uint32_t source, [[maybe_unused]] uint32_t destination) {
-	if (source != GL_SRC_ALPHA || destination != GL_ONE_MINUS_SRC_ALPHA) unexpected("glBlendFunc");
-	return 0;
+void dashed(uint32_t pen, bool dashed) {
+	if (auto p = find(pen, "dashed")) p->line.stipple = dashed;
 }
 
-uint32_t line_width([[maybe_unused]] float width) {
-	if (Context* ctx = t_current.get()) ctx->line.width = width;
-	return 0;
+void line(uint32_t pen, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	const auto p = find(pen, "line");
+	if (!p) return;
+	auto dc = gdi::get<gdi::DC>(p->hdc);
+	if (!dc || !dc->bitmap) platform::fatal("lines::line(%08x): the pen's DC or its DIB is gone", pen);
+	const gdi::Bitmap& bm = *dc->bitmap;
+	// The game's glOrtho(left 0, right w, bottom 0, top h) takes a vertex to
+	// normalised device coordinates, where it is clipped; the viewport takes
+	// it back. Each step is computed as GL's matrices computed it, so the
+	// clipped end points round the same.
+	const double l = 0, r = p->width, b = 0, t = p->height;
+	const double sx = 2 / (r - l), tx = -(r + l) / (r - l);
+	const double sy = 2 / (t - b), ty = -(t + b) / (t - b);
+	const double vx1 = x1, vy1 = y1, vx2 = x2, vy2 = y2;
+	Vec a{sx * vx1 + tx, sy * vy1 + ty}, e{sx * vx2 + tx, sy * vy2 + ty};
+	if (!gl::clip_segment(a, e)) return;
+	const double x0 = (a.x + 1) * p->width / 2, y0 = (a.y + 1) * p->height / 2;
+	const double xe = (e.x + 1) * p->width / 2, ye = (e.y + 1) * p->height / 2;
+	PLATFORM_TRACE("gl line (%g, %g)-(%g, %g) rgba %.3f %.3f %.3f %.3f width %g%s", x0, y0, xe, ye, p->color[0], p->color[1],
+	               p->color[2], p->color[3], p->line.width, p->line.stipple ? " stipple" : "");
+	// Row y is the DIB's yth scanline, which the game's top-down projection
+	// relies on: NT's generic OpenGL put window row y there, and the DIB is
+	// top-down, so it is display row y.
+	const gl::SpanFn blend = [&](int32_t y, int32_t x, int32_t len, float coverage) {
+		gl::blend_span(bm.row(y), y, x, len, p->color, coverage);
+	};
+	if (const FT_Error err = gl::raster_line(freetype(), p->line, x0, y0, xe, ye, bm.width, bm.height, blend))
+		platform::fatal("FreeType failed to rasterise a line (error %d)", err);
 }
 
-uint32_t line_stipple([[maybe_unused]] uint32_t factor, [[maybe_unused]] uint32_t pattern) {
-	if (factor != 5 || pattern != 0xAAAA) unexpected("glLineStipple");
-	return 0;
-}
-
-uint32_t color([[maybe_unused]] float red, [[maybe_unused]] float green, [[maybe_unused]] float blue, [[maybe_unused]] float alpha) {
-	if (Context* ctx = t_current.get()) ctx->color = {red, green, blue, alpha};
-	return 0;
-}
-
-uint32_t matrix_mode([[maybe_unused]] uint32_t mode) {
-	if (mode != GL_PROJECTION && mode != GL_MODELVIEW) unexpected("glMatrixMode");
-	bound("glMatrixMode").projection_mode = mode == GL_PROJECTION;
-	return 0;
-}
-
-uint32_t identity() {
-	bound("glLoadIdentity").matrix() = kIdentity;
-	return 0;
-}
-
-uint32_t ortho([[maybe_unused]] double left, [[maybe_unused]] double right, [[maybe_unused]] double bottom, [[maybe_unused]] double top, [[maybe_unused]] double near_plane, [[maybe_unused]] double far_plane) {
-	Context& ctx = bound("glOrtho");
-	const double l = left, r = right, b = bottom, t = top;
-	PLATFORM_DEBUG("glOrtho(%g, %g, %g, %g, %g, %g)", l, r, b, t, near_plane, far_plane);
-	ctx.matrix() = mul(ctx.matrix(), {2 / (r - l), 0, 0, 2 / (t - b), -(r + l) / (r - l), -(t + b) / (t - b)});
-	return 0;
-}
-
-uint32_t begin([[maybe_unused]] uint32_t primitive) {
-	if (primitive != GL_LINES) unexpected("glBegin");
-	if (Context* ctx = t_current.get()) ctx->verts.clear();
-	return 0;
-}
-
-uint32_t vertex([[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y) {
-	Context* ctx = t_current.get();
-	if (!ctx) return 0;
-	const double vx = x, vy = y;
-	const Mat m = mul(ctx->projection, ctx->modelview);
-	ctx->verts.push_back({m[0] * vx + m[2] * vy + m[4], m[1] * vx + m[3] * vy + m[5]});
-	return 0;
-}
-
-uint32_t end() {
-	if (Context* ctx = t_current.get()) draw(*ctx);
-	return 0;
-}
-
-uint32_t flush() { return 0; }
-
-} // namespace platform::graphics
+} // namespace platform::lines

@@ -75,6 +75,9 @@ struct DC : Object {
 	Rect clip;                         // in DC coordinates
 	bool paint_clip = false;           // BeginPaint update rectangle
 	Rect paint_rect;
+	// SetPixelFormat's, 1 once platform::lines::prepare has run on it: line
+	// pens open only on a DC with one, as wglCreateContext refuses a DC
+	// without one.
 	int32_t pixel_format = 0;
 	static constexpr char kKind[] = "dc";
 	const char* kind() const override { return kKind; }
