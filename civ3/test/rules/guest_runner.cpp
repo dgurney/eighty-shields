@@ -21,7 +21,6 @@
 #include "jgl/crt.h"
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
-#include "platform/host/guest.h"
 #include "platform/vfs.h"
 #include "game_start.h"
 
@@ -413,7 +412,6 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 
-	platform::host::set_paths({conquests.parent_path().string(), conquests.string()});
 	platform::vfs::init(conquests.parent_path(), platform::vfs::kGameFolder);
 	platform::vfs::set_overlay(overlay.dir);
 

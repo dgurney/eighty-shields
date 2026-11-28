@@ -453,7 +453,7 @@ void city_form_citizen_tip(CityForm self, int32_t x, int32_t y, bool popup, bool
 	const Text<0x100> line = civ3::local_view<char[0x100]>(line_storage);
 	const UiRect box = UiRect(self.citizens_box().ptr().as<UiRect>());
 	bool hide = false;
-	if (platform::rect::contains(civ3::rect_storage(box), static_cast<uint32_t>(x), static_cast<uint32_t>(y))) {
+	if (civ3::get_rect(box).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y))) {
 		const auto at = [&] { return city_citizen_at(City(self.city()), x, y, box); };
 		const int32_t n = at();
 		if (n == self.hover_citizen() && !again) return;
@@ -652,8 +652,8 @@ int32_t city_form_unit_row_at(CityForm self, int32_t x, int32_t y) {
 	};
 	for (int32_t id = get(static_cast<int32_t>(t.get_unit())); id != -1; id = get(next)) {
 		if (!the_unit_list().object(id)) continue;
-		if (platform::rect::contains(civ3::rect_storage(rect), static_cast<uint32_t>(x), static_cast<uint32_t>(y))) return row;
-		platform::rect::offset(civ3::rect_storage(rect), 0x20, 0);
+		if (civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y))) return row;
+		civ3::set_rect(rect, civ3::get_rect(rect).offset(0x20, 0));
 		++row;
 	}
 	return -1;

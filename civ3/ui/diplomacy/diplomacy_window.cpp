@@ -31,7 +31,6 @@ CIV3_STRING(str_pick_whom, "PICKWHOM");
 
 #include "platform/timer.h"
 #include "civ3/net/layer.h"
-#include "platform/sync.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"

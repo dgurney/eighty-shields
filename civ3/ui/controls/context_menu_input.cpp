@@ -237,7 +237,7 @@ uint32_t civ3::ui::context_menu_mouse_down(ContextMenu self, int32_t x, int32_t 
 	civ3::UiRect::Layout rect_storage{};
 	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(self, rect);
-	uint32_t result = platform::rect::contains(civ3::rect_storage(rect), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	uint32_t result = civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	if (result) return result;
 	self.as<::civ3::Window>().close();
 	result = civ3::engine::game_prepare_screens();
@@ -255,7 +255,7 @@ uint32_t civ3::ui::context_menu_mouse_up(ContextMenu self, int32_t x, int32_t y)
 	civ3::UiRect::Layout rect_storage{};
 	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(self, rect);
-	const uint32_t inside = platform::rect::contains(civ3::rect_storage(rect), static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+	const uint32_t inside = civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	if (!inside) return inside;
 	y -= civ3::context_menu_border().get();
 	const int32_t row = y / row_height_after(self);

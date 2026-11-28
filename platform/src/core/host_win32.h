@@ -1,5 +1,5 @@
-// Windows host calls for HLE code that can't include <windows.h>, whose
-// macros and names clash with the HLE's own definitions of the Win32 API.
+// Windows host calls, kept apart so that <windows.h>'s macros reach no
+// other platform file.
 #pragma once
 
 #ifdef _WIN32
@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <string>
 
-namespace platform::sync::win32 {
+namespace platform::win32 {
 
 // Starts a detached thread with a stack of `stack_bytes`; false if it can't.
 bool start_thread(std::size_t stack_bytes, void (*fn)(void*), void* arg);
@@ -17,6 +17,6 @@ bool start_thread(std::size_t stack_bytes, void (*fn)(void*), void* arg);
 void* hold_name(const std::string& name);
 void release_name(void* held);
 
-} // namespace platform::sync::win32
+} // namespace platform::win32
 
 #endif

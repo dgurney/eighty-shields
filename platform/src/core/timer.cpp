@@ -1,7 +1,6 @@
 // KERNEL32/WINMM: clocks and calendar time.
 
 #include "platform/clock.h"
-#include "platform/host/guest.h"
 #include "platform/host/rounds.h"
 #include "platform/timer.h"
 #include "platform/host/timers.h"
@@ -23,6 +22,7 @@ namespace platform::host {
 // value so code that treats 0 as "unset" behaves.
 constexpr uint32_t kTickBase = 1000000;
 
+uint64_t ticks_ms() { return platform::clock::now_us() / 1000; }
 uint32_t tick_count() { return static_cast<uint32_t>(ticks_ms() + kTickBase); }
 
 } // namespace platform::host

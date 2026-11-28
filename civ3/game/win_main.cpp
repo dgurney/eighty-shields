@@ -2,12 +2,12 @@
 // sets up before the game's run: the AI's flavours' preferences, the units'
 // art's tables and lists, and the dimmed colour tables.
 //
-// The single-instance lock, the command line, the screen's metrics, the
-// clock and the debugger's output go through the platform
-// (platform/process.h, input.h, timer.h); the C runtime's string functions
-// on the command line are the host's. The original's buffers for a switch's
-// name and value (0x104 bytes each, on its stack) take any length here: the
-// platform's command line has no switches (hle/src/k32_process.cpp), and a
+// The single-instance lock, the screen's metrics, the clock and the
+// debugger's output go through the platform (platform/process.h, input.h,
+// timer.h); the C runtime's string functions on the command line are the
+// host's. The remaster starts the game with an empty command line, so the
+// switches below are never found. The original's buffers for a switch's
+// name and value (0x104 bytes each, on its stack) take any length here: a
 // longer one overruns the original's frame.
 //
 // The switches are "+host", "+connect <address>", "+name <name>", "+room
@@ -35,6 +35,7 @@
 #include "civ3/guest/platform.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/prefs.h"
+#include "civ3/game/remarks.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/win_main.h"
 #include "platform/input.h"
@@ -273,15 +274,12 @@ void civ3::flavors::read_prefs() {
 	flavor_tech_base_portion() = portion(pref(::source_literals::str_flavor_tech_base_portion.ptr(), 30));
 }
 
-int32_t civ3::win_main(uint32_t, uint32_t, gaddr<const char>, int32_t) {
+int32_t civ3::win_main() {
 	civ3::storage_t<UiRect> rect_storage{};
-	bool running = false;
-	const uint32_t lock = platform::process::lock_instance(::source_literals::str_instance_mutex.get(), running);
-	instance_mutex() = lock;
-	if (lock && running) {
-		platform::process::unlock_instance(lock);
-		return 0;
-	}
+	// The original's named mutex, whose handle it keeps: here 1 while this
+	// copy holds the lock. Another copy holding it ends this one.
+	if (!platform::process::acquire_instance_lock(::source_literals::str_instance_mutex.get())) return 0;
+	instance_mutex() = 1;
 	civ3::crt::_chmod(::civ3::source_literals::str_conquests_biq.ptr().as<const char>(), 0x100);
 	civ3::crt::_chmod(::civ3::image_strings::conquests_mb_path().get(), 0x100);
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
@@ -289,8 +287,7 @@ int32_t civ3::win_main(uint32_t, uint32_t, gaddr<const char>, int32_t) {
 	// finds is the FLC palette loader's choice of copy, which gives the same
 	// palette either way (civ3/engine/flc.cpp, flc_color), so the call is
 	// left out.
-	if (const gaddr<const char> line = civ3::pointer_from_host<const char>(platform::process::command_line()))
-		read_switches(Bytes(line).str().data());
+	read_switches(Bytes(civ3::game::command_line()).str().data());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	civ3::the_game().random().state() = platform::timer::milliseconds();
 	civ3::crt::srand(platform::timer::milliseconds());
@@ -355,7 +352,7 @@ int32_t civ3::win_main(uint32_t, uint32_t, gaddr<const char>, int32_t) {
 			civ3::engine::engine_shutdown();
 		}
 	}
-	if (const uint32_t held = instance_mutex()) platform::process::unlock_instance(held);
+	if (instance_mutex()) platform::process::release_instance_lock();
 	return 0;
 }
 

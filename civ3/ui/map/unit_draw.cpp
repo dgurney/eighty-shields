@@ -113,7 +113,7 @@ UiRect unit_frame_rect(Unit self, int32_t dx, int32_t dy, int32_t rest) {
 		tile_rect.top() = y - h2;
 		tile_rect.right() = x - w2 + w;
 		tile_rect.bottom() = y - h2 + h;
-		platform::rect::unite(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(tile_rect));
+		civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(tile_rect)));
 	}
 	{
 		const int32_t left = x - tile_size(true) / 4 + 4, top = y - tile_size(false) / 2 - 0x17;
@@ -121,18 +121,18 @@ UiRect unit_frame_rect(Unit self, int32_t dx, int32_t dy, int32_t rest) {
 		marker_rect.top() = top;
 		marker_rect.right() = left + 2;
 		marker_rect.bottom() = top + 0x28;
-		platform::rect::unite(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(marker_rect));
+		civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(marker_rect)));
 	}
 	if (a.unknown_12c() & 1) {
 		a.unknown_12c() = a.unknown_12c() & ~1;
 		if (const Unit other = civ3::ui::main_screen_unit_at(civ3::the_main_screen(), self.x(), self.y(), self))
-			platform::rect::unite(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(civ3::ui::unit_frame_rect(other, dx, dy, 0)));
+			civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(civ3::ui::unit_frame_rect(other, dx, dy, 0))));
 	}
 	const biq::UnitType type = the_scenario().unit_types()[self.type()];
 	if (civ3::biq::unit_type::has_ability(type, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self.army_top_defender() != -1) {
 		if (const gaddr<void> top = the_unit_list().object(self.army_top_defender()))
-			platform::rect::unite(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(civ3::ui::unit_frame_rect(civ3::Unit(top.as<civ3::Unit>()), dx, dy, rest)));
+			civ3::set_rect(r, civ3::get_rect(r).united(civ3::get_rect(civ3::ui::unit_frame_rect(civ3::Unit(top.as<civ3::Unit>()), dx, dy, rest))));
 	}
 	return r;
 }

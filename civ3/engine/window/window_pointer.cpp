@@ -308,7 +308,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 			r.right() = static_cast<int32_t>(cw + static_cast<uint32_t>(cx));
 			r.bottom() = static_cast<int32_t>(ch + static_cast<uint32_t>(cy));
 			const UiRect dirty = cursor_dirty();
-			platform::rect::unite(civ3::rect_storage(dirty), civ3::rect_storage(r), civ3::rect_storage(dirty));
+			civ3::set_rect(dirty, civ3::get_rect(r).united(civ3::get_rect(dirty)));
 			if (!present) return;
 			const uint32_t was = window_system().presenting();
 			window_system().presenting() = 1;

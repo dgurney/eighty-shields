@@ -5,10 +5,8 @@
 #include "platform/clipboard.h"
 #include "platform/clock.h"
 #include "platform/cp1252.h"
-#include "platform/feedback.h"
 #include "platform/host/autotest.h"
 #include "platform/host/display.h"
-#include "platform/host/guest.h"
 #include "platform/host/overlay.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
@@ -660,10 +658,3 @@ bool read(const std::function<void(std::string_view)>& receive) {
 }
 
 } // namespace platform::clipboard
-
-namespace platform::feedback {
-
-// No force-feedback driver is exposed.
-uint32_t create_device(uint32_t, uint32_t) { return 0; }
-
-} // namespace platform::feedback

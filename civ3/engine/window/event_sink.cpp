@@ -120,7 +120,7 @@ uint32_t window_drag(Window w, int32_t input_x, int32_t input_y) {
 				companion_rect.right() = companion_area.right();
 				companion_rect.bottom() = companion_area.bottom();
 				shift(companion_area);
-				platform::rect::unite(civ3::rect_storage(companion_rect), civ3::rect_storage(companion_rect), civ3::rect_storage(companion_area));
+				civ3::set_rect(companion_rect, civ3::get_rect(companion_rect).united(civ3::get_rect(companion_area)));
 				companion_moved = true;
 			}
 		}
@@ -178,10 +178,10 @@ uint32_t window_drag(Window w, int32_t input_x, int32_t input_y) {
 	}
 	if (resized) Window(w.routing_root()).resize(at(r) - at(l), at(b) - at(t), 0, 0);
 	invalidated(after);
-	platform::rect::unite(civ3::rect_storage(before), civ3::rect_storage(before), civ3::rect_storage(after));
+	civ3::set_rect(before, civ3::get_rect(before).united(civ3::get_rect(after)));
 	// The picture popup's companion (0x0049f8e0) moves only with a framed caption.
 	if (w.companion() && companion_moved)
-		platform::rect::unite(civ3::rect_storage(before), civ3::rect_storage(before), civ3::rect_storage(companion_rect));
+		civ3::set_rect(before, civ3::get_rect(before).united(civ3::get_rect(companion_rect)));
 	window_update_clip(w, w.clip_area());
 	state.presenting() = 1;
 	windows_redraw(before, Window(0));

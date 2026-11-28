@@ -82,10 +82,10 @@ void open_pedia(gaddr<const char> key) {
 
 template <size_t N> bool in_rect(uint32_t, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
 	static_assert(N == 4);
-	return platform::rect::contains(civ3::rect_storage(rect.ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) != 0;
+	return civ3::get_rect(rect.ptr()).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 bool in_rect(uint32_t, UiRect rect, int32_t x, int32_t y) {
-	return platform::rect::contains(civ3::rect_storage(rect), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) != 0;
+	return civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 // The network message `M` made in the original's frame and sent, with the

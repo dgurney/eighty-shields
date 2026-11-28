@@ -1073,7 +1073,7 @@ void map_renderer_draw_terrain_images(MapRenderer self, int32_t file, int32_t pi
 		rect.top() = py;
 		rect.right() = px + w;
 		rect.bottom() = py + h;
-		platform::rect::intersect(civ3::rect_storage(rect), civ3::rect_storage(rect), civ3::rect_storage(old));
+		civ3::set_rect(rect, civ3::get_rect(rect).intersect(civ3::get_rect(old)));
 		engine::surface_set_clip(surface, rect);
 	}
 	draw((landmark ? self.landmark_terrain_sprites()[file * 81 + picture] : self.terrain_sprites()[file * 81 + picture]), surface, px, py);
@@ -1329,7 +1329,7 @@ void map_renderer_draw_changed(MapRenderer self, int32_t player, Surface surface
 		rect.top() = top;
 		rect.right() = left + w;
 		rect.bottom() = top + th;
-		platform::rect::unite(civ3::rect_storage(joined), civ3::rect_storage(joined), civ3::rect_storage(rect));
+		civ3::set_rect(joined, civ3::get_rect(joined).united(civ3::get_rect(rect)));
 	}
 	const uint32_t right = joined.right();
 	joined.right() = static_cast<int32_t>(right + static_cast<uint32_t>(tile_width(game_map)));
@@ -1337,7 +1337,7 @@ void map_renderer_draw_changed(MapRenderer self, int32_t player, Surface surface
 	joined.bottom() = static_cast<int32_t>(bottom + static_cast<uint32_t>(tile_height(game_map)));
 	const JglSurface jgl = *surface.jgl_surface();
 	const Clip bounds = jgl ? jgl.clip() : Clip::none();
-	platform::rect::intersect(civ3::rect_storage(joined), civ3::rect_storage(joined), civ3::rect_storage(bounds));
+	civ3::set_rect(joined, civ3::get_rect(joined).intersect(civ3::get_rect(bounds)));
 	engine::surface_copy_same_rect(self.surface(), surface, joined);
 	civ3::ui::map_renderer_draw_fog(self, player, surface, joined.ptr().as<int32_t>());
 }
@@ -1783,7 +1783,7 @@ MapRenderer map_renderer_construct(MapRenderer self) {
 	self.vtable() = CIV3_VTABLE(map_renderer_vtable);
 	self.city() = 0;
 	self.unknown_3e98() = 0;
-	platform::rect::clear(civ3::rect_storage(self.area()));
+	civ3::set_rect(self.area(), {});
 	self.resource_sprites().set(0);
 	self.resource_shadow_sprites().set(0);
 	for (const uint32_t at : loaded_names) self.cached_art_paths()[at].bytes()[0] = 0;

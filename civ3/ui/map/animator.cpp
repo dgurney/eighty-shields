@@ -226,7 +226,7 @@ void animator_update(Animator self) {
 		civ3::ui::animator_draw_animation(self, a, one.ptr().as<int32_t>(), at_x.get(), at_y.get());
 		if (a.kind() != 1 && a.unknown_184())
 			engine::animation_draw_extra(a, map_canvas, at_x.get(), at_y.get(), 1);
-		platform::rect::unite(civ3::rect_storage(changed), civ3::rect_storage(changed), civ3::rect_storage(one));
+		civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(one)));
 	}
 	animator_draw_units(self, changed, x_wrap, y_wrap);
 	animator_draw_deaths(self, changed, x_wrap, y_wrap, 1);
@@ -234,7 +234,7 @@ void animator_update(Animator self) {
 		// The slot read anew at each use, as the original does.
 		const gaddr<int32_t> rect = ui::map_message_rect(*self.messages()[k]);
 		if (self.messages()[k]->on_screen()) {
-			platform::rect::unite(civ3::rect_storage(changed), civ3::rect_storage(changed), civ3::rect_storage(rect));
+			civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(rect)));
 			ui::map_message_draw(*self.messages()[k], map_surface, screen_surface);
 		}
 		const MapMessage message = *self.messages()[k];
@@ -243,7 +243,7 @@ void animator_update(Animator self) {
 			animator_end_message(self, message);
 	}
 	const gaddr<int32_t> dirty = self.dirty().ptr();
-	platform::rect::unite(civ3::rect_storage(dirty), civ3::rect_storage(dirty), civ3::rect_storage(changed));
+	civ3::set_rect(dirty, civ3::get_rect(dirty).united(civ3::get_rect(changed)));
 	if (drawn || self.present_all()) {
 		if (self.shaking()) screen_shake();
 		civ3::engine::window_present(screen.as<civ3::Form>(), 0);
@@ -308,7 +308,7 @@ MapMessage animator_message_over(Animator self, gaddr<const int32_t> rect) {
 		const MapMessage m(self.messages()[k]);
 		if (!m.shown()) continue;
 		const gaddr<int32_t> place = civ3::ui::map_message_rect(m);
-		if (platform::rect::intersect(civ3::rect_storage(meet), civ3::rect_storage(rect), civ3::rect_storage(place))) return *self.messages()[k];
+		if (!civ3::set_rect(meet, civ3::get_rect(rect).intersect(civ3::get_rect(place))).empty()) return *self.messages()[k];
 	}
 	return MapMessage::none();
 }
@@ -420,7 +420,7 @@ void animator_draw_deaths(Animator self, gaddr<int32_t> changed, uint8_t x_wrap,
 		civ3::ui::animator_draw_animation(self, a, drawn.ptr(), at_x.get(), at_y.get());
 		if (a.kind() != Animation::idle && a.unknown_184())
 			engine::animation_draw_extra(a, the_main_screen().turn_window().surface(), at_x.get(), at_y.get(), 1);
-		platform::rect::unite(civ3::rect_storage(changed), civ3::rect_storage(changed), civ3::rect_storage(drawn.ptr()));
+		civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(drawn.ptr())));
 	}
 }
 
@@ -560,7 +560,7 @@ void animator_draw_units(Animator self, gaddr<int32_t> changed, uint8_t x_wrap, 
 		const auto rect = civ3::ui::unit_frame_rect(u, view_x.get(), view_y.get(), 1);
 		if (u.animation().unknown_184())
 			civ3::ui::unit_draw(u, the_main_screen().turn_window().surface(), view_x.get(), view_y.get(), 1);
-		platform::rect::unite(civ3::rect_storage(changed), civ3::rect_storage(changed), civ3::rect_storage(rect));
+		civ3::set_rect(changed, civ3::get_rect(changed).united(civ3::get_rect(rect)));
 	}
 }
 

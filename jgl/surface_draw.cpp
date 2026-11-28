@@ -215,7 +215,7 @@ uint32_t fill_16(Surface s, Rect rect, int32_t colour) {
 	copy(r, rect);
 	const uint32_t pixel = static_cast<uint32_t>(colour) & 0xffff;
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return 0;
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
 	gaddr<uint8_t> to = s.pixel16(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const int32_t width = r.right() - r.left();
@@ -239,7 +239,7 @@ uint32_t fill_all_16(Surface s, int32_t colour) {
 	to_pixel(s, colour);
 	const Rect bounds = s.bounds_rect();
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::equal(civ3::rect_storage(clip), civ3::rect_storage(bounds)))
+	if (civ3::get_rect(clip) != civ3::get_rect(bounds))
 		return s.fill(s.clip_rect(), colour);
 	const civ3::gaddr<uint16_t> to = s.bits16();
 	const uint32_t bottom = static_cast<uint32_t>(s.bounds_rect().bottom());
@@ -275,7 +275,7 @@ uint32_t fill_8(Surface s, Rect rect, int32_t colour) {
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	copy(r, rect);
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return 0;
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
 	gaddr<uint8_t> to = s.pixel8(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t rows = static_cast<uint32_t>(r.bottom()) - static_cast<uint32_t>(r.top());
@@ -298,7 +298,7 @@ uint32_t fill_8(Surface s, Rect rect, int32_t colour) {
 uint32_t fill_all_8(Surface s, int32_t colour) {
 	const Rect bounds = s.bounds_rect();
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::equal(civ3::rect_storage(clip), civ3::rect_storage(bounds)))
+	if (civ3::get_rect(clip) != civ3::get_rect(bounds))
 		return s.fill(s.clip_rect(), colour);
 	const civ3::gaddr<uint8_t> to = s.bits8();
 	const uint32_t bottom = static_cast<uint32_t>(s.bounds_rect().bottom());
@@ -673,7 +673,7 @@ civ3::gaddr<uint8_t> clipped_16(Surface s, Rect& rect, Rect r) {
 	if (!rect) rect = s.bounds_rect();
 	copy(r, rect);
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return nullptr;
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return nullptr;
 	return s.pixel16(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 }
 
@@ -716,7 +716,7 @@ uint32_t shade_16(Surface s, Rect rect, Surface from, int32_t level, civ3::gaddr
 	civ3::storage_t<Rect> r_storage{};
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	const Rect bounds = s.bounds_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(rect), civ3::rect_storage(bounds))) return no_pixels;
+	if (civ3::set_rect(r, civ3::get_rect(rect).intersect(civ3::get_rect(bounds))).empty()) return no_pixels;
 	gaddr<uint8_t> to = s.pixel16(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	civ3::gaddr<uint8_t> at = from.pixel16(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	const uint32_t width = static_cast<uint32_t>(r.right()) - static_cast<uint32_t>(r.left());
@@ -760,7 +760,7 @@ uint32_t replace_16(Surface s, int32_t x, int32_t y, int32_t width, int32_t heig
 	r.right() = x + width;
 	r.bottom() = y + height;
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(clip), civ3::rect_storage(r))) return 0;
+	if (civ3::set_rect(r, civ3::get_rect(clip).intersect(civ3::get_rect(r))).empty()) return 0;
 	civ3::gaddr<uint8_t> at = s.pixel16(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = static_cast<uint32_t>(r.right()) - static_cast<uint32_t>(r.left()), rows = static_cast<uint32_t>(r.bottom()) - static_cast<uint32_t>(r.top());
@@ -787,7 +787,7 @@ uint32_t replace_8(Surface s, int32_t x, int32_t y, int32_t width, int32_t heigh
 	r.right() = x + width;
 	r.bottom() = y + height;
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(clip), civ3::rect_storage(r))) return 0;
+	if (civ3::set_rect(r, civ3::get_rect(clip).intersect(civ3::get_rect(r))).empty()) return 0;
 	civ3::gaddr<uint8_t> at = s.pixel8(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = static_cast<uint32_t>(r.right()) - static_cast<uint32_t>(r.left()), rows = static_cast<uint32_t>(r.bottom()) - static_cast<uint32_t>(r.top());
@@ -822,7 +822,7 @@ uint32_t remap_8(Surface s, int32_t left, int32_t top, int32_t right, int32_t bo
 	r.right() = right;
 	r.bottom() = bottom;
 	const Rect clip = s.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return 0;
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return 0;
 	const uint32_t width = static_cast<uint32_t>(r.right()) - static_cast<uint32_t>(r.left()), rows = static_cast<uint32_t>(r.bottom()) - static_cast<uint32_t>(r.top());
 	const uint32_t skip = s.get_pitch() - width;
 	civ3::gaddr<uint8_t> at = s.pixel(static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top())).as<uint8_t>();

@@ -71,7 +71,7 @@
 
 #include "platform/clock.h"
 #include "platform/host/display.h"
-#include "platform/host/guest.h"
+#include "platform/host/timers.h"
 #include "platform/host/net.h"
 #include "platform/host/user.h"
 #include "platform/dialog.h"

@@ -4,7 +4,6 @@
 
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
-#include "platform/host/guest.h"
 #include "platform/vfs.h"
 #include "game_start.h"
 
@@ -15,8 +14,6 @@
 #ifdef SDL_PLATFORM_IOS
 // SDL's main(), which starts UIKit and calls ours (as SDL_main) on the main thread.
 #include <SDL3/SDL_main.h>
-
-#include "platform/objects.h"
 
 #include <sys/mman.h>
 #include <unistd.h>
@@ -187,7 +184,7 @@ int run(int argc, char** argv);
 // run the game on a larger mmap'd stack with a guard page.
 int main(int argc, char** argv) {
 	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
-	const size_t size = platform::sync::host_stack_for(0x100000);
+	const size_t size = size_t{16} << 20;
 	auto* stack = static_cast<uint8_t*>(mmap(nullptr, size + page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 	if (stack == MAP_FAILED || mprotect(stack, page, PROT_NONE) != 0) {
 		std::fprintf(stderr, "cannot make a %zu-byte stack for the game\n", size);
@@ -249,7 +246,6 @@ int run(int argc, char** argv) {
 		return 1;
 	}
 
-	platform::host::set_paths({root.string(), conquests.string()});
 	platform::vfs::init(root, platform::vfs::kGameFolder);
 	if (overlay) platform::vfs::set_overlay(*overlay);
 	// CIV3R_OVERLAY_HIDE (tests): folders of the install, separated by commas and

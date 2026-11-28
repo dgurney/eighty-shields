@@ -11,7 +11,9 @@ namespace civ3 {
 struct UiRect;
 struct UnitArt;
 
-int32_t win_main(uint32_t instance, uint32_t previous, gaddr<const char> command_line, int32_t show);
+// WinMain's arguments (the instance, the previous one, the command line and
+// the window's show state) are not read.
+int32_t win_main();
 
 namespace flavors {
 // The AI's flavours' preferences: FlavorRelationType, 0 to 4 (4 where it is

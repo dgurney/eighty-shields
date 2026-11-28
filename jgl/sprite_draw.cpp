@@ -110,7 +110,7 @@ uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y) {
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width().get()) + static_cast<uint32_t>(x));
 	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height().get()) + static_cast<uint32_t>(y));
 	const Rect clip = surface.clip_rect();
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) {
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) {
 		surface.unlock(1);
 		return ok;
 	}

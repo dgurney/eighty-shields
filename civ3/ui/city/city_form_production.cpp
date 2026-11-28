@@ -282,9 +282,9 @@ uint32_t city_form_draw_production_text(Form form, int32_t, int32_t, UiRect box,
 	const Surface surface = form.surface();
 	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, line.ptr()));
 	if (width < half - rect.left())
-		platform::rect::inflate(civ3::rect_storage(rect), 0, static_cast<uint32_t>(-12));
+		civ3::set_rect(rect, civ3::get_rect(rect).inflated(0, static_cast<uint32_t>(-12)));
 	else
-		platform::rect::offset(civ3::rect_storage(rect), 0, 6);
+		civ3::set_rect(rect, civ3::get_rect(rect).offset(0, 6));
 	rect.left() = rect.left() + 0x26;
 	rect.right() = rect.right() + 0x26;
 	civ3::engine::surface_draw_wrapped_text(surface, line.ptr(), rect.as<civ3::Clip>(), nullptr, nullptr);

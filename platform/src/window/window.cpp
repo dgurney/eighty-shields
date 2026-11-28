@@ -12,7 +12,6 @@
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/host/gdi.h"
-#include "platform/host/guest.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
 #include "platform/host/timers.h"

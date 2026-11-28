@@ -1,7 +1,7 @@
 // jgl's debug runtime reports oversized requests and returns zero-filled blocks.
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
-#include "platform/module.h"
+#include "platform/vfs.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/diagnostics.h"
 #include "jgl/crt.h"
@@ -20,19 +20,16 @@ constexpr uint32_t overhead = 0x24, most = 0xffffffe0;
 // MB_ABORTRETRYIGNORE | MB_ICONHAND | MB_TASKMODAL | MB_SETFOREGROUND.
 constexpr uint32_t id_abort = 3, id_retry = 4;
 constexpr uint32_t report_style = 0x12012;
-constexpr uint32_t name_size = 0x104, text_size = 0x1000;
+constexpr uint32_t text_size = 0x1000;
 constexpr size_t longest_name = 0x40;
 
 // _CrtDbgReport / CrtMessageWindow (0x1004e2e8, 0x10051790): show the debug CRT
 // error dialog; Abort terminates with 3, Retry traps, Ignore returns null.
 civ3::gaddr<void> invalid_size(uint32_t size) {
-	civ3::storage_t<char[name_size]> name_storage{};
-	const civ3::Text<name_size> name = civ3::local_view<char[name_size]>(name_storage);
 	civ3::storage_t<char[text_size]> text_storage{};
 	const civ3::Text<text_size> text = civ3::local_view<char[text_size]>(text_storage);
-	std::string program = "<program name unknown>";
-	if (platform::module::file_name(name_storage, name_size))
-		program = name.get();
+	// GetModuleFileNameA's: the exe's path in the game's install.
+	std::string program = std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe";
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
 	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size);

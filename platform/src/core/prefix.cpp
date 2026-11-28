@@ -1,9 +1,8 @@
 #include "platform/log.h"
 #include "prefix.h"
+#include "instance_lock.h"
 
 #include "platform/clock.h"
-#include "platform/objects.h"
-#include "platform/host/guest.h"
 #include "platform/file.h"
 #include "platform/vfs.h"
 
@@ -38,7 +37,7 @@ struct Plan { size_t cut = 0; std::vector<Branch> branches; };
 [[noreturn]] void decline(const std::string& why) {
 	std::fprintf(stderr, "prefix snapshot unavailable: %s\n", why.c_str());
 	std::fflush(nullptr);
-	platform::sync::release_names_for_exit();
+	platform::process::release_instance_lock_for_exit();
 	std::_Exit(77);
 }
 
@@ -127,12 +126,12 @@ void reopen(int fd, const fs::path& path) {
 
 void private_files(const fs::path& from, const fs::path& to) {
 	const auto guests = platform::file::descriptors();
-	const auto names = platform::sync::name_descriptors();
+	const int instance_lock = platform::process::instance_lock_descriptor();
 	const std::string overlay = from.string() + "/";
 	for (const int fd : descriptors()) {
 		struct stat st;
 		if (fd <= 2 || fstat(fd, &st) != 0) continue;
-		if (std::find(names.begin(), names.end(), fd) != names.end()) continue;
+		if (fd == instance_lock) continue;
 		// Keep the worker's slot if the root is killed while this branch is running.
 		if (slot_descriptor(fd)) continue;
 		const std::string path = path_of(fd);
@@ -157,7 +156,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 		else reopen(fd, path);
 	}
 	platform::vfs::move_overlay(to);
-	platform::sync::move_names();
+	platform::process::move_instance_lock();
 	setenv("CIV3R_OVERLAY", to.c_str(), 1);
 }
 
@@ -168,7 +167,7 @@ void supported() {
 	if (!headless || std::string(headless) != "1") decline("requires headless playback");
 	if (std::distance(fs::directory_iterator("/proc/self/task"), fs::directory_iterator{}) != 1) decline("host threads are active");
 	const auto guests = platform::file::descriptors();
-	const auto names = platform::sync::name_descriptors();
+	const int instance_lock = platform::process::instance_lock_descriptor();
 	const std::string overlay = platform::vfs::overlay_dir().string() + "/";
 	for (const int fd : descriptors()) {
 		struct stat st;
@@ -177,7 +176,7 @@ void supported() {
 		if (!S_ISREG(st.st_mode)) decline("kernel resource " + path);
 		const bool guest = std::any_of(guests.begin(), guests.end(), [fd](const auto& g) { return g.second == fd; });
 		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && !infrastructure(fd)
-		    && std::find(names.begin(), names.end(), fd) == names.end()) decline("external output " + path);
+		    && fd != instance_lock) decline("external output " + path);
 		if (guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && st.st_nlink && !path.starts_with(overlay)) decline("guest output outside overlay");
 	}
 }
@@ -224,7 +223,7 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 		    << usage.ru_stime.tv_sec * 1000000LL + usage.ru_stime.tv_usec << ' ' << usage.ru_maxrss << '\n';
 		if (!out) platform::fatal("prefix: cannot write suffix status");
 	}
-	platform::sync::release_names_for_exit();
+	platform::process::release_instance_lock_for_exit();
 	std::_Exit(failed ? 1 : 0);
 #else
 	(void)completed; (void)suffix;

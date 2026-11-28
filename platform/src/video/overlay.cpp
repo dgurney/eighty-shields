@@ -14,7 +14,6 @@
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
-#include "platform/host/guest.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>

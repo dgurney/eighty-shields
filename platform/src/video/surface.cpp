@@ -17,8 +17,6 @@
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
-#include "platform/objects.h"
-#include "platform/host/guest.h"
 #include "platform/host/user.h"
 #include "platform/display.h"
 #include "platform/window.h"
@@ -546,10 +544,7 @@ Attachment attach(uint32_t context, const BitmapInfoHeader& info, std::span<cons
 	// never names a PNG file.
 	if ((bpp != 8 && bpp != 16) || compression != 0)
 		platform::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
-	if (w <= 0 || h == 0 || h == INT32_MIN) {
-		set_last_error(ERROR_INVALID_PARAMETER);
-		return {};
-	}
+	if (w <= 0 || h == 0 || h == INT32_MIN) return {};
 	auto b = std::make_shared<Bitmap>();
 	b->width = w;
 	b->height = h < 0 ? -h : h;

@@ -37,7 +37,6 @@
 #include "civ3/ui/screen_statics.h"
 #include "platform/host/autotest.h"
 #include "platform/lifetime.h"
-#include "platform/module.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
 
@@ -309,6 +308,6 @@ void initialize_game_objects() {
 void start_game() {
 	initialize_game_objects();
 	PLATFORM_INFO("starting game at WinMain");
-	const uint32_t result = civ3::win_main(platform::module::game(), 0, nullptr, 10);
+	const uint32_t result = civ3::win_main();
 	platform::lifetime::exit(result);
 }

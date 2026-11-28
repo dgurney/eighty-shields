@@ -35,7 +35,6 @@ CIV3_STRING(str_chat_prompt, ":>  ");
 #include "civ3/net/session.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
-#include "platform/sync.h"
 #include "platform/timer.h"
 
 #include <cstring>
@@ -97,11 +96,11 @@ void send_game_setup(MpSession, int32_t) {
 		if (mp_player::record(k).id()) send(to_all, message);
 }
 
-void send_player(MpSession self, int32_t slot, int32_t) {
+void send_player(MpSession, int32_t slot, int32_t) {
 	SetupPlayerMessage::Layout message_storage{};
 	const SetupPlayerMessage message = make_message<SetupPlayerMessage>(message_storage);
 	if (mp_player::local_slot() != slot && !civ3::net::is_multiplayer_host()) return;
-	platform::sync::enter(civ3::Bytes(self.lock().ptr()).host());
+	civ3::session_lock().lock();
 	const mp_player::Record r = mp_player::record(static_cast<uint32_t>(slot));
 	// A machine's record yet to come leaves the lock held, as the original's
 	// return past its leave does (0x0048fc01).
@@ -110,7 +109,7 @@ void send_player(MpSession self, int32_t slot, int32_t) {
 	message.record().slot() = slot;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
 		if (mp_player::record(k).id()) send(static_cast<int32_t>(k), message);
-	platform::sync::leave(civ3::Bytes(self.lock().ptr()).host());
+	civ3::session_lock().unlock();
 }
 
 void send_records(MpSession self, int32_t mode) {
@@ -151,8 +150,7 @@ void send_records(MpSession self, int32_t mode) {
 
 void session_add_player(MpSession self, gaddr<const char> name, uint32_t id) {
 	if (!civ3::net::is_multiplayer_host()) return;
-	const gaddr<uint8_t> lock = self.lock().ptr();
-	platform::sync::enter(civ3::Bytes(lock).host());
+	civ3::session_lock().lock();
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
 	uint32_t slot = 2;
 	for (; slot <= mp_player::machines; ++slot) {
@@ -172,7 +170,7 @@ void session_add_player(MpSession self, gaddr<const char> name, uint32_t id) {
 		head.send_flags() = 0;
 		head.to_id() = id;
 		civ3::net::layer_send(head);
-		platform::sync::leave(civ3::Bytes(lock).host());
+		civ3::session_lock().unlock();
 		return;
 	}
 	const mp_player::Record r = mp_player::record(slot);
@@ -207,7 +205,7 @@ void session_add_player(MpSession self, gaddr<const char> name, uint32_t id) {
 	mp_setup::the_mp_setup().machine_count() += 1;
 	for (uint32_t k = 0; k < mp_player::records; ++k) self.owes_record()[k] = 1;
 	self.hosting() = 1;
-	platform::sync::leave(civ3::Bytes(lock).host());
+	civ3::session_lock().unlock();
 }
 
 void session_player_left(MpSession self, gaddr<const char>, uint32_t id) {

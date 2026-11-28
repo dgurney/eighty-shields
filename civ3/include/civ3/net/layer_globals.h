@@ -3,6 +3,8 @@
 
 #include "civ3/net/layer.h"
 
+#include <mutex>
+
 namespace civ3::net::net_globals {
 
 CIV3_GLOBAL(multiplayer_state, multiplayer_state, LayerState);
@@ -21,9 +23,6 @@ CIV3_GLOBAL(mp_layer_started, mp_layer_started, uint32_t);
 CIV3_GLOBAL(voice_players, voice_players, uint32_t[8]);
 CIV3_GLOBAL(voice_player_count, voice_player_count, uint32_t);
 CIV3_GLOBAL(voice_ready, voice_ready, uint8_t);
-CIV3_GLOBAL(hosts_lock, mp_hosts_lock, uint8_t[0x18]);
-CIV3_GLOBAL(received_lock, mp_received_lock, uint8_t[0x18]);
-CIV3_GLOBAL(players_lock, mp_players_lock, uint8_t[0x18]);
 CIV3_GLOBAL(session_poll_ticks, mp_session_poll_ticks, uint32_t);
 CIV3_GLOBAL(session_poll_once, mp_session_poll_once, uint8_t);
 CIV3_GLOBAL(tech_flags, mp_tech_flags, uint8_t[0x200]);
@@ -44,5 +43,21 @@ CIV3_GLOBAL(popup_running, popup_running, gaddr<void>);
 
 CIV3_GLOBAL(mp_remark_group, mp_remark_group, gaddr<const char>);
 CIV3_GLOBAL(mp_remark_return_address, mp_remark_return_address, uint32_t);
+
+// The layer's critical sections (mp_hosts_lock 0x009afcb0, mp_received_lock
+// 0x009afc98, mp_players_lock 0x009afc80): host locks stand for them, as
+// nothing reads their bytes.
+inline std::recursive_mutex& hosts_lock() {
+	static std::recursive_mutex lock;
+	return lock;
+}
+inline std::recursive_mutex& received_lock() {
+	static std::recursive_mutex lock;
+	return lock;
+}
+inline std::recursive_mutex& players_lock() {
+	static std::recursive_mutex lock;
+	return lock;
+}
 
 } // namespace civ3::net::net_globals

@@ -37,8 +37,10 @@ uint32_t civ3::ui::game_shutdown() {
 	civ3::engine::feedback_shutdown();
 	civ3::engine::sound_shutdown();
 	civ3::engine::engine_shutdown();
-	if (const uint32_t held = instance_mutex().get())
-		return platform::process::unlock_instance(held);
+	if (instance_mutex().get()) {
+		platform::process::release_instance_lock();
+		return 1;
+	}
 	return 0;
 }
 // error_message(key, code): in a network game the local player's name put

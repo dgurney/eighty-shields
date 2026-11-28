@@ -193,7 +193,7 @@ void mp_session_draw_frame(MpSession self) {
 	if (!offline()) {
 		const UiRect own = self.own_row();
 		if (self.unknown_62100()) {
-			if (d.has_local_slot() && !platform::rect::empty(civ3::rect_storage(own))) {
+			if (d.has_local_slot() && !civ3::get_rect(own).empty()) {
 				d.fill(own.left() - 2, own.top() - 2, own.right() - own.left() + 4, own.bottom() - own.top() + 4, mark);
 			}
 			d.sprite(self.unknown_sprites_25898()[1], own.left(), own.top());
@@ -202,7 +202,7 @@ void mp_session_draw_frame(MpSession self) {
 			const mp_player::Record record = mp_player::record(k);
 			if (k == d.local_slot() && self.unknown_62100()) continue;
 			if (record.kind() != mp_player::remote) continue;
-			if (k == d.local_slot() && !platform::rect::empty(civ3::rect_storage(own)))
+			if (k == d.local_slot() && !civ3::get_rect(own).empty())
 				d.fill(0x3c7, 0x79 + MpSession::row_height * (k - 1) - 2, own.right() - own.left() + 4,
 				       own.bottom() - own.top() + 4, mark);
 			d.sprite(record.ready() ? self.unknown_sprites_25898()[2] : self.unknown_sprites_25898()[0], 0x3c9,

@@ -1,4 +1,4 @@
-// Checks of the platform's INI files (platform/src/ini.cpp) over the
+// Checks of the platform's INI files (platform/src/io/ini.cpp) over the
 // overlay, as the game's preferences use them. Run with `ctest --test-dir build`.
 
 #include "check.h"
@@ -14,7 +14,6 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <vector>
 
 namespace fs = std::filesystem;
 namespace ini = platform::ini;
@@ -50,8 +49,6 @@ int main() {
 	CHECK(!ini::get(file, "Conquests", "Bare"));
 	CHECK(!ini::get(file, "None", "Speed"));
 	CHECK(!ini::get("none.ini", "Conquests", "Speed"));
-	CHECK((ini::sections(file) == std::vector<std::string>{"Conquests", "Other"}));
-	CHECK((ini::keys(file, "Conquests") == std::vector<std::string>{"KeepRes", "Speed", "Quoted", "Bare"}));
 
 	// Writes go to the overlay: a key replaced, a key added after the
 	// section's last line, a new section.
@@ -62,10 +59,6 @@ int main() {
 	      "[Conquests]\r\nKeepRes=0\r\nspeed=4\r\n;Name=x\r\nQuoted=\"a b\"\r\nBare\r\nNew=n\r\n\r\n[Other]\r\nSpeed=9\r\n"
 	      "[Third]\r\nK=v\r\n");
 	CHECK(contents(root / "install" / "Conquests" / "conquests.ini").find("Speed = 3") != std::string::npos);
-	CHECK(ini::remove(file, "Conquests", std::string_view("New")));
-	CHECK(!ini::get(file, "Conquests", "New"));
-	CHECK(ini::remove(file, "Other", std::nullopt));
-	CHECK((ini::sections(file) == std::vector<std::string>{"Conquests", "Third"}));
 
 	// A file made by its first key.
 	CHECK(ini::set("new.ini", "S", "K", "1"));

@@ -9,7 +9,6 @@
 #include "jgl/palette.h"
 #include "jgl/sprite.h"
 #include "platform/display.h"
-#include "platform/module.h"
 #include "platform/text.h"
 #include "platform/window.h"
 
@@ -80,6 +79,9 @@ struct LogPalette : civ3::View<LogPalette, LogPaletteLayout> {
 	using View::View;
 	CIV3_FIELDS(version, count, entries)
 };
+
+// The exe's module handle (GetModuleHandleA(NULL)'s), its image base.
+constexpr uint32_t exe_image_base = 0x400000;
 
 // The class and window styles of the window: its own DC, double clicks, and
 // redrawn whole when sized (CS_OWNDC, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW); a
@@ -162,7 +164,7 @@ void jgl::graphsy::release(Graphsy) {
 // `title`, with the icon `icon` of the exe's resources; then the exe's screen
 // surface made its size. 0, or 1 where the window was not made.
 uint32_t jgl::graphsy::init(Graphsy self, EventSink sink, civ3::gaddr<const char> title, EngineSurface screen, uint32_t icon) {
-	self.instance() = platform::module::game();
+	self.instance() = exe_image_base;
 	event_sink() = sink;
 	self.screen() = screen;
 	platform::window::Spec spec;

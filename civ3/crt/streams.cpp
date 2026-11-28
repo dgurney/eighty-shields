@@ -2,7 +2,6 @@
 // CrtFile stays allocated with _cnt=0 so formatted I/O routes through _flsbuf/_filbuf/_ungetc_lk;
 // _file holds the slot handle (from handle_base) and _flag mirrors EOF/error.
 
-#include "platform/sync.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/scan.h"
 #include "civ3/guest/stdio.h"
@@ -11,6 +10,7 @@
 #include "platform/stream.h"
 
 #include <cstdio>
+#include <memory>
 #include <mutex>
 #include <string_view>
 #include <vector>
@@ -34,10 +34,12 @@ constexpr uint32_t handle_base = 0x800;
 constexpr uint32_t file_size = sizeof(civ3::CrtFileLayout);
 
 // The streams open, by their handle less handle_base: the FILE of each, 0
-// for a free slot.
+// for a free slot, and the lock that stands for the FILE's trailing
+// critical section.
 struct Slot {
 	civ3::gaddr<civ3::CrtFile> file;
 	stream::Stream* s;
+	std::unique_ptr<std::recursive_mutex> lock;
 };
 std::mutex g_lock;
 std::vector<Slot> g_slots;
@@ -93,7 +95,6 @@ civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(gaddr<const char> name, gaddr<const 
 		stream::close(o.stream);
 		return nullptr;
 	}
-	platform::sync::initialize(civ3::Bytes(at.as<uint8_t>() + file_size).host());
 	{
 		uint32_t i;
 		{
@@ -101,7 +102,7 @@ civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(gaddr<const char> name, gaddr<const 
 			i = 0;
 			while (i < g_slots.size() && g_slots[i].file) ++i;
 			if (i == g_slots.size()) g_slots.emplace_back();
-			g_slots[i] = {at, o.stream};
+			g_slots[i] = {at, o.stream, std::make_unique<std::recursive_mutex>()};
 		}
 		const CrtFile f(at);
 		f.next() = nullptr;
@@ -125,10 +126,9 @@ int32_t civ3::crt::fclose(gaddr<CrtFile> at) {
 	if (!s) return -1;
 	{
 		std::lock_guard lk(g_lock);
-		g_slots[f.file() - handle_base].file = nullptr;
+		g_slots[f.file() - handle_base] = {};
 	}
 	const bool ok = stream::close(s);
-	platform::sync::destroy(civ3::Bytes(at.as<uint8_t>() + file_size).host());
 	operator_delete(at);
 	return ok ? 0 : -1;
 }
@@ -205,20 +205,24 @@ int32_t civ3::crt::fflush(gaddr<CrtFile> at) {
 }
 
 // _lock_file (0x00651194) and _unlock_file (0x006511e6): _iob streams use CRT lock 0x1c+i;
-// dynamic streams use the trailing platform::sync lock.
+// dynamic streams use their slot's lock.
 namespace {
 bool in_iob(civ3::gaddr<CrtFile> at) {
 	const civ3::gaddr<civ3::CrtFile> base = standard_files().ptr();
 	return at >= base && at <= base.plus(19);
 }
+std::recursive_mutex& lock_of(civ3::gaddr<CrtFile> at) {
+	std::lock_guard lk(g_lock);
+	return *g_slots[CrtFile(at).file() - handle_base].lock;
+}
 } // namespace
 void civ3::crt::lock_stream(gaddr<CrtFile> at) {
 	if (in_iob(at)) _lock(0x1c + at.elements_since(standard_files().ptr()));
-	else platform::sync::enter(civ3::Bytes(at.as<uint8_t>() + file_size).host());
+	else lock_of(at).lock();
 }
 void civ3::crt::unlock_stream(gaddr<CrtFile> at) {
 	if (in_iob(at)) _unlock(0x1c + at.elements_since(standard_files().ptr()));
-	else platform::sync::leave(civ3::Bytes(at.as<uint8_t>() + file_size).host());
+	else lock_of(at).unlock();
 }
 
 bool civ3::crt::put_text(gaddr<CrtFile> at, std::string_view text) {

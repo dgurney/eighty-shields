@@ -718,8 +718,8 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
   follows the block too, up to a 0); a paste then puts it in the field.
 - **Rewrite:** writes the NUL, so the clipboard holds the selection alone.
 - **Differs:** the clipboard's text and what a paste of it gives, only where the block's last
-  byte is not 0. The platform's `GlobalAlloc` gives zeroed blocks (hle/src/k32_memory.cpp),
-  so in the game both builds copy the selection alone.
+  byte is not 0. The rewrite makes no block: it hands the selection, by its length, to
+  `platform::clipboard::set` (`edit_field_character`, civ3/ui/controls/edit_field_input.cpp).
 - **Known:** `edit_field_character`, where 0x00624c89 ran: the block's last byte, among the 8
   below the tester's heap's next free byte after the run.
 

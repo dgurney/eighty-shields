@@ -638,7 +638,7 @@ const int32_t left = (civ3::the_scenario().screen_width() - self.background().wi
 	default:
 		break;
 	}
-	const auto in = [&](UiRect r) { return platform::rect::contains(civ3::rect_storage(r), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) != 0; };
+	const auto in = [&](UiRect r) { return civ3::get_rect(r).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y)); };
 	const auto set_rect = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
 		tested.left() = l;
 		tested.top() = t;

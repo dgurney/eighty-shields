@@ -584,7 +584,7 @@ uint32_t civ3::ui::picker_field_press(PickerField f, int32_t x, int32_t y) {
 	if (!p) return 0;
 	if (!(p.flags() & Picker::draws_background)) return f.toggle(1);
 	const UiRect area = f.text_area();
-	if (!platform::rect::contains(civ3::rect_storage(area), x, y)) return 0;
+	if (!civ3::get_rect(area).contains(x, y)) return 0;
 	return p.show_choice_help(p.chosen());
 }
 // Its field's pointer's move (slot 0x68, 0x00621e60): where the picker

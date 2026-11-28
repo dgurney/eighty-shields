@@ -25,6 +25,7 @@
 #include "civ3/guest/view.h"
 
 #include <cstdint>
+#include <mutex>
 
 namespace civ3 {
 
@@ -164,8 +165,8 @@ struct MpSessionLayout {
 	int32_t joined_at[9];          // 0x73f78, by slot, -1 from the set-up
 	uint8_t ready[9];          // 0x73f9c, by slot, 1 from the set-up
 	uint8_t pad_73fa5[3];
-	// The lock that the main menu holds while the session sets up
-	// (front_end.cpp), a critical section.
+	// The critical section that the main menu initializes while the
+	// session sets up; session_lock stands for it.
 	uint8_t lock[0x18];                // 0x73fa8
 	int32_t unknown_73fc0;             // 0x73fc0, 0 where the game mode's handler changes the mode
 	int32_t unknown_73fc4;             // 0x73fc4
@@ -215,7 +216,12 @@ CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
 CIV3_GLOBAL_ALIAS(mp_session_joining, mp_session, the_mp_session().native().session_joining);
 CIV3_GLOBAL_ALIAS(mp_session_name, mp_session, the_mp_session().native().session_name);
 CIV3_GLOBAL_ALIAS(mp_session_name_flag, mp_session, the_mp_session().native().session_name_flag);
-CIV3_GLOBAL_ALIAS(mp_lock, mp_session, the_mp_session().native().lock);
+// The session's `lock` (mp_lock, 0x00990370): the game has one session, so
+// one host lock stands for its critical section, whose bytes nothing reads.
+inline std::recursive_mutex& session_lock() {
+	static std::recursive_mutex lock;
+	return lock;
+}
 
 namespace mp_setup {
 

@@ -2,10 +2,9 @@
 
 #include "platform/clock.h"
 #include "platform/host/process.h"
-#include "platform/host/guest.h"
-#include "platform/objects.h"
 #include "platform/host/timers.h"
 #include "platform/host/rounds.h"
+#include "platform/thread.h"
 #include "platform/timer.h"
 
 #include <atomic>
@@ -16,7 +15,6 @@
 #include <utility>
 
 namespace platform::host {
-using namespace platform::sync;
 
 namespace {
 
@@ -48,7 +46,8 @@ uint32_t start_callback_timer(uint32_t interval, bool periodic, TimerAction acti
 		g_mm_timers.emplace(t->id, t);
 	}
 	if (platform::clock::deterministic()) return t->id;
-	start_host_thread(host_stack_for(0x10000), [t] {
+	// The callback runs game code, as deep as on the main thread.
+	platform::thread::start(size_t{8} << 20, [t] {
 		attach_thread_id();
 		auto next = std::chrono::steady_clock::now();
 		do {

@@ -229,16 +229,17 @@ std::shared_ptr<FontImpl> impl_of(uint32_t hfont) {
 // Windows writes a small .fot file that points at the .ttf; ours just
 // contains the TrueType file's guest path. ERROR_FILE_EXISTS where it is
 // there already, ERROR_ACCESS_DENIED where it cannot be written.
+constexpr uint32_t error_file_exists = 80, error_access_denied = 5;
 uint32_t write_font_resource(const std::string& fot, const std::string& ttf) {
 	std::error_code ec;
-	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) return ERROR_FILE_EXISTS;
+	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) return error_file_exists;
 	const std::filesystem::path host = platform::vfs::to_host_write(fot, false).value();
 	std::ofstream out(host, std::ios::binary);
 	out << platform::vfs::absolute(ttf);
 	out.close();
 	if (!out) {
 		PLATFORM_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
-		return ERROR_ACCESS_DENIED;
+		return error_access_denied;
 	}
 	platform::vfs::written(fot);
 	return 0;
@@ -276,7 +277,7 @@ namespace platform::text {
 
 Install install(const char* resource, const char* file) {
 	const uint32_t error = platform::host::gdi::write_font_resource(resource, file);
-	if (error && error != platform::host::ERROR_FILE_EXISTS) return Install::unwritable;
+	if (error && error != platform::host::gdi::error_file_exists) return Install::unwritable;
 	if (!platform::host::gdi::add_font_resource(resource)) return Install::unreadable;
 	changed();
 	return Install::ok;

@@ -30,8 +30,6 @@ CIV3_STRING(str_remark_too_many_groups, "Remark Group List *** FULL ***");
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_player.h"
-#include "platform/process.h"
-#include "platform/sync.h"
 #include "platform/timer.h"
 
 #include <cstring>
@@ -83,7 +81,7 @@ uint32_t remark_group_add(gaddr<const char> name) {
 		game::remark_group_count() = count + 1;
 	}
 	game::remark_levels() = 0;
-	game::remark_parse_command_line(civ3::pointer_from_host<const char>(platform::process::command_line()));
+	game::remark_parse_command_line(game::command_line());
 	game::print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
 }
@@ -224,10 +222,10 @@ gaddr<MessageHead> message_next(uint8_t peek) {
 		net_globals::mp_received_most() = q.size();
 		remark(1, ::source_literals::str_mp_queue_size.ptr(), {q.size()});
 	}
-	platform::sync::enter(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::received_lock().lock();
 	const MessageHead m = *deref(q.begin().next().get());
 	if (!peek) received_drop_front();
-	platform::sync::leave(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::received_lock().unlock();
 	net_globals::mp_messages_received() = net_globals::mp_messages_received().get() + 1;
 	net_globals::mp_bytes_received() = net_globals::mp_bytes_received().get() + m.size();
 	remark(3, ::source_literals::str_mp_received.ptr(), {static_cast<uint32_t>(static_cast<int32_t>(m.kind().get())), static_cast<uint32_t>(m.from()), crt::format_argument(m.label().ptr()),
@@ -262,7 +260,7 @@ void received_destroy() {
 // (0x0049b580's walk, which 0x0049b5f0 and 0x0049ae60 share): under the
 // list's lock, and the layer's remark of it.
 HostEntry host_at(int32_t index) {
-	platform::sync::enter(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().lock();
 	const HostList hosts = the_hosts();
 	gaddr<HostEntry> entry = nullptr;
 	int32_t left = index;
@@ -272,7 +270,7 @@ HostEntry host_at(int32_t index) {
 			break;
 		}
 	}
-	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().unlock();
 	remark(1, ::source_literals::str_mp_enum_host.ptr(), {static_cast<uint32_t>(index), crt::format_argument(entry)});
 	return HostEntry(entry);
 }
@@ -295,7 +293,7 @@ void hosts_clear() {
 
 void hosts_expire() {
 	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval().get());
-	platform::sync::enter(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().lock();
 	const HostList hosts = the_hosts();
 	gaddr<HostNode> n = hosts.head()->next().get();
 	while (n != hosts.head().get()) {
@@ -315,7 +313,7 @@ void hosts_expire() {
 			n = node.next().get();
 		}
 	}
-	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().unlock();
 }
 
 gaddr<const void> host_reply(int32_t index) {

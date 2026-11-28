@@ -39,7 +39,7 @@ inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
 
 inline bool clip(Surface surface, Rect r) {
 	const Rect clip = surface.clip_rect();
-	return platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip)) != 0;
+	return !civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty();
 }
 
 // Walk an 8-bit sprite onto a 16-bit surface, invoking pixel(from, to) per clipped pixel.

@@ -1,7 +1,6 @@
 // GDI objects: device contexts, DIB sections, fonts, regions, palettes.
 #pragma once
 
-#include "platform/host/guest.h"
 #include "platform/rect.h"
 
 #include <array>

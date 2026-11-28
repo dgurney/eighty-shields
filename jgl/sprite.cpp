@@ -3,7 +3,6 @@
 
 #include "jgl/crt.h"
 #include "jgl/object.h"
-#include "platform/sync.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/sprite.h"
 #include "jgl/graphsy.h"
@@ -74,19 +73,20 @@ Sprite jgl::sprite::construct(Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite
 	s.pitch() = 0;
 	s.width() = 0;
 	s.height() = 0;
-	platform::sync::initialize(civ3::Bytes(s.lock().ptr()).host());
+	// The original initializes the critical section `lock` here, which
+	// nothing ever enters.
 	return s;
 }
 
-// The destructor (0x10007ed0): the holder's pointer to it cleared, its lock
-// deleted, its pixels freed, then the base's. The original stores its
-// abstract base's vtable (0x100684e8) before the base's destructor, which
-// stores its own over it before anything reads it.
+// The destructor (0x10007ed0): the holder's pointer to it cleared, its
+// pixels freed, then the base's; the deletion of its never-entered lock is
+// left out. The original stores its abstract base's vtable (0x100684e8)
+// before the base's destructor, which stores its own over it before
+// anything reads it.
 void jgl::sprite::destruct(Sprite self) {
 	const Sprite s = self;
 	s.vtable() = JGL_VTABLE(sprite_vtable);
 	if (s.holder()) *s.holder() = 0;
-	platform::sync::destroy(civ3::Bytes(s.lock().ptr()).host());
 	jgl::sprite::free_pixels(s);
 	jgl::object::destruct(s.as<Object>());
 }

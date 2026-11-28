@@ -16,7 +16,7 @@
 // remarks never print in the remaster in any case: none of their groups is
 // on, which only a /R switch of the command line turns on
 // (remark_parse_command_line, 0x0058a981), and the remaster's command line
-// is the exe's path alone (platform/src/process.cpp).
+// is empty.
 
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/debug_trace.h"
@@ -51,7 +51,6 @@ CIV3_STRING(str_mp_time_alive, "TimeAlive = %u");
 #include "civ3/net/session.h"
 #include "platform/heap.h"
 #include "platform/net.h"
-#include "platform/sync.h"
 #include "platform/timer.h"
 
 #include <algorithm>
@@ -286,9 +285,9 @@ void Session::created(pn::Player p) {
 	if (info->local) net_globals::mp_local_id() = p;
 	std::string name = narrow(info->name);
 	const gaddr<char> at = pointer_from_host<char>(name.data());
-	platform::sync::enter(civ3::Bytes(net_globals::players_lock().ptr()).host());
+	net_globals::players_lock().lock();
 	session_add_player(the_mp_session(), at, p);
-	platform::sync::leave(civ3::Bytes(net_globals::players_lock().ptr()).host());
+	net_globals::players_lock().unlock();
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
 	// a name of fewer than three characters leaves trailing stack bytes in
@@ -305,9 +304,9 @@ void Session::destroyed(pn::Player p, uint32_t reason) {
 	if (const auto info = pn::player_info(p)) {
 		std::string name = narrow(info->name);
 		const gaddr<char> at = pointer_from_host<char>(name.data());
-		platform::sync::enter(civ3::Bytes(net_globals::players_lock().ptr()).host());
+		net_globals::players_lock().lock();
 		slot_add(at, p, reason);
-		platform::sync::leave(civ3::Bytes(net_globals::players_lock().ptr()).host());
+		net_globals::players_lock().unlock();
 	}
 	contexts.erase(p);
 }
@@ -325,9 +324,9 @@ void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 	m.to_id() = p;
 	m.buffer() = handle;
 	m.label() = contexts[p];
-	platform::sync::enter(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::received_lock().lock();
 	received_push(block);
-	platform::sync::leave(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::received_lock().unlock();
 }
 
 // DPNMSG_ENUM_HOSTS_RESPONSE (0x0049b680): the host's entry, by its
@@ -359,7 +358,7 @@ void Session::host_found(const pn::Event& e) {
 		entry.name().bytes()[static_cast<uint32_t>(n)].set(0);
 		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
 	};
-	platform::sync::enter(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().lock();
 	const HostList hosts = the_hosts();
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		const HostEntry entry = *n.entry();
@@ -368,7 +367,7 @@ void Session::host_found(const pn::Event& e) {
 		if (!same) continue;
 		if (entry.reply_size() == size) {
 			describe(entry);
-			platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+			net_globals::hosts_lock().unlock();
 			return;
 		}
 		entry.found_at() = 0;
@@ -388,7 +387,7 @@ void Session::host_found(const pn::Event& e) {
 	node.prev()->next().set(node);
 	node.entry().set(entry);
 	hosts.size() += 1;
-	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().unlock();
 }
 
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
@@ -420,12 +419,10 @@ void forget_host(HostEntry entry) { session().found.erase(entry.ptr()); }
 
 uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	Session& s = session();
-	// The start-up (0x00499d00): the locks, the network started for the
-	// handler, the description of a session that keeps going when its host
+	// The start-up (0x00499d00): the network started for the handler (the
+	// original initializes its three critical sections first, which the host
+	// locks that stand for them don't need), the description of a session that keeps going when its host
 	// leaves, of eight players at most.
-	platform::sync::initialize(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
-	platform::sync::initialize(civ3::Bytes(net_globals::received_lock().ptr()).host());
-	platform::sync::initialize(civ3::Bytes(net_globals::players_lock().ptr()).host());
 	if (const auto r = pn::start(&s); r != pn::Result::ok) return hresult(r);
 	s.started = true;
 	s.description = {};
@@ -444,10 +441,10 @@ uint32_t host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	net_globals::mp_enum_interval() = enum_interval_ms;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
-	platform::sync::enter(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().lock();
 	hosts_clear();
 	s.found.clear();
-	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().unlock();
 	s.host_address.reset();
 	const uint32_t result = hresult(pn::find_hosts(s.description.application, std::nullopt, {}));
 	return failed(result) ? result : 0;
@@ -472,20 +469,17 @@ uint32_t close() {
 	s.started = false;
 	s.contexts.clear();
 	platform::timer::sleep(100);
-	platform::sync::enter(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
+	net_globals::hosts_lock().lock();
 	hosts_clear();
 	s.found.clear();
-	platform::sync::leave(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
-	platform::sync::enter(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::hosts_lock().unlock();
+	net_globals::received_lock().lock();
 	while (the_received().size()) received_drop_front();
-	platform::sync::leave(civ3::Bytes(net_globals::received_lock().ptr()).host());
+	net_globals::received_lock().unlock();
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
 	for (const auto& [handle, block] : s.buffers) platform::heap::release(civ3::host_buffer(block));
 	s.buffers.clear();
-	platform::sync::destroy(civ3::Bytes(net_globals::hosts_lock().ptr()).host());
-	platform::sync::destroy(civ3::Bytes(net_globals::received_lock().ptr()).host());
-	platform::sync::destroy(civ3::Bytes(net_globals::players_lock().ptr()).host());
 	set_state(layer_none);
 	net_globals::mp_host_id() = 0;
 	net_globals::mp_local_id() = 0;

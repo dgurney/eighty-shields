@@ -110,7 +110,7 @@ void window_cursor_erase(uint32_t present) {
 	rect.right() = static_cast<int32_t>(static_cast<uint32_t>(x) + w);
 	rect.bottom() = static_cast<int32_t>(static_cast<uint32_t>(y) + h);
 	const UiRect dirty = cursor_dirty();
-	platform::rect::unite(civ3::rect_storage(dirty), civ3::rect_storage(dirty), civ3::rect_storage(rect));
+	civ3::set_rect(dirty, civ3::get_rect(dirty).united(civ3::get_rect(rect)));
 	if (!present) return;
 	const Sprite cursor = *cursor_sprite();
 	cursor_sprite() = nullptr;

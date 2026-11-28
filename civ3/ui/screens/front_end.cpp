@@ -83,7 +83,6 @@ CIV3_STRING(str_world_setup_temperature, "art\\worldsetup\\temperature.pcx");
 #include "civ3/net/layer.h"
 #include "platform/timer.h"
 #include "platform/cp1252.h"
-#include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/mp_setup_screen.h"
@@ -121,7 +120,6 @@ namespace civ3::ui {
 namespace {
 
 CIV3_GLOBAL(the_campaign_screen, campaign_screen, CampaignScreen);
-CIV3_GLOBAL(mp_lock, mp_lock, uint8_t[0x18]);
 CIV3_GLOBAL(popup_background_hook, popup_background_hook, Code<void(Window, gaddr<const char>, Surface)>);
 CIV3_GLOBAL(initial_button_art, button_art, gaddr<void>[3]);
 CIV3_GLOBAL(control_metrics, control_metrics, uint32_t[7]);
@@ -909,7 +907,6 @@ int32_t game_start(uint8_t quick) {
 		};
 		const auto mp_end = [&] { civ3::net::host_end(); };
 		const auto clear_player_records = [&] { net::player_records_clear(net::the_mp_session()); };
-		const auto leave = [&] { platform::sync::destroy(civ3::Bytes(mp_lock().ptr()).host()); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
@@ -995,8 +992,10 @@ int32_t game_start(uint8_t quick) {
 			load_default(false);
 			the_map().civ_count() = mp_setup::slots;
 			mp_setup::clear_slots();
+			// The original initializes the session's critical section here and
+			// deletes it as the network game's choice ends; the host lock that
+			// stands for it needs neither.
 			mp_lock_held() = 1;
-			platform::sync::initialize(civ3::Bytes(mp_lock().ptr()).host());
 			if (!::civ3::mp_join_pending().get()) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
@@ -1043,7 +1042,6 @@ int32_t game_start(uint8_t quick) {
 					clear_player_records();
 					message(r);
 				}
-				leave();
 				again = bl;
 				break;
 			}
@@ -1089,18 +1087,15 @@ int32_t game_start(uint8_t quick) {
 				if (bl) {
 					bl = false;
 					mp_end();
-					leave();
 					again = false;
 					break;
 				}
 			} else if (bl) {
 				mp_setup_screen(0, prefs_int(::source_literals::str_mp_quick.ptr(), 0));
-				leave();
 				again = false;
 				break;
 			}
 			mp_end();
-			leave();
 			again = true;
 			break;
 		}

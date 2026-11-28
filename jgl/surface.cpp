@@ -12,8 +12,6 @@
 #include "jgl/crt.h"
 #include "platform/surface.h"
 #include "platform/dialog.h"
-#include "platform/process.h"
-#include "platform/sync.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/object.h"
@@ -37,8 +35,6 @@ constexpr uint32_t bad_bits = 0x17;
 constexpr uint32_t system_font = 0xd;      // GetStockObject
 constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
 constexpr uint32_t mb_iconwarning = 0x30;  // MessageBoxA
-// The system error buffer size (the original's frame holds 0x400 bytes).
-constexpr uint32_t message_size = 0x400;
 // What create shows where it makes no DIB section, and its caption.
 JGL_STRING(str_draw_buffer_failed, "Unable to allocate draw-buffer; terminating program.");
 JGL_STRING(str_fatal_error, "FATAL ERROR");
@@ -95,7 +91,8 @@ Surface construct(Surface self, EngineSurface holder) {
 	self.pixels() = nullptr;
 	self.dc_holds() = 0;
 	self.locks() = 0;
-	platform::sync::initialize(civ3::Bytes(self.lock().ptr()).host());
+	// The original initializes the critical section `lock` here, which
+	// nothing ever enters.
 	// The original asks graphsy's IsRGB565 (slot 0xb4) to pick RGB565's
 	// magenta or this one; it answers 0 (SurfaceFormat).
 	self.clear_colour() = clear_rgb555;
@@ -105,7 +102,6 @@ Surface construct(Surface self, EngineSurface holder) {
 void destruct(Surface self) {
 	// The holder's jgl_surface (the engine surface's +4).
 	if (const EngineSurface holder = *self.holder()) holder.surface() = nullptr;
-	platform::sync::destroy(civ3::Bytes(self.lock().ptr()).host());
 	destroy(self);
 	object::destruct(self.as<Object>());
 }
@@ -138,11 +134,8 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	self.bitmap() = attached.bitmap;
 	self.pixels() = civ3::pointer_from_host<void>(attached.pixels);
 	if (!attached.bitmap) {
-		// The system's message, into the original's buffer (its frame's
-		// 0x400 bytes), which nothing shows; then the program ends.
-		civ3::storage_t<char[message_size]> message_storage{};
-		const civ3::Text<message_size> message = civ3::local_view<char[message_size]>(message_storage);
-		platform::process::format_last_error(civ3::host_buffer(message.ptr()), message_size);
+		// The original formats the system's message into its frame's 0x400
+		// bytes, which nothing shows; then the program ends.
 		platform::dialog::message(0, civ3::host_text(str_draw_buffer_failed.ptr()), civ3::host_text(str_fatal_error.ptr()), mb_iconwarning);
 		jgl::crt::exit(4);
 	}
@@ -229,13 +222,13 @@ uint32_t set_clip(Surface self, Rect rect) {
 	copy.right() = rect.right();
 	copy.bottom() = rect.bottom();
 	const Rect clip = self.clip(), bounds = self.bounds();
-	if (!platform::rect::intersect(civ3::rect_storage(clip), civ3::rect_storage(bounds), civ3::rect_storage(copy))) return failed;
+	if (civ3::set_rect(clip, civ3::get_rect(bounds).intersect(civ3::get_rect(copy))).empty()) return failed;
 	if (const uint32_t dc = self.hold_dc()) {
 		if (const uint32_t old = self.clip_region()) {
 			platform::surface::remove(old);
 			self.clip_region() = 0;
 		}
-		if (platform::rect::equal(civ3::rect_storage(clip), civ3::rect_storage(bounds))) {
+		if (civ3::get_rect(clip) == civ3::get_rect(bounds)) {
 			platform::surface::select_clip(dc, 0);
 		} else {
 			const uint32_t region = platform::surface::create_region({clip.left(), clip.top(), clip.right(), clip.bottom()});
@@ -290,7 +283,7 @@ bool place(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32
 	r.top() = to_y;
 	r.right() = to_x + width;
 	r.bottom() = to_y + height;
-	if (!platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip))) return false;
+	if (civ3::set_rect(r, civ3::get_rect(r).intersect(civ3::get_rect(clip))).empty()) return false;
 	p.left = r.left();
 	p.top = r.top();
 	p.right = r.right();

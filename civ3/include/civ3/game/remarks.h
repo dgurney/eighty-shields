@@ -16,6 +16,10 @@ CIV3_GLOBAL_INIT(remark_group_count, remark_group_count, uint32_t, 1);
 CIV3_GLOBAL_INIT(remark_group_names, remark_group_names, gaddr<const char>[32],
                  {image_strings::str_remark_group_main_text.ptr()});
 
+// GetCommandLineA's line, which the remarks' and WinMain's switches are read
+// from: the remaster starts the game without one, so it is empty.
+gaddr<const char> command_line();
+
 uint32_t remark_output_debug_string(gaddr<const char> text);
 void remark_parse_command_line(gaddr<const char> line);
 

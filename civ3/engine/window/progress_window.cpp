@@ -76,7 +76,7 @@ uint32_t progress_window_open(ProgressWindow window, UiRect rect, Window parent,
 	const WindowSurface surface = window_surface(window);
 	const UiRect area = window.area();
 	copy_rect(area, surface ? surface.bounds() : UiRect(0));
-	platform::rect::inflate(civ3::rect_storage(area), ~1u, ~1u);
+	civ3::set_rect(area, civ3::get_rect(area).inflated(~1u, ~1u));
 	const int32_t width = area.right() - area.left();
 	window.steps() = steps;
 	window.scale() = static_cast<double>(width) / static_cast<double>(steps);

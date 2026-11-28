@@ -1,7 +1,6 @@
 // The optional force-feedback wrappers.
 #include "civ3/engine/startup.h"
 #include "civ3/guest/override.h"
-#include "platform/feedback.h"
 
 namespace civ3::engine {
 namespace {
@@ -9,12 +8,13 @@ CIV3_GLOBAL(feedback_project, feedback_project, uint32_t);
 CIV3_GLOBAL(feedback_device, feedback_device, uint32_t);
 } // namespace
 
-uint32_t feedback_initialize(uint32_t instance, uint32_t window) {
+// The original asks Immersion's IFC library for a device of the window's;
+// the remaster has none, so the device stays null, and the project's
+// construction, its file's parsing and its effects' creation are never
+// reached.
+uint32_t feedback_initialize(uint32_t, uint32_t) {
 	if (feedback_project()) return 0;
-	const uint32_t device = platform::feedback::create_device(instance, window);
-	feedback_device() = device;
-	// The platform has no IFC device. Project construction, file parsing
-	// and effect creation are unreachable behind this capability result.
+	feedback_device() = 0;
 	return 0;
 }
 void feedback_shutdown() {}

@@ -302,12 +302,13 @@ CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
 // one) puts its group after it. So the add finds it at 0 and goes on.
 uint32_t civ3::game::remark_groups_initialize() {
 	remark_levels() = 0;
-	const gaddr<const char> line = civ3::pointer_from_host<const char>(platform::process::command_line());
-	remark_parse_command_line(line);
+	remark_parse_command_line(command_line());
 	const uint32_t result = print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), 0u, ::civ3::image_strings::remark_group_main().get());
 	remark_return_address() = 0;
 	return result;
 }
+civ3::gaddr<const char> civ3::game::command_line() { return civ3::pointer_from_host<const char>(""); }
+
 // A date in place: its DataIO, the date's vtable and its reset.
 void construct_date(const civ3::Date& d) {
 	civ3::engine::dataio_construct(d.as<civ3::DataIO>());

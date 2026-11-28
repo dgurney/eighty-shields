@@ -134,45 +134,6 @@ bool set(std::string_view file, std::string_view section, std::string_view key, 
 	return write_lines(file, lines);
 }
 
-std::vector<std::string> sections(std::string_view file) {
-	std::lock_guard lk(g_lock);
-	std::vector<std::string> out;
-	for (const auto& l : read_lines(file))
-		if (auto name = section_of(l)) out.push_back(std::move(*name));
-	return out;
-}
-
-std::vector<std::string> keys(std::string_view file, std::string_view section) {
-	std::lock_guard lk(g_lock);
-	std::vector<std::string> out;
-	const auto lines = read_lines(file);
-	// Windows lists a line without '=' as a key too.
-	if (const auto s = find_section(lines, section))
-		for (size_t i = s->first + 1; i < s->second; ++i)
-			if (const std::string l = trim(lines[i]); !l.empty() && l[0] != ';')
-				out.push_back(trim(std::string_view(l).substr(0, l.find('='))));
-	return out;
-}
-
-bool remove(std::string_view file, std::string_view section, std::optional<std::string_view> key) {
-	platform::host::rounds::effect("ini::remove");
-	std::lock_guard lk(g_lock);
-	auto lines = read_lines(file);
-	const auto s = find_section(lines, section);
-	if (!s) return true;
-	const auto begin = lines.begin();
-	if (!key) {
-		lines.erase(begin + static_cast<std::ptrdiff_t>(s->first), begin + static_cast<std::ptrdiff_t>(s->second));
-	} else {
-		for (size_t i = s->first + 1; i < s->second; ++i)
-			if (const auto k = key_of(lines[i]); k && ieq(*k, *key)) {
-				lines.erase(begin + static_cast<std::ptrdiff_t>(i));
-				break;
-			}
-	}
-	return write_lines(file, lines);
-}
-
 void answer(std::string_view section, std::string_view key, std::string value) {
 	std::lock_guard lk(g_lock);
 	g_answers.push_back({std::string(section), std::string(key), std::move(value)});

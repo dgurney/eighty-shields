@@ -271,7 +271,7 @@ bool in_close_box(civ3::VictoryScreen self, civ3::UiRect rect, int32_t x, int32_
 	rect.top() = top;
 	rect.right() = left + 0x2a;
 	rect.bottom() = top + 0x2a;
-	return platform::rect::contains(civ3::rect_storage(rect), static_cast<uint32_t>(x), static_cast<uint32_t>(y)) != 0;
+	return civ3::get_rect(rect).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 } // namespace
