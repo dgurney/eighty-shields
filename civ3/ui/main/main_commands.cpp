@@ -188,7 +188,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			if (can(command) && !map::city_site_blocked(the_map(), u.x(), u.y(), u.owner(), true) &&
 			    (civ3::net::is_multiplayer() ||
 			     units::confirm_war(u, static_cast<uint8_t>(map::tile_at(u.x(), u.y()).get_territory()), true))) {
-				if (mine_screen()) game::advisor_close();
+				if (mine_screen()) game::map_music_next_track();
 				civ3::ui::main_screen_found_city(self);
 			}
 			// Every attempt at founding a city counts toward tutorial achievements.
@@ -198,7 +198,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 		case 0x20000004:
 			if (can(command) && job(road)) {
 				begin(road);
-				if (mine_screen()) game::advisor_close();
+				if (mine_screen()) game::map_music_next_track();
 			}
 			return 1;
 		case 0x20000008:

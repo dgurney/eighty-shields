@@ -468,7 +468,7 @@ void take_goody_hut(Player p, int32_t x, int32_t y, Unit u) {
 	done = 0;
 	const int32_t kind = u ? civ3::players::hut_kind(p) : city;
 	civ3::players::hut_outcome(p, x, y, kind, done.ptr(), u);
-	if (p.id() == civ3::ui::screen_player().get()) civ3::game::advisor_close();
+	if (p.id() == civ3::ui::screen_player().get()) civ3::game::map_music_next_track();
 }
 
 void capture_camp(Player p, int32_t x, int32_t y) {

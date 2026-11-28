@@ -340,7 +340,9 @@ uint32_t civ3::game::game_cleanup() {
 	civ3::engine::sound_wave_unload(diplomacy_music());
 	return civ3::engine::sound_proxy_stop(credits_music());
 }
-uint32_t civ3::game::advisor_close() {
+// 0x00535d80: starts map music, or queues its next track. Game events such
+// as a discovery call it, and so does map_music_poll.
+uint32_t civ3::game::map_music_next_track() {
 	const SoundProxy music = *civ3::map_music();
 	if (!music) return 0;
 	const SoundProxy previous = *last_playlist();
@@ -375,19 +377,22 @@ uint32_t civ3::game::advisor_close() {
 	}
 	return 0;
 }
-uint32_t civ3::game::sound_stop() {
+// 0x00535ea0: called by the turn loop and the main screen. It moves map
+// music on once the introductions have played, or on every tenth call
+// with a custom track list.
+uint32_t civ3::game::map_music_poll() {
 	const SoundProxy music = *civ3::map_music();
 	if (!music || music.as<SoundPlaylist>().is_busy()) return 0;
 	if (static_cast<int32_t>(custom_music_tracks().get()) < 1) {
 		const int32_t count = static_cast<int32_t>(music_introductions().get());
 		if (count <= static_cast<int32_t>(previous_music_track().get()) && count > 0)
-			return civ3::game::advisor_close();
+			return civ3::game::map_music_next_track();
 	} else {
 		const uint32_t polls = music_poll_count().get() + 1;
 		music_poll_count() = polls;
 		if (static_cast<int32_t>(polls) > 9) {
 			music_poll_count() = 0;
-			return civ3::game::advisor_close();
+			return civ3::game::map_music_next_track();
 		}
 	}
 	return 0;

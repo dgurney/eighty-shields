@@ -445,7 +445,7 @@ void spawn_unit_if_done(City city) {
 	if (!civ3::cities::next_in_queue(city))
 		city.ai_set_production(1);
 	if (!on_screen_player(city)) return;
-	civ3::game::advisor_close();
+	civ3::game::map_music_next_track();
 	if ((city.governor() & governor_10) == governor_10 || !(the_game().preferences() & preference_advisor) || civ3::net::is_multiplayer())
 		city_produce_message(city, civ3::scenario::unit_type(id).name().ptr());
 	else
@@ -590,7 +590,7 @@ void add_building_if_done(City city) {
 		city.ai_set_production(1);
 	const uint8_t own = city.owner();
 	if (int32_t{own} == civ3::the_main_screen().screen_player()) {
-		civ3::game::advisor_close();
+		civ3::game::map_music_next_track();
 		if ((city.governor() & governor_10) == governor_10 || civ3::net::is_multiplayer())
 			city_produce_message(city, building_name(b));
 		else

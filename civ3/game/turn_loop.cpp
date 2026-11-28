@@ -668,7 +668,7 @@ void game_loop(int32_t mode) {
 		}
 		cursor();
 		civ3::engine::timer_set(the_main_screen().turn_timer(), civ3::timer_callback<&civ3::ui::main_screen_timer_tick>(), civ3::the_main_screen(), 30000, 5);
-		civ3::game::advisor_close();
+		civ3::game::map_music_next_track();
 		if (civ3::net::is_multiplayer()) {
 			net::run_game(the_mp_object());
 			if (civ3::net::is_multiplayer()) civ3::net::host_end();
@@ -695,7 +695,7 @@ void game_loop(int32_t mode) {
 		const uint32_t state = surface ? surface.clear_colour() : 0xffu;
 		engine::form_clear(turn_window, state);
 		civ3::ui::window_close(the_main_screen().turn_window().window());
-		civ3::game::sound_stop();
+		civ3::game::map_music_poll();
 		game::reset();
 		if (!back) break;
 		prepare();

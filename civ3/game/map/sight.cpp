@@ -176,7 +176,7 @@ void reveal_tile(Player p, int32_t x, int32_t y) {
 		if (on_screen(p)) {
 			the_main_screen().map_view_flags() |= 1;
 			for (const int32_t n : closing_counts)
-				if (p.tiles_discovered() == n) civ3::game::advisor_close();
+				if (p.tiles_discovered() == n) civ3::game::map_music_next_track();
 		}
 	}
 	remember(p, x, y);

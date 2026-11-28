@@ -111,8 +111,8 @@ uint32_t initialize_map_music(uint32_t player, uint32_t era, uint8_t introductio
 uint32_t main_menu_music();
 uint32_t map_music_stop();
 uint32_t game_cleanup();
-uint32_t advisor_close();
-uint32_t sound_stop();
+uint32_t map_music_next_track();
+uint32_t map_music_poll();
 uint32_t interface_sound_load(gaddr<uint16_t> system);
 void play_city_sound(uint32_t index);
 uint32_t unit_sound_event(AudioEvent event);

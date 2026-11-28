@@ -305,7 +305,7 @@ void input_tick() {
 	input_clock_now() = platform::timer::counter();
 	const auto waiting = [&] { return net::net_globals::turn_waiting() && !modal_open(); };
 	if (waiting() && !civ3::the_main_screen().current_unit().get()) blink_tick(frequency, civ3::the_main_gui().as<Window>());
-	civ3::game::sound_stop();
+	civ3::game::map_music_poll();
 	civ3::ui::animator_run(civ3::the_animator());
 	if (waiting()) main_screen_edge_scroll(the_main_screen());
 }
@@ -315,7 +315,7 @@ void main_screen_mp_tick(MainScreen self) {
 	input_clock_now() = platform::timer::counter();
 	if (self.turn_waiting() && !self.current_unit() && !modal_open())
 		blink_tick(frequency, civ3::cast<Window>(self.main_gui()));
-	civ3::game::sound_stop();
+	civ3::game::map_music_poll();
 	civ3::ui::animator_run(civ3::cast<civ3::Animator>(self.animator()));
 }
 

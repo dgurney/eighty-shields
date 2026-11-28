@@ -385,7 +385,7 @@ void enter_new_era(Player p, uint32_t silent, uint32_t local_arg) {
 	const Game game = the_game();
 	if (p.id() == civ3::ui::screen_player().get()) {
 		game::initialize_map_music(static_cast<uint32_t>(p.id()), static_cast<uint32_t>(p.era()), 1);
-		civ3::game::advisor_close();
+		civ3::game::map_music_next_track();
 		if (!diplomacy_open() && !civ3::net::is_multiplayer() && game.turn() > 0) {
 			civ3::game::play_sound_effect(sound_new_era);
 			ui::era_splash_show(the_era_splash(), p.era());

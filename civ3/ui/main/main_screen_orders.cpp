@@ -263,7 +263,7 @@ void main_screen_irrigate(MainScreen self, Unit u) {
 		u.animation().direction() = u.animation().unknown_20();
 	}
 	units::set_state(u, 3);
-	if (u.owner() == self.screen_player()) civ3::game::advisor_close();
+	if (u.owner() == self.screen_player()) civ3::game::map_music_next_track();
 }
 
 // Automated: by the status bit 0x10, kept clear here, its job its own.

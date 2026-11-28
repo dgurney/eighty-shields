@@ -200,7 +200,7 @@ void check_contact(Player p, int32_t q) {
 // in a network game with a person in it, unless `local`, through the
 // network. Between a person and an AI, the AI waits before meeting it.
 void make_contact(Player p, int32_t q, bool local) {
-	if (p.id() == civ3::ui::screen_player().get()) civ3::game::advisor_close();
+	if (p.id() == civ3::ui::screen_player().get()) civ3::game::map_music_next_track();
 	if (q <= 0 || q == p.id() || (p.contact()[q] & Player::has_contact)) return;
 	const auto networked = [&] {
 		return civ3::net::is_multiplayer() && !local && (civ3::game::player_is_human(p.id()) || civ3::game::player_is_human(civ3::player(q).id()));

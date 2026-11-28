@@ -488,7 +488,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 			restore_cursor();
 			civ3::engine::flush_paint_messages();
 		}
-		civ3::game::advisor_close();
+		civ3::game::map_music_next_track();
 	}
 	civ3::engine::flush_paint_messages();
 	destruct_load(window, dialog);

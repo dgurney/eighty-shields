@@ -401,7 +401,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 			p.research_goals().count() = p.research_goals().count() - 1;
 			p.research_goals().start() = (p.research_goals().start() + 1) % 256;
 			p.research_goals().changed() = 1;
-			civ3::game::advisor_close();
+			civ3::game::map_music_next_track();
 		}
 		const int32_t gender = p.custom_leader_name().bytes()[0].get()
 		                           ? p.custom_gender().get()
