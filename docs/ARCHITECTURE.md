@@ -171,7 +171,11 @@ In gdb, `source tools/gdb/civ3_views.py` pretty-prints views and field proxies.
   with case-insensitive lookup and CP1252-to-UTF-8 conversion. Streams
   (`civ3/crt/streams.cpp` on `platform/stream.h` and `platform/file.h`) wrap
   host buffered files with Windows text-mode translation (CR LF <-> LF, Ctrl-Z
-  EOF) and per-stream locking.
+  EOF) and per-stream locking. The game only passes its `FILE` pointers back
+  to the runtime, so a `FILE` is a host object rather than MSVC 6's structure.
+  Open files are host descriptors, directory searches are values holding
+  their entries, and file times are nanoseconds since 1970 until
+  `_findfirst` turns them into 32-bit `time_t`.
 - **Static lifetimes:** `src/game_start.cpp` initializes the heap and runs
   static object constructors in their original order; host `std::atexit`
   (`platform/lifetime.h`) handles teardown.

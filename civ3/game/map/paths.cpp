@@ -10,7 +10,7 @@
 //
 // The folders of Civilization III and Play the World are where the exe reads
 // the registry that its installer writes: the platform's install root stands
-// for it, as the HLE's answer to the registry does (hle/src/services.cpp).
+// for it.
 
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/error_message.h"

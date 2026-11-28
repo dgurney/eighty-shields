@@ -16,7 +16,7 @@ struct Stream {
 	std::FILE* f;
 	file::Handle handle;
 	bool text, writes;
-	bool eof = false, failed = false;
+	bool eof = false;
 	// Text mode met a Ctrl-Z: it reads nothing more until a seek.
 	bool ctrl_z = false;
 	// What unget() gave back, the last first.
@@ -36,7 +36,7 @@ void flush_at_exit() { flush_all(); }
 // The file's next byte.
 int raw(Stream& s) {
 	const int b = std::getc(s.f);
-	if (b == EOF) (std::ferror(s.f) ? s.failed : s.eof) = true;
+	if (b == EOF && !std::ferror(s.f)) s.eof = true;
 	return b;
 }
 
@@ -56,7 +56,6 @@ int text(Stream& s) {
 	const int next = std::getc(s.f);
 	if (next == lf) return lf;
 	if (next != EOF) std::ungetc(next, s.f);
-	else if (std::ferror(s.f)) s.failed = true;
 	return cr;
 }
 
@@ -69,11 +68,7 @@ int next(Stream& s) {
 	return s.text ? text(s) : raw(s);
 }
 
-bool put_byte(Stream& s, int b) {
-	if (std::putc(b, s.f) != EOF) return true;
-	s.failed = true;
-	return false;
-}
+bool put_byte(Stream& s, int b) { return std::putc(b, s.f) != EOF; }
 
 // Forgets what the reads held back, as a seek does.
 void reset(Stream& s) {
@@ -129,7 +124,7 @@ uint32_t read(Stream& s, uint8_t* to, uint32_t count) {
 	while (n < count && !s.pushed.empty()) to[n++] = static_cast<uint8_t>(next(s));
 	if (!s.text) {
 		n += static_cast<uint32_t>(std::fread(to + n, 1, count - n, s.f));
-		if (n < count) (std::ferror(s.f) ? s.failed : s.eof) = true;
+		if (n < count && !std::ferror(s.f)) s.eof = true;
 	} else {
 		for (int b; n < count && (b = next(s)) != EOF;) to[n++] = static_cast<uint8_t>(b);
 	}
@@ -139,9 +134,7 @@ uint32_t read(Stream& s, uint8_t* to, uint32_t count) {
 uint32_t write(Stream& s, const uint8_t* from, uint32_t count) {
 	platform::host::rounds::effect("stream::write");
 	if (!s.text) {
-		const auto n = static_cast<uint32_t>(std::fwrite(from, 1, count, s.f));
-		if (n < count) s.failed = true;
-		return n;
+		return static_cast<uint32_t>(std::fwrite(from, 1, count, s.f));
 	}
 	uint32_t n = 0;
 	for (; n < count; ++n)
@@ -186,11 +179,7 @@ int64_t tell(Stream& s) {
 	return at < 0 ? -1 : at - static_cast<int64_t>(s.pushed.size());
 }
 
-bool flush(Stream& s) {
-	if (std::fflush(s.f) == 0) return true;
-	s.failed = true;
-	return false;
-}
+bool flush(Stream& s) { return std::fflush(s.f) == 0; }
 
 bool flush_all() {
 	std::lock_guard lk(g_lock);
@@ -206,11 +195,9 @@ int64_t size(Stream& s) {
 }
 
 bool eof(const Stream& s) { return s.eof; }
-bool error(const Stream& s) { return s.failed; }
 
 void clear(Stream& s) {
 	reset(s);
-	s.failed = false;
 	std::clearerr(s.f);
 }
 

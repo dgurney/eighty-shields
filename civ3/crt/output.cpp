@@ -5,7 +5,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/stdio.h"
 #include "civ3/guest/format_arguments.h"
 
 #include <bit>
@@ -19,7 +18,6 @@
 namespace {
 
 using civ3::Bytes;
-using civ3::CrtFile;
 using civ3::gaddr;
 using civ3::Local;
 
@@ -76,14 +74,9 @@ uint32_t format_string(gaddr<char> buffer, gaddr<const char> format, Args... arg
 	return civ3::crt::format_list(buffer, INT32_MAX, format, FormatArguments(words));
 }
 
-uint32_t write_stream(CrtFile file, gaddr<const char> format, FormatArguments args) {
-	return render(static_cast<const uint8_t*>(Bytes(format).host()), args, [&](uint8_t ch) {
-		file.cnt() -= 1;
-		if (file.cnt() < 0) return civ3::crt::_flsbuf(ch, file) != UINT32_MAX;
-		civ3::deref(file.next().get()) = ch;
-		file.next() = file.next().get() + 1;
-		return true;
-	});
+uint32_t write_stream(gaddr<civ3::CrtFile> file, gaddr<const char> format, FormatArguments args) {
+	return render(static_cast<const uint8_t*>(Bytes(format).host()), args,
+	              [&](uint8_t ch) { return civ3::crt::put_byte(file, ch); });
 }
 
 // MSVC 6 floating-point formatting (_cfltcvt 0x0064e1da, _fltout2 0x00654561, _fptostr 0x006544ea):
@@ -279,7 +272,7 @@ uint32_t civ3::crt::print_line_format(gaddr<CrtFile> stream, gaddr<const char> l
 	const Bytes text(line);
 	const auto* data = reinterpret_cast<const uint8_t*>(text.contiguous_data());
 	const FormatArguments args(std::span(data, text.str().size() + 1));
-	const uint32_t written = write_stream(CrtFile(stream), line, args);
+	const uint32_t written = write_stream(stream, line, args);
 	unlock_stream(stream);
 	return written;
 }

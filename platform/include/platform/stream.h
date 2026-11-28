@@ -1,6 +1,6 @@
 // The platform's streams: the host C library's buffered files, opened by the
-// guest's paths through the platform's file system (platform/file.h), which
-// the guest C runtime's streams are (civ3/crt/streams.cpp).
+// game's paths through the platform's file system (platform/file.h), which
+// the game's C runtime streams are (civ3/crt/streams.cpp).
 //
 // A stream opened in text mode reads and writes as Windows' C runtime does
 // in its text mode, as the game's files are written for it: CR LF reads as
@@ -37,7 +37,7 @@ Opened open(std::string_view path, const Mode& mode);
 bool close(Stream* s);
 
 // Transfers of file data: the bytes read or written, fewer where the
-// stream ends or fails, which eof() and error() then say.
+// stream ends, which eof() then says, or fails.
 uint32_t read(Stream& s, uint8_t* to, uint32_t count);
 uint32_t write(Stream& s, const uint8_t* from, uint32_t count);
 // The bytes of a line: up to `count`, ending after a LF, or fewer where the
@@ -51,7 +51,7 @@ bool put(Stream& s, uint8_t byte);
 
 // Origins 0, 1 and 2, from the start, the position and the end; false for a
 // position before the start, which leaves the stream where it was. A seek
-// ends the end of the stream, though it fails, and a failure stays.
+// ends the end of the stream, though it fails.
 bool seek(Stream& s, int64_t offset, int origin);
 // The position in the file's bytes, or -1.
 int64_t tell(Stream& s);
@@ -63,8 +63,7 @@ bool flush_all();
 int64_t size(Stream& s);
 
 bool eof(const Stream& s);
-bool error(const Stream& s);
-// Ends the end of the stream and its failure.
+// Ends the end of the stream and the host stream's failure.
 void clear(Stream& s);
 
 

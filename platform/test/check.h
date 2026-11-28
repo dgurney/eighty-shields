@@ -1,4 +1,4 @@
-// The CHECK macro shared by the HLE tests: reports a failed condition and
+// The CHECK macro shared by the platform tests: reports a failed condition and
 // keeps going, so one run shows every failure.
 #pragma once
 

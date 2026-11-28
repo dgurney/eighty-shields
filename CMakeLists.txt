@@ -186,7 +186,7 @@ endif()
 include(cmake/Dependencies.cmake)
 
 # The release build: longer builds for a faster game. CIV3_RELEASE compiles the
-# game's code (generated, hand-written, HLE and platform, not the libraries
+# game's code (hand-written and platform, not the libraries
 # of Dependencies.cmake) at -O3 with link-time optimisation, and with CIV3_PGO
 # with profile-guided optimisation: the build makes an instrumented build of
 # the same code in pgo-instrumented/, plays some of the golden master's
@@ -440,8 +440,8 @@ endif()
 
 # What the game's arithmetic needs of any compiler: signed overflow wraps as x86's
 # does (surface_render_text_run's has one that Clang otherwise folds away), and
-# rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
-# result. Not the HLE's: its pixel loops have no use for either.
+# pow stays pow, which Clang otherwise turns into exp2 and another result. Not
+# the platform's: its pixel loops have no use for either.
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
 if(CIV3_SANITIZER STREQUAL "address-undefined")
 	list(APPEND CIV3_GAME_FLAGS -fno-sanitize=signed-integer-overflow)

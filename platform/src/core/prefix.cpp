@@ -135,7 +135,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 		// Keep the worker's slot if the root is killed while this branch is running.
 		if (slot_descriptor(fd)) continue;
 		const std::string path = path_of(fd);
-		const bool guest = std::any_of(guests.begin(), guests.end(), [fd](const auto& g) { return g.second == fd; });
+		const bool guest = std::find(guests.begin(), guests.end(), fd) != guests.end();
 		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY) {
 			// Infrastructure locks stay held by the root throughout every child.
 			close(fd);
@@ -174,7 +174,7 @@ void supported() {
 		if (fd <= 2 || fstat(fd, &st) != 0) continue;
 		const std::string path = path_of(fd);
 		if (!S_ISREG(st.st_mode)) decline("kernel resource " + path);
-		const bool guest = std::any_of(guests.begin(), guests.end(), [fd](const auto& g) { return g.second == fd; });
+		const bool guest = std::find(guests.begin(), guests.end(), fd) != guests.end();
 		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && !infrastructure(fd)
 		    && fd != instance_lock) decline("external output " + path);
 		if (guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY && st.st_nlink && !path.starts_with(overlay)) decline("guest output outside overlay");

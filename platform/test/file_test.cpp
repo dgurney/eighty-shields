@@ -1,5 +1,5 @@
-// Checks of the platform's file system (platform/src/file.cpp) over the
-// overlay, with guest paths and buffers. Run with `ctest --test-dir build`.
+// Checks of the platform's file system (platform/src/io/file.cpp) over the
+// overlay, with the game's paths. Run with `ctest --test-dir build`.
 
 #include "check.h"
 #include "platform/file.h"
@@ -32,8 +32,6 @@ static std::string contents(const fs::path& p) {
 }
 
 int main() {
-	char buf[100];
-
 #ifdef _WIN32
 	const fs::path root = fs::temp_directory_path() / ("platform_file_test." + std::to_string(std::random_device{}()));
 	fs::create_directories(root);
@@ -49,70 +47,69 @@ int main() {
 	platform::vfs::init(root / "install", "C:\\Civ3\\Conquests");
 	platform::vfs::set_overlay(root / "overlay");
 
-	// Opening for reading finds the install's file without case, and reads
-	// stop at its end without an error.
+	// Opening for reading finds the install's file without case; a seek
+	// before the start fails and leaves the position, past the end is allowed.
 	file::Opened f = file::open("saves\\A.SAV", file::reading, Disposition::open_existing);
-	CHECK(f.error == Error::none && f.existed && f.handle != 0 && f.handle != 0xFFFFFFFF);
-	CHECK(file::is_open(f.handle));
-	file::Transfer t = file::read(f.handle, buf, 100);
-	CHECK(t.error == Error::none && t.bytes == 9 && std::memcmp(buf, "install a", 9) == 0);
+	CHECK(f.error == Error::none && f.handle != -1);
 	CHECK(file::size(f.handle).offset == 9);
-	// A seek before the start fails and leaves the position; past the end is allowed.
-	CHECK(file::seek(f.handle, -1, file::Origin::begin).error == Error::negative_seek);
-	CHECK(file::seek(f.handle, 0, file::Origin::current).offset == 9);
+	CHECK(file::seek(f.handle, 5, file::Origin::begin).offset == 5);
+	CHECK(file::seek(f.handle, -6, file::Origin::current).error == Error::negative_seek);
+	CHECK(file::seek(f.handle, 0, file::Origin::current).offset == 5);
 	CHECK(file::seek(f.handle, 20, file::Origin::begin).offset == 20);
-	char host[4];
-	CHECK(file::read(f.handle, host, 4).bytes == 0);
 	// Only what the file was opened for.
-	CHECK(file::write(f.handle, "x", 1).error == Error::access_denied);
-	CHECK(file::truncate(f.handle) == Error::access_denied);
+	CHECK(file::truncate(f.handle) != Error::none);
+	// A view of the whole file, read-only.
+	file::View v = file::map(f.handle, false);
+	CHECK(v.error == Error::none && std::memcmp(v.data, "install a", 9) == 0);
+	CHECK(file::unmap(v.data) == Error::none);
+	CHECK(file::unmap(v.data) == Error::invalid_parameter);
 	CHECK(file::close(f.handle) == Error::none);
-	CHECK(!file::is_open(f.handle));
-	CHECK(file::close(f.handle) == Error::invalid_handle);
-	CHECK(file::read(f.handle, host, 4).error == Error::invalid_handle);
 
 	// The dispositions.
 	CHECK(file::open("Saves\\none.sav", file::reading, Disposition::open_existing).error == Error::not_found);
 	CHECK(file::open("Nowhere\\none.sav", file::reading, Disposition::open_existing).error ==
 	      Error::path_not_found);
-	CHECK(file::open("Saves\\none.sav", file::writing, Disposition::truncate_existing).error ==
-	      Error::not_found);
-	CHECK(file::open("Nowhere\\new.sav", file::writing, Disposition::create_always).error ==
+	CHECK(file::open("Nowhere\\new.sav", file::writing, Disposition::create_empty).error ==
 	      Error::path_not_found);
 	CHECK(file::make_directory("Nowhere\\Sub") == Error::path_not_found);
-	CHECK(file::open("Saves\\a.sav", file::writing, Disposition::create_new).error == Error::exists);
 	CHECK(file::open("Saves\\Dir", file::reading, Disposition::open_existing).error == Error::is_directory);
 	CHECK(file::open("Saves\\a?.sav", file::reading, Disposition::open_existing).error ==
 	      Error::invalid_name);
 
-	// Writing an install file for update copies it into the overlay first;
-	// writes past the end fill the gap with zeros; truncate cuts at the position.
-	f = file::open("Saves\\b.sav", file::reading | file::writing, Disposition::open_always);
-	CHECK(f.error == Error::none && f.existed);
-	CHECK(file::seek(f.handle, 0, file::Origin::end).offset == 9);
-	CHECK(file::write(f.handle, "!", 1).bytes == 1);
-	CHECK(file::seek(f.handle, 2, file::Origin::current).offset == 12);
-	std::memcpy(buf, "xy", 2);
-	CHECK(file::write(f.handle, buf, 2).bytes == 2);
-	CHECK(file::size(f.handle).offset == 14);
+	// Opening an install file for update copies it into the overlay first;
+	// truncating past the end fills the gap with zeros, and a writable
+	// view's bytes are written back when it is unmapped.
+	f = file::open("Saves\\b.sav", file::reading | file::writing, Disposition::open_or_create);
+	CHECK(f.error == Error::none);
+	CHECK(file::seek(f.handle, 12, file::Origin::begin).offset == 12);
+	CHECK(file::truncate(f.handle) == Error::none);
+	CHECK(file::size(f.handle).offset == 12);
+	v = file::map(f.handle, true);
+	CHECK(v.error == Error::none && std::memcmp(v.data, "install b\0\0\0", 12) == 0);
+	v.data[9] = '!';
+	CHECK(file::unmap(v.data) == Error::none);
 	CHECK(file::seek(f.handle, 10, file::Origin::begin).offset == 10);
 	CHECK(file::truncate(f.handle) == Error::none);
-	CHECK(file::commit(f.handle) == Error::none);
 	CHECK(file::close(f.handle) == Error::none);
 	CHECK(contents(overlay / "Saves" / "b.SAV") == std::string("install b!", 10));
 	CHECK(contents(install / "Saves" / "b.SAV") == "install b");
 
-	// A new file, emptied by create_always, and handles taken again once closed.
-	f = file::open("Saves\\New.sav", file::writing, Disposition::create_new);
-	CHECK(f.error == Error::none && !f.existed);
-	const file::Opened g = file::open("Saves\\new.SAV", file::writing, Disposition::create_always);
-	CHECK(g.error == Error::none && g.existed && g.handle != f.handle);
-	CHECK(file::write(g.handle, "new", 3).bytes == 3);
-	file::close(g.handle);
-	file::close(f.handle);
-	const file::Opened h = file::open("Saves\\new.sav", file::reading, Disposition::open_existing);
-	CHECK(h.handle == f.handle);
-	file::close(h.handle);
+	// A new file, and one emptied by create_empty; an empty file has no view.
+	f = file::open("Saves\\New.sav", file::writing, Disposition::open_or_create);
+	CHECK(f.error == Error::none);
+	CHECK(file::close(f.handle) == Error::none);
+	std::ofstream(overlay / "Saves" / "New.sav") << "new";
+	f = file::open("Saves\\new.SAV", file::reading | file::writing, Disposition::create_empty);
+	CHECK(f.error == Error::none && file::size(f.handle).offset == 0);
+	CHECK(file::map(f.handle, false).error == Error::other);
+	CHECK(file::close(f.handle) == Error::none);
+	CHECK(contents(overlay / "Saves" / "New.sav").empty());
+
+	// The open files are those that are not closed.
+	f = file::open("Saves\\b.sav", file::reading, Disposition::open_existing);
+	CHECK(file::descriptors() == std::vector<file::Handle>{f.handle});
+	CHECK(file::close(f.handle) == Error::none);
+	CHECK(file::descriptors().empty());
 
 	// Attributes, directories, renames and deletions.
 	CHECK(file::attributes("Saves").directory);
@@ -140,11 +137,9 @@ int main() {
 		file::Entry e = f.entry;
 		do {
 			out.push_back(e.name);
-			if (e.name == "b.SAV") CHECK(e.size == 10 && !e.directory && e.written > 116444736000000000ull);
-		} while (file::find_next(f.search, e) == Error::none);
-		CHECK(file::find_next(f.search, e) == Error::no_more_files);
-		CHECK(file::find_close(f.search) == Error::none);
-		CHECK(file::find_close(f.search) == Error::invalid_handle);
+			if (e.name == "b.SAV") CHECK(e.size == 10 && !e.directory && e.written > 0);
+		} while (file::find_next(f.search, e));
+		CHECK(!file::find_next(f.search, e));
 		return out;
 	};
 	CHECK((names("Saves\\*") == std::vector<std::string>{".", "..", "b.SAV", "Dir", "Made", "New.sav"}));
@@ -152,7 +147,7 @@ int main() {
 	CHECK(file::find_first("Saves\\*.none").error == Error::not_found);
 	CHECK(file::find_first("Nowhere\\*").error == Error::path_not_found);
 
-	// Windows' seek methods but no other.
+	// The seek origins but no other.
 	f = file::open("Saves\\b.sav", file::reading, Disposition::open_existing);
 	CHECK(file::seek(f.handle, 0, static_cast<file::Origin>(3)).error == Error::invalid_parameter);
 	file::close(f.handle);

@@ -416,8 +416,8 @@ void push_mouse(int sx, int sy, int button, bool down, bool move_only) {
 	SDL_PushEvent(&ev);
 }
 
-// A touch screen's finger, at a screen position: the HLE makes its mouse of
-// it (platform/touch.h), so that scripts can try the gestures.
+// A touch screen's finger, at a screen position: the platform makes its mouse
+// of it (platform/touch.h), so that scripts can try the gestures.
 void push_finger(const std::string& phase, uint64_t finger, int sx, int sy) {
 	float wx, wy;
 	display::screen_to_window(sx, sy, &wx, &wy);

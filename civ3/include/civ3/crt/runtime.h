@@ -9,7 +9,8 @@
 
 namespace civ3 {
 
-// A file opened through the runtime. The backing owns the stream handle.
+// A stream opened through the runtime (civ3/crt/streams.cpp), which the game
+// only passes back to the stream functions.
 struct CrtFile;
 
 // What _findfirst and _findnext give of a file, `struct _finddata_t`: its
@@ -56,6 +57,9 @@ void rewind(gaddr<CrtFile> stream);
 gaddr<char> fgets(gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
 void lock_stream(gaddr<CrtFile> stream);
 void unlock_stream(gaddr<CrtFile> stream);
+// A formatted write's bytes, put while the caller holds the stream's lock:
+// false where the stream fails.
+bool put_byte(gaddr<CrtFile> stream, uint8_t byte);
 bool put_text(gaddr<CrtFile> stream, std::string_view text);
 
 bool at_eof(gaddr<CrtFile> stream);

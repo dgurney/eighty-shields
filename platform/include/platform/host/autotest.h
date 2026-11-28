@@ -49,10 +49,8 @@ inline constexpr uint32_t kScriptDevice = 0x43495633;
 using ValueHash = uint64_t (*)(std::FILE* dump, uint64_t& elsewhere);
 void set_value_hash(ValueHash fn);
 ValueHash value_hash(); // null until registered
-// The C runtime's rand state of the calling thread where the hand-written
-// rand keeps it (civ3/crt/rand.cpp), which the state hash and the debug
-// overlay read in place of the guest thread's data block; null where the
-// build has the original's rand (the build without overrides).
+// The C runtime's rand state of the calling thread (civ3/crt/rand.cpp),
+// which the state hash and the debug overlay read; null until registered.
 using RandState = uint32_t (*)();
 void set_rand_state(RandState fn);
 RandState rand_state();
@@ -60,19 +58,5 @@ RandState rand_state();
 uint64_t screen_digest();
 // What `state` answers: the game time, idle or busy and where it waits, the cursor.
 std::string state_report();
-// With CIV3R_VALUE_COVERAGE, the guest memory the HLE has handed out (its own
-// blocks, HeapAlloc's, GlobalAlloc's and VirtualAlloc's commits), a line
-// each of `address size caller kind`, the caller the guest call's return
-// address, 0 for the HLE's (hle/src/k32_memory.cpp).
-void write_allocations(std::FILE* f);
-// Allocation identity for ranges recording. A reused address is a new lifetime;
-// shrinking in place keeps the identity and shortens its bounds.
-struct Allocation {
-	uint32_t address = 0, size = 0;
-	uint64_t generation = 0;
-};
-Allocation allocation_at(uint32_t address);
-bool allocation_alive(Allocation allocation, uint32_t address, uint32_t size);
-uint64_t allocation_revision();
 
 } // namespace platform::host::autotest

@@ -113,7 +113,7 @@ uint32_t civ3::biq::save_to_stream(Scenario s, gaddr<uint8_t> to) {
 uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
 	const gaddr<const char> path = bic_input_path().get();
 	const file::Opened f =
-		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_always);
+		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_empty);
 	if (f.error != file::Error::none) return 0;
 	bool copied = false;
 	// SetFilePointer's offset without its high dword is signed. An empty

@@ -1,14 +1,13 @@
-// Platform file system: opens files and directories by guest paths.
+// Platform file system: opens files and directories by the game's paths.
 //
 // Paths use Windows-1252 names rooted at C:\Civ3. The VFS resolves them
-// against the install and writable overlay. Transfers use caller-owned buffers.
+// against the install and writable overlay.
 #pragma once
 
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace platform::file {
@@ -25,33 +24,9 @@ enum class Error : uint8_t {
 	negative_seek,  // a seek before the start of the file
 	too_many_open,
 	invalid_handle,
-	invalid_parameter, // a seek from an origin that is none of Origin's
-	no_more_files,  // a directory search has given every entry
+	invalid_parameter, // a seek from no origin of Origin's, or no view of map()'s
 	other,
 };
-
-// The Windows error that stands for `e`: Windows' file functions give it,
-// and the guest's C runtime maps it to errno. `exists` is the call's own
-// (CreateFile's ERROR_FILE_EXISTS, the others' ERROR_ALREADY_EXISTS).
-constexpr uint32_t windows_error(Error e, uint32_t exists = 80) {
-	switch (e) {
-	case Error::none: return 0;
-	case Error::not_found: return 2;      // ERROR_FILE_NOT_FOUND
-	case Error::path_not_found: return 3; // ERROR_PATH_NOT_FOUND
-	case Error::exists: return exists;
-	case Error::access_denied:
-	case Error::is_directory: return 5;   // ERROR_ACCESS_DENIED
-	case Error::invalid_name: return 123; // ERROR_INVALID_NAME
-	case Error::disk_full: return 112;    // ERROR_DISK_FULL
-	case Error::negative_seek: return 131; // ERROR_NEGATIVE_SEEK
-	case Error::too_many_open: return 4;  // ERROR_TOO_MANY_OPEN_FILES
-	case Error::invalid_handle: return 6; // ERROR_INVALID_HANDLE
-	case Error::invalid_parameter: return 87; // ERROR_INVALID_PARAMETER
-	case Error::no_more_files: return 18; // ERROR_NO_MORE_FILES
-	case Error::other: break;
-	}
-	return 1; // ERROR_INVALID_FUNCTION
-}
 
 // Windows' attributes of a file or directory: FILE_ATTRIBUTE_DIRECTORY and
 // FILE_ATTRIBUTE_READONLY, and for a file without them
@@ -62,31 +37,28 @@ constexpr uint32_t windows_attributes(bool directory, bool read_only) {
 	return read_only ? 0x21 : 0x80;
 }
 
-// An open file. A handle is never 0 or -1, which the C runtime and the
-// mapped file take for none.
-using Handle = uint32_t;
+// An open file: the host's descriptor of it, never -1, which the mapped
+// file takes for none. The host checks the access it was opened with.
+using Handle = int;
 
 enum Access : uint8_t { reading = 1, writing = 2 };
 
-// What opening does with a file that is there or not, as Windows' dispositions.
+// What opening does with a file that is there or not.
 enum class Disposition : uint8_t {
-	open_existing,     // fails if it is not there
-	truncate_existing, // emptied; fails if it is not there
-	open_always,       // made if it is not there
-	create_always,     // made, or emptied if it is there
-	create_new,        // made; fails if it is there
+	open_existing,  // fails if it is not there
+	open_or_create, // made if it is not there
+	create_empty,   // made, or emptied if it is there
 };
 
 struct Opened {
 	Handle handle;
 	Error error;
-	bool existed; // the file was there before
 };
 Opened open(std::string_view path, uint8_t access, Disposition disposition);
 Error close(Handle file);
 
 // A file opened as open() opens one, as the host C library's stream of it in
-// binary mode, which owns its descriptor from then on: the guest C runtime's
+// binary mode, which owns its descriptor from then on: the game's C runtime
 // streams (platform/stream.h). Its writes go to its end where `append` says
 // so. It stays among the open files until close_stream closes the stream.
 struct OpenedStream {
@@ -97,17 +69,7 @@ struct OpenedStream {
 OpenedStream open_stream(std::string_view path, uint8_t access, Disposition disposition, bool append);
 Error close_stream(Handle file, std::FILE* stream);
 
-// The bytes read or written, and why fewer were if they were: a read stops
-// at the end of the file without an error.
-struct Transfer {
-	uint32_t bytes;
-	Error error;
-};
-Transfer read(Handle file, void* buffer, uint32_t count);
-Transfer write(Handle file, const void* buffer, uint32_t count);
-
-// Windows' SetFilePointer methods; the C runtime passes its callers' origin
-// on unchecked, and another value fails.
+// Seeks from the start, the position, or the end; another value fails.
 enum class Origin : uint32_t { begin, current, end };
 struct Position {
 	int64_t offset;
@@ -119,8 +81,6 @@ Position seek(Handle file, int64_t offset, Origin origin);
 Position size(Handle file);
 // Cuts the file off, or extends it with zeros, at the position.
 Error truncate(Handle file);
-// Writes what the host still holds of the file to its disk.
-Error commit(Handle file);
 
 struct Attributes {
 	Error error;
@@ -151,41 +111,34 @@ struct View {
 View map(Handle file, bool writable);
 Error unmap(uint8_t* view);
 
-// What a directory search finds. Times are FILETIMEs, 100 ns since
-// 1601-01-01 UTC, as the guest's C runtime takes them.
+// What a directory search finds. Times are nanoseconds since 1970-01-01 UTC.
 struct Entry {
 	std::string name; // code page 1252
 	bool directory;
 	bool read_only;
 	uint64_t size;
-	uint64_t created, accessed, written;
+	int64_t created, accessed, written;
 };
 // A directory search, as Windows' FindFirstFile makes one: the entries that
-// the last component of `pattern` matches with the guest's wildcards
+// the last component of `pattern` matches with the game's wildcards
 // (platform::vfs::wildcard_match), "." and ".." first where the pattern takes
 // them and the directory is not a drive's root, then the rest in the order of
-// their names in upper case. A search's handle is never 0 or -1.
-using Search = uint32_t;
+// their names in upper case. The search holds them all from its start.
+struct Search {
+	std::vector<Entry> entries;
+	size_t next;
+};
 struct Found {
 	Search search;
 	Error error; // not_found for no entry, path_not_found for no directory
 	Entry entry; // the first
 };
 Found find_first(std::string_view pattern);
-// The next entry, or no_more_files.
-Error find_next(Search search, Entry& entry);
-Error find_close(Search search);
+// The next entry, or false once the search has given every one.
+bool find_next(Search& search, Entry& entry);
 
-// The HLE's. Whether `handle` is an open file or a search of the platform's,
-// and so not one of the HLE's kernel objects.
-bool is_open(Handle handle);
-bool is_search(Search search);
-// Reads and writes at an offset, which leave the file's position alone, for
-// the views of file mappings.
-Transfer read_at(Handle file, uint64_t offset, uint8_t* buffer, uint32_t count);
-Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t count);
-
-// Snapshot checks detach the open files' host descriptions before a child runs.
-std::vector<std::pair<Handle, int>> descriptors();
+// The open files, which snapshot checks detach from their host
+// descriptions before a child runs.
+std::vector<Handle> descriptors();
 
 } // namespace platform::file

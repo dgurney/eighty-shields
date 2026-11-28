@@ -2,7 +2,8 @@
 # each with one disposition. Names are current (matched by address), compiled from the unreachability review,
 # the rule cases in civ3/test/rules/expected/, and the replays of 55f79dbee.
 # jgl.dll entries are not in this inventory.
-# Five GameSpy query-reporting stubs (gamespy_qr_*, gamespy_pt_track_usage) were later deleted, which leaves 843.
+# Five GameSpy query-reporting stubs (gamespy_qr_*, gamespy_pt_track_usage) were later deleted, as were the C runtime's
+# _lock and _unlock, whose only callers were the standard streams' locks; 841 remain.
 #
 # disposition                        game engine/crt         ui        net        jgl      total
 # session                               2          1         66         69          0        138
@@ -10,10 +11,10 @@
 # rule                                 33         22         82          1          0        138
 # unreachable                         109         76        218         12          0        415
 # unreachable (pattern scan)            0          0          6          0          0          6
-# folded                               17         53          9          8          0         87
+# folded                               17         51          9          8          0         85
 # untested                              1         13         15         14          0         43
 # none                                  2          3          0          0          0          5
-# total                               168        174        397        104          0        843
+# total                               168        172        397        104          0        841
 #
 # No disposition in any source:
 #   0x00576cd0 vector_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisors/advisor_military_lists.cpp, civ3/ui/city/city_form_methods.cpp
@@ -1719,7 +1720,3 @@
 	untested: load a BIQ that fails the check at 0x005949c6 (error_message 0x005cdac0, call 0x005cdc43), or start without a Civilization III install folder (0x00597e4d); the process exits
 0x0064a3e7 _purecall civ3/crt/helpers.cpp
 	unreachable: no direct call; only abstract-table references (tools/tester/data/unrecorded.toml); a valid game dispatches the derived slots, entry would be a pure virtual error (0x0064caf8)
-0x0064f65f _lock civ3/crt/host.cpp
-	folded: the Hall of Fame and connection log stream helpers take the platform per-stream lock (civ3/crt/streams.cpp); original MSVC runtime callers (sp/civilopedia in the original build)
-0x0064f6c0 _unlock civ3/crt/host.cpp
-	folded: the Hall of Fame and connection log stream helpers take the platform per-stream lock (civ3/crt/streams.cpp); original MSVC runtime callers (sp/civilopedia in the original build)

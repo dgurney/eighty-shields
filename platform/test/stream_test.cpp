@@ -1,4 +1,4 @@
-// Checks of the platform's streams (platform/src/stream.cpp): Windows' text
+// Checks of the platform's streams (platform/src/io/stream.cpp): Windows' text
 // mode over the host's binary streams, and the opening, positions and ends
 // of the C runtime's streams. Run with `ctest --test-dir build`.
 
@@ -64,7 +64,7 @@ int main() {
 	CHECK(stream::read_line(s, buf, 100) == 1 && text_at(1) == "\n");
 	CHECK(!stream::eof(s));
 	CHECK(stream::read_line(s, buf, 100) == 4 && text_at(4) == "last");
-	CHECK(stream::eof(s) && !stream::error(s));
+	CHECK(stream::eof(s));
 	CHECK(stream::get(s) == -1 && stream::read_line(s, buf, 100) == 0);
 	// A seek ends the Ctrl-Z's end: from it on, the tail, and a CR at the end.
 	CHECK(stream::seek(s, 25, 0) && !stream::eof(s));
@@ -91,14 +91,12 @@ int main() {
 	CHECK(!stream::seek(*o.stream, -40, 1) && stream::tell(*o.stream) == 27);
 	CHECK(stream::size(*o.stream) == 31);
 	// Not opened for writing.
-	CHECK(!stream::put(*o.stream, 'x') && stream::error(*o.stream));
-	stream::clear(*o.stream);
-	CHECK(!stream::error(*o.stream));
+	CHECK(!stream::put(*o.stream, 'x'));
 	CHECK(stream::close(o.stream));
 	CHECK(stream::open("none.txt", reading(true)).error == file::Error::not_found);
 
 	// Writing in text mode makes each LF a CR LF, into the overlay.
-	o = stream::open("w.txt", {file::writing, file::Disposition::create_always, false, true});
+	o = stream::open("w.txt", {file::writing, file::Disposition::create_empty, false, true});
 	CHECK(o.stream);
 	std::memcpy(buf, "a\nb\n", 4);
 	CHECK(stream::write(*o.stream, buf, 4) == 4);
@@ -110,7 +108,7 @@ int main() {
 	// Appending, and a text stream that also reads cuts a Ctrl-Z that ends
 	// the file off.
 	put(install / "log.txt", "old\r\n\x1a");
-	o = stream::open("log.txt", {file::reading | file::writing, file::Disposition::open_always, true, true});
+	o = stream::open("log.txt", {file::reading | file::writing, file::Disposition::open_or_create, true, true});
 	CHECK(o.stream);
 	std::memcpy(buf, "new\n", 4);
 	CHECK(stream::write(*o.stream, buf, 4) == 4);
@@ -119,7 +117,7 @@ int main() {
 	CHECK(contents(install / "log.txt") == "old\r\n\x1a");
 	// A binary one keeps it.
 	put(install / "log.bin", "old\x1a");
-	o = stream::open("log.bin", {file::writing, file::Disposition::open_always, true, false});
+	o = stream::open("log.bin", {file::writing, file::Disposition::open_or_create, true, false});
 	CHECK(o.stream);
 	CHECK(stream::put(*o.stream, '!'));
 	// flush_all writes what a stream holds, without closing it.

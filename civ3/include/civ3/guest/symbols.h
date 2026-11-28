@@ -24,9 +24,7 @@ namespace civ3::globals {
 inline constexpr uint32_t __lookuptable = 0x00672ef8u;
 inline constexpr uint32_t __nullstring = 0x0073cca0u;
 inline constexpr uint32_t __wnullstring = 0x0073cca4u;
-inline constexpr uint32_t _bufin = 0x00ccfac0u;
 inline constexpr uint32_t _ctype = 0x0073a958u;
-inline constexpr uint32_t _iob = 0x0073cdd0u;
 inline constexpr uint32_t _pctype = 0x0073a950u;
 inline constexpr uint32_t achievement_city_tries = 0x00c9c474u;
 inline constexpr uint32_t advice_value = 0x009b22b0u;

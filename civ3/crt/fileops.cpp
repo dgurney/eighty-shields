@@ -6,6 +6,10 @@
 #include "civ3/guest/override.h"
 #include "platform/file.h"
 
+#include <algorithm>
+#include <optional>
+#include <vector>
+
 namespace file = platform::file;
 
 namespace {
@@ -15,12 +19,25 @@ using civ3::FindData;
 constexpr uint32_t file_attribute_normal = 0x80;
 constexpr uint32_t access_write = 2;
 
-// Convert FILETIME to 32-bit time_t for 1970..2038 (wraps past 2038-01-19), or -1 outside range.
-int32_t timet(uint64_t filetime) {
-	constexpr uint64_t per_second = 10000000, to_1970 = 11644473600, first = to_1970 * per_second;
-	constexpr uint64_t past_2038 = (to_1970 + 2177452800) * per_second;
-	if (filetime < first || filetime >= past_2038) return -1;
-	return static_cast<int32_t>(static_cast<uint32_t>(filetime / per_second - to_1970));
+// A file time as _findfirst's 32-bit time_t: -1 before 1970 and from 2039
+// on, and wrapped past 2038-01-19. Windows counts file times in 100 ns
+// ticks, so a time less than one tick before 1970 still counts as 1970.
+int32_t timet(int64_t ns) {
+	const int64_t ticks = ns / 100;
+	if (ticks < 0) return -1;
+	const int64_t seconds = ticks / 10000000;
+	if (seconds >= 2177452800) return -1;
+	return static_cast<int32_t>(static_cast<uint32_t>(seconds));
+}
+
+// The searches _findfirst has begun, by the number it gave the game; a
+// closed search's number is given again.
+std::vector<std::optional<file::Search>> g_searches;
+
+// The search a number names, or null for one that is no search under way.
+std::optional<file::Search>* live(int32_t search) {
+	const auto i = static_cast<uint32_t>(search);
+	return i < g_searches.size() && g_searches[i] ? &g_searches[i] : nullptr;
 }
 
 void fill(FindData data, const file::Entry& e) {
@@ -59,20 +76,27 @@ int32_t civ3::crt::rename(gaddr<const char> from, gaddr<const char> to) {
 }
 
 int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData data) {
-	const file::Found f = file::find_first(civ3::Bytes(pattern).str());
+	file::Found f = file::find_first(civ3::Bytes(pattern).str());
 	if (f.error != file::Error::none) return -1;
 	fill(data, f.entry);
-	return static_cast<int32_t>(f.search);
+	auto it = std::find_if(g_searches.begin(), g_searches.end(), [](const auto& s) { return !s; });
+	if (it == g_searches.end()) it = g_searches.insert(it, std::nullopt);
+	*it = std::move(f.search);
+	return static_cast<int32_t>(it - g_searches.begin());
 }
 
 int32_t civ3::crt::_findnext(int32_t search, FindData data) {
+	std::optional<file::Search>* s = live(search);
 	file::Entry e;
-	if (file::find_next(static_cast<uint32_t>(search), e) != file::Error::none) return -1;
+	if (!s || !file::find_next(**s, e)) return -1;
 	fill(data, e);
 	return 0;
 }
 
 int32_t civ3::crt::_findclose(int32_t search) {
-	return file::find_close(static_cast<uint32_t>(search)) == file::Error::none ? 0 : -1;
+	std::optional<file::Search>* s = live(search);
+	if (!s) return -1;
+	s->reset();
+	return 0;
 }
 

@@ -852,10 +852,7 @@ void save_game(MpObject self) {
 		if (Bytes(at).at<uint8_t>(0) == '\\') name = at + 1;
 	copy_text(path, name);
 	const platform::file::Found found = platform::file::find_first(Bytes(path).str());
-	if (found.error == platform::file::Error::none) {
-		put_text(path, found.entry.name);
-		platform::file::find_close(found.search);
-	}
+	if (found.error == platform::file::Error::none) put_text(path, found.entry.name);
 	uint8_t guid[sizeof(SaveGameMessageLayout::guid)];
 	platform::process::make_guid(guid);
 	civ3::storage_t<SaveGameMessage> message_storage{};

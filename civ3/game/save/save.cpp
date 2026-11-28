@@ -12,7 +12,8 @@
 // guest addresses compress and decompress give it. The play time
 // (Game+0x270, Game+0x4ec) and the GUID stay as the original computes them,
 // from GetTickCount and CoCreateGuid, which the saves hold: in deterministic
-// mode the HLE's clock and seeded GUIDs make them the same from run to run.
+// mode the platform's virtual clock and seeded GUIDs make them the same from
+// run to run.
 //
 // What the original keeps in its frames that nothing reads is not kept: the
 // temporary file's 0x400 bytes, which its constructor zeroes but of which

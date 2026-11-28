@@ -295,7 +295,7 @@ bool civ3::hall_of_fame::record_create(CampaignRecord record) {
 	put(civ3::temp_str().ptr(), text(::civ3::source_literals::str_conquests_folder.ptr()) + text(::civ3::source_literals::str_any_extension.ptr()) +
 	        text(::civ3::image_strings::scenario_extension().get()));
 	file::Entry found;
-	const file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
+	file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
 	if (first.error != file::Error::none) return false;
 	found = first.entry;
 	bool added = false;
@@ -335,8 +335,7 @@ bool civ3::hall_of_fame::record_create(CampaignRecord record) {
 			added = true;
 		}
 		entry_destruct(e);
-	} while (file::find_next(first.search, found) == file::Error::none);
-	file::find_close(first.search);
+	} while (file::find_next(first.search, found));
 	return added;
 }
 

@@ -34,7 +34,7 @@ struct Action {
 struct Params {
 	float slop = 10;                 // points a still contact may wander
 	uint64_t long_press_us = 500000; // a still contact this long is a right click
-	uint64_t double_tap_us = 500000; // the HLE's double-click time (hle/src/user32.cpp)
+	uint64_t double_tap_us = 500000; // Windows' default double-click time
 	float double_tap_slop = 24;      // a second tap this near lands on the first
 };
 

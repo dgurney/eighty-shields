@@ -1,6 +1,5 @@
-// Pure decision logic for platform::window::frame_wait, shared between the
-// game's platform and the tester (tools/tester/platform/frame_wait.cpp) and
-// checked by ctest's rounds test: whether real time sleeps after a round,
+// Pure decision logic for platform::window::frame_wait
+// (platform/src/window/rounds.cpp), checked by ctest's rounds test: whether real time sleeps after a round,
 // whether a round is one that real time drops, and the slot of a round that
 // is not slept after.
 #pragma once

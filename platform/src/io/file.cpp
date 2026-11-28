@@ -25,7 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
-#include <optional>
+#include <set>
 
 namespace platform::file {
 
@@ -43,13 +43,10 @@ int sys_open(const fs::path& p, int flags) {
 	return _wopen(p.c_str(), flags | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
 }
 int sys_close(int fd) { return _close(fd); }
-int64_t sys_read(int fd, void* buf, uint32_t n) { return _read(fd, buf, n); }
-int64_t sys_write(int fd, const void* buf, uint32_t n) { return _write(fd, buf, n); }
 int64_t sys_lseek(int fd, int64_t off, int whence) { return _lseeki64(fd, off, whence); }
 bool sys_truncate(int fd, int64_t size) { return _chsize_s(fd, size) == 0; }
-bool sys_commit(int fd) { return _commit(fd) == 0; }
 // No positional I/O in the UCRT: the file's position is put back afterwards,
-// as the guest's own reads and writes go on from it.
+// as the game's seeks and truncations go on from it.
 template <class Io> int64_t at_offset(int fd, int64_t off, Io io) {
 	const int64_t pos = _lseeki64(fd, 0, SEEK_CUR);
 	if (pos < 0 || _lseeki64(fd, off, SEEK_SET) < 0) return -1;
@@ -79,11 +76,8 @@ int sys_stat(const fs::path& p, sys_stat_t* st) { return ::stat(p.c_str(), st); 
 int sys_fstat(int fd, sys_stat_t* st) { return ::fstat(fd, st); }
 int sys_open(const fs::path& p, int flags) { return ::open(p.c_str(), flags | O_CLOEXEC, 0644); }
 int sys_close(int fd) { return ::close(fd); }
-int64_t sys_read(int fd, void* buf, uint32_t n) { return ::read(fd, buf, n); }
-int64_t sys_write(int fd, const void* buf, uint32_t n) { return ::write(fd, buf, n); }
 int64_t sys_lseek(int fd, int64_t off, int whence) { return ::lseek(fd, off, whence); }
 bool sys_truncate(int fd, int64_t size) { return ftruncate(fd, size) == 0; }
-bool sys_commit(int fd) { return fsync(fd) == 0; }
 int64_t sys_pread(int fd, void* buf, uint32_t n, int64_t off) { return ::pread(fd, buf, n, off); }
 int64_t sys_pwrite(int fd, const void* buf, uint32_t n, int64_t off) { return ::pwrite(fd, buf, n, off); }
 bool sys_writable(const fs::path& p) { return access(p.c_str(), W_OK) == 0; }
@@ -119,50 +113,19 @@ Error from_errno(int e) {
 	}
 }
 
-// The open files: handle kBase + 4 * i is slot i, and a closed file's slot
-// is taken again by the next open, as Windows reuses handles. Each keeps
-// the access it was opened with, which Windows checks of every read and
-// write.
-constexpr Handle kBase = 0x50000000;
-struct OpenFile {
-	int fd; // -1 for a free slot
-	uint8_t access;
-	// The host C library's stream owns it (open_stream), so its descriptor's
-	// position is where that stream's buffer has read to.
-	bool stream;
-};
+// The open files' descriptors, for descriptors().
 std::mutex g_lock;
-std::vector<OpenFile> g_files;
+std::set<Handle> g_open;
 
-Handle add(int fd, uint8_t access, bool stream) {
+Handle add(int fd) {
 	std::lock_guard lk(g_lock);
-	auto it = std::find_if(g_files.begin(), g_files.end(), [](const OpenFile& f) { return f.fd < 0; });
-	if (it == g_files.end()) it = g_files.insert(it, {fd, access, stream});
-	else *it = {fd, access, stream};
-	return kBase + 4 * static_cast<Handle>(it - g_files.begin());
+	g_open.insert(fd);
+	return fd;
 }
 
-std::optional<size_t> slot(Handle h) {
-	if (h < kBase || (h - kBase) % 4) return std::nullopt;
-	const size_t i = (h - kBase) / 4;
-	if (i >= g_files.size() || g_files[i].fd < 0) return std::nullopt;
-	return i;
-}
-
-// The directory searches under way, as the open files: search kSearchBase +
-// 4 * i is slot i.
-constexpr Search kSearchBase = 0x58000000;
-struct SearchState {
-	std::vector<Entry> entries;
-	size_t next;
-};
-std::vector<std::optional<SearchState>> g_searches;
-
-std::optional<size_t> search_slot(Search s) {
-	if (s < kSearchBase || (s - kSearchBase) % 4) return std::nullopt;
-	const size_t i = (s - kSearchBase) / 4;
-	if (i >= g_searches.size() || !g_searches[i]) return std::nullopt;
-	return i;
+void forget(Handle file) {
+	std::lock_guard lk(g_lock);
+	g_open.erase(file);
 }
 
 // The views of map(), by their addresses.
@@ -174,26 +137,38 @@ struct MappedView {
 };
 std::map<uint8_t*, MappedView> g_views;
 
-uint64_t filetime(int64_t unix_ns) { return static_cast<uint64_t>(unix_ns / 100) + 116444736000000000ull; }
+// Reads and writes at an offset, which leave the file's position alone, for
+// the views of map().
+Error read_at(Handle file, uint8_t* buffer, uint32_t count) {
+	for (uint32_t done = 0; done < count;) {
+		const int64_t r = sys_pread(file, buffer + done, count - done, done);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			return from_errno(errno);
+		}
+		if (r == 0) break;
+		done += static_cast<uint32_t>(r);
+	}
+	return Error::none;
+}
 
-// The host's descriptor of an open file, if it was opened with the access
-// `need`.
-struct Descriptor {
-	int fd;
-	Error error;
-};
-Descriptor fd_of(Handle h, uint8_t need = 0) {
-	std::lock_guard lk(g_lock);
-	const auto i = slot(h);
-	if (!i) return {-1, Error::invalid_handle};
-	if ((g_files[*i].access & need) != need) return {-1, Error::access_denied};
-	return {g_files[*i].fd, Error::none};
+Error write_at(Handle file, const uint8_t* buffer, uint32_t count) {
+	platform::host::rounds::effect("file::write_at");
+	for (uint32_t done = 0; done < count;) {
+		const int64_t r = sys_pwrite(file, buffer + done, count - done, done);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			return from_errno(errno);
+		}
+		done += static_cast<uint32_t>(r);
+	}
+	return Error::none;
 }
 
 // Windows refuses these in a name, and the host would make a file of it.
-bool valid_name(std::string_view guest) {
-	for (size_t i = 0; i < guest.size(); ++i) {
-		const auto ch = static_cast<uint8_t>(guest[i]);
+bool valid_name(std::string_view name) {
+	for (size_t i = 0; i < name.size(); ++i) {
+		const auto ch = static_cast<uint8_t>(name[i]);
 		if (ch < 0x20 || std::strchr("<>\"|?*", ch)) return false;
 		if (ch == ':' && i != 1) return false;
 	}
@@ -205,143 +180,85 @@ bool host_dir(const fs::path& p) {
 	return fs::is_directory(p, ec);
 }
 
-// What is not there of a guest path: the file, or the directory it would be
-// in, as the guest sees it (the overlay's view of the install).
-Error missing(std::string_view guest) {
-	const std::string a = vfs::absolute(guest);
+// What is not there of a game path: the file, or the directory it would be
+// in, as the game sees it (the overlay's view of the install).
+Error missing(std::string_view name) {
+	const std::string a = vfs::absolute(name);
 	const auto parent = vfs::to_host(a.substr(0, std::max<size_t>(a.find_last_of('\\'), 3)));
 	return parent && host_dir(*parent) ? Error::not_found : Error::path_not_found;
 }
 
-// open()'s and open_stream()'s descriptor of the file.
-struct Fd {
-	int fd;
-	Error error;
-	bool existed;
-};
-Fd open_fd(std::string_view name, uint8_t access, Disposition disposition, bool append) {
-	if (!valid_name(name)) return {-1, Error::invalid_name, false};
+// open()'s and open_stream()'s descriptor of the file, or -1.
+Opened open_fd(std::string_view name, uint8_t access, Disposition disposition, bool append) {
+	if (!valid_name(name)) return {-1, Error::invalid_name};
 	auto host = vfs::to_host(name);
-	if (!host) return {-1, Error::path_not_found, false};
+	if (!host) return {-1, Error::path_not_found};
 	sys_stat_t st;
 	const bool exists = sys_stat(*host, &st) == 0;
-	const bool keeps = disposition == Disposition::open_existing || disposition == Disposition::open_always;
 	if (access & writing || disposition != Disposition::open_existing) {
-		// Opening for update keeps the contents; creating or truncating doesn't.
-		host = vfs::to_host_write(name, exists && keeps);
-		if (!host) return {-1, Error::path_not_found, exists};
+		// Opening for update keeps the contents; emptying doesn't.
+		host = vfs::to_host_write(name, exists && disposition != Disposition::create_empty);
+		if (!host) return {-1, Error::path_not_found};
 	}
 	int flags = access & reading && access & writing ? O_RDWR : access & writing ? O_WRONLY : O_RDONLY;
 	if (append) flags |= O_APPEND;
 	switch (disposition) {
 	case Disposition::open_existing: break;
-	case Disposition::truncate_existing:
-		// With an overlay the file may so far exist only in the install.
-		flags |= O_TRUNC | (exists ? O_CREAT : 0);
-		break;
-	case Disposition::open_always: flags |= O_CREAT; break;
-	case Disposition::create_always: flags |= O_CREAT | O_TRUNC; break;
-	case Disposition::create_new:
-		if (exists) return {-1, Error::exists, true};
-		flags |= O_CREAT | O_EXCL;
-		break;
+	case Disposition::open_or_create: flags |= O_CREAT; break;
+	case Disposition::create_empty: flags |= O_CREAT | O_TRUNC; break;
 	}
-	if (exists && is_dir(st)) return {-1, Error::is_directory, true};
+	if (exists && is_dir(st)) return {-1, Error::is_directory};
 	if (!exists && !(flags & O_CREAT)) {
 		PLATFORM_DEBUG("open(%.*s): not found", static_cast<int>(name.size()), name.data());
-		return {-1, missing(name), false};
+		return {-1, missing(name)};
 	}
 	const int fd = sys_open(*host, flags);
 	if (fd < 0) {
 		PLATFORM_DEBUG("open(%.*s): %s", static_cast<int>(name.size()), name.data(), std::strerror(errno));
-		return {-1, errno == ENOENT ? missing(name) : from_errno(errno), exists};
+		return {-1, errno == ENOENT ? missing(name) : from_errno(errno)};
 	}
 	if (access & writing || disposition != Disposition::open_existing) vfs::written(name);
 	PLATFORM_TRACE("open(%.*s) -> fd %d", static_cast<int>(name.size()), name.data(), fd);
-	return {fd, Error::none, exists};
+	return {fd, Error::none};
 }
 
 } // namespace
 
 Opened open(std::string_view name, uint8_t access, Disposition disposition) {
-	const Fd f = open_fd(name, access, disposition, false);
-	if (f.fd < 0) return {0, f.error, f.existed};
-	return {add(f.fd, access, false), Error::none, f.existed};
+	const Opened f = open_fd(name, access, disposition, false);
+	if (f.handle >= 0) add(f.handle);
+	return f;
 }
 
 OpenedStream open_stream(std::string_view path, uint8_t access, Disposition disposition, bool append) {
-	const Fd f = open_fd(path, access, disposition, append);
-	if (f.fd < 0) return {nullptr, 0, f.error};
+	const Opened f = open_fd(path, access, disposition, append);
+	if (f.handle < 0) return {nullptr, -1, f.error};
 	const bool both = access & reading && access & writing;
 	const char* mode = both ? (append ? "a+b" : "r+b") : access & writing ? (append ? "ab" : "wb") : "rb";
 #ifdef _WIN32
-	std::FILE* stream = _fdopen(f.fd, mode);
+	std::FILE* stream = _fdopen(f.handle, mode);
 #else
-	std::FILE* stream = fdopen(f.fd, mode);
+	std::FILE* stream = fdopen(f.handle, mode);
 #endif
 	if (!stream) {
 		const Error e = from_errno(errno);
-		sys_close(f.fd);
-		return {nullptr, 0, e};
+		sys_close(f.handle);
+		return {nullptr, -1, e};
 	}
-	return {stream, add(f.fd, access, true), Error::none};
+	return {stream, add(f.handle), Error::none};
 }
 
 Error close_stream(Handle file, std::FILE* stream) {
-	{
-		std::lock_guard lk(g_lock);
-		if (const auto i = slot(file)) g_files[*i].fd = -1;
-	}
+	forget(file);
 	return std::fclose(stream) == 0 ? Error::none : from_errno(errno);
 }
 
 Error close(Handle file) {
-	int fd;
-	{
-		std::lock_guard lk(g_lock);
-		const auto i = slot(file);
-		if (!i) return Error::invalid_handle;
-		fd = g_files[*i].fd;
-		g_files[*i].fd = -1;
-	}
-	return sys_close(fd) == 0 ? Error::none : from_errno(errno);
-}
-
-Transfer read(Handle h, void* buffer, uint32_t count) {
-	const auto [fd, denied] = fd_of(h, reading);
-	if (denied != Error::none) return {0, denied};
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_read(fd, static_cast<uint8_t*>(buffer) + done, count - done);
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		if (r == 0) break;
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
-}
-
-Transfer write(Handle h, const void* buffer, uint32_t count) {
-	platform::host::rounds::effect("file::write");
-	const auto [fd, denied] = fd_of(h, writing);
-	if (denied != Error::none) return {0, denied};
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_write(fd, static_cast<const uint8_t*>(buffer) + done, count - done);
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
+	forget(file);
+	return sys_close(file) == 0 ? Error::none : from_errno(errno);
 }
 
 Position seek(Handle file, int64_t offset, Origin origin) {
-	const auto [fd, denied] = fd_of(file);
-	if (denied != Error::none) return {0, denied};
 	int whence;
 	switch (origin) {
 	case Origin::begin: whence = SEEK_SET; break;
@@ -349,32 +266,22 @@ Position seek(Handle file, int64_t offset, Origin origin) {
 	case Origin::end: whence = SEEK_END; break;
 	default: return {0, Error::invalid_parameter};
 	}
-	const int64_t r = sys_lseek(fd, offset, whence);
+	const int64_t r = sys_lseek(file, offset, whence);
 	if (r < 0) return {0, errno == EINVAL ? Error::negative_seek : from_errno(errno)};
 	return {r, Error::none};
 }
 
 Position size(Handle file) {
-	const auto [fd, denied] = fd_of(file);
-	if (denied != Error::none) return {0, denied};
 	sys_stat_t st;
-	if (sys_fstat(fd, &st) != 0) return {0, from_errno(errno)};
+	if (sys_fstat(file, &st) != 0) return {0, from_errno(errno)};
 	return {static_cast<int64_t>(st.st_size), Error::none};
 }
 
 Error truncate(Handle file) {
 	platform::host::rounds::effect("file::truncate");
-	const auto [fd, denied] = fd_of(file, writing);
-	if (denied != Error::none) return denied;
-	const int64_t pos = sys_lseek(fd, 0, SEEK_CUR);
-	if (pos < 0 || !sys_truncate(fd, pos)) return from_errno(errno);
+	const int64_t pos = sys_lseek(file, 0, SEEK_CUR);
+	if (pos < 0 || !sys_truncate(file, pos)) return from_errno(errno);
 	return Error::none;
-}
-
-Error commit(Handle file) {
-	const auto [fd, denied] = fd_of(file);
-	if (denied != Error::none) return denied;
-	return sys_commit(fd) ? Error::none : from_errno(errno);
 }
 
 std::string current_directory() { return vfs::cwd(); }
@@ -455,14 +362,14 @@ Found find_first(std::string_view pattern) {
 	const size_t slash = full.find_last_of('\\');
 	const std::string dir = full.substr(0, slash == 2 ? 3 : slash), pat = full.substr(slash + 1);
 	const auto hdir = vfs::to_host(dir);
-	if (!hdir || !host_dir(*hdir)) return {0, Error::path_not_found, {}};
+	if (!hdir || !host_dir(*hdir)) return {{}, Error::path_not_found, {}};
 	// An entry that is gone by the time it is looked at is left out.
 	const auto add = [](std::vector<Entry>& to, std::string name, const fs::path& host) {
 		sys_stat_t st;
 		if (sys_stat(host, &st) != 0) return;
 		const bool d = is_dir(st);
 		to.push_back({std::move(name), d, !sys_writable(host), d ? 0 : static_cast<uint64_t>(st.st_size),
-		              filetime(created_ns(st)), filetime(accessed_ns(st)), filetime(written_ns(st))});
+		              created_ns(st), accessed_ns(st), written_ns(st)});
 	};
 	std::vector<Entry> entries;
 	if (pat.find_first_of("*?") != std::string::npos && dir.size() > 3) {
@@ -480,37 +387,18 @@ Found find_first(std::string_view pattern) {
 		});
 	});
 	entries.insert(entries.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
-	if (entries.empty()) return {0, Error::not_found, {}};
+	if (entries.empty()) return {{}, Error::not_found, {}};
 	Entry first = std::move(entries.front());
-	std::lock_guard lk(g_lock);
-	auto it = std::find_if(g_searches.begin(), g_searches.end(), [](const auto& s) { return !s; });
-	if (it == g_searches.end()) it = g_searches.insert(it, std::nullopt);
-	*it = SearchState{std::move(entries), 1};
-	return {kSearchBase + 4 * static_cast<Search>(it - g_searches.begin()), Error::none, std::move(first)};
+	return {{std::move(entries), 1}, Error::none, std::move(first)};
 }
 
-Error find_next(Search search, Entry& entry) {
-	std::lock_guard lk(g_lock);
-	const auto i = search_slot(search);
-	if (!i) return Error::invalid_handle;
-	SearchState& s = *g_searches[*i];
-	if (s.next == s.entries.size()) return Error::no_more_files;
-	entry = s.entries[s.next++];
-	return Error::none;
-}
-
-Error find_close(Search search) {
-	std::lock_guard lk(g_lock);
-	const auto i = search_slot(search);
-	if (!i) return Error::invalid_handle;
-	g_searches[*i].reset();
-	return Error::none;
+bool find_next(Search& search, Entry& entry) {
+	if (search.next == search.entries.size()) return false;
+	entry = search.entries[search.next++];
+	return true;
 }
 
 View map(Handle file, bool writable) {
-	// Windows maps for writing only a file open for reading and writing.
-	if (const auto [fd, denied] = fd_of(file, writable ? reading | writing : reading); denied != Error::none)
-		return {0, denied};
 	const Position p = size(file);
 	if (p.error != Error::none) return {0, p.error};
 	// File lengths are 32-bit in the game's mapped-file record.
@@ -518,7 +406,7 @@ View map(Handle file, bool writable) {
 	const auto bytes = static_cast<uint32_t>(p.offset);
 	std::unique_ptr<uint8_t[]> storage(new (std::nothrow) uint8_t[bytes]{});
 	if (!storage) return {nullptr, Error::other};
-	if (const auto t = read_at(file, 0, storage.get(), bytes); t.error != Error::none) return {nullptr, t.error};
+	if (const Error e = read_at(file, storage.get(), bytes); e != Error::none) return {nullptr, e};
 	auto* data = storage.get();
 	std::lock_guard lk(g_lock);
 	g_views.emplace(data, MappedView{std::move(storage), file, bytes, writable});
@@ -535,59 +423,14 @@ Error unmap(uint8_t* view) {
 		g_views.erase(it);
 	}
 	Error e = Error::none;
-	if (v.writable) e = write_at(v.file, 0, view, v.size).error;
+	if (v.writable) e = write_at(v.file, view, v.size);
 	if (e != Error::none) PLATFORM_WARN("writing back a view of %u bytes failed", v.size);
 	return e;
 }
 
-Transfer read_at(Handle file, uint64_t offset, uint8_t* buffer, uint32_t count) {
-	const auto [fd, denied] = fd_of(file, reading);
-	if (denied != Error::none) return {0, denied};
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_pread(fd, buffer + done, count - done, static_cast<int64_t>(offset + done));
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		if (r == 0) break;
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
-}
-
-Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t count) {
-	platform::host::rounds::effect("file::write_at");
-	const auto [fd, denied] = fd_of(file, writing);
-	if (denied != Error::none) return {0, denied};
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_pwrite(fd, buffer + done, count - done, static_cast<int64_t>(offset + done));
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
-}
-
-bool is_open(Handle handle) {
+std::vector<Handle> descriptors() {
 	std::lock_guard lk(g_lock);
-	return slot(handle).has_value();
-}
-
-bool is_search(Search search) {
-	std::lock_guard lk(g_lock);
-	return search_slot(search).has_value();
-}
-
-std::vector<std::pair<Handle, int>> descriptors() {
-	std::lock_guard lk(g_lock);
-	std::vector<std::pair<Handle, int>> out;
-	for (size_t i = 0; i < g_files.size(); ++i)
-		if (g_files[i].fd >= 0) out.emplace_back(kBase + 4 * static_cast<Handle>(i), g_files[i].fd);
-	return out;
+	return {g_open.begin(), g_open.end()};
 }
 
 

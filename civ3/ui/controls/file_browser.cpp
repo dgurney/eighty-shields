@@ -18,8 +18,7 @@
 // modal loop runs.
 //
 // The searches, `_access` and the last errors they leave are those of the
-// original's calls, one for one: a search of an existing file that is no
-// folder is left open, as the original leaves it.
+// original's calls, one for one.
 //
 // The locals whose addresses go to callees stay in frames of their own, with
 // the calls below them: the popup, the name being checked, the popups'
@@ -151,12 +150,10 @@ gaddr<char> run(FileBrowser self, FileBrowser::State state) {
 		} else {
 			put(found, f.entry.name);
 			const int32_t row = list_box_find(box, found);
-			if (state == FileBrowser::loading) file::find_close(f.search);
 			if (row >= 0) {
 				list_box_select_row(box, row, 1);
 				if (state == FileBrowser::saving) box.window().as<::civ3::Window>().refresh();
 			}
-			if (state == FileBrowser::saving) file::find_close(f.search);
 		}
 	}
 	running_browser() = self;
@@ -206,7 +203,7 @@ int32_t file_browser_list(FileBrowser self, gaddr<const char> to) {
 		result = 0;
 		if (!move_to(self.folder().ptr())) return done(0);
 	}
-	const file::Found f = find(pattern, ".\\*");
+	file::Found f = find(pattern, ".\\*");
 
 	const ListBox box = self.list();
 	const ListBoxBase base = box.base();
@@ -225,10 +222,7 @@ int32_t file_browser_list(FileBrowser self, gaddr<const char> to) {
 			} else if (!file_browser_hides(self, found)) {
 				name_list_add_named(files, found, 1, 0, 0);
 			}
-		} while (file::find_next(f.search, e) == file::Error::none);
-		file::find_close(f.search);
-	} else {
-		file::find_close(~0u);
+		} while (file::find_next(f.search, e));
 	}
 
 	const Surface surface = box.window().surface();
@@ -327,7 +321,6 @@ void file_browser_accept(FileBrowser self) {
 			if (f.error == file::Error::none && f.entry.directory) {
 				folder = true;
 				kind = 0;
-				file::find_close(f.search);
 			}
 		}
 		if (!folder) {
@@ -340,10 +333,8 @@ void file_browser_accept(FileBrowser self) {
 				const file::Found f = find(path, text(checked));
 				if (f.error == file::Error::none) {
 					kind = 1;
-					file::find_close(f.search);
 					break;
 				}
-				file::find_close(~0u);
 			}
 		}
 	}
@@ -372,7 +363,6 @@ void file_browser_accept(FileBrowser self) {
 		}
 		const file::Found f = find(path, checked_name);
 		const bool exists = f.error == file::Error::none;
-		if (exists) file::find_close(f.search);
 		const auto param = [&] { civ3::engine::text_param_string(0, checked, ~0u, ~0u); };
 		if (self.state() == FileBrowser::loading) {
 			if (exists) {

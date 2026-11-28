@@ -86,7 +86,7 @@ Bytes temp_text(Bytes text) {
 	return buffer;
 }
 
-// lstrcpynA's (the HLE's): at most n - 1 bytes of `from` and a NUL.
+// lstrcpynA's: at most n - 1 bytes of `from` and a NUL.
 void copy_at_most(Bytes to, Bytes from, uint32_t n) {
 	uint32_t k = 0;
 	for (; k + 1 < n; ++k) {

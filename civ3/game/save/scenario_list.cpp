@@ -131,7 +131,7 @@ std::string root(uint32_t tag) {
 // below c.esp, for the list's `name`.
 void list_files(uint32_t, NameList list, const std::string& pattern, uint32_t tag, int32_t& id) {
 	put(civ3::bytes_of(civ3::temp_str()), pattern);
-	const file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
+	file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
 	if (first.error != file::Error::none) return;
 	file::Entry found = first.entry;
 	do {
@@ -143,8 +143,7 @@ void list_files(uint32_t, NameList list, const std::string& pattern, uint32_t ta
 		list.unknown_20() = 0;
 		list.tag() = tag;
 		civ3::ui::name_list_add(list, id++);
-	} while (file::find_next(first.search, found) == file::Error::none);
-	file::find_close(first.search);
+	} while (file::find_next(first.search, found));
 }
 
 // An object deleted through its virtual base, the base at the offset that

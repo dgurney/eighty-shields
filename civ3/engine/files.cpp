@@ -123,7 +123,7 @@ civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(MappedFile file, gaddr<con
 	mapped_file_close(file);
 	file.file_size() = size;
 	const file::Opened f =
-		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_always);
+		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_empty);
 	if (f.error != file::Error::none) return 0u;
 	file.handle() = f.handle;
 	// The original sets the end of the file at the size, whether that works
