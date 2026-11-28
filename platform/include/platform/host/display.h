@@ -1,10 +1,12 @@
 // The virtual display the game sees, and its presentation on the host.
 //
-// The guest believes it owns a monitor whose mode it can change (the game
-// asks for 1024x768x16, or the desktop size with KeepRes). That monitor is a
-// host-side XRGB8888 "screen" buffer; anything the guest blits to a window DC
+// The game believes it owns a monitor whose mode it can change (it asks for
+// 1024x768x16, or the desktop size with KeepRes). That monitor is a
+// host-side XRGB8888 "screen" buffer; what the game presents in its window
 // lands in it, and it is presented in an SDL window, scaled to fit.
 #pragma once
+
+#include "platform/display.h"
 
 #include <cstdint>
 #include <optional>
@@ -17,17 +19,15 @@ union SDL_Event;
 
 namespace platform::host::display {
 
-struct Mode {
-	uint32_t width = 0, height = 0, bpp = 0, hz = 0;
-};
+using Mode = platform::display::Mode;
 
 void init();      // called once SDL video is up (on the main thread)
 bool ready();
 
 Mode desktop_mode();          // the mode the "desktop" is in before any switch
 Mode current_mode();
-const std::vector<Mode>& modes(); // what EnumDisplaySettings lists
-// ChangeDisplaySettings. Returns false if the mode is not offered.
+const std::vector<Mode>& modes();
+// Returns false if the mode is not offered.
 bool set_mode(const Mode& m);
 void restore_desktop_mode();
 

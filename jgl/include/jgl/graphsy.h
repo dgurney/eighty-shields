@@ -2,8 +2,6 @@
 // Owns the window, display modes, message pumps, screen presentation, and JGL object factories.
 #pragma once
 
-#include "platform/display.h"
-
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/bytes.h"
@@ -17,22 +15,22 @@ namespace platform::window { struct Message; }
 
 namespace jgl {
 
-// DEVMODEA without panning fields (0x94 bytes).
-using DevModeLayout = platform::display::ModeRecord;
-struct DevMode : civ3::View<DevMode, DevModeLayout> {
-	using View::View;
-	CIV3_FIELDS(device_name, spec_version, driver_version, size, driver_extra, fields, unknown_2c, bits, width, height,
-	            display_flags, frequency, unknown_7c)
+// A display mode that a change of mode saves, in the 0x94 bytes where the
+// original keeps it as a DEVMODEA: whether one is saved, and its width,
+// height, bits and refresh rate.
+struct SavedModeLayout {
+	uint32_t saved;
+	uint32_t width;
+	uint32_t height;
+	uint32_t bits;
+	uint32_t frequency;
+	uint8_t unused_14[0x80]; // the rest of the original's DEVMODEA
 };
-inline constexpr uint32_t devmode_size = sizeof(DevModeLayout);
-
-// The fields a change of mode gives (DM_BITSPERPEL, DM_PELSWIDTH,
-// DM_PELSHEIGHT, DM_DISPLAYFREQUENCY), and its CDS_FULLSCREEN: for the game's
-// run, not kept in the registry.
-namespace devmode_field {
-inline constexpr uint32_t bits = 0x40000, width = 0x80000, height = 0x100000, frequency = 0x400000;
-} // namespace devmode_field
-inline constexpr uint32_t change_for_run = 4;
+static_assert(sizeof(SavedModeLayout) == 0x94);
+struct SavedMode : civ3::View<SavedMode, SavedModeLayout> {
+	using View::View;
+	CIV3_FIELDS(saved, width, height, bits, frequency, unused_14)
+};
 
 // The exe's engine surface (civ3::Surface), as seen by jgl.
 struct EngineSurfaceLayout {
@@ -63,9 +61,9 @@ struct Mode : civ3::View<Mode, ModeLayout> {
 	CIV3_FIELDS(width, height, width_again, bits, frequency)
 };
 
-// A growing array, three of jgl's static objects (0x10070ef4, 0x10070f08
-// and 0x10070f1c, which its static initializers make): its elements, how
-// many it has room for and holds, and by how many its room grows when full.
+// A growing array, of which jgl's static initializers make three
+// (0x10070ef4, 0x10070f08 and 0x10070f1c): its elements, how many it has
+// room for and holds, and by how many its room grows when full.
 struct GrowingArrayLayout {
 	civ3::vptr vtable;
 	civ3::gaddr<void> elements;
@@ -81,17 +79,20 @@ struct GrowingArray : civ3::View<GrowingArray, GrowingArrayLayout> {
 struct GraphsyLayout {
 	civ3::vptr vtable;
 	// The mode the display was in when slot 0x64 (0x1003b9e0) changed it,
-	// which only that slot writes; Shutdown changes back to it.
-	civ3::embed<DevMode> desktop_mode;
-	// The mode slot 0x6c saved before its change, which slot 0x70 restores.
-	// Nothing sets its dmSize, so EnumDisplaySettingsA writes it to its
-	// display frequency (124 bytes) and declares that much.
-	civ3::embed<DevMode> saved_mode;
+	// which only that slot writes; Shutdown changes back to it, or to the
+	// desktop's where none is saved.
+	civ3::embed<SavedMode> desktop_mode;
+	// The mode slot 0x6c saved before its change, which slot 0x70 restores
+	// (the desktop's where none is saved).
+	civ3::embed<SavedMode> saved_mode;
 	// The screen's, as the slots 0xa8, 0xac and 0xb0 report them.
 	int32_t width;
 	int32_t height;
 	int32_t bits;
-	// The window's own DC (CS_OWNDC), which Present copies the screen into.
+	// The window's own DC (CS_OWNDC), which the original's Present copies
+	// the screen into. The platform presents in the window itself, so it is
+	// left as the constructor sets it, 0: only Present read it, and the exe
+	// sees graphsy through its vtable alone.
 	uint32_t window_dc;
 	uint32_t unknown_13c; // nothing sets it
 	uint32_t instance;    // the exe's module (GetModuleHandleA(NULL))
@@ -127,12 +128,11 @@ struct Graphsy : civ3::View<Graphsy, GraphsyLayout> {
 JGL_GLOBAL(graphsy_object, graphsy, civ3::gaddr<Graphsy>);
 JGL_GLOBAL(owned_graphsy, graphsy_owned, civ3::gaddr<Graphsy>);
 JGL_GLOBAL(the_display_modes, display_modes, GrowingArray);
-JGL_GLOBAL(the_display_mode_records, display_mode_records, GrowingArray);
 
 // The display's modes (jgl::globals::display_modes), which slot 0x68 lists
-// and returns, an array of Modes; and their DEVMODEA records as
-// EnumDisplaySettingsA gave them (jgl::globals::display_mode_records), which
-// slot 0x64 changes the display to.
+// and returns, an array of Modes, and slot 0x64 changes the display to. The
+// original also keeps their DEVMODEA records, as EnumDisplaySettingsA gave
+// them, in a second array (0x10070f1c), which slot 0x64 reads.
 inline Mode mode_at(const GrowingArray& modes, uint32_t i) {
 	return civ3::Bytes(modes.elements()).at<Mode>(i * sizeof(ModeLayout));
 }

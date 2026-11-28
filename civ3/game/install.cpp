@@ -10,8 +10,9 @@
 //
 // The start-up's folders and stale font file go through the C runtime's
 // _mkdir, _chmod and remove, which are the platform's (civ3/crt/), and
-// leave errno as the originals' do. jgl.dll makes the font file again from
-// LSANS.TTF when the font table is made.
+// leave errno as the originals' do. The original jgl.dll makes the font file
+// again from LSANS.TTF when the font table is made; the platform loads
+// LSANS.TTF itself and writes none.
 
 #include "civ3/image_strings.h"
 #include "civ3/engine/drawing.h"

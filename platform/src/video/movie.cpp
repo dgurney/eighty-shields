@@ -21,6 +21,7 @@
 namespace platform::movie {
 
 using namespace platform::host;
+namespace display = platform::host::display;
 
 struct Playback {
 	std::unique_ptr<bink::Movie> movie;

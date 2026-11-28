@@ -2,7 +2,6 @@
 
 #include "jgl/crt.h"
 #include "jgl/object.h"
-#include "platform/display.h"
 #include "platform/timer.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
@@ -175,12 +174,10 @@ uint32_t jgl::palette::reset(Palette self) {
 }
 
 // Slot 0x0c: the global Windows palette's entries 10 to 245 animated to
-// these, where there is one (graphsy's, 0x1003d220).
-uint32_t jgl::palette::animate(Palette self) {
-	if (const uint32_t hpalette = global_hpalette())
-		return platform::display::animate_palette(hpalette, 10, std::as_bytes(std::span(self.native().entries).subspan(10, 0xec)));
-	return global_hpalette();
-}
+// these, where there is one (graphsy's, 0x1003d220): 1, AnimatePalette's
+// success, or 0 for none. Windows palettes change no pixel of the game's
+// 16-bit display.
+uint32_t jgl::palette::animate(Palette) { return global_palette_made(); }
 
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.
 uint32_t jgl::palette::get_entries(Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count) {
@@ -234,4 +231,3 @@ void jgl::palette::colour_table(Palette palette, civ3::gaddr<void> quads) {
 		civ3::Bytes(quads).at<uint32_t>(4 * i) = quad;
 	}
 }
-

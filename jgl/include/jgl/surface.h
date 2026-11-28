@@ -1,8 +1,6 @@
 // jgl.dll surface object (vtable 0x10068238, 0x4d4 bytes).
 #pragma once
 
-#include "platform/surface.h"
-
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
 #include "civ3/guest/native.h"
@@ -48,7 +46,7 @@ struct SurfaceFormat : civ3::View<SurfaceFormat, SurfaceFormatLayout> {
 
 // The slots of a surface's vtable, all thiscall.
 namespace surface_slot {
-inline constexpr uint32_t destroy = 0x08;    // (): its DC, DIB section and clip region deleted
+inline constexpr uint32_t destroy = 0x08;    // (): its drawing surface deleted
 inline constexpr uint32_t pixel = 0x0c;      // (x, y): the pixel's address, locked once more, or null
 inline constexpr uint32_t lock = 0x10;       // (): its pixels, locked once more, or null for one without
 inline constexpr uint32_t pixel8 = 0x14;     // (x, y): the same as pixel, through slot 0x0c
@@ -73,7 +71,19 @@ inline constexpr uint32_t palette = 0xe8;    // (): its palette, or null
 } // namespace surface_slot
 
 // A BITMAPINFOHEADER.
-using BitmapInfoHeaderLayout = platform::surface::BitmapInfoHeader;
+struct BitmapInfoHeaderLayout {
+	uint32_t size;
+	int32_t width;
+	int32_t height; // below 0: rows top down
+	uint16_t planes;
+	uint16_t bit_count;
+	uint32_t compression;
+	uint32_t size_image;
+	int32_t x_pels_per_meter;
+	int32_t y_pels_per_meter;
+	uint32_t colours_used;
+	uint32_t colours_important;
+};
 static_assert(sizeof(BitmapInfoHeaderLayout) == 0x28);
 struct BitmapInfoHeader : civ3::View<BitmapInfoHeader, BitmapInfoHeaderLayout> {
 	using View::View;
@@ -105,22 +115,33 @@ struct SurfaceLayout {
 	uint8_t unknown_64[0x10];
 	uint8_t unknown_74; // the constructor clears it; nothing of the surface's own code reads it
 	uint8_t unknown_75[3];
-	// Serial of the palette last applied to the DIB color table (slot 0xec).
+	// Serial of the palette last applied to the colour table (slot 0xec).
 	uint32_t colours_serial;
 	civ3::gaddr<Palette> palette; // its Palette, or null
 	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
 	// engine surface, whose jgl_surface (its +4) keeps it and which the
 	// destructor clears.
 	civ3::gaddr<EngineSurface> holder;
-	// The BITMAPINFO of its DIB section: the header and 256 colours.
+	// The BITMAPINFO of its DIB section in the original: the header and 256
+	// colours, which its drawing surface is made of.
 	civ3::embed<BitmapInfoHeader> info;
 	uint32_t colours[256]; // RGBQUADs
-	uint32_t clip_region;  // an HRGN, or null where the clip is its bounds
-	uint32_t old_bitmap;   // what the DC held before the DIB section
-	uint32_t bitmap;       // the DIB section, an HBITMAP
-	uint32_t dc_held;      // the DC, while slot 0x28 holds it
-	uint32_t dc;           // a memory DC, which the DIB section is selected into
-	civ3::gaddr<void> pixels; // the DIB section's
+	// 1 where its clip is not its bounds: where the original kept the HRGN
+	// selected as its DC's clip.
+	uint32_t clipped;
+	// The original's DIB section and the bitmap its DC held before it
+	// (HBITMAPs), which the constructor clears and nothing else writes: the
+	// drawing surface is both.
+	uint32_t old_bitmap;
+	uint32_t bitmap;
+	uint32_t dc_held; // the DC, while slot 0x28 holds it
+	// Its drawing surface (platform::surface), in the original a memory DC
+	// with its DIB section selected: the exe's blits and line object draw on
+	// it, as they drew through the DC. Of its value, the game's code only
+	// tests whether it is 0 (destroy here, the line object's init); the rest
+	// pass it on to the platform.
+	uint32_t dc;
+	civ3::gaddr<void> pixels; // the drawing surface's
 	int32_t dc_holds;         // slot 0x28's, which slot 0x2c undoes
 	int32_t locks;            // slot 0x10's, which slot 0x24 undoes
 	civ3::gaddr<void> locked; // the pixels while locked
@@ -133,7 +154,7 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, bits, rgb565, red_shift, green_shift, blue_shift, red_mask,
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
-	            colours_serial, palette, holder, info, colours, clip_region, old_bitmap, bitmap, dc_held, dc, pixels,
+	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
 	CIV3_VIRTUAL(pixel, surface_slot::pixel, civ3::gaddr<void>(int32_t, int32_t))
@@ -160,7 +181,7 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	CIV3_VIRTUAL(set_palette, 0xec, uint32_t(Palette))
 };
 
-// Surface lifecycle and DC-backed operations (shared with engine blits and OpenGL).
+// Surface lifecycle and the operations on its drawing surface (shared with the exe's blits and lines).
 namespace surface {
 
 // Constructor (0x100015f0), destructor (0x10001710), scalar deleting dtor (0x100015d0).
@@ -168,16 +189,16 @@ Surface construct(Surface self, EngineSurface holder);
 void destruct(Surface self);
 Surface scalar_deleting_destructor(Surface self, uint32_t flags);
 
-// Slot 0x04: allocate top-down DIB section in a memory DC (terminates on failure).
+// Slot 0x04: make its drawing surface, top down (terminates on failure).
 uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
-// Slot 0x08: delete DC, DIB section, and clip region.
+// Slot 0x08: delete its drawing surface.
 uint32_t destroy(Surface self);
 
 // Slots 0x28 and 0x2c: increment/decrement DC hold count.
 uint32_t hold_dc(Surface self);
 int32_t release_dc(Surface self, int32_t count);
 
-// Slot 0x34: intersect `rect` with bounds and update the DC clip region.
+// Slot 0x34: intersect `rect` with bounds and clip the drawing surface to it.
 uint32_t set_clip(Surface self, Rect rect);
 
 // Slot 0x38: draw 8-bit surface onto `onto` only where `onto` matches `key`.
@@ -188,14 +209,14 @@ uint32_t draw_behind_8_to_8(Surface self, Surface onto, int32_t x, int32_t y, in
 // Slot 0x40: StretchBlt `from` onto `onto`'s `to`.
 uint32_t stretch_to(Surface self, Surface onto, Rect from, Rect to);
 
-// Slots 0xa8..0xb8: font selection, text color, and TextOutA on the surface DC.
+// Slots 0xa8..0xb8: font selection, text color, and text on the drawing surface.
 uint32_t select_font(Surface self, civ3::gaddr<civ3::gaddr<Font>> font);
 uint32_t deselect_font(Surface self);
 uint32_t text_index(Surface self, uint16_t index);
 uint32_t text_rgb(Surface self, uint8_t red, uint8_t green, uint8_t blue);
 uint32_t text_out(Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
 
-// Slot 0xec: update palette and DIB color table when serial changes.
+// Slot 0xec: update palette and the drawing surface's colour table when serial changes.
 uint32_t set_palette(Surface self, Palette palette);
 
 } // namespace surface

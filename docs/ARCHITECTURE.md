@@ -308,9 +308,14 @@ to 48 tiles each time, and the same tiles again for every step into them
 
 ## Display and presentation
 
-- The game renders in software into 16-bit RGB555 DIB surfaces; `jgl`
-  presents by copying the primary surface (`platform::window::present`) to
-  the virtual screen buffer (`platform/src/video/surface.cpp`, XRGB8888).
+- The game renders in software into 8- and 16-bit (RGB555) surfaces
+  (`platform/include/platform/surface.h`), which stand for jgl's DIB
+  sections and their DCs; `jgl` presents by copying the primary surface
+  (`platform::surface::present`) to the virtual screen buffer
+  (`platform/src/video/surface.cpp`, XRGB8888). Text is drawn and measured
+  in FreeType fonts with Windows' metrics (`platform/include/platform/text.h`),
+  and display modes are plain width, height, depth, and rate
+  (`platform/include/platform/display.h`).
 - `platform/src/video/display.cpp` manages virtual display modes, the SDL window,
   HiDPI scaling (`civ3remaster.ini`), and SDL_GPU presentation.
 - Presentation never stalls the game on vblank; instead, blitting to the

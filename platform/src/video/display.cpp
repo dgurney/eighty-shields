@@ -24,6 +24,7 @@
 
 #include "platform/host/config.h"
 #include "platform/host/overlay.h"
+#include "platform/host/rounds.h"
 #include "platform/host/user.h"
 
 #include "present_shaders.h"
@@ -826,7 +827,7 @@ bool set_mode(const Mode& m) {
 	return true;
 }
 
-void restore_desktop_mode() { set_mode(g_desktop); }
+void restore_desktop_mode() { host::display::set_mode(g_desktop); }
 
 uint32_t* screen() { return g_screen.data(); }
 uint32_t screen_pitch() { return g_mode.width; }
@@ -1054,3 +1055,38 @@ bool save_presented(const std::string& path, int width, int height) {
 }
 
 } // namespace platform::host::display
+
+namespace platform::display {
+
+namespace {
+void ensure_ready() {
+	if (!platform::host::display::ready()) platform::host::display::init();
+}
+} // namespace
+
+std::span<const Mode> modes() {
+	ensure_ready();
+	return platform::host::display::modes();
+}
+
+Mode current_mode() {
+	ensure_ready();
+	return platform::host::display::current_mode();
+}
+
+Mode desktop_mode() {
+	ensure_ready();
+	return platform::host::display::desktop_mode();
+}
+
+bool set_mode(const Mode& mode) {
+	platform::host::rounds::effect("display::set_mode");
+	return platform::host::display::set_mode(mode);
+}
+
+void restore_desktop_mode() {
+	platform::host::rounds::effect("display::restore_desktop_mode");
+	platform::host::display::restore_desktop_mode();
+}
+
+} // namespace platform::display

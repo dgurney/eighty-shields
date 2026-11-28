@@ -6,8 +6,9 @@ How the game's screen gets into the host window: `platform/src/video/display.cpp
 
 ## Overview
 
-The game renders in software into 16-bit DIB sections. When it blits to its
-window, `platform/src/video/surface.cpp` writes into the display's screen buffer (XRGB8888,
+The game renders in software into 16-bit surfaces
+(`platform/include/platform/surface.h`, standing for jgl's DIB sections). When
+it presents one in its window, `platform/src/video/surface.cpp` writes into the display's screen buffer (XRGB8888,
 display-mode sized) and marks the changed rectangle with `display::damage()`.
 `display::present()` is called from the game's thread whenever it blits to
 the window or pumps messages. It uploads the damaged rectangle and draws the
@@ -107,8 +108,9 @@ on macOS and frame 9 on Linux (#62). The longest animation the game's data
 can give that loop is 2.74 s (34 frames of 83 ms), so a pass needs at least
 6.85 ms.
 
-So `BitBlt` and `StretchBlt` to the window (`charge_window_blit` in
-`platform/src/video/surface.cpp`) present the frame and then wait: a full-window blit costs
+So a copy to the window (`platform::surface::present`, standing for the
+original's `BitBlt`; `charge_window_blit` in
+`platform/src/video/surface.cpp`) presents the frame and then waits: a full-window blit costs
 1/`UpdateRate` seconds (60 by default, 120 at most so the floor holds),
 smaller ones in proportion to their area. The work done since the previous
 blit counts towards the cost, so a pass takes the longer of its work and the
@@ -119,7 +121,7 @@ cost, and small charges are carried until they add up to a millisecond.
   it, and `FpsCap` only drops presents, which doesn't slow the game.
 - The cost is charged whether or not the frame is shown (hidden window,
   offscreen driver), so tests run as play does.
-- Blits to memory DCs (the game's software rendering), Bink's frames and
+- Copies between surfaces (the game's software rendering), Bink's frames and
   `present()` itself (called from the message pump) cost nothing. No host
   events are handled during the wait, as the real `BitBlt` dispatched none.
 - In deterministic mode the wait advances the virtual clock instead.

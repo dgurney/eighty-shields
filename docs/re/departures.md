@@ -736,10 +736,10 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
     slots 0xc8 and 0xcc (0x10002650, 0x10002670) give of a surface whose `create` returned
     early;
   - a surface's colour table (+0xac), which nothing writes, and which `CreateDIBSection`
-    (0x100018da) copies into an 8-bit DIB section (hle/src/gdi32.cpp), whose colours GDI's
-    copies from the surface's DC draw until `set_palette` (slot 0xec, 0x10001ca0) sets
-    them; after a `create` that makes the DIB section again, until a palette of another
-    serial number is set;
+    (0x100018da) copies into an 8-bit DIB section (`platform::surface::create` in the
+    rewrite), whose colours the copies from the surface draw until `set_palette` (slot
+    0xec, 0x10001ca0) sets them; after a `create` that makes the DIB section again, until
+    a palette of another serial number is set;
   - a palette's entries and its tables (+0x0c to +0x80c), which its constructor
     (0x1003cee0) leaves: what slots 0x10 and 0x20 (0x1003d190, 0x1003d370), its colour table
     for a surface's `set_palette` (0x1003d3a0), its tables (slots 0x18 and 0x1c, 0x1003d410
@@ -765,10 +765,11 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
 - **Differs:** the surface's bits and clip as the exe reads them, the early return of a 0×0
   create of 0xcdcdcdcd bits, and the colours and pixels drawn from those bytes. What only
   compares the bits with depths (the draws' choice of kernel, `create`'s pitch) takes the
-  same path for 0 as for 0xcdcdcdcd. The mode records' sizes, which the platform's
-  `write_record` reads before EnumDisplaySettingsA's first write (graphsy's +0x04 and +0x98),
-  declare no DEVMODEA's size as either, and the platform's palette takes no colours of the
-  global palette's LOGPALETTE (`make_palette`), so those differ in nothing.
+  same path for 0 as for 0xcdcdcdcd. graphsy's saved modes (+0x04 and
+  +0x98), whose dmSize of 0xcdcd declares no DEVMODEA's size before EnumDisplaySettingsA's
+  first write, are none saved in the rewrite until a change of mode saves one, which a change
+  back reads alike; and the rewrite makes no LOGPALETTE for the global palette, so those
+  differ in nothing.
 - **Known:** none: the tester's allocator gives both its runs the same blocks, and the shadow
   check's original of a function calls the hand-written heap as the function does
   (civ3/state/shadow_known.cpp has the constructor's `colours_serial`).

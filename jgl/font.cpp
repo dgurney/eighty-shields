@@ -31,13 +31,9 @@ constexpr uint32_t face_size = 32;
 
 // The styles' bits: bold, italic, underlined.
 constexpr uint32_t bold = 1, italic = 2, underlined = 4;
-constexpr int32_t bold_weight = 700;
-// OUT_TT_ONLY_PRECIS: TrueType faces only.
-constexpr uint8_t truetype_only = 7;
 
-// The errors: no face or path, no room in the heap, the font resource or
-// the font not made, the font file not a font.
-constexpr uint32_t no_face = 3, no_path = 0x10, out_of_memory = 4, not_made = 0xd, not_a_font = 0x1c;
+// The errors: no face or path, the font not made, the font file not a font.
+constexpr uint32_t no_face = 3, no_path = 0x10, not_made = 0xd, not_a_font = 0x1c;
 
 } // namespace
 
@@ -83,58 +79,43 @@ Font jgl::font::delete_from_base(Object self, uint32_t flags) {
 	return jgl::font::delete_object(civ3::containing<Font>(self, offsetof(FontLayout, object)), flags);
 }
 
-// Slot 0x0c (0x1003c5b0): its font deleted, and its font file no longer
-// installed, where they are.
+// Slot 0x0c (0x1003c5b0): its font deleted, where there is one. The
+// original also removes its font resource, where it made one, and tells
+// every window that the fonts changed; the platform keeps a font file loaded
+// for the session. The original returns whether it removed a resource, which
+// nothing reads: its callers are the destructor, load and create here, which
+// drop it, and the exe calls only slots 0x04, 0x08 and 0x10 of a font.
 uint32_t jgl::font::release(Font self) {
 	const Font f = self;
 	if (const uint32_t font = f.font()) {
 		platform::text::destroy(font);
 		f.font() = 0;
 	}
-	if (const gaddr<char> resource = f.resource().get()) {
-		platform::text::uninstall(civ3::host_text(resource));
-		jgl::crt::free(resource);
-		f.resource() = nullptr;
-		platform::text::changed();
-		return 1;
-	}
 	return 0;
 }
 
-// Slot 0x04 (0x1003c3e0): install TrueType font via .fot resource and create `face`.
+// Slot 0x04 (0x1003c3e0): the TrueType file at `path` (in the current
+// folder) loaded, then a font of `face` made. The original installs it as
+// Windows' old font resource that names it, the file of its name with the
+// extension .fot, written where it is missing, which the platform does
+// without.
 uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
 	f.release_font();
 	if (!path || !face) return no_path;
 	const civ3::Bytes source(path);
-	const uint32_t length = static_cast<uint32_t>(source.str().size());
-	const civ3::gaddr<void> resource = jgl::crt::malloc(length + 1);
-	f.resource().set(resource.as<char>());
-	if (!resource) return out_of_memory;
-	// Replace the trailing ".ttf" extension with ".fot" in place.
-	const civ3::Bytes resource_name(resource);
-	resource_name.strcpy(source);
-	const uint32_t end = static_cast<uint32_t>(resource_name.str().size());
-	resource_name.at<uint8_t>(end - 4) = 0;
-	(resource_name + static_cast<uint32_t>(resource_name.str().size())).strcpy(".fot");
 	const std::string full = platform::file::current_directory() + "\\" + std::string(source.str().substr(0, 0x10000));
 	constexpr uint32_t file_depth = 0x104;
 	civ3::storage_t<char[file_depth]> file_storage{};
 	const civ3::Text<file_depth> file = civ3::local_view<char[file_depth]>(file_storage);
 	civ3::bytes_of(file).strcpy(full.c_str());
-	const platform::text::Install installed =
-		platform::text::install(civ3::host_text(resource), civ3::host_text(file.ptr()));
-	if (installed != platform::text::Install::ok) {
-		jgl::crt::free(resource);
-		f.resource() = nullptr;
-		return installed == platform::text::Install::unwritable ? not_made : not_a_font;
-	}
+	if (!platform::text::load_file(civ3::host_text(file.ptr()))) return not_a_font;
 	f.flags() |= jgl::font_flag::installed;
 	return f.make_font(face, size, style);
 }
 
 // Slot 0x08 (0x1003c270): create font of `face`, `size`, `style` and populate holder metrics.
-// Installed font files keep their resource and only recreate the HFONT.
+// Installed font files keep their file and only recreate the font.
 uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
 	if (!face) return no_face;
@@ -151,20 +132,17 @@ uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t siz
 			f.font() = 0;
 		}
 	}
-	platform::text::Spec spec;
-	spec.height = -static_cast<int32_t>(size);
-	spec.weight = style & bold ? bold_weight : 0;
-	spec.italic = (style & italic) != 0;
-	spec.underline = (style & underlined) != 0;
-	spec.out_precision = truetype_only;
-	spec.face = civ3::deref(face.as<const char[face_size]>()).get();
-	const uint32_t font = platform::text::create(spec);
+	// The original's LOGFONTA asks for TrueType faces only (OUT_TT_ONLY_PRECIS),
+	// of weight 700 for bold, and of the size as the em's height.
+	const std::string name(civ3::deref(face.as<const char[face_size]>()).get());
+	const uint32_t font = platform::text::create(name, static_cast<int32_t>(size), (style & bold) != 0, (style & italic) != 0,
+	                                             (style & underlined) != 0);
 	f.font() = font;
 	if (!font) return not_made;
-	// A font the platform cannot measure (its face without a file) gets no
-	// metrics: the original's would be the TEXTMETRICA that GetTextMetricsA
-	// left unwritten.
-	const platform::text::Metrics m = platform::text::metrics(measuring_dc(), font).value_or(platform::text::Metrics{});
+	// Measured where the fonts' measuring context is open (graphsy slot
+	// 0xb8); else zeros, for the TEXTMETRICA that the original's
+	// GetTextMetricsA of no context leaves unwritten.
+	const platform::text::Metrics m = fonts_measuring() ? platform::text::metrics(font) : platform::text::Metrics{};
 	const FontHolder holder = *f.holder();
 	holder.line_height() = m.height + m.external_leading;
 	holder.baseline_height() = m.ascent - m.internal_leading;
@@ -175,10 +153,9 @@ uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t siz
 }
 
 // Slot 0x10 (0x1003c600): width of `length` characters in `text`.
+// 0 where the fonts' measuring context is not open (graphsy slot 0xb8), as
+// the original's GetTextExtentPoint32A of no context fails.
 int32_t jgl::font::text_width(Font self, civ3::gaddr<const char> text, uint32_t length) {
-	if (!text) return 0;
-	const std::optional<platform::text::Extent> e =
-		platform::text::extent(measuring_dc(), self.font(), civ3::host_text(text), length);
-	return e ? e->width : 0;
+	if (!text || !fonts_measuring()) return 0;
+	return platform::text::measure(self.font(), std::string_view(civ3::host_text(text), length));
 }
-

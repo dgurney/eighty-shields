@@ -1,19 +1,18 @@
-// GDI32 text: TrueType fonts rendered with FreeType, aiming to reproduce GDI
-// metrics (TEXTMETRIC, extents) and glyph placement.
+// Fonts (platform/text.h): TrueType fonts rendered with FreeType, aiming to
+// reproduce the metrics and glyph placement of Windows' TrueType rasteriser,
+// and text drawn on surfaces (platform/surface.h).
 //
-// The game registers LSANS.TTF ("Lucida Sans") through the old .fot route and
-// asks for sizes 6..42 px in 8 styles; bold and italic are synthesised, as
-// GDI does when a family has only a regular face.
+// The game loads LSANS.TTF ("Lucida Sans") and asks for sizes 6..42 px in 8
+// styles; bold and italic are synthesised, as Windows does when a family has
+// only a regular face.
 
-#include <cmath>
-#include "platform/log.h"
-#include "platform/surface.h"
-#include "platform/host/gdi.h"
+#include "surface_internal.h"
+
+#include "handles.h"
 
 #include "platform/cp1252.h"
+#include "platform/log.h"
 #include "platform/text.h"
-#include "platform/host/user.h"
-#include "platform/host/display.h"
 #include "platform/vfs.h"
 
 #include <ft2build.h>
@@ -24,14 +23,14 @@
 #include FT_GASP_H
 #include FT_MODULE_H
 
-#include <cerrno>
-#include <cstring>
-#include <fstream>
+#include <cmath>
 #include <map>
 #include <mutex>
 #include <set>
+#include <string>
+#include <vector>
 
-namespace platform::host::gdi {
+namespace platform::text {
 
 namespace {
 
@@ -87,19 +86,18 @@ struct FontImpl {
 	};
 	const std::string* file = nullptr;
 	int32_t ppem = 0;
-	bool bold = false, italic = false, underline = false, strikeout = false, antialias = true;
+	bool bold = false, italic = false, underline = false, antialias = true;
 	int32_t ascent = 0, descent = 0, height = 0, internal_leading = 0, external_leading = 0;
-	int32_t ave_width = 0, max_width = 0;
 	int32_t underline_pos = 0, underline_thickness = 1;
 	// Rendered glyphs, by character and whether they are aliased. FreeType's
 	// glyph caches can't hold them: they load glyphs with no way to embolden
 	// or slant the outline first, which is how bold and italic are made. A
-	// flat table, as GetTextExtentPoint32 looks up every character of the
-	// game's labels, many times a frame.
+	// flat table, as measuring looks up every character of the game's
+	// labels, many times a frame.
 	std::array<std::unique_ptr<Glyph>, 512> glyphs;
 
-	// GDI draws aliased text on surfaces of 8 bpp or less; elsewhere it
-	// smooths text unless the font's gasp table says not to.
+	// Windows draws aliased text on surfaces of 8 bits a pixel or less;
+	// elsewhere it smooths text unless the font's gasp table says not to.
 	const Glyph& glyph(uint8_t ch, bool aliased) {
 		aliased = aliased || !antialias;
 		std::unique_ptr<Glyph>& cached = glyphs[ch | (aliased ? 0x100 : 0)];
@@ -147,20 +145,30 @@ struct FontImpl {
 		return g;
 	}
 
-	// Aliased glyphs keep the smooth ones' advances, so text drawn on 8-bpp
-	// surfaces is as wide as GetTextExtentPoint32 says.
+	// Aliased glyphs keep the smooth ones' advances, so text drawn on 8-bit
+	// surfaces is as wide as it measures.
 	int32_t advance(uint8_t ch) { return glyph(ch, false).advance; }
 
-	int32_t text_width(const uint8_t* s, uint32_t n) {
+	int32_t text_width(std::string_view s) {
 		int32_t w = 0;
-		for (uint32_t i = 0; i < n; ++i) w += advance(s[i]);
+		for (const char c : s) w += advance(static_cast<uint8_t>(c));
 		return w;
 	}
 };
 
 namespace {
 
-std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
+struct FontObject {
+	std::string face;
+	int32_t height = 0;
+	bool bold = false, italic = false, underline = false;
+	// Made on first use, of the files loaded by then.
+	std::unique_ptr<FontImpl> impl;
+};
+
+video::Handles<FontObject> g_fonts{0x04020000};
+
+std::unique_ptr<FontImpl> make_impl(const FontObject& font) {
 	std::lock_guard lk(g_ft_lock);
 	ft_init();
 	if (!g_fallback) {
@@ -168,26 +176,21 @@ std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
 		register_file(platform::vfs::to_host(std::string(platform::vfs::kInstallRoot) + "\\Conquests\\LSANS.TTF").value().string());
 	}
 	const std::string* file = g_fallback;
-	if (auto it = g_families.find(platform::cp1252::to_lower(lf.face)); it != g_families.end()) file = it->second;
-	else PLATFORM_DEBUG("font '%s' not available, using %s", lf.face.c_str(), file ? file->c_str() : "none");
+	if (auto it = g_families.find(platform::cp1252::to_lower(font.face)); it != g_families.end()) file = it->second;
+	else PLATFORM_DEBUG("font '%s' not available, using %s", font.face.c_str(), file ? file->c_str() : "none");
 	const FT_Face face = file ? lookup_face(file) : nullptr;
 	if (!face) {
-		PLATFORM_ERROR("cannot load a font for '%s'", lf.face.c_str());
+		PLATFORM_ERROR("cannot load a font for '%s'", font.face.c_str());
 		return nullptr;
 	}
-	auto f = std::make_shared<FontImpl>();
+	auto f = std::make_unique<FontImpl>();
 	f->file = file;
 	const int32_t upem = face->units_per_EM;
 	const TT_OS2* os2 = static_cast<TT_OS2*>(FT_Get_Sfnt_Table(face, FT_SFNT_OS2));
 	const TT_HoriHeader* hhea = static_cast<TT_HoriHeader*>(FT_Get_Sfnt_Table(face, FT_SFNT_HHEA));
 	const int32_t win_asc = os2 ? os2->usWinAscent : face->ascender;
 	const int32_t win_desc = os2 ? os2->usWinDescent : -face->descender;
-	// lfHeight < 0: character (em) height; > 0: cell height (ascent + descent).
-	int32_t ppem;
-	if (lf.height < 0) ppem = -lf.height;
-	else if (lf.height > 0) ppem = static_cast<int32_t>(std::lround(static_cast<double>(lf.height) * upem / (win_asc + win_desc)));
-	else ppem = 12;
-	f->ppem = std::max(ppem, 1);
+	f->ppem = std::max(font.height ? font.height : 12, 1);
 	auto scale = [&](int32_t v) { return static_cast<int32_t>(std::lround(static_cast<double>(v) * f->ppem / upem)); };
 	f->ascent = scale(win_asc);
 	f->descent = scale(win_desc);
@@ -197,16 +200,9 @@ std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
 		const int32_t gap = hhea->Line_Gap - ((win_asc + win_desc) - (hhea->Ascender - hhea->Descender));
 		f->external_leading = std::max(0, scale(gap));
 	}
-	f->bold = lf.weight >= 600;
-	f->italic = lf.italic != 0;
-	f->underline = lf.underline != 0;
-	f->strikeout = lf.strikeout != 0;
-	f->ave_width = os2 ? scale(os2->xAvgCharWidth) : f->ppem / 2;
-	f->max_width = scale(static_cast<int32_t>(face->max_advance_width));
-	if (f->bold) {
-		++f->ave_width;
-		++f->max_width;
-	}
+	f->bold = font.bold;
+	f->italic = font.italic;
+	f->underline = font.underline;
 	f->underline_pos = -scale(face->underline_position);
 	f->underline_thickness = std::max(1, scale(face->underline_thickness));
 	// Windows' standard font smoothing follows the font's gasp table.
@@ -215,179 +211,104 @@ std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
 	return f;
 }
 
-std::shared_ptr<FontImpl> impl_of(uint32_t hfont) {
-	auto font = get<Font>(hfont);
-	if (!font) return nullptr;
-	if (!font->impl) font->impl = make_impl(font->lf);
-	return font->impl;
+// Null where no file can be loaded for its face, which is tried again at the
+// next use.
+FontImpl* impl_of(FontObject& font) {
+	if (!font.impl) font.impl = make_impl(font);
+	return font.impl.get();
+}
+
+// The font that measures for `font`: the system font where it does not exist.
+FontImpl* measured(Font font) {
+	FontObject* f = g_fonts.find(font);
+	return impl_of(f ? *f : *g_fonts.find(system_font()));
 }
 
 } // namespace
 
-// ------------------------------------------------------- font resources
-
-// Windows writes a small .fot file that points at the .ttf; ours just
-// contains the TrueType file's guest path. ERROR_FILE_EXISTS where it is
-// there already, ERROR_ACCESS_DENIED where it cannot be written.
-constexpr uint32_t error_file_exists = 80, error_access_denied = 5;
-uint32_t write_font_resource(const std::string& fot, const std::string& ttf) {
-	std::error_code ec;
-	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) return error_file_exists;
-	const std::filesystem::path host = platform::vfs::to_host_write(fot, false).value();
-	std::ofstream out(host, std::ios::binary);
-	out << platform::vfs::absolute(ttf);
-	out.close();
-	if (!out) {
-		PLATFORM_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
-		return error_access_denied;
-	}
-	platform::vfs::written(fot);
-	return 0;
-}
-
-bool add_font_resource(const std::string& name) {
-	auto host = platform::vfs::to_host(name);
+bool load_file(const char* file) {
+	const auto host = platform::vfs::to_host(file);
 	if (!host) return false;
-	std::string ttf = host->string();
-	if (platform::cp1252::to_lower(host->extension().string()) == ".fot") {
-		std::ifstream in(*host, std::ios::binary);
-		std::string guest_ttf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-		auto t = platform::vfs::to_host(guest_ttf);
-		if (!t) return false;
-		ttf = t->string();
-	}
 	std::lock_guard lk(g_ft_lock);
-	return !register_file(ttf).empty();
+	return !register_file(host->string()).empty();
 }
 
-namespace {
-// The font that text measured in `font` in the DC `context` is measured in:
-// the DC's own where `font` is no font, as SelectObject selects nothing then.
-std::shared_ptr<FontImpl> font_of(uint32_t context, uint32_t hfont) {
-	const auto dc = get<DC>(context);
-	if (!dc) return nullptr;
-	return impl_of(get<Font>(hfont) ? hfont : dc->hfont);
+Font create(std::string_view face, int32_t height, bool bold, bool italic, bool underline) {
+	auto f = std::make_unique<FontObject>();
+	f->face = face;
+	f->height = height;
+	f->bold = bold;
+	f->italic = italic;
+	f->underline = underline;
+	return g_fonts.add(std::move(f));
 }
 
-} // namespace
-
-} // namespace platform::host::gdi
-
-namespace platform::text {
-
-Install install(const char* resource, const char* file) {
-	const uint32_t error = platform::host::gdi::write_font_resource(resource, file);
-	if (error && error != platform::host::gdi::error_file_exists) return Install::unwritable;
-	if (!platform::host::gdi::add_font_resource(resource)) return Install::unreadable;
-	changed();
-	return Install::ok;
+void destroy(Font font) {
+	if (font != system_font()) g_fonts.remove(font);
 }
 
-// RemoveFontResourceA's: the session's fonts stay registered.
-void uninstall(const char*) {}
-
-void changed() { platform::host::user::post_to_window(0xFFFF, 0x1D, 0, 0); } // HWND_BROADCAST, WM_FONTCHANGE
-
-uint32_t create(const Spec& spec) {
-	auto f = std::make_shared<platform::host::gdi::Font>();
-	platform::host::gdi::LogFont& lf = f->lf;
-	lf.height = spec.height;
-	lf.width = spec.width;
-	lf.escapement = spec.escapement;
-	lf.orientation = spec.orientation;
-	lf.weight = spec.weight;
-	lf.italic = spec.italic;
-	lf.underline = spec.underline;
-	lf.strikeout = spec.strikeout;
-	lf.charset = spec.charset;
-	lf.out_precision = spec.out_precision;
-	lf.clip_precision = spec.clip_precision;
-	lf.quality = spec.quality;
-	lf.pitch_family = spec.pitch_family;
-	lf.face = spec.face;
-	return platform::host::gdi::new_object(f);
+Font system_font() {
+	static const Font font = create("System", 16, false, false, false);
+	return font;
 }
 
-bool destroy(uint32_t font) { return platform::host::gdi::delete_object(font); }
-
-uint32_t open_context() { return platform::host::gdi::new_memory_dc(); }
-bool close_context(uint32_t context) { return platform::host::gdi::delete_dc(context); }
-
-std::optional<Metrics> metrics(uint32_t context, uint32_t font) {
-	const auto fi = platform::host::gdi::font_of(context, font);
-	if (!fi) return std::nullopt;
-	Metrics m;
-	m.height = fi->height;
-	m.ascent = fi->ascent;
-	m.descent = fi->descent;
-	m.internal_leading = fi->internal_leading;
-	m.external_leading = fi->external_leading;
-	m.average_width = fi->ave_width;
-	m.maximum_width = fi->max_width;
-	m.weight = fi->bold ? 700 : 400;
-	m.italic = fi->italic;
-	m.underline = fi->underline;
-	m.strikeout = fi->strikeout;
-	return m;
+Metrics metrics(Font font) {
+	const FontImpl* f = measured(font);
+	if (!f) return {};
+	return {f->height, f->ascent, f->descent, f->internal_leading, f->external_leading};
 }
 
-std::optional<Extent> extent(uint32_t context, uint32_t font, const char* text, uint32_t length) {
-	const auto fi = platform::host::gdi::font_of(context, font);
-	if (!fi) return std::nullopt;
-	return Extent{fi->text_width(reinterpret_cast<const uint8_t*>(text), length), fi->height};
+int32_t measure(Font font, std::string_view text) {
+	FontImpl* f = measured(font);
+	return f ? f->text_width(text) : 0;
 }
 
 } // namespace platform::text
 
 namespace platform::surface {
-using namespace platform::host;
-using namespace platform::host::gdi;
 
-uint32_t draw_text(uint32_t context, uint32_t origin_x, uint32_t origin_y, const char* text, uint32_t count) {
-	auto dc = get<DC>(context);
-	if (!dc) return 0;
-	auto fi = impl_of(dc->hfont);
-	if (!fi) return 0;
-	int32_t x = static_cast<int32_t>(origin_x), y = static_cast<int32_t>(origin_y);
-	const auto* s = reinterpret_cast<const uint8_t*>(text);
-	const uint32_t n = count;
-	Surface surf;
-	if (!surface_of(*dc, &surf)) return 0;
+void set_font(Handle surface, text::Font font) {
+	Surface* s = find(surface);
+	if (s && text::g_fonts.find(font)) s->font = font;
+}
 
-	const int32_t width = fi->text_width(s, n);
-	// TA_BASELINE = 24, TA_BOTTOM = 8, TA_TOP = 0; TA_CENTER = 6, TA_RIGHT = 2.
-	const uint32_t va = dc->text_align & 24, ha = dc->text_align & 6;
-	int32_t baseline = y;
-	if (va == 0) baseline = y + fi->ascent;
-	else if (va == 8) baseline = y - fi->descent;
-	if (ha == 6) x -= width / 2;
-	else if (ha == 2) x -= width;
+void set_text_color(Handle surface, Color color) {
+	if (Surface* s = find(surface)) s->color = color;
+}
 
-	const bool to_index = !surf.screen && surf.bitmap->bpp == 8;
-	const uint32_t fg = direct_rgb(dc->text_color);
-	const uint8_t fg_index = to_index ? nearest_index(*surf.bitmap, dc->text_color) : 0;
-	const Rect cell{x, baseline - fi->ascent, x + width, baseline + fi->descent};
-	const Rect area = cell.intersect(surf.clip);
+void draw_text(Handle surface, int32_t x, int32_t y, std::string_view text) {
+	Surface* found = find(surface);
+	if (!found) return;
+	const Surface& surf = *found;
+	text::FontObject* font = text::g_fonts.find(surf.font);
+	if (!font) return;
+	text::FontImpl* found_impl = text::impl_of(*font);
+	if (!found_impl) return;
+	text::FontImpl& fi = *found_impl;
+	const int32_t width = fi.text_width(text);
+	const int32_t baseline = y;
 
-	if (dc->bk_mode == 2 && !area.empty()) { // OPAQUE, in the default white: the game never calls SetBkColor
-		for (int32_t yy = area.top; yy < area.bottom; ++yy)
-			for (int32_t xx = area.left; xx < area.right; ++xx) write_pixel(surf, xx, yy, 0xFFFFFF);
-	}
+	const bool to_index = surf.bpp == 8;
+	const Color& c = surf.color;
+	const uint32_t fg = c.indexed ? 0 : uint32_t{c.red} << 16 | uint32_t{c.green} << 8 | c.blue;
+	uint8_t fg_index = 0;
+	if (to_index) fg_index = c.indexed ? (c.index < 256 ? static_cast<uint8_t>(c.index) : 0) : nearest_index(surf, fg);
+	const Rect& clip = surf.clip;
 
 	int32_t pen = x;
-	for (uint32_t i = 0; i < n; ++i) {
-		const auto& g = fi->glyph(s[i], to_index);
+	for (const char ch : text) {
+		const auto& g = fi.glyph(static_cast<uint8_t>(ch), to_index);
 		const int32_t gx = pen + g.left, gy = baseline - g.top;
 		for (int32_t yy = 0; yy < g.rows; ++yy) {
 			const int32_t py = gy + yy;
-			if (py < surf.clip.top || py >= surf.clip.bottom) continue;
+			if (py < clip.top || py >= clip.bottom) continue;
 			for (int32_t xx = 0; xx < g.width; ++xx) {
 				const int32_t px = gx + xx;
-				if (px < surf.clip.left || px >= surf.clip.right) continue;
+				if (px < clip.left || px >= clip.right) continue;
 				const uint32_t a = g.coverage[static_cast<size_t>(yy) * g.width + xx];
 				if (!a) continue;
 				if (to_index) { // aliased: coverage is 0 or 255
-					surf.bitmap->row(py)[px] = fg_index;
+					surf.row(py)[px] = fg_index;
 					continue;
 				}
 				if (a == 255) {
@@ -402,23 +323,17 @@ uint32_t draw_text(uint32_t context, uint32_t origin_x, uint32_t origin_y, const
 				write_pixel(surf, px, py, mix(16) | mix(8) | mix(0));
 			}
 		}
-		pen += fi->advance(s[i]);
+		pen += fi.advance(static_cast<uint8_t>(ch));
 	}
-	if (fi->underline || fi->strikeout) {
-		auto hline = [&](int32_t yy) {
-			for (int32_t t = 0; t < fi->underline_thickness; ++t)
-				for (int32_t xx = x; xx < x + width; ++xx)
-					if (xx >= surf.clip.left && xx < surf.clip.right && yy + t >= surf.clip.top && yy + t < surf.clip.bottom) {
-						if (to_index) surf.bitmap->row(yy + t)[xx] = fg_index;
-						else write_pixel(surf, xx, yy + t, fg);
-					}
-		};
-		if (fi->underline) hline(baseline + fi->underline_pos);
-		if (fi->strikeout) hline(baseline - fi->ascent / 3);
+	if (fi.underline) {
+		const int32_t top = baseline + fi.underline_pos;
+		for (int32_t t = 0; t < fi.underline_thickness; ++t)
+			for (int32_t xx = x; xx < x + width; ++xx)
+				if (xx >= clip.left && xx < clip.right && top + t >= clip.top && top + t < clip.bottom) {
+					if (to_index) surf.row(top + t)[xx] = fg_index;
+					else write_pixel(surf, xx, top + t, fg);
+				}
 	}
-	screen_damage(surf, cell.intersect(surf.clip));
-	if (surf.screen) platform::host::display::present();
-	return 1;
 }
 
 } // namespace platform::surface

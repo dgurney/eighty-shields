@@ -242,10 +242,11 @@ block that nothing wrote, both of a surface: its `bits` (+0x24), in
 `set_palette` (0x10001cb4, in every session). No read is of a freed
 byte or of the heap's own, and none of a palette's or a sprite's. With jgl's
 blocks poisoned with 0xa5 and with 0x00, every session plays as before, with
-the same value and screen hashes and saves. The HLE's reads of jgl's blocks
+the same value and screen hashes and saves. The host's reads of jgl's blocks
 are not the audit's (host code is not watched): `CreateDIBSection`'s of an
-8-bit surface's colour table, the platform's `write_record` of a DEVMODEA
-record's size, `make_palette`'s of the LOGPALETTE.
+8-bit surface's colour table (`platform::surface::create`'s now), and, when
+the audit ran, the HLE's of a DEVMODEA record's size and of the global
+palette's LOGPALETTE, which the platform no longer reads.
 
 In the hand-written build jgl's code takes nothing of the debug heap: its
 four functions are the platform's (jgl/crt.cpp), on a TLSF heap of its own,

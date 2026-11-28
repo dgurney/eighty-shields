@@ -11,7 +11,6 @@
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
-#include "platform/host/gdi.h"
 #include "platform/host/process.h"
 #include "platform/host/rounds.h"
 #include "platform/host/timers.h"
@@ -31,7 +30,7 @@
 
 namespace platform::host::user {
 
-using gdi::Rect;
+using platform::Rect;
 
 std::recursive_mutex g_lock;
 std::map<uint32_t, Queue> g_queues;
@@ -87,7 +86,6 @@ void destroy_window(Window& w) {
 	send(w.hwnd, WM_NCDESTROY, 0, 0);
 	std::lock_guard lk(g_lock);
 	w.destroyed = true;
-	gdi::release_window(w.hwnd);
 	std::erase_if(g_timers, [&](const Timer& t) { return t.hwnd == w.hwnd; });
 }
 
@@ -277,17 +275,18 @@ uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t) {
 		if (w) destroy_window(*w);
 		return 0;
 	case WM_ERASEBKGND: {
-		if (!w) return 0;
-		auto brush = gdi::get<gdi::Brush>(w->cls->brush);
-		if (!brush) return 0;
-		auto dc = gdi::get<gdi::DC>(gdi::window_dc(hwnd));
-		gdi::Surface s;
-		if (!dc || !gdi::surface_of(*dc, &s)) return 0;
-		const uint32_t c = gdi::colorref_to_rgb(brush->color);
-		const Rect r = (w->has_update ? w->update : Rect{0, 0, w->w, w->h}).intersect(s.clip);
-		for (int32_t y = r.top; y < r.bottom; ++y)
-			for (int32_t x = r.left; x < r.right; ++x) gdi::write_pixel(s, x, y, c);
-		gdi::screen_damage(s, r);
+		if (!w || !w->cls->erase_black) return 0;
+		// The client area as far as it is on the screen, in the window's
+		// coordinates.
+		const display::Mode mode = display::current_mode();
+		const int32_t screen_w = static_cast<int32_t>(mode.width), screen_h = static_cast<int32_t>(mode.height);
+		const Rect on_screen = Rect{0, 0, w->w, w->h}.intersect(Rect{-w->x, -w->y, screen_w - w->x, screen_h - w->y});
+		const Rect r = (w->has_update ? w->update : Rect{0, 0, w->w, w->h}).intersect(on_screen);
+		for (int32_t y = r.top; y < r.bottom; ++y) {
+			uint32_t* row = display::screen() + static_cast<size_t>(y + w->y) * display::screen_pitch() + w->x;
+			std::fill(row + r.left, row + r.right, 0u);
+		}
+		if (!r.empty()) display::damage(r.left + w->x, r.top + w->y, r.width(), r.height());
 		return 1;
 	}
 	case WM_PAINT:
@@ -307,30 +306,6 @@ uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t) {
 
 platform::window::Message message_of(const Msg& m) {
 	return {m.hwnd, m.message, m.wparam, m.lparam, m.time, m.ptx, m.pty, m.timer, m.timer_object};
-}
-
-// DEVMODEA sizes accepted by Windows (NT 4.0, pre-Win2000 used by jgl, and Win2000+).
-constexpr uint16_t kDevModeSize = 156, kDevModeSizeOld = 148, kDevModeSizeNt4 = 124;
-constexpr uint32_t kDevModeFilled = kDevModeSizeNt4;
-
-bool declares_devmode(uint16_t size) {
-	return size == kDevModeSize || size == kDevModeSizeOld || size == kDevModeSizeNt4;
-}
-
-// Writes at most the caller's declared size (or kDevModeFilled when unset,
-// avoiding overwriting adjacent fields in jgl's 148-byte DEVMODEA).
-void write_devmode(platform::display::ModeRecord* record, const display::Mode& m) {
-	const uint16_t declared = record->size;
-	const uint16_t n = declares_devmode(declared) ? declared : kDevModeFilled;
-	std::memset(static_cast<void*>(record), 0, n);
-	std::memcpy(record->device_name, "Civ3 Remaster Display", sizeof("Civ3 Remaster Display"));
-	record->spec_version = 0x0401;
-	record->size = n;
-	record->fields = 0x5c0000;
-	record->bits = m.bpp;
-	record->width = m.width;
-	record->height = m.height;
-	record->frequency = m.hz;
 }
 
 uint32_t message_box(uint32_t, const char* text_address, const char* caption_address, uint32_t style) {
@@ -449,15 +424,15 @@ void set_close_handler(CloseHandler handler) { g_close_handler = handler; }
 bool window_info(uint32_t hwnd, WindowInfo* out) {
 	auto w = win(hwnd);
 	if (!w) return false;
-	*out = {w->x, w->y, w->w, w->h, w->visible, w->owner_tid};
+	*out = {w->x, w->y, w->w, w->h, w->visible, w->owner_tid, w->painting, w->paint_area};
 	return true;
 }
 
-uint32_t register_class(std::string name, uint32_t style, WindowProcedure procedure, uint32_t brush, uint32_t icon) {
+uint32_t register_class(std::string name, uint32_t style, WindowProcedure procedure, bool erase_black, uint32_t icon) {
 	auto cls = std::make_shared<WndClass>();
 	cls->style = style;
 	cls->wndproc = std::move(procedure);
-	cls->brush = brush;
+	cls->erase_black = erase_black;
 	cls->icon = icon;
 	cls->name = std::move(name);
 	std::lock_guard lk(g_lock);
@@ -584,10 +559,6 @@ namespace platform::window {
 
 uint32_t icon(uint32_t, uint32_t name) { return platform::host::user::load_icon(name); }
 
-uint32_t drawing_context(uint32_t window) {
-	return platform::host::user::win(window) ? platform::host::gdi::window_dc(window) : 0;
-}
-
 uint32_t instance(uint32_t window) {
 	const auto w = platform::host::user::win(window);
 	return w ? w->instance : 0;
@@ -599,9 +570,8 @@ Opened open(const Spec& spec) {
 	using namespace platform::host::user;
 	Opened out;
 	const uint32_t ic = load_icon(spec.icon);
-	const uint32_t brush = platform::host::gdi::stock_object(4); // BLACK_BRUSH
 	out.registered = register_class(spec.class_name, spec.class_style,
-	                                [proc = spec.procedure](const Message& m) { return proc(m); }, brush, ic) != 0;
+	                                [proc = spec.procedure](const Message& m) { return proc(m); }, true, ic) != 0;
 	if (!out.registered) return out;
 	const int32_t h = static_cast<int32_t>(metric(1));
 	const int32_t w = static_cast<int32_t>(metric(0));
@@ -609,8 +579,6 @@ Opened open(const Spec& spec) {
 	if (!out.window) return out;
 	out.width = static_cast<int32_t>(metric(0));
 	out.height = static_cast<int32_t>(metric(1));
-	out.dc = win(out.window) ? platform::host::gdi::window_dc(out.window) : 0;
-	platform::host::gdi::set_bk_mode(out.dc, 1); // TRANSPARENT
 	return out;
 }
 
@@ -873,69 +841,29 @@ uint32_t default_procedure(uint32_t window, uint32_t message, uint32_t wparam, u
 	return platform::host::user::def_window_proc(window, message, wparam, lparam);
 }
 
-Paint begin_paint(uint32_t window) {
+std::optional<Paint> begin_paint(uint32_t window) {
 	using namespace platform::host::user;
 	auto w = win(window);
-	if (!w) return {};
+	if (!w) return std::nullopt;
 	Paint out;
-	out.dc = platform::host::gdi::window_dc(w->hwnd);
 	out.area = w->has_update ? w->update : Rect{};
 	bool erased = false;
-	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, out.dc, 0) != 0;
+	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, 0, 0) != 0;
 	out.erase = w->erase && !erased;
 	w->has_update = false;
 	w->erase = false;
-	if (auto dc = platform::host::gdi::get<platform::host::gdi::DC>(out.dc)) {
-		dc->paint_clip = true;
-		dc->paint_rect = out.area;
-	}
+	w->painting = true;
+	w->paint_area = out.area;
 	return out;
 }
 
-void end_paint(uint32_t, uint32_t dc) {
-	if (auto d = platform::host::gdi::get<platform::host::gdi::DC>(dc)) d->paint_clip = false;
-}
-
-void realize_palette(uint32_t window, uint32_t palette) {
-	platform::host::rounds::effect("window::realize_palette");
-	const uint32_t dc = platform::host::user::win(window) ? platform::host::gdi::window_dc(window) : 0;
-	platform::host::gdi::select_palette(dc, palette);
+void end_paint(uint32_t window) {
+	if (auto w = platform::host::user::win(window)) w->painting = false;
 }
 
 } // namespace platform::window
 
 namespace platform::display {
-
-bool describe(uint32_t index, ModeRecord* record) {
-	if (!platform::host::display::ready()) platform::host::display::init();
-	platform::host::display::Mode m;
-	if (index == current_mode) {
-		m = platform::host::display::current_mode();
-	} else if (index == desktop_mode) {
-		m = platform::host::display::desktop_mode();
-	} else {
-		const auto& modes = platform::host::display::modes();
-		if (index >= modes.size()) return false;
-		m = modes[index];
-	}
-	platform::host::user::write_devmode(record, m);
-	return true;
-}
-
-int32_t change(const ModeRecord* p, uint32_t) {
-	platform::host::rounds::effect("display::change");
-	if (!p || !platform::host::user::declares_devmode(p->size)) {
-		platform::host::display::restore_desktop_mode();
-		return 0;
-	}
-	const uint32_t fields = p->fields;
-	platform::host::display::Mode m = platform::host::display::current_mode();
-	if (fields & 0x40000) m.bpp = p->bits;
-	if (fields & 0x80000) m.width = p->width;
-	if (fields & 0x100000) m.height = p->height;
-	if (fields & 0x400000) m.hz = p->frequency;
-	return platform::host::display::set_mode(m) ? 0 : -2; // DISP_CHANGE_BADMODE
-}
 
 bool fit_wanted() { return platform::host::display::fit_wanted(); }
 

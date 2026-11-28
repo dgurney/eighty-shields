@@ -5,21 +5,20 @@
 
 namespace jgl::globals {
 inline constexpr uint32_t copy_data_callback = 0x10070f38u;
-inline constexpr uint32_t display_mode_records = 0x10070f1cu;
 inline constexpr uint32_t display_modes = 0x10070ef4u;
 inline constexpr uint32_t entry_rgb = 0x10070f40u;
 inline constexpr uint32_t event_sink = 0x10070f3cu;
 inline constexpr uint32_t font_base_vtable = 0x100688c4u;
 inline constexpr uint32_t font_object_vtable = 0x100688c0u;
 inline constexpr uint32_t font_vtable = 0x100688acu;
-inline constexpr uint32_t global_hpalette = 0x10070f44u;
+inline constexpr uint32_t fonts_measuring = 0x10070f34u;
 inline constexpr uint32_t global_palette_holder = 0x10070f48u;
+inline constexpr uint32_t global_palette_made = 0x10070f44u;
 inline constexpr uint32_t global_palette_second_holder = 0x10070f4cu;
 inline constexpr uint32_t graphsy = 0x10070d30u;
 inline constexpr uint32_t graphsy_base_vtable = 0x10068750u;
 inline constexpr uint32_t graphsy_owned = 0x10070f30u;
 inline constexpr uint32_t graphsy_vtable = 0x100685f8u;
-inline constexpr uint32_t measuring_dc = 0x10070f34u;
 inline constexpr uint32_t object_list = 0x10070d34u;
 inline constexpr uint32_t object_node_vtable = 0x10068220u;
 inline constexpr uint32_t object_vtable = 0x1006821cu;

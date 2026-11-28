@@ -3,8 +3,6 @@
 // 256 entries, and the tables that turn an entry's index into the pixel of
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
-#include "platform/display.h"
-
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/virtual.h"
@@ -17,7 +15,9 @@ namespace jgl {
 using civ3::gaddr;
 
 // A PALETTEENTRY.
-using PaletteEntryLayout = platform::display::PaletteEntry;
+struct PaletteEntryLayout {
+	uint8_t red, green, blue, flags;
+};
 static_assert(sizeof(PaletteEntryLayout) == 4);
 
 struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
@@ -80,9 +80,11 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
 };
 
-// The Windows palette that graphsy's global palette's set makes
-// (0x1003d220), and that its release (0x1003d350) deletes and clears.
-JGL_GLOBAL(global_hpalette, global_hpalette, uint32_t);
+// 1 while graphsy's global palette is made (0x1003d220, released by
+// 0x1003d350), where the original keeps the Windows palette it makes of the
+// system colours. Windows palettes change no pixel of the game's 16-bit
+// display, so the platform makes none.
+JGL_GLOBAL(global_palette_made, global_palette_made, uint32_t);
 
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {
@@ -94,8 +96,8 @@ struct Rgbquad {
 static_assert(sizeof(Rgbquad) == 4);
 
 // The Windows system palette's first and last ten colours, which bracket the
-// default palette (palette slot 0x04, 0x1003d090, and graphsy's global
-// palette, 0x1003d220).
+// default palette (palette slot 0x04, 0x1003d090) and, in the original,
+// graphsy's global palette (0x1003d220).
 JGL_LITERAL(system_colours_first, Rgbquad[10],
             {{0x00, 0x00, 0x00, 0}, {0x00, 0x00, 0x80, 0}, {0x00, 0x80, 0x00, 0}, {0x00, 0x80, 0x80, 0},
              {0x80, 0x00, 0x00, 0}, {0x80, 0x00, 0x80, 0}, {0x80, 0x80, 0x00, 0}, {0xc0, 0xc0, 0xc0, 0},

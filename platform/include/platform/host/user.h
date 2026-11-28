@@ -1,6 +1,7 @@
-// USER32 internals shared with GDI and the other HLE modules.
+// Window internals shared with the rest of the platform.
 #pragma once
 
+#include "platform/rect.h"
 #include "platform/timer.h"
 
 #include <cstdint>
@@ -11,10 +12,14 @@ namespace platform::window { struct Message; }
 
 namespace platform::host::user {
 
+// A window's place on the screen and size, and while it is painted
+// (window::begin_paint to end_paint) the area painted, in its coordinates.
 struct WindowInfo {
 	int32_t x = 0, y = 0, width = 0, height = 0;
 	bool visible = false;
 	uint32_t owner_thread = 0;
+	bool painting = false;
+	platform::Rect paint_area;
 };
 bool window_info(uint32_t hwnd, WindowInfo* out);
 // The IDC_ id of the system cursor the game shows, 0 if it shows none.
@@ -38,7 +43,8 @@ bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t l
 uint32_t start_message_timer(uint32_t hwnd, uint32_t period,
                              timer::Callback callback);
 using WindowProcedure = std::function<uint32_t(const window::Message&)>;
-uint32_t register_class(std::string name, uint32_t style, WindowProcedure procedure, uint32_t brush, uint32_t icon);
+// A class whose windows are erased black where `erase_black`, else not at all.
+uint32_t register_class(std::string name, uint32_t style, WindowProcedure procedure, bool erase_black, uint32_t icon);
 uint32_t create_window(uint32_t exstyle, const char* cls, const char* title, uint32_t style, int32_t x, int32_t y,
                        int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, void* param);
 } // namespace platform::host::user

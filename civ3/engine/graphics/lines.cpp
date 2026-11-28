@@ -11,18 +11,19 @@ using civ3::LineRenderer;
 using civ3::Surface;
 namespace lines = platform::lines;
 
-// The pen the line object draws with: the thread's current OpenGL context in
-// the original. Its drawing, colour, width and stipple calls ignore the
-// object and act on that context. The game has one line object (the global
-// opengl_renderer), so on the thread that ran its init this is the object's
-// own context; on any other thread nothing is current and the calls do
-// nothing. Close releases the current context (wglMakeCurrent(0, 0)), and
-// draws then do nothing until the next init.
-thread_local uint32_t t_pen = 0;
+// The original's drawing, colour, width and stipple calls ignore the object
+// and act on the thread's current OpenGL context, which init makes the
+// object's own and close releases (wglMakeCurrent(0, 0)). The game has one
+// line object (the global opengl_renderer), drawn with on the thread that
+// inits it, so the current context is always the object's context: init
+// makes it current only where it stores it, close clears both, and an init
+// that fails at the DC returns before either changes, while one that fails
+// at wglCreateContext has closed the old context first and stores 0. Where
+// the context is 0, the calls do nothing, as with none current.
 
 // glColor4f with the object's colour, on the current context.
 void color(LineRenderer line) {
-	lines::color(t_pen, line.rgba()[0], line.rgba()[1], line.rgba()[2], line.rgba()[3]);
+	lines::color(line.context(), line.rgba()[0], line.rgba()[1], line.rgba()[2], line.rgba()[3]);
 }
 } // namespace
 
@@ -60,7 +61,6 @@ uint32_t civ3::engine::opengl_init(LineRenderer line, Surface surface) {
 	// just made on the same DC.
 	line.context() = lines::open(dc);
 	if (!line.context()) return 2;
-	t_pen = line.context();
 	line.active() = 1;
 	opengl_configure(line);
 	// The original then sets the projection to the surface's size: with
@@ -75,7 +75,6 @@ uint32_t civ3::engine::opengl_init(LineRenderer line, Surface surface) {
 // 0x0062b3d0
 void civ3::engine::opengl_close(const civ3::LineRenderer line) {
 	if (line.context()) {
-		t_pen = 0;
 		lines::close(line.context());
 		line.context() = 0;
 	}
@@ -86,8 +85,8 @@ void civ3::engine::opengl_close(const civ3::LineRenderer line) {
 // GL_ONE_MINUS_SRC_ALPHA). Pens always draw so.
 void civ3::engine::opengl_configure(LineRenderer) {}
 // 0x0062b450: glBegin(GL_LINES), two glVertex2i, glEnd and glFlush.
-void civ3::engine::opengl_draw_line(LineRenderer, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-	lines::line(t_pen, x1, y1, x2, y2);
+void civ3::engine::opengl_draw_line(LineRenderer line, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	lines::line(line.context(), x1, y1, x2, y2);
 }
 // 0x0062b490. The pixel's channels as RGB555's: the original asks jgl's
 // IsRGB565 (slot 0xb4) for its red and its green, which answers 0
@@ -105,15 +104,15 @@ void civ3::engine::opengl_set_opacity(LineRenderer line, uint8_t opacity) {
 	color(line);
 }
 // 0x0062b5b0: glLineWidth.
-void civ3::engine::opengl_set_line_width(LineRenderer, int32_t width) {
-	lines::width(t_pen, static_cast<float>(width));
+void civ3::engine::opengl_set_line_width(LineRenderer line, int32_t width) {
+	lines::width(line.context(), static_cast<float>(width));
 }
 // 0x0062b5d0: glEnable(GL_LINE_STIPPLE), then glLineStipple(5, 0xAAAA), each
 // bit of the pattern 5 pixels from its low bit up: 5 off, 5 on, and so on.
-void civ3::engine::opengl_stipple_on(LineRenderer) {
-	lines::dashed(t_pen, true);
+void civ3::engine::opengl_stipple_on(LineRenderer line) {
+	lines::dashed(line.context(), true);
 }
 // 0x0062b5f0: glDisable(GL_LINE_STIPPLE).
-void civ3::engine::opengl_stipple_off(LineRenderer) {
-	lines::dashed(t_pen, false);
+void civ3::engine::opengl_stipple_off(LineRenderer line) {
+	lines::dashed(line.context(), false);
 }

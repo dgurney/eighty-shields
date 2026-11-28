@@ -1,8 +1,8 @@
 // Internal types and state shared between window.cpp and window_input.cpp.
 #pragma once
 
-#include "platform/host/gdi.h"
 #include "platform/host/user.h"
+#include "platform/rect.h"
 #include "platform/timer.h"
 
 #include <SDL3/SDL.h>
@@ -35,7 +35,8 @@ inline constexpr uint32_t HWND_BROADCAST = 0xFFFF;
 
 struct WndClass {
 	std::string name;
-	uint32_t style = 0, brush = 0, icon = 0;
+	uint32_t style = 0, icon = 0;
+	bool erase_black = false; // WM_ERASEBKGND's default fills the area black
 	WindowProcedure wndproc;
 	bool system = false; // built-in class with a host default procedure
 };
@@ -48,7 +49,10 @@ struct Window {
 	bool visible = false, destroyed = false;
 	uint32_t owner_tid = 0;
 	bool has_update = false, erase = false;
-	gdi::Rect update;
+	platform::Rect update;
+	// Between begin_paint and end_paint, with the area painted.
+	bool painting = false;
+	platform::Rect paint_area;
 };
 
 struct Msg {

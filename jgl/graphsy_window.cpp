@@ -117,10 +117,9 @@ uint32_t jgl::window::procedure(uint32_t window, uint32_t msg, uint32_t wparam, 
 }
 
 // The global palette realized in the window (WM_QUERYNEWPALETTE's): 1.
-uint32_t jgl::window::realize_palette(uint32_t window) {
-	platform::window::realize_palette(window, jgl::global_hpalette());
-	return 1;
-}
+// Windows palettes change no pixel of the game's 16-bit display, so there is
+// nothing to realize.
+uint32_t jgl::window::realize_palette(uint32_t) { return 1; }
 
 // WM_PALETTECHANGED: the palette realized again where another window changed
 // it.
@@ -131,16 +130,16 @@ uint32_t jgl::window::on_palette_changed(uint32_t window, uint32_t changer) {
 
 // WM_PAINT: forward paint RECT to the event sink.
 uint32_t jgl::window::on_paint(uint32_t window) {
-	const platform::window::Paint paint = platform::window::begin_paint(window);
-	if (!paint.dc) return 0;
+	const std::optional<platform::window::Paint> paint = platform::window::begin_paint(window);
+	if (!paint) return 0;
 	civ3::storage_t<Rect> rect_storage{};
 	const jgl::Rect rect = civ3::local_view<Rect>(rect_storage);
-	rect.left() = paint.area.left;
-	rect.top() = paint.area.top;
-	rect.right() = paint.area.right;
-	rect.bottom() = paint.area.bottom;
+	rect.left() = paint->area.left;
+	rect.top() = paint->area.top;
+	rect.right() = paint->area.right;
+	rect.bottom() = paint->area.bottom;
 	event_sink()->paint(rect);
-	platform::window::end_paint(window, paint.dc);
+	platform::window::end_paint(window);
 	return 1;
 }
 
@@ -184,4 +183,3 @@ uint32_t jgl::window::on_right_up(uint32_t, int32_t x, int32_t y, uint32_t) { re
 uint32_t jgl::window::on_copy_data(uint32_t, uint32_t, civ3::gaddr<const void>) {
 	return 0;
 }
-

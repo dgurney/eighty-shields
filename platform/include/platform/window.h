@@ -1,21 +1,20 @@
-// The game's window: its creation, its message queue and pump, its painting,
-// and the presentation of the game's drawing in it. The tester's definitions
-// (tools/tester/platform/window.cpp) call the stubs of the Win32 functions
+// The game's window: its creation, its message queue and pump, and its
+// painting; platform/surface.h presents the game's drawing in it. The
+// tester's definitions (tools/tester/platform/window.cpp) call the stubs of the Win32 functions
 // each one stands for, as jgl.dll's originals call them, so that the
 // overrides suite's tests of jgl see one window either way. The game has one window
 // of its own, jgl.dll's popup over the whole screen, whose window procedure
 // (guest code) receives Windows' messages, numbered as Windows numbers them.
 //
-// The platform owns the queue and drawing contexts. The Win32
+// The platform owns the queue. The Win32
 // functions are adapters on it, so that the hand-written code and the build
 // without it share one window, one queue and one display, and give the same
 // results whichever path calls.
 // Each call pumps and advances the deterministic mode's virtual clock exactly
 // as the Win32 function it stands for does: a peek as PeekMessageA, a wait as
-// WaitMessage, a presentation as a BitBlt to the window, with its modelled
-// blit cost.
+// WaitMessage.
 //
-// Windows, drawing contexts and the guest's strings and RECTs are guest
+// Windows and the guest's strings and RECTs are guest
 // values (uint32_t handles and addresses), as the game keeps them.
 #pragma once
 
@@ -87,12 +86,11 @@ struct Spec {
 	uint32_t style = 0, ex_style = 0;
 };
 
-// What open made: whether the class was registered, the window (0 where it
-// could not be made) the size of the screen, and its drawing context, which
-// draws text over a transparent background.
+// What open made: whether the class was registered, and the window (0 where
+// it could not be made) the size of the screen.
 struct Opened {
 	bool registered = false;
-	uint32_t window = 0, dc = 0;
+	uint32_t window = 0;
 	int32_t width = 0, height = 0;
 };
 
@@ -144,29 +142,20 @@ uint32_t dispatch(const Message& m);
 // What Windows does with a message the window procedure leaves.
 uint32_t default_procedure(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
-// WM_PAINT's painting: the window's drawing context (0 for no window),
-// clipped to the area to be painted, which is no longer to be painted; the
-// window procedure erases it first (WM_ERASEBKGND) where that was asked for,
-// and `erase` is whether it is still to be erased. Then its end.
+// WM_PAINT's painting (none for no window): the area to be painted, which
+// is no longer to be painted, and to which what is presented in the window
+// (platform::surface::present) is clipped until its end; the window
+// procedure erases it first (WM_ERASEBKGND) where that was asked for, and
+// `erase` is whether it is still to be erased.
 struct Paint {
-	uint32_t dc = 0;
 	Rect area;
 	bool erase = false;
 };
-Paint begin_paint(uint32_t window);
-void end_paint(uint32_t window, uint32_t dc);
-// The palette selected into the window's drawing and realized.
-void realize_palette(uint32_t window, uint32_t palette);
-
-// `area` of the drawing context `dc` copied from the drawing context
-// `source` at (source_x, source_y): where `dc` is the window's, the frame is
-// presented and the copy charged its modelled cost. False where either is
-// not a drawing context.
-bool present(uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y);
+std::optional<Paint> begin_paint(uint32_t window);
+void end_paint(uint32_t window);
 
 uint32_t focus();
 uint32_t instance(uint32_t window);
-uint32_t drawing_context(uint32_t window);
 uint32_t icon(uint32_t module, uint32_t name);
 
 // Proof token that a redrawing loop's round writes no memory besides call

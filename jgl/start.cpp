@@ -1,4 +1,4 @@
-// jgl.dll startup (0x10050260): initialize display-mode list growth factors.
+// jgl.dll startup (0x10050260): initialize the display-mode list's growth factor.
 
 #include "jgl/graphsy.h"
 #include "civ3/guest/jgl_override.h"
@@ -13,7 +13,6 @@ void jgl::initialize_display_lists() {
 	static std::once_flag initialized;
 	std::call_once(initialized, [&] {
 		the_display_modes().growth() = 1;
-		the_display_mode_records().growth() = 1;
 	});
 }
 

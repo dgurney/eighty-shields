@@ -160,12 +160,13 @@ void screen_shake() {
 	axis(shake_x(), shake_x_back());
 	axis(shake_y(), shake_y_back());
 	const int32_t w = the_scenario().screen_width(), h = the_scenario().screen_height();
-	// The surface's picture drawn on itself, moved, through its DC: the main
-	// screen's, then the turn window's.
+	// The surface's picture drawn on itself, moved, through its DC (StretchBlt
+	// in the original): the main screen's, then the turn window's.
 	const auto blit = [&](JglSurface jgl) {
 		const uint32_t from = jgl.device_context();
 		const uint32_t to = jgl.device_context();
-		platform::surface::stretch(to, static_cast<uint32_t>(shake_x()), static_cast<uint32_t>(shake_y()), static_cast<uint32_t>(w), static_cast<uint32_t>(h), from, 0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+		const int32_t x = shake_x(), y = shake_y();
+		platform::surface::blit(to, {x, y, x + w, y + h}, from, {0, 0, w, h});
 	};
 	blit(drawing_surface(the_main_screen().surface()));
 	blit(drawing_surface(the_main_screen().turn_window().surface()));

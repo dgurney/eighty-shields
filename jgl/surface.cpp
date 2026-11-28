@@ -1,16 +1,18 @@
 // jgl.dll's surfaces' lifecycle and the slots that work through their DCs
-// (jgl/include/jgl/surface.h). The exe's blits and OpenGL code use the same drawing contexts.
+// (jgl/include/jgl/surface.h), which draw on the platform's drawing surface
+// that stands for the DC and its DIB section. The exe's blits and line object
+// use the same drawing surfaces.
 //
 // The draws behind (slot 0x38) keep their loops' counts, steps and table in
 // statics of jgl's .data around 0x10070d68, as the sprites' draws do; every
 // read of one of them in jgl.dll comes after its own function's write of it,
-// so the hand-written draws keep them as C++ locals
-// (civ3/state/shadow_known.cpp has them as the shadow check's known
-// differences). Where the originals set a vtable that the next store replaces
-// (the destructors') or that is the object's already, they are left out.
+// so the hand-written draws keep them as C++ locals. Where the originals set
+// a vtable that the next store replaces (the destructors') or that is the
+// object's already, they are left out.
 
 #include "jgl/crt.h"
 #include "platform/surface.h"
+#include "platform/text.h"
 #include "platform/dialog.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/rectangle.h"
@@ -30,11 +32,8 @@ constexpr uint32_t not_held = 7;     // a DC not held
 constexpr uint32_t missing = 0x10;   // a surface, rectangle or palette needed but null
 constexpr uint32_t bad_bits = 0x17;
 
-// graphsy's slots (vtable 0x100685f8) that the constructor and create call.
-// GDI's and USER's constants.
-constexpr uint32_t system_font = 0xd;      // GetStockObject
-constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
-constexpr uint32_t mb_iconwarning = 0x30;  // MessageBoxA
+// MessageBoxA's warning icon.
+constexpr uint32_t mb_iconwarning = 0x30;
 // What create shows where it makes no DIB section, and its caption.
 JGL_STRING(str_draw_buffer_failed, "Unable to allocate draw-buffer; terminating program.");
 JGL_STRING(str_fatal_error, "FATAL ERROR");
@@ -83,7 +82,7 @@ Surface construct(Surface self, EngineSurface holder) {
 	info.y_pels_per_meter() = 0;
 	info.colours_used() = 256;
 	info.colours_important() = 0;
-	self.clip_region() = 0;
+	self.clipped() = 0;
 	self.old_bitmap() = 0;
 	self.bitmap() = 0;
 	self.dc_held() = 0;
@@ -122,24 +121,23 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	} else {
 		self.bits() = bits;
 	}
-	const uint32_t dc = platform::surface::create_context();
-	self.dc() = dc;
-	if (!dc) return failed;
+	// The original makes a memory DC, then a DIB section of the BITMAPINFO
+	// selected into it.
 	const BitmapInfoHeader info = self.info();
 	info.height() = -height;
 	info.bit_count() = static_cast<uint16_t>(self.bits().get());
 	info.width() = width;
 	info.colours_used() = 0;
-	const auto attached = platform::surface::attach(dc, info.native(), self.native().colours);
-	self.bitmap() = attached.bitmap;
-	self.pixels() = civ3::pointer_from_host<void>(attached.pixels);
-	if (!attached.bitmap) {
+	const platform::surface::Created made =
+		platform::surface::create(width, height, static_cast<uint32_t>(self.bits().get()), self.native().colours);
+	self.dc() = made.surface;
+	self.pixels() = civ3::pointer_from_host<void>(made.pixels);
+	if (!made.surface) {
 		// The original formats the system's message into its frame's 0x400
 		// bytes, which nothing shows; then the program ends.
 		platform::dialog::message(0, civ3::host_text(str_draw_buffer_failed.ptr()), civ3::host_text(str_fatal_error.ptr()), mb_iconwarning);
 		jgl::crt::exit(4);
 	}
-	self.old_bitmap() = attached.previous;
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
 	// whose rows the original rounds otherwise.
 	const uint32_t w = static_cast<uint32_t>(width);
@@ -160,7 +158,6 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	self.red_mask() = 0x7c00;
 	self.green_mask() = 0x3e0;
 	self.blue_mask() = 0x1f;
-	platform::surface::prepare_text(self.dc());
 	const Rect bounds = self.bounds();
 	bounds.left() = 0;
 	bounds.top() = 0;
@@ -170,27 +167,19 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	return 0;
 }
 
+// 1 where its clip was not its bounds, as the original returns whether
+// DeleteObject deleted the clip's region.
 uint32_t destroy(Surface self) {
 	if (const uint32_t dc = self.dc()) {
 		self.dc_holds() = 0;
 		self.locks() = 0;
-		if (const uint32_t old = self.old_bitmap()) {
-			platform::surface::select(dc, old);
-			self.old_bitmap() = 0;
-		}
-		platform::surface::delete_context(self.dc());
+		platform::surface::destroy(dc);
 		self.dc_held() = 0;
 		self.dc() = 0;
 	}
-	if (const uint32_t bitmap = self.bitmap()) {
-		platform::surface::remove(bitmap);
-		self.bitmap() = 0;
-	}
-	const uint32_t region = self.clip_region();
-	if (!region) return 0;
-	const uint32_t deleted = platform::surface::remove(region);
-	self.clip_region() = 0;
-	return deleted;
+	if (!self.clipped()) return 0;
+	self.clipped() = 0;
+	return 1;
 }
 
 uint32_t hold_dc(Surface self) {
@@ -210,7 +199,6 @@ int32_t release_dc(Surface self, int32_t count) {
 	return left;
 }
 
-// A region that is not made leaves the DC held.
 uint32_t set_clip(Surface self, Rect rect) {
 	if (!rect) return bad_argument;
 	// A copy of it where the original's frame has it, as it may be the clip
@@ -224,17 +212,14 @@ uint32_t set_clip(Surface self, Rect rect) {
 	const Rect clip = self.clip(), bounds = self.bounds();
 	if (civ3::set_rect(clip, civ3::get_rect(bounds).intersect(civ3::get_rect(copy))).empty()) return failed;
 	if (const uint32_t dc = self.hold_dc()) {
-		if (const uint32_t old = self.clip_region()) {
-			platform::surface::remove(old);
-			self.clip_region() = 0;
-		}
+		// The original deletes the old clip region and selects a new one, or
+		// none where the clip is the bounds.
 		if (civ3::get_rect(clip) == civ3::get_rect(bounds)) {
-			platform::surface::select_clip(dc, 0);
+			self.clipped() = 0;
+			platform::surface::reset_clip(dc);
 		} else {
-			const uint32_t region = platform::surface::create_region({clip.left(), clip.top(), clip.right(), clip.bottom()});
-			self.clip_region() = region;
-			if (!region) return failed;
-			platform::surface::select_clip(dc, region);
+			self.clipped() = 1;
+			platform::surface::set_clip(dc, {clip.left(), clip.top(), clip.right(), clip.bottom()});
 		}
 	}
 	self.release_dc(1);
@@ -362,55 +347,57 @@ uint32_t stretch_to(Surface self, Surface onto, Rect from, Rect to) {
 		onto.release_dc(1);
 		return not_held;
 	}
-	platform::surface::stretch(onto_dc, static_cast<uint32_t>(to.left()), static_cast<uint32_t>(to.top()), static_cast<uint32_t>(to.right() - to.left()), static_cast<uint32_t>(to.bottom() - to.top()), dc, static_cast<uint32_t>(from.left()), static_cast<uint32_t>(from.top()), static_cast<uint32_t>(from.right() - from.left()), static_cast<uint32_t>(from.bottom() - from.top()));
+	platform::surface::blit(onto_dc, {to.left(), to.top(), to.right(), to.bottom()}, dc, {from.left(), from.top(), from.right(), from.bottom()});
 	onto.release_dc(1);
 	self.release_dc(1);
 	return 0;
 }
 
-// The jgl font's HFONT is its +0x18; the original reads it after it holds
-// the DC.
+// The jgl font's platform font is its +0x18; the original reads it after it
+// holds the DC.
 uint32_t select_font(Surface self, civ3::gaddr<civ3::gaddr<Font>> font) {
 	const uint32_t dc = self.hold_dc();
-	const uint32_t hfont = civ3::deref(font)->font();
-	platform::surface::select(dc, hfont);
+	const uint32_t selected = civ3::deref(font)->font();
+	platform::surface::set_font(dc, selected);
 	self.release_dc(1);
 	return 0;
 }
 
+// The original selects the stock SYSTEM_FONT.
 uint32_t deselect_font(Surface self) {
 	const uint32_t dc = self.hold_dc();
-	const uint32_t font = platform::surface::stock(system_font);
-	platform::surface::select(dc, font);
+	platform::surface::set_font(dc, platform::text::system_font());
 	self.release_dc(1);
 	return 0;
 }
 
+// A colour of the colour table's index (the original's DIBINDEX COLORREF).
 uint32_t text_index(Surface self, uint16_t index) {
 	const uint32_t dc = self.hold_dc();
-	platform::surface::text_color(dc, dibindex | uint32_t{index});
+	platform::surface::set_text_color(dc, {.indexed = true, .index = index});
 	self.release_dc(1);
 	return 0;
 }
 
 uint32_t text_rgb(Surface self, uint8_t red, uint8_t green, uint8_t blue) {
 	const uint32_t dc = self.hold_dc();
-	const uint32_t colour = uint32_t{red} | uint32_t{green} << 8 | uint32_t{blue} << 16;
-	platform::surface::text_color(dc, colour);
+	platform::surface::set_text_color(dc, {.red = red, .green = green, .blue = blue});
 	self.release_dc(1);
 	return 0;
 }
 
+// The text's baseline at y, over what is there: create's TA_BASELINE and
+// TRANSPARENT in the original.
 uint32_t text_out(Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
 	const uint32_t dc = self.hold_dc();
-	platform::surface::draw_text(dc, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::host_text(text), static_cast<uint32_t>(length));
+	platform::surface::draw_text(dc, x, y, std::string_view(civ3::host_text(text), static_cast<uint32_t>(length)));
 	self.release_dc(1);
 	return 0;
 }
 
 // The colours go through a buffer where the original's frame has it (0x400
-// bytes), and SetDIBColorTable is given the DC that hold_dc left in
-// dc_held. Without a palette eax is left as it was; with colours already of
+// bytes), and the colour table set (SetDIBColorTable's) is that of the DC
+// that hold_dc left in dc_held. Without a palette eax is left as it was; with colours already of
 // its serial number it is that number, and where the DC is not held 0.
 uint32_t set_palette(Surface self, Palette palette) {
 	if (!palette) return 0u;
@@ -422,9 +409,8 @@ uint32_t set_palette(Surface self, Palette palette) {
 	const civ3::Array<civ3::Field<uint32_t>, 256> quads = civ3::local_view<uint32_t[256]>(quads_storage);
 	jgl::palette::colour_table(palette, quads.ptr());
 	if (!self.hold_dc()) return 0;
-	platform::surface::set_colors(self.dc_held(), 0, quads_storage);
+	platform::surface::set_palette(self.dc_held(), quads_storage);
 	return self.release_dc(1);
 }
 
 } // namespace jgl::surface
-

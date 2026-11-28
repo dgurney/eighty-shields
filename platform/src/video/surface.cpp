@@ -1,162 +1,59 @@
-// GDI32: device contexts, DIB sections, blits, regions, palettes, stock
-// objects. Text is in gdi_text.cpp.
-//
-// The game renders in software into DIB sections whose pixels live in guest
-// memory, and presents by blitting to its window DC; window DCs draw into the
-// virtual display's screen buffer (display.h).
+// Surfaces (platform/surface.h): the game's 8- and 16-bit pictures, the copies
+// between them, and their presentation in the game's window, which draws into
+// the virtual display's screen buffer (host/display.h). Text is in text.cpp.
 
+#include "surface_internal.h"
+
+#include "handles.h"
+
+#include "platform/clock.h"
+#include "platform/host/autotest.h"
+#include "platform/host/config.h"
+#include "platform/host/display.h"
+#include "platform/host/user.h"
 #include "platform/log.h"
-#include "platform/surface.h"
-#include "platform/host/gdi.h"
 
 #if defined(__x86_64__) && !defined(_WIN32)
 #include <immintrin.h>
 #endif
 
-#include "platform/host/autotest.h"
-#include "platform/clock.h"
-#include "platform/host/config.h"
-#include "platform/host/display.h"
-#include "platform/host/user.h"
-#include "platform/display.h"
-#include "platform/window.h"
-
+#include <algorithm>
 #include <chrono>
 #include <cstring>
-#include <map>
-#include <mutex>
+#include <new>
 #include <thread>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-namespace platform::host::gdi {
+namespace platform::surface {
 
 namespace {
 
-std::mutex g_lock;
-std::unordered_map<uint32_t, std::shared_ptr<Object>> g_objects;
-uint32_t g_next = 0x04010000;
-std::map<uint32_t, uint32_t> g_window_dcs; // hwnd -> hdc
-// GetStockObject's objects that the game asks for (BLACK_BRUSH, SYSTEM_FONT)
-// or gets back (DEFAULT_PALETTE from SelectPalette).
-uint32_t g_stock[16] = {};
-uint32_t g_default_bitmap = 0; // the 1x1 monochrome bitmap of new memory DCs
+namespace display = platform::host::display;
+namespace autotest = platform::host::autotest;
+using platform::host::config;
 
-void make_stock() {
-	static std::once_flag once;
-	std::call_once(once, [] {
-		auto brush = std::make_shared<Brush>();
-		brush->stock = true;
-		g_stock[4] = new_object(brush); // BLACK_BRUSH
-		auto font = std::make_shared<Font>();
-		font->lf.height = -16;
-		font->lf.face = "System";
-		font->stock = true;
-		g_stock[13] = new_object(font); // SYSTEM_FONT
-		auto pal = std::make_shared<Palette>();
-		pal->stock = true;
-		g_stock[15] = new_object(pal); // DEFAULT_PALETTE
-		auto bmp = std::make_shared<Bitmap>();
-		bmp->width = bmp->height = 1;
-		bmp->bpp = 1;
-		bmp->stock = true;
-		g_default_bitmap = new_object(bmp);
-	});
-}
+// The numbers count from where the original's handles did, so that a number
+// in a log reads as one.
+video::Handles<Surface> g_surfaces{0x04010000};
 
-} // namespace
-
-uint32_t new_object(std::shared_ptr<Object> obj) {
-	std::lock_guard lk(g_lock);
-	const uint32_t h = g_next;
-	g_next += 4;
-	g_objects[h] = std::move(obj);
-	return h;
-}
-
-std::shared_ptr<Object> get_object(uint32_t h) {
-	std::lock_guard lk(g_lock);
-	auto it = g_objects.find(h);
-	return it == g_objects.end() ? nullptr : it->second;
-}
-
-
-uint32_t window_dc(uint32_t hwnd) {
-	make_stock();
-	{
-		std::lock_guard lk(g_lock);
-		if (auto it = g_window_dcs.find(hwnd); it != g_window_dcs.end()) return it->second;
-	}
-	auto dc = std::make_shared<DC>();
-	dc->hwnd = hwnd;
-	dc->hfont = g_stock[13];
-	const uint32_t h = new_object(dc);
-	std::lock_guard lk(g_lock);
-	g_window_dcs[hwnd] = h;
-	return h;
-}
-
-void release_window(uint32_t hwnd) {
-	std::lock_guard lk(g_lock);
-	g_window_dcs.erase(hwnd);
-}
-
-bool surface_of(const DC& dc, Surface* s) {
-	*s = Surface{};
-	Rect bounds;
-	if (dc.hwnd) {
-		user::WindowInfo wi;
-		if (!user::window_info(dc.hwnd, &wi)) return false;
-		const auto mode = display::current_mode();
-		s->screen = true;
-		s->origin_x = wi.x;
-		s->origin_y = wi.y;
-		// Client area clipped to the screen, in DC coordinates.
-		bounds = Rect{0, 0, wi.width, wi.height}.intersect(
-			Rect{-wi.x, -wi.y, static_cast<int32_t>(mode.width) - wi.x, static_cast<int32_t>(mode.height) - wi.y});
-		s->width = static_cast<int32_t>(mode.width);
-		s->height = static_cast<int32_t>(mode.height);
-	} else {
-		if (!dc.bitmap || dc.bitmap->bpp < 8) return false;
-		s->bitmap = dc.bitmap;
-		s->width = dc.bitmap->width;
-		s->height = dc.bitmap->height;
-		bounds = {0, 0, s->width, s->height};
-	}
-	if (dc.has_clip) bounds = bounds.intersect(dc.clip);
-	if (dc.paint_clip) bounds = bounds.intersect(dc.paint_rect);
-	s->clip = bounds;
-	return true;
-}
-
-namespace {
-
-// Pixel x of a row of bitmap b (8 or 16 bpp), in 0x00RRGGBB.
-uint32_t pixel(const Bitmap& b, const uint8_t* row, int32_t x) {
-	if (b.bpp == 8) return b.colors[row[x]];
+// Pixel x of a row of the surface, in 0x00RRGGBB.
+uint32_t pixel(const Surface& s, const uint8_t* row, int32_t x) {
+	if (s.bpp == 8) return s.colors[row[x]];
 	return rgb555_to_rgb(static_cast<uint16_t>(row[2 * x] | (row[2 * x + 1] << 8)));
 }
 
 } // namespace
 
-uint32_t read_pixel(const Surface& s, int32_t x, int32_t y) {
-	if (s.screen) {
-		const int32_t sx = x + s.origin_x, sy = y + s.origin_y;
-		if (sx < 0 || sy < 0 || sx >= s.width || sy >= s.height) return 0;
-		return display::screen()[static_cast<size_t>(sy) * display::screen_pitch() + sx] & 0xFFFFFF;
-	}
-	return pixel(*s.bitmap, s.bitmap->row(y), x);
-}
+Surface* find(Handle surface) { return g_surfaces.find(surface); }
 
-uint8_t nearest_index(const Bitmap& b, uint32_t cr) {
-	if (is_dibindex(cr)) return (cr & 0xFFFF) < 256 ? static_cast<uint8_t>(cr) : 0; // out of range: pixel 0, as in GDI
-	if ((cr >> 24) == 0x01) return static_cast<uint8_t>(cr & 0xFF);                    // PALETTEINDEX
-	const uint32_t rgb = colorref_to_rgb(cr);
+uint32_t read_pixel(const Surface& s, int32_t x, int32_t y) { return pixel(s, s.row(y), x); }
+
+uint8_t nearest_index(const Surface& s, uint32_t rgb) {
 	int best = 0;
 	uint32_t best_d = UINT32_MAX;
 	for (int i = 0; i < 256; ++i) {
-		const uint32_t c = b.colors[i];
+		const uint32_t c = s.colors[i];
 		const int dr = static_cast<int>((c >> 16) & 255) - static_cast<int>((rgb >> 16) & 255);
 		const int dg = static_cast<int>((c >> 8) & 255) - static_cast<int>((rgb >> 8) & 255);
 		const int db = static_cast<int>(c & 255) - static_cast<int>(rgb & 255);
@@ -170,26 +67,14 @@ uint8_t nearest_index(const Bitmap& b, uint32_t cr) {
 }
 
 void write_pixel(const Surface& s, int32_t x, int32_t y, uint32_t rgb) {
-	if (s.screen) {
-		const int32_t sx = x + s.origin_x, sy = y + s.origin_y;
-		if (sx < 0 || sy < 0 || sx >= s.width || sy >= s.height) return;
-		display::screen()[static_cast<size_t>(sy) * display::screen_pitch() + sx] = rgb;
-		return;
-	}
-	const Bitmap& b = *s.bitmap;
-	uint8_t* row = b.row(y);
-	if (b.bpp == 8) {
-		row[x] = nearest_index(b, colorref_to_rgb(rgb)); // rgb->colorref is symmetric
+	uint8_t* row = s.row(y);
+	if (s.bpp == 8) {
+		row[x] = nearest_index(s, rgb);
 		return;
 	}
 	const uint16_t p = rgb_to_rgb555(rgb);
 	row[2 * x] = static_cast<uint8_t>(p);
 	row[2 * x + 1] = static_cast<uint8_t>(p >> 8);
-}
-
-void screen_damage(const Surface& s, const Rect& r) {
-	if (!s.screen || r.empty()) return;
-	display::damage(r.left + s.origin_x, r.top + s.origin_y, r.width(), r.height());
 }
 
 namespace {
@@ -258,9 +143,9 @@ void order(Rect& d, Rect& s) {
 	}
 }
 
-// Copies (possibly stretching) src rect to dst rect, clipped to the dst
-// surface's clip. Rects are in each DC's own coordinates.
-void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
+// Copies (possibly stretching) `srect` of `src` to `drect` of `dst`, clipped
+// to the destination's clip.
+void copy(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 	const int32_t dw = drect.width(), dh = drect.height();
 	const int32_t sw = srect.width(), sh = srect.height();
 	if (dw < 0 || dh < 0 || sw < 0 || sh < 0)
@@ -268,52 +153,34 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 	const Rect clipped = drect.intersect(dst.clip);
 	if (clipped.empty()) return;
 
-	// GDI copies between overlapping parts of one bitmap as if through a
-	// temporary copy; the exe's screen shake blits a surface onto itself.
-	const bool same = !src.screen && src.bitmap == dst.bitmap;
-	std::vector<uint8_t> copy;
+	// A copy between overlapping parts of one surface copies as if through a
+	// temporary copy, as Windows' did; the exe's screen shake copies a
+	// surface onto itself.
+	const bool same = &src == &dst;
+	std::vector<uint8_t> rows;
 	const int32_t copy_top = std::max(srect.top, 0);
 	if (same) {
-		const Bitmap& b = *src.bitmap;
-		for (int32_t y = copy_top; y < std::min(srect.bottom, b.height); ++y)
-			copy.insert(copy.end(), b.row(y), b.row(y) + b.stride);
+		for (int32_t y = copy_top; y < std::min(srect.bottom, src.height); ++y)
+			rows.insert(rows.end(), src.row(y), src.row(y) + src.stride);
 	}
 	auto src_row = [&](int32_t sy) {
-		return same ? copy.data() + static_cast<size_t>(sy - copy_top) * src.bitmap->stride : src.bitmap->row(sy);
+		return same ? rows.data() + static_cast<size_t>(sy - copy_top) * src.stride : src.row(sy);
 	};
 
-	if (sw == dw && sh == dh && !src.screen) {
-		const Bitmap& sb = *src.bitmap;
+	if (sw == dw && sh == dh) {
 		const int32_t off = srect.left - drect.left;
-		const int32_t x0 = std::max(clipped.left, -off), x1 = std::min(clipped.right, sb.width - off);
+		const int32_t x0 = std::max(clipped.left, -off), x1 = std::min(clipped.right, src.width - off);
 		for (int32_t y = clipped.top; y < clipped.bottom && x0 < x1; ++y) {
 			const int32_t sy = srect.top + (y - drect.top);
-			if (sy < 0 || sy >= sb.height) continue;
+			if (sy < 0 || sy >= src.height) continue;
 			const uint8_t* srow = src_row(sy);
-			if (dst.screen) {
-				const int32_t ty = y + dst.origin_y;
-				if (ty < 0 || ty >= dst.height) continue;
-				// Every frame the game shows goes through here: clip to the
-				// screen once per row.
-				uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
-				const int32_t lo = std::max(x0 + off, off - dst.origin_x), hi = std::min(x1 + off, dst.width - dst.origin_x + off);
-				const int32_t shift = dst.origin_x - off; // source x -> screen x
-				if (sb.bpp == 8) {
-					for (int32_t x = lo; x < hi; ++x) out[x + shift] = sb.colors[srow[x]];
-				} else if (lo < hi) {
-					rgb555_row(srow + 2 * lo, out + lo + shift, hi - lo);
-				}
+			if (dst.bpp == src.bpp) {
+				const uint32_t bytes = dst.bpp / 8;
+				std::memcpy(dst.row(y) + x0 * bytes, srow + (x0 + off) * bytes, static_cast<size_t>(x1 - x0) * bytes);
 				continue;
 			}
-			const Bitmap& db = *dst.bitmap;
-			if (db.bpp == sb.bpp) {
-				const uint32_t bytes = db.bpp / 8;
-				std::memcpy(db.row(y) + x0 * bytes, srow + (x0 + off) * bytes, static_cast<size_t>(x1 - x0) * bytes);
-				continue;
-			}
-			for (int32_t x = x0; x < x1; ++x) write_pixel(dst, x, y, pixel(sb, srow, x + off));
+			for (int32_t x = x0; x < x1; ++x) write_pixel(dst, x, y, pixel(src, srow, x + off));
 		}
-		screen_damage(dst, clipped);
 		return;
 	}
 
@@ -321,7 +188,7 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 		*sx = srect.left + static_cast<int32_t>(static_cast<int64_t>(dx - drect.left) * sw / dw);
 		*sy = srect.top + static_cast<int32_t>(static_cast<int64_t>(dy - drect.top) * sh / dh);
 	};
-	auto src_pixel = [&](int32_t x, int32_t y) { return src.screen ? read_pixel(src, x, y) : pixel(*src.bitmap, src_row(y), x); };
+	auto src_pixel = [&](int32_t x, int32_t y) { return pixel(src, src_row(y), x); };
 	for (int32_t y = clipped.top; y < clipped.bottom; ++y) {
 		for (int32_t x = clipped.left; x < clipped.right; ++x) {
 			int32_t sx, sy;
@@ -343,50 +210,7 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 			write_pixel(dst, x, y, c);
 		}
 	}
-	screen_damage(dst, clipped);
 }
-
-} // namespace
-
-// ------------------------------------------------------------- DCs
-
-uint32_t new_memory_dc() {
-	make_stock();
-	auto dc = std::make_shared<DC>();
-	dc->hbitmap = g_default_bitmap;
-	dc->hfont = g_stock[13];
-	return new_object(dc);
-}
-
-bool delete_dc(uint32_t hdc) {
-	std::lock_guard lk(g_lock);
-	return g_objects.erase(hdc) != 0;
-}
-
-bool delete_object(uint32_t h) {
-	auto o = get_object(h);
-	if (!o) return false;
-	if (o->stock) return true;
-	std::lock_guard lk(g_lock);
-	g_objects.erase(h);
-	return true;
-}
-
-uint32_t stock_object(uint32_t i) {
-	make_stock();
-	if (i >= std::size(g_stock) || !g_stock[i]) platform::fatal("GetStockObject(%u) not implemented", i);
-	return g_stock[i];
-}
-
-uint32_t set_bk_mode(uint32_t hdc, int32_t mode) {
-	auto dc = get<DC>(hdc);
-	if (!dc) return 0;
-	const int32_t prev = dc->bk_mode;
-	dc->bk_mode = mode;
-	return static_cast<uint32_t>(prev);
-}
-
-// ------------------------------------------------------------- blits
 
 // A blit to the window took the original milliseconds, and some of the game's
 // loops count on it: the unit animation loop (0x004f00f0) stops after
@@ -399,11 +223,10 @@ uint32_t set_bk_mode(uint32_t hdc, int32_t mode) {
 // before the wait and the cost is charged whether or not it was shown, so a
 // hidden window and the offscreen tests run as a visible one does; the test
 // harness does not count it as work. No host events are handled while
-// waiting: the real BitBlt dispatched no messages.
-namespace {
-void charge_window_blit(const Surface& ds, const Rect& r) {
+// waiting: the original's copy to the window (BitBlt) dispatched no messages.
+void charge_window_blit(const Rect& clip, const Rect& r) {
 	static uint64_t deadline_us = 0;
-	const Rect c = r.intersect(ds.clip);
+	const Rect c = r.intersect(clip);
 	const display::Mode m = display::current_mode();
 	if (c.empty() || !m.width || !m.height) return;
 	const uint64_t area = static_cast<uint64_t>(c.width()) * static_cast<uint64_t>(c.height());
@@ -423,183 +246,91 @@ void charge_window_blit(const Surface& ds, const Rect& r) {
 	autotest::charged(platform::clock::now_us() - now);
 }
 
-// A copy without stretching: BitBlt's, and the platform's presentation in
-// the window (platform::window::present, below).
-bool copy(uint32_t hdst, Rect drect, uint32_t hsrc, Rect srect) {
-	auto dst = get<DC>(hdst);
-	auto src = get<DC>(hsrc);
-	Surface ds, ss;
-	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return false;
-	order(drect, srect);
-	blit(ds, drect, ss, srect);
-	if (ds.screen) {
-		display::present();
-		charge_window_blit(ds, drect);
-	}
-	return true;
-}
 } // namespace
 
-// The game only copies (SRCCOPY).
-
-// ---------------------------------------------------------- palettes
-
-uint32_t select_palette(uint32_t hdc, uint32_t palette) {
-	auto dc = get<DC>(hdc);
-	if (!dc) return 0;
-	const uint32_t prev = dc->hpalette;
-	dc->hpalette = palette;
-	return prev ? prev : g_stock[15];
-}
-
-} // namespace platform::host::gdi
-
-namespace platform::window {
-
-bool present(uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y) {
-	return platform::host::gdi::copy(dc, area, source, {source_x, source_y, source_x + area.width(), source_y + area.height()});
-}
-
-} // namespace platform::window
-
-namespace platform::display {
-
-// The LOGPALETTE's entries change no pixel of the 16-bit display.
-uint32_t make_palette(std::span<const std::byte>) { return platform::host::gdi::new_object(std::make_shared<platform::host::gdi::Palette>()); }
-bool delete_palette(uint32_t palette) { return platform::host::gdi::delete_object(palette); }
-
-// The virtual display uses the DIB's colour table for indexed pixels.
-uint32_t animate_palette(uint32_t, uint32_t, std::span<const std::byte>) { return 1; }
-
-} // namespace platform::display
-
-namespace platform::surface {
-using namespace platform::host;
-using namespace platform::host::gdi;
-
-uint32_t create_context() {
-	return new_memory_dc();
-}
-
-uint32_t delete_context(uint32_t context) {
-	return delete_dc(context) ? 1 : 0;
-}
-
-uint32_t remove(uint32_t object) {
-	return delete_object(object) ? 1 : 0;
-}
-
-uint32_t stock(uint32_t index) {
-	return stock_object(index);
-}
-
-uint32_t select(uint32_t context, uint32_t object) {
-	auto dc = get<DC>(context);
-	auto obj = get_object(object);
-	if (!dc || !obj) return 0;
-	uint32_t prev = 0;
-	if (auto bmp = as<Bitmap>(obj)) {
-		if (dc->hwnd) return 0;
-		prev = dc->hbitmap;
-		dc->hbitmap = object;
-		dc->bitmap = bmp->bpp >= 8 ? bmp : nullptr;
-	} else if (as<Font>(obj)) {
-		prev = dc->hfont;
-		dc->hfont = object;
-	} else if (auto rgn = as<Region>(obj)) {
-		dc->has_clip = true;
-		dc->clip = rgn->rect;
-		return 2; // SIMPLEREGION
-	} else {
-		PLATFORM_DEBUG("SelectObject of %s", obj->kind());
+Created create(int32_t width, int32_t height, uint32_t bpp, std::span<const uint32_t> colors) {
+	// jgl makes surfaces of 8 bits and of the display's depth, which the game
+	// keeps at 16. Its LoadPNG would ask for 24, but the exe never names a PNG
+	// file.
+	if (bpp != 8 && bpp != 16) platform::fatal("surface of %u bits a pixel not implemented", bpp);
+	if (width <= 0 || height <= 0) return {};
+	auto s = std::make_unique<Surface>();
+	s->width = width;
+	s->height = height;
+	s->bpp = bpp;
+	const uint64_t stride = (static_cast<uint64_t>(width) * bpp + 31) / 32 * 4;
+	if (stride > UINT32_MAX || stride * static_cast<uint64_t>(height) > SIZE_MAX) return {};
+	s->stride = static_cast<uint32_t>(stride);
+	s->pixels.reset(new (std::nothrow) uint8_t[static_cast<size_t>(stride) * static_cast<size_t>(height)]{});
+	if (!s->pixels) return {};
+	if (bpp == 8) {
+		const size_t count = std::min(colors.size(), s->colors.size());
+		for (size_t i = 0; i < count; ++i) s->colors[i] = colors[i] & 0xffffff;
 	}
-	return prev;
+	s->clip = {0, 0, width, height};
+	s->font = text::system_font();
+	uint8_t* const pixels = s->pixels.get();
+	return {g_surfaces.add(std::move(s)), pixels};
 }
 
-uint32_t background_mode(uint32_t context, uint32_t mode) {
-	return set_bk_mode(context, static_cast<int32_t>(mode));
+void destroy(Handle surface) { g_surfaces.remove(surface); }
+
+void set_clip(Handle surface, const Rect& clip) {
+	if (Surface* s = find(surface)) s->clip = Rect{0, 0, s->width, s->height}.intersect(clip);
 }
 
-uint32_t text_color(uint32_t context, uint32_t color) {
-	auto dc = get<DC>(context);
-	if (!dc) return 0xFFFFFFFF;
-	const uint32_t prev = dc->text_color;
-	dc->text_color = color;
-	return prev;
+void reset_clip(Handle surface) {
+	if (Surface* s = find(surface)) s->clip = {0, 0, s->width, s->height};
 }
 
-uint32_t text_alignment(uint32_t context, uint32_t align) {
-	auto dc = get<DC>(context);
-	if (!dc) return 0xFFFFFFFF; // GDI_ERROR
-	const uint32_t prev = dc->text_align;
-	dc->text_align = align;
-	return prev;
+void set_palette(Handle surface, std::span<const uint32_t> colors) {
+	Surface* s = find(surface);
+	if (!s || s->bpp != 8) return;
+	const size_t count = std::min(colors.size(), s->colors.size());
+	for (size_t i = 0; i < count; ++i) s->colors[i] = colors[i] & 0xffffff;
 }
 
-Attachment attach(uint32_t context, const BitmapInfoHeader& info, std::span<const uint32_t> colors) {
-	const int32_t w = info.width, h = info.height;
-	const uint32_t bpp = info.bit_count, compression = info.compression;
-	// jgl creates BI_RGB sections of 8 bpp and of the display's depth, which
-	// the game keeps at 16 bpp. Its LoadPNG would ask for 24, but the exe
-	// never names a PNG file.
-	if ((bpp != 8 && bpp != 16) || compression != 0)
-		platform::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
-	if (w <= 0 || h == 0 || h == INT32_MIN) return {};
-	auto b = std::make_shared<Bitmap>();
-	b->width = w;
-	b->height = h < 0 ? -h : h;
-	b->top_down = h < 0;
-	b->bpp = bpp;
-	const uint64_t stride = (static_cast<uint64_t>(w) * bpp + 31) / 32 * 4;
-	if (stride > UINT32_MAX || stride * b->height > SIZE_MAX) return {};
-	b->stride = static_cast<uint32_t>(stride);
-	b->bits.reset(new (std::nothrow) uint8_t[static_cast<size_t>(stride) * b->height]{});
-	if (!b->bits) return {};
-	if (bpp <= 8) {
-		const size_t count = std::min<size_t>({info.colours_used ? info.colours_used : 1u << bpp, colors.size(), b->colors.size()});
-		for (size_t i = 0; i < count; ++i) b->colors[i] = colors[i] & 0xffffff;
+void blit(Handle destination, Rect to, Handle source, Rect from) {
+	const Surface* dst = find(destination);
+	const Surface* src = find(source);
+	if (!dst || !src) return;
+	order(to, from);
+	copy(*dst, to, *src, from);
+}
+
+void present(uint32_t window, Handle source, const Rect& area, int32_t source_x, int32_t source_y) {
+	const Surface* src = find(source);
+	platform::host::user::WindowInfo wi;
+	if (!src || !platform::host::user::window_info(window, &wi)) return;
+	const display::Mode mode = display::current_mode();
+	const int32_t screen_w = static_cast<int32_t>(mode.width), screen_h = static_cast<int32_t>(mode.height);
+	// The client area within the screen, in the window's coordinates.
+	Rect clip = Rect{0, 0, wi.width, wi.height}.intersect(Rect{-wi.x, -wi.y, screen_w - wi.x, screen_h - wi.y});
+	if (wi.painting) clip = clip.intersect(wi.paint_area);
+	if (const Rect clipped = area.intersect(clip); !clipped.empty()) {
+		const int32_t off = source_x - area.left; // window x -> source x
+		const int32_t x0 = std::max(clipped.left, -off), x1 = std::min(clipped.right, src->width - off);
+		for (int32_t y = clipped.top; y < clipped.bottom && x0 < x1; ++y) {
+			const int32_t sy = source_y + (y - area.top);
+			if (sy < 0 || sy >= src->height) continue;
+			const int32_t ty = y + wi.y;
+			if (ty < 0 || ty >= screen_h) continue;
+			// Every frame the game shows goes through here: clip to the
+			// screen once per row.
+			const uint8_t* srow = src->row(sy);
+			uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
+			const int32_t lo = std::max(x0 + off, off - wi.x), hi = std::min(x1 + off, screen_w - wi.x + off);
+			const int32_t shift = wi.x - off; // source x -> screen x
+			if (src->bpp == 8) {
+				for (int32_t x = lo; x < hi; ++x) out[x + shift] = src->colors[srow[x]];
+			} else if (lo < hi) {
+				rgb555_row(srow + 2 * lo, out + lo + shift, hi - lo);
+			}
+		}
+		display::damage(clipped.left + wi.x, clipped.top + wi.y, clipped.width(), clipped.height());
 	}
-	const uint32_t bitmap = new_object(b);
-	return {bitmap, select(context, bitmap), b->bits.get()};
-}
-
-uint32_t set_colors(uint32_t context, uint32_t first, std::span<const uint32_t> colors) {
-	auto dc = get<DC>(context);
-	if (!dc || !dc->bitmap || dc->bitmap->bpp > 8) return 0;
-	if (first >= dc->bitmap->colors.size()) return 0;
-	const size_t count = std::min(colors.size(), dc->bitmap->colors.size() - first);
-	for (size_t i = 0; i < count; ++i) dc->bitmap->colors[first + i] = colors[i] & 0xffffff;
-	return static_cast<uint32_t>(count);
-}
-
-uint32_t stretch(uint32_t destination, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t source, uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh) {
-	const Rect dst{int32_t(x), int32_t(y), int32_t(x + width), int32_t(y + height)};
-	const Rect src{int32_t(sx), int32_t(sy), int32_t(sx + sw), int32_t(sy + sh)};
-	return platform::host::gdi::copy(destination, dst, source, src);
-}
-
-uint32_t create_region(Rect rect) {
-	auto r = std::make_shared<Region>();
-	r->rect = rect;
-	return new_object(r);
-}
-
-uint32_t select_clip(uint32_t context, uint32_t region) {
-	auto dc = get<DC>(context);
-	if (!dc) return 0;
-	if (!region) {
-		dc->has_clip = false;
-		return 1; // NULLREGION
-	}
-	auto r = get<Region>(region);
-	if (!r) return 0;
-	dc->has_clip = true;
-	dc->clip = r->rect;
-	return r->rect.empty() ? 1 : 2;
-}
-
-uint32_t palette(uint32_t context, uint32_t selected) {
-	return select_palette(context, selected);
+	display::present();
+	charge_window_blit(clip, area);
 }
 
 } // namespace platform::surface

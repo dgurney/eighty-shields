@@ -25,8 +25,9 @@ struct FontHolder : civ3::View<FontHolder, FontHolderLayout> {
 	CIV3_FIELDS(font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
 };
 
-// The measuring context opened by graphsy slot 0xb8.
-JGL_GLOBAL(measuring_dc, measuring_dc, uint32_t);
+// 1 while the fonts' measuring context is open (graphsy slots 0xb8 to 0xbc),
+// where the original keeps that context, a memory DC.
+JGL_GLOBAL(fonts_measuring, fonts_measuring, uint32_t);
 
 // Its flags (+0x14).
 namespace font_flag {
@@ -45,17 +46,21 @@ struct FontLayout {
 	uint32_t unknown_0c; // nothing sets it
 	uint32_t unknown_10;
 	uint32_t flags;
-	uint32_t font; // the platform's font, an HFONT
+	// The platform's font (platform::text), an HFONT in the original. Of its
+	// value, jgl's code only tests whether it is 0 (release, create); the
+	// rest pass it on to the platform.
+	uint32_t font;
 	uint32_t unknown_1c;
-	// The name of the font resource file that names its TrueType file (its
-	// path, its extension .fot), from jgl's heap.
+	// The original's name of the font resource file that names its TrueType
+	// file (its path, its extension .fot), from jgl's heap. The platform
+	// needs no font resource, so nothing sets it but the constructor.
 	civ3::gaddr<char> resource;
 };
 namespace font_slot {
 inline constexpr uint32_t remove = 0x00;  // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t load = 0x04;    // (path, face, size, style): its file installed, then create
 inline constexpr uint32_t create = 0x08;  // (face, size, style): 0, or an error
-inline constexpr uint32_t release = 0x0c; // (): its font deleted, its file no longer installed
+inline constexpr uint32_t release = 0x0c; // (): its font deleted
 inline constexpr uint32_t width = 0x10;   // (text, length): the text's width
 } // namespace font_slot
 

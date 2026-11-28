@@ -4,12 +4,13 @@ Civ3 uses Microsoft's generic (software) OpenGL 1.1 for one job: drawing 2-D
 lines into the 16-bit RGB555 DIB section of a jgl surface. The platform layer
 replaces it with line pens (`platform/include/platform/lines.h`), which draw
 what the game's GL calls drew. The lines are rasterised with FreeType and
-written straight into the DIB.
+written straight into the pixels of the jgl surface's platform surface
+(`platform/include/platform/surface.h`), which stands for the DIB section.
 
 | File | Contents |
 |---|---|
-| `platform/include/platform/lines.h` | The interface: pens opened on a drawing context, each with its own colour, width and dash |
-| `platform/src/video/graphics.cpp` | Pens: preparing a DC, opening and closing pens, their state, and the game's projection and viewport arithmetic for each line |
+| `platform/include/platform/lines.h` | The interface: pens opened on a surface, each with its own colour, width and dash |
+| `platform/src/video/graphics.cpp` | Pens: preparing a surface, opening and closing pens, their state, and the game's projection and viewport arithmetic for each line |
 | `platform/src/video/gl_raster.h`, `gl_raster.cpp` | View-volume clipping, coverage of a smooth (optionally stippled) line through FreeType's antialiasing rasteriser, blending and dithering into RGB555 |
 | `civ3/engine/graphics/lines.cpp` | The game's line object, on pens |
 | `platform/test/gl_raster_test.cpp` | Unit test of `gl_raster.cpp` (`ctest --test-dir build`) |
@@ -72,17 +73,18 @@ begin/vertex/end, hints or capabilities. A pen stands for one of the game's
 GL contexts with the state the game gives it, and every call names its pen.
 A call with pen 0 does nothing.
 
-- `prepare(dc)` stands for `ChoosePixelFormat` and `SetPixelFormat`. It
-  stores the one pixel format in `gdi::DC::pixel_format`, and stops the
-  program if the DC is not that of a top-down 16-bpp DIB.
-- `open(dc)` stands for `wglCreateContext` and `wglMakeCurrent`. The pen
-  starts as a new GL context does: white, alpha 1, width 1, not stippled,
-  whatever colour the game's object holds. Handles count up from
-  0x00010000, as the game keeps them in its object. On a DC that was never
-  prepared, `open` fails as `wglCreateContext` does on Windows: it logs a
-  warning and returns 0. That can happen if jgl recreated a surface's DC
-  after the game set the surface's format flag; the game then draws no
-  lines on it.
+- `prepare(surface)` stands for `ChoosePixelFormat` and `SetPixelFormat`
+  on the surface's DC. It marks the surface as one pens open on, and stops
+  the program if the surface is not of 16 bits a pixel.
+- `open(surface)` stands for `wglCreateContext` and `wglMakeCurrent`. The
+  pen starts as a new GL context does: white, alpha 1, width 1, not
+  stippled, whatever colour the game's object holds. Handles count up from
+  0x00010000, as the game keeps them in its object. On a surface that was
+  never prepared, `open` fails as `wglCreateContext` does on Windows for a
+  DC without a pixel format: it logs a warning and returns 0. That can happen
+  if jgl made a surface's drawing surface again (as it made its DC again)
+  after the game set the surface's format flag; the game then draws no lines
+  on it.
 - `close(pen)` stands for `wglDeleteContext`.
 - `color`, `width` and `dashed` stand for `glColor4f`, `glLineWidth` and
   `glEnable`/`glDisable(GL_LINE_STIPPLE)` with the game's only pattern.
@@ -91,12 +93,11 @@ A call with pen 0 does nothing.
   is set up that way (`FUN_0062b400`).
 
 The game's drawing, colour, width and stipple functions ignore their object
-and act on the thread's current context. `lines.cpp` keeps that on the game
-side: a `thread_local` pen, set by a successful init and cleared by a close
-that has a context, is the pen all of those functions use. The game has one
-line object, the global at 0x00a52634 under several names, so on the thread
-that ran its init the pen is the object's own; on any other thread the
-functions do nothing, as without a current context.
+and act on the thread's current context, which init makes the object's own
+and close releases. The game has one line object, the global at 0x00a52634
+under several names, and draws with it on the thread that inits it, so the
+current context is always the object's: `lines.cpp` draws with the pen the
+object holds, 0 after a close or a failed init.
 
 Closing or drawing with an unknown nonzero pen, or drawing after its DC's
 DIB is gone, stops the program, because it would mean the analysis above is
@@ -161,7 +162,7 @@ For each pixel of a span:
 Each line is drawn when `line` is called.
 
 Pixel ownership is the DIB only. A GDI clip region selected into the DC
-(jgl's `SetClip`) does not limit GL. Microsoft's wglMakeCurrent documentation
+(jgl's `SetClip`, the surface's clip in the platform) does not limit GL. Microsoft's wglMakeCurrent documentation
 says: "GDI transformation and clipping in *hdc* are not supported by the
 rendering context." In testing, no GL line was ever drawn while a clip region
 was selected: 365 lines across the map, a GoTo and the F1-F5, F7, F8, F10 and
