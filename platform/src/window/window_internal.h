@@ -29,6 +29,7 @@ enum : uint32_t {
 };
 inline constexpr uint32_t MK_LBUTTON = 1, MK_RBUTTON = 2, MK_SHIFT = 4, MK_CONTROL = 8, MK_MBUTTON = 0x10;
 inline constexpr uint32_t CS_DBLCLKS = 8;
+inline constexpr uint32_t SC_CLOSE = 0xF060;
 inline constexpr uint32_t WS_VISIBLE = 0x10000000;
 inline constexpr uint32_t HWND_BROADCAST = 0xFFFF;
 
@@ -68,6 +69,7 @@ extern std::recursive_mutex g_lock;
 extern std::map<uint32_t, Queue> g_queues; // keyed by thread id
 extern uint32_t g_main;
 extern bool g_focus;
+extern CloseHandler g_close_handler;
 // Activation messages for the main window, delivered during message pumps.
 extern std::deque<std::pair<uint32_t, uint32_t>> g_sent; // message, wParam
 
@@ -78,6 +80,7 @@ std::shared_ptr<Window> win(uint32_t hwnd);
 uint32_t lparam_xy(int32_t x, int32_t y);
 void wake();
 void enqueue_input(Msg m);
+bool post_close();
 
 void apply_key_state(const Msg& m);
 void sync_lock_keys();

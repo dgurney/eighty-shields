@@ -8,6 +8,7 @@
 //   mouse down|up 300 400 [right|middle] hold or release a mouse button, for dragging
 //   wheel -3                   scroll down three notches (positive: up)
 //   focus lost|gained          lose or regain the game's input focus
+//   close                      request closing the game window
 //   touch down 1 300 400        put a finger (its id: any number) on a touch
 //                               screen, move it or lift it (`move`, `up`), as
 //                               the iPad's: its gestures (platform/gesture.h)
@@ -282,7 +283,7 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 	} else if (st.cmd == "dialog") {
 		if (a.empty()) return "usage: dialog <host path> | cancel";
 		for (const std::string& w : a) st.text += (st.text.empty() ? "" : " ") + w;
-	} else if (st.cmd == "hash" || st.cmd == "state" || st.cmd == "quit" || st.cmd == "cancel") {
+	} else if (st.cmd == "hash" || st.cmd == "state" || st.cmd == "close" || st.cmd == "quit" || st.cmd == "cancel") {
 		if (!a.empty()) return st.cmd + " takes no arguments";
 	} else {
 		return "unknown command " + st.cmd;
@@ -676,6 +677,10 @@ void start(Step st) {
 	} else if (st.cmd == "focus") {
 		user::queue_focus(st.text == "gained");
 		if (st.text == "lost") g_held_mod = SDL_KMOD_NONE;
+		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "close") {
+		user::queue_close();
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "key") {

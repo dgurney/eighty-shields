@@ -498,7 +498,7 @@ target_link_libraries(Civ3Remaster PRIVATE platform)
 # with the game's globals.
 # The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
 # with it, for the same reasons.
-add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp civ3/state/code_identities.cpp)
+add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp civ3/state/window_close.cpp civ3/state/code_identities.cpp)
 target_include_directories(valuehash PRIVATE civ3/include jgl/include)
 if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
@@ -623,6 +623,11 @@ add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
 	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
 set_tests_properties(jgl_exit_status PROPERTIES TIMEOUT 30)
+add_test(NAME window_close COMMAND ${CMAKE_COMMAND}
+	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
+	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
+	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_close_test.cmake")
+set_tests_properties(window_close PROPERTIES TIMEOUT 120)
 
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)

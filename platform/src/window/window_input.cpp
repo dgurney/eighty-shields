@@ -304,6 +304,13 @@ uint64_t touch_event_us(const SDL_Event& ev) {
 	return now > age ? now - age : 0;
 }
 
+void on_close() {
+	if (!g_close_handler || !post_close()) {
+		PLATFORM_INFO("window closed; exiting");
+		platform::host::process_exit(0);
+	}
+}
+
 void on_focus(bool gained, bool host = true) {
 	if (gained && host) sync_lock_keys();
 	if (gained == g_focus) return;
@@ -502,8 +509,12 @@ void handle_event(const SDL_Event& in) {
 	case SDL_EVENT_WINDOW_EXPOSED: display::present(true); break;
 	case SDL_EVENT_QUIT:
 	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-		PLATFORM_INFO("window closed; exiting");
-		platform::host::process_exit(0);
+		if (platform::clock::watching()) {
+			PLATFORM_INFO("window closed; exiting");
+			platform::host::process_exit(0);
+		}
+		on_close();
+		break;
 	default:
 		if (platform::touch::is_input(ev)) {
 			std::vector<SDL_Event> out;
@@ -544,6 +555,7 @@ uint32_t foreground_window() { return g_focus ? g_main : 0; }
 uint32_t cursor_id() { return g_cursor_count >= 0 && g_cursor ? g_cursor - 0x00CC0000 : 0; }
 
 void queue_focus(bool gained) { on_focus(gained, false); }
+void queue_close() { on_close(); }
 
 } // namespace platform::host::user
 

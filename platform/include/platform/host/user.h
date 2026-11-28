@@ -21,6 +21,12 @@ bool window_info(uint32_t hwnd, WindowInfo* out);
 uint32_t cursor_id();
 // Queue the same activation messages as a host focus change, for replays.
 void queue_focus(bool gained);
+// Queue the same close request as the window's close button or Alt+F4, for replays.
+void queue_close();
+// Main-window WM_CLOSE callback. Returns true if the game handled or ignored
+// the close; returns false to exit the process at once.
+using CloseHandler = bool (*)();
+void set_close_handler(CloseHandler handler);
 // A message posted to the window's queue (PostMessageA's): HWND_BROADCAST
 // (0xffff) reaches no window of the game's.
 bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam, void* timer_object = nullptr);

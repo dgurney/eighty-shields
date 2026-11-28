@@ -303,7 +303,7 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
   `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
   `click`, `mouse down|up`, `wheel`, `key`, `keydown`/`keyup`, `focus
-  lost|gained`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
+  lost|gained`, `close`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
   `wait stable [ms [timeout]]`, `shot <png>`, `pshot <png>`, `hash`, `net
   wait`, and `quit`.
 - **Interactive control (`CIV3R_CONTROL=<socket>`):** accepts steps over a

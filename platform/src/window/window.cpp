@@ -38,6 +38,7 @@ std::recursive_mutex g_lock;
 std::map<uint32_t, Queue> g_queues;
 uint32_t g_main = 0;
 bool g_focus = true;
+CloseHandler g_close_handler = nullptr;
 std::deque<std::pair<uint32_t, uint32_t>> g_sent;
 
 namespace {
@@ -228,7 +229,8 @@ bool input_pending(uint32_t tid) {
 	std::lock_guard lk(g_lock);
 	const Queue& q = g_queues[tid];
 	const auto input = [](const Msg& m) {
-		return (m.message >= WM_KEYDOWN && m.message <= 0x109) || (m.message >= WM_MOUSEMOVE && m.message <= 0x20e);
+		return (m.message >= WM_KEYDOWN && m.message <= 0x109) || (m.message >= WM_MOUSEMOVE && m.message <= 0x20e) ||
+		       m.message == WM_SYSCOMMAND;
 	};
 	return !q.input.empty() || !g_sent.empty() || std::any_of(q.posted.begin(), q.posted.end(), input);
 }
@@ -266,6 +268,13 @@ uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t) {
 	switch (msg) {
 	case WM_NCCREATE: return 1;
 	case WM_CLOSE:
+		if (hwnd == g_main && g_close_handler) {
+			if (!g_close_handler()) {
+				PLATFORM_INFO("window closed; exiting");
+				platform::host::process_exit(0);
+			}
+			return 0;
+		}
 		if (w) destroy_window(*w);
 		return 0;
 	case WM_ERASEBKGND: {
@@ -290,7 +299,7 @@ uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t) {
 		return 0;
 	case WM_NCHITTEST: return 1; // HTCLIENT
 	case WM_SYSCOMMAND:
-		if ((wp & 0xFFF0) == 0xF060) return send(hwnd, WM_CLOSE, 0, 0); // SC_CLOSE
+		if ((wp & 0xFFF0) == SC_CLOSE) return send(hwnd, WM_CLOSE, 0, 0);
 		return 0;
 	case WM_NCACTIVATE: return 1;
 	default: return 0;
@@ -406,6 +415,25 @@ void enqueue_input(Msg m) {
 	else q.push_back(m);
 	wake();
 }
+
+bool post_close() {
+	std::lock_guard lk(g_lock);
+	if (!g_main) return false;
+	auto w = win(g_main);
+	if (!w) return false;
+	auto& posted = g_queues[w->owner_tid].posted;
+	// SDL emits both WINDOW_CLOSE_REQUESTED and QUIT for a single close button click.
+	const bool pending = std::any_of(posted.begin(), posted.end(), [&](const Msg& m) {
+		return m.hwnd == w->hwnd && m.message == WM_SYSCOMMAND && (m.wparam & 0xFFF0) == SC_CLOSE;
+	});
+	if (!pending) {
+		posted.push_back(Msg{w->hwnd, WM_SYSCOMMAND, SC_CLOSE, 0, tick_count()});
+		wake();
+	}
+	return true;
+}
+
+void set_close_handler(CloseHandler handler) { g_close_handler = handler; }
 
 // -------------------------------------------------- host::user API
 
