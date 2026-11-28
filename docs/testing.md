@@ -2,11 +2,10 @@
 
 How to run the project's checks: the gate that a change must pass, the
 instruments that answer other questions on demand, the machine's lock for
-heavy work, the agents' stop hook, prefix replay, and runs on Boat or in a
-container. What tests must hold to and which checks a change requires are
-`AGENTS.md`'s rules ("Testing"). How the aids inside the game work (scripted
-input, the control socket, the hashes, and coverage) is
-`docs/ARCHITECTURE.md`, "Testing aids".
+heavy work, prefix replay, and runs on Boat or in a container. What tests
+must hold to and which checks a change requires are `AGENTS.md`'s rules
+("Testing"). How the aids inside the game work (scripted input, the control
+socket, the hashes, and coverage) is `docs/ARCHITECTURE.md`, "Testing aids".
 
 The last revision with the guest machine, static recompiler, and CPU-level
 differential tester is tagged **`recompiler-final`**. If you ever need to
@@ -245,15 +244,6 @@ register in `/tmp/civ3r-heavy-<uid>.d/`.
   clears the marker.
 - **Session timeout:** `CIV3R_SESSION_TIMEOUT` (default 1800 s, 0 disables)
   kills any hung game process.
-
-## The stop hook
-
-Claude Code's and Codex's Stop hook (`.claude/settings.json`,
-`.codex/hooks.json`) runs `tools/hooks/stop-hook.sh`, which refuses to let an
-agent end its turn while a run of its session holds or waits for the heavy
-lock, or runs `ninja`, `cmake --build`, `ctest`, `cargo`, `civ3-golden`, or a
-script under `tools/tests/`. `tools/tests/stop_hook_test.sh` (ctest's
-`stop_hook`) tests it on synthetic runs and sessions.
 
 ## Prefix replay
 

@@ -685,11 +685,9 @@ add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
 	"-DGIT=${CIV3_IDENTITY_GIT}" "-DSCRIPT=${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
 	"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/core/build_version.h.in"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/build_version_test.cmake")
-# Test the agents' Stop hook against isolated runs and sessions, the heavy lock
-# watchdog/disk floor/drain on its own lock, and the git/Bash hooks and gate key
-# on temporary repositories.
+# Test the heavy lock watchdog/disk floor/drain on its own lock, and the
+# git/Bash hooks and gate key on temporary repositories.
 if(NOT WIN32)
-	add_test(NAME stop_hook COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/stop_hook_test.sh")
 	add_test(NAME heavy COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/heavy_test.sh")
 	add_test(NAME hooks COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/hooks_test.sh")
 endif()

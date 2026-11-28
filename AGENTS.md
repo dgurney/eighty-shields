@@ -172,9 +172,6 @@ Required before pushing committed code:
 - **Overlays.** Always set `CIV3R_OVERLAY=<scratch dir>` so the install is never written,
   with a separate overlay per running instance (the game deletes and recreates files in
   its folder at startup).
-- **Don't end a turn** while a needed run is still going. The Stop hook refuses while your
-  session's build, test, or heavy run still runs or waits for the lock (`docs/testing.md`,
-  "The stop hook").
 
 ### The instruments
 

@@ -53,7 +53,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
-| `tools/hooks/` | Git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, `inputs-tree.sh`, `install.sh`) and agent harness hooks (`agent-bash.sh`, `stop-hook.sh`). |
+| `tools/hooks/` | Git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, `inputs-tree.sh`, `install.sh`) and agent harness hooks (`agent-bash.sh`). |
 | `tools/ghidra/` | Headless Ghidra export scripts for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (`innoextract`) into `game_gog/`. |
@@ -348,5 +348,5 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
   `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`),
   JGL tests (`jgl_keyed`, `jgl_exit_status`), tooling checks (`json_ban`,
-  `hooks`, `stop_hook`, `heavy`), and 16 headless C++ rule-test groups
+  `hooks`, `heavy`), and 16 headless C++ rule-test groups
   (`rule_tests_*`, `civ3/test/rules/`).

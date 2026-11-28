@@ -3,8 +3,7 @@
 //! kernel lets go of when the last process holding it ends, however it ends.
 //!
 //! Beside it, the register (`Entry`) has a file per process that holds the lock or
-//! waits for it, which tools/hooks/stop-hook.sh reads to keep an agent from ending
-//! its turn while its run is queued or going.
+//! waits for it (`golden lock --status`).
 //!
 //! While a process holds it, a watchdog thread ends the run when the machine runs
 //! short of memory or a filesystem the run writes to runs short of space, before
