@@ -4,7 +4,8 @@ Where the rewrite deliberately differs from `Civ3Conquests.exe`. Each case is an
 original read of memory that nothing set, whose leftover value decides an output
 (AGENTS.md, "Unset reads that decide something aren't reproduced"), or an original
 write past its own frame, which the rewrite does not imitate (AGENTS.md, "The game,
-not its memory"). Anything that differs from the original and isn't listed here is a
+not its memory"), or an original hang that the rewrite ends where ending it changes no
+game state (#273). Anything that differs from the original and isn't listed here is a
 bug.
 
 | Case | When it happens | The rewrite takes | What differs |
@@ -55,6 +56,7 @@ bug.
 | [A new unit's state](#a-new-units-state) | A newly spawned unit's `unit_init` calling `unit_set_state(0)` before anything sets `Unit+0x64` | No state yet (`state = -1`) | Whether `unit_set_state(0)` returns early on stale `0` (leaving animation kind unset) or takes the go-to branch on stale `0x10` |
 | [A legacy building's flavours](#a-legacy-buildings-flavours) | Loading a format-0 `.bic` (`civ3mod.bic`), whose BLDG records omit `flavours` | No flavours (`0`) | Converted flavour bits and written BLDG `flavours` dword |
 | [A legacy terrain's upper flags and landmark tail](#a-legacy-terrains-upper-flags-and-landmark-tail) | Loading a legacy `.bic` (`civ3mod.bic`), whose TERR records omit flags and landmark fields, then writing BIQ rules | Zeros (`flags = 0`, zeroed landmark fields) | Upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings in written TERR records |
+| [A map message's wait in a masked drain](#a-map-messages-wait-in-a-masked-drain-273) | A map message that waits, shown while a drain of the queue mutes the timers: a city traded in the diplomacy screen whose citizens stop resisting | Its first second ended as its tick would | Whether the game goes on at all |
 
 ## Adding a case
 
@@ -1075,3 +1077,42 @@ zero for the two address bytes, as it does for an entry with no text.
   defaulted landmark strings when stale heap memory was nonzero.
 - **Known:** none; no game code reads the upper bits of `Terrain::flags` or past the NUL
   terminator of landmark strings.
+
+## A map message's wait in a masked drain (#273)
+
+- **Where:** `map_message_show` (0x004d7810, `civ3/ui/main/map_messages.cpp`), its loop
+  on the message's `waiting` flag when its caller asks it to wait.
+- **When:** a map message that waits is shown while `engine_pump_mask` (0x00cc3afc) is
+  set. The diplomacy screen's frame (`diplomacy_form_show_drawn`, 0x0051b270, vtable
+  `+0x118`) drains the queue with `pump_messages_idle` (0x00626860), which sets the mask
+  to 0x3f, and the click on "Will you accept this deal?" is handled inside that drain. A
+  deal that gives a city (`apply_trade` → `apply_deal_item` → `capture_city` →
+  `capture_citizens`) whose citizens of the new owner then stop resisting
+  (`citizen_set_resisting`, 0x004ac000, `civ3/game/city/city_capture.cpp`) shows
+  "RESISTANCEENDS" with a wait for the last of them. `saves/trade_freeze.SAV` reaches it.
+- **Original:** the loop waits for the message's one-second timer
+  (`map_message_first_second`, 0x004ee500) to clear `waiting`, but the timer dispatch
+  (`engine_sink_timer`, 0x00630620) drops every tick while the mask is set. Only the end
+  of a drain clears it (`drain` in `civ3/engine/window/message_pump.cpp`), and the one
+  that set it is below the loop on the stack, so the wait ends only if something handled
+  in the loop runs another drain. Nothing can:
+  - The loop discards keys each round (`pump_discard_keys`), and the mouse reaches only
+    the modal diplomacy screen and the windows it opens (`window_at_pointer`).
+  - Those are its popups, the advisors (its advisor's head and words), the advisors'
+    tabs, and the Civilopedia; none of them runs a drain. The foreign advisor's double
+    click refuses a second diplomacy screen while one is open
+    (`foreign_advisor_on_double`, `civ3/ui/advisors/advisor_foreign.cpp`), and
+    `box_advisors` runs the diplomacy screen again without its loop (flag 2).
+  - Every other drain is run at a game's start or load, in the turn loop, on the end of
+    the game's screens, by unit animations, the spaceship screen, saving, or the main
+    screen's buttons, keys, and menus, none of which the mouse reaches here.
+
+  Played without the departure, a trip to the foreign advisor and back draws the
+  diplomacy screen again, but the game stays in the wait. The game hangs: it never
+  takes input on the map again.
+- **Rewrite:** keeps the loop, and once the first second has passed while the mask is
+  set, calls `map_message_first_second` as the dropped tick would have. The wait lasts
+  as an unmasked one does, and input during it is handled as in the original.
+- **Differs:** whether the game goes on after the deal; the message's timer is set
+  again for the rest of its time from that call, where the original sets nothing.
+- **Known:** none; the golden session `tradefreeze` plays the deal.

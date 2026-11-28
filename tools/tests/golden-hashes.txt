@@ -1955,6 +1955,14 @@ wondergains: value hash cc74a303468e2b19
 wondergains: save 0738e430557d6f7a25d74e98a72c06e53fc354fc10d28d4b2f7b1e3ee61178e1 Conquests Autosave 2800 BC.SAV
 wondergains: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
+sp tradefreeze key 003e52f83b8f4ea9fa3aaafee5f4d4875de39595b9d94f97e179b1f43bfa00a3
+tradefreeze: value hash 1eff3e200abc2b33
+tradefreeze: value hash fcafd576e9e1a51a
+tradefreeze: value hash 453c8b0e167a78d5
+tradefreeze: value hash b11b7a53ef58c6d1
+tradefreeze: value hash d53ef873fe6468bb
+tradefreeze: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
 sp alliancegraph key 81573e9580d43f044cc9066e7630b238dee8765875bb89b07f6cdd4c9469c338
 alliancegraph: value hash 4a5380a494ad0657
 alliancegraph: value hash f39792ac9c5d8530

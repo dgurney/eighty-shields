@@ -503,6 +503,9 @@
 #   attacks on stacks, each choosing its target.
 # - wondergains: saves/rome_wonder_gains.SAV: a player whose wonders give
 #   its cities more improvements than its table's first buckets hold.
+# - tradefreeze: saves/trade_freeze.SAV: a deal for a city whose citizens
+#   stop resisting, shown inside the diplomacy screen's drain of the queue
+#   (#273).
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1818,6 +1821,17 @@ session stealthattack 2 autosaves=0 save=saves/pacific_stealth_attack.SAV script
 # 18th key (player_hash_grow); the turn ended as railroad's.
 wondergains = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
 session wondergains 2 save=saves/rome_wonder_gains.SAV script=$wondergains
+# tradefreeze (#273): 1752 AD, the Iroquois at war with Carthage. The
+# diplomacy screen with Carthage, a deal of peace both ways and Vitoria, its
+# last tradeable city, accepted: Vitoria's Iroquois citizens stop resisting,
+# and the last one's "RESISTANCEENDS" map message, shown inside the screen's
+# masked drain of the queue, ends its wait after its first second
+# (docs/re/departures.md, "A map message's wait in a masked drain"). Two
+# seconds waited out, the screen left, the turn ended.
+tradefreeze = $load;hash$(at 1001 665)$(at 300 199);key RETURN;wait idle$(at 400 457)
+tradefreeze += $(at 120 234)$(at 860 234)$(at 80 234)$(at 100 251)$(at 846 251)$(at 388 466)$(at 62 370)$(at 75 387);hash
+tradefreeze += $(at 400 664);wait 2000;wait idle;hash$(at 400 542);hash;key shift+RETURN;wait 20000;wait idle;hash;quit
+session tradefreeze 5 autosaves=0 save=saves/trade_freeze.SAV script=$tradefreeze
 
 # alliancegraph (#319): Victory Status's Show list selects Victory Points,
 # which draws the alliance graph at 0x00546000, then Power and Culture.
