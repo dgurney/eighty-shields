@@ -229,6 +229,31 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
   effect count (and trapping on any unexpected change). `CIV3R_ROUNDS_LOG=1`
   logs armed and checked rounds.
 
+## Remembered enemy scans
+
+The path search (`trade_net::set_unit_path` at `0x00580540`) prices every
+step with `movement_cost` (`0x0057f360`), which asks
+`players::find_enemy_near` (`0x00449810`) about the step's destination: up
+to 48 tiles each time, and the same tiles again for every step into them
+(#63). While it explores, the search installs a host-side memo
+(`civ3/include/civ3/game/enemy_scan.h`, `players::EnemyScanMemo::Scope`):
+
+- A centre scanned before in the search returns its remembered word and
+  `found`; a new one walks its neighbours in the original's order, each
+  tile's landmass and verdict (whether its enemy counts) asked once per
+  search.
+- It rests on a proof, recorded on the memo, that nothing between the
+  guard's start and end writes what a scan reads or draws a random number.
+  The guard ends before the unit's path is written, and a scan under another
+  player, flags, or reach starts the memo afresh.
+- Every scan still happens, in order, with the same results, so this is not
+  a departure; only the work of answering it is shared.
+- In real time the memo is trusted. In deterministic mode every remembered
+  scan is also made in full and the two are compared (trapping on any
+  difference), so all sessions check it. `CIV3R_SCAN_MEMO=off` disables the
+  memo, `=check` checks it in real time, and `=on` trusts it in
+  deterministic mode (for `tools/tests/bench.sh`).
+
 ## Display and presentation
 
 - The game renders in software into 16-bit RGB555 DIB surfaces; `jgl`

@@ -15,6 +15,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/enemy_scan.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
@@ -24,6 +25,7 @@
 #include "civ3/guest/override.h"
 
 #include <cstring>
+#include <optional>
 
 namespace {
 
@@ -143,13 +145,14 @@ int32_t ring(int32_t n) {
 }
 
 // Whether an enemy the unit would fear is near (x, y), and its index among
-// the tiles around it in `found`.
+// the tiles around it in `found`: through the memo of the scans that
+// set_unit_path installs, where it does (civ3/include/civ3/game/enemy_scan.h).
 bool enemy_near(const Unit& u, int32_t player, int32_t x, int32_t y, int32_t reach, civ3::gaddr<int32_t> found) {
 	// From below the found slots, which movement_cost reads after both
 	// searches.
 	const bool at_war_only = !civ3::units::has_ability(u, UnitType::hidden_nationality) &&
 	                         !(civ3::scenario::unit_type(u.type()).ai_strategies() & settle);
-	return static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(static_cast<uint32_t>(player)), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, at_war_only, false, true, false, reach, found)) != 0;
+	return static_cast<uint8_t>(civ3::players::find_enemy_near_memo(civ3::player(static_cast<uint32_t>(player)), static_cast<uint32_t>(x), static_cast<uint32_t>(y), true, at_war_only, false, true, false, reach, found)) != 0;
 }
 
 } // namespace
@@ -445,6 +448,9 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 	// (docs/re/departures.md, "A path to a goal outside the steps").
 	const bool goal_in = static_cast<uint32_t>(to) < static_cast<uint32_t>(map.tile_count());
 	const PathStep head = item(0);
+	// The search's enemy scans remembered while it explores, which changes
+	// nothing they read; it ends before the unit's path is written.
+	std::optional<players::EnemyScanMemo::Scope> remembered_scans{std::in_place};
 	while ((roads || !goal_in || !(step(static_cast<uint32_t>(to)).flags() & PathStep::reached)) && head.next()) {
 		// The frontier's first item, the cheapest, reached.
 		const uint32_t k = head.next();
@@ -558,6 +564,7 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 		}
 	}
 
+	remembered_scans.reset();
 	if (roads || !goal_in) return 0;
 	const PathStep last = step(static_cast<uint32_t>(index(to_x, to_y)));
 	if (!(last.flags() & PathStep::reached)) return 0;

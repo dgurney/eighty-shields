@@ -1,8 +1,8 @@
-// The map's coordinate and tile helpers, the game's most called functions:
-// tile lookups, wrapping around the map's edges, bounds checks, distances,
-// the tiles around a tile and the city on one. Coordinates are signed, and
-// their arithmetic wraps, as the original's does. They leave in ecx and edx
-// what their callers read of the original's (tools/tester/data/kept.toml).
+// The map's coordinate and tile helpers: the vtable's lookups, distances,
+// the tiles around a tile and the city on one. The most called of them, the
+// tile lookups, the wraps around the map's edges and the bounds check, are
+// inline in civ3/include/civ3/game/map.h. Coordinates are signed, and their
+// arithmetic wraps, as the original's does.
 
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -24,22 +24,6 @@ int32_t span(bool wraps, int32_t size, int32_t a, int32_t b) {
 
 namespace civ3::map {
 
-Tile tile(Map map, int32_t index) {
-	if (!map.tiles() || index < 0) return dummy_tile();
-	if (index >= map.tile_count()) return dummy_tile();
-	return *map.tiles()[static_cast<uint32_t>(index)];
-}
-
-// A row holds width / 2 tiles, so the index is (width / 2) * y + x / 2; the
-// original halves the width with an arithmetic shift and x's low word, and
-// keeps the index's low word, whatever that makes of coordinates outside the
-// map. (Only bit 31 tells the arithmetic shift from a logical one, and no bit
-// of the product above 15 reaches the index.)
-Tile tile_at(int32_t x, int32_t y) {
-	const Map map = the_map();
-	return tile(map, tile_index(map, x, y));
-}
-
 Tile tile_unchecked(Map map, int32_t index) { return *map.tiles()[static_cast<uint32_t>(index)]; }
 
 // The original computes tile_at's index and calls the next slot.
@@ -49,20 +33,6 @@ Tile tile_xy(Map map, int32_t x, int32_t y) {
 
 // Unchecked.
 Continent continent_at(Map map, int32_t index) { return map.continents()[static_cast<uint32_t>(index)]; }
-
-int32_t wrap_x(Map map, int32_t x) { return civ3::map::wrap_coord(x, map.width(), map.wrap_flags() & Map::wraps_x); }
-
-// Its callers read the upper halves of what the original leaves in ecx and
-// edx: y on a map that wraps, and the height where y is not negative.
-int32_t wrap_y(Map map, int32_t y) {
-	const bool wraps = map.wrap_flags() & Map::wraps_y;
-	const int32_t height = map.height();
-	return civ3::map::wrap_coord(y, height, wraps);
-}
-
-bool in_bounds(Map map, int32_t x, int32_t y) {
-	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
-}
 
 // Ring r is the 8r tiles r moves away, a diamond whose corners are 2r
 // north, east, south and west, (0, -2r), (2r, 0), (0, 2r) and (-2r, 0). Its

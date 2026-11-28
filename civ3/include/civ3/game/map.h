@@ -549,18 +549,29 @@ inline int32_t continent_count(const Map& map) {
 namespace map {
 
 // The tile at an index of the map's tiles, or the dummy tile for an index
-// outside them, or for a map without its tiles.
-Tile tile(Map map, int32_t index);
-// Isometric tile index matching original (width / 2) * y + (low16(x) / 2), truncated to 16 bits.
+// outside them, or for a map without its tiles. It and the helpers below
+// (map_tile 0x005d16a0, map_wrap_x 0x00426c00, map_in_bounds 0x00426bd0)
+// are inline because the path search's enemy scans call them for every tile
+// they look at (#63).
+inline Tile tile(const Map& map, int32_t index) {
+	if (!map.tiles() || index < 0) return dummy_tile();
+	if (index >= map.tile_count()) return dummy_tile();
+	return *map.tiles()[static_cast<uint32_t>(index)];
+}
+// A row holds width / 2 tiles, so the index is (width / 2) * y + x / 2; the
+// original halves the width with an arithmetic shift and x's low word, and
+// keeps the index's low word, whatever that makes of coordinates outside the
+// map. (Only bit 31 tells the arithmetic shift from a logical one, and no bit
+// of the product above 15 reaches the index.)
 inline int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 	return static_cast<int32_t>(
 		(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 		 ((static_cast<uint32_t>(x) & 0xFFFFu) >> 1)) &
 		0xFFFFu);
 }
-// The tile at (x, y) on the game's map, or on a specific map.
-Tile tile_at(int32_t x, int32_t y);
+// The tile at (x, y) on a specific map, or on the game's.
 inline Tile tile_at(const Map& map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
+inline Tile tile_at(int32_t x, int32_t y) { return tile_at(the_map(), x, y); }
 // Inverse of tile_index for a 16-bit tile index.
 struct TileCoords {
 	int32_t x, y;
@@ -586,10 +597,12 @@ Tile tile_xy(Map map, int32_t x, int32_t y);
 Continent continent_at(Map map, int32_t index);
 // x wrapped around a map that wraps east to west, and y around one that wraps
 // north to south.
-int32_t wrap_x(Map map, int32_t x);
-int32_t wrap_y(Map map, int32_t y);
+inline int32_t wrap_x(const Map& map, int32_t x) { return wrap_coord(x, map.width(), map.wrap_flags() & Map::wraps_x); }
+inline int32_t wrap_y(const Map& map, int32_t y) { return wrap_coord(y, map.height(), map.wrap_flags() & Map::wraps_y); }
 // Whether (x, y) is on the map, unwrapped.
-bool in_bounds(Map map, int32_t x, int32_t y);
+inline bool in_bounds(const Map& map, int32_t x, int32_t y) {
+	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
+}
 // The resource at (x, y) running out, told where `tell`, and a strategic
 // one put elsewhere (civ3/game/world_turn.cpp).
 void resource_runs_out(Map map, int32_t x, int32_t y, bool tell);

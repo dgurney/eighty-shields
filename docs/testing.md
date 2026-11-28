@@ -214,7 +214,11 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
 - **Speed (`tools/tests/bench.sh`):** `tools/tests/bench.sh <build> [session
   ...]` runs sessions one at a time (default 5 runs each) and prints median
   wall/CPU times and hashes; `tools/pgo-train.sh` drives PGO profile
-  collection for `-DCIV3_RELEASE=ON`.
+  collection for `-DCIV3_RELEASE=ON`. Deterministic sessions check the path
+  search's remembered enemy scans against full ones (`docs/ARCHITECTURE.md`,
+  "Remembered enemy scans"); `CIV3R_SCAN_MEMO=on` trusts them as real time
+  does, so the times match play, and `CIV3R_SCAN_MEMO=off` makes every scan
+  in full.
 
 ## The heavy lock
 
