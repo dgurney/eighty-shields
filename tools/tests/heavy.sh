@@ -2,7 +2,7 @@
 # sourced by each script that runs the game's sessions or builds, before
 # anything else it does: the script runs again under the lock, at the lowest
 # priority, unless it already holds it (a script another one runs). One heavy
-# run at a time takes every CPU; another waits for it. `golden lock` stays as
+# run at a time holds the lock; another waits for it. `golden lock` stays as
 # the script's parent, with the lock's watchdog, and CIV3R_HEAVY_PID names it;
 # where an ancestor held the lock already it became the script, so that
 # CIV3R_HEAVY_PID is the script's own pid. A script that sets civ3r_writes (an

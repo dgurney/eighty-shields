@@ -240,7 +240,7 @@ fn sockets(p: &Play) -> PathBuf {
     std::env::temp_dir().join(format!("civ3mp-{}-{}", std::process::id(), p.port))
 }
 
-fn launch(p: &Play, o: &Options, dir: &Path, g: usize) -> Result<Game, String> {
+fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slots) -> Result<Game, String> {
     let s = p.session;
     let name = letter(g).to_string();
     let overlay = dir.join(&name).join("overlay");
@@ -305,6 +305,7 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize) -> Result<Game, String> {
     }
     // Its own process group, so that a run that ends kills what it started.
     cmd.process_group(0);
+    slots.inherit(&mut cmd, false);
     let child = cmd.spawn().map_err(|e| format!("{}: {e}", p.exes[g].display()))?;
     Ok(Game { child, lines: None, log, overlay, ended: false })
 }
@@ -428,13 +429,26 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
     let dir = o.work.join(format!("{}{}", s.name, if p.tag.is_empty() { String::new() } else { format!("-{}", p.tag) }));
     let _ = std::fs::remove_dir_all(&dir);
     io(&dir, std::fs::create_dir_all(&dir))?;
+    let slots = crate::slots::Slots::acquire(s.games)?;
     let limit = std::env::var("CIV3R_SESSION_TIMEOUT").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1800);
     let deadline = Instant::now() + if limit == 0 { Duration::from_secs(u64::MAX / 4) } else { Duration::from_secs(limit) };
     io(&socks, std::fs::create_dir_all(&socks))?;
     let mut games = Vec::new();
     for g in 0..s.games {
-        games.push(launch(p, o, &dir, g)?);
+        match launch(p, o, &dir, g, &slots) {
+            Ok(game) => games.push(game),
+            Err(error) => {
+                for game in &mut games {
+                    unsafe { libc::kill(-(game.child.id() as i32), libc::SIGKILL) };
+                    let _ = game.child.wait();
+                }
+                let _ = std::fs::remove_dir_all(&socks);
+                return Err(error);
+            }
+        }
     }
+    // Every peer holds the reservation until it exits.
+    drop(slots);
     let mut result = Ok(());
     for step in steps(&s.script, s.games)? {
         if heavy::draining().is_some() {
@@ -540,6 +554,7 @@ pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Repo
         for _ in 0..jobs.max(1).min(plays.len().max(1)) {
             scope.spawn(|| {
                 loop {
+                    if heavy::drain_requested() { break; }
                     let k = {
                         let mut n = next.lock().unwrap();
                         let k = *n;
@@ -553,6 +568,7 @@ pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Repo
             });
         }
     });
+    heavy::stop_if_draining("playing multiplayer sessions");
     out.into_iter().map(|m| m.into_inner().unwrap().unwrap_or_else(|| Err("not played".to_owned()))).collect()
 }
 

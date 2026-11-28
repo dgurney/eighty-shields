@@ -42,12 +42,20 @@ else()
 					llvm/utils/llvm-lit runtimes
 				COMMAND_ERROR_IS_FATAL ANY)
 		endif()
+		set(msan_slot_args "")
+		if(CIV3_SLOT)
+			foreach(lang C CXX)
+				list(APPEND msan_slot_args "-DCMAKE_${lang}_COMPILER_LAUNCHER=${CIV3_SLOT}"
+					"-DCMAKE_${lang}_LINKER_LAUNCHER=${CIV3_SLOT}\;--slots=2")
+			endforeach()
+		endif()
 		execute_process(
 			COMMAND ${CMAKE_COMMAND}
 				-S "${msan_src}/runtimes" -B "${msan_build}" -G Ninja
 				"-DCMAKE_MAKE_PROGRAM=${msan_ninja}"
 				"-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
 				"-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+				${msan_slot_args}
 				-DCMAKE_BUILD_TYPE=Release
 				"-DCMAKE_INSTALL_PREFIX=${msan_install}"
 				"-DLLVM_ENABLE_RUNTIMES=libcxx;libcxxabi"

@@ -18,7 +18,13 @@ set -euo pipefail
 : "${1:?usage: $0 <build> [session ...]}"
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-source "$repo/tools/tests/heavy.sh"
+if [[ $1 == --slots-held ]]; then
+	shift
+else
+	source "$repo/tools/tests/heavy.sh"
+	# Acquire before timing starts and keep the same reservation between runs.
+	exec "$repo/tools/tests/tool.sh" golden slot --slots=all -- "$BASH" "$0" --slots-held "$@"
+fi
 build=$1
 shift
 sessions=("$@")

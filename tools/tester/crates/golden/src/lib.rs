@@ -18,6 +18,7 @@ pub mod roundtrip;
 pub mod save;
 pub mod seeds;
 pub mod sessions;
+mod slots;
 pub mod usage;
 #[cfg(unix)]
 pub mod verify;
@@ -38,6 +39,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden gate [--no-build] [--full] [<GCC build dir> <Clang build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
+           golden slot --slots=all -- <command>...
            golden stop [--now]
            golden resume
        <tool> savediff [-v] [--unset] a.SAV b.SAV
@@ -524,6 +526,21 @@ fn lock_cmd(argv: &[String]) -> i32 {
     die(&format!("{cmd}: {error}"))
 }
 
+fn slot_cmd(argv: &[String]) -> i32 {
+    use std::os::unix::process::CommandExt;
+    let [all, separator, cmd, args @ ..] = argv else { die(USAGE) };
+    if all != "--slots=all" || separator != "--" { die(USAGE); }
+    let slots = slots::Slots::acquire(0).unwrap_or_else(|e| {
+        heavy::stop_if_draining("waiting for slots");
+        die(&e);
+    });
+    let mut command = std::process::Command::new(cmd);
+    command.args(args);
+    slots.inherit(&mut command, false);
+    let error = command.exec();
+    die(&format!("{cmd}: {error}"))
+}
+
 fn stop_cmd(argv: &[String]) -> i32 {
     match argv {
         [] => heavy::stop(false),
@@ -724,6 +741,7 @@ fn golden(argv: &[String]) -> i32 {
         #[cfg(unix)]
         Some("gate") => gate::command(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
+        Some("slot") => slot_cmd(&argv[1..]),
         Some("stop") => stop_cmd(&argv[1..]),
         Some("resume") if argv.len() == 1 => heavy::resume(),
         _ => play_cmd(argv),

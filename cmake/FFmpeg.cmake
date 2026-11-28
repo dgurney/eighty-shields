@@ -45,6 +45,7 @@ if(IOS)
 	list(APPEND FFMPEG_FLAGS --enable-cross-compile --target-os=darwin --arch=aarch64
 		"--extra-cflags=${ffmpeg_target_flags}" "--extra-ldflags=${ffmpeg_target_flags}")
 endif()
+# Keep the same cache key whether or not the compiler takes a slot.
 string(SHA256 ffmpeg_key "${FFMPEG_TAG};${FFMPEG_FLAGS};${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_SYSTEM_PROCESSOR}")
 string(SUBSTRING "${ffmpeg_key}" 0 16 ffmpeg_key)
 set(FFMPEG_CACHED "${CIV3_CACHE_ROOT}/ffmpeg-${FFMPEG_TAG}-${ffmpeg_key}")
@@ -58,12 +59,34 @@ else()
 	include(ExternalProject)
 	include(ProcessorCount)
 	ProcessorCount(NPROC)
+	set(ffmpeg_build_dir "${CMAKE_BINARY_DIR}/ffmpeg/src/ffmpeg_build-build")
+	if(CIV3_SLOT)
+		# FFmpeg word-splits its compiler command. A relative wrapper also works
+		# when the compiler or the user's cache lives in a path with spaces.
+		function(ffmpeg_slot_wrapper name program)
+			string(REPLACE "'" "'\"'\"'" slot_shell "${CIV3_SLOT}")
+			string(REPLACE "'" "'\"'\"'" program_shell "${program}")
+			file(CONFIGURE OUTPUT "${ffmpeg_build_dir}/${name}"
+				CONTENT "#!/bin/sh\nexec '${slot_shell}' '${program_shell}' \"$@\"\n")
+			file(CHMOD "${ffmpeg_build_dir}/${name}"
+				PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+		endfunction()
+		ffmpeg_slot_wrapper(civ3-ffmpeg-cc "${CMAKE_C_COMPILER}")
+		list(REMOVE_ITEM FFMPEG_FLAGS "--cc=${CMAKE_C_COMPILER}")
+		list(APPEND FFMPEG_FLAGS --cc=./civ3-ffmpeg-cc)
+		find_program(ffmpeg_nasm nasm)
+		if(ffmpeg_nasm)
+			ffmpeg_slot_wrapper(civ3-ffmpeg-nasm "${ffmpeg_nasm}")
+			list(APPEND FFMPEG_FLAGS --x86asmexe=./civ3-ffmpeg-nasm)
+		endif()
+	endif()
 	ExternalProject_Add(ffmpeg_build
 		GIT_REPOSITORY https://github.com/FFmpeg/FFmpeg.git
 		GIT_TAG ${FFMPEG_TAG}
 		GIT_SHALLOW TRUE
 		UPDATE_DISCONNECTED TRUE
 		PREFIX ${CMAKE_BINARY_DIR}/ffmpeg
+		BINARY_DIR "${ffmpeg_build_dir}"
 		INSTALL_DIR ${CMAKE_BINARY_DIR}/ffmpeg/install
 		CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> ${FFMPEG_FLAGS}
 		BUILD_COMMAND make -j${NPROC}

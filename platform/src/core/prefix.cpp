@@ -69,19 +69,30 @@ std::string path_of(int fd) {
 	return fs::read_symlink("/proc/self/fd/" + std::to_string(fd)).string();
 }
 
+bool caller_descriptor(int fd, pid_t pid) {
+	// A launcher can close inherited descriptors while retaining their
+	// environment. Compare the file too, since the number may be reused.
+	struct stat own, caller;
+	const std::string peer = "/proc/" + std::to_string(pid) + "/fd/" + std::to_string(fd);
+	return fstat(fd, &own) == 0 && stat(peer.c_str(), &caller) == 0
+		&& own.st_dev == caller.st_dev && own.st_ino == caller.st_ino;
+}
+
+bool slot_descriptor(int fd) {
+	const char* value = std::getenv("CIV3R_SLOT_FDS");
+	int slot, active;
+	return value && std::sscanf(value, "%d %d", &slot, &active) == 2
+		&& (fd == slot || fd == active) && caller_descriptor(fd, getppid());
+}
+
 bool infrastructure(int fd) {
+	if (slot_descriptor(fd)) return true;
 	const char* owner = std::getenv("CIV3R_HEAVY_OWNER");
 	const int pid = owner ? std::atoi(owner) : 0;
 	if (pid <= 0) return false;
 	for (const char* key : {"CIV3R_HEAVY", "CIV3R_BOAT_LOCK_FD"})
-		if (const char* value = std::getenv(key); value && std::atoi(value) == fd) {
-			// Python and other launchers can close inherited descriptors while
-			// retaining their environment. A reused number is not the caller's lock.
-			struct stat own, caller;
-			const std::string peer = "/proc/" + std::to_string(pid) + "/fd/" + std::to_string(fd);
-			return fstat(fd, &own) == 0 && stat(peer.c_str(), &caller) == 0
-				&& own.st_dev == caller.st_dev && own.st_ino == caller.st_ino;
-		}
+		if (const char* value = std::getenv(key); value && std::atoi(value) == fd)
+			return caller_descriptor(fd, pid);
 	return false;
 }
 
@@ -122,6 +133,8 @@ void private_files(const fs::path& from, const fs::path& to) {
 		struct stat st;
 		if (fd <= 2 || fstat(fd, &st) != 0) continue;
 		if (std::find(names.begin(), names.end(), fd) != names.end()) continue;
+		// Keep the worker's slot if the root is killed while this branch is running.
+		if (slot_descriptor(fd)) continue;
 		const std::string path = path_of(fd);
 		const bool guest = std::any_of(guests.begin(), guests.end(), [fd](const auto& g) { return g.second == fd; });
 		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY) {

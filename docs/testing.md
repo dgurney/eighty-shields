@@ -2,7 +2,8 @@
 
 How to run the project's checks: the gate that a change must pass, the
 instruments that answer other questions on demand, the machine's lock for
-heavy work, prefix replay, and runs on Boat or in a container. What tests
+heavy work, shared build and test slots, prefix replay, and runs on Boat or
+in a container. What tests
 must hold to and which checks a change requires are `AGENTS.md`'s rules
 ("Testing"). How the aids inside the game work (scripted input, the control
 socket, the hashes, and coverage) is `docs/ARCHITECTURE.md`, "Testing aids".
@@ -224,8 +225,8 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
 Every `golden` session runner (`golden`, `golden verify`, `golden roundtrip`,
 `golden check`, `golden mp`, `golden seeds`, `golden gate`) takes the
 machine's lock for heavy work (`crates/golden/src/heavy.rs`) before starting,
-and runs at nice 19 so a second run waits rather than contending for CPUs or
-RAM. It is an `flock` on `/tmp/civ3r-heavy-<uid>.lock` with a per-pid
+and runs at nice 19. A second run waits. It is an `flock` on
+`/tmp/civ3r-heavy-<uid>.lock` with a per-pid
 register in `/tmp/civ3r-heavy-<uid>.d/`.
 
 - `tools/tests/tool.sh golden lock --status` lists the holder, waiters, and
@@ -244,6 +245,37 @@ register in `/tmp/civ3r-heavy-<uid>.d/`.
   clears the marker.
 - **Session timeout:** `CIV3R_SESSION_TIMEOUT` (default 1800 s, 0 disables)
   kills any hung game process.
+
+## Shared build and test slots
+
+On Unix build hosts, CMake builds a small host launcher (`civ3-slot`) and
+keeps it in the shared build cache. It uses the same per-user
+`/tmp/civ3r-slots-<uid>/` pool as golden playback across worktrees. The
+launcher admits individual jobs even when Ninja or CTest explicitly asks
+for more parallelism. Direct ccache hits bypass it. If the launcher's path
+contains spaces, the launcher wraps ccache and its hits also take a slot.
+
+- A compiler invocation, a rule or window test, or a single-player replay
+  takes one slot. A normal link takes two. A multiplayer replay reserves
+  one slot per peer together, up to the pool size. Release links and
+  `bench.sh` reserve the whole pool. The release linker uses the slot count
+  to size its LTO worker pool. Benchmark timing and CTest's heavy test
+  timeouts start after admission.
+- Each job keeps its slot descriptors open through exec. The kernel releases
+  the locks when the last holder exits, including after a kill. `golden stop`
+  stops golden runs at their drain points while bare builds keep using the pool.
+- `CIV3_BUILD_SLOTS` enables the CMake launchers (ON on Unix hosts, OFF on
+  Windows). `CIV3R_SLOTS` sets the pool size at run time, falling back to
+  `CIV3R_JOBS` when set. The default is the smaller of online CPU count and
+  one slot per 1,536 MiB after reserving 2,048 MiB, with a minimum of one
+  slot. `CIV3R_SLOTS=0` disables the pool for the invocation.
+- On Linux, the launcher stops admitting jobs above slot zero when
+  `MemAvailable` is below 2 GiB or 10% of RAM, whichever is greater.
+  Multi-slot jobs can still run alone once the pool is idle.
+  `CIV3R_SLOT_MEM_FLOOR_MB` overrides that floor in MiB (0 disables the check).
+- Use the same budget across processes sharing a pool. `CIV3R_SLOT_DIR`
+  gives isolated tests a separate private directory on a local filesystem.
+  Keep the pool files in place while jobs are using them.
 
 ## Prefix replay
 

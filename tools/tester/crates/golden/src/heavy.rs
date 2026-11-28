@@ -1,5 +1,5 @@
-//! The machine's lock for heavy work (and tools/tests/heavy.sh's): one run at a time holds it and uses every
-//! CPU, at the lowest priority; another waits for it. It is an flock, which the
+//! The machine's lock for heavy work (and tools/tests/heavy.sh's): one run at a time holds it
+//! at the lowest priority; another waits for it. It is an flock, which the
 //! kernel lets go of when the last process holding it ends, however it ends.
 //!
 //! Beside it, the register (`Entry`) has a file per process that holds the lock or
@@ -42,6 +42,10 @@ fn register_dir() -> PathBuf {
 
 fn drain_path() -> PathBuf {
     named(".drain")
+}
+
+pub fn drain_requested() -> bool {
+    drain_path().exists()
 }
 
 fn c_path(p: &Path) -> CString {

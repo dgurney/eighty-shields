@@ -246,7 +246,11 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         }
     }
     let limit = session_limit().map(|l| l * sessions as u32);
-    let (status, late) = crate::usage::status(&mut cmd, &format!("golden-session:{n}"), limit).map_err(|e| format!("{}: {e}", exe.display()))?;
+    let (status, late) = {
+        let slots = crate::slots::Slots::acquire(1)?;
+        slots.inherit(&mut cmd, prefix.is_some());
+        crate::usage::status(&mut cmd, &format!("golden-session:{n}"), limit).map_err(|e| format!("{}: {e}", exe.display()))?
+    };
     let text = String::from_utf8_lossy(&io(&log_path, std::fs::read(&log_path))?).into_owned();
     if late {
         return Err(format!("{}\n{n}: killed after {} s, the limit for {sessions} session(s) (CIV3R_SESSION_TIMEOUT)", tail(&text), limit.unwrap().as_secs()));
@@ -364,7 +368,7 @@ fn prefix_rejection(o: &Options) -> Option<String> {
     // New instrumentation needs explicit resource/counter ownership first.
     let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
         let k = k.to_string_lossy();
-        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_HEAVY_DIR" | "CIV3R_MEM_FLOOR_MB" | "CIV3R_MEM_PRESSURE" | "CIV3R_DISK_FLOOR_MB" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS" | "CIV3R_SESSION_TIMEOUT")).then(|| k.into_owned())
+        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_SLOTS" | "CIV3R_SLOT_DIR" | "CIV3R_SLOT_MEM_FLOOR_MB" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_HEAVY_DIR" | "CIV3R_MEM_FLOOR_MB" | "CIV3R_MEM_PRESSURE" | "CIV3R_DISK_FLOOR_MB" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS" | "CIV3R_SESSION_TIMEOUT")).then(|| k.into_owned())
     }).collect();
     (!unknown.is_empty()).then(|| format!("unsupported instrumentation: {}", unknown.join(", ")))
 }
@@ -587,7 +591,7 @@ pub fn all_until(jobs: &[Job], max: usize, stop: impl Fn(usize, &Report) -> bool
         })
     });
     let results = results.into_inner().unwrap();
-    if drained.into_inner() && results.iter().any(Option::is_none) {
+    if (drained.into_inner() && results.iter().any(Option::is_none)) || crate::heavy::drain_requested() {
         crate::heavy::exit_drained(&format!("playing {} of {} sessions", results.iter().flatten().count(), jobs.len()));
     }
     results

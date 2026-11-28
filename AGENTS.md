@@ -160,12 +160,16 @@ Required before pushing committed code:
 ### Running tests
 
 - **One heavy run at a time.** Every `golden` session runner and gate run takes one lock
-  (`tools/tester/crates/golden/src/heavy.rs`, `tools/tests/heavy.sh`), uses every CPU
-  (`CIV3R_JOBS`) at nice 19, and makes the next run wait. Never bypass the lock or detach
+  (`tools/tester/crates/golden/src/heavy.rs`, `tools/tests/heavy.sh`), runs at nice 19,
+  and makes the next run wait. Never bypass the lock or detach
   heavy work (`setsid`, `nohup`, `systemd-run`). Its watchdog ends runs low on memory or
   disk (exit 74; `docs/testing.md`, "The heavy lock"). Judge speed only by post-lock times
   (`ran in`, phase lines, `PASS in`/`PARTIAL in`/`FAIL in`); earlier wall time may be lock
   wait.
+- **Shared build and test slots.** On Unix hosts, `CIV3_BUILD_SLOTS` (default ON)
+  gives compiler misses, links, and heavy CTest jobs the same slot pool that golden
+  playback uses across worktrees. `CIV3R_SLOTS` sets its size at run time and
+  `CIV3R_SLOT_DIR` isolates a test pool (`docs/testing.md`, "Shared build and test slots").
 - **Stopping everything.** `tools/tests/tool.sh golden stop` lets the running run finish
   its current step and starts no more (exit 75); `golden stop --now` stops them
   immediately; `golden resume` re-enables runs.

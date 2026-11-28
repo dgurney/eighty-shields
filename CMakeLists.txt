@@ -135,7 +135,9 @@ if(civ3_release_build)
 				"configure with the compiler itself and no launcher")
 		endif()
 	endforeach()
-elseif(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
+endif()
+include(cmake/BuildSlots.cmake)
+if(NOT civ3_release_build AND CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 	set(ccache_base "${CMAKE_SOURCE_DIR}")
 	cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
 	while(NOT under)
@@ -143,7 +145,13 @@ elseif(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 		cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
 	endwhile()
 	foreach(lang C CXX)
-		set(CMAKE_${lang}_COMPILER_LAUNCHER "${CMAKE_COMMAND}" -E env "CCACHE_BASEDIR=${ccache_base}" "${CCACHE}")
+		set(CMAKE_${lang}_COMPILER_LAUNCHER "${CMAKE_COMMAND}" -E env "CCACHE_BASEDIR=${ccache_base}")
+		if(CIV3_SLOT AND NOT CIV3_SLOT MATCHES "[ \t]")
+			list(APPEND CMAKE_${lang}_COMPILER_LAUNCHER "CCACHE_PREFIX=${CIV3_SLOT}" "${CCACHE}")
+		else()
+			# ccache splits its prefix string on spaces.
+			list(APPEND CMAKE_${lang}_COMPILER_LAUNCHER ${CIV3_SLOT} "${CCACHE}")
+		endif()
 	endforeach()
 	file(RELATIVE_PATH source_from_build "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}")
 	if(source_from_build STREQUAL "")
@@ -608,11 +616,25 @@ target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # registers a group this list lacks.
 set(CIV3_RULE_TEST_GROUPS ai ai_players ai_units city combat combat_pilot engine files jgl network remaining scenario trade
 	ui_lists ui_misc ui_screens)
+set(rule_test_command rule_tests)
+if(CIV3_SLOT)
+	set(slot_test_command "${CIV3_SLOT}" --test)
+	set(rule_test_command ${slot_test_command} $<TARGET_FILE:rule_tests>)
+endif()
+function(heavy_test_timeout name seconds)
+	if(CIV3_SLOT)
+		# Charge the test's time limit only after it gets a slot.
+		set_tests_properties(${name} PROPERTIES TIMEOUT 0
+			TIMEOUT_AFTER_MATCH "${seconds};civ3-slot: test started")
+	else()
+		set_tests_properties(${name} PROPERTIES TIMEOUT "${seconds}")
+	endif()
+endfunction()
 foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
 	add_test(NAME rule_tests_${group}
-		COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
+		COMMAND ${rule_test_command} --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
 	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
-	set_tests_properties(rule_tests_${group} PROPERTIES TIMEOUT 600)
+	heavy_test_timeout(rule_tests_${group} 600)
 endforeach()
 add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND}
 	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DGROUPS=${CIV3_RULE_TEST_GROUPS}"
@@ -622,17 +644,17 @@ add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
 	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
 set_tests_properties(jgl_exit_status PROPERTIES TIMEOUT 30)
-add_test(NAME window_close COMMAND ${CMAKE_COMMAND}
+add_test(NAME window_close COMMAND ${slot_test_command} ${CMAKE_COMMAND}
 	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
 	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_close_test.cmake")
-set_tests_properties(window_close PROPERTIES TIMEOUT 120)
+heavy_test_timeout(window_close 120)
 # Screens after a change of resolution against runs started at that size.
-add_test(NAME window_resize COMMAND ${CMAKE_COMMAND}
+add_test(NAME window_resize COMMAND ${slot_test_command} ${CMAKE_COMMAND}
 	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
 	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_resize_test.cmake")
-set_tests_properties(window_resize PROPERTIES TIMEOUT 300)
+heavy_test_timeout(window_resize 300)
 
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)
@@ -696,4 +718,8 @@ add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
 if(NOT WIN32)
 	add_test(NAME heavy COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/heavy_test.sh")
 	add_test(NAME hooks COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/hooks_test.sh")
+endif()
+if(CIV3_SLOT)
+	add_test(NAME slots COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/slots_test.sh" "${CIV3_SLOT}")
+	set_tests_properties(slots PROPERTIES TIMEOUT 120)
 endif()
