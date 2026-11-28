@@ -18,6 +18,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
 
+#include <utility>
+
 namespace civ3::ui {
 
 // The main screen (0x004e2b00): the preferences' ScrollSpeed; its window
@@ -27,6 +29,14 @@ namespace civ3::ui {
 // surface) and opened without its paint; the child's text style white by
 // jgl's pixels; then the animator's start-up.
 void main_screen_init(MainScreen self);
+
+// Where a 1024 by 768 block in the screen's middle starts, as the start-ups
+// place around it.
+std::pair<int32_t, int32_t> centred_block_corner();
+
+// The turn window's surface cleared and its text style set, as the main
+// screen's start-up leaves them.
+void turn_window_restyle(MainScreen self);
 
 // The animator's start-up (0x004ee9f0): QueryPerformanceFrequency's into
 // its frequency.
@@ -38,6 +48,9 @@ void animator_init(Animator self);
 // given as its own place with the form as parent, then its slot 0x184 [what:
 // not known]; the advisor's mood 0.
 void advisors_init(AdvisorsForm self);
+// The advisors' place (area_left to area_bottom): 1024 by 768 in the
+// screen's middle.
+void advisors_place_area(AdvisorsForm self);
 
 // The palace's view (0x0057b4d0): its rows cleared, each palace reset as
 // palace_reset does, and the view's reset (0x3410 to -1) with the dword
@@ -62,6 +75,12 @@ void aerial_view_init(AerialView self);
 // background's size and the city's size (none at start-up); the production
 // queue's window placed, its 0x64f0 sprite drawn into it; then made.
 void city_form_init(CityForm self);
+// Where the city screen's background starts with the background in the
+// screen's middle.
+std::pair<int32_t, int32_t> city_form_background_corner(CityForm self);
+// The city screen's boxes placed around that corner, the citizens' by the
+// city's size, and the production queue's window's box.
+void city_form_place_boxes(CityForm self);
 
 // The diplomacy screen (0x005049d0): its window over the whole screen, a
 // child of the main screen; its 16 boxes [guess]; the leader's surface of

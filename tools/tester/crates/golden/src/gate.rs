@@ -11,7 +11,7 @@ const USAGE: &str = "usage: golden gate [--no-build] [--full] [<GCC build dir> <
 /// Curated per-push session subset for sanitizer builds: 9 SP and 5 MP sessions
 /// (`newgame` and `scenario` select both SP and MP) covering gameplay, UI,
 /// map generation, saves, FFmpeg video, teleports, and ENet multiplayer.
-/// `--full` runs all 133 SP and 35 MP sessions under each sanitizer.
+/// `--full` runs all 134 SP and 35 MP sessions under each sanitizer.
 const SANITIZER_SESSIONS: &[&str] = &[
     "mode_refresh",
     "benchmark",

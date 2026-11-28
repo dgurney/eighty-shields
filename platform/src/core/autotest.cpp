@@ -9,6 +9,10 @@
 //   wheel -3                   scroll down three notches (positive: up)
 //   focus lost|gained          lose or regain the game's input focus
 //   close                      request closing the game window
+//   resize 1600 900            change the game resolution (at least 1024x768)
+//                               as a window resize would, whatever the mode
+//                               and settings; the game takes it when it next
+//                               can (platform/display.h)
 //   touch down 1 300 400        put a finger (its id: any number) on a touch
 //                               screen, move it or lift it (`move`, `up`), as
 //                               the iPad's: its gestures (platform/gesture.h)
@@ -203,6 +207,9 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		st.text = a[0];
 		if (a.size() == 3 && !(to_num(a[1], st.x) && to_num(a[2], st.y) && st.x > 0 && st.y > 0))
 			return "pshot: width and height must be positive integers";
+	} else if (st.cmd == "resize") {
+		if (a.size() != 2 || !(to_num(a[0], st.x) && to_num(a[1], st.y) && st.x > 0 && st.y > 0))
+			return "usage: resize <width> <height> (positive integers)";
 	} else if (st.cmd == "mouse") {
 		const char* usage = "usage: mouse down|up <x> <y> [left|right|middle]";
 		if (a.size() < 3 || a.size() > 4 || (a[0] != "down" && a[0] != "up") ||
@@ -681,6 +688,10 @@ void start(Step st) {
 		finish(st, now, true, {});
 	} else if (st.cmd == "close") {
 		user::queue_close();
+		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "resize") {
+		display::request_fit(static_cast<uint32_t>(st.x), static_cast<uint32_t>(st.y));
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "key") {

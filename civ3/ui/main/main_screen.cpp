@@ -94,6 +94,7 @@ CIV3_STRING(str_verbose_prefix, "VERBOSE_");
 #include "civ3/ui/animator.h"
 #include "civ3/ui/palace_view.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/ui/screen_fit.h"
 
 namespace civ3::ui {
 
@@ -403,11 +404,15 @@ void main_screen_end_human_turn(MainScreen self) {
 			moved = true;
 			do {
 				if (!units::can_move(Unit(self.current_unit())) || !self.turn_waiting() || quitting()) break;
+				// A new resolution taken before the wait for input.
+				screen_fit_on_map();
 				civ3::engine::pump_frame();
 				if (const Unit u = *self.current_unit()) u.take_turn();
 				while (animator.moving_count() > 0) animator_run(animator);
 			} while (self.current_unit());
 		}
+		// A new resolution taken before the wait for input.
+		screen_fit_on_map();
 		civ3::engine::pump_frame();
 	}
 	main_screen_select_unit(self, Unit::none(), 0u);

@@ -1191,10 +1191,14 @@ void units_control_toggle(MainGui self, int32_t mode) {
 	const UiRect box = UiRect((self.boxes()[self.units_control() + 1].ptr()).as<UiRect>());
 	engine::form_fill_area(self.form(), box, color);
 	self.units_control() = mode;
+	main_gui_remake_command_buttons(self);
+	civ3::engine::window_blit(self.form());
+}
+
+void main_gui_remake_command_buttons(MainGui self) {
 	main_gui_reset_commands(self);
 	main_gui_create_command_buttons(self);
 	civ3::ui::main_gui_clear_panel(self);
-	civ3::engine::window_blit(self.form());
 }
 
 // The interface's 42 command buttons made, each closed, by its layout
@@ -1617,8 +1621,7 @@ void civ3::ui::main_gui_start(MainGui gui) {
 	gui.font_16().set(font(0x10));
 	for (uint32_t k = 0; k < 3; ++k) gui.fonts_12()[k].set(font(0xc));
 	civ3::engine::window_create(gui.form(), 0, 0, civ3::the_scenario().screen_width().get(), civ3::the_scenario().screen_height().get(), nullptr, 0x1000020, civ3::the_main_screen().as<civ3::Window>(), civ3::Window(0), civ3::engine::WindowFrameMetrics(0));
-	const engine::WindowSurface jgl = gui.form().surface().jgl_surface()->as<engine::WindowSurface>();
-	engine::form_clear(gui.form(), jgl ? jgl.clear_colour() : 0xff);
+	civ3::ui::main_gui_clear(self);
 	civ3::ui::main_gui_place_boxes(self);
 	civ3::ui::main_gui_create_command_buttons(self);
 	gui.next_message() = 0;
@@ -1654,6 +1657,10 @@ void civ3::ui::main_gui_start(MainGui gui) {
 	};
 	if (!gui.open()) open();
 	open();
+}
+void civ3::ui::main_gui_clear(MainGui gui) {
+	const engine::WindowSurface jgl = gui.form().surface().jgl_surface()->as<engine::WindowSurface>();
+	engine::form_clear(gui.form(), jgl ? jgl.clear_colour() : 0xff);
 }
 // (0x00551a30) Its menu's, Civilopedia's and advisors' buttons made at its
 // top left (ids 0x31 to 0x33, 0x15, 0x39 and 0x5e across, 0xc down, 0x24 or

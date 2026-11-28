@@ -433,6 +433,16 @@ bool post_close() {
 	return true;
 }
 
+void post_display_change() {
+	std::lock_guard lk(g_lock);
+	auto w = win(g_main);
+	if (!w) return;
+	auto& posted = g_queues[w->owner_tid].posted;
+	if (std::any_of(posted.begin(), posted.end(), [&](const Msg& m) { return m.message == WM_DISPLAYCHANGE; })) return;
+	posted.push_back(Msg{w->hwnd, WM_DISPLAYCHANGE, 0, 0, tick_count()});
+	wake();
+}
+
 void set_close_handler(CloseHandler handler) { g_close_handler = handler; }
 
 // -------------------------------------------------- host::user API
@@ -926,6 +936,18 @@ int32_t change(const ModeRecord* p, uint32_t) {
 	if (fields & 0x100000) m.height = p->height;
 	if (fields & 0x400000) m.hz = p->frequency;
 	return platform::host::display::set_mode(m) ? 0 : -2; // DISP_CHANGE_BADMODE
+}
+
+bool fit_wanted() { return platform::host::display::fit_wanted(); }
+
+std::optional<Size> refit() {
+	using namespace platform::host::user;
+	platform::host::rounds::effect("display::refit");
+	const auto size = platform::host::display::refit();
+	if (!size) return std::nullopt;
+	g_mouse_x = std::clamp<int32_t>(g_mouse_x, 0, static_cast<int32_t>(size->first) - 1);
+	g_mouse_y = std::clamp<int32_t>(g_mouse_y, 0, static_cast<int32_t>(size->second) - 1);
+	return Size{size->first, size->second};
 }
 
 } // namespace platform::display

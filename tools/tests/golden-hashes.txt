@@ -16,6 +16,15 @@ benchmark: value hash 1eb233ef0234b372
 benchmark: save e30f8657b21052883a429f27caf0a9e7ad946e74a52e6ade55487d2092aa29ad Conquests Autosave 2051 AD.SAV
 benchmark: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
+sp resize key f5229ce84ca45593b092a7b307337379f307ed9290cb5f350bd327b091b2bbfb
+resize: value hash 67790c3d9743a33b
+resize: value hash 3e1b7c03b3ef60d9
+resize: value hash f6127b3bf4bfacfa
+resize: value hash da16c91e5a377bea
+resize: value hash 1eb233ef0234b372
+resize: save e30f8657b21052883a429f27caf0a9e7ad946e74a52e6ade55487d2092aa29ad Conquests Autosave 2051 AD.SAV
+resize: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
 sp mode_refresh key d4ab7c0c511dc994d20d991fe0af87fd54ab98b8103f20788171aabe71507721
 mode_refresh: value hash 713ac9897fabe9a9
 mode_refresh: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
@@ -2179,7 +2188,7 @@ group/b: value hash 493f44b1aa3bc99e
 group/b: value hash 6293238f484e9e8b
 group/b: save 0ea79f0ec7fec1b653740aa80ac4c994e05e6f824d2a69456a53475f14f7102b Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
 
-mp relocated key 521e868d80327a10b585382e5da99d2551c12b4da3184ddd663f42ef72d173a4
+mp relocated key 767dc64f866d6f77271462bb6e3a352af4ccaf00bf631338cfff171da9b181ec
 relocated/a: value hash c36499cc0e6122f0
 relocated/a: value hash 63f887a04630769a
 relocated/b: value hash 7989ba0f819baf47

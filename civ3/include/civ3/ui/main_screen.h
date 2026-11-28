@@ -714,6 +714,8 @@ void main_gui_left_up(MainGui gui, int32_t x, int32_t y);
 void main_gui_draw_messages(MainGui gui);
 MainGui main_gui_construct(MainGui gui);
 void main_gui_start(MainGui gui);
+// Its form cleared to its surface's clear colour, as main_gui_start clears it.
+void main_gui_clear(MainGui gui);
 void main_gui_make_menu_buttons(MainGui gui);
 void main_gui_make_navigator_buttons(MainGui gui);
 void main_gui_lay_out_players_panel(MainGui gui);
@@ -733,6 +735,9 @@ MainGui main_gui_delete_from_surface(Surface surface, uint32_t flags);
 void main_gui_reset_commands(MainGui self);
 void main_gui_create_command_buttons(MainGui self);
 void units_control_toggle(MainGui self, int32_t mode);
+// Its 42 command buttons reset, made again for its layout and set up for
+// the selected unit, as units_control_toggle makes them.
+void main_gui_remake_command_buttons(MainGui self);
 void main_gui_open_progress(MainGui self, int32_t steps, UiRect rect, DrawingFont font);
 // The command buttons set up for the selected unit (0x00550bb0,
 // C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,

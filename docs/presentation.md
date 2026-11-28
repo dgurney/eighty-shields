@@ -190,7 +190,8 @@ HiDPI: with `HighDPI=1` (default) the window is created with
 pixel size (3264x1836 for a 2176x1224-point window at 150%). With
 `HighDPI=0` the desktop scales the window up instead. The game resolution
 defaults to the window's pixel size divided by the desktop scale factor, so
-the 2D art keeps its intended physical size. The mouse mapping converts
+the 2D art keeps its intended physical size, and follows the window's size
+and scale as they change (see "Window"). The mouse mapping converts
 window points to pixels per axis (`pixel_size / window_size`) and then
 through `layout()`.
 
@@ -205,17 +206,27 @@ through `layout()`.
 - The game resolution is at least 1024x768, which the game's screens are
   laid out for. A smaller `GameWidth`/`GameHeight` is raised, with a
   warning.
+- **The resolution follows the window.** Resizing the window, changing the
+  display scale or toggling fullscreen changes the game resolution by the
+  same rule as at startup, unless both `GameWidth` and `GameHeight` are
+  set, `ForceKeepRes=0`, or the game has set a mode of its own (the intro's
+  640x480). The game takes the new size at the main menu or on the main map
+  with nothing open (`docs/ARCHITECTURE.md`, "The screen following the
+  window"); until then, other screens keep the old size, scaled with bars
+  around it. A window dragged through many sizes is taken at the size it
+  has then, once.
 - **Fullscreen** is borderless at the desktop mode (`SDL_SetWindowFullscreen`
   with no fullscreen mode). `Fullscreen=1` starts that way: the window is
   created at its windowed size with `SDL_WINDOW_FULLSCREEN`, so leaving
   fullscreen returns to a normal window, and the game resolution is derived
-  from the desktop size. **Alt+Enter** toggles it at runtime;
+  from the desktop size (and follows the window from then on). **Alt+Enter** toggles it at runtime;
   `display::handle_event()` consumes the Enter (and its release) so the game
   never sees it. The game's `ClipCursor` grabs the mouse only while
   fullscreen. The runtime state is not written back to the ini.
 - **Display mode changes** from the game (`ChangeDisplaySettings`, such as
-  the 640x480 intro and back) recreate the screen texture and the
-  full-size upload buffer. The whole screen is then damaged.
+  the 640x480 intro and back) and new resolutions taken from the window
+  recreate the screen texture and the full-size upload buffer. The whole
+  screen is then damaged.
 
 ## Shaders and their build
 
@@ -249,7 +260,7 @@ through `layout()`.
 | `[Display] Fullscreen` | 0 | borderless desktop fullscreen (Alt+Enter toggles) |
 | `WindowWidth`, `WindowHeight` | 0 | windowed size in desktop units; 0 = 85% of the desktop |
 | `HighDPI` | 1 | present at the display's full pixel density |
-| `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768; 0 = window pixels / `Scale` |
+| `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768; 0 = window pixels / `Scale`, following the window; both set: fixed |
 | `Scale` | 0 | UI scale; 0 = the desktop's |
 | `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
 | `IntegerScale` | 0 | whole multiples only |

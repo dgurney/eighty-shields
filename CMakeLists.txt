@@ -627,6 +627,12 @@ add_test(NAME window_close COMMAND ${CMAKE_COMMAND}
 	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_close_test.cmake")
 set_tests_properties(window_close PROPERTIES TIMEOUT 120)
+# Screens after a change of resolution against runs started at that size.
+add_test(NAME window_resize COMMAND ${CMAKE_COMMAND}
+	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
+	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
+	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_resize_test.cmake")
+set_tests_properties(window_resize PROPERTIES TIMEOUT 300)
 
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)

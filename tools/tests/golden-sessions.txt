@@ -516,7 +516,9 @@ benchmark = 2000 click 287 425;2500 click 287 425;4500 click 622 557
 benchmark += ;9000 hash;9000 click 726 232;11000 key shift+RETURN
 benchmark += ;12000 hash;20000 hash;30000 hash
 benchmark += 10*{;key RETURN;wait idle}
-benchmark += ;hash;quit
+benchmark += ;hash
+benchmark_played = $benchmark
+benchmark += ;quit
 doomstacked = wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle
 doomstacked += ;click 726 232;wait idle;hash;key shift+RETURN;wait idle;hash;quit
 
@@ -852,6 +854,19 @@ flagturn = ;key shift+RETURN;wait idle
 aiflag = $load;hash$flagturn$flagturn;hash$flagturn$flagturn$flagturn$flagturn;hash;quit
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script=$benchmark
+# resize: benchmark with the game's resolution changed by the `resize` step
+# (as a window resize does): at the main menu, to 1600x900 with Preferences
+# opened there, to 1281x801 and back to 1024x768 before benchmark's first
+# timed click; and after its last hash, on the map to 1600x900, asked again
+# under the domestic advisor (taken when it closes), with the Civilopedia
+# and both command button layouts shown, and back. Its value hashes and save
+# are benchmark's.
+resize = 500 resize 1600 900;600 click 575 659;600 click 575 659;1000 key ESCAPE;1300 resize 1281 801
+resize += ;1600 resize 1024 768;$benchmark_played
+resize += ;resize 1600 900;wait idle;key F1;wait idle;resize 1281 801;wait idle;key ESCAPE;wait idle
+resize += ;click 75 27;wait idle;key ESCAPE;wait idle;key BACKSPACE;wait idle;key BACKSPACE;wait idle
+resize += ;resize 1024 768;wait idle;quit
+session resize 5 save=saves/benchmark_civ3complete.SAV script=$resize
 # WinMain dispatches Refresh to Graphsy slot 0x5c and KeepRes with Video
 # Mode to slot 0x60 (win_main.cpp, jgl/graphsy.cpp).
 session mode_refresh 1 autosaves=0 save=saves/benchmark_civ3complete.SAV display=game ini=Refresh=60 script=$load;hash;quit

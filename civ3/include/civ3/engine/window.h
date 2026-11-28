@@ -183,6 +183,9 @@ struct WindowFrameMetrics : View<WindowFrameMetrics, WindowFrameMetricsLayout> {
 
 uint32_t window_create_base(civ3::Window window, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, civ3::Window parent, civ3::Window refreshed, WindowFrameMetrics frame);
 uint32_t window_create(civ3::Form form, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, civ3::Window parent, civ3::Window refreshed, WindowFrameMetrics frame);
+// window_create's last part: the form's surface made at its client size for
+// an outer size of width by height, in the windows' palette.
+uint32_t form_make_surface(civ3::Form form, int32_t width, int32_t height, uint32_t flags);
 
 uint32_t window_set_rect(Form form, UiRect rect, gaddr<const char> title, uint32_t flags, Window parent, Window refreshed, WindowFrameMetrics frame);
 

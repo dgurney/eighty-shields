@@ -23,6 +23,9 @@ uint32_t cursor_id();
 void queue_focus(bool gained);
 // Queue the same close request as the window's close button or Alt+F4, for replays.
 void queue_close();
+// A WM_DISPLAYCHANGE posted to the main window, unless one is already
+// queued: it wakes a game waiting for input to take a new resolution.
+void post_display_change();
 // Main-window WM_CLOSE callback. Returns true if the game handled or ignored
 // the close; returns false to exit the process at once.
 using CloseHandler = bool (*)();

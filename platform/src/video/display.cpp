@@ -18,11 +18,13 @@
 // SDL_Renderer cannot vsync without blocking, so it is only paced.
 
 #include "platform/log.h"
+#include "platform/clock.h"
 #include "platform/host/display.h"
 #include "core/profile.h"
 
 #include "platform/host/config.h"
 #include "platform/host/overlay.h"
+#include "platform/host/user.h"
 
 #include "present_shaders.h"
 
@@ -37,6 +39,7 @@
 #include <initializer_list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -657,6 +660,67 @@ void resize_screen() {
 	g_dirty_y1 = static_cast<int>(g_mode.height);
 }
 
+struct Size {
+	uint32_t width, height;
+};
+
+// The game resolution for a window of pw x ph pixels at UI scale `scale`: an
+// explicit GameWidth or GameHeight, else the pixels divided by the scale, at
+// least 1024x768, which the game's screens are laid out for.
+Size fit(int pw, int ph, float scale, bool warn) {
+	const Config& cfg = config();
+	const uint32_t gw = cfg.game_width > 0 ? static_cast<uint32_t>(cfg.game_width) : static_cast<uint32_t>(std::lround(pw / scale));
+	const uint32_t gh = cfg.game_height > 0 ? static_cast<uint32_t>(cfg.game_height) : static_cast<uint32_t>(std::lround(ph / scale));
+	if (warn && ((cfg.game_width > 0 && gw < 1024) || (cfg.game_height > 0 && gh < 768)))
+		PLATFORM_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
+	return {std::max<uint32_t>(gw, 1024), std::max<uint32_t>(gh, 768)};
+}
+
+float window_scale() {
+	return config().scale > 0 ? static_cast<float>(config().scale) : std::max(1.0f, SDL_GetWindowDisplayScale(g_window));
+}
+
+// The game resolution the window has room for now.
+Size fit_window() {
+	int pw = 0, ph = 0;
+	SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
+	return fit(pw, ph, window_scale(), false);
+}
+
+// A resolution that follows the window: wanted since a window event, or
+// asked for by a script (which deterministic mode and pinned sizes obey).
+bool g_fit_wanted = false;
+std::optional<Size> g_fit_request;
+
+// Whether window events may change the resolution: not in deterministic
+// mode, nor where the game keeps conquests.ini's mode or both sizes are
+// pinned, nor while the game has its own mode set (the intro's 640x480).
+bool fit_offered() {
+	const Config& cfg = config();
+	return !platform::clock::deterministic() && cfg.force_keep_res && !(cfg.game_width > 0 && cfg.game_height > 0) &&
+	       g_ready && g_mode.width == g_desktop.width && g_mode.height == g_desktop.height;
+}
+
+// After a window event: a fit wanted where the window has room for another
+// resolution, and the game's wait woken to take it.
+void note_window_size() {
+	if (!fit_offered()) return;
+	const Size size = fit_window();
+	if (size.width == g_desktop.width && size.height == g_desktop.height) return;
+	g_fit_wanted = true;
+	user::post_display_change();
+}
+
+void add_mode(uint32_t w, uint32_t h) {
+	for (uint32_t bpp : {16u, 32u}) {
+		const Mode m{w, h, bpp, 60};
+		if (std::none_of(g_modes.begin(), g_modes.end(), [&](const Mode& o) {
+			    return o.width == m.width && o.height == m.height && o.bpp == m.bpp;
+		    }))
+			g_modes.push_back(m);
+	}
+}
+
 } // namespace
 
 void init() {
@@ -725,14 +789,8 @@ void init() {
 	} else {
 		SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
 	}
-	const float scale = cfg.scale > 0 ? static_cast<float>(cfg.scale) : std::max(1.0f, SDL_GetWindowDisplayScale(g_window));
-	uint32_t gw = cfg.game_width > 0 ? static_cast<uint32_t>(cfg.game_width) : static_cast<uint32_t>(std::lround(pw / scale));
-	uint32_t gh = cfg.game_height > 0 ? static_cast<uint32_t>(cfg.game_height) : static_cast<uint32_t>(std::lround(ph / scale));
-	// The game's screens are laid out for at least 1024x768.
-	if ((cfg.game_width > 0 && gw < 1024) || (cfg.game_height > 0 && gh < 768))
-		PLATFORM_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
-	gw = std::max<uint32_t>(gw, 1024);
-	gh = std::max<uint32_t>(gh, 768);
+	const float scale = window_scale();
+	const auto [gw, gh] = fit(pw, ph, scale, true);
 	g_desktop = {gw, gh, 32, 60};
 	g_mode = g_desktop;
 	PLATFORM_INFO("window %dx%d px%s (density %.2f, scale %.2f); game resolution %ux%u", pw, ph,
@@ -741,14 +799,7 @@ void init() {
 	// Modes offered to the game: the "desktop" plus the classic Civ3 modes
 	// and 640x480 for the intro movie, in 16 and 32 bpp.
 	const uint32_t sizes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1152, 864}, {1280, 1024}, {1600, 1200}, {gw, gh}};
-	for (auto& s : sizes)
-		for (uint32_t bpp : {16u, 32u}) {
-			Mode m{s[0], s[1], bpp, 60};
-			if (std::none_of(g_modes.begin(), g_modes.end(), [&](const Mode& o) {
-				    return o.width == m.width && o.height == m.height && o.bpp == m.bpp;
-			    }))
-				g_modes.push_back(m);
-		}
+	for (auto& s : sizes) add_mode(s[0], s[1]);
 	resize_screen();
 	update_pacing();
 	g_ready = true;
@@ -849,6 +900,7 @@ bool handle_event(const SDL_Event& ev) {
 		g_fullscreen = ev.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
 		if (g_window) SDL_SetWindowMouseGrab(g_window, g_clip_wanted && g_fullscreen);
 		g_redraw = true;
+		note_window_size();
 		return false;
 	}
 	case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -858,11 +910,16 @@ bool handle_event(const SDL_Event& ev) {
 		g_redraw = true;
 		return false;
 	}
-	case SDL_EVENT_WINDOW_SHOWN:
-	case SDL_EVENT_WINDOW_RESTORED:
 	case SDL_EVENT_WINDOW_RESIZED:
 	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-	case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+	case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: {
+		std::lock_guard lk(g_lock);
+		g_redraw = true;
+		note_window_size();
+		return false;
+	}
+	case SDL_EVENT_WINDOW_SHOWN:
+	case SDL_EVENT_WINDOW_RESTORED:
 	case SDL_EVENT_WINDOW_EXPOSED: {
 		std::lock_guard lk(g_lock);
 		g_redraw = true;
@@ -870,6 +927,39 @@ bool handle_event(const SDL_Event& ev) {
 	}
 	default: return false;
 	}
+}
+
+bool fit_wanted() { return g_fit_wanted; }
+
+std::optional<std::pair<uint32_t, uint32_t>> refit() {
+	std::lock_guard lk(g_lock);
+	if (!g_ready || !g_fit_wanted) return std::nullopt;
+	const Size size = g_fit_request ? *g_fit_request : fit_window();
+	g_fit_wanted = false;
+	g_fit_request.reset();
+	if (size.width == g_desktop.width && size.height == g_desktop.height) return std::nullopt;
+	g_desktop.width = g_mode.width = size.width;
+	g_desktop.height = g_mode.height = size.height;
+	add_mode(size.width, size.height);
+	resize_screen();
+	PLATFORM_INFO("game resolution -> %ux%u", size.width, size.height);
+	return std::pair{size.width, size.height};
+}
+
+void request_fit(uint32_t width, uint32_t height) {
+	std::lock_guard lk(g_lock);
+	g_fit_request = Size{std::max<uint32_t>(width, 1024), std::max<uint32_t>(height, 768)};
+	g_fit_wanted = true;
+	user::post_display_change();
+	// The window follows where its size is what decides the resolution.
+	const Config& cfg = config();
+	if (!g_window || (cfg.game_width > 0 && cfg.game_height > 0)) return;
+	int ww = 0, wh = 0;
+	SDL_GetWindowSize(g_window, &ww, &wh);
+	const float k = window_scale() / SDL_GetWindowPixelDensity(g_window);
+	if (cfg.game_width <= 0) ww = static_cast<int>(std::lround(g_fit_request->width * k));
+	if (cfg.game_height <= 0) wh = static_cast<int>(std::lround(g_fit_request->height * k));
+	SDL_SetWindowSize(g_window, ww, wh);
 }
 
 bool fullscreen() {

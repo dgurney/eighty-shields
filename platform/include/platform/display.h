@@ -10,6 +10,7 @@
 // is written into and a change of mode read from: how much of one a write
 // covers is what the record declares.
 #pragma once
+#include <optional>
 #include <span>
 
 #include <cstddef>
@@ -54,6 +55,20 @@ bool describe(uint32_t index, ModeRecord* record);
 // mode. A null record, or one that declares no DEVMODEA's size (on some paths
 // the game passes one that nothing filled in), takes the desktop's mode back.
 int32_t change(const ModeRecord* record, uint32_t flags);
+
+// The game's resolution following the window. A window resize (or a script's
+// `resize` step) marks a new size as wanted and posts WM_DISPLAYCHANGE to
+// wake a waiting game; nothing changes until the game, at a point where
+// nothing on its screen depends on the old size, calls refit.
+struct Size {
+	uint32_t width, height;
+};
+// Cheap; whether refit may have a new size.
+bool fit_wanted();
+// The display's desktop and current modes changed to the size wanted, which
+// it returns, with a new screen buffer and the mouse kept inside it; nothing
+// where the size is unchanged or there is no display. Main thread only.
+std::optional<Size> refit();
 
 // A palette made of the LOGPALETTE at `logpalette`, and its deletion. The
 // game's display is 16 bits deep, where palettes change no pixel.

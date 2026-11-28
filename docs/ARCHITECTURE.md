@@ -229,6 +229,54 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
   effect count (and trapping on any unexpected change). `CIV3R_ROUNDS_LOG=1`
   logs armed and checked rounds.
 
+## The screen following the window
+
+The original chooses its resolution once, as it starts. When the window's
+pixel size, display scale or fullscreen state changes, the display marks a
+new resolution as wanted (window pixels / `Scale`, at least 1024x768, an
+explicit `GameWidth` or `GameHeight` kept) and posts one `WM_DISPLAYCHANGE`
+to wake the game (`platform/include/platform/display.h`). The game takes it
+only at three points where nothing open keeps the old size
+(`civ3/ui/screens/screen_fit.cpp`, new code with no original address):
+
+| Point | Conditions |
+|---|---|
+| Each round of the main menu's wait (`main_menu_choose`) | no modal window |
+| Before each `pump_frame` of the person's turn (`main_screen_end_human_turn`, `0x004dfb90`) | no modal window, the main screen takes the input, the city screen is closed, the pump is not masked, the game is not quitting |
+| Each round of the network game's loop (`net::run_game`) | as the person's turn |
+
+Every other screen keeps the old size, with bars around it, until the game
+is back at one of these points.
+
+- **Principle:** after a resize, every screen is what a fresh start at that
+  size shows (`window_resize` ctest). Layouts that look wrong at large sizes
+  (#54) look wrong the same way.
+- **Repeated:** what the start-up places by the screen's size is placed
+  again by the original's own code: `popup_set_owner`, `map_renderer_init`,
+  `main_gui_place_boxes`, `map_view_lay_out`, the line renderer's
+  `opengl_init`, and the placing halves split out of `advisors_init`,
+  `city_form_init` and `main_menu_choose`. jgl's screen surface is remade by
+  `keep_mode` (`0x1003b810`) and the main screen's form by the host
+  window's `WM_SIZE`, as at startup. The command buttons are made again, as
+  `units_control_toggle` makes them.
+- **Resized or moved:** the other screen-sized forms (turn window, city
+  screen, diplomacy screen, main interface) get the surface and area that
+  `window_create` gives a new form. What the start-up placed around the
+  screen's middle with code that also makes controls or loads art (the
+  advisors' screens, the city screen's scroll bar, queue window, buttons
+  and tips, the interface's other buttons) is moved by the change of that
+  middle's corner. In a game, the map pixel in the screen's middle stays
+  there, so a window dragged through many sizes does not move the map.
+- **Not reproduced:** the map's unit and city animations depend on which
+  tiles were shown and when, and the resize's own drawing takes game time,
+  so after a resize on the map they show other frames than a fresh start
+  would; the CRT `rand` they draw from goes on differently too.
+- **Deterministic mode** ignores the host window. There the resolution
+  changes only through the `resize <w> <h>` step, which applies whatever
+  the settings (`GameWidth`/`GameHeight` pinned too), resizes the window
+  where the settings leave its size to decide, and is recorded in
+  `CIV3R_CONTROL_LOG` like any other step.
+
 ## Remembered enemy scans
 
 The path search (`trade_net::set_unit_path` at `0x00580540`) prices every
@@ -303,7 +351,7 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
   `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
   `click`, `mouse down|up`, `wheel`, `key`, `keydown`/`keyup`, `focus
-  lost|gained`, `close`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
+  lost|gained`, `close`, `resize <w> <h>`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
   `wait stable [ms [timeout]]`, `shot <png>`, `pshot <png>`, `hash`, `net
   wait`, and `quit`.
 - **Interactive control (`CIV3R_CONTROL=<socket>`):** accepts steps over a

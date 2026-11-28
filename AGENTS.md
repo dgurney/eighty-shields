@@ -120,9 +120,9 @@ Required before pushing committed code:
 
 - **What `golden gate` runs:** tooling unit tests (`cargo test --workspace --release
   --locked`), GCC and Clang builds, `ctest` (including all `rule_tests_*`, platform tests,
-  hook tests, and `json_ban`), committed session hash verification (`golden verify`, 133 SP
+  hook tests, and `json_ban`), committed session hash verification (`golden verify`, 134 SP
   + 35 MP sessions), save round-tripping (`golden roundtrip`, 67 saves), and sanitizer
-  builds (Clang ASan+UBSan and, on Linux, Clang MSan; `--full` adds all 168 sessions under
+  builds (Clang ASan+UBSan and, on Linux, Clang MSan; `--full` adds all 169 sessions under
   every sanitizer plus GCC ASan+UBSan when `libubsan` is installed).
 - **Receipts:** a passing `golden gate` run writes a receipt keyed by tree content without
   Markdown files (`tools/hooks/inputs-tree.sh`), so commits, checkouts, and copies with

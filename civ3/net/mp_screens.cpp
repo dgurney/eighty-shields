@@ -26,6 +26,7 @@
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/screen_fit.h"
 #include "civ3/net/poll.h"
 
 namespace civ3::net {
@@ -147,6 +148,8 @@ void unit_wait(MpObject self) {
 void run_game(MpObject self) {
 	do {
 		if (net_globals::quit_game()) break;
+		// A new resolution taken while the game runs.
+		ui::screen_fit_on_map();
 		poll();
 		const Unit cur = current_unit();
 		if (!cur || !can_move(cur)) {

@@ -192,7 +192,10 @@ session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click
 session group games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key h;wait idle;click 500 398 right;wait idle;click 600 316;wait idle;key j;wait idle;move 640 460;wait idle;click 640 460;wait idle;$(both 12 300)$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
 # Bob centres on Washington; Alice's third unit from w, a Worker by
 # Washington, moves south (Down) and is ordered to build a road (r) at once.
-session relocated games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch b: key h;wait idle;$(both 1 300)3*{a: key w;wait idle;$(both 1 300)}a: key Down;key r;wait idle;$(both 8 300)ab: hash
+# After the hashes, Alice's game changes its resolution (the `resize` step,
+# as a window resize does), which the network game's loop takes, opens the
+# domestic advisor at that size and changes back.
+session relocated games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch b: key h;wait idle;$(both 1 300)3*{a: key w;wait idle;$(both 1 300)}a: key Down;key r;wait idle;$(both 8 300)ab: hash;a: resize 1600 900;$(both 4 300)a: key F1;$(both 4 300)a: key ESCAPE;$(both 4 300)a: resize 1024 768;$(both 4 300)
 
 # improvement_sale: in Rome's saved Veii, sell the Temple while building a
 # Rifleman. The sale sender (0x004747f0) passes the live status flag to the

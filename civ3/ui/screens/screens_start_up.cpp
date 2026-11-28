@@ -57,7 +57,16 @@ constexpr uint32_t child_flags = 0x1000020, main_child_flags = 0x1000022;
 constexpr uint32_t no_clear_color = 0xff;
 CIV3_GLOBAL(popup_parent_window, popup_parent, gaddr<Window>);
 
+// The turn window's surface cleared to its colour key, and its text style.
+void turn_window_clear(Form child) {
+	const JglSurface jgl_surface = drawing_surface(child.surface());
+	engine::form_clear(child, jgl_surface ? jgl_surface.colour_key() : no_clear_color);
+}
+void turn_window_style(Form child) { engine::surface_set_style0(child.surface(), 0x80007fff, 0x80000000, 2, 2); }
+
 } // namespace
+
+std::pair<int32_t, int32_t> centred_block_corner() { return {left_margin(), top_margin()}; }
 
 void main_screen_init(MainScreen self) {
 	self.scroll_speed() = prefs::read_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), 1, 0);
@@ -74,11 +83,15 @@ void main_screen_init(MainScreen self) {
 	engine::opengl_init(the_line_renderer(), form.surface());
 	const Form child = self.turn_window();
 	engine::window_create(child, 0, 0, the_screen_width(), the_screen_height(), gaddr<const char>(nullptr), main_child_flags, screen, absent, no_frame);
-	const JglSurface jgl_surface = drawing_surface(child.surface());
-	engine::form_clear(child, jgl_surface ? jgl_surface.colour_key() : no_clear_color);
+	turn_window_clear(child);
 	child.window().open(0);
-	engine::surface_set_style0(child.surface(), 0x80007fff, 0x80000000, 2, 2);
+	turn_window_style(child);
 	animator_init(civ3::cast<Animator>(self.animator()));
+}
+
+void turn_window_restyle(MainScreen self) {
+	turn_window_clear(self.turn_window());
+	turn_window_style(self.turn_window());
 }
 
 void animator_init(Animator self) {
@@ -91,10 +104,7 @@ void advisors_init(AdvisorsForm self) {
 	self.hovered() = -1;
 	self.plain_font() = civ3::ui::font_get(10, 0);
 	self.bold_font() = civ3::ui::font_get(10, 1);
-	self.area_left() = left_margin();
-	self.area_top() = top_margin();
-	self.area_right() = self.area_left() + 0x400;
-	self.area_bottom() = self.area_top() + 0x300;
+	advisors_place_area(self);
 	// Its six screens (the constructor leaves the last two places empty)
 	// take its place, as children of the form.
 	for (uint32_t k = 0; k < 8; ++k) {
@@ -104,6 +114,13 @@ void advisors_init(AdvisorsForm self) {
 		screen.window().advisor_screen_made();
 	}
 	self.mood() = 0;
+}
+
+void advisors_place_area(AdvisorsForm self) {
+	self.area_left() = left_margin();
+	self.area_top() = top_margin();
+	self.area_right() = self.area_left() + 0x400;
+	self.area_bottom() = self.area_top() + 0x300;
 }
 
 void palace_view_init(PalaceView self) {
@@ -219,26 +236,39 @@ void city_form_init(CityForm self) {
 		}
 		engine::sprite_from_surface(self.background(), surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	}
-	// The boxes, placed from where the background's top left is on the
-	// screen with the background in its middle.
+	// The original releases the background's surface after placing the
+	// first box, which nothing of the boxes reads.
+	engine::surface_release(surface);
+	city_form_place_boxes(self);
+	const auto [x, y] = city_form_background_corner(self);
+	const Form queue = self.queue_window();
+	engine::window_set_rect(queue, civ3::cast<UiRect>(self.queue_window_box()), gaddr<const char>(nullptr), 0xa0, self.form().window(), Window::none(), engine::WindowFrameMetrics::none());
+	// The original passes the window's surface after a test of the window's
+	// address for null, which the global screen's never is.
+	engine::sprite_draw(self.queue_box(), queue.surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
+	self.unknown_19c4() = 1;
+	engine::surface_destruct(surface);
+}
+
+std::pair<int32_t, int32_t> city_form_background_corner(CityForm self) {
 	const Sprite bg = self.background();
-	const auto origin = [&] {
-		return std::pair{(the_screen_width() - bg.width()) / 2, (the_screen_height() - bg.height()) / 2};
-	};
+	return {(the_screen_width() - bg.width()) / 2, (the_screen_height() - bg.height()) / 2};
+}
+
+void city_form_place_boxes(CityForm self) {
 	const auto box = [](auto b, int32_t l, int32_t t, int32_t r, int32_t bottom) {
 		b[0] = l;
 		b[1] = t;
 		b[2] = r;
 		b[3] = bottom;
 	};
-	const auto [x, y] = origin();
+	const auto [x, y] = city_form_background_corner(self);
 	box(self.map_box(), x, y + 0x5c, x + 0x3ff, y + 0x1fc);
-	engine::surface_release(surface);
 	// The citizens' row, as wide as the city's size up to 15 and one more:
 	// 1 with no city, which its constructor leaves (0x00416691) and
 	// the start-up has.
 	{
-		const auto [cx, cy] = origin();
+		const auto [cx, cy] = city_form_background_corner(self);
 		int32_t places = 1;
 		if (const City city{self.city()}) {
 			const int32_t size = city.population().size();
@@ -267,13 +297,6 @@ void city_form_init(CityForm self) {
 	box(self.pollution_box(), x + 0x8e, y + 0x2d6, x + 0x118, y + 0x300);
 	box(self.unknown_686c(), x, y + 0x1fc, x + 0x400, y + 0x300);
 	box(self.queue_window_box(), x + 0x32e, y + 0x80, x + 0x3f9, y + 0x1e8);
-	const Form queue = self.queue_window();
-	engine::window_set_rect(queue, civ3::cast<UiRect>(self.queue_window_box()), gaddr<const char>(nullptr), 0xa0, self.form().window(), Window::none(), engine::WindowFrameMetrics::none());
-	// The original passes the window's surface after a test of the window's
-	// address for null, which the global screen's never is.
-	engine::sprite_draw(self.queue_box(), queue.surface(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), Palette::none());
-	self.unknown_19c4() = 1;
-	engine::surface_destruct(surface);
 }
 
 void diplomacy_form_init(DiplomacyForm self) {

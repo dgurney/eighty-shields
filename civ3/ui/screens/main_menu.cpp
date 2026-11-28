@@ -25,6 +25,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/screen_fit.h"
 
 #include <cstring>
 
@@ -103,15 +104,16 @@ void civ3::ui::main_menu_click(int32_t, int32_t) {
 // drawn again with the sound of a new item each time the mouse comes onto
 // another, the messages pumped between.
 void civ3::ui::main_menu_choose() {
-	const Place at = place();
-	civ3::engine::surface_set_style0(civ3::the_main_screen().surface(), 0x80007fff, none, 2, 2);
-	const civ3::DrawingFont font = civ3::engine::font_table_get(font_table(), 0x12, 0);
-	civ3::engine::surface_set_font(civ3::the_main_screen().surface(), font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
-	int32_t hovered = item_under_mouse(at);
+	main_menu_style();
+	int32_t hovered = item_under_mouse(place());
 	civ3::the_main_screen().main_menu_line() = civ3::the_new_game().top_menu();
 	civ3::ui::main_menu_draw();
 	do {
-		const int32_t now = item_under_mouse(at);
+		// A new resolution taken while the menu waits; the original keeps
+		// place() from before the loop, which is the same while the screen's
+		// size does not change.
+		civ3::ui::screen_fit_at_menu();
+		const int32_t now = item_under_mouse(place());
 		if (now != hovered) {
 			if (civ3::engine::feedback_on())
 				civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
@@ -120,6 +122,11 @@ void civ3::ui::main_menu_choose() {
 		}
 		civ3::engine::pump_messages_idle();
 	} while (::civ3::main_menu_choice().get() == -1);
+}
+void civ3::ui::main_menu_style() {
+	civ3::engine::surface_set_style0(civ3::the_main_screen().surface(), 0x80007fff, none, 2, 2);
+	const civ3::DrawingFont font = civ3::engine::font_table_get(font_table(), 0x12, 0);
+	civ3::engine::surface_set_font(civ3::the_main_screen().surface(), font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 }
 // The pick of item `item`, or with -1 of the one under the mouse (none,
 // -1, where it is on none): the menu drawn again and the pick's sound

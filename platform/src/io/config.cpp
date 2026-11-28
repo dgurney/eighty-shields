@@ -43,7 +43,9 @@ WindowHeight=0
 ; the desktop upscale the window instead.
 HighDPI=1
 ; Resolution the game renders at, at least 1024x768. 0 = window size in
-; pixels divided by Scale.
+; pixels divided by Scale, which follows the window as it is resized (taken
+; at the main menu or on the map; other screens keep the old size until
+; then). Both set: fixed.
 GameWidth=0
 GameHeight=0
 ; Scale factor for HiDPI displays (0 = follow the desktop setting).
@@ -53,7 +55,8 @@ Filter=pixelart
 ; Scale by whole multiples only (when the window is large enough).
 IntegerScale=0
 KeepAspect=1
-; Use the resolution above even if conquests.ini has KeepRes=0.
+; Use the resolution above even if conquests.ini has KeepRes=0. 0 also keeps
+; the resolution from following the window.
 ForceKeepRes=1
 
 [Presentation]

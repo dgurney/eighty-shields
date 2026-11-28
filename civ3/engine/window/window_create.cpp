@@ -195,8 +195,8 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 // the defaults (flags 0x30000000), its background surface (0x40000000),
 // the window, then its surface at its client size (with its scroll bars'
 // room, or its outer size less its frame for flag 0x800), of 16 bits for
-// flag 0x80000000, in the windows' palette. The original keeps the
-// sizes in its arguments' slots.
+// flag 0x80000000, in the windows' palette (form_make_surface). The
+// original keeps the sizes in its arguments' slots.
 uint32_t civ3::engine::window_create(Form form, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, Window parent, Window refreshed, WindowFrameMetrics frame) {
 	int32_t height_slot_storage = height;
 	int32_t width_slot_storage = width;
@@ -212,7 +212,12 @@ uint32_t civ3::engine::window_create(Form form, int32_t x, int32_t y, int32_t wi
 	if (const uint32_t error = window_create_base(form.window(), x, y, width, height, title, flags, parent, refreshed, frame))
 		return error;
 	civ3::engine::form_measure_frame(form);
+	return form_make_surface(form, width_slot_storage, height_slot_storage, flags);
+}
 
+uint32_t civ3::engine::form_make_surface(Form form, int32_t width, int32_t height, uint32_t flags) {
+	int32_t height_slot_storage = height;
+	int32_t width_slot_storage = width;
 	Local<int32_t> ws = civ3::local_view<int32_t>(width_slot_storage), hs = civ3::local_view<int32_t>(height_slot_storage);
 	if (!(flags & 0x800)) {
 		window_inner_size(form.window(), ws.ptr(), hs.ptr());

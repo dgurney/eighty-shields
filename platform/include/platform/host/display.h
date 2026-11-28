@@ -7,7 +7,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct SDL_Window;
@@ -46,8 +48,22 @@ double paced_rate();
 
 // Window events the display handles itself: Alt+Enter (fullscreen toggle),
 // resizes, exposes and display changes. Returns true if the event is
-// consumed and must not reach the game.
+// consumed and must not reach the game. A resize, a change of display scale
+// or of fullscreen marks a new resolution as wanted where the window has
+// room for one, and wakes the game with WM_DISPLAYCHANGE.
 bool handle_event(const SDL_Event& ev);
+
+// Whether a new resolution is wanted (see platform/display.h).
+bool fit_wanted();
+// The resolution changed to the one wanted: the one asked for by
+// request_fit, or the one the window has room for now. Changes the desktop
+// and current modes (keeping their depth and rate), the mode list and the
+// screen buffer. The new size, or nothing where it is unchanged.
+std::optional<std::pair<uint32_t, uint32_t>> refit();
+// A script's resolution (at least 1024x768), which refit takes whatever the
+// mode and settings; the window is resized to match where the settings
+// leave its size to decide the resolution.
+void request_fit(uint32_t width, uint32_t height);
 
 // Borderless desktop fullscreen.
 bool fullscreen();

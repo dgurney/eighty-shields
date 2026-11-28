@@ -27,18 +27,18 @@ lock once and runs:
    `tools/tester`.
 2. **GCC build (`build` by default):** configure if absent, build, `ctest`
    (including `json_ban`, platform/hook/lock tests, and all 16 `rule_tests_*`
-   groups), `golden verify` (all 133 single-player and 35 multiplayer
+   groups), `golden verify` (all 134 single-player and 35 multiplayer
    sessions), and `golden roundtrip` (all 67 saves).
-3. **Clang build (`build-clang` by default):** same build, `ctest`, 168
+3. **Clang build (`build-clang` by default):** same build, `ctest`, 169
    session hashes, and 67 save round-trips.
 4. **Clang ASan+UBSan (`<Clang build>-address-undefined`):** build, `ctest`
    (excluding `json_ban`, already checked above, while keeping
-   `json_ban_self`), and the 14-session sanitizer subset (or all 168 sessions
+   `json_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
    with `--full`).
 5. **Clang MSan on Linux (`<Clang build>-memory`):** build, `ctest`, and the
-   14-session sanitizer subset (or all 168 sessions with `--full`).
+   14-session sanitizer subset (or all 169 sessions with `--full`).
 6. **GCC ASan+UBSan (`--full` only, `<GCC build>-address-undefined`):** runs
-   all 168 sessions when `gcc` can link `-fsanitize=address,undefined` (or
+   all 169 sessions when `gcc` can link `-fsanitize=address,undefined` (or
    that build directory is already configured).
 
 The curated 14-session sanitizer subset (9 SP and 5 MP: `mode_refresh`,
@@ -78,12 +78,12 @@ Measured wall times on a 24-thread Ryzen 9 9900X (warm builds):
 
 | Phase | Per-push (`golden gate`) | Pre-merge (`golden gate --full`) |
 |---|---|---|
-| `g++` (`ctest`, 168 sessions, 67 round-trips) | ~115s | ~115s |
-| `clang++` (`ctest`, 168 sessions, 67 round-trips) | ~110s | ~110s |
-| `clang++ address-undefined` (`ctest` + sessions) | ~106s (14 sessions) | ~240s (168 sessions) |
-| `clang++ memory` (`ctest` + sessions) | ~166s (14 sessions) | ~355s (168 sessions) |
+| `g++` (`ctest`, 169 sessions, 67 round-trips) | ~115s | ~115s |
+| `clang++` (`ctest`, 169 sessions, 67 round-trips) | ~110s | ~110s |
+| `clang++ address-undefined` (`ctest` + sessions) | ~106s (14 sessions) | ~240s (169 sessions) |
+| `clang++ memory` (`ctest` + sessions) | ~166s (14 sessions) | ~355s (169 sessions) |
 | Total (without GCC ASan+UBSan) | ~500s | ~820s |
-| `g++ address-undefined` (`ctest` + 168 sessions, when `libubsan` is present) | — | ~1,190s |
+| `g++ address-undefined` (`ctest` + 169 sessions, when `libubsan` is present) | — | ~1,190s |
 
 ### Receipts
 
@@ -149,7 +149,7 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
   `tools/tester` (also run as the first phase of `golden gate`).
 - **Committed session hashes (`golden verify` / `golden record`):**
   `tools/tests/golden-hashes.txt` holds the expected machine-independent
-  hashes (`value hash`, `--unset` `save`, and `file` lines) for all 133
+  hashes (`value hash`, `--unset` `save`, and `file` lines) for all 134
   single-player and 35 multiplayer sessions.
   - `tools/tests/tool.sh golden verify [--sp-only [--first-failure] |
     --mp-only] [--sessions=<name>,...] [--no-build] [build]` checks a single
