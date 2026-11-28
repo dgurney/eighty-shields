@@ -50,9 +50,8 @@ namespace {
 using namespace victory_text;
 
 constexpr uint32_t black = 0x80000000u;
-// GetAsyncKeyState's key, Shift, and whether it is down (the answer's high
-// byte, as the original tests it).
-constexpr uint32_t vk_shift = 0x10;
+// The key the score page asks about.
+constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 // The widest a name of the ranking may be, its colon with it.
 constexpr int32_t name_width = 0x46;
 
@@ -60,9 +59,9 @@ int32_t centred(int32_t screen, int32_t art) { return screen / 2 - art / 2; }
 
 void temp_clear() { civ3::temp_str().bytes()[0] = 0; }
 
-// Whether Shift is down: GetAsyncKeyState's answer's high byte.
+// Whether Shift is held now.
 bool shift_down() {
-	return (platform::input::asynchronous_key_state(vk_shift) >> 8 & 0xff) != 0;
+	return platform::input::is_key_down(vk_shift);
 }
 // The score page's real scores (the T key's, with Shift): Shift is asked
 // first, every time, as the original's condition asks it.

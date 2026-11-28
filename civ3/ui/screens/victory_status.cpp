@@ -19,6 +19,7 @@ CIV3_STRING(str_histograph_win5, "art\\histograph-win5_final.pcx");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/ui/victory_status.h"
 
 #include "civ3/crt/runtime.h"
@@ -362,8 +363,7 @@ void victory_status_show(VictoryStatus self) {
 	close_popups(false);
 	self.as<::civ3::Window>().run(0, 0, 0);
 	if (const uint32_t key = self.key_after()) {
-		const uint32_t window = (*jgl_object_ptr()).window_handle();
-		platform::timer::post(window, 0x100, key, 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self.key_after() = 0;
 	}
 }

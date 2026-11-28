@@ -78,7 +78,7 @@ namespace biq = civ3::biq;
 
 // A bit by a shift of its index's low five bits, as `shl r, cl`.
 
-constexpr uint32_t idc_wait = 0x7f02;
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // The save format a new game is written in (0x00593f00).
 constexpr int32_t current_save_major = 0x18, current_save_minor = 0xa;
 
@@ -366,8 +366,8 @@ void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_va
 	const Scenario s = the_scenario();
 	const Game game = the_game();
 	const Map map = the_map();
-	const uint32_t saved = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor saved = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	save_major() = current_save_major;
 	save_minor() = current_save_minor;
 	const bool started = civ3::the_main_screen().cursor_busy_flag() == 0;
@@ -556,7 +556,7 @@ void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_va
 	if (started) {
 		Field<uint8_t> busy = civ3::the_main_screen().cursor_busy_flag();
 		if (busy || civ3::engine::window_shown(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()).window()) != 0) {
-			platform::input::set_cursor(civ3::the_main_screen().cursor_handle().get());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 			busy = 0;
 		}
 		civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));

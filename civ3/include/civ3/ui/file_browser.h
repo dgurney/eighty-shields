@@ -48,12 +48,12 @@ struct FileBrowserLayout {
 	embed<Button> cancel_button;       // 0xd68
 	embed<TextField> field;            // 0x143c
 	embed<ListBox> list;               // 0x2de0
-	uint32_t hwnd;                     // 0x34b8, unused LISTBOX handle
+	uint32_t list_window;              // 0x34b8, the original's hidden LISTBOX window, which is not made
 };
 struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
-	            state, window, sprite, list_rect, field_rect, ok_button, cancel_button, field, list, hwnd)
+	            state, window, sprite, list_rect, field_rect, ok_button, cancel_button, field, list, list_window)
 
 	static constexpr uint32_t sprite_at = offsetof(Layout, sprite), ok_at = offsetof(Layout, ok_button), cancel_at = offsetof(Layout, cancel_button), field_at = offsetof(Layout, field), extension_size = 5;
 

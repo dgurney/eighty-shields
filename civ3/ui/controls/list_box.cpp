@@ -1,4 +1,3 @@
-#include "platform/input.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
@@ -220,7 +219,8 @@ int32_t list_box_refresh(ListBox self) {
 		if (const int32_t error = list_box_set_up(self, w.window().parent()->window(), w.window().flags()))
 			return error;
 		list_box_select_row(self, selected == -1 ? -1 : 0, 1);
-		platform::input::release_capture();
+		// The original lets go of the mouse capture (ReleaseCapture) here,
+		// which the game never takes.
 		if (shown) window_open(w.window(), 0u);
 	} else {
 		list_box_select_row(self, selected, 1);

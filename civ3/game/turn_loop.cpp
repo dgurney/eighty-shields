@@ -83,8 +83,8 @@ CIV3_GLOBAL(turn_history_book, history_book, civ3::HistoryBook);
 CIV3_GLOBAL(turn_advisor_map, advisor_map_view, civ3::MapView);
 CIV3_GLOBAL(turn_no_game_running, no_game_running, int32_t);
 constexpr uint32_t none = 0xFFFFFFFFu;
-// The wait cursor (IDC_WAIT).
-constexpr uint32_t idc_wait = 0x7f02;
+// The wait cursor.
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // A city's status bit of the two most cultured [guess: their culture's
 // display], and the culture a turn above which a city counts.
 constexpr uint32_t culture_leader = 8;
@@ -191,8 +191,8 @@ void mark_culture_leaders() {
 void interturn() {
 	const Game game = the_game();
 	civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
-	const uint32_t cursor = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor cursor = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	const auto done = [&] {
 		platform::input::set_cursor(cursor);
 		// From the entry esp, as the original's tail jump to it.
@@ -586,7 +586,7 @@ void game_loop(int32_t mode) {
 	const auto cursor = [&] {
 		Field<uint8_t> busy = the_main_screen().cursor_busy_flag();
 		if (busy || civ3::engine::window_shown(civ3::cast<Form>(the_main_screen().cursor_object()).window()) != 0) {
-			platform::input::set_cursor(the_main_screen().cursor_handle().get());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(the_main_screen().cursor_handle().get()));
 			busy = 0;
 		}
 		civ3::engine::form_reset(civ3::cast<Form>(the_main_screen().cursor_object()));

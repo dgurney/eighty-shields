@@ -37,14 +37,12 @@ CIV3_STRING(str_requested_size, "Requested size: ");
 
 namespace {
 
-// MessageBoxA's arguments: no owner window, and MB_OK.
-constexpr uint32_t no_window = 0, mb_ok = 0;
 // exit's code when the heap runs out.
 constexpr uint32_t out_of_heap = 3;
 
 // Shows `message` and ends the process, as both allocation failures do.
 [[noreturn]] void abort_with(gaddr<const char> message, gaddr<const char> caption) {
-	platform::dialog::message(no_window, civ3::host_text(message), civ3::host_text(caption), mb_ok);
+	platform::dialog::message(civ3::host_text(message), civ3::host_text(caption));
 	civ3::crt::exit(out_of_heap);
 	std::abort();
 }

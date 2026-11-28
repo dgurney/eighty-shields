@@ -130,7 +130,7 @@ void main_screen_right_click_tile(MainScreen self, int32_t x, int32_t y, int32_t
 			known_unit = (seen & bit) || static_cast<uint8_t>(civ3::units::owner_on_military_map_of(unit, p));
 		}
 	}
-	const bool shift = (platform::input::asynchronous_key_state(0x10) >> 8) & 0xff;
+	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
 	if (shift && own_city)
 		civ3::ui::main_screen_production_menu(self, city, sx, sy);
 	else if (own_city || known_unit)
@@ -317,8 +317,8 @@ void main_screen_perform_action(MainScreen self, int32_t mode, int32_t x, int32_
 		const Game game = the_game();
 		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~Game::debug_bits_cleared_in_multiplayer;
 		if ((game.debug_bits() & 4) != 4) break;
-		if ((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) break;
-		if ((platform::input::asynchronous_key_state(0x11) >> 8) & 0xff) break;
+		if (platform::input::is_key_down(platform::input::Key::shift)) break;
+		if (platform::input::is_key_down(platform::input::Key::control)) break;
 		if (civ3::net::is_multiplayer())
 			net::send_create_unit(the_mp_object(), self.debug_player(), self.debug_type(), self.debug_experience(), x, y);
 		else
@@ -724,7 +724,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				break;
 			}
 			civ3::units::select(v);
-			if ((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) continue;
+			if (platform::input::is_key_down(platform::input::Key::shift)) continue;
 		}
 		}
 		break;

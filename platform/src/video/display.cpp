@@ -25,7 +25,7 @@
 #include "platform/host/config.h"
 #include "platform/host/overlay.h"
 #include "platform/host/rounds.h"
-#include "platform/host/user.h"
+#include "platform/host/game_window.h"
 
 #include "present_shaders.h"
 
@@ -709,7 +709,7 @@ void note_window_size() {
 	const Size size = fit_window();
 	if (size.width == g_desktop.width && size.height == g_desktop.height) return;
 	g_fit_wanted = true;
-	user::post_display_change();
+	game_window::post_display_change();
 }
 
 void add_mode(uint32_t w, uint32_t h) {
@@ -951,7 +951,7 @@ void request_fit(uint32_t width, uint32_t height) {
 	std::lock_guard lk(g_lock);
 	g_fit_request = Size{std::max<uint32_t>(width, 1024), std::max<uint32_t>(height, 768)};
 	g_fit_wanted = true;
-	user::post_display_change();
+	game_window::post_display_change();
 	// The window follows where its size is what decides the resolution.
 	const Config& cfg = config();
 	if (!g_window || (cfg.game_width > 0 && cfg.game_height > 0)) return;

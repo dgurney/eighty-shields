@@ -1,11 +1,7 @@
 // The host's file dialogs, which the game's Save and Load screens show in the
-// place of Windows' common dialogs where conquests.ini has WindowsFileBox. A
-// dialog may choose a file anywhere the guest can
+// place of Windows' common dialogs where conquests.ini has WindowsFileBox, and
+// its message boxes. A file dialog may choose a file anywhere the game can
 // name (platform/vfs.h), and blocks until the player has chosen.
-//
-// Hand-written code calls it with the CPU of the calling guest thread, as it
-// does the file API: the tester (tools/tester/platform/) has definitions of its
-// own, which answer as its stubs of Windows' dialogs do.
 #pragma once
 
 #include <cstdint>
@@ -51,10 +47,14 @@ std::optional<std::string> choose(const Request& request);
 // to show it on, the dialog is cancelled.
 void answer(std::optional<std::string> host_path);
 
-// Shows a message with the original button choices and returned button id.
-uint32_t message(uint32_t owner, const char* text, const char* caption, uint32_t style);
+// A message box's buttons, the first of them the default, and its icon.
+enum class Buttons : uint8_t { ok, abort_retry_ignore };
+enum class Icon : uint8_t { information, error, warning };
+// The button chosen, by the id the original's MessageBoxA answers with, as
+// game code passes it on.
+enum class Response : uint32_t { ok = 1, abort = 3, retry = 4, ignore = 5 };
 
-// Plays a system alert sound (MessageBeep's).
-bool beep(uint32_t kind);
+// Shows the message and waits for a button; Escape chooses the default.
+Response message(const char* text, const char* caption, Buttons buttons = Buttons::ok, Icon icon = Icon::information);
 
 } // namespace platform::dialog

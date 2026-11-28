@@ -229,9 +229,10 @@ uint32_t choice_list_add(ListBoxBase self, gaddr<const char> text, int32_t id) {
 
 } // namespace civ3::ui
 
-// The scroll bars' width, the system's (SM_CYHSCROLL), at startup.
+// The scroll bars' width (0x00cad4e0), the system's horizontal scroll bar's
+// height (GetSystemMetrics(3)), at startup.
 uint32_t civ3::ui::scroll_bar_width_init() {
-	const uint32_t width = platform::input::metric(3);
+	const uint32_t width = platform::input::scroll_bar_height;
 	civ3::scroll_bar_width() = static_cast<int32_t>(width);
 	return width;
 }

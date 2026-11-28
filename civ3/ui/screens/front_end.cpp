@@ -938,7 +938,7 @@ int32_t game_start(uint8_t quick) {
 			civ3::ui::message_log_begin_progress(civ3::the_main_gui(), same ? 0x23u : 0x16u, 1, DrawingFont(0));
 			again = load_default(false) || new_game(2);
 			if (civ3::the_main_screen().cursor_busy_flag().get() || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object()))) {
-				platform::input::set_cursor(civ3::the_main_screen().cursor_handle().get());
+				platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 				civ3::the_main_screen().cursor_busy_flag() = 0;
 			}
 			civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));

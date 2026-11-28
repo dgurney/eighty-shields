@@ -268,7 +268,7 @@ uint32_t window_run_modal(Window window, uint32_t flags, Code<uint32_t()> poll, 
 	}
 	if (!(flags & 2)) window.open(0);
 	game_prepare_screens();
-	platform::input::set_cursor(platform::input::load_cursor(0, 0x7f00));
+	platform::input::set_cursor(platform::input::SystemCursor::arrow);
 	if (flags & 2) return 0;
 	while (*state.modal_window() == window && window.is_running_modal()) {
 		if (poll && !poll()) {

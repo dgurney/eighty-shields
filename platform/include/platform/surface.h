@@ -46,11 +46,11 @@ void set_palette(Handle surface, std::span<const uint32_t> colors);
 // (a mirrored copy) are fatal, as the game never asks for one.
 void blit(Handle destination, Rect to, Handle source, Rect from);
 
-// `area` of the window copied from `source` at (source_x, source_y), as far
-// as the window's client area is on the screen and, while the window is
-// painted, within the area being painted; then the frame presented and the
-// copy charged its modelled cost. Nothing for no window.
-void present(uint32_t window, Handle source, const Rect& area, int32_t source_x, int32_t source_y);
+// `area` of the game's window copied from `source` at (source_x, source_y),
+// as far as the window's client area is on the screen and, while the window
+// is painted, within the area being painted; then the frame presented and
+// the copy charged its modelled cost. Nothing for no window.
+void present(Handle source, const Rect& area, int32_t source_x, int32_t source_y);
 
 // A text colour: red, green and blue, or (`indexed`) an entry of an 8-bit
 // surface's colour table, entry 0 for an index past the table's end. On a

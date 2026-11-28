@@ -10,7 +10,7 @@
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
-#include "platform/host/user.h"
+#include "platform/host/game_window.h"
 #include "platform/log.h"
 
 #if defined(__x86_64__) && !defined(_WIN32)
@@ -298,15 +298,19 @@ void blit(Handle destination, Rect to, Handle source, Rect from) {
 	copy(*dst, to, *src, from);
 }
 
-void present(uint32_t window, Handle source, const Rect& area, int32_t source_x, int32_t source_y) {
+void present(Handle source, const Rect& area, int32_t source_x, int32_t source_y) {
 	const Surface* src = find(source);
-	platform::host::user::WindowInfo wi;
-	if (!src || !platform::host::user::window_info(window, &wi)) return;
+	const std::optional<platform::host::game_window::Placement> placed = platform::host::game_window::placement();
+	if (!src || !placed) return;
+	struct {
+		int32_t x, y;
+	} const wi{placed->frame.left, placed->frame.top};
 	const display::Mode mode = display::current_mode();
 	const int32_t screen_w = static_cast<int32_t>(mode.width), screen_h = static_cast<int32_t>(mode.height);
 	// The client area within the screen, in the window's coordinates.
-	Rect clip = Rect{0, 0, wi.width, wi.height}.intersect(Rect{-wi.x, -wi.y, screen_w - wi.x, screen_h - wi.y});
-	if (wi.painting) clip = clip.intersect(wi.paint_area);
+	Rect clip = Rect{0, 0, placed->frame.width(), placed->frame.height()}.intersect(
+	    Rect{-wi.x, -wi.y, screen_w - wi.x, screen_h - wi.y});
+	if (placed->painting) clip = clip.intersect(*placed->painting);
 	if (const Rect clipped = area.intersect(clip); !clipped.empty()) {
 		const int32_t off = source_x - area.left; // window x -> source x
 		const int32_t x0 = std::max(clipped.left, -off), x1 = std::min(clipped.right, src->width - off);

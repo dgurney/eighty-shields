@@ -22,15 +22,6 @@
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 
-namespace {
-namespace source_literals {
-
-CIV3_STRING(str_listbox, "LISTBOX");
-
-} // namespace source_literals
-} // namespace
-
-#include "platform/window.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/ui/controls.h"
@@ -109,7 +100,7 @@ FileBrowser file_browser_construct(FileBrowser self) {
 	self.vtable() = CIV3_VTABLE(file_browser_vtable);
 	clear_strings(self);
 	self.window() = 0;
-	self.hwnd() = 0;
+	self.list_window() = 0;
 	return self;
 }
 
@@ -121,10 +112,6 @@ void file_browser_close(FileBrowser self) {
 	clear_strings(self);
 	for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) civ3::engine::sprite_release(icon->sprite());
 	self.window() = 0;
-	if (const uint32_t hwnd = self.hwnd()) {
-		platform::window::destroy(hwnd);
-		self.hwnd() = 0;
-	}
 }
 
 int32_t file_browser_load_icons() {
@@ -339,9 +326,9 @@ uint32_t civ3::ui::file_browser_open(FileBrowser self, uint32_t, Window owner, F
 	// The rows' text starts one and a half file icons in.
 	self.list().base().text_indent() = file_sprite().width() * 3 / 2;
 	self.list().row_draw() = code_of<&file_browser_row_icon>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
-	const uint32_t instance = (*engine::window_graphics()).instance();
-	const uint32_t hwnd = platform::window::create(0u, host_text(::source_literals::str_listbox.ptr()), host_text(::civ3::source_literals::str_none.ptr()), 0x40000040u, 0, 0, static_cast<int32_t>(0x80000000u), static_cast<int32_t>(0x80000000u), 0u, 1u, instance, nullptr);
-	self.hwnd() = hwnd;
-	return done(hwnd ? 0 : 1);
+	// The original makes a hidden LISTBOX window here, which it only keeps
+	// (list_window) and destroys on closing; it fails only where that window
+	// cannot be made.
+	return done(0);
 }
 

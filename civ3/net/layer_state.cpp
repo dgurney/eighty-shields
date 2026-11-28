@@ -299,7 +299,7 @@ void hosts_expire() {
 	while (n != hosts.head().get()) {
 		const HostNode node(n);
 		const HostEntry e = *node.entry();
-		if (static_cast<int32_t>(platform::timer::ticks() - e.found_at()) > kept) {
+		if (static_cast<int32_t>(platform::timer::milliseconds() - e.found_at()) > kept) {
 			if (e) {
 				forget_host(e);
 				civ3::crt::operator_delete(e.ptr());

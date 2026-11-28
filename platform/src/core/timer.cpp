@@ -1,4 +1,4 @@
-// KERNEL32/WINMM: clocks and calendar time.
+// The clocks and calendar time.
 
 #include "platform/clock.h"
 #include "platform/host/rounds.h"

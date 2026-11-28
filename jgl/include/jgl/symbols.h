@@ -34,5 +34,4 @@ inline constexpr uint32_t str_fatal_error = 0x1006c088u;
 inline constexpr uint32_t surface_vtable = 0x10068238u;
 inline constexpr uint32_t system_colours_first = 0x100688e8u;
 inline constexpr uint32_t system_colours_last = 0x10068910u;
-inline constexpr uint32_t window_class_name = 0x1006c12cu;
 } // namespace jgl::globals

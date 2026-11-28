@@ -18,7 +18,8 @@
 namespace civ3::engine {
 namespace {
 
-constexpr uint32_t shift_key = 0x10, control_key = 0x11, alt_key = 0x12;
+constexpr platform::input::Key shift_key = platform::input::Key::shift, control_key = platform::input::Key::control,
+                              alt_key = platform::input::Key::alt;
 constexpr uint32_t shift_bit = 0x10000, control_bit = 0x20000, alt_bit = 0x40000;
 CIV3_GLOBAL(after_key_hook, engine_after_key_hook, Code<uint32_t()>);
 CIV3_GLOBAL(key_hook, engine_key_hook, Code<void(uint32_t)>);
@@ -199,7 +200,7 @@ uint32_t engine_sink_paint(WindowEventSink, UiRect rect) {
 }
 
 // hit_test(x, y): where on the game's own window frame the screen point is,
-// as WM_NCHITTEST's codes, where it has a frame and no window is dragged;
+// as Windows' hit-test codes, where it has a frame and no window is dragged;
 // else the client (1). A fixed window has its caption (2) above its title's
 // height; a resizable one has corners (13, 14, 16, 17) and edges (10, 11,
 // 12, 15) half its frame's top wide, then the caption, and otherwise no
@@ -319,9 +320,9 @@ uint32_t engine_sink_size(WindowEventSink, int32_t width, int32_t height) {
 // key(vk, down): the key with the modifiers held to the window that takes
 // input, then to the key hook where it is pressed, then the after-key hook.
 uint32_t engine_sink_key(WindowEventSink, uint32_t key, uint32_t down) {
-	if (platform::input::key_state(shift_key) & 0x8000) key |= shift_bit;
-	if (platform::input::key_state(control_key) & 0x8000) key |= control_bit;
-	if (platform::input::key_state(alt_key) & 0x8000) key |= alt_bit;
+	if (platform::input::was_key_down(shift_key)) key |= shift_bit;
+	if (platform::input::was_key_down(control_key)) key |= control_bit;
+	if (platform::input::was_key_down(alt_key)) key |= alt_bit;
 	if (const Window window = engine_input_target(); window) window.input_key(key, down);
 	if (const Code<void(uint32_t)> hook = key_hook(); hook && down) hook(key);
 	const Code<uint32_t()> after = after_key_hook();

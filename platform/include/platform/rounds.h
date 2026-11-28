@@ -13,18 +13,18 @@ namespace platform::rounds {
 // What a round did, as the platform saw it, from one frame_wait call to the
 // next of the calling thread.
 struct Seen {
-	// The call before was of the same round's token and esp: the round is one
-	// of the loop's, not what ran before the loop.
+	// The call before was of the same round's token and invocation: the
+	// round is one of the loop's, not what ran before the loop.
 	bool same_loop = false;
-	// Its readings of milliseconds() and ticks(), the first and the last.
+	// Its readings of milliseconds(), the first and the last.
 	uint32_t readings = 0;
 	uint32_t first = 0, last = 0;
 	// A reading of another clock (the performance counter, the calendar),
 	// which no still places.
 	bool untimed = false;
-	// The platform ran guest code: a window procedure for any message, a
+	// The platform ran game code: the window's handler for any event, a
 	// timer's callback.
-	bool guest_ran = false;
+	bool game_code_ran = false;
 };
 
 // Whether `a` comes before `b` on the millisecond clock, which wraps: by the
@@ -35,16 +35,16 @@ constexpr bool before(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - 
 // its first reading (nullopt while it animates), with the clock at `now` and
 // `pending` whether an input message waits in the queue: only where the round
 // is the loop's, made a reading and no other clock's, the platform ran no
-// guest code in it, nothing waits, and both its last reading and now are
+// game code in it, nothing waits, and both its last reading and now are
 // before the still's end.
 constexpr bool would_sleep(const Seen& r, std::optional<uint32_t> until, uint32_t now, bool pending) {
-	return r.same_loop && r.readings != 0 && until.has_value() && !r.untimed && !r.guest_ran && !pending &&
+	return r.same_loop && r.readings != 0 && until.has_value() && !r.untimed && !r.game_code_ran && !pending &&
 	       before(r.last, *until) && before(now, *until);
 }
 
 // Whether `r`, the round after one that real time would sleep after until
 // `until`, is one that real time drops or delays: the loop's, the platform ran
-// no guest code in it, and its first reading is before `until` (one that made
+// no game code in it, and its first reading is before `until` (one that made
 // none is inside). A round whose first reading is before the end and a later
 // one at it or past it began in the original before the end, where real time
 // begins it after: it must repeat the round before as much as one wholly
@@ -52,10 +52,10 @@ constexpr bool would_sleep(const Seen& r, std::optional<uint32_t> until, uint32_
 // and comes back reads the clock more than once (the ranking's phase's start),
 // so this also holds the stills to the rule that a sleep is followed by a
 // round of the cycle: a still claimed for a round after which the loop leaves
-// without guest code run by the platform fails at the next call where the
+// without game code run by the platform fails at the next call where the
 // loop comes back, and at the run's end where it does not (the tester).
 constexpr bool dropped(const Seen& r, uint32_t until) {
-	return r.same_loop && !r.guest_ran && (r.readings == 0 || before(r.first, until));
+	return r.same_loop && !r.game_code_ran && (r.readings == 0 || before(r.first, until));
 }
 
 // A round that real time does not sleep after is held to a slot of its own of

@@ -342,6 +342,6 @@ uint32_t civ3::engine::surface_draw_paragraphs(Surface surface, NameList list, u
 uint32_t civ3::engine::surface_add_dropdown_spot(Surface surface, int32_t input_id, int32_t input_detail, int32_t input_x, int32_t input_y, int32_t input_width, int32_t input_height) {
 	surface.dropdown_count() += 1;
 	if (static_cast<int32_t>(surface.dropdown_count()) > 20)
-		return platform::dialog::message(0, civ3::host_text(::source_literals::str_dropdown_limit.ptr()), civ3::host_text(::civ3::source_literals::str_warning.ptr()), 0);
+		return static_cast<uint32_t>(platform::dialog::message(civ3::host_text(::source_literals::str_dropdown_limit.ptr()), civ3::host_text(::civ3::source_literals::str_warning.ptr())));
 	return static_cast<uint32_t>(civ3::ui::region_map_add(surface.dropdown_spots(), static_cast<int32_t>(static_cast<uint32_t>(input_id)), static_cast<int32_t>(static_cast<uint32_t>(input_detail)), input_x, input_y, input_width, static_cast<int32_t>(static_cast<uint32_t>(input_height)), civ3::gaddr<const char>(nullptr)));
 }

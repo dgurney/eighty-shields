@@ -30,6 +30,7 @@ CIV3_STRING(str_demo_win, "DEMO_WIN");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "platform/cp1252.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/front_end.h"
@@ -610,8 +611,7 @@ void demographics_show(Demographics self) {
 	civ3::ui::close_popups(false);
 	self.as<::civ3::Window>().run(0, 0, 0);
 	if (const int32_t key = self.key_after()) {
-		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, static_cast<uint32_t>(key), 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self.key_after() = 0;
 	}
 	reader.vtable() = CIV3_VTABLE(text_reader_vtable);

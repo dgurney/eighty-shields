@@ -3,9 +3,6 @@
 jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | status=0 pixels=0102030405060708
 jgl flc_black 0x00601b10 black_chunk_clears_frame | status=0 pixels=0000000000000000
 jgl font_object_create 0x1003c270 default_font | line=19 baseline=13 internal=2 ascent=15 descent=3
-jgl graphsy_on_hit_test 0x1003cde0 client_point | part=1
-jgl graphsy_on_copy_data 0x1003cec0 no_callback | status=0
-jgl graphsy_on_palette_changed 0x1003cc50 own_window | returned_window=true
 jgl jgl_surface_fill_all_8 0x10006440 whole_surface | pixels=02020202020202/02020202020202/02020202020202/02020202020202/02020202020202
 jgl jgl_surface_fill_all_8 0x10006440 clipped_fill | pixels=02020202020202/02040404040402/02040404040402/02040404040402/02020202020202
 jgl jgl_surface_hline_8 0x10005650 reversed_clipped | pixels=02020202020202/02040404040402/02070707070702/02040404040402/02020202020202

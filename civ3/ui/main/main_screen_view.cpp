@@ -235,15 +235,13 @@ void main_screen_preferences(MainScreen self) {
 }
 
 // The map scrolled where the pointer is within 16 pixels of the map's edge
-// on the screen, and the game's window has the focus (its instance is
-// jgl's): each way by twice the tile's size over the distance to the edge
-// plus one, centred anew where that moved it. The pointer's place and the
+// on the screen, and the game's window has the focus (the original compares
+// the focused window's module with jgl's): each way by twice the tile's size
+// over the distance to the edge plus one, centred anew where that moved it. The pointer's place and the
 // tile's size are locals 0x1c and 0x18, 0x14 and 0x10 below the entry esp,
 // as the original's.
 void main_screen_edge_scroll(MainScreen self) {
-	const uint32_t window = platform::window::focus();
-	const uint32_t instance = platform::window::instance(window);
-	if (instance != engine::window_graphics()->instance()) return;
+	if (!platform::window::has_focus()) return;
 	int32_t x = self.scroll_x(), y = self.scroll_y();
 
 	civ3::storage_t<int32_t> py_storage{};

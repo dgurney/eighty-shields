@@ -126,7 +126,7 @@ constexpr uint32_t city_ring = 0x15;
 constexpr int32_t sight_tiles = 0x31;
 // The keys that swap the preference of following a unit's move: caps lock
 // on, shift down (Win32's VK_CAPITAL, VK_SHIFT).
-constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
+constexpr platform::input::Key vk_capital = platform::input::Key::capital, vk_shift = platform::input::Key::shift;
 // The status bit of a unit that has attacked this turn.
 constexpr uint32_t has_attacked = 4;
 // The city's virtual method that its moves ask after its tiles change
@@ -804,8 +804,8 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 				follow |= prefs() >> follow_bit & 1;
 			}
 		}
-		const bool caps = (platform::input::key_state(vk_capital) & 1) != 0;
-		const bool shift = (platform::input::asynchronous_key_state(vk_shift) >> 8 & 0xff) != 0;
+		const bool caps = platform::input::is_key_toggled(vk_capital);
+		const bool shift = platform::input::is_key_down(vk_shift);
 		if (shift != caps) follow &= ~0xffu;
 		if (u.group_move()) {
 			const biq::IntVector ids = u.escorters().ids();
@@ -1047,8 +1047,10 @@ int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad) {
 			prefs();
 		}
 	}
-	platform::input::key_state(vk_capital);
-	platform::input::asynchronous_key_state(vk_shift);
+	// The original asks for both keys again and drops the answers; asking
+	// whether Shift is held still takes in the host's events.
+	platform::input::is_key_toggled(vk_capital);
+	platform::input::is_key_down(vk_shift);
 	if (u.group_move()) {
 		const biq::IntVector ids = u.escorters().ids();
 		for (uint32_t k = 0; k < civ3::int_vector::size(ids); ++k) {

@@ -96,7 +96,7 @@ constexpr int32_t no_tribe = 0x4b;
 constexpr uint32_t replay_scenario_placed = 0xf;
 // The map's slot that counts its landmasses (map_continent_count).
 constexpr int32_t player_count_max = static_cast<int32_t>(Player::count);
-constexpr uint32_t idc_wait = 0x7f02;
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 
 // A player by its slot, which the records' owners give unchecked.
 // The slot of a player's record's owner: the LEAD record's index, one past
@@ -137,12 +137,12 @@ void debug(gaddr<const char> text) {
 // where no busy cursor was up; as the original inlines it.
 struct BusyCursor {
 		uint32_t depth;
-	uint32_t saved = 0;
+	platform::input::SystemCursor saved = platform::input::SystemCursor::none;
 	bool started = false;
 
 	BusyCursor(uint32_t depth, uint32_t steps) : depth(depth) {
 		saved = platform::input::cursor();
-		platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+		platform::input::set_cursor(idc_wait);
 		started = civ3::the_main_screen().cursor_busy_flag() == 0;
 		if (started) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), steps, 1, civ3::DrawingFont::none());
 	}
@@ -150,7 +150,7 @@ struct BusyCursor {
 		if (started) {
 			Field<uint8_t> busy = civ3::the_main_screen().cursor_busy_flag();
 			if (busy || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object())) != 0) {
-				platform::input::set_cursor(civ3::the_main_screen().cursor_handle());
+				platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 				busy = 0;
 			}
 			civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));

@@ -53,6 +53,7 @@ CIV3_STRING(str_unsigned, "%lu");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "platform/input.h"
 #include "civ3/engine/rectangle.h"
 #include "civ3/crt/format.h"
@@ -262,8 +263,7 @@ void city_form_close(CityForm self) {
 	// The key that closed it to an advisor (F1 to F6), passed on to the main
 	// screen.
 	if (const int32_t key = self.opener()) {
-		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, static_cast<uint32_t>(key), 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self.opener() = 0;
 	}
 }
@@ -389,7 +389,7 @@ void city_form_lay_out_production(CityForm self) {
 
 void city_form_choose_order(CityForm self, int32_t id) {
 	civ3::game::play_sound_effect(5);
-	if ((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) self.adding_to_queue() = 1;
+	if (platform::input::is_key_down(platform::input::Key::shift)) self.adding_to_queue() = 1;
 	if (self.adding_to_queue()) {
 		// Into the queue at its chosen row, at most just past its last.
 		const int32_t count = City(self.city()).queue_count();

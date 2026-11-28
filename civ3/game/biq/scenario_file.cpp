@@ -498,8 +498,8 @@ struct ScenarioLoadText {
 	civ3::TempFileLayout temporary;
 };
 
-// LoadCursorA's IDC_WAIT.
-constexpr uint32_t idc_wait = 0x7f02;
+// The cursor while the scenario loads.
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 constexpr uint32_t none = 0xffffffff;
 
 // The file the default rules are taken from: the scenario's rules_file, or
@@ -536,8 +536,8 @@ CIV3_GLOBAL(conquests_checksum_path, conquests_mb_name, gaddr<const char>);
 } // namespace
 
 int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
-	const uint32_t old_cursor = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor old_cursor = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	const auto sections = civ3::Bytes(mask).at<uint32_t[mask_words]>(0);
 	const auto word = [&](uint32_t k) { return sections[k].get(); };
 	for (uint32_t k = 0; k < mask_words; ++k)

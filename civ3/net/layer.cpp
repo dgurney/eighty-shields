@@ -338,7 +338,7 @@ void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 void Session::host_found(const pn::Event& e) {
 	const pn::Description& d = e.found.description;
 	const std::string name = text(d.name);
-	const uint32_t at = platform::timer::ticks();
+	const uint32_t at = platform::timer::milliseconds();
 	const uint32_t size = static_cast<uint32_t>(e.data.size());
 	const auto describe = [&](HostEntry entry) {
 		entry.found_at() = at;
@@ -526,7 +526,7 @@ uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
 	const HostEntry entry = host_at(index);
 	if (!entry) return hr::invalid_address;
 	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval().get());
-	if (static_cast<int32_t>(platform::timer::ticks() - entry.found_at()) > kept) return hr::invalid_address;
+	if (static_cast<int32_t>(platform::timer::milliseconds() - entry.found_at()) > kept) return hr::invalid_address;
 	const auto it = s.found.find(entry.ptr());
 	if (it == s.found.end()) return hr::invalid_address;
 	s.host_address = it->second;

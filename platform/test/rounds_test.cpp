@@ -47,7 +47,7 @@ static void sleeping() {
 	// Input waits, guest code ran, another clock read, no reading, not the loop's.
 	CHECK(!would_sleep(r, 1100, 1010, true));
 	Seen guest = r;
-	guest.guest_ran = true;
+	guest.game_code_ran = true;
 	CHECK(!would_sleep(guest, 1100, 1010, false));
 	Seen untimed = r;
 	untimed.untimed = true;
@@ -88,7 +88,7 @@ static void dropping() {
 	CHECK(dropped(none, 1100));
 	// Guest code ran: the input it handled is the round's.
 	Seen guest = read_at(1050);
-	guest.guest_ran = true;
+	guest.game_code_ran = true;
 	CHECK(!dropped(guest, 1100));
 	// Another loop's, or the first of the loop.
 	Seen other = read_at(1050);

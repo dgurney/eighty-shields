@@ -1808,7 +1808,6 @@ inline constexpr uint32_t str_link_close = 0x00728d28u;
 inline constexpr uint32_t str_link_equals = 0x00728d2cu;
 inline constexpr uint32_t str_link_open = 0x00728d40u;
 inline constexpr uint32_t str_links_limit = 0x00728c98u;
-inline constexpr uint32_t str_listbox = 0x007309b8u;
 inline constexpr uint32_t str_lkiss_ = 0x0072f2e8u;
 inline constexpr uint32_t str_load_scenario_error = 0x0072e4b0u;
 inline constexpr uint32_t str_load_scenario_error_no_default_rules = 0x0072e514u;

@@ -73,7 +73,7 @@
 #include "platform/host/display.h"
 #include "platform/host/timers.h"
 #include "platform/host/net.h"
-#include "platform/host/user.h"
+#include "platform/host/game_window.h"
 #include "platform/dialog.h"
 
 #include <SDL3/SDL.h>
@@ -338,23 +338,21 @@ bool screen_is(const Frame& f) {
 	return true;
 }
 
-constexpr uint32_t kIdcWait = 32514;
-
 // How long the game has been idle, 0 if it is not.
 uint64_t idle_us(uint64_t now) {
 	if (g_idle.since_us > now || (!g_idle.waiting && now - g_idle.last_us > kBusyGapUs)) return 0;
-	if (user::cursor_id() == kIdcWait) return 0;
+	if (game_window::shown_cursor() == input::SystemCursor::wait) return 0;
 	return now - g_idle.since_us;
 }
 
-const char* cursor_name(uint32_t idc) {
-	switch (idc) {
-	case 0: return "hidden";
-	case 32512: return "arrow";
-	case 32513: return "ibeam";
-	case kIdcWait: return "wait";
-	case 32649: return "hand";
-	case 32650: return "app-starting";
+const char* cursor_name(input::SystemCursor cursor) {
+	switch (cursor) {
+	case input::SystemCursor::none: return "hidden";
+	case input::SystemCursor::arrow: return "arrow";
+	case input::SystemCursor::ibeam: return "ibeam";
+	case input::SystemCursor::wait: return "wait";
+	case input::SystemCursor::hand: return "hand";
+	case input::SystemCursor::app_starting: return "app-starting";
 	default: return nullptr;
 	}
 }
@@ -381,9 +379,9 @@ std::string report() {
 		std::snprintf(buf, sizeof buf, " busy %llums", static_cast<unsigned long long>((now - g_idle.last_us) / 1000));
 		s += buf;
 	}
-	const uint32_t idc = user::cursor_id();
-	if (const char* name = cursor_name(idc)) s += std::string(", cursor ") + name;
-	else s += ", cursor " + std::to_string(idc);
+	const input::SystemCursor cursor = game_window::shown_cursor();
+	if (const char* name = cursor_name(cursor)) s += std::string(", cursor ") + name;
+	else s += ", cursor " + std::to_string(static_cast<uint32_t>(cursor));
 	return s;
 }
 
@@ -682,12 +680,12 @@ void start(Step st) {
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "focus") {
-		user::queue_focus(st.text == "gained");
+		game_window::queue_focus(st.text == "gained");
 		if (st.text == "lost") g_held_mod = SDL_KMOD_NONE;
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "close") {
-		user::queue_close();
+		game_window::queue_close();
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "resize") {
@@ -936,7 +934,7 @@ namespace {
 
 void looked() {
 	const uint64_t now = platform::clock::now_us();
-	if (g_idle.since_us == UINT64_MAX || now - g_idle.last_us > kBusyGapUs || user::cursor_id() == kIdcWait)
+	if (g_idle.since_us == UINT64_MAX || now - g_idle.last_us > kBusyGapUs || game_window::shown_cursor() == input::SystemCursor::wait)
 		g_idle.since_us = now;
 	g_idle.last_us = now;
 	const WaitSite* scope = WaitSite::current;

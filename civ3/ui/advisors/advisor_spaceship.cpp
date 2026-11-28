@@ -56,6 +56,7 @@ CIV3_STRING(str_ssview_switch_prod, "SSVIEW_SWITCH_PROD");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/poll.h"
 #include "civ3/crt/format.h"
@@ -616,8 +617,7 @@ void spaceship_screen_update(Form self, bool locked) {
 	civ3::the_animator().map_redraw() = 1;
 	// The key that closed it, for the main screen.
 	if (const uint32_t key = ship.kept_key().get()) {
-		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, key, 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		ship.kept_key() = 0;
 	}
 }

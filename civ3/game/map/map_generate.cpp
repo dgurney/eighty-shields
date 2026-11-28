@@ -45,7 +45,7 @@ constexpr uint32_t chokepoint = 1u << 23, kept = 1u << 22;
 // A part of a landmass that a chokepoint parts from the rest has more than
 // this many tiles, and the rest too.
 constexpr int32_t part_min = 25;
-constexpr uint32_t idc_wait = 0x7f02;
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // The progress dialog's steps of a generated map.
 constexpr uint32_t generation_steps = 0x16;
 
@@ -258,8 +258,8 @@ void generate(Map map, int32_t seed, bool several_people, int32_t seafaring) {
 // busy cursor was up, as the scenario's map (map::set_up_scenario) has them.
 // A game of several people is a multiplayer game or a hotseat one.
 void generate_world(Map map, int32_t seed, int32_t seafaring) {
-	const uint32_t saved = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor saved = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	const bool started = civ3::the_main_screen().cursor_busy_flag() == 0;
 	if (started) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), generation_steps, 1, civ3::DrawingFont::none());
 	const bool several_people = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0 || the_game().is_offline_mp() != 0;
@@ -279,7 +279,7 @@ void generate_world(Map map, int32_t seed, int32_t seafaring) {
 	if (started) {
 		Field<uint8_t> busy = civ3::the_main_screen().cursor_busy_flag();
 		if (busy || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object())) != 0) {
-			platform::input::set_cursor(civ3::the_main_screen().cursor_handle());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 			busy = 0;
 		}
 		civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));

@@ -8,7 +8,6 @@
 #include "civ3/engine/text.h"
 #include "civ3/ui/controls.h"
 #include "platform/clipboard.h"
-#include "platform/dialog.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/edit_field.h"
@@ -32,10 +31,9 @@ void move_string(gaddr<int8_t> to, gaddr<int8_t> from) {
 }
 
 void redraw(TextField f) { f.redraw_field(); }
-int32_t beep() {
-	platform::dialog::beep(0);
-	return 1;
-}
+// A refused edit: the original's MessageBeep(0), a sound the remaster
+// leaves out, then 1.
+int32_t beep() { return 1; }
 
 // The selection deleted, the text from its end moved to its start; the
 // caret where the selection started, or (`keep_caret`) where it was.
@@ -196,8 +194,8 @@ int32_t civ3::ui::edit_field_character(TextField f, int32_t ch, uint32_t key) {
 					tail = Bytes(text + static_cast<uint32_t>(anchor > caret ? anchor : caret)).str();
 					Bytes(text).at<uint8_t>(static_cast<uint32_t>(anchor < caret ? anchor : caret)) = 0;
 				} else if (length_at(text) == static_cast<int32_t>(f.length().get())) {
+					// The original beeps here too (MessageBeep).
 					full = true;
-					platform::dialog::beep(0u);
 				} else {
 					tail = Bytes(text + static_cast<uint32_t>(caret)).str();
 					Bytes(text).at<uint8_t>(static_cast<uint32_t>(caret)) = 0;
@@ -419,7 +417,7 @@ void civ3::ui::edit_field_press(TextField f, int32_t x, int32_t y) {
 		window_system().secondary_input_holder() = nullptr;
 	}
 	caret_to(f, x, y);
-	if (!(platform::input::asynchronous_key_state(0x10) & 0x8000)) f.selection() = f.caret();
+	if (!platform::input::is_key_down(platform::input::Key::shift)) f.selection() = f.caret();
 	redraw(f);
 }
 // Its release (slot 0x7c, 0x00625970): the input let go where the field

@@ -17,9 +17,6 @@ namespace {
 // `most`, unless the sum wraps around 0.
 constexpr uint32_t overhead = 0x24, most = 0xffffffe0;
 
-// MB_ABORTRETRYIGNORE | MB_ICONHAND | MB_TASKMODAL | MB_SETFOREGROUND.
-constexpr uint32_t id_abort = 3, id_retry = 4;
-constexpr uint32_t report_style = 0x12012;
 constexpr uint32_t text_size = 0x1000;
 constexpr size_t longest_name = 0x40;
 
@@ -38,12 +35,14 @@ civ3::gaddr<void> invalid_size(uint32_t size) {
 	civ3::bytes_of(text).strcpy(shown.c_str());
 	const civ3::Bytes caption = civ3::bytes_of(text) + static_cast<uint32_t>(shown.size() + 1);
 	caption.strcpy("Microsoft Visual C++ Debug Library");
-	const uint32_t answer = platform::dialog::message(0, civ3::host_text(text.ptr()), civ3::host_text(caption.ptr()), report_style);
-	if (answer == id_abort) {
+	// Abort, Retry and Ignore, with the error icon (the original's is also
+	// task-modal and brought to the foreground).
+	const platform::dialog::Response answer = platform::dialog::message(civ3::host_text(text.ptr()), civ3::host_text(caption.ptr()), platform::dialog::Buttons::abort_retry_ignore, platform::dialog::Icon::error);
+	if (answer == platform::dialog::Response::abort) {
 		platform::lifetime::terminate(3);
 		civ3::trap_at(civ3::DiagnosticSite::jgl_debug_heap_retry, "ExitProcess returned");
 	}
-	if (answer == id_retry) civ3::trap_at(civ3::DiagnosticSite::jgl_debug_heap_retry, "int3 of jgl.dll's debug heap's report of an allocation's size");
+	if (answer == platform::dialog::Response::retry) civ3::trap_at(civ3::DiagnosticSite::jgl_debug_heap_retry, "int3 of jgl.dll's debug heap's report of an allocation's size");
 	return nullptr;
 }
 

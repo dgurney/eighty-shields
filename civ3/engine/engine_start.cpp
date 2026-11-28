@@ -108,11 +108,11 @@ uint32_t civ3::engine::engine_shutdown() {
 	string_pool_clear(civ3::the_text_buffer());
 	return civ3::engine::engine_release_jgl();
 }
-// The system cursor's size (SM_CXCURSOR, SM_CYCURSOR), kept for the
-// engine's cursor. 0.
+// 0x006340d0: the system cursor's width and height (GetSystemMetrics(13)
+// and (14)), kept for the engine's cursor. 0.
 uint32_t civ3::engine::engine_cursor_metrics() {
-	engine_cursor_width() = platform::input::metric(13);
-	engine_cursor_height() = platform::input::metric(14);
+	engine_cursor_width() = platform::input::cursor_size;
+	engine_cursor_height() = platform::input::cursor_size;
 	return 0;
 }
 // The cursor's static sprite: constructed by the C runtime's initializers,

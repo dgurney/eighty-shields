@@ -116,10 +116,10 @@ void add_bonus(const Game& game, const civ3::Date& date, int32_t winner) {
 void time_taken(const Game& game) {
 	if (civ3::net::is_multiplayer() || game.is_offline_mp() || civ3::save_minor() < 5) return;
 	civ3::temp_append(::source_literals::str_time_taken_suffix.ptr());
-	const uint32_t now = platform::timer::ticks();
+	const uint32_t now = platform::timer::milliseconds();
 	const uint32_t last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = platform::timer::ticks();
+	game.ticks_at_save() = platform::timer::milliseconds();
 	const int32_t seconds = static_cast<int32_t>(game.play_time().get()) / ms_per_second;
 	civ3::engine::text_param_int(0, seconds / sixty / sixty);
 	civ3::engine::text_param_int(1, seconds / sixty % sixty);

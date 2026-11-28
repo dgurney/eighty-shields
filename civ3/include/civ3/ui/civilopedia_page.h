@@ -185,7 +185,7 @@ struct Page {
 	// for (0x28), so its last target is written over the first link's name.
 	void add_link(int32_t place, int32_t x, int32_t y) const {
 		if (static_cast<int32_t>(surface.link_count()) > 0x28) {
-			platform::dialog::message(0, civ3::host_text(str_links_limit.ptr()), civ3::host_text(civ3::source_literals::str_warning.ptr()), 0);
+			platform::dialog::message(civ3::host_text(str_links_limit.ptr()), civ3::host_text(civ3::source_literals::str_warning.ptr()));
 			return;
 		}
 		surface.link_targets()[surface.link_count()] = place;

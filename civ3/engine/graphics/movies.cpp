@@ -32,7 +32,7 @@ void movie_player_destruct(MoviePlayer player) {
 
 uint32_t movie_player_play(MoviePlayer player, gaddr<const char> path, int32_t x, int32_t y, gaddr<void>) {
 	if (!player.window()) return 7;
-	player.native().playback = movie::open(civ3::host_text(path), player.window(), x, y);
+	player.native().playback = movie::open(civ3::host_text(path), x, y);
 	if (!player.native().playback) return 1;
 	key_swallowed() = 1;
 	platform::input::show_cursor(false);

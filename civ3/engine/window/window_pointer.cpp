@@ -260,7 +260,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 	auto erase = [&](uint32_t show) { window_cursor_erase(show); };
 	auto system = [&](uint32_t name) {
 		cursor_sprite() = nullptr;
-		platform::input::set_cursor(platform::input::load_cursor(0, name));
+		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name));
 	};
 	if (!window) {
 		erase(1);
@@ -324,11 +324,11 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 		}
 		cursor_sprite() = nullptr;
 		if (const CursorHandle cursor = CursorHandle(w.cursor_214().get().as<CursorHandle>()); cursor && cursor.handle()) {
-			platform::input::set_cursor(cursor.handle());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(cursor.handle().get()));
 			return;
 		}
 		const uint32_t name = w.system_cursor();
-		platform::input::set_cursor(platform::input::load_cursor(0, name ? name : 0x7f00));
+		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name ? name : 0x7f00));
 		return;
 	}
 	const int32_t part = w.hit_frame(xs.get(), ys.get());
@@ -346,19 +346,19 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 		return;
 	case 10:
 	case 11:
-		name = 0x7f84;  // IDC_SIZEWE
+		name = static_cast<uint32_t>(platform::input::SystemCursor::size_we);
 		break;
 	case 12:
 	case 15:
-		name = 0x7f85;  // IDC_SIZENS
+		name = static_cast<uint32_t>(platform::input::SystemCursor::size_ns);
 		break;
 	case 13:
 	case 17:
-		name = 0x7f82;  // IDC_SIZENWSE
+		name = static_cast<uint32_t>(platform::input::SystemCursor::size_nwse);
 		break;
 	case 14:
 	case 16:
-		name = 0x7f83;  // IDC_SIZENESW
+		name = static_cast<uint32_t>(platform::input::SystemCursor::size_nesw);
 		break;
 	default:
 		erase(1);
@@ -368,7 +368,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 	erase(1);
 	cursor_sprite() = nullptr;
 	resize_cursor() = 1;
-	platform::input::set_cursor(platform::input::load_cursor(0, name));
+	platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name));
 }
 
 } // namespace civ3::engine

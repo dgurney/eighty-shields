@@ -72,6 +72,7 @@ CIV3_STRING(str_space_open_paren, " (");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "platform/input.h"
 #include <algorithm>
 #include <array>
@@ -231,8 +232,7 @@ void main_gui_button_press(MainGui self, int32_t button) {
 		civ3::ui::close_popups(false);
 		advisors.run(0, 0, 0);
 		if (const uint32_t k = key) {
-			const uint32_t window = JglObject(jgl_object_ptr().get()).window_handle();
-			platform::timer::post(window, 0x100, k, 0);
+			platform::window::post_key_down(static_cast<platform::input::Key>(k));
 			key = 0;
 		}
 		return;
@@ -1275,8 +1275,8 @@ void main_gui_place_boxes(MainGui self) {
 // text, bar, fill and frame colours, no border or margin, the interface's
 // frame; and the paint messages let through.
 void main_gui_open_progress(MainGui self, int32_t steps, UiRect rect, DrawingFont font) {
-	self.saved_cursor() = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, 0x7f02));
+	self.saved_cursor() = static_cast<uint32_t>(platform::input::cursor());
+	platform::input::set_cursor(platform::input::SystemCursor::wait);
 	if (!self.boxes_placed()) main_gui_place_boxes(self);
 	if (!font) font = civ3::ui::font_get(0xc, 1);
 	const ProgressWindow progress = self.progress();

@@ -106,7 +106,7 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 	} else {
 		if (root_window_count() == max_roots) {
 			window_reset(w);
-			platform::dialog::message(0, civ3::host_text(::source_literals::str_too_many_parents.ptr()), civ3::host_text(::source_literals::str_increase_max_parents.ptr()), 0);
+			platform::dialog::message(civ3::host_text(::source_literals::str_too_many_parents.ptr()), civ3::host_text(::source_literals::str_increase_max_parents.ptr()));
 			civ3::crt::exit(4);
 		}
 		civ3::engine::window_register_root(w);

@@ -2,6 +2,7 @@
 #include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
+#include "platform/host/display.h"
 #include "platform/vfs.h"
 #include "platform/log.h"
 
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <mutex>
 #include <string_view>
+#include <vector>
 
 namespace platform::dialog {
 
@@ -143,6 +145,33 @@ std::optional<std::string> choose(const Request& r) {
 		PLATFORM_WARN("file dialog: %s refused: %s", path.string().c_str(), refused);
 		if (!scripted) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Civilization III", refused, nullptr);
 	}
+}
+
+Response message(const char* text, const char* caption, Buttons buttons, Icon icon) {
+	platform::host::rounds::effect("dialog::message");
+	PLATFORM_WARN("MessageBox \"%s\": %s", caption, text);
+	std::vector<SDL_MessageBoxButtonData> choices;
+	switch (buttons) {
+	case Buttons::ok: choices = {{0, static_cast<int>(Response::ok), "OK"}}; break;
+	case Buttons::abort_retry_ignore:
+		choices = {{0, static_cast<int>(Response::abort), "Abort"},
+		           {0, static_cast<int>(Response::retry), "Retry"},
+		           {0, static_cast<int>(Response::ignore), "Ignore"}};
+		break;
+	}
+	choices.front().flags |= SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT;
+	const Response fallback = static_cast<Response>(choices.front().buttonID);
+	SDL_MessageBoxFlags flags = SDL_MESSAGEBOX_INFORMATION;
+	if (icon == Icon::error) flags = SDL_MESSAGEBOX_ERROR;
+	else if (icon == Icon::warning) flags = SDL_MESSAGEBOX_WARNING;
+	const SDL_MessageBoxData box{flags, platform::host::display::window(), caption, text,
+	                             static_cast<int>(choices.size()), choices.data(), nullptr};
+	int id = -1;
+	if (!SDL_ShowMessageBox(&box, &id)) {
+		PLATFORM_WARN("cannot show the message box (%s); answering %d", SDL_GetError(), static_cast<int>(fallback));
+		return fallback;
+	}
+	return id < 0 ? fallback : static_cast<Response>(id);
 }
 
 } // namespace platform::dialog

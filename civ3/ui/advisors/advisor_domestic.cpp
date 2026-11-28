@@ -350,7 +350,7 @@ void domestic_advisor_left_up(Form self, int32_t x, int32_t y) {
 		if (now != rate) civ3::ui::domestic_advisor_set_luxury(self, rate - now);
 		return;
 	}
-	const bool shift = (platform::input::asynchronous_key_state(0x10) >> 8 & 0xff) != 0;
+	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
 	domestic_advisor_header_click(self, x, y, shift);
 }
 

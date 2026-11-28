@@ -44,9 +44,6 @@ namespace {
 
 using civ3::DataIO;
 
-// MessageBoxA's arguments: no owner window, and MB_OK.
-constexpr uint32_t no_window = 0, mb_ok = 0;
-
 // DataIO assignment copies the range pointers verbatim. In particular a
 // city's improvements can still point at another CityBuildings' count.
 // Resolve the fields relative to that block's first member.
@@ -221,7 +218,7 @@ uint32_t civ3::engine::dataio_fail(DataIO io, uint32_t has_code, uint32_t code) 
 	                                                       : ::source_literals::str_system_error.ptr();
 	civ3::crt::format(text.as<char>(), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
 	io.last_error() = static_cast<int32_t>(error);
-	return platform::dialog::message(no_window, civ3::host_text(text), civ3::host_text(::source_literals::str_dataio_error.ptr()), mb_ok);
+	return static_cast<uint32_t>(platform::dialog::message(civ3::host_text(text), civ3::host_text(::source_literals::str_dataio_error.ptr())));
 }
 // The record's size with its header (the vtable's record_size in the classes
 // with one block).

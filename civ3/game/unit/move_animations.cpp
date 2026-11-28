@@ -82,7 +82,7 @@ int64_t alldiv(int64_t a, int64_t b) {
 }
 
 // The virtual keys of Caps Lock and Shift.
-constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
+constexpr platform::input::Key vk_capital = platform::input::Key::capital, vk_shift = platform::input::Key::shift;
 
 } // namespace
 
@@ -98,8 +98,8 @@ void animate_battle_move(Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms
 	const int32_t from_x = pixel_x(u.x()), from_y = pixel_y(u.y());
 	const int32_t to_x = pixel_x(x), to_y = pixel_y(y);
 	const int32_t dx = to_x - from_x, dy = to_y - from_y;
-	const bool caps = (platform::input::key_state(vk_capital) & 1) != 0;
-	const bool shift = (platform::input::asynchronous_key_state(vk_shift) >> 8 & 0xff) != 0;
+	const bool caps = platform::input::is_key_toggled(vk_capital);
+	const bool shift = platform::input::is_key_down(vk_shift);
 	if (shift != caps) ms /= 10;
 	const int64_t frequency = platform::timer::frequency();
 	start_moving(u);

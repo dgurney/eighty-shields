@@ -30,7 +30,7 @@ void destroy_last() {
 		callback = std::move(callbacks.back());
 		callbacks.pop_back();
 	}
-	platform::host::rounds::guest_ran();
+	platform::host::rounds::game_code_ran();
 	callback();
 }
 

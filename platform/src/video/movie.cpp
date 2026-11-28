@@ -5,7 +5,7 @@
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
-#include "platform/host/user.h"
+#include "platform/window.h"
 #include "platform/vfs.h"
 
 #include <algorithm>
@@ -66,7 +66,7 @@ void present(const Playback& p) {
 }
 } // namespace
 
-Playback* open(const char* path, uint32_t window, int32_t x, int32_t y) {
+Playback* open(const char* path, int32_t x, int32_t y) {
 	host::rounds::effect("movie::open");
 	const std::string name(path);
 	if (config().skip_intro && lower(name).ends_with("civcomplete.bik")) return nullptr;
@@ -81,10 +81,9 @@ Playback* open(const char* path, uint32_t window, int32_t x, int32_t y) {
 	}
 	const uint64_t pixels = uint64_t{movie->width()} * movie->height();
 	if (pixels > std::vector<uint32_t>().max_size()) return nullptr;
-	user::WindowInfo info{};
-	user::window_info(window, &info);
+	const platform::Rect frame = platform::window::bounds().value_or(platform::Rect{});
 	PLATFORM_INFO("BinkOpen(%s): %ux%u, %u frames", path, movie->width(), movie->height(), movie->frames());
-	return new Playback{std::move(movie), std::vector<uint32_t>(static_cast<size_t>(pixels)), x + info.x, y + info.y};
+	return new Playback{std::move(movie), std::vector<uint32_t>(static_cast<size_t>(pixels)), x + frame.left, y + frame.top};
 }
 
 void close(Playback* p) {

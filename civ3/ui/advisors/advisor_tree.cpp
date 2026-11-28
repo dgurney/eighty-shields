@@ -609,7 +609,7 @@ void tech_tree_click(TechTree tree, int32_t x, int32_t y) {
 			return;
 		}
 		if (static_cast<int32_t>(tree.era().get()) > shown(tree).era()) return;
-		if (!(platform::input::asynchronous_key_state(0x10) >> 8 & 0xff)) clear_goals(tree);
+		if (!platform::input::is_key_down(platform::input::Key::shift)) clear_goals(tree);
 		tech_row_queue(tree.rows()[tech], tree.queued().ptr().as<uint32_t>(), *tree.ring());
 		civ3::ui::window_refresh(civ3::the_advisors().form());
 		return;
@@ -668,7 +668,7 @@ void tech_tree_right_click(TechTree tree, int32_t x, int32_t y) {
 	const auto hit = civ3::ui::tech_tree_hit(tree, x, y);
 	if (hit == -1) return;
 	const uint32_t tech = static_cast<uint32_t>(hit);
-	if ((platform::input::asynchronous_key_state(0x10) >> 8 & 0xff) && debugging()) {
+	if (platform::input::is_key_down(platform::input::Key::shift) && debugging()) {
 		const Player me = shown(tree);
 		if (civ3::players::has_tech(me, static_cast<int32_t>(tech))) return;
 		civ3::players::unlock_technology(me, static_cast<int32_t>(tech), 0, 1, 1);

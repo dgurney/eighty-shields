@@ -348,7 +348,7 @@ void reset() {
 	for (uint32_t k = 0; k < 4; ++k) the_main_screen().dirty_area()[k] = -1;
 	const Game g = the_game();
 	g.play_time() = 0;
-	g.ticks_at_save() = platform::timer::ticks();
+	g.ticks_at_save() = platform::timer::milliseconds();
 	g.debug_bits() = 0;
 	g.human_players() = 0;
 	g.player_bits() = 0;

@@ -60,7 +60,6 @@ namespace {
 
 using jgl::Rect;
 
-JGL_STRING(window_class_name, "JackalClass");
 using CopyDataCallback = civ3::Code<void(uint32_t, civ3::gaddr<const void>)>;
 JGL_GLOBAL(copy_data_callback, copy_data_callback, CopyDataCallback);
 
@@ -71,11 +70,9 @@ platform::Rect read_rect(Rect r) {
 // The exe's module handle (GetModuleHandleA(NULL)'s), its image base.
 constexpr uint32_t exe_image_base = 0x400000;
 
-// The class and window styles of the window: its own DC, double clicks, and
-// redrawn whole when sized (CS_OWNDC, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW); a
-// popup that clips its children and siblings (WS_POPUP, WS_CLIPSIBLINGS,
-// WS_CLIPCHILDREN), on the taskbar (WS_EX_APPWINDOW).
-constexpr uint32_t class_style = 0x2b, window_style = 0x86000000, window_ex_style = 0x40000;
+// What Graphsy keeps in the place of the original's window handle while the
+// window is open, which the engine only tests for none.
+constexpr uint32_t window_open = 1;
 
 // The bits of the screen surface that Init makes (its third argument's).
 constexpr int32_t screen_bits = 8;
@@ -143,7 +140,7 @@ jgl::Graphsy jgl::graphsy::construct(Graphsy self) {
 }
 
 // The constructor of its member at +0x04 (0x1003c720): the window's
-// copy-data callback (WM_COPYDATA's, which slot 0x154 sets) cleared.
+// copy-data callback (which slot 0x154 sets, and nothing calls) cleared.
 civ3::gaddr<void> jgl::graphsy::clear_copy_data(civ3::gaddr<void> self) {
 	copy_data_callback() = nullptr;
 	return self;
@@ -169,25 +166,14 @@ void jgl::graphsy::release(Graphsy) {
 }
 
 // Slot 0x04, Init (0x1003b400): the window, of the exe's event sink, titled
-// `title`, with the icon `icon` of the exe's resources; then the exe's screen
-// surface made its size. 0, or 1 where the window was not made.
-uint32_t jgl::graphsy::init(Graphsy self, EventSink sink, civ3::gaddr<const char> title, EngineSurface screen, uint32_t icon) {
+// `title` (the original's shows the exe's icon resource `icon` too); then
+// the exe's screen surface made its size: 0.
+uint32_t jgl::graphsy::init(Graphsy self, EventSink sink, civ3::gaddr<const char> title, EngineSurface screen, uint32_t) {
 	self.instance() = exe_image_base;
 	event_sink() = sink;
 	self.screen() = screen;
-	platform::window::Spec spec;
-	spec.class_name = civ3::host_text(window_class_name.ptr());
-	spec.class_style = class_style;
-	spec.procedure = jgl::window::dispatch;
-	spec.instance = self.instance();
-	spec.icon = icon & 0xffff;
-	spec.title = civ3::host_text(title);
-	spec.style = window_style;
-	spec.ex_style = window_ex_style;
-	const platform::window::Opened opened = platform::window::open(spec);
-	if (!opened.registered) return failed;
-	self.window() = opened.window;
-	if (!opened.window) return failed;
+	const platform::window::Opened opened = platform::window::open(civ3::host_text(title), jgl::window::handle);
+	self.window() = window_open;
 	self.width() = opened.width;
 	self.height() = opened.height;
 	self.bits() = screen_bits;
@@ -199,21 +185,20 @@ uint32_t jgl::graphsy::init(Graphsy self, EventSink sink, civ3::gaddr<const char
 uint32_t jgl::graphsy::shutdown(Graphsy self) {
 	restore(self.desktop_mode());
 	if (self.window()) {
-		platform::window::destroy(self.window());
+		platform::window::close();
 		self.window() = 0;
 	}
 	if (const EngineSurface screen = *self.screen()) {
 		screen.release();
 		self.screen() = nullptr;
 	}
-	const bool forgotten = platform::window::unregister(civ3::host_text(window_class_name.ptr()), self.instance());
 	self.instance() = 0;
-	return forgotten ? 1 : 0;
+	return 1;
 }
 
 // Slot 0x10 (0x1003bea0): the window shown; whether it was.
-uint32_t jgl::graphsy::show(Graphsy self) {
-	return platform::window::show(self.window(), platform::window::Show::normal) ? 1 : 0;
+uint32_t jgl::graphsy::show(Graphsy) {
+	return platform::window::show() ? 1 : 0;
 }
 
 // Slots 0x20 and 0x24 (0x1003be80, 0x1003be90): the window, and the exe's
@@ -222,14 +207,14 @@ uint32_t jgl::graphsy::window(Graphsy self) { return self.window(); }
 uint32_t jgl::graphsy::instance(Graphsy self) { return self.instance(); }
 
 // Slot 0x28 (0x1003bc10): the window moved to (x, y) and sized.
-uint32_t jgl::graphsy::place_window(Graphsy self, int32_t x, int32_t y, int32_t width, int32_t height) {
-	return platform::window::place(self.window(), x, y, width, height, 0) ? 1 : 0;
+uint32_t jgl::graphsy::place_window(Graphsy, int32_t x, int32_t y, int32_t width, int32_t height) {
+	return platform::window::set_bounds({x, y, x + width, y + height}) ? 1 : 0;
 }
 
 // Slot 0x2c (0x1003bbd0): the pointer in the window's coordinates, written
 // to `x` and `y`; the original leaves y in eax.
-int32_t jgl::graphsy::pointer(Graphsy self, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y) {
-	const platform::window::Point p = platform::window::pointer(self.window());
+int32_t jgl::graphsy::pointer(Graphsy, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y) {
+	const platform::window::Point p = platform::window::pointer();
 	civ3::deref(x) = p.x;
 	civ3::deref(y) = p.y;
 	return p.y;
@@ -237,20 +222,21 @@ int32_t jgl::graphsy::pointer(Graphsy self, civ3::gaddr<int32_t> x, civ3::gaddr<
 
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
-uint32_t jgl::graphsy::invalidate(Graphsy self, Rect rect) {
+uint32_t jgl::graphsy::invalidate(Graphsy, Rect rect) {
 	const platform::Rect area = rect ? read_rect(rect) : platform::Rect{};
-	return platform::window::invalidate(self.window(), rect ? &area : nullptr, false) ? 1 : 0;
+	platform::window::invalidate(rect ? &area : nullptr);
+	return 1;
 }
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
-uint32_t jgl::graphsy::window_rect(Graphsy self, Rect rect) {
-	platform::Rect frame;
-	if (!platform::window::frame(self.window(), frame)) return 0;
-	rect.left() = frame.left;
-	rect.top() = frame.top;
-	rect.right() = frame.right;
-	rect.bottom() = frame.bottom;
+uint32_t jgl::graphsy::window_rect(Graphsy, Rect rect) {
+	const std::optional<platform::Rect> frame = platform::window::bounds();
+	if (!frame) return 0;
+	rect.left() = frame->left;
+	rect.top() = frame->top;
+	rect.right() = frame->right;
+	rect.bottom() = frame->bottom;
 	return 1;
 }
 
@@ -410,14 +396,14 @@ uint32_t jgl::graphsy::present(Graphsy self, Rect rect) {
 	if (rect) {
 		const platform::Rect bounds = read_rect(surface.bounds_rect());
 		const platform::Rect area = read_rect(rect).intersect(bounds);
-		if (!area.empty()) platform::surface::present(self.window(), source, area, area.left, area.top);
+		if (!area.empty()) platform::surface::present(source, area, area.left, area.top);
 	} else {
 		// Its height from one call of the bounds' slot and its width from a
 		// second, as the original's.
 		const Rect first = surface.bounds_rect();
 		const Rect second = surface.bounds_rect();
 		const int32_t width = second.right() - second.left(), height = first.bottom() - first.top();
-		platform::surface::present(self.window(), source, {0, 0, width, height}, 0, 0);
+		platform::surface::present(source, {0, 0, width, height}, 0, 0);
 	}
 	surface.release_dc(1);
 	return 0;

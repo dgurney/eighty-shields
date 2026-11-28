@@ -118,7 +118,7 @@ void restore_cursor() {
 	const civ3::MainScreen screen = civ3::the_main_screen();
 	const civ3::Form cursor = civ3::cast<civ3::Form>(screen.cursor_object());
 	if (screen.cursor_busy_flag() || civ3::engine::window_shown(cursor.window())) {
-		platform::input::set_cursor(screen.cursor_handle().get());
+		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(screen.cursor_handle().get()));
 		screen.cursor_busy_flag() = 0;
 	}
 	civ3::engine::form_reset(cursor);

@@ -21,12 +21,16 @@ bool set_mode(const Mode& mode);
 void restore_desktop_mode();
 
 // The game's resolution following the window. A window resize (or a script's
-// `resize` step) marks a new size as wanted and posts WM_DISPLAYCHANGE to
+// `resize` step) marks a new size as wanted and posts a display change to
 // wake a waiting game; nothing changes until the game, at a point where
 // nothing on its screen depends on the old size, calls refit.
 struct Size {
 	uint32_t width, height;
 };
+// The display's size in its current mode (GetSystemMetrics(SM_CXSCREEN,
+// SM_CYSCREEN)'s, indices 0 and 1); the display made first where it is not
+// yet.
+Size screen_size();
 // Cheap; whether refit may have a new size.
 bool fit_wanted();
 // The display's desktop and current modes changed to the size wanted, which

@@ -573,7 +573,7 @@ void culture_advisor_draw_map(Form self, bool redraw, int32_t x, int32_t y) {
 
 void culture_advisor_left_up(Form self, int32_t x, int32_t y) {
 	civ3::ui::advisor_click(self.as<civ3::Advisor>(), x, y);
-	const bool shift = (platform::input::asynchronous_key_state(0x10) >> 8 & 0xff) != 0;
+	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
 	culture_advisor_header_click(self, x, y, shift);
 	const int32_t id = region_id_at(self, x, y);
 	if (id != -1 && id < static_cast<int32_t>(rows)) {

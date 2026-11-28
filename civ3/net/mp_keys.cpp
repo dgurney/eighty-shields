@@ -87,7 +87,7 @@ constexpr int32_t extra_capacity_ability = 0x12;
 constexpr int32_t build_city_animation = 0xc;
 
 bool shift_down() {
-	return ((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) != 0;
+	return platform::input::is_key_down(platform::input::Key::shift);
 }
 
 

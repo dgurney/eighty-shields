@@ -1,6 +1,6 @@
 // What the platform sees of a round of a redrawing loop, for
 // platform::window::frame_wait (platform/rounds.h): the clock's readings, the
-// guest code the platform runs and the effects that guest code asks for besides
+// game code the platform runs and the effects that game code asks for besides
 // drawing.
 #pragma once
 
@@ -11,19 +11,19 @@
 
 namespace platform::host::rounds {
 
-// A reading of milliseconds() or ticks() on the calling thread, its value.
+// A reading of milliseconds() on the calling thread, its value.
 void reading(uint32_t ms);
 // A reading of another clock on the calling thread (the performance counter,
 // the calendar).
 void untimed_reading();
-// The platform calls guest code (a window procedure, a timer's callback, an
-// exit callback, a DLL's entry), from any thread. It wakes a frame_wait that
-// sleeps.
-void guest_ran();
-// An effect that guest code asks of the platform, besides drawing, reading
-// the clock and peeking at messages: a sound started, stopped or changed, a
-// file written, the pointer or a window changed, a timer or a message
-// started, and the like (`what` names it, for the repeat check's message).
+// The platform calls game code (the window's handler, a timer's callback,
+// an exit callback, a network callback), from any thread. It wakes a
+// frame_wait that sleeps.
+void game_code_ran();
+// An effect that game code asks of the platform, besides drawing, reading
+// the clock and peeking at events: a sound started, stopped or changed, a
+// file written, the pointer or the window changed, a timer started or an
+// event posted, and the like (`what` names it, for the repeat check's message).
 // Of any thread.
 void effect(const char* what);
 uint64_t effects();
@@ -31,16 +31,16 @@ uint64_t effects();
 const char* last_effect();
 
 // The round since the last take on the calling thread, which begins the next:
-// what the platform saw, `same_loop` where the last take was of `token` at
-// `esp` too.
+// what the platform saw, `same_loop` where the last take was of `token` in
+// `invocation` too.
 platform::rounds::Seen take(uint32_t token, uint64_t invocation);
 
-// Whether a frame_wait sleeps now, so that guest_ran wakes it.
+// Whether a frame_wait sleeps now, so that game_code_ran wakes it.
 void sleeping(bool on);
-// Whether the platform ran guest code since the calling thread's last take:
+// Whether the platform ran game code since the calling thread's last take:
 // a timer's callback on its own thread between the take and sleeping(true),
 // which no wake reaches.
-bool guest_ran_since_take();
+bool game_code_ran_since_take();
 
 // The game registers its mutable globals at startup. The repeat check
 // covers those globals and all live game allocations.

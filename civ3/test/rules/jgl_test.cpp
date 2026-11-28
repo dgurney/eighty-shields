@@ -296,33 +296,6 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 
 CIV3_RULE_TEST("jgl", "palette_rgb565_table", "0x1003d420", test_rgb565_table);
 
-void test_window_messages(Harness& h) {
-h.load_save("saves/benchmark_civ3complete.SAV");
-	const jgl::Graphsy graphsy = *jgl::graphsy_object();
-	const uint32_t window = graphsy.window();
-	h.require(window != 0, "Graphsy owns the game window");
-	// hit_test forwards a screen point to the live event sink (0x1003cde0).
-	constexpr uint32_t center_point = (240u << 16) | 320u;
-	const uint32_t hit = jgl::window::procedure(window, jgl::message::hit_test, 0, center_point);
-	h.check("client_point", Record().add("part", hit));
-
-	// The window ignores WM_COPYDATA in the game, whose constructor
-	// leaves Graphsy's copy callback unset (0x1003c720, 0x1003cec0).
-	const platform::window::CopyData payload{};
-	platform::window::Message message{window, jgl::message::copy_data, window};
-	message.copy_data = &payload;
-	const uint32_t copied = jgl::window::dispatch(message);
-	h.check("graphsy_on_copy_data", "0x1003cec0", "no_callback", Record().add("status", copied));
-
-	// WM_PALETTECHANGED carries the window that realized the palette.
-	// 0x1003cc50 returns immediately when it is Graphsy's own window.
-	const uint32_t result = jgl::window::on_palette_changed(window, window);
-	h.check("graphsy_on_palette_changed", "0x1003cc50", "own_window",
-	        Record().add("returned_window", result == window));
-}
-
-CIV3_RULE_TEST("jgl", "graphsy_on_hit_test", "0x1003cde0", test_window_messages);
-
 class TestDrawingSurface {
 public:
 	explicit TestDrawingSurface() : storage_() {

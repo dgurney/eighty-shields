@@ -120,9 +120,8 @@ void put(gaddr<char> to, std::string_view s) {
 CIV3_GLOBAL(load_menu_music, menu_music, civ3::SoundProxy);
 
 constexpr uint32_t guid_size = 16;
-// LoadCursorA's IDC_WAIT, which the cursor is while a game is written or
-// read.
-constexpr uint32_t idc_wait = 0x7f02;
+// The cursor while a game is written or read.
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // The magic, its NUL and the 0x1a after it; the header's bytes, which the
 // records follow.
 constexpr std::string_view magic = "CIV3";
@@ -136,10 +135,9 @@ bool matches_magic(const Bytes& bytes) {
 }
 
 // The cursor's while a save or a load works, which it gives back.
-uint32_t wait_cursor() {
-	const uint32_t old = platform::input::cursor();
-	const uint32_t wait = platform::input::load_cursor(0, idc_wait);
-	platform::input::set_cursor(wait);
+platform::input::SystemCursor wait_cursor() {
+	const platform::input::SystemCursor old = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	return old;
 }
 
@@ -337,7 +335,7 @@ namespace {
 } // namespace
 
 uint32_t civ3::save::save_game(gaddr<const char> path, bool compress, gaddr<const uint8_t> guid) {
-	const uint32_t old_cursor = wait_cursor();
+	const platform::input::SystemCursor old_cursor = wait_cursor();
 	civ3::storage_t<char[0x104]> name_storage{};
 	const gaddr<char> name = civ3::local_view<char[0x104]>(name_storage).ptr();
 	std::string with_extension = text(path);
@@ -350,9 +348,9 @@ uint32_t civ3::save::save_game(gaddr<const char> path, bool compress, gaddr<cons
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	const Game game = the_game();
-	const uint32_t now = platform::timer::ticks(), last = game.ticks_at_save();
+	const uint32_t now = platform::timer::milliseconds(), last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = platform::timer::ticks();
+	game.ticks_at_save() = platform::timer::milliseconds();
 	save_major() = SaveHeader::current_major;
 	save_minor() = SaveHeader::current_minor;
 	const uint32_t size = save_size();
@@ -429,7 +427,7 @@ int32_t civ3::save::load_game(gaddr<const char> path) {
 	civ3::storage_t<MappedFile> mapped_storage{};
 	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
 	engine::mapped_file_construct(mapped);
-	const uint32_t old_cursor = wait_cursor();
+	const platform::input::SystemCursor old_cursor = wait_cursor();
 	TempFile::Layout temp_storage{};
 	const TempFile temp = local_view<TempFile>(temp_storage);
 	const gaddr<const char> file = decompress_file(temp, path, nullptr);
@@ -449,7 +447,7 @@ int32_t civ3::save::load_game(gaddr<const char> path) {
 			if (!serialize_game_data(records, false)) {
 				r = bad_records;
 			} else {
-				the_game().ticks_at_save() = platform::timer::ticks();
+				the_game().ticks_at_save() = platform::timer::milliseconds();
 				civ3::the_animator().map_redraw() = 1;
 				if (const Unit unit{civ3::the_main_screen().current_unit().get()})
 					civ3::ui::main_screen_center_on(civ3::the_main_screen(), unit.x().get(), unit.y().get(), 0, 1, 0);

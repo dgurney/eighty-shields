@@ -157,11 +157,11 @@ uint32_t civ3::ui::list_box_mouse_down(Form self, int32_t x, int32_t y) {
 	const NameList rows = p.rows();
 	if (row >= rows.count()) return 0;
 	if (b.unknown_0c() && row != p.selected()) {
-		if (!(platform::input::asynchronous_key_state(0x11) & 0x8000)) { // VK_CONTROL
+		if (!platform::input::is_key_down(platform::input::Key::control)) {
 			seek(rows, -1);
 			mark_next(rows, rows.count() > 0 ? rows.count() : 0, 0);
 		}
-		if (platform::input::asynchronous_key_state(0x10) & 0x8000) { // VK_SHIFT
+		if (platform::input::is_key_down(platform::input::Key::shift)) {
 			const int32_t selected = p.selected();
 			if (row > selected) {
 				seek(rows, selected - 1);
@@ -316,7 +316,7 @@ uint32_t civ3::ui::list_box_key_down(Form self, uint32_t key) {
 		break;
 	default: {
 		if (key - 0x60 <= 0xf && key != 0x6c) return 0;
-		const uint32_t ch = platform::input::virtual_key(key & 0xfff8ffffu, 2) & 0xffff;
+		const uint32_t ch = platform::input::key_to_char(static_cast<platform::input::Key>(key & 0xfff8ffffu)) & 0xffff;
 		civ3::local_view<uint32_t>(key_slot_storage).set(ch);
 		if (!(ch & 0xff)) return 0;
 		seek(rows, p.selected());

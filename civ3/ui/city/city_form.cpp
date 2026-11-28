@@ -455,7 +455,7 @@ uint32_t city_form_key_down(CityForm self, uint32_t, uint32_t key) {
 		if (!civ3::engine::window_shown(self.queue_list().box().window().as<civ3::Window>())) break;
 		const auto rows = [&] () -> civ3::NameList { return self.queue_list().box().base().rows(); };
 		const auto selected = [&] { return self.queue_list().box().base().selected().get(); };
-		if ((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) {
+		if (platform::input::is_key_down(platform::input::Key::shift)) {
 			if (civ3::net::is_multiplayer()) {
 				mp_send_clear_queue(the_mp_object(), city().id());
 				break;

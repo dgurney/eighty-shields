@@ -13,16 +13,17 @@ namespace platform::host::rounds {
 
 namespace {
 
-// The calling thread's round so far, and the token and esp of its last take.
+// The calling thread's round so far, and the token and invocation of its
+// last take.
 struct Round {
 	platform::rounds::Seen seen;
 	uint32_t token = 0;
 	uint64_t invocation = 0;
-	uint64_t guest_runs = 0;
+	uint64_t game_code_runs = 0;
 };
 thread_local Round t_round;
 
-std::atomic<uint64_t> g_guest_runs{0}, g_effects{0};
+std::atomic<uint64_t> g_game_code_runs{0}, g_effects{0};
 std::atomic<const char*> g_last_effect{""};
 std::atomic<bool> g_sleeping{false};
 
@@ -36,8 +37,8 @@ void reading(uint32_t ms) {
 
 void untimed_reading() { t_round.seen.untimed = true; }
 
-void guest_ran() {
-	g_guest_runs.fetch_add(1, std::memory_order_seq_cst);
+void game_code_ran() {
+	g_game_code_runs.fetch_add(1, std::memory_order_seq_cst);
 	// A timer's callback on its own thread while the main thread sleeps in a
 	// frame_wait: the round after it must see what the callback wrote now, as
 	// the original's next round would.
@@ -58,19 +59,19 @@ const char* last_effect() { return g_last_effect.load(std::memory_order_relaxed)
 platform::rounds::Seen take(uint32_t token, uint64_t invocation) {
 	Round& r = t_round;
 	platform::rounds::Seen out = r.seen;
-	const uint64_t runs = g_guest_runs.load(std::memory_order_relaxed);
+	const uint64_t runs = g_game_code_runs.load(std::memory_order_relaxed);
 	out.same_loop = r.token == token && r.invocation == invocation;
-	out.guest_ran = runs != r.guest_runs;
+	out.game_code_ran = runs != r.game_code_runs;
 	r.seen = {};
 	r.token = token;
 	r.invocation = invocation;
-	r.guest_runs = runs;
+	r.game_code_runs = runs;
 	return out;
 }
 
 void sleeping(bool on) { g_sleeping.store(on, std::memory_order_seq_cst); }
 
-bool guest_ran_since_take() { return g_guest_runs.load(std::memory_order_seq_cst) != t_round.guest_runs; }
+bool game_code_ran_since_take() { return g_game_code_runs.load(std::memory_order_seq_cst) != t_round.game_code_runs; }
 
 namespace {
 void (*global_ranges)(const platform::heap::Visitor&) = nullptr;

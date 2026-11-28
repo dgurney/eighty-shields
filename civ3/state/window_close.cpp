@@ -1,4 +1,4 @@
-// Main-window WM_CLOSE handler: opens the quit confirmation popup when the main
+// The game window's close handler: opens the quit confirmation popup when the main
 // screen holds input in-game, exits directly on the main menu or when no game
 // is running, and ignores close requests while another screen, popup, or
 // non-interactive turn phase is active.
@@ -8,7 +8,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/main_screen.h"
-#include "platform/host/user.h"
+#include "platform/host/game_window.h"
 
 namespace civ3::state {
 
@@ -31,7 +31,7 @@ bool handle_window_close() {
 	return true;
 }
 
-[[maybe_unused]] const bool registered = (platform::host::user::set_close_handler(handle_window_close), true);
+[[maybe_unused]] const bool registered = (platform::host::game_window::set_close_handler(handle_window_close), true);
 
 } // namespace
 

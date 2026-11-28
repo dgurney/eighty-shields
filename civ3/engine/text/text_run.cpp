@@ -272,7 +272,7 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 				surface.tag() = 1;
 				next = 3;
 				if (static_cast<int32_t>(surface.link_count()) > 0x28)
-					platform::dialog::message(0, civ3::host_text(::source_literals::str_links_limit.ptr()), civ3::host_text(::civ3::source_literals::str_warning.ptr()), 0);
+					platform::dialog::message(civ3::host_text(::source_literals::str_links_limit.ptr()), civ3::host_text(::civ3::source_literals::str_warning.ptr()));
 			} else if (!std::strncmp(mark_text, "$DROPDOWN", 9)) {
 				surface.draw_dropdown() = 1;
 			} else if (!std::strncmp(mark_text, "$DROPLINK", 9)) {

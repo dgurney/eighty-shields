@@ -1,6 +1,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "platform/input.h"
+#include "platform/window.h"
 
 namespace civ3::engine {
 
@@ -21,9 +22,9 @@ uint32_t window_capture(Window window, UiRect requested) {
 	}
 	captured_window() = window;
 	if (!window_shown(window)) return 0;
-	const uint32_t handle = window_graphics()->window_handle();
-	const uint32_t foreground = platform::input::foreground_window();
-	return foreground == handle ? platform::input::confine_cursor(true) : foreground;
+	// The original compares the foreground window with the game's; it
+	// answers the foreground window, none, where they differ.
+	return platform::window::has_focus() ? platform::input::confine_cursor(true) : 0;
 }
 
 void window_release_capture(Window window) {
@@ -33,9 +34,11 @@ void window_release_capture(Window window) {
 	}
 }
 
+// 0x00604570: the primary button held: all bits set, or none. The original asks
+// for the left button and flips it where the buttons are swapped, which the
+// host never reports.
 uint32_t engine_primary_mouse_down() {
-	const int16_t state = static_cast<int16_t>(platform::input::asynchronous_key_state(1));
-	return platform::input::metric(23) ^ static_cast<uint32_t>(static_cast<int32_t>(state) >> 15);
+	return platform::input::is_mouse_button_down(platform::input::Button::left) ? 0xffffffffu : 0;
 }
 
 } // namespace civ3::engine

@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace platform::window { struct Message; }
+namespace platform::window { struct Event; }
 
 namespace jgl {
 
@@ -141,7 +141,7 @@ inline Mode mode_at(const GrowingArray& modes, uint32_t i) {
 namespace sink_slot {
 inline constexpr uint32_t size = 0x00;        // (width, height)
 inline constexpr uint32_t paint = 0x04;       // (RECT): the area to paint
-inline constexpr uint32_t hit_test = 0x08;    // (x, y): WM_NCHITTEST's result
+inline constexpr uint32_t hit_test = 0x08;    // (x, y): the part of the window frame at the screen point
 inline constexpr uint32_t key = 0x0c;         // (key, down)
 inline constexpr uint32_t character = 0x10;   // (character)
 inline constexpr uint32_t mouse_move = 0x14;  // (x, y)
@@ -150,8 +150,8 @@ inline constexpr uint32_t left_down = 0x1c;   // (double, x, y)
 inline constexpr uint32_t left_up = 0x20;     // (x, y)
 inline constexpr uint32_t right_down = 0x24;  // (double, x, y)
 inline constexpr uint32_t right_up = 0x28;    // (x, y)
-inline constexpr uint32_t activate = 0x2c;    // (state, minimized): WM_ACTIVATE's
-inline constexpr uint32_t timer = 0x30;       // (timer): an engine timer's message, 0x401
+inline constexpr uint32_t activate = 0x2c;    // (state, minimized): the window's activation
+inline constexpr uint32_t timer = 0x30;       // (timer): an engine timer's tick
 inline constexpr uint32_t network = 0x34;     // (): the old network layer's message, 0x402
 } // namespace sink_slot
 
@@ -180,22 +180,9 @@ struct EventSink : civ3::View<EventSink, EventSinkLayout> {
 
 JGL_GLOBAL(event_sink, event_sink, civ3::gaddr<EventSink>);
 
-// Windows' messages that the window procedure and the pumps handle.
-namespace message {
-inline constexpr uint32_t size = 0x0005, activate = 0x0006, paint = 0x000f, copy_data = 0x004a, hit_test = 0x0084;
-inline constexpr uint32_t key_down = 0x0100, key_up = 0x0101, character = 0x0102, sys_key_down = 0x0104,
-                          sys_key_up = 0x0105, last_key = 0x0108, sys_command = 0x0112;
-inline constexpr uint32_t mouse_move = 0x0200, left_down = 0x0201, left_up = 0x0202, left_double = 0x0203,
-                          right_down = 0x0204, right_up = 0x0205, right_double = 0x0206, wheel = 0x020a;
-inline constexpr uint32_t power = 0x0218, query_new_palette = 0x030f, palette_changed = 0x0311;
-// The engine's timers' messages (WM_USER + 1) and the old network layer's.
-inline constexpr uint32_t timer = 0x0401, network = 0x0402;
-} // namespace message
-
 namespace window {
-uint32_t dispatch(const platform::window::Message& m);
-uint32_t procedure(uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam);
-uint32_t on_palette_changed(uint32_t window, uint32_t changer);
+// The window's handler: jgl.dll's window procedure (0x1003c730).
+void handle(const platform::window::Event& e);
 } // namespace window
 
 // The engine obtains its graphics interface once JGL's display lists are ready.

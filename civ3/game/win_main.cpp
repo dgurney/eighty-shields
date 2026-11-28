@@ -38,6 +38,7 @@
 #include "civ3/game/remarks.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/win_main.h"
+#include "platform/display.h"
 #include "platform/input.h"
 #include "platform/process.h"
 #include "platform/timer.h"
@@ -309,9 +310,9 @@ int32_t civ3::win_main() {
 		if (mode) {
 			size = video_mode(mode);
 		} else {
-			const int32_t w = static_cast<int32_t>(platform::input::metric(0));
-			const int32_t h = static_cast<int32_t>(platform::input::metric(1));
-			size = {bounded(w, 1024), bounded(h, 768)};
+			// The screen's size (GetSystemMetrics(0) and (1), 0x0056bf90).
+			const platform::display::Size screen = platform::display::screen_size();
+			size = {bounded(static_cast<int32_t>(screen.width), 1024), bounded(static_cast<int32_t>(screen.height), 768)};
 		}
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_newline.ptr()));

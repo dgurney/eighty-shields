@@ -1085,8 +1085,7 @@ void foreign_advisor_on_left(ForeignAdvisor self, int32_t x, int32_t y) {
 		self.deals_scroll() = 0;
 		Field<uint8_t> flag = self.record().compared_flags()[k];
 		const uint8_t was = flag.get();
-		const uint32_t shift = platform::input::asynchronous_key_state(0x10);
-		if ((shift & 0xff00) && self.record().mode().get() != 2) {
+		if (platform::input::is_key_down(platform::input::Key::shift) && self.record().mode().get() != 2) {
 			bool other = !was;
 			for (int32_t j = 0; !other && j < 8; ++j)
 				if (j != k && self.record().compared_flags()[j].get()) other = true;
@@ -1248,7 +1247,7 @@ void foreign_advisor_on_right(ForeignAdvisor self, int32_t x, int32_t y) {
 	} else {
 		for (int32_t k = 0; k < 8; ++k) {
 			if (!in_box(self.leader_boxes()[k], x, y)) continue;
-			if ((static_cast<uint16_t>(platform::input::asynchronous_key_state(0x10)) & 0xff00) && k != 0) {
+			if (platform::input::is_key_down(platform::input::Key::shift) && k != 0) {
 				civ3::ui::context_menu_create(menu, nullptr);
 				int32_t items = 0;
 				each_unlisted(self, [&](int32_t p) {

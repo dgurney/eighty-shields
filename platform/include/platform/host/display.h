@@ -50,7 +50,7 @@ double paced_rate();
 // resizes, exposes and display changes. Returns true if the event is
 // consumed and must not reach the game. A resize, a change of display scale
 // or of fullscreen marks a new resolution as wanted where the window has
-// room for one, and wakes the game with WM_DISPLAYCHANGE.
+// room for one, and wakes the game with a display change event.
 bool handle_event(const SDL_Event& ev);
 
 // Whether a new resolution is wanted (see platform/display.h).

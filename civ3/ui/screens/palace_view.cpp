@@ -36,6 +36,7 @@ CIV3_STRING(str_pv_sprite_ylocs, "PV_SPRITE_YLOCS");
 #include "civ3/net/popup_text.h"
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/audio.h"
 #include "civ3/game/biq/civilization.h"
@@ -71,8 +72,6 @@ constexpr uint32_t sound_close = 1, sound_style = 0x1c, sound_hover = 0x12, soun
 // The keys that close it, and the range of its switch over them
 // (0x0057c7c8): Return to F11.
 constexpr int32_t key_return = 0xd, key_escape = 0x1b, key_f1 = 0x70, key_f8 = 0x77, key_f10 = 0x79, key_f11 = 0x7a;
-// WM_KEYDOWN, which posts a kept key on.
-constexpr uint32_t key_down_message = 0x100;
 // A player's flag that PALACE_INSTRUCTIONS has been shown to it.
 constexpr uint32_t instructions_shown = 0x80;
 // The label of each style's button's tooltip (its name, "Native American
@@ -412,8 +411,7 @@ void palace_view_show(PalaceView self, Palace palace) {
 		self.as<::civ3::Window>().run(0, 0, 0);
 	}
 	if (const int32_t key = self.pending_key()) {
-		const uint32_t window = (*jgl_object_ptr()).window_handle();
-		platform::timer::post(window, key_down_message, static_cast<uint32_t>(key), 0u);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self.pending_key() = 0;
 	}
 }

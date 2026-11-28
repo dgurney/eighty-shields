@@ -52,8 +52,8 @@ constexpr uint32_t unit_size = sizeof(civ3::UnitLayout);
 constexpr uint32_t person_strategies = 0x82, person_strategies_high = 0x20000;
 // The strategies the player counts its units by.
 constexpr int32_t counted_strategies = 20;
-// IDC_WAIT.
-constexpr uint32_t idc_wait = 0x7f02;
+// The cursor while the unit is made.
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // A barbarian's tribe where it is spawned with none.
 constexpr int32_t barbarian_tribe = 0x4b;
 
@@ -306,9 +306,9 @@ Unit spawn_unit(Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int
 		if (civ3::scenario::unit_type(type).ai_strategies() & (1u << s)) p.units_by_strategy()[s] += 1;
 	p.unit_type_counts()[type] += 1;
 	if (biq::unit_type::has_ability(civ3::scenario::unit_type(type), UnitType::army)) p.army_count() += 1;
-	const uint32_t cursor = platform::input::cursor();
+	const platform::input::SystemCursor cursor = platform::input::cursor();
 	other_slot = static_cast<int32_t>(cursor);
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	platform::input::set_cursor(idc_wait);
 	if (race != -1) u.race() = race;
 	civ3::units::animation_path(civ3::the_scenario(), u, p.era(), civ3::temp_str().ptr(), owner);
 	const Animation a = u.animation();

@@ -133,10 +133,22 @@ class listing its fields with `CIV3_FIELDS(...)`:
   the loaded timer vtable word as file data while constructing a live native
   vtable; `RPLE` stores its text in the trailing string and writes zero for
   the old pointer fragment.
-- **Window messages:** `platform::window::Message` keeps numeric message
-  codes, handles, packed coordinates, and scalar parameters at 32 bits while
-  carrying timer callbacks, user pointers, and creation/copy-data payloads at
-  native host pointer width.
+- **Window events:** the game has one window (`platform/include/platform/window.h`).
+  Its queue holds typed `platform::window::Event`s (keys, characters, mouse,
+  paint, engine timer ticks, queued timers, display changes, closes) and
+  delivers them in Windows' order: posted, then input, then painting, then
+  queued timers, with mouse moves coalesced. A peek takes a `Filter` (a set of
+  event types); the named filters are the original pumps' message ranges, and
+  `pump_other` (`0x1003d4c0`) keeps its three ranges' order. The size and
+  activation are given to the handler (jgl's window procedure) at once, as
+  the original's sent messages were. Key, button, and cursor values are the
+  virtual-key and cursor ids that game data holds (`platform/include/platform/input.h`).
+- **Timers:** `platform::timer::start` keeps the original's two kinds,
+  chosen by the engine (`civ3/engine/timer.cpp`) as the original chooses
+  them: `queued` (the window's timer, the queue's lowest-priority event)
+  and `threaded` (the multimedia timer, on its own thread; in deterministic
+  mode run when the host's events are taken in). Their ticks come at
+  different points of a pump, so they stay apart.
 
 | Header (`civ3/include/civ3/guest/`) | Purpose |
 |---|---|
@@ -238,8 +250,8 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
 The original chooses its resolution once, as it starts. When the window's
 pixel size, display scale or fullscreen state changes, the display marks a
 new resolution as wanted (window pixels / `Scale`, at least 1024x768, an
-explicit `GameWidth` or `GameHeight` kept) and posts one `WM_DISPLAYCHANGE`
-to wake the game (`platform/include/platform/display.h`). The game takes it
+explicit `GameWidth` or `GameHeight` kept) and posts one display change
+event to wake the game (`platform/include/platform/display.h`). The game takes it
 only at three points where nothing open keeps the old size
 (`civ3/ui/screens/screen_fit.cpp`, new code with no original address):
 
@@ -261,7 +273,7 @@ is back at one of these points.
   `opengl_init`, and the placing halves split out of `advisors_init`,
   `city_form_init` and `main_menu_choose`. jgl's screen surface is remade by
   `keep_mode` (`0x1003b810`) and the main screen's form by the host
-  window's `WM_SIZE`, as at startup. The command buttons are made again, as
+  window's size event, as at startup. The command buttons are made again, as
   `units_control_toggle` makes them.
 - **Resized or moved:** the other screen-sized forms (turn window, city
   screen, diplomacy screen, main interface) get the surface and area that

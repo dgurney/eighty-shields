@@ -26,7 +26,7 @@ uint32_t civ3::engine::window_set_cursor_image(Window window, gaddr<Sprite> imag
 	return 0;
 }
 
-// One of the system's cursors (IDC_ARROW..), in place of a sprite. Every
+// One of the system's cursors (the arrow's 0x7f00 on), in place of a sprite. Every
 // caller passes a constant of that range; others are refused with 3.
 uint32_t civ3::engine::window_set_cursor(const civ3::Window window, const int32_t cursor) {
 	if (cursor < 0x7f00 || cursor > 0x7f8a) return 3;

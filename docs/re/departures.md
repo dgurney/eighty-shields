@@ -57,6 +57,7 @@ bug.
 | [A legacy building's flavours](#a-legacy-buildings-flavours) | Loading a format-0 `.bic` (`civ3mod.bic`), whose BLDG records omit `flavours` | No flavours (`0`) | Converted flavour bits and written BLDG `flavours` dword |
 | [A legacy terrain's upper flags and landmark tail](#a-legacy-terrains-upper-flags-and-landmark-tail) | Loading a legacy `.bic` (`civ3mod.bic`), whose TERR records omit flags and landmark fields, then writing BIQ rules | Zeros (`flags = 0`, zeroed landmark fields) | Upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings in written TERR records |
 | [A map message's wait in a masked drain](#a-map-messages-wait-in-a-masked-drain-273) | A map message that waits, shown while a drain of the queue mutes the timers: a city traded in the diplomacy screen whose citizens stop resisting | Its first second ended as its tick would | Whether the game goes on at all |
+| [Window messages nothing sends](#window-messages-nothing-sends) | Never: the host sends the game's window none of these messages | Their handlers left out | Nothing |
 
 ## Adding a case
 
@@ -1117,3 +1118,38 @@ zero for the two address bytes, as it does for an entry with no text.
 - **Differs:** whether the game goes on after the deal; the message's timer is set
   again for the rest of its time from that call, where the original sets nothing.
 - **Known:** none; the golden session `tradefreeze` plays the deal.
+
+## Window messages nothing sends
+
+- **Where:** jgl.dll's window procedure, 0x1003c730, and its pumps; the exe's file
+  browser set-up, 0x00628db0, and list box, 0x00618af0.
+- **When:** never. The platform's window (platform/include/platform/window.h) has typed
+  events for what the host does send: keys, characters, the mouse, painting, the size and
+  activation, the engine timers' ticks, queued timers, display changes and closes.
+- **Original:** the window procedure also handles messages that only Windows or other
+  programs send:
+  - `WM_NCHITTEST` to the event sink's slot 0x08 (0x1003cde0), the frame part at the point;
+  - `WM_COPYDATA` to the copy callback at 0x10070f38 (0x1003cec0), which the constructor
+    clears (0x1003c720) and nothing sets, so it answers 0;
+  - `WM_QUERYNEWPALETTE` and `WM_PALETTECHANGED` (0x1003cc50), which realize the
+    palette, a change of no pixel of the 16-bit display;
+  - `WM_POWERBROADCAST`'s suspend query, denied, and `WM_SYSCOMMAND`'s screen saver and
+    monitor power-off, refused;
+  - `WM_TIMER` without a callback, the sink's timer slot with no timer (the engine's
+    window timers all have callbacks);
+  - `WM_NCCREATE`, `WM_CREATE`, `WM_MOVE`, `WM_SHOWWINDOW`, `WM_ACTIVATEAPP`,
+    `WM_SETFOCUS` and `WM_DESTROY`, which go to `DefWindowProc` untouched (only
+    `WM_SIZE` and `WM_ACTIVATE` of the creation and show reach the sink, as the size
+    and activate events still do).
+
+  Graphsy slot 0x128 (0x1003d450) gives the old network layer's message 0x402 to the
+  sink's slot 0x34, which nothing posts. The file browser makes a hidden `LISTBOX`
+  window (0x00628db0) that it only keeps at +0x34b8 and destroys, and fails where it
+  cannot be made; the list box calls `ReleaseCapture` (0x00618af0) where the game never
+  captured the mouse; the edit field beeps (`MessageBeep`) at a refused edit; and the
+  primary button's test (0x00604570) flips the left button's state where the system's
+  buttons are swapped (`SM_SWAPBUTTON`), which the host never reports.
+- **Rewrite:** leaves these out: the handlers, the list box window (the field stays 0),
+  the capture's release, the beep, and the swap.
+- **Differs:** nothing the game sees; the sink's hit-test and network slots stay in its
+  vtable, uncalled.

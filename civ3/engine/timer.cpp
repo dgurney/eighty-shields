@@ -1,18 +1,17 @@
-// The engine's callback and window-message timers.
+// The engine's timers: the original starts one under 50 ms as a multimedia
+// timer (timeSetEvent), on a thread of its own, and a longer one as a window
+// timer (SetTimer), whose ticks come with the window's messages.
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/runtime.h"
 #include "platform/timer.h"
+#include "platform/window.h"
 
 namespace civ3::engine {
 namespace {
 
 CIV3_GLOBAL(timer_system_users, timer_system_users, uint32_t);
-
-uint32_t window_handle() {
-	return window_graphics()->window_handle();
-}
 
 uint32_t start(civ3::EngineTimer timer, bool periodic) {
 	if (!timer.callback() && !timer.method()) return 7;
@@ -22,13 +21,13 @@ uint32_t start(civ3::EngineTimer timer, bool periodic) {
 		const auto tick = [](uint32_t timer_id, void* user) {
 			timer_callback_tick(timer_id, 0, view_from_host<EngineTimer>(user), 0, 0);
 		};
-		id = platform::timer::start_callback(timer.interval(), timer.resolution(), {tick, bytes_of(timer).contiguous_data()}, periodic);
+		id = platform::timer::start(platform::timer::Firing::threaded, timer.interval(), periodic, {tick, bytes_of(timer).contiguous_data()});
 	} else {
 		if (!periodic) timer.flags() = (timer.flags() & ~uint32_t{2}) | 1;
 		const auto tick = [](uint32_t, void* user) {
 			timer_message_tick(0, 0, view_from_host<EngineTimer>(user), 0);
 		};
-		id = platform::timer::start_message(window_handle(), timer.interval(), {tick, bytes_of(timer).contiguous_data()});
+		id = platform::timer::start(platform::timer::Firing::queued, timer.interval(), true, {tick, bytes_of(timer).contiguous_data()});
 	}
 	timer.id() = id;
 	return id ? 0 : 2;
@@ -37,7 +36,7 @@ uint32_t start(civ3::EngineTimer timer, bool periodic) {
 void post_tick(EngineTimer timer) {
 	if (!timer) return;
 	if (!timer.posted()) {
-		platform::timer::post_tick(window_handle(), &timer.native());
+		platform::window::post_timer_tick(&timer.native());
 		timer.posted() = 1;
 	}
 }
@@ -114,8 +113,8 @@ uint32_t timer_start_window(EngineTimer timer) { return start(timer, false); }
 uint32_t timer_stop(const civ3::EngineTimer timer) {
 	const uint32_t flags = timer.flags(), id = timer.id();
 	if (id) {
-		if (timer.interval() < 50) platform::timer::cancel_callback(id);
-		else if (window_graphics()) platform::timer::cancel_message(window_handle(), id);
+		if (timer.interval() < 50) platform::timer::cancel(platform::timer::Firing::threaded, id);
+		else if (window_graphics()) platform::timer::cancel(platform::timer::Firing::queued, id);
 		timer.id() = 0;
 	}
 	if (!(flags & 1)) civ3::engine::timer_flush_messages();

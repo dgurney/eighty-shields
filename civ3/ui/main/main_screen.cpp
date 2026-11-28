@@ -532,7 +532,7 @@ const Game game = the_game();
 		return 1;
 	}
 	if (main_screen_input_disabled().get()) return 1;
-	if (((platform::input::asynchronous_key_state(0x10) >> 8) & 0xff) &&
+	if (platform::input::is_key_down(platform::input::Key::shift) &&
 	    right_click_scroll().split()) {
 		// Shift, with the right-click menu split into pages (its scroll's
 		// 0x8), turns the scroll's direction round and shows it on its More
@@ -627,7 +627,7 @@ const Game game = the_game();
 			}
 		}
 	}
-	if (platform::input::key_state(0x90) & 1) {
+	if (platform::input::is_key_toggled(platform::input::Key::numlock)) {
 		// Num Lock: the arrows move the map by a screen's tiles.
 		const int32_t x = self.scroll_x(), y = self.scroll_y();
 		civ3::ui::main_screen_tile_size(self, tile_w.ptr(), tile_h.ptr());

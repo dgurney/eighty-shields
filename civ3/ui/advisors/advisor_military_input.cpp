@@ -128,12 +128,12 @@ void reset_row_scrolls(MilitaryAdvisor self) {
 void military_advisor_wheel(MilitaryAdvisor self, int32_t delta, int32_t x, int32_t y) {
 	engine::tooltip_hide();
 	const MilitaryAdvisor screen = self;
-	const uint32_t key = platform::input::asynchronous_key_state(0x10);
+	const bool shift = platform::input::is_key_down(platform::input::Key::shift);
 	const auto shown = [&](uint32_t bar) { return civ3::engine::window_shown(screen.page_bars()[bar].as<Window>()) != 0; };
 	const auto refresh = [&] { self.as<::civ3::Window>().refresh(); };
 	const bool left = x < 0x200;
 	// Without shift, the list's page, where its bars show it has one.
-	if (!((key >> 8) & 0xff)) {
+	if (!shift) {
 		const bool paged = left ? shown(0) || shown(2) : shown(1) || shown(3);
 		if (paged) {
 			if (!left && self.shown_player().get() == -1) return;

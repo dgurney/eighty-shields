@@ -108,7 +108,7 @@ void defaults(TextField f) {
 	f.changed() = 0;
 }
 
-// The cursor of the system's arrow and I-beam [guess: IDC_IBEAM].
+// The system's I-beam cursor.
 constexpr uint32_t ibeam = 0x7f01;
 // Its caret's blink: every 500 ms, at a resolution of 5.
 constexpr uint32_t blink_interval = 500, blink_resolution = 5;

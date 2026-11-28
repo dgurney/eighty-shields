@@ -27,6 +27,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/guest/bytes.h"
@@ -278,8 +279,7 @@ void advisors_open(F self, int32_t which) {
 	civ3::ui::close_popups(false);
 	self.as<::civ3::Window>().run(0, 0, 0);
 	if (const int32_t key = self.key_after()) {
-		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, static_cast<uint32_t>(key), 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		self.key_after() = 0;
 	}
 }

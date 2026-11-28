@@ -34,6 +34,7 @@ CIV3_STRING(str_wonder_win, "WONDER_WIN");
 } // namespace
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "platform/cp1252.h"
 #include "civ3/ui/advisor_wonders.h"
 
@@ -499,8 +500,7 @@ void wonders_screen_show(Form self) {
 	close_popups(false);
 	a.run(0, 0, 0);
 	if (const uint32_t key = screen.kept_key().get()) {
-		const uint32_t window = civ3::engine::window_graphics()->window_handle();
-		platform::timer::post(window, 0x100, key, 0);
+		platform::window::post_key_down(static_cast<platform::input::Key>(key));
 		screen.kept_key() = 0;
 	}
 }

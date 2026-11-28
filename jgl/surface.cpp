@@ -32,8 +32,6 @@ constexpr uint32_t not_held = 7;     // a DC not held
 constexpr uint32_t missing = 0x10;   // a surface, rectangle or palette needed but null
 constexpr uint32_t bad_bits = 0x17;
 
-// MessageBoxA's warning icon.
-constexpr uint32_t mb_iconwarning = 0x30;
 // What create shows where it makes no DIB section, and its caption.
 JGL_STRING(str_draw_buffer_failed, "Unable to allocate draw-buffer; terminating program.");
 JGL_STRING(str_fatal_error, "FATAL ERROR");
@@ -135,7 +133,7 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	if (!made.surface) {
 		// The original formats the system's message into its frame's 0x400
 		// bytes, which nothing shows; then the program ends.
-		platform::dialog::message(0, civ3::host_text(str_draw_buffer_failed.ptr()), civ3::host_text(str_fatal_error.ptr()), mb_iconwarning);
+		platform::dialog::message(civ3::host_text(str_draw_buffer_failed.ptr()), civ3::host_text(str_fatal_error.ptr()), platform::dialog::Buttons::ok, platform::dialog::Icon::warning);
 		jgl::crt::exit(4);
 	}
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,

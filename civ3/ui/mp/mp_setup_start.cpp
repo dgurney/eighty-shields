@@ -363,7 +363,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	if (civ3::the_scenario().sections_loaded()[1].get() != 0 && !screen.from_save()) {
 		civ3::map::place_scenario_things(civ3::the_map());
 		if (civ3::the_main_screen().cursor_busy_flag().get() || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object()))) {
-			platform::input::set_cursor(civ3::the_main_screen().cursor_handle().get());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 			civ3::the_main_screen().cursor_busy_flag() = 0;
 		}
 		civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));
@@ -413,7 +413,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 }
 
 void mp_start_players() {
-	constexpr uint32_t idc_wait = 0x7f02;
+	constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 	const Game game = the_game();
 	const Map map = civ3::the_map();
 	const biq::GameSetup setup = civ3::the_scenario().game_setup();
@@ -431,8 +431,8 @@ void mp_start_players() {
 	const auto start = [&](int32_t k) -> Field<int32_t> { return map.start_locations()[k]; };
 	const auto played = [](int32_t kind) { return kind == mp_player::remote || kind == mp_player::ai; };
 	// The busy cursor while it works.
-	const uint32_t old_cursor = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor old_cursor = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	civ3::game::save_version_reset();
 	bool taken[32] = {};
 	int32_t count = 0;

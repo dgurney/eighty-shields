@@ -1,4 +1,5 @@
-// SDL event translation, keyboard, mouse, touch bridge, cursor, clipboard, and input queries.
+// The host's events as the window's: the keyboard, the mouse, the touch
+// bridge, the cursor, the clipboard, and the input state the game asks for.
 
 #include "window_internal.h"
 
@@ -27,33 +28,28 @@
 #include <map>
 #include <vector>
 
-namespace platform::host::user {
+namespace platform::host::game_window {
 
 int32_t g_mouse_x = 0, g_mouse_y = 0;
-Msg g_last_keydown{};
 
 namespace {
 
-uint8_t g_keys[256] = {};       // synchronous key state (GetKeyState)
+using Type = Event::Type;
+using platform::input::Button;
+using platform::input::Key;
+using platform::input::SystemCursor;
+
+uint8_t g_keys[256] = {};       // as of the queue: 0x80 while held, 1 while toggled on
 uint8_t g_async_keys[256] = {}; // physical key state: 0x80 while held
 // Tracks mouse vs touch holders per mouse button VK (1..4) so either can keep it down.
 enum : uint8_t { kFromMouse = 1, kFromTouch = 2 };
 uint8_t g_button_holders[5] = {};
-uint32_t g_last_click_time = 0, g_last_click_msg = 0;
+uint32_t g_last_click_time = 0;
+uint32_t g_last_click_button = 0; // the button of a press that a second one makes a double click
 int32_t g_last_click_x = 0, g_last_click_y = 0;
 float g_wheel_accum = 0;
 int32_t g_cursor_count = 0;
-uint32_t g_cursor = 0;
-
-uint32_t key_mask() {
-	uint32_t k = 0;
-	if (g_async_keys[0x01] & 0x80) k |= MK_LBUTTON;
-	if (g_async_keys[0x02] & 0x80) k |= MK_RBUTTON;
-	if (g_async_keys[0x04] & 0x80) k |= MK_MBUTTON;
-	if (g_async_keys[0x10] & 0x80) k |= MK_SHIFT;
-	if (g_async_keys[0x11] & 0x80) k |= MK_CONTROL;
-	return k;
-}
+SystemCursor g_cursor = SystemCursor::none;
 
 SDL_Keymod key_state_mod() {
 	SDL_Keymod m = 0;
@@ -81,8 +77,7 @@ constexpr OemKey kOemKeys[] = {
 	{0xDC, SDLK_UNKNOWN, SDL_SCANCODE_NONUSHASH}, {0xE2, SDLK_UNKNOWN, SDL_SCANCODE_NONUSBACKSLASH},
 };
 
-uint32_t vk_from_sdl(const SDL_KeyboardEvent& e, bool* extended) {
-	*extended = false;
+uint32_t vk_from_sdl(const SDL_KeyboardEvent& e) {
 	const SDL_Scancode sc = e.scancode;
 	const bool numlock = (e.mod & SDL_KMOD_NUM) != 0;
 	switch (sc) {
@@ -100,18 +95,18 @@ uint32_t vk_from_sdl(const SDL_KeyboardEvent& e, bool* extended) {
 	case SDL_SCANCODE_KP_MULTIPLY: return 0x6A;
 	case SDL_SCANCODE_KP_PLUS: return 0x6B;
 	case SDL_SCANCODE_KP_MINUS: return 0x6D;
-	case SDL_SCANCODE_KP_DIVIDE: *extended = true; return 0x6F;
-	case SDL_SCANCODE_KP_ENTER: *extended = true; return 0x0D;
+	case SDL_SCANCODE_KP_DIVIDE: return 0x6F;
+	case SDL_SCANCODE_KP_ENTER: return 0x0D;
 	case SDL_SCANCODE_NUMLOCKCLEAR: return 0x90;
 	case SDL_SCANCODE_LSHIFT: return 0xA0;
 	case SDL_SCANCODE_RSHIFT: return 0xA1;
 	case SDL_SCANCODE_LCTRL: return 0xA2;
-	case SDL_SCANCODE_RCTRL: *extended = true; return 0xA3;
+	case SDL_SCANCODE_RCTRL: return 0xA3;
 	case SDL_SCANCODE_LALT: return 0xA4;
-	case SDL_SCANCODE_RALT: *extended = true; return 0xA5;
-	case SDL_SCANCODE_LGUI: *extended = true; return 0x5B;
-	case SDL_SCANCODE_RGUI: *extended = true; return 0x5C;
-	case SDL_SCANCODE_APPLICATION: *extended = true; return 0x5D;
+	case SDL_SCANCODE_RALT: return 0xA5;
+	case SDL_SCANCODE_LGUI: return 0x5B;
+	case SDL_SCANCODE_RGUI: return 0x5C;
+	case SDL_SCANCODE_APPLICATION: return 0x5D;
 	default: break;
 	}
 	const SDL_Keycode k = e.key;
@@ -126,23 +121,23 @@ uint32_t vk_from_sdl(const SDL_KeyboardEvent& e, bool* extended) {
 	case SDLK_CAPSLOCK: return 0x14;
 	case SDLK_ESCAPE: return 0x1B;
 	case SDLK_SPACE: return 0x20;
-	case SDLK_PAGEUP: *extended = true; return 0x21;
-	case SDLK_PAGEDOWN: *extended = true; return 0x22;
-	case SDLK_END: *extended = true; return 0x23;
-	case SDLK_HOME: *extended = true; return 0x24;
-	case SDLK_LEFT: *extended = true; return 0x25;
-	case SDLK_UP: *extended = true; return 0x26;
-	case SDLK_RIGHT: *extended = true; return 0x27;
-	case SDLK_DOWN: *extended = true; return 0x28;
-	case SDLK_PRINTSCREEN: *extended = true; return 0x2C;
-	case SDLK_INSERT: *extended = true; return 0x2D;
-	case SDLK_DELETE: *extended = true; return 0x2E;
+	case SDLK_PAGEUP: return 0x21;
+	case SDLK_PAGEDOWN: return 0x22;
+	case SDLK_END: return 0x23;
+	case SDLK_HOME: return 0x24;
+	case SDLK_LEFT: return 0x25;
+	case SDLK_UP: return 0x26;
+	case SDLK_RIGHT: return 0x27;
+	case SDLK_DOWN: return 0x28;
+	case SDLK_PRINTSCREEN: return 0x2C;
+	case SDLK_INSERT: return 0x2D;
+	case SDLK_DELETE: return 0x2E;
 	case SDLK_SCROLLLOCK: return 0x91;
 	default: break;
 	}
 	for (const OemKey& o : kOemKeys)
 		if (o.us != SDLK_UNKNOWN && o.us == k) return o.vk;
-	// Fall back to the US physical position so non-US characters still yield WM_CHAR.
+	// Fall back to the US physical position so non-US characters still type one.
 	if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'A' + static_cast<uint32_t>(sc - SDL_SCANCODE_A);
 	if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + static_cast<uint32_t>(sc - SDL_SCANCODE_1);
 	if (sc == SDL_SCANCODE_0) return '0';
@@ -175,7 +170,7 @@ SDL_Scancode scancode_for_vk(uint32_t vk) {
 	return sc != SDL_SCANCODE_UNKNOWN ? sc : pos;
 }
 
-// Translates a key-down to a Windows-1252 character for WM_CHAR, or 0 for none.
+// Translates a key-down to the Windows-1252 character it types, or 0 for none.
 uint32_t char_for(uint32_t vk, SDL_Scancode sc, SDL_Keymod mod) {
 	const bool ctrl = mod & SDL_KMOD_CTRL, alt = mod & SDL_KMOD_ALT;
 	switch (vk) {
@@ -192,8 +187,7 @@ uint32_t char_for(uint32_t vk, SDL_Scancode sc, SDL_Keymod mod) {
 }
 
 void on_key(const SDL_KeyboardEvent& e) {
-	bool ext = false;
-	const uint32_t vk = vk_from_sdl(e, &ext);
+	const uint32_t vk = vk_from_sdl(e);
 	if (!vk) return;
 	const bool down = e.down;
 	const bool alt = (e.mod & SDL_KMOD_ALT) || vk == 0xA4 || vk == 0xA5;
@@ -201,25 +195,26 @@ void on_key(const SDL_KeyboardEvent& e) {
 	if (vk == 0xA0 || vk == 0xA1) msg_vk = 0x10;
 	else if (vk == 0xA2 || vk == 0xA3) msg_vk = 0x11;
 	else if (vk == 0xA4 || vk == 0xA5) msg_vk = 0x12;
-	const bool was_down = g_async_keys[vk] & 0x80;
 	g_async_keys[vk] = down ? 0x80 : 0;
 	if (msg_vk != vk) {
 		const uint32_t l = msg_vk == 0x10 ? 0xA0 : (msg_vk == 0x11 ? 0xA2 : 0xA4);
 		g_async_keys[msg_vk] = (g_async_keys[l] | g_async_keys[l + 1]) & 0x80;
 	}
-	Msg m;
-	const bool sys = (alt && !(e.mod & SDL_KMOD_CTRL)) || vk == 0x79; // F10
-	m.message = down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
-	m.wparam = msg_vk;
-	const uint32_t scan = static_cast<uint32_t>(e.raw) & 0xFF;
-	m.lparam = 1 | (scan << 16) | (ext ? 1u << 24 : 0) | (alt ? 1u << 29 : 0);
-	if (!down) m.lparam |= 0xC0000000u;
-	else if (was_down) m.lparam |= 0x40000000u;
+	Event m{down ? Type::key_down : Type::key_up};
+	m.system = (alt && !(e.mod & SDL_KMOD_CTRL)) || vk == static_cast<uint32_t>(Key::f10);
+	m.key = static_cast<Key>(msg_vk);
 	if (down) {
-		m.scancode = e.scancode;
-		m.mod = e.mod;
+		m.scancode = static_cast<uint32_t>(e.scancode);
+		m.modifiers = e.mod;
 	}
 	enqueue_input(m);
+}
+
+// The point in the window's coordinates, of 16 bits each, as the original
+// receives it.
+void set_client_point(Event& m, int32_t sx, int32_t sy) {
+	m.x = static_cast<int16_t>(sx - g_window.frame.left);
+	m.y = static_cast<int16_t>(sy - g_window.frame.top);
 }
 
 void on_button(const SDL_MouseButtonEvent& e, uint8_t from = kFromMouse) {
@@ -227,34 +222,33 @@ void on_button(const SDL_MouseButtonEvent& e, uint8_t from = kFromMouse) {
 	display::window_to_screen(e.x, e.y, &sx, &sy);
 	g_mouse_x = sx;
 	g_mouse_y = sy;
-	uint32_t vk, down_msg, up_msg, dbl_msg;
+	Button button;
 	switch (e.button) {
-	case SDL_BUTTON_LEFT: vk = 1; down_msg = WM_LBUTTONDOWN; up_msg = WM_LBUTTONUP; dbl_msg = WM_LBUTTONDBLCLK; break;
-	case SDL_BUTTON_RIGHT: vk = 2; down_msg = WM_RBUTTONDOWN; up_msg = WM_RBUTTONUP; dbl_msg = WM_RBUTTONDBLCLK; break;
-	case SDL_BUTTON_MIDDLE: vk = 4; down_msg = WM_MBUTTONDOWN; up_msg = WM_MBUTTONUP; dbl_msg = WM_MBUTTONDBLCLK; break;
+	case SDL_BUTTON_LEFT: button = Button::left; break;
+	case SDL_BUTTON_RIGHT: button = Button::right; break;
+	case SDL_BUTTON_MIDDLE: button = Button::middle; break;
 	default: return;
 	}
+	const uint32_t vk = static_cast<uint32_t>(button);
 	const uint8_t held = g_button_holders[vk];
 	g_button_holders[vk] = e.down ? held | from : held & ~from;
 	if ((held != 0) == (g_button_holders[vk] != 0)) return;
 	g_async_keys[vk] = e.down ? 0x80 : 0;
-	auto w = win(g_main);
-	if (!w) return;
-	Msg m;
+	if (!g_window.open) return;
+	Event m{Type::button_up};
+	m.button = button;
 	if (e.down) {
+		// The window's class asks for double clicks.
 		const uint32_t t = tick_count();
-		const bool dbl = (w->cls->style & CS_DBLCLKS) && g_last_click_msg == down_msg && t - g_last_click_time <= 500 &&
+		const bool dbl = g_last_click_button == vk && t - g_last_click_time <= 500 &&
 		                 std::abs(sx - g_last_click_x) <= 2 && std::abs(sy - g_last_click_y) <= 2;
-		m.message = dbl ? dbl_msg : down_msg;
-		g_last_click_msg = dbl ? 0 : down_msg;
+		m.type = dbl ? Type::double_click : Type::button_down;
+		g_last_click_button = dbl ? 0 : vk;
 		g_last_click_time = t;
 		g_last_click_x = sx;
 		g_last_click_y = sy;
-	} else {
-		m.message = up_msg;
 	}
-	m.wparam = key_mask();
-	m.lparam = lparam_xy(sx - w->x, sy - w->y);
+	set_client_point(m, sx, sy);
 	enqueue_input(m);
 }
 
@@ -263,12 +257,9 @@ void on_motion(const SDL_MouseMotionEvent& e) {
 	display::window_to_screen(e.x, e.y, &sx, &sy);
 	g_mouse_x = sx;
 	g_mouse_y = sy;
-	auto w = win(g_main);
-	if (!w) return;
-	Msg m;
-	m.message = WM_MOUSEMOVE;
-	m.wparam = key_mask();
-	m.lparam = lparam_xy(sx - w->x, sy - w->y);
+	if (!g_window.open) return;
+	Event m{Type::mouse_move};
+	set_client_point(m, sx, sy);
 	enqueue_input(m);
 }
 
@@ -277,10 +268,10 @@ void on_wheel(const SDL_MouseWheelEvent& e) {
 	const int notches = static_cast<int>(g_wheel_accum);
 	if (!notches) return;
 	g_wheel_accum -= static_cast<float>(notches);
-	Msg m;
-	m.message = WM_MOUSEWHEEL;
-	m.wparam = (static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(notches * 120))) << 16) | key_mask();
-	m.lparam = lparam_xy(g_mouse_x, g_mouse_y); // screen coordinates
+	Event m{Type::wheel};
+	m.wheel = static_cast<int16_t>(notches * 120);
+	m.x = static_cast<int16_t>(g_mouse_x); // screen coordinates
+	m.y = static_cast<int16_t>(g_mouse_y);
 	enqueue_input(m);
 }
 
@@ -320,8 +311,7 @@ void on_focus(bool gained, bool host = true) {
 		std::memset(g_async_keys, 0, sizeof g_async_keys);
 		std::memset(g_button_holders, 0, sizeof g_button_holders);
 	}
-	g_sent.emplace_back(WM_ACTIVATEAPP, gained ? 1 : 0);
-	g_sent.emplace_back(WM_ACTIVATE, gained ? 1 : 0);
+	g_activations.push_back(gained);
 }
 
 void save_screenshot() {
@@ -377,87 +367,30 @@ SDL_Cursor* system_cursor(uint32_t id) {
 
 void update_cursor() {
 	if (!display::ready()) return;
-	const bool visible = g_cursor_count >= 0 && g_cursor != 0;
+	const bool visible = g_cursor_count >= 0 && g_cursor != SystemCursor::none;
 	if (visible) {
-		if (SDL_Cursor* c = system_cursor(g_cursor - 0x00CC0000)) SDL_SetCursor(c);
+		if (SDL_Cursor* c = system_cursor(static_cast<uint32_t>(g_cursor))) SDL_SetCursor(c);
 	}
 	display::set_cursor_visible(visible);
-}
-
-uint32_t asynchronous_key_state(uint32_t key) {
-	pump_host_events();
-	return (g_async_keys[key & 0xFF] & 0x80) ? 0xFFFF8000u : 0;
-}
-
-uint32_t virtual_key(uint32_t code, uint32_t type) {
-	if (type == 2) { // MAPVK_VK_TO_CHAR
-		if (code >= 'A' && code <= 'Z') return code;
-		if (code >= '0' && code <= '9') return code;
-		switch (code) {
-		case 0x20: return ' ';
-		case 0xBA: return ';';
-		case 0xBB: return '=';
-		case 0xBC: return ',';
-		case 0xBD: return '-';
-		case 0xBE: return '.';
-		case 0xBF: return '/';
-		case 0xC0: return '`';
-		case 0xDB: return '[';
-		case 0xDC: return '\\';
-		case 0xDD: return ']';
-		case 0xDE: return '\'';
-		case 0x08: return 8;
-		case 0x09: return 9;
-		case 0x0D: return 13;
-		case 0x1B: return 27;
-		}
-		return 0;
-	}
-	return 0;
-}
-
-bool confine_cursor(bool confined) {
-	display::set_cursor_clip(confined);
-	return true;
-}
-
-// System cursors only; encode the IDC_ id in the handle.
-uint32_t load_cursor(uint32_t, uint32_t name) { return 0x00CC0000 + (name < 0x10000 ? name : 32512); }
-
-uint32_t set_cursor(uint32_t cursor) {
-	const uint32_t prev = g_cursor;
-	g_cursor = cursor;
-	update_cursor();
-	return prev;
-}
-
-int32_t show_cursor(bool visible) {
-	g_cursor_count += visible ? 1 : -1;
-	update_cursor();
-	return g_cursor_count;
 }
 
 } // namespace
 
 // ------------------------------------------------ internal helpers
 
-void apply_key_state(const Msg& m) {
+void apply_key_state(const Event& e) {
 	auto set = [](uint32_t vk, bool down) {
 		vk &= 0xFF;
 		if (down && !(g_keys[vk] & 0x80)) g_keys[vk] ^= 1;
 		g_keys[vk] = static_cast<uint8_t>((g_keys[vk] & 1) | (down ? 0x80 : 0));
 	};
-	switch (m.message) {
-	case WM_KEYDOWN:
-	case WM_SYSKEYDOWN: set(m.wparam, true); break;
-	case WM_KEYUP:
-	case WM_SYSKEYUP: set(m.wparam, false); break;
-	case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: set(0x01, true); break;
-	case WM_LBUTTONUP: set(0x01, false); break;
-	case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: set(0x02, true); break;
-	case WM_RBUTTONUP: set(0x02, false); break;
-	case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: set(0x04, true); break;
-	case WM_MBUTTONUP: set(0x04, false); break;
+	switch (e.type) {
+	case Type::key_down: set(static_cast<uint32_t>(e.key), true); break;
+	case Type::key_up: set(static_cast<uint32_t>(e.key), false); break;
+	case Type::button_down:
+	case Type::double_click: set(static_cast<uint32_t>(e.button), true); break;
+	case Type::button_up: set(static_cast<uint32_t>(e.button), false); break;
+	default: break;
 	}
 }
 
@@ -534,82 +467,97 @@ void pump_host_events() {
 	touch_tick();
 }
 
-uint32_t metric(uint32_t index) {
-	if (!display::ready() && (index == 0 || index == 1)) display::init();
-	switch (index) {
-	case 0: return display::current_mode().width;  // SM_CXSCREEN
-	case 1: return display::current_mode().height; // SM_CYSCREEN
-	case 3: return 17;                             // SM_CYHSCROLL
-	case 13: case 14: return 32;                   // SM_CXCURSOR / SM_CYCURSOR
-	case 23: return 0;                             // SM_SWAPBUTTON
-	}
-	platform::fatal("GetSystemMetrics(%u) not implemented", index);
-}
+// -------------------------------------------------- the platform's hooks
 
-uint32_t foreground_window() { return g_focus ? g_main : 0; }
-
-// -------------------------------------------------- host::user API
-
-uint32_t cursor_id() { return g_cursor_count >= 0 && g_cursor ? g_cursor - 0x00CC0000 : 0; }
+input::SystemCursor shown_cursor() { return g_cursor_count >= 0 ? g_cursor : SystemCursor::none; }
 
 void queue_focus(bool gained) { on_focus(gained, false); }
 void queue_close() { on_close(); }
 
-} // namespace platform::host::user
+} // namespace platform::host::game_window
 
 namespace platform::window {
 
-bool translate(const Message& m) {
-	using namespace platform::host::user;
-	const uint32_t msg = m.message, vk = m.wparam, lp = m.lparam, time = m.time;
-	if (msg == WM_KEYUP || msg == WM_SYSKEYUP) return true;
-	if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
-	// Host key-downs use their original scancode/modifiers; game-posted keys fall back to VK.
-	const Msg& k = g_last_keydown;
-	const bool host = k.scancode != SDL_SCANCODE_UNKNOWN && k.message == msg && k.wparam == vk && k.lparam == lp &&
-	                  k.time == time;
-	const uint32_t ch = host ? char_for(vk, k.scancode, k.mod) : char_for(vk, scancode_for_vk(vk), key_state_mod());
-	if (!ch) return true;
+void translate(const Event& key_down) {
+	using namespace platform::host::game_window;
+	if (key_down.type != Type::key_down) return;
+	// Host key downs use their own scancode and modifiers; posted keys fall
+	// back on the key.
+	const uint32_t vk = static_cast<uint32_t>(key_down.key);
+	const uint32_t ch = key_down.scancode
+	                        ? char_for(vk, static_cast<SDL_Scancode>(key_down.scancode), static_cast<SDL_Keymod>(key_down.modifiers))
+	                        : char_for(vk, scancode_for_vk(vk), key_state_mod());
+	if (!ch) return;
+	Event typed{key_down.system ? Type::system_character : Type::character};
+	typed.character = ch;
 	std::lock_guard lk(g_lock);
-	g_queues[platform::host::current_thread_id()].posted.push_back(
-	    Msg{m.window, msg == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR, ch, lp, time});
-	return true;
+	g_queue.posted.push_back(typed);
 }
 
 } // namespace platform::window
 
 namespace platform::input {
 
-uint32_t cursor() { return platform::host::user::g_cursor; }
+using namespace platform::host::game_window;
 
-uint32_t key_state(uint32_t key) {
-	const uint8_t s = platform::host::user::g_keys[key & 0xff];
-	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xff80 : 0) | (s & 1))));
+bool is_key_down(Key key) {
+	pump_host_events();
+	return (g_async_keys[static_cast<uint32_t>(key) & 0xFF] & 0x80) != 0;
 }
 
-uint32_t asynchronous_key_state(uint32_t key) { return platform::host::user::asynchronous_key_state(key); }
-uint32_t virtual_key(uint32_t code, uint32_t type) { return platform::host::user::virtual_key(code, type); }
-uint32_t metric(uint32_t index) { return platform::host::user::metric(index); }
-uint32_t foreground_window() { return platform::host::user::foreground_window(); }
+bool is_mouse_button_down(Button button) { return is_key_down(static_cast<Key>(button)); }
 
-uint32_t confine_cursor(bool confined) {
-	platform::host::rounds::effect("input::confine_cursor");
-	return platform::host::user::confine_cursor(confined);
+bool was_key_down(Key key) { return (g_keys[static_cast<uint32_t>(key) & 0xFF] & 0x80) != 0; }
+bool is_key_toggled(Key key) { return (g_keys[static_cast<uint32_t>(key) & 0xFF] & 1) != 0; }
+
+uint32_t key_to_char(Key key) {
+	const uint32_t code = static_cast<uint32_t>(key);
+	if (code >= 'A' && code <= 'Z') return code;
+	if (code >= '0' && code <= '9') return code;
+	switch (code) {
+	case 0x20: return ' ';
+	case 0xBA: return ';';
+	case 0xBB: return '=';
+	case 0xBC: return ',';
+	case 0xBD: return '-';
+	case 0xBE: return '.';
+	case 0xBF: return '/';
+	case 0xC0: return '`';
+	case 0xDB: return '[';
+	case 0xDC: return '\\';
+	case 0xDD: return ']';
+	case 0xDE: return '\'';
+	case 0x08: return 8;
+	case 0x09: return 9;
+	case 0x0D: return 13;
+	case 0x1B: return 27;
+	}
+	return 0;
+}
+
+SystemCursor cursor() { return g_cursor; }
+
+SystemCursor set_cursor(SystemCursor cursor) {
+	platform::host::rounds::effect("input::set_cursor");
+	const SystemCursor previous = g_cursor;
+	g_cursor = cursor;
+	update_cursor();
+	return previous;
 }
 
 int32_t show_cursor(bool visible) {
 	platform::host::rounds::effect("input::show_cursor");
-	return platform::host::user::show_cursor(visible);
+	g_cursor_count += visible ? 1 : -1;
+	update_cursor();
+	return g_cursor_count;
 }
 
-uint32_t load_cursor(uint32_t module, uint32_t name) { return platform::host::user::load_cursor(module, name); }
-
-uint32_t set_cursor(uint32_t cursor) {
-	platform::host::rounds::effect("input::set_cursor");
-	return platform::host::user::set_cursor(cursor);
+bool confine_cursor(bool confined) {
+	platform::host::rounds::effect("input::confine_cursor");
+	platform::host::display::set_cursor_clip(confined);
+	return true;
 }
 
-bool release_capture() { return true; }
 
 } // namespace platform::input
 

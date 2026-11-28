@@ -30,15 +30,15 @@ class Running final : public Listener {
 public:
 	Listener* inner = nullptr;
 	void event(const Event& e) override {
-		platform::host::rounds::guest_ran();
+		platform::host::rounds::game_code_ran();
 		inner->event(e);
 	}
 	Answer join_query(std::span<const uint8_t> data) override {
-		platform::host::rounds::guest_ran();
+		platform::host::rounds::game_code_ran();
 		return inner->join_query(data);
 	}
 	Answer find_query(std::span<const uint8_t> data) override {
-		platform::host::rounds::guest_ran();
+		platform::host::rounds::game_code_ran();
 		return inner->find_query(data);
 	}
 };

@@ -39,8 +39,8 @@ CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
 // The slots each list by id starts with.
 constexpr int32_t list_capacity = 100;
 constexpr uint32_t list_bytes = list_capacity * sizeof(IdSlotLayout);
-// GetAsyncKeyState's key and the bit of its answer while the key is down.
-constexpr uint32_t vk_shift = 0x10, key_down = 0x8000;
+// The key that, held at start-up, leaves the sound off.
+constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 
 // A list by id made anew as the start-up inlines it: its old slots, with
 // their objects deleted (id_list_clear's 1), freed, then 100 new ones,
@@ -70,7 +70,7 @@ bool scenario_start_up(Scenario self) {
 	if (install::startup_init()) return true;
 	prefs::read_setup(0);
 	self.map_zoomed() = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr().as<const char>(), 0, 0) != 0;
-	if (!(platform::input::asynchronous_key_state(vk_shift) & key_down) &&
+	if (!platform::input::is_key_down(vk_shift) &&
 	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr().as<const char>(), 0, 0) == 0)
 		sound_set_up(sound_system().ptr().as<uint16_t>());
 	ui::main_screen_init(civ3::the_main_screen());

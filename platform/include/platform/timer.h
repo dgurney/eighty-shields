@@ -1,21 +1,17 @@
-// Timers used by the engine. Message timers belong to a window and fire on
-// its message thread; callback timers may run on another thread, except in
-// deterministic replay, where the message pump advances them.
+// The clocks, the waits in place of the original's spins, and the engine's
+// timers.
 #pragma once
 
 #include "platform/clock.h"
 
 // The holder of the proofs that a spin of the original may be waited out
-// (Spin), which the recompiler writes into civ3_names.h. jgl.dll's code has
-// none: a namespace jgl here would clash with the exe's code's own functions
-// of that name, and the recompiler refuses a wait of jgl/overrides.toml.
+// (Spin), civ3/include/civ3/guest/symbols.h. jgl.dll's code has none.
 namespace civ3::spins {
 struct Proven;
 }
 
 namespace platform::timer {
 
-uint32_t ticks();
 int64_t frequency();
 int64_t counter();
 clock::Calendar local_time();
@@ -41,7 +37,7 @@ private:
 // `due` (in its domain, compared by wrap-safe difference): a wait in its
 // place, after the caller's own test of the time failed. It may return at
 // any time, and the caller tests the original's condition again; it does
-// nothing the guest can see (no guest memory, no messages, no timers). In
+// nothing the game can see (none of its memory, no events, no timers). In
 // real time it sleeps until the clock reads `due`. In deterministic mode it
 // moves the virtual clock on by what the spin's queries before its last
 // would have, so that the caller's next query reads what the original's last
@@ -53,11 +49,23 @@ struct Callback {
 	void (*tick)(uint32_t id, void* user) = nullptr;
 	void* user = nullptr;
 };
-uint32_t start_message(uint32_t window, uint32_t interval, Callback callback);
-bool cancel_message(uint32_t window, uint32_t id);
-uint32_t start_callback(uint32_t interval, uint32_t resolution, Callback callback, bool periodic);
-uint32_t cancel_callback(uint32_t id);
-bool post_tick(uint32_t window, void* timer_object);
-bool post(uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
+
+// How a timer's ticks come.
+enum class Firing : uint8_t {
+	// Periodic, on the window's thread: a tick is the window's lowest
+	// priority event (platform/window.h), which a pump that looks for it gets
+	// once nothing posted, no input and no painting is ahead of it. The next
+	// is due its interval (at least 10 ms) after.
+	queued,
+	// Periodic or once, on a thread of its own; in deterministic mode at the
+	// first taking in of the host's events once it is due.
+	threaded,
+};
+// A timer started: its id, or 0 where none could be made. A queued timer is
+// always periodic; started again for the same callback user, it keeps its
+// id, with the new interval.
+uint32_t start(Firing firing, uint32_t interval, bool periodic, Callback callback);
+// False where there is no such timer (a threaded one that ran once is gone).
+bool cancel(Firing firing, uint32_t id);
 
 } // namespace platform::timer

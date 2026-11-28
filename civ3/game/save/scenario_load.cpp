@@ -59,8 +59,8 @@ CIV3_GLOBAL(calendar_format, date_calendar, int32_t);
 CIV3_GLOBAL(history_book, history_book, civ3::HistoryBook);
 
 constexpr uint32_t none = 0xffffffffu;
-// LoadCursorA's IDC_WAIT.
-constexpr uint32_t idc_wait = 0x7f02;
+// The cursor while the scenario loads.
+constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
 // The steps of the load's progress bar, which the art's read advances.
 constexpr uint32_t load_steps = 0xd;
 // The masks' words (biq::load_sequence's and biq::write_file's).
@@ -193,8 +193,8 @@ int32_t reload(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
 void load_art(Scenario s, bool keep) {
 	civ3::storage_t<uint32_t[5]> mask_storage{};
 	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
-	const uint32_t old_cursor = platform::input::cursor();
-	platform::input::set_cursor(platform::input::load_cursor(0, idc_wait));
+	const platform::input::SystemCursor old_cursor = platform::input::cursor();
+	platform::input::set_cursor(idc_wait);
 	const bool shown = (civ3::the_main_screen().cursor_busy_flag()) == 0;
 	if (shown) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), load_steps, 1, civ3::DrawingFont::none());
 	write_mask(s, mask);
@@ -227,7 +227,7 @@ void load_art(Scenario s, bool keep) {
 	progress(1, 0);
 	if (shown) {
 		if ((civ3::the_main_screen().cursor_busy_flag()) || civ3::engine::window_shown(civ3::cast<civ3::Window>(the_main_screen().cursor_object()))) {
-			platform::input::set_cursor(civ3::the_main_screen().cursor_handle().get());
+			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
 			civ3::the_main_screen().cursor_busy_flag() = 0;
 		}
 		civ3::engine::form_reset(civ3::cast<civ3::Form>(the_main_screen().cursor_object()));

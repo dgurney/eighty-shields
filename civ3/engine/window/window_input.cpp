@@ -163,7 +163,7 @@ namespace {
 
 bool non_character_key(uint32_t key) {
 	if (key >= 0x60 && key <= 0x6f && key != 0x6c) return true;
-	return !(platform::input::virtual_key(key & 0xfff8ffff, 2) & 0xffff);
+	return !(platform::input::key_to_char(static_cast<platform::input::Key>(key & 0xfff8ffff)) & 0xffff);
 }
 
 bool scroll_key(civ3::Window window, uint32_t key, Window bar, uint32_t& handled) {
