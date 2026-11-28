@@ -325,8 +325,11 @@ Multiplayer runs over `platform/include/platform/net.h` and
   cities, trade network, replay log, CRT `rand`), skipping layout padding
   and known unset fields (`docs/re/heap.md`), and hashing pointers by
   walk-object identity or original symbol/function address (`symbols.h`,
-  `code_identities.cpp`). `CIV3R_VALUE_DUMP=<dir>` (or `VALUE_DUMP_DIR` in
-  `golden`) writes per-hash field dumps for diffing.
+  `code_identities.cpp`). A pointer the game leaves behind after its object
+  is freed (the battle record's attacker and defender) is hashed only as set
+  or not, since what a freed address holds next depends on the heap's layout.
+  `CIV3R_VALUE_DUMP=<dir>` (or `VALUE_DUMP_DIR` in `golden`) writes per-hash
+  field dumps for diffing.
 - **Watching sessions:** `CIV3R_WATCH=1` (or `tools/tests/tool.sh golden
   --watch[=<session>]`) replays deterministic sessions in real time with
   audio and a window.

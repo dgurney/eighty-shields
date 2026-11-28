@@ -80,6 +80,7 @@ void visit(Hasher& h, const biq::Terrain& v);
 void visit(Hasher& h, const biq::UnitType& v);
 void visit(Hasher& h, const DataIO& v);
 void visit(Hasher& h, const Random& v);
+void visit(Hasher& h, const Fighter& v);
 void visit(Hasher& h, const Date& v);
 void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
@@ -199,6 +200,15 @@ public:
 	template <class P> void pointer(const char* name, const Ptr<P>& f) {
 		const Path path(*this, name);
 		pointer(inspect::address(f.get()));
+	}
+	// A pointer the game may leave behind after its object is freed: only
+	// whether it is set. What a freed address holds next is the heap's
+	// business, so resolving it would make the hash follow the heap's layout.
+	template <class P> void left_behind(const char* name, const Ptr<P>& f) {
+		const Path path(*this, name);
+		if (!f.get()) return leaf('p', 0, "null");
+		++elsewhere_;
+		leaf('p', 3, "elsewhere");
 	}
 
 private:
@@ -416,6 +426,15 @@ void visit(Hasher& h, const Scenario& s) {
 void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
 
 void visit(Hasher& h, const Random& v) { h.fields(v); }
+
+// The AI's weighing of an attack (eval_tile_vulnerability, 0x004a7280) leaves
+// its attacker and defender in the record, and nothing clears them when those
+// units die or another game is loaded: they then point at freed units.
+void visit(Hasher& h, const Fighter& v) {
+	h.left_behind("attacker", v.attacker());
+	h.left_behind("defender", v.defender());
+	h.fields(v, {"attacker", "defender"});
+}
 
 // Date::text and unknown_6c carry uninitialized stack/heap bytes.
 void visit(Hasher& h, const Date& v) { h.fields(v, {"text", "unknown_6c"}); }
