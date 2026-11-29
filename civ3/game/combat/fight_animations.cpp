@@ -3,11 +3,11 @@
 // of a bombarder, and a network game's queued fortifying.
 
 #include "civ3/guest/frame.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/unit.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/animator.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/fighter.h"
@@ -22,7 +22,7 @@ namespace {
 using biq::UnitType;
 
 void play(Unit u, int32_t kind) {
-	civ3::ui::animator_play_unit(civ3::the_animator(), u, kind, 0);
+	civ3::game::the_interface().play_unit(u, kind, 0);
 }
 bool complete(Animation a) {
 	return static_cast<uint8_t>(civ3::engine::animation_complete(a.summary())) != 0;
@@ -86,7 +86,7 @@ void animate_turn(Fighter, Unit first, Unit second, int32_t direction) {
 	for (int32_t i = 0; i < (first_steps > second_steps ? first_steps : second_steps); ++i) {
 		turn(first, first_to, first_up);
 		if (second) turn(second, second_to, second_up);
-		civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().run_animations();
 	}
 }
 
@@ -129,7 +129,7 @@ void animate_advance(Fighter f, Unit attacker, Unit defender) {
 	a.direction() = f.attack_direction();
 	if (!shows_battle(f, attacker, defender, true)) {
 		civ3::engine::animation_set_position(a, x, y);
-		civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().run_animations();
 		return;
 	}
 	set_moving(attacker, true);
@@ -142,7 +142,7 @@ void animate_advance(Fighter f, Unit attacker, Unit defender) {
 		}
 	}
 	while (!complete(a)) {
-		civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().run_animations();
 		civ3::net::is_multiplayer();
 	}
 }
@@ -166,7 +166,7 @@ void animate_start(Fighter f, Unit attacker, Unit defender) {
 	};
 	if (!fighting(defender)) defender.animation().queued_kind() = Animation::attack;
 	if (!fighting(attacker)) attacker.animation().queued_kind() = fortify;
-	if (!civ3::net::is_multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), 650, 0);
+	if (!civ3::net::is_multiplayer()) civ3::game::the_interface().wait(650, 0);
 	attacker.animation().queued_kind() = Animation::attack;
 }
 
@@ -178,13 +178,13 @@ void animate_end(Fighter f, Unit u) {
 	a.direction() = f.defence_direction();
 	if (!shows_battle(f, u, Unit(f.defender().get()), true)) {
 		civ3::engine::animation_set_position(a, x, y);
-		civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().run_animations();
 		return;
 	}
 	a.queued_kind() = walk;
 	set_moving(u, true);
 	while (!complete(a)) {
-		civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().run_animations();
 		civ3::net::is_multiplayer();
 	}
 }
@@ -197,7 +197,7 @@ namespace civ3::units {
 void play_attack_animation(Unit u, int32_t direction) {
 	const Animation a = u.animation();
 	if (static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) return;
-	civ3::the_animator().animating() = 1;
+	civ3::game::the_interface().set_animating(true);
 	const int32_t army = army_type(u);
 	const auto rotates = [&](int32_t type) {
 		return biq::unit_type::has_ability(civ3::the_scenario().unit_types()[type], static_cast<int32_t>(biq::UnitType::rotate_before_attack));
@@ -208,11 +208,11 @@ void play_attack_animation(Unit u, int32_t direction) {
 		a.direction() = direction;
 	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
 	if (type.unit_class() != biq::UnitType::sea)
-		civ3::ui::animator_play_unit(civ3::the_animator(), u, Animation::fortify, 0);
-	civ3::ui::animator_play_unit(civ3::the_animator(), u, Animation::attack, 0);
+		civ3::game::the_interface().play_unit(u, Animation::fortify, 0);
+	civ3::game::the_interface().play_unit(u, Animation::attack, 0);
 	a.queued_kind() = Animation::idle;
-	civ3::ui::animator_run(civ3::the_animator());
-	civ3::the_animator().animating() = 0;
+	civ3::game::the_interface().run_animations();
+	civ3::game::the_interface().set_animating(false);
 }
 
 // 0x005cd490: Update multiplayer readiness and queue fortify animation if needed.

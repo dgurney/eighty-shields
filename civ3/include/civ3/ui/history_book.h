@@ -73,6 +73,13 @@ int32_t history_book_load_art(HistoryBook self);
 // At a game's start (game_loop): the year of the turn's date (1 for the
 // year 0), from which the book's years count, and the book's start bit.
 void history_book_start(HistoryBook self);
+// The years from the book's last showing (HistoryBook::year) to now's
+// date's (0 is 1), on a date that is a local below the entry esp
+// (thiscall on the book).
+int32_t history_book_years(HistoryBook self);
+// The book of a turn: every 1000 years before the screen player's era 2,
+// every 500 from it.
+void history_book_turn(HistoryBook self, int32_t era);
 // The book shown, once a game has started (else 4): a historian and a page
 // (a draw each, the next one unused from it), the page's ranks of the
 // civilizations as texts 2 up of the script's GREAT_HISTORY_BOOK, its

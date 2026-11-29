@@ -5,6 +5,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/unit_id_list.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
@@ -50,33 +51,6 @@ struct MapMessageLayout {
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
-};
-
-// A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
-// bytes, which the list's add (unit_id_list_append) makes with operator new
-// and whose slot 0 deletes one.
-struct UnitIdNodeLayout {
-	vptr vtable;                   // 0x00
-	int32_t id;                        // 0x04
-	gaddr<struct UnitIdNode> next; // 0x08
-	gaddr<struct UnitIdNode> prev; // 0x0c
-};
-struct UnitIdNode : View<UnitIdNode, UnitIdNodeLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable, id, next, prev)
-	CIV3_VIRTUAL(delete_node, 0, void(uint32_t))
-	CIV3_VIRTUAL(delete_with, 0, UnitIdNode(uint32_t))
-};
-
-struct UnitIdListLayout {
-	vptr vtable;                       // 0x00
-	int32_t count;                     // 0x04
-	gaddr<UnitIdNode> first;           // 0x08
-	gaddr<UnitIdNode> last;            // 0x0c
-};
-struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable, count, first, last)
 };
 
 // A unit of the tile's menu (C3X's MenuUnitItem), 0xc bytes, which its
@@ -532,9 +506,6 @@ namespace ui {
 inline Field<int32_t> screen_player() { return the_main_screen().screen_player(); }
 
 void main_gui_show_notice(MainGui gui, gaddr<const char> key, NoticeAction action);
-int32_t unit_id_list_append(UnitIdList list, int32_t id);
-UnitIdNode unit_id_node_delete(UnitIdNode node, uint32_t flags);
-UnitIdList unit_id_list_delete(UnitIdList list, uint32_t flags);
 
 // A map message's methods (civ3/ui/map_messages.cpp): its show above
 // (x, y) of the script's text under `key`, waiting out its first second
@@ -585,8 +556,14 @@ void main_screen_assemble_units(MainScreen self);
 // it: a popup for its killer, else a summary (civ3/ui/main_screen.cpp).
 void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer);
 
-// Another player's wonder begun, as the travelers report it (civ3/game/city_wonders.cpp).
+// Another player's wonder begun, as the travelers report it
+// (civ3/ui/travelers_report.cpp).
 void main_screen_wonder_started(MainScreen self, int32_t player, int32_t building);
+// The summaries' callbacks of a travelers' report and of a civilization
+// destroyed: the culture advisor, or the foreign one, opened unless the
+// summary was closed.
+void summary_open_culture_advisor(int32_t closed);
+void summary_open_foreign_advisor(int32_t closed);
 
 // `unit` selected (0x004dba70, C3X's
 // Main_Screen_Form_set_selected_unit), or none; nothing for the selected
@@ -814,12 +791,6 @@ void screen_shake();
 // its harbour's, airport's and, for the screen's player, barracks' icons.
 void main_screen_draw_city_hud(MainScreen self, Surface surface);
 
-// The unit id `id` in a new node of the list after `after`, where that
-// has a next node, else at the end. The list's count.
-int32_t unit_id_list_insert_after(UnitIdList list, int32_t id, UnitIdNode after);
-// A node of `id` before the node `before`, or at the front where it is none
-// or the first (0x004edd40); gives the count.
-int32_t unit_id_list_insert(UnitIdList list, int32_t id, UnitIdNode before);
 
 // A goody hut's outcome told to the screen's player (0x004dcaf0,
 // civ3/ui/main_screen_hut.cpp, cdecl with the screen first): by
@@ -839,7 +810,7 @@ void main_screen_redraw_tile(MainScreen self, int32_t x, int32_t y);
 void place_vector_insert(MapRedrawList vector, gaddr<Point16> position, uint32_t n, gaddr<uint32_t> value);
 
 // The screen's player's popup that `city` needs `building` to grow
-// (0x004dd530, civ3/game/city_growth.cpp).
+// (0x004dd530, civ3/ui/main_screen_reports.cpp).
 void main_screen_needs_improvement(MainScreen self, City city, int32_t building);
 
 // The mode of a command that takes a tile (MainScreen::mode) and its cursor
@@ -1003,6 +974,16 @@ void main_screen_wake_transported(MainScreen self, int32_t transport);
 void main_screen_wake_all(MainScreen self, int32_t of);
 void main_screen_fortify_all(MainScreen self, int32_t of);
 void main_screen_abandon_city(MainScreen self, int32_t id, int32_t by);
+// The Retire command: REALLYRETIRE asked, and where the player agrees the
+// game ended in a retirement (civ3::victory::retire).
+void main_screen_retire(MainScreen self);
+// The person's offer of a revolution to each government a tech allows
+// (NEW_GOVERNMENT_AVAILABLE), and the person's request of one.
+void main_screen_new_government_available(gaddr<void> screen, int32_t tech);
+void main_screen_confirm_revolution(gaddr<void> screen);
+// The victory movie, or with `race` the space race's, played over the
+// cleared screen with the map's music faded out and in again.
+void main_screen_victory_movie(MainScreen self, uint8_t race);
 // An action on the city box's icon `icon` by the mouse's `button`
 // (0x004eaab0): the right button's Civilopedia page, the left's espionage
 // screen; and the city's menu of its espionage icons (0x004c18f0), which

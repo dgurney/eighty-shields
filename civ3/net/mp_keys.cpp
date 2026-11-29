@@ -300,7 +300,7 @@ if (vk == 0x1b) {
 		break;
 	case 'G':
 		if (ctrl) issue(0x40008000);
-		else main_screen::confirm_revolution(screen.ptr());
+		else ui::main_screen_confirm_revolution(screen.ptr());
 		break;
 	case 'H': case 'h':
 		if (ctrl) {
@@ -432,7 +432,7 @@ if (vk == 0x1b) {
 		}
 		break;
 	case 'q':
-		if (ctrl) main_screen::retire(screen);
+		if (ctrl) ui::main_screen_retire(screen);
 		break;
 	case 'r':
 		if (ctrl) {

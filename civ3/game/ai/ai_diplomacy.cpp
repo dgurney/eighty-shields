@@ -11,7 +11,7 @@
 // lists), else at its entry esp.
 
 #include "civ3/guest/bytes.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
@@ -19,7 +19,6 @@
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/diplomacy_form.h"
 #include "platform/process.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
@@ -318,8 +317,8 @@ void warn_intruder(Player p, int32_t q) {
 				city = nearest;
 			}
 		}
-		if (city && q == civ3::ui::screen_player().get())
-			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(screen_warning), city.id(), p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
+		if (city && q == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().diplomacy(static_cast<int32_t>(screen_warning), city.id(), p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
 	}
 	clear_contact_new(p, q);
 }
@@ -336,8 +335,8 @@ void threaten_intruder(Player p, int32_t q) {
 		} else {
 			threats = static_cast<int32_t>(static_cast<uint32_t>(threats) + 1);
 		}
-		if (q == civ3::ui::screen_player().get())
-			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(screen_threat), 0, p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
+		if (q == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().diplomacy(static_cast<int32_t>(screen_threat), 0, p.id(), 1, 0, 1, TripleList::none(), TripleList::none());
 	}
 	clear_contact_new(p, q);
 }
@@ -524,7 +523,7 @@ bool propose(Player p, int32_t q, uint32_t forced) {
 		if (asked) kind = proposal_forced;
 		if (civ3::game::player_is_human(civ3::player(q).id()) && the_game().is_offline_mp()) {
 			queue_ai_deal(civ3::player(q), static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
-		} else if (q == civ3::ui::screen_player().get()) {
+		} else if (q == civ3::game::the_interface().screen_player()) {
 			if (!offline()) {
 				const civ3::net::MpPendingDeal pending = civ3::net::the_pending_deal();
 				if (!pending.open()) {
@@ -545,7 +544,7 @@ bool propose(Player p, int32_t q, uint32_t forced) {
 						}
 				}
 			} else {
-				ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
+				civ3::game::the_interface().diplomacy(static_cast<int32_t>(kind), static_cast<int32_t>(amount), p.id(), static_cast<uint8_t>(forced), 0, 0, second, first);
 			}
 		}
 		p.unknown_b30()[q] = meeting_wait;
@@ -912,7 +911,7 @@ void expire_deals(Player p) {
 	const auto end_item = [&](Player who, int32_t other, int32_t from, int32_t to, TripleNode node) {
 		const TripleNode n = node;
 		if (civ3::net::is_multiplayer()) {
-			if (p.id() == civ3::ui::screen_player().get() || (!civ3::game::player_is_human(p.id()) && host()))
+			if (p.id() == civ3::game::the_interface().screen_player() || (!civ3::game::player_is_human(p.id()) && host()))
 				net::send_end_deal_item(the_mp_object(), from, to, n.item()[0], n.item()[1], n.item()[2]);
 		} else {
 			end_deal_item(who, other, n.item()[0], n.item()[1], n.item()[2]);
@@ -1007,9 +1006,9 @@ void expire_deals(Player p) {
 		}
 		if (civ3::game::player_is_human(civ3::player(k).id()) && the_game().is_offline_mp()) {
 			queue_ai_deal(civ3::player(k), static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
-		} else if (k == civ3::ui::screen_player().get()) {
+		} else if (k == civ3::game::the_interface().screen_player()) {
 			if (!civ3::net::is_multiplayer()) {
-				ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
+				civ3::game::the_interface().diplomacy(static_cast<int32_t>(kind), 0, p.id(), 1, static_cast<uint8_t>(again), 0, offer_b, offer_a);
 			} else if (const civ3::net::MpPendingDeal pending = civ3::net::the_pending_deal(); !pending.open()) {
 				pending.open() = 1;
 				pending.message() = static_cast<int32_t>(kind);
@@ -1248,8 +1247,8 @@ void hold_meeting(Player p, int32_t q, bool propose) {
 				players::warn_intruder(p, q);
 			return;
 		}
-		if (q == civ3::ui::screen_player().get())
-			civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), 0, 0, p.id(), 1, 0, 0, TripleList::none(), TripleList::none());
+		if (q == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().diplomacy(0, 0, p.id(), 1, 0, 0, TripleList::none(), TripleList::none());
 		if (!civ3::net::is_multiplayer()) p.unknown_b30()[q] = meeting_wait;
 		return;
 	}

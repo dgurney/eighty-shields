@@ -16,24 +16,6 @@ struct MpObject;
 
 namespace civ3 {
 
-// A node taken out of its list's chain, as the original's code does it
-// inline wherever it removes one: its neighbours joined, or the list's ends
-// moved.
-inline void unlink(TripleList list, TripleNode node) {
-	const gaddr<TripleNode> next = node.next().get(), prev = node.prev().get();
-	if (prev) {
-		node.at_address<TripleNode>(prev).next().set(next);
-		if (next) node.at_address<TripleNode>(next).prev().set(prev);
-		else list.tail().set(prev);
-	} else if (next) {
-		node.at_address<TripleNode>(next).prev().set(nullptr);
-		list.head().set(next);
-	} else {
-		list.head().set(0);
-		list.tail().set(0);
-	}
-}
-
 namespace ui {
 
 // A click on the screen (0x00507600, its slot 0x74; C3X's

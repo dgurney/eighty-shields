@@ -1,14 +1,12 @@
 // Nuclear strikes, their diplomatic consequences and SDI.
 
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/sight.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -50,7 +48,7 @@ uint32_t player_id(int32_t p) {
 bool alive(int32_t p) { return civ3::the_game().player_bits() & (1u << (player_id(p) & 31)); }
 bool human(int32_t p) { return civ3::the_game().human_players() & (1u << (player_id(p) & 31)); }
 bool ours_to_send(Unit u) {
-	return u.owner() == civ3::ui::screen_player().get() || (static_cast<uint8_t>(civ3::net::is_multiplayer_host()) && !human(u.owner()));
+	return u.owner() == civ3::game::the_interface().screen_player() || (static_cast<uint8_t>(civ3::net::is_multiplayer_host()) && !human(u.owner()));
 }
 bool allied(int32_t p, int32_t q) {
 	return player(p).treaties()[q] & 4;
@@ -71,7 +69,7 @@ void remove_unit(Unit u) {
 		civ3::units::despawn(u, 0, false, false, false, false, false, false);
 }
 bool watches(Unit u, int32_t x, int32_t y) {
-	return civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u) != 0;
+	return civ3::game::the_interface().watches(x, y, u) != 0;
 }
 int32_t draw(uint32_t n) { return civ3::random::draw(civ3::the_game().random(), n); }
 int32_t hit_points(Unit u) {
@@ -115,7 +113,6 @@ bool prepare_nuke(Unit u, int32_t x, int32_t y) {
 
 void nuke(Unit u, int32_t x, int32_t y) {
 	if (!prepare_nuke(u, x, y)) return;
-	civ3::ui::get_popup_form();
 	const int32_t roll = draw(4);
 	if (civ3::net::is_multiplayer()) u.status() |= 4;
 	int32_t sdi = -1;
@@ -161,7 +158,7 @@ void nuke(Unit u, int32_t x, int32_t y) {
 }
 
 void nuke_intercepted(Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims) {
-	const Popup popup = Popup(ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (!civ3::net::is_multiplayer()) {
 		detach(u);
 		if (watches(u, x, y)) animate_sdi(u, x, y);
@@ -170,11 +167,11 @@ void nuke_intercepted(Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> 
 		net::despawn(the_mp_object(), u.id(), 0, 0, 0, 0, 0);
 	}
 	gaddr<const char> key;
-	if (u.owner() == civ3::ui::screen_player().get()) {
+	if (u.owner() == civ3::game::the_interface().screen_player()) {
 		key = ::source_literals::str_our_nuke_failed.ptr();
 	} else {
-		if (!elements(victims)[civ3::ui::screen_player().get()]) return;
-		const bool defended = players::count_wonders_with_small_flag(player(civ3::ui::screen_player().get()), 0x40, City{0}) > 0;
+		if (!elements(victims)[civ3::game::the_interface().screen_player()]) return;
+		const bool defended = players::count_wonders_with_small_flag(player(civ3::game::the_interface().screen_player()), 0x40, City{0}) > 0;
 		const gaddr<char> attacker = players::civ_adjective(player(u.owner()));
 		civ3::engine::text_param_string(0, attacker.as<const char>(), -1, -1);
 		if (!defended) {
@@ -183,8 +180,8 @@ void nuke_intercepted(Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> 
 		}
 		key = defended ? ::source_literals::str_their_nuke_failed_by_us.ptr() : ::source_literals::str_their_nuke_failed_by_others.ptr();
 	}
-	popup.set_script_text(script_path().ptr(), key, -1, 0, civ3::net::is_multiplayer() ? 0x4000u : 0u, 0);
-	civ3::ui::popup_show(popup, 0, 0);
+	popup.text(key, -1, nullptr, civ3::net::is_multiplayer() ? 0x4000u : 0u);
+	popup.show();
 }
 
 void nuke_blast(Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
@@ -252,9 +249,9 @@ void nuke_blast(Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 	for (int32_t p = 1; p < 32; ++p)
 		if (alive(p) && elements(victims)[p])
 			civ3::players::count_aggression(player(u.owner()), p, 8);
-	if (civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), x, y, 0, 0) &&
-	    (map::tile_at(x, y).explored() & (1u << (player_id(civ3::ui::screen_player().get()) & 31))))
-		civ3::the_animator().map_redraw() = 1;
+	if (civ3::game::the_interface().tile_on_screen(x, y, 0, 0) &&
+	    (map::tile_at(x, y).explored() & (1u << (player_id(civ3::game::the_interface().screen_player()) & 31))))
+		civ3::game::the_interface().redraw_map();
 }
 
 } // namespace civ3::units

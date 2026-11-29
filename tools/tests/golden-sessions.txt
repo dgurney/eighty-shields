@@ -1863,7 +1863,7 @@ session palaceplace 3 save=saves/iroquois_democracy_war_weary.SAV script=$palace
 session palacedecline 1 save=saves/iroquois_democracy_war_weary.SAV script=$palacedecline
 
 # historybooks: the plague save's turns are a millennium apart,
-# enough to publish each turn after the first (turn_loop.cpp, history::years_since).
+# enough to publish each turn after the first (history_book.cpp, history_book_years).
 # On turns three and four, agree to withdraw troops and end the audiences.
 # The book rotates through all five topics before repeating (0x0053e900).
 historybooks = $load;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 3);hash

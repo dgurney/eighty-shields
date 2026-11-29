@@ -12,9 +12,8 @@
 // handlers only unwinding runs, are left out.
 
 #include "civ3/game/object_lifetimes.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/city.h"
-#include "civ3/net/screen_views.h"
-#include "civ3/ui/wonder_splash.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/replay.h"
@@ -23,16 +22,10 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
-#include "civ3/ui/animator.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/advisor_spaceship.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/civilopedia.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
@@ -45,7 +38,6 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/game_popup.h"
 #include <algorithm>
 
 namespace {
@@ -112,7 +104,7 @@ bool human(const City& city) {
 	return (civ3::the_game().human_players() & 1u << (static_cast<uint32_t>(civ3::player(city.owner()).id()) & 31)) != 0;
 }
 bool on_screen_player(const City& city) {
-	return int32_t{city.owner()} == civ3::the_main_screen().screen_player();
+	return int32_t{city.owner()} == civ3::game::the_interface().screen_player();
 }
 
 // The order's type and id, through the city's getter into the locals at
@@ -146,12 +138,12 @@ bool capitalization(int32_t b) { return (civ3::scenario::building(b).flags() & B
 // Whether the screen's player has the bit of the tile's bits, for a redraw
 // of the map.
 bool screen_player_sees(uint32_t bits) {
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	const int32_t id = civ3::player(screen).id();
 	return (bits & 1u << (static_cast<uint32_t>(id) & 31)) != 0;
 }
 bool tile_on_screen(const City& city) {
-	return civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), city.x(), city.y(), 0, 0) != 0;
+	return civ3::game::the_interface().tile_on_screen(city.x(), city.y(), 0, 0) != 0;
 }
 void text_param(uint32_t index, gaddr<char> text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -159,13 +151,13 @@ void text_param(uint32_t index, gaddr<char> text) {
 void city_produce_message(const City& city, gaddr<char> name) {
 	text_param(0, city.name().ptr());
 	text_param(1, name);
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), city.x(), city.y(), ::source_literals::str_cityproduce.ptr(), 1);
+	civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_cityproduce.ptr(), 1);
 }
 // A building's or a unit type's text with its Civilopedia link.
 void link_param(uint32_t index, int32_t b) {
 	const gaddr<char> name = building_name(b);
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), b, static_cast<int32_t>(kind)));
+	const uint32_t link = static_cast<uint32_t>(civ3::game::the_interface().civilopedia_link(b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(index, name, static_cast<int32_t>(link));
 }
 
@@ -335,15 +327,14 @@ void set_production(City city, int32_t type, int32_t id, uint32_t ask) {
 			city.rally_x() = -1;
 			city.rally_y() = -1;
 			if (civ3::scenario::building(id).characteristics() & Building::wonder)
-				civ3::ui::main_screen_wonder_started(civ3::the_main_screen(), static_cast<int32_t>(city.owner()), id);
+				civ3::game::the_interface().wonder_started(static_cast<int32_t>(city.owner()), id);
 		} else if (type == unit) {
 			civ3::player(city.owner()).units_ordered()[id] += 1;
 			civ3::players::add_unit_strategies(civ3::player(city.owner()), id, 1);
 			if (weighs) civ3::player(city.owner()).unit_weights()[id] += order_weight;
 		}
 	}
-	if (on_screen_player(city) && civ3::city_form_open())
-		civ3::ui::city_form_refresh(civ3::the_city_form());
+	if (on_screen_player(city)) civ3::game::the_interface().city_changed();
 }
 
 // The order's type and id are locals 4 and 8 below the entry esp. A unit
@@ -364,7 +355,7 @@ void spawn_unit_if_done(City city) {
 		if (city.yields()[City::food_surplus] >= 1) return;
 		if (civ3::net::is_multiplayer() && human(city)) return;
 		if (on_screen_player(city)) {
-			const int32_t r = civ3::ui::main_screen_confirm_population_unit(civ3::the_main_screen(), id, city);
+			const int32_t r = civ3::game::the_interface().confirm_population_unit(id, city);
 			if (r < 2) {
 				if (r == 1) civ3::zoom_to_city() = 1;
 				return;
@@ -413,7 +404,7 @@ void spawn_unit_if_done(City city) {
 					seen |= map::tile_at(x, y).visible()[1];
 					seen |= map::tile_at(x, y).visible()[2];
 					seen |= map::tile_at(x, y).visible_by_recon();
-					if (screen_player_sees(seen)) civ3::the_animator().map_redraw() = 1;
+					if (screen_player_sees(seen)) civ3::game::the_interface().redraw_map();
 				}
 				const auto landmass = static_cast<int16_t>(civ3::map::tile_at(city.x(), city.y()).get_landmass());
 				players::check_elimination(player(was), int32_t{landmass}, 0, false);
@@ -454,7 +445,7 @@ void spawn_unit_if_done(City city) {
 		const int32_t x = city.x(), y = city.y();
 		const uint32_t a = civ3::map::tile_at(x, y).visible()[0], b = civ3::map::tile_at(x, y).visible()[1];
 		const uint32_t d = civ3::map::tile_at(x, y).visible()[2], e = civ3::map::tile_at(x, y).visible_by_recon();
-		if (screen_player_sees(a | b | d | e)) civ3::the_animator().map_redraw() = 1;
+		if (screen_player_sees(a | b | d | e)) civ3::game::the_interface().redraw_map();
 	}
 }
 
@@ -556,15 +547,13 @@ void add_building_if_done(City city) {
 			link_param(1, id);
 		} else if (type == unit) {
 			const gaddr<char> name = civ3::scenario::unit_type(id).name().ptr();
-			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), id, static_cast<int32_t>(unit_link_kind)));
+			const uint32_t link = static_cast<uint32_t>(civ3::game::the_interface().civilopedia_link(id, static_cast<int32_t>(unit_link_kind)));
 			civ3::engine::text_param_link(1, name, static_cast<int32_t>(link));
 		}
-		civ3::storage_t<GamePopup> popup_storage{};
-		const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-		civ3::ui::construct_game_popup(popup);
-		popup.popup().set_script_text(script_path().ptr().as<const char>(), ::civ3::source_literals::str_wonderchange.ptr(), -1, 0, 0, 0);
-		if (static_cast<uint32_t>(civ3::ui::popup_show(popup.popup(), 0, 0)) == 0) civ3::zoom_to_city() = 1;
-		civ3::ui::destroy_game_popup(popup);
+		civ3::game::Popup popup(civ3::game::PopupKind::own);
+		popup.text(::civ3::source_literals::str_wonderchange.ptr(), -1, nullptr, 0);
+		if (static_cast<uint32_t>(popup.show()) == 0) civ3::zoom_to_city() = 1;
+		popup.end(civ3::game::PopupEnd::destroy);
 		return;
 	}
 	const auto can_build = [&] {
@@ -589,29 +578,29 @@ void add_building_if_done(City city) {
 	if (!civ3::cities::next_in_queue(city))
 		city.ai_set_production(1);
 	const uint8_t own = city.owner();
-	if (int32_t{own} == civ3::the_main_screen().screen_player()) {
+	if (int32_t{own} == civ3::game::the_interface().screen_player()) {
 		civ3::game::map_music_next_track();
 		if ((city.governor() & governor_10) == governor_10 || civ3::net::is_multiplayer())
 			city_produce_message(city, building_name(b));
 		else
 			civ3::cities::show_production_done(city, static_cast<int32_t>(improvement), b);
 		if (tile_on_screen(city) && screen_player_sees(civ3::map::tile_at(city.x(), city.y()).explored()))
-			civ3::the_animator().map_redraw() = 1;
+			civ3::game::the_interface().redraw_map();
 	} else if (civ3::scenario::building(b).characteristics() & Building::wonder) {
-		const Popup popup(civ3::ui::get_popup_form());
+		civ3::game::Popup popup(civ3::game::PopupKind::shared);
 		text_param(0, city.name().ptr());
 		const gaddr<char> adjective = civ3::players::civ_adjective(player(own));
 		text_param(1, adjective);
 		link_param(0, b);
-		const uint32_t network = civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u;
-		popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_wonderproduce.ptr(), -1, 0, network, 0);
-		civ3::ui::popup_show(popup, 0, 0);
+		const uint32_t network = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
+		popup.text(::source_literals::str_wonderproduce.ptr(), -1, nullptr, network);
+		popup.show();
 	} else if (civ3::scenario::building(b).spaceship_part() != -1 &&
-	           civ3::player(civ3::the_main_screen().screen_player()).spy()[own]) {
+	           civ3::player(civ3::game::the_interface().screen_player()).spy()[own]) {
 		const gaddr<char> noun = civ3::players::civ_noun(player(own));
 		text_param(0, noun);
 		text_param(1, building_name(b));
-		civ3::ui::main_gui_show_notice(civ3::the_main_gui(), ::source_literals::str_their_spaceship_part.ptr(), civ3::NoticeAction{});
+		civ3::game::the_interface().notice(::source_literals::str_their_spaceship_part.ptr(), civ3::game::NoticeAction::none);
 	}
 }
 
@@ -634,7 +623,6 @@ void add_or_remove_improvement(City city, int32_t b, uint32_t add, uint32_t quie
 	const Date date = civ3::local_view<Date>(date_storage);
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::surface_construct(surface);
-	civ3::ui::get_popup_form();
 	const auto end = [&] {
 		civ3::engine::surface_destruct(surface);
 		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
@@ -645,7 +633,7 @@ void add_or_remove_improvement(City city, int32_t b, uint32_t add, uint32_t quie
 		if (part != -1) {
 			civ3::player(city.owner()).spaceship_parts()[part] += 1;
 			if (!static_cast<uint8_t>(quiet) && on_screen_player(city) && !civ3::net::is_multiplayer())
-				civ3::ui::spaceship_screen_update(civ3::net::screens::spaceship_screen(), false);
+				civ3::game::the_interface().spaceship_changed(false);
 			end();
 			return;
 		}
@@ -703,13 +691,13 @@ void add_or_remove_improvement(City city, int32_t b, uint32_t add, uint32_t quie
 		const uint32_t kinds = civ3::scenario::building(b).characteristics();
 		if ((kinds & (Building::wonder | Building::small_wonder)) && !static_cast<uint8_t>(quiet) && on_screen_player(city)) {
 			if (civ3::net::is_multiplayer()) {
-				const Popup popup(civ3::ui::get_popup_form());
+				civ3::game::Popup popup(civ3::game::PopupKind::shared);
 				text_param(0, building_name(b));
 				text_param(1, city.name().ptr());
-				civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::source_literals::str_mp_wonder_completion.ptr(), static_cast<int32_t>(none), nullptr, civ3::Popup::not_now, nullptr);
-				civ3::ui::popup_show(popup, 0, 0);
+				popup.text(::source_literals::str_mp_wonder_completion.ptr(), static_cast<int32_t>(none), nullptr, civ3::game::Popup::not_now);
+				popup.show();
 			} else {
-				civ3::cities::wonder_movie_play(the_wonder_splash(), b, city);
+				civ3::game::the_interface().wonder_movie(b, city);
 			}
 		}
 		if (civ3::scenario::building(b).characteristics() & Building::wonder) {

@@ -8,28 +8,22 @@
 // as the tester keeps the two apart.
 
 #include "civ3/engine/flc.h"
-#include "civ3/ui/civilopedia_records.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/ui/picker.h"
-#include "civ3/ui/scroll_bar.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/audio.h"
-#include "civ3/ui/advisors_form.h"
-#include "civ3/ui/civilopedia.h"
-#include "civ3/ui/context_menu.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/ui/choice_grid.h"
 #include <bit>
+#include <optional>
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -45,7 +39,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -310,7 +303,7 @@ void advance_research(Player p) {
 		p.research_bulbs() = 0;
 		p.research_turns() = 0;
 	}
-	if (civ3::net::is_multiplayer() && p.id() == civ3::the_main_screen().screen_player())
+	if (civ3::net::is_multiplayer() && p.id() == civ3::game::the_interface().screen_player())
 		net::send_research(the_mp_object(), p.research());
 }
 
@@ -376,25 +369,20 @@ constexpr uint32_t link_tech = 6, science_advisor = 5;
 int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 
-	civ3::storage_t<ContextMenu> research_popup_storage{};
-	const ContextMenu research_popup = civ3::local_view<ContextMenu>(research_popup_storage);
 	civ3::storage_t<Sprite> picture_storage{};
 	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
-	civ3::storage_t<Picker> list_storage{};
-	const Picker list = civ3::local_view<Picker>(list_storage);
 	civ3::storage_t<char[16]> turns_text_storage{};
 	const Bytes turns_text = civ3::bytes_of(civ3::local_view<char[16]>(turns_text_storage));
-	civ3::ui::context_menu_construct(research_popup);
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	ui.research_menu_open();
 	civ3::engine::sprite_construct(picture);
-	civ3::ui::picker_construct(list);
+	ui.research_list_open();
 	// The game's popup, where the person chose on it.
-	Popup shown_on = Popup::none();
-	list.vtable() = CIV3_VTABLE(picker_vtable);
+	std::optional<civ3::game::Popup> shown_on;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 	const auto text_param = [&](uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, -1, -1); };
-	if (human(p) && net::net_globals::diplomacy_form_is_open() == 0 && !multiplayer_at()) {
-		const Popup popup{civ3::ui::get_popup_form()};
-		shown_on = popup;
+	if (human(p) && !ui.in_diplomacy() && !multiplayer_at()) {
+		civ3::game::Popup& popup = shown_on.emplace(civ3::game::PopupKind::shared);
 		int32_t reached = 0;
 		if (goal_reached) {
 			reached = p.research_goals().items()[p.research_goals().start()];
@@ -408,9 +396,9 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 		                           : int32_t{civ3::the_scenario().civilizations()[p.race()].leader_gender()};
 		text_param(0, civ3::biq::government::leader_title(leader_titles().ptr(), p.government(), gender));
 		text_param(1, civ3::biq::researcher_name(the_scenario(), static_cast<uint32_t>(p.era())));
-		civ3::ui::context_menu_create(research_popup, nullptr);
+		ui.research_menu_create();
 		drop_spent_goals(p);
-		const auto link = [&](int32_t t) { return static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), t, static_cast<int32_t>(link_tech))); };
+		const auto link = [&](int32_t t) { return static_cast<uint32_t>(ui.civilopedia_link(t, static_cast<int32_t>(link_tech))); };
 		const auto text_param = [&](uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, -1, -1); };
 		const auto multiplayer_at = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 		const int32_t chosen = p.research_goals().count() != 0
@@ -439,26 +427,20 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 				civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 			};
 			line(chosen);
-			ui::picker_set_parent(list, the_main_screen().as<civ3::Window>().ptr());
-			ui::picker_add(list, temp_str().ptr(), static_cast<int32_t>(link(chosen)));
-			civ3::ui::picker_select(list, static_cast<int32_t>(link(chosen)));
-			civ3::ui::scroll_bar_defaults_small();
-			civ3::engine::text_param_list(0, list.ptr(), static_cast<int32_t>(link(chosen)));
+			ui.research_list_first(temp_str().ptr(), static_cast<int32_t>(link(chosen)));
 			for (int32_t t = 0; t < civ3::the_scenario().tech_count().get(); ++t) {
 				if (t == chosen || !researchable(p, t)) continue;
 				line(t);
-				ui::picker_add(list, temp_str().ptr(), static_cast<int32_t>(link(t)));
+				ui.research_list_add(temp_str().ptr(), static_cast<int32_t>(link(t)));
 			}
 			// The popup's text, and its picture of a tech.
 			const auto show_picture = [&](int32_t t) {
-				civ3::ui::tech_picture(the_tech_tree(), t, picture);
-				if (popup.picture_grid().pictures().count() == 0) popup.unknown_13d8() = picture;
-				else popup.unknown_13d8() = nullptr;
-				ui::popup_picture_set(popup.picture_grid(), picture.ptr(), nullptr, t);
+				ui.tech_picture(t, picture);
+				popup.sprite_picture(picture, t);
 			};
 			const auto popup_text = [&](gaddr<const char> key) {
-				civ3::ui::scroll_bar_defaults_large();
-				popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(~0u), 0, 0, 0);
+				ui.large_scroll_bars();
+				popup.text(key, static_cast<int32_t>(~0u), nullptr, 0);
 			};
 			if (goal_reached) {
 				civ3::engine::text_param_link(0, civ3::scenario::tech(reached).name().ptr(), static_cast<int32_t>(link(reached)));
@@ -468,15 +450,15 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 				const gaddr<char> first = p.tech_acquired_first_source().ptr();
 				const gaddr<char> second = p.tech_acquired_second_source().ptr();
 				const int32_t gift = p.acquired_tech();
-				civ3::ui::scroll_bar_defaults_large();
+				ui.large_scroll_bars();
 				text_param(2, first);
 				if (p.tech_acquired_second_source().bytes()[0]) {
 					text_param(3, second);
 					text_param(4, civ3::scenario::tech(gift).name().ptr());
-					popup.set_script_text(script_path().ptr(), ::source_literals::str_tech_acquired_two_sources.ptr(), -1, 0, 0, 0);
+					popup.text(::source_literals::str_tech_acquired_two_sources.ptr(), -1, nullptr, 0);
 				} else {
 					text_param(3, civ3::scenario::tech(gift).name().ptr());
-					popup.set_script_text(script_path().ptr(), ::source_literals::str_tech_acquired_one_source.ptr(), -1, 0, 0, 0);
+					popup.text(::source_literals::str_tech_acquired_one_source.ptr(), -1, nullptr, 0);
 				}
 				show_picture(p.acquired_tech());
 				p.tech_acquired_pending() = 0;
@@ -492,15 +474,15 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 			int32_t t;
 			do {
 				const auto selected = [&] {
-					return civ3::ui::civilopedia_link_record(civ3::the_civilopedia(), list.chosen());
+					return ui.research_list_chosen();
 				};
 				if (multiplayer_at()) {
 					t = selected();
-				} else if (civ3::ui::popup_show(popup, 0, 0) == 0) {
+				} else if (popup.show() == 0) {
 					t = selected();
 				} else {
 					set_goal(p, selected());
-					civ3::ui::advisors_open(civ3::the_advisors(), static_cast<int32_t>(science_advisor));
+					ui.open_advisor(static_cast<int32_t>(science_advisor));
 					t = front(p);
 				}
 			} while (t == -1);
@@ -514,11 +496,11 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 			push_back(p, static_cast<int32_t>(p.choose_research(1)));
 	}
 	const int32_t next = front(p);
-	civ3::ui::picker_destruct(list);
-	if (shown_on) ui::popup_drop_picture(shown_on, picture);
+	ui.research_list_close();
+	if (shown_on) shown_on->drop_picture(picture);
 	picture.vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(picture);
-	civ3::ui::context_menu_destruct(research_popup);
+	ui.research_menu_close();
 	return next;
 }
 

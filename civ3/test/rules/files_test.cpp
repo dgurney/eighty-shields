@@ -8,7 +8,7 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/game.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/game/install.h"
 #include "civ3/game/paths.h"
@@ -16,7 +16,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/drawing.h"
@@ -538,7 +538,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// A custom leader's name of the new game's screen.
 	p.custom_leader_name() = "Gaius Julius";
 	const ScratchView<HallOfFame> hall{};
-	hall_of_fame::scores_write(hall.view(), 3, 1);
+	hall_of_fame::scores_write(hall.view().ptr(), 3, 1);
 	const GameFile written = read_file(path);
 	hall_of_fame::scores_read(hall.view());
 	std::string names;

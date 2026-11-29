@@ -1,10 +1,13 @@
 #pragma once
 
+#include "civ3/game/interface.h"
+
 #include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/city.h"
+#include "civ3/game/map.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/guest/override.h"
@@ -914,5 +917,23 @@ struct Form;
 namespace civ3::ui {
 
 void improvements_list_click(Form form, uint32_t unused_arg_0, uint32_t unused_arg_1);
+
+} // namespace civ3::ui
+
+namespace civ3 {
+struct Tutorial;
+}
+
+namespace civ3::ui {
+
+// The tutorial's lessons of the city screen, the first time it shows
+// (0x005b18c0): whether it was the first time.
+bool city_screen_lessons(Tutorial self);
+
+// The popup of a city's build (type, id) done and its picker of the next
+// build (0x004b8740): the popup's answer and the build chosen; the popup and
+// the picker last until production_done_end.
+game::BuildChoice production_done_popup(City city, int32_t type, int32_t id);
+void production_done_end();
 
 } // namespace civ3::ui

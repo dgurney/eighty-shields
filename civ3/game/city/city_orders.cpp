@@ -1,13 +1,13 @@
 // City production orders, build queue, and governor settings.
 
 #include "civ3/game/scenario.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/city_form.h"
 #include <algorithm>
 
 namespace {
@@ -74,7 +74,7 @@ void set_landmass_rally(City city, int32_t x, int32_t y) {
 }
 
 void zoom_to(City city, int32_t opener) {
-	ui::city_form_show(the_city_form(), city, opener);
+	civ3::game::the_interface().open_city(city, opener);
 }
 
 // Removing at index == queue_count is a no-op.

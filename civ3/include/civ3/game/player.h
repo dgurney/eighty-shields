@@ -1017,21 +1017,32 @@ int32_t count(TripleList l);
 TripleNode remove(TripleList l, TripleNode n);
 } // namespace triple_list
 
+// A node taken out of its list's chain, as the original's code does it
+// inline wherever it removes one: its neighbours joined, or the list's ends
+// moved.
+namespace triple_list {
+inline void unlink(TripleList list, TripleNode node) {
+	const gaddr<TripleNode> next = node.next().get(), prev = node.prev().get();
+	if (prev) {
+		node.at_address<TripleNode>(prev).next().set(next);
+		if (next) node.at_address<TripleNode>(next).prev().set(prev);
+		else list.tail().set(prev);
+	} else if (next) {
+		node.at_address<TripleNode>(next).prev().set(nullptr);
+		list.head().set(next);
+	} else {
+		list.head().set(0);
+		list.tail().set(0);
+	}
+}
+} // namespace triple_list
+
 // A PlayerHash's slots 4, 8 and 0xc (civ3/game/player_hash.cpp).
 namespace player_hash {
 void allocate(PlayerHash h);
 void grow(PlayerHash h);
 void shrink(PlayerHash h);
 } // namespace player_hash
-
-// The person's offer of a revolution to each government a tech allows
-// (NEW_GOVERNMENT_AVAILABLE), on the main screen (civ3/game/player_techs.cpp).
-namespace main_screen {
-void new_government_available(gaddr<void> screen, int32_t tech);
-// The person's request of a revolution, on the main screen
-// (civ3/game/player_government.cpp).
-void confirm_revolution(gaddr<void> screen);
-} // namespace main_screen
 
 // Whether a deal's item of `kind` and `sub_kind` lasts over turns
 // (civ3/game/diplomacy.cpp); stdcall, its third argument unread.

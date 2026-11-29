@@ -16,12 +16,9 @@ bool min_install();
 // The start-up's folders, language, labels and fonts: the folders Saves,
 // Saves\Auto and Scenarios made, the language from text\version.txt and the
 // preferences' Language, the text labels with the popups' OK and Cancel, the
-// explosions' palette, and fonts_init. true where the labels cannot be read.
+// explosions' palette, and the interface's start-up (its fonts). true where
+// the labels cannot be read.
 bool startup_init();
-// The popups' script file, the stale LSANS.fot removed, the font table made
-// from LSANS.TTF (FONT_ERROR where it cannot be), the fonts of each size and
-// style that the interface uses, and the controls' default fonts and colours.
-void fonts_init();
 
 } // namespace civ3::install
 

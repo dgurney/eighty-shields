@@ -1,4 +1,4 @@
-#include "civ3/ui/error_message.h"
+#include "civ3/game/interface.h"
 // The terrains' records: their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
@@ -323,7 +323,7 @@ void civ3::biq::read_terrains(Scenario s, gaddr<CrtFile> stream) {
 		if (count != Terrain::count) {
 			civ3::engine::text_param_int(0u, static_cast<int32_t>(Terrain::count));
 			civ3::engine::text_param_string(0u, s.load_path().ptr().as<const char>(), -1, -1);
-			ui::error_message(::source_literals::str_bic_error_terr.ptr(), 1);
+			civ3::game::the_interface().error(::source_literals::str_bic_error_terr.ptr(), 1);
 		}
 		civ3::biq::terrains_resize(s, static_cast<int32_t>(Terrain::count));
 		// A count above 14 runs past the array, as the original's does.

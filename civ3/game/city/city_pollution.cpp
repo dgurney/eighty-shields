@@ -7,9 +7,9 @@
 // addresses it passes, which stay where its frame has them.
 
 #include "civ3/guest/frame.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
@@ -115,9 +115,9 @@ void spawn_pollution(City city) {
 		if (tile().city_area() != city.id()) continue;
 		if (static_cast<uint8_t>(tile().is_water())) continue;
 		tile().set_flags(static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
-		if (int32_t{city.owner()} != civ3::the_main_screen().screen_player()) return;
+		if (int32_t{city.owner()} != civ3::game::the_interface().screen_player()) return;
 		civ3::engine::text_param_string(0, city.name().ptr(), -1, -1);
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), city.x(), city.y(), ::source_literals::str_pollution.ptr(), static_cast<int32_t>(message_pause));
+		civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_pollution.ptr(), static_cast<int32_t>(message_pause));
 		return;
 	}
 }

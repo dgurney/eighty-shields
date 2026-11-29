@@ -29,13 +29,10 @@
 #include "civ3/game/score.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/list_box.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/regions.h"
+#include "civ3/game/unit_id_list.h"
+#include "civ3/engine/regions.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/audio.h"
-#include "civ3/ui/diplomacy_draw.h"
 #include "civ3/game/path_finder.h"
 
 namespace civ3::map_object { Continent item_delete(IdItem item, uint32_t flags); }
@@ -73,20 +70,14 @@ CIV3_VTABLE_DEF(triple_list_vtable, CIV3_VSLOT(civ3::game::triple_list_delete));
 // 0x00666ac4 (1 slot)
 CIV3_VTABLE_DEF(triple_node_vtable, CIV3_VSLOT(civ3::game::triple_node_delete));
 
+// 0x00666b2c (1 slot)
+CIV3_VTABLE_DEF(unit_ids_vtable, CIV3_VSLOT(civ3::game::unit_id_list_delete));
+
 // 0x00666b30 (1 slot)
 CIV3_VTABLE_DEF(ring_vtable, CIV3_VSLOT(civ3::rings::delete_with));
 
-// 0x00668dc0 (5 slots)
-CIV3_VTABLE_DEF(campaign_screen_part_vtable,
-	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
-	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
-	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
-	CIV3_VSLOT(civ3::game::campaign_screen_part_delete), // 0xc
-	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
-);
-
-// 0x00668f68 (1 slot)
-CIV3_VTABLE_DEF(citizen_art_vtable, CIV3_VSLOT(civ3::game::citizen_art_delete));
+// 0x00666b34 (1 slot)
+CIV3_VTABLE_DEF(unit_id_node_vtable, CIV3_VSLOT(civ3::game::unit_id_node_delete));
 
 // 0x00668fa0 (1 slot)
 CIV3_VTABLE_DEF(city_base_item_vtable, CIV3_VDROPPED(0x004c2330u, "city_base_item_delete"));
@@ -102,15 +93,6 @@ CIV3_VTABLE_DEF(rules_vtable, CIV3_VSLOT(civ3::game::biq_rules_scalar_deleting_d
 
 // 0x0066a668 (1 slot)
 CIV3_VTABLE_DEF(landmass_list_vtable, CIV3_VSLOT(civ3::landmass_list::delete_with));
-
-// 0x0066b870 (5 slots)
-CIV3_VTABLE_DEF(victory_screen_part_vtable,
-	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
-	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
-	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
-	CIV3_VSLOT(civ3::game::victory_screen_part_delete), // 0xc
-	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
-);
 
 // 0x0066c8f8 (1 slot)
 CIV3_VTABLE_DEF(path_finder_vtable, CIV3_VSLOT(civ3::trade_net::path_finder_scalar_deleting_destructor));
@@ -150,12 +132,6 @@ CIV3_VTABLE_DEF(player_hash_base_vtable,
 	CIV3_VPURE() // 0x18
 );
 
-// 0x0066d360 (1 slot)
-CIV3_VTABLE_DEF(high_score_list_vtable, CIV3_VSLOT(civ3::hall_of_fame::score_list_delete));
-
-// 0x0066d364 (1 slot)
-CIV3_VTABLE_DEF(high_score_vtable, CIV3_VSLOT(civ3::hall_of_fame::score_delete));
-
 // 0x0066d4fc (1 slot)
 CIV3_VTABLE_DEF(history_turn_vtable, CIV3_VSLOT(civ3::game::history_turn_delete));
 
@@ -178,22 +154,6 @@ CIV3_VTABLE_DEF(unit_item_vtable, CIV3_VSLOT(civ3::game::unit_item_delete));
 
 // 0x0066e280 (1 slot)
 CIV3_VTABLE_DEF(trade_net_vtable, CIV3_VSLOT(civ3::trade_net::scalar_deleting_destructor));
-
-// 0x0066e614 (5 slots)
-CIV3_VTABLE_DEF(preferences_surface_vtable,
-	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
-	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
-	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
-	CIV3_VSLOT(civ3::game::preferences_delete_from_surface), // 0xc
-	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
-);
-
-// 0x0066e798 (3 slots)
-CIV3_VTABLE_DEF(preferences_picker_vtable,
-	CIV3_VSLOT(civ3::game::preferences_speed_open), // 0x0
-	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0x4
-	CIV3_VSLOT(civ3::game::preferences_speed_picked) // 0x8
-);
 
 // 0x0066ea24 (9 slots)
 CIV3_VTABLE_DEF(civilization_vtable,
@@ -278,6 +238,5 @@ CIV3_VTABLE_DEF(sound_member_vtable, CIV3_VDROPPED(0x005f9b00u, "unused_exe_soun
 // 0x0067268c (1 slot)
 CIV3_VTABLE_DEF(file_dialog_vtable, CIV3_VSLOT(civ3::file_dialog::destroy));
 
-CIV3_VBTABLE_DEF(queue_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665bc0
 
 } // namespace civ3::vtables

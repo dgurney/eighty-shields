@@ -9,7 +9,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
-#include "civ3/ui/map_renderer.h"
+#include "civ3/game/interface.h"
 
 namespace {
 namespace source_literals {
@@ -52,11 +52,8 @@ MapBuilding construct_building(MapBuilding building, civ3::Vtable vtable, civ3::
 namespace civ3::map {
 
 void destruct(Map self) {
-	const MapRenderer renderer = civ3::cast<MapRenderer>(self.renderer());
 	// Inlines renderer teardown after freeing resource sprites (0x005dc3cf).
-	renderer.vtable() = CIV3_VTABLE(map_renderer_vtable);
-	ui::map_renderer_free_resource_sprites(renderer);
-	ui::destroy_map_renderer_sprites(renderer);
+	civ3::game::the_interface().free_map_renderer(self);
 	landmass_list::destruct(self.landmasses());
 	engine::dataio_destruct(self ? self.world_record() : DataIO(0));
 	base_destruct(self);

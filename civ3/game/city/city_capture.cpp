@@ -16,23 +16,20 @@
 // neighbor_offset's offsets.
 
 #include "civ3/engine/unit_art.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/audio.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/replay.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/ui/animator.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/city.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/building.h"
@@ -50,7 +47,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -154,7 +150,7 @@ constexpr int32_t no_orders = 0;
 constexpr int32_t order_improvement = 1, order_unit = 2;
 
 
-uint32_t network() { return civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u; }
+uint32_t network() { return civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u; }
 Civilization civ_of(int32_t race) {
 	return civ3::the_scenario().civilizations()[race];
 }
@@ -191,22 +187,15 @@ gaddr<const char> tribe_name(const Unit& u) {
 	return civ3::the_scenario().civilizations()[0].city_names()[u.barbarian_tribe()].text().ptr();
 }
 
-// The popup's text through its virtual method, popup_form_set_text or
-// popup_set_text_key, and its show.
-void popup_text(::civ3::Popup popup, gaddr<const char> key) {
+// The popup's text (the original reaches its text slot through the
+// virtual method, popup_form_set_text or popup_set_text_key alike), and its
+// show.
+void popup_text(civ3::game::Popup& popup, gaddr<const char> key) {
 	const uint32_t flag = network();
-	popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flag, 0);
+	popup.text(key, static_cast<int32_t>(none), nullptr, flag);
 }
-void popup_form_text(civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flag = network();
-	civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flag, nullptr);
-}
-void popup_key(civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flag = network();
-	civ3::ui::popup_set_text_key(popup, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flag);
-}
-int32_t show(civ3::Popup popup) {
-	return civ3::ui::popup_show(popup, 0, 0);
+int32_t show(civ3::game::Popup& popup) {
+	return popup.show();
 }
 
 // The C runtime's strcat into the game's temporary string.
@@ -254,7 +243,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 	civ3::storage_t<int32_t> order_type_storage{};
 	const auto order_type = civ3::local_view<int32_t>(order_type_storage), order_id = civ3::local_view<int32_t>(order_id_storage);
 	int32_t bonus = 0;
-	const civ3::Popup popup(civ3::ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	bool wonders = false;
 	const int32_t owner = city.owner();
 	const Tile here = map::tile_at(city.x(), city.y());
@@ -275,13 +264,13 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		    civ3::cities::bombard_defence(city) > 0) {
 			// The walls go.
 			const int32_t b = civ3::cities::bombard_building(city, nullptr);
-			if (b != -1 && owner == civ3::ui::screen_player().get()) {
+			if (b != -1 && owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, ruler_title(loser));
 				text_param(1, city.name().ptr());
 				text_param(2, tribe_name(u));
 				text_param(3, civ3::scenario::building(b).name().ptr());
 				game::play_city_sound(raid_sound);
-				popup_key(popup, ::source_literals::str_barbarian_destroy_walls.ptr());
+				popup_text(popup, ::source_literals::str_barbarian_destroy_walls.ptr());
 				show(popup);
 			}
 		} else if (city.shields() > raid_shields || (count_owners() <= 1 && owner_gold() == 0)) {
@@ -289,10 +278,10 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		} else if (count_owners() > 1) {
 			// A citizen.
 			cities::remove_population(city, 1, civ3::player(owner).race(), false);
-			if (owner == civ3::ui::screen_player().get()) {
+			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, city.name().ptr());
 				text_param(1, tribe_name(u));
-				popup_form_text(popup, ::source_literals::str_barbarian_capture_city_population.ptr());
+				popup_text(popup, ::source_literals::str_barbarian_capture_city_population.ptr());
 				game::play_city_sound(raid_sound);
 				show(popup);
 			}
@@ -301,11 +290,11 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 			int32_t taken = civ3::checked_div(owner_gold(), civ3::player(owner).city_count(), "player_capture_city");
 			if (taken == 0) taken = owner_gold() > 1 ? 1 : owner_gold();
 			civ3::players::split_treasury(civ3::player(owner).gold_key(), civ3::player(owner).gold_rest(), owner_gold() - taken);
-			if (owner == civ3::ui::screen_player().get()) {
+			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, city.name().ptr());
 				text_param(1, tribe_name(u));
 				int_param(0, taken);
-				popup_form_text(popup, ::source_literals::str_barbarian_capture_city_gold.ptr());
+				popup_text(popup, ::source_literals::str_barbarian_capture_city_gold.ptr());
 				game::play_city_sound(raid_sound);
 				show(popup);
 			}
@@ -315,7 +304,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 			// costs.
 			const auto cost = [&] { return civ3::cities::order_cost(city); };
 			city.shields() = cost() > 0 ? 0 : cost();
-			if (owner == civ3::ui::screen_player().get()) {
+			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, city.name().ptr());
 				text_param(1, tribe_name(u));
 				civ3::cities::get_order(city, order_type.ptr(), order_id.ptr());
@@ -324,7 +313,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 					text_param(2, civ3::scenario::building(id).name().ptr());
 				else if (type == order_unit)
 					text_param(2, civ3::scenario::unit_type(id).name().ptr());
-				popup_key(popup, ::source_literals::str_barbarian_capture_city_production.ptr());
+				popup_text(popup, ::source_literals::str_barbarian_capture_city_production.ptr());
 				game::play_city_sound(raid_sound);
 				show(popup);
 			}
@@ -344,7 +333,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		// in a network game, where the answer is a pending message; the AI
 		// asks its accepts_converted_city.
 		wonders = wonders_param(city);
-		if (p.id() == civ3::ui::screen_player().get()) {
+		if (p.id() == civ3::game::the_interface().screen_player()) {
 			if (civ3::net::is_multiplayer()) {
 				const MpObject mp = the_mp_object();
 				mp.deferred_popup() = wonders ? pending_wonder : pending_plain;
@@ -356,7 +345,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 			}
 			text_param(0, ruler_title(p));
 			text_param(1, city.name().ptr());
-			popup_form_text(popup, wonders ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
+			popup_text(popup, wonders ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
 			if (show(popup) == 1) {
 				relation(loser, p.id(), refused) += 1;
 				return false;
@@ -364,23 +353,23 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 			return do_capture_city(p, city, involuntary, converted);
 		}
 		if (!civ3::game::player_is_human(p.id()) && !static_cast<uint8_t>(p.accepts_converted_city(city))) {
-			if (owner == civ3::ui::screen_player().get()) {
+			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, ruler_title(loser));
 				text_param(1, city.name().ptr());
 				text_param(2, adjective(p));
 				text_param(3, noun(p));
-				popup_form_text(popup, ::source_literals::str_they_refused_to_convert_city.ptr());
+				popup_text(popup, ::source_literals::str_they_refused_to_convert_city.ptr());
 				show(popup);
 			}
 			relation(loser, p.id(), refused) += 1;
 			return false;
 		}
 		if (civ3::game::player_is_human(p.id()) && civ3::net::is_multiplayer()) return false;
-		if (owner == civ3::ui::screen_player().get()) {
+		if (owner == civ3::game::the_interface().screen_player()) {
 			text_param(0, ruler_title(loser));
 			text_param(1, city.name().ptr());
 			text_param(2, noun(p));
-			popup_form_text(popup, wonders ? ::source_literals::str_they_convert_city_with_wonder.ptr() : ::source_literals::str_they_convert_city.ptr());
+			popup_text(popup, wonders ? ::source_literals::str_they_convert_city_with_wonder.ptr() : ::source_literals::str_they_convert_city.ptr());
 			show(popup);
 		}
 		return do_capture_city(p, city, involuntary, converted);
@@ -422,13 +411,13 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		if (city.population().size() == 1) {
 			if (civ3::cities::count_citizens_of_race(city, civ3::player(owner).race()) == 1 &&
 			    level == 1) {
-				if (p.id() == civ3::ui::screen_player().get()) {
+				if (p.id() == civ3::game::the_interface().screen_player()) {
 					text_param(0, ruler_title(p));
 					text_param(1, city.name().ptr());
 					int_param(0, bonus + taken);
 					popup_text(popup, ::source_literals::str_we_destroy_city_gold.ptr());
 					show(popup);
-				} else if (owner == civ3::ui::screen_player().get()) {
+				} else if (owner == civ3::game::the_interface().screen_player()) {
 					text_param(0, ruler_title(loser));
 					text_param(1, city.name().ptr());
 					text_param(2, noun(p));
@@ -451,7 +440,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 
 	// Kept or razed: a person on the screen chooses, the AI by its razes_captured_city.
 	wonders = wonders_param(city);
-	if (p.id() == civ3::ui::screen_player().get() && !civ3::net::is_multiplayer()) {
+	if (p.id() == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer()) {
 		text_param(0, ruler_title(p));
 		text_param(1, city.name().ptr());
 		int_param(0, bonus + taken);
@@ -462,7 +451,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		return false;
 	}
 	if (!civ3::game::player_is_human(p.id()) && static_cast<uint8_t>(p.razes_captured_city(city))) {
-		if (owner == civ3::ui::screen_player().get()) {
+		if (owner == civ3::game::the_interface().screen_player()) {
 			text_param(0, ruler_title(loser));
 			text_param(1, city.name().ptr());
 			text_param(2, noun(p));
@@ -474,7 +463,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 		count_loss(loser, landmass, p.id());
 		return false;
 	}
-	if (owner == civ3::ui::screen_player().get()) {
+	if (owner == civ3::game::the_interface().screen_player()) {
 		text_param(0, ruler_title(loser));
 		text_param(1, city.name().ptr());
 		text_param(2, noun(p));
@@ -660,8 +649,8 @@ bool do_capture_city(Player p, City city, bool involuntary, bool converted) {
 
 	// Its governor, a network game's person's left to the network.
 	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(city.owner()).id())) {
-		if (int32_t{city.owner()} == civ3::ui::screen_player().get())
-			net::send_city_owner(the_mp_object(), city.id(), civ3::ui::screen_player().get());
+		if (int32_t{city.owner()} == civ3::game::the_interface().screen_player())
+			net::send_city_owner(the_mp_object(), city.id(), civ3::game::the_interface().screen_player());
 	} else {
 		cities::set_default_governor(city);
 	}
@@ -690,7 +679,7 @@ bool do_capture_city(Player p, City city, bool involuntary, bool converted) {
 		const uint32_t type = static_cast<uint32_t>(city.best_defender(0, 1));
 		civ3::players::spawn_unit(p, static_cast<int32_t>(type), int32_t{city.x()}, int32_t{city.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	}
-	if (involuntary && p.id() == civ3::ui::screen_player().get() && !civ3::net::is_multiplayer())
+	if (involuntary && p.id() == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer())
 		civ3::cities::zoom_to(city, 0);
 
 	// The map around it refreshed: the original looks for a tile of the area
@@ -704,11 +693,11 @@ bool do_capture_city(Player p, City city, bool involuntary, bool converted) {
 		const int32_t wy = !(map.wrap_flags() & Map::wraps_y) ? ny : ny < 0 ? ny + map.height() : ny >= map.height() ? ny - map.height() : ny;
 		if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height()) continue;
 		const int32_t at = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(wy) + ((static_cast<uint32_t>(wx) & 0xffff) >> 1)) & 0xffff);
-		const int32_t viewer = civ3::player(civ3::ui::screen_player().get()).id();
+		const int32_t viewer = civ3::player(civ3::game::the_interface().screen_player()).id();
 		if (map::tile(map, at).explored() & civ3::bit(viewer)) break;
 	}
-	civ3::ui::map_view_refresh(civ3::net::screens::map_view(), int32_t{city.x()}, int32_t{city.y()}, level);
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().refresh_map(int32_t{city.x()}, int32_t{city.y()}, level);
+	civ3::game::the_interface().redraw_map();
 
 	count_loss(loser, landmass, p.id());
 	for (uint32_t k = 1; k < Player::count; ++k) {
@@ -774,7 +763,7 @@ void choose_capital(Player p, City lost) {
 }
 
 void lose_spaceship(Player p, int32_t taker) {
-	const civ3::Popup popup(civ3::ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	bool lost = false;
 	for (int32_t k = 0; k < civ3::the_scenario().rules().spaceship_part_count(); ++k) {
 		if (p.spaceship_parts()[k] <= 0) continue;
@@ -782,10 +771,10 @@ void lose_spaceship(Player p, int32_t taker) {
 		lost = true;
 	}
 	if (!lost) return;
-	if (p.id() == civ3::ui::screen_player().get()) {
+	if (p.id() == civ3::game::the_interface().screen_player()) {
 		text_param(0, noun(civ3::player(taker)));
 		popup_text(popup, ::source_literals::str_lostspaceship.ptr());
-	} else if (taker == civ3::ui::screen_player().get()) {
+	} else if (taker == civ3::game::the_interface().screen_player()) {
 		text_param(0, adjective(p));
 		popup_text(popup, ::source_literals::str_destroyedspaceship.ptr());
 	} else {
@@ -799,7 +788,7 @@ void lose_spaceship(Player p, int32_t taker) {
 namespace civ3::cities {
 
 void capture_citizens(City city, int32_t taker, int32_t loser, bool involuntary, bool converted) {
-	const civ3::Popup popup(civ3::ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	int32_t resisting = 0;
 	const IdList zs = city.citizens();
 	for (int32_t i = 0; i <= zs.last(); ++i) {
@@ -816,7 +805,7 @@ void capture_citizens(City city, int32_t taker, int32_t loser, bool involuntary,
 			z.owner_turn() = -1;
 		}
 	}
-	if (civ3::ui::screen_player().get() != int32_t{city.owner()} || resisting <= 0) return;
+	if (civ3::game::the_interface().screen_player() != int32_t{city.owner()} || resisting <= 0) return;
 	int_param(0, resisting);
 	const int32_t owner = city.owner();
 	const int32_t government = civ3::player(owner).government();
@@ -869,10 +858,10 @@ void set_resisting(Citizen z, bool resisting) {
 		return;
 	}
 	z.mood() = z.worker_type() == worker ? Citizen::content : Citizen::specialist;
-	if (int32_t{city.owner()} != civ3::ui::screen_player().get()) return;
+	if (int32_t{city.owner()} != civ3::game::the_interface().screen_player()) return;
 	if (static_cast<uint32_t>(civ3::cities::resisting_citizens(city, static_cast<int32_t>(none)))) return;
 	text_param(0, city.name().ptr());
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
+	civ3::game::the_interface().map_message(int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
 }
 
 } // namespace civ3::citizens

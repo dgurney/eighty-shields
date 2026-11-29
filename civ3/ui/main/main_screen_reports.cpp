@@ -1,5 +1,6 @@
 // The main screen's reports of a city or unit (civ3/include/civ3/ui/main_screen.h):
-// the disorder's report and its choices.
+// the disorder's report and its choices, and the popup of an improvement a
+// city needs to grow.
 
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -30,6 +31,11 @@ CIV3_STRING(str_unit_produced_leader, "UNIT_PRODUCED_LEADER");
 #include "civ3/ui/main_screen.h"
 #include "civ3/net/senders.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/game.h"
+#include "civ3/game/biq/building.h"
+#include "civ3/source_literals.h"
+#include "civ3/game/prefs.h"
+#include "civ3/net/mp_object.h"
 
 #include <string_view>
 
@@ -38,6 +44,11 @@ namespace civ3::ui {
 namespace {
 
 constexpr uint32_t none = 0xffffffffu;
+// The preference that keeps the screen's player from hearing that a city
+// needs an improvement to grow, which its popup's fourth choice sets.
+constexpr uint32_t no_growth_reports = 0x400000;
+// The multiplayer request of that popup (mp_deferred_popup's kind).
+constexpr uint32_t mp_request_population_limit = 0x100;
 
 CIV3_GLOBAL(zoom_after_disorder, zoom_to_city, uint8_t);
 
@@ -149,5 +160,48 @@ void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
 	game_popup_destruct(popup);
 }
 
-} // namespace civ3::ui
+// The screen's player's popup that `city` needs `building` to grow
+// (POPULATION_LIMIT, with the leader's title, the city's and the
+// building's names and what it builds), where it can build it and has it
+// neither queued nor as its order: build it now, queue it first, or (the
+// fourth choice) no more such reports, which the preferences keep. A
+// network game's request instead.
+void main_screen_needs_improvement(MainScreen self, City city, int32_t building) {
+	if (civ3::net::is_multiplayer()) {
+		const civ3::MpObject mp = civ3::the_mp_object();
+		mp.deferred_popup() = mp_request_population_limit;
+		mp.deferred_args()[0] = building;
+		mp.deferred_args()[1] = city.id();
+		mp.deferred_args()[2] = -1;
+		mp.deferred_args()[3] = -1;
+		return;
+	}
+	const Popup popup(civ3::ui::get_popup_form());
+	if (!cities::can_build_improvement(city, building, 1u)) return;
+	const int32_t order = city.order().id(), order_type = city.order().type();
+	if (cities::queue_has(city, int32_t{City::improvement}, building)) return;
+	if (order_type == City::improvement && order == building) return;
+	// Its texts go below one push more.
+	const auto text = [&](uint32_t i, gaddr<char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const int32_t screen = self.screen_player();
+	const int32_t government = civ3::player(screen).government();
+	const int32_t gender = civ3::players::leader_gender(player(screen));
+	text(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	text(1, city.name().ptr());
+	const Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
+	text(2, buildings[building].name().ptr());
+	if (order_type == City::improvement) text(3, buildings[order].name().ptr());
+	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types()[order].name().ptr());
+	popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
+	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
+	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;
+	case 1: cities::queue_add(city, int32_t{City::improvement}, building, 0, true); break;
+	case 3:
+		the_game().preferences() |= no_growth_reports;
+		prefs::write_setup();
+		break;
+	default: break;
+	}
+}
 
+} // namespace civ3::ui

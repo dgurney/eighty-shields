@@ -4,7 +4,6 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/ui/scenario_art.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
@@ -46,13 +45,9 @@ void victory_location_list_destroy();
 void unit_list_destroy();
 void tile_units_destroy();
 void players_destroy();
-void cursor_sprites_destroy();
 civ3::Word game_destroy();
 uint32_t opengl_renderer_destroy();
 civ3::Word player_hash_destruct(PlayerHash self);
-CitizenArt citizen_art_construct(CitizenArt self);
-void citizen_art_destruct(CitizenArt self);
-uint32_t citizen_art_destroy();
 civ3::Word city_base_destruct(civ3::City city);
 civ3::Word city_destruct(civ3::City city);
 
@@ -63,8 +58,6 @@ Culture culture_delete(Culture self, uint32_t flags);
 DataIO dataio_delete(DataIO self, uint32_t flags);
 PlayerHash player_hash_delete(PlayerHash self, uint32_t flags);
 Espionage espionage_delete(Espionage self, uint32_t flags);
-CampaignScreen campaign_screen_delete(CampaignScreen self, uint32_t flags);
-CitizenArt citizen_art_delete(CitizenArt self, uint32_t flags);
 City city_base_delete(City self, uint32_t flags);
 City city_delete(City self, uint32_t flags);
 uint32_t city_population_destruct(CityPopulation self);
@@ -72,7 +65,6 @@ uint32_t culture_destruct(Culture self);
 uint32_t espionage_destruct(Espionage self);
 Citizen citizen_item_delete(IdItem part, uint32_t flags);
 City city_item_delete(IdItem part, uint32_t flags);
-CampaignScreen campaign_screen_part_delete(Surface part, uint32_t flags);
 Unit unit_item_delete(IdItem part, int32_t flags);
 PlayerHash player_hash_base_delete(PlayerHash self, uint32_t flags);
 uint32_t player_hash_too_full(PlayerHash self);

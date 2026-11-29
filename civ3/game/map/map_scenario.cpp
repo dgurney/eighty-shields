@@ -16,7 +16,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/replay.h"
-#include "civ3/ui/controls.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
@@ -28,8 +27,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/override.h"
 #include "platform/process.h"
 #include "platform/input.h"
@@ -127,7 +125,7 @@ Field<int32_t> start_location(const Map& map, int32_t slot) {
 
 void progress(const Map& map) { map.progress(); }
 void log_step() {
-	civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
+	civ3::game::the_interface().progress(1, nullptr);
 }
 void debug(gaddr<const char> text) {
 	platform::process::debug_output(civ3::host_text(text));
@@ -143,18 +141,11 @@ struct BusyCursor {
 	BusyCursor(uint32_t depth, uint32_t steps) : depth(depth) {
 		saved = platform::input::cursor();
 		platform::input::set_cursor(idc_wait);
-		started = civ3::the_main_screen().cursor_busy_flag() == 0;
-		if (started) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), steps, 1, civ3::DrawingFont::none());
+		started = !civ3::game::the_interface().busy();
+		if (started) civ3::game::the_interface().progress_begin(steps);
 	}
 	void end() {
-		if (started) {
-			Field<uint8_t> busy = civ3::the_main_screen().cursor_busy_flag();
-			if (busy || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object())) != 0) {
-				platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
-				busy = 0;
-			}
-			civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));
-		}
+		if (started) civ3::game::the_interface().end_busy();
 		platform::input::set_cursor(saved);
 	}
 };
@@ -196,7 +187,7 @@ void set_up_scenario(Map map, int32_t player_count, gaddr<int32_t> player_civs) 
 		civ3::map::refresh_tile(map, static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)));
 	}
 	progress(map);
-	civ3::ui::request_redraw();
+	civ3::game::the_interface().redraw_screen();
 	const uint32_t landmasses = map.continent_count();
 	civ3::game::resize_continents(civ3::the_game(), static_cast<int32_t>(landmasses));
 	progress(map);
@@ -320,7 +311,7 @@ void place_scenario_things(Map map) {
 	message.at<uint8_t>(0) = 0;
 	const gaddr<const char> label(text_labels()[labels::configuring_scenario / 4].get());
 	message.strcpy(Bytes(engine::text_buffer_check_ptr(the_text_buffer(), label)));
-	civ3::ui::message_log_progress(civ3::the_main_gui(), 0, civ3::temp_str().ptr());
+	civ3::game::the_interface().progress(0, civ3::temp_str().ptr());
 	place_scenario_camps(map);
 	log_step();
 	if (s.colony_count() != 0) {
@@ -483,7 +474,7 @@ void place_scenario_cities(Map map) {
 		const City city = city_at(record(k).x(), record(k).y());
 		if (!city) continue;
 		civ3::cities::recompute_cultural_level(city, false, true, true);
-		civ3::ui::map_view_refresh(civ3::cast<civ3::MapView>(civ3::the_main_screen().map_view()), int32_t{city.x()}, int32_t{city.y()}, city.culture_level());
+		civ3::game::the_interface().refresh_map(int32_t{city.x()}, int32_t{city.y()}, city.culture_level());
 	}
 	log_step();
 	territory::recompute_borders(map);
@@ -491,7 +482,7 @@ void place_scenario_cities(Map map) {
 		const City city = city_at(record(k).x(), record(k).y());
 		if (!city) continue;
 		city.assign_citizens(1);
-		civ3::ui::map_view_refresh(civ3::cast<civ3::MapView>(civ3::the_main_screen().map_view()), int32_t{city.x()}, int32_t{city.y()}, city.culture_level());
+		civ3::game::the_interface().refresh_map(int32_t{city.x()}, int32_t{city.y()}, city.culture_level());
 	}
 	replay::add(the_replay(), replay_scenario_placed, 0, 0, 0, nullptr, 0);
 }
@@ -615,7 +606,7 @@ void reveal(Map map, bool all) {
 			if (live(k))
 				players::reveal_tile(civ3::player(k), static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)), static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)));
 	}
-	civ3::ui::map_view_redraw_tiles(civ3::cast<civ3::MapView>(civ3::the_main_screen().map_view()), 1);
+	civ3::game::the_interface().redraw_all_tiles();
 }
 
 } // namespace civ3::map

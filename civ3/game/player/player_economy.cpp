@@ -6,7 +6,7 @@
 // The treasury is two fields whose sum is the gold, split anew at each
 // change by timeGetTime, which the original calls at each split.
 
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -24,7 +24,6 @@
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -279,7 +278,7 @@ int32_t units_maintenance(Player p, int32_t gov) { return unit_costs(p, gov); }
 // treasury empties, and at a difficulty above the first the unit its slot
 // 0x34 picks goes, which the screen's player is told of (NOSUPPORT).
 void pay_unit_maintenance(Player p) {
-	const Popup popup{civ3::ui::get_popup_form()};
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t gov = p.government();
 	if (p.city_count() == 0) return;
 	// The cost as units_maintenance has it, from the counts it is made of, as
@@ -292,14 +291,14 @@ void pay_unit_maintenance(Player p) {
 		if (p.difficulty() >= 1) {
 			const Unit u = p.unit_to_disband();
 			if (u) {
-				if (civ3::ui::screen_player().get() == p.id()) {
+				if (civ3::game::the_interface().screen_player() == p.id()) {
 					const gaddr<const char> name = u.name().bytes()[0]
 					    ? gaddr<const char>{u.name().ptr()}
 					    : gaddr<const char>{the_scenario().unit_types()[u.type()].name().ptr()};
 					civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
-					const uint32_t flag = civ3::net::is_multiplayer() ? Popup::not_now : 0u;
-					popup.set_script_text(gaddr<const char>{civ3::script_path().ptr()}, ::source_literals::str_nosupport.ptr(), -1, 0, flag, 0);
-					civ3::ui::popup_show(popup, 0, 0);
+					const uint32_t flag = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
+					popup.text(::source_literals::str_nosupport.ptr(), -1, nullptr, flag);
+					popup.show();
 				}
 				if (civ3::net::is_multiplayer())
 					net::despawn(the_mp_object(), u.id(), 0, 0, 0, 0, 0);

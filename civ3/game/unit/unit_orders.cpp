@@ -1,6 +1,7 @@
 // Unit turn loop, order dispatch, movement orders, and escort checks.
 
 #include "civ3/game/ai.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
@@ -18,8 +19,6 @@
 #include "civ3/guest/override.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 
 namespace {
 
@@ -185,12 +184,12 @@ void road_to_tile(Unit u) {
 // 0x005b36e0
 void build_colony(Unit u) {
 	civ3::buildings::add_colony(player(u.owner()), u.x(), u.y(), -1, true);
-	if (civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), u, 0, 0)) {
+	if (civ3::game::the_interface().unit_on_screen(u, 0, 0)) {
 		const Map map = the_map();
 		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(u.y()) + ((static_cast<uint32_t>(u.x()) & 0xffff) >> 1)) & 0xffff;
 		const Tile tile = map::tile(map, static_cast<int32_t>(index));
-		const Player viewer = player(civ3::the_main_screen().screen_player());
-		if (tile.explored() & (1u << (static_cast<uint32_t>(viewer.id()) & 0x1f))) civ3::the_animator().map_redraw() = 1;
+		const Player viewer = player(civ3::game::the_interface().screen_player());
+		if (tile.explored() & (1u << (static_cast<uint32_t>(viewer.id()) & 0x1f))) civ3::game::the_interface().redraw_map();
 	}
 	civ3::units::despawn(u, 0, true, false, false, false, false, false);
 }

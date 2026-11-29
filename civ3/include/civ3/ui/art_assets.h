@@ -3,6 +3,7 @@
 #pragma once
 
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/frame_sprites.h"
 #include "civ3/guest/override.h"
 
 namespace civ3::art_assets {
@@ -19,14 +20,6 @@ CIV3_GLOBAL(barracks_icon, barracks_icon, Sprite);
 CIV3_GLOBAL(unit_oval_sprite, unit_oval_sprite, Sprite);
 CIV3_GLOBAL(unit_oval_zoomed_out_sprite, unit_oval_zoomed_out_sprite, Sprite);
 CIV3_GLOBAL(domestic_gold_icon, domestic_gold_icon, Sprite);
-CIV3_GLOBAL(popup_border_bottom, popup_border_bottom, Sprite);
-CIV3_GLOBAL(popup_border_bottom_left, popup_border_bottom_left, Sprite);
-CIV3_GLOBAL(popup_border_bottom_right, popup_border_bottom_right, Sprite);
-CIV3_GLOBAL(popup_border_left, popup_border_left, Sprite);
-CIV3_GLOBAL(popup_border_right, popup_border_right, Sprite);
-CIV3_GLOBAL(popup_border_top, popup_border_top, Sprite);
-CIV3_GLOBAL(popup_border_top_left, popup_border_top_left, Sprite);
-CIV3_GLOBAL(popup_border_top_right, popup_border_top_right, Sprite);
 CIV3_GLOBAL(progress_border_bottom, progress_border_bottom, Sprite);
 CIV3_GLOBAL(progress_border_bottom_left, progress_border_bottom_left, Sprite);
 CIV3_GLOBAL(progress_border_bottom_right, progress_border_bottom_right, Sprite);

@@ -1,13 +1,9 @@
-// The tutorial's lessons of a selected unit (civ3/include/civ3/game/tutorial.h),
-// its popup's slots, and its pointers at the city screen's parts.
+// The tutorial's lessons of a selected unit (civ3/include/civ3/game/tutorial.h).
 
 #include "civ3/game/image_strings.h"
-#include "civ3/engine/startup.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
-#include "civ3/ui/game_popup.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/resource.h"
@@ -22,11 +18,6 @@
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/popup.h"
-#include "civ3/ui/screen_statics.h"
-#include "civ3/ui/regions.h"
 
 namespace civ3::tutorial {
 
@@ -40,10 +31,6 @@ constexpr uint32_t lesson_flag = 0x4000;
 
 // The worker jobs the lessons ask a player can do on the unit's tile.
 constexpr uint32_t job_mine = 0, job_irrigate = 1, job_road = 3;
-
-// The tutorial's popup and its window (the popup's 0x2138), which a lesson
-// moves to where the popup wants to be.
-constexpr uint32_t popup_window_at = 0x2208;
 
 // A lesson's key (tutorial_keys).
 gaddr<const char> key(int32_t lesson) {
@@ -60,12 +47,12 @@ gaddr<char> script() {
 // the popup shown.
 void show(Tutorial self, int32_t lesson, bool flag) {
 	if (!self.on()) return;
-	const Popup popup = self.lesson_popup().popup();
+	civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
 	const gaddr<char> path = script();
 	const gaddr<const char> lesson_key = key(lesson);
-	popup.set_script_text(path, lesson_key, -1, 0, 0, 0);
-	if (flag) popup.flags() |= lesson_flag;
-	civ3::ui::popup_show(popup, 0, 0);
+	popup.text(path, lesson_key, -1, nullptr, 0);
+	if (flag) popup.add_flags(lesson_flag);
+	popup.show();
 }
 
 // A unit's tile's index on the map, as the original inlines it.
@@ -138,44 +125,6 @@ int32_t resource_near(Unit u, bool luxury) {
 	return -1;
 }
 
-// The pointers of the city screen's lessons that show, each from the middle of the popup's bottom edge to its part of the city screen
-// (the production button's middle, the shields' stock's corner a little to
-// the right, the citizens' top middle), each in a box of the frame's: the
-// code at 0x005b1ba0, which tutorial_popup_paint jumps to.
-void draw_pointers(Tutorial self) {
-	civ3::storage_t<UiRect> box_storage{};
-	const UiRect box = civ3::local_view<UiRect>(box_storage);
-	const Window popup = self.lesson_popup().as<Window>();
-	const CityForm form = civ3::the_city_form();
-	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
-		box.left() = left;
-		box.top() = top;
-		box.right() = right;
-		box.bottom() = bottom;
-	};
-	const auto middle = [&] { return (popup.right() - popup.left()) / 2 + popup.left(); };
-	if (self.showing()[0]) {
-		const civ3::Array<civ3::Field<int32_t>, 4> b = form.production_box();
-		const int32_t x1 = middle(), y1 = popup.bottom();
-		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = (b[3] - b[1]) / 2 + b[1];
-		put(x1 - 5, y1, x2, form.unknown_687c()[1]);
-		draw_pointer(self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
-	}
-	if (self.showing()[1]) {
-		const civ3::Array<civ3::Field<int32_t>, 4> b = form.shields_stock_box();
-		const int32_t x1 = middle() + 0xf, y1 = popup.bottom();
-		put(x1 - 5, y1, b[0], form.unknown_687c()[1]);
-		draw_pointer(self, x1, y1, b[0], b[1], form.as<Window>(), box.as<civ3::Clip>());
-	}
-	if (self.showing()[2]) {
-		const civ3::Array<civ3::Field<int32_t>, 4> b = form.citizens_box();
-		const int32_t x1 = middle(), y1 = popup.bottom();
-		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = b[1];
-		put(x1 - 5, y1, x2, y2);
-		draw_pointer(self, x1, y1, x2, y2, form.as<Window>(), box.as<civ3::Clip>());
-	}
-}
-
 } // namespace
 
 // (0x005b0cf0) A lesson where the tutorial runs: its text by `lesson_key`,
@@ -183,19 +132,11 @@ void draw_pointers(Tutorial self) {
 // bit 0 says, the flags joined to the popup's, and the popup shown.
 void show_lesson(Tutorial self, gaddr<const char> lesson_key, uint32_t flags) {
 	if (!self.on()) return;
-	const Popup popup = self.lesson_popup().popup();
-	const Popup p = popup;
-	(void)p.set_script_text(script(), lesson_key, -1, 0, 0, 0);
-	if (flags & 1) civ3::engine::window_move(self.member_at<civ3::Window>(popup_window_at), static_cast<uint32_t>(p.want_x()), static_cast<uint32_t>(p.want_y()));
-	p.flags() |= flags;
-	civ3::ui::popup_show(popup, 0, 0);
-}
-
-// (0x005b0d80) The lesson's popup taken down where it shows, as a key
-// pressed on the main screen asks.
-void key_check(Tutorial self) {
-	const Window popup = self.lesson_popup().as<Window>();
-	if (civ3::engine::window_shown(popup)) civ3::ui::popup_reset(popup.as<civ3::Popup>());
+	civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
+	popup.text(script(), lesson_key, -1, nullptr, 0);
+	if (flags & 1) popup.place();
+	popup.add_flags(flags);
+	popup.show();
 }
 
 // (0x005b0da0) Where the tutorial runs, the lesson of the selected unit, any
@@ -206,23 +147,19 @@ void key_check(Tutorial self) {
 // unit's of the first military unit, if it can attack, then one city's.
 void unit_lessons(Tutorial self) {
 	if (!self.on()) return;
-	const Window popup = the_tutorial().lesson_popup().as<Window>();
-	if (civ3::engine::window_shown(popup)) civ3::ui::popup_reset(popup.as<civ3::Popup>());
-	const Unit u(civ3::the_main_screen().current_unit().get());
+	civ3::game::the_interface().take_down_lesson();
+	const Unit u = civ3::game::the_interface().selected_unit();
 	if (!u) return;
-	const Popup own_popup = self.lesson_popup().popup();
+	civ3::game::Popup own_popup(civ3::game::PopupKind::tutorial_lesson);
 	// The first lessons' own showing: their text by popup_set_text_key (or
-	// for the first military unit popup_form_set_text), the lesson's flag
-	// and the popup shown.
+	// for the first military unit popup_form_set_text, the same slot), the
+	// lesson's flag and the popup shown.
 	const auto first = [&](int32_t lesson) {
 		if (self.on()) {
 			const gaddr<char> path = script();
-			if (lesson == Tutorial::first_military_unit)
-				civ3::ui::popup_form_set_text(own_popup, path, key(lesson), static_cast<int32_t>(none), nullptr, 0, nullptr);
-			else
-				civ3::ui::popup_set_text_key(own_popup, path, key(lesson), static_cast<int32_t>(none), nullptr, 0);
-			own_popup.flags() |= lesson_flag;
-			civ3::ui::popup_show(own_popup, 0, 0);
+			own_popup.text(path, key(lesson), static_cast<int32_t>(none), nullptr, 0);
+			own_popup.add_flags(lesson_flag);
+			own_popup.show();
 		}
 		self.given()[lesson] += 1;
 	};
@@ -369,30 +306,6 @@ bool one_city_lesson(Tutorial self, Unit u) {
 	return true;
 }
 
-// (0x005b1ac0) After the city screen's lessons, a red line 4 pixels wide
-// from (x1, y1) to (x2, y2) on `window`'s surface, the screen's surface put
-// back over `box` first and the window made the host while it draws; the
-// main screen the host after.
-void draw_pointer(Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, Window window, Clip box) {
-	if (!self.city_lessons_given()) return;
-	const Form target = window.as<Form>();
-	const Surface surface = target ? target.surface() : Surface(0);
-	if (box) civ3::engine::surface_copy_rects(civ3::the_main_screen().surface(), surface, box, box);
-	if (!window) return;
-	const LineRenderer lines = the_line_renderer();
-	civ3::engine::window_set_host(window);
-	civ3::engine::window_show(window);
-	civ3::engine::opengl_init(lines, surface);
-	civ3::engine::opengl_set_line_width(lines, 4);
-	// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
-	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::engine::opengl_set_color(lines, 0x80007c00u);
-	civ3::engine::opengl_set_opacity(lines, 0xff);
-	civ3::engine::opengl_draw_line(lines, x1, y1, x2, y2);
-	civ3::engine::window_set_host(civ3::the_main_screen().as<civ3::Window>());
-	civ3::engine::window_show(civ3::the_main_screen().as<civ3::Window>());
-}
-
 // (0x005b1d10) The first unit type that needs `resource` among its three,
 // or -1; its tutorial is unread.
 int32_t unit_type_needing(Tutorial, int32_t resource) {
@@ -452,27 +365,6 @@ int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other)
 // (0x005b1e90, 0x005b1fd0) A strategic resource or luxury near the unit.
 int32_t strategic_resource_near(Tutorial, Unit u) { return resource_near(u, false); }
 int32_t luxury_near(Tutorial, Unit u) { return resource_near(u, true); }
-
-// (0x005b2110, the popup's slot 0x1a4) The city screen refreshed where it
-// shows while the popup does, then the game popup's own (game_popup_hide_head).
-void popup_close(Window popup) {
-	if (civ3::engine::window_shown(popup) && civ3::engine::window_shown(civ3::the_city_form().form().window()))
-		civ3::ui::window_refresh(civ3::the_city_form().form());
-	civ3::ui::game_popup_hide_head(popup.as<civ3::GamePopup>());
-}
-
-// (0x005b2140, the popup's slot 0x58) Its text drawn, then the lessons'
-// pointers.
-void popup_paint(Popup popup) {
-	civ3::ui::popup_draw_text(popup);
-	draw_pointers(the_tutorial());
-}
-
-// (0x005b2150, the popup's part's slot 0xc) The popup's deletion, of the
-// popup the part (at its 0x274) belongs to.
-GamePopup popup_part_delete(Surface part, uint32_t flags) {
-	return ui::tutorial_popup_delete(Form::from_surface(part).as<GamePopup>(), flags);
-}
 
 } // namespace civ3::tutorial
 

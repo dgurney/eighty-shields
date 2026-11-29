@@ -19,6 +19,12 @@ struct NoticePopup : View<NoticePopup, NoticePopupLayout> {
 	static constexpr uint32_t timer_at = offsetof(NoticePopupLayout, timer), flags_at = offsetof(NoticePopupLayout, flags);
 };
 
+// The units' choices' own popups: a stealth attack's target, a telepad, and
+// a transport to board.
+CIV3_GLOBAL(stealth_target_popup, stealth_target_popup, GamePopup);
+CIV3_GLOBAL(telepad_popup, telepad_popup, GamePopup);
+CIV3_GLOBAL(unit_selection_popup, popup, GamePopup);
+
 } // namespace civ3
 
 namespace civ3::ui {

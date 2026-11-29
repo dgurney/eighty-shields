@@ -174,7 +174,7 @@ switch (item) {
 		return (civ3::ui::main_screen_load_game(civ3::the_main_screen()), 0u);
 	case 2: return civ3::ui::main_screen_leave(civ3::the_main_screen());
 	case 3: return (civ3::ui::main_screen_preferences(civ3::the_main_screen()), 0u);
-	case 4: return (civ3::main_screen::retire(civ3::the_main_screen()), 0u);
+	case 4: return (civ3::ui::main_screen_retire(civ3::the_main_screen()), 0u);
 	case 5:
 		if (civ3::net::is_multiplayer()) {
 			civ3::net::save_game(civ3::the_mp_object());

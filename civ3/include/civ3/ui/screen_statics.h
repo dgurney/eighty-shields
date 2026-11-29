@@ -3,7 +3,7 @@
 #include "civ3/ui/wonder_splash.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/credits.h"
 #include "civ3/ui/history_book.h"
@@ -113,7 +113,10 @@ uint32_t unused_game_popup_a_initialize();
 uint32_t unused_game_popup_b_initialize();
 uint32_t stealth_target_popup_initialize();
 uint32_t telepad_popup_initialize();
-uint32_t popup_initialize();
+uint32_t unit_selection_popup_initialize();
+void stealth_target_popup_destroy();
+void telepad_popup_destroy();
+void unit_selection_popup_destroy();
 uint32_t unused_popup_sprite_21_initialize();
 uint32_t unused_popup_sprite_20_initialize();
 uint32_t unused_popup_sprite_19_initialize();

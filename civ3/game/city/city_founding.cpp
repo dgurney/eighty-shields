@@ -12,11 +12,11 @@
 // where the original's frame has them, and the calls are below them.
 
 #include "civ3/game/int_vector.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/replay.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
@@ -25,9 +25,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
@@ -44,7 +41,6 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/popup.h"
 
 #include <cstring>
 #include <string>
@@ -151,7 +147,7 @@ std::pair<int32_t, int32_t> around(civ3::Local<int32_t> dx, civ3::Local<int32_t>
 // Whether (x, y) is on the main screen, and whether the screen player
 // sees all or has explored the tile of a place.
 bool on_screen(int32_t x, int32_t y) {
-	return civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), x, y, 0, 0) != 0;
+	return civ3::game::the_interface().tile_on_screen(x, y, 0, 0) != 0;
 }
 bool sees_everything() {
 	const Game game = civ3::the_game();
@@ -195,33 +191,33 @@ void spawn(const Player& p, uint32_t type, int32_t x, int32_t y) {
 namespace civ3::units {
 
 City found_city(Unit u, gaddr<const char> name, int32_t id) {
-	const Popup popup(civ3::ui::get_popup_form());
-	const int32_t viewer = civ3::ui::screen_player().get();
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
+	const int32_t viewer = civ3::game::the_interface().screen_player();
 	if (civ3::game::has_debug_bit(civ3::the_game(), see_everything) ||
 	    players::sees_tile(civ3::player(viewer), u.x(), u.y()) ||
 	    static_cast<uint8_t>(civ3::units::owner_on_military_map_of(u, viewer))) {
-		civ3::ui::main_screen_show_tile(civ3::the_main_screen(), u.x(), u.y());
+		civ3::game::the_interface().show_tile(u.x(), u.y());
 		if (u.animation().holds_art() && !civ3::net::is_multiplayer()) {
-			civ3::the_animator().animating() = 1;
+			civ3::game::the_interface().set_animating(true);
 			u.unknown_1dc() = 1;
-			civ3::ui::animator_play_unit(civ3::the_animator(), u, static_cast<int32_t>(kind_found), 0);
+			civ3::game::the_interface().play_unit(u, static_cast<int32_t>(kind_found), 0);
 			u.unknown_1dc() = 0;
-			civ3::the_animator().animating() = 0;
+			civ3::game::the_interface().set_animating(false);
 		}
 	}
 	const auto territory = static_cast<uint8_t>(civ3::map::tile_at(u.x(), u.y()).get_territory());
 	may_declare_war(u, int32_t{territory}, true);
 	const City city = players::create_city(civ3::player(u.owner()), u.x(), u.y(), u.race(), id, name, true);
 	if (!city) {
-		if (u.owner() != civ3::ui::screen_player().get()) return city;
-		const uint32_t network = civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u;
-		popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_toomanycities.ptr(), -1, 0, network, 0);
-		civ3::ui::popup_show(popup, 0, 0);
+		if (u.owner() != civ3::game::the_interface().screen_player()) return city;
+		const uint32_t network = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
+		popup.text(::source_literals::str_toomanycities.ptr(), -1, nullptr, network);
+		popup.show();
 		return city;
 	}
 	// Where the screen player sees the place or has the unit's owner's
 	// military map, the unit's byte at 0x400 is cleared.
-	const int32_t now = civ3::ui::screen_player().get();
+	const int32_t now = civ3::game::the_interface().screen_player();
 	if (sees_everything() || players::sees_tile(civ3::player(now), u.x(), u.y()) ||
 	    (civ3::player(now).contact()[u.owner()] & Player::military_map))
 		u.animation().unknown_184() = 0;
@@ -300,11 +296,11 @@ City create_city(Player p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr
 	if (area) area.assign_citizens(0);
 
 	cities::set_up(city, id, x, y, p.id(), race, name, recompute_borders);
-	const int32_t viewer = civ3::ui::screen_player().get();
+	const int32_t viewer = civ3::game::the_interface().screen_player();
 	if ((sees_everything() || (map::tile_at(city.x(), city.y()).explored() &
 	                                   civ3::bit(civ3::player(viewer & 0xff).id()))) &&
 	    on_screen(x, y))
-		civ3::the_animator().map_redraw() = 1;
+		civ3::game::the_interface().redraw_map();
 	return city;
 }
 
@@ -458,7 +454,7 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 			spawn(p, civ3::the_scenario().rules().flag_unit(), x, y);
 	}
 	if (recompute_borders) territory::recompute_borders(map);
-	civ3::ui::map_view_refresh(civ3::net::screens::map_view(), x, y, city.culture_level());
+	civ3::game::the_interface().refresh_map(x, y, city.culture_level());
 	// The pushes at 0x004ae618–0x004ae61a use the full incoming coordinates and player ID.
 	replay::add(the_replay(), map.unknown_210() ? replay_city_0 : replay_city, owner, x, y, city.name().ptr(), 0);
 
@@ -549,7 +545,7 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 		map::remove_radar_tower(map, x, y);
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y).has_outpost(0)))
 		map::remove_outpost(map, x, y);
-	the_main_screen().map_view_flags() |= map_view_refresh_bit;
+	civ3::game::the_interface().refresh_map_view(map_view_refresh_bit);
 
 	// Its variants, distinct draws of the C runtime's rand.
 	for (int32_t k = 0; k < variant_count; ++k) {

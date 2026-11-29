@@ -167,7 +167,7 @@ void city_form_draw_yields(CityForm self) {
 		const int32_t py = h() / 2 * dy.get() + sy.get();
 		if (tile().city_area() == -1) continue;
 		if (tile().city_area() == city().id()) {
-			civ3::map::draw_tile_yields(the_map(), surface_of(self), x, y, px, py, static_cast<int32_t>(city().owner()), false);
+			civ3::ui::draw_tile_yields(the_map(), surface_of(self), x, y, px, py, static_cast<int32_t>(city().owner()), false);
 		} else {
 			// Worked by another city.
 			const int32_t th = h(), tw = w();
@@ -403,7 +403,7 @@ void city_form_show(CityForm self, City city_addr, int32_t opener) {
 	city_draw_citizens(city, surface_of(self), civ3::cast<UiRect>(self.citizens_box()), uint8_t{0});
 	self.as<::civ3::Window>().present();
 	if (!civ3::net::is_multiplayer() && the_tutorial().on())
-		civ3::tutorial::city_screen_lessons(the_tutorial());
+		civ3::ui::city_screen_lessons(the_tutorial());
 	// The buttons of the controls: their pictures under the mouse and
 	// pressed, and the sound of the mouse over them, for the player's
 	// city; the first picture alone and no sound for another's.

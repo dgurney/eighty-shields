@@ -13,17 +13,13 @@
 // order's type and id that the sale asks of the city.
 
 #include "civ3/game/replay.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/ui/animator.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
-#include "civ3/ui/popup.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
@@ -42,8 +38,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/civilopedia.h"
-#include "civ3/ui/game_popup.h"
 
 #include <utility>
 
@@ -218,7 +212,7 @@ void raze(City city, int32_t player, bool ending) {
 		here().clear_flags(static_cast<int32_t>(overlays), railroad, x, y);
 
 	territory::recompute_borders(map);
-	civ3::ui::map_view_refresh(civ3::net::screens::map_view(), int32_t{city.x()}, int32_t{city.y()}, level + 1);
+	civ3::game::the_interface().refresh_map(int32_t{city.x()}, int32_t{city.y()}, level + 1);
 	const uint32_t territory = static_cast<uint32_t>(civ3::map::tile_at(city.x(), city.y()).get_territory()) & 0xff;
 	replay::add(the_replay(), static_cast<int32_t>(territory) == owner ? replay_razed_own : replay_razed, city.owner(), static_cast<int16_t>(city.x()), static_cast<int16_t>(city.y()), city.name().ptr(), 0);
 
@@ -262,13 +256,13 @@ void raze(City city, int32_t player, bool ending) {
 		const int32_t ax = civ3::map::wrap_coord(city.x() + dx, map.width(), map.wrap_flags() & Map::wraps_x);
 		const int32_t ay = civ3::map::wrap_coord(city.y() + dy, map.height(), map.wrap_flags() & Map::wraps_y);
 		if (!civ3::map::in_bounds(map, ax, ay)) continue;
-		const int32_t viewer = civ3::player(civ3::ui::screen_player().get()).id();
+		const int32_t viewer = civ3::player(civ3::game::the_interface().screen_player()).id();
 		if (civ3::map::tile_at(ax, ay).explored() & civ3::bit(viewer)) {
-			civ3::the_animator().map_redraw() = 1;
+			civ3::game::the_interface().redraw_map();
 			return;
 		}
 	}
-	if (ending) civ3::the_animator().map_redraw() = 1;
+	if (ending) civ3::game::the_interface().redraw_map();
 }
 
 // The offsets of a citizen's tile are at -0x14 and -0x10, those of the
@@ -323,7 +317,7 @@ int32_t remove_population(City city, int32_t count, int32_t race, bool count_nat
 		const int32_t level = cities::size_level(city);
 		city.population().size() = less_one(city.population().size());
 		if (specialist) city.population().specialists() = less_one(city.population().specialists());
-		if (resisting && int32_t{city.owner()} == civ3::ui::screen_player().get()) {
+		if (resisting && int32_t{city.owner()} == civ3::game::the_interface().screen_player()) {
 			int32_t left = 0;
 			for (int32_t i = 0; zs.last() >= 0 && i <= zs.last(); ++i) {
 				const Citizen other(id_list::object(zs, i).as<Citizen>());
@@ -331,7 +325,7 @@ int32_t remove_population(City city, int32_t count, int32_t race, bool count_nat
 			}
 			if (!left) {
 				civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-				civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
+				civ3::game::the_interface().map_message(int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_resistanceends.ptr(), 1);
 			}
 		}
 		// A city of another level keeps the food a building that doubles its
@@ -453,9 +447,6 @@ void set_shields(City city, int32_t shields) {
 // False where none goes.
 bool destroy_building(City city, int32_t player) {
 	constexpr uint32_t mp_request_sale = 0x20;
-	civ3::storage_t<GamePopup> local_popup_storage{};
-	const GamePopup local_popup = civ3::local_view<GamePopup>(local_popup_storage);
-	const Popup popup = local_popup.as<Popup>();
 	const auto lost = [&](int32_t b) {
 		const civ3::biq::Building bldg = civ3::scenario::building(b);
 		if (bldg.characteristics() & (civ3::biq::Building::wonder | civ3::biq::Building::small_wonder)) return false;
@@ -470,10 +461,10 @@ bool destroy_building(City city, int32_t player) {
 		const int32_t owner = city.owner();
 		if (player != owner) {
 			add_or_remove_improvement(city, b, 0u, 0u);
-			if (player == civ3::ui::screen_player().get() || owner == civ3::ui::screen_player().get()) {
+			if (player == civ3::game::the_interface().screen_player() || owner == civ3::game::the_interface().screen_player()) {
 				text(0, city.name().ptr());
 				text(1, civ3::scenario::building(b).name().ptr());
-				civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_facility_destroyed.ptr(), 0);
+				civ3::game::the_interface().map_message(int32_t{city.x()}, int32_t{city.y()}, ::civ3::source_literals::str_facility_destroyed.ptr(), 0);
 			}
 			return true;
 		}
@@ -486,7 +477,7 @@ bool destroy_building(City city, int32_t player) {
 			if (shields > 0) set_shields(city, city.shields() + shields);
 		}
 		add_or_remove_improvement(city, b, 0u, 0u);
-		if (int32_t{city.owner()} != civ3::ui::screen_player().get()) return true;
+		if (int32_t{city.owner()} != civ3::game::the_interface().screen_player()) return true;
 		if (civ3::net::is_multiplayer()) {
 			const civ3::MpObject mp = civ3::the_mp_object();
 			mp.deferred_popup() = mp_request_sale;
@@ -496,14 +487,14 @@ bool destroy_building(City city, int32_t player) {
 			mp.deferred_args()[3] = -1;
 			return true;
 		}
-		civ3::ui::construct_game_popup(popup.as<civ3::GamePopup>());
+		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		text(0, civ3::scenario::building(b).name().ptr());
 		text(1, city.name().ptr());
-		popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_maintshort.ptr(), -1, 0, 0, 0);
-		civ3::ui::main_screen_show_tile(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()});
-		if (civ3::ui::popup_show(popup, 0, 0) == 1)
-			civ3::ui::civilopedia_open(civ3::net::screens::civilopedia(), ::civ3::source_literals::str_gcon_treasury.ptr(), 1);
-		civ3::ui::destroy_game_popup(popup.as<civ3::GamePopup>());
+		popup.text(::civ3::source_literals::str_maintshort.ptr(), -1, nullptr, 0);
+		civ3::game::the_interface().show_tile(int32_t{city.x()}, int32_t{city.y()});
+		if (popup.show() == 1)
+			civ3::game::the_interface().open_civilopedia(::civ3::source_literals::str_gcon_treasury.ptr(), 1);
+		popup.end(civ3::game::PopupEnd::destroy);
 		return true;
 	}
 	return false;

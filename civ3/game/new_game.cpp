@@ -19,7 +19,7 @@
 #include "civ3/game/scenario_load.h"
 #include "civ3/source_literals.h"
 #include "platform/timer.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -29,9 +29,6 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/player_setup.h"
-#include "civ3/ui/map_renderer.h"
-#include "civ3/ui/palace_view.h"
 
 namespace {
 
@@ -48,8 +45,6 @@ using civ3::by_value;
 using civ3::gaddr;
 
 CIV3_GLOBAL(scenario_sections_loaded, scenario_map_sections_loaded, uint32_t);
-CIV3_GLOBAL(grid_shown, map_grid_shown, int32_t);
-CIV3_GLOBAL(new_game_palace_view, palace_view, PalaceView);
 
 // The last byte of Game::barbarian_tribes_in_use is outside the original clear.
 constexpr uint32_t cleared_game_bytes = 0x4b;
@@ -220,18 +215,17 @@ int32_t set_up(int32_t mode) {
 		}
 		if (screen_civ == s.civilization_count()) screen_civ = draw_screen_civ(civs);
 	} else {
-		civ3::storage_t<PlayerSetup> screen_storage{};
-		const PlayerSetup screen = civ3::local_view<PlayerSetup>(screen_storage);
 		civ3::storage_t<int32_t> chosen_civilization_storage{};
 		const Local<int32_t> chosen_civilization = civ3::local_view<int32_t>(chosen_civilization_storage);
-		ui::player_setup_screen_construct(screen);
+		civ3::game::Interface& ui = civ3::game::the_interface();
+		ui.player_setup_open();
 		const bool cancelled =
-			ui::player_setup_screen_run(screen, chosen_civilization.ptr(), civs.ptr().as<int32_t>(), leader.ptr().as<CustomLeaderLayout>(), uint8_t{mode == mode_new}) != screen_done;
+			ui.player_setup_run(chosen_civilization.ptr(), civs.ptr().as<int32_t>(), leader.ptr().as<CustomLeaderLayout>(), mode == mode_new) != screen_done;
 		screen_civ = chosen_civilization;
 		for (int32_t k = 0; k < map.civ_count(); ++k)
 			if (civ_at(k) != 0 && civ_at(k) != -1) ++count;
 		if (screen_civ == s.civilization_count()) screen_civ = draw_screen_civ(civs);
-		ui::player_setup_screen_destruct(screen);
+		ui.player_setup_close();
 		if (cancelled) return 1;
 	}
 	map.civ_count() = count < 1 ? 1 : count > 31 ? 31 : count;
@@ -301,13 +295,12 @@ int32_t set_up(int32_t mode) {
 		}
 		ng.seed() = 0;
 	}
-	if (prefs::read_int(::civ3::source_literals::str_grid_on.ptr().as<const char>(), 0, 0) != 0 &&
-	    grid_shown() == 0)
-		the_map_renderer().toggle_grid();
+	if (prefs::read_int(::civ3::source_literals::str_grid_on.ptr().as<const char>(), 0, 0) != 0)
+		civ3::game::the_interface().show_grid();
 	const uint32_t steps = static_cast<uint32_t>(count + (scenario_sections_loaded() != 0 ? steps_scenario : steps_generated));
-	civ3::ui::message_log_begin_progress(civ3::the_main_gui(), steps, 1, civ3::DrawingFont::none());
+	civ3::game::the_interface().progress_begin(steps);
 	start_players(count, civs.ptr().as<int32_t>(), screen_civ, by_value<CustomLeader>{leader}, false);
-	const int32_t screen_player = civ3::the_main_screen().screen_player();
+	const int32_t screen_player = civ3::game::the_interface().screen_player();
 	initialize_map_music(static_cast<uint32_t>(screen_player), static_cast<uint32_t>(player(screen_player).era()), uint8_t{1});
 	ng.final_civs()[0] = screen_civ;
 	// The original uses the unclamped count. A full scenario's list can
@@ -334,7 +327,7 @@ void reset() {
 		tile_units.slots()[i].unit() = 0;
 	}
 	for (uint32_t p = 0; p < Palace::count; ++p) palaces::reset(the_palaces()[p]);
-	ui::palace_view_reset(new_game_palace_view());
+	civ3::game::the_interface().reset_palace_view();
 	civ3::game::history_clear(civ3::the_history());
 	empty(civ3::the_city_list());
 	empty(colonies());
@@ -342,10 +335,8 @@ void reset() {
 	civ3::id_list::clear(victory_locations(), true);
 	civ3::id_list::clear(radar_towers(), true);
 	civ3::id_list::clear(outposts(), true);
-	civ3::ui::main_screen_select_unit(civ3::the_main_screen(), civ3::Unit::none(), 0);
-	the_main_screen().site_unit() = -1;
-	civ3::ui::main_screen_reset_units(civ3::the_main_screen());
-	for (uint32_t k = 0; k < 4; ++k) the_main_screen().dirty_area()[k] = -1;
+	civ3::game::the_interface().select_unit(civ3::Unit::none(), 0);
+	civ3::game::the_interface().reset_main_screen();
 	const Game g = the_game();
 	g.play_time() = 0;
 	g.ticks_at_save() = platform::timer::milliseconds();

@@ -29,7 +29,6 @@
 #include "civ3/engine/animation.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/unit_art.h"
-#include "civ3/ui/diplomacy_form.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/text.h"
@@ -39,10 +38,8 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/city.h"
 #include "civ3/game/replay.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/game/map_life.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/diplomacy_window.h"
 #include "civ3/guest/override.h"
 #include "platform/process.h"
 #include "platform/timer.h"
@@ -57,10 +54,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/palace_view.h"
-#include "civ3/ui/screen_clears.h"
+#include "civ3/game/interface.h"
 
 namespace {
 namespace source_literals {
@@ -133,7 +127,7 @@ struct Records {
 	}
 	// The message log's progress bar, a step of a load's.
 	void progress() const {
-		if (!write) civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
+		if (!write) civ3::game::the_interface().progress(1, nullptr);
 	}
 	// Each object of a list by id written (its vtable's write), by its slots
 	// in turn as far as its last, which each write could change.
@@ -216,7 +210,7 @@ void place_unit(const Unit& u, Unit& selected) {
 // The units emptied before the load's: the animator's, the unit list's and
 // the tiles' chains (whose slots the original takes as there).
 void empty_units() {
-	civ3::ui::animator_reset(civ3::the_animator());
+	civ3::game::the_interface().reset_animations();
 	clear(civ3::the_unit_list());
 	const civ3::TileUnits chains = civ3::the_tile_units();
 	chains.free_head() = -1;
@@ -227,7 +221,7 @@ void empty_units() {
 		chains.slots()[i].unit() = 0;
 	}
 	civ3::game::deferred_deletions_flush();
-	civ3::ui::main_screen_select_unit(civ3::the_main_screen(), Unit::none(), 0u);
+	civ3::game::the_interface().select_unit(Unit::none(), 0u);
 }
 
 
@@ -311,7 +305,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		if (!r.add(static_cast<uint32_t>(history::write(the_history(), r.here())))) return 0;
 		if (!r.add(civ3::engine::dataio_write(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
 	} else {
-		civ3::ui::palace_view_reset(net::screens::palace_view());
+		civ3::game::the_interface().reset_palace_view();
 		r.progress();
 		civ3::game::history_clear(civ3::the_history());
 		if (!r.add(static_cast<uint32_t>(history::read(the_history(), r.here())))) return 0;
@@ -356,14 +350,13 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	    !r.read_list<MapBuilding>(outposts(), game.outpost_count(),
 	                 constructed<game::outpost_construct>()))
 		return 0;
-	const MainScreen screen = civ3::the_main_screen();
-	if (!screen.city_font()) civ3::ui::main_screen_start_turns(screen);
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	if (!ui.turns_started()) ui.start_turns();
 	rebuild_trade_network();
-	civ3::ui::diplomacy_form_reset(civ3::the_diplomacy_form());
-	reset_screens();
+	ui.reset_screens();
 	r.progress();
 	if (!(game.flags() & Game::keep_random_state)) game.random().state() = platform::timer::milliseconds();
-	if (selected) ui::main_screen_select_unit(screen, selected, 0u);
+	if (selected) ui.select_unit(selected, 0u);
 	return r.total;
 }
 
@@ -378,14 +371,6 @@ void civ3::save::rebuild_trade_network() {
 		if (in_game(player(i)))
 			civ3::trade_net::recompute_player_connections(civ3::the_trade_net(), static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
 	civ3::trade_net::recompute_resources(civ3::the_trade_net(), true);
-}
-
-void civ3::save::reset_screens() {
-	ui::domestic_advisor_reset_for_game(ui::domestic_advisor_state());
-	ui::trade_advisor_reset_for_game(the_trade_advisor());
-	ui::military_advisor_reset_for_game(ui::military_advisor_state());
-	ui::foreign_advisor_reset_for_game(ui::foreign_advisor_state());
-	ui::culture_advisor_reset_for_game(ui::culture_advisor_state());
 }
 
 void civ3::tutorial::unload(Tutorial self) {

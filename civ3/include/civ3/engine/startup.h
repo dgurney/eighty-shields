@@ -3,10 +3,10 @@
 #include "civ3/guest/native.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/ui/controls.h"
 
 namespace civ3 {
 struct Sprite;
+struct Window;
 }
 
 namespace civ3::engine {

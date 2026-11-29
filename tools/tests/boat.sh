@@ -41,6 +41,9 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		export CIV3R_BOAT_LOCK_FD=9
 		mkdir -p "$root/source"
 		rsync -rlpc --delete "$repo/" "$root/source/"
+		# Build caches default CIV3_DIR to the source's game_gog, and the gate
+		# reads the install from there.
+		ln -sfn "$root/game" "$root/source/game_gog"
 		export CIV3R_BOAT_RUN=$run
 		cd "$root/source"
 		printf 'Frozen source: %s/src; build source: %s/source\n' "$run" "$root"

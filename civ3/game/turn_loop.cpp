@@ -13,11 +13,8 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/game/game.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
-#include "civ3/ui/front_end.h"
-#include "civ3/ui/text_field_group.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -30,12 +27,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/id_list.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/diplomacy_form.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
-#include "civ3/ui/popup.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -58,8 +50,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_screens.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/history_book.h"
 
 namespace {
 namespace source_literals {
@@ -79,9 +69,6 @@ using civ3::Field;
 using civ3::IdList;
 using civ3::Player;
 using civ3::Unit;
-CIV3_GLOBAL(turn_history_book, history_book, civ3::HistoryBook);
-CIV3_GLOBAL(turn_advisor_map, advisor_map_view, civ3::MapView);
-CIV3_GLOBAL(turn_no_game_running, no_game_running, int32_t);
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The wait cursor.
 constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
@@ -89,23 +76,15 @@ constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor
 // display], and the culture a turn above which a city counts.
 constexpr uint32_t culture_leader = 8;
 constexpr int32_t least_culture_income = 2;
-// The eras from which the history book comes every 500 years, not 1000.
-constexpr int32_t later_era = 2, early_years = 1000, later_years = 500;
 // The people's turns: the popup's flags of the passwords, the text
-// field's length, the game's player of a
-// hotseat game and its master password (Game+0x158, 0x15d), the main
-// screen's and the log's windows' state of a turn [guess], and the trade's
-// lists between two players (Player::hotseat_offers's head). The original
-// asks jgl's IsRGB565 (slot 0xb4) before each window's state and doesn't
-// use the answer, which is 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+// field's length, the game's player of a hotseat game and its master
+// password (Game+0x158, 0x15d), and the trade's lists between two players
+// (Player::hotseat_offers's head).
 constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
-
-constexpr uint32_t window_hidden = 0x80000000u;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
 
-bool quitting() { return civ3::quit_game() != 0; }
-int32_t year_of(int32_t y) { return y != 0 ? y : 1; }
+bool quitting() { return civ3::net::net_globals::quit_game() != 0; }
 // The C runtime's strcmp's equality and strcpy, which the original inlines.
 bool same(civ3::gaddr<char> a, civ3::gaddr<const char> b) {
 	for (;; a += 1, b += 1) {
@@ -190,7 +169,7 @@ void mark_culture_leaders() {
 // quit flag stops it between players.
 void interturn() {
 	const Game game = the_game();
-	civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
+	civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
 	const platform::input::SystemCursor cursor = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
 	const auto done = [&] {
@@ -211,8 +190,7 @@ void interturn() {
 					if (offline_mp() || !human(p.id())) {
 						players::begin_unit_turns(p);
 						for (uint32_t pass = 0; pass < 2; ++pass) {
-							if (civ3::ui::main_screen_player_sits_out(civ3::the_main_screen(), q))
-								civ3::ui::main_screen_skip_units(civ3::the_main_screen(), q);
+							civ3::game::the_interface().skip_if_sitting_out(q);
 							players::run_unit_orders(p, pass != 0);
 						}
 						civ3::engine::player_fortify_unit_animations(q);
@@ -242,13 +220,7 @@ void interturn() {
 	resource_upkeep();
 	mark_culture_leaders();
 	if (!civ3::net::is_multiplayer()) {
-		const auto era = [&] { return civ3::player(civ3::ui::screen_player().get()).era().get(); };
-		const HistoryBook book = turn_history_book();
-		const gaddr<void> at = book.ptr();
-		if (era() < later_era && history::years_since(at) >= early_years)
-			ui::history_book_show(book);
-		if (era() >= later_era && history::years_since(at) >= later_years)
-			ui::history_book_show(book);
+		civ3::game::the_interface().history_book(civ3::player(civ3::game::the_interface().screen_player()).era().get());
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_city_net_update.ptr()));
 	civ3::trade_net::recompute_city_connections(civ3::the_trade_net(), 1);
@@ -256,8 +228,8 @@ void interturn() {
 	score::update_averages(game);
 	game.turn() = game.turn() + 1;
 	history::record_turn(the_history());
-	civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
+	civ3::game::the_interface().redraw_map();
 	civ3::engine::unit_art_refresh(civ3::the_unit_art());
 	civ3::game::deferred_deletions_flush();
 	done();
@@ -374,19 +346,16 @@ void people_turns() {
 	civ3::storage_t<int32_t> slot_storage{};
 	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	Field<int32_t> hotseat_player = game.unknown_158();
-	Field<int32_t> screen = civ3::the_main_screen().screen_player();
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	const auto screen_player = [&] { return ui.screen_player(); };
 	Field<uint8_t> loading = civ3::loading_game();
 	const auto player = [&](int32_t k) { return civ3::player(k); };
 	const auto id_of = [&](int32_t k) { return player(k).id().get(); };
 	const auto in_game = [&](int32_t id) { return (game.player_bits() & civ3::bit(id)) != 0; };
 	const auto human = [&](int32_t id) { return (game.human_players() & civ3::bit(id)) != 0; };
 	const auto quit = [&] {
-		civ3::quit_game() = 1;
+		civ3::net::net_globals::quit_game() = 1;
 		civ3::net::net_globals::back_to_menu() = 1;
-	};
-	const auto hide_windows = [&] {
-		engine::form_clear(the_main_screen().as<Form>(), window_hidden);
-		engine::form_clear(the_main_screen().turn_window(), window_hidden);
 	};
 	const auto label = [&](uint32_t k) {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[k / sizeof(uint32_t)].get());
@@ -395,95 +364,81 @@ void people_turns() {
 		const gaddr<char> name = players::civ_formal_name(player(k));
 		engine::text_param_string(i, name.as<const char>(), -1, -1);
 	};
-	const auto show = [&](Popup popup) { return ui::popup_show(popup, 0, 0); };
 	// MP_ENTER_PASSWORD with its text field: the password given, or none.
-	const auto enter_password = [&](Popup popup) {
-		name_param(1, screen);
-		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::civ3::source_literals::str_mp_enter_password.ptr(), static_cast<int32_t>(none), nullptr, popup_flags_password, nullptr);
-		civ3::ui::popup_add_text(popup, label(0x38), false);
-		ui::text_field_group_add(popup.choices_storage().text_fields(), label(0x34), ::civ3::source_literals::str_none.ptr(), password_size);
-		const int32_t r = show(popup);
-		copy_string(player(screen).password().ptr(), r == 0 ? civ3::entered_text().ptr() : ::civ3::source_literals::str_none.ptr());
+	const auto enter_password = [&](civ3::game::Popup& popup) {
+		name_param(1, screen_player());
+		popup.text(::civ3::source_literals::str_mp_enter_password.ptr(), static_cast<int32_t>(none), nullptr, popup_flags_password);
+		popup.add_text(label(0x38), false);
+		popup.add_field(label(0x34), ::civ3::source_literals::str_none.ptr(), password_size);
+		const int32_t r = popup.show();
+		copy_string(player(screen_player()).password().ptr(), r == 0 ? popup.entered() : ::civ3::source_literals::str_none.ptr());
 	};
 	// The hotseat's password and the start of the person's turn; false where
 	// it ended the game.
 	const auto hotseat = [&]() -> bool {
-		const Popup popup = deref(ui::get_popup_form());
-		hide_windows();
-		ui::main_gui_close(the_main_gui(), 0);
-		civ3::ui::animator_end_messages(civ3::the_animator());
-		const gaddr<char> own = player(screen).password().ptr();
+		civ3::game::Popup popup(civ3::game::PopupKind::shared);
+		ui.hide_main();
+		ui.end_messages();
+		const gaddr<char> own = player(screen_player()).password().ptr();
 		if (game.turn() == 0 && same(own, ::civ3::source_literals::str_none.ptr())) {
 			enter_password(popup);
 		} else if (!same(own, ::civ3::source_literals::str_none.ptr())) {
 			for (;;) {
-				name_param(1, screen);
-				civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::civ3::source_literals::str_mp_retrieve_password.ptr(), static_cast<int32_t>(password_size), ::civ3::source_literals::str_none.ptr(), popup_flags_password, nullptr);
-				if (show(popup) != 0) {
+				name_param(1, screen_player());
+				popup.text(::civ3::source_literals::str_mp_retrieve_password.ptr(), static_cast<int32_t>(password_size), ::civ3::source_literals::str_none.ptr(), popup_flags_password);
+				if (popup.show() != 0) {
 					quit();
 					return false;
 				}
-				if (same(civ3::entered_text().ptr(), player(screen).password().ptr())) break;
-				if (same(civ3::entered_text().ptr(), game.password().ptr())) {
+				if (same(popup.entered(), player(screen_player()).password().ptr())) break;
+				if (same(popup.entered(), game.password().ptr())) {
 					enter_password(popup);
 					break;
 				}
-				popup.set_script_text(script_path().ptr(), ::civ3::source_literals::str_mp_invalid_password.ptr(), -1, 0, 0, 0);
-				show(popup);
+				popup.text(::civ3::source_literals::str_mp_invalid_password.ptr(), -1, nullptr, 0);
+				popup.show();
 			}
 		}
 		if (quitting()) return false;
 		const int32_t q = slot;
 		hotseat_player = q;
-		const Popup phase = deref(ui::get_popup_form());
+		civ3::game::Popup phase(civ3::game::PopupKind::shared);
 		civ3::engine::text_param_string(0, player(q).custom_leader_name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(0, q);
-		phase.set_script_text(script_path().ptr(), ::source_literals::str_movement_phase.ptr(), -1, 0, 0, 0);
-		show(phase);
+		phase.text(::source_literals::str_movement_phase.ptr(), -1, nullptr, 0);
+		phase.show();
 		// The map at its capital, else at its first unit.
 		const IdList cities = the_city_list();
 		const int32_t capital = player(q).capital();
-		const auto center = [&](int32_t x, int32_t y) {
-			civ3::ui::main_screen_center_on(civ3::the_main_screen(), x, y, 0, 0, 0);
-		};
+		const auto center = [&](int32_t x, int32_t y) { ui.center_on(x, y, 0, false); };
 		if (const City city = find_city(cities, capital)) {
 			center(city.x(), city.y());
 		} else {
 			const IdList units = the_unit_list();
 			for (int32_t i = 0; i <= units.last(); ++i) {
 				const Unit u(units.object(i).as<Unit>());
-				if (u && u.owner() == screen) {
+				if (u && u.owner() == screen_player()) {
 					center(u.x(), u.y());
 					break;
 				}
 			}
 		}
-		civ3::ui::map_view_update(civ3::net::screens::map_view());
-		civ3::ui::window_refresh(civ3::the_main_screen().as<civ3::Form>());
-		for (const Form panel : {net::screens::turn_panel_1(), net::screens::turn_panel_2(), net::screens::turn_panel_3()})
-			panel.window().open(0);
-		Field<uint8_t> log_shown = civ3::the_main_screen().main_gui_open();
-		if (!log_shown) {
-			log_shown = 1;
-			civ3::the_main_gui().as<::civ3::Window>().refresh();
-		} else {
-			civ3::ui::window_open(civ3::the_main_gui().as<civ3::Window>(), 0);
-		}
+		ui.show_turn_screens();
 		// The AIs' greetings and proposals [guess], and the trade.
 		for (int32_t r = 0; r < int32_t{Player::count}; ++r) {
 			const auto ai = [&](int32_t id) { return in_game(id) && id != 0 && !human(id); };
-			if (r != screen) {
-				if (ai(id_of(r)) && player(screen).contact_waiting()[r])
-					civ3::players::ai_greet(player(screen), r);
-				if (r != screen && ai(id_of(r)) && player(screen).deal_waiting()[r])
-					civ3::players::ai_propose(player(screen), r);
+			if (r != screen_player()) {
+				if (ai(id_of(r)) && player(screen_player()).contact_waiting()[r])
+					civ3::players::ai_greet(player(screen_player()), r);
+				if (r != screen_player() && ai(id_of(r)) && player(screen_player()).deal_waiting()[r])
+					civ3::players::ai_propose(player(screen_player()), r);
 			}
 			const int32_t id = id_of(r);
-			if (id == 0 || !in_game(id) || r == screen) continue;
-			const TripleList theirs = player(r).hotseat_offers()[screen];
-			const TripleList ours = player(screen).hotseat_offers()[r];
+			if (id == 0 || !in_game(id) || r == screen_player()) continue;
+			const TripleList theirs = player(r).hotseat_offers()[screen_player()];
+			const TripleList ours = player(screen_player()).hotseat_offers()[r];
 			if (theirs.head() || ours.head())
-				civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(none), 0, r, 1, 0, 0, theirs, ours);
+				ui.diplomacy(static_cast<int32_t>(none), 0, r, true, false, false, theirs, ours);
 		}
 		return true;
 	};
@@ -491,7 +446,7 @@ void people_turns() {
 	if (game.is_offline_mp()) {
 		q = hotseat_player;
 	} else {
-		game.human_players() = civ3::bit(screen);
+		game.human_players() = civ3::bit(screen_player());
 		q = 0;
 	}
 	slot = q;
@@ -500,29 +455,29 @@ void people_turns() {
 		q = slot;
 		const int32_t id = id_of(q);
 		if (!in_game(id) || !human(id)) continue;
-		screen = q;
+		ui.set_screen_player(q);
 		if (game.is_offline_mp() && id != 0 && !hotseat()) break;
 		if (game.is_offline_mp()) {
-			if (human(id_of(screen)) && (!loading || game.is_pbem())) {
-				players::do_production_phase(player(screen));
+			if (human(id_of(screen_player())) && (!loading || game.is_pbem())) {
+				players::do_production_phase(player(screen_player()));
 				civ3::engine::pump_messages();
 			}
-			if (game.is_offline_mp() && human(id_of(screen)) && in_game(id_of(screen))) {
+			if (game.is_offline_mp() && human(id_of(screen_player())) && in_game(id_of(screen_player()))) {
 				victory::check(false);
-				victory::hotseat_vote(int32_t{screen});
+				victory::hotseat_vote(screen_player());
 			}
 		}
 		if (!loading) {
-			players::begin_turn(player(screen));
-			players::review_units(player(screen));
-			players::begin_unit_turns(player(screen));
+			players::begin_turn(player(screen_player()));
+			players::review_units(player(screen_player()));
+			players::begin_unit_turns(player(screen_player()));
 			save::autosave();
 		}
 		loading = 0;
-		civ3::ui::main_screen_end_human_turn(civ3::the_main_screen());
-		if (!game.is_pbem() || id_of(screen) == 0) continue;
+		ui.end_human_turn();
+		if (!game.is_pbem() || id_of(screen_player()) == 0) continue;
 		// The next person's offer, round from the first where none follows.
-		const Popup popup = deref(ui::get_popup_form());
+		civ3::game::Popup popup(civ3::game::PopupKind::shared);
 		const uint32_t bits = game.player_bits();
 		int32_t next = slot + 1;
 		bool wrapped = false;
@@ -536,14 +491,14 @@ void people_turns() {
 		}
 		hotseat_player = next;
 		name_param(0, next);
-		popup.set_script_text(script_path().ptr(), ::source_literals::str_mp_pbem_question.ptr(), -1, 0, 0, 0);
-		const int32_t r = show(popup);
+		popup.text(::source_literals::str_mp_pbem_question.ptr(), -1, nullptr, 0);
+		const int32_t r = popup.show();
 		if (r == 0) {
 			if (wrapped) interturn();
 			save::save_game_dialog();
 			quit();
 		} else if (r == 1) {
-			civ3::the_animator().map_redraw() = 1;
+			ui.redraw_map();
 		}
 	}
 	hotseat_player = 0;
@@ -559,22 +514,23 @@ void people_turns() {
 // start, and but after a person's interrupted turn (loading) the map's
 // turn and reveal, the debug screen, the cursor, the units on water that
 // the original moves into a transport, and in a hotseat game the master
-// password (on a popup on the stack, 0x26c0 below the entry esp), else the
+// password (on a popup of its own), else the
 // single game's start [guess]; the timer, and the turns: the people's
 // (while loading), the turn between the players', and the victory's
 // check, until the quit flag or a game's end. In a network game the
 // network runs it [guess].
 void game_loop(int32_t mode) {
 	civ3::storage_t<uint8_t> loaded_storage{};
-	civ3::storage_t<GamePopup> game_popup_storage{};
-	const GamePopup game_popup = civ3::local_view<GamePopup>(game_popup_storage);
-	const Popup popup = game_popup.popup();
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	// The master password's popup: one frame slot of the original's for
+	// every game this loop starts, each popup built over what the last left.
+	civ3::game::Popup popup(civ3::game::PopupKind::own_slot);
 	const Game game = the_game();
 	Field<uint8_t> loading = civ3::loading_game();
-	Field<int32_t> quit = civ3::quit_game();
+	Field<int32_t> quit = civ3::net::net_globals::quit_game();
 	Field<uint8_t> back = civ3::net::net_globals::back_to_menu();
 	civ3::Local<uint8_t> loaded = civ3::local_view<uint8_t>(loaded_storage);
-	if (mode == 0) civ3::ui::main_screen_new_game(civ3::the_main_screen());
+	if (mode == 0) ui.new_game();
 	else if (mode == loaded_none) mode = 0;
 	const auto prepare = [&] {
 		quit = 0;
@@ -583,56 +539,35 @@ void game_loop(int32_t mode) {
 		civ3::game::game_prepare_start();
 		civ3::engine::game_prepare_screens();
 	};
-	const auto cursor = [&] {
-		Field<uint8_t> busy = the_main_screen().cursor_busy_flag();
-		if (busy || civ3::engine::window_shown(civ3::cast<Form>(the_main_screen().cursor_object()).window()) != 0) {
-			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(the_main_screen().cursor_handle().get()));
-			busy = 0;
-		}
-		civ3::engine::form_reset(civ3::cast<Form>(the_main_screen().cursor_object()));
-	};
-	const auto start = [&] {
-		turn_no_game_running() = 1;
-		return ui::game_start(loaded.get()) != 0;
-	};
+	const auto start = [&] { return ui.front_end(loaded.get() != 0) != 0; };
 	prepare();
 	loaded = mode != 0;
 	bool done = false;
-	{
-		turn_no_game_running() = 1;
-		done = ui::game_start(loaded.get()) != 0;
-	}
+	done = start();
 	while (!done) {
-		turn_no_game_running() = 0;
+		ui.game_running();
 		if (!civ3::net::is_multiplayer()) {
-			civ3::ui::main_screen_start_turns(civ3::the_main_screen());
-			civ3::ui::map_view_lay_out(turn_advisor_map(), 0x12c, 0x91, 1);
+			ui.start_turns();
+			ui.lay_out_advisor_map();
 		}
 		if (!loading) history::record_turn(the_history());
-		ui::history_book_start(turn_history_book());
+		ui.history_book_start();
 		if (!civ3::net::is_multiplayer()) {
 			const Map map = the_map();
-			const int32_t t = map.start_locations()[civ3::ui::screen_player().get()] & 0xFFFF;
+			const int32_t t = map.start_locations()[ui.screen_player()] & 0xFFFF;
 			const int32_t half = map.width() >> 1;
 			const int32_t y = civ3::checked_div(t, half, "game_loop");
 			const int32_t x = (y & 1) + (t % half) * 2;
-			civ3::ui::window_open(the_main_screen().turn_window().window(), 0);
-			engine::form_clear(the_main_screen().as<Form>(), window_hidden);
-			ui::main_gui_start(the_main_gui());
-			const Unit selected(civ3::the_main_screen().current_unit());
-			if (selected)
-				civ3::ui::main_screen_center_on(civ3::the_main_screen(), selected.x(), selected.y(), 0, 0, 0);
-			else
-				civ3::ui::main_screen_center_on(civ3::the_main_screen(), static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), 0, 0, 0);
+			ui.show_main_screen(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF));
 		}
 		if (!loading) {
 			if (the_scenario().sections_loaded()[1] && !civ3::net::is_multiplayer())
 				map::place_scenario_things(the_map());
 			map::reveal(the_map(), civ3::the_scenario().game_setup().map_visible() != 0);
 			if (civ3::the_scenario().game_setup().debug_mode() && !civ3::net::is_multiplayer())
-				civ3::ui::main_screen_debug_start(civ3::the_main_screen());
-			civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
-			cursor();
+				ui.debug_start();
+			ui.progress(1, nullptr);
+			ui.end_busy();
 			// The land units at sea into a transport, where one takes them.
 			const IdList units = the_unit_list();
 			for (int32_t i = 0; i <= units.last(); ++i) {
@@ -646,28 +581,26 @@ void game_loop(int32_t mode) {
 			}
 			if (!civ3::net::is_multiplayer()) {
 				if (game.is_offline_mp()) {
-					ui::construct_game_popup(game_popup);
-					civ3::ui::input_pause();
-					engine::form_clear(the_main_screen().as<Form>(), window_hidden);
-					engine::form_clear(the_main_screen().turn_window(), window_hidden);
-					ui::main_gui_close(the_main_gui(), 0);
-					popup.set_script_text(script_path().ptr(), ::source_literals::str_mp_enter_admin_password.ptr(), -1, 0, popup_flags_password, 0);
+					popup.open();
+					ui.pause_input();
+					ui.hide_main();
+					popup.text(::source_literals::str_mp_enter_admin_password.ptr(), -1, nullptr, popup_flags_password);
 					const auto label = [&](uint32_t k) {
 						return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[k / sizeof(uint32_t)].get());
 					};
-					civ3::ui::popup_add_text(popup, label(0x38), false);
-					ui::text_field_group_add(popup.choices_storage().text_fields(), label(0x34), ::civ3::source_literals::str_none.ptr(), password_size);
-					const bool cancelled = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) != 0;
-					copy_string(game.password().ptr(), cancelled ? ::civ3::source_literals::str_none.ptr() : civ3::entered_text().ptr());
-					civ3::ui::input_resume();
-					civ3::ui::game_popup_destruct(game_popup);
+					popup.add_text(label(0x38), false);
+					popup.add_field(label(0x34), ::civ3::source_literals::str_none.ptr(), password_size);
+					const bool cancelled = static_cast<uint32_t>(popup.show()) != 0;
+					copy_string(game.password().ptr(), cancelled ? ::civ3::source_literals::str_none.ptr() : popup.entered());
+					ui.resume_input();
+					popup.end(civ3::game::PopupEnd::destruct);
 				} else {
 					game::game_start_single();
 				}
 			}
 		}
-		cursor();
-		civ3::engine::timer_set(the_main_screen().turn_timer(), civ3::timer_callback<&civ3::ui::main_screen_timer_tick>(), civ3::the_main_screen(), 30000, 5);
+		ui.end_busy();
+		ui.start_turn_timer();
 		civ3::game::map_music_next_track();
 		if (civ3::net::is_multiplayer()) {
 			net::run_game(the_mp_object());
@@ -689,12 +622,7 @@ void game_loop(int32_t mode) {
 			}
 			civ3::game::deferred_deletions_flush();
 		}
-		civ3::ui::main_gui_close(the_main_gui(), 1);
-		const Form turn_window = the_main_screen().turn_window();
-		const engine::WindowSurface surface = turn_window.surface().jgl_surface()->as<engine::WindowSurface>();
-		const uint32_t state = surface ? surface.clear_colour() : 0xffu;
-		engine::form_clear(turn_window, state);
-		civ3::ui::window_close(the_main_screen().turn_window().window());
+		ui.leave_main();
 		civ3::game::map_music_poll();
 		game::reset();
 		if (!back) break;
@@ -702,29 +630,10 @@ void game_loop(int32_t mode) {
 		done = start();
 	}
 	civ3::game::game_cleanup();
-	civ3::ui::input_pause();
+	ui.pause_input();
 }
 
 } // namespace civ3::world
-
-namespace civ3::history {
-
-// The years from the book's last (HistoryBook::year) to now's date's (0 is
-// 1), on a date that is a local below the entry esp.
-int32_t years_since(gaddr<void> book) {
-	civ3::storage_t<Date> now_storage{};
-	const Date now = civ3::local_view<Date>(now_storage);
-	const int32_t turn = the_game().turn();
-	civ3::engine::dataio_construct(now.as<civ3::DataIO>());
-	now.io().vtable() = CIV3_VTABLE(date_vtable);
-	civ3::date::construct(now);
-	date::set_turn(now, turn);
-	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year_of(now.year())) - static_cast<uint32_t>(HistoryBook(book.as<HistoryBook>()).year()));
-	civ3::engine::dataio_destruct(now.as<civ3::DataIO>());
-	return years;
-}
-
-} // namespace civ3::history
 
 namespace civ3::date {
 
@@ -755,6 +664,6 @@ void set_turn(Date d, int32_t turn) {
 // A game's start made ready (cdecl), where one is pending (start_pending):
 // the input resumed, and the game's rules the new game's.
 uint32_t civ3::game::game_prepare_start() {
-	civ3::ui::input_resume();
+	the_interface().resume_input();
 	return civ3::the_game().flags() = civ3::the_new_game().rules();
 }

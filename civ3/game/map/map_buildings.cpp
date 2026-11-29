@@ -10,7 +10,7 @@
 // neighbor_offset's offsets stay where the original's frame has them, and
 // the calls are below them.
 
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -96,7 +96,7 @@ void airbase_gone(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, const MapBui
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
 		if (civ3::map::in_bounds(map, nx, ny)) unsee(civ3::player(owner), nx, ny);
 	}
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().redraw_map();
 }
 
 // The makers' new object in its list (id_list::insert), constructed by
@@ -322,7 +322,7 @@ void remove_colony(MapBuilding b, bool recompute) {
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
 		if (civ3::map::in_bounds(map, nx, ny)) unsee(p, nx, ny);
 	}
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().redraw_map();
 }
 
 // The offsets are locals near the top of the frame, at the original's
@@ -395,7 +395,7 @@ void remove_radar_tower(MapBuilding b) {
 		if (!covered) players::clear_radar_cover(p, tx, ty);
 		unsee(p, tx, ty);
 	}
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().redraw_map();
 }
 
 // The offsets are the frame's locals at 0xc below the entry esp; the calls
@@ -429,7 +429,7 @@ void remove_outpost(MapBuilding b) {
 		const auto [nx, ny] = neighbour(dx, dy, k, x, y);
 		if (civ3::map::in_bounds(map, nx, ny)) unsee(p, nx, ny);
 	}
-	civ3::the_animator().map_redraw() = 1;
+	civ3::game::the_interface().redraw_map();
 }
 
 } // namespace civ3::buildings

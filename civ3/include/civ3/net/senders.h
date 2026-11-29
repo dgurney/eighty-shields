@@ -3,7 +3,6 @@
 // fields (net/messages.h) and sends it.
 #pragma once
 
-#include "civ3/ui/main_screen.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/native.h"
@@ -51,8 +50,6 @@ inline int32_t setup_timer() { return mp_setup::the_mp_setup().turn_timer().get(
 // its interval, or -1 without the setup's timer (mp_send_unit_moved's at
 // 0x00470789).
 inline int32_t due_after(MpObject self) { return setup_timer() == -1 ? -1 : self.interval().get(); }
-
-// The screen player, whom most senders name as the message's player.
 
 // The message made in the frame and sent to every player, as send_to_all.
 template <class M> void send(MpObject self, M message) {

@@ -16,6 +16,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/city_citizens.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -487,7 +488,7 @@ void city_form_citizen_tip(CityForm self, int32_t x, int32_t y, bool popup, bool
 				}
 				popup_show(form, 0, 0);
 			}
-			civ3::citizens::set_tip(citizen);
+			civ3::ui::citizen_set_tip(citizen);
 			civ3::bytes_of(citizen_tip_text()).strcpy(civ3::bytes_of(citizen.tip()));
 			civ3::engine::window_show_tip(self.as<civ3::Window>(), citizen_tip_text().ptr(), rect);
 			civ3::engine::window_present_pending();
@@ -560,7 +561,7 @@ bool city_form_draw_highlighted_yields(CityForm self, int32_t x, int32_t y, int3
 		city_form_draw_yields(self);
 	}
 	if (tile().city_area() != City(self.city()).id()) return false;
-	civ3::map::draw_tile_yields(the_map(), surface, x, y, px, py, static_cast<int32_t>(City(self.city()).owner()), true);
+	civ3::ui::draw_tile_yields(the_map(), surface, x, y, px, py, static_cast<int32_t>(City(self.city()).owner()), true);
 	self.as<::civ3::Window>().present();
 	return true;
 }

@@ -1,8 +1,13 @@
 // The input and modal-window fields in the engine's ui_defaults object.
 #pragma once
 
-#include "civ3/ui/controls.h"
 #include "civ3/engine/drawing.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/override.h"
+
+namespace civ3 {
+struct Window;
+}
 
 namespace civ3::engine {
 

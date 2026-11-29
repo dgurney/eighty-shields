@@ -23,7 +23,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
-#include "civ3/ui/mp_lobby.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/source_literals.h"
@@ -79,6 +78,13 @@ CIV3_GLOBAL(instance_mutex, instance_mutex, uint32_t);
 CIV3_GLOBAL(yumbo, yumbo, uint8_t);
 CIV3_GLOBAL(ai_patrol, ai_patrol, uint8_t);
 CIV3_GLOBAL(window_defaults_word, unknown_0074cf90, uint32_t);
+// The network lobby's join that the command line asks for: pending, direct
+// (a host's), the address to connect to and the player's name; the room
+// and the type.
+CIV3_GLOBAL(join_pending, mp_join_pending, uint8_t);
+CIV3_GLOBAL(join_direct, mp_join_direct, uint8_t);
+CIV3_GLOBAL(join_connect, mp_join_connect, char[0x104]);
+CIV3_GLOBAL(join_name, mp_join_name, char[0x104]);
 CIV3_GLOBAL(join_address, mp_join_address, char[0x104]);
 CIV3_GLOBAL(join_type, mp_join_type, int32_t);
 CIV3_GLOBAL(text_palette, text_palette, gaddr<civ3::Palette>);
@@ -146,14 +152,14 @@ void read_switches(const char* text) {
 			if ((i != 0 && i != value.size() - 1) || value[i] != '"') unquoted += value[i];
 		value = unquoted;
 		if (name == "host") {
-			civ3::mp_join_pending() = 1;
-			civ3::mp_join_direct() = 1;
+			join_pending() = 1;
+			join_direct() = 1;
 		} else if (name == "connect") {
-			civ3::mp_join_pending() = 1;
-			civ3::mp_join_direct() = 0;
-			civ3::bytes_of(civ3::mp_join_connect()).strcpy(value.c_str());
+			join_pending() = 1;
+			join_direct() = 0;
+			civ3::bytes_of(join_connect()).strcpy(value.c_str());
 		} else if (name == "name") {
-			civ3::bytes_of(civ3::mp_join_name()).strcpy(value.c_str());
+			civ3::bytes_of(join_name()).strcpy(value.c_str());
 		} else if (name == "room") {
 			civ3::bytes_of(join_address()).strcpy(value.c_str());
 		} else if (name == "type") {

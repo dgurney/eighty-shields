@@ -627,6 +627,10 @@ set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler fam
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME json_ban_self COMMAND json_ban_test --self-test)
+# Keep the game layer from reaching the interface but through its boundary.
+add_executable(ui_ban_test tools/tests/ui_ban.cpp)
+add_test(NAME ui_ban COMMAND ui_ban_test "${CMAKE_SOURCE_DIR}")
+add_test(NAME ui_ban_self COMMAND ui_ban_test --self-test)
 add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/video/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE platform/src/video)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)

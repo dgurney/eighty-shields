@@ -50,7 +50,7 @@ CIV3_LITERAL(victory_condition_bits, int32_t[6], {
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/scenario.h"
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"

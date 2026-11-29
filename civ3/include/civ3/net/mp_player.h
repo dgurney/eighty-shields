@@ -15,7 +15,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 
 #include <cstdint>
 
@@ -143,7 +143,7 @@ inline int32_t machine_of(int32_t player) {
 // machine's (the network layer's getter of globals::mp_local_id, 0x0049a340,
 // which each step of the loop calls), or 0.
 inline int32_t local_slot() {
-	if (!the_mp_object().unknown_1c()) return the_main_screen().screen_player().get();
+	if (!the_mp_object().unknown_1c()) return game::the_interface().screen_player();
 	const uint32_t local = net::net_globals::mp_local_id().get();
 	for (uint32_t k = 1; k <= machines; ++k)
 		if (record(k).id() == local) return static_cast<int32_t>(k);

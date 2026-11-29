@@ -34,6 +34,21 @@ namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
+CIV3_GLOBAL(the_demographics, demographics, Demographics);
+
+// The globals that are members of the screens that the start-up makes: each
+// name's place within its screen, which every other declaration of the name
+// (the network layer's diplomacy_form_is_open, the dialogs' advisor_map_view
+// and the others) shares.
+CIV3_GLOBAL_ALIAS(advice_value, advisors, (the_advisors)().native().mood);
+CIV3_GLOBAL_ALIAS(advisor_map_view, advisors, (the_advisors)().native().advisor_map);
+CIV3_GLOBAL_ALIAS(advisor_sprites, advisors, (the_advisors)().native().advisor_pictures);
+CIV3_GLOBAL_ALIAS(building_icons, city_form, (the_city_form)().native().improvement_icons_small);
+CIV3_GLOBAL_ALIAS(city_form_open, city_form, (the_city_form)().native().open);
+CIV3_GLOBAL_ALIAS(wonder_splash_eye_sprite, city_form, (the_city_form)().native().city_view_pictures);
+CIV3_GLOBAL_ALIAS(diplomacy_form_is_open, diplomacy_form, (the_diplomacy_form)().native().open);
+
 
 // The screen's size, as the scenario's run set it (1024 by 768 and up);
 // the original reads the globals afresh at each use.
@@ -362,5 +377,17 @@ void map_renderer_init(MapRenderer self, int32_t left, int32_t top, int32_t widt
 	self.city() = 0;
 }
 
-} // namespace civ3::ui
+void screens_start_up(Scenario scenario) {
+	main_screen_init(civ3::the_main_screen());
+	map_renderer_init(civ3::cast<MapRenderer>(scenario.map().renderer()), 0, 0, scenario.screen_width().get(), scenario.screen_height().get(), scenario.map());
+	advisors_init(civ3::the_advisors());
+	palace_view_init(the_palace_view());
+	demographics_init(the_demographics());
+	aerial_view_init(civ3::the_aerial_view());
+	city_form_init(civ3::the_city_form());
+	diplomacy_form_init(civ3::the_diplomacy_form());
+}
 
+void advisor_words_start_up() { advisor_words_init(civ3::the_advisor_words()); }
+
+} // namespace civ3::ui

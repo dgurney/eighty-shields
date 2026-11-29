@@ -7,7 +7,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/continents.h"
@@ -145,7 +145,7 @@ uint32_t world_record_size(DataIO io) {
 	copy.vtable() = CIV3_VTABLE(tile_vtable);
 	copy.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
 	if (const gaddr<TileEffect> effect = copy.effect())
-		civ3::ui::animator_remove_animation(civ3::the_animator(), civ3::TileEffect(effect), 1);
+		civ3::game::the_interface().remove_tile_effect(civ3::TileEffect(effect));
 	copy.effect() = 0;
 	civ3::engine::dataio_destruct(copy.io());
 	civ3::tile::base::destruct(copy);

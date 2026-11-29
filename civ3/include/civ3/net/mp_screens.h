@@ -5,8 +5,11 @@
 
 #include "civ3/guest/native.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/guest/view.h"
+
+namespace civ3 {
+struct MainScreen;
+}
 
 namespace civ3::net {
 

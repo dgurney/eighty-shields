@@ -12,12 +12,12 @@
 // as the tester keeps the two apart.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
-#include "civ3/ui/diplomacy_form.h"
 
 namespace {
 
@@ -212,7 +212,7 @@ void ai_propose(Player p, int32_t from) {
 	const TripleList kept_theirs = p.hotseat_offers()[from], kept_ours = p.lists_1ed0()[from];
 	const TripleList theirs = kept_theirs.head() ? kept_theirs : TripleList::none();
 	const TripleList ours = kept_ours.head() ? kept_ours : TripleList::none();
-	ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), p.deal_message()[from].get(), p.deal_arg()[from].get(), p.deal_from()[from].get(), p.deal_no_audience()[from].get(), p.deal_meeting()[from].get(), p.deal_their_proposal()[from].get(), ours, theirs);
+	civ3::game::the_interface().diplomacy(p.deal_message()[from].get(), p.deal_arg()[from].get(), p.deal_from()[from].get(), p.deal_no_audience()[from].get(), p.deal_meeting()[from].get(), p.deal_their_proposal()[from].get(), ours, theirs);
 	p.deal_waiting()[from] = 0;
 	p.deal_message()[from] = -1;
 	p.deal_arg()[from] = -1;

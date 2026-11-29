@@ -1,11 +1,12 @@
 // The tutorial: a static object whose DataIO record (TUTR) a saved game
 // holds after the history's, and four texts of text\tutorial.txt that it
-// loads while it runs (tutorial_load, 0x005b0b50). Declared as far as the
-// save's body reads and writes it.
+// loads while it runs (tutorial_load, 0x005b0b50). The original object also
+// holds, from 0x78 to 0x2784, its lessons' popup and what the city screen's
+// lessons point at, which neither the save nor the value hash reads: the
+// interface keeps them (civ3/include/civ3/ui/tutorial_popup.h).
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/ui/popup.h"
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
@@ -24,16 +25,11 @@ struct TutorialLayout {
 	// The times each lesson was given, by its index in tutorial_keys
 	// (Tutorial::Lesson).
 	int32_t given[22];                 // 0x0020
-	uint8_t lesson_state[0xc4 - 0x78];
-	// Set while the lesson of the production button, the shields or the
-	// citizens shows [guess: what the city screen highlights].
-	uint32_t showing[3];               // 0x00c4
-	embed<GamePopup> lesson_popup;    // 0x00d0, its lessons' popup (tutorial_construct, 0x005b05d0)
-	gaddr<char> texts[4];              // 0x2784, operator new's blocks of the four texts, or null
+	gaddr<char> texts[4];              // 0x2784 in the original, operator new's blocks of the four texts, or null
 };
 struct Tutorial : View<Tutorial, TutorialLayout> {
 	using View::View;
-	CIV3_FIELDS(io, on, city_lessons_given, given, lesson_state, showing, lesson_popup, texts)
+	CIV3_FIELDS(io, on, city_lessons_given, given, texts)
 	CIV3_SAVE_FIELDS((on, 0x1c, 0x1), (city_lessons_given, 0x1d, 0x1), (given, 0x20, 0x58))
 
 	// The lessons, by their keys' order in tutorial_keys (text\tutorial.txt's
@@ -47,8 +43,6 @@ struct Tutorial : View<Tutorial, TutorialLayout> {
 		one_city = 14, civil_disorder = 15, ship = 16, air_unit = 17, first_city_management = 18,
 		production_button = 19, shields = 20, citizens = 21,
 	};
-	// Its popup (a Popup), which its lessons show.
-	static constexpr uint32_t popup_at = offsetof(TutorialLayout, lesson_popup);
 };
 
 inline constexpr SavedRange<Tutorial> tutorial_block = CIV3_SAVED(Tutorial, on, given);
@@ -77,14 +71,9 @@ uint32_t set_on(Tutorial self, bool on);
 // Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
 bool disorder_lesson(Tutorial self, City city);
 
-// The city screen's lessons, the first time it shows (0x005b18c0,
-// civ3/game/city_disorder.cpp): whether it was the first time.
-bool city_screen_lessons(Tutorial self);
-
-// The lessons of the selected unit and their helpers, the popup's slots and
-// the pointers at the city screen (civ3/game/tutorial_lessons.cpp).
+// The lessons of the selected unit and their helpers
+// (civ3/game/tutorial_lessons.cpp).
 void show_lesson(Tutorial self, gaddr<const char> lesson_key, uint32_t flags);
-void key_check(Tutorial self);
 void unit_lessons(Tutorial self);
 bool city_site_lesson(Tutorial self, Unit u);
 bool irrigate_lesson(Tutorial self, Unit u);
@@ -92,14 +81,10 @@ bool mine_lesson(Tutorial self, Unit u);
 bool road_lesson(Tutorial self, Unit u);
 bool luxury_lesson(Tutorial self, Unit u);
 bool one_city_lesson(Tutorial self, Unit u);
-void draw_pointer(Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, Window window, Clip box);
 int32_t unit_type_needing(Tutorial unread, int32_t resource);
 int32_t city_site_kind(Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other);
 int32_t strategic_resource_near(Tutorial unread, Unit u);
 int32_t luxury_near(Tutorial unread, Unit u);
-void popup_close(Window popup);
-void popup_paint(Popup popup);
-GamePopup popup_part_delete(Surface part, uint32_t flags);
 
 } // namespace tutorial
 } // namespace civ3

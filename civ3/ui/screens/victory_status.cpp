@@ -36,6 +36,7 @@ CIV3_STRING(str_histograph_win5, "art\\histograph-win5_final.pcx");
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/list_box.h"
+#include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_lifetimes.h"
@@ -57,7 +58,7 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b, key_f1 = 0x70, key_f8 = 0
 bool function_key(int32_t key) { return key >= key_f1 && key <= key_f11 && key != key_f8; }
 
 void close(VictoryStatus self) { self.as<::civ3::Window>().close(); }
-void reset(VictoryStatus self) { game::victory_status_reset(self); }
+void reset(VictoryStatus self) { victory_status_reset(self); }
 void refresh(VictoryStatus self) { self.as<::civ3::Window>().refresh(); }
 
 // The range of the graph converted to the axis it now has, through the
@@ -101,6 +102,32 @@ int32_t width_of(VictoryStatus self, uint32_t label) {
 }
 
 } // namespace
+
+// The screen made ready to show anew (0x00542e70): its first picker's list
+// prepared and its field refreshed, its art released, the scroll at the
+// top, the scroll bar reset where more players are listed than the
+// ranking's rows, the form reset and its game-over mark cleared.
+void victory_status_reset(VictoryStatus self) {
+	const Picker picker = self.pickers()[0].picker();
+	const ListBox list = picker.drop().box();
+	ui::list_part_prepare(list.base());
+	civ3::ui::picker_field_refresh(picker);
+	engine::sprite_release(self.histograph_art());
+	engine::sprite_release(self.status_art());
+	self.scroll() = 0;
+	int32_t listed = 0;
+	for (uint32_t k = 1; k < Player::count; ++k) {
+		if (!(the_history().players() & (1u << k))) continue;
+		const bool all = !net::is_multiplayer() && game::has_debug_bit(the_game(), 4u);
+		const uint32_t sp = static_cast<uint32_t>(the_main_screen().screen_player());
+		const uint32_t contact = player(sp).contact()[k];
+		if (all || self.game_over() || k == sp || (contact & Player::has_contact)) ++listed;
+	}
+	if (listed > VictoryStatus::ranking_rows) ui::scroll_bar_reset(self.scroll_bar());
+	engine::form_reset(self.form());
+	self.game_over() = 0;
+}
+
 
 void victory_status_destruct(VictoryStatus self) {
 	crt::eh_vector_destructor_iterator(self.pickers()[0].ptr(), uint32_t{sizeof(VictoryStatusPickerLayout)}, 2, code_of<&picker_destruct_thunk>());

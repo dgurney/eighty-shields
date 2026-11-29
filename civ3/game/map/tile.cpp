@@ -16,7 +16,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
 
 namespace {
 
@@ -52,7 +52,7 @@ void set_block(const Tile& t, int k) { t.io().set_block(t, blocks[k]); }
 
 void remove_effect(const Tile& t) {
 	if (const civ3::TileEffect effect = *t.effect())
-		civ3::ui::animator_remove_animation(civ3::the_animator(), effect, 1);
+		civ3::game::the_interface().remove_tile_effect(effect);
 	t.effect() = nullptr;
 }
 

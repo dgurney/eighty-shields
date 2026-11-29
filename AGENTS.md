@@ -74,6 +74,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 
 - **Style:** C++20, tabs, comments explaining why (not what), no placeholder TODOs.
 - **Self-contained comments:** never reference GitHub issue numbers or Markdown files in code comments.
+- **Rules and interface:** `civ3/game/` reaches the interface only through
+  `civ3::game::the_interface()` (`civ3/include/civ3/game/interface.h`; `docs/ARCHITECTURE.md`,
+  "The rules' interface"), never a `civ3/ui/` header; enforced by ctest's `ui_ban`.
 - **Typed views:** game structs live in `civ3/include/civ3/` (`Layout` + `CIV3_FIELDS(...)`
   via `guest/view.h`). Never deduce `auto` from a field proxy; write the value type or
   call `.get()`.

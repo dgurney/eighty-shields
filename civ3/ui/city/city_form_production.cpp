@@ -4,6 +4,7 @@
 // beside it and its rows, Shift's other texts of the list's rows, and the
 // mouse's wheel over the units in the city.
 
+#include "civ3/ui/tutorial_popup.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/window_graphics.h"
@@ -541,7 +542,7 @@ uint32_t city_form_key_up_down(CityForm self, uint32_t key, uint32_t down) {
 			relabel(false, 1, 0, self.queue_texts()[0].get());
 		}
 		if (!civ3::net::is_multiplayer() && the_tutorial().on())
-			civ3::tutorial::key_check(the_tutorial());
+			civ3::ui::tutorial_key_check();
 	}
 	return civ3::engine::window_route_key(self.as<civ3::Window>(), key, down);
 }

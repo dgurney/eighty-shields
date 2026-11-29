@@ -15,6 +15,7 @@
 // sight of a tile, a unit's strengths); those are asked once.
 
 #include "civ3/game/unit_state.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -25,9 +26,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/palace.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/override.h"
 #include "platform/process.h"
@@ -52,7 +50,6 @@
 #include "civ3/net/battles.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/game_popup.h"
 
 namespace {
 namespace source_literals {
@@ -177,7 +174,7 @@ int32_t inlined_moves_left(const Unit& u) {
 void text_param(uint32_t index, civ3::gaddr<char> text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-uint32_t popup_flags() { return civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u; }
+uint32_t popup_flags() { return civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u; }
 
 // The barbarians' tribe names (the first RACE record's city names, 0x18
 // bytes each), and a unit type's name.
@@ -293,7 +290,7 @@ void set_state(Unit u, int32_t state) {
 	u.goto_y() = -1;
 	u.path_length() = 0;
 	if (state == no_orders) {
-		if (u.state() == Unit::go_to && u.owner() == civ3::ui::screen_player().get()) {
+		if (u.state() == Unit::go_to && u.owner() == civ3::game::the_interface().screen_player()) {
 			if (u.group_move()) {
 				Unit top = u;
 				while (top.escortee() != -1) top = civ3::find_unit(top.escortee());
@@ -307,11 +304,11 @@ void set_state(Unit u, int32_t state) {
 					top = next == -1 ? Unit{0} : civ3::find_unit(next);
 				}
 			}
-			civ3::the_animator().animating() = 1;
+			civ3::game::the_interface().set_animating(true);
 			if (!civ3::net::is_multiplayer())
-				civ3::ui::main_screen_show_tile(civ3::the_main_screen(), u.x(), u.y());
-			civ3::ui::animator_run(civ3::the_animator());
-			civ3::the_animator().animating() = 0;
+				civ3::game::the_interface().show_tile(u.x(), u.y());
+			civ3::game::the_interface().run_animations();
+			civ3::game::the_interface().set_animating(false);
 			u.job() = -1;
 			u.state() = no_orders;
 			u.job_progress() = 0;
@@ -369,35 +366,30 @@ void may_declare_war(Unit u, int32_t player, bool in_territory) {
 	civ3::player(player).relations()[u.owner()][Player::incidents] += 1;
 }
 
-// The popup is on the original's stack, at the top of its frame.
 bool confirm_war(Unit u, int32_t player, bool tell) {
-	// The calls are below the frame and its saved registers, with ebp's
-	// too while the popup is set up and shown.
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	const int32_t owner = u.owner();
 	if (civ3::player(owner).treaties()[player] & 4) {
-		const int32_t screen = civ3::ui::screen_player().get();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		if (tell && (screen == owner || screen == player)) {
-			civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), u.x(), u.y());
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr(), 0);
+			civ3::game::the_interface().redraw_explored_tile(u.x(), u.y());
+			civ3::game::the_interface().map_message(u.x(), u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr(), 0);
 		}
 		return false;
 	}
 	if (has_ability(u, static_cast<int32_t>(UnitType::hidden_nationality))) return true;
-	if (player <= 0 || player == u.owner() || civ3::player(u.owner()).is_at_war_with(player) || u.owner() != civ3::ui::screen_player().get()) return true;
-	civ3::ui::construct_game_popup(popup);
+	if (player <= 0 || player == u.owner() || civ3::player(u.owner()).is_at_war_with(player) || u.owner() != civ3::game::the_interface().screen_player()) return true;
+	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	text_param(0, civ3::players::civ_adjective(civ3::player(player)));
 	const int32_t government = civ3::player(u.owner()).government();
 	const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(civ3::player(u.owner())));
 	text_param(1, civ3::biq::government::leader_title(civ3::leader_titles().ptr(), government, static_cast<int32_t>(gender)));
-	popup.as<civ3::Popup>().set_script_text(civ3::script_path().ptr(), ::source_literals::str_declare_war.ptr(), -1, 0, 0, 0);
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) != 0) {
-		civ3::ui::game_popup_destruct(popup);
+	popup.text(::source_literals::str_declare_war.ptr(), -1, nullptr, 0);
+	if (static_cast<uint32_t>(popup.show()) != 0) {
+		popup.end(civ3::game::PopupEnd::destruct);
 		return false;
 	}
 	if (civ3::net::is_multiplayer()) net::send_war(the_mp_object(), u.owner(), player);
-	civ3::ui::game_popup_destruct(popup);
+	popup.end(civ3::game::PopupEnd::destruct);
 	return true;
 }
 
@@ -455,7 +447,7 @@ void update_sight(Unit u, bool hiding, bool from_previous, bool redraw) {
 		}
 		if (!seen) players::unsee_by_units(civ3::player(u.owner()), x, y);
 	}
-	if (redraw && u.owner() == civ3::ui::screen_player().get()) civ3::the_animator().sight_redraw() = 1;
+	if (redraw && u.owner() == civ3::game::the_interface().screen_player()) civ3::game::the_interface().redraw_sight();
 }
 
 // The defender the stealth attack picks is in a local at the top of the
@@ -469,13 +461,13 @@ int32_t attack(Unit u, int32_t x, int32_t y, int32_t player, int32_t direction) 
 	const Tile t = civ3::map::tile_at(x, y);
 	const auto territory = static_cast<uint8_t>(t.get_territory());
 	civ3::units::may_declare_war(u, player, (static_cast<uint8_t>(int32_t{territory} == player) != 0));
-	if (u.owner() == 0 && player == civ3::ui::screen_player().get()) {
+	if (u.owner() == 0 && player == civ3::game::the_interface().screen_player()) {
 		const auto reported =
-			civ3::player(civ3::ui::screen_player().get()).unknown_50()[u.barbarian_tribe()];
+			civ3::player(civ3::game::the_interface().screen_player()).unknown_50()[u.barbarian_tribe()];
 		if (!reported) {
 			text_param(0, tribe_name(u.barbarian_tribe()));
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::source_literals::str_barbarian_attack.ptr(), 0);
-			civ3::player(civ3::ui::screen_player().get()).unknown_50()[u.barbarian_tribe()] = 1;
+			civ3::game::the_interface().map_message(u.x(), u.y(), ::source_literals::str_barbarian_attack.ptr(), 0);
+			civ3::player(civ3::game::the_interface().screen_player()).unknown_50()[u.barbarian_tribe()] = 1;
 		}
 	}
 	if (civ3::net::is_multiplayer()) {
@@ -485,7 +477,7 @@ int32_t attack(Unit u, int32_t x, int32_t y, int32_t player, int32_t direction) 
 		u.attack_target_holder() = player;
 		set_network_ready(u, false);
 		if (civ3::game::player_is_human(civ3::player(u.owner()).id()))
-			civ3::ui::unit_id_list_append(the_mp_object().attacks(), u.id());
+			civ3::game::unit_id_list_append(the_mp_object().attacks(), u.id());
 		else if (civ3::net::is_multiplayer_host())
 			net::send_attack(the_mp_object(), u.id(), u.x(), u.y(), u.attack_direction());
 		if (civ3::game::player_is_human(civ3::player(u.owner()).id())) net::fight_attacks(the_mp_object(), false);
@@ -572,8 +564,8 @@ void move(Unit u, int32_t x, int32_t y) {
 		const MapBuilding colony{civ3::colonies().object(building_id(to)).as<MapBuilding>()};
 		if (colony && u.owner() != colony.owner()) {
 			civ3::players::count_aggression(civ3::player(u.owner()), static_cast<int32_t>(colony.owner()), static_cast<int32_t>(aggression_taken));
-			if (colony.owner() == static_cast<uint32_t>(civ3::ui::screen_player().get())) {
-				const Popup form(civ3::ui::get_popup_form());
+			if (colony.owner() == static_cast<uint32_t>(civ3::game::the_interface().screen_player())) {
+				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				const auto resource = static_cast<int32_t>(to.get_resource());
 				text_param(0, the_scenario().resources()[resource].name().ptr());
 				gaddr<const char> key = nullptr;
@@ -590,8 +582,8 @@ void move(Unit u, int32_t x, int32_t y) {
 					text_param(1, civ3::players::civ_noun(civ3::player(u.owner())));
 					key = ::source_literals::str_colony_civ.ptr();
 				}
-				civ3::ui::popup_set_text_key(form, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, popup_flags());
-				civ3::ui::popup_show(form, 0, 0);
+				form.text(key, static_cast<int32_t>(none), nullptr, popup_flags());
+				form.show();
 			}
 			civ3::buildings::remove_colony(colony, true);
 		}
@@ -631,7 +623,7 @@ void move(Unit u, int32_t x, int32_t y) {
 		civ3::players::capture_camp(civ3::player(u.owner()), u.x(), u.y());
 		if (civ3::player(u.owner()).difficulty() <= camp_upgrade_difficulty)
 			civ3::palaces::earn_upgrade(civ3::the_palaces()[u.owner()], palace_camp);
-		if (civ3::ui::screen_player().get() == u.owner() && a.holds_art()) {
+		if (civ3::game::the_interface().screen_player() == u.owner() && a.holds_art()) {
 			a.queued_kind() = kind_9;
 			a.direction() = a.unknown_20();
 		}
@@ -645,16 +637,16 @@ void move(Unit u, int32_t x, int32_t y) {
 		if (city && city.id() == civ3::player(u.owner()).capital()) {
 			// The flag records push owner and coordinates as dwords (0x005bdf05, 0x005be1f8).
 			civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(replay_flag), u.owner(), u.x(), u.y(), nullptr, 0);
-			if (u.owner() == civ3::ui::screen_player().get()) {
-				const Popup form(civ3::ui::get_popup_form());
+			if (u.owner() == civ3::game::the_interface().screen_player()) {
+				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				text_param(0, civ3::players::leader_name(civ3::player(flag_player(u))));
-				civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), ::source_literals::str_we_capture_flag.ptr(), static_cast<int32_t>(none), nullptr, popup_flags(), nullptr);
-				civ3::ui::popup_show(form, 0, 0);
-			} else if (flag_player(u) == civ3::ui::screen_player().get() && !civ3::the_scenario().game_setup().capture_any_flag()) {
-				const Popup form(civ3::ui::get_popup_form());
+				form.text(::source_literals::str_we_capture_flag.ptr(), static_cast<int32_t>(none), nullptr, popup_flags());
+				form.show();
+			} else if (flag_player(u) == civ3::game::the_interface().screen_player() && !civ3::the_scenario().game_setup().capture_any_flag()) {
+				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				text_param(0, civ3::players::leader_name(civ3::player(u.owner())));
-				civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), ::source_literals::str_they_capture_flag.ptr(), static_cast<int32_t>(none), nullptr, popup_flags(), nullptr);
-				civ3::ui::popup_show(form, 0, 0);
+				form.text(::source_literals::str_they_capture_flag.ptr(), static_cast<int32_t>(none), nullptr, popup_flags());
+				form.show();
 			}
 			flag_home(u);
 		}
@@ -668,17 +660,17 @@ void move(Unit u, int32_t x, int32_t y) {
 			    u.y() != int32_t{place.y()})
 				continue;
 			civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(replay_flag), u.owner(), u.x(), u.y(), nullptr, 0);
-			if (u.owner() == civ3::ui::screen_player().get()) {
-				const Popup form(civ3::ui::get_popup_form());
+			if (u.owner() == civ3::game::the_interface().screen_player()) {
+				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				text_param(0, type_name(u.captive_type()));
-				form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_we_returned_flag.ptr(), none, 0, popup_flags(), 0);
-				civ3::ui::popup_show(form, 0, 0);
-			} else if (flag_player(u) == civ3::ui::screen_player().get()) {
-				const Popup form(civ3::ui::get_popup_form());
+				form.text(::source_literals::str_we_returned_flag.ptr(), none, nullptr, popup_flags());
+				form.show();
+			} else if (flag_player(u) == civ3::game::the_interface().screen_player()) {
+				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				text_param(0, civ3::players::leader_name(civ3::player(u.owner())));
 				text_param(1, type_name(u.captive_type()));
-				form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_they_returned_flag.ptr(), none, 0, popup_flags(), 0);
-				civ3::ui::popup_show(form, 0, 0);
+				form.text(::source_literals::str_they_returned_flag.ptr(), none, nullptr, popup_flags());
+				form.show();
 			}
 			flag_home(u);
 			break;
@@ -773,7 +765,7 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 		// Whether the screen player watches the step, and follows the unit,
 		// by the game's preferences for its class: of its own units moved
 		// by hand or not, of its enemies' and of the others'.
-		const int32_t screen = civ3::ui::screen_player().get();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		bool animate = false;
 		uint32_t follow = static_cast<uint32_t>(holder) & ~0xffu;
 		if (is_visible_to(u, screen, 1)) {
@@ -788,12 +780,12 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 					return civ3::game::preferences_for(civ3::the_game(), civ3::scenario::unit_type(u.type()).unit_class());
 				};
 				uint32_t animate_bit, follow_bit;
-				if (u.owner() == civ3::ui::screen_player().get()) {
+				if (u.owner() == civ3::game::the_interface().screen_player()) {
 					const bool by_hand = u.state() == no_orders && !fast;
 					animate_bit = by_hand ? 8 : 9;
 					follow_bit = by_hand ? 4 : 5;
 				} else if (static_cast<uint8_t>(
-							   static_cast<uint32_t>(civ3::players::is_enemy_unit(civ3::player(civ3::ui::screen_player().get()), u)))) {
+							   static_cast<uint32_t>(civ3::players::is_enemy_unit(civ3::player(civ3::game::the_interface().screen_player()), u)))) {
 					animate_bit = 0x18;
 					follow_bit = 7;
 				} else {
@@ -821,15 +813,15 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 			a.queued_kind() = kind_none;
 			a.unknown_186() = 1;
 			if (!free && !civ3::net::is_multiplayer() &&
-			    civ3::ui::main_screen_show_tile(civ3::the_main_screen(), x, y))
-				civ3::ui::animator_run(civ3::the_animator());
-			if (sees(civ3::ui::screen_player().get(), nx, ny)) {
-				if (!sees(civ3::ui::screen_player().get(), x, y)) u.unknown_24f() = 1;
-			} else if (sees(civ3::ui::screen_player().get(), x, y)) {
+			    civ3::game::the_interface().show_tile(x, y))
+				civ3::game::the_interface().run_animations();
+			if (sees(civ3::game::the_interface().screen_player(), nx, ny)) {
+				if (!sees(civ3::game::the_interface().screen_player(), x, y)) u.unknown_24f() = 1;
+			} else if (sees(civ3::game::the_interface().screen_player(), x, y)) {
 				u.unknown_250() = 1;
 			}
 			u.unknown_1dc() = 1;
-			civ3::ui::animator_collect_units(civ3::the_animator());
+			civ3::game::the_interface().collect_units();
 			if (!free) {
 				if (!civ3::net::is_multiplayer())
 					units::animate_move(u, x, y, direction, (follow & 0xff) != 0, false);
@@ -851,10 +843,10 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 			const bool own = civ3::game::player_is_human(civ3::player(u.owner()).id());
 			bool run = false;
 			if (own || free) {
-				if (u.owner() == civ3::ui::screen_player().get() && free && u.state() != Unit::go_to && own && !u.automated()) {
+				if (u.owner() == civ3::game::the_interface().screen_player() && free && u.state() != Unit::go_to && own && !u.automated()) {
 					if (!civ3::net::is_multiplayer())
-						civ3::ui::main_screen_show_tile(civ3::the_main_screen(), u.x(), u.y());
-					civ3::the_animator().animating() = 1;
+						civ3::game::the_interface().show_tile(u.x(), u.y());
+					civ3::game::the_interface().set_animating(true);
 					run = true;
 				}
 			} else {
@@ -863,27 +855,27 @@ int32_t step(Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask)
 				if (!start) {
 					if (civ3::tile::has_units(civ3::map::tile_at(nx, ny))) {
 						start = true;
-					} else if (!sees(civ3::ui::screen_player().get(), nx, ny)) {
+					} else if (!sees(civ3::game::the_interface().screen_player(), nx, ny)) {
 						const Game game = the_game();
 						if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 						start = (game.debug_bits() & reveal_all) != reveal_all;
 					}
 				}
 				if (start) {
-					civ3::the_animator().animating() = 1;
-					civ3::ui::animator_collect_units(civ3::the_animator());
+					civ3::game::the_interface().set_animating(true);
+					civ3::game::the_interface().collect_units();
 					run = true;
 				}
 			}
 			if (run) {
-				civ3::ui::animator_run(civ3::the_animator());
-				civ3::the_animator().animating() = 0;
+				civ3::game::the_interface().run_animations();
+				civ3::game::the_interface().set_animating(false);
 			}
 		}
 		u.ai_pillage(nx, ny);
 		if (can_perform_command(u, command_redraw) &&
-		    civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), u, 0, 0))
-			civ3::the_animator().map_redraw() = 1;
+		    civ3::game::the_interface().unit_on_screen(u, 0, 0))
+			civ3::game::the_interface().redraw_map();
 	}
 	if (transport) {
 		u.container() = transport.id();
@@ -928,7 +920,7 @@ int32_t escorted_step(Unit u, int32_t direction, bool fast) {
 	civ3::storage_t<TileHolders> found_storage{};
 	const TileHolders found = civ3::local_view<TileHolders>(found_storage);
 	if (fast && !the_game().ai_patrol()) return 0;
-	if (!civ3::net::is_multiplayer() && u.owner() == civ3::ui::screen_player().get()) {
+	if (!civ3::net::is_multiplayer() && u.owner() == civ3::game::the_interface().screen_player()) {
 		const int32_t r = can_move_to_adjacent_tile(u, direction, false);
 		if (r == 9) {
 			civ3::units::holders_toward(u, direction, found.ptr());
@@ -959,7 +951,7 @@ int32_t escorted_teleport(Unit u, int32_t x, int32_t y, Unit telepad) {
 	civ3::storage_t<TileHolders> found_storage{};
 	const TileHolders found = civ3::local_view<TileHolders>(found_storage);
 	const City city = map::city_at(x, y);
-	if (!civ3::net::is_multiplayer() && u.owner() == civ3::ui::screen_player().get()) {
+	if (!civ3::net::is_multiplayer() && u.owner() == civ3::game::the_interface().screen_player()) {
 		const int32_t r = can_teleport_to(u, x, y);
 		if (r == 9) {
 			holders_at(u, found.ptr(), x, y);
@@ -1024,23 +1016,23 @@ int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad) {
 	// and of the others'. The original asks the preferences once more, for
 	// the step's following of a unit, and drops the answer.
 	bool animate = false;
-	if (is_visible_to(u, civ3::ui::screen_player().get(), 1)) {
-		const int32_t screen = civ3::ui::screen_player().get();
+	if (is_visible_to(u, civ3::game::the_interface().screen_player(), 1)) {
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		const Game game = the_game();
 		if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 		const bool watched = (game.debug_bits() & reveal_all) == reveal_all ||
 		                     players::sees_tile(civ3::player(screen), u.x(), u.y()) ||
 		                     static_cast<uint8_t>(civ3::units::owner_on_military_map_of(u, screen)) ||
-		                     sees(civ3::ui::screen_player().get(), x, y);
+		                     sees(civ3::game::the_interface().screen_player(), x, y);
 		if (watched) {
 			const auto prefs = [&] {
 				return civ3::game::preferences_for(civ3::the_game(), civ3::scenario::unit_type(u.type()).unit_class());
 			};
 			uint32_t bit;
-			if (u.owner() == civ3::ui::screen_player().get())
+			if (u.owner() == civ3::game::the_interface().screen_player())
 				bit = u.state() == no_orders ? 8 : 9;
 			else
-				bit = civ3::players::is_enemy_unit(civ3::player(civ3::ui::screen_player().get()), u)
+				bit = civ3::players::is_enemy_unit(civ3::player(civ3::game::the_interface().screen_player()), u)
 				          ? 0x18
 				          : 0x17;
 			animate = (prefs() >> bit & 1) != 0;
@@ -1064,13 +1056,13 @@ int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad) {
 		const Animation a = u.animation();
 		a.queued_kind() = kind_none;
 		a.unknown_186() = 1;
-		if (sees(civ3::ui::screen_player().get(), x, y)) {
-			if (!sees(civ3::ui::screen_player().get(), from_x, from_y)) u.unknown_24f() = 1;
-		} else if (sees(civ3::ui::screen_player().get(), from_x, from_y)) {
+		if (sees(civ3::game::the_interface().screen_player(), x, y)) {
+			if (!sees(civ3::game::the_interface().screen_player(), from_x, from_y)) u.unknown_24f() = 1;
+		} else if (sees(civ3::game::the_interface().screen_player(), from_x, from_y)) {
 			u.unknown_250() = 1;
 		}
 		u.unknown_1dc() = 1;
-		civ3::ui::animator_collect_units(civ3::the_animator());
+		civ3::game::the_interface().collect_units();
 		u.unknown_1dc() = 0;
 		u.unknown_24f() = 0;
 		u.unknown_250() = 0;
@@ -1082,16 +1074,16 @@ int32_t teleport(Unit u, int32_t x, int32_t y, Unit telepad) {
 	    players::capture_city(civ3::player(u.owner()), taken, u, true, false))
 		return 0;
 	civ3::units::move(u, x, y);
-	if (animate && u.owner() == civ3::ui::screen_player().get() && u.state() != Unit::go_to && civ3::game::player_is_human(civ3::player(u.owner()).id()) && !u.automated()) {
+	if (animate && u.owner() == civ3::game::the_interface().screen_player() && u.state() != Unit::go_to && civ3::game::player_is_human(civ3::player(u.owner()).id()) && !u.automated()) {
 		if (!civ3::net::is_multiplayer())
-			civ3::ui::main_screen_show_tile(civ3::the_main_screen(), u.x(), u.y());
-		civ3::the_animator().animating() = 1;
-		civ3::ui::animator_run(civ3::the_animator());
-		civ3::the_animator().animating() = 0;
+			civ3::game::the_interface().show_tile(u.x(), u.y());
+		civ3::game::the_interface().set_animating(true);
+		civ3::game::the_interface().run_animations();
+		civ3::game::the_interface().set_animating(false);
 	}
 	if (can_perform_command(u, command_redraw) &&
-	    civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), u, 0, 0))
-		civ3::the_animator().map_redraw() = 1;
+	    civ3::game::the_interface().unit_on_screen(u, 0, 0))
+		civ3::game::the_interface().redraw_map();
 	civ3::units::set_state(u, turn_done);
 	if (telepad) {
 		const int32_t worn = telepad.damage() + 1;

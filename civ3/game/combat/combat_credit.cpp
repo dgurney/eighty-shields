@@ -1,14 +1,13 @@
 // Kill credit, promotions, leaders and enslavement.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/animation.h"
@@ -46,7 +45,7 @@ void text(uint32_t index, gaddr<char> value) {
 	civ3::engine::text_param_string(index, value, -1, -1);
 }
 void message(int32_t x, int32_t y, gaddr<const char> key, bool hidden) {
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, static_cast<int32_t>(hidden));
+	civ3::game::the_interface().map_message(x, y, key, static_cast<int32_t>(hidden));
 }
 int32_t draw(uint32_t n) { return civ3::random::draw(civ3::the_game().random(), n); }
 // A winner that will advance uses the loser's place only when that place
@@ -88,7 +87,7 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 		if ((u.status() & 2) || draw(static_cast<uint32_t>(chance)) == 0) {
 			if (!civ3::net::is_multiplayer()) {
 				u.experience() += 1;
-				if (u.owner() == civ3::ui::screen_player().get()) {
+				if (u.owner() == civ3::game::the_interface().screen_player()) {
 					const gaddr<const char> key = u.experience() == 1 ? ::civ3::source_literals::str_unit_promotion_regular.ptr() :
 					                     u.experience() == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr() : ::civ3::source_literals::str_unit_promotion_elite.ptr();
 					civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
@@ -98,7 +97,7 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 					if (u.animation().holds_art() &&
 					    (civ3::game::preferences_for(civ3::the_game(), civ3::scenario::unit_type(u.type()).unit_class()) & 0x400) &&
 					    civ3::scenario::unit_type(u.type()).unit_class() != UnitType::air) {
-						civ3::ui::animator_play_unit(civ3::the_animator(), u, 9, 0);
+						civ3::game::the_interface().play_unit(u, 9, 0);
 					}
 				}
 			} else if (civ3::net::is_multiplayer_host()) {
@@ -117,10 +116,10 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 				const bool there = at_loser(loser, advancing);
 				const Unit leader = spawn(u, leader_type, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), true, -1);
 				if (leader) {
-					if (u.owner() == civ3::ui::screen_player().get()) {
+					if (u.owner() == civ3::game::the_interface().screen_player()) {
 						text(0, name_of(leader));
 						message(there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), ::source_literals::str_new_military_leader.ptr(), false);
-						if (!civ3::net::is_multiplayer()) civ3::ui::main_screen_name_unit(civ3::the_main_screen(), u, 1);
+						if (!civ3::net::is_multiplayer()) civ3::game::the_interface().name_unit(u, 1);
 					}
 					// 0x005bf780 pushes all three of the leader's fields as dwords.
 					civ3::replay::add(civ3::the_replay(), 0xd, leader.owner(), leader.x(), leader.y(), name_of(leader), 0);
@@ -144,7 +143,7 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 				made.container() = captured.id();
 				set_state(made, 1);
 				if (has_ability(captured, 0x12)) load_into_army(captured, made);
-				if (u.owner() == civ3::ui::screen_player().get()) {
+				if (u.owner() == civ3::game::the_interface().screen_player()) {
 					text(0, civ3::scenario::unit_type(u.type()).name().ptr());
 					text(1, civ3::scenario::unit_type(flag.type()).name().ptr());
 					message(u.x(), u.y(), ::source_literals::str_prince_enslave.ptr(), true);
@@ -155,7 +154,7 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 		if (!captured && draw(100) < 33 && civ3::scenario::unit_type(u.type()).enslave_results_in() != -1) {
 			const int32_t enslaved_type = civ3::scenario::unit_type(u.type()).enslave_results_in();
 			const Unit made = spawn(u, enslaved_type, u.x(), u.y(), false, race);
-			if (made && u.owner() == civ3::ui::screen_player().get()) {
+			if (made && u.owner() == civ3::game::the_interface().screen_player()) {
 				text(0, civ3::scenario::unit_type(u.type()).name().ptr());
 				text(1, civ3::scenario::unit_type(enslaved_type).name().ptr());
 				message(u.x(), u.y(), ::source_literals::str_normal_enslave.ptr(), true);

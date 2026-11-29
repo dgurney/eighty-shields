@@ -252,7 +252,7 @@ struct Click {
 	}
 	// An offer taken off its list and deleted.
 	void take(TripleList list, TripleNode node) const {
-		unlink(list, node);
+		triple_list::unlink(list, node);
 		node.delete_with(1);
 		list.count() -= 1;
 	}

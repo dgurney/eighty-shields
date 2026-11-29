@@ -11,9 +11,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 
 namespace {
 
@@ -31,12 +29,12 @@ CIV3_LITERAL(ring2_between, int32_t[32], {8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4,
 
 
 bool on_screen(const Player& p) {
-	return p.id() == civ3::the_main_screen().screen_player();
+	return p.id() == civ3::game::the_interface().screen_player();
 }
 
 
 void redraw(int32_t x, int32_t y) {
-	civ3::ui::main_screen_redraw_tile(civ3::the_main_screen(), x, y);
+	civ3::game::the_interface().redraw_tile(x, y);
 }
 
 void remember(const Player& p, int32_t x, int32_t y) {
@@ -166,15 +164,15 @@ void reveal_tile(Player p, int32_t x, int32_t y) {
 			return civ3::map::tile_at(x, y).has_goody_hut(0) || civ3::map::tile_at(x, y).has_camp(0) ||
 			       civ3::map::tile_at(x, y).has_road(0) || civ3::map::tile_at(x, y).has_railroad(0);
 		};
-		if (marks()) the_animator().map_redraw() = 1;
+		if (marks()) civ3::game::the_interface().redraw_map();
 		redraw(x, y);
-		civ3::ui::main_screen_extend_dirty(civ3::the_main_screen(), x, y);
+		civ3::game::the_interface().extend_dirty(x, y);
 	}
 	if (!(civ3::map::tile_at(x, y).explored() & civ3::bit(p.id()))) {
 		civ3::map::tile_at(x, y).explored() |= civ3::bit(p.id());
 		++p.tiles_discovered();
 		if (on_screen(p)) {
-			the_main_screen().map_view_flags() |= 1;
+			civ3::game::the_interface().refresh_map_view(1);
 			for (const int32_t n : closing_counts)
 				if (p.tiles_discovered() == n) civ3::game::map_music_next_track();
 		}
@@ -230,7 +228,7 @@ void refresh_unit_sight(Player p) {
 		if (u && u.owner() == p.id()) civ3::units::update_sight(u, false, false, false);
 	}
 	if (!on_screen(p)) return;
-	if (the_game().player_bits() & civ3::bit(p.id())) civ3::ui::window_refresh(civ3::the_main_gui().as<civ3::Form>());
+	if (the_game().player_bits() & civ3::bit(p.id())) civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
 }
 
 } // namespace civ3::players

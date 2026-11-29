@@ -6,13 +6,12 @@
 // indexed by the player, as the tester keeps them.
 
 #include "civ3/engine/unit_art.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/city.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/building.h"
@@ -22,8 +21,6 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/aerial_view.h"
-#include "civ3/ui/city_form.h"
 
 namespace {
 namespace source_literals {
@@ -54,7 +51,7 @@ constexpr int32_t regular = 1, veteran = 2, most_experienced = 3;
 
 
 bool on_screen(const City& city) {
-	return int32_t{city.owner()} == civ3::the_main_screen().screen_player();
+	return int32_t{city.owner()} == civ3::game::the_interface().screen_player();
 }
 // Whether the city has a building, not obsolete for its owner, of the flag.
 bool has_with(const City& city, uint32_t flag) {
@@ -115,7 +112,7 @@ void quell_resistance(City city) {
 	}
 	if (resisting <= 0 || ended <= 0 || !on_screen(city)) return;
 	civ3::engine::text_param_int(0, ended);
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), city.x(), city.y(), ::source_literals::str_resistancequelled.ptr(), static_cast<int32_t>(message_pause));
+	civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_resistancequelled.ptr(), static_cast<int32_t>(message_pause));
 }
 
 // Each building it has, not obsolete, that makes a unit counts its timer up
@@ -152,7 +149,7 @@ void produce_units(City city) {
 		civ3::engine::text_param_string(0, bldg.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_string(2, record.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), city.x(), city.y(), ::source_literals::str_bldg_prods_unit.ptr(), static_cast<int32_t>(message_pause));
+		civ3::game::the_interface().map_message(city.x(), city.y(), ::source_literals::str_bldg_prods_unit.ptr(), static_cast<int32_t>(message_pause));
 	}
 }
 
@@ -228,7 +225,7 @@ void do_upkeep(City city) {
 		civ3::player(city.owner()).small_wonders_announced()[b] = 1;
 		if (!on_screen(city) || static_cast<uint8_t>(civ3::net::is_multiplayer())) continue;
 		civ3::engine::text_param_string(0, civ3::scenario::building(b).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_gui_show_notice(civ3::the_main_gui(), ::source_literals::str_summary_new_small_wonder.ptr(), civ3::NoticeAction{});
+		civ3::game::the_interface().notice(::source_literals::str_summary_new_small_wonder.ptr(), civ3::game::NoticeAction::none);
 	}
 	for (int32_t i = 0; i <= city.citizens().last(); ++i) {
 		const Citizen z{city.citizens().object(i).as<Citizen>()};
@@ -265,10 +262,10 @@ void do_upkeep(City city) {
 		engine::unit_animation_release(the_unit_art(), city.animation());
 		city.animation_id() = 0;
 	}
-	if (civ3::the_aerial_view().city() == city && !civ3::the_scenario().game_setup().unknown_1a72().get())
-		civ3::ui::window_refresh(civ3::the_aerial_view().form());
+	if (civ3::game::the_interface().aerial_city() == city && !civ3::the_scenario().game_setup().unknown_1a72().get())
+		civ3::game::the_interface().refresh(civ3::game::Screen::aerial);
 	if (civ3::zoom_to_city())
-		civ3::ui::city_form_show(civ3::the_city_form(), city, 0);
+		civ3::game::the_interface().open_city(city, 0);
 }
 
 } // namespace civ3::cities

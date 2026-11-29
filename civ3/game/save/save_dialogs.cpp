@@ -1,15 +1,12 @@
-// The Save dialog's file and the load of a saved game (civ3/include/civ3/game/save.h), and
-// the file window that both show (civ3/include/civ3/ui/file_window.h).
+// The Save dialog's file and the load of a saved game (civ3/include/civ3/game/save.h).
 //
 // Both keep the Windows file box (civ3/engine/file_dialog.cpp) and the game's file
-// window on their stacks, which they make whether they show them or not, and which
-// stay where the originals' frames have them, as do the buffers whose addresses go to
-// callees: the path chosen, the default the preferences are asked with, the filter
-// and the extension; the calls go below them. The copy the load makes of the saved
-// game's search folder is a host string, as nothing but the code here reads it. The
-// file window's destructor is
-// inlined by both, the load's twice and to two depths: each calls what its original
-// calls, in its order.
+// window (civ3/ui/controls/file_window_dialogs.cpp) on their stacks, which they make
+// whether they show them or not, and which stay where the originals' frames have
+// them, as do the buffers whose addresses go to callees: the path chosen, the default
+// the preferences are asked with, the filter and the extension; the calls go below
+// them. The copy the load makes of the saved game's search folder is a host string,
+// as nothing but the code here reads it.
 //
 // Use host strchr and strstr on the path; the string copies and
 // lstrcpynA, which the originals inline or import, are written out here.
@@ -19,35 +16,22 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
-#include "civ3/engine/sprites.h"
-#include "civ3/engine/timer.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/edit_field.h"
-#include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/dates.h"
-#include "civ3/ui/list_part.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/override.h"
-#include "platform/input.h"
 #include "civ3/game/save.h"
-#include "civ3/net/session.h"
 
 #include "civ3/engine/file_dialog.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/game.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/ui/file_window.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/popup.h"
 
 #include <cstring>
 #include <string>
@@ -65,13 +49,9 @@ CIV3_STRING(str_windows_file_box, "WindowsFileBox");
 namespace {
 
 using civ3::FileDialog;
-using civ3::FileWindow;
 using civ3::gaddr;
 
 CIV3_GLOBAL(saved_folder, saved_search_folder, char[0x100]);
-CIV3_GLOBAL(file_window_open, file_window_open, civ3::gaddr<FileWindow>);
-CIV3_GLOBAL(game_absent, no_game_running, uint32_t);
-CIV3_GLOBAL(advisor_map_view, advisor_map_view, civ3::MapView);
 CIV3_GLOBAL(game_start_pending, start_pending, int32_t);
 CIV3_GLOBAL(multiplayer_running, mp_running, uint8_t);
 CIV3_GLOBAL(multiplayer_load_path, mp_load_path, int8_t);
@@ -113,141 +93,31 @@ bool windows_file_box() {
 	return windows != 0;
 }
 
-// The cursor back to the game's, which a long task's leaves busy.
-void restore_cursor() {
-	const civ3::MainScreen screen = civ3::the_main_screen();
-	const civ3::Form cursor = civ3::cast<civ3::Form>(screen.cursor_object());
-	if (screen.cursor_busy_flag() || civ3::engine::window_shown(cursor.window())) {
-		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(screen.cursor_handle().get()));
-		screen.cursor_busy_flag() = 0;
-	}
-	civ3::engine::form_reset(cursor);
-}
+using civ3::game::FileWindowEnd;
 
-// The game's popup's text set to the script's `key` (Popup::text_slot), not
-// to be shown in a network game's AI turn there.
-void popup_text(civ3::Popup popup, gaddr<const char> key) {
-	const uint32_t flags = civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u;
-	popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
-}
+civ3::game::Interface& the_ui() { return civ3::game::the_interface(); }
 
-// ------------------------------------------------------------ the file window's destructor
-
-// Its first steps, which every inlining has: its vtables, and its form reset
-// (0x004a0640, a jmp to form_reset).
-void destruct_window_start(FileWindow window) {
-	window.form().window().vtable() = CIV3_VTABLE(file_window_vtable);
-	window.form().surface().vtable() = CIV3_VTABLE(file_window_surface_vtable);
-	civ3::engine::form_reset(window.as<civ3::Form>());
-}
-
-// A scroll bar, inlined whole: its vtables and reset, its buttons, then its
-// form's part.
-void destruct_scroll_bar(civ3::ScrollBar bar) {
-	bar.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable);
-	bar.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable);
-	civ3::ui::scroll_bar_reset(bar);
-	civ3::ui::button_destruct(bar.last());
-	civ3::ui::button_destruct(bar.first());
-	civ3::engine::form_destruct(bar.as<civ3::Form>());
-}
-
-// The browser's list box's parts (its virtual bases, list_box.h): its form,
-// whose destructor list_box_destruct is and which ends with the form's
-// part, and the list's part.
-
-// The browser inlined as far as its text field: its vtable and close, its
-// list box's parts.
-void destruct_browser_start(civ3::FileBrowser browser) {
-	browser.vtable() = CIV3_VTABLE(file_browser_vtable);
-	civ3::ui::file_browser_close(browser);
-	const civ3::ListBox list = browser.list();
-	civ3::ui::list_box_destruct(list.standalone_form());
-	civ3::ui::list_part_destruct(list.member_at<civ3::ListBoxBase>(civ3::ListBox::base_at));
-	civ3::engine::form_destruct(list.standalone_form());
-}
-
-// The browser's sprite, the last of its parts.
-void destruct_browser_sprite(civ3::FileBrowser browser) {
-	const civ3::Sprite sprite = browser.member_at<civ3::Sprite>(civ3::FileBrowser::sprite_at);
-	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
-	civ3::engine::sprite_release(sprite);
-}
-
-// The window and the dialog as the load's cancel leaves them: the scroll bar's
-// and the browser's destructors called.
-void destruct_called(FileWindow window, FileDialog dialog) {
-	destruct_window_start(window);
-	civ3::ui::scroll_bar_destruct(window.scroll_bar());
-	civ3::ui::file_browser_destruct(window.browser());
-	civ3::engine::form_destruct(window.as<civ3::Form>());
-	civ3::file_dialog::destruct(dialog);
-}
-
-// As the Save dialog leaves them: the scroll bar inlined, and the browser as far
-// as its text field, whose destructor and its buttons' it calls.
-void destruct_save(FileWindow window, FileDialog dialog) {
-	destruct_window_start(window);
-	destruct_scroll_bar(window.scroll_bar());
-	const civ3::FileBrowser browser = window.browser();
-	destruct_browser_start(browser);
-	civ3::ui::text_field_destruct(browser.member_at<civ3::TextField>(civ3::FileBrowser::field_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::ok_at));
-	destruct_browser_sprite(browser);
-	civ3::engine::form_destruct(window.as<civ3::Form>());
-	civ3::file_dialog::destruct(dialog);
-}
-
-// The text field's scroll bar, after its form.
-constexpr uint32_t field_scroll_bar_at = sizeof(civ3::FormLayout);
-
-// As the load leaves them after a load: everything inlined.
-void destruct_load(FileWindow window, FileDialog dialog) {
-	destruct_window_start(window);
-	destruct_scroll_bar(window.scroll_bar());
-	const civ3::FileBrowser browser = window.browser();
-	destruct_browser_start(browser);
-	const civ3::TextField field = browser.field();
-	const civ3::Form form = field.as<civ3::Form>();
-	form.window().vtable() = CIV3_VTABLE(edit_field_vtable);
-	form.surface().vtable() = CIV3_VTABLE(edit_field_surface_vtable);
-	civ3::ui::text_field_destroy(field);
-	civ3::engine::timer_destruct(field.blink_timer());
-	destruct_scroll_bar(field.member_at<civ3::ScrollBar>(field_scroll_bar_at));
-	civ3::engine::form_destruct(field.as<civ3::Form>());
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::cancel_at));
-	civ3::ui::button_destruct(browser.member_at<civ3::Button>(civ3::FileBrowser::ok_at));
-	destruct_browser_sprite(browser);
-	civ3::engine::form_destruct(window.as<civ3::Form>());
-	civ3::file_dialog::destruct(dialog);
+// The game's popup's text set to the script's `key`, not to be shown in a
+// network game's AI turn there.
+void popup_text(civ3::game::Popup& popup, gaddr<const char> key) {
+	const uint32_t flags = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
+	popup.text(key, static_cast<int32_t>(none), nullptr, flags);
 }
 
 // The dialog and the window as both make them.
-void construct(FileWindow window, FileDialog dialog) {
+void construct(FileDialog dialog) {
 	civ3::file_dialog::construct(dialog);
-	civ3::ui::file_window_construct(window);
+	the_ui().file_window_open();
 }
 
-// The window made over the main screen, with its caption.
-void create(FileWindow window, uint32_t caption) {
-	civ3::ui::file_window_create(window);
-	put_at_most(window.title().ptr(), label(caption), path_size);
+// The window and the dialog as the load's cancel, the save and the load
+// leave them.
+void destruct(FileWindowEnd how, FileDialog dialog) {
+	the_ui().file_window_close(how);
+	civ3::file_dialog::destruct(dialog);
 }
 
 } // namespace
-
-// ------------------------------------------------------------ the file window
-
-civ3::gaddr<char> civ3::ui::file_window_save(FileWindow self) {
-	file_window_open() = self;
-	return file_browser_save(self.browser());
-}
-
-civ3::gaddr<char> civ3::ui::file_window_load(FileWindow self) {
-	file_window_open() = self;
-	return file_browser_load(self.browser());
-}
 
 // ------------------------------------------------------------ the Save dialog's file
 
@@ -262,14 +132,13 @@ constexpr uint32_t save_game_label = 0x2fc, of_the_label = 0x398, save_files_lab
 
 // Whether the game's file window can show: over the main screen, in a game.
 bool window_can_show() {
-	return civ3::engine::window_shown(civ3::the_main_screen().as<civ3::Window>()) &&
-	       game_absent() == 0;
+	return the_ui().shown(civ3::game::Screen::main) && the_ui().in_game();
 }
 
 // The screen player's name of a kind (its leader's, its civilization's noun),
 // appended to the temporary string.
 template <auto Name> void add_player_text() {
-	const civ3::Player p = civ3::player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get()));
+	const civ3::Player p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
 	const gaddr<char> name = Name(p);
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(name));
 }
@@ -279,10 +148,8 @@ template <auto Name> void add_player_text() {
 int32_t civ3::save::save_file_dialog(gaddr<char> out, uint32_t) {
 	civ3::storage_t<FileDialog> dialog_storage{};
 	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
-	civ3::storage_t<FileWindow> window_storage{};
-	const FileWindow window = civ3::local_view<FileWindow>(window_storage);
-	construct(window, dialog);
-	if (window_can_show()) create(window, save_game_label);
+	construct(dialog);
+	if (window_can_show()) the_ui().file_window_create(save_game_label);
 	// The name it starts with: saves\<leader> of the <civilization>, <date>.SAV.
 	put(civ3::temp_str().ptr(), "saves\\");
 	add_player_text<players::leader_name>();
@@ -294,21 +161,21 @@ int32_t civ3::save::save_file_dialog(gaddr<char> out, uint32_t) {
 	civ3::game::date_append_text();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + "." + extension());
 	file_dialog::set_title(dialog, civ3::temp_str().ptr());
-	ui::file_browser_set_file(window.browser(), civ3::temp_str().ptr());
+	the_ui().file_window_set_file(civ3::temp_str().ptr());
 	file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
 	civ3::storage_t<char[path_size]> scratch_storage{};
 	const gaddr<char> scratch = civ3::local_view<char[path_size]>(scratch_storage).ptr();
 	put(scratch, "*." + extension());
 	file_dialog::add_filter(dialog, scratch, label(save_files_label));
 	put(scratch, "." + extension());
-	ui::file_browser_add_extension(window.browser(), scratch);
+	the_ui().file_window_add_extension(scratch);
 	const bool windows = windows_file_box();
 	const gaddr<char> chosen = window_can_show() && !windows
-	                               ? ui::file_window_save(window)
+	                               ? the_ui().file_window_choose(true)
 	                               : file_dialog::save(dialog, false, 1u);
 	civ3::engine::flush_paint_messages();
 	if (chosen) put(out, text(chosen));
-	destruct_save(window, dialog);
+	destruct(FileWindowEnd::saved, dialog);
 	return chosen ? 0 : 1;
 }
 
@@ -342,21 +209,11 @@ std::string failure_key(int32_t r) {
 // The message log's steps of the load.
 constexpr uint32_t load_steps = 0x31, rules_steps = 0xd, view_steps = 4;
 
-// The saved game's maps' views set up anew after a load in a game: the main
-// GUI's map view and the advisors', each a step of the progress.
+// The saved game's maps' views set up anew after a load in a game, each a
+// step of the progress; outside a game, their steps at once.
 void views_steps() {
-	if (game_absent() == 0) {
-		civ3::ui::map_view_lay_out(civ3::net::screens::map_view(), static_cast<int32_t>(none), static_cast<int32_t>(none), 1);
-		civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
-		civ3::ui::map_view_update(civ3::net::screens::map_view());
-		civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
-		civ3::ui::map_view_lay_out(advisor_map_view(), 0x12c, 0x91, 1);
-		civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
-		civ3::ui::map_view_update(advisor_map_view());
-		civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
-	} else {
-		civ3::ui::message_log_progress(civ3::the_main_gui(), view_steps, nullptr);
-	}
+	if (the_ui().in_game()) the_ui().lay_out_loaded_views();
+	else the_ui().progress(view_steps, nullptr);
 }
 
 // The LOADGAME popup's parameters: "Date <date>" (4), the game's difficulty
@@ -371,7 +228,7 @@ void loaded_texts() {
 	const gaddr<char> name = civ3::the_scenario().difficulties()[difficulty].name().ptr();
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const auto add_name = [&]<auto Name>(uint32_t slot) {
-		const civ3::Player p = civ3::player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get()));
+		const civ3::Player p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
 		const gaddr<char> name = Name(p);
 		civ3::engine::text_param_string(slot, name.as<const char>(), -1, -1);
 	};
@@ -385,12 +242,10 @@ void loaded_texts() {
 int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	civ3::storage_t<FileDialog> dialog_storage{};
 	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
-	civ3::storage_t<FileWindow> window_storage{};
-	const FileWindow window = civ3::local_view<FileWindow>(window_storage);
 	civ3::storage_t<char[path_size]> chosen_storage{};
 	const gaddr<char> chosen = civ3::local_view<char[path_size]>(chosen_storage).ptr();
-	construct(window, dialog);
-	const Popup popup = Popup(ui::get_popup_form());
+	construct(dialog);
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const auto given = [&] { return path && Bytes(path).at<uint8_t>(0).get(); };
 	// The saved game's search folder as it was, which the dialog takes. A
 	// network game's path given compares with what the original's frame
@@ -399,7 +254,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	// load reads writes multiplayer_state.
 	std::string folder_before;
 	if (!civ3::net::is_multiplayer() || (civ3::net::is_multiplayer_host() && !given())) {
-		create(window, load_game_label);
+		the_ui().file_window_create(load_game_label);
 		const std::string ext = extension();
 		civ3::storage_t<char[path_size]> fallback_storage{};
 		const gaddr<char> fallback = civ3::local_view<char[path_size]>(fallback_storage).ptr();
@@ -413,18 +268,18 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
 		file_dialog::add_filter(dialog, filter, label(save_files_label));
 		put(fallback, "." + ext);
-		ui::file_browser_set_file(window.browser(), chosen);
-		ui::file_browser_add_extension(window.browser(), fallback);
+		the_ui().file_window_set_file(chosen);
+		the_ui().file_window_add_extension(fallback);
 		gaddr<char> file = nullptr;
 		if (windows_file_box()) {
 			file = file_dialog::open(dialog, false, 1u);
 		} else {
-			file = ui::file_window_load(window);
-			civ3::engine::form_reset(window.as<civ3::Form>());
+			file = the_ui().file_window_choose(false);
+			the_ui().file_window_reset();
 		}
 		civ3::engine::flush_paint_messages();
 		if (!file) {
-			destruct_called(window, dialog);
+			destruct(FileWindowEnd::cancelled, dialog);
 			return cancelled;
 		}
 		const std::string name = text(file);
@@ -439,7 +294,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		const bool network = civ3::net::is_multiplayer();
 		if (network && !multiplayer_running()) {
 			put(multiplayer_load_path().ptr().as<char>(), name);
-			net::send_game_setup(net::the_mp_session(), 0);
+			civ3::game::the_interface().send_session_setup();
 			put(path, name);
 		}
 	}
@@ -450,7 +305,7 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		put(path, text(chosen));
 		put(multiplayer_load_path().ptr().as<char>(), text(path));
 	}
-	civ3::ui::message_log_begin_progress(civ3::the_main_gui(), load_steps, 1, civ3::DrawingFont::none());
+	the_ui().progress_begin(load_steps);
 	const int32_t r = load_game(chosen);
 	// Whether the saved game's files are searched for elsewhere than before,
 	// as strcmp's sign.
@@ -466,9 +321,9 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		civ3::engine::text_param_string(0, chosen, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(0, r);
 		put(civ3::temp_str().ptr(), failure_key(r));
-		restore_cursor();
+		the_ui().end_busy();
 		popup_text(popup, civ3::temp_str().ptr());
-		ui::popup_show(popup, 0, 0);
+		popup.show();
 	} else {
 		// The original first reloads the default rules for a save of a format
 		// before 0x0d, keeping its scenario's title and description, unless the
@@ -476,22 +331,22 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		// format: load_game refuses the formats before 0x0e (save.h's
 		// oldest_major, 0x005921cd) before it sets save_major, which only it
 		// (0x005921df), save_game (0x18) and 0x00593f00 (0x18) write.
-		civ3::ui::message_log_progress(civ3::the_main_gui(), rules_steps, nullptr);
+		the_ui().progress(rules_steps, nullptr);
 		views_steps();
 		loaded_texts();
 		if (!civ3::net::is_multiplayer()) {
 			popup_text(popup, ::source_literals::str_loadgame.ptr());
-			restore_cursor();
+			the_ui().end_busy();
 			civ3::engine::flush_paint_messages();
-			ui::popup_show(popup, 0, 0);
+			popup.show();
 		} else {
-			restore_cursor();
+			the_ui().end_busy();
 			civ3::engine::flush_paint_messages();
 		}
 		civ3::game::map_music_next_track();
 	}
 	civ3::engine::flush_paint_messages();
-	destruct_load(window, dialog);
+	destruct(FileWindowEnd::loaded, dialog);
 	return r;
 }
 

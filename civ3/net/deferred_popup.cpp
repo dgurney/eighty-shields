@@ -32,6 +32,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/net/mp_screens.h"
+#include "civ3/ui/main_screen.h"
 
 namespace civ3::net {
 
@@ -55,7 +56,7 @@ enum Deferred : uint32_t {
 	maintenance_short = 0x20,  // a building sold for want of gold (city_raze.cpp)
 	new_government = 0x40,     // a government that a tech makes available
 	disorder = 0x80,           // a city's disorder (main_screen_disorder_report)
-	population_limit = 0x100,  // a city's growth that needs a building (city_growth.cpp)
+	population_limit = 0x100,  // a city's growth that needs a building (main_screen_needs_improvement)
 	un_vote = 0x200,           // the United Nations' vote
 	diplomacy = 0x400,         // an AI's pending deal (mp_open_pending_diplomacy)
 	convert_city = 0x800,      // a city that converts to the screen player

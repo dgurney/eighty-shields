@@ -2537,6 +2537,7 @@ inline constexpr uint32_t tutorial_keys = 0x0072eb90u;
 inline constexpr uint32_t tutorial_on = 0x00c9c45cu;
 inline constexpr uint32_t tutorial_popup_part_vtable = 0x0066f8fcu;
 inline constexpr uint32_t tutorial_popup_vtable = 0x0066f910u;
+inline constexpr uint32_t tutorial_screen = 0x00c9c4b8u;
 inline constexpr uint32_t tutorial_vtable = 0x0066f8e8u;
 inline constexpr uint32_t typed_keys = 0x00cad414u;
 inline constexpr uint32_t typed_keys_cursor = 0x0072ff88u;

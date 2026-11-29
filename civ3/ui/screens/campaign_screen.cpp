@@ -1,5 +1,5 @@
 // The Campaigns screen (civ3/include/civ3/game/hall_of_fame.h's
-// CampaignScreen): its constructor, its show and run, its paint and its
+// CampaignScreen): its constructor, its set-up, its show and run, its paint and its
 // table of the campaigns' record, the search for the next campaign's file,
 // and its buttons.
 //
@@ -8,22 +8,35 @@
 // addresses go to the callees.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/paths.h"
+#include "civ3/ui/front_end.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
+#include "civ3/engine/startup.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/scenario.h"
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scenario_screen.h"
 #include "civ3/ui/ui_styles.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_campaign_background, "art\\Advisors\\CampRecBG.pcx");
+CIV3_STRING(str_campaign_buttons, "art\\interface\\campRec.pcx");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
@@ -56,6 +69,9 @@ constexpr int32_t score_column = 0xd8, civilization_column = 0x14a, difficulty_c
 // The screen's buttons' ids (campaign_screen_init's): Exit, the Hall of
 // Fame, Next.
 constexpr int32_t exit_id = 2, hall_of_fame_id = 3, next_id = 4;
+// The Next button's size, and its sprites' in campRec.pcx, one below the
+// other.
+constexpr uint32_t next_width = 0x56, next_height = 0x18;
 // The keys that close it: Escape (with the sound of a cancel) and Return.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
@@ -119,6 +135,79 @@ void screen_destruct(CampaignScreen self) {
 	self.background().vtable() = CIV3_VTABLE(sprite_vtable);
 	engine::sprite_release(self.background());
 	engine::form_destruct(form);
+}
+
+// The screen set up (campaign_screen_init): its record read again (or
+// made), the background and the buttons, the Hall of Fame and Next ones
+// only with `show_next`. 1. The surface, the record's mapped file and the
+// rectangle are where the original's frame has them.
+bool screen_init(CampaignScreen screen, uint8_t show_next) {
+	civ3::storage_t<Surface> surface_storage{};
+	civ3::storage_t<MappedFile> mapped_storage{};
+	civ3::storage_t<UiRect> rect_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::engine::surface_construct(surface);
+	screen.show_next() = show_next;
+	const CampaignRecord record = the_campaign_record();
+	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
+	hall_of_fame::record_read(record, mapped);
+	const auto resolve = [&](gaddr<const char> name) {
+		return paths::scenario_resolve(the_scenario(), name, true);
+	};
+	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width().get()), static_cast<uint32_t>(civ3::the_scenario().screen_height().get()), 0, 1, 0, 0);
+	civ3::engine::pcx_read(surface, resolve(::source_literals::str_campaign_background.ptr()), civ3::Palette::none(), 0, 0x100, 1);
+	// The background's sprite of the whole picture, by its image's size (the
+	// surface's +4, an object of jgl's, whose vtable gives it).
+	int32_t width = 0, height = 0;
+	if (const JglSurface image(surface.jgl_surface()); image) {
+		height = image.height();
+		width = image.width();
+	}
+	engine::sprite_copy_surface(screen.background(), surface, 0, 0, width, height, 1, 1);
+	engine::surface_release(surface);
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	rect.left() = 0;
+	rect.top() = 0;
+	rect.right() = the_scenario().screen_width().get();
+	rect.bottom() = the_scenario().screen_height().get();
+	engine::window_set_rect(screen.form(), rect, nullptr, 0u, Window(0), Window(0), engine::WindowFrameMetrics(0));
+	const auto half = [](int32_t dimension, int32_t size) {
+		return static_cast<int32_t>(static_cast<uint32_t>(dimension) - static_cast<uint32_t>(size)) / 2;
+	};
+	const int32_t left = half(the_scenario().screen_width(), screen.width());
+	const int32_t top = half(the_scenario().screen_height(), screen.height());
+
+	// The four calls leave their arguments on the stack until the last.
+	civ3::engine::window_set_host(screen.as<civ3::Window>());
+	civ3::engine::window_show(screen.as<civ3::Window>());
+	civ3::engine::window_set_host(civ3::the_main_screen().as<civ3::Window>());
+	civ3::engine::window_show(civ3::the_main_screen().as<civ3::Window>());
+	const auto images = [](Button button, Array<Sprite, 3> sprites) {
+		for (uint32_t k = 0; k < 3; ++k) button.images()[k] = sprites[k];
+	};
+	if (show_next) {
+		const Button hall = screen.hall_of_fame_button();
+		const Array<Sprite, 3> sprites = ok_button_sprites();
+		ui::button_create(hall, nullptr, 3, left + 0x3c0, top + 0x2da, sprites[0].width(), sprites[0].height(), screen.ptr(), 0);
+		images(hall, sprites);
+		ui::button_set_tooltip(hall, label(1));
+		engine::pcx_read(surface, resolve(::source_literals::str_campaign_buttons.ptr()), Palette::none(), 0, 0x100, 2);
+		const Array<Sprite, 3> next_images = screen.next_images();
+		for (uint32_t k = 0; k < 3; ++k)
+			engine::sprite_from_surface(next_images[k], surface, 0, static_cast<int32_t>(k * next_height), next_width, next_height, 1, 1);
+		const Button next = screen.next_button();
+		ui::button_create(next, label(8), 4, left + 200, top + 10, next_width, next_height, screen.ptr(), 0);
+		images(next, next_images);
+		ui::button_set_tooltip(next, label(9));
+		next.control().form().window().close();
+	}
+	const Button exit = screen.exit_button();
+	const Array<Sprite, 3> sprites = close_button_sprites();
+	ui::button_create(exit, nullptr, 2, left + 0x3de, top + 0x2da, sprites[0].width(), sprites[0].height(), screen.ptr(), 0);
+	images(exit, sprites);
+	ui::button_set_tooltip(exit, label(2));
+	engine::surface_destruct(surface);
+	return true;
 }
 
 int32_t screen_show(CampaignScreen self, uint8_t show_next) {

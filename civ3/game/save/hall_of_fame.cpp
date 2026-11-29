@@ -10,40 +10,31 @@
 // FindFirstFileA, whose find data nothing else reads.
 // The high scores are a text file of the C runtime's streams, a line of
 // "%s %d %d %d %d %d\n" (str_high_score_format) each, written as fprintf
-// writes it, which the host's formatting does for a string and integers,
-// and read as fscanf reads it (civ3/crt/scan.h), byte by byte through the
-// stream as _input does, as the player can edit the file; the read never
-// closes its file, as the original does not.
+// writes it, which the host's formatting does for a string and integers;
+// the Hall of Fame reads it (civ3/ui/screens/hall_of_fame_screen.cpp).
 //
 // The locals whose addresses go to the callees stay where the originals'
-// frames have them (the entries, the mapped files, the text reader, the
-// surface, the targets of the read's fields), and the calls go from the
+// frames have them (the entries, the mapped files, the text reader), and
+// the calls go from the
 // originals' depths but in the record's create, once its search has found a
 // file. What else the frames hold nothing reads: the copies of the file
 // names that the create makes before it compares them, and the find data.
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/image_strings.h"
-#include "civ3/engine/window.h"
-#include "civ3/ui/front_end.h"
-#include "civ3/engine/sprites.h"
-#include "civ3/engine/startup.h"
 #include "civ3/image_strings.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/engine/drawing.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/campaign_entries.h"
-#include "civ3/ui/controls.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/crt/scan.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/game.h"
@@ -54,7 +45,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -67,13 +57,10 @@ CIV3_LITERAL(float_1_2, float, 0x1.3333340000000p+0f);
 CIV3_LITERAL(float_1_6, float, 0x1.99999a0000000p+0f);
 CIV3_LITERAL(float_1_8, float, 0x1.cccccc0000000p+0f);
 CIV3_STRING(str_append, "a");
-CIV3_STRING(str_campaign_background, "art\\Advisors\\CampRecBG.pcx");
-CIV3_STRING(str_campaign_buttons, "art\\interface\\campRec.pcx");
 CIV3_STRING(str_campaign_record, "CAMPAIGN_RECORD");
 CIV3_STRING(str_cmrc, "CMRC");
 CIV3_STRING(str_high_score_format, "%s %d %d %d %d %d\n");
 CIV3_LITERAL(str_high_scores, char[16], "HighScores.cv3");
-CIV3_STRING(str_read, "r");
 
 } // namespace source_literals
 } // namespace
@@ -85,7 +72,6 @@ namespace engine = civ3::engine;
 namespace file = platform::file;
 
 using civ3::Bytes;
-using civ3::Local;
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;
 using civ3::gaddr;
@@ -202,12 +188,6 @@ gaddr<const char> civilization_noun(int32_t i) {
 	const ::civ3::biq::Civilization civ = civ3::the_scenario().civilizations()[static_cast<uint32_t>(i)];
 	return civ.get_noun();
 }
-
-// The Campaigns screen's pieces: jgl's image's vtable slots of its height
-// and width; a sprite's bytes and its width and height; the Next button's
-// size and its sprites' in campRec.pcx, one below the other; a button's
-// vtable slot that the set-up calls last [guess: enable].
-constexpr uint32_t next_width = 0x56, next_height = 0x18;
 
 // Game::flags under which a player's score is its victory points
 // [guess: victory point scoring's].
@@ -411,120 +391,22 @@ bool civ3::hall_of_fame::record_add(CampaignRecord record, int32_t campaign, gad
 	return true;
 }
 
-bool civ3::hall_of_fame::screen_init(CampaignScreen screen, uint8_t show_next) {
-	civ3::storage_t<Surface> surface_storage{};
-	civ3::storage_t<MappedFile> mapped_storage{};
-	civ3::storage_t<UiRect> rect_storage{};
-	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::engine::surface_construct(surface);
-	screen.show_next() = show_next;
-	const CampaignRecord record = the_campaign_record();
-	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
+void civ3::hall_of_fame::record_read(CampaignRecord record, MappedFile mapped) {
 	engine::mapped_file_construct(mapped);
 	game::campaign_entries_reset(record.entries());
 	record.unknown_1c() = 0;
 	record.count() = 0;
 	read_or_create(record, mapped);
 	engine::mapped_file_destruct(mapped);
-	const auto resolve = [&](gaddr<const char> name) {
-		return paths::scenario_resolve(the_scenario(), name, true);
-	};
-	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width().get()), static_cast<uint32_t>(civ3::the_scenario().screen_height().get()), 0, 1, 0, 0);
-	civ3::engine::pcx_read(surface, resolve(::source_literals::str_campaign_background.ptr()), civ3::Palette::none(), 0, 0x100, 1);
-	// The background's sprite of the whole picture, by its image's size (the
-	// surface's +4, an object of jgl's, whose vtable gives it).
-	int32_t width = 0, height = 0;
-	if (const JglSurface image(surface.jgl_surface()); image) {
-		height = image.height();
-		width = image.width();
-	}
-	engine::sprite_copy_surface(screen.background(), surface, 0, 0, width, height, 1, 1);
-	engine::surface_release(surface);
-	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
-	rect.left() = 0;
-	rect.top() = 0;
-	rect.right() = the_scenario().screen_width().get();
-	rect.bottom() = the_scenario().screen_height().get();
-	engine::window_set_rect(screen.form(), rect, nullptr, 0u, Window(0), Window(0), engine::WindowFrameMetrics(0));
-	const auto half = [](int32_t dimension, int32_t size) {
-		return static_cast<int32_t>(static_cast<uint32_t>(dimension) - static_cast<uint32_t>(size)) / 2;
-	};
-	const int32_t left = half(the_scenario().screen_width(), screen.width());
-	const int32_t top = half(the_scenario().screen_height(), screen.height());
-
-	// The four calls leave their arguments on the stack until the last.
-	civ3::engine::window_set_host(screen.as<civ3::Window>());
-	civ3::engine::window_show(screen.as<civ3::Window>());
-	civ3::engine::window_set_host(civ3::the_main_screen().as<civ3::Window>());
-	civ3::engine::window_show(civ3::the_main_screen().as<civ3::Window>());
-	const auto images = [](Button button, Array<Sprite, 3> sprites) {
-		for (uint32_t k = 0; k < 3; ++k) button.images()[k] = sprites[k];
-	};
-	if (show_next) {
-		const Button hall = screen.hall_of_fame_button();
-		const Array<Sprite, 3> sprites = ok_button_sprites();
-		ui::button_create(hall, nullptr, 3, left + 0x3c0, top + 0x2da, sprites[0].width(), sprites[0].height(), screen.ptr(), 0);
-		images(hall, sprites);
-		ui::button_set_tooltip(hall, label(1));
-		engine::pcx_read(surface, resolve(::source_literals::str_campaign_buttons.ptr()), Palette::none(), 0, 0x100, 2);
-		const Array<Sprite, 3> next_images = screen.next_images();
-		for (uint32_t k = 0; k < 3; ++k)
-			engine::sprite_from_surface(next_images[k], surface, 0, static_cast<int32_t>(k * next_height), next_width, next_height, 1, 1);
-		const Button next = screen.next_button();
-		ui::button_create(next, label(8), 4, left + 200, top + 10, next_width, next_height, screen.ptr(), 0);
-		images(next, next_images);
-		ui::button_set_tooltip(next, label(9));
-		next.control().form().window().close();
-	}
-	const Button exit = screen.exit_button();
-	const Array<Sprite, 3> sprites = close_button_sprites();
-	ui::button_create(exit, nullptr, 2, left + 0x3de, top + 0x2da, sprites[0].width(), sprites[0].height(), screen.ptr(), 0);
-	images(exit, sprites);
-	ui::button_set_tooltip(exit, label(2));
-	engine::surface_destruct(surface);
-	return true;
 }
 
-namespace {
-
-// fscanf(f, "%s %d %d %d %d %d\n", name, ...) (0x00540820's call): the name's
-// bytes as they are read, its terminator, and each number into its target,
-// up to the first that does not convert or the stream's end; what is not
-// read keeps what it held.
-void read_score(uint32_t depth, gaddr<civ3::CrtFile> f, Bytes name, std::initializer_list<Local<int32_t>> targets) {
-	namespace scan = crt::scan;
-	scan::Stream in{depth, f};
-	crt::lock_stream(f);
-	struct Unlock {
-				uint32_t depth;
-		gaddr<civ3::CrtFile> f;
-		~Unlock() { crt::unlock_stream(f); }
-	} unlock{depth, f};
-	uint32_t at = 0;
-	const scan::Read word = scan::word(in, [&](uint8_t b) { name.at<uint8_t>(at++) = b; });
-	if (!word.converted) return;
-	name.at<uint8_t>(at) = 0;
-	if (word.ended) return;
-	for (const Local<int32_t>& target : targets) {
-		scan::white(in);
-		int32_t v;
-		const scan::Read r = scan::decimal(in, v);
-		if (!r.converted) return;
-		target.set(v);
-		if (r.ended) return;
-	}
-	scan::white_at_end(in);
-}
-
-} // namespace
-
-void civ3::hall_of_fame::scores_write(HallOfFame, int32_t victory, int32_t won) {
+void civ3::hall_of_fame::scores_write(gaddr<void>, int32_t victory, int32_t won) {
 	civ3::storage_t<char[0x100]> buffer_storage{};
 	// The calls are below the original's frame, which saves edi only around
 	// the loop.
 	const civ3::gaddr<civ3::CrtFile> f = crt::fopen(::source_literals::str_high_scores.ptr().as<const char>(), ::source_literals::str_append.ptr().as<const char>())
 	                       ;
-	const int32_t id = civ3::the_main_screen().screen_player();
+	const int32_t id = civ3::game::the_interface().screen_player();
 	const Player p = player(static_cast<uint32_t>(id));
 	std::string name = text(civ3::players::leader_name(p));
 	for (char& ch : name)
@@ -547,61 +429,6 @@ void civ3::hall_of_fame::scores_write(HallOfFame, int32_t victory, int32_t won) 
 	crt::put_text(gaddr<CrtFile>(f), line);
 	crt::unlock_stream(gaddr<CrtFile>(f));
 	crt::fclose(gaddr<CrtFile>(f));
-}
-
-void civ3::hall_of_fame::scores_read(HallOfFame hall) {
-	civ3::storage_t<HighScore> entry_storage{};
-	civ3::storage_t<char[0x104]> name_storage{};
-	civ3::storage_t<int32_t> race_storage{};
-	civ3::storage_t<int32_t> score_storage{};
-	civ3::storage_t<int32_t> difficulty_storage{};
-	civ3::storage_t<int32_t> victory_storage{};
-	civ3::storage_t<int32_t> won_storage{};
-	// The calls are below the original's frame, a dword deeper once the
-	// file is open.
-	constexpr uint32_t reading = 0x248;
-
-	const HighScore entry = civ3::local_view<HighScore>(entry_storage);
-	entry.vtable() = CIV3_VTABLE(high_score_vtable);
-	entry.name().bytes()[0] = 0;
-	entry.race() = -1;
-	entry.score() = -1;
-	entry.difficulty() = -1;
-	entry.victory() = -1;
-	entry.won() = -1;
-	entry.next() = 0;
-	// Both lists emptied, each node deleted through its vtable.
-	for (const HighScoreList list : {hall.scores(), hall.shown()}) {
-		list.cursor().set(list.first().get());
-		while (list.cursor()) {
-			list.cursor().set(list.cursor()->next());
-			if (list.first()) list.first()->delete_instance(1u);
-			list.first().set(list.cursor().get());
-		}
-	}
-	const gaddr<CrtFile> f =
-		crt::fopen(::source_literals::str_high_scores.ptr().as<const char>(), ::source_literals::str_read.ptr().as<const char>())
-			;
-	if (!f || crt::at_eof(f)) return;
-
-	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
-	const Local<int32_t> race = civ3::local_view<int32_t>(race_storage), score = civ3::local_view<int32_t>(score_storage),
-	                     difficulty = civ3::local_view<int32_t>(difficulty_storage), victory = civ3::local_view<int32_t>(victory_storage),
-	                     won = civ3::local_view<int32_t>(won_storage);
-	do {
-		read_score(reading, f, name, {race, score, difficulty, victory, won});
-		std::string decoded(name.str());
-		for (char& ch : decoded)
-			if (ch == '_') ch = ' ';
-		put(name.ptr<char>(), decoded);
-		put(entry.name().ptr(), decoded);
-		entry.race() = race.get();
-		entry.score() = score.get();
-		entry.difficulty() = difficulty.get();
-		entry.victory() = victory.get();
-		entry.won() = won.get();
-		scores_insert(hall.scores(), entry);
-	} while (!crt::at_eof(f));
 }
 
 int32_t civ3::hall_of_fame::score(int32_t score, int32_t difficulty) { return weighed(0, score, difficulty); }

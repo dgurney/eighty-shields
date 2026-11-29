@@ -1,4 +1,4 @@
-// The scenario list (civ3/include/civ3/game/scenario_list.h).
+// The scenario list (civ3/include/civ3/ui/scenario_list.h).
 //
 // The folders are listed with the platform's directory search, as the
 // originals list them with FindFirstFileA, whose find data nothing reads
@@ -26,7 +26,7 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
@@ -69,9 +69,6 @@ using civ3::NameItem;
 using civ3::NameList;
 using civ3::NameNode;
 using civ3::ScenarioScreen;
-CIV3_GLOBAL(biq_list, scenario_list_biq, NameList);
-CIV3_GLOBAL(bix_list, scenario_list_bix, NameList);
-CIV3_GLOBAL(bic_list, scenario_list_bic, NameList);
 CIV3_GLOBAL(conquests_list, conquests_scenario_list, NameList);
 CIV3_GLOBAL(conquests_list_made, conquests_scenario_list_made, uint8_t);
 CIV3_GLOBAL(pane_top_left, scenario_pane_top_left, civ3::Sprite);
@@ -98,7 +95,7 @@ void put(const civ3::Bytes& to, std::string_view s) {
 // current folder's BIQ files, the BIX files and the other folders' BIQs,
 // and the BIC files.
 std::array<NameList, 3> lists() {
-	return {biq_list(), bix_list(), bic_list()};
+	return {civ3::scenario_biq_files(), civ3::scenario_bix_files(), civ3::scenario_bic_files()};
 }
 
 // The folder the screen lists: Conquests!' (0x00593f30's) or the Scenarios

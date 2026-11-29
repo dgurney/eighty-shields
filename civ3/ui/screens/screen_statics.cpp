@@ -9,7 +9,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/tutorial.h"
@@ -49,6 +49,7 @@
 #include "civ3/ui/radio_list.h"
 #include "civ3/ui/screen_clears.h"
 #include "civ3/ui/screen_statics.h"
+#include "civ3/ui/tutorial_popup.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/replay_screen.h"
@@ -96,9 +97,6 @@ CIV3_GLOBAL(static_trade_advisor, trade_advisor, civ3::TradeAdvisor);
 CIV3_GLOBAL(static_popup_form, popup_form, civ3::GamePopup);
 CIV3_GLOBAL(static_unused_game_popup_a, unused_game_popup_a, civ3::GamePopup);
 CIV3_GLOBAL(static_unused_game_popup_b, unused_game_popup_b, civ3::GamePopup);
-CIV3_GLOBAL(static_stealth_target_popup, stealth_target_popup, civ3::GamePopup);
-CIV3_GLOBAL(static_telepad_popup, telepad_popup, civ3::GamePopup);
-CIV3_GLOBAL(static_popup, popup, civ3::GamePopup);
 CIV3_GLOBAL(static_scenario_pane_middle, scenario_pane_middle, civ3::Surface);
 CIV3_GLOBAL(static_scenario_list_bic, scenario_list_bic, civ3::NameList);
 CIV3_GLOBAL(static_scenario_list_bix, scenario_list_bix, civ3::NameList);
@@ -334,14 +332,17 @@ uint32_t civ3::ui::unused_game_popup_b_initialize() {
 	return construct_static<&civ3::ui::game_popup_construct, &civ3::ui::unused_game_popup_b_destroy>(static_unused_game_popup_b());
 }
 uint32_t civ3::ui::stealth_target_popup_initialize() {
-	return construct_static<&civ3::ui::game_popup_construct, &civ3::game::stealth_target_popup_destroy>(static_stealth_target_popup());
+	return construct_static<&civ3::ui::game_popup_construct, &civ3::ui::stealth_target_popup_destroy>(civ3::stealth_target_popup());
 }
 uint32_t civ3::ui::telepad_popup_initialize() {
-	return construct_static<&civ3::ui::game_popup_construct, &civ3::game::telepad_popup_destroy>(static_telepad_popup());
+	return construct_static<&civ3::ui::game_popup_construct, &civ3::ui::telepad_popup_destroy>(civ3::telepad_popup());
 }
-uint32_t civ3::ui::popup_initialize() {
-	return construct_static<&civ3::ui::game_popup_construct, &civ3::game::popup_destroy>(static_popup());
+uint32_t civ3::ui::unit_selection_popup_initialize() {
+	return construct_static<&civ3::ui::game_popup_construct, &civ3::ui::unit_selection_popup_destroy>(civ3::unit_selection_popup());
 }
+void civ3::ui::stealth_target_popup_destroy() { civ3::ui::game_popup_destruct(civ3::stealth_target_popup()); }
+void civ3::ui::telepad_popup_destroy() { civ3::ui::game_popup_destruct(civ3::telepad_popup()); }
+void civ3::ui::unit_selection_popup_destroy() { civ3::ui::game_popup_destruct(civ3::unit_selection_popup()); }
 uint32_t civ3::ui::unused_popup_sprite_21_initialize() {
 	return construct_static<&civ3::engine::sprite_construct, &civ3::ui::unused_popup_sprite_21_destroy>(unused_popup_sprites()[21]);
 }
@@ -758,7 +759,8 @@ civ3::ui::WonderMovie civ3::ui::wonder_movie_delete_from_surface(civ3::Surface s
 civ3::Tutorial civ3::ui::tutorial_construct(const Tutorial self) {
 	const DataIO io = self.io();
 	civ3::engine::dataio_construct(io);
-	const GamePopup popup = self.lesson_popup();
+	const TutorialScreen screen = the_tutorial_screen();
+	const GamePopup popup = screen.lesson_popup();
 	civ3::ui::popup_construct(popup.popup());
 	civ3::engine::form_construct(popup.head());
 	popup.with_advisor() = 0;
@@ -768,7 +770,7 @@ civ3::Tutorial civ3::ui::tutorial_construct(const Tutorial self) {
 	self.city_lessons_given() = 0;
 	civ3::bytes_of(self.given()).fill(0, sizeof(Tutorial::Layout::given));
 	// One clear spans both lesson_state and showing.
-	civ3::Bytes(self.lesson_state().ptr()).fill(0, sizeof(Tutorial::Layout::lesson_state) + sizeof(Tutorial::Layout::showing));
+	civ3::Bytes(screen.lesson_state().ptr()).fill(0, sizeof(TutorialScreen::Layout::lesson_state) + sizeof(TutorialScreen::Layout::showing));
 	civ3::bytes_of(self.texts()).fill(0, sizeof(Tutorial::Layout::texts));
 	io.fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_tutr.get()), true);
 	io.set_block(self, civ3::tutorial_block);
@@ -784,7 +786,7 @@ uint32_t civ3::ui::tutorial_destruct(const Tutorial self) {
 		}
 		self.on() = 0;
 	}
-	civ3::ui::game_popup_destruct(self.lesson_popup());
+	civ3::ui::game_popup_destruct(the_tutorial_screen().lesson_popup());
 	civ3::engine::dataio_destruct(self.io());
 	return 0u;
 }

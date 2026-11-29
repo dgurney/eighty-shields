@@ -227,7 +227,7 @@ void receive_attack(MpObject, AttackMessage message) {
 	move_to(u, message.x(), message.y());
 	u.attack_direction() = message.attack_direction().get();
 	units::set_network_ready(u, false);
-	ui::unit_id_list_append(pending_attacks(), u.id());
+	game::unit_id_list_append(pending_attacks(), u.id());
 }
 
 void receive_pillage(MpObject, PillageMessage message) {

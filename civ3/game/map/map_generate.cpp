@@ -14,13 +14,12 @@
 
 #include "civ3/engine/window.h"
 #include "civ3/guest/bytes.h"
-#include "civ3/ui/controls.h"
 #include "civ3/guest/frame.h"
 #include "platform/timer.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/map_sight.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
@@ -260,8 +259,8 @@ void generate(Map map, int32_t seed, bool several_people, int32_t seafaring) {
 void generate_world(Map map, int32_t seed, int32_t seafaring) {
 	const platform::input::SystemCursor saved = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
-	const bool started = civ3::the_main_screen().cursor_busy_flag() == 0;
-	if (started) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), generation_steps, 1, civ3::DrawingFont::none());
+	const bool started = !civ3::game::the_interface().busy();
+	if (started) civ3::game::the_interface().progress_begin(generation_steps);
 	const bool several_people = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0 || the_game().is_offline_mp() != 0;
 	if (seed == 0) seed = static_cast<int32_t>(platform::timer::milliseconds());
 	generate(map, seed, several_people, seafaring);
@@ -272,18 +271,11 @@ void generate_world(Map map, int32_t seed, int32_t seafaring) {
 		civ3::map::refresh_tile(map, static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff));
 	}
 	progress(map);
-	civ3::ui::request_redraw();
+	civ3::game::the_interface().redraw_screen();
 	const uint32_t landmasses = map.continent_count();
 	civ3::game::resize_continents(civ3::the_game(), static_cast<int32_t>(landmasses));
 	progress(map);
-	if (started) {
-		Field<uint8_t> busy = civ3::the_main_screen().cursor_busy_flag();
-		if (busy || civ3::engine::window_shown(civ3::cast<civ3::Window>(civ3::the_main_screen().cursor_object())) != 0) {
-			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
-			busy = 0;
-		}
-		civ3::engine::form_reset(civ3::cast<civ3::Form>(civ3::the_main_screen().cursor_object()));
-	}
+	if (started) civ3::game::the_interface().end_busy();
 	platform::input::set_cursor(saved);
 }
 

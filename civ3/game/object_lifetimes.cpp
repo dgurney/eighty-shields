@@ -10,9 +10,7 @@
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/animation.h"
-#include "civ3/engine/sprites.h"
 #include "civ3/guest/code.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/unit.h"
@@ -286,15 +284,10 @@ void civ3::game::tile_units_destroy() {
 	self.slots() = nullptr;
 	return;
 }
-// The players' and the cursor's sprites' arrays, each element's destructor
-// through the C runtime's iterator, and the game's and the renderer's
-// destructors on their globals.
+// The players' array, each element's destructor through the C runtime's
+// iterator, and the game's and the renderer's destructors on their globals.
 void civ3::game::players_destroy() {
 	civ3::crt::eh_vector_destructor_iterator(the_players().ptr(), sizeof(Player::Layout), Player::count, code_of<&players::destruct>());
-	return;
-}
-void civ3::game::cursor_sprites_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(screen_cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_destruct>());
 	return;
 }
 civ3::Word civ3::game::game_destroy() { return game_destruct(the_game()); }
@@ -405,36 +398,6 @@ uint32_t civ3::game::player_hash_too_sparse(PlayerHash self) {
 uint32_t civ3::game::player_hash_key_index(PlayerHash self, uint32_t key) {
 	return self.mask() & key;
 }
-// The campaign screen's deleting destructor, and its form part's (0x274
-// into it).
-civ3::CampaignScreen civ3::game::campaign_screen_delete(CampaignScreen self, uint32_t flags) {
-	hall_of_fame::screen_destruct(self);
-	delete_if(self, flags);
-	return self;
-}
-civ3::CampaignScreen civ3::game::campaign_screen_part_delete(Surface part, uint32_t flags) {
-	return campaign_screen_delete(Form::from_surface(part).as<CampaignScreen>(), flags);
-}
-// The constructor at 0x004ac290 builds the 0x208 sprites and empties the
-// two cached paths that the art loaders check.
-civ3::CitizenArt civ3::game::citizen_art_construct(CitizenArt self) {
-	civ3::crt::eh_vector_constructor_iterator(self.sprites().ptr(), sizeof(Sprite::Layout), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	self.vtable() = CIV3_VTABLE(citizen_art_vtable);
-	self.heads_file().bytes()[0] = 0;
-	self.texts_file().bytes()[0] = 0;
-	return self;
-}
-void civ3::game::citizen_art_destruct(CitizenArt self) {
-	self.vtable() = CIV3_VTABLE(citizen_art_vtable);
-	civ3::crt::eh_vector_destructor_iterator(self.sprites().ptr(), sizeof(Sprite::Layout), CitizenArt::sprite_count, code_of<&engine::sprite_destruct>());
-	return;
-}
-civ3::CitizenArt civ3::game::citizen_art_delete(CitizenArt self, uint32_t flags) {
-	citizen_art_destruct(self);
-	delete_if(self, flags);
-	return self;
-}
-uint32_t civ3::game::citizen_art_destroy() { return (civ3::game::citizen_art_destruct(the_citizen_art()), 0u); }
 // The city base's destructor: its vtables the base's, its animation's end,
 // its CTPG's DataIO, its timers' storage freed, its date's and bitmaps'
 // DataIOs, its population's, its citizens' list ended (each citizen

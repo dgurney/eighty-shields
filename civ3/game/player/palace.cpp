@@ -4,6 +4,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/palace.h"
 
 #include "civ3/game/biq/building.h"
@@ -185,28 +186,31 @@ void add_levels(Palace self, int32_t player) {
 	}
 }
 
-// The palace's view drawn with the parts its palace may build next, where it
-// has levels to build: its surface cleared (to colour 0xff), then each part
-// of the style shown that is not built at its place and whose places to be
-// built first all are, at its place on the picture, which is centred on the
-// screen. The style and the palace are read anew for each part, and the
-// style's arrays by it whatever it is, as the original's.
-void draw_choices(PalaceView self) {
-	const int32_t sw = civ3::the_scenario().screen_width(), sh = civ3::the_scenario().screen_height();
-	const int32_t ox = (sw - self.picture().width()) / 2, oy = (sh - self.picture().height()) / 2;
-	if (!Palace(self.palace()).levels_to_build()) return;
-	const Surface surface = self.surface();
-	engine::surface_fill(surface, 0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff);
-	for (int32_t i = 0; i < self.part_counts()[self.style().get()]; ++i) {
-		const int32_t count = self.part_counts()[self.style().get()];
-		const uint32_t built = Palace(self.palace()).built();
-		if (built & (1u << (static_cast<uint32_t>(i) & 31)) || i < 0 || i > count) continue;
-		const uint32_t needs = Bytes(self.part_needs()[self.style().get()].get()).at<uint32_t>(4 * static_cast<uint32_t>(i)).get();
-		if ((needs & built) != needs) continue;
-		const Bytes place = Bytes(self.places().get()) + 8 * static_cast<uint32_t>(i);
-		const Sprite sprite(self.style_sprites()[self.style().get()].get().plus(static_cast<uint32_t>(i)));
-		engine::sprite_draw_keyed(sprite, surface, static_cast<uint32_t>(place.at<int32_t>(0).get() + ox), static_cast<uint32_t>(place.at<int32_t>(4).get() + oy), static_cast<uint32_t>(i), Palette(0));
-	}
+void upgrade(Palace self) {
+	self.levels_offered() = static_cast<int32_t>(static_cast<uint32_t>(self.levels_to_build().get()) +
+	                                             static_cast<uint32_t>(self.levels_built().get()));
+}
+
+bool can_upgrade(Palace self) {
+	// The original adds them as the machine's integers wrap.
+	const int32_t earned = static_cast<int32_t>(static_cast<uint32_t>(self.levels_to_build().get()) +
+	                                            static_cast<uint32_t>(self.levels_built().get()));
+	if (self.levels_offered() >= earned) return false;
+	// The view's places, the most parts of a style its last load read, but
+	// at least 17: they are 0 until it first loads (palace_view_init,
+	// 0x0057b524), and the game's Text\PalaceView.txt has 17 of each style.
+	constexpr int32_t least_places = 0x11;
+	int32_t places = civ3::game::the_interface().palace_view_parts();
+	if (places <= least_places) places = least_places;
+	return self.levels_offered() < places;
+}
+
+void reset(Palace self) {
+	self.achievements() = 0;
+	for (uint32_t k = 0; k < Palace::count; ++k) self.parts()[k] = -1;
+	self.levels_built() = 0;
+	self.levels_to_build() = 0;
+	self.built() = 0;
 }
 
 } // namespace civ3::palaces

@@ -12,9 +12,6 @@ int32_t food_yield_at(Map map, int32_t x, int32_t y, int32_t terrain, int32_t pl
 int32_t shield_yield_at(Map map, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City city);
 int32_t commerce_yield_at(Map map, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved, City city);
 
-// 0x005d7ff0
-void draw_tile_yields(Map map, Surface surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player, bool highlight);
-
 } // namespace civ3::map
 
 namespace civ3::cities {

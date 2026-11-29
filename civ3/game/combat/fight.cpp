@@ -1,6 +1,7 @@
 // Battle execution (C3X's Fighter_fight): setup, defensive bombard, rounds, and outcome.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/crt/format.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/drawing.h"
@@ -12,11 +13,9 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/animator.h"
 #include "platform/timer.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/experience.h"
 #include "civ3/game/biq/unit_type.h"
@@ -82,10 +81,10 @@ struct Battle {
 		return civ3::random::draw(civ3::the_game().random(), limit) & 0xFFFF;
 	}
 
-	void wait(uint32_t ms) { civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(ms), 0); }
-	void collect_units() { civ3::ui::animator_collect_units(civ3::the_animator()); }
+	void wait(uint32_t ms) { civ3::game::the_interface().wait(static_cast<int32_t>(ms), 0); }
+	void collect_units() { civ3::game::the_interface().collect_units(); }
 	void play(const Unit& u, int32_t kind) {
-		civ3::ui::animator_play_unit(civ3::the_animator(), u, kind, 0);
+		civ3::game::the_interface().play_unit(u, kind, 0);
 	}
 	void sleep(uint32_t ms) { platform::timer::sleep(ms); }
 	static void set_kind(const Unit& u, int32_t kind) { u.animation().queued_kind() = kind; }
@@ -134,15 +133,15 @@ struct Battle {
 		return city;
 	}
 	void log(int32_t x, int32_t y) {
-		civ3::ui::message_log_add(civ3::the_main_gui(), civ3::temp_str().ptr(), x, y);
+		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 	}
 	// A network game's message of the end of a battle out of sight of the
 	// screen: to the winner's or the loser's player at the screen, naming the
 	// city nearest the loser, of the loser's owner, if it is near.
 	void tell_end(const Unit& winner, const Unit& loser) {
-		if (civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), loser, 0, 0))
+		if (civ3::game::the_interface().unit_on_screen(loser, 0, 0))
 			return;
-		const int32_t screen = civ3::the_main_screen().screen_player();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		const bool won = winner.owner() == screen;
 		if (!won && loser.owner() != screen) return;
 		bool near = false;
@@ -205,8 +204,8 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		begin(f, attacker, direction, candidate);
 		began = true;
 		const Unit d = b.def();
-		if (civ3::net::is_multiplayer() && d && d.owner() == civ3::the_main_screen().screen_player() &&
-		    !civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), d, 0, 0)) {
+		if (civ3::net::is_multiplayer() && d && d.owner() == civ3::game::the_interface().screen_player() &&
+		    !civ3::game::the_interface().unit_on_screen(d, 0, 0)) {
 			civ3::temp_str().bytes()[0] = 0;
 			bool near = false;
 			const City city = b.nearest_city(b.def(), near);
@@ -283,8 +282,8 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 
 	if (b.shows()) {
 		if (!civ3::net::is_multiplayer())
-			civ3::ui::main_screen_show_tile(civ3::the_main_screen(), f.defender_x().get(), f.defender_y().get());
-		civ3::the_animator().animating() = 1;
+			civ3::game::the_interface().show_tile(f.defender_x().get(), f.defender_y().get());
+		civ3::game::the_interface().set_animating(true);
 		if (b.has(b.att(), UnitType::army)) b.att().animation().direction() = f.attack_direction();
 		if (b.has(b.def(), UnitType::army)) b.def().animation().direction() = f.defence_direction();
 		if (b.sees(b.att(), b.def())) {
@@ -361,7 +360,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		}
 		if (b.shows() && !b.sees(b.att(), b.def()) && !civ3::net::is_multiplayer()) {
 			b.sleep(no_animation);
-			civ3::ui::animator_run(civ3::the_animator());
+			civ3::game::the_interface().run_animations();
 		}
 
 		if (b.draw(0x400) >= odds_) {
@@ -424,8 +423,8 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 								Battle::set_kind(b.att(), idle);
 								if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 							}
-							civ3::ui::animator_run(civ3::the_animator());
-							civ3::ui::animator_run(civ3::the_animator());
+							civ3::game::the_interface().run_animations();
+							civ3::game::the_interface().run_animations();
 							b.animate_end_if_more(fighting);
 						}
 						if (civ3::net::is_multiplayer()) {
@@ -526,11 +525,10 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	} while (!done);
 
 	if (b.shows()) {
-		the_main_screen().unknown_4e94() = 1;
-		civ3::the_animator().battle_shown() &= ~1;
+		civ3::game::the_interface().end_shown_battle();
 		b.att().unknown_1dc() = 0;
 		b.def().unknown_1dc() = 0;
-		civ3::the_animator().animating() = 0;
+		civ3::game::the_interface().set_animating(false);
 	}
 	if (!civ3::net::is_multiplayer() || decided) {
 		f.attacker() = 0;

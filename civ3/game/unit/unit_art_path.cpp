@@ -7,10 +7,10 @@
 // _SCI) and for a unit of another people than its owner's (_SLAVE_<era>,
 // _SLAVE).
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
-#include "civ3/ui/error_message.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/paths.h"
@@ -114,7 +114,7 @@ bool civ3::units::type_art_path(Scenario s, int32_t type, int32_t era, gaddr<cha
 				constexpr uint32_t none = 0xffffffff;
 				civ3::engine::text_param_string(0, file, static_cast<int32_t>(none), static_cast<int32_t>(none));
 				civ3::engine::text_param_string(1, out_at, static_cast<int32_t>(none), static_cast<int32_t>(none));
-				civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
+				civ3::game::the_interface().error(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 			}
 		}
 		if (!folder) return found;
@@ -186,7 +186,7 @@ bool civ3::units::animation_path(Scenario s, Unit u, int32_t era, gaddr<char> ou
 					constexpr uint32_t none = 0xffffffff;
 					civ3::engine::text_param_string(0, file, static_cast<int32_t>(none), static_cast<int32_t>(none));
 					civ3::engine::text_param_string(1, out_at, static_cast<int32_t>(none), static_cast<int32_t>(none));
-					civ3::ui::error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
+					civ3::game::the_interface().error(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 					return found;
 				}
 			}

@@ -49,6 +49,17 @@ inline int32_t checked_rem(int32_t a, int32_t b, const char* function) {
 	return a % b;
 }
 
+// The C runtime's signed 64-bit division (__alldiv, 0x0064b920): the
+// quotient of the magnitudes, negated where the signs differ, wrapping as
+// it does for the least value by -1, and its divide error for 0.
+inline int64_t alldiv(int64_t a, int64_t b) {
+	if (b == 0) divide_error("__alldiv");
+	const uint64_t ua = a < 0 ? 0 - static_cast<uint64_t>(a) : static_cast<uint64_t>(a);
+	const uint64_t ub = b < 0 ? 0 - static_cast<uint64_t>(b) : static_cast<uint64_t>(b);
+	const uint64_t q = ua / ub;
+	return static_cast<int64_t>((a < 0) != (b < 0) ? 0 - q : q);
+}
+
 // x86 shift-masked single-bit mask (avoids UB on negative or >= 32 shifts).
 inline constexpr uint32_t bit(int32_t i) { return 1u << (static_cast<uint32_t>(i) & 31u); }
 

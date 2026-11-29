@@ -217,6 +217,25 @@ int32_t history_book_load_art(HistoryBook self) {
 	return finish(0);
 }
 
+int32_t history_book_years(HistoryBook self) {
+	civ3::storage_t<Date> now_storage{};
+	const Date now = civ3::local_view<Date>(now_storage);
+	const int32_t turn = the_game().turn();
+	civ3::engine::dataio_construct(now.as<civ3::DataIO>());
+	now.io().vtable() = CIV3_VTABLE(date_vtable);
+	civ3::date::construct(now);
+	date::set_turn(now, turn);
+	const int32_t year = now.year() ? int32_t{now.year()} : 1;
+	const int32_t years = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(self.year().get()));
+	civ3::engine::dataio_destruct(now.as<civ3::DataIO>());
+	return years;
+}
+
+void history_book_turn(HistoryBook self, int32_t era) {
+	if (era < 2 && history_book_years(self) >= 1000) history_book_show(self);
+	if (era >= 2 && history_book_years(self) >= 500) history_book_show(self);
+}
+
 void history_book_start(HistoryBook self) {
 	civ3::storage_t<Date> date_storage{};
 	const Date date = civ3::local_view<Date>(date_storage);

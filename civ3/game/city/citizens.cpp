@@ -1,6 +1,5 @@
 // Citizen queries, resistance, assimilation, and tooltips.
 
-#include "civ3/ui/scenario_art.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/biq/citizen.h"
@@ -86,19 +85,6 @@ bool assimilate(Citizen z) {
 	z.owner_race() = -1;
 	z.owner_turn() = -1;
 	return true;
-}
-
-void set_tip(Citizen z) {
-	constexpr int32_t specialist_template = 4;
-	constexpr uint32_t none = 0xFFFFFFFFu;
-	z.tip().bytes()[0] = 0;
-	const auto ctzn = civ3::the_scenario().citizens()[z.worker_type()];
-	civ3::engine::text_param_string(0, ctzn.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t q = static_cast<uint32_t>(nation(z));
-	const gaddr<char> formal = civ3::players::civ_formal_name(civ3::player(q));
-	civ3::engine::text_param_string(1, formal, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const int32_t k = z.worker_type() != the_scenario().default_citizen() ? specialist_template : z.mood().get();
-	civ3::engine::process_text_snippet(the_citizen_art().description_templates()[k].ptr(), z.tip().ptr());
 }
 
 } // namespace civ3::citizens

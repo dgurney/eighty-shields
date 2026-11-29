@@ -22,8 +22,6 @@ struct Surface;
 
 namespace civ3 {
 
-struct WonderSplash;
-
 struct Unit;
 
 namespace biq {
@@ -466,20 +464,9 @@ int32_t naval_bombard_building(City city, gaddr<uint8_t> none_destroyed);
 int32_t bombard_building(City city, gaddr<uint8_t> none_destroyed);
 // The type a unit of `type` upgrades to in it, or -1.
 int32_t upgrade_type(City city, int32_t type);
-// Its HUD icons (the intelligence agency's, the capital's, a spy's and an
-// embassy's): whether it has one, and their drawing at (x, y).
+// Whether it has a HUD icon (the intelligence agency's, the capital's, a
+// spy's or an embassy's).
 bool has_hud_icon(City city);
-void draw_hud_icon(City city, Surface surface, int32_t x, int32_t y);
-// The kind of the icon it drew at (x, y), but the capital's, or -1; the
-// third argument is unread.
-int32_t hud_icon_at(City city, int32_t x, int32_t y, uint32_t unread);
-// Its picture on `surface` (0x004bfbf0), centred on (x, y), of its era,
-// culture group and level: 0 to 2 by its size against the scenario's
-// sizes, a level higher for its owner's capital (at most 2), and 3 for a
-// level 0 city with a defence against bombards but no size level; the
-// sprite drawn scaled by `shift` with its two flags. The fourth argument
-// is not read.
-void draw_framed(City city, Surface surface, int32_t x, int32_t y, uint32_t unused, uint32_t a5, uint32_t a6, int32_t shift);
 // A teleport from it this turn; the argument is not read.
 void count_teleport(City city, Unit unused);
 
@@ -678,16 +665,6 @@ bool ai_flags(City city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8
 // Whether it switches its production to (type, id), the screen's player
 // asked where it loses shields (civ3/game/city_wonders.cpp).
 bool confirm_production_switch(City city, int32_t type, int32_t id);
-// The splash of wonder `building` built in `city` (civ3/game/city_wonders.cpp),
-// on the splash's window `self`.
-void wonder_movie_play(WonderSplash self, int32_t building, City city);
-// The splash's key, button, idle, pointer's move and click (its vtable's
-// slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
-int32_t wonder_movie_key(WonderSplash self, uint32_t modifiers, int32_t key);
-void wonder_movie_button(WonderSplash self, int32_t id);
-int32_t wonder_movie_idle(WonderSplash self);
-void wonder_movie_mouse_move(WonderSplash self, int32_t x, int32_t y);
-void wonder_movie_click(WonderSplash self, int32_t x, int32_t y);
 // The popup of (type, id) done and the choice of what the city builds next
 // (0x004b8740, civ3/game/city_wonders.cpp).
 void show_production_done(City city, int32_t type, int32_t id);
@@ -833,9 +810,6 @@ bool assimilate(Citizen z);
 void set_owner(Citizen z, int32_t player);
 void set_resisting(Citizen z, bool resisting);
 
-// Its tip: its kind's name and its nation's in the citizens' art's
-// template of its mood, or a specialist's.
-void set_tip(Citizen z);
 } // namespace citizens
 
 } // namespace civ3
@@ -868,8 +842,6 @@ void city_ctpg_init(CityCtpg p);
 uint32_t city_population_read(CityPopulation pop, gaddr<void> bytes);
 void city_buildings_resize(CityBuildings b, int32_t count);
 int32_t city_building_age(CityBuildings buildings, uint32_t improvement);
-void summary_open_culture_advisor(int32_t closed);
-void summary_open_foreign_advisor(int32_t closed);
 
 } // namespace civ3::game
 

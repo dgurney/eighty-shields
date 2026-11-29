@@ -9,7 +9,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/popup.h"
-// The Hall of Fame's screen (civ3/include/civ3/game/hall_of_fame.h's
+// The Hall of Fame's screen (civ3/include/civ3/ui/hall_of_fame_screen.h's
 // HallOfFame): its set-up and show, its drawing (the title and check box,
 // the civilizations to show, the table of high scores and its heads), its
 // mouse, its button and its timer; the table's list of the scores shown,
@@ -36,6 +36,12 @@ CIV3_STRING(str_hall_of_fame_win, "HALL_OF_FAME_WIN");
 } // namespace
 
 #include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
+#include "civ3/crt/scan.h"
+#include "civ3/crt/host.h"
+#include <initializer_list>
+#include <string>
+#include <string_view>
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -607,3 +613,117 @@ gaddr<char> spell_out_umlauts(gaddr<char> to, gaddr<const char> from) {
 
 } // namespace civ3::ui
 
+
+// ------------------------------------------------------------ the high scores' read
+//
+// HighScores.cv3's lines read as fscanf reads them (civ3/crt/scan.h), byte
+// by byte through the stream as _input does, as the player can edit the
+// file; the read never closes its file, as the original does not. The
+// targets of the read's fields are where the original's frame has them.
+
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(str_high_scores, char[16], "HighScores.cv3");
+CIV3_STRING(str_read, "r");
+
+} // namespace source_literals
+
+namespace crt = civ3::crt;
+using civ3::Bytes;
+using civ3::Local;
+using civ3::gaddr;
+
+// strcpy's: the bytes and the NUL.
+void put_text(gaddr<char> to, std::string_view s) {
+	const Bytes dest(to);
+	dest.copy(s.data(), s.size());
+	dest.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
+}
+
+// fscanf(f, "%s %d %d %d %d %d\n", name, ...) (0x00540820's call): the name's
+// bytes as they are read, its terminator, and each number into its target,
+// up to the first that does not convert or the stream's end; what is not
+// read keeps what it held.
+void read_score(uint32_t depth, gaddr<civ3::CrtFile> f, Bytes name, std::initializer_list<Local<int32_t>> targets) {
+	namespace scan = crt::scan;
+	scan::Stream in{depth, f};
+	crt::lock_stream(f);
+	struct Unlock {
+				uint32_t depth;
+		gaddr<civ3::CrtFile> f;
+		~Unlock() { crt::unlock_stream(f); }
+	} unlock{depth, f};
+	uint32_t at = 0;
+	const scan::Read word = scan::word(in, [&](uint8_t b) { name.at<uint8_t>(at++) = b; });
+	if (!word.converted) return;
+	name.at<uint8_t>(at) = 0;
+	if (word.ended) return;
+	for (const Local<int32_t>& target : targets) {
+		scan::white(in);
+		int32_t v;
+		const scan::Read r = scan::decimal(in, v);
+		if (!r.converted) return;
+		target.set(v);
+		if (r.ended) return;
+	}
+	scan::white_at_end(in);
+}
+
+
+} // namespace
+
+void civ3::hall_of_fame::scores_read(HallOfFame hall) {
+	civ3::storage_t<HighScore> entry_storage{};
+	civ3::storage_t<char[0x104]> name_storage{};
+	civ3::storage_t<int32_t> race_storage{};
+	civ3::storage_t<int32_t> score_storage{};
+	civ3::storage_t<int32_t> difficulty_storage{};
+	civ3::storage_t<int32_t> victory_storage{};
+	civ3::storage_t<int32_t> won_storage{};
+	// The calls are below the original's frame, a dword deeper once the
+	// file is open.
+	constexpr uint32_t reading = 0x248;
+
+	const HighScore entry = civ3::local_view<HighScore>(entry_storage);
+	entry.vtable() = CIV3_VTABLE(high_score_vtable);
+	entry.name().bytes()[0] = 0;
+	entry.race() = -1;
+	entry.score() = -1;
+	entry.difficulty() = -1;
+	entry.victory() = -1;
+	entry.won() = -1;
+	entry.next() = 0;
+	// Both lists emptied, each node deleted through its vtable.
+	for (const HighScoreList list : {hall.scores(), hall.shown()}) {
+		list.cursor().set(list.first().get());
+		while (list.cursor()) {
+			list.cursor().set(list.cursor()->next());
+			if (list.first()) list.first()->delete_instance(1u);
+			list.first().set(list.cursor().get());
+		}
+	}
+	const gaddr<CrtFile> f =
+		crt::fopen(::source_literals::str_high_scores.ptr().as<const char>(), ::source_literals::str_read.ptr().as<const char>())
+			;
+	if (!f || crt::at_eof(f)) return;
+
+	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
+	const Local<int32_t> race = civ3::local_view<int32_t>(race_storage), score = civ3::local_view<int32_t>(score_storage),
+	                     difficulty = civ3::local_view<int32_t>(difficulty_storage), victory = civ3::local_view<int32_t>(victory_storage),
+	                     won = civ3::local_view<int32_t>(won_storage);
+	do {
+		read_score(reading, f, name, {race, score, difficulty, victory, won});
+		std::string decoded(name.str());
+		for (char& ch : decoded)
+			if (ch == '_') ch = ' ';
+		put_text(name.ptr<char>(), decoded);
+		put_text(entry.name().ptr(), decoded);
+		entry.race() = race.get();
+		entry.score() = score.get();
+		entry.difficulty() = difficulty.get();
+		entry.victory() = victory.get();
+		entry.won() = won.get();
+		scores_insert(hall.scores(), entry);
+	} while (!crt::at_eof(f));
+}

@@ -17,6 +17,8 @@ CIV3_VBTABLE_DEF(improvements_list_vbtable, -static_cast<int32_t>(sizeof(vptr)),
 
 CIV3_VBTABLE_DEF(city_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665efc
 
+CIV3_VBTABLE_DEF(queue_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665bc0
+
 // 0x00665520 (5 slots)
 CIV3_VTABLE_DEF(aerial_view_surface_vtable,
 	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0

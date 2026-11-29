@@ -41,6 +41,30 @@ struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
 
 CIV3_GLOBAL(the_mp_waiting, mp_wait_dialog, MpWaiting);
 
+// The dialog that waits for a machine that has not replied
+// (globals::mp_wait_dialog), a form: its Drop Player button and the
+// button's three pictures, cut from the Civilopedia's description box
+// (mp_wait_dialog_build), the player it waits for, its rectangle and when it
+// opened.
+struct MpWaitDialogLayout {
+	static constexpr bool partial = true;
+
+	embed<Form> form;                  // 0x000
+	embed<Button> drop;                // 0x574
+	embed<Sprite> drop_images[3];      // 0xc48
+	// The player waited for, -1 for every one (mp_wait_dialog_open), for
+	// whom alone the dialog has its button.
+	int32_t player;                    // 0xccc
+	int32_t rect[4];                   // 0xcd0, its left, top, right and bottom
+	uint32_t opened_at;                // 0xce0, timeGetTime's
+	int32_t unknown_ce4;               // 0xce4, cleared as it is built [what: who reads it]
+};
+struct MpWaitDialog : View<MpWaitDialog, MpWaitDialogLayout> {
+	using View::View;
+	CIV3_FIELDS(form, drop, drop_images, player, rect, opened_at, unknown_ce4)
+};
+
+
 namespace ui {
 
 // The constructor (0x0047d800): its form's, its button's and its sprites',

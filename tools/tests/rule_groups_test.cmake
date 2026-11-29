@@ -1,3 +1,5 @@
+cmake_policy(VERSION 3.28)
+
 # Fails when rule_tests registers a group that CMakeLists.txt's
 # CIV3_RULE_TEST_GROUPS lacks (so ctest would never run it), or lists one it
 # does not register, and when a group's shards (SHARDS, group:count entries;

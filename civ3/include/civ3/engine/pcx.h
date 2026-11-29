@@ -4,7 +4,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/view.h"
-#include "civ3/ui/regions.h"
+#include "civ3/engine/regions.h"
 #include "civ3/guest/native.h"
 
 // The engine's PCX decoders and its surface: the file's header, and the

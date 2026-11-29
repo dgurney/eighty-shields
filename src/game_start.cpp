@@ -14,6 +14,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/game_statics.h"
+#include "civ3/ui/interface_statics.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/win_main.h"
 #include "civ3/net/layer.h"
@@ -30,6 +31,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/file_browser.h"
+#include "civ3/ui/game_interface.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/gamespy_connecting.h"
 #include "civ3/ui/governor.h"
@@ -44,6 +46,7 @@
 
 void initialize_game_process() {
 	civ3::detail::bind_globals();
+	civ3::ui::install_interface();
 	platform::host::attach_thread_id();
 	platform::host::rounds::set_globals([](const platform::heap::Visitor& visit) {
 		// Several views may name the same variable. Hash each owning
@@ -67,7 +70,7 @@ void initialize_game_objects() {
 	civ3::ui::aerial_view_static_init();
 	civ3::ui::city_form_static_initialize();
 	civ3::ui::luxury_list_static_initialize();
-	civ3::game::advisor_words_initialize();
+	civ3::ui::advisor_words_initialize();
 	civ3::game::trivial_static_initialize();
 	civ3::net::init();
 	civ3::ui::mp_joining_static_initialize();
@@ -110,9 +113,9 @@ void initialize_game_objects() {
 	civ3::ui::unused_popup_sprite_0_initialize();
 	civ3::ui::campaign_screen_initialize();
 	civ3::game::campaign_record_initialize();
-	civ3::game::citizen_art_initialize();
-	civ3::game::unread_spaceship_colors_initialize();
-	civ3::game::unread_spaceship_ready_colors_initialize();
+	civ3::ui::citizen_art_initialize();
+	civ3::ui::unread_spaceship_colors_initialize();
+	civ3::ui::unread_spaceship_ready_colors_initialize();
 	civ3::scenario::static_init();
 	civ3::ui::civilopedia_initialize();
 	civ3::ui::civilopedia_covers_initialize();
@@ -154,13 +157,13 @@ void initialize_game_objects() {
 	civ3::game::players_initialize();
 	civ3::game::game_initialize();
 	civ3::game::opengl_renderer_initialize();
-	civ3::game::cursor_sprites_initialize();
+	civ3::ui::cursor_sprites_initialize();
 	civ3::ui::gamespy_connecting_static_initialize();
 	civ3::ui::governor_static_initialize();
 	civ3::ui::history_book_initialize();
 	civ3::ui::hall_of_fame_initialize();
 	civ3::game::history_initialize();
-	civ3::game::victory_status_initialize();
+	civ3::ui::victory_status_initialize();
 	civ3::ui::popup_border_centre_surface_initialize();
 	civ3::ui::progress_frame_background_initialize();
 	civ3::ui::popup_background_surface_initialize();
@@ -228,13 +231,13 @@ void initialize_game_objects() {
 	civ3::game::title_sound_initialize();
 	civ3::ui::font_table_static_initialize();
 	civ3::game::static_palette_initialize();
-	civ3::game::mp_join_initialize();
+	civ3::ui::mp_join_initialize();
 	civ3::ui::game_menu_initialize();
 	civ3::ui::military_advisor_initialize();
 	civ3::game::palaces_initialize();
 	civ3::ui::palace_view_initialize();
 	civ3::game::trade_net_initialize();
-	civ3::game::preferences_initialize();
+	civ3::ui::preferences_initialize();
 	civ3::game::remark_groups_initialize();
 	civ3::game::replay_city_tiles_initialize();
 	civ3::game::replay_initialize();
@@ -256,8 +259,8 @@ void initialize_game_objects() {
 	civ3::ui::scenario_list_bix_initialize();
 	civ3::ui::scenario_list_biq_initialize();
 	civ3::ui::science_advisor_initialize();
-	civ3::game::spaceship_colors_initialize();
-	civ3::game::spaceship_ready_colors_initialize();
+	civ3::ui::spaceship_colors_initialize();
+	civ3::ui::spaceship_ready_colors_initialize();
 	civ3::ui::spaceship_screen_initialize();
 	civ3::ui::tech_tree_static_init();
 	civ3::ui::tile_info_initialize();
@@ -268,7 +271,7 @@ void initialize_game_objects() {
 	civ3::ui::stealth_target_popup_initialize();
 	civ3::game::stealth_target_candidates_initialize();
 	civ3::ui::telepad_popup_initialize();
-	civ3::ui::popup_initialize();
+	civ3::ui::unit_selection_popup_initialize();
 	civ3::ui::wonder_movie_initialize();
 	civ3::ui::wonders_screen_initialize();
 	civ3::game::dummy_tile_initialize();

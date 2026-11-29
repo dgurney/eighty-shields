@@ -1,8 +1,8 @@
 // Defensive bombardment, army fighter selection, and unit retreat.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/path_finder.h"
@@ -77,7 +77,7 @@ bool prefers(bool attacking, const Unit& u, int32_t s, const Unit& best, int32_t
 // Whether the screen player sees a place, or the debug bits show
 // everything, which a network game clears in the game first.
 bool screen_sees(const Unit& u, int32_t x, int32_t y) {
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	const civ3::Game game = civ3::the_game();
 	if (civ3::net::is_multiplayer()) game.debug_bits() = game.debug_bits() & ~network_cleared;
 	if (game.debug_bits() & reveal_all) return true;
@@ -86,7 +86,7 @@ bool screen_sees(const Unit& u, int32_t x, int32_t y) {
 		return true;
 	// The first of the tile's bits by its index, unchecked, the others by
 	// tile_at, which gives the dummy tile off the map.
-	const int32_t now = civ3::the_main_screen().screen_player();
+	const int32_t now = civ3::game::the_interface().screen_player();
 	const uint32_t first = civ3::map::tile_at(x, y).visible()[0];
 	const civ3::Tile t = civ3::map::tile_at(x, y);
 	const uint32_t id = civ3::player(static_cast<uint32_t>(now)).id();

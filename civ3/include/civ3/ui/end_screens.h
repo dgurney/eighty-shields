@@ -90,6 +90,21 @@ void victory_screen_show(VictoryScreen self, int32_t kind, int32_t winner);
 // 0x005cdea0
 void victory_screen_set_up(VictoryScreen self);
 void victory_screen_draw(VictoryScreen self);
+// Its slots 0x6c, 0x78 and 0x8c: the close box lit under the mouse and
+// clicked, Return's next remark and Escape's close.
+void victory_screen_mouse_move(VictoryScreen self, int32_t x, int32_t y);
+void victory_screen_click(VictoryScreen self, int32_t x, int32_t y);
+int32_t victory_screen_key_down(VictoryScreen self, uint32_t character, uint32_t key);
+// 0x004f1990 / 0x004f1b20 / 0x004f73d0
+void victory_screen_destruct(VictoryScreen self);
+VictoryScreen victory_screen_delete(VictoryScreen self, uint32_t flags);
+VictoryScreen victory_screen_part_delete(Surface surface, uint32_t flags);
+
+// The screens of a game's end of `kind` won by `winner`, in the end's
+// order, each run until it closes; then the high scores written and shown
+// where the game has its own rules, a campaign's win added, and the music
+// faded where the preferences fade it.
+void end_screens_show(int32_t kind, int32_t winner);
 
 void rank_view_show(RankView self);
 // 0x00589370

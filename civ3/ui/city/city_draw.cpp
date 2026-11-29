@@ -25,6 +25,8 @@
 #include "civ3/ui/scenario_art.h"
 #include "civ3/ui/unit_draw.h"
 
+#include <algorithm>
+
 namespace {
 namespace source_literals {
 
@@ -215,5 +217,73 @@ bool city_draw_units(City self, Surface surface, UiRect rect, int32_t skip, gadd
 	return any_more;
 }
 
-} // namespace civ3::ui
+// The city's HUD icons, drawn on `surface` at (x, y), each kept with where
+// it is: for the screen's player's city its intelligence agency's (as
+// has_hud_icon's), and for its capital the capital's and, where its
+// espionage of kind 1 can act, the embassy's; for another's capital, the
+// spy's where the screen's player has one there, the capital's, and the
+// embassy's where it has one and is at peace with the owner.
+void draw_hud_icon(City city, Surface surface, int32_t x, int32_t y) {
+	constexpr int32_t spy_icon = 0, capital_icon = 1, embassy_icon = 2;
+	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
+	city.hud_drawn() = 0;
+	int32_t icons[3];
+	int32_t n = 0;
+	const int32_t owner = city.owner(), screen = civ3::the_main_screen().screen_player();
+	const Player p = player(owner);
+	const auto capital = [&] { return city.id() == civ3::player(owner).capital(); };
+	const Player viewer = civ3::player(screen);
+	if (owner == screen) {
+		if (players::count_wonders_with_small_flag(p, biq::Building::allows_spy_missions, city) > 0 &&
+		    p.espionage()[1].can_run_mission())
+			icons[n++] = spy_icon;
+		if (capital()) {
+			icons[n++] = capital_icon;
+			if (p.espionage()[0].can_run_mission()) icons[n++] = embassy_icon;
+		}
+	} else if (capital()) {
+		if (viewer.spy()[owner]) icons[n++] = spy_icon;
+		icons[n++] = capital_icon;
+		if (viewer.embassy()[owner] && !viewer.at_war()[owner]) icons[n++] = embassy_icon;
+	}
+	for (int32_t i = 0; i < n; ++i) {
+		civ3::engine::sprite_draw(the_city_icons()[icons[i]], surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
+		city.hud_icons()[3 * i] = icons[i];
+		city.hud_icons()[3 * i + 1] = x;
+		city.hud_icons()[3 * i + 2] = y;
+		city.hud_drawn() = 1;
+	}
+}
 
+// The kind of the first icon city_draw_hud_icon drew whose square holds
+// (x, y), the spy's or the embassy's (not the capital's), or -1. The
+// squares are 25 pixels and edges, a constant of .rdata (0x0066d518).
+int32_t hud_icon_at(City city, int32_t x, int32_t y, uint32_t) {
+	constexpr int32_t size = 25, capital_icon = 1;
+	for (uint32_t k = 0; k < 3; ++k) {
+		const int32_t kind = city.hud_icons()[3 * k], left = city.hud_icons()[3 * k + 1], top = city.hud_icons()[3 * k + 2];
+		if (kind <= -1 || kind == capital_icon) continue;
+		if (x < left || x > left + size || y < top || y > top + size) continue;
+		return kind;
+	}
+	return -1;
+}
+
+void draw_framed(City city, Surface surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6, int32_t shift) {
+	const auto sizes = [&](uint32_t k) { return civ3::the_scenario().rules().city_level_max_size()[k].get(); };
+	const int32_t size = city.population().size();
+	int32_t level = size > sizes(1) ? 2 : size > sizes(0) ? 1 : 0;
+	const Player owner = player(city.owner());
+	if (city.id() == owner.capital()) level = std::min(level + 1, 2);
+	if (level == 0 && cities::size_level(city) <= 0 && cities::bombard_defence(city) > 0)
+		level = 3;
+	const int32_t group = civ3::the_scenario().civilizations()[owner.race()].culture_group();
+	const Sprite sprite = the_city_sprites()[(owner.era() + level * 4) * 5 + group];
+	const uint32_t width_shift = static_cast<uint32_t>(shift) & 31;
+	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(x - (sprite.width().get() >> width_shift)), static_cast<uint32_t>(y - (sprite.height().get() >> width_shift)), a5, a6, static_cast<uint32_t>(shift), Palette(0));
+	// The map's zoom asked twice, its answer unread.
+	::civ3::the_map().zoomed();
+	::civ3::the_map().zoomed();
+}
+
+} // namespace civ3::ui

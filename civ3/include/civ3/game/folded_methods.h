@@ -5,7 +5,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/audio.h"
 #include "civ3/game/biq/civilization.h"
-#include "civ3/ui/controls.h"
+#include "civ3/engine/form.h"
 
 namespace civ3::game {
 

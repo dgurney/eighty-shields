@@ -3,6 +3,7 @@
 // (civ3/include/civ3/game/tutorial.h).
 
 #include "civ3/game/image_strings.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/audio.h"
 #include "civ3/guest/override.h"
@@ -10,8 +11,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/city.h"
@@ -23,8 +22,6 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -75,68 +72,11 @@ bool disorder_lesson(Tutorial self, City city) {
 	if (self.on()) {
 		const gaddr<const char> file = civ3::image_strings::tutorial_file().get();
 		const gaddr<char> path = paths::scenario_resolve(the_scenario(), gaddr<const char>(file), true);
-		const Popup popup = self.lesson_popup().popup();
-		popup.set_script_text(path.as<const char>(), civ3::image_strings::tutorial_key_civil_disorder().get(), -1, 0, 0, 0);
-		civ3::ui::popup_show(popup, 0, 0);
+		civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
+		popup.text(path.as<const char>(), civ3::image_strings::tutorial_key_civil_disorder().get(), -1, nullptr, 0);
+		popup.show();
 	}
 	self.given()[Tutorial::civil_disorder] += 1;
-	return true;
-}
-
-bool city_screen_lessons(Tutorial self) {
-	if (self.given()[Tutorial::first_city_management]) return false;
-	const CityForm form = civ3::the_city_form();
-	const GamePopup lesson_popup = self.lesson_popup();
-	const Popup popup = lesson_popup.popup();
-	// A lesson: its text from text\tutorial.txt shown where the tutorial
-	// runs, while its flag of what shows is set; `before` what it does
-	// before the show.
-	const auto lesson = [&](auto before) {
-		if (!self.on()) return;
-		const gaddr<const char> file = civ3::image_strings::tutorial_file().get();
-		const gaddr<char> path = paths::scenario_resolve(the_scenario(), gaddr<const char>(file), true);
-		before(path);
-		ui::popup_show(popup, 0, 0);
-	};
-	const auto text = [&](gaddr<const char> key) {
-		return [&, key](gaddr<char> path) {
-			ui::popup_set_text_key(popup, path.as<const char>(), gaddr<const char>(key), -1, nullptr, 0u);
-		};
-	};
-	// The screen drawn anew after a lesson: refreshed where it shows, and its
-	// citizens.
-	const auto redraw = [&] {
-		if (civ3::engine::window_shown(form.as<civ3::Window>())) civ3::ui::window_refresh(form.as<civ3::Form>());
-		ui::city_form_draw_citizens(form);
-	};
-	const gaddr<const char> first = civ3::image_strings::tutorial_key_first_city_management().get();
-	lesson(text(first));
-	self.showing()[0] = 1;
-	self.given()[Tutorial::first_city_management] += 1;
-	self.city_lessons_given() = 1;
-	const gaddr<const char> button = civ3::image_strings::tutorial_key_production_button().get();
-	lesson(text(button));
-	self.showing()[0] = 0;
-	self.given()[Tutorial::production_button] += 1;
-	redraw();
-	self.showing()[1] = 1;
-	const gaddr<const char> shields = civ3::image_strings::tutorial_key_shields().get();
-	lesson([&](gaddr<char> path) {
-		text(shields)(path);
-		civ3::engine::window_move(lesson_popup.head().window(), static_cast<uint32_t>(popup.want_x().get()), static_cast<uint32_t>(popup.want_y().get()));
-		popup.flags() |= 1;
-	});
-	self.showing()[1] = 0;
-	self.given()[Tutorial::shields] += 1;
-	redraw();
-	self.showing()[2] = 1;
-	const gaddr<const char> citizens = civ3::image_strings::tutorial_key_citizens().get();
-	lesson([&](gaddr<char> path) {
-		ui::popup_form_set_text(popup, path.as<const char>(), gaddr<const char>(citizens), -1, nullptr, 0u, nullptr);
-	});
-	self.showing()[2] = 0;
-	self.given()[Tutorial::citizens] += 1;
-	redraw();
 	return true;
 }
 
@@ -171,10 +111,10 @@ void disorder(City city) {
 	const bool rioting = happy < unhappy;
 	if (rioting && !static_cast<uint8_t>(civ3::net::is_multiplayer()) && the_tutorial().on())
 		tutorial::disorder_lesson(the_tutorial(), city);
-	const bool screens = int32_t{city.owner()} == civ3::ui::screen_player().get();
+	const bool screens = int32_t{city.owner()} == civ3::game::the_interface().screen_player();
 	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
 	const auto message = [&](gaddr<const char> key) {
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
+		civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
 	// The riot's sound: one of three as rand gives them.
 	const auto riot_sound = [&] {
@@ -185,7 +125,7 @@ void disorder(City city) {
 		engine::unit_animation_release(the_unit_art(), city.animation());
 		city.animation_id() = 0;
 	};
-	const auto redraw = [&] { civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y)); };
+	const auto redraw = [&] { civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y)); };
 	if (city.status() & City::civil_disorder) {
 		if (rioting) {
 			const biq::Rules rules = the_scenario().rules();
@@ -234,7 +174,7 @@ void disorder(City city) {
 		civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		riot_sound();
 		if (the_game().preferences() & disorder_reports)
-			civ3::ui::main_screen_disorder_report(civ3::the_main_screen(), city, 1);
+			civ3::game::the_interface().disorder_report(city, 1);
 		else
 			message(::source_literals::str_civil_disorder.ptr());
 	}
@@ -267,11 +207,11 @@ void celebration(City city) {
 		return city.yields()[City::food_surplus] >= 0;
 	}();
 	const auto tell = [&](gaddr<const char> key) {
-		if (int32_t{city.owner()} != civ3::ui::screen_player().get() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
+		if (int32_t{city.owner()} != civ3::game::the_interface().screen_player() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
 			return false;
 		const gaddr<char> title = players::leader_title(player(city.owner()));
 		civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, key, 1);
+		civ3::game::the_interface().map_message(int32_t{city.x()}, int32_t{city.y()}, key, 1);
 		return true;
 	};
 	const auto release = [&] {
@@ -283,7 +223,7 @@ void celebration(City city) {
 		if (city.animation_id()) release();
 		const Map map = the_map();
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(int32_t{city.y()}) + (static_cast<uint32_t>(city.x() & 0xffff) >> 1)) & 0xffff);
-		const uint32_t seen = 1u << (civ3::player(civ3::ui::screen_player().get()).id() & 31);
+		const uint32_t seen = 1u << (civ3::player(civ3::game::the_interface().screen_player()).id() & 31);
 		if (map::tile(map, index).explored() & seen)
 			animation_setup(city, celebration_animation, true, 5u);
 		city.status() |= City::celebrating;

@@ -1,12 +1,11 @@
 // Defender selection, battle odds, visibility checks, and battle setup.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/unit_type.h"
@@ -145,13 +144,13 @@ void set_up(civ3::Fighter f, bool begin) {
 	const bool shows = civ3::fighter::shows_battle(f, a, d, false);
 	f.play_animations() = shows;
 	if (!shows) return;
-	civ3::the_animator().battle_shown() = civ3::the_animator().battle_shown() | 1;
+	civ3::game::the_interface().show_battle(true);
 	a.unknown_1dc() = 1;
 	d.unknown_1dc() = 1;
-	civ3::ui::animator_collect_units(civ3::the_animator());
+	civ3::game::the_interface().collect_units();
 	if (begin && !civ3::net::is_multiplayer())
-		civ3::ui::main_screen_show_tile(civ3::the_main_screen(), f.defender_x().get(), f.defender_y().get());
-	civ3::ui::animator_run(civ3::the_animator());
+		civ3::game::the_interface().show_tile(f.defender_x().get(), f.defender_y().get());
+	civ3::game::the_interface().run_animations();
 }
 
 // The attacker, its place and the directions of a battle.
@@ -313,7 +312,7 @@ Unit defensive_bombarder(Fighter, Unit attacker, Unit defender) {
 }
 
 bool shows_battle(Fighter, Unit attacker, Unit defender, bool always) {
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	const auto seen = [&]() {
 		if (attacker.owner() == screen || defender.owner() == screen || reveals_all()) return true;
 		if (moves_shown(screen, attacker)) {

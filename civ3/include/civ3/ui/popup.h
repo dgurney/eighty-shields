@@ -1,5 +1,6 @@
 #pragma once
 
+#include "civ3/game/interface.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/word.h"
 #include "civ3/ui/controls.h"
@@ -316,23 +317,9 @@ struct Popup : View<Popup, PopupLayout> {
 	// popup_set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;
 
-	// `flags`.
-	enum Flag : uint32_t {
-		cancel = 0x40,                 // a Cancel button
-		hidden = 0x100,                // laid out but not shown nor run [guess]
-		stays_open = 0x200,            // not closed after its modal loop [guess]
-		big = 0x400,                   // its line heights not scaled up on a large screen
-		not_now = 0x4000,              // not shown in a network game's AI turn [guess]
-		quiet = 0x8000,                // not shown at all: popup_show returns 0
-		no_ok = 0x10000,               // no OK button
-		no_frame = 0x20000,            // [guess]
-		buttons_hidden = 0x80000,      // its buttons neither made nor drawn
-		in_owner = 0x100000,           // shown in its owner, while it has one
-		modal_flags = 0x200000,        // run with the modal loop's flag 1 [guess]
-		no_hook = 0x400000,            // the choices' hook not called
-		text_framed = 0x800000,        // its text drawn with the flag 0x1000 [guess]
-		no_texts = 0x1000000,          // no text on its OK and Cancel buttons
-	};
+	// `flags`: what the rules' popups ask of it.
+	using Flag = game::Popup::Flag;
+	using enum game::Popup::Flag;
 
 	// The game's popup form, which derives from the popup.
 	static constexpr uint32_t game_popup_size = 0x26b4;

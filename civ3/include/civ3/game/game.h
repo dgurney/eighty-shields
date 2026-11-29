@@ -436,12 +436,6 @@ int32_t units_at_turn(Date unread, uint32_t turn);
 uint32_t set_turn_weeks(Date d, uint32_t turn);
 } // namespace date
 
-// The history book's years since its last showing (thiscall on the book,
-// civ3/game/turn_loop.cpp).
-namespace history {
-int32_t years_since(gaddr<void> book);
-} // namespace history
-
 // The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
 // resources that run out every fifth turn, and the volcanoes and global
 // warming.

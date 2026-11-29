@@ -12,7 +12,6 @@
 #include "civ3/game/game_statics.h"
 #include "civ3/game/remarks.h"
 #include "civ3/guest/format_arguments.h"
-#include "civ3/game/audio.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -22,7 +21,6 @@
 #include "civ3/crt/format.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/engine/sprites.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/object_lifetimes.h"
@@ -30,7 +28,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/save.h"
-#include "civ3/ui/screen_statics.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/unit_type.h"
@@ -42,8 +39,6 @@
 #include "civ3/game/score.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit_state.h"
-#include "civ3/ui/mp_lobby.h"
-#include "civ3/ui/victory_status.h"
 
 #include <cstring>
 
@@ -75,14 +70,10 @@ uint32_t construct_global(Object object) {
 
 CIV3_GLOBAL(the_deferred_deletions, deferred_deletions, civ3::IdList);
 CIV3_GLOBAL(deferred_deletions_destroyed, deferred_deletions_destroyed, uint8_t);
-CIV3_GLOBAL(cursor_sprites, cursor_sprites, civ3::embed<civ3::Sprite>[23]);
-CIV3_GLOBAL(join_address, mp_join_connect, char[0x104]);
 CIV3_GLOBAL(the_input_timer, input_timer, civ3::EngineTimer);
 CIV3_GLOBAL(the_lava, lava, civ3::biq::IntVector);
 CIV3_GLOBAL(the_opengl_renderer, opengl_renderer, civ3::LineRenderer);
-CIV3_GLOBAL(the_victory_status, victory_status, civ3::VictoryStatus);
 CIV3_GLOBAL(the_static_palette, static_palette, civ3::Palette);
-CIV3_GLOBAL(the_audio_preferences, preferences_screen, civ3::AudioPreferences);
 CIV3_GLOBAL(the_replay_city_tiles, replay_city_tiles, civ3::biq::IntVector);
 
 // A list by id as its constructor leaves it: empty, with no slots.
@@ -95,38 +86,8 @@ template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
 	l.capacity() = 0;
 }
 
-// A colour of three dwords (red, green and blue), which the spaceship
-// screen adds to its parts' glow.
-CIV3_GLOBAL(spaceship_colors, spaceship_colors, int32_t[2][3]);
-CIV3_GLOBAL(unread_spaceship_colors, unread_spaceship_colors, int32_t[2][3]);
-
-void color(const civ3::Array<civ3::Field<int32_t>, 3>& rgb, int32_t r, int32_t g, int32_t b) {
-	rgb[0] = r;
-	rgb[1] = g;
-	rgb[2] = b;
-}
-
 } // namespace
 
-// The spaceship screen's two colours (civ3/ui/advisor_spaceship.cpp), each
-// its own static constructor, and a copy of them that another of the
-// screen's sources defines and nothing reads.
-void civ3::game::spaceship_colors_initialize() {
-	color(spaceship_colors()[0], -0x44, 0x73, 0x34);
-	return;
-}
-void civ3::game::spaceship_ready_colors_initialize() {
-	color(spaceship_colors()[1], 0x17, 0x5d, 0x40);
-	return;
-}
-void civ3::game::unread_spaceship_colors_initialize() {
-	color(unread_spaceship_colors()[0], -0x44, 0x73, 0x34);
-	return;
-}
-void civ3::game::unread_spaceship_ready_colors_initialize() {
-	color(unread_spaceship_colors()[1], 0x17, 0x5d, 0x40);
-	return;
-}
 // The saved game's GUID starts as GUID_NULL. The copy goes through eax, ecx
 // and edx, which no caller reads.
 void civ3::game::save_guid_initialize() {
@@ -204,13 +165,8 @@ uint32_t civ3::game::tile_units_initialize() {
 // A global whose destructor is empty, which atexit is given all the same.
 uint32_t civ3::game::trivial_static_initialize() { return at_exit<&trivial_static_destroy>(); }
 void civ3::game::trivial_static_destroy() { return; }
-// The objects whose constructors are inlined: a vtable and the fields the
-// constructor sets.
-uint32_t civ3::game::advisor_words_initialize() {
-	the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
-	return at_exit<&advisor_words_destroy>();
-}
-// The path finder's dword at 0x18, which nothing else writes, and its
+// The path finder's constructor, inlined: its vtable and the fields it
+// sets, its dword at 0x18, which nothing else writes, and its
 // building flags.
 uint32_t civ3::game::path_finder_initialize() {
 	const PathFinder finder = the_path_finder();
@@ -219,20 +175,10 @@ uint32_t civ3::game::path_finder_initialize() {
 	finder.improvement_flags() = 0;
 	return at_exit<&path_finder_destroy>();
 }
-// Their destructors, which only put the class's vtable back.
-void civ3::game::advisor_words_destroy() {
-	the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
-	return;
-}
+// Its destructor, which only puts the class's vtable back.
 void civ3::game::path_finder_destroy() {
 	the_path_finder().vtable() = CIV3_VTABLE(path_finder_vtable);
 	return;
-}
-// The advisors' words' scalar deleting destructor, slot 0 of their vtable.
-civ3::AdvisorWords civ3::game::advisor_words_delete(AdvisorWords self, uint32_t flags) {
-	self.vtable() = CIV3_VTABLE(advisor_words_vtable);
-	if (flags & 1) civ3::crt::operator_delete(self.ptr());
-	return self;
 }
 // The trade network without its arrays: their pointers null.
 uint32_t civ3::game::trade_net_initialize() {
@@ -261,10 +207,6 @@ uint32_t civ3::game::stealth_target_candidates_initialize() {
 uint32_t civ3::game::players_initialize() {
 	civ3::crt::eh_vector_constructor_iterator(the_players().ptr(), sizeof(Player::Layout), Player::count, code_of<&player_construct>(), code_of<&players::destruct>());
 	return at_exit<&players_destroy>();
-}
-uint32_t civ3::game::cursor_sprites_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
-	return at_exit<&cursor_sprites_destroy>();
 }
 uint32_t civ3::game::palaces_initialize() {
 	civ3::crt::eh_vector_constructor_iterator(the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
@@ -552,9 +494,6 @@ uint32_t civ3::game::unit_art_initialize() {
 	engine::unit_art_construct(civ3::the_unit_art());
 	return at_exit<&engine::unit_art_destroy>();
 }
-uint32_t civ3::game::citizen_art_initialize() {
-	return construct_global<&citizen_art_construct, &citizen_art_destroy>(the_citizen_art());
-}
 uint32_t civ3::game::input_timer_initialize() {
 	return construct_global<&engine::timer_construct, &input_timer_destroy>(the_input_timer());
 }
@@ -570,14 +509,8 @@ uint32_t civ3::game::opengl_renderer_initialize() {
 uint32_t civ3::game::history_initialize() {
 	return construct_global<&history_construct, &history_destroy>(the_history());
 }
-uint32_t civ3::game::victory_status_initialize() {
-	return construct_global<&ui::victory_status_construct, &victory_status_destroy>(the_victory_status());
-}
 uint32_t civ3::game::static_palette_initialize() {
 	return construct_global<&engine::palette_construct, &static_palette_destroy>(the_static_palette());
-}
-uint32_t civ3::game::preferences_initialize() {
-	return construct_global<&preferences_construct, &preferences_destroy>(the_audio_preferences());
 }
 uint32_t civ3::game::replay_city_tiles_initialize() {
 	return construct_global<&int_vector_construct_empty, &replay_city_tiles_destroy>(the_replay_city_tiles());
@@ -602,12 +535,7 @@ uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct
 uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(the_lava()); }
 void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(the_campaign_record()); }
 void civ3::game::history_destroy() { history_destruct(the_history()); }
-void civ3::game::victory_status_destroy() {
-	civ3::ui::victory_status_destruct(the_victory_status());
-	return;
-}
 void civ3::game::static_palette_destroy() { engine::palette_destruct(the_static_palette()); }
-uint32_t civ3::game::preferences_destroy() { return civ3::game::preferences_destruct(the_audio_preferences()); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
 	return civ3::units::int_vector_destruct(the_replay_city_tiles());
 }
@@ -624,12 +552,4 @@ void civ3::game::dummy_tile_destroy() {
 void civ3::game::trade_net_destroy() {
 	civ3::the_trade_net().vtable() = CIV3_VTABLE(trade_net_vtable);
 	trade_net::free_arrays(the_trade_net());
-}
-// A network game's join: no name, nothing to connect to (the empty string
-// appended to what the loader left, zeros), not direct and not pending.
-void civ3::game::mp_join_initialize() {
-	civ3::mp_join_name().bytes()[0] = 0;
-	civ3::bytes_of(join_address()).strcat(::civ3::source_literals::str_none.get());
-	civ3::mp_join_direct() = 0;
-	civ3::mp_join_pending() = 0;
 }

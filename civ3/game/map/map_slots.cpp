@@ -9,7 +9,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
@@ -65,7 +65,7 @@ int32_t city_site_value(Map, int32_t x, int32_t y) {
 	return ai::city_site_value(the_game(), x, y, no_player, true, gaddr<int32_t>(nullptr));
 }
 
-uint32_t progress_step(Map) { return (civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr), 0u); }
+uint32_t progress_step(Map) { return (civ3::game::the_interface().progress(1, nullptr), 0u); }
 
 // Each tile deleted through its vtable, then the array; no tiles either way.
 void free_tiles(Map map) {

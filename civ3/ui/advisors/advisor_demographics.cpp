@@ -5,6 +5,7 @@
 
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/ui_styles.h"
+#include "civ3/ui/city_draw.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
 #include "civ3/engine/drawing.h"
@@ -467,7 +468,7 @@ void demographics_draw_cities(D self) {
 		const int32_t id = self.best_cities()[k];
 		if (id == -1) continue;
 		const City city(the_city_list().object(id).as<City>());
-		civ3::cities::draw_framed(city, surface, 0x89, y - 0x23, 0, 1, 1, 1);
+		civ3::ui::draw_framed(city, surface, 0x89, y - 0x23, 0, 1, 1, 1);
 		civ3::temp_str().bytes()[0] = 0;
 		font(0xa);
 		Bytes(temp).strcpy(civ3::bytes_of(city.name()));
@@ -502,7 +503,7 @@ void demographics_draw_cities(D self) {
 		if (icon) {
 			set_rect(name_right, y, half + 0xa5, bottom);
 			fill_rect(owner_color(city), 0x19);
-			civ3::cities::draw_hud_icon(city, surface, half + 0x8f, y + 2);
+			civ3::ui::draw_hud_icon(city, surface, half + 0x8f, y + 2);
 		}
 		// Its wonders, eight to a row.
 		const auto buildings = civ3::the_scenario().buildings();

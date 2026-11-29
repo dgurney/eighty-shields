@@ -16,17 +16,13 @@
 // is the gold, split anew at each change by timeGetTime: the original
 // calls it at each split, and so does this.
 
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/audio.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
-#include "civ3/net/popup_text.h"
-#include "civ3/net/screen_views.h"
 #include "civ3/net/senders.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/popup.h"
 #include <bit>
 
 #include "civ3/game/biq/building.h"
@@ -41,8 +37,6 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/palace_view.h"
 
 namespace {
 namespace source_literals {
@@ -199,16 +193,13 @@ void pay_improvements(const Player& p) {
 // The palace's upgrade that the screen's player chooses, on its stack's
 // popup, and the palace's view unless it is cancelled.
 void palace_popup(civ3::Palace palace) {
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	civ3::game::play_sound_effect(sound_palace);
 	civ3::palaces::upgrade(palace);
-	civ3::ui::construct_game_popup(popup);
-	civ3::net::set_base_script_text(popup.popup(), ::source_literals::str_palace_view_upgrade.ptr(), popup_flags_palace);
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.popup(), 0, 0)) == 0)
-		civ3::ui::palace_view_show(civ3::net::screens::palace_view(), palace);
-	civ3::the_animator().map_redraw() = 1;
-	civ3::ui::game_popup_destruct(popup);
+	civ3::game::Popup popup(civ3::game::PopupKind::own);
+	popup.base_text(::source_literals::str_palace_view_upgrade.ptr(), popup_flags_palace);
+	if (static_cast<uint32_t>(popup.show()) == 0) civ3::game::the_interface().palace_view(palace);
+	civ3::game::the_interface().redraw_map();
+	popup.end(civ3::game::PopupEnd::destruct);
 }
 
 // Whether next turn's gold, as the treasury's forecast has it, falls below
@@ -259,8 +250,8 @@ void do_production_phase(Player p) {
 			const City city{id_list::object(the_city_list(), i).as<City>()};
 			if (city && int32_t{city.owner()} == p.id()) cities::recompute_yields_and_happiness(city);
 		}
-		if (p.id() == civ3::ui::screen_player().get())
-			civ3::ui::main_gui_show_notice(civ3::the_main_gui(), ::source_literals::str_summary_end_golden_age.ptr(), nullptr);
+		if (p.id() == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().notice(::source_literals::str_summary_end_golden_age.ptr(), civ3::game::NoticeAction::none);
 	}
 	if (civ3::game::player_is_human(p.id())) {
 		for (int32_t t = 0; t < civ3::the_scenario().unit_type_count(); ++t) {
@@ -340,11 +331,11 @@ void do_production_phase(Player p) {
 	const Palace palace = the_palaces()[p.id()];
 	palaces::add_levels(palace, p.id());
 	if (palaces::can_upgrade(palace) &&
-	    p.id() == civ3::ui::screen_player().get() && !civ3::net::is_multiplayer() && the_scenario().game_setup().unknown_1a72() == 0) {
+	    p.id() == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer() && the_scenario().game_setup().unknown_1a72() == 0) {
 		palace_popup(palace);
 	}
-	if (p.id() == civ3::ui::screen_player().get() && treasury_falls(p))
-		civ3::ui::main_gui_show_notice(civ3::the_main_gui(), ::source_literals::str_summary_low_treasury.ptr(), nullptr);
+	if (p.id() == civ3::game::the_interface().screen_player() && treasury_falls(p))
+		civ3::game::the_interface().notice(::source_literals::str_summary_low_treasury.ptr(), civ3::game::NoticeAction::none);
 }
 
 } // namespace civ3::players

@@ -41,3 +41,18 @@ struct WonderSplash : View<WonderSplash, WonderSplashLayout> {
 CIV3_GLOBAL(the_wonder_splash, wonder_movie, WonderSplash);
 
 } // namespace civ3
+
+namespace civ3::ui {
+
+// The splash of wonder `building` built in `city`, on the splash's window
+// `self`.
+void wonder_movie_play(WonderSplash self, int32_t building, City city);
+// The splash's key, button, idle, pointer's move and click (its vtable's
+// slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
+int32_t wonder_movie_key(WonderSplash self, uint32_t modifiers, int32_t key);
+void wonder_movie_button(WonderSplash self, int32_t id);
+int32_t wonder_movie_idle(WonderSplash self);
+void wonder_movie_mouse_move(WonderSplash self, int32_t x, int32_t y);
+void wonder_movie_click(WonderSplash self, int32_t x, int32_t y);
+
+} // namespace civ3::ui

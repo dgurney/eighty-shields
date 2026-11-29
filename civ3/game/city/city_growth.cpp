@@ -2,9 +2,8 @@
 // stores, its starvation, and the citizens it gains.
 
 #include "civ3/guest/frame.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/net/mp_object.h"
-#include "civ3/ui/animator.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
@@ -15,10 +14,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -40,8 +36,6 @@ constexpr uint32_t grows_cities = 0x200;
 // The preference that keeps the screen's player from hearing that a city
 // needs an improvement to grow, which its popup's fourth choice sets.
 constexpr uint32_t no_growth_reports = 0x400000;
-// The multiplayer request of that popup (mp_deferred_popup's kind).
-constexpr uint32_t mp_request_population_limit = 0x100;
 
 int32_t saturated_plus_one(int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) + 1) >= INT32_MAX ? INT32_MAX : v + 1; }
 
@@ -73,24 +67,24 @@ void grow(City city) {
 	const Map map = the_map();
 	if (city.food() < 0) {
 		city.food() = 0;
-		if (int32_t{own} == civ3::ui::screen_player().get() && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
+		if (int32_t{own} == civ3::game::the_interface().screen_player() && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 			civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr(), 1);
+			civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr(), 1);
 		}
 		remove_population(city, 1, -1, true);
 		if (city.population().size() == 0) {
 			raze(city, int32_t{own}, false);
-			if (civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0)) {
-				const int32_t screen_id = civ3::player(civ3::ui::screen_player().get()).id();
+			if (civ3::game::the_interface().tile_on_screen(static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0)) {
+				const int32_t screen_id = civ3::player(civ3::game::the_interface().screen_player()).id();
 				if (civ3::map::tile_at(map, city.x(), city.y()).explored() & 1u << (static_cast<uint32_t>(screen_id) & 31))
-					civ3::the_animator().map_redraw() = 1;
+					civ3::game::the_interface().redraw_map();
 			}
 			const Tile t = civ3::map::tile_at(map, city.x(), city.y());
 			const auto landmass = static_cast<int16_t>(t.get_landmass());
 			players::check_elimination(owner, int32_t{landmass}, 0, false);
 			return;
 		}
-		civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y));
+		civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y));
 		return;
 	}
 	const auto box = [&] {
@@ -100,10 +94,10 @@ void grow(City city) {
 	if (city.food() < box()) return;
 	if (const int32_t needed = requires_improvement_to_grow(city); needed != -1) {
 		city.food() = box();
-		if (int32_t{own} != civ3::ui::screen_player().get()) return;
+		if (int32_t{own} != civ3::game::the_interface().screen_player()) return;
 		if (the_game().turn() & 0x1f) return;
 		if (the_game().preferences() & no_growth_reports) return;
-		ui::main_screen_needs_improvement(civ3::the_main_screen(), city, needed);
+		civ3::game::the_interface().needs_improvement(city, needed);
 		return;
 	}
 	int32_t granaries = 0;
@@ -169,56 +163,7 @@ void grow(City city) {
 			city.assign_citizens(0);
 		}
 	}
-	civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y));
+	civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y));
 }
 
 } // namespace civ3::cities
-
-namespace civ3::ui {
-
-// The screen's player's popup that `city` needs `building` to grow
-// (POPULATION_LIMIT, with the leader's title, the city's and the
-// building's names and what it builds), where it can build it and has it
-// neither queued nor as its order: build it now, queue it first, or (the
-// fourth choice) no more such reports, which the preferences keep. A
-// network game's request instead.
-void main_screen_needs_improvement(MainScreen self, City city, int32_t building) {
-	if (civ3::net::is_multiplayer()) {
-		const civ3::MpObject mp = civ3::the_mp_object();
-		mp.deferred_popup() = mp_request_population_limit;
-		mp.deferred_args()[0] = building;
-		mp.deferred_args()[1] = city.id();
-		mp.deferred_args()[2] = -1;
-		mp.deferred_args()[3] = -1;
-		return;
-	}
-	const Popup popup(civ3::ui::get_popup_form());
-	if (!cities::can_build_improvement(city, building, 1u)) return;
-	const int32_t order = city.order().id(), order_type = city.order().type();
-	if (cities::queue_has(city, int32_t{City::improvement}, building)) return;
-	if (order_type == City::improvement && order == building) return;
-	// Its texts go below one push more.
-	const auto text = [&](uint32_t i, gaddr<char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
-	const int32_t screen = self.screen_player();
-	const int32_t government = civ3::player(screen).government();
-	const int32_t gender = civ3::players::leader_gender(player(screen));
-	text(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
-	text(1, city.name().ptr());
-	const Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
-	text(2, buildings[building].name().ptr());
-	if (order_type == City::improvement) text(3, buildings[order].name().ptr());
-	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types()[order].name().ptr());
-	popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
-	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
-	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;
-	case 1: cities::queue_add(city, int32_t{City::improvement}, building, 0, true); break;
-	case 3:
-		the_game().preferences() |= no_growth_reports;
-		prefs::write_setup();
-		break;
-	default: break;
-	}
-}
-
-} // namespace civ3::ui
-

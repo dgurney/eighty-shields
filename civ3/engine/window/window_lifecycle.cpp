@@ -135,7 +135,7 @@ uint32_t civ3::engine::window_reset(const civ3::Window window) {
 	if (*tooltip_owner() == window) tooltip_hide();
 	if (*state.moved_over() == window) state.moved_over() = nullptr;
 	window.close();
-	for (const civ3::Ptr<civ3::Window> bar : {window.scroll_v(), window.scroll_h()}) {
+	for (const civ3::Ptr<civ3::Window> &bar : {window.scroll_v(), window.scroll_h()}) {
 		if (!bar) continue;
 		if (window.flags() & 0x40) bar.set(window.detach_scroll_bar(*bar));
 		if (bar) {

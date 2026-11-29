@@ -1,4 +1,5 @@
 #include "civ3/guest/override.h"
+#include "civ3/ui/text_field_group.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"

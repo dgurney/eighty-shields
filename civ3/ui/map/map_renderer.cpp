@@ -2,6 +2,7 @@
 // draw a tile's layers and the tiles.
 
 #include "civ3/ui/city_form.h"
+#include "civ3/ui/city_draw.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -1090,7 +1091,7 @@ void map_renderer_draw_city(MapRenderer, int32_t player, int32_t x, int32_t y, S
 		if (!(t.explored() & (1u << (civ3::player(static_cast<uint32_t>(player) & 0xff).id() & 31)))) return;
 	}
 	const int32_t h = tile_height(the_map()) / 2, w = tile_width(the_map()) / 2;
-	civ3::cities::draw_framed(city, surface, px + w, py + h, 0, 1, 1, static_cast<int32_t>(scale()));
+	civ3::ui::draw_framed(city, surface, px + w, py + h, 0, 1, 1, static_cast<int32_t>(scale()));
 }
 
 void map_renderer_draw_colony(MapRenderer self, int32_t player, int32_t, int32_t, Surface surface, int32_t px, int32_t py) {

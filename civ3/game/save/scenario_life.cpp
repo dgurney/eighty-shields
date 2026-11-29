@@ -21,11 +21,9 @@
 // is never null, and is left out.
 
 #include "platform/lifetime.h"
+#include "civ3/game/interface.h"
 #include "civ3/crt/host.h"
 #include "civ3/guest/bytes.h"
-#include "civ3/net/screen_views.h"
-#include "civ3/ui/advisor_base.h"
-#include "civ3/ui/interface_art.h"
 #include "civ3/image_strings.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/dataio.h"
@@ -34,10 +32,6 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/clamp.h"
-#include "civ3/ui/map_renderer.h"
-#include "civ3/ui/picker.h"
-#include "civ3/ui/advisors_form.h"
-#include "civ3/ui/civilopedia.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
@@ -50,7 +44,6 @@
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
-#include "civ3/ui/aerial_view.h"
 
 namespace {
 namespace source_literals {
@@ -195,7 +188,7 @@ civ3::Map civ3::map::construct(Map map) {
 	landmasses.free_count() = 0;
 	landmasses.last() = -1;
 	landmasses.capacity() = 0;
-	civ3::ui::map_renderer_construct(civ3::cast<civ3::MapRenderer>(map.renderer()));
+	civ3::game::the_interface().construct_map_renderer(map);
 	map.vtable() = CIV3_VTABLE(map_vtable);
 	map.world_record().vtable() = CIV3_VTABLE(map_io_vtable);
 	map.unknown_210() = 0;
@@ -272,7 +265,7 @@ civ3::Scenario civ3::scenario::construct(Scenario s) {
 
 void civ3::scenario::destruct(Scenario s) {
 	const Map map = s.map();
-	civ3::ui::map_renderer_destruct(civ3::cast<civ3::MapRenderer>(map.renderer()));
+	civ3::game::the_interface().destruct_map_renderer(map);
 	// The landmasses' list's destructor: each landmass deleted through its
 	// scalar deleting destructor, and the slots freed.
 	const IdList landmasses = map.landmasses();
@@ -321,58 +314,10 @@ void civ3::scenario::run(Scenario s, int32_t width, int32_t height, int32_t quic
 	s.screen_height() = height;
 	s.screen_width() = width;
 	if (!game::scenario_start_up(s)) world::game_loop(quick_start);
-	ui::advisors_free_art(civ3::the_advisors());
-	civ3::engine::form_reset(net::screens::palace_view().form());
-	civ3::ui::civilopedia_clear(civ3::the_civilopedia());
-	civ3::engine::text_labels_free();
-	civ3::engine::string_pool_clear(civ3::the_text_buffer());
-	ui::aerial_view_free_art(net::screens::aerial_view().as<AerialView>());
-	civ3::engine::engine_zero();
-	ui::interface_art_free();
-	ui::improvement_art_free();
-	ui::combo_art_free();
-	ui::main_screen_save_scroll_speed(the_main_screen());
+	civ3::game::the_interface().free_scenario_art();
 	civ3::map::free_all(s.map());
 	if (const gaddr<uint8_t> palette = s.explosion_palette().get())
 		crt::operator_delete(gaddr<void>(palette));
-}
-
-void civ3::ui::advisors_free_art(AdvisorsForm advisors) {
-	const Array<Sprite, 96> pictures = advisors.advisor_pictures();
-	const Array<Sprite, 10> backgrounds = advisors.background_sprites();
-	for (uint32_t i = 0; i < pictures.count; ++i) engine::sprite_release(pictures[i]);
-	for (uint32_t i = 0; i < backgrounds.count; ++i) engine::sprite_release(backgrounds[i]);
-	for (uint32_t i = 0; i < 8; ++i) {
-		const Advisor screen = *advisors.screens()[i];
-		if (!screen) continue;
-		screen.free_art();
-		engine::form_reset((*advisors.screens()[i]).form());
-	}
-	engine::window_reset(advisors.form().window());
-}
-
-void civ3::ui::main_screen_save_scroll_speed(MainScreen screen) {
-	prefs::write_int(::civ3::source_literals::str_scroll_speed.ptr().as<const char>(), static_cast<uint32_t>(screen.scroll_speed()), 0);
-}
-
-void civ3::ui::combo_art_free() {
-	civ3::ui::combo_free_topbar();
-	civ3::ui::combo_free_buttons();
-}
-
-namespace {
-
-CIV3_GLOBAL(unit_icon_array, unit_icons, civ3::gaddr<civ3::Sprite>);
-
-} // namespace
-
-void civ3::ui::interface_art_free() {
-	improvement_art_free();
-	// The vector deleting destructor's flags: an array (2), freed (1).
-	if (const Sprite icons = *unit_icon_array()) {
-		(void)icons.delete_vector(3);
-		unit_icon_array() = nullptr;
-	}
 }
 
 int32_t civ3::scenario::static_init() {

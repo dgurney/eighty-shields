@@ -314,7 +314,7 @@ void domestic_advisor_left_up(Form self, int32_t x, int32_t y) {
 		const uint32_t government = screen_owner().government().get();
 		const gaddr<char> name = the_scenario().governments()[government].name().ptr();
 		press_button(self, self.as<DomesticAdvisor>().government_box(), name);
-		civ3::main_screen::confirm_revolution(civ3::the_main_screen().ptr());
+		civ3::ui::main_screen_confirm_revolution(civ3::the_main_screen().ptr());
 	}
 	if (in_box(self.as<DomesticAdvisor>().mobilize_box(), x, y) && may_mobilize()) {
 		const uint32_t mobilized = screen_owner().mobilized().get();
@@ -453,7 +453,7 @@ void domestic_advisor_mouse_move(Form self, int32_t x, int32_t y) {
 		const UiRect rect = tip_rect(self, x - 0x23, y);
 		civ3::engine::window_invalidate(self.as<civ3::Window>(), rect);
 		const Citizen citizen = citizen_at(city, index);
-		civ3::citizens::set_tip(citizen);
+		civ3::ui::citizen_set_tip(citizen);
 		civ3::engine::window_show_tip(self.as<civ3::Window>(), citizen.tip().ptr(), rect);
 		self.as<DomesticAdvisor>().tip_citizen() = index;
 		if (civ3::engine::feedback_on() && static_cast<uint8_t>(civ3::cities::can_draft(city, citizen_at(city, index))))

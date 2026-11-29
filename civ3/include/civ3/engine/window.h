@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/guest/native.h"
-#include "civ3/ui/controls.h"
+#include "civ3/engine/form.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window_graphics.h"
@@ -9,7 +9,11 @@
 #include "civ3/guest/override.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/guest/code.h"
-#include "civ3/ui/art_assets.h"
+#include "civ3/engine/frame_sprites.h"
+
+namespace civ3 {
+struct Button;
+}
 
 namespace civ3::engine {
 

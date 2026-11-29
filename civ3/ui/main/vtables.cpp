@@ -19,6 +19,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/session.h"
+#include "civ3/ui/tutorial_popup.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/main_screen.h"
@@ -45,15 +46,9 @@ CIV3_VTABLE_DEF(tutorial_popup_part_vtable,
 	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
 	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
 	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
-	CIV3_VSLOT(civ3::tutorial::popup_part_delete), // 0xc
+	CIV3_VSLOT(civ3::ui::tutorial_popup_part_delete), // 0xc
 	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
 );
-
-// 0x00666b2c (1 slot)
-CIV3_VTABLE_DEF(unit_ids_vtable, CIV3_VSLOT(civ3::ui::unit_id_list_delete));
-
-// 0x00666b34 (1 slot)
-CIV3_VTABLE_DEF(unit_id_node_vtable, CIV3_VSLOT(civ3::ui::unit_id_node_delete));
 
 // 0x0066a508 (73 slots)
 CIV3_VTABLE_DEF(map_renderer_vtable,
@@ -622,7 +617,7 @@ CIV3_VTABLE_DEF(tutorial_popup_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_3), // 0x4c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_3), // 0x50
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x54
-	CIV3_VSLOT(civ3::tutorial::popup_paint), // 0x58
+	CIV3_VSLOT(civ3::ui::tutorial_popup_paint), // 0x58
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x5c
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct), // 0x60
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x64
@@ -705,7 +700,7 @@ CIV3_VTABLE_DEF(tutorial_popup_vtable,
 	CIV3_VSLOT(civ3::ui::game_popup_text_limit), // 0x198
 	CIV3_VSLOT(civ3::ui::popup_begin_showing), // 0x19c
 	CIV3_VSLOT_NO_THIS(civ3::engine::engine_method_zero), // 0x1a0
-	CIV3_VSLOT(civ3::tutorial::popup_close), // 0x1a4
+	CIV3_VSLOT(civ3::ui::tutorial_popup_close), // 0x1a4
 	CIV3_VSLOT(civ3::ui::game_popup_reset_style), // 0x1a8
 	CIV3_VSLOT(civ3::ui::game_popup_read_directive) // 0x1ac
 );

@@ -1,12 +1,10 @@
 // City and player culture accumulation and border expansion.
 
-#include "civ3/net/screen_views.h"
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
+#include "civ3/game/paths.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/map_view.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
@@ -17,7 +15,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/territory.h"
-#include "civ3/ui/popup.h"
 #include <algorithm>
 
 namespace {
@@ -92,7 +89,7 @@ void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borde
 	constexpr uint32_t none = 0xFFFFFFFFu;
 	constexpr uint32_t borders_told = 8;
 	constexpr int32_t most_levels = 6;
-	const Popup popup(civ3::ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t factor = civ3::the_scenario().rules().border_factor();
 	int32_t level = 1;
 	for (int32_t needed = factor; level < most_levels; ++level, needed = static_cast<int32_t>(static_cast<uint32_t>(needed) * static_cast<uint32_t>(factor)))
@@ -103,12 +100,12 @@ void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borde
 	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
 	if (!keep_borders) {
 		territory::recompute_borders(the_map());
-		civ3::ui::map_view_refresh(civ3::net::screens::map_view(), static_cast<int32_t>(x), static_cast<int32_t>(y), level);
+		civ3::game::the_interface().refresh_map(static_cast<int32_t>(x), static_cast<int32_t>(y), level);
 	}
 	if (old <= 2 && level <= 2) city.assign_citizens(1);
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	const auto message = [&](gaddr<const char> key) {
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
+		civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
 	if (!force && !quiet && int32_t{city.owner()} == screen) {
 		if (level > old) {
@@ -123,8 +120,8 @@ void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borde
 				civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 				civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 				const uint32_t networked = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000u : 0u;
-				popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_culture_border_verbose.ptr(), -1, 0, networked, 0);
-				civ3::ui::popup_show(popup, 0, 0);
+				popup.text(::source_literals::str_culture_border_verbose.ptr(), -1, nullptr, networked);
+				popup.show();
 				flags |= borders_told;
 			}
 		} else {
@@ -132,8 +129,8 @@ void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borde
 		}
 	}
 	const int32_t reach = level > old ? level : old;
-	if (civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), -reach, -reach))
-		civ3::the_animator().map_redraw() = 1;
+	if (civ3::game::the_interface().tile_on_screen(static_cast<int32_t>(x), static_cast<int32_t>(y), -reach, -reach))
+		civ3::game::the_interface().redraw_map();
 }
 
 } // namespace civ3::cities

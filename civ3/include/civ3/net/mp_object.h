@@ -6,7 +6,7 @@
 #include "civ3/net/net_queue.h"
 #include "civ3/net/meetings.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/unit_id_list.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
@@ -158,7 +158,7 @@ struct MpObjectLayout {
 	// clears it where it holds any (0x00468e41).
 	embed<net::NetQueue> queue;        // 0x216c
 	// The units whose attacks the other players' messages have queued
-	// (globals::mp_attacks, a UnitIdList: civ3/include/civ3/ui/main_screen.h),
+	// (globals::mp_attacks, a UnitIdList: civ3/include/civ3/game/unit_id_list.h),
 	// which mp_fight fights.
 	embed<UnitIdList> attacks;         // 0x2190
 	int32_t we_have_not_accepted;      // 0x21a0, globals::mp_we_have_not_accepted

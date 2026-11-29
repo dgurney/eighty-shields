@@ -240,9 +240,7 @@ void world_turn() {
 	world::mark_culture_leaders();
 	if (!civ3::net::is_multiplayer()) {
 		const auto era = [&] { return player(civ3::the_main_screen().screen_player()).era().get(); };
-		const HistoryBook book = the_history_book();
-		if (era() < 2 && history::years_since(book.ptr()) >= 1000) ui::history_book_show(book);
-		if (era() >= 2 && history::years_since(book.ptr()) >= 500) ui::history_book_show(book);
+		ui::history_book_turn(the_history_book(), era());
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_city_net_update.ptr()));
 	trade_net::recompute_city_connections(the_trade_net(), 1);

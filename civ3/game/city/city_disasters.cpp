@@ -4,6 +4,7 @@
 // nuclear plant in disorder.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/frame.h"
@@ -13,8 +14,6 @@
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/terrain.h"
@@ -24,7 +23,6 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
-#include "civ3/ui/game_popup.h"
 
 #include <cstring>
 
@@ -80,7 +78,7 @@ namespace civ3::cities {
 void disease_popup(City city, uint32_t, int32_t terrain_index) {
 
 	const uint8_t own = city.owner();
-	if (int32_t{own} != civ3::ui::screen_player().get()) return;
+	if (int32_t{own} != civ3::game::the_interface().screen_player()) return;
 	// Its test of a network game is before two of its pushes.
 	if (civ3::net::is_multiplayer()) {
 		const MpObject mp = the_mp_object();
@@ -123,13 +121,11 @@ void disease_popup(City city, uint32_t, int32_t terrain_index) {
 	default: break;
 	}
 	if (key) civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
-	civ3::storage_t<GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	ui::construct_game_popup(popup);
-	popup.as<::civ3::Popup>().set_script_text(civ3::script_path().ptr(), civ3::temp_str().ptr(), static_cast<int32_t>(none), 0, 0, 0);
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::zoom_to_city() = 1;
-	player_flags(civ3::ui::screen_player().get()) |= disease_told;
-	ui::game_popup_destruct(popup);
+	civ3::game::Popup popup(civ3::game::PopupKind::own);
+	popup.text(civ3::temp_str().ptr(), static_cast<int32_t>(none), nullptr, 0);
+	if (static_cast<uint32_t>(popup.show()) == 0) civ3::zoom_to_city() = 1;
+	player_flags(civ3::game::the_interface().screen_player()) |= disease_told;
+	popup.end(civ3::game::PopupEnd::destruct);
 }
 
 // The disease's turn. A diseased city of more than one citizen loses one,
@@ -145,16 +141,16 @@ void disease(City city) {
 	civ3::storage_t<int32_t> dy_storage{};
 	civ3::storage_t<int32_t> dx_storage{};
 	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	const bool screens = int32_t{city.owner()} == civ3::ui::screen_player().get();
+	const bool screens = int32_t{city.owner()} == civ3::game::the_interface().screen_player();
 	const auto tell = [&] {
 		civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), int32_t{city.x()}, int32_t{city.y()}, ::source_literals::str_summary_disease.ptr(), 1);
+		civ3::game::the_interface().map_message(int32_t{city.x()}, int32_t{city.y()}, ::source_literals::str_summary_disease.ptr(), 1);
 	};
 	if (city.diseased()) {
 		if (city.population().size() > 1) {
 			remove_population(city, 1, -1, false);
 			if (screens) {
-				if (player_flags(civ3::ui::screen_player().get()) & disease_told) tell();
+				if (player_flags(civ3::game::the_interface().screen_player()) & disease_told) tell();
 				else disease_popup(city, 0u, -1);
 			}
 		}
@@ -210,7 +206,7 @@ void disease(City city) {
 				city.diseased() = 1;
 				city.disease_kind() = 3;
 				if (screens) {
-					if ((player_flags(civ3::ui::screen_player().get()) & disease_told) &&
+					if ((player_flags(civ3::game::the_interface().screen_player()) & disease_told) &&
 					    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 						tell();
 					} else {
@@ -264,7 +260,7 @@ void meltdown(City city) {
 			map::tile(map, index).set_flags(0, Tile::pollution, x, y);
 		}
 	}
-	if (int32_t{city.owner()} != civ3::ui::screen_player().get()) return;
+	if (int32_t{city.owner()} != civ3::game::the_interface().screen_player()) return;
 	if (civ3::net::is_multiplayer()) {
 		const MpObject mp = the_mp_object();
 		mp.deferred_popup() = mp_request_meltdown;
@@ -272,13 +268,11 @@ void meltdown(City city) {
 		for (uint32_t i = 1; i < 4; ++i) mp.deferred_args()[i] = -1;
 		return;
 	}
-	civ3::storage_t<GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	ui::construct_game_popup(popup);
+	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	popup.popup().set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_meltdown.ptr(), -1, 0, 0, 0);
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 1) civ3::zoom_to_city() = 1;
-	ui::game_popup_destruct(popup);
+	popup.text(::civ3::source_literals::str_meltdown.ptr(), -1, nullptr, 0);
+	if (static_cast<uint32_t>(popup.show()) == 1) civ3::zoom_to_city() = 1;
+	popup.end(civ3::game::PopupEnd::destruct);
 }
 
 } // namespace civ3::cities

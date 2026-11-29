@@ -164,11 +164,6 @@ uint32_t serialize_game_data(gaddr<uint8_t> at, bool write);
 // it): each player's automatic improvements and trade connections computed
 // again, the barbarians' (player 0) not, then the network's resources.
 void rebuild_trade_network();
-// After a load's records (0x0054d800), as the main menu inlines it before a
-// game: what two windows, the resources' table, the foreign advisor and the
-// culture advisor keep between games reset.
-void reset_screens();
-
 // With the game's autosave preference: the game written uncompressed to
 // saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
 // before it the autosave of the turn `Max Autosaves` (5) turns earlier

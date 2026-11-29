@@ -1,7 +1,7 @@
 // AI deal valuation: per-item values and trade acceptance evaluation.
 
 #include "civ3/guest/bytes.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
@@ -661,7 +661,7 @@ int32_t consider_trade(Player p, TripleList theirs, TripleList ours, int32_t q, 
 	[&] {
 		if (refuse) return;
 		if ((gold_turn && their_gold_turn) || (gold_once && their_gold_once)) {
-			const int32_t screen = civ3::the_main_screen().screen_player();
+			const int32_t screen = civ3::game::the_interface().screen_player();
 			if (civ3::net::is_multiplayer() || q != screen || p.id() == screen) return;
 		}
 		if (!peace && got_lasting > 0 && given - given_lasting > 0) {

@@ -3,6 +3,7 @@
 // on the map and the screen's shake.
 
 #include "civ3/ui/advisors_form.h"
+#include "civ3/ui/city_draw.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
@@ -402,7 +403,7 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 			}
 			tint(icon_box, civ3::players::color(owner), 0x19);
 			const int32_t y = top(2), x = right() + 2;
-			civ3::cities::draw_hud_icon(city, surface, x, y);
+			civ3::ui::draw_hud_icon(city, surface, x, y);
 		}
 		// The trade icons, above the box: the harbour's, the airport's and
 		// the barracks', of the screen's player's own cities.

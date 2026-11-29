@@ -1,6 +1,7 @@
 // Unit lifecycle: upgrades, disbanding, sacrifice, healing, turn start, despawn, and static cleanup.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
@@ -10,9 +11,6 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
@@ -78,7 +76,7 @@ constexpr int32_t most_hp = 9999;
 constexpr uint32_t units_lost = 17;
 
 
-int32_t screen_id() { return civ3::player(civ3::ui::screen_player().get()).id(); }
+int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
 civ3::gaddr<char> name_of(const Unit& u) {
 	return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
 }
@@ -96,9 +94,9 @@ void text_param(civ3::gaddr<char> text) {
 	civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 void play_death(const Unit& u) {
-	civ3::the_animator().animating() = 1;
-	civ3::ui::animator_play_unit(civ3::the_animator(), u, static_cast<int32_t>(kind_death), 0);
-	civ3::the_animator().animating() = 0;
+	civ3::game::the_interface().set_animating(true);
+	civ3::game::the_interface().play_unit(u, static_cast<int32_t>(kind_death), 0);
+	civ3::game::the_interface().set_animating(false);
 }
 void queue_death(const Unit& u) {
 	const uint32_t now = platform::timer::milliseconds();
@@ -110,7 +108,7 @@ int32_t hp_left(const Unit& u) {
 }
 void redraw_if_explored(const Unit& u) {
 	if (civ3::map::tile_at(u.x(), u.y()).explored() & civ3::bit(screen_id()))
-		civ3::the_animator().map_redraw() = 1;
+		civ3::game::the_interface().redraw_map();
 }
 void add_shields(const City& city, int32_t sum) {
 	const auto cost = [&] { return civ3::cities::order_cost(city); };
@@ -187,11 +185,11 @@ void disband(Unit u) {
 		if (shields > 0) {
 			city.status() |= outside_shields;
 			add_shields(city, shields + city.shields());
-			if (u.owner() == civ3::ui::screen_player().get()) {
+			if (u.owner() == civ3::game::the_interface().screen_player()) {
 				text_param(name_of(u));
 				civ3::engine::text_param_int(0, shields);
-				civ3::ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::source_literals::str_disband_shields.ptr(), 0);
-				civ3::the_animator().map_redraw() = 1;
+				civ3::game::the_interface().map_message(u.x(), u.y(), ::source_literals::str_disband_shields.ptr(), 0);
+				civ3::game::the_interface().redraw_map();
 			}
 		}
 	}
@@ -262,11 +260,11 @@ bool sacrifice(Unit u) {
 	city.culture()[city.owner()] = std::max<int32_t>(culture, 0);
 	civ3::cities::recompute_cultural_level(city, false, false, false);
 	culture::add(civ3::player(owner).culture(), worth);
-	if (civ3::ui::screen_player().get() == owner) {
+	if (civ3::game::the_interface().screen_player() == owner) {
 		civ3::engine::text_param_string(0, name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(1, worth);
 		civ3::engine::text_param_string(2, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, ::source_literals::str_sacrifice_report.ptr(), 1);
+		civ3::game::the_interface().map_message(x, y, ::source_literals::str_sacrifice_report.ptr(), 1);
 	}
 	return true;
 }
@@ -275,7 +273,7 @@ void join_city(Unit u, City city) {
 	for (int32_t k = 0; k < civ3::scenario::unit_type(u.type()).population_cost(); ++k)
 		if (civ3::cities::requires_improvement_to_grow(city) == -1)
 			civ3::cities::add_population(city, 1, u.race());
-	if (civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), u, 0, 0))
+	if (civ3::game::the_interface().unit_on_screen(u, 0, 0))
 		redraw_if_explored(u);
 	despawn(u, 0, false, false, false, false, false, false);
 }
@@ -286,7 +284,7 @@ void hurry_production(Unit u) {
 		const auto cost = [&] { return civ3::cities::order_cost(city); };
 		const int32_t first = cost();
 		city.shields() = first < cost() ? first : cost();
-		if (int32_t{city.owner()} == civ3::ui::screen_player().get()) civ3::the_animator().map_redraw() = 1;
+		if (int32_t{city.owner()} == civ3::game::the_interface().screen_player()) civ3::game::the_interface().redraw_map();
 	}
 	despawn(u, 0, true, false, false, false, false, false);
 }
@@ -295,8 +293,8 @@ void hurry_production(Unit u) {
 void start_science_age(Unit u) {
 	if (map::city_at(u.x(), u.y())) {
 		players::set_science_age(civ3::player(u.owner()), true);
-		if (u.id() == civ3::ui::screen_player().get())
-			ui::main_gui_show_notice(the_main_gui(), ::civ3::source_literals::str_summary_golden_age.ptr(), nullptr);
+		if (u.id() == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().notice(::civ3::source_literals::str_summary_golden_age.ptr(), civ3::game::NoticeAction::none);
 	}
 	despawn(u, 0, true, false, false, false, false, false);
 }
@@ -397,14 +395,14 @@ void wake(Unit u) {
 void start_turn(Unit u) {
 	u.unknown_1ed() = 0;
 	const auto lost = [&](gaddr<const char> key, bool show_tile) {
-		if (u.owner() == civ3::ui::screen_player().get()) {
+		if (u.owner() == civ3::game::the_interface().screen_player()) {
 			if (civ3::net::is_multiplayer()) {
 				queue_death(u);
 			} else {
 				if (show_tile)
-					civ3::ui::main_screen_show_tile(civ3::the_main_screen(), u.x(), u.y());
+					civ3::game::the_interface().show_tile(u.x(), u.y());
 				text_param(name_of(u));
-				civ3::ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), key, 1);
+				civ3::game::the_interface().map_message(u.x(), u.y(), key, 1);
 				play_death(u);
 			}
 		}
@@ -472,7 +470,7 @@ void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passeng
 	};
 	if (!quiet && is_king && (game.flags() & king_games)) replay(replay_king, u.owner(), name_of(u));
 	if (u.moving()) {
-		civ3::ui::animator_drop_unit(civ3::the_animator(), u);
+		civ3::game::the_interface().drop_moving(u);
 		u.moving() = 0;
 	}
 	if (u.group_move()) civ3::units::leave_group(u);
@@ -510,7 +508,7 @@ void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passeng
 			civ3::players::spawn_at_capital(civ3::player(race), u.type());
 		}
 	}
-	civ3::ui::animator_forget_unit(civ3::the_animator(), u);
+	civ3::game::the_interface().forget_unit(u);
 	u.damage() = std::max<int32_t>(max_hit_points(u), 0);
 	civ3::units::set_escortee(u, static_cast<int32_t>(none));
 	if ((game.flags() & kill_score_games) && killer != 0 && killer != owner) {
@@ -558,7 +556,7 @@ void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passeng
 			armies = static_cast<int16_t>(std::max<int32_t>(int32_t{armies} - 1, 0));
 		}
 	}
-	civ3::ui::animator_forget_unit(civ3::the_animator(), u);
+	civ3::game::the_interface().forget_unit(u);
 	civ3::engine::unit_animation_release(civ3::the_unit_art(), u.animation());
 	u.unknown_1dc() = 0;
 	if (units.slots().get() && id >= 0 && id <= units.last() && units.slots()[id].item()) {
@@ -568,8 +566,8 @@ void despawn(Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passeng
 		units.free_head() = id;
 		units.free_count() += 1;
 	}
-	if (civ3::the_main_screen().current_unit() == u)
-		civ3::ui::main_screen_select_unit(civ3::the_main_screen(), civ3::Unit::none(), 0);
+	if (civ3::game::the_interface().selected_unit() == u)
+		civ3::game::the_interface().select_unit(civ3::Unit::none(), 0);
 	if (!keep_landmass && !keep_landmass_too && !quiet) {
 		const bool regicide = is_king && (game.flags() & regicide_landmass);
 		players::check_elimination(p, int32_t{landmass}, killer, regicide);
@@ -647,9 +645,9 @@ namespace civ3::game {
 
 void unit_set_moving(const civ3::Unit u, const uint8_t moving) {
 	if (!u.moving() && moving) {
-		civ3::ui::animator_add_moving(civ3::the_animator(), u);
+		civ3::game::the_interface().add_moving(u);
 	} else if (u.moving() && !moving) {
-		civ3::ui::animator_drop_unit(civ3::the_animator(), u);
+		civ3::game::the_interface().drop_moving(u);
 	}
 	u.moving() = moving;
 }
@@ -661,15 +659,6 @@ uint32_t flak_units_destroy() {
 uint32_t stealth_target_candidates_destroy() {
 	destroy(civ3::stealth_target_candidates());
 	return 0;
-}
-void stealth_target_popup_destroy() {
-	civ3::ui::game_popup_destruct(civ3::stealth_target_popup());
-}
-void telepad_popup_destroy() {
-	civ3::ui::game_popup_destruct(civ3::telepad_popup());
-}
-void popup_destroy() {
-	civ3::ui::game_popup_destruct(civ3::unit_selection_popup());
 }
 
 } // namespace civ3::game

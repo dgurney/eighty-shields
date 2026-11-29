@@ -19,7 +19,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/game_rules.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/save.h"

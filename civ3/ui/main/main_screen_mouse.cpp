@@ -7,6 +7,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/front_end.h"
+#include "civ3/ui/city_draw.h"
 #include "civ3/guest/native.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
@@ -454,7 +455,7 @@ int32_t main_screen_city_box_at(MainScreen self, int32_t sx, int32_t sy, gaddr<g
 		}
 		const City hit = *deref(city);
 		// The original pushes the city again for the slot hud_icon_at does not read.
-		if (found == -1 && hit.hud_drawn()) found = cities::hud_icon_at(hit, sx, sy, 0);
+		if (found == -1 && hit.hud_drawn()) found = ui::hud_icon_at(hit, sx, sy, 0);
 		if (found != -1) return found;
 	}
 	return none();

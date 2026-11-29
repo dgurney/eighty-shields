@@ -1,11 +1,11 @@
 // Strike orders and the advance after a battle.
 
 #include "civ3/guest/frame.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/path_finder.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
@@ -82,10 +82,10 @@ bool prepare_bombard(Unit u, int32_t x, int32_t y) {
 		return false;
 	}
 	if (allied(u.owner(), victim)) {
-		const int32_t screen = civ3::the_main_screen().screen_player();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		if (screen == u.owner() || screen == victim) {
-			civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), u.x(), u.y());
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr(), 0);
+			civ3::game::the_interface().redraw_explored_tile(u.x(), u.y());
+			civ3::game::the_interface().map_message(u.x(), u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr(), 0);
 		}
 		return false;
 	}
@@ -103,9 +103,9 @@ int32_t bombard_direction(Unit u, int32_t x, int32_t y) {
 	const int32_t range = type.unit_class() == UnitType::air ? type.operational_range().get() : type.bombard_range().get();
 	const uint32_t diameter = static_cast<uint32_t>(range) * 2 + 1;
 	const int32_t direction = civ3::map::neighbor_index(civ3::the_map(), u.x(), u.y(), x, y, static_cast<int32_t>(diameter * diameter));
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (type.unit_class() == UnitType::air) {
-		if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u))
+		if (civ3::game::the_interface().watches(x, y, u))
 			animate_strike(u, x, y);
 		if (civ3::net::is_multiplayer()) {
 			if (civ3::net::is_multiplayer_host())
@@ -120,7 +120,7 @@ int32_t bombard_direction(Unit u, int32_t x, int32_t y) {
 		                  static_cast<uint8_t>(civ3::players::sees_tile(player(screen), u.x(), u.y())) ||
 		                  (player(screen).contact()[u.owner()] & 0x40);
 		if (seen && (civ3::game::preferences_for(civ3::the_game(), type.unit_class()) & 0x400) && !civ3::net::is_multiplayer()) {
-			civ3::ui::main_screen_show_tile(civ3::the_main_screen(), x, y);
+			civ3::game::the_interface().show_tile(x, y);
 			u.unknown_1dc() = 1;
 			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(static_cast<int32_t>(static_cast<uint32_t>(x) - static_cast<uint32_t>(u.x())), static_cast<int32_t>(static_cast<uint32_t>(y) - static_cast<uint32_t>(u.y()))));
 			play_attack_animation(u, static_cast<int32_t>(facing));
@@ -158,7 +158,7 @@ void cruise_missile(Unit u, int32_t x, int32_t y) {
 		may_declare_war(u, victim, territory(x, y) == victim);
 	}
 	if (u.container() != -1) civ3::units::disembark(u, -1, -1);
-	if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u) &&
+	if (civ3::game::the_interface().watches(x, y, u) &&
 	    (empty || !civ3::net::is_multiplayer()))
 		animate_cruise_missile(u, x, y);
 	if (civ3::net::is_multiplayer()) {

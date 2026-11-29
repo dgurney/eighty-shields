@@ -13,7 +13,7 @@
 // for it.
 
 #include "civ3/engine/snippets.h"
-#include "civ3/ui/error_message.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
@@ -85,7 +85,7 @@ bool exists(Bytes path) {
 template <auto set> gaddr<char> folder(Bytes field) {
 	if (field.at<uint8_t>(0)) return field.ptr<char>();
 	if (!set(field.ptr<char>(), max_path))
-		civ3::ui::error_message(error_installation, 1);
+		civ3::game::the_interface().error(error_installation, 1);
 	const uint32_t n = static_cast<uint32_t>(field.str().size());
 	if (field.at<uint8_t>(n - 1) != '\\') put(field + n, "\\");
 	return field.ptr<char>();
@@ -239,7 +239,7 @@ civ3::gaddr<char> civ3::paths::scenario_resolve(Scenario scenario, gaddr<const c
 	put(found, file);
 	if (fatal) {
 		engine::text_param_string(0, name, -1, -1);
-		ui::error_message(error_not_found, 1);
+		civ3::game::the_interface().error(error_not_found, 1);
 	}
 	return found.ptr<char>();
 }

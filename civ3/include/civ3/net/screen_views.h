@@ -5,7 +5,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/game_popup.h"
-#include "civ3/game/palace.h"
+#include "civ3/ui/palace_view.h"
 #include "civ3/net/poll.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/advisors_form.h"
@@ -17,6 +17,7 @@
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/ui/mp_waiting.h"
 
 namespace civ3::net::screens {
 

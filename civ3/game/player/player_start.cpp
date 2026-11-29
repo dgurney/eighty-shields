@@ -14,7 +14,7 @@
 // 0x005e4a90), which only read them.
 
 #include "civ3/game/biq/civilization.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/tech.h"
@@ -369,8 +369,8 @@ void start(Player p, int32_t race) {
 		const int32_t scout = civ3::the_scenario().rules().scout_unit();
 		if (scout >= 0) spawn(p, best_upgrade(p, scout), x, y);
 	}
-	if (p.id() == civ3::the_main_screen().screen_player())
-		civ3::ui::main_screen_center_on(civ3::the_main_screen(), static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0, 0);
+	if (p.id() == civ3::game::the_interface().screen_player())
+		civ3::game::the_interface().center_on(static_cast<int32_t>(x), static_cast<int32_t>(y), 0, false);
 	enter_eras(p);
 
 	// The techs of the eras before its LEAD record's initial era, then the

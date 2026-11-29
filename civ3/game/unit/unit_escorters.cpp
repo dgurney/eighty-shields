@@ -8,6 +8,7 @@
 // address the vector's insert takes, at the original's place in the frame.
 
 #include "civ3/engine/saved_fields.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
@@ -16,7 +17,6 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/ui/animator.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
@@ -250,7 +250,7 @@ void release_escorters(Unit u) {
 void base_destruct(Unit u) {
 	u.io().vtable() = CIV3_VTABLE(unit_base_vtable);
 	u.item_vtable() = CIV3_VTABLE(unit_base_item_vtable);
-	civ3::ui::animator_forget_unit(civ3::the_animator(), u);
+	civ3::game::the_interface().forget_unit(u);
 	civ3::engine::unit_animation_release(civ3::the_unit_art(), u.animation());
 	u.unknown_1dc() = 0;
 	civ3::engine::animation_destruct(u.animation());

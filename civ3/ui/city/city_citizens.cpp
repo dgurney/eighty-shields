@@ -32,6 +32,9 @@ CIV3_STRING(str_cancel_governor_citizens, "CANCELGOVCITIZENS");
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/biq/civilization.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/ui/scenario_art.h"
 
 namespace civ3::ui {
 
@@ -289,5 +292,19 @@ void city_citizen_menu(City city, int32_t x, int32_t y, Citizen citizen, bool of
 	return done();
 }
 
-} // namespace civ3::ui
+// The citizen's tip (0x004abce0): its kind's name and its nation's in the
+// citizens' art's template of its mood, or a specialist's.
+void citizen_set_tip(Citizen z) {
+	constexpr int32_t specialist_template = 4;
+	constexpr uint32_t none = 0xFFFFFFFFu;
+	z.tip().bytes()[0] = 0;
+	const auto ctzn = civ3::the_scenario().citizens()[z.worker_type()];
+	civ3::engine::text_param_string(0, ctzn.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
+	const uint32_t q = static_cast<uint32_t>(civ3::biq::civilization::player(civ3::the_scenario().civilizations()[z.race()]));
+	const gaddr<char> formal = civ3::players::civ_formal_name(civ3::player(q));
+	civ3::engine::text_param_string(1, formal, static_cast<int32_t>(none), static_cast<int32_t>(none));
+	const int32_t k = z.worker_type() != the_scenario().default_citizen() ? specialist_template : z.mood().get();
+	civ3::engine::process_text_snippet(the_citizen_art().description_templates()[k].ptr(), z.tip().ptr());
+}
 
+} // namespace civ3::ui

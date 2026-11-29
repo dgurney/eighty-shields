@@ -2,10 +2,13 @@
 
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/native.h"
-#include "civ3/ui/text_field_group.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/ui/name_list.h"
+
+namespace civ3 {
+struct NameList;
+struct PictureItem;
+}
 
 namespace civ3::engine {
 
@@ -58,21 +61,6 @@ uint32_t surface_draw_text_right_rect_with_font(Surface self, DrawingFont font, 
 uint32_t surface_draw_wrapped_text_with_font(Surface self, DrawingFont font, gaddr<const char> text, Clip rect);
 uint32_t surface_draw_text_lines(Surface self, DrawingFont font, gaddr<const char> text, int32_t x, int32_t y, int32_t width);
 uint32_t surface_draw_text_fit_rect_with_font(Surface self, DrawingFont font, gaddr<const char> text, Clip rect);
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
-void text_field_set_focus(Form, uint32_t has_focus);
-void text_field_focus_next(Form);
-TextFieldGroup text_field_delete(Form, uint32_t flags);
-TextFieldGroup text_field_surface_delete(Surface, uint32_t flags);
-TextFieldGroup text_field_button_delete(ListBoxBase, uint32_t flags);
-void text_field_paint_thunk(Form);
-void text_field_button_paint_thunk(ListBoxBase);
-void text_field_set_focus_thunk(Form, uint32_t has_focus);
-void text_field_focus_next_thunk(Form);
-uint32_t text_field_make_thunk(ListBoxBase, Window parent, int32_t x, int32_t y, uint32_t flags);
-
 } // namespace civ3::engine
 
 namespace civ3::engine {

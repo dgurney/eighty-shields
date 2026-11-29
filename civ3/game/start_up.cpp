@@ -1,6 +1,5 @@
 // The scenario's start-up (civ3/include/civ3/game/start_up.h).
 
-#include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/flavor.h"
 #include "platform/input.h"
@@ -14,27 +13,11 @@
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
 #include "civ3/guest/override.h"
-#include "civ3/ui/screens_start_up.h"
+#include "civ3/game/interface.h"
 
 namespace civ3::game {
 
 namespace {
-
-CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
-CIV3_GLOBAL_ALIAS(advice_value, advisors, (the_advisors)().native().mood);
-CIV3_GLOBAL_ALIAS(advisor_map_view, advisors, (the_advisors)().native().advisor_map);
-CIV3_GLOBAL_ALIAS(advisor_sprites, advisors, (the_advisors)().native().advisor_pictures);
-CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
-CIV3_GLOBAL(the_demographics, demographics, Demographics);
-CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
-CIV3_GLOBAL(the_city_form, city_form, CityForm);
-CIV3_GLOBAL_ALIAS(building_icons, city_form, (the_city_form)().native().improvement_icons_small);
-CIV3_GLOBAL_ALIAS(city_form_open, city_form, (the_city_form)().native().open);
-CIV3_GLOBAL_ALIAS(wonder_splash_eye_sprite, city_form, (the_city_form)().native().city_view_pictures);
-CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
-CIV3_GLOBAL_ALIAS(diplomacy_form_is_open, diplomacy_form, (the_diplomacy_form)().native().open);
-CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
-
 
 // The slots each list by id starts with.
 constexpr int32_t list_capacity = 100;
@@ -73,14 +56,7 @@ bool scenario_start_up(Scenario self) {
 	if (!platform::input::is_key_down(vk_shift) &&
 	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr().as<const char>(), 0, 0) == 0)
 		sound_set_up(sound_system().ptr().as<uint16_t>());
-	ui::main_screen_init(civ3::the_main_screen());
-	ui::map_renderer_init(civ3::cast<MapRenderer>(self.map().renderer()), 0, 0, self.screen_width().get(), self.screen_height().get(), self.map());
-	ui::advisors_init(the_advisors());
-	ui::palace_view_init(the_palace_view());
-	ui::demographics_init(the_demographics());
-	ui::aerial_view_init(the_aerial_view());
-	ui::city_form_init(the_city_form());
-	ui::diplomacy_form_init(the_diplomacy_form());
+	game::the_interface().start_up_screens(self);
 	make_anew(the_unit_list());
 	// The tiles' units, whose slots hold values rather than objects.
 	const TileUnits tile_units = the_tile_units();
@@ -93,7 +69,7 @@ bool scenario_start_up(Scenario self) {
 		make_anew(list);
 	civ3::id_list::reset(outposts(), list_capacity);
 	civ3::id_list::reset(victory_locations(), list_capacity);
-	ui::advisor_words_init(the_advisor_words());
+	game::the_interface().start_up_advisor_words();
 	for (uint32_t p = 0; p < Player::count; ++p) player(p).id() = static_cast<int32_t>(p);
 	biq::flavors::reset(*self.flavors());
 	return false;

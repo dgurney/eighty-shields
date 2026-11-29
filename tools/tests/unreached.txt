@@ -9,12 +9,12 @@
 # session                               2          1         66         69          0        138
 # session (original build)              4          6          1          0          0         11
 # rule                                 33         22         82          1          0        138
-# unreachable                         109         76        218         12          0        415
+# unreachable                          97         76        230         12          0        415
 # unreachable (pattern scan)            0          0          6          0          0          6
 # folded                               17         51          9          8          0         85
 # untested                              1         13         15         14          0         43
 # none                                  2          3          0          0          0          5
-# total                               168        172        397        104          0        841
+# total                               156        172        409        104          0        841
 #
 # No disposition in any source:
 #   0x00576cd0 vector_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisors/advisor_military_lists.cpp, civ3/ui/city/city_form_methods.cpp
@@ -165,7 +165,7 @@
 	unreachable: only surface slot 0x00666238 (tail call to 0x00425ec0); surface-slot 0xc deletes (0x0060201b, 0x00603cbd-0x00603cff) act on separate surfaces, never popup part +0x274
 0x004279e0 ini_file_delete civ3/engine/ini_file.cpp
 	unreachable: slot 0x00666a9c; sole ctor call 0x00404b31 on a stack local; ended in place (0x00427a80) at 0x00405803 and unwind 0x00656996
-0x0042b650 advisor_words_delete civ3/game/game_statics.cpp
+0x0042b650 advisor_words_delete civ3/ui/screens/interface_statics.cpp
 	unreachable: deleting slot 0x00666aa4; table installed only on static 0x0074a810 at 0x00427f95 and 0x00427fb0 (shutdown restores in place)
 0x0042c030 city_ai_unit_value civ3/game/ai/ai_production.cpp
 	rule ai/city_ai_unit_value/gold_16
@@ -499,7 +499,7 @@
 	session mp/directip (Clang coverage, 9258a20cf)
 0x004a8c60 campaign_record_delete civ3/game/save/campaign_entries.cpp
 	unreachable: slot 0x00668dac; static receiver 0x009b9c08, ctor 0x004a8455, shutdown 0x004a8470 ends it in place
-0x004a9cb0 campaign_screen_delete civ3/game/object_lifetimes.cpp
+0x004a9cb0 campaign_screen_delete civ3/ui/screens/interface_statics.cpp
 	unreachable: slot 0x00668dd8; sole ctor call 0x004a8425 on static 0x009b9c40; shutdown 0x004a8445 calls the plain destructor
 0x004aa350 campaign_screen_key_down civ3/ui/screens/campaign_screen.cpp
 	session sp/campaign_keyboard
@@ -521,11 +521,11 @@
 	folded: campaign entries insert, construct_range and construct_n via local construct_copy (civ3/game/save/campaign_entries.cpp); original calls 0x004aafb1-0x004ab1c6, 0x004ab465, 0x004ab4a5
 0x004ab880 dataio_delete civ3/game/object_lifetimes.cpp
 	unreachable: only ref slot 0 of 0x00668f48; table stores 0x004fcb2c, 0x004fcb50, 0x004ab7dc are each replaced (e.g. 0x004ab86a) before any delete
-0x004ab8a0 campaign_screen_part_delete civ3/game/object_lifetimes.cpp
+0x004ab8a0 campaign_screen_part_delete civ3/ui/screens/interface_statics.cpp
 	unreachable: slot 0x00668dcc, jumps to 0x004ab8a6; sole ctor 0x004a8425 on static 0x009b9c40, shutdown 0x004a8445 plain destructor
 0x004ab900 citizen_art_load_heads civ3/ui/art/scenario_art.cpp
 	session mp/directip (Clang coverage, 9258a20cf)
-0x004ac2f0 citizen_art_delete civ3/game/object_lifetimes.cpp
+0x004ac2f0 citizen_art_delete civ3/ui/screens/interface_statics.cpp
 	unreachable: only slot 0x00668f68; sole ctor 0x004ab8d5 on static 0x009bcb40; exit callback 0x004ab8f0 runs in-place destructor
 0x004ac820 city_base_delete civ3/game/object_lifetimes.cpp
 	unreachable: slots 0x00668fa8, 0x00668fa0 (thunk 0x004c2333); base ctor calls 0x005664ae, 0x0056bd23, 0x005908b2 install concrete tables at once
@@ -629,17 +629,17 @@
 	unreachable: only slot 0x0066b6e0; receivers are 50 inline messages at MainScreen+0x590 (vector ctor 0x004df127 with the in-place dtor), ended at 0x004df4aa
 0x004ee560 current_unit_holder_delete civ3/ui/main/main_screen.cpp
 	unreachable: only slot 0x0066b548; holder is main-screen member +0x4d70, built and ended in place (0x004df12c, 0x004df4bd)
-0x004f1990 victory_screen_destruct civ3/game/victory.cpp
+0x004f1990 victory_screen_destruct civ3/ui/screens/end_screens.cpp
 	unreachable: called only from deleting entry 0x004f1b23 and unwind funclet 0x0065caa9; game_end's local screen ended inline (0x004f18fa)
 0x004f1a60 rank_view_destruct civ3/ui/screens/rank_view.cpp
 	unreachable: ranking is a local of game_end (0x004f15bd) ended inline; other refs are the unused deleting entry (0x004f1b43) and funclet 0x0065cb0f
-0x004f1b20 victory_screen_delete civ3/game/victory.cpp
+0x004f1b20 victory_screen_delete civ3/ui/screens/end_screens.cpp
 	unreachable: tables 0x0066b888, 0x0066b870 installed only on game_end's stack local (0x004f14b2, 0x004f14bd), ended inline
 0x004f5160 mp_world_turn civ3/net/received/received_step.cpp
 	unreachable: sole call 0x00476683, taken only when type 0x00990390 == 2 (0x0047647c-0x0047648c); type 2 not startable (0x0048ace5, 0x004695e3)
 0x004f72e0 lava_out_of_range civ3/game/int_vector.cpp
 	unreachable: both calls in world_climate's loop over a vector resized to 3 (0x004f44f0); checks 0x004f4503, 0x004f72c7 skip the throw
-0x004f73d0 victory_screen_part_delete civ3/game/victory.cpp
+0x004f73d0 victory_screen_part_delete civ3/ui/screens/end_screens.cpp
 	unreachable: part slot of game_end's stack-local Victory screen (0x004f14b2, 0x004f14bd), ended inline
 0x004f7650 credits_entry_destruct civ3/ui/screens/credits.cpp
 	unreachable: one call 0x004f761e behind a non-null head test (0x004f7602-0x004f760a) in credits_free, called only at 0x004f77f1 right after the head is cleared (0x004f77eb)
@@ -908,13 +908,13 @@
 	unreachable: slot 0x0066e2f0 and tail jump 0x005859e6 only; sole construct on the stack (esp+0x1dc, 0x0054e525), destroyed directly at 0x0054e65d, 0x0054e66c
 0x005859e0 player_setup_delete_from_surface civ3/ui/screens/player_setup.cpp
 	unreachable: surface slot 0x0066e2e8 only; stack screen of 0x0054e525, destroyed directly at 0x0054e65d, 0x0054e66c
-0x005859f0 summary_open_foreign_advisor civ3/game/city/city_wonders.cpp
+0x005859f0 summary_open_foreign_advisor civ3/ui/main/travelers_report.cpp
 	unreachable: referenced only as the notice action pushed at 0x004dd1a8 and stored at 0x0055661d (MainGui+0x16ce0); the action is called only at 0x00555d67, behind the same notice_advisor < 6 test (0x00555cd8) as text_params_restore, never true
-0x00585a10 summary_open_culture_advisor civ3/game/city/city_wonders.cpp
+0x00585a10 summary_open_culture_advisor civ3/ui/main/travelers_report.cpp
 	unreachable: referenced only as the notice action pushed at 0x004dd515 and stored at 0x0055661d (MainGui+0x16ce0); the action is called only at 0x00555d67, behind the same notice_advisor < 6 test (0x00555cd8) as text_params_restore, never true
-0x00587b50 preferences_delete civ3/game/audio_policy.cpp
+0x00587b50 preferences_delete civ3/ui/screens/preferences_screen.cpp
 	unreachable: slot 0x0066e628; sole ctor 0x00587a35 on global 0x00c728c8; teardown 0x00587a55 calls preferences_destruct
-0x00589360 preferences_delete_from_surface civ3/game/audio_policy.cpp
+0x00589360 preferences_delete_from_surface civ3/ui/screens/preferences_screen.cpp
 	unreachable: surface slot 0x0066e620 of static Preferences 0x00c728c8 (ctor 0x00587a35, teardown 0x00587a55)
 0x0058a7f0 rank_view_key_down civ3/ui/screens/rank_view.cpp
 	session sp/ranking_keyboard
@@ -1061,7 +1061,7 @@
 	unreachable: refs only tutorial_popup_delete 0x005b08b3 (unreachable) and unwind funclet jump 0x00661bf9; shutdown destroys the popup inline
 0x005b08b0 tutorial_popup_delete civ3/game/tutorial_lessons.cpp, civ3/ui/screens/screen_statics.cpp
 	unreachable: slot 0x0066f910 (and jump 0x005b2156); one tutorial ctor on static 0x005b05a5 (tables 0x005b0624, 0x005b062a), shutdown 0x005b05c0 in place
-0x005b2150 tutorial_popup_part_delete civ3/game/tutorial_lessons.cpp
+0x005b2150 tutorial_popup_part_delete civ3/ui/popup/tutorial_popup.cpp
 	unreachable: slot 0x0066f908 of the static tutorial's embedded popup (0x005b05a5, shutdown 0x005b05c0 in place)
 0x005b2160 unit_escorters_delete civ3/game/unit/unit_escorters.cpp
 	unreachable: only slot 0x0066fac4 on embedded escort list (0x005b28b6); unit teardown inlines it 0x005b2a44

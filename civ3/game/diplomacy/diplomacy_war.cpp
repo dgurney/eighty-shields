@@ -1,8 +1,8 @@
 // Contact, war declarations, deal cancellation, and peace treaties.
 
 #include "civ3/engine/snippets.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/audio.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/trade_net.h"
@@ -106,7 +106,7 @@ void text_param(uint32_t index, civ3::gaddr<const char> text) {
 civ3::gaddr<const char> formal_name(Player p) { return civ3::players::civ_formal_name(p).as<const char>(); }
 civ3::gaddr<const char> noun(Player p) { return civ3::players::civ_noun(p).as<const char>(); }
 void summary(civ3::gaddr<const char> text) {
-	civ3::ui::main_gui_show_notice(civ3::the_main_gui(), text, nullptr);
+	civ3::game::the_interface().notice(text, civ3::game::NoticeAction::none);
 }
 void recompute_trade(int32_t a, int32_t b) {
 	civ3::trade_net::recompute_player_connections(civ3::the_trade_net(), a, true, false, static_cast<int32_t>(none));
@@ -200,7 +200,7 @@ void check_contact(Player p, int32_t q) {
 // in a network game with a person in it, unless `local`, through the
 // network. Between a person and an AI, the AI waits before meeting it.
 void make_contact(Player p, int32_t q, bool local) {
-	if (p.id() == civ3::ui::screen_player().get()) civ3::game::map_music_next_track();
+	if (p.id() == civ3::game::the_interface().screen_player()) civ3::game::map_music_next_track();
 	if (q <= 0 || q == p.id() || (p.contact()[q] & Player::has_contact)) return;
 	const auto networked = [&] {
 		return civ3::net::is_multiplayer() && !local && (civ3::game::player_is_human(p.id()) || civ3::game::player_is_human(civ3::player(q).id()));
@@ -276,7 +276,7 @@ void declare_war(Player p, int32_t q, int32_t reason) {
 	cancel_deals(p, q, true);
 	recompute_trade(q, p.id());
 
-	const int32_t screen = civ3::ui::screen_player().get();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (p.id() != screen && screen != q) {
 		if (screen_knows(screen, p.id()) || screen_knows(screen, q)) {
 			text_param(0, formal_name(p));
@@ -383,7 +383,7 @@ void make_peace(Player p, int32_t q) {
 	if (!(humans & civ3::bit(civ3::player(q).id()))) civ3::player(q).unknown_bb0()[p.id()] = peace_grudge;
 	if (!(humans & civ3::bit(p.id()))) p.unknown_bb0()[q] = static_cast<int32_t>(p.eight());
 	recompute_trade(q, p.id());
-	const int32_t screen = civ3::ui::screen_player().get();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (p.id() != screen && q != screen && (screen_knows(screen, p.id()) || screen_knows(screen, q))) {
 		text_param(0, formal_name(p));
 		text_param(1, formal_name(civ3::player(q)));

@@ -114,6 +114,7 @@ void victory_status_set_up(VictoryStatus self, bool small);
 // up, the history's cities ranked, the graph spanning the history, the
 // modal run; a function key that closed it posted again for the main screen.
 void victory_status_show(VictoryStatus self);
+void victory_status_reset(VictoryStatus self);
 
 // Its destructor and its deleting destructors (slot 0, and slot 3 of the
 // surface part's vtable, whose `this` is the part's).

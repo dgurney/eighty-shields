@@ -50,7 +50,7 @@
 #include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/engine/files.h"
-#include "civ3/ui/error_message.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/biq/scenario_file.h"
 
 #include "version.h"
@@ -58,7 +58,6 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/save.h"
-#include "civ3/ui/popup.h"
 
 #include <algorithm>
 #include <cstring>
@@ -266,7 +265,7 @@ private:
 	void count_error(gaddr<const char> key) const {
 		civ3::engine::text_param_int(0u, static_cast<int32_t>(expected_count));
 		civ3::engine::text_param_string(0u, s_.load_path().ptr().as<const char>(), -1, -1);
-		civ3::ui::error_message(gaddr<const char>(key), 1);
+		civ3::game::the_interface().error(gaddr<const char>(key), 1);
 	}
 
 	// OutputDebugStringA of the message of a set-up for an older file.
@@ -516,19 +515,11 @@ bool default_rules_loaded(const Scenario& s) {
 	return s.loaded() && s.rules_kind() && s.default_rules_kind() == s.rules_kind();
 }
 
-// The popup's text of `key`, through its vtable's slot (or with
-// popup_form_set_text and `flags`), then the popup shown.
-void set_text(civ3::Popup popup, civ3::gaddr<const char> key, bool by_slot, uint32_t flags = 0) {
-	const gaddr<const char> script(civ3::script_path().ptr());
-	if (by_slot)
-		popup.set_script_text(script, key, -1, 0u, flags, 0u);
-	else
-		civ3::ui::popup_form_set_text(popup, script, key, -1, nullptr, flags, nullptr);
-	civ3::ui::popup_show(popup, 0, 0);
-}
-
-civ3::Popup popup_form() {
-	return civ3::deref(civ3::ui::get_popup_form());
+// The popup's text of `key` with `flags` (its vtable's slot, which
+// popup_form_set_text calls too), then the popup shown.
+void set_text(civ3::game::Popup& popup, civ3::gaddr<const char> key, uint32_t flags = 0) {
+	popup.text(key, -1, nullptr, flags);
+	popup.show();
 }
 
 CIV3_GLOBAL(conquests_checksum_path, conquests_mb_name, gaddr<const char>);
@@ -567,9 +558,9 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 		if (!s.sections_loaded()[0]) {
 			if (strcasecmp(Bytes(file).str().data(), Bytes(default_rules(s)).str().data()) == 0) {
 				r = no_default_rules;
-				const Popup popup = popup_form();
+				civ3::game::Popup popup(civ3::game::PopupKind::shared);
 				const bool network = static_cast<uint8_t>(civ3::net::is_multiplayer());
-				set_text(popup, ::source_literals::str_load_scenario_error_no_default_rules.ptr(), false, network ? civ3::Popup::not_now : 0u);
+				set_text(popup, ::source_literals::str_load_scenario_error_no_default_rules.ptr(), network ? civ3::game::Popup::not_now : 0u);
 				s.loaded() = 0;
 			} else {
 				// The game's scenario's title and description, by their
@@ -624,13 +615,14 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 	s.rules_file().bytes()[0] = 0;
 	platform::input::set_cursor(old_cursor);
 	if (r < 0 || (r > 1 && r != bad_version)) {
-		set_text(popup_form(), ::source_literals::str_load_scenario_error.ptr(), true);
+		civ3::game::Popup popup(civ3::game::PopupKind::shared);
+		set_text(popup, ::source_literals::str_load_scenario_error.ptr());
 	} else if (r == bad_version) {
-		const Popup popup = popup_form();
+		civ3::game::Popup popup(civ3::game::PopupKind::shared);
 		const Text<0x1000> scratch = temp_str();
 		scratch.bytes()[0] = 0;
 		civ3::crt::format(scratch.ptr(), ::source_literals::str_version_format.ptr(), static_cast<int32_t>(s.version().major()), static_cast<int32_t>(s.version().minor()));
-		set_text(popup, ::source_literals::str_load_scenario_error_version.ptr(), true);
+		set_text(popup, ::source_literals::str_load_scenario_error_version.ptr());
 	} else if (Bytes(path_copy).str() != Bytes(bic_input_path()).str()) {
 		// The scenario's name: the file's, without its folder and extension,
 		// through the name's buffer, with the C runtime's strncpy, as the

@@ -27,6 +27,13 @@ namespace ui {
 // 0x004a0650 / 0x004a0670
 gaddr<char> file_window_save(FileWindow self);
 gaddr<char> file_window_load(FileWindow self);
+// The Save and Load dialogs' window (save_file_dialog, load_game_dialog):
+// made with a caption label's text, and the destructor each inlines where
+// it ends, as the load's cancel, the save and the load end it.
+void file_window_create_titled(FileWindow window, uint32_t caption);
+void file_window_destruct_cancelled(FileWindow window);
+void file_window_destruct_saved(FileWindow window);
+void file_window_destruct_loaded(FileWindow window);
 // 0x004a0110 / 0x004a0180
 FileWindow file_window_construct(FileWindow self);
 void file_window_create(FileWindow self);

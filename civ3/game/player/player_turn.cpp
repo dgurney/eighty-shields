@@ -4,8 +4,7 @@
 //
 // Calls keep the original stack depths.
 
-#include "civ3/ui/diplomacy_form.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
@@ -134,7 +133,7 @@ void review_units(Player p) {
 		return static_cast<uint8_t>(find_enemy_near(p, static_cast<uint32_t>(u.x()), static_cast<uint32_t>(u.y()), a, b, d, true, false, scan_radius, nullptr)) != 0;
 	};
 const uint32_t preferences = the_game().preferences();
-	if (p.id() == civ3::ui::screen_player().get() && (preferences & (wake_on_enemy_near | wake_on_enemy_seen))) {
+	if (p.id() == civ3::game::the_interface().screen_player() && (preferences & (wake_on_enemy_near | wake_on_enemy_seen))) {
 		for (int32_t i = 0; i <= the_unit_list().last(); ++i) {
 			const Unit u = unit_at(i);
 			if (!u || u.owner() != p.id()) continue;
@@ -309,7 +308,7 @@ void ai_begin_turn(Player p, const TripleList& deal_a, const TripleList& deal_b,
 		else continue;
 		const bool person = civ3::game::player_is_human(civ3::player(q).id()) || civ3::game::player_is_human(id);
 		if (civ3::net::is_multiplayer() && person) {
-			const int32_t screen = civ3::ui::screen_player().get();
+			const int32_t screen = civ3::game::the_interface().screen_player();
 			if ((q == screen || id == screen) && !civ3::game::player_is_human(civ3::player(id).id())) {
 				const net::MpMeetings meetings = net::the_meetings();
 				meetings.asked()[id] = 1;
@@ -392,7 +391,7 @@ void ai_begin_turn(Player p, const TripleList& deal_a, const TripleList& deal_b,
 		const auto offer = [&](uint32_t kind, uint32_t sub, uint32_t flag) {
 			if (civ3::game::player_is_human(civ3::player(q).id()) && the_game().is_offline_mp()) {
 				queue_ai_deal(player(q), static_cast<int32_t>(kind), static_cast<int32_t>(sub), id, static_cast<uint8_t>(flag), 0, 0, deal_a, deal_b);
-			} else if (q == civ3::ui::screen_player().get()) {
+			} else if (q == civ3::game::the_interface().screen_player()) {
 				if (civ3::net::is_multiplayer()) {
 					const net::MpPendingDeal pending = net::the_pending_deal();
 					if (!pending.open()) {
@@ -413,7 +412,7 @@ void ai_begin_turn(Player p, const TripleList& deal_a, const TripleList& deal_b,
 							}
 					}
 				} else {
-					ui::diplomacy_form_do_diplomacy(the_diplomacy_form(), static_cast<int32_t>(kind), static_cast<int32_t>(sub), id, static_cast<uint8_t>(flag), 0, 0, deal_a, deal_b);
+					civ3::game::the_interface().diplomacy(static_cast<int32_t>(kind), static_cast<int32_t>(sub), id, static_cast<uint8_t>(flag), 0, 0, deal_a, deal_b);
 				}
 			}
 			p.unknown_b30()[q] = contact_wait;

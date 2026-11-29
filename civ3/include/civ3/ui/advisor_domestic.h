@@ -4,6 +4,7 @@
 #include "civ3/ui/advisor_base.h"
 
 #include "civ3/engine/drawing.h"
+#include "civ3/game/player.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"

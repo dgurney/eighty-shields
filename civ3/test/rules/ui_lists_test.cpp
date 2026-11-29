@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"

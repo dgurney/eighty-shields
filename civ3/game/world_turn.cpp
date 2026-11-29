@@ -18,9 +18,7 @@
 #include "civ3/game/map_slots.h"
 #include "civ3/game/city.h"
 #include "civ3/game/tile_effect.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
+#include "civ3/game/interface.h"
 #include "platform/process.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
@@ -36,7 +34,6 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/game_popup.h"
 
 namespace {
 namespace source_literals {
@@ -169,7 +166,7 @@ void text_param(uint32_t i, civ3::gaddr<const char> text) {
 	civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 void map_message(int32_t x, int32_t y, civ3::gaddr<const char> key) {
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, 1);
+	civ3::game::the_interface().map_message(x, y, key, 1);
 }
 
 } // namespace
@@ -224,7 +221,7 @@ void plague_turn(City city) {
 				const Unit u{units.object(slot).as<Unit>()};
 				if (!u || civ3::scenario::unit_type(u.type()).unit_class() != biq::UnitType::land || units::has_ability(u, biq::UnitType::king))
 					continue;
-				if (u.owner() == civ3::ui::screen_player().get()) {
+				if (u.owner() == civ3::game::the_interface().screen_player()) {
 					text_param(0, u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr());
 					text_param(1, setup.plague_name().ptr());
 					map_message(x, y, ::source_literals::str_plague_kill.ptr());
@@ -236,7 +233,7 @@ void plague_turn(City city) {
 		const int32_t r2 = draw(citizen_draw);
 		if (city.population().size() > 1 && r2 < deadly()) {
 			remove_population(city, 1, -1, false);
-			if (int32_t{city.owner()} == civ3::ui::screen_player().get()) {
+			if (int32_t{city.owner()} == civ3::game::the_interface().screen_player()) {
 				text_param(0, city.name().ptr());
 				text_param(1, setup.plague_name().ptr());
 				map_message(city.x(), city.y(), ::source_literals::str_summary_plague.ptr());
@@ -244,7 +241,7 @@ void plague_turn(City city) {
 		}
 	}
 	if (zoom_to_city()) {
-		civ3::ui::city_form_show(civ3::the_city_form(), city, 0);
+		civ3::game::the_interface().open_city(city, 0);
 		zoom_to_city() = 0;
 	}
 	if (plague.infected()) {
@@ -253,7 +250,7 @@ void plague_turn(City city) {
 			city.animation_id() = 0;
 		}
 		const Tile t = civ3::map::tile_at(city.x(), city.y());
-		const int32_t screen_id = civ3::player(civ3::ui::screen_player().get()).id();
+		const int32_t screen_id = civ3::player(civ3::game::the_interface().screen_player()).id();
 		if (t.explored() & civ3::bit(screen_id))
 			animation_setup(city, plague_animation, animation_random_start, animation_unread);
 	} else if (city.animation_id() == plague_animation) {
@@ -287,7 +284,7 @@ void catch_plague(City city) {
 	plague.losses() = plague.losses() + 1;
 	if (city.population().size() > 1) remove_population(city, 1, -1, false);
 	const int32_t owner = city.owner();
-	if (owner != civ3::ui::screen_player().get()) return;
+	if (owner != civ3::game::the_interface().screen_player()) return;
 	Field<uint32_t> flags = civ3::player(owner).flags();
 	if (flags & Player::plague_popup_shown) {
 		text_param(0, city.name().ptr());
@@ -307,13 +304,11 @@ void catch_plague(City city) {
 	text_param(2, setup.plague_name().ptr());
 	civ3::temp_str().bytes()[0] = 0;
 	civ3::bytes_of(temp_str()).strcpy(::source_literals::str_verbose_plague.get());
-	civ3::storage_t<GamePopup> popup_storage{};
-	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	ui::construct_game_popup(popup);
-	popup.popup().set_script_text(script_path().ptr(), temp_str().ptr(), -1, 0, 0, 0);
-	if (ui::popup_show(popup.popup(), 0, 0) != 0) zoom_to_city() = 1;
+	civ3::game::Popup popup(civ3::game::PopupKind::own);
+	popup.text(temp_str().ptr(), -1, nullptr, 0);
+	if (popup.show() != 0) zoom_to_city() = 1;
 	flags |= Player::plague_popup_shown;
-	ui::game_popup_destruct(popup);
+	popup.end(civ3::game::PopupEnd::destruct);
 }
 
 // The plague's end in a city: its infection and losses cleared, and its
@@ -411,7 +406,7 @@ void resource_upkeep() {
 		if (static_cast<uint16_t>(civ3::map::tile_at(x, y).connected_city()[owner].get()) == 0xFFFF) continue;
 		const int32_t chance = civ3::scenario::resource(g).disappearance_probability();
 		if (chance == 0 || draw(static_cast<uint32_t>(chance)) != 0) continue;
-		map::resource_runs_out(map, static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), owner == civ3::ui::screen_player().get());
+		map::resource_runs_out(map, static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), owner == civ3::game::the_interface().screen_player());
 	}
 }
 
@@ -441,7 +436,7 @@ void volcano_lava(int32_t x, int32_t y) {
 	if (static_cast<uint8_t>(tile().is_water())) return;
 	tile().set_flags(static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
 	if (const City city = map::city_at(x, y)) {
-		const int32_t id = civ3::player(civ3::ui::screen_player().get()).id();
+		const int32_t id = civ3::player(civ3::game::the_interface().screen_player()).id();
 		if (tile().explored() & civ3::bit(id)) {
 			text_param(0, city.name().ptr());
 			map_message(x, y, ::source_literals::str_vlc_kills_city.ptr());
@@ -459,7 +454,7 @@ void volcano_lava(int32_t x, int32_t y) {
 	const int32_t first = static_cast<int32_t>(tile().get_unit());
 	for (int32_t id = tile_units::get(list, first, next.ptr()); id != -1;) {
 		if (const Unit u = find_unit(units, id)) {
-			if (!told && u.owner() == civ3::ui::screen_player().get()) {
+			if (!told && u.owner() == civ3::game::the_interface().screen_player()) {
 				map_message(x, y, ::source_literals::str_vlc_kills_unit.ptr());
 				told = 1;
 			}
@@ -520,7 +515,7 @@ void climate() {
 				return std::pair{nx, ny};
 			};
 			const auto seen = [&](int32_t x, int32_t y) {
-				const int32_t id = civ3::player(civ3::ui::screen_player().get()).id();
+				const int32_t id = civ3::player(civ3::game::the_interface().screen_player()).id();
 				return (civ3::map::tile_at(x, y).explored() & civ3::bit(id)) != 0;
 			};
 			for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
@@ -633,7 +628,7 @@ void climate() {
 		sees = sees | civ3::map::tile_at(x, y).visible()[1];
 		sees = sees | civ3::map::tile_at(x, y).visible()[2];
 		sees = civ3::map::tile_at(x, y).visible_by_recon() | sees;
-		if (!(sees & civ3::bit(civ3::player(civ3::ui::screen_player().get()).id()))) continue;
+		if (!(sees & civ3::bit(civ3::player(civ3::game::the_interface().screen_player()).id()))) continue;
 		const auto name = [&](int32_t terrain) {
 			// Below the text's parameters' two -1s, which the original pushes first.
 			return civ3::biq::terrain::name(the_scenario().terrains()[terrain]);
@@ -682,7 +677,7 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 	}
 	if (tell) {
 		civ3::engine::text_param_string(0, civ3::scenario::resource(g).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, ::source_literals::str_good_disappeared.ptr(), 1);
+		civ3::game::the_interface().map_message(x, y, ::source_literals::str_good_disappeared.ptr(), 1);
 	}
 	if (civ3::scenario::resource(g).type() == good_strategic) {
 		const auto slots = [&] { return int32_t{map.tile_count()}; };
@@ -701,10 +696,10 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 		while (!(the_game().player_bits() & civ3::bit(civ3::player(drawn).id())));
 		bool found = false;
 		const auto tell_found = [&](int32_t owner, int32_t tx, int32_t ty) {
-			if (owner != civ3::ui::screen_player().get()) return;
+			if (owner != civ3::game::the_interface().screen_player()) return;
 			if (!players::has_tech(civ3::player(owner), civ3::scenario::resource(g).required_tech())) return;
 			civ3::engine::text_param_string(0, civ3::scenario::resource(g).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), tx, ty, ::source_literals::str_good_appeared.ptr(), 1);
+			civ3::game::the_interface().map_message(tx, ty, ::source_literals::str_good_appeared.ptr(), 1);
 		};
 		const auto put = [&](int32_t tx, int32_t ty) {
 			map.tile_xy(tx, ty).set_resource(g);

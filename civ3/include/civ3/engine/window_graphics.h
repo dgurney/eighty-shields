@@ -4,7 +4,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/virtual.h"
-#include "civ3/ui/regions.h"
+#include "civ3/engine/regions.h"
 
 namespace civ3::engine {
 

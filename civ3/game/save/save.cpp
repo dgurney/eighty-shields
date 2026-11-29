@@ -48,7 +48,6 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/ui/animator.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/snippets.h"
@@ -71,7 +70,7 @@
 #include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/crt/format.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/save.h"
 
@@ -82,7 +81,6 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/popup.h"
 
 #include <cstring>
 #include <string>
@@ -118,6 +116,9 @@ void put(gaddr<char> to, std::string_view s) {
 }
 
 CIV3_GLOBAL(load_menu_music, menu_music, civ3::SoundProxy);
+// The main screen's saved record (CNSL), whose first word is the screen
+// player.
+CIV3_GLOBAL(console_record, cnsl, civ3::DataIO);
 
 constexpr uint32_t guid_size = 16;
 // The cursor while a game is written or read.
@@ -297,7 +298,7 @@ uint32_t civ3::save::save_size() {
 	uint32_t n = header_size;
 	n += civ3::scenario::record_size(the_scenario());
 	n += static_cast<uint32_t>(civ3::game::record_size(the_game()));
-	n += record_size(the_main_screen().cnsl());
+	n += record_size(console_record());
 	for (uint32_t i = 0; i < Player::count; ++i) n += civ3::game::player_record_size(player(i));
 	n += civ3::map::world_record_size(the_map().world_record());
 	n += list_records(the_unit_list());
@@ -440,21 +441,22 @@ int32_t civ3::save::load_game(gaddr<const char> path) {
 		civ3::gaddr<uint8_t> records = nullptr;
 		r = read_header(view, records);
 		if (r == loaded) {
-			civ3::ui::main_screen_select_unit(civ3::the_main_screen(), civ3::Unit::none(), 0u);
-			civ3::net::net_globals::turn_waiting() = 0;
+			civ3::game::Interface& ui = civ3::game::the_interface();
+			ui.select_unit(civ3::Unit::none(), 0u);
+			ui.set_turn_waiting(false);
 			loading_game() = 1;
-			civ3::ui::message_log_progress(civ3::the_main_gui(), 1, nullptr);
+			ui.progress(1, nullptr);
 			if (!serialize_game_data(records, false)) {
 				r = bad_records;
 			} else {
 				the_game().ticks_at_save() = platform::timer::milliseconds();
-				civ3::the_animator().map_redraw() = 1;
-				if (const Unit unit{civ3::the_main_screen().current_unit().get()})
-					civ3::ui::main_screen_center_on(civ3::the_main_screen(), unit.x().get(), unit.y().get(), 0, 1, 0);
+				ui.redraw_map();
+				if (const Unit unit = ui.selected_unit())
+					ui.center_on(unit.x().get(), unit.y().get(), 1, false);
 				else
-					civ3::ui::main_screen_scroll_to(civ3::the_main_screen(), the_main_screen().scroll_x(), the_main_screen().scroll_y(), 0, 1);
+					ui.scroll_back();
 				engine::units_set_animations();
-				const int32_t id = civ3::the_main_screen().screen_player();
+				const int32_t id = ui.screen_player();
 				game::initialize_map_music(static_cast<uint32_t>(id), static_cast<uint32_t>(player(static_cast<uint32_t>(id)).era().get()), 0);
 			}
 		}
@@ -515,22 +517,22 @@ constexpr uint32_t none = 0xffffffff;
 } // namespace
 
 void civ3::save::save_game_dialog() {
-	if (!civ3::net::net_globals::turn_waiting() && !the_game().is_pbem()) return;
+	if (!civ3::game::the_interface().turn_waiting() && !the_game().is_pbem()) return;
 
 	civ3::storage_t<char[path_size]> chosen_storage{};
 	const gaddr<char> chosen = civ3::local_view<char[path_size]>(chosen_storage).ptr();
 	civ3::storage_t<char[path_size]> latest_storage{};
 	const gaddr<char> latest = civ3::local_view<char[path_size]>(latest_storage).ptr();
 	if (save_file_dialog(chosen, path_size) != 0) return;
-	const Popup popup(civ3::ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const std::string name = text(chosen);
 	put(latest, name.substr(0, name.find('.')));
 	prefs::write_string(::civ3::source_literals::str_latest_save.ptr(), latest);
 	if (save_game(chosen, true, nullptr)) return;
 	civ3::engine::text_param_string(0, chosen, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::Popup::not_now : 0u;
-	popup.set_script_text(script_path().ptr(), ::source_literals::str_savefailed.ptr(), -1, 0, flags, 0);
-	civ3::ui::popup_show(popup, 0, 0);
+	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::game::Popup::not_now : 0u;
+	popup.text(::source_literals::str_savefailed.ptr(), -1, nullptr, flags);
+	popup.show();
 	civ3::engine::flush_paint_messages();
 }
 

@@ -1,13 +1,12 @@
 // Zone of control (C3X's Fighter_apply_zone_of_control): free attack on moving units.
 
 #include "civ3/guest/frame.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
@@ -89,33 +88,31 @@ uint32_t ticks() { return platform::timer::milliseconds(); }
 // fortify animation first where it has one and is not fortified, then its
 // attack, played here or sent to the other players of a network game.
 void animate(civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_x, int32_t to_y, int32_t facing) {
-	const civ3::Animator effects = civ3::the_animator();
 	if (!civ3::net::is_multiplayer())
-		civ3::ui::main_screen_show_tile(civ3::the_main_screen(), to_x, to_y);
-	civ3::ui::animator_run(effects);
+		civ3::game::the_interface().show_tile(to_x, to_y);
+	civ3::game::the_interface().run_animations();
 	const Animation a = by.animation();
 	a.direction() = facing;
 	if (!civ3::fighter::shows_battle(f, by, u, true)) {
-		if (!civ3::net::is_multiplayer()) civ3::ui::animator_wait(effects, static_cast<int32_t>(unseen_wait), 0);
+		if (!civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(unseen_wait), 0);
 		return;
 	}
-	civ3::Field<uint8_t> playing = civ3::the_animator().animating();
-	playing = 1;
+	civ3::game::the_interface().set_animating(true);
 	if (by.state() != fortified &&
 	    static_cast<uint8_t>(civ3::engine::unit_type_art_has(civ3::UnitTypeArt(a.info().get().as<civ3::UnitTypeArt>()), Animation::fortify))) {
 		if (civ3::net::is_multiplayer()) {
 			const uint32_t tick = ticks();
 			civ3::mp::queue_animation(by.id(), Animation::fortify, -1, tick);
 		} else {
-			civ3::ui::animator_play_unit(effects, by, static_cast<int32_t>(Animation::fortify), 0);
+			civ3::game::the_interface().play_unit(by, static_cast<int32_t>(Animation::fortify), 0);
 		}
 	}
 	if (civ3::net::is_multiplayer()) {
 		const uint32_t tick = ticks();
 		civ3::net::queue_animation(civ3::the_mp_object(), by, Animation::attack, -1, uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
 	} else {
-		civ3::ui::animator_play_unit(effects, by, static_cast<int32_t>(Animation::attack), 0);
-		playing = 0;
+		civ3::game::the_interface().play_unit(by, static_cast<int32_t>(Animation::attack), 0);
+		civ3::game::the_interface().set_animating(false);
 		a.queued_kind() = Animation::idle;
 	}
 }
@@ -203,7 +200,7 @@ void apply_zone_of_control(Fighter f, Unit u, int32_t from_x, int32_t from_y, in
 	chance = chance < 1 ? 1 : chance > 0x3ff ? 0x3ff : chance;
 	if ((random::draw(the_game().random(), 0x400) & 0xFFFF) < chance) return;
 
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (best_city) {
 		if (best_city.owner() == screen || u.owner() == screen) civ3::game::play_sound_effect(coastal_fire_sound);
 	} else if (best_unit && best_unit.animation().holds_art() &&

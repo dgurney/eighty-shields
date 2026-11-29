@@ -6,7 +6,7 @@
 #pragma once
 
 #include "civ3/game/map.h"
-#include "civ3/game/palace.h"
+#include "civ3/ui/palace_view.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/advisors.h"
@@ -21,6 +21,14 @@
 #include <utility>
 
 namespace civ3::ui {
+
+// The screens' part of the scenario's start-up, in its order: the main
+// screen, the map's renderer over the whole screen, the advisors, the
+// palace's view, the demographics, the aerial view, the city screen and
+// the diplomacy screen.
+void screens_start_up(Scenario scenario);
+// Its later part, after the lists by id: what the advisors say.
+void advisor_words_start_up();
 
 // The main screen (0x004e2b00): the preferences' ScrollSpeed; its window
 // over the whole screen, the host's and shown, the popups' owner, opened;

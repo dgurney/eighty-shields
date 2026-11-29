@@ -8,6 +8,7 @@
 
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/mp_player.h"
+#include "civ3/ui/mp_setup_screen.h"
 
 namespace civ3::net {
 

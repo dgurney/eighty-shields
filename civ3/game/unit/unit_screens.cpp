@@ -2,6 +2,7 @@
 // main screen, and its type's icon in the Civilopedia's icons.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
@@ -23,9 +24,6 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -39,7 +37,6 @@ CIV3_STRING(str_unit_icon, "UNITICON_");
 
 namespace {
 
-using civ3::GamePopup;
 using civ3::Map;
 using civ3::Ptr;
 using civ3::Tile;
@@ -64,19 +61,17 @@ namespace civ3::units {
 // sight, a unit leaves its transport where it stands on its own element,
 // and it is selected, or told it has already moved.
 void select(Unit u) {
-	civ3::storage_t<civ3::GamePopup> popup_storage{};
-	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	if (const Unit army = find_unit(the_unit_list(), u.container()); army && has_ability(army, UnitType::army))
 		return;
 	if (const int32_t job = u.job(); job != -1) {
-		ui::construct_game_popup(popup);
+		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		const auto record = civ3::the_scenario().worker_jobs()[job];
 		civ3::engine::text_param_string(0, record.order().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const int32_t turns = job_turns_left(u, job);
 		engine::text_param_int(0, turns);
-		popup.as<civ3::Popup>().set_script_text(civ3::script_path().ptr(), ::source_literals::str_confirm_cancel_terraform.ptr(), none, 0, 0, 0);
-		const auto choice = static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0));
-		ui::destroy_game_popup(popup);
+		popup.text(::source_literals::str_confirm_cancel_terraform.ptr(), none, nullptr, 0);
+		const auto choice = static_cast<uint32_t>(popup.show());
+		popup.end(civ3::game::PopupEnd::destroy);
 		if (choice != 0) return;
 	}
 	if (civ3::net::is_multiplayer()) {
@@ -98,11 +93,11 @@ void select(Unit u) {
 	}
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(u.moves_used()));
 	if (left <= 0) {
-		civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), u.x(), u.y());
-		ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::source_literals::str_already_moved.ptr().as<const char>(), 0);
+		civ3::game::the_interface().redraw_explored_tile(u.x(), u.y());
+		civ3::game::the_interface().map_message(u.x(), u.y(), ::source_literals::str_already_moved.ptr().as<const char>(), 0);
 		return;
 	}
-	ui::main_screen_select_unit(civ3::the_main_screen(), u, 1);
+	civ3::game::the_interface().select_unit(u, 1);
 }
 
 // Its waking, where it is in no network battle (unknown_22c) and no army:
@@ -127,15 +122,15 @@ void activate(Unit u) {
 		if (static_cast<uint8_t>(here.is_water()) == (sea ? 1 : 0))
 			disembark(u, -1, -1);
 	}
-	if (u.owner() != civ3::the_main_screen().screen_player()) return;
+	if (u.owner() != civ3::game::the_interface().screen_player()) return;
 	const int32_t used = u.moves_used();
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(used));
 	if (left <= 0) {
-		civ3::ui::main_screen_redraw_explored_tile(civ3::the_main_screen(), u.x(), u.y());
-		ui::main_screen_map_message(civ3::the_main_screen(), u.x(), u.y(), ::source_literals::str_already_moved.ptr().as<const char>(), 0);
+		civ3::game::the_interface().redraw_explored_tile(u.x(), u.y());
+		civ3::game::the_interface().map_message(u.x(), u.y(), ::source_literals::str_already_moved.ptr().as<const char>(), 0);
 		return;
 	}
-	ui::main_screen_select_unit(civ3::the_main_screen(), u, 0);
+	civ3::game::the_interface().select_unit(u, 0);
 }
 
 // The frame: the entry's name 0x104 below the entry esp. The icon of a

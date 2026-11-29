@@ -6,12 +6,13 @@
 #include "civ3/game/city.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/game/object_lifetimes.h"
+#include "civ3/ui/interface_statics.h"
 #include "civ3/game/player.h"
 #include "civ3/game/victory.h"
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/score.h"
 #include "civ3/game/unit.h"
@@ -33,6 +34,7 @@
 #include "civ3/ui/player_setup.h"
 #include "civ3/ui/replay_screen.h"
 #include "civ3/game/audio.h"
+#include "civ3/ui/preferences_screen.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_domestic.h"
@@ -728,9 +730,21 @@ CIV3_VTABLE_DEF(trade_advisor_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct) // 0x188
 );
 
+// 0x00668dc0 (5 slots)
+CIV3_VTABLE_DEF(campaign_screen_part_vtable,
+	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
+	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
+	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
+	CIV3_VSLOT(civ3::ui::campaign_screen_part_delete), // 0xc
+	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
+);
+
+// 0x00668f68 (1 slot)
+CIV3_VTABLE_DEF(citizen_art_vtable, CIV3_VSLOT(civ3::ui::citizen_art_delete));
+
 // 0x00668dd8 (92 slots)
 CIV3_VTABLE_DEF(campaign_screen_vtable,
-	CIV3_VSLOT(civ3::game::campaign_screen_delete), // 0x0
+	CIV3_VSLOT(civ3::ui::campaign_screen_delete), // 0x0
 	CIV3_VSLOT(civ3::ui::window_open), // 0x4
 	CIV3_VSLOT(civ3::ui::window_close), // 0x8
 	CIV3_VSLOT(civ3::engine::window_resize), // 0xc
@@ -929,9 +943,18 @@ CIV3_VTABLE_DEF(rank_view_vtable,
 	CIV3_VSLOT(civ3::engine::form_resize_surface) // 0x16c
 );
 
+// 0x0066b870 (5 slots)
+CIV3_VTABLE_DEF(victory_screen_part_vtable,
+	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
+	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
+	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
+	CIV3_VSLOT(civ3::ui::victory_screen_part_delete), // 0xc
+	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
+);
+
 // 0x0066b888 (92 slots)
 CIV3_VTABLE_DEF(victory_screen_vtable,
-	CIV3_VSLOT(civ3::game::victory_screen_delete), // 0x0
+	CIV3_VSLOT(civ3::ui::victory_screen_delete), // 0x0
 	CIV3_VSLOT(civ3::ui::window_open), // 0x4
 	CIV3_VSLOT(civ3::ui::window_close), // 0x8
 	CIV3_VSLOT(civ3::engine::window_resize), // 0xc
@@ -958,15 +981,15 @@ CIV3_VTABLE_DEF(victory_screen_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct), // 0x60
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x64
 	CIV3_VSLOT(civ3::engine::window_route_move), // 0x68
-	CIV3_VSLOT(civ3::victory::screen_mouse_move), // 0x6c
+	CIV3_VSLOT(civ3::ui::victory_screen_mouse_move), // 0x6c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x70
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x74
-	CIV3_VSLOT(civ3::victory::screen_click), // 0x78
+	CIV3_VSLOT(civ3::ui::victory_screen_click), // 0x78
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x7c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x80
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x84
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x88
-	CIV3_VSLOT(civ3::victory::screen_key_down), // 0x8c
+	CIV3_VSLOT(civ3::ui::victory_screen_key_down), // 0x8c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x90
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x94
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x98
@@ -1461,6 +1484,12 @@ CIV3_VTABLE_DEF(hall_of_fame_vtable,
 	CIV3_VSLOT(civ3::engine::form_resize_surface) // 0x16c
 );
 
+// 0x0066d360 (1 slot)
+CIV3_VTABLE_DEF(high_score_list_vtable, CIV3_VSLOT(civ3::hall_of_fame::score_list_delete));
+
+// 0x0066d364 (1 slot)
+CIV3_VTABLE_DEF(high_score_vtable, CIV3_VSLOT(civ3::hall_of_fame::score_delete));
+
 // 0x0066d36c (5 slots)
 CIV3_VTABLE_DEF(victory_status_part_vtable,
 	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
@@ -1790,11 +1819,27 @@ CIV3_VTABLE_DEF(player_setup_picker_vtable,
 	CIV3_VSLOT(civ3::ui::player_setup_picker_chosen) // 0x8
 );
 
+// 0x0066e614 (5 slots)
+CIV3_VTABLE_DEF(preferences_surface_vtable,
+	CIV3_VSLOT(civ3::game::surface_slot_init), // 0x0
+	CIV3_VSLOT(civ3::game::surface_slot_create), // 0x4
+	CIV3_VSLOT(civ3::game::surface_slot_release), // 0x8
+	CIV3_VSLOT(civ3::ui::preferences_delete_from_surface), // 0xc
+	CIV3_VSLOT(civ3::game::method_this_from_surface) // 0x10
+);
+
+// 0x0066e798 (3 slots)
+CIV3_VTABLE_DEF(preferences_picker_vtable,
+	CIV3_VSLOT(civ3::ui::preferences_speed_open), // 0x0
+	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0x4
+	CIV3_VSLOT(civ3::ui::preferences_speed_picked) // 0x8
+);
+
 // 0x0066e628 (92 slots)
 CIV3_VTABLE_DEF(preferences_vtable,
-	CIV3_VSLOT(civ3::game::preferences_delete), // 0x0
+	CIV3_VSLOT(civ3::ui::preferences_delete), // 0x0
 	CIV3_VSLOT(civ3::ui::window_open), // 0x4
-	CIV3_VSLOT(civ3::game::preferences_close), // 0x8
+	CIV3_VSLOT(civ3::ui::preferences_close), // 0x8
 	CIV3_VSLOT(civ3::engine::window_resize), // 0xc
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct), // 0x10
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_3), // 0x14
@@ -1814,7 +1859,7 @@ CIV3_VTABLE_DEF(preferences_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_3), // 0x4c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_3), // 0x50
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x54
-	CIV3_VSLOT(civ3::game::preferences_paint), // 0x58
+	CIV3_VSLOT(civ3::ui::preferences_paint), // 0x58
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x5c
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct), // 0x60
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x64
@@ -1827,7 +1872,7 @@ CIV3_VTABLE_DEF(preferences_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x80
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x84
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x88
-	CIV3_VSLOT(civ3::game::preferences_key), // 0x8c
+	CIV3_VSLOT(civ3::ui::preferences_key), // 0x8c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x90
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x94
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x98
@@ -1845,11 +1890,11 @@ CIV3_VTABLE_DEF(preferences_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0xc8
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xcc
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xd0
-	CIV3_VSLOT(civ3::game::preferences_command), // 0xd4
+	CIV3_VSLOT(civ3::ui::preferences_command), // 0xd4
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0xd8
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0xdc
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0xe0
-	CIV3_VSLOT(civ3::game::preferences_scrolled), // 0xe4
+	CIV3_VSLOT(civ3::ui::preferences_scrolled), // 0xe4
 	CIV3_VSLOT(civ3::ui::window_scroll_notice), // 0xe8
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xec
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xf0
@@ -1862,7 +1907,7 @@ CIV3_VTABLE_DEF(preferences_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0x10c
 	CIV3_VSLOT(civ3::engine::window_run_modal), // 0x110
 	CIV3_VSLOT(civ3::ui::window_end_modal), // 0x114
-	CIV3_VSLOT(civ3::game::preferences_poll), // 0x118
+	CIV3_VSLOT(civ3::ui::preferences_poll), // 0x118
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x11c
 	CIV3_VSLOT(civ3::game::method_this), // 0x120
 	CIV3_VSLOT(civ3::ui::window_refresh), // 0x124
@@ -2141,15 +2186,15 @@ CIV3_VTABLE_DEF(wonder_movie_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::engine::biq_record_destruct), // 0x60
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0x64
 	CIV3_VSLOT(civ3::engine::window_route_move), // 0x68
-	CIV3_VSLOT(civ3::cities::wonder_movie_mouse_move), // 0x6c
+	CIV3_VSLOT(civ3::ui::wonder_movie_mouse_move), // 0x6c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x70
-	CIV3_VSLOT(civ3::cities::wonder_movie_click), // 0x74
+	CIV3_VSLOT(civ3::ui::wonder_movie_click), // 0x74
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x78
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x7c
-	CIV3_VSLOT(civ3::cities::wonder_movie_click), // 0x80
+	CIV3_VSLOT(civ3::ui::wonder_movie_click), // 0x80
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x84
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x88
-	CIV3_VSLOT(civ3::cities::wonder_movie_key), // 0x8c
+	CIV3_VSLOT(civ3::ui::wonder_movie_key), // 0x8c
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x90
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0x94
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x98
@@ -2167,7 +2212,7 @@ CIV3_VTABLE_DEF(wonder_movie_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_zero_1), // 0xc8
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xcc
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0xd0
-	CIV3_VSLOT(civ3::cities::wonder_movie_button), // 0xd4
+	CIV3_VSLOT(civ3::ui::wonder_movie_button), // 0xd4
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0xd8
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_3), // 0xdc
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0xe0
@@ -2184,7 +2229,7 @@ CIV3_VTABLE_DEF(wonder_movie_vtable,
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_1), // 0x10c
 	CIV3_VSLOT(civ3::engine::window_run_modal), // 0x110
 	CIV3_VSLOT(civ3::ui::window_end_modal), // 0x114
-	CIV3_VSLOT(civ3::cities::wonder_movie_idle), // 0x118
+	CIV3_VSLOT(civ3::ui::wonder_movie_idle), // 0x118
 	CIV3_VSLOT_NO_THIS(civ3::game::method_noop_2), // 0x11c
 	CIV3_VSLOT(civ3::game::method_this), // 0x120
 	CIV3_VSLOT(civ3::ui::window_refresh), // 0x124

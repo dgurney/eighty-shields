@@ -10,6 +10,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
 #include "civ3/game/audio.h"
+#include "civ3/ui/preferences_screen.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
@@ -230,7 +231,7 @@ void main_screen_reset_units(MainScreen self) {
 }
 
 void main_screen_preferences(MainScreen self) {
-	civ3::game::preferences_run(the_audio_preferences());
+	civ3::ui::preferences_run(the_audio_preferences());
 	if (self.main_gui_open()) civ3::cast<::civ3::Window>(self.main_gui()).refresh();
 }
 

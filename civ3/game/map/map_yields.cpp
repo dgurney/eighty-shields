@@ -10,7 +10,6 @@
 // resource, as the original does; `assume_improved` (the AI's view of a
 // tile it would improve) counts the irrigation, mine or road it lacks.
 
-#include "civ3/engine/sprites.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/government.h"
@@ -238,80 +237,6 @@ int32_t commerce_yield_at(Map map, int32_t x, int32_t y, int32_t, int32_t player
 	if (gov.trade_bonus() && commerce > 0) ++commerce;
 	if (gov.tile_penalty() && commerce > penalty_above) --commerce;
 	return std::max<int32_t>(commerce, 0);
-}
-
-// The yields' icons, among the domestic advisor's: none, shields, commerce
-// and food, and the three highlighted.
-namespace {
-constexpr uint32_t no_yield_icon = 4, shield_icon = 12, commerce_icon = 13, food_icon = 14, highlighted = 7;
-CIV3_GLOBAL(domestic_icons, domestic_icons, civ3::embed<Sprite>[21]);
-
-Sprite yield_icon(uint32_t k) { return domestic_icons()[k]; }
-} // namespace
-
-void draw_tile_yields(Map map, Surface surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player, bool highlight) {
-	using Yield = int32_t (*)(Map, int32_t, int32_t, int32_t, int32_t, int32_t, City);
-	// The city whose area the tile is in, of the game's map (which every
-	// caller passes).
-	const auto worker = [&] {
-		const Map world = the_map();
-		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(world.width() >> 1) * static_cast<uint32_t>(y) +
-		                                            ((static_cast<uint32_t>(x) & 0xffff) >> 1)) &
-		                                           0xffff);
-		return find_city(the_city_list(), tile(world, index).city_area());
-	};
-	// Each yield of the tile for the player, as the city that works it gets it.
-	const auto yield = [&]<Yield fn>() {
-		const City city = worker();
-		const ::Tile t = map.tile_xy(x, y);
-		const auto terrain = static_cast<int32_t>(t.terrain_type());
-		return fn(map, x, y, terrain, player, 0, city);
-	};
-	const int32_t food = yield.operator()<food_yield_at>();
-	const int32_t shields = yield.operator()<shield_yield_at>();
-	const int32_t commerce = yield.operator()<commerce_yield_at>();
-	const int32_t total = food + shields + commerce;
-	const Sprite food_sprite = yield_icon(food_icon), shield_sprite = yield_icon(shield_icon),
-	             commerce_sprite = yield_icon(commerce_icon);
-	int32_t width = yield_icon(no_yield_icon).width();
-	if (total) {
-		width = 0;
-		// The icons' trimmed widths (the no-yield icon's is its cut one).
-		if (food > 0) width = food_sprite.trimmed_width() * food;
-		if (shields > 0) width += shield_sprite.trimmed_width() * shields;
-		if (commerce > 0) width += commerce_sprite.trimmed_width() * commerce;
-	}
-	const int32_t half = width >> 1;
-	// Half a tile on the screen, zoomed out or not.
-	const auto half_tile = [&] { return (static_cast<uint8_t>(map.zoomed()) ? 0x40 : 0x80) >> 1; };
-	int32_t at = sx - (half < half_tile() - 5 ? half : half_tile() - 5);
-	const int32_t top = sy - (food_sprite.height() >> 1);
-	const auto draw = [&](uint32_t k, int32_t px) {
-		engine::sprite_draw(yield_icon(highlight ? k + highlighted : k), surface, px, top, Palette(0));
-	};
-	const std::pair<uint32_t, int32_t> rows[] = {{food_icon, food}, {shield_icon, shields}, {commerce_icon, commerce}};
-	if (half_tile() >= half) {
-		// Each icon at its origin, next to the last.
-		for (const auto& [k, n] : rows) {
-			const Sprite icon = yield_icon(k);
-			for (int32_t i = 0; i < n; ++i) {
-				at -= icon.origin_x();
-				draw(k, at);
-				at += icon.origin_x() + icon.trimmed_width();
-			}
-		}
-	} else {
-		// Squeezed into the tile less 10, overlapping by up to 16 a step.
-		const int32_t room = (static_cast<uint8_t>(map.zoomed()) ? 0x40 : 0x80) - 10;
-		int32_t step = 0x10;
-		if (total > 1 && total * 0x10 > room) {
-			step = (room - 0x10) / (total - 1);
-			step = step < 1 ? 1 : step > 0x10 ? 0x10 : step;
-		}
-		for (const auto& [k, n] : rows)
-			for (int32_t i = 0; i < n; ++i, at += step) draw(k, at);
-	}
-	if (!total) engine::sprite_draw(yield_icon(no_yield_icon), surface, at, top, Palette(0));
 }
 
 } // namespace civ3::map

@@ -1,5 +1,6 @@
 // Text-list items own their copied text only when the list has no arena.
 #include "civ3/engine/text.h"
+#include "civ3/ui/name_list.h"
 #include "civ3/engine/arena.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/crt/runtime.h"

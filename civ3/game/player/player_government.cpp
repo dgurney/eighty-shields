@@ -1,21 +1,19 @@
 // A player's government (civ3/include/civ3/game/player.h): the turns of
 // anarchy a revolution takes, the revolution and the choice of a government
-// after it, the change of government with its cities' resettlement, the
-// person's revolution on the main screen, war weariness, and the golden and
-// scientific ages with the cities' and units' upkeep of a turn.
+// after it, the change of government with its cities' resettlement, war
+// weariness, and the golden and scientific ages with the cities' and units'
+// upkeep of a turn.
 //
 // Its calls keep the original depths below the locals whose addresses it passes.
 
 #include "civ3/guest/frame.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/net/popup_text.h"
 #include "civ3/game/replay.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/popup.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/civilization.h"
@@ -33,15 +31,11 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/game_popup.h"
 
 namespace {
 namespace source_literals {
 
-CIV3_STRING(str_already_revolting, "ALREADYREVOLTING");
-CIV3_STRING(str_confirm_revolution, "CONFIRMREVOLUTION");
 CIV3_STRING(str_revolution, "REVOLUTION");
-CIV3_STRING(str_revolution_not_available, "REVOLUTIONNOTAVAILABLE");
 CIV3_STRING(str_summary_end_science_age, "SUMMARY_END_SCIENCE_AGE");
 CIV3_STRING(str_summary_science_age, "SUMMARY_SCIENCE_AGE");
 
@@ -89,7 +83,7 @@ constexpr int32_t science_age_turns = 20;
 constexpr uint32_t replay_golden_age = 0xe;
 
 
-uint32_t popup_flag() { return civ3::net::is_multiplayer() ? civ3::Popup::not_now : 0u; }
+uint32_t popup_flag() { return civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u; }
 
 civ3::biq::Civilization civ_of(int32_t race) {
 	return civ3::the_scenario().civilizations()[race];
@@ -102,7 +96,7 @@ template <class F> void each_city(const Player& p, F f) {
 }
 
 void summary(civ3::gaddr<const char> key) {
-	civ3::ui::main_gui_show_notice(civ3::the_main_gui(), key, nullptr);
+	civ3::game::the_interface().notice(key, civ3::game::NoticeAction::none);
 }
 // The tile at a place, as the original inlines tile_at's index, and its
 // territory.
@@ -168,20 +162,20 @@ void set_government(Player p, int32_t g) {
 // of the count's index, which no one knows, rules one out). In a network
 // game the network asks instead.
 void choose_government(Player p) {
-	const Popup popup{civ3::ui::get_popup_form()};
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (!civ3::game::player_is_human(p.id())) {
 		const int32_t g = p.best_government();
 		if (g != -1) set_government(p, g);
 		return;
 	}
-	if (p.id() != civ3::ui::screen_player().get()) return;
+	if (p.id() != civ3::game::the_interface().screen_player()) return;
 	if (civ3::net::is_multiplayer()) {
 		const civ3::MpObject deferred_owner = civ3::the_mp_object();
 		deferred_owner.deferred_popup() = pending_choose_government;
 		for (uint32_t k = 1; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
 		return;
 	}
-	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_change_government.ptr(), -1, 0, popup_flags_government, 0);
+	popup.text(::civ3::source_literals::str_change_government.ptr(), -1, nullptr, popup_flags_government);
 	const Scenario scenario = the_scenario();
 	int32_t choices = 0;
 	for (int32_t g = 0; g < scenario.government_count(); ++g) {
@@ -191,18 +185,18 @@ void choose_government(Player p) {
 			if (tech == civ3::the_scenario().tech_count()) continue;
 			if (!(static_cast<uint32_t>(the_game().per_tech_1()[tech].get()) & civ3::bit(p.id()))) continue;
 		}
-		civ3::ui::popup_add_choice(popup.choices(), civ3::scenario::government(g).name().ptr(), g);
+		popup.add_choice(civ3::scenario::government(g).name().ptr(), g);
 		++choices;
 	}
 	if (choices == 0) return;
-	const int32_t answer = civ3::ui::popup_show(popup, 0, 0);
+	const int32_t answer = popup.show();
 	if (answer >= 0) set_government(p, answer);
 }
 
 // The choice is called from the entry esp, as the original's tail jump to
 // it is.
 void start_revolution(Player p) {
-	const Popup popup{civ3::ui::get_popup_form()};
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t old = p.government();
 	const int32_t anarchy = the_scenario().transition_government();
 	if (anarchy == -1 || old == anarchy) return;
@@ -213,11 +207,11 @@ void start_revolution(Player p) {
 		return;
 	}
 	p.anarchy_turns() = turns;
-	if (p.id() != civ3::ui::screen_player().get()) return;
+	if (p.id() != civ3::game::the_interface().screen_player()) return;
 	civ3::engine::text_param_string(0, civ3::scenario::government(old).name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t flag = popup_flag();
-	popup.set_script_text(civ3::script_path().ptr(), ::source_literals::str_revolution.ptr(), -1, 0, flag, 0);
-	civ3::ui::popup_show(popup, 0, 0);
+	popup.text(::source_literals::str_revolution.ptr(), -1, nullptr, flag);
+	popup.show();
 }
 
 // The weariness of its wars: the mean over the players in the game it has
@@ -297,7 +291,7 @@ void start_golden_age(Player p) {
 	if (turns == 0) return;
 	p.golden_age_end() = turns + the_game().turn();
 	each_city(p, [&](const City& city) { cities::recompute_yields_and_happiness(city); });
-	if (p.id() == civ3::ui::screen_player().get()) summary(::civ3::source_literals::str_summary_golden_age.ptr());
+	if (p.id() == civ3::game::the_interface().screen_player()) summary(::civ3::source_literals::str_summary_golden_age.ptr());
 	const City capital = civ3::find_city(p.capital());
 	if (capital)
 		replay::add(the_replay(), replay_golden_age, static_cast<uint8_t>(p.id()), capital.x(), capital.y(), gaddr<const char>(nullptr), 0);
@@ -312,7 +306,7 @@ void set_science_age(Player p, bool start) {
 	}
 	p.age_flags() = p.age_flags() | 1;
 	p.science_age_end() = the_game().turn() + science_age_turns;
-	if (p.id() == civ3::ui::screen_player().get()) summary(::source_literals::str_summary_science_age.ptr());
+	if (p.id() == civ3::game::the_interface().screen_player()) summary(::source_literals::str_summary_science_age.ptr());
 }
 
 // Each of its cities' upkeep, a turn off the loss of its capital, the end
@@ -323,7 +317,7 @@ void update_cities_and_units(Player p) {
 	if (p.capital_loss_turns() > 0) p.capital_loss_turns() = p.capital_loss_turns() - 1;
 	const bool age = (p.age_flags() & 1) != 0;
 	if (!age || the_game().turn() > p.science_age_end()) {
-		if (age && p.id() == civ3::ui::screen_player().get()) summary(::source_literals::str_summary_end_science_age.ptr());
+		if (age && p.id() == civ3::game::the_interface().screen_player()) summary(::source_literals::str_summary_end_science_age.ptr());
 		p.age_flags() = p.age_flags() & ~1u;
 	}
 	const IdList bases = airbases();
@@ -354,49 +348,4 @@ void force_resettlement(City city) {
 }
 
 } // namespace civ3::cities
-
-namespace civ3::main_screen {
-
-// The screen player's request of a revolution: none in anarchy
-// (ALREADYREVOLTING), none with no government but its own to go to
-// (REVOLUTIONNOTAVAILABLE, counting the governments but anarchy whose tech
-// it knows, its own among them), else confirmed on a popup on the stack,
-// through the network in a network game. The popup's text is set through
-// its vtable's slot, read from the vtable the original stores.
-void confirm_revolution(gaddr<void> screen) {
-	civ3::storage_t<GamePopup> popup_local_storage{};
-	const GamePopup popup_local = civ3::local_view<GamePopup>(popup_local_storage);
-	const auto who = [&] { return MainScreen(screen.as<MainScreen>()).screen_player().get(); };
-	const Popup popup{civ3::ui::get_popup_form()};
-	const Scenario scenario = the_scenario();
-	if (scenario.transition_government() == player(who()).government()) {
-		engine::text_param_string(0, players::civ_noun(player(who())).as<const char>(), -1, -1);
-		const uint32_t flag = popup_flag();
-		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
-		civ3::ui::popup_show(popup, 0, 0);
-		return;
-	}
-	int32_t open = 0;
-	for (int32_t g = 0; g < scenario.government_count(); ++g)
-		if (g != scenario.transition_government() &&
-		    players::has_tech(player(who()), civ3::scenario::government(g).required_tech()))
-			++open;
-	if (open <= 1) {
-		const uint32_t flag = popup_flag();
-		popup.set_script_text(civ3::script_path().ptr(), ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
-		civ3::ui::popup_show(popup, 0, 0);
-		return;
-	}
-	civ3::ui::construct_game_popup(popup_local);
-	net::set_base_script_text(popup_local.popup(), ::source_literals::str_confirm_revolution.ptr());
-	if (static_cast<uint32_t>(civ3::ui::popup_show(popup_local.popup(), 0, 0)) == 0) {
-		if (civ3::net::is_multiplayer())
-			net::start_revolution(the_mp_object(), who());
-		else
-			players::start_revolution(player(who()));
-	}
-	civ3::ui::game_popup_destruct(popup_local);
-}
-
-} // namespace civ3::main_screen
 

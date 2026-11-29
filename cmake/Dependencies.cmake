@@ -141,6 +141,7 @@ endif()
 if(CIV3_SANITIZER STREQUAL "address-undefined")
 	# ENet 1.3.18 writes offsetof as (size_t)&((ENetProtocolHeader*)0)->sentTime
 	# (protocol.c:1021, 1031) and shifts signed 1 by 31 in its fragment bitmap
-	# (protocol.c:627, 631).
-	target_compile_options(enet PRIVATE -fno-sanitize=null,object-size,shift-base)
+	# (protocol.c:627, 631), and adds a zero fragment offset to a zero-length
+	# packet's null data (protocol.c:1573).
+	target_compile_options(enet PRIVATE -fno-sanitize=null,object-size,shift-base,pointer-overflow)
 endif()

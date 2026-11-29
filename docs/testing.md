@@ -27,13 +27,13 @@ lock once and checks:
 - **Tooling unit tests:** `cargo test --workspace --release --locked` in
   `tools/tester`.
 - **GCC build (`build` by default):** configure if absent, build, `ctest`
-  (including `json_ban`, platform/hook/lock tests, and the `rule_tests_*`
+  (including `json_ban`, `ui_ban` and their `_self` tests, platform/hook/lock tests, and the `rule_tests_*`
   shards of all 16 groups), all 134 single-player and 35 multiplayer session hashes, and all
   67 save round trips.
 - **Clang build (`build-clang` by default):** the same.
 - **Clang ASan+UBSan (`<Clang build>-address-undefined`):** build, `ctest`
   (excluding `json_ban`, already checked above, while keeping
-  `json_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
+  `json_ban_self`, `ui_ban` and `ui_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
   with `--full`).
 - **Clang MSan on Linux (`<Clang build>-memory`):** build, `ctest`, and the
   14-session sanitizer subset (or all 169 sessions with `--full`).
@@ -135,7 +135,8 @@ on `sp/mode_refresh`, Clang MSan ran in 3.5s vs. 131.6s under Valgrind
 `--track-origins=yes` (37.6x faster), with exact origin traces. Sanitizer
 `ctest` phases exclude `json_ban` (`-E ^json_ban$`) because regular GCC and
 Clang already run it and MSan-instrumented `std::regex` over the repository
-takes over three minutes; `json_ban_self` still runs under every sanitizer.
+takes over three minutes; `json_ban_self`, `ui_ban` and `ui_ban_self` still
+run under every sanitizer.
 
 Measured on a 24-thread Ryzen 9 9900X with warm builds (`golden gate`,
 post-lock times):
@@ -210,7 +211,7 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
 
 - **Unit and rule tests (`ctest`):** `ctest --test-dir build
   --output-on-failure -j $(nproc)` runs platform tests, JGL tests, hook/lock
-  tests, `json_ban`, and the 16 headless C++ rule-test groups
+  tests, `json_ban`, `ui_ban` (each with its `_self` self-test), and the 16 headless C++ rule-test groups
   (`civ3/test/rules/*_test.cpp`). Each group runs as one or more shards
   (`rule_tests_<group>` or `rule_tests_<group>_<i>`) so that no test is a
   long serial job: `rule_tests --group=<group> --shard=<i>/<n>` runs every

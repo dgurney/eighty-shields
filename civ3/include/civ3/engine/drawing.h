@@ -3,7 +3,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/native.h"
-#include "civ3/ui/regions.h"
+#include "civ3/engine/regions.h"
 
 // The engine's drawing objects.
 namespace civ3 {

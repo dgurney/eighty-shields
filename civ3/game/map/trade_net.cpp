@@ -7,7 +7,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/path_finder.h"
 #include "civ3/guest/bytes.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -21,7 +21,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -436,10 +435,10 @@ void text_param(uint32_t index, civ3::gaddr<const char> text) {
 }
 
 // A popup of the screen player's from the script's entry `key`.
-void show(::civ3::Popup popup, civ3::gaddr<const char> key) {
-	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::Popup::not_now : 0u;
-	popup.set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(0xffffffffu), 0, flags, 0);
-	civ3::ui::popup_show(popup, 0, 0);
+void show(civ3::game::Popup& popup, civ3::gaddr<const char> key) {
+	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::game::Popup::not_now : 0u;
+	popup.text(key, static_cast<int32_t>(0xffffffffu), nullptr, flags);
+	popup.show();
 }
 
 } // namespace
@@ -508,7 +507,7 @@ void recompute_resources(TradeNet net, bool quiet) {
 	for (int32_t k = 0; k <= cities.last(); ++k)
 		if (const City city = find_city(cities, k)) city.resources() = 0;
 	const Map map = the_map();
-	const Player screen = player(civ3::the_main_screen().screen_player());
+	const Player screen = player(civ3::game::the_interface().screen_player());
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const auto tile = [&] { return map::tile(map, static_cast<int32_t>(i)); };
 		const uint8_t owner = tile::has_colony(tile())
@@ -520,7 +519,7 @@ void recompute_resources(TradeNet net, bool quiet) {
 		const int32_t good = static_cast<uint8_t>(tile::resource_visible_to(tile(), int32_t{owner}));
 		if (good >= civ3::the_scenario().resource_count() || !tradable(good)) continue;
 		connect_resource(net, good, int32_t{owner}, city);
-		if (int32_t{owner} != civ3::the_main_screen().screen_player() || (~screen.flags() & 0x60) == 0) continue;
+		if (int32_t{owner} != civ3::game::the_interface().screen_player() || (~screen.flags() & 0x60) == 0) continue;
 		if (civ3::biq::resource::is_luxury(goods(good))) {
 			if (screen.flags() & told_luxury) continue;
 			luxury = good;
@@ -562,7 +561,7 @@ void recompute_resources(TradeNet net, bool quiet) {
 	if (new_luxury) {
 		screen.flags() |= told_luxury;
 		if (tell()) {
-			const Popup popup(ui::get_popup_form());
+			civ3::game::Popup popup(civ3::game::PopupKind::shared);
 			text_param(0, goods(luxury).name().ptr());
 			text_param(1, city_name(luxury_city));
 			show(popup, ::source_literals::str_have_luxury.ptr());
@@ -571,7 +570,7 @@ void recompute_resources(TradeNet net, bool quiet) {
 	if (!new_strategic) return;
 	screen.flags() |= told_strategic;
 	if (!tell()) return;
-	const Popup popup(ui::get_popup_form());
+	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	text_param(0, goods(strategic).name().ptr());
 	text_param(1, city_name(strategic_city));
 	const Ptr<biq::UnitType> types = civ3::the_scenario().unit_types();

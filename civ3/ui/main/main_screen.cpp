@@ -8,6 +8,7 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/screen_views.h"
+#include "civ3/ui/tutorial_popup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/engine/drawing.h"
@@ -16,6 +17,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/timer.h"
 #include "civ3/game/audio.h"
+#include "civ3/ui/preferences_screen.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/game_menu.h"
 #include "civ3/ui/main_menu.h"
@@ -265,7 +267,7 @@ void main_screen_assemble_units(MainScreen self) {
 		}
 		if (!best) break;
 		best.unknown_24c() = 1;
-		civ3::ui::unit_id_list_append(list, best.id());
+		civ3::game::unit_id_list_append(list, best.id());
 		prev = best;
 	}
 	self.cycle_cursor() = 0;
@@ -326,7 +328,7 @@ void main_screen_select_unit(MainScreen self, Unit unit, uint32_t regroup) {
 		const UnitIdNode n(self.cycle_cursor());
 		const Unit u = civ3::find_unit(n.id());
 		if (u && u.x() == cur.x() && u.y() == cur.y()) {
-			civ3::ui::unit_id_list_insert(list, cur.id(), *self.cycle_cursor());
+			civ3::game::unit_id_list_insert(list, cur.id(), *self.cycle_cursor());
 			self.cycle_cursor() = self.cycle_cursor() ? UnitIdNode(self.cycle_cursor()).prev().get() : 0;
 			break;
 		}
@@ -488,7 +490,7 @@ const Game game = the_game();
 
 	bool shift = false, ctrl = false;
 	if (civ3::engine::window_shown(civ3::the_city_form().as<civ3::Window>())) return 1;
-	civ3::tutorial::key_check(civ3::the_tutorial());
+	civ3::ui::tutorial_key_check();
 	civ3::ui::get_popup_form();
 	civ3::engine::tooltip_hide();
 	civ3::engine::timer_reset(civ3::cast<MainGui>(self.main_gui()).timer());
@@ -759,7 +761,7 @@ const Game game = the_game();
 		return 1;
 	case 'G':
 		if (ctrl) issue(0x40008000);
-		else civ3::main_screen::confirm_revolution(self.ptr());
+		else civ3::ui::main_screen_confirm_revolution(self.ptr());
 		return 1;
 	case 'H': case 'h':
 		if (ctrl) {
@@ -833,7 +835,7 @@ const Game game = the_game();
 		return 1;
 	case 'p':
 		if (ctrl) {
-			civ3::game::preferences_run(the_audio_preferences());
+			civ3::ui::preferences_run(the_audio_preferences());
 			if (self.main_gui_open()) refresh(civ3::cast<Window>(self.main_gui()));
 			return 1;
 		}
@@ -847,7 +849,7 @@ const Game game = the_game();
 		if (cur) issue(unit_class(cur) == 2 ? 0x40002000 : 0x10000008);
 		return 1;
 	case 'q':
-		if (ctrl) civ3::main_screen::retire(self);
+		if (ctrl) civ3::ui::main_screen_retire(self);
 		return 1;
 	case 'Q':
 		if (!ctrl) return 1;
@@ -1024,7 +1026,7 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 		self.game_popup().set_script_text(script_path().ptr(), text.ptr<const char>(), -1, 0, 0, 0);
 		text.strcpy(::source_literals::str_summary_prefix.get());
 		text.strcat(key);
-		main_gui_show_notice(civ3::cast<MainGui>(self.main_gui()), text.ptr<const char>(), code_of<&game::summary_open_foreign_advisor>());
+		main_gui_show_notice(civ3::cast<MainGui>(self.main_gui()), text.ptr<const char>(), code_of<&summary_open_foreign_advisor>());
 	}
 	if (player_of(dead).id() != 0)
 		civ3::palaces::earn_upgrade(the_palaces()[killer], 0x8000000);

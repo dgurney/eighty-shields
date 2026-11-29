@@ -1,14 +1,13 @@
 // Bombardment, collateral damage, and automatic bombardment.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
@@ -95,7 +94,7 @@ bool wins_one(int32_t chance, int32_t rounds) {
 }
 
 uint32_t screen_bit() {
-	const uint32_t id = civ3::player(static_cast<uint32_t>(civ3::ui::screen_player().get())).id();
+	const uint32_t id = civ3::player(static_cast<uint32_t>(civ3::game::the_interface().screen_player())).id();
 	return 1u << (id & 31);
 }
 
@@ -107,16 +106,16 @@ void animate(const Unit& u, int32_t x, int32_t y, bool hit) {
 	civ3::units::bombard_animation(u, x, y, hit);
 }
 void message(int32_t x, int32_t y, gaddr<const char> key) {
-	civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, 0);
+	civ3::game::the_interface().map_message(x, y, key, 0);
 }
 void text_param(uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, -1, -1); }
 bool on_screen(int32_t x, int32_t y) {
-	return civ3::ui::main_screen_tile_on_screen(civ3::the_main_screen(), x, y, 0, 0) != 0;
+	return civ3::game::the_interface().tile_on_screen(x, y, 0, 0) != 0;
 }
 // The screen redraws a tile the screen player has explored [guess: what the
 // flag does].
 void mark_seen(const civ3::Tile& t) {
-	if (t.explored() & screen_bit()) civ3::the_animator().map_redraw() = 1;
+	if (t.explored() & screen_bit()) civ3::game::the_interface().redraw_map();
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -166,7 +165,7 @@ bool bombard_city(Fighter, Unit u, City city, int32_t kind, int32_t min_rate) {
 				aggression(u.owner(), city.owner());
 				civ3::cities::remove_population(city, 1, -1, false);
 				if (!civ3::net::is_multiplayer()) animate(u, city.x(), city.y(), true);
-				const int32_t screen = civ3::ui::screen_player().get();
+				const int32_t screen = civ3::game::the_interface().screen_player();
 				if (u.owner() == screen || city.owner() == screen) {
 					text_param(0, city.name().ptr());
 					message(city.x(), city.y(), ::source_literals::str_pop_destroyed.ptr());
@@ -176,7 +175,7 @@ bool bombard_city(Fighter, Unit u, City city, int32_t kind, int32_t min_rate) {
 			}
 		}
 		if (!civ3::net::is_multiplayer()) animate(u, city.x(), city.y(), false);
-		const int32_t screen = civ3::ui::screen_player().get();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		if (u.owner() != screen && city.owner() != screen) return true;
 		message(city.x(), city.y(), failed_key(u, u.owner() == screen));
 		return true;
@@ -195,7 +194,7 @@ bool bombard_city(Fighter, Unit u, City city, int32_t kind, int32_t min_rate) {
 		if (destroyed) return true;
 	}
 	animate(u, city.x(), city.y(), false);
-	if (u.owner() != civ3::ui::screen_player().get()) return true;
+	if (u.owner() != civ3::game::the_interface().screen_player()) return true;
 	if (civ3::scenario::unit_type(u.type()).actions()[1] & collateral_damage_action) return true;
 	message(city.x(), city.y(), failed_key(u, true));
 	return true;
@@ -213,7 +212,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 
 		const gaddr<const char> notice = engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[labels::bombard_in_combat / 4].get());
 		civ3::bytes_of(temp_str()).strcpy(Bytes(notice));
-		civ3::ui::message_log_add(civ3::the_main_gui(), civ3::temp_str().ptr(), x, y);
+		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 		return;
 	}
 	if (x == neighbour && y == neighbour) {
@@ -242,7 +241,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 					: cities::naval_bombard_building(city, nothing_destroyed.ptr());
 				animate(u, x, y, true);
 				if (!nothing_destroyed.get()) {
-					const int32_t screen = civ3::ui::screen_player().get();
+					const int32_t screen = civ3::game::the_interface().screen_player();
 					if (u.owner() == screen || city.owner() == screen) {
 						text_param(0, city.name().ptr());
 						const biq::Building record = civ3::the_scenario().buildings()[static_cast<uint32_t>(building)];
@@ -274,13 +273,13 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 	int32_t chance = odds(f, u, d, true, false);
 	if (shows) {
 		d.unknown_1dc() = 1;
-		civ3::the_animator().animating() = 0;
+		civ3::game::the_interface().set_animating(false);
 		if (!civ3::net::is_multiplayer())
-			civ3::ui::main_screen_show_tile(civ3::the_main_screen(), x, y);
-		civ3::ui::animator_collect_units(civ3::the_animator());
+			civ3::game::the_interface().show_tile(x, y);
+		civ3::game::the_interface().collect_units();
 		if (!civ3::net::is_multiplayer()) {
-			civ3::ui::animator_run(civ3::the_animator());
-			civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(start_pause), 0);
+			civ3::game::the_interface().run_animations();
+			civ3::game::the_interface().wait(static_cast<int32_t>(start_pause), 0);
 		}
 	}
 	// A ship in a city defends at half the odds, (chance + 1) * 0.5 as the
@@ -294,7 +293,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 		d.damage() = damage < 0 ? 0 : damage;
 		hit = true;
 		animate(u, x, y, true);
-		if (shows && !civ3::net::is_multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(hit_pause), 0);
+		if (shows && !civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(hit_pause), 0);
 		const int32_t left = units::max_hit_points(d) - d.damage();
 		if (left == 1) {
 			aggression(u.owner(), d.owner());
@@ -314,7 +313,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 			if (civ3::net::is_multiplayer())
 				mp::queue_animation(d.id(), death_animation, u.owner(), platform::timer::milliseconds());
 			else
-				civ3::ui::animator_play_unit(civ3::the_animator(), d, static_cast<int32_t>(death_animation), 0);
+				civ3::game::the_interface().play_unit(d, static_cast<int32_t>(death_animation), 0);
 		}
 		units::score_kill(u, d, false);
 		if (civ3::net::is_multiplayer())
@@ -324,7 +323,7 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 	}
 	// The despawned defender's memory is read and written all the same.
 	if (hit) {
-		const int32_t screen = civ3::ui::screen_player().get();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		if (u.owner() == screen || d.owner() == screen) {
 			const bool air = civ3::scenario::unit_type(u.type()).unit_class() == UnitType::air, own = u.owner() == screen;
 			message(x, y, own ? (air ? ::source_literals::str_unit_bomb_succeeded.ptr() : ::source_literals::str_unit_bombard_succeeded.ptr())
@@ -332,12 +331,12 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 		}
 	} else {
 		animate(u, x, y, false);
-		const int32_t screen = civ3::ui::screen_player().get();
+		const int32_t screen = civ3::game::the_interface().screen_player();
 		if (u.owner() == screen || d.owner() == screen) message(x, y, failed_key(u, u.owner() == screen));
 	}
 	if (shows) {
 		d.unknown_1dc() = 0;
-		civ3::the_animator().animating() = 0;
+		civ3::game::the_interface().set_animating(false);
 	}
 }
 
@@ -362,11 +361,11 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 		const int32_t chance = odds(f, u, d, true, false);
 		if (shows) {
 			d.unknown_1dc() = 1;
-			civ3::the_animator().animating() = 1;
+			civ3::game::the_interface().set_animating(true);
 			if (!civ3::net::is_multiplayer())
-				civ3::ui::main_screen_show_tile(civ3::the_main_screen(), x, y);
-			civ3::ui::animator_collect_units(civ3::the_animator());
-			civ3::ui::animator_run(civ3::the_animator());
+				civ3::game::the_interface().show_tile(x, y);
+			civ3::game::the_interface().collect_units();
+			civ3::game::the_interface().run_animations();
 		}
 		// odds always returns 1..1023: the original's separate zero-odds
 		// removal path cannot run.
@@ -374,14 +373,14 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 		for (int32_t round = 0; round < civ3::scenario::unit_type(u.type()).rate_of_fire(); ++round) {
 			if (!wins(chance)) continue;
 			if (shows) {
-				civ3::ui::animator_run(civ3::the_animator());
-				if (!civ3::net::is_multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(start_pause), 0);
+				civ3::game::the_interface().run_animations();
+				if (!civ3::net::is_multiplayer()) civ3::game::the_interface().wait(static_cast<int32_t>(start_pause), 0);
 			}
 			const int32_t damage = d.damage() + 1;
 			d.damage() = damage < 0 ? 0 : damage;
 			hit = true;
 			if (!civ3::net::is_multiplayer()) animate(u, x, y, true);
-			if (shows && !civ3::net::is_multiplayer()) civ3::ui::animator_wait(civ3::the_animator(), 200, 0);
+			if (shows && !civ3::net::is_multiplayer()) civ3::game::the_interface().wait(200, 0);
 			if (units::max_hit_points(d) - d.damage() <= 0) {
 				aggression(u.owner(), d.owner());
 				killed = true;
@@ -393,7 +392,7 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 				if (civ3::net::is_multiplayer())
 					mp::queue_animation(d.id(), death_animation, u.owner(), platform::timer::milliseconds());
 				else
-					civ3::ui::animator_play_unit(civ3::the_animator(), d, static_cast<int32_t>(death_animation), 0);
+					civ3::game::the_interface().play_unit(d, static_cast<int32_t>(death_animation), 0);
 			}
 			if (civ3::net::is_multiplayer())
 				net::despawn(the_mp_object(), d.id(), u.owner(), 0, 0, 0, 0);
@@ -404,7 +403,7 @@ void missile_bombard(Fighter f, Unit u, int32_t direction) {
 		}
 		if (shows) {
 			d.unknown_1dc() = 0;
-			civ3::the_animator().animating() = 1;
+			civ3::game::the_interface().set_animating(true);
 		}
 	}
 	if (civ3::net::is_multiplayer())

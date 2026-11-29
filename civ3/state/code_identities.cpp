@@ -16,7 +16,7 @@
 #include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/game/hall_of_fame.h"
+#include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/audio.h"
@@ -168,8 +168,8 @@ const bool registered_code_identities = [] {
 	ids.emplace(&::civ3::detail::Native<&::civ3::engine::sound_wave_destroy>::invoke, 0x005fa640u); // sound_wave_destroy
 	ids.emplace(&::civ3::detail::Native<&::civ3::engine::sprite_construct>::invoke, 0x005f7e50u); // sprite_construct
 	ids.emplace(&::civ3::detail::Native<&::civ3::engine::sprite_destruct>::invoke, 0x00403450u); // sprite_destruct
-	ids.emplace(&::civ3::detail::Native<&::civ3::game::summary_open_culture_advisor>::invoke, 0x00585a10u); // summary_open_culture_advisor
-	ids.emplace(&::civ3::detail::Native<&::civ3::game::summary_open_foreign_advisor>::invoke, 0x005859f0u); // summary_open_foreign_advisor
+	ids.emplace(&::civ3::detail::Native<&::civ3::ui::summary_open_culture_advisor>::invoke, 0x00585a10u); // summary_open_culture_advisor
+	ids.emplace(&::civ3::detail::Native<&::civ3::ui::summary_open_foreign_advisor>::invoke, 0x005859f0u); // summary_open_foreign_advisor
 	ids.emplace(&::civ3::detail::Native<&::civ3::engine::surface_construct>::invoke, 0x005fc420u); // surface_construct
 	ids.emplace(&::civ3::detail::Native<&::civ3::engine::surface_destruct>::invoke, 0x005fc580u); // surface_destruct
 	ids.emplace(&::civ3::detail::Native<&::civ3::game::terrain_construct>::invoke, 0x005e8af0u); // terrain_construct

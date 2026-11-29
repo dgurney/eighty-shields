@@ -6,6 +6,7 @@
 #pragma once
 
 #include "civ3/game/city.h"
+#include "civ3/game/map.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/regions.h"
 
@@ -41,6 +42,24 @@ void city_draw_production_income_icons(City self, Surface surface, UiRect rect);
 // height, else each has its health bar beside it. `*drawn_at` (where not
 // null) is where the next icon would go.
 bool city_draw_units(City self, Surface surface, UiRect rect, int32_t skip, gaddr<int32_t> drawn_at, int32_t compact, gaddr<int32_t> more);
+
+// The city's HUD icons (the intelligence agency's, the capital's, a spy's
+// and an embassy's) drawn at (x, y), each kept in the city with where it is.
+void draw_hud_icon(City city, Surface surface, int32_t x, int32_t y);
+// The kind of the icon it drew at (x, y), but the capital's, or -1; the
+// third argument is unread.
+int32_t hud_icon_at(City city, int32_t x, int32_t y, uint32_t unread);
+// Its picture on `surface` (0x004bfbf0), centred on (x, y), of its era,
+// culture group and level: 0 to 2 by its size against the scenario's
+// sizes, a level higher for its owner's capital (at most 2), and 3 for a
+// level 0 city with a defence against bombards but no size level; the
+// sprite drawn scaled by `shift` with its two flags. The fourth argument
+// is not read.
+void draw_framed(City city, Surface surface, int32_t x, int32_t y, uint32_t unused, uint32_t a5, uint32_t a6, int32_t shift);
+
+// A tile's yields for `player` drawn at (sx, sy) of `surface`, highlighted or
+// not (civ3/ui/city/tile_yields.cpp).
+void draw_tile_yields(Map map, Surface surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player, bool highlight);
 
 } // namespace civ3::ui
 

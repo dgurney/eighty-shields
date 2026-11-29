@@ -1,9 +1,9 @@
 // Air interception combat and AI tile vulnerability estimation.
 
 #include "civ3/guest/override.h"
+#include "civ3/game/interface.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
@@ -60,7 +60,7 @@ int32_t series(int32_t hits, int32_t losses, int32_t chance) {
 namespace civ3::fighter {
 
 void finish_air_combat(Fighter, Unit interceptor, Unit bomber, int32_t, int32_t, bool won) {
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	civ3::gaddr<const char> message = nullptr;
 	Unit shown = interceptor;
 	if (interceptor.owner() == screen) {
@@ -70,7 +70,7 @@ void finish_air_combat(Fighter, Unit interceptor, Unit bomber, int32_t, int32_t,
 		message = won ? ::source_literals::str_air_intercepted.ptr() : ::source_literals::str_air_interceptor_destroyed.ptr();
 	}
 	if (message)
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), shown.x(), shown.y(), message, 0);
+		civ3::game::the_interface().map_message(shown.x(), shown.y(), message, 0);
 	const Unit winner = won ? interceptor : bomber;
 	const Unit loser = won ? bomber : interceptor;
 	units::score_kill(winner, loser, false);
@@ -96,13 +96,13 @@ void air_combat(Fighter f, Unit interceptor, Unit bomber, int32_t x, int32_t y) 
 		}
 	}
 	if (!civ3::net::is_multiplayer()) {
-		if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, bomber))
+		if (civ3::game::the_interface().watches(x, y, bomber))
 			units::animate_air_combat(bomber, x, y, interceptor, won);
 		finish_air_combat(f, interceptor, bomber, x, y, won);
 		return;
 	}
 	const int32_t owner = interceptor.owner();
-	const int32_t screen = civ3::the_main_screen().screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	if (owner != screen) {
 		if (!civ3::net::is_multiplayer_host()) return;
 		const uint32_t id = civ3::player(owner).id();

@@ -1,5 +1,5 @@
 #include "civ3/guest/bytes.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/clamp.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
@@ -1377,7 +1377,7 @@ void ai_set_production(City city, uint32_t ask) {
 	                       civ3::game::player_is_human(civ3::player(int32_t{city.owner()}).id());
 	bool done;
 	if (!networked)
-		done = (city.owner() == civ3::the_main_screen().screen_player() && (city.governor() & 0x10) != 0x10 &&
+		done = (city.owner() == civ3::game::the_interface().screen_player() && (city.governor() & 0x10) != 0x10 &&
 		        (the_game().preferences() & Game::repeat_unit_production) && keep()) ||
 		       cheapest();
 	else

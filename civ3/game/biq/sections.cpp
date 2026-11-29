@@ -2,7 +2,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/biq/game_rules.h"
-#include "civ3/ui/error_message.h"
+#include "civ3/game/interface.h"
 // The scenario's readers of the other sections that the loader calls:
 // DIFF, ESPN, LEAD, RULE, TFRM,
 // UNIT and WSIZ. Each reads its section's tag and count, resizes its array
@@ -71,7 +71,7 @@ uint32_t read_header(civ3::gaddr<civ3::CrtFile> file, civ3::Local<uint32_t> tag,
 void count_error(const Scenario& s, uint32_t expected, gaddr<const char> key) {
 	civ3::engine::text_param_int(0u, static_cast<int32_t>(expected));
 	civ3::engine::text_param_string(0u, s.load_path().ptr().as<const char>(), -1, -1);
-	civ3::ui::error_message(civ3::gaddr<const char>(key), 1);
+	civ3::game::the_interface().error(civ3::gaddr<const char>(key), 1);
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.

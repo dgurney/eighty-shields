@@ -67,5 +67,9 @@ void city_production_menu(City self, ContextMenu menu);
 // passes picker_select an unset stack local.
 void city_production_picker(City self, Picker picker);
 
+// A citizen's tip (0x004abce0): its kind's name and its nation's in the
+// citizens' art's template of its mood, or a specialist's.
+void citizen_set_tip(Citizen z);
+
 } // namespace civ3::ui
 

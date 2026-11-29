@@ -13,6 +13,7 @@
 // where its frame has them, and the calls are below them.
 
 #include "civ3/game/unit_state.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/bytes.h"
@@ -22,8 +23,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/path_finder.h"
-#include "civ3/ui/animator.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/strings.h"
@@ -41,7 +40,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -99,7 +97,7 @@ constexpr int32_t choose_none = 0, choose_all = 1, choice_ids = 2;
 constexpr int32_t most_hp = 9999;
 
 
-int32_t screen_id() { return civ3::player(civ3::ui::screen_player().get()).id(); }
+int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
 int32_t road_rate() { return civ3::the_scenario().rules().road_movement_rate(); }
 
 bool type_has(int32_t type, int32_t ability) {
@@ -134,7 +132,7 @@ bool screen_sees(int32_t x, int32_t y) {
 // Whether a network game's message of another player's unit is this
 // machine's to send: the host's, of a computer's unit.
 bool sends_for(const Unit& u) {
-	if (u.owner() == civ3::ui::screen_player().get()) return true;
+	if (u.owner() == civ3::game::the_interface().screen_player()) return true;
 	return civ3::net::is_multiplayer_host() && !civ3::game::player_is_human(civ3::player(u.owner()).id());
 }
 void unit_action(const Unit& u, uint32_t kind, int32_t x, int32_t y) {
@@ -207,7 +205,7 @@ int32_t disembark_passengers(Unit t, int32_t x, int32_t y) {
 	const civ3::Array<civ3::Field<int32_t>, 20> hp = civ3::local_view<int32_t[20]>(hp_storage);
 	civ3::storage_t<int32_t[20]> max_hp_storage{};
 	const civ3::Array<civ3::Field<int32_t>, 20> max_hp = civ3::local_view<int32_t[20]>(max_hp_storage);
-	const Popup form(civ3::ui::get_popup_form());
+	civ3::game::Popup form(civ3::game::PopupKind::shared);
 	const IdList units = the_unit_list();
 	const auto all = [&] {
 		bool stop = false;
@@ -227,13 +225,13 @@ int32_t disembark_passengers(Unit t, int32_t x, int32_t y) {
 			}
 		}
 	};
-	if (t.owner() != civ3::ui::screen_player().get() || civ3::net::is_multiplayer()) {
+	if (t.owner() != civ3::game::the_interface().screen_player() || civ3::net::is_multiplayer()) {
 		all();
 		return 0;
 	}
 
 	// The screen player chooses: none, all, or one by its label.
-	civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), ::source_literals::str_disembark.ptr(), static_cast<int32_t>(none), nullptr, 0, nullptr);
+	form.text(::source_literals::str_disembark.ptr(), static_cast<int32_t>(none), nullptr, 0);
 	bool found = false;
 	for (int32_t id = civ3::map::first_unit_at(t.x(), t.y(), next.ptr());
 	     id != -1;) {
@@ -271,12 +269,12 @@ int32_t disembark_passengers(Unit t, int32_t x, int32_t y) {
 			}();
 			append(v.name().bytes()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
 			append(::civ3::source_literals::str_dot.ptr());
-			civ3::ui::popup_add_choice(form.choices(), civ3::temp_str().ptr(), v.id() + choice_ids);
+			form.add_choice(civ3::temp_str().ptr(), v.id() + choice_ids);
 		}();
 		id = Stack{next.ptr()}.after();
 	}
 	if (!found) return 0;
-	const auto choice = civ3::ui::popup_show(form, 0, 0);
+	const auto choice = form.show();
 	if (choice == choose_none) return 0;
 	if (choice <= choose_all) {
 		all();
@@ -295,9 +293,9 @@ void airdrop_passengers(Unit u, int32_t x, int32_t y) {
 		const Unit v{units.object(i).as<Unit>()};
 		if (v && v.container() == u.id()) airdrop(v, x, y);
 	}
-	if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u) &&
+	if (civ3::game::the_interface().watches(x, y, u) &&
 	    !civ3::net::is_multiplayer())
-		civ3::ui::animator_wait(civ3::the_animator(), static_cast<int32_t>(drop_pause), 0);
+		civ3::game::the_interface().wait(static_cast<int32_t>(drop_pause), 0);
 	u.moves_used() = u.moves_used() + road_rate();
 }
 
@@ -306,7 +304,7 @@ void airdrop_passengers(Unit u, int32_t x, int32_t y) {
 // drop instead, where it is this machine's.
 void airdrop(Unit u, int32_t x, int32_t y) {
 	const auto watched = [&] {
-		return civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u) ||
+		return civ3::game::the_interface().watches(x, y, u) ||
 		       civ3::net::is_multiplayer();
 	};
 	if (civ3::scenario::unit_type(u.type()).unit_class() == air) {
@@ -337,10 +335,10 @@ void airdrop(Unit u, int32_t x, int32_t y) {
 // with the game's debug bit, and spends its moves.
 void land_airdrop(Unit u, int32_t x, int32_t y) {
 	const auto message = [&](gaddr<const char> key) {
-		civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, 1);
+		civ3::game::the_interface().map_message(x, y, key, 1);
 	};
 	const auto fail = [&] {
-		if (u.owner() == civ3::ui::screen_player().get()) message(::source_literals::str_airdrop_failed.ptr());
+		if (u.owner() == civ3::game::the_interface().screen_player()) message(::source_literals::str_airdrop_failed.ptr());
 		if (civ3::net::is_multiplayer())
 			net::despawn(the_mp_object(), u.id(), 0, 1, 0, 0, 0);
 		else
@@ -355,7 +353,7 @@ void land_airdrop(Unit u, int32_t x, int32_t y) {
 		fail();
 		return;
 	}
-	if (u.owner() != civ3::ui::screen_player().get() && (screen_sees(x, y) || shows_all())) {
+	if (u.owner() != civ3::game::the_interface().screen_player() && (screen_sees(x, y) || shows_all())) {
 		const gaddr<char> adjective = civ3::players::civ_adjective(civ3::player(u.owner()));
 		civ3::engine::text_param_string(0, adjective, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		message(::source_literals::str_made_airdrop.ptr());
@@ -391,7 +389,7 @@ void rebase(Unit u, int32_t x, int32_t y) {
 	const Unit carrier = select_transport(u, x, y, true);
 	if (!carrier) return;
 	if (civ3::net::is_multiplayer()) {
-		if (u.owner() != civ3::ui::screen_player().get() && (civ3::game::player_is_human(civ3::player(u.owner()).id()) || !civ3::net::is_multiplayer_host())) return;
+		if (u.owner() != civ3::game::the_interface().screen_player() && (civ3::game::player_is_human(civ3::player(u.owner()).id()) || !civ3::net::is_multiplayer_host())) return;
 		net::send_rebase(the_mp_object(), u.id(), carrier.id());
 		return;
 	}
@@ -460,8 +458,6 @@ void clear_air_recon(Unit u) {
 // has any, else of its people, a second one on a draw of 0 in 32, and the
 // unit's attack and a road move's cost.
 void precision_strike(Unit u, int32_t x, int32_t y) {
-	// At each original's depth, as confirm_war's callers (ai_units.cpp).
-	civ3::ui::get_popup_form();
 	const City city = map::city_at(x, y);
 	if (!city) return;
 	const int32_t owner = city.owner();
@@ -470,7 +466,7 @@ void precision_strike(Unit u, int32_t x, int32_t y) {
 		players::declare_war(civ3::player(u.owner()), int32_t{city.owner()}, 0);
 	may_declare_war(u, int32_t{city.owner()}, true);
 	if (try_flying_over_tile(u, x, y)) return;
-	if (civ3::ui::main_screen_watches_unit_at(civ3::the_main_screen(), x, y, u))
+	if (civ3::game::the_interface().watches(x, y, u))
 		animate_strike(u, x, y);
 	const auto bombard = [&] {
 		const bool buildings = static_cast<uint8_t>(civ3::cities::has_improvements(city)) != 0;
@@ -506,10 +502,10 @@ bool try_flying_over_tile(Unit u, int32_t x, int32_t y) {
 			return true;
 		}
 		const bool seen = screen_sees(x, y) &&
-		                  is_visible_to(u, civ3::ui::screen_player().get(), 1);
+		                  is_visible_to(u, civ3::game::the_interface().screen_player(), 1);
 		if (seen || shows_all()) animate_interception(u, x, y);
-		if (u.owner() == civ3::ui::screen_player().get())
-			civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, key, 0);
+		if (u.owner() == civ3::game::the_interface().screen_player())
+			civ3::game::the_interface().map_message(x, y, key, 0);
 		if (civ3::net::is_multiplayer())
 			net::despawn(the_mp_object(), u.id(), 0, 0, 1, 0, 0);
 		else

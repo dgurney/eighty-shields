@@ -9,13 +9,12 @@
 // original keeps in its argument slots, which its `ret` pops, nothing reads.
 
 #include "civ3/game/unit_state.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
-#include "civ3/ui/popup.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/strings.h"
@@ -443,14 +442,15 @@ bool can_load(Unit t, Unit p) {
 
 // The frame: the walk's next slot, and above it the free room's text.
 Unit select_transport(Unit u, int32_t x, int32_t y, bool ask) {
+	civ3::game::Popup popup(civ3::game::PopupKind::unit_selection);
 	civ3::storage_t<int32_t> next_storage{};
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	civ3::storage_t<int32_t> number_storage{};
 	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
 	const int32_t owner = u.owner();
-	const auto at_screen = [&] { return civ3::the_main_screen().screen_player() == owner; };
+	const auto at_screen = [&] { return civ3::game::the_interface().screen_player() == owner; };
 	if (ask && at_screen())
-		civ3::ui::popup_set_text_key(civ3::unit_selection_popup().popup(), civ3::script_path().ptr(), ::source_literals::str_select_transport.ptr(), static_cast<int32_t>(0xFFFFFFFFu), nullptr, 0x40);
+		popup.text(::source_literals::str_select_transport.ptr(), static_cast<int32_t>(0xFFFFFFFFu), nullptr, civ3::game::Popup::cancel);
 	const Map map = the_map();
 	if (!map::in_bounds(map, x, y)) return Unit::none();
 	const Stack s{next.ptr()};
@@ -479,14 +479,14 @@ Unit select_transport(Unit u, int32_t x, int32_t y, bool ask) {
 				civ3::crt::write_decimal(number.ptr().as<char>(), left);
 				append(number.ptr().as<const char>());
 				append(::civ3::source_literals::str_close_paren.ptr());
-				civ3::ui::popup_add_choice(civ3::unit_selection_popup().popup().choices(), civ3::temp_str().ptr(), v.id().get());
+				popup.add_choice(civ3::temp_str().ptr(), v.id().get());
 			}
 		}
 		slot = s.after();
 	} while (slot != -1);
 	if (found == 0) return Unit::none();
 	if (found == 1 || !at_screen()) return first;
-	const auto choice = civ3::ui::popup_show(civ3::unit_selection_popup().popup(), 0, 0);
+	const auto choice = popup.show();
 	return find_unit(units, choice);
 }
 

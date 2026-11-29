@@ -11,7 +11,7 @@
 // apart. The walks' next slot and neighbor_offset's offsets stay where the
 // original's frame has them, and the calls are below them.
 
-#include "civ3/ui/animator.h"
+#include "civ3/game/interface.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -21,7 +21,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -40,7 +39,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/popup.h"
 
 namespace {
 namespace source_literals {
@@ -97,7 +95,7 @@ constexpr uint32_t outside_shields = 0x10;
 // The map's vtable slot that redraws it [guess: what it does].
 
 
-int32_t screen_id() { return civ3::player(civ3::ui::screen_player().get()).id(); }
+int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
 WorkerJob job_of(int32_t j) { return civ3::the_scenario().worker_jobs()[j]; }
 MapJob map_job(int32_t j) { return civ3::the_map().jobs()[j]; }
 
@@ -129,10 +127,10 @@ void text_param(gaddr<char> text) {
 // Whether the screen player has explored (x, y) where the unit is on the
 // screen: then the map is redrawn.
 void redraw_if_seen(const Unit& u, int32_t x, int32_t y) {
-	if (!civ3::ui::main_screen_unit_on_screen(civ3::the_main_screen(), u, 0, 0))
+	if (!civ3::game::the_interface().unit_on_screen(u, 0, 0))
 		return;
 	if (civ3::map::tile_at(x, y).explored() & civ3::bit(screen_id()))
-		civ3::the_animator().map_redraw() = 1;
+		civ3::game::the_interface().redraw_map();
 }
 
 } // namespace
@@ -307,10 +305,10 @@ void work_simple_job(Unit u, int32_t job) {
 			const int32_t sum = civ3::the_scenario().rules().forest_shields() + city.shields();
 			const auto order_cost = [&] { return civ3::cities::order_cost(city); };
 			city.shields() = sum < order_cost() ? sum : order_cost();
-			if (owner == civ3::ui::screen_player().get()) {
+			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(city.name().ptr());
 				civ3::engine::text_param_int(0, static_cast<int32_t>(civ3::the_scenario().rules().forest_shields()));
-				civ3::ui::main_screen_map_message(civ3::the_main_screen(), x, y, ::source_literals::str_harvest_forest.ptr(), 1);
+				civ3::game::the_interface().map_message(x, y, ::source_literals::str_harvest_forest.ptr(), 1);
 			}
 		}
 		t.set_flags(features, harvested_bit, -1, -1);
@@ -361,7 +359,7 @@ bool has_resources_for_job(Player p, int32_t job, int32_t x, int32_t y) {
 
 // The popup form is the game's, which the original looks up first.
 bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
-	const Popup form(civ3::ui::get_popup_form());
+	civ3::game::Popup form(civ3::game::PopupKind::shared);
 	const auto tile = [&] { return civ3::map::tile_at(x, y); };
 	const auto territory = [&] { return static_cast<uint8_t>(tile().get_territory()); };
 	const auto terrain = [&] { return civ3::scenario::terrain(static_cast<int32_t>(tile().terrain_type())); };
@@ -426,13 +424,13 @@ bool can_do_worker_job(Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 	}
 	if (!civ3::players::has_resources_for_job(p, job, x, y))
 		return false;
-	if (civ3::net::is_multiplayer() || !ask || civ3::ui::screen_player().get() != p.id()) return true;
+	if (civ3::net::is_multiplayer() || !ask || civ3::game::the_interface().screen_player() != p.id()) return true;
 
 	// The screen player confirms the improvements the job replaces, each
 	// job's that adds one of them, or a building by a colony.
 	const auto confirmed = [&] {
-		form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_mimimi.ptr(), none, 0, 0, 0);
-		return static_cast<uint32_t>(civ3::ui::popup_show(form, 0, 0)) != 0;
+		form.text(::source_literals::str_mimimi.ptr(), none, nullptr, 0);
+		return static_cast<uint32_t>(form.show()) != 0;
 	};
 	const uint32_t removes = map_job(job).removes();
 	if (const uint32_t replaced = overlays() & removes) {

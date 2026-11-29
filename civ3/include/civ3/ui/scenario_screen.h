@@ -1,6 +1,6 @@
 #pragma once
 
-#include "civ3/game/scenario_list.h"
+#include "civ3/ui/scenario_list.h"
 #include "civ3/guest/native.h"
 
 // The scenario screen's own methods (civ3/ui/scenario_screen.cpp).

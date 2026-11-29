@@ -52,7 +52,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, Dear ImGui, and TLSF: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
-| `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
+| `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
 | `tools/hooks/` | Git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, `inputs-tree.sh`, `install.sh`) and agent harness hooks (`agent-bash.sh`). |
 | `tools/ghidra/` | Headless Ghidra export scripts for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for typed views. |
@@ -67,6 +67,49 @@ groups graphics, text, and windowing in their own directories. UI code and
 vtable definitions live with the screens or controls they implement.
 Platform implementations are grouped into audio, core services, I/O,
 networking, video, and windowing under `platform/src/`.
+
+## The rules' interface
+
+The rules reach the interface through one boundary: the abstract class
+`civ3::game::Interface` (`civ3/include/civ3/game/interface.h`), reached by
+`civ3::game::the_interface()`. `civ3/ui/main/game_interface.cpp` implements
+it once, and `civ3::ui::install_interface` installs it from
+`initialize_game_process` (`src/game_start.cpp`), before any static
+constructor or rule runs; the rule tests' runner goes through the same
+start-up, so they use the real interface. A test may install its own with
+`set_interface`.
+
+- **Kinds of entry.** Queries (the screen player, whether a tile or unit is
+  on screen, which screens are shown), requests that return an answer (a
+  popup's choice, the next build, a diplomacy audience), and notifications
+  (map messages, notices, progress steps, redraws, animations, the turn's
+  and the game's lifecycle). Entries are named for what the rule wants, not
+  for the interface function that does it.
+- **Same calls, same order.** Each entry makes the calls the original makes
+  at that point. A popup or screen still pumps events and can re-enter the
+  rules before it returns; animations keep their passes and pacing.
+- **Popups built in steps.** `civ3::game::Popup` is the rules' builder over
+  an opaque `PopupForm` that only the interface sees: the game's shared
+  popup, one of the rule's own (closed by its destructor or deleting
+  destructor as the original chooses), or one of the interface's lasting
+  ones. A rule's own popup gets zeroed storage of its own; where the
+  original builds two popups in one frame slot, the rule keeps one
+  `own_slot` popup and opens it again, over what the last one left.
+  Every step goes to the interface when it is made; nothing is queued for
+  the show.
+- **The tutorial** is game state as far as the save's TUTR record goes
+  (whether it runs and the lessons given); its lessons' popup and the city
+  screen's pointers, which neither the save nor the value hash reads, are
+  the interface's (`civ3/include/civ3/ui/tutorial_popup.h`).
+- **The screen player** stays in the main screen object, the first word of
+  its saved CNSL record; rules read and set it through the interface.
+- **Screens are interface code.** Screens, forms, controls, animation
+  frames, and interface art that the original's addresses put among the
+  rules live in `civ3/ui/`; `civ3/game/` holds the rules.
+- **The check.** ctest's `ui_ban` (`tools/tests/ui_ban.cpp`) follows every
+  include from `civ3/game/` and `civ3/include/civ3/game/`, through any
+  header, and fails on any chain that reaches `civ3/include/civ3/ui/`;
+  `ui_ban_self` runs it over a tree of its own.
 
 ## Host platforms
 
@@ -424,5 +467,5 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
   `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`),
   JGL tests (`jgl_keyed`, `jgl_exit_status`), tooling checks (`json_ban`,
-  `hooks`, `heavy`), and 16 headless C++ rule-test groups
+  `ui_ban` and their `_self` tests, `hooks`, `heavy`), and 16 headless C++ rule-test groups
   (`rule_tests_*`, `civ3/test/rules/`).

@@ -10,7 +10,6 @@
 // as the tester keeps the two apart. neighbor_offset's offsets stay where
 // the original's frame has them, and the calls are below them.
 
-#include "civ3/ui/front_end.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/ai.h"
@@ -30,7 +29,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_queries.h"
-#include "civ3/ui/main_screen.h"
+#include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/layer_globals.h"
@@ -274,7 +273,7 @@ bool check_elimination(Player p, int32_t landmass, int32_t killer, bool forced) 
 		// The person's end is the game's, won by the killer, or by the
 		// barbarians by the best score of the others; another's is a message.
 		p.destroyed_by() = static_cast<int8_t>(killer);
-		if (p.id() == civ3::ui::screen_player().get()) {
+		if (p.id() == civ3::game::the_interface().screen_player()) {
 			int32_t winner = killer;
 			if (killer == 0) {
 				winner = -1;
@@ -292,14 +291,14 @@ bool check_elimination(Player p, int32_t landmass, int32_t killer, bool forced) 
 				game.end_kind() = end_destroyed;
 				game.winner() = winner;
 				net::net_globals::back_to_menu() = 1;
-				civ3::quit_game() = 1;
+				net::net_globals::quit_game() = 1;
 				if (was == -1) {
 					if (civ3::net::is_multiplayer()) civ3::net::close();
 					victory::end(int32_t{end_destroyed}, winner);
 				}
 			}
 		} else {
-			ui::main_screen_civ_destroyed(the_main_screen(), p.id(), killer);
+			civ3::game::the_interface().civ_destroyed(p.id(), killer);
 		}
 	}
 

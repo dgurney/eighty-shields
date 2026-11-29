@@ -4,6 +4,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/game/game_statics.h"
+#include "civ3/ui/interface_statics.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/advisor_tree.h"
 #include "civ3/ui/advisors_form.h"
@@ -18,7 +19,7 @@
 namespace civ3::vtables {
 
 // 0x00666aa4 (1 slot)
-CIV3_VTABLE_DEF(advisor_words_vtable, CIV3_VSLOT(civ3::game::advisor_words_delete));
+CIV3_VTABLE_DEF(advisor_words_vtable, CIV3_VSLOT(civ3::ui::advisor_words_delete));
 
 // 0x006688a0 (5 slots)
 CIV3_VTABLE_DEF(advisors_part_vtable,

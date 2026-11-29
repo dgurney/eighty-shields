@@ -11,13 +11,13 @@
 // nothing reads.
 
 #include "civ3/engine/snippets.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/replay.h"
-#include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -38,7 +38,6 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/ui/popup.h"
 #include "civ3/game/clamp.h"
 
 namespace {
@@ -514,15 +513,15 @@ void rescue_captive(Unit u) {
 		civ3::replay::add(civ3::the_replay(), static_cast<uint8_t>(replay_rescue), u.owner(), u.x(), u.y(), nullptr, 0);
 		u.captive_race() = static_cast<int8_t>(v.race());
 		u.captive_type() = static_cast<int16_t>(v.type());
-		if (race(v.owner()) == race(civ3::the_main_screen().screen_player()) && !(the_game().flags() & civs_allied) &&
+		if (race(v.owner()) == race(civ3::game::the_interface().screen_player()) && !(the_game().flags() & civs_allied) &&
 		    !any_flag()) {
-			const Popup form(civ3::ui::get_popup_form());
+			civ3::game::Popup form(civ3::game::PopupKind::shared);
 			const gaddr<const char> leader =
 			    players::leader_name(civ3::player(u.owner()));
 			engine::text_param_string(0, leader, -1, -1);
 			const uint32_t flag = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_popup : 0;
-			form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_they_took_flag.ptr(), M32, 0, flag, 0);
-			civ3::ui::popup_show(form, 0, 0);
+			form.text(::source_literals::str_they_took_flag.ptr(), M32, nullptr, flag);
+			form.show();
 		}
 		civ3::units::despawn(v, 0, false, false, false, false, false, false);
 		return;
@@ -652,6 +651,7 @@ bool check_rebase_target(Unit u, int32_t x, int32_t y) {
 // which the `ret` pops, the number's text a local 0x50 below the
 // entry esp.
 bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
+	civ3::game::Popup popup(civ3::game::PopupKind::telepad);
 	int32_t y_slot_storage = y;
 	civ3::storage_t<int32_t> number_storage{};
 	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
@@ -660,9 +660,9 @@ bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gadd
 	const Map map = the_map();
 	if (!map::in_bounds(map, x, y)) return false;
 	const int32_t owner = u.owner();
-	const auto at_screen = [&] { return civ3::the_main_screen().screen_player() == owner; };
+	const auto at_screen = [&] { return civ3::game::the_interface().screen_player() == owner; };
 	if (ask && at_screen())
-		civ3::ui::popup_set_text_key(civ3::telepad_popup().popup(), civ3::script_path().ptr(), ::source_literals::str_select_telepad.ptr(), static_cast<int32_t>(M32), nullptr, 0x40);
+		popup.text(::source_literals::str_select_telepad.ptr(), static_cast<int32_t>(M32), nullptr, civ3::game::Popup::cancel);
 	if (const City city = civ3::map::city_at(x, y);
 	    city && cities::can_teleport(city, u))
 		return true;
@@ -692,14 +692,14 @@ bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gadd
 		civ3::crt::write_decimal(number.ptr().as<char>(), left);
 		append(number.ptr().as<const char>());
 		append(::civ3::source_literals::str_close_paren.ptr());
-		civ3::ui::popup_add_choice(civ3::telepad_popup().popup().choices(), civ3::temp_str().ptr(), v.id());
+		popup.add_choice(civ3::temp_str().ptr(), v.id());
 	}
 	if (found == 0) return false;
 	if (found == 1 || !at_screen()) {
 		civ3::deref(out) = first;
 		return static_cast<bool>(first);
 	}
-	const auto choice = civ3::ui::popup_show(civ3::telepad_popup().popup(), 0, 0);
+	const auto choice = popup.show();
 	const Unit picked = find_unit(units, choice);
 	civ3::deref(out) = picked;
 	return static_cast<bool>(picked);
@@ -782,6 +782,7 @@ bool can_stealth_attack(Unit u, Unit target) {
 // The walk's next slot is x's argument slot, as the original's, and the
 // growth's fill a local 4 below the entry esp.
 bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
+	civ3::game::Popup chooser(civ3::game::PopupKind::stealth_target);
 	int32_t x_slot_storage = x;
 	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(x_slot_storage);
 	civ3::storage_t<int32_t> fill_storage{};
@@ -791,9 +792,9 @@ bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool as
 	if (const City city = civ3::map::city_at(x, y); city && cities::stops_stealth_attack(city))
 		return false;
 	const bool popup = !static_cast<uint8_t>(civ3::net::is_multiplayer()) && ask &&
-	                   civ3::the_main_screen().screen_player() == u.owner();
+	                   civ3::game::the_interface().screen_player() == u.owner();
 	if (popup)
-		civ3::ui::popup_form_set_text(civ3::stealth_target_popup().popup(), civ3::script_path().ptr(), ::source_literals::str_select_assassin.ptr(), static_cast<int32_t>(M32), nullptr, 0, nullptr);
+		chooser.text(::source_literals::str_select_assassin.ptr(), static_cast<int32_t>(M32), nullptr, 0);
 	if (!map::in_bounds(the_map(), x, y)) return false;
 	const IdList units = the_unit_list();
 	const biq::IntVector candidates = civ3::stealth_target_candidates();
@@ -814,7 +815,7 @@ bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool as
 		if (popup) {
 			civ3::temp_str().bytes()[0] = 0;
 			append(v.name().bytes()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
-			civ3::ui::popup_add_choice(civ3::stealth_target_popup().popup().choices(), civ3::temp_str().ptr(), v.id());
+			chooser.add_choice(civ3::temp_str().ptr(), v.id());
 		}
 		if (static_cast<uint32_t>(count) > size()) {
 			fill = 0;
@@ -824,7 +825,7 @@ bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool as
 	}
 	if (count <= 1 || !out) return false;
 	if (popup) {
-		const auto choice = civ3::ui::popup_show(civ3::stealth_target_popup().popup(), 0, 0);
+		const auto choice = chooser.show();
 		const Unit picked = find_unit(units, choice);
 		civ3::deref(out) = picked;
 		return static_cast<bool>(picked);

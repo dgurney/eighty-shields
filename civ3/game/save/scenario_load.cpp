@@ -14,20 +14,13 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/main_screen.h"
-#include "civ3/ui/popup.h"
-#include "civ3/ui/scenario_screen.h"
-#include "civ3/engine/unit_art.h"
-#include "civ3/ui/diplomacy_form.h"
-#include "civ3/ui/advisors_form.h"
+#include "civ3/game/interface.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "platform/input.h"
 #include "civ3/game/scenario_load.h"
-#include "civ3/game/scenario_list.h"
 #include "civ3/engine/files.h"
 
 #include "civ3/crt/runtime.h"
@@ -37,11 +30,6 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
-#include "civ3/ui/city_form.h"
-#include "civ3/ui/civilopedia.h"
-#include "civ3/ui/history_book.h"
-#include "civ3/ui/interface_art.h"
-#include "civ3/ui/scenario_art.h"
 
 namespace {
 namespace source_literals {
@@ -56,7 +44,6 @@ namespace {
 using civ3::gaddr;
 using civ3::Scenario;
 CIV3_GLOBAL(calendar_format, date_calendar, int32_t);
-CIV3_GLOBAL(history_book, history_book, civ3::HistoryBook);
 
 constexpr uint32_t none = 0xffffffffu;
 // The cursor while the scenario loads.
@@ -110,9 +97,7 @@ void write_biq(const Scenario& s, civ3::proxy_t<uint32_t[5]> mask) {
 	civ3::biq::write_file(s, ::civ3::image_strings::bic_out_tmp_name().get(), mask.ptr().as<uint32_t>());
 }
 
-void progress(uint32_t step, gaddr<const char> text) {
-	civ3::ui::message_log_progress(civ3::the_main_gui(), step, text);
-}
+void progress(uint32_t step, gaddr<const char> text) { civ3::game::the_interface().progress(step, text); }
 
 // The leaders, the setup and the map's sections emptied, as both the set-up
 // and the default rules' load do.
@@ -129,7 +114,7 @@ void empty_players(const Scenario& s) {
 // the art read anew.
 void after_load(const Scenario& s, bool current, civ3::proxy_t<uint32_t[5]> mask) {
 	if (current && !s.path_changed()) {
-		if (civ3::the_main_screen().cursor_busy_flag()) progress(load_steps, 0);
+		if (civ3::game::the_interface().busy()) progress(load_steps, 0);
 		write_mask(s, mask);
 		write_biq(s, mask);
 		return;
@@ -195,8 +180,9 @@ void load_art(Scenario s, bool keep) {
 	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const platform::input::SystemCursor old_cursor = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
-	const bool shown = (civ3::the_main_screen().cursor_busy_flag()) == 0;
-	if (shown) civ3::ui::message_log_begin_progress(civ3::the_main_gui(), load_steps, 1, civ3::DrawingFont::none());
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	const bool shown = !ui.busy();
+	if (shown) ui.progress_begin(load_steps);
 	write_mask(s, mask);
 	write_biq(s, mask);
 	civ3::engine::labels_load();
@@ -205,33 +191,8 @@ void load_art(Scenario s, bool keep) {
 	progress(1, 0);
 	game::interface_sound_load(game::sound_system().ptr().as<uint16_t>());
 	progress(1, 0);
-	ui::unit_art_load_palettes(the_unit_art());
-	progress(1, 0);
-	ui::interface_load_art();
-	progress(1, 0);
-	ui::citizen_art_load(the_citizen_art());
-	progress(1, 0);
-	ui::main_screen_load_leaders(the_main_screen());
-	progress(1, 0);
-	ui::city_form_load_art(civ3::the_city_form());
-	progress(1, 0);
-	ui::advisors_load_all(civ3::the_advisors());
-	progress(1, 0);
-	ui::diplomacy_form_load_tables(the_diplomacy_form());
-	progress(1, 0);
-	ui::civilopedia_read(civ3::the_civilopedia(), ::civ3::source_literals::str_civilopedia_file.ptr(), ::civ3::source_literals::str_pedia_icons.ptr(), static_cast<uint8_t>(keep));
-	progress(1, 0);
-	ui::history_book_load_art(history_book());
-	progress(1, 0);
-	ui::main_gui_load_art(the_main_gui());
-	progress(1, 0);
-	if (shown) {
-		if ((civ3::the_main_screen().cursor_busy_flag()) || civ3::engine::window_shown(civ3::cast<civ3::Window>(the_main_screen().cursor_object()))) {
-			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(civ3::the_main_screen().cursor_handle().get()));
-			civ3::the_main_screen().cursor_busy_flag() = 0;
-		}
-		civ3::engine::form_reset(civ3::cast<civ3::Form>(the_main_screen().cursor_object()));
-	}
+	ui.load_scenario_art(keep);
+	if (shown) ui.end_busy();
 	platform::input::set_cursor(old_cursor);
 }
 
@@ -264,17 +225,15 @@ int32_t load_default(Scenario s, bool with_third) {
 }
 
 int32_t load(Scenario s, gaddr<const char> path, gaddr<const char> folder, gaddr<const uint32_t> mask, uint32_t screen_arg) {
-	civ3::storage_t<ScenarioScreen> screen_storage{};
-	const ScenarioScreen screen = civ3::local_view<ScenarioScreen>(screen_storage);
 	civ3::storage_t<uint32_t[5]> write_storage{};
 	const auto write = civ3::local_view<uint32_t[5]>(write_storage);
-	ui::scenario_screen_construct(screen, static_cast<int32_t>(screen_arg));
+	civ3::game::Interface& ui = civ3::game::the_interface();
+	ui.scenario_screen_open(static_cast<int32_t>(screen_arg));
 	int32_t r = 1;
 	Bytes file(path);
 	bool chosen = file && file.at<uint8_t>(0).get();
 	if (!chosen) {
-		civ3::ui::scenario_screen_run(screen);
-		file = civ3::bytes_of(screen.path());
+		file = Bytes(ui.scenario_screen_run());
 		if (file.at<uint8_t>(0).get()) {
 			prefs::write_string(::civ3::source_literals::str_latest_scenario.ptr().as<const char>(), file.ptr<const char>());
 			chosen = file.at<uint8_t>(0).get() != 0;
@@ -289,7 +248,7 @@ int32_t load(Scenario s, gaddr<const char> path, gaddr<const char> folder, gaddr
 		r = biq::load_sequence(s, file.ptr<const char>(), mask);
 		if (s.loaded()) after_load(s, was_current && rules_current(s), write);
 	}
-	civ3::ui::scenario_screen_destruct(screen);
+	ui.scenario_screen_close();
 	return r;
 }
 
@@ -300,7 +259,7 @@ void set_script_path() {
 	script.at<uint8_t>(0) = 0;
 	script.strcpy(Bytes(image_strings::script_file().get()));
 	const gaddr<char> path = paths::scenario_resolve(the_scenario(), script.ptr<const char>(), true);
-	civ3::ui::script_set_path(path.as<const char>());
+	civ3::game::the_interface().set_popup_script(path.as<const char>());
 }
 
 // The preferences' FDTPrefs, the dates' calendar: 0 but for its four
