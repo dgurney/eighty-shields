@@ -9,9 +9,13 @@
 # resize's own drawing takes game time: after a resize on the map, the screens
 # compared show the sea, or tiles that neither run showed before the resize,
 # and only the screen hashes are compared.
+#
+# Each case is a function case_<name>, run alone with -DCASE=<name>: the build
+# registers every such function as its own test, so the cases run side by
+# side.
 
 string(RANDOM LENGTH 12 rand_tag)
-set(work "${CMAKE_CURRENT_BINARY_DIR}/window_resize_test_${rand_tag}")
+set(work "${CMAKE_CURRENT_BINARY_DIR}/window_resize_test_${CASE}_${rand_tag}")
 file(MAKE_DIRECTORY "${work}")
 
 function(cleanup)
@@ -148,22 +152,27 @@ function(game_steps width height out_var)
 endfunction()
 
 # The main menu, growing, shrinking and to an odd width (taken as 1280).
-compare(menu_grow 1024 768 1600 900 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
-compare(menu_shrink 1600 900 1024 768 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
-compare(menu_odd 1024 768 1281 801 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
+set(menu_script "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash")
+function(case_menu_grow)
+	compare(menu_grow 1024 768 1600 900 "${menu_script}" ON log)
+endfunction()
+function(case_menu_shrink)
+	compare(menu_shrink 1600 900 1024 768 "${menu_script}" ON log)
+endfunction()
+function(case_menu_odd)
+	compare(menu_odd 1024 768 1281 801 "${menu_script}" ON log)
+endfunction()
 
 # A resize at the menu, then the save loaded: the map has shown the same tiles
 # in both runs, so their values are equal too.
-load_steps(1600 900 "" load)
-compare(menu_load 1024 768 1600 900 "wait idle;@RESIZE@;wait idle;${load};hash" ON log)
+function(case_menu_load)
+	load_steps(1600 900 "" load)
+	compare(menu_load 1024 768 1600 900 "wait idle;@RESIZE@;wait idle;${load};hash" ON log)
+endfunction()
 
 # A resize asked for while the loaded game's summary popup is shown, taken
 # on the map once it closes: the popup's OK comes before the new resolution.
-foreach(sizes IN ITEMS "1024;768;1600;900" "1600;900;1024;768" "1024;768;1281;801")
-	list(GET sizes 0 from_w)
-	list(GET sizes 1 from_h)
-	list(GET sizes 2 to_w)
-	list(GET sizes 3 to_h)
+function(popup from_w from_h to_w to_h)
 	load_steps(${from_w} ${from_h} "resize ${to_w} ${to_h}" load_resized)
 	load_steps(${to_w} ${to_h} "resize ${to_w} ${to_h}" load_fresh)
 	game_steps(${to_w} ${to_h} game)
@@ -177,15 +186,20 @@ foreach(sizes IN ITEMS "1024;768;1600;900" "1600;900;1024;768" "1024;768;1281;80
 	math(EXPR summary_x "726 + (${from_w} - 1024) / 2")
 	math(EXPR game_w "${to_w} / 2 * 2")
 	expect_order("popup ${from_w}x${from_h} to ${to_w}x${to_h}" "${log_resized}" "autotest: click ${summary_x} 232" "game resolution -> ${game_w}x${to_h}")
-endforeach()
+endfunction()
+function(case_popup_1600x900)
+	popup(1024 768 1600 900)
+endfunction()
+function(case_popup_1024x768)
+	popup(1600 900 1024 768)
+endfunction()
+function(case_popup_1281x801)
+	popup(1024 768 1281 801)
+endfunction()
 
 # The save loaded, the map centred on the sea at the old size, then a resize
 # on the map.
-foreach(sizes IN ITEMS "1024;768;1600;900" "1600;900;1024;768")
-	list(GET sizes 0 from_w)
-	list(GET sizes 1 from_h)
-	list(GET sizes 2 to_w)
-	list(GET sizes 3 to_h)
+function(map from_w from_h to_w to_h)
 	load_steps(${from_w} ${from_h} "" load_from)
 	load_steps(${to_w} ${to_h} "" load_to)
 	math(EXPR from_sea "${from_h} - 35")
@@ -201,24 +215,38 @@ foreach(sizes IN ITEMS "1024;768;1600;900" "1600;900;1024;768")
 	if(NOT resized_hashes STREQUAL fresh_hashes)
 		fail("map ${from_w}x${from_h} to ${to_w}x${to_h}: screen hashes differ\n  resized: ${resized_hashes}\n  fresh:   ${fresh_hashes}")
 	endif()
-endforeach()
+endfunction()
+function(case_map_1600x900)
+	map(1024 768 1600 900)
+endfunction()
+function(case_map_1024x768)
+	map(1600 900 1024 768)
+endfunction()
 
 # Resizes away and back leave the map where it was: the picture over the sea
 # is the same after them.
-load_steps(1024 768 "" load)
-set(there_and_back "resize 1600 900;wait idle;resize 1281 801;wait idle;resize 1024 768;wait idle")
-run_case(map_stays 1024 768 "wait idle;${load};click 130 733;wait idle;move 400 300;wait idle;hash;${there_and_back};${there_and_back};move 400 300;wait idle;hash" log)
-hashes("${log}" screen stays_hashes)
-list(GET stays_hashes 0 before)
-list(GET stays_hashes 1 after)
-if(NOT before STREQUAL after)
-	fail("map_stays: the map moved over resizes away and back\n  before: ${before}\n  after:  ${after}")
-endif()
+function(case_map_stays)
+	load_steps(1024 768 "" load)
+	set(there_and_back "resize 1600 900;wait idle;resize 1281 801;wait idle;resize 1024 768;wait idle")
+	run_case(map_stays 1024 768 "wait idle;${load};click 130 733;wait idle;move 400 300;wait idle;hash;${there_and_back};${there_and_back};move 400 300;wait idle;hash" log)
+	hashes("${log}" screen stays_hashes)
+	list(GET stays_hashes 0 before)
+	list(GET stays_hashes 1 after)
+	if(NOT before STREQUAL after)
+		fail("map_stays: the map moved over resizes away and back\n  before: ${before}\n  after:  ${after}")
+	endif()
+endfunction()
 
 # A resize asked for while the city screen is open is taken once it closes.
-load_steps(1024 768 "" load)
-run_case(city_open 1024 768 "wait idle;${load};key F1;wait idle;click 132 324;wait idle;resize 1600 900;wait idle;key ESCAPE;wait idle" log)
-expect_order(city_open "${log}" "autotest: resize 1600 900" "autotest: key ESCAPE")
-expect_order(city_open "${log}" "autotest: key ESCAPE" "game resolution -> 1600x900")
+function(case_city_open)
+	load_steps(1024 768 "" load)
+	run_case(city_open 1024 768 "wait idle;${load};key F1;wait idle;click 132 324;wait idle;resize 1600 900;wait idle;key ESCAPE;wait idle" log)
+	expect_order(city_open "${log}" "autotest: resize 1600 900" "autotest: key ESCAPE")
+	expect_order(city_open "${log}" "autotest: key ESCAPE" "game resolution -> 1600x900")
+endfunction()
 
+if(NOT COMMAND case_${CASE})
+	fail("no case '${CASE}' (pass -DCASE=<name> of a case_<name> function)")
+endif()
+cmake_language(CALL case_${CASE})
 cleanup()

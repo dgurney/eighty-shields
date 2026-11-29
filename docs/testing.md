@@ -27,8 +27,8 @@ lock once and runs:
 1. **Tooling unit tests:** `cargo test --workspace --release --locked` in
    `tools/tester`.
 2. **GCC build (`build` by default):** configure if absent, build, `ctest`
-   (including `json_ban`, platform/hook/lock tests, and all 16 `rule_tests_*`
-   groups), `golden verify` (all 134 single-player and 35 multiplayer
+   (including `json_ban`, platform/hook/lock tests, and the `rule_tests_*`
+   shards of all 16 groups), `golden verify` (all 134 single-player and 35 multiplayer
    sessions), and `golden roundtrip` (all 67 saves).
 3. **Clang build (`build-clang` by default):** same build, `ctest`, 169
    session hashes, and 67 save round-trips.
@@ -141,14 +141,22 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
 - **Unit and rule tests (`ctest`):** `ctest --test-dir build
   --output-on-failure -j $(nproc)` runs platform tests, JGL tests, hook/lock
   tests, `json_ban`, and the 16 headless C++ rule-test groups
-  (`civ3/test/rules/*_test.cpp`).
+  (`civ3/test/rules/*_test.cpp`). Each group runs as one or more shards
+  (`rule_tests_<group>` or `rule_tests_<group>_<i>`) so that no test is a
+  long serial job: `rule_tests --group=<group> --shard=<i>/<n>` runs every
+  `n`th of the group's tests from the `i`th (0-based), and
+  `CIV3_RULE_TEST_SHARDS` in `CMakeLists.txt` gives each group's `n`. The
+  `window_close_*` and `window_resize_*` tests are one per `case_<name>`
+  function of `tools/tests/window_{close,resize}_test.cmake`.
   - Each `*_test.cpp` registers functions via
     `CIV3_RULE_TEST(group, fn_name, orig_addr, fn)`, loads committed saves
     from `saves/` through `Harness::load_save`, sets fixed RNG seeds, and
     checks outputs against `civ3/test/rules/expected/<group>.txt`.
   - When adding a new rule-test source file or group, list it in
     `CIV3_RULE_TEST_SOURCES` and `CIV3_RULE_TEST_GROUPS` in `CMakeLists.txt`
-    (`rule_tests_groups` verifies the list matches). Historical baseline
+    (`rule_tests_groups` verifies the list matches and that each group's
+    shards run each of its tests once; `rule_tests_groups_missing` checks
+    that it reports a missing group). Historical baseline
     expectations were recorded against the recompiled original binary
     (`recompiler-final`).
 - **Tooling unit tests:** `cargo test --workspace --release --locked` in

@@ -265,7 +265,7 @@ Every other screen keeps the old size, with bars around it, until the game
 is back at one of these points.
 
 - **Principle:** after a resize, every screen is what a fresh start at that
-  size shows (`window_resize` ctest). Layouts that look wrong at large sizes
+  size shows (`window_resize_*` ctests). Layouts that look wrong at large sizes
   (#54) look wrong the same way.
 - **Repeated:** what the start-up places by the screen's size is placed
   again by the original's own code: `popup_set_owner`, `map_renderer_init`,

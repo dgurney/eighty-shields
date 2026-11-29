@@ -653,11 +653,18 @@ target_link_libraries(rule_tests PRIVATE
 	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
 )
 target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
-# One test per group, so that ctest runs the groups side by side; each run
-# has its own temporary overlay. rule_tests_groups fails when the binary
-# registers a group this list lacks.
+# One test per shard of each group, so that ctest runs them side by side; each
+# run has its own temporary overlay. A group runs as one shard unless
+# CIV3_RULE_TEST_SHARDS gives it more (group:count), chosen so that no shard
+# runs much longer than the others. A whole group's run checks that it ran
+# each of the group's committed cases; a sharded group's rule_tests_<group>_cases
+# checks that its shards did, together, once they have all passed.
+# rule_tests_groups fails when the binary registers a group this list lacks,
+# or a group's shards miss one of its tests.
 set(CIV3_RULE_TEST_GROUPS ai ai_players ai_units city combat combat_pilot engine files jgl network remaining scenario trade
 	ui_lists ui_misc ui_screens)
+set(CIV3_RULE_TEST_SHARDS ai:30 ai_players:8 ai_units:5 city:15 combat:3 files:2 jgl:3 scenario:2 trade:10 ui_misc:2
+	ui_screens:6)
 set(rule_test_command rule_tests)
 if(CIV3_SLOT)
 	set(slot_test_command "${CIV3_SLOT}" --test)
@@ -673,30 +680,79 @@ function(heavy_test_timeout name seconds)
 	endif()
 endfunction()
 foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
-	add_test(NAME rule_tests_${group}
-		COMMAND ${rule_test_command} --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
-	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
-	heavy_test_timeout(rule_tests_${group} 600)
+	set(shards 1)
+	foreach(entry IN LISTS CIV3_RULE_TEST_SHARDS)
+		if(entry MATCHES "^${group}:([0-9]+)$")
+			set(shards ${CMAKE_MATCH_1})
+		endif()
+	endforeach()
+	if(shards EQUAL 1)
+		add_test(NAME rule_tests_${group} COMMAND ${rule_test_command} --repo "${CMAKE_SOURCE_DIR}"
+			--game-dir "${CIV3_DIR}" --group=${group})
+		# Rules may enter a modal loop if a fixture accidentally invokes the UI.
+		heavy_test_timeout(rule_tests_${group} 600)
+		continue()
+	endif()
+	set(seen_files)
+	math(EXPR last "${shards} - 1")
+	foreach(shard RANGE ${last})
+		set(name rule_tests_${group}_${shard})
+		set(seen "${CMAKE_BINARY_DIR}/rule_tests_seen/${group}_${shard}.txt")
+		list(APPEND seen_files --covered "${seen}")
+		add_test(NAME ${name} COMMAND ${rule_test_command} --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}"
+			--group=${group} --shard=${shard}/${shards} --seen "${seen}")
+		set_tests_properties(${name} PROPERTIES FIXTURES_SETUP rule_tests_${group})
+		heavy_test_timeout(${name} 600)
+	endforeach()
+	add_test(NAME rule_tests_${group}_cases COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --group=${group}
+		${seen_files})
+	set_tests_properties(rule_tests_${group}_cases PROPERTIES FIXTURES_REQUIRED rule_tests_${group} TIMEOUT 30)
+	# The check itself, for the first sharded group: without its last shard's
+	# cases, it must report the cases they had.
+	if(NOT TEST rule_tests_cases_missing)
+		list(REMOVE_AT seen_files -1 -2)
+		add_test(NAME rule_tests_cases_missing COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --group=${group}
+			${seen_files})
+		set_tests_properties(rule_tests_cases_missing PROPERTIES FIXTURES_REQUIRED rule_tests_${group} TIMEOUT 30
+			PASS_REGULAR_EXPRESSION "FAIL unexecuted expected entry: ${group} ")
+	endif()
 endforeach()
-add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND}
-	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DGROUPS=${CIV3_RULE_TEST_GROUPS}"
-	-P "${CMAKE_SOURCE_DIR}/tools/tests/rule_groups_test.cmake")
+set(rule_groups_test "${CMAKE_SOURCE_DIR}/tools/tests/rule_groups_test.cmake")
+add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND} "-DRULE_TESTS=$<TARGET_FILE:rule_tests>"
+	"-DGROUPS=${CIV3_RULE_TEST_GROUPS}" "-DSHARDS=${CIV3_RULE_TEST_SHARDS}" -P "${rule_groups_test}")
 set_tests_properties(rule_tests_groups PROPERTIES TIMEOUT 30)
+# The check itself: with a group left out of the list, it must report it.
+list(SUBLIST CIV3_RULE_TEST_GROUPS 1 -1 rule_groups_but_first)
+add_test(NAME rule_tests_groups_missing COMMAND ${CMAKE_COMMAND} "-DRULE_TESTS=$<TARGET_FILE:rule_tests>"
+	"-DGROUPS=${rule_groups_but_first}" "-DSHARDS=${CIV3_RULE_TEST_SHARDS}" -P "${rule_groups_test}")
+set_tests_properties(rule_tests_groups_missing PROPERTIES TIMEOUT 30
+	PASS_REGULAR_EXPRESSION "CIV3_RULE_TEST_GROUPS lists")
 add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
 	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
 	-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
 set_tests_properties(jgl_exit_status PROPERTIES TIMEOUT 30)
-add_test(NAME window_close COMMAND ${slot_test_command} ${CMAKE_COMMAND}
-	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
-	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
-	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_close_test.cmake")
-heavy_test_timeout(window_close 120)
-# Screens after a change of resolution against runs started at that size.
-add_test(NAME window_resize COMMAND ${slot_test_command} ${CMAKE_COMMAND}
-	"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
-	"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV"
-	-P "${CMAKE_SOURCE_DIR}/tools/tests/window_resize_test.cmake")
-heavy_test_timeout(window_resize 300)
+# The window tests, one test per case_<name> function of their scripts, so
+# that their cases run side by side: window_close (closing the window on each
+# screen) and window_resize (screens after a change of resolution against
+# runs started at that size).
+function(window_test_cases test seconds)
+	set(script "${CMAKE_SOURCE_DIR}/tools/tests/${test}_test.cmake")
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${script}")
+	file(STRINGS "${script}" lines REGEX "^function\\(case_[a-z0-9_]+\\)")
+	if(NOT lines)
+		message(FATAL_ERROR "${script} defines no case_<name> function")
+	endif()
+	foreach(line IN LISTS lines)
+		string(REGEX REPLACE "^function\\(case_([a-z0-9_]+)\\).*" "\\1" case "${line}")
+		add_test(NAME ${test}_${case} COMMAND ${slot_test_command} ${CMAKE_COMMAND}
+			"-DCIV3_EXE=$<TARGET_FILE:Civ3Remaster>" "-DCIV3_DIR=${CIV3_DIR}"
+			"-DBENCH_SAVE=${CMAKE_SOURCE_DIR}/saves/benchmark_civ3complete.SAV" "-DCASE=${case}"
+			-P "${script}")
+		heavy_test_timeout(${test}_${case} ${seconds})
+	endforeach()
+endfunction()
+window_test_cases(window_close 120)
+window_test_cases(window_resize 120)
 
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)

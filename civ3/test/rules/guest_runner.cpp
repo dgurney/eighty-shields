@@ -27,6 +27,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -267,13 +268,27 @@ struct Options {
 	fs::path game_dir;
 	std::string group;
 	std::string filter;
+	// Run only the shard_index-th (from 0) of shard_count equal runs of
+	// consecutive tests selected, so that a group's tests can run in several
+	// processes side by side. Some tests depend on what the tests before them
+	// left (implode on a save another test loaded), so each keeps an unbroken
+	// run of those before it.
+	unsigned shard_index = 0;
+	unsigned shard_count = 1;
+	// Where a passing run writes the cases it checked, one per line.
+	fs::path seen;
+	// The files of a group's shards' --seen, which together must check each
+	// of the group's committed cases once.
+	std::vector<fs::path> covered;
 	bool list = false;
 	bool jgl_exit = false;
 };
 
 void usage() {
 	std::fprintf(stderr,
-	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--list] [--jgl-exit]\n");
+	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--shard I/N]"
+	             " [--seen FILE] [--list] [--jgl-exit]\n"
+	             "       rule_tests [--repo DIR] --group NAME --covered FILE...\n");
 }
 
 Options parse_args(int argc, char** argv) {
@@ -302,6 +317,24 @@ Options parse_args(int argc, char** argv) {
 			o.group = std::string(val);
 		} else if (take_value(i, "--filter", val)) {
 			o.filter = std::string(val);
+		} else if (take_value(i, "--shard", val)) {
+			const size_t slash = val.find('/');
+			const std::string index(val.substr(0, slash));
+			const std::string count(slash == std::string_view::npos ? "" : val.substr(slash + 1));
+			char* index_end = nullptr;
+			char* count_end = nullptr;
+			const unsigned long i_value = std::strtoul(index.c_str(), &index_end, 10);
+			const unsigned long n_value = std::strtoul(count.c_str(), &count_end, 10);
+			if (index.empty() || count.empty() || *index_end || *count_end || n_value == 0 || i_value >= n_value) {
+				usage();
+				std::exit(2);
+			}
+			o.shard_index = static_cast<unsigned>(i_value);
+			o.shard_count = static_cast<unsigned>(n_value);
+		} else if (take_value(i, "--seen", val)) {
+			o.seen = fs::path(val);
+		} else if (take_value(i, "--covered", val)) {
+			o.covered.emplace_back(val);
 		} else if (arg == "--list") {
 			o.list = true;
 		} else if (arg == "--jgl-exit") {
@@ -318,15 +351,78 @@ Options parse_args(int argc, char** argv) {
 	return o;
 }
 
+// Checks that the --seen files of a group's shards check each committed case
+// of the group once.
+int check_covered(const Options& opt) {
+	ExpectedFile expected;
+	try {
+		expected = load_expected(opt.repo / "civ3" / "test" / "rules" / "expected" / (opt.group + ".txt"));
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "error: %s\n", e.what());
+		return 1;
+	}
+	int failures = 0;
+	std::set<CaseKey> seen;
+	for (const fs::path& file : opt.covered) {
+		std::ifstream in(file);
+		if (!in) {
+			std::fprintf(stderr, "error: %s is missing: its shard has not passed\n", file.string().c_str());
+			return 1;
+		}
+		std::string line;
+		while (std::getline(in, line)) {
+			std::istringstream fields(line);
+			CaseKey key;
+			if (!(fields >> key.group >> key.fn_name >> key.orig_addr >> key.case_name) || key.group != opt.group) {
+				std::fprintf(stderr, "error: %s: not a case of %s: %s\n", file.string().c_str(), opt.group.c_str(),
+				             line.c_str());
+				return 1;
+			}
+			if (!seen.insert(key).second) {
+				++failures;
+				std::fprintf(stderr, "FAIL duplicate case across shards: %s %s %s %s\n", key.group.c_str(),
+				             key.fn_name.c_str(), key.orig_addr.c_str(), key.case_name.c_str());
+			}
+		}
+	}
+	for (const auto& [k, _] : expected.entries) {
+		if (!seen.contains(k)) {
+			++failures;
+			std::fprintf(stderr, "FAIL unexecuted expected entry: %s %s %s %s\n", k.group.c_str(),
+			             k.fn_name.c_str(), k.orig_addr.c_str(), k.case_name.c_str());
+		}
+	}
+	if (failures > 0) {
+		std::fprintf(stderr, "rule_tests: %d case problems across %zu shard(s) of %s\n", failures,
+		             opt.covered.size(), opt.group.c_str());
+		return 1;
+	}
+	std::printf("rule_tests: %zu shard(s) of %s checked all %zu cases\n", opt.covered.size(), opt.group.c_str(),
+	            expected.entries.size());
+	return 0;
+}
+
 } // namespace
 
 void civ3::rule_test::register_test(TestEntry entry) { registry().push_back(entry); }
 
 int main(int argc, char** argv) {
 	const Options opt = parse_args(argc, argv);
-	if (opt.jgl_exit && (opt.list || !opt.group.empty() || !opt.filter.empty())) {
+	if (opt.jgl_exit && (opt.list || !opt.group.empty() || !opt.filter.empty() || opt.shard_count != 1)) {
 		usage();
 		return 2;
+	}
+	if (!opt.covered.empty()) {
+		if (opt.group.empty() || opt.list || opt.jgl_exit || !opt.filter.empty() || opt.shard_count != 1 ||
+		    !opt.seen.empty()) {
+			usage();
+			return 2;
+		}
+		return check_covered(opt);
+	}
+	if (!opt.seen.empty()) {
+		std::error_code ec;
+		fs::remove(opt.seen, ec);
 	}
 
 	std::vector<civ3::rule_test::TestEntry> tests = registry();
@@ -338,11 +434,6 @@ int main(int argc, char** argv) {
 		return std::strcmp(a.orig_addr, b.orig_addr) < 0;
 	});
 
-	if (opt.list) {
-		for (const auto& t : tests) std::printf("%s %s %s\n", t.group, t.fn_name, t.orig_addr);
-		return 0;
-	}
-
 	std::vector<const civ3::rule_test::TestEntry*> selected;
 	std::set<std::string> selected_groups;
 	for (const auto& t : tests) {
@@ -352,7 +443,16 @@ int main(int argc, char** argv) {
 			if (full.find(opt.filter) == std::string::npos) continue;
 		}
 		selected.push_back(&t);
-		selected_groups.insert(t.group);
+	}
+	const size_t matched = selected.size();
+	selected.erase(selected.begin() + static_cast<ptrdiff_t>(matched * (opt.shard_index + 1) / opt.shard_count),
+	               selected.end());
+	selected.erase(selected.begin(),
+	               selected.begin() + static_cast<ptrdiff_t>(matched * opt.shard_index / opt.shard_count));
+	for (const auto* t : selected) selected_groups.insert(t->group);
+	if (opt.list) {
+		for (const auto* t : selected) std::printf("%s %s %s\n", t->group, t->fn_name, t->orig_addr);
+		return 0;
 	}
 	if (selected.empty()) {
 		std::fprintf(stderr, "error: no rule tests matched\n");
@@ -458,8 +558,10 @@ const auto finish = [&](uint32_t code) -> int {
 		if (first_failure && harness.failures() > 0) break;
 	}
 
-	// Verify that a completed full group visited every committed case.
-	if (opt.filter.empty() && (!first_failure || harness.failures() == 0)) {
+	// Verify that a completed full group visited every committed case. A test
+	// may check cases of other functions than its own, so a shard can't tell
+	// which cases are its own: --covered checks the shards' cases together.
+	if (opt.filter.empty() && opt.shard_count == 1 && (!first_failure || harness.failures() == 0)) {
 		for (const auto& [g, exp] : expected_by_group) {
 			for (const auto& [k, _] : exp.entries) {
 				if (!harness.seen().contains(k)) {
@@ -476,6 +578,17 @@ const auto finish = [&](uint32_t code) -> int {
 	if (harness.failures() > 0) {
 		std::fprintf(stderr, "%s: %d of %d cases failed\n", mode, harness.failures(), harness.checked());
 		return finish(1);
+	}
+	if (!opt.seen.empty()) {
+		std::error_code ec;
+		fs::create_directories(opt.seen.parent_path(), ec);
+		std::ofstream out(opt.seen, std::ios::binary);
+		for (const CaseKey& k : harness.seen())
+			out << k.group << ' ' << k.fn_name << ' ' << k.orig_addr << ' ' << k.case_name << '\n';
+		if (!out.flush()) {
+			std::fprintf(stderr, "error: cannot write %s\n", opt.seen.string().c_str());
+			return finish(1);
+		}
 	}
 	std::printf("%s: %d cases passed across %zu group(s)\n", mode, harness.checked(), selected_groups.size());
 	return finish(0);
