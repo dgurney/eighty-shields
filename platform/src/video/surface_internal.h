@@ -42,4 +42,10 @@ void write_pixel(const Surface& s, int32_t x, int32_t y, uint32_t rgb);
 // The entry of an 8-bit surface's colour table nearest 0x00RRGGBB `rgb`.
 uint8_t nearest_index(const Surface& s, uint32_t rgb);
 
+// The 16-bit rows presented while no window shows the screen, which wait in
+// their own format until something reads the screen (host/display.h).
+void convert_waiting_rows();
+// The screen changed size and was cleared, and what waited with it.
+void forget_waiting_rows();
+
 } // namespace platform::surface

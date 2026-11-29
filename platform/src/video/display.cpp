@@ -28,6 +28,7 @@
 #include "platform/host/game_window.h"
 
 #include "present_shaders.h"
+#include "surface_internal.h"
 
 #include <SDL3/SDL.h>
 
@@ -653,6 +654,7 @@ std::unique_ptr<Presenter> create_presenter(SDL_Window* window) {
 }
 
 void resize_screen() {
+	platform::surface::forget_waiting_rows();
 	g_screen.assign(static_cast<size_t>(g_mode.width) * g_mode.height, 0);
 	if (g_presenter) g_presenter->resize_screen(g_mode.width, g_mode.height);
 	g_dirty = true;
@@ -840,7 +842,12 @@ bool set_mode(const Mode& m) {
 
 void restore_desktop_mode() { host::display::set_mode(g_desktop); }
 
-uint32_t* screen() { return g_screen.data(); }
+uint32_t* screen() {
+	platform::surface::convert_waiting_rows();
+	return g_screen.data();
+}
+uint32_t* screen_without_waiting() { return g_screen.data(); }
+bool shows_screen() { return g_presenter != nullptr; }
 uint32_t screen_pitch() { return g_mode.width; }
 
 void damage(int x, int y, int w, int h) {

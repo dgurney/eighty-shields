@@ -54,7 +54,8 @@ ValueHash value_hash(); // null until registered
 using RandState = uint32_t (*)();
 void set_rand_state(RandState fn);
 RandState rand_state();
-// The screen's hash, as `hash` logs it: what the game drew.
+// A hash of the screen's size and pixels that changes with what the game
+// drew, for comparisons within one run (not the `hash` step's screen hash).
 uint64_t screen_digest();
 // What `state` answers: the game time, idle or busy and where it waits, the cursor.
 std::string state_report();

@@ -31,9 +31,15 @@ const std::vector<Mode>& modes();
 bool set_mode(const Mode& m);
 void restore_desktop_mode();
 
-// The screen buffer, current_mode() sized, 0x00RRGGBB pixels.
+// The screen buffer, current_mode() sized, 0x00RRGGBB pixels, with every
+// frame presented so far in it.
 uint32_t* screen();
 uint32_t screen_pitch(); // in pixels
+// The screen buffer without the 16-bit rows that wait for a reader
+// (surface.cpp), for the presents that put them there.
+uint32_t* screen_without_waiting();
+// Whether a presenter shows the screen in a window, which reads it each frame.
+bool shows_screen();
 // Marks part of the screen as changed; presentation happens later.
 void damage(int x, int y, int w, int h);
 // Presents if anything changed (respecting the fps cap and vsync pacing).

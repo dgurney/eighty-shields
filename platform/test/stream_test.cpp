@@ -83,6 +83,63 @@ int main() {
 	CHECK(stream::get(s) == 't' && stream::get(s) == 'w');
 	CHECK(stream::close(o.stream));
 
+	// Text mode across the host's buffer refills: CR LF pairs and lone CRs at
+	// every offset, read a byte at a time, by lines and in blocks, with a byte
+	// given back between reads.
+	{
+		std::string raw, want;
+		for (int i = 0; raw.size() < 70000; ++i) {
+			const std::string word(static_cast<size_t>(i % 7), static_cast<char>('a' + i % 26));
+			raw += word + (i % 3 ? "\r\n" : "\r");
+			want += word + (i % 3 ? "\n" : "\r");
+		}
+		put(install / "long.txt", raw);
+		for (int how = 0; how < 3; ++how) {
+			o = stream::open("long.txt", reading(true));
+			CHECK(o.stream);
+			std::string got;
+			for (uint32_t n = 1;; n = n % 97 + 1) {
+				if (how == 0) {
+					const int b = stream::get(*o.stream);
+					if (b < 0) break;
+					got += static_cast<char>(b);
+					if (got.size() % 5 == 0) {
+						stream::unget(*o.stream, static_cast<uint8_t>(b));
+						CHECK(stream::get(*o.stream) == b);
+					}
+					continue;
+				}
+				const uint32_t k = how == 1 ? stream::read_line(*o.stream, buf, n) : stream::read(*o.stream, buf, n);
+				if (!k) break;
+				got += text_at(k);
+			}
+			CHECK(got == want && stream::eof(*o.stream));
+			CHECK(stream::close(o.stream));
+		}
+		// Binary bytes and blocks mixed, the position after each, and seeks
+		// from the position over bytes read ahead.
+		o = stream::open("long.txt", reading(false));
+		CHECK(o.stream);
+		std::string got;
+		for (uint32_t n = 1; got.size() < raw.size(); n = n * 7 % 5003 + 1) {
+			if (n % 3 == 0) {
+				const int b = stream::get(*o.stream);
+				if (b < 0) break;
+				got += static_cast<char>(b);
+			} else if (n % 3 == 1) {
+				const uint32_t k = stream::read(*o.stream, buf, std::min<uint32_t>(n, sizeof buf));
+				got += text_at(k);
+			} else {
+				const int64_t back = std::min<int64_t>(n % 50, static_cast<int64_t>(got.size()));
+				CHECK(stream::seek(*o.stream, -back, 1));
+				got.resize(got.size() - static_cast<size_t>(back));
+			}
+			CHECK(stream::tell(*o.stream) == static_cast<int64_t>(got.size()));
+		}
+		CHECK(got == raw);
+		CHECK(stream::close(o.stream));
+	}
+
 	// Binary mode is the file's bytes.
 	o = stream::open("A.TXT", reading(false));
 	CHECK(o.stream);

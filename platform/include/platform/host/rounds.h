@@ -46,4 +46,7 @@ bool game_code_ran_since_take();
 // covers those globals and all live game allocations.
 void set_globals(void (*enumerate)(const platform::heap::Visitor&));
 uint64_t memory_hash(uint64_t* bytes);
+// The hash that memory_hash takes of each block, of `size` bytes from
+// `bytes` and a seed: for comparisons within one run.
+uint64_t digest(const void* bytes, size_t size, uint64_t seed);
 } // namespace platform::host::rounds

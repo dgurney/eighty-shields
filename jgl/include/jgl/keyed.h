@@ -11,7 +11,6 @@ namespace jgl::keyed {
 namespace detail {
 
 using Pixels = uint16_t __attribute__((vector_size(16)));
-using Lanes = int8_t __attribute__((vector_size(8)));
 
 inline void one(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
 	uint16_t pixel;
@@ -19,16 +18,21 @@ inline void one(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
 	if (pixel != key) std::memcpy(to + 2 * k, &pixel, 2);
 }
 
+// Eight pixels: a group of only drawn pixels is stored whole, and a mixed one
+// takes the destination's pixels where the source has the key.
 inline void eight(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
 	Pixels pixels;
 	std::memcpy(&pixels, from + 2 * k, sizeof pixels);
-	const Lanes drawn = __builtin_convertvector(pixels != key, Lanes);
-	uint64_t mask;
-	std::memcpy(&mask, &drawn, sizeof mask);
-	if (mask == ~uint64_t{0}) {
+	const Pixels drawn = reinterpret_cast<Pixels>(pixels != key);
+	uint64_t mask[2];
+	std::memcpy(mask, &drawn, sizeof mask);
+	if ((mask[0] & mask[1]) == ~uint64_t{0}) {
 		std::memcpy(to + 2 * k, &pixels, sizeof pixels);
-	} else if (mask) {
-		for (size_t i = k; i != k + 8; ++i) one(to, from, i, key);
+	} else if (mask[0] | mask[1]) {
+		Pixels under;
+		std::memcpy(&under, to + 2 * k, sizeof under);
+		const Pixels out = (pixels & drawn) | (under & ~drawn);
+		std::memcpy(to + 2 * k, &out, sizeof out);
 	}
 }
 

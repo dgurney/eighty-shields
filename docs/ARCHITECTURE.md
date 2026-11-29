@@ -241,8 +241,9 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
   effects (audio, files, timers, movies). Active rounds pace to
   1/`UpdateRate`. `CIV3R_WAITS=spin` disables waiting.
 - In deterministic mode it never sleeps or shifts the clock; instead it
-  checks rounds that real time would drop by comparing the screen hash and
-  effect count (and trapping on any unexpected change). `CIV3R_ROUNDS_LOG=1`
+  checks rounds that real time would drop by comparing hashes of game memory
+  (every allocated heap block and the globals) and the screen, and the effect
+  count (and trapping on any unexpected change). `CIV3R_ROUNDS_LOG=1`
   logs armed and checked rounds.
 
 ## The screen following the window
@@ -385,7 +386,9 @@ Multiplayer runs over `platform/include/platform/net.h` and
   `CIV3R_CONTROL_LOG=<file>` records a replayable script.
 - **Headless / offscreen:** `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`
   and `CIV3R_HEADLESS=1` (skips presenter/GPU creation while still rendering
-  to the software screen buffer for `hash` and `shot`).
+  to the software screen buffer for `hash` and `shot`; with no window to show
+  them, presented 16-bit rows are converted only when something reads the
+  screen).
 - **Overlays:** `CIV3R_OVERLAY=<dir>` redirects all game writes out of the
   install; `CIV3R_OVERLAY_HIDE=<folder>,...` hides install folders (e.g.
   `Conquests/Saves`) from the session.

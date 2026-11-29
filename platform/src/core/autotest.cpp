@@ -71,6 +71,7 @@
 
 #include "platform/clock.h"
 #include "platform/host/display.h"
+#include "platform/host/rounds.h"
 #include "platform/host/timers.h"
 #include "platform/host/net.h"
 #include "platform/host/game_window.h"
@@ -964,7 +965,13 @@ void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 ValueHash value_hash() { return g_value_hash; }
 void set_rand_state(RandState fn) { g_rand_state = fn; }
 RandState rand_state() { return g_rand_state; }
-uint64_t screen_digest() { return screen_hash(); }
+uint64_t screen_digest() {
+	const auto mode = display::current_mode();
+	uint64_t h = mode.width | uint64_t{mode.height} << 32;
+	for (uint32_t y = 0; y < mode.height; ++y)
+		h = host::rounds::digest(display::screen() + y * display::screen_pitch(), mode.width * 4, h);
+	return h;
+}
 std::string state_report() { return report(); }
 
 bool save_screenshot(const std::string& path) {

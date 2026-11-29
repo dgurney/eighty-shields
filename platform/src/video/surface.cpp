@@ -127,6 +127,49 @@ const auto rgb555_row = __builtin_cpu_supports("avx512bw") && __builtin_cpu_supp
 const auto rgb555_row = rgb555_row_plain;
 #endif
 
+// While no window shows the screen (headless playback), a present's 16-bit
+// rows wait in their own format and are converted only when something reads
+// the screen, as most frames are drawn over before anything does. A row holds
+// one waiting span; a present beside or over it widens it, and one apart from
+// it converts it first. Anything else that writes the screen reads it first
+// (display::screen), so what waits is always newer than the screen beneath.
+struct Waiting {
+	struct Span {
+		int32_t lo = 0, hi = 0;
+	};
+	uint32_t width = 0;
+	std::vector<uint8_t> pixels; // width 16-bit pixels a row
+	std::vector<Span> rows;
+	bool any = false;
+} g_waiting;
+
+void convert_row(size_t y) {
+	Waiting::Span& span = g_waiting.rows[y];
+	if (span.lo == span.hi) return;
+	rgb555_row(g_waiting.pixels.data() + (y * g_waiting.width + span.lo) * 2,
+	           display::screen_without_waiting() + y * display::screen_pitch() + span.lo, span.hi - span.lo);
+	span = {};
+}
+
+// Row y's pixels from x to x + n, in rgb555, presented to the screen.
+void present_row(int32_t y, int32_t x, const uint8_t* in, int32_t n) {
+	if (display::shows_screen()) {
+		rgb555_row(in, display::screen_without_waiting() + static_cast<size_t>(y) * display::screen_pitch() + x, n);
+		return;
+	}
+	if (g_waiting.rows.empty()) {
+		const display::Mode mode = display::current_mode();
+		g_waiting.width = mode.width;
+		g_waiting.pixels.resize(static_cast<size_t>(mode.width) * mode.height * 2);
+		g_waiting.rows.resize(mode.height);
+	}
+	Waiting::Span& span = g_waiting.rows[y];
+	if (span.lo != span.hi && (x > span.hi || x + n < span.lo)) convert_row(y);
+	std::memcpy(g_waiting.pixels.data() + (static_cast<size_t>(y) * g_waiting.width + x) * 2, in, static_cast<size_t>(n) * 2);
+	span = span.lo == span.hi ? Waiting::Span{x, x + n} : Waiting::Span{std::min(span.lo, x), std::max(span.hi, x + n)};
+	g_waiting.any = true;
+}
+
 // A copy's two rects with each axis whose extents are both negative put in
 // order, as GDI copies them; blit takes them so. Only opposite signs mirror,
 // which the game never asks for. The tutorial's pointer at the city screen's
@@ -275,6 +318,17 @@ Created create(int32_t width, int32_t height, uint32_t bpp, std::span<const uint
 
 void destroy(Handle surface) { g_surfaces.remove(surface); }
 
+void convert_waiting_rows() {
+	if (!g_waiting.any) return;
+	for (size_t y = 0; y < g_waiting.rows.size(); ++y) convert_row(y);
+	g_waiting.any = false;
+}
+
+void forget_waiting_rows() {
+	g_waiting.rows.clear();
+	g_waiting.any = false;
+}
+
 void set_clip(Handle surface, const Rect& clip) {
 	if (Surface* s = find(surface)) s->clip = Rect{0, 0, s->width, s->height}.intersect(clip);
 }
@@ -322,13 +376,13 @@ void present(Handle source, const Rect& area, int32_t source_x, int32_t source_y
 			// Every frame the game shows goes through here: clip to the
 			// screen once per row.
 			const uint8_t* srow = src->row(sy);
-			uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
 			const int32_t lo = std::max(x0 + off, off - wi.x), hi = std::min(x1 + off, screen_w - wi.x + off);
 			const int32_t shift = wi.x - off; // source x -> screen x
 			if (src->bpp == 8) {
+				uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
 				for (int32_t x = lo; x < hi; ++x) out[x + shift] = src->colors[srow[x]];
 			} else if (lo < hi) {
-				rgb555_row(srow + 2 * lo, out + lo + shift, hi - lo);
+				present_row(ty, lo + shift, srow + 2 * lo, hi - lo);
 			}
 		}
 		display::damage(clipped.left + wi.x, clipped.top + wi.y, clipped.width(), clipped.height());
