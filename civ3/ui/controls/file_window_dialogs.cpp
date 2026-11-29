@@ -7,7 +7,7 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/edit_field.h"
@@ -122,11 +122,7 @@ void file_window_destruct_loaded(FileWindow window) {
 // bytes of the label at `caption` and a NUL, as lstrcpynA copies.
 void file_window_create_titled(FileWindow window, uint32_t caption) {
 	file_window_create(window);
-	const std::string_view title = Bytes(labels::get(caption)).str();
-	const Bytes to(window.title().ptr());
-	const size_t n = std::min<size_t>(title.size(), sizeof(FileWindowLayout::title) - 1);
-	to.copy(title.data(), n);
-	to.at<uint8_t>(static_cast<uint32_t>(n)) = 0;
+	window.title().assign_capped(chars(labels::get(caption)), sizeof(FileWindowLayout::title));
 }
 
 gaddr<char> file_window_save(FileWindow self) {

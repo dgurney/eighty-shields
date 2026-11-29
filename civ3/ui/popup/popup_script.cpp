@@ -12,6 +12,7 @@
 #include "civ3/ui/text_field_group.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 namespace {
@@ -31,8 +32,7 @@ constexpr uint32_t template_kept = 0x80, field_size = 0x1000;
 uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, gaddr<Window> owner_frame) {
 	// The original's snippet buffer and the cursor passed to script_keyword.
 
-	civ3::storage_t<char[field_size]> line_storage{};
-	const Text<field_size> line = civ3::local_view<char[field_size]>(line_storage);
+	civ3::FixedString<field_size> line{};
 	civ3::storage_t<gaddr<int8_t>> rest_storage{};
 	const Ptr<Field<int8_t>> rest = civ3::local_view<gaddr<int8_t>>(rest_storage);
 	const gaddr<char> expanded_line(line.ptr());
@@ -68,13 +68,13 @@ uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char>
 	for (;;) {
 		const gaddr<char> read = engine::text_read_line();
 		if (!read) return 1;
-		if (!Bytes(read).at<int8_t>(0)) {
+		if (!chars(read)[0]) {
 			in_text = false;
 			continue;
 		}
-		line.bytes()[0] = 0;
+		line[0] = 0;
 		engine::process_text_snippet(read.as<const char>(), expanded_line);
-		if (line.bytes()[0] != '#') {
+		if (line[0] != '#') {
 			// A line of the text, of a text field, or a choice (of the id
 			// itemindex gave, or the next row's).
 			if (in_text) {
@@ -99,21 +99,21 @@ uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char>
 			continue;
 		}
 
-		rest.set((Bytes(expanded_line) + 1).ptr().as<int8_t>());
+		rest.set((expanded_line + 1).as<int8_t>());
 		const int32_t word = engine::script_keyword(rest.ptr().as<gaddr<char>>());
 		const gaddr<char> argument = rest.get().as<char>();
 		// A leading 2 selects the hidden transition's record.
 		const auto sound = [&](gaddr<char>& at) {
 			at = argument;
-			if (Bytes(at).at<int8_t>(0) != '2') return self.choices_shown();
-			at = (Bytes(at) + 1).ptr<char>();
+			if (chars(at)[0] != '2') return self.choices_shown();
+			at = at + 1;
 			engine::string_trim(at);
 			return self.choices_hidden();
 		};
 		gaddr<char> at;
 		switch (word) {
 		case Word::none:
-			if (Bytes(argument).at<int8_t>(0) == '#') break;
+			if (chars(argument)[0] == '#') break;
 			if (!(self.read_directive(argument) & 0xff)) {
 				engine::text_close();
 				return 0;
@@ -171,11 +171,11 @@ uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char>
 		case Word::wave: {
 			const PopupSound to = sound(at);
 			// The C runtime's isdigit of the (signed) character.
-			if (civ3::crt::is_digit(static_cast<int8_t>(Bytes(at).at<int8_t>(0).get()))) {
+			if (civ3::crt::is_digit(static_cast<int8_t>(chars(at)[0]))) {
 				to.number() = number(at);
 			} else {
-				to.file().bytes()[0] = 0;
-				civ3::bytes_of(to.file()).strcpy(Bytes(at));
+				to.file()[0] = 0;
+				to.file().assign(cstr::view(chars(at)));
 			}
 			break;
 		}

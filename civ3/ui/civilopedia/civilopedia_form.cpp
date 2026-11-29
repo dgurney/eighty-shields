@@ -10,7 +10,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
 #include "civ3/source_literals.h"
@@ -131,7 +131,7 @@ void civilopedia_paint(Civilopedia self) {
 	}
 	civ3::engine::sprite_draw(self.backgrounds()[look], surface, 0, 0, civ3::Palette(0));
 	if (const gaddr<char> title = civ3::labels::get(title_label))
-		civ3::engine::surface_draw_text_right_with_font(surface, civ3::DrawingFont(self.fonts()[0]), title, 0xd0, 0x17, static_cast<int32_t>(civ3::Bytes(title).length()));
+		civ3::engine::surface_draw_text_right_with_font(surface, civ3::DrawingFont(self.fonts()[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(chars(title))));
 	civilopedia_draw_alphabet(self);
 
 	const auto create = [&](Button button, gaddr<char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -184,7 +184,7 @@ void civilopedia_paint(Civilopedia self) {
 		more.control().form().window().close();
 		civ3::engine::sprite_draw(self.bars()[Entry::invalid], surface, 0x1a, 0x3b, civ3::Palette(0));
 		if (const gaddr<char> text = civ3::labels::get(invalid_entry_label))
-			civ3::engine::surface_draw_text_at(surface, civ3::DrawingFont(self.fonts()[1]), text, 0x33, 0x41, static_cast<int32_t>(civ3::Bytes(text).length()));
+			civ3::engine::surface_draw_text_at(surface, civ3::DrawingFont(self.fonts()[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(chars(text))));
 		return;
 	}
 	self.entry(self.current()).draw_page();
@@ -220,15 +220,15 @@ void civilopedia_draw_alphabet(Civilopedia self) {
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	const int32_t down = (0x20 - DrawingFont(self.fonts()[2]).baseline_height()) / 2;
 	for (int32_t i = 0; i < 26; ++i) {
-		civ3::temp_str().bytes()[1] = 0;
-		civ3::temp_str().bytes()[0] = static_cast<uint8_t>('A' + i);
+		civ3::temp_str()[1] = 0;
+		civ3::temp_str()[0] = static_cast<char>('A' + i);
 		// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 		uint32_t colour = 0x80000000;
 		if (self.hover_letter() - 'A' == i) colour = 0x80005960;
 		else if (marked - 'A' == i) colour = 0x800001d7;
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::DrawingFont(self.fonts()[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::DrawingFont(self.fonts()[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(chars(temp))));
 	}
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 }
@@ -296,7 +296,7 @@ void civilopedia_move(Civilopedia self, int32_t x, int32_t y) {
 uint32_t civilopedia_follow_key(Civilopedia self, uint32_t, gaddr<const char> key) {
 	int32_t found = -1;
 	for (int32_t i = 0; i < self.count(); ++i)
-		if (::civ3::Bytes(key).str() == civ3::bytes_of(self.entry(i).key()).str()) {
+		if (cstr::view(chars(key)) == self.entry(i).key().view()) {
 			found = i;
 			break;
 		}
@@ -419,7 +419,7 @@ Civilopedia civilopedia_construct(Civilopedia self) {
 	civ3::engine::form_construct(self.as<civ3::Form>());
 	construct_game_popup(popup_of(self));
 	for (const SpriteArray& a : sprite_arrays)
-		crt::eh_vector_constructor_iterator((civ3::bytes_of(self) + a.at).ptr(), Sprite::size, a.count, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_constructor_iterator(self.ptr().as<uint8_t>() + static_cast<int32_t>(a.at), Sprite::size, a.count, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	for (const Button button : {self.close_button(), self.up_button(), self.next_button(), self.back_button(),
 	                            self.forward_button(), self.backward_button(), self.more_button()})
 		button_construct(button);
@@ -429,8 +429,8 @@ Civilopedia civilopedia_construct(Civilopedia self) {
 	self.form().surface().vtable() = CIV3_VTABLE(civilopedia_surface_vtable);
 	self.entries() = nullptr;
 	self.count() = 0;
-	self.texts().bytes()[0].set(0);
-	self.icons().bytes()[0].set(0);
+	self.texts()[0] = 0;
+	self.icons()[0] = 0;
 	return self;
 }
 
@@ -444,7 +444,7 @@ void civilopedia_destruct(Civilopedia self) {
 	                            self.next_button(), self.up_button(), self.close_button()})
 		button_destruct(button);
 	for (size_t k = std::size(sprite_arrays); k-- > 0;)
-		crt::eh_vector_destructor_iterator((civ3::bytes_of(self) + sprite_arrays[k].at).ptr(), Sprite::size, sprite_arrays[k].count, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+		crt::eh_vector_destructor_iterator(self.ptr().as<uint8_t>() + static_cast<int32_t>(sprite_arrays[k].at), Sprite::size, sprite_arrays[k].count, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	game_popup_destruct(popup_of(self));
 	civ3::engine::form_destruct(self.as<civ3::Form>());
 }

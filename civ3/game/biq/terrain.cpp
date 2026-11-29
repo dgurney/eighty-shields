@@ -1,4 +1,5 @@
 #include "civ3/game/interface.h"
+#include "civ3/raw.h"
 // The terrains' records: their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
@@ -46,10 +47,10 @@ uint32_t bit_bytes(int32_t count) {
 
 // New bits, zeroed, for `count` resources.
 void new_bits(const Terrain& t, int32_t count) {
-	const civ3::gaddr<void> bits = civ3::crt::operator_new(bit_bytes(count));
+	const civ3::gaddr<uint8_t> bits = civ3::crt::operator_new(bit_bytes(count)).as<uint8_t>();
 	t.resource_bits_borrowed() = 0;
-	t.resource_bits().set(bits.as<uint8_t>());
-	civ3::Bytes(bits).fill(0, bit_bytes(count));
+	t.resource_bits().set(bits);
+	std::memset(civ3::raw_bytes(bits), 0, bit_bytes(count));
 }
 
 // The bits a terrain owns are freed; borrowed ones are not.
@@ -75,8 +76,8 @@ civ3::biq::Terrain civ3::game::terrain_construct(const civ3::biq::Terrain t) {
 	t.resource_bits_borrowed() = 0;
 	t.unread() = 0;
 	t.resource_bits().set(0);
-	t.name() = "";
-	t.civilopedia_entry() = "";
+	t.name().assign_padded("");
+	t.civilopedia_entry().assign_padded("");
 	t.irrigation_bonus() = civ3::clamp_int(0, 0, 25);
 	t.mining_bonus() = civ3::clamp_int(0, 0, 25);
 	t.road_bonus() = civ3::clamp_int(0, 0, 25);
@@ -111,8 +112,8 @@ civ3::biq::Terrain civ3::game::terrain_construct(const civ3::biq::Terrain t) {
 	t.landmark_road_bonus() = 0;
 	t.landmark_movement_cost() = 0;
 	t.landmark_defence_bonus() = 0;
-	t.landmark_name() = "";
-	t.landmark_civilopedia_entry() = "";
+	t.landmark_name().assign_padded("");
+	t.landmark_civilopedia_entry().assign_padded("");
 	t.flags() = 0;
 	t.unknown_80() = 3;
 	return t;
@@ -163,8 +164,8 @@ uint32_t civ3::game::terrain_default_landmark(const civ3::biq::Terrain t, const 
 	t.landmark_movement_cost() = t.movement_cost();
 	t.landmark_mining_bonus() = t.mining_bonus();
 	t.landmark_defence_bonus() = t.defence_bonus();
-	t.landmark_name().strncpy<name_size - 1>(t.name());
-	t.landmark_civilopedia_entry().strncpy<name_size - 1>(t.civilopedia_entry());
+	t.landmark_name().assign_n(t.name(), name_size - 1);
+	t.landmark_civilopedia_entry().assign_n(t.civilopedia_entry(), name_size - 1);
 	t.landmark_enabled() = index < Terrain::ocean && has_landmark(index);
 	return index;
 }
@@ -363,8 +364,8 @@ void civ3::biq::read_terrains(Scenario s, gaddr<CrtFile> stream) {
 		marsh.allow_radar_towers() = 0;
 		volcano.movement_cost() = 9;
 		marsh.movement_cost() = 2;
-		volcano.name() = ::source_literals::str_volcano.get();
-		marsh.name() = ::source_literals::str_marsh.get();
+		volcano.name().assign_padded(::source_literals::str_volcano.get());
+		marsh.name().assign_padded(::source_literals::str_marsh.get());
 	}
 	if (version.below(12.02f)) {
 		for (uint32_t i = 0; i < Terrain::count; ++i)

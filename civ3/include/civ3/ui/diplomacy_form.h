@@ -13,6 +13,7 @@
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/virtual.h"
+#include "civ3/text.h"
 
 namespace civ3 {
 
@@ -52,7 +53,7 @@ struct DiplomacyFormLayout {
 	embed<Form> form;                  // 0x0000
 	// The paths its pictures and words were read from last (Path), which a
 	// load reads again only where the scenario resolves them otherwise.
-	char paths[9][0x104];              // 0x0574
+	FixedString<0x104> paths[9];       // 0x0574
 	int32_t other;                     // 0x0e98, the other party, a player
 	int32_t messages_said;             // 0x0e9c, the other's messages so far, which pick its line among a group's
 	// Set as the screen draws itself whole, and as a part is drawn again:
@@ -335,7 +336,7 @@ void diplomacy_form_print_any_message(DiplomacyForm self, int32_t message, int32
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
 gaddr<const char> surface_wrap_line(Surface surface, gaddr<const char> text, int32_t width);
-void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section);
+void diplomacy_form_print_section(DiplomacyForm self, const FixedString<0x100>& section);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
 // its attitude toward the player, within 20 and 80, then by what it makes

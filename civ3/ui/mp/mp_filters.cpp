@@ -14,13 +14,13 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -54,9 +54,9 @@ namespace civ3::ui {
 namespace {
 
 gaddr<char> set_temp(uint32_t offset) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const gaddr<char> text = civ3::labels::get(offset);
-	::civ3::Bytes(civ3::temp_str().ptr() + civ3::Bytes(civ3::temp_str().ptr()).length()).strcpy(::civ3::Bytes(text));
+	civ3::temp_str().append(cstr::view(chars(text)));
 	return civ3::temp_str().ptr();
 }
 
@@ -195,8 +195,9 @@ void mp_filters_setup(MpFilters self) {
 		const Sprite first = sprites[0];
 		button_create(b, gaddr<const char>(nullptr), id, x, 0x2da, first.width().get(), first.height().get(), self.ptr(), 0u);
 		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = sprites[k];
-		Bytes(tip).at<uint8_t>(0) = 0;
-		::civ3::Bytes(tip + civ3::Bytes(tip).length()).strcpy(::civ3::Bytes(civ3::labels::get(text)));
+		char* const s = chars(tip);
+		s[0] = 0;
+		cstr::append(s, cstr::view(chars(civ3::labels::get(text))));
 		button_set_tooltip(b, gaddr<const char>(tip));
 		b.as<::civ3::Window>().open(0);
 		b.as<::civ3::Window>().refresh();
@@ -250,13 +251,13 @@ void mp_filters_draw_headings(MpFilters self) {
 	// "FILTERS"
 	const gaddr<char> temp = set_temp(0xd8);
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x1a, 0x400, static_cast<int32_t>(civ3::Bytes(temp).length()));
+	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x1a, 0x400, static_cast<int32_t>(std::strlen(chars(temp))));
 	// "HOST PERFORMANCE", "PLAYERS", "TYPE", "STATE", "MODE"
 	static constexpr std::array<std::pair<uint32_t, int32_t>, 5> headings = {
 	    {{0xdc, 0x55}, {0x12c, 0x9d}, {0x120, 0xf7}, {0x128, 0x16c}, {0x124, 0x1e3}}};
 	for (const auto& [text, y] : headings) {
 		set_temp(text);
-		civ3::engine::surface_draw_text(surface, temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text(surface, temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(chars(temp))));
 	}
 }
 
@@ -275,7 +276,7 @@ void mp_filters_draw_boxes(MpFilters self) {
 		                                                                : check_box_sprites()[0];
 		const UiRect r = box_rect(self, k);
 		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(r.left()), static_cast<uint32_t>(r.top()), civ3::Palette::none());
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(r.left() + 0x16), static_cast<uint32_t>(r.top()), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(r.left() + 0x16), static_cast<uint32_t>(r.top()), static_cast<int32_t>(std::strlen(chars(temp))));
 	}
 }
 

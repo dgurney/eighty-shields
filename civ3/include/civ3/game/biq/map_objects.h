@@ -18,7 +18,7 @@ namespace civ3::biq {
 struct CityLayout {
 	uint8_t has_walls;                 // 0x00
 	uint8_t has_palace;                // 0x01
-	char name[24];                     // 0x02
+	FixedString<24> name;              // 0x02
 	uint8_t pad0[0x1c - 0x1a];
 	int32_t owner_type;                // 0x1c, 2 from reset [guess: a civilization's]
 	gaddr<int32_t> buildings;          // 0x20, BLDG indices: new int[building_count]
@@ -79,7 +79,7 @@ struct StartLocation : View<StartLocation, StartLocationLayout> {
 
 // A unit of the scenario.
 struct UnitLayout {
-	char name[32];                     // 0x00, the name of a file before 11.07, which its reader moves to custom_name
+	FixedString<32> name;              // 0x00, the name of a file before 11.07, which its reader moves to custom_name
 	int32_t owner_type;                // 0x20, 1 from reset
 	int32_t experience;                // 0x24, an EXPR index, 1 from reset
 	int32_t owner;                     // 0x28, 75 from reset
@@ -87,7 +87,7 @@ struct UnitLayout {
 	int32_t ai_strategy;               // 0x30, -1 from reset
 	int32_t x;                         // 0x34, -1 from reset
 	int32_t y;                         // 0x38, -1 from reset
-	char custom_name[57];              // 0x3c
+	FixedString<57> custom_name;       // 0x3c
 	uint8_t pad0[0x78 - 0x75];
 	int32_t use_civ_king;              // 0x78
 };

@@ -1,7 +1,6 @@
 // The window's drawing: its frame's four surfaces made at its size and drawn
 // (bevelled edges, a background and the title), its background drawn into
 // the screen, and its frame's surfaces copied into the screen around it.
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/drawing.h"
@@ -13,6 +12,7 @@
 #include "civ3/engine/window_graphics.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace civ3::engine {
 namespace {
@@ -127,9 +127,8 @@ void window_draw_frame_parts(Window w, int32_t which) {
 			const Clip clip = r.as<Clip>();
 			surface_set_clip(f, clip);
 			r.left() = r.left() + w.title_indent();
-			if (const Bytes title(w.title()); title) {
-				const int32_t length = static_cast<int32_t>(title.str().size());
-				const gaddr<const char> text = title.ptr<const char>();
+			if (const gaddr<const char> text = w.title().get(); text) {
+				const auto length = static_cast<int32_t>(std::strlen(civ3::chars(text)));
 				if (w.flags() & 0x10000) surface_draw_text_left_in_rect(f, text, clip, length);
 				else if (w.flags() & 0x40000) surface_draw_text_right_in_rect(f, text, clip, length);
 				else surface_draw_text_in_rect(f, text, clip, length);

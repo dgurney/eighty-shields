@@ -9,7 +9,6 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
@@ -18,6 +17,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/save.h"
+#include "civ3/text.h"
 
 #include <array>
 
@@ -636,10 +636,10 @@ void unpack_jaimo() {
 	const civ3::TempFile temp = civ3::local_view<civ3::TempFile>(temp_storage);
 	if (platform::timer::local_time().fields.tm_year + 1900 < 2003) return;
 	if (civ3::crt::_access(::source_literals::str_jaimo_zip.ptr(), 4) != -1) return;
-	temp.name().bytes()[0] = 0;
+	temp.name()[0] = 0;
 	const civ3::gaddr<const char> file =
 		civ3::save::decompress_file(temp, ::source_literals::str_civ3xinf_dat.ptr(), nullptr);
-	platform::file::rename(civ3::Bytes(file).str(), ::source_literals::str_jaimo_zip.get());
+	platform::file::rename(civ3::cstr::view(civ3::chars(file)), ::source_literals::str_jaimo_zip.get());
 	civ3::save::temp_file_destruct(temp);
 }
 

@@ -9,6 +9,8 @@
 
 #include "civ3/game/audio.h"
 #include "civ3/engine/state.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/image_strings.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/window.h"
@@ -148,9 +150,9 @@ void set_up(Scenario s) {
 	version.major() = 12;
 	version.minor() = 8;
 	crt::strncpy_msvc(version.description().ptr(), ::civ3::image_strings::ansi_empty.ptr(), uint32_t{sizeof(BiqVersion::Layout::description) - 1});
-	version.description().bytes()[sizeof(BiqVersion::Layout::description) - 1] = 0;
+	version.description()[sizeof(BiqVersion::Layout::description) - 1] = 0;
 	crt::strncpy_msvc(version.title().ptr(), ::civ3::image_strings::ansi_empty.ptr(), uint32_t{sizeof(BiqVersion::Layout::title) - 1});
-	version.title().bytes()[sizeof(BiqVersion::Layout::title) - 1] = 0;
+	version.title()[sizeof(BiqVersion::Layout::title) - 1] = 0;
 	for (uint32_t k = 0; k < mask_words; ++k) s.sections_loaded()[k] = 0;
 	civ3::biq::resize_leaders(s, 0);
 	s.first_human_player() = -1;
@@ -209,12 +211,12 @@ int32_t load_default(Scenario s, bool with_third) {
 	for (uint32_t k = 1; k < mask_words; ++k) s.sections_loaded()[k] = 0;
 	const bool was_current = rules_current(s);
 	int32_t r = 0;
-	if (!rules_current(s) || s.rules_file().bytes()[0]) {
+	if (!rules_current(s) || s.rules_file()[0]) {
 		s.default_rules_kind() = s.rules_kind().get();
 		for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0;
 		mask[0] = none;
 		if (with_third) mask[2] = 1;
-		const gaddr<const char> file = s.rules_file().bytes()[0] ? s.rules_file().ptr()
+		const gaddr<const char> file = s.rules_file()[0] ? s.rules_file().ptr()
 		                      : s.rules_kind() == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
 		                                           : ::civ3::source_literals::str_conquests_biq.ptr();
 		r = biq::load_sequence(s, gaddr<const char>(file), mask.ptr().as<const uint32_t>());
@@ -231,22 +233,22 @@ int32_t load(Scenario s, gaddr<const char> path, gaddr<const char> folder, gaddr
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	ui.scenario_screen_open(static_cast<int32_t>(screen_arg));
 	int32_t r = 1;
-	Bytes file(path);
-	bool chosen = file && file.at<uint8_t>(0).get();
+	gaddr<const char> file = path;
+	bool chosen = file && civ3::chars(file)[0];
 	if (!chosen) {
-		file = Bytes(ui.scenario_screen_run());
-		if (file.at<uint8_t>(0).get()) {
-			prefs::write_string(::civ3::source_literals::str_latest_scenario.ptr().as<const char>(), file.ptr<const char>());
-			chosen = file.at<uint8_t>(0).get() != 0;
+		file = ui.scenario_screen_run();
+		if (civ3::chars(file)[0]) {
+			prefs::write_string(::civ3::source_literals::str_latest_scenario.ptr().as<const char>(), file);
+			chosen = civ3::chars(file)[0] != 0;
 		}
 	}
 	if (chosen) {
 		if (!s.from_saved_game()) {
 			if (folder) paths::scenario_find_folder(s, folder);
-			else paths::scenario_set_folder(s, file.ptr<const char>());
+			else paths::scenario_set_folder(s, file);
 		}
 		const bool was_current = rules_current(s);
-		r = biq::load_sequence(s, file.ptr<const char>(), mask);
+		r = biq::load_sequence(s, file, mask);
 		if (s.loaded()) after_load(s, was_current && rules_current(s), write);
 	}
 	ui.scenario_screen_close();
@@ -256,10 +258,9 @@ int32_t load(Scenario s, gaddr<const char> path, gaddr<const char> folder, gaddr
 // Its folder's script file as the scripts' path (0x0054d380): Script.txt
 // through the scenario's folders, by way of the game's temporary string.
 void set_script_path() {
-	const Bytes script = civ3::bytes_of(temp_str());
-	script.at<uint8_t>(0) = 0;
-	script.strcpy(Bytes(image_strings::script_file().get()));
-	const gaddr<char> path = paths::scenario_resolve(the_scenario(), script.ptr<const char>(), true);
+	temp_str()[0] = 0;
+	temp_str().assign(civ3::chars(image_strings::script_file().get()));
+	const gaddr<char> path = paths::scenario_resolve(the_scenario(), temp_str().ptr(), true);
 	civ3::game::the_interface().set_popup_script(path.as<const char>());
 }
 
@@ -322,7 +323,7 @@ void swap_players(Scenario s, int32_t a, int32_t b) {
 // the first ones copied into a new array, the old one destroyed, and the BIQ
 // file written; then the map's count of civilizations kept to it, 1 to 31.
 void set_up_leaders(Scenario s) {
-	constexpr uint32_t header = std::max(alignof(biq::LeaderLayout), sizeof(uint32_t));
+	constexpr int32_t header = crt::array_header_size<biq::LeaderLayout>;
 	civ3::storage_t<uint32_t[5]> mask_storage{};
 	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	int32_t civs = s.game_setup().playable_civ_count();
@@ -336,7 +337,7 @@ void set_up_leaders(Scenario s) {
 			civ3::game::biq_leader_assign(civ3::biq::Leader(s.leaders().get().plus(at)), civ3::biq::Leader(old.plus(at)));
 		}
 		if (old) {
-			crt::eh_vector_destructor_iterator(gaddr<void>(old), leader_size, Bytes(old.as<uint8_t>() - header).at<int32_t>(0).get(), code_of<&game::biq_leader_destruct>());
+			crt::eh_vector_destructor_iterator(gaddr<void>(old), leader_size, crt::array_header<biq::LeaderLayout>(old).count(), code_of<&game::biq_leader_destruct>());
 			crt::operator_delete(old.as<uint8_t>() - header);
 		}
 		write_mask(s, mask);
@@ -359,6 +360,6 @@ void civ3::scenario::set_all_sections(gaddr<uint32_t> mask) {
 	for (uint32_t k = 0; k < mask_words; ++k) words[k] = none;
 }
 civ3::gaddr<const char> civ3::scenario::rules_file_name(RulesHeader header, bool own) {
-	if (own && header.file().bytes()[0]) return header.file().ptr().as<const char>();
+	if (own && header.file()[0]) return header.file().ptr().as<const char>();
 	return header.kind() == 2 ? source_literals::str_civ3f_bix.ptr() : source_literals::str_conquests_biq.ptr();
 }

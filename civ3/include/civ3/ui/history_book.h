@@ -51,8 +51,8 @@ struct HistoryBookLayout {
 	gaddr<char> ranks[8];              // 0x2738, HISTORY_RANK's lines (blocks of operator new, or none)
 	int32_t year;                      // 0x2758, the date's year when the book last came, 1 for the year 0
 	embed<Sprite> picture;             // 0x275c, menuPedia.pcx's part, beside the text
-	char picture_path[0x104];          // 0x2788, the picture's file as last read
-	char text_path[0x104];             // 0x288c, Great Books.txt's as last read
+	FixedString<0x104> picture_path;   // 0x2788, the picture's file as last read
+	FixedString<0x104> text_path;      // 0x288c, Great Books.txt's as last read
 };
 struct HistoryBook : View<HistoryBook, HistoryBookLayout> {
 	using View::View;

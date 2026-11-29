@@ -8,13 +8,13 @@ namespace civ3 {
 
 struct FileDialogLayout {
 	vptr vtable;                       // 0x000
-	char file[0x104];                  // 0x004, the file chosen, its whole path, or the one to start at
-	char title[0x104];                 // 0x108, the file's name and extension, or the one to start at
+	FixedString<0x104> file;           // 0x004, the file chosen, its whole path, or the one to start at
+	FixedString<0x104> title;          // 0x108, the file's name and extension, or the one to start at
 	uint8_t unknown_20c[0x104];        // 0x20c, cleared by the constructor, read by nothing else
-	char filter[0x104];                // 0x310, pairs of a description and its patterns, an empty string after them
+	FixedString<0x104> filter;         // 0x310, pairs of a description and its patterns, an empty string after them
 	gaddr<char> filter_end;            // 0x414, where the next pair goes: the empty string after the last
-	char extension[4];                 // 0x418, given to a name without one, or none
-	char folder[0x104];                // 0x41c, the folder to start in, or none for the current one
+	FixedString<4> extension;          // 0x418, given to a name without one, or none
+	FixedString<0x104> folder;         // 0x41c, the folder to start in, or none for the current one
 };
 struct FileDialog : View<FileDialog, FileDialogLayout> {
 	using View::View;

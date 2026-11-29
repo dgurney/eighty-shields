@@ -10,6 +10,8 @@
 #include "civ3/engine/flc.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -19,7 +21,6 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/unit_state.h"
@@ -114,7 +115,7 @@ int32_t science(const Player& p, bool ask_age) {
 // civilization's.
 civ3::gaddr<const char> noun(int32_t q) {
 	const Player p = civ3::player(q);
-	if (p.custom_noun().bytes()[0]) return p.custom_noun().ptr();
+	if (p.custom_noun()[0]) return p.custom_noun().ptr();
 	return civ3::the_scenario().civilizations()[p.race()].get_noun();
 }
 
@@ -173,6 +174,42 @@ void drop_spent_goals(const Player& p) {
 } // namespace
 
 namespace civ3::players {
+
+// The writers (0x00562380, 0x00502d90, 0x005a9390) strcpy a civilization
+// noun, of up to 39 characters from custom_noun or Civilization::noun (both
+// char[40]), into a field of 32. A longer noun runs on, its NUL included,
+// into the second source, past pad0, into acquired_tech and the low byte of era: from
+// the second source, a noun of 39 characters ends on era's low byte and
+// clears it. Both sources and those fields are saved, so the spill is
+// written here into each in turn.
+void copy_tech_source(Player p, bool second, gaddr<const char> noun) {
+	const std::string_view text = civ3::cstr::view(civ3::chars(noun));
+	size_t at = 0;
+	const auto next = [&]() -> std::optional<uint8_t> {
+		if (at > text.size()) return std::nullopt;
+		return at < text.size() ? static_cast<uint8_t>(text[at++]) : (++at, uint8_t{0});
+	};
+	const auto fill = [&](char* field, size_t n) {
+		for (size_t k = 0; k < n; ++k)
+			if (const auto b = next()) field[k] = static_cast<char>(*b);
+			else return;
+	};
+	const auto fill_word = [&](civ3::Field<int32_t> word) {
+		for (uint32_t k = 0; k < 4; ++k)
+			if (const auto b = next()) {
+				const uint32_t shift = 8 * k, value = static_cast<uint32_t>(word.get());
+				word = static_cast<int32_t>((value & ~(0xffu << shift)) | uint32_t{*b} << shift);
+			} else return;
+	};
+	if (!second) fill(p.tech_acquired_first_source().data(), p.tech_acquired_first_source().capacity);
+	fill(p.tech_acquired_second_source().data(), p.tech_acquired_second_source().capacity);
+	// pad0 (0xed, 3 bytes) comes next; nothing reads it, so its bytes are
+	// passed over.
+	for (uint32_t k = 0; k < sizeof(Player::Layout::pad0); ++k) next();
+	fill_word(p.acquired_tech());
+	fill_word(p.era());
+	if (next()) platform::fatal("a civilization noun past Player::era");
+}
 
 // The original leaves the player in ecx, which a caller reads.
 int32_t cities_science(Player p) {
@@ -337,8 +374,8 @@ void update_great_library(Player p) {
 		if (knowers < library_knowers) continue;
 		if (p.research() == t) {
 			p.tech_acquired_pending() = 1;
-			civ3::Bytes(p.tech_acquired_first_source().ptr()).strcpy(civ3::Bytes(noun(first)));
-			civ3::Bytes(p.tech_acquired_second_source().ptr()).strcpy(civ3::Bytes(noun(last)));
+			copy_tech_source(p, false, noun(first));
+			copy_tech_source(p, true, noun(last));
 			p.acquired_tech() = t;
 		}
 		if (civ3::net::is_multiplayer())
@@ -373,8 +410,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 
 	civ3::storage_t<Sprite> picture_storage{};
 	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
-	civ3::storage_t<char[16]> turns_text_storage{};
-	const Bytes turns_text = civ3::bytes_of(civ3::local_view<char[16]>(turns_text_storage));
+	civ3::FixedString<16> turns_text{};
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	ui.research_menu_open();
 	civ3::engine::sprite_construct(picture);
@@ -393,7 +429,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 			p.research_goals().changed() = 1;
 			civ3::game::map_music_next_track();
 		}
-		const int32_t gender = p.custom_leader_name().bytes()[0].get()
+		const int32_t gender = p.custom_leader_name()[0]
 		                           ? p.custom_gender().get()
 		                           : int32_t{civ3::the_scenario().civilizations()[p.race()].leader_gender()};
 		text_param(0, civ3::biq::government::leader_title(leader_titles().ptr(), p.government(), gender));
@@ -413,7 +449,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 		} else {
 			// A line of the list: the tech's name and its turns.
 			const auto line = [&](int32_t t) {
-				civ3::temp_str().bytes()[0] = 0;
+				civ3::temp_str()[0] = 0;
 				civ3::temp_append(civ3::scenario::tech(t).name().ptr());
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
 				civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
@@ -422,7 +458,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 					civ3::temp_append(::civ3::source_literals::str_dash_dash.ptr());
 				} else {
 					civ3::crt::write_decimal(turns_text.ptr().as<char>(), turns);
-					civ3::temp_append(turns_text.ptr<const char>());
+					civ3::temp_append(turns_text.ptr());
 				}
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
 				civ3::temp_append(civ3::engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[(turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size].get()));
@@ -454,7 +490,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 				const int32_t gift = p.acquired_tech();
 				ui.large_scroll_bars();
 				text_param(2, first);
-				if (p.tech_acquired_second_source().bytes()[0]) {
+				if (p.tech_acquired_second_source()[0]) {
 					text_param(3, second);
 					text_param(4, civ3::scenario::tech(gift).name().ptr());
 					popup.text(::source_literals::str_tech_acquired_two_sources.ptr(), -1, nullptr, 0);
@@ -464,8 +500,8 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 				}
 				show_picture(p.acquired_tech());
 				p.tech_acquired_pending() = 0;
-				p.tech_acquired_first_source().bytes()[0] = 0;
-				p.tech_acquired_second_source().bytes()[0] = 0;
+				p.tech_acquired_first_source()[0] = 0;
+				p.tech_acquired_second_source()[0] = 0;
 				p.acquired_tech() = -1;
 			} else {
 				popup_text(::source_literals::str_tech_first.ptr());
@@ -508,7 +544,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 
 // The C runtime's strcat onto `to`, which the original inlines.
 void append_to(gaddr<char> to, gaddr<const char> from) {
-	Bytes(to).strcat(Bytes(from));
+	civ3::cstr::append(civ3::chars(to), civ3::chars(from));
 }
 
 void research_turns_text(Player p, gaddr<char> text, int32_t t, bool left) {
@@ -530,7 +566,7 @@ void research_turns_text(Player p, gaddr<char> text, int32_t t, bool left) {
 	if (turns == never) {
 		append_to(text, ::civ3::source_literals::str_dash_dash.ptr());
 	} else {
-		const gaddr<char> end = text + static_cast<int32_t>(Bytes(text).str().size());
+		const gaddr<char> end = text + static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
 		civ3::crt::write_decimal(end.as<char>(), turns);
 	}
 	append_to(text, ::civ3::source_literals::str_space.ptr());
@@ -544,7 +580,7 @@ void research_name(Player p, gaddr<char> text) {
 	}
 	append_to(text, civ3::engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[labels::future_tech / ::civ3::labels::original_pointer_size].get()));
 	append_to(text, ::civ3::source_literals::str_space.ptr());
-	const gaddr<char> end = text + static_cast<int32_t>(Bytes(text).str().size());
+	const gaddr<char> end = text + static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
 	civ3::crt::write_decimal(end.as<char>(), p.future_techs() + 1);
 }
 

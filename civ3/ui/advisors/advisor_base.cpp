@@ -5,7 +5,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/audio.h"
@@ -68,13 +68,12 @@ void advisor_mouse_move(Advisor self, int32_t x, int32_t y) {
 void advisor_draw(Advisor self) {
 	if (self.kind() == 6) return;
 	const Surface surface = self.form().surface();
-	const Bytes temp = civ3::bytes_of(civ3::temp_str());
-	const gaddr<const char> text = temp.ptr<const char>();
+	const gaddr<const char> text = civ3::temp_str().ptr();
 	const auto font = [&](uint32_t style) { return civ3::ui::font_get(0xc, style); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
 	const auto append_to_temp = [&](gaddr<char> text) {
-		temp.fill(0, 1);
-		temp.strcpy(Bytes(text));
+		civ3::temp_str()[0] = 0;
+		civ3::temp_str().assign(cstr::view(chars(text)));
 	};
 	civ3::engine::sprite_draw(the_advisors().background_sprites()[9], surface, 0x324, 0x6c, civ3::Palette::none());
 	const DrawingFont bold = font(2), italic = font(1), plain = font(0);
@@ -93,7 +92,7 @@ void advisor_draw(Advisor self) {
 	civ3::engine::surface_set_font(surface, font(2), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	append_to_temp(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[label_more / sizeof(uint32_t)].get()));
 	const uint32_t width = civ3::engine::surface_text_width(surface, text);
-	civ3::engine::surface_draw_text(surface, text, 0x3e6 - width, 0xdf, static_cast<int32_t>(temp.str().size()));
+	civ3::engine::surface_draw_text(surface, text, 0x3e6 - width, 0xdf, static_cast<int32_t>(civ3::temp_str().size()));
 	civ3::engine::surface_set_font(surface, font(0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	style(0x80000000u);
 }

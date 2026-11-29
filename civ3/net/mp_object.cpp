@@ -2,7 +2,6 @@
 
 #include "platform/lifetime.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
@@ -221,7 +220,7 @@ void reset(MpObject self) {
 	}
 	// The low byte of the meetings' tenth kind (0x0074af60 + 0x7a29c), which
 	// the reset clears alone.
-	Bytes(meetings.kinds()[9].ptr()).at<uint8_t>(0) = 0;
+	meetings.kinds()[9] = static_cast<int32_t>(static_cast<uint32_t>(meetings.kinds()[9].get()) & ~0xffu);
 }
 
 int32_t init() {

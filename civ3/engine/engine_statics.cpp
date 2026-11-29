@@ -11,8 +11,9 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/code.h"
+#include <cstring>
 
 namespace {
 namespace source_literals {
@@ -142,15 +143,14 @@ void civ3::engine::direct_draw_release_clipper() {
 uint32_t civ3::engine::file_window_title_load() {
 	file_window_title_free();
 	if (text_open(::source_literals::str_jackal.ptr(), ::source_literals::str_filewin.ptr())) return 6;
-	const Bytes line(text_read_line());
+	const gaddr<char> line = text_read_line();
 	if (!line) return 1;
 	file_window_title_free();
-	const uint32_t size = static_cast<uint32_t>(line.str().size()) + 1;
-	const Bytes block(crt::malloc(size));
-	file_window_title().set(block.ptr<char>());
+	const uint32_t size = static_cast<uint32_t>(std::strlen(chars(line))) + 1;
+	const gaddr<char> block = crt::malloc(size).as<char>();
+	file_window_title().set(block);
 	if (!block) return 4;
-	block.at<uint8_t>(0) = 0;
-	block.copy_forward(line, size);
+	std::memcpy(chars(block), chars(line), size);
 	return 0;
 }
 void civ3::engine::file_window_title_free() {

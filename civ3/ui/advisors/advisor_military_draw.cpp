@@ -218,7 +218,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor self) {
 	if (icon) civ3::engine::sprite_draw(icon, surface, 0x290, 0x91, civ3::Palette::none());
 	civ3::engine::surface_set_font(surface, get_font(0xc), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	text_clear();
-	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
+	const gaddr<char> name = u.name()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
 	text_add(name);
 	rect.left() = 0x24b;
 	rect.top() = 0xba;

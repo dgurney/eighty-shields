@@ -116,7 +116,7 @@ int32_t draw(uint32_t limit) {
 // The game's temporary string, set, and appended to, as the original
 // inlines strcpy's and strcat's.
 void set_key(gaddr<const char> s) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::temp_append(s);
 }
 
@@ -403,9 +403,8 @@ void steal_plans(Espionage e) {
 	bool exposed = true;
 	if (succeeded) {
 		if (e.owner() == civ3::game::the_interface().screen_player()) {
-			civ3::temp_str().bytes()[0] = 0;
-			civ3::storage_t<char[0x18]> pronoun_storage{};
-			const Text<0x18> pronoun = civ3::local_view<char[0x18]>(pronoun_storage);
+			civ3::temp_str()[0] = 0;
+			civ3::FixedString<0x18> pronoun{};
 			civ3::players::leader_pronoun(civ3::player(city.owner()), pronoun.ptr(), 0x18);
 			text(3, pronoun.ptr());
 			civ3::temp_append(::source_literals::str_espionage_steal_plans_success.ptr());

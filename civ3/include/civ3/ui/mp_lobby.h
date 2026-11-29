@@ -18,6 +18,8 @@
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/view.h"
 
+#include <string_view>
+
 namespace civ3 {
 
 // A game of the lobby's lists (its constructor 0x00483f40 and destructor
@@ -25,7 +27,7 @@ namespace civ3 {
 // (0x0049b580's, which the list's fill copies whole, 0x00481f33), whose
 // application data is the host's session description (0x0048f960).
 struct MpGameLayout {
-	char name[0x104];                  // 0x000, the session's, "" for an empty slot
+	FixedString<0x104> name;           // 0x000, the session's, "" for an empty slot
 	// The game's kinds, -1 from the reset: its turns (0 simultaneous, 1 turn
 	// based, 2 turnless, 3 hot seat, 4 play by e-mail; the row's labels
 	// from 0x1e8), its rules (0 classic, 1 standard, 2 scenario and on to
@@ -94,9 +96,9 @@ struct MpLobbyLayout {
 	uint32_t state_filters;            // 0x130fc0
 	// GameSpy's chat: a ring of 256 lines, each with its count of lines
 	// drawn, -1 until it is first drawn; never written without GameSpy.
-	char chat[256][0x104];             // 0x130fc4
+	FixedString<0x104> chat[256];      // 0x130fc4
 	int32_t chat_lines[256];           // 0x1413c4
-	char nick[0x20];                   // 0x1417c4, conquests.ini's Net Name, spaces made '_'
+	FixedString<0x20> nick;            // 0x1417c4, conquests.ini's Net Name, spaces made '_'
 	int32_t selected;                  // 0x1417e4, the game selected, an index of `games`, or -1
 	// The spot under the pointer (MpLobby::Spot), a game's (its index plus
 	// MpLobby::game_spot), or -1; and the spot whose tooltip is shown.
@@ -124,7 +126,7 @@ struct MpLobbyLayout {
 	uint8_t pad_141816[2];
 	embed<Sprite> direct_ip_sprites[3]; // 0x141818, the Direct IP button's images
 	embed<Button> direct_ip_button;    // 0x14189c, id 0
-	char tip[0x104];                   // 0x141f70, the tooltip's text, a game's name
+	FixedString<0x104> tip;            // 0x141f70, the tooltip's text, a game's name
 	embed<UiRect> tip_rect;            // 0x142074, where the tooltip shows
 };
 struct MpLobby : View<MpLobby, MpLobbyLayout> {
@@ -206,6 +208,11 @@ void mp_lobby_connect_gamespy(MpLobby self);
 // The run (0x0047f3e0): art, set-up, nick, GameSpy once, the list filled,
 // and the lobby opened and run unless the game quits. Its result.
 int32_t mp_lobby_run(MpLobby self);
+// A name copied into the session address as the original's strcpy: a longer
+// one runs on into the setup's fields after it (the difficulty, the limits,
+// the version), as their bytes; past the setup's padding there the game
+// ends, as nothing names what follows.
+void mp_session_address_copy(std::string_view text);
 // A poll (slot 0x118): the links reset, the chat redrawn where it grew,
 // GameSpy's think, and the list filled every five seconds. 1.
 int32_t mp_lobby_poll(MpLobby self);

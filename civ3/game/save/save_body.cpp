@@ -28,6 +28,8 @@
 #include "civ3/game/image_strings.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/animation.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/unit_art.h"
@@ -284,7 +286,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	{
 		const gaddr<uint8_t> from = write ? civ3::saved_search_folder().ptr().as<uint8_t>() : r.here();
 		const gaddr<uint8_t> to = write ? r.here() : civ3::saved_search_folder().ptr().as<uint8_t>();
-		Bytes(to).copy_forward(Bytes(from), scenario_bytes);
+		civ3::copy_forward(civ3::raw_bytes(to), civ3::raw_bytes(from), scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {
 			r.progress();
@@ -408,11 +410,11 @@ uint32_t civ3::tutorial::load(Tutorial self) {
 		return 1;
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
-		const Bytes line(engine::text_reader_read_line(reader));
-		const uint32_t size = static_cast<uint32_t>(line.str().size()) + 1;
+		const char* const line = civ3::chars(engine::text_reader_read_line(reader));
+		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
 		const civ3::gaddr<char> text = crt::operator_new(size).as<char>();
 		self.texts()[k] = text;
-		Bytes(text).copy(line, size);
+		std::memmove(civ3::chars(text), line, size);
 	}
 	civ3::engine::text_reader_close(reader);
 	self.on() = 1;

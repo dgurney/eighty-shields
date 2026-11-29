@@ -9,6 +9,7 @@
 #include "jgl/graphsy.h"
 #include "jgl/palette.h"
 #include "jgl/sprite.h"
+#include "civ3/raw.h"
 #include "platform/display.h"
 #include "platform/surface.h"
 #include "platform/window.h"
@@ -309,7 +310,7 @@ civ3::gaddr<void> append(const jgl::GrowingArray& a, uint32_t size) {
 		jgl::crt::operator_new(static_cast<uint32_t>(growth + a.capacity()) * size);
 	a.capacity() = a.capacity() + growth;
 	const civ3::gaddr<void> old = a.elements().get();
-	if (old) civ3::Bytes(grown).copy_forward(civ3::Bytes(old), static_cast<uint32_t>(count) * size);
+	if (old) civ3::copy_forward(civ3::raw_bytes(grown), civ3::raw_bytes(old), static_cast<uint32_t>(count) * size);
 	a.count() = count + 1;
 	jgl::crt::operator_delete(old);
 	a.elements().set(grown);

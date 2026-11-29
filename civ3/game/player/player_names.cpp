@@ -17,10 +17,18 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/platform.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <iterator>
+#include <string_view>
+#include <utility>
 
 namespace {
 
@@ -38,7 +46,7 @@ void set_gender(int32_t gender) {
 }
 
 // Whether a text is set: its first byte, as the original tests it.
-template <size_t N> bool set(const civ3::Text<N>& t) { return t.bytes()[0] != 0; }
+template <size_t N> bool set(civ3::FixedString<N>& t) { return t[0] != 0; }
 
 // A colour scheme's palette entry, as an opaque RGB555 pixel: the original
 // asks jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
@@ -46,8 +54,8 @@ template <size_t N> bool set(const civ3::Text<N>& t) { return t.bytes()[0] != 0;
 // the original reads the bytes at address 0.
 uint32_t scheme_pixel(int32_t scheme, uint32_t entry) {
 	const civ3::JglPalette palette = civ3::drawing_palette(*civ3::player_palettes()[scheme]);
-	const civ3::Bytes rgb(palette ? palette.entry_colour(entry) : civ3::gaddr<uint8_t>(nullptr));
-	const uint32_t r = rgb.at<uint8_t>(0), g = rgb.at<uint8_t>(1), b = rgb.at<uint8_t>(2);
+	const uint8_t* const rgb = civ3::raw_bytes(palette ? palette.entry_colour(entry) : civ3::gaddr<uint8_t>(nullptr));
+	const uint32_t r = rgb[0], g = rgb[1], b = rgb[2];
 	return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
 }
 
@@ -120,6 +128,39 @@ uint32_t color(Player p) { return biq::civilization::color(race_of(p), p.colour(
 
 uint32_t text_color(Player p) { return biq::civilization::text_color(race_of(p), p.colour()); }
 
+// The hotseat setup copies its records' texts (0x104 bytes each) with strcpy
+// into the custom leader's fields of 0x18 to 0x28 bytes. A longer text runs
+// on, its NUL included, into the fields after it in the player, as far as
+// hotseat_accepted: 0x104 bytes from custom_leader_name end at 0x1200,
+// before password. Those fields are saved, so the spill is written into each
+// in turn.
+void copy_custom_text(Player p, CustomText field, std::string_view text) {
+	text = text.substr(0, text.find('\0'));
+	const auto bytes = [](auto&& f) { return std::pair{civ3::raw_bytes(f.ptr()), uint32_t{sizeof(f)}}; };
+	// pad1 (0x11b6, 2 bytes) comes after destroyed_by; nothing reads it, so
+	// its bytes are passed over (no address).
+	const auto pad1 = std::pair{static_cast<uint8_t*>(nullptr), uint32_t{sizeof(Player::Layout::pad1)}};
+	const std::pair<uint8_t*, uint32_t> fields[] = {
+		bytes(p.custom_leader_name()), bytes(p.custom_leader_title()), bytes(p.custom_formal_name()), bytes(p.custom_noun()),
+		bytes(p.custom_adjective()),
+		{civ3::raw_bytes(p.custom_gender().ptr()), 4}, {civ3::raw_bytes(p.custom_198().ptr()), 4},
+		{civ3::raw_bytes(p.arrays_allocated().ptr()), 1}, {civ3::raw_bytes(p.destroyed_by().ptr()), 1}, pad1,
+		{civ3::raw_bytes(p.score_parts().ptr()), 16}, {civ3::raw_bytes(p.airbase_count().ptr()), 4},
+		{civ3::raw_bytes(p.victory_points().ptr()), 16}, {civ3::raw_bytes(p.radar_tower_count().ptr()), 4},
+		{civ3::raw_bytes(p.outpost_count().ptr()), 4}, {civ3::raw_bytes(p.hotseat_accepted().ptr()), 32},
+	};
+	size_t at = 0;
+	const size_t total = text.size() + 1;
+	for (size_t k = static_cast<size_t>(field); k < std::size(fields) && at < total; ++k) {
+		const auto [to, size] = fields[k];
+		const size_t n = std::min<size_t>(size, total - at);
+		if (to && at < text.size()) std::memcpy(to, text.data() + at, std::min(n, text.size() - at));
+		if (to && at + n == total) to[n - 1] = 0;
+		at += n;
+	}
+	if (at < total) platform::fatal("a custom leader's text past Player::hotseat_accepted");
+}
+
 } // namespace civ3::players
 
 namespace civ3::biq::civilization {
@@ -153,7 +194,7 @@ gaddr<char> leader_title(gaddr<const void>, int32_t gov, int32_t gender) {
 	const Government g = civ3::the_scenario().governments()[gov];
 	const uint32_t pairs = static_cast<uint32_t>(g.ruler_title_pairs()) & 0xffff;
 	const uint32_t pair = pairs == 0 ? 0 : (static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(pairs)) & 0xffff);
-	const Text<32> title = g.ruler_titles()[pair][gender];
+	civ3::FixedString<32>& title = g.ruler_titles()[pair][gender];
 	if (set(title)) return title.ptr();
 	return g.ruler_titles()[pair][0].ptr();
 }

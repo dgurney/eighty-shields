@@ -2,7 +2,7 @@
 // the terrain, the roads and the buildings, each cut from a sheet of the
 // art's folder (art\city view\) into the view's sprites.
 
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
@@ -107,7 +107,7 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL_INIT(background_paths, aerial_view_background_paths, char[0x1b0],
+CIV3_GLOBAL_INIT(background_paths, aerial_view_background_paths, ::civ3::FixedString<0x1b0>,
 	"art\\city view\\Backgrounds\\P-SML.pcx\0"
 	"art\\city view\\Backgrounds\\P-MED.pcx\0"
 	"art\\city view\\Backgrounds\\P-LRG.pcx\0"
@@ -133,12 +133,12 @@ struct Loader {
 		AerialView self;
 	uint32_t depth;
 	Surface::Layout surface_storage{};
-	char path_storage[0x104]{};
+	civ3::FixedString<0x104> path_storage{};
 	Surface surface;  // a Surface, constructed by the loader
 	gaddr<char> path; // a path built here, where one is
 
 	Loader(AerialView view, uint32_t frame)
-	    : self(view), depth(frame), surface(local_view<Surface>(surface_storage)), path(local_view<char[0x104]>(path_storage).ptr()) {
+	    : self(view), depth(frame), surface(local_view<Surface>(surface_storage)), path(path_storage.ptr()) {
 		civ3::engine::surface_construct(surface);
 	}
 	void finish() {
@@ -162,9 +162,10 @@ struct Loader {
 	}
 	// A path of the folder and the name, built in the buffer.
 	gaddr<char> build(std::string_view folder, std::string_view name) {
-		Bytes(path).copy(folder.data(), folder.size());
-		(Bytes(path) + static_cast<uint32_t>(folder.size())).copy(name.data(), name.size());
-		Bytes(path).at<uint8_t>(static_cast<uint32_t>(folder.size() + name.size())) = 0;
+		char* const s = chars(path);
+		std::memmove(s, folder.data(), folder.size());
+		std::memmove(s + folder.size(), name.data(), name.size());
+		s[folder.size() + name.size()] = 0;
 		return path;
 	}
 

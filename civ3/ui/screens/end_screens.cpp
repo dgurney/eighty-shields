@@ -18,7 +18,7 @@
 #include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/screen_views.h"
@@ -36,7 +36,6 @@
 
 namespace {
 
-using civ3::Bytes;
 using civ3::Game;
 constexpr uint32_t point_games = 0x26000;
 constexpr uint32_t prefs_fade_music = 0x1;
@@ -94,14 +93,11 @@ void add_campaign_win(const Game& game) {
 	if (screen != game.winner() || game.end_kind() == Game::end_retirement) return;
 	const int32_t campaign = civ3::the_scenario().game_setup().unknown_1b94();
 	if (!campaign) return;
-	civ3::storage_t<char[0x104]> name_storage{};
-	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
-	const std::string_view file = civ3::scenario_file_path().get();
+	civ3::FixedString<0x104> name{};
+	const std::string_view file = civ3::scenario_file_path().view();
 	const std::string_view basename = file.substr(file.rfind('\\') + 1);
-	name.copy(basename.data(), basename.size());
-	name.at<uint8_t>(static_cast<uint32_t>(basename.size())) = 0;
-	if (const size_t dot = basename.rfind('.'); dot != std::string_view::npos)
-		name.at<uint8_t>(static_cast<uint32_t>(dot)) = 0;
+	name.assign(basename);
+	if (const size_t dot = basename.rfind('.'); dot != std::string_view::npos) name[dot] = 0;
 	int32_t score;
 	if (game.flags() & point_games) {
 		score = civ3::player(screen).victory_points()[0];
@@ -110,7 +106,7 @@ void add_campaign_win(const Game& game) {
 	}
 	const int32_t race = civ3::player(screen).race();
 	const civ3::CampaignRecord record = civ3::the_campaign_record();
-	if (!civ3::hall_of_fame::record_add(record, campaign, name.ptr<const char>(), race, score, int32_t{civ3::player(screen).difficulty()}, int32_t{game.end_kind()}, race))
+	if (!civ3::hall_of_fame::record_add(record, campaign, name.ptr(), race, score, int32_t{civ3::player(screen).difficulty()}, int32_t{game.end_kind()}, race))
 		return;
 	if (civ3::hall_of_fame::record_all_won(record))
 		civ3::ui::main_screen_victory_movie(civ3::the_main_screen(), 0);

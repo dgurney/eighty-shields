@@ -129,7 +129,7 @@ struct UnitTypeArtLayout {
 	int32_t trimmed_height;            // 0x01c
 	uint32_t unknown_20;               // 0x020
 	uint32_t unknown_24;               // 0x024
-	char palette_path[0x104];          // 0x028, the INI's PALETTE, a file of the art's folder
+	FixedString<0x104> palette_path;   // 0x028, the INI's PALETTE, a file of the art's folder
 	int32_t normal_speed;              // 0x12c, the INI's Normal Speed (100 if it has none)
 	int32_t fast_speed;                // 0x130, Fast Speed (150), which a move's pace is divided by
 	int32_t version;                   // 0x134, VERSION (0); 0 where the art owns its second FLCs too

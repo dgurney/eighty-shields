@@ -27,8 +27,8 @@ struct MpFiltersLayout {
 	// the constructor and the set-up.
 	embed<Picker> ping_picker;         // 0x1348
 	int32_t ping_picker_unknown;       // 0x4804
-	char ok_tip[0x104];                // 0x4808, the OK button's tooltip, "OK"
-	char cancel_tip[0x104];            // 0x490c, the Cancel button's, "Cancel"
+	FixedString<0x104> ok_tip;         // 0x4808, the OK button's tooltip, "OK"
+	FixedString<0x104> cancel_tip;     // 0x490c, the Cancel button's, "Cancel"
 	// The check boxes' places, by the box (MpFilters::Box): the box's
 	// sprite at the top left, its label 0x16 to the right.
 	embed<UiRect> boxes[15];           // 0x4a10

@@ -7,7 +7,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
@@ -52,7 +52,7 @@ uint32_t slot_id(uint32_t k) { return mp_setup::slot_words()[0][k].get(); }
 void clear_first(uint32_t id) {
 	for (uint32_t k = 0; k < slots; ++k) {
 		if (slot_id(k) != id) continue;
-		mp_setup::slot_names()[k].bytes()[0] = 0;
+		mp_setup::slot_names()[k][0] = 0;
 		mp_setup::slot_words()[0][k] = 0;
 		mp_setup::slot_words()[1][k] = 0;
 		return;
@@ -74,11 +74,11 @@ bool left_game(int32_t r) {
 		net_globals::back_to_menu() = 1;
 		return false;
 	}
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::bytes_of(civ3::temp_str()).strcat(civ3::bytes_of(record.name()));
-	civ3::bytes_of(civ3::temp_str()).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().append(record.name().view());
+	civ3::temp_str().append(civ3::chars(::civ3::source_literals::str_space.ptr()));
 	const gaddr<const char> label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)].get();
-	civ3::bytes_of(civ3::temp_str()).strcat(Bytes(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label)));
+	civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label)));
 	ui::message_log_add(civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), 0, 0);
 	record.reset();
 	const uint32_t p = static_cast<uint32_t>(slot_of_player(the_mp_object(), r));
@@ -109,10 +109,10 @@ uint8_t departures_handle() {
 			}
 			continue;
 		}
-		const char* name = mp_setup::slot_names()[k].get().data();
+		const char* name = mp_setup::slot_names()[k].data();
 		for (int32_t r = 1; r <= game_records; ++r) {
 			const mp_player::Record record = mp_player::record(static_cast<uint32_t>(r));
-			if (std::strcmp(civ3::bytes_of(record.name()).str().data(), name) != 0 && record.id() != id) continue;
+			if (std::strcmp(record.name().data(), name) != 0 && record.id() != id) continue;
 			if (left_game(r)) clear_first(slot_id(k));
 			return 1;
 		}

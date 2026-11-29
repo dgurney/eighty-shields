@@ -36,7 +36,6 @@ constexpr uint32_t record_code(const uint8_t* text, bool uppercase) {
 }
 
 template <class V> struct gaddr;
-struct Bytes;
 struct VtableSlot;
 struct NativeTable {
 	uint32_t identity;
@@ -62,7 +61,8 @@ struct Backing {
 		return P(static_cast<uint8_t*>(const_cast<void*>(p)));
 	}
 	template <class P> static P at_storage(void* pointer) {
-		if constexpr (requires { typename P::Layout; }) return P(RawStorage{pointer});
+		if constexpr (std::is_reference_v<P>) return *static_cast<std::remove_reference_t<P>*>(pointer);
+		else if constexpr (requires { typename P::Layout; }) return P(RawStorage{pointer});
 		else return P(pointer);
 	}
 	template <class T> static T read(const void* pointer) {
@@ -219,7 +219,7 @@ private:
 
 template <class V> struct Ptr;
 template <class P, size_t N> struct Array;
-template <size_t N> struct Text;
+template <size_t N> struct FixedString;
 struct VptrField;
 
 namespace detail {
@@ -228,7 +228,7 @@ template <class T> struct is_proxy : std::false_type {};
 template <class T> struct is_proxy<Field<T>> : std::true_type {};
 template <class V> struct is_proxy<Ptr<V>> : std::true_type {};
 template <class P, size_t N> struct is_proxy<Array<P, N>> : std::true_type {};
-template <size_t N> struct is_proxy<Text<N>> : std::true_type {};
+template <size_t N> struct is_proxy<FixedString<N>&> : std::true_type {};
 template <> struct is_proxy<VptrField> : std::true_type {};
 
 // Return views as const to prevent rebinding temporary handles; proxies remain assignable.
@@ -241,6 +241,17 @@ template <class T> struct proxy {
 struct VoidPointee;
 template <class V> struct pointee {
 	using type = std::conditional_t<std::is_class_v<V>, V, Field<V>>;
+};
+template <size_t N> struct pointee<FixedString<N>> {
+	using type = FixedString<N>&;
+};
+// Text pointers: char is no field type (its signedness differs between hosts).
+struct CharPointee;
+template <> struct pointee<char> {
+	using type = CharPointee;
+};
+template <> struct pointee<const char> {
+	using type = const CharPointee;
 };
 template <> struct pointee<void> {
 	using type = VoidPointee;
@@ -260,8 +271,8 @@ template <class V> struct proxy<embed<V>> {
 template <class T, size_t N> struct proxy<T[N]> {
 	using type = Array<typename proxy<T>::type, N>;
 };
-template <size_t N> struct proxy<char[N]> {
-	using type = Text<N>;
+template <size_t N> struct proxy<FixedString<N>> {
+	using type = FixedString<N>&;
 };
 template <> struct proxy<vptr> {
 	using type = VptrField;
@@ -288,11 +299,17 @@ template <class V> struct layout_type<Ptr<V>> {
 template <class P, size_t N> struct layout_type<Array<P, N>> {
 	using type = typename layout_type<P>::type[N];
 };
-template <size_t N> struct layout_type<Text<N>> {
-	using type = char[N];
+template <size_t N> struct layout_type<FixedString<N>&> {
+	using type = FixedString<N>;
 };
 template <> struct layout_type<VptrField> {
 	using type = vptr;
+};
+template <> struct layout_type<CharPointee> {
+	using type = char;
+};
+template <> struct layout_type<const CharPointee> {
+	using type = const char;
 };
 template <> struct layout_type<VoidPointee> {
 	using type = void;
@@ -320,7 +337,8 @@ template <class P> inline constexpr uint32_t elem_size = detail::view_size<P>();
 template <class T> inline constexpr uint32_t elem_size<Field<T>> = sizeof(T);
 template <class V> inline constexpr uint32_t elem_size<Ptr<V>> = sizeof(gaddr<V>);
 template <class P, size_t N> inline constexpr uint32_t elem_size<Array<P, N>> = N * elem_size<P>;
-template <size_t N> inline constexpr uint32_t elem_size<Text<N>> = N;
+template <size_t N> inline constexpr uint32_t elem_size<FixedString<N>&> = N;
+template <size_t N> inline constexpr uint32_t elem_size<FixedString<N>> = N;
 template <> inline constexpr uint32_t elem_size<VptrField> = sizeof(Vtable);
 
 template <class V> constexpr uint32_t gaddr<V>::stride() {
@@ -422,49 +440,6 @@ private:
 	uint8_t* storage;
 };
 
-// Fixed-capacity in-place string (up to N bytes, NUL-terminated if shorter).
-template <size_t N> struct Text {
-	static constexpr size_t count = N;
-
-	Text(const Text&) = default;
-	std::string_view get() const {
-		const char* p = chars();
-		const void* end = std::memchr(p, 0, N);
-		return {p, end ? static_cast<size_t>(static_cast<const char*>(end) - p) : N};
-	}
-	operator std::string_view() const { return get(); }
-	// Truncate to N - 1 bytes and NUL-pad the remainder.
-	void set(std::string_view s) const {
-		static_assert(N > 0);
-		copy(s, N - 1);
-		bytes()[N - 1] = 0;
-	}
-	// Plain strncpy semantics: up to M bytes, no forced trailing NUL.
-	template <size_t M = N> void strncpy(std::string_view s) const {
-		static_assert(M <= N);
-		copy(s, M);
-	}
-	Text& operator=(std::string_view s) {
-		set(s);
-		return *this;
-	}
-	Text& operator=(const Text&) = delete;
-	Array<Field<uint8_t>, N> bytes() const { return detail::Backing::at_storage<Array<Field<uint8_t>, N>>(storage); }
-	gaddr<char> ptr() const { return detail::Backing::pointer_to<gaddr<char>>(storage); }
-
-private:
-	friend struct detail::Backing;
-	explicit Text(void* p) : storage(static_cast<uint8_t*>(p)) {}
-	uint8_t* storage;
-	char* chars() const { return reinterpret_cast<char*>(storage); }
-	void copy(std::string_view s, size_t max) const {
-		s = s.substr(0, s.find('\0'));
-		const size_t n = s.size() < max ? s.size() : max;
-		if (n) std::memmove(storage, s.data(), n);
-		std::memset(storage + n, 0, max - n);
-	}
-};
-
 template <class Derived, class L> struct View {
 	static_assert(std::is_standard_layout_v<L> && std::is_trivially_copyable_v<L>,
 	              "a layout is a plain struct, so that offsetof is defined on it");
@@ -520,6 +495,8 @@ template <class A, class B> bool same_place(const A& a, const B& b) {
 }
 
 } // namespace civ3
+
+#include "civ3/text.h"
 
 #define CIV3_CONTROL_ACCESSOR(name) auto name() const { return control().name(); }
 

@@ -13,10 +13,8 @@ struct IniFileLayout {
 	vptr vtable;                       // 0x000
 	gaddr<char> folder;                // 0x004, the file's folder, or null till the path is first asked for
 	gaddr<char> name;                  // 0x008, the file's name, or null
-	char path[0x200];                  // 0x00c, the folder, '\' and the name, as path() made it last
-	// set_section at 0x00427660 writes a 64-character name's NUL into
-	// the reader's first byte, so its copy uses Bytes.
-	char section[0x40];                // 0x20c
+	FixedString<0x200> path;           // 0x00c, the folder, '\' and the name, as path() made it last
+	FixedString<0x40> section;         // 0x20c
 	embed<TextReader> reader;          // 0x24c
 };
 struct IniFile : View<IniFile, IniFileLayout> {
@@ -27,7 +25,7 @@ struct IniFile : View<IniFile, IniFileLayout> {
 namespace ini_file {
 
 // Builds `path` from folder and name (defaulting folder to current directory); returns false if
-// name or section is missing. A 0x1ff-byte path + NUL overflows 1 byte into `section` as in the original.
+// name or section is missing.
 bool path(IniFile file);
 
 // Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).

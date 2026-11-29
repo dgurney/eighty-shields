@@ -17,7 +17,6 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
@@ -98,7 +97,7 @@ bool auto_has(const Player& p, int32_t key) {
 	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(key);
 	const auto key_at = [&](uint32_t i) {
-		return civ3::Bytes(h.buckets().get()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
+		return h.buckets()[i].key().get();
 	};
 	for (uint32_t i = start;;) {
 		if (key_at(i) == key) return true;

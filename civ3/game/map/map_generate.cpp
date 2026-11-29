@@ -13,7 +13,6 @@
 // holds addresses of that frame.
 
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "platform/timer.h"
 #include "civ3/net/multiplayer.h"

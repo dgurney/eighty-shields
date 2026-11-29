@@ -3,6 +3,7 @@
 
 #include "civ3/guest/frame.h"
 #include "civ3/net/state.h"
+#include "civ3/raw.h"
 #include "civ3/ui/diplomacy_click.h"
 #include "civ3/net/layer.h"
 
@@ -21,8 +22,8 @@ namespace {
 template <size_t N>
 void make(net::MessageHead message, net::MessageKind kind, const std::array<int32_t, N>& fields) {
 	net::message_make(message, kind, net::head_size + 4 * static_cast<uint32_t>(N), 0u, int32_t{net::to_all});
-	const Bytes payload = civ3::bytes_of(message) + net::head_size;
-	for (uint32_t k = 0; k < N; ++k) payload.at<int32_t>(sizeof(int32_t) * k) = fields[k];
+	uint8_t* const payload = civ3::raw_bytes(message.ptr()) + net::head_size;
+	for (uint32_t k = 0; k < N; ++k) civ3::store<int32_t>(payload + sizeof(int32_t) * k, fields[k]);
 }
 
 // The message made and sent to the machine of `other`, then made anew and

@@ -2,7 +2,7 @@
 
 #include "civ3/ui/main_screen.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/layer.h"
 

@@ -1,7 +1,6 @@
 #include "civ3/game/ai.h"
 
 #include "ai_movement.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"

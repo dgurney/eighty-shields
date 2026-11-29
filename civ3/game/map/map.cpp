@@ -4,7 +4,6 @@
 // inline in civ3/include/civ3/game/map.h. Coordinates are signed, and their
 // arithmetic wraps, as the original's does.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"

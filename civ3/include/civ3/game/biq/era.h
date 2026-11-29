@@ -10,9 +10,9 @@ namespace civ3::biq {
 
 struct EraLayout {
 	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
-	char name[64];                     // 0x004
-	char civilopedia_entry[32];        // 0x044
-	char researcher_names[5][32];      // 0x064
+	FixedString<64> name;              // 0x004
+	FixedString<32> civilopedia_entry; // 0x044
+	FixedString<32> researcher_names[5]; // 0x064
 	int32_t researcher_name_count;     // 0x104, of researcher_names, those used
 	int32_t unknown_108;               // 0x108, 1 from the constructor, and in conquests.biq
 };

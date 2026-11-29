@@ -6,7 +6,7 @@
 #include "civ3/net/state.h"
 #include "civ3/net/senders.h"
 #include "civ3/engine/audio.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
@@ -73,16 +73,22 @@ template <auto Fn, class M> void hand(MpObject self, MessageHead m) { Fn(self, m
 // 0x17c below the entry esp (its `sub esp, 0x1c8` and four pushes), and the
 // governor's two arrays, 0x1b4 and 0x78 below it.
 
+// The save's path's room: its 0x104 bytes, and past them the governor's
+// production array (0x78 bytes), which this case leaves unused, up to the
+// entry esp. A folder and a name of 0x104 bytes between them run on into
+// that array in the original; past it they would end its run.
+constexpr size_t save_path_room = 0x104 + 0x78;
+
 // The save's path (0x29): the current folder, "\Saves\" and the message's
 // name, as GetCurrentDirectoryA (0x104 bytes at most, else nothing), the
 // original's inlined strcat of the string at 0x00684c64 and its strcat of
 // the name give it.
-void save_path(gaddr<char> path, gaddr<char> name) {
-	Bytes(path).at<uint8_t>(0) = 0;
+void save_path(civ3::FixedString<save_path_room>& path, std::string_view name) {
+	path[0] = 0;
 	const std::string folder = platform::file::current_directory();
-	if (folder.size() < 0x104) Bytes(path).strcpy(folder.c_str());
-	Bytes(path).strcat(Bytes(::source_literals::str_saves_folder.ptr()));
-	Bytes(path).strcat(Bytes(name));
+	if (folder.size() < 0x104) path.assign(folder);
+	path.append(civ3::chars(::source_literals::str_saves_folder.ptr()));
+	path.append(name);
 }
 
 // The end of a meeting (0x22, end_audience): the diplomacy screen left
@@ -98,7 +104,7 @@ void end_audience(MpObject self) {
 } // namespace
 
 void handle_message(MpObject self, MessageHead m) {
-	uint8_t path_storage[0x104]{};
+	civ3::FixedString<save_path_room> path{};
 	switch (m.kind().get()) {
 	case MessageKind::build_city: hand<receive_found_city, FoundCityMessage>(self, m); return;
 	case MessageKind::step: receive_step(self, m); return;
@@ -134,10 +140,7 @@ void handle_message(MpObject self, MessageHead m) {
 		const City city = civ3::find_city(n.city());
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
-		uint32_t i = 0;
-		for (; i + 1 < city_name_copied && n.name().bytes()[i].get(); ++i)
-			city.name().bytes()[i] = n.name().bytes()[i].get();
-		city.name().bytes()[i] = 0;
+		city.name().assign_capped(n.name().data(), city_name_copied);
 		ui::window_refresh(civ3::the_main_screen().as<Form>());
 		return;
 	}
@@ -160,9 +163,8 @@ void handle_message(MpObject self, MessageHead m) {
 	case MessageKind::unit_order: hand<receive_unit_order, BombardTileMessage>(self, m); return;
 	case MessageKind::save_game: {
 		const SaveGameMessage s = m.as<SaveGameMessage>();
-		const gaddr<char> path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
-		save_path(path, s.name().ptr());
-		save::save_game(path, true, s.guid().ptr().as<const uint8_t>());
+		save_path(path, s.name().view());
+		save::save_game(path.ptr(), true, s.guid().ptr().as<const uint8_t>());
 		return;
 	}
 	case MessageKind::start_revolution:
@@ -291,7 +293,8 @@ void handle_message(MpObject self, MessageHead m) {
 		const UnitNameMessage n = m.as<UnitNameMessage>();
 		const Unit u = civ3::find_unit(n.unit());
 		if (!u) return;
-		civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(n.name()));
+		// The sender's rename field takes 0x38 characters.
+		u.name().assign(n.name().view());
 		ui::window_refresh(civ3::the_main_screen().as<Form>());
 		return;
 	}

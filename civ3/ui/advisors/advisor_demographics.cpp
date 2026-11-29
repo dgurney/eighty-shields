@@ -36,8 +36,8 @@ CIV3_STRING(str_demo_win, "DEMO_WIN");
 #include "platform/cp1252.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
+#include "civ3/text.h"
 
 #include <algorithm>
 #include <array>
@@ -359,17 +359,16 @@ void demographics_draw_statistics(D self) {
 	const auto label = [&](uint32_t k) { return self.labels()[k].ptr(); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
 	const auto plain_font = [&] { civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xa, 0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none()); };
-	const Bytes buffer(temp);
-	const auto append = [&](gaddr<char> text) { buffer.strcat(Bytes(text)); };
-	const auto append_space = [&] { buffer.strcat(" "); };
+	const auto append = [&](gaddr<char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
+	const auto append_space = [&] { civ3::temp_str().append(" "); };
 	const auto draw_temp = [&](uint32_t x, uint32_t y) {
-		civ3::engine::surface_draw_text_centered_at(surface, temp, x, y, Bytes(temp).str().size());
+		civ3::engine::surface_draw_text_centered_at(surface, temp, x, y, civ3::temp_str().size());
 	};
 	constexpr uint32_t names_x = 0x26c, values_x = 0x31e, ranks_x = 0x39a;
 
 	demographics_reckon(self);
 	plain_font();
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	append(label(D::rank));
 	style(0x80007c00u);
 	draw_temp(ranks_x, 0x6e);
@@ -389,20 +388,20 @@ void demographics_draw_statistics(D self) {
 		const uint32_t y = 0x98 + k * 0x2a;
 		// The first in rank stands out.
 		style(self.ranks()[k] == 1 ? 0x800001d7u : 0x80000000u);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(label(D::statistics + k));
 		draw_temp(names_x, y);
 		if (self.ranks()[k] == -1) continue;
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		if (rows[k].dollars) append(label(D::dollars));
 		if (rows[k].space_after_dollars) append_space();
-		crt::write_decimal(((buffer + static_cast<uint32_t>(buffer.str().size())).ptr()).as<char>(), civ3::ftol(static_cast<double>(self.values()[k].get())));
+		crt::write_decimal(temp + static_cast<uint32_t>(civ3::temp_str().size()), civ3::ftol(static_cast<double>(self.values()[k].get())));
 		if (rows[k].unit) {
 			append_space();
 			append(label(rows[k].unit));
 		}
 		draw_temp(values_x, y);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		crt::write_decimal(temp.as<char>(), self.ranks()[k]);
 		draw_temp(ranks_x, y);
 	}
@@ -415,18 +414,18 @@ void demographics_draw_headings(D self) {
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0x18, 0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
 	const auto heading = [&](gaddr<char> text, uint32_t x) {
-		civ3::temp_str().bytes()[0] = 0;
-		Bytes(temp).strcpy(Bytes(text));
+		civ3::temp_str()[0] = 0;
+		civ3::temp_str().assign(cstr::view(chars(text)));
 		civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-		civ3::engine::surface_draw_text(surface, temp, x, 0x23, Bytes(temp).str().size());
+		civ3::engine::surface_draw_text(surface, temp, x, 0x23, civ3::temp_str().size());
 	};
 	heading(label(D::top_cities), 0x7a);
 	heading(label(D::title), 0x240);
 	const Button exit = self.exit();
 	button_create(exit, gaddr<const char>(nullptr), 0, 0x3b8, 0x2ce, 0x48, 0x30, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = civ3::advisor_close_sprites()[k];
-	civ3::temp_str().bytes()[0] = 0;
-	Bytes(temp).strcpy(Bytes(engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[label_exit / sizeof(uint32_t)].get())));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().assign(cstr::view(chars(engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[label_exit / sizeof(uint32_t)].get()))));
 	button_set_tooltip(exit, gaddr<const char>(temp));
 	exit.as<::civ3::Window>().refresh();
 }
@@ -454,7 +453,7 @@ void demographics_draw_cities(D self) {
 			s.tint(rect, static_cast<int32_t>(color), static_cast<int32_t>(alpha));
 	};
 	const auto text_in_rect = [&] {
-		civ3::engine::surface_draw_text_in_rect(surface, temp, rect, Bytes(temp).str().size());
+		civ3::engine::surface_draw_text_in_rect(surface, temp, rect, civ3::temp_str().size());
 	};
 	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
 		civ3::engine::opengl_draw_line(gl, x0, y0, x1, y1);
@@ -469,9 +468,9 @@ void demographics_draw_cities(D self) {
 		if (id == -1) continue;
 		const City city(the_city_list().object(id).as<City>());
 		civ3::ui::draw_framed(city, surface, 0x89, y - 0x23, 0, 1, 1, 1);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		font(0xa);
-		Bytes(temp).strcpy(civ3::bytes_of(city.name()));
+		civ3::temp_str().assign(city.name().view());
 		const int32_t half = static_cast<int32_t>(civ3::engine::surface_text_width(surface, temp)) / 2;
 		const bool icon = static_cast<uint8_t>(civ3::cities::has_hud_icon(city));
 		const int32_t left = 0x6d - half, right = (icon ? 0x1c : 5) + half + 0x89, bottom = y + 0x15;
@@ -497,7 +496,7 @@ void demographics_draw_cities(D self) {
 		                       : surplus == 0 ? 0x80007fe0u
 		                                      : 0x80007c00u;
 		style(color);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		crt::write_decimal(temp.as<char>(), city.population().size());
 		text_in_rect();
 		if (icon) {

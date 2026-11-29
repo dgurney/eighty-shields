@@ -22,7 +22,8 @@ CIV3_STRING(str_city_of_civ, "%s(%s)");
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -63,8 +64,8 @@ int32_t rival_player_bit(int32_t k) {
 	const Governor g = the_governor();
 	// The bit test uses only the low five bits of each original dword.
 	switch (k - Player::count) {
-	case 0: return saved_search_folder().bytes()[0x14];
-	case 1: return g.texts()[6].bytes()[0xa4];
+	case 0: return static_cast<uint8_t>(saved_search_folder()[0x14]);
+	case 1: return static_cast<uint8_t>(g.texts()[6][0xa4]);
 	case 2: return g.general_pickers()[0].picker().popup().popup().form().window().clip_area().right();
 	case 3: return g.general_pickers()[0].picker().field().form().window().frame_dark();
 	default: {
@@ -95,19 +96,19 @@ struct Writer {
 
 	gaddr<char> text(uint32_t offset) const { return civ3::labels::get(offset); }
 	void at(DrawingFont font, gaddr<const char> t, int32_t x, int32_t y) const {
-		engine::surface_draw_text_at(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Bytes(t).length());
+		engine::surface_draw_text_at(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(chars(t))));
 	}
 	void centred_in(gaddr<DrawingFont> font, gaddr<const char> t, int32_t x, int32_t y, int32_t width) const {
-		engine::surface_draw_text_centered_in(surface, DrawingFont(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), civ3::Bytes(t).length());
+		engine::surface_draw_text_centered_in(surface, DrawingFont(font), t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<uint32_t>(std::strlen(chars(t))));
 	}
 	void right_with(DrawingFont font, gaddr<const char> t, int32_t x, int32_t y) const {
-		engine::surface_draw_text_right_with_font(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Bytes(t).length());
+		engine::surface_draw_text_right_with_font(surface, font, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(chars(t))));
 	}
 	void right(gaddr<const char> t, int32_t x, int32_t y) const {
-		engine::surface_draw_text_right(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Bytes(t).length());
+		engine::surface_draw_text_right(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(chars(t))));
 	}
 	void plain(gaddr<const char> t, int32_t x, int32_t y) const {
-		engine::surface_draw_text(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Bytes(t).length());
+		engine::surface_draw_text(surface, t, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(std::strlen(chars(t))));
 	}
 	// A label, where the text buffer has its text.
 	void label_at(gaddr<DrawingFont> font, uint32_t offset, int32_t x, int32_t y) const {
@@ -180,8 +181,8 @@ void victory_status_draw_domination(VictoryStatus self, gaddr<int32_t> y_at, int
 	Local<int32_t> y = deref(y_at);
 	// The buffer of its numbers, in the original's frame; the calls below.
 	constexpr uint32_t depth = 0x258;
-	civ3::storage_t<char[0x100]> w_storage{};
-	const Writer w{depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
+	civ3::FixedString<0x100> w_storage{};
+	const Writer w{depth, self.form().surface(), w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	int32_t people[entry_count] = {}, land[entry_count] = {};
 	int32_t all_people = 0, all_land = 0, mine = 0;
@@ -256,8 +257,8 @@ void victory_status_draw_domination(VictoryStatus self, gaddr<int32_t> y_at, int
 void victory_status_draw_culture(VictoryStatus self, gaddr<int32_t> y_at, int32_t line, int32_t left, int32_t) {
 	Local<int32_t> y = deref(y_at);
 	constexpr uint32_t depth = 0x2c8;
-	civ3::storage_t<char[0x100]> w_storage{};
-	const Writer w{depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
+	civ3::FixedString<0x100> w_storage{};
+	const Writer w{depth, self.form().surface(), w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	const bool alliances = alliances_win();
 	int32_t culture[entry_count] = {};
@@ -347,8 +348,8 @@ void draw_conditions(VictoryStatus self) {
 	Local<int32_t> mine = civ3::local_view<int32_t>(mine_storage);
 	civ3::storage_t<int32_t[entry_count]> values_storage{};
 	const Values values = civ3::local_view<int32_t[entry_count]>(values_storage);
-	civ3::storage_t<char[0x100]> w_storage{};
-	const Writer w{depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
+	civ3::FixedString<0x100> w_storage{};
+	const Writer w{depth, self.form().surface(), w_storage.ptr()};
 	const int32_t sp = civ3::screen_player();
 	const Player own = civ3::player(sp);
 	const bool alliances = alliances_win();
@@ -368,11 +369,12 @@ void draw_conditions(VictoryStatus self) {
 	int32_t at_y = top + 0x82;
 	w.label_at(label_font, label::condition, left + 0xa7, at_y);
 	if (const gaddr<char> t = w.text(label::to_win)) w.right_with(DrawingFont(label_font), t, left + 0x1a6, at_y);
-	Bytes(w.buffer).strcpy(Bytes(players::civ_formal_name(own)));
+	char* const buffer = chars(w.buffer);
+	cstr::copy(buffer, cstr::view(chars(players::civ_formal_name(own))));
 	if (alliances && own_alliance) {
-		Bytes(w.buffer).strcat(Bytes(::civ3::source_literals::str_open_paren.ptr()));
-		Bytes(w.buffer).strcat(Bytes(alliance_name(own_alliance)));
-		Bytes(w.buffer).strcat(Bytes(::civ3::source_literals::str_close_paren.ptr()));
+		cstr::append(buffer, ::civ3::source_literals::str_open_paren.get());
+		cstr::append(buffer, cstr::view(chars(alliance_name(own_alliance))));
+		cstr::append(buffer, ::civ3::source_literals::str_close_paren.get());
 	}
 	w.centred_in(label_font, w.buffer, left + 0x1c4, at_y, 0xd7);
 	if (const gaddr<char> t = w.text(label::rivals)) w.centred_in(label_font, t, left + 0x2b9, at_y, 0xeb);
@@ -556,7 +558,7 @@ void victory_status_draw(VictoryStatus self) {
 	engine::sprite_draw(self.histograph_art(), w.surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), Palette::none());
 	if (const gaddr<char> t = w.text(label::histograph)) w.centred_in(self.title_font().get(), t, left + 0x8e, top + 0x15, 0x258);
 	if (const gaddr<char> t = w.text(label::histograph_score))
-		engine::surface_draw_text_centered_at_with_font(w.surface, *self.title_font(), t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), civ3::Bytes(t).length());
+		engine::surface_draw_text_centered_at_with_font(w.surface, *self.title_font(), t, static_cast<uint32_t>(left + 0x369), static_cast<uint32_t>(top + 0x15), static_cast<uint32_t>(std::strlen(chars(t))));
 	histograph_draw_graph(self, self.range_from().get(), self.range_to().get(), w.surface.ptr().as<Surface>(), 0x8e, 0x5f, 0x25b, 0x23b, false);
 	const DrawingFont default_font(0);
 	engine::surface_set_font(w.surface, *self.text_font(), default_font, default_font, default_font);

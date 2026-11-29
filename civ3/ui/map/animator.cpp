@@ -6,7 +6,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -37,7 +37,8 @@ void civ3::PointerVector::append(gaddr<void> item) const {
 	if (last() == end().get()) {
 		const uint32_t used = size(), capacity = used ? used * 2 : 1;
 		const auto room = crt::operator_new(capacity * sizeof(item)).as<gaddr<void>>();
-		Bytes(room).copy(Bytes(first().get()), used * sizeof(item));
+		// An empty vector has no block, and nothing is copied from it.
+		if (used) std::memmove(raw_bytes(room), raw_bytes(first().get()), used * sizeof(item));
 		crt::operator_delete(first().get());
 		first() = room;
 		last() = room.plus(used);
@@ -55,11 +56,11 @@ namespace {
 // text cleared, the later messages moved down a slot, keeping their indexes.
 void end_message(Animator self, MapMessage m) {
 	const int32_t at = m.index();
-	m.text().bytes()[0] = 0;
+	m.text()[0] = 0;
 	const int32_t count = self.message_count();
 	if (at < count - 1) {
 		const gaddr<gaddr<MapMessage>> from = self.messages()[static_cast<uint32_t>(at)].ptr();
-		Bytes(from).copy(civ3::bytes_of(self.messages()[static_cast<uint32_t>(at) + 1]), sizeof(gaddr<MapMessage>) * static_cast<uint32_t>(count - (at + 1)));
+		std::memmove(raw_bytes(from), raw_bytes(self.messages()[static_cast<uint32_t>(at) + 1].ptr()), sizeof(gaddr<MapMessage>) * static_cast<uint32_t>(count - (at + 1)));
 	}
 	m.shown() = 0;
 	self.message_count() = self.message_count() - 1;
@@ -197,7 +198,7 @@ void animator_update(Animator self) {
 		const Unit timer(self.timers()[k]);
 		if (!timer || timer.id() >= 0) continue;
 		if (k < self.timer_count() - 1)
-			Bytes(at).copy(civ3::bytes_of(self.timers()[static_cast<uint32_t>(k) + 1]), static_cast<uint32_t>(self.timer_count() - k - 1) * sizeof(gaddr<Unit>));
+			std::memmove(raw_bytes(at), raw_bytes(self.timers()[static_cast<uint32_t>(k) + 1].ptr()), static_cast<uint32_t>(self.timer_count() - k - 1) * sizeof(gaddr<Unit>));
 		self.timer_count() = self.timer_count() - 1;
 		--k;
 	}
@@ -328,7 +329,7 @@ Word animator_drop_unit(Animator self, Unit unit) {
 	Word eax = static_cast<uint32_t>(i);
 	if (i < count - 1) {
 		const gaddr<gaddr<Unit>> at = self.moving()[i].ptr();
-		Bytes(at).copy(civ3::bytes_of(self.moving()[static_cast<uint32_t>(i) + 1]), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
+		std::memmove(raw_bytes(at), raw_bytes(self.moving()[static_cast<uint32_t>(i) + 1].ptr()), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
 		eax = at;
 	}
 	self.moving_count() = self.moving_count() - 1;
@@ -473,7 +474,7 @@ void animator_forget_unit(Animator self, Unit u) {
 	u.animation().unknown_12c() = 0;
 	if (i < count - 1) {
 		const gaddr<gaddr<Unit>> at = self.timers()[i].ptr();
-		Bytes(at).copy(civ3::bytes_of(self.timers()[static_cast<uint32_t>(i) + 1]), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
+		std::memmove(raw_bytes(at), raw_bytes(self.timers()[static_cast<uint32_t>(i) + 1].ptr()), sizeof(gaddr<Unit>) * static_cast<uint32_t>(count - (i + 1)));
 	}
 	// Out of the battle's units as remove_animation takes an animation out
 	// of the animations: the later ones moved down, up to the slot past the

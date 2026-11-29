@@ -4,7 +4,8 @@
 
 #include "civ3/engine/rectangle.h"
 #include "jgl/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 #include "jgl/sprite.h"
 
 #include <cstdint>

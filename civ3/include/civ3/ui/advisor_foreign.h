@@ -46,7 +46,7 @@ struct ForeignAdvisorLayout {
 	static constexpr bool partial = true;
 	embed<Advisor> advisor;
 	embed<ForeignRecord> record;
-	char labels[46][0x104];
+	FixedString<0x104> labels[46];
 	uint8_t first_input;
 	uint8_t before_fonts[0x35e8 - 0x34e5];
 	gaddr<DrawingFont> fonts[3];

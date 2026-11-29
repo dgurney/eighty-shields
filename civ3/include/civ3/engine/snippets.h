@@ -8,7 +8,7 @@
 namespace civ3 {
 
 struct SnippetLinkLayout {
-	char text[0x104];
+	FixedString<0x104> text;
 	int32_t target;
 };
 static_assert(offsetof(SnippetLinkLayout, target) == 0x104);

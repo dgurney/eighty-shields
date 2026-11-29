@@ -21,10 +21,10 @@ struct CitizenArtLayout {
 	static constexpr bool partial = true;
 
 	vptr vtable;
-	char description_templates[5][0x104]; // citizen_art_load_texts, 0x004abb40
-	char unhappiness_reasons[9][0x104];
-	char heads_file[0x104];
-	char texts_file[0x104];
+	FixedString<0x104> description_templates[5]; // citizen_art_load_texts, 0x004abb40
+	FixedString<0x104> unhappiness_reasons[9];
+	FixedString<0x104> heads_file;
+	FixedString<0x104> texts_file;
 	embed<Sprite> sprites[0x208];
 };
 // Original CitizenArtLayout.description_templates = 4.

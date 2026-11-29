@@ -5,8 +5,10 @@
 #include "jgl/object.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/font.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "platform/file.h"
+
+#include <cstring>
 #include "platform/text.h"
 
 #include <string>
@@ -104,13 +106,10 @@ uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<co
 	const Font f = self;
 	f.release_font();
 	if (!path || !face) return no_path;
-	const civ3::Bytes source(path);
-	const std::string full = platform::file::current_directory() + "\\" + std::string(source.str().substr(0, 0x10000));
-	constexpr uint32_t file_depth = 0x104;
-	civ3::storage_t<char[file_depth]> file_storage{};
-	const civ3::Text<file_depth> file = civ3::local_view<char[file_depth]>(file_storage);
-	civ3::bytes_of(file).strcpy(full.c_str());
-	if (!platform::text::load_file(civ3::host_text(file.ptr()))) return not_a_font;
+	const std::string full = platform::file::current_directory() + "\\" + std::string(std::string_view(civ3::chars(path)).substr(0, 0x10000));
+	// The original builds the path in 0x104 bytes of its frame, which a long
+	// current folder runs past; the whole path is given here.
+	if (!platform::text::load_file(full.c_str())) return not_a_font;
 	f.flags() |= jgl::font_flag::installed;
 	return f.make_font(face, size, style);
 }
@@ -135,7 +134,8 @@ uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t siz
 	}
 	// The original's LOGFONTA asks for TrueType faces only (OUT_TT_ONLY_PRECIS),
 	// of weight 700 for bold, and of the size as the em's height.
-	const std::string name(civ3::deref(face.as<const char[face_size]>()).get());
+	const char* const face_text = civ3::chars(face);
+	const std::string name(face_text, strnlen(face_text, face_size));
 	const uint32_t font = platform::text::create(name, static_cast<int32_t>(size), (style & bold) != 0, (style & italic) != 0,
 	                                             (style & underlined) != 0);
 	f.font() = font;

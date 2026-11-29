@@ -8,9 +8,9 @@
 // address the vector's insert takes, at the original's place in the frame.
 
 #include "civ3/engine/saved_fields.h"
+#include "civ3/raw.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/guest/frame.h"
@@ -156,15 +156,15 @@ uint32_t escorters_record_size(UnitEscorters e) {
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
 uint32_t escorters_read(UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
-	uint32_t n = read_saved_record(e.io(), e, escorter_block, civ3::Bytes(bytes));
+	uint32_t n = read_saved_record(e.io(), e, escorter_block, civ3::raw_bytes(bytes));
 	resize(e, static_cast<uint32_t>(e.count()), false);
-	for (int32_t i = 0; i < e.count(); ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::Bytes(bytes).at<int32_t>(n).get());
+	for (int32_t i = 0; i < e.count(); ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::load<int32_t>(civ3::raw_bytes(bytes) + n));
 	return n;
 }
 
 uint32_t escorters_write(UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
-	uint32_t n = write_saved_record(e.io(), e, escorter_block, civ3::Bytes(bytes));
-	for (int32_t i = 0; i < e.count(); ++i, n += 4) civ3::Bytes(bytes).at<int32_t>(n) = id_at(e, static_cast<uint32_t>(i));
+	uint32_t n = write_saved_record(e.io(), e, escorter_block, civ3::raw_bytes(bytes));
+	for (int32_t i = 0; i < e.count(); ++i, n += 4) civ3::store(civ3::raw_bytes(bytes) + n, id_at(e, static_cast<uint32_t>(i)));
 	return n;
 }
 

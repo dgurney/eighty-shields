@@ -13,6 +13,9 @@
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/text.h"
+
+#include <cstring>
 
 namespace {
 
@@ -63,8 +66,8 @@ struct Frame {
 void civ3::ui::edit_field_wrap(TextField f, gaddr<gaddr<const char>> lines, gaddr<int32_t> count) {
 	const ::Frame fr{f, 0x124};
 
-	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
-	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
+	civ3::FixedString<ef::mask_size> buffer_storage{};
+	const gaddr<char> buffer = buffer_storage.ptr();
 	civ3::storage_t<UiRect> rect_storage{};
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const int32_t rows = ef::rows(f, "edit_field_wrap");
@@ -100,10 +103,10 @@ void civ3::ui::edit_field_paint(TextField f) {
 	civ3::storage_t<UiRect> rect_storage{};
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const civ3::Clip rect_at = rect.as<civ3::Clip>();
-	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
-	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
+	civ3::FixedString<ef::mask_size> buffer_storage{};
+	const gaddr<char> buffer = buffer_storage.ptr();
 	civ3::storage_t<gaddr<const char>[ef::line_capacity]> lines_data_storage{};
-	const Array<Ptr<Field<const char>>, ef::line_capacity> lines_data = civ3::local_view<gaddr<const char>[ef::line_capacity]>(lines_data_storage);
+	const Array<proxy_t<gaddr<const char>>, ef::line_capacity> lines_data = civ3::local_view<gaddr<const char>[ef::line_capacity]>(lines_data_storage);
 	const gaddr<gaddr<const char>> lines = lines_data.ptr();
 	const engine::WindowSystemState input_state = engine::window_system();
 	const gaddr<civ3::Window> input = input_state.input_holder().get(), input2 = input_state.secondary_input_holder().get();
@@ -182,7 +185,7 @@ void civ3::ui::edit_field_paint(TextField f) {
 
 	// Its text, and its caret.
 	civ3::engine::surface_set_clip(fr.surface(), rect_at);
-	const auto text_width = [&](gaddr<const char> text) { return static_cast<uint32_t>(civ3::Bytes(text).str().size()); };
+	const auto text_width = [&](gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(civ3::chars(text))); };
 	if (rows == 1) {
 		if (masked) {
 			civ3::engine::surface_draw_text_left_in_rect(fr.surface(), buffer, rect_at, static_cast<int32_t>(text_width(buffer)));

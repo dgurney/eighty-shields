@@ -18,7 +18,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/ui/advisor_base.h"
@@ -518,11 +517,11 @@ civ3::HistoryBook civ3::ui::history_book_construct(const civ3::HistoryBook book)
 	const civ3::Form form = popup.popup().form();
 	form.window().vtable() = CIV3_VTABLE(history_book_vtable);
 	form.surface().vtable() = CIV3_VTABLE(history_book_part_vtable);
-	civ3::bytes_of(book.ranks()).fill(0, civ3::HistoryBook::rank_count * sizeof(uint32_t));
+	std::memset(civ3::raw_bytes(book.ranks().ptr()), 0, civ3::HistoryBook::rank_count * sizeof(uint32_t));
 	book.started() = 0;
 	book.year() = 0;
-	book.picture_path().bytes()[0] = 0;
-	book.text_path().bytes()[0] = 0;
+	book.picture_path()[0] = 0;
+	book.text_path()[0] = 0;
 	return book;
 }
 // 0x0053f3e0
@@ -549,8 +548,8 @@ void civ3::ui::history_book_destruct(const civ3::HistoryBook book) {
 	for (uint32_t i = 0; i < HistoryBook::historian_count; ++i) free_text(book.historians()[i].text());
 	for (uint32_t i = 0; i < HistoryBook::title_count; ++i) free_text(book.titles()[i].text());
 	for (uint32_t i = 0; i < HistoryBook::rank_count; ++i) free_text(book.ranks()[i]);
-	book.picture_path().bytes()[0] = 0;
-	book.text_path().bytes()[0] = 0;
+	book.picture_path()[0] = 0;
+	book.text_path()[0] = 0;
 	book.picture().vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(book.picture());
 	civ3::crt::eh_vector_destructor_iterator(book.titles().ptr(), entry_size, civ3::HistoryBook::title_count, code_of<&civ3::ui::history_book_entry_destruct>());
@@ -732,10 +731,10 @@ civ3::Tutorial civ3::ui::tutorial_construct(const Tutorial self) {
 	io.vtable() = CIV3_VTABLE(tutorial_vtable);
 	self.on() = 0;
 	self.city_lessons_given() = 0;
-	civ3::bytes_of(self.given()).fill(0, sizeof(Tutorial::Layout::given));
+	std::memset(civ3::raw_bytes(self.given().ptr()), 0, sizeof(Tutorial::Layout::given));
 	// One clear spans both lesson_state and showing.
-	civ3::Bytes(screen.lesson_state().ptr()).fill(0, sizeof(TutorialScreen::Layout::lesson_state) + sizeof(TutorialScreen::Layout::showing));
-	civ3::bytes_of(self.texts()).fill(0, sizeof(Tutorial::Layout::texts));
+	std::memset(civ3::raw_bytes(screen.lesson_state().ptr()), 0, sizeof(TutorialScreen::Layout::lesson_state) + sizeof(TutorialScreen::Layout::showing));
+	std::memset(civ3::raw_bytes(self.texts().ptr()), 0, sizeof(Tutorial::Layout::texts));
 	io.fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_tutr.get()), true);
 	io.set_block(self, civ3::tutorial_block);
 	return self;
@@ -768,7 +767,7 @@ uint32_t civ3::ui::tutorial_popup_destruct(const GamePopup self) {
 	civ3::engine::form_destruct(choices_form);
 	for (const NameList list : {popup.texts(), popup.script_button_labels()}) {
 		list.vtable() = CIV3_VTABLE(name_list_vtable);
-		civ3::bytes_of(list.vbtable()).at<vptr>(0).virtual_base<VptrField>(1) = CIV3_VTABLE(name_list_vbase_vtable);
+		list.vbtable().virtual_base<VptrField>(1) = CIV3_VTABLE(name_list_vbase_vtable);
 		civ3::ui::name_list_clear(list);
 		list.index() = 0;
 		civ3::ui::name_list_virtual_base_destruct(list.base_entry());

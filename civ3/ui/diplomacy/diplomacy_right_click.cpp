@@ -1,6 +1,5 @@
 // The diplomacy screen's right click (civ3/include/civ3/ui/diplomacy_window.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
@@ -9,6 +8,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/diplomacy_window.h"
 
@@ -40,8 +40,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 
 	civ3::storage_t<uint32_t> id_at_storage{};
 	const auto id_at = civ3::local_view<uint32_t>(id_at_storage);
-	civ3::storage_t<char[0x50]> digits_storage{};
-	const auto digits = civ3::local_view<char[0x50]>(digits_storage);
+	civ3::FixedString<0x50> digits{};
 	const Popup popup = Popup(civ3::ui::get_popup_form());
 	const Civilopedia pedia = the_civilopedia();
 	const auto paint = [&] { self.as<::civ3::Window>().paint(); };
@@ -122,9 +121,9 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 		if (offer) offer = TripleNode{offer.next().get()};
 	}
 	if (offer.item()[0] != static_cast<int32_t>(gold)) return paint();
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	crt::write_decimal(digits.ptr().as<char>(), offer.item()[2]);
-	civ3::bytes_of(civ3::temp_str()).strcat(civ3::bytes_of(digits));
+	civ3::temp_str().append(digits.view());
 	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, civ3::temp_str().ptr(), 0x44, 0);
 	popup.prepare_to_show();
 	{

@@ -21,9 +21,9 @@ struct MapRendererLayout {
 	uint32_t flags;                    // 0x2dc
 	gaddr<Map> map_at;                 // 0x2e0, the map it draws
 	uint8_t pad3[0x3ac - 0x2e4];
-	char cached_art_paths[47][0x104];
-	char cached_river_paths[2][0x104];
-	char cached_terrain_paths[9][0x104];
+	FixedString<0x104> cached_art_paths[47];
+	FixedString<0x104> cached_river_paths[2];
+	FixedString<0x104> cached_terrain_paths[9];
 	// The city of the open city screen (city_form_button sets the map's
 	// renderer's, 0x0041b7a4; city_form_close clears it, 0x00421bfd), or
 	// null: the fog leaves only the tiles it works lit.

@@ -7,7 +7,8 @@
 #include "civ3/engine/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 
 #include <vector>
 
@@ -21,11 +22,11 @@ CIV3_STRING(str_pcg, ".pcg");
 
 // The language's extension for a name without one: German (1) and French
 // (2) art have their own; the others PCX's.
-Bytes extension() {
+const char* extension() {
 	switch (language().get()) {
-	case 1: return {str_pcf.ptr()};
-	case 2: return {str_pcg.ptr()};
-	default: return {source_literals::str_pcx.ptr()};
+	case 1: return str_pcf.get();
+	case 2: return str_pcg.get();
+	default: return source_literals::str_pcx.get();
 	}
 }
 
@@ -44,23 +45,23 @@ uint32_t pcx_image_size(gaddr<const char> path, gaddr<uint32_t> width_out, gaddr
 	civ3::engine::mapped_file_construct(file);
 	const uint32_t result = [&]() -> uint32_t {
 		if (!path || !width_out || !height_out) return 3;
-		const Bytes source(path);
-		const uint32_t length = static_cast<uint32_t>(source.str().size());
-		std::vector<char> name_storage(static_cast<size_t>(length) + 5);
-		const Bytes name(pointer_from_host<char>(name_storage.data()));
-		name.copy_forward(source, length + 1);
+		const char* const source = civ3::chars(path);
+		const auto length = static_cast<uint32_t>(std::strlen(source));
+		std::vector<uint8_t> name_storage(static_cast<size_t>(length) + 5);
+		uint8_t* const name = name_storage.data();
+		civ3::copy_forward(name, reinterpret_cast<const uint8_t*>(source), length + 1);
 		// A '.' but in the first byte is its extension.
 		bool dotted = false;
-		for (uint32_t k = length; k && !dotted; --k) dotted = name.at<uint8_t>(k) == '.';
-		if (!dotted) (name + length).copy_forward(extension(), 5);
-		if (!civ3::engine::mapped_file_open(file, name.ptr<const char>(), civ3::MappedFile::sequential))
+		for (uint32_t k = length; k && !dotted; --k) dotted = name[k] == '.';
+		if (!dotted) civ3::copy_forward(name + length, reinterpret_cast<const uint8_t*>(extension()), 5);
+		if (!civ3::engine::mapped_file_open(file, pointer_from_host<const char>(name), civ3::MappedFile::sequential))
 			return 6;
-		Bytes data(file.view().get());
+		gaddr<uint8_t> data = file.view().get();
 		const char* magic = source_literals::pcx_magic.get();
 		const uint32_t magic_length = static_cast<uint32_t>(std::strlen(magic));
-		if (!std::strncmp(reinterpret_cast<const char*>(data.contiguous_data()), magic, magic_length))
-			data = data + magic_length + 1;
-		const PcxHeader header = data.at<PcxHeader>(0);
+		if (!std::strncmp(reinterpret_cast<const char*>(civ3::raw_bytes(data)), magic, magic_length))
+			data += static_cast<int32_t>(magic_length + 1);
+		const PcxHeader header(data.as<PcxHeader>());
 		if (header.manufacturer() != civ3::PcxHeader::zsoft || header.encoding() != civ3::PcxHeader::rle) return 3;
 		deref(width_out) = static_cast<uint32_t>(header.xmax()) - header.xmin() + 1;
 		deref(height_out) = static_cast<uint32_t>(header.ymax()) - header.ymin() + 1;

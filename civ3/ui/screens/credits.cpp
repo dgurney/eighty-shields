@@ -5,7 +5,6 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -21,6 +20,7 @@
 #include "civ3/ui/ui_styles.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -148,8 +148,8 @@ void credits_set_up(Credits self) {
 	const Button button = self.button_59c();
 	button_create(button, gaddr<const char>(nullptr), 0, 0x3b8, 0x2ce, 0x48, 0x30, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = advisor_close_sprites()[k];
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(label_text(labels::exit_word)));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().assign(cstr::view(chars(label_text(labels::exit_word))));
 	button_set_tooltip(button, civ3::temp_str().ptr().as<const char>());
 	button.as<::civ3::Window>().close();
 	civ3::engine::surface_set_font(self.form().surface(), civ3::DrawingFont(self.scroll_font().get()), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
@@ -207,26 +207,26 @@ void credits_load(Credits self) {
 	const gaddr<char> xcredit_path = resolve(::source_literals::str_credits_file.ptr());
 	if (civ3::engine::text_open(xcredit_path, ::source_literals::str_credits_xcredit.ptr()) == 0) {
 		CreditsEntry tail = CreditsEntry::none();
-		for (gaddr<char> line = civ3::engine::text_read_line(); Bytes(line).at<uint8_t>(0).get() != 0;
+		for (gaddr<char> line = civ3::engine::text_read_line(); chars(line)[0] != 0;
 		     line = civ3::engine::text_read_line()) {
-			if (Bytes(line).at<uint8_t>(0).get() == '#') break;
-			const int32_t len = static_cast<int32_t>(Bytes(line).str().size());
+			if (chars(line)[0] == '#') break;
+			const int32_t len = static_cast<int32_t>(std::strlen(chars(line)));
 			int32_t first_sep = 0;
-			while (first_sep < len && Bytes(line + static_cast<uint32_t>(first_sep)).at<uint8_t>(0).get() != ';') ++first_sep;
+			while (first_sep < len && chars(line)[first_sep] != ';') ++first_sep;
 			if (first_sep >= len) break;
-			Bytes(line + static_cast<uint32_t>(first_sep)).at<uint8_t>(0) = 0;
+			chars(line)[first_sep] = 0;
 			const gaddr<char> first_line = line;
 			const gaddr<char> second_line = line + static_cast<uint32_t>(first_sep + 1);
 			const int32_t rem = len - (first_sep + 1);
 			int32_t second_sep = 0;
-			while (second_sep < rem && Bytes(second_line + static_cast<uint32_t>(second_sep)).at<uint8_t>(0).get() != ';') ++second_sep;
+			while (second_sep < rem && chars(second_line)[second_sep] != ';') ++second_sep;
 			if (second_sep >= rem) break;
-			Bytes(second_line + static_cast<uint32_t>(second_sep)).at<uint8_t>(0) = 0;
+			chars(second_line)[second_sep] = 0;
 			const gaddr<char> art_name = second_line + static_cast<uint32_t>(second_sep + 1);
 
-			civ3::temp_str().bytes()[0] = 0;
-			civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(::source_literals::str_credits_art_dir.ptr()));
-			Bytes(civ3::temp_str().ptr() + static_cast<uint32_t>(civ3::bytes_of(civ3::temp_str()).str().size())).strcpy(Bytes(art_name));
+			civ3::temp_str()[0] = 0;
+			civ3::temp_str().assign(::source_literals::str_credits_art_dir.get());
+			civ3::temp_str().append(cstr::view(chars(art_name)));
 			read_pcx(civ3::temp_str().ptr());
 
 			const CreditsEntry mem = CreditsEntry(crt::operator_new(CreditsEntry::size).as<CreditsEntry>());
@@ -238,8 +238,8 @@ void credits_load(Credits self) {
 			}
 			tail = mem;
 			const CreditsEntry entry = tail;
-			civ3::bytes_of(entry.first_line()).strcpy(Bytes(first_line));
-			civ3::bytes_of(entry.second_line()).strcpy(Bytes(second_line));
+			entry.first_line().assign(cstr::view(chars(first_line)));
+			entry.second_line().assign(cstr::view(chars(second_line)));
 			copy_surface_sized(entry.sprite());
 			entry.next() = 0;
 		}
@@ -250,15 +250,15 @@ void credits_load(Credits self) {
 	const gaddr<char> credits_path = resolve(::source_literals::str_credits_file.ptr());
 	if (civ3::engine::text_open(credits_path, ::source_literals::str_credits_section.ptr()) == 0) {
 		self.max_line_width() = 0;
-		for (gaddr<char> line = civ3::engine::text_read_line(); Bytes(line).at<uint8_t>(0).get() != '#';
+		for (gaddr<char> line = civ3::engine::text_read_line(); chars(line)[0] != '#';
 		     line = civ3::engine::text_read_line()) {
 			const gaddr<const char> raw = civ3::prefs_value().get();
-			const gaddr<void> block = civ3::crt::malloc(static_cast<uint32_t>(Bytes(raw).str().size()) + 1);
+			const gaddr<void> block = civ3::crt::malloc(static_cast<uint32_t>(std::strlen(chars(raw))) + 1);
 			self.stack()[self.count().get()] = block.as<char>();
 			const gaddr<char> stored = self.stack()[self.count().get()].get();
 			if (stored) {
 				self.count() = self.count() + 1;
-				Bytes(stored).strcpy(Bytes(civ3::prefs_value().get()));
+				cstr::copy(chars(stored), cstr::view(chars(civ3::prefs_value().get())));
 				// Original uses a max() macro (0x004f7d00..0x004f7d3a) that evaluates
 				// font_text_width a second time when max_line_width <= width.
 				const gaddr<char> saved = self.stack()[self.count() - 1].get();
@@ -337,13 +337,13 @@ void credits_draw(Credits self) {
 			const int32_t x = left ? text_left_x : text_right_x;
 			const DrawingFont first_line_font = font(first_font);
 			if (e)
-				civ3::engine::surface_draw_text_centered_at_with_font(surface, first_line_font, e.first_line().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(text_y + (left ? text_side_step : 0)), static_cast<uint32_t>(static_cast<int32_t>(civ3::bytes_of(e).str().size())));
+				civ3::engine::surface_draw_text_centered_at_with_font(surface, first_line_font, e.first_line().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(text_y + (left ? text_side_step : 0)), static_cast<uint32_t>(static_cast<int32_t>(e.first_line().size())));
 			const bool second_left = odd() == near;
 			const int32_t second_x = second_left ? text_left_x : text_right_x;
 			const DrawingFont second = font(second_font);
 			const gaddr<char> line = e.second_line().ptr();
 			if (!line) return;
-			civ3::engine::surface_draw_text_centered_at_with_font(surface, second, line, static_cast<uint32_t>(second_x), static_cast<uint32_t>(text_second_y + (second_left ? text_side_step : 0)), static_cast<uint32_t>(static_cast<int32_t>(Bytes(line).str().size())));
+			civ3::engine::surface_draw_text_centered_at_with_font(surface, second, line, static_cast<uint32_t>(second_x), static_cast<uint32_t>(text_second_y + (second_left ? text_side_step : 0)), static_cast<uint32_t>(static_cast<int32_t>(std::strlen(chars(line)))));
 		};
 		const auto side_x = [&](bool right) { return right ? right_x : left_x; };
 		const auto side_y = [&](bool right) { return right ? right_y : left_y; };
@@ -387,18 +387,20 @@ void credits_draw(Credits self) {
 		return;
 	}
 	if (first < self.count()) {
-		for (const auto& [k, v] : {std::pair{0u, clip_left}, std::pair{1u, 0}, std::pair{2u, clip_right}, std::pair{3u, screen_h}})
-			civ3::bytes_of(clip).at<int32_t>(4 * k) = v;
+		clip.left() = clip_left;
+		clip.top() = 0;
+		clip.right() = clip_right;
+		clip.bottom() = screen_h;
 		civ3::engine::surface_set_clip(surface, clip);
 		for (int32_t line = first; y < screen_h; ++line) {
 			if (line >= self.count() || line < 0) break;
 			const auto text = [&] { return self.stack()[line].get(); };
-			const auto is = [&](const char* s) { return Bytes(text()).str() == s; };
-			if (Bytes(text()).at<uint8_t>(0).get() && !is("$bink") && !is("$mss") && text())
-				civ3::engine::surface_draw_text_centered(surface, text(), 0, static_cast<uint32_t>(y), static_cast<uint32_t>(screen_w), static_cast<uint32_t>(static_cast<int32_t>(Bytes(text()).str().size())));
-			if (Bytes(text()).at<uint8_t>(0).get() && is("$bink"))
+			const auto is = [&](const char* s) { return cstr::view(chars(text())) == s; };
+			if (chars(text())[0] && !is("$bink") && !is("$mss") && text())
+				civ3::engine::surface_draw_text_centered(surface, text(), 0, static_cast<uint32_t>(y), static_cast<uint32_t>(screen_w), static_cast<uint32_t>(static_cast<int32_t>(std::strlen(chars(text())))));
+			if (chars(text())[0] && is("$bink"))
 				civ3::engine::sprite_draw_direct(sprite(bink_logo), surface, static_cast<uint32_t>(centred_x(sprite(bink_logo))), static_cast<uint32_t>(y), civ3::Palette(0));
-			if (Bytes(text()).at<uint8_t>(0).get() && is("$mss"))
+			if (chars(text())[0] && is("$mss"))
 				civ3::engine::sprite_draw(sprite(mss_logo), surface, static_cast<uint32_t>(centred_x(sprite(mss_logo))), static_cast<uint32_t>(y), civ3::Palette(0));
 			y += self.line_height();
 		}

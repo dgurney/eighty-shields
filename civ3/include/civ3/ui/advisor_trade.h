@@ -12,9 +12,9 @@ struct TradeAdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Advisor> advisor;
-	char labels[23][0x104];             // 0x05b8
-	char button_text[4][0x104];        // 0x1d14, TRADE_ADVISOR_BUTTONS
-	char tip_text[0x104];              // 0x2124
+	FixedString<0x104> labels[23];      // 0x05b8
+	FixedString<0x104> button_text[4]; // 0x1d14, TRADE_ADVISOR_BUTTONS
+	FixedString<0x104> tip_text;       // 0x2124
 	gaddr<DrawingFont> label_font;     // 0x2228
 	int32_t offset_unconnected;        // 0x222c
 	int32_t offset_connected;          // 0x2230

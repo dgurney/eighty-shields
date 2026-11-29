@@ -4,7 +4,6 @@
 
 #include "civ3/game/enemy_scan.h"
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"

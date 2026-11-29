@@ -7,6 +7,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/flc.h"
+#include "civ3/engine/frame.h"
 #include "civ3/engine/image_strings.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/snippets.h"
@@ -23,6 +24,18 @@
 
 namespace civ3 {
 
+// A button's art as a new button takes it: its states' fills, then its
+// nine frame pieces' sprites by state (Button's state_fills and
+// piece_sprites).
+struct ButtonArtLayout {
+	gaddr<SurfaceFrame> state_fills[3];
+	gaddr<Sprite> piece_sprites[9][3];
+};
+struct ButtonArt : View<ButtonArt, ButtonArtLayout> {
+	using View::View;
+	CIV3_FIELDS(state_fills, piece_sprites)
+};
+
 // One object, zero-filled before the game starts; each member is named after
 // its original symbol and registered under its address.
 struct EngineState {
@@ -33,7 +46,7 @@ struct EngineState {
 	uint32_t language;
 	storage_t<TextReader> text_reader;
 	storage_t<StringPool> text_buffer;
-	char temp_str[0x1000];
+	FixedString<0x1000> temp_str;
 	gaddr<Palette> default_palette;
 	gaddr<struct DrawingFont> default_font;
 	uint32_t surface_creating;
@@ -58,8 +71,7 @@ struct EngineState {
 	storage_t<WindowFrameDefaults> window_frame_settings;
 	Code<void(gaddr<Form>, gaddr<const char>, Surface)> popup_background_hook;
 	gaddr<char> prefs_value;
-	// Default button art: row 0 = state_fills, rows 1..9 = piece_sprites by state.
-	gaddr<void> button_art[10][3];
+	storage_t<ButtonArt> button_art;
 	uint32_t last_text_x;
 	int32_t scroll_bar_width;
 	int32_t unit_art_actions[19 * 9];
@@ -77,7 +89,7 @@ struct EngineState {
 	uint32_t window_drawing_count;
 	gaddr<Window> window_drawing_order[0x800 / sizeof(uint32_t)];
 	storage_t<UiRect> window_pending_rectangle;
-	gaddr<uint8_t> window_tooltip_text;
+	gaddr<char> window_tooltip_text;
 	gaddr<Sprite> window_cursor_sprite;
 	int32_t window_cursor_x;
 	int32_t window_cursor_y;
@@ -102,7 +114,7 @@ struct EngineState {
 	gaddr<const char> bic_out_tmp_name;
 	gaddr<const char> labels_file;
 	gaddr<const char> script_file;
-	char entered_text[snippet_state::text_count][snippet_state::text_size];
+	FixedString<snippet_state::text_size> entered_text[snippet_state::text_count];
 	storage_t<Palette> static_palette;
 	gaddr<Palette> text_palette;
 	uint32_t instance_mutex;
@@ -116,7 +128,7 @@ CIV3_SHARED(text_param_default_plural, engine_state, text_param_default_plural, 
 CIV3_SHARED(language, engine_state, language, uint32_t);
 CIV3_SHARED(the_text_reader, engine_state, text_reader, TextReader);
 CIV3_SHARED(the_text_buffer, engine_state, text_buffer, StringPool);
-CIV3_SHARED(temp_str, engine_state, temp_str, char[0x1000]);
+CIV3_SHARED(temp_str, engine_state, temp_str, FixedString<0x1000>);
 CIV3_SHARED(default_palette, engine_state, default_palette, gaddr<Palette>);
 CIV3_SHARED(default_font, engine_state, default_font, gaddr<struct DrawingFont>);
 CIV3_SHARED(surface_creating, engine_state, surface_creating, uint32_t);
@@ -142,7 +154,7 @@ CIV3_SHARED_INIT(window_frame_settings, engine_state, window_frame_settings, Win
 CIV3_GLOBAL_PART(unknown_0074cedc, unknown_0074cedc, uint32_t, &(window_frame_settings().native().title_height));
 CIV3_SHARED(popup_background_hook, engine_state, popup_background_hook, Code<void(gaddr<Form>, gaddr<const char>, Surface)>);
 CIV3_SHARED(prefs_value, engine_state, prefs_value, gaddr<char>);
-CIV3_SHARED(button_art, engine_state, button_art, gaddr<void>[10][3]);
+CIV3_SHARED(button_art, engine_state, button_art, ButtonArt);
 CIV3_SHARED(last_text_x, engine_state, last_text_x, uint32_t);
 CIV3_SHARED(scroll_bar_width, engine_state, scroll_bar_width, int32_t);
 CIV3_SHARED(unit_art_actions, engine_state, unit_art_actions, int32_t[19 * 9]);
@@ -169,7 +181,7 @@ CIV3_SHARED(host_window, engine_state, window_host, gaddr<Window>);
 CIV3_SHARED(window_drawing_count, engine_state, window_drawing_count, uint32_t);
 CIV3_SHARED(window_drawing_order, engine_state, window_drawing_order, gaddr<Window>[0x800 / sizeof(uint32_t)]);
 CIV3_SHARED(tooltip_box, engine_state, window_pending_rectangle, UiRect);
-CIV3_SHARED(tooltip_text, engine_state, window_tooltip_text, gaddr<uint8_t>);
+CIV3_SHARED(tooltip_text, engine_state, window_tooltip_text, gaddr<char>);
 CIV3_SHARED(window_cursor_sprite, engine_state, window_cursor_sprite, gaddr<Sprite>);
 CIV3_SHARED(window_cursor_x, engine_state, window_cursor_x, int32_t);
 CIV3_SHARED(window_cursor_y, engine_state, window_cursor_y, int32_t);
@@ -260,14 +272,14 @@ CIV3_SHARED_INIT(script_file, engine_state, script_file, gaddr<const char>, str_
 
 namespace civ3::snippet_state {
 
-CIV3_SHARED(entered_text, engine_state, entered_text, char[text_count][text_size]);
+CIV3_SHARED(entered_text, engine_state, entered_text, FixedString<text_size>[text_count]);
 
 } // namespace civ3::snippet_state
 
 namespace civ3 {
 
-inline void temp_append(gaddr<const char> text) { bytes_of(temp_str()).strcat(Bytes(text)); }
-inline void temp_append(const char* text) { bytes_of(temp_str()).strcat(text); }
+inline void temp_append(gaddr<const char> text) { temp_str().append(chars(text)); }
+inline void temp_append(const char* text) { temp_str().append(text); }
 
 } // namespace civ3
 

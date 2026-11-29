@@ -16,7 +16,6 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/replay.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
@@ -309,10 +308,9 @@ void place_scenario_things(Map map) {
 	const Scenario s = the_scenario();
 	map.unknown_210() = 1;
 	BusyCursor cursor(depth, 8);
-	const Bytes message = civ3::bytes_of(temp_str());
-	message.at<uint8_t>(0) = 0;
+	temp_str()[0] = 0;
 	const gaddr<const char> label(text_labels()[labels::configuring_scenario / 4].get());
-	message.strcpy(Bytes(engine::text_buffer_check_ptr(the_text_buffer(), label)));
+	temp_str().assign(civ3::chars(engine::text_buffer_check_ptr(the_text_buffer(), label)));
 	civ3::game::the_interface().progress(0, civ3::temp_str().ptr());
 	place_scenario_camps(map);
 	log_step();
@@ -494,8 +492,8 @@ void place_scenario_cities(Map map) {
 // its owner is the record's, at least 0, and the player's total gains it,
 // at least 0 after.
 void place_scenario_city(Map, int32_t player, int32_t civ, biq::City record) {
-	civ3::storage_t<char[0x18]> name_storage{};
-	const gaddr<char> name(civ3::local_view<char[0x18]>(name_storage).ptr());
+	civ3::FixedString<0x18> name_storage{};
+	const gaddr<char> name(name_storage.ptr());
 	const Player p = civ3::player(player);
 	if (record.use_auto_name()) players::next_city_name(p, name, City(0));
 	const gaddr<const char> chosen = record.use_auto_name() ? name.as<const char>() : record.name().ptr().as<const char>();
@@ -592,8 +590,8 @@ void place_scenario_unit(Map, int32_t player, biq::Unit record) {
 	const Unit unit = civ3::players::spawn_unit(p, type, record.x(), record.y(), tribe, -1, 0, 0, -1);
 	if (!unit) return;
 	const Unit u = unit;
-	if (!record.custom_name().get().empty())
-		civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(record.custom_name()));
+	if (!record.custom_name().view().empty())
+		u.name().assign(record.custom_name());
 	u.experience() = record.experience();
 }
 
@@ -620,14 +618,14 @@ namespace civ3::scenario {
 // records are destroyed and freed as the resizes do. The tiles are the
 // game's map's, unchecked.
 void start_locations_from_tiles(Scenario s) {
-	constexpr uint32_t header = std::max(alignof(biq::StartLocationLayout), sizeof(uint32_t));
+	constexpr int32_t header = crt::array_header_size<biq::StartLocationLayout>;
 	civ3::storage_t<biq::StartLocation> r_storage{};
 	const biq::StartLocation r = civ3::local_view<biq::StartLocation>(r_storage);
 	game::biq_start_location_reset(r);
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
 		// The array's count is the dword before it, where its block begins.
 		const gaddr<uint8_t> block = old.as<uint8_t>() - header;
-		crt::eh_vector_destructor_iterator(old, elem_size<biq::StartLocation>, deref(block.as<int32_t>()), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		crt::eh_vector_destructor_iterator(old, elem_size<biq::StartLocation>, crt::array_header<biq::StartLocationLayout>(old).count(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 		crt::operator_delete(block);
 	}
 	s.start_locations() = nullptr;

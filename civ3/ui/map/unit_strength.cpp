@@ -104,7 +104,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 	};
 	if (army()) return;
 	const biq::UnitType type = civ3::the_scenario().unit_types()[self.type()];
-	if (!game::has_setup_kind(the_game(), 2) && type.civilopedia_entry().get() == shifted_type) x -= 4;
+	if (!game::has_setup_kind(the_game(), 2) && type.civilopedia_entry().view() == shifted_type) x -= 4;
 	const int32_t most = units::max_hit_points(self);
 	const int32_t hp_left = clamp_int(static_cast<int32_t>(static_cast<uint32_t>(units::max_hit_points(self)) - static_cast<uint32_t>(self.damage())), 0, 9999);
 	int32_t per = 5;

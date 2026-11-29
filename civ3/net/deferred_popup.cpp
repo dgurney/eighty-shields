@@ -12,6 +12,7 @@
 #include "civ3/net/popup_text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/poll.h"
 
@@ -251,10 +252,7 @@ void Shower::show_new_governments() {
 // The script's key of a disorder's report, as main_screen_disorder_report
 // builds it in temp_str.
 void append(std::string_view s) {
-	const Bytes text = civ3::bytes_of(civ3::temp_str());
-	const Bytes end = text + static_cast<uint32_t>(text.str().size());
-	if (!s.empty()) end.copy(s.data(), s.size());
-	end.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
+	civ3::temp_str().append(s);
 }
 
 void Shower::show_disorder() {
@@ -263,7 +261,7 @@ void Shower::show_disorder() {
 	title(0, civ3::screen_player());
 	param(1, city.name().ptr());
 	const bool entertainers = cities::can_add_specialist(city, false);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	append(entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war =
 	    int32_t{city.unhappiness()[City::unhappy_aggression]} + int32_t{city.unhappiness()[City::unhappy_war_weariness]};

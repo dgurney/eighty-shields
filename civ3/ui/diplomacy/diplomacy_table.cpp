@@ -14,6 +14,7 @@
 #include "civ3/ui/diplomacy_text.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 
@@ -36,8 +37,8 @@ void draw_centered_label(Surface surface, uint32_t offset, int32_t x, int32_t y,
 template <class Who> void draw_head(Surface surface, bool ours, Who who, uint32_t verb) {
 	style_blue(surface);
 	set_text(who());
-	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
-	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::labels::get(verb)));
+	civ3::temp_str().append(::civ3::source_literals::str_space.get());
+	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(verb))));
 	if (ours)
 		draw_text_right(surface, 0x2ce, 0x1ba);
 	else
@@ -119,7 +120,7 @@ bool draw_offers(DiplomacyForm self, bool ours) {
 					style_blue(surface);
 				else
 					style_black(surface);
-				civ3::temp_str().bytes()[0] = 0;
+				civ3::temp_str()[0] = 0;
 				deal_item_text(self, civ3::temp_str().ptr().as<char>(), kind, id, amount);
 				if (ours)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
@@ -221,13 +222,13 @@ void draw_deals(DiplomacyForm self) {
 					else
 						style_black(surface);
 				}
-				civ3::temp_str().bytes()[0] = 0;
+				civ3::temp_str()[0] = 0;
 				const int32_t turn = the_game().turn();
 				if (end_turn > turn) {
-					civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_open_paren.ptr()));
+					civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
 					append_number(civ3::temp_str().ptr(), static_cast<int32_t>(static_cast<uint32_t>(end_turn) - static_cast<uint32_t>(turn)));
-					civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_close_paren.ptr()));
-					civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
+					civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
+					civ3::temp_str().append(::civ3::source_literals::str_space.get());
 				}
 				deal_item_text(self, civ3::temp_str().ptr().as<char>(), item.item()[0], item.item()[1], item.item()[2]);
 				if (our_side)

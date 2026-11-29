@@ -11,7 +11,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
 #include "civ3/game/biq/building.h"
@@ -291,7 +291,7 @@ void pay_unit_maintenance(Player p) {
 			const Unit u = p.unit_to_disband();
 			if (u) {
 				if (civ3::game::the_interface().screen_player() == p.id()) {
-					const gaddr<const char> name = u.name().bytes()[0]
+					const gaddr<const char> name = u.name()[0]
 					    ? gaddr<const char>{u.name().ptr()}
 					    : gaddr<const char>{the_scenario().unit_types()[u.type()].name().ptr()};
 					civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));

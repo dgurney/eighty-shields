@@ -24,7 +24,7 @@
 
 #include "civ3/guest/format_arguments.h"
 
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 #include "civ3/net/message.h"
@@ -177,8 +177,8 @@ struct HostEntryLayout {
 	// changed size, which the next expiry drops.
 	uint32_t found_at;                 // 0x00
 	uint32_t round_trip;               // 0x04, ms
-	char name[0x40];                   // 0x08, the session's
-	gaddr<void> reply;                 // 0x48, the bytes after the entry
+	FixedString<0x40> name;            // 0x08, the session's
+	gaddr<uint8_t> reply;              // 0x48, the bytes after the entry
 	uint32_t reply_size;               // 0x4c
 	// The host's address, an IDirectPlay8Address in the original; 0 in the
 	// rewrite, which keeps it on the host's side (layer.cpp's hosts).
@@ -311,7 +311,7 @@ void hosts_expire();
 // (0x0049b580, mp_host_reply) The `index`th host's answer, none past the
 // last. (0x0049b5f0, mp_host_round_trip) Its round trip in ms, 0 past the
 // last.
-gaddr<const void> host_reply(int32_t index);
+gaddr<const uint8_t> host_reply(int32_t index);
 uint32_t host_round_trip(int32_t index);
 // (0x0049b660, mp_set_search_reply) What a host answers a search with:
 // `size` bytes at `reply` (mp_session_describe's).

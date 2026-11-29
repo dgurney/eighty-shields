@@ -1,5 +1,5 @@
 // Surface copying and geometry.
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/regions.h"
@@ -152,7 +152,8 @@ uint32_t civ3::engine::surface_get_pixel(civ3::Surface s, uint32_t x, uint32_t y
 	if (s.jgl_surface()) drawing_surface(s).unlock(1);
 	if (!p) return 0;
 	const PixelFormat format = s.jgl_surface() ? drawing_surface(s).format() : PixelFormat(0);
-	if (format.bits() == 8) return civ3::Bytes(p).at<uint8_t>(0).get();
-	if (format.bits() == 16) return civ3::Bytes(p).at<uint16_t>(0).get();
-	return civ3::Bytes(p).at<uint32_t>(0).get();
+	const uint8_t* const pixel = civ3::raw_bytes(p);
+	if (format.bits() == 8) return pixel[0];
+	if (format.bits() == 16) return civ3::load<uint16_t>(pixel);
+	return civ3::load<uint32_t>(pixel);
 }

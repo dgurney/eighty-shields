@@ -6,8 +6,8 @@
 // 0x00598e60) looks first for a scientific leader's entries (_SCI_<era>,
 // _SCI) and for a unit of another people than its owner's (_SLAVE_<era>,
 // _SLAVE).
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
@@ -79,11 +79,11 @@ civ3::gaddr<const char> holiday_today() {
 
 // Art\Units\<folder>\<folder>.INI.
 void ini_path(civ3::gaddr<char> out, civ3::gaddr<const char> folder) {
-	civ3::Bytes(out).strcpy(civ3::Bytes(::source_literals::str_art_units.ptr()));
-	civ3::Bytes(out).strcat(civ3::Bytes(folder));
-	civ3::Bytes(out).strcat(civ3::Bytes(::civ3::source_literals::str_backslash.ptr()));
-	civ3::Bytes(out).strcat(civ3::Bytes(folder));
-	civ3::Bytes(out).strcat(civ3::Bytes(::source_literals::str_ini_extension.ptr()));
+	civ3::cstr::copy(civ3::chars(out), civ3::chars(::source_literals::str_art_units.ptr()));
+	civ3::cstr::append(civ3::chars(out), civ3::chars(folder));
+	civ3::cstr::append(civ3::chars(out), civ3::chars(::civ3::source_literals::str_backslash.ptr()));
+	civ3::cstr::append(civ3::chars(out), civ3::chars(folder));
+	civ3::cstr::append(civ3::chars(out), civ3::chars(::source_literals::str_ini_extension.ptr()));
 }
 
 } // namespace
@@ -111,12 +111,12 @@ bool civ3::units::type_art_path(Scenario s, int32_t type, int32_t era, gaddr<cha
 	if (!folder) {
 		const civ3::gaddr<char> file = civ3::paths::scenario_resolve(s, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 		const auto key = [&] {
-			civ3::Bytes(out_at).strcpy(civ3::Bytes(::source_literals::str_anim_name.ptr()));
-			civ3::Bytes(out_at).strcat(civ3::bytes_of(t.civilopedia_entry()));
+			civ3::cstr::copy(civ3::chars(out_at), civ3::chars(::source_literals::str_anim_name.ptr()));
+			civ3::cstr::append(civ3::chars(out_at), t.civilopedia_entry());
 		};
 		key();
-		civ3::Bytes(out_at).strcat(civ3::Bytes(::civ3::source_literals::str_pedia_separator.ptr()));
-		civ3::Bytes(out_at).strcat(civ3::bytes_of(s.eras()[era].civilopedia_entry()));
+		civ3::cstr::append(civ3::chars(out_at), civ3::chars(::civ3::source_literals::str_pedia_separator.ptr()));
+		civ3::cstr::append(civ3::chars(out_at), s.eras()[era].civilopedia_entry());
 		if (!civ3::engine::text_open(file, out_at)) {
 			found = true;
 			folder = civ3::engine::text_read_line();
@@ -163,13 +163,13 @@ bool civ3::units::animation_path(Scenario s, Unit u, int32_t era, gaddr<char> ou
 			return civ3::paths::scenario_resolve(s, ::civ3::source_literals::str_pedia_icons.ptr(), true);
 		};
 		const auto key = [&](gaddr<const char> suffix) {
-			civ3::Bytes(out_at).strcpy(civ3::Bytes(::source_literals::str_anim_name.ptr()));
-			civ3::Bytes(out_at).strcat(civ3::bytes_of(t.civilopedia_entry()));
-			if (suffix) civ3::Bytes(out_at).strcat(civ3::Bytes(suffix));
+			civ3::cstr::copy(civ3::chars(out_at), civ3::chars(::source_literals::str_anim_name.ptr()));
+			civ3::cstr::append(civ3::chars(out_at), t.civilopedia_entry());
+			if (suffix) civ3::cstr::append(civ3::chars(out_at), civ3::chars(suffix));
 		};
 		const auto with_era = [&](gaddr<const char> suffix) {
 			key(suffix);
-			civ3::Bytes(out_at).strcat(civ3::bytes_of(s.eras()[era].civilopedia_entry()));
+			civ3::cstr::append(civ3::chars(out_at), s.eras()[era].civilopedia_entry());
 		};
 		const auto open = [&](civ3::gaddr<char> file) { return static_cast<uint32_t>(civ3::engine::text_open(file, out_at)) == 0; };
 		const auto line = [&] { return civ3::engine::text_read_line(); };

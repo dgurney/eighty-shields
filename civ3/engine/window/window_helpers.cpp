@@ -58,7 +58,7 @@ civ3::Surface civ3::engine::window_frame_surface(const civ3::Window window, cons
 }
 // The tooltip's rectangle presented again while one is shown.
 uint32_t civ3::engine::window_present_pending() {
-	if (tooltip_text()) window_present_rectangle(tooltip_box());
+	if (tooltip_text().get()) window_present_rectangle(tooltip_box());
 	return 0;
 }
 // A form's fill of a rectangle of its surface.

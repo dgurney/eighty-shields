@@ -348,7 +348,7 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 	const Button close_button = self.close_button();
 	button_create(close_button, gaddr<const char>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self.ptr(), 0u);
 	for (uint32_t k = 0; k < 3; ++k) close_button.images()[k] = advisor_close_sprites()[k];
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::temp_append(civ3::labels::get(label::exit));
 	button_set_tooltip(close_button, civ3::temp_str().ptr().as<const char>());
 	close_button.as<::civ3::Window>().close();

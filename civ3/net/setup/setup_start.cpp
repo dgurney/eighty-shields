@@ -6,7 +6,7 @@
 #include "civ3/net/state.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
@@ -161,7 +161,9 @@ void setup_start_game(MpSession self) {
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		const mp_player::Record r = mp_player::record(k);
 		if (r.kind() != mp_player::remote && r.kind() != mp_player::ai && r.kind() != mp_player::person) continue;
-		civ3::bytes_of(player(k).custom_leader_name()).strcpy(civ3::bytes_of(r.name()));
+		// strcpy into a field of 0x20 bytes, which a record's name of up to
+		// 0x103 characters runs past into the player's fields after it.
+		civ3::players::copy_custom_text(player(k), civ3::players::CustomText::leader_name, r.name().view());
 		if (r.civ() >= civ3::the_scenario().civilization_count().get()) draw_civ(r);
 	}
 	civ3::the_map().civ_count() = players < 1 ? 1 : players > 0x1f ? 0x1f : players;
@@ -176,7 +178,7 @@ void setup_start_game(MpSession self) {
 	// byte, which the original clears (0x0048e010).
 	civ3::storage_t<CustomLeader> leader_storage{};
 	const CustomLeader leader = civ3::local_view<CustomLeader>(leader_storage);
-	civ3::bytes_of(leader).fill(0, sizeof(CustomLeaderLayout));
+	std::memset(civ3::raw_bytes(leader.ptr()), 0, sizeof(CustomLeaderLayout));
 	game::start_players(players, gaddr<int32_t>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen().screen_player().get());
 	game::initialize_map_music(sp, static_cast<uint32_t>(player(sp).era().get()), uint8_t{1});

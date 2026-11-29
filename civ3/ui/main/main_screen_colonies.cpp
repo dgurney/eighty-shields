@@ -1,5 +1,5 @@
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/advisors_form.h"
@@ -34,10 +34,8 @@ constexpr uint32_t good_record = 0x444f4f47; // "GOOD"
 } // namespace
 
 void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
-	civ3::storage_t<char[0x100]> owner_text_storage{};
-	const Bytes owner_text = civ3::bytes_of(civ3::local_view<char[0x100]>(owner_text_storage));
-	civ3::storage_t<char[0x100]> good_text_storage{};
-	const Bytes good_text = civ3::bytes_of(civ3::local_view<char[0x100]>(good_text_storage));
+	civ3::FixedString<0x100> owner_text{};
+	civ3::FixedString<0x100> good_text{};
 	civ3::storage_t<int32_t> px_storage{};
 	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage);
 	civ3::storage_t<int32_t> py_storage{};
@@ -75,8 +73,8 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 	for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint16_t>(map.tile_count())); ++i) {
 		if (!civ3::tile::has_colony(tile(i))) continue;
 		bool has_good = false;
-		good_text.at<int8_t>(0) = 0;
-		owner_text.at<int8_t>(0) = 0;
+		good_text[0] = 0;
+		owner_text[0] = 0;
 		civ3::engine::surface_set_font(dest, civ3::DrawingFont(self.city_font()), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 		if (!civ3::tile::has_colony(tile(i))) continue;
 		const Tile here = tile(i);
@@ -84,10 +82,10 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 		const MapBuilding colony(buildings.object(id).as<MapBuilding>());
 		if (!colony) continue;
 		const gaddr<const char> label = text_labels()[colony_label / sizeof(uint32_t)].get();
-		owner_text.strcat(Bytes(engine::text_buffer_check_ptr(the_text_buffer(), label)));
-		owner_text.strcat(Bytes(::civ3::source_literals::str_comma_space.ptr()));
+		owner_text.append(cstr::view(chars(engine::text_buffer_check_ptr(the_text_buffer(), label))));
+		owner_text.append(cstr::view(chars(::civ3::source_literals::str_comma_space.ptr())));
 		const int32_t owner = colony.owner();
-		owner_text.strcat(Bytes(players::civ_formal_name(player(owner))));
+		owner_text.append(cstr::view(chars(players::civ_formal_name(player(owner)))));
 		// Resource at colony tile (16-bit coordinate indexing matches original).
 		int32_t good = 0;
 		const auto resource = [&] {
@@ -97,14 +95,14 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 		};
 		if (resource() > -1) {
 			has_good = true;
-			good_text.strcat(civ3::bytes_of(the_scenario().resources()[resource()].name()));
+			good_text.append(the_scenario().resources()[resource()].name().view());
 			good = resource();
 		}
 		civ3::ui::main_screen_tile_to_point(self, colony.x(), colony.y(), px.ptr(), py.ptr());
 		const int32_t top = py.get() + 10;
 		py = top;
-		const auto width_of = [&](const Bytes& text) {
-			return static_cast<int32_t>(engine::surface_text_width(dest, text.ptr<const char>()));
+		const auto width_of = [&](const civ3::FixedString<0x100>& text) {
+			return static_cast<int32_t>(engine::surface_text_width(dest, text.ptr()));
 		};
 		const int32_t owner_width = width_of(owner_text);
 		const int32_t good_width = width_of(good_text);
@@ -136,14 +134,14 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 		box(name_box, -half - 4, half + 4, 0, 0xa);
 		style();
 		fill(name_box, name_back, 0x32);
-		engine::surface_draw_text_in_rect(dest, owner_text.ptr<const char>(), name_box, static_cast<int32_t>(owner_text.str().size()));
+		engine::surface_draw_text_in_rect(dest, owner_text.ptr(), name_box, static_cast<int32_t>(owner_text.size()));
 		box(owner_band, -half - 4, half + 4, 0xa, 0xb);
 		fill(owner_band, civ3::players::color(player(owner)), 0x19);
 		box(good_band, -half - 4, half + 4, 0xb, 0x15);
 		fill(good_band, 0x800024a5u, 0x19);
 		style();
 		if (has_good && has_tech(owner, good))
-			engine::surface_draw_text_in_rect(dest, good_text.ptr<const char>(), good_band, static_cast<int32_t>(good_text.str().size()));
+			engine::surface_draw_text_in_rect(dest, good_text.ptr(), good_band, static_cast<int32_t>(good_text.size()));
 		box(flag_box, -half - 0x1c, -half - 4, 0, 0x15);
 		fill(flag_box, civ3::players::color(player(owner)), 0x19);
 		if (!has_good || !has_tech(owner, good)) continue;

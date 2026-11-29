@@ -30,4 +30,15 @@ template <class T> auto local_view(storage_t<T>& storage) {
 	return detail::place_storage<T>(&storage);
 }
 
+// What a pointer points to, and the elements from it on.
+template <class T> auto deref(gaddr<T> p) {
+	return detail::place_storage<std::remove_const_t<T>>(detail::Backing::pointer(p));
+}
+
+template <class T> auto elements(gaddr<T> p) {
+	using E = std::remove_const_t<T>;
+	using P = std::conditional_t<detail::has_layout<E>, E, proxy_t<E>>;
+	return detail::Backing::at_storage<Array<P, 0>>(detail::Backing::pointer(p));
+}
+
 } // namespace civ3

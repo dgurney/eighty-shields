@@ -10,7 +10,6 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/override.h"
@@ -221,7 +220,7 @@ void plague_turn(City city) {
 				if (!u || civ3::scenario::unit_type(u.type()).unit_class() != biq::UnitType::land || units::has_ability(u, biq::UnitType::king))
 					continue;
 				if (u.owner() == civ3::game::the_interface().screen_player()) {
-					text_param(0, u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr());
+					text_param(0, u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr());
 					text_param(1, setup.plague_name().ptr());
 					map_message(x, y, ::source_literals::str_plague_kill.ptr());
 				}
@@ -301,8 +300,8 @@ void catch_plague(City city) {
 	// Below the text's parameters' two -1s, which the original pushes first.
 	text_param(1, biq::government::leader_title(leader_titles().ptr(), p.government(), gender));
 	text_param(2, setup.plague_name().ptr());
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::bytes_of(temp_str()).strcpy(::source_literals::str_verbose_plague.get());
+	civ3::temp_str()[0] = 0;
+	temp_str().assign(::source_literals::str_verbose_plague.get());
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	popup.text(temp_str().ptr(), -1, nullptr, 0);
 	if (popup.show() != 0) zoom_to_city() = 1;
@@ -591,7 +590,7 @@ void climate() {
 		}
 		if (years > 1 || years < 0) {
 			engine::dataio_assign(last.io(), now.io());
-			civ3::bytes_of(last.text()).copy(civ3::bytes_of(now.text()), last.text().count);
+			last.text() = now.text();
 			last.unit() = now.unit();
 			last.month() = now.month();
 			last.week() = now.week();
@@ -655,8 +654,8 @@ namespace civ3::map {
 // that territory is told where it knows the GOOD's tech. The shuffle is a
 // block from operator new, which the original never checks.
 void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
-	const gaddr<void> block = crt::operator_new(uint32_t{map.tile_count()} * 4);
-	const Bytes order(block);
+	const gaddr<int32_t> block = crt::operator_new(uint32_t{map.tile_count()} * 4).as<int32_t>();
+	const civ3::Array<civ3::Field<int32_t>, 0> order = elements(block);
 	const auto here = [&] { return map.tile_xy(x, y); };
 	const int32_t g = static_cast<int32_t>(here().get_resource());
 	if (g == -1) {
@@ -680,15 +679,13 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 	}
 	if (civ3::scenario::resource(g).type() == good_strategic) {
 		const auto slots = [&] { return int32_t{map.tile_count()}; };
-		for (int32_t i = 0; i < slots(); ++i) order.at<int32_t>(static_cast<uint32_t>(i) * sizeof(int32_t)).set(i);
+		for (int32_t i = 0; i < slots(); ++i) order[static_cast<uint32_t>(i)].set(i);
 		for (int32_t i = 0; i < slots(); ++i) {
 			const int32_t j = draw(static_cast<uint32_t>(slots() - i)) + i;
 			if (j == i) continue;
-			const Local<int32_t> a = order.at<int32_t>(static_cast<uint32_t>(i) * sizeof(int32_t));
-			const Local<int32_t> b = order.at<int32_t>(static_cast<uint32_t>(j) * sizeof(int32_t));
-			const int32_t v = a;
-			a.set(b);
-			b.set(v);
+			const int32_t v = order[static_cast<uint32_t>(i)];
+			order[static_cast<uint32_t>(i)] = order[static_cast<uint32_t>(j)].get();
+			order[static_cast<uint32_t>(j)] = v;
 		}
 		int32_t drawn;
 		do drawn = draw(32);
@@ -707,7 +704,7 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 		for (int32_t pass = 0; pass < 2; ++pass)
 			for (int32_t k = 0; k < slots() && !found; ++k) {
 				int32_t tx, ty;
-				const int32_t t = static_cast<uint16_t>(order.at<int32_t>(static_cast<uint32_t>(k) * sizeof(int32_t)).get());
+				const int32_t t = static_cast<uint16_t>(order[static_cast<uint32_t>(k)].get());
 				place_of(map, t, tx, ty, "map_resource_runs_out");
 				const Tile at = map.tile_xy(tx, ty);
 				if (static_cast<int32_t>(static_cast<uint32_t>(at.get_territory()) & 0xFF) != drawn) continue;
@@ -721,7 +718,7 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 			}
 		for (int32_t k = 0; k < slots() && !found; ++k) {
 			int32_t tx, ty;
-			const int32_t t = static_cast<uint16_t>(order.at<int32_t>(static_cast<uint32_t>(k) * sizeof(int32_t)).get());
+			const int32_t t = static_cast<uint16_t>(order[static_cast<uint32_t>(k)].get());
 			place_of(map, t, tx, ty, "map_resource_runs_out");
 			const int32_t sx = static_cast<int32_t>(static_cast<uint32_t>(tx) & 0xFFFF), sy = static_cast<int32_t>(static_cast<uint32_t>(ty) & 0xFFFF);
 			if (!civ3::map::resource_site_ok(the_map(), sx, sy, g, 1))

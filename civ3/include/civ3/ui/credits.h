@@ -11,8 +11,8 @@
 namespace civ3 {
 
 struct CreditsEntryLayout {
-	char first_line[0x40];             // 0x00
-	char second_line[0x40];            // 0x40
+	FixedString<0x40> first_line;      // 0x00
+	FixedString<0x40> second_line;     // 0x40
 	embed<Sprite> sprite;              // 0x80
 	gaddr<struct CreditsEntry> next;   // 0xac
 };

@@ -15,7 +15,6 @@
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/replay.h"
@@ -27,6 +26,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/trade_net.h"
+#include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
@@ -159,28 +159,17 @@ bool sees_everything() {
 
 // The C runtime's strcat into the game's temporary string, of a guest
 // string or of host text.
-gaddr<char> temp_end() {
-	gaddr<char> at = civ3::temp_str().ptr();
-	while (civ3::Bytes(at).at<uint8_t>(0).get()) at += 1;
-	return at;
-}
-void append(gaddr<const char> s) {
-	gaddr<char> to = temp_end();
-	for (uint8_t b = 1; b; to += 1, s += 1) civ3::Bytes(to).at<uint8_t>(0).set(b = civ3::Bytes(s).at<uint8_t>(0).get());
-}
-void append(std::string_view s) {
-	const gaddr<char> to = temp_end();
-	for (uint32_t i = 0; i < s.size(); ++i) (civ3::Bytes(to) + i).at<uint8_t>(0).set(static_cast<uint8_t>(s[i]));
-	(civ3::Bytes(to) + static_cast<uint32_t>(s.size())).at<uint8_t>(0).set(0);
-}
+void append(gaddr<const char> s) { civ3::temp_str().append(civ3::chars(s)); }
+void append(std::string_view s) { civ3::temp_str().append(s); }
 // lstrcpynA's: at most n - 1 bytes, a byte at a time, and a NUL after them.
 void lstrcpyn(gaddr<char> to, gaddr<const char> from, uint32_t n) {
-	const civ3::Bytes dst(to), src(from);
+	char* const dst = civ3::chars(to);
+	const char* const src = civ3::chars(from);
 	uint32_t i = 0;
-	for (; i + 1 < n && (src + i).at<uint8_t>(0).get(); ++i) (dst + i).at<uint8_t>(0).set((src + i).at<uint8_t>(0).get());
-	(dst + i).at<uint8_t>(0).set(0);
+	for (; i + 1 < n && src[i]; ++i) dst[i] = src[i];
+	dst[i] = 0;
 }
-bool same_name(gaddr<char> a, gaddr<const char> b) { return strcasecmp(civ3::Bytes(a).str().data(), civ3::Bytes(b).str().data()) == 0; }
+bool same_name(gaddr<char> a, gaddr<const char> b) { return strcasecmp(civ3::cstr::view(civ3::chars(a)).data(), civ3::cstr::view(civ3::chars(b)).data()) == 0; }
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 
@@ -314,10 +303,10 @@ void next_city_name(Player p, gaddr<char> name, City city) {
 	const auto label = [&] {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::new_city / 4].get());
 	};
-	civ3::Bytes(name).at<uint8_t>(0).set(0);
+	civ3::chars(name)[0] = 0;
 	int32_t n = p.next_city_name();
 	for (bool unique = false; !unique; ++n) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const int32_t count = civ_of(p.race()).city_name_count();
 		if (count == 0) {
 			append(std::to_string(n / 2 + 1));
@@ -327,12 +316,12 @@ void next_city_name(Player p, gaddr<char> name, City city) {
 			// An odd round's names are new: Neo-Tokyo, else "New" and the
 			// name, but for a name that starts with it.
 			if (round & 1) {
-				civ3::temp_str().bytes()[0] = 0;
+				civ3::temp_str()[0] = 0;
 				if (language() == 0 && same_name(listed, ::source_literals::str_tokyo.ptr())) {
 					append(::source_literals::str_neo.ptr());
 				} else {
 					const gaddr<char> first = label();
-					if (strncasecmp(civ3::Bytes(first).str().data(), civ3::Bytes(listed).str().data(), civ3::Bytes(first).str().size()) != 0) {
+					if (strncasecmp(civ3::cstr::view(civ3::chars(first)).data(), civ3::cstr::view(civ3::chars(listed)).data(), civ3::cstr::view(civ3::chars(first)).size()) != 0) {
 						append(label());
 						append(::civ3::source_literals::str_space.ptr());
 					}
@@ -342,10 +331,10 @@ void next_city_name(Player p, gaddr<char> name, City city) {
 			if (round == 1) {
 				if (language() == 0) {
 					if (same_name(listed, ::source_literals::str_istanbul.ptr())) {
-						civ3::temp_str().bytes()[0] = 0;
+						civ3::temp_str()[0] = 0;
 						append(::source_literals::str_not_constantinople.ptr());
 					} else if (same_name(listed, ::source_literals::str_tenochtitlan.ptr())) {
-						civ3::temp_str().bytes()[0] = 0;
+						civ3::temp_str()[0] = 0;
 						append(::source_literals::str_mingapulco.ptr());
 					}
 				}
@@ -361,7 +350,7 @@ void next_city_name(Player p, gaddr<char> name, City city) {
 		for (int32_t i = 0; unique && i <= cities.last(); ++i) {
 			const City other = find_city(cities, i);
 			if (!other || other == city) continue;
-			if (!civ3::Bytes(name).at<uint8_t>(0).get() || same_name(other.name().ptr(), name)) unique = false;
+			if (!civ3::chars(name)[0] || same_name(other.name().ptr(), name)) unique = false;
 		}
 	}
 	p.next_city_name() = civ3::checked_rem(n, civ_of(p.race()).city_name_count(), "player_next_city_name");
@@ -389,8 +378,8 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 	city.rally_y() = -1;
 	city.x() = static_cast<int16_t>(x);
 	city.owner() = static_cast<uint8_t>(owner);
-	city.name().bytes()[0] = 0;
-	if (name && civ3::Bytes(name).at<uint8_t>(0).get())
+	city.name()[0] = 0;
+	if (name && civ3::chars(name)[0])
 		lstrcpyn(city.name().ptr(), name, name_size);
 	else
 		players::next_city_name(civ3::player(owner), city.name().ptr().as<char>(), city);

@@ -12,7 +12,8 @@
 #include "civ3/ui/picker.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/map.h"
@@ -81,7 +82,7 @@ void send_ready() {
 
 void take_player(MpSession self, SetupPlayerMessage m) {
 	const int32_t slot = m.record().slot();
-	civ3::bytes_of(mp_player::record(static_cast<uint32_t>(slot))).copy(civ3::bytes_of(m.record()), mp_player::size);
+	std::memmove(civ3::raw_bytes(mp_player::record(static_cast<uint32_t>(slot)).ptr()), civ3::raw_bytes(m.record().ptr()), mp_player::size);
 	self.redraw() = 1;
 	if (m.head().from() == slot) {
 		// The machine's own record.
@@ -151,9 +152,9 @@ void take_game(MpSession self, SetupGameMessage m) {
 	// A scenario's (or, before the change, a tournament's) saved game that
 	// changed.
 	const auto scenario_kind = [&] { return in.game_kind() == mp_setup::scenario || s.game_kind() == mp_setup::tournament; };
-	if (scenario_kind() && std::strcmp(civ3::bytes_of(self.setup_load_path()).str().data(), civ3::bytes_of(in.load_path()).str().data()) != 0) {
+	if (scenario_kind() && std::strcmp(self.setup_load_path().data(), in.load_path().data()) != 0) {
 		self.setup_changed() = 1;
-		civ3::bytes_of(self.setup_load_path()).strcpy(civ3::bytes_of(in.load_path()));
+		self.setup_load_path().assign(in.load_path().view());
 	}
 	if (scenario_kind() && self.setup_changed()) {
 		self.setup_changed() = 0;
@@ -162,7 +163,7 @@ void take_game(MpSession self, SetupGameMessage m) {
 		self.sends_scenario() = 1;
 		unready(self);
 	}
-	civ3::bytes_of(s).copy(civ3::bytes_of(in), sizeof(mp_setup::MpSetupLayout));
+	std::memmove(civ3::raw_bytes(s.ptr()), civ3::raw_bytes(in.ptr()), sizeof(mp_setup::MpSetupLayout));
 	session_make_speed_picker(self);
 	self.redraw() = 1;
 	if (in.version_major() == ::civ3::source_literals::version_major.get() &&
@@ -184,9 +185,9 @@ void countdown(MpSession self) {
 	close_popup();
 	if (!civ3::engine::is_window_shown(self) || mp_player::local_slot() == 1) return;
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<const char> line = civ3::text_labels()[l / sizeof(uint32_t)].get();
-		civ3::bytes_of(civ3::temp_str()).strcat(Bytes(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), line)));
+		civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), line)));
 		const uint32_t black = engine::color_from_rgb(0, 0, 0);
 		session_add_line(self, civ3::temp_str().ptr().as<const char>(), black);
 		self.redraw() = 1;
@@ -212,7 +213,7 @@ void query_save(MpSession self, SaveQueryMessage m) {
 	// The GUID to look for, in the frame (save_present_with_guid reads it
 	// there).
 	const gaddr<uint8_t> guid = civ3::local_view<uint8_t[16]>(guid_storage).ptr();
-	Bytes(guid).copy(civ3::bytes_of(m.guid()), 16);
+	std::memmove(civ3::raw_bytes(guid), civ3::raw_bytes(m.guid().ptr()), 16);
 	const bool present = save::save_present_with_guid(m.path().ptr().as<const char>(), gaddr<const uint8_t>(guid));
 	if (present) {
 		save::load_game_dialog(m.path().ptr().as<char>());
@@ -319,7 +320,7 @@ void session_handle(MpSession self, MessageHead message) {
 			for (uint32_t k = 0; k < mp_player::records; ++k) {
 				const gaddr<mp_player::RecordLayout> from = setup_records_copy(message.as<SetupRecordsMessage>(), copy, static_cast<int32_t>(k))
 				                          ;
-				civ3::bytes_of(mp_player::record(k)).copy(Bytes(from), mp_player::size);
+				std::memmove(civ3::raw_bytes(mp_player::record(k).ptr()), civ3::raw_bytes(from), mp_player::size);
 			}
 			if (!self.joined()[mp_player::local_slot()]) self.owes_record()[mp_player::local_slot()] = 1;
 		}

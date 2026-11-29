@@ -1,6 +1,5 @@
 // Battle execution (C3X's Fighter_fight): setup, defensive bombard, rounds, and outcome.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
@@ -15,6 +14,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/map_queries.h"
+#include "civ3/text.h"
 #include "platform/timer.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
@@ -119,7 +119,7 @@ struct Battle {
 	}
 	// A unit's own name, or its type's.
 	gaddr<char> name(const Unit& u) const {
-		return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
+		return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
 	}
 	// The city nearest a unit on its landmass, of its owner, and whether it
 	// is near enough to name.
@@ -208,7 +208,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 		const Unit d = b.def();
 		if (civ3::net::is_multiplayer() && d && d.owner() == civ3::game::the_interface().screen_player() &&
 		    !civ3::game::the_interface().unit_on_screen(d, 0, 0)) {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			bool near = false;
 			const City city = b.nearest_city(b.def(), near);
 			if (near) {
@@ -216,7 +216,7 @@ bool fight(Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 				crt::sprintf_msvc(temp_str().ptr(), format, city.name().ptr().as<const char>());
 			} else {
 				const gaddr<char> message = b.text(attacked_far);
-				civ3::bytes_of(temp_str()).strcpy(Bytes(message));
+				temp_str().assign(civ3::chars(message));
 			}
 			b.log(b.att().x(), b.att().y());
 			civ3::game::play_sound_effect(battle_sound);

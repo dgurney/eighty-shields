@@ -4,7 +4,6 @@
 // an entry's pictures, its links to what it requires and its end.
 #pragma once
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
@@ -32,6 +31,7 @@
 #include "civ3/ui/regions.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -81,7 +81,7 @@ struct Page {
 
 	Ptr<DrawingFont> font(uint32_t k) const { return pedia.fonts()[k]; }
 	int32_t baseline(uint32_t k) const { return font(k)->baseline_height(); }
-	uint32_t length(gaddr<char> text) const { return static_cast<uint32_t>(::civ3::Bytes(text).str().size()); }
+	uint32_t length(gaddr<char> text) const { return static_cast<uint32_t>(std::strlen(chars(text))); }
 
 	gaddr<char> label(uint32_t offset) const {
 		return civ3::engine::text_buffer_check_ptr(the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
@@ -146,7 +146,7 @@ struct Page {
 	                        bool keep_caret) const {
 		for (int32_t i = 0; i < count; ++i) {
 			const gaddr<const char> line = lines[i].get();
-			const bool caret = Bytes(line).at<uint8_t>(0) == '^';
+			const bool caret = static_cast<uint8_t>(chars(line)[0]) == '^';
 			const gaddr<const char> text = caret && !keep_caret ? line + 1 : line;
 			y = caret ? fitted(text.as<char>(), x, y, 0x1a3) : wrapped(text.as<char>(), x, y, 0x1a3);
 		}
@@ -160,13 +160,13 @@ struct Page {
 
 	// "<label>: <number>".
 	void format_number(uint32_t label_offset, int32_t v) const {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<const char> name = label(label_offset);
 		civ3::crt::format(civ3::temp_str().ptr(), str_label_number.ptr(), civ3::crt::string_arg(name), static_cast<int32_t>(static_cast<uint32_t>(v)));
 	}
 	// "<label>: " and a link named after the entry at `place`.
 	void format_link(uint32_t label_offset, int32_t place) const {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<const char> name = label(label_offset);
 		civ3::crt::format(civ3::temp_str().ptr(), str_label_link.ptr(), civ3::crt::string_arg(name), civ3::crt::string_arg(pedia.entry(place).name().ptr()), static_cast<int32_t>(static_cast<uint32_t>(place)));
 	}
@@ -231,8 +231,8 @@ struct Page {
 		civ3::engine::text_reader_open(reader, file, gaddr<const char>(nullptr));
 		if (self.line_count() == -1) read(self.key().ptr(), self.lines().ptr(), self.line_count().ptr(), self.kind() == 0);
 		if (self.more_count() == -1) {
-			::civ3::Bytes(key).copy("DESC_", 6);
-			::civ3::Bytes(key + 5).strcpy(civ3::bytes_of(self.key()));
+			std::memmove(chars(key), "DESC_", 6);
+			cstr::copy(chars(key) + 5, self.key().view());
 			read(key, self.more_lines().ptr(), self.more_count().ptr(), false);
 		}
 		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
@@ -246,7 +246,7 @@ struct Page {
 			if (!line) continue;
 			const uint32_t n = length(line.as<char>());
 			for (uint32_t k = 0; k < n; ++k) {
-				const int8_t ch = Bytes(line).at<int8_t>(k);
+				const int8_t ch = static_cast<int8_t>(chars(line)[k]);
 				if (crt::is_print(ch) && !std::strchr("^{}[]", ch)) return false;
 			}
 		}

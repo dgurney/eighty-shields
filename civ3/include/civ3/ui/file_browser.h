@@ -1,6 +1,5 @@
 #pragma once
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
@@ -28,15 +27,15 @@ struct FileBrowserLayout {
 	vptr vtable;                       // 0x000
 	uint32_t flags;                    // 0x004, FileBrowser::Flag
 	embed<Sprite> sprite;              // 0x008
-	char folder[0x104];                // 0x034, previous directory for rollback
-	char opened_in[0x104];             // 0x138, directory restored on close (also holds jackal.txt)
-	char path[0x104];                  // 0x23c, selected full path
-	char name[0x104];                  // 0x340, selected filename
-	char file[0x104];                  // 0x444, initial filename
+	FixedString<0x104> folder;         // 0x034, previous directory for rollback
+	FixedString<0x104> opened_in;      // 0x138, directory restored on close (also holds jackal.txt)
+	FixedString<0x104> path;           // 0x23c, selected full path
+	FixedString<0x104> name;           // 0x340, selected filename
+	FixedString<0x104> file;           // 0x444, initial filename
 	int32_t extension_count;           // 0x548, up to 4
-	char extensions[0x14];             // 0x54c, extension_size bytes each (with leading '.')
+	FixedString<0x14> extensions;      // 0x54c, extension_size bytes each (with leading '.')
 	uint8_t pad1[0x565 - 0x560];
-	char start_folder[0x104];          // 0x565, initial/remembered directory
+	FixedString<0x104> start_folder;   // 0x565, initial/remembered directory
 	uint8_t pad2[0x66c - 0x669];
 	int32_t state;                     // 0x66c, FileBrowser::State
 	gaddr<Window> window;              // 0x670
@@ -71,7 +70,7 @@ struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 	};
 
 	gaddr<char> extension(int32_t k) const {
-		return (civ3::bytes_of(*this) + static_cast<uint32_t>(offsetof(FileBrowserLayout, extensions) + extension_size * k)).ptr<char>();
+		return extensions().ptr() + static_cast<int32_t>(extension_size * k);
 	}
 };
 

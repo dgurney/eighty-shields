@@ -10,7 +10,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/net/received.h"
 #include "civ3/ui/animator.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/drawing.h"
@@ -131,7 +131,7 @@ uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) {
 	return 0x80000000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 }
 
-uint32_t length_of(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
+uint32_t length_of(gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
 
 void set_style(Surface surface, uint32_t color) {
 	civ3::engine::surface_set_style0(surface, color, static_cast<uint32_t>(-1), 2, 2);
@@ -151,7 +151,7 @@ void draw_left(Surface surface, gaddr<char> text, int32_t x, int32_t y) {
 
 // "$LINK<name=entry>" onto the game's temporary string.
 void append_link(gaddr<char> name) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::temp_append(::civ3::source_literals::str_link_open.ptr());
 	civ3::temp_append(name);
 }
@@ -312,7 +312,7 @@ void spaceship_screen_draw(Form self) {
 			// The tech it needs, with a link to its page.
 			const uint32_t entry = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), civ3::scenario::building(b).required_tech().get(), static_cast<int32_t>(tech_page)));
 			set_style(surface, row_color.get());
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			const CivilopediaEntry record = the_civilopedia().entry(static_cast<int32_t>(entry));
 			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_spaceship_needs.ptr(), civ3::crt::string_arg(civ3::labels::get(0x6e8)), civ3::crt::string_arg(record.name().ptr()), static_cast<int32_t>(entry));
 			draw_centered(surface, civ3::temp_str().ptr(), x + 0x47, y);
@@ -322,9 +322,7 @@ void spaceship_screen_draw(Form self) {
 		set_style(surface, row_color.get());
 		// "SS " before a part's name goes.
 		const uint32_t prefix_length = length_of(civ3::labels::get(0x710));
-		const Bytes prefix(civ3::labels::get(0x710)), part_name(name);
-		if (!std::strncmp(reinterpret_cast<const char*>(prefix.contiguous_data()),
-		                  reinterpret_cast<const char*>(part_name.contiguous_data()), prefix_length))
+		if (!std::strncmp(chars(civ3::labels::get(0x710)), chars(name), prefix_length))
 			name += 3;
 		engine::surface_draw_text_right(self.surface(), gaddr<const char>(name), static_cast<uint32_t>(x - 0xd), static_cast<uint32_t>(y), static_cast<int32_t>(length_of(name)));
 		const Field<float> progress = ship.progress()[k];
@@ -333,7 +331,7 @@ void spaceship_screen_draw(Form self) {
 		};
 		const bool some = static_cast<double>(progress.get()) > 0.0;
 		fill(x, y + 2, 0x8e, 8, some ? 0x80006566 : 0x80003190);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		if (!some && ship.city()[k].get() == -1) {
 			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_spaceship_unbuilt.ptr(), civ3::crt::string_arg(civ3::labels::get(0x6f8)));
 			draw_left(surface, civ3::temp_str().ptr(), x + 0x9b, y);
@@ -463,7 +461,7 @@ void spaceship_screen_click(Form self, int32_t x, int32_t y) {
 		if (!civ3::cities::can_build_improvement(at, static_cast<int32_t>(building()), 0)) continue;
 		if (id == held_by()) continue;
 		++choices;
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<const char> turns = civ3::labels::get(0x370);
 		const uint32_t slow = static_cast<uint32_t>(civ3::cities::turns_to_build(at, 1, static_cast<int32_t>(building()), false));
 		const uint32_t fast = static_cast<uint32_t>(civ3::cities::turns_to_build(at, 1, static_cast<int32_t>(building()), true));
@@ -827,7 +825,7 @@ void spaceship_screen_parts_popup(Form) {
 	const Popup popup(civ3::ui::get_popup_form());
 	civ3::ui::popup_clear_choices(popup, 0, 0);
 	popup_set_title(popup, gaddr<const char>(civ3::labels::get(0x72c)));
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	{
 		const gaddr<const char> d = civ3::labels::get(0x718), e = civ3::labels::get(0x728), g = civ3::labels::get(0x724), h = civ3::labels::get(0x71c);
 		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_spaceship_parts_head.ptr(), civ3::crt::string_arg(h), civ3::crt::string_arg(g), civ3::crt::string_arg(e), civ3::crt::string_arg(d));
@@ -859,7 +857,7 @@ void spaceship_screen_parts_popup(Form) {
 			const gaddr<char> name = civ3::players::civ_formal_name(who);
 			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_spaceship_parts_line.ptr(), civ3::crt::string_arg(name), static_cast<int32_t>(static_cast<uint32_t>(has)), static_cast<int32_t>(static_cast<uint32_t>(building_parts)), static_cast<int32_t>(static_cast<uint32_t>(needed)));
 		} else {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			const gaddr<char> noun = civ3::players::civ_noun(who);
 			civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_spaceship_parts_unknown.ptr(), civ3::crt::string_arg(civ3::labels::get(0x714)), civ3::crt::string_arg(noun));
 		}

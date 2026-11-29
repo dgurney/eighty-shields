@@ -150,7 +150,7 @@ class listing its fields with `CIV3_FIELDS(...)`:
   `civ3::cast<U>(x)`, `civ3::containing<Outer>(part, offsetof(...))`,
   `view.member_at<U>(offset)`).
 - **Fields** are member functions returning proxies (`Field<T>`, `Ptr<V>`,
-  `Array<P, N>`, `Text<N>`, embedded views). Integer arithmetic wraps cleanly
+  `Array<P, N>`, embedded views), or a real reference for a text field. Integer arithmetic wraps cleanly
   (`-fwrapv`). Assigning one proxy to another copies the value and never
   rebinds.
 - **Two rules for view callers:**
@@ -218,16 +218,45 @@ class listing its fields with `CIV3_FIELDS(...)`:
 | `view.h` | Typed views, field proxies, `gaddr<V>`, `Vtable`, casts, `containing`, `member_at`, `same_place`. |
 | `virtual.h` | `CIV3_VIRTUAL` named virtual method declarations and dispatch. |
 | `code.h` | Native `Code<Sig, Convention>` function pointers and `code_of<&fn>()`. |
-| `frame.h` | Stack-local wrappers (`Local<T>`, `Frame`) whose addresses are passed to callees. |
+| `frame.h` | Stack-local wrappers (`Local<T>`, `Frame`) whose addresses are passed to callees; `deref` and `elements` of a typed pointer. |
 | `global.h` | Mutable global declarations: private (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`, `JGL_GLOBAL`, `JGL_GLOBAL_INIT`), owner-struct members (`CIV3_SHARED`, `CIV3_SHARED_INIT`, `JGL_SHARED`, `JGL_SHARED_INIT`), and parts of another global (`CIV3_GLOBAL_PART`). |
 | `literal.h` | Original strings and numeric/table constants (`CIV3_STRING`, `CIV3_LITERAL`, `JGL_STRING`, `JGL_LITERAL`). |
 | `vtable.h` | Native vtable and vbtable definitions (`CIV3_VTABLE_DEF`, `CIV3_VBTABLE_DEF`, `JGL_VTABLE_DEF`). |
 | `symbols.h` | Original addresses of globals, literals, vtables, and proven wait/round tokens. |
 | `word.h` | `Word` (a slot holding either an integer or a pointer) and `pointer_bits` / `above_signed`. |
-| `bytes.h` | Untyped byte-buffer accessors (`Bytes`, `copy`, `fill`, `strcpy`, `strcat`, `deref`). |
 | `platform.h` | Conversions between typed game pointers and platform handles/addresses. |
 
-In gdb, `source tools/gdb/civ3_views.py` pretty-prints views and field proxies.
+In gdb, `source tools/gdb/civ3_views.py` pretty-prints views, field proxies, and
+text fields.
+
+### Text, records, and raw data
+
+Every buffer has the type of what it holds:
+
+- **Text** in the game's fixed `char[N]` fields, globals, and locals is
+  `FixedString<N>` (`civ3/include/civ3/text.h`), a plain struct of `char[N]`
+  that layouts hold as the member type. Its copies are the C calls the
+  original makes: `assign` (strcpy), `append` (strcat), `assign_n`
+  (strncpy), `assign_padded` (strncpy of N - 1 and a last NUL), and
+  `assign_capped` (lstrcpynA); `view()` stops at the first NUL or the
+  field's end. A copy that does not fit ends the game (`platform::fatal`)
+  instead of writing past the field. Where the original really overruns
+  into state or a save, the site writes the spill into the named fields that
+  follow, with a comment and its evidence, so it survives any change of
+  layout; overruns of a frame are departures (`docs/re/departures.md`).
+  Strings in buffers whose size the callee is not told use `civ3::cstr`
+  (`view`, `copy`, `append`) on plain pointers.
+- **Records** read at offsets are layouts with `CIV3_FIELDS` (for example
+  `RecordHeader` of a saved block, `civ3/include/civ3/engine/dataio.h`).
+- **Raw data** (file contents, pixels, packets) is `std::span` of bytes or a
+  `uint8_t*` walked as the original walks it, read and written a value at a
+  time with `load<T>` and `store` (`civ3/include/civ3/raw.h`).
+  `copy_forward` and `copy_dwords_forward` keep the file writers' order,
+  in which a destination overlapping a later source word sees the earlier
+  write.
+- Untyped pointers (`gaddr<void>`) remain only where the original is
+  generic: the heap, `qsort`, the MSVC array iterators, deleting
+  destructors, record readers and writers, and opaque callback contexts.
 
 ## C runtime, streams, dropped libraries, and exceptions
 
@@ -486,7 +515,8 @@ Multiplayer runs over `platform/include/platform/net.h` and
   debug-bit toggling (`savedebug`), and socket control (`control`).
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
   `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`),
-  JGL tests (`jgl_keyed`, `jgl_exit_status`), tooling checks (`json_ban`,
+  JGL tests (`jgl_keyed`, `jgl_exit_status`), the text fields' copies
+  (`civ3_text`, `civ3_text_overflow`), tooling checks (`json_ban`,
   `ui_ban`, `globals_check` and their `_self` tests, `hooks`, `heavy`), and
   16 headless C++ rule-test groups
   (`rule_tests_*`, `civ3/test/rules/`).

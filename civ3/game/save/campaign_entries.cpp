@@ -11,15 +11,18 @@
 #include "civ3/game/campaign_entries.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/guest/override.h"
+#include "civ3/raw.h"
+
+#include <array>
+#include <cstddef>
+#include <iterator>
+#include <utility>
 
 namespace {
-
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::CampaignEntries;
 using civ3::CampaignEntry;
@@ -43,20 +46,39 @@ void assign_fields(CampaignEntry to, CampaignEntry from) {
 	to.race() = from.race().get();
 }
 
-void copy_name(Bytes to, Bytes from) {
-	for (uint32_t i = 0;; ++i) {
-		const uint8_t byte = from.at<uint8_t>(i);
-		to.at<uint8_t>(i) = byte;
-		if (!byte) return;
-	}
+
+// The entry's members from the name on, in the original's order; the
+// names' strcpy runs on through them.
+enum class EntryText : uint32_t { name = 0, civilization_name = 8, difficulty_name = 9 };
+
+// The assignment strcpys each name. A name that fills its 0x104 bytes
+// without a NUL, as only an edited record file holds, copies on byte by
+// byte from the source's members after it into the destination's, to the
+// first NUL; past the entry it would reach the heap beside it.
+void copy_name(CampaignEntry dst, CampaignEntry src, EntryText first) {
+	using Members = std::array<std::pair<uint8_t*, size_t>, 10>;
+	const auto members = [](const CampaignEntry& e) {
+		const auto text = [](auto& f) { return std::pair{civ3::raw_bytes(f.ptr()), sizeof(f)}; };
+		const auto word = [](civ3::Field<int32_t> f) { return std::pair{civ3::raw_bytes(f.ptr()), sizeof(int32_t)}; };
+		return Members{text(e.name()), word(e.campaign()), word(e.score()), word(e.unknown_12c()), word(e.civilization()),
+		               word(e.difficulty()), word(e.victory()), word(e.race()), text(e.civilization_name()), text(e.difficulty_name())};
+	};
+	const Members to = members(dst), from = members(src);
+	for (size_t k = static_cast<size_t>(first); k < std::size(to); ++k)
+		for (size_t i = 0; i < to[k].second; ++i) {
+			const uint8_t b = from[k].first[i];
+			to[k].first[i] = b;
+			if (!b) return;
+		}
+	platform::fatal("a campaign entry's name past the entry");
 }
 
 void assign(CampaignEntry dst, CampaignEntry src) {
 	dst.version() = src.version().get();
-	copy_name(civ3::bytes_of(dst.name()), civ3::bytes_of(src.name()));
+	copy_name(dst, src, EntryText::name);
 	assign_fields(dst, src);
-	copy_name(civ3::bytes_of(dst.civilization_name()), civ3::bytes_of(src.civilization_name()));
-	copy_name(civ3::bytes_of(dst.difficulty_name()), civ3::bytes_of(src.difficulty_name()));
+	copy_name(dst, src, EntryText::civilization_name);
+	copy_name(dst, src, EntryText::difficulty_name);
 }
 
 void construct_copy(CampaignEntry dst, CampaignEntry src) {
@@ -68,10 +90,10 @@ void construct_copy(CampaignEntry dst, CampaignEntry src) {
 	dst.io().block_begin().set(src.io().block_begin().get());
 	dst.io().block_end().set(src.io().block_end().get());
 	dst.version() = src.version().get();
-	civ3::bytes_of(dst.name()).copy_forward(civ3::bytes_of(src.name()), name_size);
+	dst.name() = src.name();
 	assign_fields(dst, src);
-	civ3::bytes_of(dst.civilization_name()).copy_forward(civ3::bytes_of(src.civilization_name()), name_size);
-	civ3::bytes_of(dst.difficulty_name()).copy_forward(civ3::bytes_of(src.difficulty_name()), name_size);
+	dst.civilization_name() = src.civilization_name();
+	dst.difficulty_name() = src.difficulty_name();
 	dst.io().vtable() = CIV3_VTABLE(campaign_entry_vtable);
 }
 
@@ -249,8 +271,8 @@ void campaign_entries_reset(CampaignEntries entries) {
 // An entry: cleared (its names empty, its fields 0, its version 1), its
 // FOURCC set, and its destructor.
 uint32_t civ3::game::campaign_entry_clear(CampaignEntry e) {
-	for (const gaddr<char> address : {e.name().ptr(), e.civilization_name().ptr(), e.difficulty_name().ptr()})
-		Bytes(address).fill(0, name_size);
+	for (civ3::FixedString<name_size>* name : {&e.name(), &e.civilization_name(), &e.difficulty_name()})
+		std::memset(name->data(), 0, name_size);
 	e.campaign() = 0;
 	e.score() = 0;
 	e.unknown_12c() = 0;
@@ -263,7 +285,7 @@ uint32_t civ3::game::campaign_entry_clear(CampaignEntry e) {
 }
 uint32_t civ3::game::campaign_entry_set_fourcc(CampaignEntry e, gaddr<const char> text) {
 	if (!text) return 0;
-	const uint32_t fourcc = civ3::record_code(Bytes(text).contiguous_data(), true);
+	const uint32_t fourcc = civ3::record_code(civ3::raw_bytes(text), true);
 	e.io().fourcc() = fourcc;
 	return fourcc;
 }
@@ -278,9 +300,9 @@ void civ3::game::campaign_entry_destruct(CampaignEntry e) {
 // its names' (the size only from version 1).
 uint32_t civ3::game::campaign_entry_write(CampaignEntry e, gaddr<void> bytes) {
 	e.version() = 1;
-	uint32_t n = write_saved_record(e.io(), e, civ3::campaign_entry_version, civ3::Bytes(bytes));
-	n += write_saved_record(e.io(), e, civ3::campaign_entry_fields, civ3::Bytes(bytes + n));
-	return n + write_saved_record(e.io(), e, civ3::campaign_entry_names, civ3::Bytes(bytes + n));
+	uint32_t n = write_saved_record(e.io(), e, civ3::campaign_entry_version, civ3::raw_bytes(bytes));
+	n += write_saved_record(e.io(), e, civ3::campaign_entry_fields, civ3::raw_bytes(bytes + n));
+	return n + write_saved_record(e.io(), e, civ3::campaign_entry_names, civ3::raw_bytes(bytes + n));
 }
 uint32_t civ3::game::campaign_entry_record_size(const civ3::CampaignEntry e) {
 	e.io().set_block(e, civ3::campaign_entry_version);
@@ -298,8 +320,8 @@ uint32_t civ3::game::campaign_entry_record_size(const civ3::CampaignEntry e) {
 // read makes the vector its count and ten more entries long first, of
 // cleared ones. Each returns the record's bytes.
 uint32_t civ3::game::campaign_record_read(CampaignRecord r, gaddr<void> bytes) {
-	uint32_t n = read_saved_record(r.io(), r, civ3::campaign_record_first, civ3::Bytes(bytes));
-	n += read_saved_record(r.io(), r, civ3::campaign_record_count, civ3::Bytes(bytes + n));
+	uint32_t n = read_saved_record(r.io(), r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
+	n += read_saved_record(r.io(), r, civ3::campaign_record_count, civ3::raw_bytes(bytes + n));
 	civ3::storage_t<CampaignEntry> fill_storage{};
 	const CampaignEntry fill = temporary(civ3::local_view<CampaignEntry>(fill_storage));
 	const uint32_t target = static_cast<uint32_t>(r.count().get()) + static_cast<uint32_t>(spare);
@@ -312,8 +334,8 @@ uint32_t civ3::game::campaign_record_read(CampaignRecord r, gaddr<void> bytes) {
 	return n;
 }
 uint32_t civ3::game::campaign_record_write(const civ3::CampaignRecord r, const gaddr<uint8_t> bytes) {
-	uint32_t n = write_saved_record(r.io(), r, civ3::campaign_record_first, civ3::Bytes(bytes));
-	n += write_saved_record(r.io(), r, civ3::campaign_record_count, civ3::Bytes(bytes + n));
+	uint32_t n = write_saved_record(r.io(), r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
+	n += write_saved_record(r.io(), r, civ3::campaign_record_count, civ3::raw_bytes(bytes + n));
 	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).as<::civ3::DataIO>().write(bytes + n);
 	return n;
 }

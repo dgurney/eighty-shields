@@ -8,7 +8,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/ui/picker.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
@@ -17,6 +16,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/layer.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/mp_setup_screen.h"
 
@@ -54,14 +54,14 @@ struct Draw {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
 	}
 	gaddr<char> set_text(gaddr<char> text) const {
-		self.text().bytes()[0] = 0;
-		civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(text));
+		self.text()[0] = 0;
+		self.text().assign(cstr::view(chars(text)));
 		return self.text().ptr();
 	}
 	gaddr<char> text() const { return self.text().ptr(); }
-	void clear() const { self.text().bytes()[0] = 0; }
-	void append(gaddr<char> s) const { ::civ3::Bytes(text() + length()).strcpy(::civ3::Bytes(s)); }
-	uint32_t length() const { return static_cast<uint32_t>(::civ3::Bytes(text()).str().size()); }
+	void clear() const { self.text()[0] = 0; }
+	void append(gaddr<char> s) const { self.text().append(cstr::view(chars(s))); }
+	uint32_t length() const { return static_cast<uint32_t>(self.text().size()); }
 	void font(int32_t size) const {
 		const DrawingFont f = civ3::ui::font_get(size, 0);
 		civ3::engine::surface_set_font(surface(), f, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
@@ -97,10 +97,10 @@ struct Draw {
 		};
 		if (fits()) return;
 		if (!fits()) {
-			do self.text().bytes()[length() - 1] = 0;
+			do self.text().data()[static_cast<int32_t>(length()) - 1] = 0;
 			while (!fits());
 		}
-		::civ3::Bytes(text() + length()).strcpy(::civ3::Bytes(::civ3::source_literals::str_ellipsis.ptr()));
+		self.text().append(cstr::view(chars(::civ3::source_literals::str_ellipsis.ptr())));
 	}
 	int32_t local_slot() const {
 		if (!civ3::the_mp_object().unknown_1c()) return civ3::the_main_screen().screen_player();
@@ -237,7 +237,7 @@ void mp_session_draw_numbers(MpSession self) {
 		const int32_t local = d.local_slot();
 		const bool lit_row = (k == local - 1 && self.unknown_62103()) || k == self.unknown_73f50();
 		d.sprite(lit_row ? self.unknown_sprites_2591c()[1] : self.unknown_sprites_2591c()[0], r.left(), r.top());
-		self.text().bytes()[0] = 0;
+		self.text()[0] = 0;
 		crt::write_decimal(d.text().as<char>(), record.player());
 		d.in_rect(r);
 	}
@@ -679,7 +679,7 @@ void mp_session_draw_messages(MpSession self) {
 	const int32_t last = self.last_message();
 	const int32_t shown = ring(last - self.first_message() + 0x100);
 	int32_t k = ring(self.messages_scroll() - shown + last + 0xff);
-	if (self.messages()[k].get().empty()) return;
+	if (self.messages()[k].empty()) return;
 	const auto line = [&] { return static_cast<int32_t>(civ3::engine::surface_line_height(surface)); };
 	const int32_t five = 5 * line();
 	const int32_t top = 0x2c0 - 5 * line();

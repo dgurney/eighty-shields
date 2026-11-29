@@ -233,7 +233,7 @@ public:
 	void wonder_movie(int32_t building, City city) override { wonder_movie_play(the_wonder_splash(), building, city); }
 	void needs_improvement(City city, int32_t building) override { main_screen_needs_improvement(the_main_screen(), city, building); }
 	bool in_diplomacy() override { return the_diplomacy_form().open() != 0; }
-	void new_government_available(int32_t tech) override { main_screen_new_government_available(the_main_screen().ptr(), tech); }
+	void new_government_available(int32_t tech) override { main_screen_new_government_available(the_main_screen(), tech); }
 	void era_splash(int32_t era) override { era_splash_show(the_era_splash(), era); }
 	void palace_view(Palace palace) override { palace_view_show(the_palace_view(), palace); }
 	int32_t palace_view_parts() override { return the_palace_view().most_parts(); }

@@ -7,16 +7,16 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/state.h"
+#include "civ3/text.h"
 
 #include <charconv>
 
 namespace civ3::ui::advisor_text {
 
-inline void temp_clear() { civ3::temp_str().bytes()[0] = 0; }
-inline void temp_append(const char* s) { civ3::bytes_of(civ3::temp_str()).strcat(s); }
-inline void temp_append_at(gaddr<char> s) { civ3::bytes_of(civ3::temp_str()).strcat(Bytes(s)); }
+inline void temp_clear() { civ3::temp_str()[0] = 0; }
+inline void temp_append(const char* s) { civ3::temp_str().append(s); }
+inline void temp_append_at(gaddr<char> s) { civ3::temp_str().append(cstr::view(chars(s))); }
 
 inline void temp_append_int(int32_t v) {
 	char s[12];
@@ -40,26 +40,26 @@ inline void set_font(Surface surface, DrawingFont f) {
 }
 
 inline void draw_temp_at(Surface surface, DrawingFont f, int32_t x, int32_t y) {
-	engine::surface_draw_text_at(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
+	engine::surface_draw_text_at(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 inline void draw_temp_centered(Surface surface, DrawingFont f, int32_t x, int32_t y, int32_t width) {
-	engine::surface_draw_text_centered_in(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
+	engine::surface_draw_text_centered_in(surface, f, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // Truncates temp_str to fit `width`, preserving the original's 4-byte step.
 inline void fit_by_font(DrawingFont f, int32_t width) {
 	while (static_cast<int32_t>(engine::font_text_width(f, civ3::temp_str().ptr())) > width) {
-		civ3::temp_str().bytes()[civ3::bytes_of(civ3::temp_str()).length() - 4] = 0;
+		civ3::temp_str().data()[static_cast<int32_t>(civ3::temp_str().size()) - 4] = 0;
 		temp_append("...");
 	}
 }
 
 inline void fit_by_surface(Surface surface, int32_t width) {
 	if (static_cast<int32_t>(engine::surface_text_width(surface, civ3::temp_str().ptr().as<const char>())) <= width) return;
-	uint32_t end = civ3::bytes_of(civ3::temp_str()).length();
+	int32_t end = static_cast<int32_t>(civ3::temp_str().size());
 	do {
-		civ3::temp_str().bytes()[end--] = 0;
+		civ3::temp_str().data()[end--] = 0;
 	} while (static_cast<int32_t>(engine::surface_text_width(surface, civ3::temp_str().ptr().as<const char>())) > width);
 	temp_append("...");
 }
@@ -67,14 +67,14 @@ inline void fit_by_surface(Surface surface, int32_t width) {
 inline void fit_cutting(gaddr<char> text, Surface surface, int32_t width) {
 	const auto wider = [&] { return static_cast<int32_t>(engine::surface_text_width(surface, gaddr<const char>(text))) > width; };
 	if (!wider()) return;
-	const Bytes buffer(text);
-	uint32_t end = static_cast<uint32_t>(buffer.str().size()) - 1;
+	char* const buffer = chars(text);
+	int32_t end = static_cast<int32_t>(std::strlen(buffer)) - 1;
 	if (wider()) {
 		do {
-			(buffer + end--).fill(0, 1);
+			buffer[end--] = 0;
 		} while (wider());
 	}
-	buffer.strcat("...");
+	cstr::append(buffer, "...");
 }
 
 inline City city_at(int32_t id) {

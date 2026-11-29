@@ -6,7 +6,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
@@ -211,26 +211,19 @@ bool check_current_combat(MpObject self, int32_t x, int32_t y) {
 }
 
 bool ask_city_name(MainScreen self) {
-	uint8_t name_storage[0x104]{};
 	// The proposed name, a local of the original's frame (0x004da07e) that
 	// the name's maker and the popup's field are given.
-	const gaddr<char> name = civ3::local_view<uint8_t[0x104]>(name_storage).ptr().as<char>();
+	civ3::FixedString<0x104> name{};
 	const Popup popup = Popup(ui::get_popup_form());
-	players::next_city_name(civ3::player(self.screen_player()), name, City::none());
+	players::next_city_name(civ3::player(self.screen_player()), name.ptr(), City::none());
 	if (civ3::net::is_multiplayer()) {
 		// strcat onto the emptied text: the name, as the network game takes
 		// it without asking.
-		snippet_state::entered_text()[0].bytes()[0] = 0;
-		Bytes entered = civ3::bytes_of(snippet_state::entered_text());
-		const Bytes proposed(name);
-		for (uint32_t k = 0;; ++k) {
-			const uint8_t byte = proposed.at<uint8_t>(k);
-			entered.at<uint8_t>(k) = byte;
-			if (!byte) break;
-		}
+		snippet_state::entered_text()[0][0] = 0;
+		snippet_state::entered_text()[0].append(name.view());
 		return true;
 	}
-	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_newcity.ptr(), 0x17, name, 0x44, 0);
+	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_newcity.ptr(), 0x17, name.ptr(), 0x44, 0);
 	return ui::popup_show(popup, 0, 0) == 0;
 }
 

@@ -50,15 +50,15 @@ struct GameSetupLayout {
 	int32_t capture_special_unit_vp;   // 0x00a8
 	int32_t gold_for_capture;          // 0x00ac
 	int32_t fantasy_mode;             // 0x00b0, 1 selects Fantasy assets and music (0x005987b4, 0x00536268)
-	char search_folders[0x1450];       // 0x00b4, the scenario's folders, separated by ';'
-	char alliance_names[5][256];       // 0x1504
+	FixedString<0x1450> search_folders; // 0x00b4, the scenario's folders, separated by ';'
+	FixedString<256> alliance_names[5]; // 0x1504
 	int32_t alliance_wars[5][5];       // 0x1a04, 1 where the alliances are at war
 	int32_t alliance_victory_type;     // 0x1a68
 	int32_t respawn_flag_units;        // 0x1a6c, 1 from reset
 	uint8_t capture_any_flag;          // 0x1a70
 	uint8_t map_visible;               // 0x1a71, from a dword in the older format
 	uint8_t unknown_1a72;              // 0x1a72, 0 for the older format and where the record ends before it
-	char plague_name[260];             // 0x1a73, "Black Death" from reset
+	FixedString<260> plague_name;      // 0x1a73, "Black Death" from reset
 	uint8_t permit_plagues;            // 0x1b77
 	int32_t plague_earliest_start;     // 0x1b78
 	int32_t plague_variation;          // 0x1b7c
@@ -68,11 +68,11 @@ struct GameSetupLayout {
 	int32_t plague_max_occurrences;    // 0x1b8c, 1 from reset
 	int32_t unknown_1b90;              // 0x1b90, -1 from reset
 	int32_t unknown_1b94;              // 0x1b94
-	char scenario_name[260];           // 0x1b98, its file's stem from the load sequence at 0x0059afa2
+	FixedString<260> scenario_name;    // 0x1b98, its file's stem from the load sequence at 0x0059afa2
 	uint8_t retain_culture;            // 0x1c9c
 	uint8_t pad0[0x1ca0 - 0x1c9d];
 	int32_t eruption_period;           // 0x1ca0, 5000 for the older format and where the record ends before it
-	char search_path[0x1450];          // 0x1ca4, not in the file: the resolver's fantasy folder
+	FixedString<0x1450> search_path;   // 0x1ca4, not in the file: the resolver's fantasy folder
 	int32_t mp_base_time;              // 0x30f4, 24 from reset
 	int32_t mp_city_time;              // 0x30f8, 3 from reset
 	int32_t mp_unit_time;              // 0x30fc, 1 from reset
@@ -125,7 +125,7 @@ int32_t write(GameSetup g, gaddr<CrtFile> file);
 
 // A culture level's name in the RULE record, 64 bytes each.
 struct CultureLevelNameLayout {
-	char text[64];
+	FixedString<64> text;
 };
 static_assert(sizeof(CultureLevelNameLayout) == 0x40);
 
@@ -143,7 +143,7 @@ struct CultureLevelName : View<CultureLevelName, CultureLevelNameLayout> {
 struct RulesLayout {
 	vptr vtable;                   // 0x000
 	uint32_t unread;                   // 0x004, of the record's length, the bytes not read
-	char city_level_names[3][32];      // 0x008, town, city and metropolis
+	FixedString<32> city_level_names[3]; // 0x008, town, city and metropolis
 	gaddr<int32_t> spaceship_parts;    // 0x068, the parts needed of each kind: new int[spaceship_part_count]
 	int32_t advanced_barbarian;        // 0x06c, a PRTO index, -1 from reset
 	int32_t basic_barbarian;           // 0x070

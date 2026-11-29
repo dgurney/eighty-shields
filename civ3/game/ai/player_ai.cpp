@@ -11,7 +11,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"

@@ -164,7 +164,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		h.check("year_to_turn", "0x005df710", name,
 		        Record().add("year", year).add("read_all", read == record.size()).add("date_year", founded.year().get())
 		            .add("month", founded.month().get()).add("week", founded.week().get())
-		            .add("unit", founded.unit().get()).add("text", founded.text().get()));
+		            .add("unit", founded.unit().get()).add("text", founded.text().view()));
 	}
 }
 
@@ -222,7 +222,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 				if (j) relations += ',';
 				relations += std::to_string(f.relations().first()[static_cast<uint32_t>(j)].get());
 			}
-			r.add("name" + std::to_string(i), f.name().get()).add("rel" + std::to_string(i), relations);
+			r.add("name" + std::to_string(i), f.name().view()).add("rel" + std::to_string(i), relations);
 		}
 		return r;
 	};
@@ -378,8 +378,8 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// The player's preference for travelers' reports (0x4000000).
 	the_game().preferences() = the_game().preferences() | 0x4000000u;
 	const auto texts = [&](Record& r, const std::string& prefix) {
-		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), civ3::snippet_state::entered_text()[k].get());
-		r.add(prefix + "link", text_param_links()[0].text().get()).add(prefix + "target", text_param_links()[0].target().get());
+		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), civ3::snippet_state::entered_text()[k].view());
+		r.add(prefix + "link", text_param_links()[0].text().view()).add(prefix + "target", text_param_links()[0].target().get());
 	};
 	h.queue_input("key ESCAPE");
 	ui::main_screen_wonder_started(screen, rival, wonder);

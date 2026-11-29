@@ -13,7 +13,6 @@
 // the calls are below it. Its arithmetic wraps, and its divisions by the
 // rules' values trap on a zero divisor as `idiv` does.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/map_yields.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"

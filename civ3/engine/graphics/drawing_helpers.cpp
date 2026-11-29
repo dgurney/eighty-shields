@@ -5,21 +5,23 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 
 namespace {
-using civ3::Bytes;
 CIV3_GLOBAL(legacy_default_font, legacy_font_default, civ3::gaddr<civ3::DrawingFont>);
+
+uint8_t first_byte(civ3::gaddr<const char> text) { return static_cast<uint8_t>(civ3::chars(text)[0]); }
 
 uint32_t binary(civ3::gaddr<const char> text) {
 	uint32_t value=0;
-	for (uint8_t ch=Bytes(text).at<uint8_t>(0);ch=='0'||ch=='1';text+=1,ch=Bytes(text).at<uint8_t>(0)) value=value*2+ch-'0';
+	for (uint8_t ch=first_byte(text);ch=='0'||ch=='1';text+=1,ch=first_byte(text)) value=value*2+ch-'0';
 	return value;
 }
 uint32_t hexadecimal(civ3::gaddr<const char> text) {
 	uint32_t value=0;
 	for (;;) {
-		const uint8_t ch=Bytes(text).at<uint8_t>(0);
+		const uint8_t ch=first_byte(text);
 		text+=1;
 		uint32_t digit;
 		if (ch>='0'&&ch<='9') digit=ch-'0';
@@ -33,9 +35,9 @@ uint32_t hexadecimal(civ3::gaddr<const char> text) {
 uint32_t civ3::engine::parse_binary(const gaddr<const char> text) {return binary(text);}
 uint32_t civ3::engine::parse_hexadecimal(const gaddr<const char> text) {return hexadecimal(text);}
 uint32_t civ3::engine::parse_engine_number(gaddr<char> text) {
-	if (Bytes(text).at<uint8_t>(0)=='0') {
+	if (first_byte(text)=='0') {
 		text+=1;
-		const uint8_t prefix=Bytes(text).at<uint8_t>(0);
+		const uint8_t prefix=first_byte(text);
 		if (prefix=='B'||prefix=='b') return binary(text+1);
 		if (prefix=='X'||prefix=='x') return hexadecimal(text+1);
 		if (prefix=='D'||prefix=='d') text+=1;
@@ -48,7 +50,7 @@ void civ3::engine::swap_dwords(gaddr<uint32_t> first, gaddr<uint32_t> second) {
 civ3::gaddr<const char> civ3::engine::find_character_back(const gaddr<const char> first, gaddr<const char> last, const uint8_t ch) {
 
 	if (!first||!last) return nullptr;
-	for (uint32_t remaining=static_cast<uint32_t>(last-first);remaining;--remaining,last-=1) if (Bytes(last).at<uint8_t>(0)==ch) return last;
+	for (uint32_t remaining=static_cast<uint32_t>(last-first);remaining;--remaining,last-=1) if (first_byte(last)==ch) return last;
 	return nullptr;
 }
 uint32_t civ3::engine::integer_square_root(const int32_t value) {
@@ -62,10 +64,10 @@ uint32_t civ3::engine::integer_square_root(const int32_t value) {
 }
 void civ3::engine::fill16(gaddr<uint8_t> dest, const uint16_t word, const uint32_t count) {
 
-	if (count&1) {Bytes(dest).at<uint16_t>(0) = word;dest+=2;}
+	if (count&1) {civ3::store<uint16_t>(civ3::raw_bytes(dest), word);dest+=2;}
 	const uint32_t pair=word|(static_cast<uint32_t>(word)<<16);
 	const int32_t pairs=static_cast<int32_t>(count)/2;
-	for (int32_t i=0;i<pairs;++i,dest+=4) Bytes(dest).at<uint32_t>(0) = pair;
+	for (int32_t i=0;i<pairs;++i,dest+=4) civ3::store<uint32_t>(civ3::raw_bytes(dest), pair);
 	return;
 }
 void civ3::engine::font_set_default(DrawingFont font) {

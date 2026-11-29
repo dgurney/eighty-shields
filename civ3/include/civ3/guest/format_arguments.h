@@ -2,7 +2,7 @@
 // string argument keeps its host pointer even on a 64-bit build.
 #pragma once
 
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 
 #include <algorithm>
 #include <span>
@@ -22,7 +22,7 @@ struct FormatArgument {
 
 template <class T> FormatArgument format_argument(T value) { return FormatArgument(value); }
 template <class T> FormatArgument format_argument(gaddr<T> pointer) {
-	return FormatArgument(Bytes(pointer).host(), !std::is_const_v<T>);
+	return FormatArgument(raw_bytes(pointer), !std::is_const_v<T>);
 }
 
 class FormatArguments {

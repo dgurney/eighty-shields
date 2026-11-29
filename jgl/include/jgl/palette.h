@@ -104,7 +104,7 @@ uint32_t renew(Palette palette);
 
 // Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
 // into `quads`, each reserved byte 0.
-void colour_table(Palette palette, civ3::gaddr<void> quads);
+void colour_table(Palette palette, civ3::gaddr<uint32_t> quads);
 
 } // namespace palette
 

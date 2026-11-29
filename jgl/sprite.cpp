@@ -7,7 +7,8 @@
 #include "civ3/guest/jgl_override.h"
 #include "jgl/sprite.h"
 #include "jgl/graphsy.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 
 namespace jgl::sprite {
 Sprite delete_object(Sprite self, uint32_t flags);
@@ -45,11 +46,11 @@ uint32_t make(Sprite s, civ3::gaddr<const uint8_t> from, uint32_t width, uint32_
 	s.height() = static_cast<int32_t>(height);
 	s.bits() = bits;
 	s.bytes() = static_cast<int32_t>(bytes);
-	const civ3::gaddr<void> pixels = jgl::crt::malloc(bytes);
+	const civ3::gaddr<uint8_t> pixels = jgl::crt::malloc(bytes).as<uint8_t>();
 	s.pixels().set(pixels);
 	if (!pixels) return out_of_memory;
 	sprite_pixels() += counted;
-	if (from) civ3::Bytes(pixels).copy_forward(civ3::Bytes(from), copied);
+	if (from) civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(from), copied);
 	s.pitch() = static_cast<int32_t>(width);
 	return 0;
 }
@@ -102,7 +103,7 @@ Sprite jgl::sprite::delete_object(Sprite self, uint32_t flags) {
 // Slot 0x08: its pixels and its rows' runs freed, and the counts taken back.
 uint32_t jgl::sprite::free_pixels(Sprite self) {
 	const Sprite s = self;
-	if (const gaddr<void> pixels = s.pixels().get()) {
+	if (const gaddr<uint8_t> pixels = s.pixels().get()) {
 		const uint32_t width = static_cast<uint32_t>(s.width().get()), height = static_cast<uint32_t>(s.height().get());
 		sprite_pixels() -= height * width;
 		jgl::crt::free(pixels);
@@ -136,9 +137,9 @@ Sprite jgl::sprite::copy(Sprite self, Sprite from) {
 	s.bits() = from.bits().get();
 	const uint32_t bytes = static_cast<uint32_t>(from.bytes().get());
 	s.bytes() = from.bytes().get();
-	const civ3::gaddr<void> pixels = jgl::crt::malloc(bytes);
+	const civ3::gaddr<uint8_t> pixels = jgl::crt::malloc(bytes).as<uint8_t>();
 	s.pixels().set(pixels);
-	civ3::Bytes(pixels).copy_forward(civ3::Bytes(from.pixels()), bytes);
+	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(from.pixels().get()), bytes);
 	return s;
 }
 

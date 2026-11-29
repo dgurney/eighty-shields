@@ -15,7 +15,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/session_messages.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/advisors.h"
@@ -213,7 +213,7 @@ int32_t diplomacy_form_choose_player(DiplomacyForm, int32_t me) {
 	construct_game_popup(popup);
 	popup_player_list() = 6;
 	civ3::ui::popup_form_set_text(popup.as<civ3::Popup>(), civ3::script_path().ptr(), ::source_literals::str_pick_whom.ptr(), -1, nullptr, 0x40, nullptr);
-	const auto append = [&](gaddr<const char> text) { civ3::bytes_of(civ3::temp_str()).strcat(Bytes(text)); };
+	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
 	bool any = false;
 	// Each other player in the game whom it has met: the civilization's
 	// formal name, then at war or at peace with it.
@@ -222,7 +222,7 @@ int32_t diplomacy_form_choose_player(DiplomacyForm, int32_t me) {
 		const Player other = player(p);
 		if (!(the_game().player_bits() & (1u << (static_cast<uint32_t>(other.id()) & 31)))) continue;
 		if (!(player(me).contact()[p] & Player::has_contact)) continue;
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(civ3::players::civ_formal_name(other));
 		const bool war = player(me).at_war()[p] != 0;
 		append(::civ3::source_literals::str_space.ptr());
@@ -246,19 +246,26 @@ void diplomacy_form_send_chat(DiplomacyForm self) {
 	// The text's copy and the message, where the original's frame has them;
 	// the calls go below both.
 
-	civ3::storage_t<char[0x104]> copy_storage{};
-	const Text<0x104> copy = civ3::local_view<char[0x104]>(copy_storage);
-	civ3::storage_t<net::ChatMessage> message_storage{};
-	const net::ChatMessage message = civ3::local_view<net::ChatMessage>(message_storage);
+	// The field takes 0x104 characters, so the original's copies run past
+	// both into the rest of its frame: the copy's NUL a byte past its 0x104,
+	// the message's text up to five bytes past its end. Both have room for
+	// that here.
+	civ3::FixedString<0x105> copy{};
+	struct {
+		civ3::storage_t<net::ChatMessage> message;
+		char spill[5];
+	} message_storage{};
+	const net::ChatMessage message = civ3::local_view<net::ChatMessage>(message_storage.message);
 	const TextField chat = self.chat();
-	if (Bytes(chat.text().get()).str() == Bytes(::civ3::source_literals::str_none.ptr()).str()) return;
-	civ3::bytes_of(copy).strcpy(Bytes(chat.text()));
+	const std::string_view typed = cstr::view(chars(chat.text().get().as<char>()));
+	if (typed == std::string_view(::civ3::source_literals::str_none.get())) return;
+	copy.assign(typed);
 	text_field_set_text(chat, ::civ3::source_literals::str_none.ptr().as<int8_t>());
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = civ3::screen_player().get();
 		net::message_make(message.head(), net::ChatMessage::kind, sizeof(net::ChatMessageLayout), 0u, int32_t{net::to_all});
-		civ3::bytes_of(message.text()).strcpy(civ3::bytes_of(copy));
+		cstr::copy(message.text().data(), copy.view());
 		message.player() = me;
 		const uint32_t slot =
 		    net::slot_of_player(the_mp_object(), own ? civ3::screen_player().get() : self.other());

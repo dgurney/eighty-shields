@@ -9,7 +9,7 @@ namespace civ3 {
 struct DemographicsLayout {
 	embed<Form> form;                  // 0x0000
 	gaddr<Sprite> background;          // 0x0574
-	char labels[25][0x104];            // 0x0578, Text\labels.txt #DEMO_WIN
+	FixedString<0x104> labels[25];     // 0x0578, Text\labels.txt #DEMO_WIN
 	int32_t best_cities[5];            // 0x1edc, top five city ids, or -1
 	float values[13];                  // 0x1ef0
 	int32_t ranks[13];                 // 0x1f24, or -1 if unranked

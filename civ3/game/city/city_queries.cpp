@@ -12,8 +12,8 @@
 // are below it; what else it keeps in its frame and its argument slots,
 // which its `ret` pops, nothing reads.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/raw.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/city.h"
@@ -83,10 +83,7 @@ bool owner_auto_has(const City& city, int32_t key) {
 	const PlayerHash h = owner_hash(city);
 	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(key);
-	const civ3::Bytes buckets(h.buckets().get());
-	const auto key_at = [&](uint32_t i) {
-		return buckets.at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
-	};
+	const auto key_at = [&](uint32_t i) { return h.buckets()[i].key().get(); };
 	if (key_at(start) == key) return true;
 	const int32_t count = h.bucket_count();
 	for (int32_t i = static_cast<int32_t>(start);;) {
@@ -192,7 +189,7 @@ void set(Bitmap bits, int32_t i, bool on) {
 void init(Bitmap bits, int32_t count, bool clear) {
 	bits.bit_count() = count;
 	bits.byte_count() = static_cast<int32_t>(static_cast<uint32_t>(count) + 7) / 8;
-	if (clear) civ3::bytes_of(bits.bits()).fill(0, sizeof(Bitmap::Layout::bits));
+	if (clear) std::memset(civ3::raw_bytes(bits.bits().ptr()), 0, sizeof(Bitmap::Layout::bits));
 }
 
 } // namespace civ3::bitmap
@@ -728,7 +725,7 @@ bool look_up(PlayerHash h, int32_t key, gaddr<int32_t> value) {
 	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(key);
 	const auto bucket = [&](uint32_t i) {
-		return civ3::Bytes(h.buckets().get()).at<PlayerHashBucket>(i * PlayerHash::bucket_size);
+		return h.buckets()[i];
 	};
 	uint32_t i = start;
 	while (bucket(i).key() != key) {

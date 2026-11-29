@@ -2,8 +2,9 @@
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
 #include "platform/vfs.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/diagnostics.h"
+#include "civ3/guest/platform.h"
 #include "jgl/crt.h"
 #include "platform/heap.h"
 
@@ -23,8 +24,7 @@ constexpr size_t longest_name = 0x40;
 // _CrtDbgReport / CrtMessageWindow (0x1004e2e8, 0x10051790): show the debug CRT
 // error dialog; Abort terminates with 3, Retry traps, Ignore returns null.
 civ3::gaddr<void> invalid_size(uint32_t size) {
-	civ3::storage_t<char[text_size]> text_storage{};
-	const civ3::Text<text_size> text = civ3::local_view<char[text_size]>(text_storage);
+	civ3::FixedString<text_size> text{};
 	// GetModuleFileNameA's: the exe's path in the game's install.
 	std::string program = std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe";
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
@@ -32,12 +32,13 @@ civ3::gaddr<void> invalid_size(uint32_t size) {
 	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size);
 	const std::string shown =
 	    "Debug Error!\n\nProgram: " + program + "\n\n" + message + "\n\n(Press Retry to debug the application)";
-	civ3::bytes_of(text).strcpy(shown.c_str());
-	const civ3::Bytes caption = civ3::bytes_of(text) + static_cast<uint32_t>(shown.size() + 1);
-	caption.strcpy("Microsoft Visual C++ Debug Library");
+	text.assign(shown);
+	// The caption follows the message's NUL in the same buffer.
+	char* const caption = text.data() + shown.size() + 1;
+	civ3::cstr::copy(caption, "Microsoft Visual C++ Debug Library");
 	// Abort, Retry and Ignore, with the error icon (the original's is also
 	// task-modal and brought to the foreground).
-	const platform::dialog::Response answer = platform::dialog::message(civ3::host_text(text.ptr()), civ3::host_text(caption.ptr()), platform::dialog::Buttons::abort_retry_ignore, platform::dialog::Icon::error);
+	const platform::dialog::Response answer = platform::dialog::message(text.data(), caption, platform::dialog::Buttons::abort_retry_ignore, platform::dialog::Icon::error);
 	if (answer == platform::dialog::Response::abort) {
 		platform::lifetime::terminate(3);
 		civ3::trap_at(civ3::DiagnosticSite::jgl_debug_heap_retry, "ExitProcess returned");

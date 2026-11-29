@@ -132,7 +132,7 @@ struct InterfaceState {
 	int32_t popup_choices_left;
 	uint32_t popup_style;
 	uint8_t popup_choices_hidden[0x118];
-	gaddr<void> popup_button_art[10][3];
+	storage_t<ButtonArt> popup_button_art;
 	int32_t popup_text_margins[4];
 	uint32_t popup_text_flags[2];
 	gaddr<Surface> popup_13dc[3];
@@ -167,7 +167,7 @@ struct InterfaceState {
 	gaddr<FileWindow> file_window_open;
 	int32_t main_menu_choice;
 	uint8_t main_menu_shown;
-	char version_line[0x100];
+	FixedString<0x100> version_line;
 	storage_t<Sprite> title_background_sprite;
 	embed<Sprite> ok_button_sprites[3];
 	embed<Sprite> close_button_sprites[3];
@@ -204,7 +204,7 @@ struct InterfaceState {
 	int32_t player_setup_leader_era;
 	int32_t player_setup_leader_mood;
 	// script_set_path (0x00613760) accepts fewer than 0x50 characters.
-	char script_path[0x50];
+	FixedString<0x50> script_path;
 	gaddr<DrawingFont> popup_button_fonts[3];
 	gaddr<DrawingFont> popup_fonts[4];
 	uint32_t popup_depth_reset;
@@ -469,7 +469,7 @@ CIV3_SHARED(the_file_browser_settings, interface_state, file_browser_settings, F
 CIV3_SHARED(open_file_window, interface_state, file_window_open, gaddr<FileWindow>);
 CIV3_SHARED_INIT(main_menu_choice, interface_state, main_menu_choice, int32_t, -1);
 CIV3_SHARED(main_menu_shown, interface_state, main_menu_shown, uint8_t);
-CIV3_SHARED(version_line, interface_state, version_line, char[0x100]);
+CIV3_SHARED(version_line, interface_state, version_line, FixedString<0x100>);
 CIV3_SHARED(title_background_sprite, interface_state, title_background_sprite, Sprite);
 CIV3_SHARED(ok_button_sprites, interface_state, ok_button_sprites, embed<Sprite>[3]);
 CIV3_SHARED(close_button_sprites, interface_state, close_button_sprites, embed<Sprite>[3]);
@@ -535,7 +535,7 @@ CIV3_GLOBAL_PART(mp_filter_types, mp_filter_types, uint32_t, &(the_mp_lobby().na
 CIV3_SHARED(the_mp_waiting, interface_state, mp_wait_dialog, MpWaiting);
 CIV3_SHARED_INIT(player_setup_leader_era, interface_state, player_setup_leader_era, int32_t, -1);
 CIV3_SHARED_INIT(player_setup_leader_mood, interface_state, player_setup_leader_mood, int32_t, 90);
-CIV3_SHARED(script_path, interface_state, script_path, char[0x50]);
+CIV3_SHARED(script_path, interface_state, script_path, FixedString<0x50>);
 CIV3_SHARED(popup_button_fonts, interface_state, popup_button_fonts, gaddr<DrawingFont>[3]);
 CIV3_SHARED(popup_fonts, interface_state, popup_fonts, gaddr<DrawingFont>[4]);
 CIV3_SHARED(popup_depth_reset, interface_state, popup_depth_reset, uint32_t);
@@ -557,7 +557,7 @@ CIV3_SHARED_INIT(popup_defaults, interface_state, popup_defaults, PopupDefaults,
 CIV3_SHARED(region_tip_font, interface_state, region_tip_font, gaddr<DrawingFont>);
 CIV3_SHARED(the_replay_screen, interface_state, replay_screen, ReplayScreen);
 CIV3_SHARED(the_citizen_art, interface_state, citizen_art, CitizenArt);
-CIV3_GLOBAL_PART(unhappiness_cause_names, unhappiness_cause_names, char[City::unhappy_causes][0x104], &(the_citizen_art().native().unhappiness_reasons));
+CIV3_GLOBAL_PART(unhappiness_cause_names, unhappiness_cause_names, FixedString<0x104>[City::unhappy_causes], &(the_citizen_art().native().unhappiness_reasons));
 CIV3_SHARED_INIT(the_scroll_bar_image_defaults, interface_state, scroll_bar_image_defaults, ScrollBarImageDefaults, {2, 0xffffffffu, 250, -1, 100, 247, 247, {7, 2, 255, 248}});
 CIV3_SHARED(scroll_bar_keyed, interface_state, scroll_bar_keyed, uint32_t);
 CIV3_SHARED(the_scroll_bar_live_defaults, interface_state, scroll_bar_live_defaults, ScrollBarLiveDefaults);
@@ -610,7 +610,7 @@ CIV3_SHARED(popup_choices_top, interface_state, popup_choices_top, int32_t);
 CIV3_SHARED(popup_choices_left, interface_state, popup_choices_left, int32_t);
 CIV3_SHARED(popup_style, interface_state, popup_style, uint32_t);
 CIV3_SHARED(popup_choices_hidden, interface_state, popup_choices_hidden, uint8_t[0x118]);
-CIV3_SHARED(popup_button_art, interface_state, popup_button_art, gaddr<void>[10][3]);
+CIV3_SHARED(popup_button_art, interface_state, popup_button_art, ButtonArt);
 CIV3_SHARED(popup_text_margins, interface_state, popup_text_margins, int32_t[4]);
 CIV3_SHARED_INIT(popup_text_flags, interface_state, popup_text_flags, uint32_t[2], {10, 4});
 CIV3_SHARED(popup_13dc, interface_state, popup_13dc, gaddr<Surface>[3]);
@@ -812,7 +812,7 @@ namespace civ3 {
 
 CIV3_SHARED(the_mp_session, interface_state, mp_session, MpSession);
 CIV3_GLOBAL_PART(mp_session_joining, mp_session_joining, uint8_t, &(the_mp_session().native().session_joining));
-CIV3_GLOBAL_PART(mp_session_name, mp_session_name, char[0x104], &(the_mp_session().native().session_name));
+CIV3_GLOBAL_PART(mp_session_name, mp_session_name, FixedString<0x104>, &(the_mp_session().native().session_name));
 CIV3_GLOBAL_PART(mp_session_name_flag, mp_session_name_flag, uint32_t, &(the_mp_session().native().session_name_flag));
 
 } // namespace civ3

@@ -17,7 +17,7 @@ using civ3::biq::Leader;
 uint32_t civ3::game::biq_leader_reset(const civ3::biq::Leader r, const uint32_t human) {
 	r.custom_civ_data() = 0;
 	r.human() = static_cast<int32_t>(human);
-	r.name() = "";
+	r.name().assign_padded("");
 	r.gender() = 0;
 	r.difficulty() = Leader::default_difficulty;
 	r.initial_era() = 0;
@@ -88,7 +88,7 @@ civ3::biq::Leader civ3::game::biq_leader_assign(civ3::biq::Leader r, civ3::biq::
 	r.unread() = o.unread().get();
 	r.custom_civ_data() = o.custom_civ_data().get();
 	r.human() = o.human().get();
-	r.name().set(o.name().get());
+	r.name().assign_padded(o.name().view());
 	const int32_t units = o.start_unit_count();
 	if (const gaddr<civ3::biq::StartUnit> old = r.start_units().get()) civ3::crt::operator_delete(old);
 	r.start_units() = nullptr;

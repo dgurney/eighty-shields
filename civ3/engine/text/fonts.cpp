@@ -15,11 +15,11 @@ CIV3_STRING(font_default_name, "Times New Roman");
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/text_layout.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include <cstring>
 
 namespace {
-using civ3::Bytes;
 using civ3::DrawingFont;
 using civ3::DrawingFontTable;
 using civ3::gaddr;
@@ -68,7 +68,7 @@ uint32_t civ3::engine::font_create_file(DrawingFont font, gaddr<const char> path
 uint32_t civ3::engine::font_text_width(const civ3::DrawingFont font, const gaddr<const char> text) {
 
 	if (!font.jgl_font()||!text) return 0;
-	return font.jgl_font()->text_width(text, civ3::Bytes(text).length());
+	return font.jgl_font()->text_width(text, static_cast<uint32_t>(std::strlen(civ3::chars(text))));
 }
 uint32_t civ3::engine::font_text_width_n(const civ3::DrawingFont font, const gaddr<const char> text, int32_t count) {
 
@@ -92,11 +92,11 @@ civ3::gaddr<const char> civ3::engine::font_wrap_text(DrawingFont font, gaddr<con
 	};
 	for (;;) {
 		if (!remaining) return consumed();
-		const Bytes next(at + 1);
-		const uint8_t* data = next.contiguous_data();
-		const auto* found = static_cast<const uint8_t*>(std::memchr(data, ' ', remaining));
+		const gaddr<const char> next = at + 1;
+		const char* const data = civ3::chars(next);
+		const auto* found = static_cast<const char*>(std::memchr(data, ' ', remaining));
 		if (!found) break;
-		const gaddr<const char> space = (next + static_cast<uint32_t>(found - data)).ptr<const char>();
+		const gaddr<const char> space = next + static_cast<int32_t>(found - data);
 		const uint32_t width = font_text_width_n(font, at, static_cast<int32_t>(space - at));
 		available = static_cast<int32_t>(static_cast<uint32_t>(available) - width);
 		if (available < 0) {

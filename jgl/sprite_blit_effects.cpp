@@ -61,8 +61,8 @@ civ3::gaddr<Palette> start_8_to_16(Sprite sprite, Surface surface, uint32_t& res
 // The pixel of the shaded and filtered draws: the table's entry of a level
 // and the surface's pixel, of 2^15 entries a level.
 uint16_t through(civ3::gaddr<const uint16_t> table, uint32_t level, gaddr<uint8_t> to) {
-	const uint16_t pixel = civ3::Bytes(to).at<uint16_t>(0);
-	return civ3::Bytes(table).at<uint16_t>(2 * (level << 15 | pixel));
+	const uint16_t pixel = civ3::load<uint16_t>(civ3::raw_bytes(to));
+	return civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (level << 15 | pixel));
 }
 
 // Slots 0x7c and 0x84: the 8-bit sprite onto a 16-bit surface by `from_8`,
@@ -131,11 +131,11 @@ uint32_t draw_keyed_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y
 	if (colour >= 0) {
 		// The table of the surface's format, which is RGB555 (SurfaceFormat).
 		const civ3::gaddr<uint16_t> table = palette.rgb555_table();
-		pixel = (civ3::Bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff)).at<uint16_t>(0).get();
+		pixel = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff));
 	}
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                          const uint8_t index = civ3::Bytes(from).at<uint8_t>(0);
-		                          if (index < 0xfe) civ3::Bytes(to).at<uint16_t>(0) = pixel;
+		                          const uint8_t index = civ3::raw_bytes(from)[0];
+		                          if (index < 0xfe) civ3::store<uint16_t>(civ3::raw_bytes(to), pixel);
 	                          });
 }
 
@@ -150,9 +150,9 @@ uint32_t draw_shaded_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t 
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	const uint32_t to_pitch = surface.get_pitch();
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                          const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
+		                          const uint32_t index = civ3::raw_bytes(from)[0];
 		                          if (index < 0xfe)
-		                            civ3::Bytes(to).at<uint16_t>(0) = through(table, (index + 8) & 0xff, to);
+		                            civ3::store<uint16_t>(civ3::raw_bytes(to), through(table, (index + 8) & 0xff, to));
 	                          });
 }
 
@@ -167,9 +167,9 @@ uint32_t draw_filtered_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch());
 	const uint32_t to_pitch = surface.get_pitch();
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                          const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
-		                          if (index == 0) civ3::Bytes(to).at<uint16_t>(0) = 0;
-		                          else if (index - 1 < 0xf) civ3::Bytes(to).at<uint16_t>(0) = through(table, index - 1, to);
+		                          const uint32_t index = civ3::raw_bytes(from)[0];
+		                          if (index == 0) civ3::store<uint16_t>(civ3::raw_bytes(to), 0);
+		                          else if (index - 1 < 0xf) civ3::store<uint16_t>(civ3::raw_bytes(to), through(table, index - 1, to));
 	                          });
 }
 
@@ -204,9 +204,9 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 		// The intersection is not empty, so neither count is 0.
 		for (uint32_t row = rows; row != 0; --row) {
 			for (uint32_t k = width; k != 0; --k, from += 2, to += 2) {
-				if (civ3::Bytes(from).at<uint8_t>(0).get() == 0xff) continue;
-				const uint32_t at = static_cast<uint32_t>(civ3::Bytes(from).at<uint16_t>(0).get()) << 16 | civ3::Bytes(to).at<uint16_t>(0).get();
-				civ3::Bytes(to).at<uint16_t>(0) = (civ3::Bytes(table) + at).at<uint16_t>(0).get();
+				if (civ3::raw_bytes(from)[0] == 0xff) continue;
+				const uint32_t at = static_cast<uint32_t>(civ3::load<uint16_t>(civ3::raw_bytes(from))) << 16 | civ3::load<uint16_t>(civ3::raw_bytes(to));
+				civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(table) + at));
 			}
 			from += from_next;
 			to += to_next;

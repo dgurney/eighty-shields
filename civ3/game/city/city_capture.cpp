@@ -20,7 +20,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/net/state.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/replay.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/frame.h"
@@ -171,16 +170,16 @@ void int_param(uint32_t index, int32_t value) {
 // original inlines player_leader_gender; the noun and adjective of its
 // civilization, as it inlines player_civ_noun and player_civ_adjective.
 gaddr<char> ruler_title(const Player& p) {
-	const int32_t gender = p.custom_leader_name().bytes()[0] ? p.custom_gender().get()
+	const int32_t gender = p.custom_leader_name()[0] ? p.custom_gender().get()
 	                                                                     : civ_of(p.race()).leader_gender().get();
 	return civ3::biq::government::leader_title(civ3::leader_titles().ptr(), p.government(), gender);
 }
 gaddr<const char> noun(const Player& p) {
-	if (p.custom_noun().bytes()[0]) return p.custom_noun().ptr();
+	if (p.custom_noun()[0]) return p.custom_noun().ptr();
 	return civ_of(p.race()).get_noun();
 }
 gaddr<const char> adjective(const Player& p) {
-	if (p.custom_adjective().bytes()[0]) return p.custom_adjective().ptr();
+	if (p.custom_adjective()[0]) return p.custom_adjective().ptr();
 	return civ_of(p.race()).get_adjective();
 }
 // A raiding barbarian's tribe: the first RACE record's city names, 0x18
@@ -201,10 +200,7 @@ int32_t show(civ3::game::Popup& popup) {
 }
 
 // The C runtime's strcat into the game's temporary string.
-void append(gaddr<const char> s) {
-	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str()), source(s);
-	text.strcat(source);
-}
+void append(gaddr<const char> s) { civ3::temp_str().append(civ3::chars(s)); }
 // The city's great wonders as a link in the temporary string, the text's
 // fourth parameter: each wonder's link starts the string anew, so only the
 // last one's is in it. Whether it has one.
@@ -213,7 +209,7 @@ bool wonders_param(const City& city) {
 	for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
 		if ((civ3::scenario::building(b).characteristics() & 0xff & Building::wonder) != Building::wonder) continue;
 		if (!civ3::cities::has_improvement(city, b, false)) continue;
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(::civ3::source_literals::str_link_open.ptr());
 		append(civ3::scenario::building(b).name().ptr());
 		append(::civ3::source_literals::str_link_equals.ptr());

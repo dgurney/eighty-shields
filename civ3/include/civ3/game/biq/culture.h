@@ -10,7 +10,7 @@ namespace civ3::biq {
 
 struct CultureLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
-	char name[64];                     // 0x04
+	FixedString<64> name;              // 0x04
 	int32_t propaganda_chance;         // 0x44
 	int32_t ratio_percent;             // 0x48, ratio_numerator * 100 / ratio_denominator in the files seen
 	int32_t ratio_denominator;         // 0x4c, 1 from the constructor

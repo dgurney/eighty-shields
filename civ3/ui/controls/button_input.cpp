@@ -14,8 +14,9 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
+#include <cstring>
 
 namespace {
 
@@ -211,11 +212,11 @@ uint32_t civ3::ui::button_set_text(Control self, gaddr<const char> text) {
 		self.text() = nullptr;
 	}
 	if (!text) return 0;
-	const Bytes source(text);
-	const uint32_t size = static_cast<uint32_t>(source.str().size()) + 1;
+	const char* const source = chars(text);
+	const uint32_t size = static_cast<uint32_t>(std::strlen(source)) + 1;
 	self.text().set(crt::malloc(size).as<int8_t>());
 	if (!self.text()) return 4;
-	Bytes(self.text()).copy(source, size);
+	std::memmove(chars(self.text().get().as<char>()), source, size);
 	return 0;
 }
 
@@ -580,7 +581,7 @@ uint32_t civ3::ui::button_draw(Button button) {
 		}
 	}
 	const gaddr<const char> text = self.text().get().as<const char>();
-	if (!text || !Bytes(text).at<uint8_t>(0).get()) return 0u;
+	if (!text || !chars(text)[0]) return 0u;
 	if (const int32_t style = button.unknown_63c()[s]; style >= 0)
 		button_set_text_style0(self, static_cast<uint32_t>(style), 0xffffffffu, 1, 1);
 	const Window text_parent = parent_of(self);
@@ -621,7 +622,7 @@ uint32_t civ3::ui::button_draw(Button button) {
 	const Clip clip = d.rect.as<Clip>();
 	eng::surface_set_clip(d.surface, clip);
 	if (const gaddr<const char> line_text = self.text().get().as<const char>(); line_text)
-		eng::surface_draw_text_left_in_rect(d.surface, line_text, clip, static_cast<int32_t>(Bytes(line_text).str().size()));
+		eng::surface_draw_text_left_in_rect(d.surface, line_text, clip, static_cast<int32_t>(std::strlen(chars(line_text))));
 	if (const JglSurface surface = drawing_surface(d.surface)) surface.reset_clip();
 	const int32_t span = d.rect.right() - d.rect.left();
 	d.rect.right() = d.rect.right() + span;

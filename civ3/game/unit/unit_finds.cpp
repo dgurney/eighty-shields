@@ -15,7 +15,6 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/city.h"

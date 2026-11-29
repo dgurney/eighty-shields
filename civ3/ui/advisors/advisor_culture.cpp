@@ -5,7 +5,8 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -165,7 +166,7 @@ void culture_advisor_init(Form self) {
 	screen.arrow() = 0;
 	screen.hovered_row() = -1;
 	screen.sounded_row() = -1;
-	for (uint32_t k = 0; k < screen.labels().count; ++k) screen.labels()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < screen.labels().count; ++k) screen.labels()[k][0] = 0;
 	screen.first_city() = 0;
 	screen.city_count() = 0;
 	for (uint32_t k = 0; k < 0x200; ++k) screen.city_ids()[k] = -1;
@@ -322,7 +323,7 @@ void culture_advisor_draw_titles(Form self) {
 	rect.top() = 0x15;
 	rect.right() = 0x309;
 	rect.bottom() = 0x2f;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::temp_str().size()));
 	// The date.
 	temp_clear();
 	temp_append_at(self.as<CultureAdvisor>().labels()[27].ptr());
@@ -454,11 +455,11 @@ void culture_advisor_draw_buildings(Form self) {
 	rect.top() = 0xff;
 	rect.right() = 0x389;
 	rect.bottom() = 0x113;
-	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).length()));
+	civ3::engine::surface_draw_text_in_rect(surface, civ3::temp_str().ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::temp_str().size()));
 	for (uint32_t k = 0; k < building_rows; ++k) self.as<CultureAdvisor>().shown_buildings()[k] = -1;
 	const DrawingFont f = font(0xa);
 	set_font(surface, f);
-	const Array<Text<0x104>, 30> labels = self.as<CultureAdvisor>().labels();
+	const Array<civ3::FixedString<0x104>&, 30> labels = self.as<CultureAdvisor>().labels();
 	bool more = false;
 	// A wonder (or great wonder) in one colour, others in another.
 	const auto kind_colour = [&](uint32_t b) {
@@ -858,8 +859,7 @@ bool each_buildable(Want want, On on) {
 void building_param(int32_t b) {
 	const biq::Building r = civ3::the_scenario().buildings()[b];
 	const std::string_view name = r.name();
-	civ3::bytes_of(temp_str()).copy(name.data(), name.size());
-	civ3::temp_str().bytes()[name.size()] = 0;
+	civ3::temp_str().assign(name);
 	param_text(0, civ3::temp_str().ptr());
 }
 template <class Want>

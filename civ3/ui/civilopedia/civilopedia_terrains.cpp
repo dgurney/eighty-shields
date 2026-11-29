@@ -1,7 +1,7 @@
 // The Civilopedia's entries of the terrains (civ3/include/civ3/ui/civilopedia_records.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/engine/text.h"
@@ -45,8 +45,8 @@ enum Made : int32_t { river, grassland_with_shield, fresh_water_lake };
 // its movement cost to.
 
 void set_name(CivilopediaEntry e, gaddr<const char> name) {
-	civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));
-	e.name().bytes()[0x3f] = 0;
+	e.name().assign(cstr::view(chars(name)));
+	e.name()[0x3f] = 0;
 }
 
 } // namespace
@@ -61,8 +61,8 @@ CivilopediaMadeEntry civilopedia_terrain_construct(CivilopediaMadeEntry self, in
 	e.kind() = CivilopediaEntry::terrain;
 	e.record() = index;
 	const auto set_key = [&](const char* key) {
-		civ3::bytes_of(e.key()).copy(key, std::strlen(key) + 1);
-		e.key().bytes()[0x3f] = 0;
+		e.key().assign(key);
+		e.key()[0x3f] = 0;
 	};
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(offset) / 4].get());
@@ -70,8 +70,8 @@ CivilopediaMadeEntry civilopedia_terrain_construct(CivilopediaMadeEntry self, in
 	if (!made) {
 		self.record_at() = biq::Terrain(terrains.plus(index)).ptr();
 		set_name(e, civ3::biq::terrain::name(civ3::biq::Terrain(self.record_at().get().as<civ3::biq::Terrain>())));
-		civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(biq::Terrain(self.record_at().get().as<biq::Terrain>()).civilopedia_entry()));
-		e.key().bytes()[0x3f] = 0;
+		e.key().assign(biq::Terrain(self.record_at().get().as<biq::Terrain>()).civilopedia_entry().view());
+		e.key()[0x3f] = 0;
 	} else {
 		const biq::Terrain record(crt::operator_new(sizeof(civ3::storage_t<biq::Terrain>)).as<biq::Terrain>());
 		self.record_at() = record ? civ3::game::terrain_construct(record).ptr() : nullptr;
@@ -145,13 +145,13 @@ void civilopedia_terrain_destruct(CivilopediaMadeEntry self) {
 }
 
 void civilopedia_terrain_page(CivilopediaMadeEntry self) {
-	uint8_t key_storage[0x104]{};
+	civ3::FixedString<0x104> key_buffer{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	const gaddr<char> key = key_buffer.ptr();
 	const Page page(depth);
 	const CivilopediaEntry e = self.entry();
 	if (!self.made()) self.record_at() = civ3::the_scenario().terrains()[e.record()].ptr();
@@ -167,11 +167,11 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 		civ3::engine::surface_set_font(page.surface, civ3::DrawingFont(page.font(heading_font)), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
 	};
 	const auto format = [&](gaddr<const char> format, uint32_t value) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		civ3::crt::format(civ3::temp_str().ptr(), format, static_cast<int32_t>(value));
 	};
 	const auto label = [&](uint32_t offset) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_colon.ptr(), crt::string_arg(page.label(offset)));
 	};
 	// A number right of its icon, a digit's width nearer for a 1.
@@ -182,7 +182,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 	page.blue_links();
 	page.format_number(labels::movement_cost, terrain.movement_cost());
 	y = page.wrapped(civ3::temp_str().ptr(), 0xd6, y, 0x1a3) + 3;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_percent.ptr(), civ3::crt::string_arg(page.label(labels::defensive_bonus)), static_cast<int32_t>(static_cast<uint32_t>(terrain.defence_bonus())));
 	page.wrapped(civ3::temp_str().ptr(), 0xd6, y, 0x1a3);
 
@@ -233,7 +233,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry self) {
 
 void civilopedia_terrain_picture(CivilopediaMadeEntry self, int32_t x, int32_t y) {
 	const CivilopediaEntry e = self.entry();
-	const gaddr<const char> path = e.large_picture().bytes()[0] ? e.large_picture().ptr() : ::civ3::source_literals::str_concepts_large.ptr();
+	const gaddr<const char> path = e.large_picture()[0] ? e.large_picture().ptr() : ::civ3::source_literals::str_concepts_large.ptr();
 	draw_file(path, form_surface(), x + 1, y + 1);
 }
 
@@ -251,7 +251,7 @@ void civilopedia_terrain_icon(CivilopediaMadeEntry self, int32_t x, int32_t y, F
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(picture, cut, e.small_picture().bytes()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
+	cut_whole(picture, cut, e.small_picture()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
 	civ3::engine::sprite_draw(cut.as<civ3::Sprite>(), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), civ3::Palette(0));
 	civ3::engine::surface_release(picture);
 	civ3::engine::sprite_release(cut.as<civ3::Sprite>());

@@ -724,8 +724,8 @@ void add_or_remove_improvement(City city, int32_t b, uint32_t add, uint32_t quie
 					// This wonder gives the advance without a civilization source.
 					const Player p = civ3::player(city.owner());
 					p.tech_acquired_pending() = 0;
-					p.tech_acquired_first_source().bytes()[0] = 0;
-					p.tech_acquired_second_source().bytes()[0] = 0;
+					p.tech_acquired_first_source()[0] = 0;
+					p.tech_acquired_second_source()[0] = 0;
 					p.acquired_tech() = -1;
 					if (civ3::net::is_multiplayer())
 						net::unlock_technology(the_mp_object(), city.owner(), t, 0, quiet, 1);

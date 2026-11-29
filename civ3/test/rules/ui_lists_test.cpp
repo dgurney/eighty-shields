@@ -87,7 +87,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const bool found = hall_of_fame::screen_find_next(screen, name.ptr());
 		h.require(found, "Conquests' folder has the campaign's file");
 		const bool chosen = ui::campaign_chosen(screen);
-		h.check(case_name, Record().add("chosen", chosen).add("path", screen.next_path().get()));
+		h.check(case_name, Record().add("chosen", chosen).add("path", screen.next_path().view()));
 	}
 	hall_of_fame::screen_destruct(screen);
 }
@@ -173,7 +173,7 @@ struct ScenarioList {
 		const ListBoxBase p = list.base();
 		return Record().add("rows", p.rows().count().get()).add("top", list.top().get())
 		       .add("selected", p.selected().get()).add("hovered", p.hovered_row().get())
-		       .add("notice", list_box_notice().get()).add("path", screen.path().get())
+		       .add("notice", list_box_notice().get()).add("path", screen.path().view())
 		       .add("previewed", screen.previewed().get())
 		       .add("shown", engine::window_shown(screen.form().window()));
 	}

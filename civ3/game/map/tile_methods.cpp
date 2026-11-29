@@ -3,7 +3,6 @@
 // (civ3/game/tile.cpp), and the methods outside the vtable that the road
 // methods and the path search call.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"

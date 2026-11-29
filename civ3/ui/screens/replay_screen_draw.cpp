@@ -12,7 +12,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/dates.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/popup.h"
@@ -20,6 +19,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -48,7 +48,7 @@ namespace {
 
 using B = ReplayScreen;
 
-int32_t length(gaddr<const char> text) { return static_cast<int32_t>(Bytes(text).str().size()); }
+int32_t length(gaddr<const char> text) { return static_cast<int32_t>(std::strlen(chars(text))); }
 
 Replay the_replay() { return civ3::the_replay(); }
 
@@ -70,8 +70,8 @@ constexpr uint32_t popup_flags = Popup::not_now | Popup::no_ok;
 constexpr uint32_t popup_ms = 1000;
 
 void set_temp(uint32_t offset) {
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::labels::get(offset)));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(offset))));
 }
 
 void set_font(Surface surface, uint32_t size) {
@@ -96,7 +96,7 @@ void draw_texts(B self, UiRect title) {
 	engine::surface_draw_text_in_rect(surface, temp_str().ptr(), title.as<Clip>(), length(temp_str().ptr()));
 	set_font(surface, 0x12);
 	set_temp(labels::replay_date);
-	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
+	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	replay_screen_add_date(self);
 	engine::surface_draw_text(surface, temp_str().ptr(), 0x192, 0x70, length(temp_str().ptr()));
 	set_font(surface, 0xe);
@@ -295,7 +295,7 @@ void replay_screen_list_entry(B self, ReplayEntry entry, int32_t turn, uint8_t r
 	// registration, whose address goes to its methods.
 	civ3::storage_t<Date> date_storage{};
 	const Date date = make_date(civ3::local_view<Date>(date_storage));
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	engine::tooltip_hide();
 	const ListBox events = self.events();
 	const auto param = [&](uint32_t slot, gaddr<char> text) {

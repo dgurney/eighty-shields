@@ -70,7 +70,7 @@ bool say(gaddr<const char> name, gaddr<char> text) {
 	civ3::storage_t<gaddr<char>> line_storage{};
 	civ3::storage_t<int32_t> value_storage{};
 	civ3::storage_t<int32_t> other_storage{};
-	const Ptr<Field<char>> line = civ3::local_view<gaddr<char>>(line_storage);
+	const proxy_t<gaddr<char>> line = civ3::local_view<gaddr<char>>(line_storage);
 	const Local<int32_t> value = civ3::local_view<int32_t>(value_storage), other = civ3::local_view<int32_t>(other_storage);
 	return advisor_say_script(name, text, line.ptr(), other.ptr(), value.ptr());
 }

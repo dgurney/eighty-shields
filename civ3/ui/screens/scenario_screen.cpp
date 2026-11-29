@@ -26,8 +26,8 @@
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/popup.h"
 
 namespace {
@@ -77,20 +77,22 @@ gaddr<char> label(civ3::ScenarioScreen screen, uint32_t k) { return screen.label
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(gaddr<char> to, gaddr<const char> from, uint32_t n) {
+	char* const t = civ3::chars(to);
+	const char* const f = civ3::chars(from);
 	uint32_t k = 0;
 	for (; k + 1 < n; ++k) {
-		const uint8_t b = civ3::Bytes(from).at<uint8_t>(k);
+		const char b = f[k];
 		if (!b) break;
-		civ3::Bytes(to).at<uint8_t>(k) = b;
+		t[k] = b;
 	}
-	civ3::Bytes(to).at<uint8_t>(k) = 0;
+	t[k] = 0;
 }
 
-std::string text(gaddr<const char> a) { return std::string(civ3::Bytes(a).str()); }
+std::string text(gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
 // The game's temporary string made `s`, as the originals' strcpy and
 // strcat leave it.
 void temp(const std::string& s) {
-	for (uint32_t k = 0; k <= s.size(); ++k) civ3::temp_str().bytes()[k] = k < s.size() ? s[k] : 0;
+	for (uint32_t k = 0; k <= s.size(); ++k) civ3::temp_str()[k] = k < s.size() ? s[k] : 0;
 }
 
 civ3::gaddr<char> resolve(gaddr<const char> name) {
@@ -140,8 +142,8 @@ std::string itoa(int32_t v, gaddr<char> digits) {
 void rules(civ3::Surface surface, gaddr<const int32_t> bits, uint32_t first, uint32_t end, uint32_t x) {
 	uint32_t n = 0;
 	for (uint32_t k = first; k < end; k += 4) {
-		if (!(civ3::the_scenario().game_setup().rules() & civ3::Bytes(bits).at<uint32_t>(k - first).get())) continue;
-		civ3::temp_str().bytes()[0] = 0;
+		if (!(civ3::the_scenario().game_setup().rules() & static_cast<uint32_t>(civ3::elements(bits)[(k - first) / 4].get()))) continue;
+		civ3::temp_str()[0] = 0;
 		const civ3::gaddr<char> s = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), gaddr<const char>(civ3::text_labels()[k / 4].get()));
 		temp(text(s));
 		const uint32_t y = civ3::engine::surface_line_height(surface) * n + 0x15d;
@@ -170,7 +172,7 @@ void scenario_screen_load_labels(civ3::ScenarioScreen self) {
 	const gaddr<char> file = resolve(::civ3::source_literals::str_main_gui_labels.ptr());
 	if (!civ3::engine::text_reader_open(reader, file, ::source_literals::str_scenario_window_labels.ptr())) {
 		for (uint32_t k = 0; k < 11; ++k) {
-			self.labels()[k].bytes()[0] = 0;
+			self.labels()[k][0] = 0;
 			copy_line(label(self, k), civ3::engine::text_reader_read_line(reader), line);
 		}
 		civ3::engine::text_reader_close(reader);
@@ -299,8 +301,8 @@ void scenario_screen_paint(civ3::ScenarioScreen self) {
 // without a preview), and the map's size where it has one. The digits of
 // _itoa go where the original's frame has them, 0x50 below the entry.
 void scenario_screen_draw_description(civ3::ScenarioScreen self) {
-	civ3::storage_t<char[16]> digits_storage{};
-	const gaddr<char> digits = civ3::local_view<char[16]>(digits_storage).ptr();
+	civ3::FixedString<16> digits_storage{};
+	const gaddr<char> digits = digits_storage.ptr();
 	const Surface s = self.form().surface();
 	const Scenario sc = civ3::the_scenario();
 	const bool has_map = scenario_sections_loaded() != 0;
@@ -405,7 +407,7 @@ void scenario_row_draw(Form owner, int32_t id, uint32_t, int32_t x, int32_t y, i
 // screen (its slot 8).
 void scenario_screen_button(civ3::ScenarioScreen self, int32_t id) {
 	if (id == -2) {
-		self.path().bytes()[0] = 0;
+		self.path()[0] = 0;
 		civ3::game::play_sound_effect(1);
 	} else if (id == -1) {
 		scenario::set_up(civ3::the_scenario());

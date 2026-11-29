@@ -774,7 +774,7 @@ h.load_save("saves/rome_golden_ages.SAV");
 		return units::attack_strength(unit) > 0;
 	}, target, near, direction);
 	h.require(staged, "Roman unit next to a rival city");
-	const int32_t troop_type = find_unit_type_if([](biq::UnitType type) { return type.name().get() == "Warrior"; });
+	const int32_t troop_type = find_unit_type_if([](biq::UnitType type) { return type.name().view() == "Warrior"; });
 	h.require(troop_type >= 0, "Stock Warrior available");
 	const Player rome = player(1);
 	const auto place = [&](int32_t type) {
@@ -1631,7 +1631,7 @@ constexpr uint32_t elite_naval_victory = 0x100;
 	for (const uint32_t seed : {0u, 0x10000u}) {
 		h.load_save("saves/rome_unit_actions.SAV");
 		const int32_t privateer = find_unit_type_if([&](biq::UnitType t) {
-			return t.name().get() == "Privateer" && t.enslave_results_in() != -1;
+			return t.name().view() == "Privateer" && t.enslave_results_in() != -1;
 		});
 		const Unit victim = find_unit_if([&](Unit unit) {
 			return unit.owner() == 1 && the_scenario().unit_types()[static_cast<uint32_t>(unit.type().get())]
@@ -1696,10 +1696,10 @@ struct Case {
 		constexpr int32_t spain = 6, america = 5;
 		const Player victor = player(spain), rival = player(america);
 		const City madrid = find_city(the_city_list(), victor.capital());
-		h.require(madrid && madrid.name().get() == "Madrid" &&
+		h.require(madrid && madrid.name().view() == "Madrid" &&
 		          !(the_game().human_players() & ((1u << spain) | (1u << america))), "The saved cities belong to two AI civilizations");
-		const int32_t warrior_type = find_unit_type_if([](biq::UnitType type) { return type.name().get() == "Warrior"; });
-		const int32_t rifleman_type = find_unit_type_if([](biq::UnitType type) { return type.name().get() == "Rifleman"; });
+		const int32_t warrior_type = find_unit_type_if([](biq::UnitType type) { return type.name().view() == "Warrior"; });
+		const int32_t rifleman_type = find_unit_type_if([](biq::UnitType type) { return type.name().view() == "Rifleman"; });
 		h.require(warrior_type >= 0 && rifleman_type >= 0, "The fixture has the stock land units");
 		const Tile approach = map::tile_at(30, 54);
 		h.require(!approach.is_water() && approach.unit() == -1 && !tile::has_city(approach),
@@ -1715,7 +1715,7 @@ struct Case {
 		if (sample.heroic_epic) {
 			int32_t epic = -1;
 			for (int32_t id = 0; id < rules.building_count(); ++id)
-				if (rules.buildings()[id].name().get() == "Heroic Epic") epic = id;
+				if (rules.buildings()[id].name().view() == "Heroic Epic") epic = id;
 			h.require(epic >= 0, "The stock Heroic Epic is available");
 			// The City Form's B command (0x0041f6d0) adds a building
 			// a scenario could place in the city before play.
@@ -1860,7 +1860,7 @@ h.load_save("saves/middle_ages_flags.SAV");
 	const bool won = fighter::fight(the_fighter(), attacker, direction, Unit::none());
 	h.check("flag_returned_from_sunken_transport", Record().add("won", won)
 	        .add("transport_lost", !find_unit(units, 183)).add("carrier_lost", !find_unit(units, 184))
-	        .add("flag_owner", flag_owner).add("capital", capital.name().get())
+	        .add("flag_owner", flag_owner).add("capital", capital.name().view())
 	        .add("returned", count_home_flags() - initial).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }
 

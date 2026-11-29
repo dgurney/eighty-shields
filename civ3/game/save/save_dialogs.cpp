@@ -14,6 +14,7 @@
 #include "civ3/game/image_strings.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -55,13 +56,9 @@ using civ3::FileDialog;
 using civ3::gaddr;
 
 
-std::string text(gaddr<const char> a) { return std::string(civ3::Bytes(a).str()); }
+std::string text(gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
 
-void put(gaddr<char> to, std::string_view s) {
-	const civ3::Bytes bytes(to);
-	bytes.copy(s.data(), s.size());
-	bytes.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
-}
+void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void put_at_most(gaddr<char> to, civ3::gaddr<const char> from, uint32_t n) {
@@ -161,8 +158,8 @@ int32_t civ3::save::save_file_dialog(gaddr<char> out, uint32_t) {
 	file_dialog::set_title(dialog, civ3::temp_str().ptr());
 	the_ui().file_window_set_file(civ3::temp_str().ptr());
 	file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
-	civ3::storage_t<char[path_size]> scratch_storage{};
-	const gaddr<char> scratch = civ3::local_view<char[path_size]>(scratch_storage).ptr();
+	civ3::FixedString<path_size> scratch_storage{};
+	const gaddr<char> scratch = scratch_storage.ptr();
 	put(scratch, "*." + extension());
 	file_dialog::add_filter(dialog, scratch, label(save_files_label));
 	put(scratch, "." + extension());
@@ -240,11 +237,11 @@ void loaded_texts() {
 int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	civ3::storage_t<FileDialog> dialog_storage{};
 	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
-	civ3::storage_t<char[path_size]> chosen_storage{};
-	const gaddr<char> chosen = civ3::local_view<char[path_size]>(chosen_storage).ptr();
+	civ3::FixedString<path_size> chosen_storage{};
+	const gaddr<char> chosen = chosen_storage.ptr();
 	construct(dialog);
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
-	const auto given = [&] { return path && Bytes(path).at<uint8_t>(0).get(); };
+	const auto given = [&] { return path && civ3::chars(path)[0]; };
 	// The saved game's search folder as it was, which the dialog takes. A
 	// network game's path given compares with what the original's frame
 	// holds there, unset; but the comparison's result is cleared after the
@@ -254,14 +251,14 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	if (!civ3::net::is_multiplayer() || (civ3::net::is_multiplayer_host() && !given())) {
 		the_ui().file_window_create(load_game_label);
 		const std::string ext = extension();
-		civ3::storage_t<char[path_size]> fallback_storage{};
-		const gaddr<char> fallback = civ3::local_view<char[path_size]>(fallback_storage).ptr();
-		civ3::storage_t<char[path_size]> filter_storage{};
-		const gaddr<char> filter = civ3::local_view<char[path_size]>(filter_storage).ptr();
+		civ3::FixedString<path_size> fallback_storage{};
+		const gaddr<char> fallback = fallback_storage.ptr();
+		civ3::FixedString<path_size> filter_storage{};
+		const gaddr<char> filter = filter_storage.ptr();
 		put(fallback, "saves\\*." + ext);
 		put(filter, "*." + ext);
 		put_at_most(chosen, prefs::read_string(::civ3::source_literals::str_latest_save.ptr(), fallback, 0), path_size);
-		if (!Bytes(chosen).at<uint8_t>(0).get()) put(chosen, text(fallback));
+		if (!chosen_storage[0]) put(chosen, text(fallback));
 		file_dialog::set_title(dialog, chosen);
 		file_dialog::set_extension(dialog, ::civ3::image_strings::save_extension().get());
 		file_dialog::add_filter(dialog, filter, label(save_files_label));
@@ -283,8 +280,8 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 		const std::string name = text(file);
 		put(chosen, name);
 		// "Latest Save": the path without its extension, unless an autosave's.
-		civ3::storage_t<char[path_size]> latest_storage{};
-		const gaddr<char> latest = civ3::local_view<char[path_size]>(latest_storage).ptr();
+		civ3::FixedString<path_size> latest_storage{};
+		const gaddr<char> latest = latest_storage.ptr();
 		put(latest, name.substr(0, name.find('.')));
 		if (text(latest).find("auto\\") == std::string::npos)
 			prefs::write_string(::civ3::source_literals::str_latest_save.ptr(), latest);
@@ -307,12 +304,12 @@ int32_t civ3::save::load_game_dialog(gaddr<char> path) {
 	const int32_t r = load_game(chosen);
 	// Whether the saved game's files are searched for elsewhere than before,
 	// as strcmp's sign.
-	const int cmp = civ3::bytes_of(civ3::saved_search_folder()).str().compare(folder_before);
+	const int cmp = civ3::saved_search_folder().view().compare(folder_before);
 	civ3::start_pending() = cmp < 0 ? -1 : cmp > 0 ? 1 : 0;
 	civ3::engine::search_path_set_folder(civ3::saved_search_folder().ptr());
 	if (civ3::net::is_multiplayer()) {
 		civ3::start_pending() = 0;
-		civ3::saved_search_folder().bytes()[0] = 0;
+		civ3::saved_search_folder()[0] = 0;
 	}
 	if (r != loaded) {
 		scenario_clear_loaded(the_scenario());

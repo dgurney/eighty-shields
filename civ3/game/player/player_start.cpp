@@ -14,6 +14,7 @@
 // 0x005e4a90), which only read them.
 
 #include "civ3/game/biq/civilization.h"
+#include "civ3/raw.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
@@ -29,8 +30,8 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/state.h"
+#include "civ3/guest/frame.h"
 
 namespace {
 
@@ -208,8 +209,8 @@ void start(Player p, int32_t race) {
 	p.mobilized() = 0;
 	p.tiles_discovered() = 0;
 	p.tech_acquired_pending() = 0;
-	p.tech_acquired_first_source().bytes()[0] = 0;
-	p.tech_acquired_second_source().bytes()[0] = 0;
+	p.tech_acquired_first_source()[0] = 0;
+	p.tech_acquired_second_source()[0] = 0;
 	p.acquired_tech() = -1;
 	p.research_goals().start() = 0;
 	p.research_goals().count() = 0;
@@ -255,7 +256,7 @@ void start(Player p, int32_t race) {
 	p.golden_age_end() = -1;
 	p.flags() = start_flags;
 	p.score() = 0.0f;
-	civ3::bytes_of(p.unknown_50()).fill(0, sizeof(Player::Layout::unknown_50));
+	std::memset(civ3::raw_bytes(p.unknown_50().ptr()), 0, sizeof(Player::Layout::unknown_50));
 	for (uint32_t k = 0; k < strategies_cleared; ++k) {
 		p.units_by_strategy()[k] = 0;
 		p.units_in_production()[k] = 0;
@@ -270,16 +271,16 @@ void start(Player p, int32_t race) {
 	p.radar_tower_count() = 0;
 	p.outpost_count() = 0;
 	p.tech_count() = 0;
-	p.password().bytes()[0] = 0;
+	p.password()[0] = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(p, k);
 	for (uint32_t k = 0; k < kept_orders; ++k) p.kept_queue()[k].type() = 0;
 	p.colour() = 0;
 	if (race == -1) {
-		p.custom_leader_name().bytes()[0] = 0;
-		p.custom_formal_name().bytes()[0] = 0;
-		p.custom_noun().bytes()[0] = 0;
-		p.custom_adjective().bytes()[0] = 0;
-		p.custom_leader_title().bytes()[0] = 0;
+		p.custom_leader_name()[0] = 0;
+		p.custom_formal_name()[0] = 0;
+		p.custom_noun()[0] = 0;
+		p.custom_adjective()[0] = 0;
+		p.custom_leader_title()[0] = 0;
 		p.custom_gender() = 0;
 		p.custom_198() = 1;
 	}
@@ -289,7 +290,7 @@ void start(Player p, int32_t race) {
 	if (hash.buckets().get()) {
 		hash.count() = 0;
 		for (int32_t i = 0; i < hash.bucket_count(); ++i) {
-			const civ3::PlayerHashBucket bucket((hash.buckets().get().as<uint8_t>() + static_cast<uint32_t>(i) * PlayerHash::bucket_size).as<civ3::PlayerHashBucket>());
+			const civ3::PlayerHashBucket bucket = hash.buckets()[static_cast<uint32_t>(i)];
 			bucket.value() = 0;
 			bucket.key() = -1;
 		}

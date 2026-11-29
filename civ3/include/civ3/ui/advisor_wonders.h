@@ -6,6 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 
@@ -14,7 +15,7 @@ struct WondersScreenLayout {
 	embed<Sprite> background, row_back, row_front;
 	embed<ScrollBar> scroll;
 	embed<UiRect> boxes[6];
-	char labels[5][0x104];
+	FixedString<0x104> labels[5];
 	int32_t top, count, shown[6];
 	uint32_t kept_key;
 	uint8_t hand;

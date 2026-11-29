@@ -8,7 +8,6 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/name_list.h"
@@ -17,6 +16,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
 
 #include <cstdio>
 
@@ -96,13 +96,13 @@ uint32_t popup_slot_1ac(uint32_t, uint32_t) { return 0u; }
 // Unparseable numbers do nothing instead of reading an unset local.
 void game_popup_center_on_city(GamePopup, gaddr<const char> number) {
 	int32_t n;
-	if (std::sscanf(Bytes(number).str().data(), "%d", &n) != 1) return;
-	const Bytes wanted = civ3::bytes_of(snippet_state::entered_text()) + (static_cast<uint32_t>(n) << 12);
+	if (std::sscanf(chars(number), "%d", &n) != 1) return;
+	const std::string_view wanted = cstr::view(snippet_state::entered_text()[0].data() + static_cast<int32_t>(static_cast<uint32_t>(n) << 12));
 	const IdList cities = the_city_list();
 	const MainScreen screen = the_main_screen();
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city(cities.object(id).as<City>());
-		if (!city || city.name().get() != wanted.str()) continue;
+		if (!city || city.name().view() != wanted) continue;
 		const Map map = the_map();
 		const uint32_t index = (static_cast<uint32_t>(map.width().get() >> 1) * static_cast<uint16_t>(city.y().get()) +
 		                        (static_cast<uint16_t>(city.x().get()) >> 1)) & 0xffff;

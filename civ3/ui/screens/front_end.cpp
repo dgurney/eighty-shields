@@ -14,7 +14,6 @@
 #include "civ3/game/audio.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/ui/picker.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/code.h"
@@ -32,6 +31,7 @@
 #include "civ3/ui/main_menu.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "platform/version.h"
 
 #include <algorithm>
@@ -87,6 +87,7 @@ CIV3_STRING(str_world_setup_temperature, "art\\worldsetup\\temperature.pcx");
 #include "platform/cp1252.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
+#include "civ3/ui/text_spill.h"
 #include "civ3/ui/mp_setup_screen.h"
 
 #include <algorithm>
@@ -129,20 +130,20 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(version_text, version_text, char[0x20]);
-CIV3_GLOBAL(version_remark, version_remark, char[0x100]);
+CIV3_GLOBAL(version_text, version_text, ::civ3::FixedString<0x20>);
+CIV3_GLOBAL(version_remark, version_remark, ::civ3::FixedString<0x100>);
 
 CIV3_GLOBAL(sound_opened, sound_opened, uint8_t);
 CIV3_GLOBAL(unknown_00b64a00, unknown_00b64a00, uint32_t);
 CIV3_GLOBAL(mp_lock_held, mp_lock_held, uint8_t);
-CIV3_GLOBAL(loaded_popup_background, loaded_popup_background, char[0x104]);
-CIV3_GLOBAL(loaded_title_background, loaded_title_background, char[0x104]);
-CIV3_GLOBAL(loaded_title_buttons, loaded_title_buttons, char[0x104]);
-CIV3_GLOBAL(loaded_title_alpha, loaded_title_alpha, char[0x104]);
-CIV3_GLOBAL(loaded_ok_close_states, loaded_ok_close_states, char[0x104]);
-CIV3_GLOBAL(loaded_check_boxes, loaded_check_boxes, char[0x104]);
-CIV3_GLOBAL(loaded_combo_topbar, loaded_combo_topbar, char[0x104]);
-CIV3_GLOBAL(loaded_combo_buttons, loaded_combo_buttons, char[0x104]);
+CIV3_GLOBAL(loaded_popup_background, loaded_popup_background, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_title_background, loaded_title_background, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_title_buttons, loaded_title_buttons, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_title_alpha, loaded_title_alpha, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_ok_close_states, loaded_ok_close_states, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_check_boxes, loaded_check_boxes, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_combo_topbar, loaded_combo_topbar, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_combo_buttons, loaded_combo_buttons, ::civ3::FixedString<0x104>);
 
 } // namespace
 
@@ -154,8 +155,7 @@ void world_setup_load_art(WorldSetup self, WorldCharacteristics, uint8_t new_gam
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::storage_t<UiRect> rect_storage{};
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
-	civ3::storage_t<char[12]> digits_storage{};
-	const Text<12> digits = civ3::local_view<char[12]>(digits_storage);
+	civ3::FixedString<12> digits{};
 	const WorldSetup f = self;
 	const auto screen_w = [&] { return civ3::the_scenario().screen_width().get(); };
 	const auto screen_h = [&] { return civ3::the_scenario().screen_height().get(); };
@@ -260,12 +260,12 @@ void world_setup_load_art(WorldSetup self, WorldCharacteristics, uint8_t new_gam
 	// Its OK (Continue) and back buttons, their tooltips copied into the
 	// screen first.
 	const auto button = [&](Button control, int32_t id, int32_t x, const Array<Sprite, 3>& pictures,
-	                        Text<0x100> tooltip, uint32_t tip) {
+	                        civ3::FixedString<0x100>& tooltip, uint32_t tip) {
 		const Sprite p = pictures[0];
 		button_create(control, gaddr<const char>(nullptr), id, x, 0x2da, p.width(), p.height(), f.ptr(), 0u);
 		for (uint32_t k = 0; k < 3; ++k) control.images()[k] = pictures[k];
-		tooltip.bytes()[0] = 0;
-		civ3::bytes_of(tooltip).strcpy(::civ3::Bytes(label(tip)));
+		tooltip[0] = 0;
+		tooltip.assign(cstr::view(chars(label(tip))));
 		button_set_tooltip(control, tooltip.ptr().as<const char>());
 		control.control().form().window().close();
 	};
@@ -282,7 +282,7 @@ void world_setup_load_art(WorldSetup self, WorldCharacteristics, uint8_t new_gam
 	gaddr<const char> text = ::civ3::source_literals::str_zero.ptr();
 	if (new_game) {
 		text = settings.seed_name().ptr();
-		if (settings.seed() && Bytes(text).str() == ::civ3::source_literals::str_zero.get())
+		if (settings.seed() && cstr::view(chars(text)) == ::civ3::source_literals::str_zero.get())
 			text = crt::write_unsigned_decimal(digits.ptr(), static_cast<uint32_t>(settings.seed()));
 	}
 	text_field_set_text(seed, text.as<int8_t>());
@@ -392,14 +392,14 @@ void player_setup_load_art(PlayerSetup self, uint8_t new_game) {
 	};
 	// Its Continue and Back buttons, their tooltips through temp_str.
 	const auto button = [&](Button control, int32_t id, int32_t x, const Array<Sprite, 3>& pictures,
-	                        Text<0x100> tooltip, uint32_t tip) {
+	                        civ3::FixedString<0x100>& tooltip, uint32_t tip) {
 		const Sprite p = pictures[0];
 		button_create(control, gaddr<const char>(nullptr), id, x, 0x2da, p.width(), p.height(), f.ptr(), 0u);
 		for (uint32_t k = 0; k < 3; ++k) control.images()[k] = pictures[k];
-		civ3::temp_str().bytes()[0] = 0;
-		tooltip.bytes()[0] = 0;
-		civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(label(tip)));
-		civ3::bytes_of(tooltip).strcpy(civ3::bytes_of(civ3::temp_str()));
+		civ3::temp_str()[0] = 0;
+		tooltip[0] = 0;
+		civ3::temp_str().assign(cstr::view(chars(label(tip))));
+		tooltip.assign(civ3::temp_str().view());
 		button_set_tooltip(control, tooltip.ptr().as<const char>());
 		control.unknown_630() = 0;
 		control.control().form().window().close();
@@ -431,7 +431,9 @@ void player_setup_load_art(PlayerSetup self, uint8_t new_game) {
 		player_setup_make_civ_list(self);
 		const auto lead = [&]() -> biq::Leader { return civ3::the_scenario().leaders()[leader]; };
 		if (lead().custom_civ_data()) {
-			civ3::bytes_of(self.custom_leader().leader_name()).strcpy(civ3::bytes_of(lead().name()));
+			// The original's strcpy of a name of up to 39 letters into a field
+			// of 0x20 runs on into the leader's title.
+			civ3::ui::TextSpill(lead().name().view()).into(self.custom_leader().leader_name()).into(self.custom_leader().leader_title()).end("CustomLeader::leader_title");
 			self.custom_leader().gender() = lead().gender();
 		}
 		player_setup_count_civs(self);
@@ -467,8 +469,8 @@ int32_t world_setup_run(WorldSetup self, WorldCharacteristics world, uint8_t new
 	settings.age() = self.age();
 	settings.world_size() = self.world_size();
 	const gaddr<int8_t> text = self.seed().text().get();
-	const std::string_view seed_text = Bytes(text).str();
-	settings.seed_name().strncpy(seed_text);
+	const std::string_view seed_text = cstr::view(chars(text.as<char>()));
+	settings.seed_name().assign_n(seed_text, 10);
 	auto seed = static_cast<int32_t>(crt::read_unsigned_decimal(text));
 	if (seed == 0) {
 		const char* s = seed_text.data();
@@ -590,11 +592,11 @@ void title_load_art() {
 	popup_background_hook() = code_of<&popup_paint_background>().as<void(gaddr<Form>, gaddr<const char>, Surface)>();
 	// A picture's path, where the scenario resolves it to another than the
 	// one kept at `loaded` (kept there anew), else none.
-	const auto changed = [&](gaddr<const char> name, Text<0x104> loaded) -> gaddr<char> {
+	const auto changed = [&](gaddr<const char> name, civ3::FixedString<0x104>& loaded) -> gaddr<char> {
 		const gaddr<char> path =
 		    paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), true);
 		if (crt::same_ignoring_case(path, loaded.ptr())) return nullptr;
-		civ3::bytes_of(loaded).strcpy(::civ3::Bytes(path));
+		loaded.assign(cstr::view(chars(path)));
 		return path;
 	};
 	const auto read = [&](Surface into, gaddr<const char> path) {
@@ -637,11 +639,13 @@ void title_load_art() {
 	}
 	// The popups' and the buttons' first row of art, the states' fills, from
 	// the control styles.
-	for (const auto art : {popup_button_art()[0], button_art()[0]}) {
+	const auto fills = [&](const Array<Ptr<SurfaceFrame>, 3> art) {
 		art[1].set(control_styles()[1].ptr());
 		art[2].set(control_styles()[2].ptr());
 		art[0].set(control_styles()[0].ptr());
-	}
+	};
+	fills(popup_button_art().state_fills());
+	fills(button_art().state_fills());
 	const WindowMetrics metrics = the_window_metrics();
 	metrics.after_title_height()[0] = 0x23;
 	metrics.before_title_height()[0] = 0x23;
@@ -678,7 +682,7 @@ void title_load_art() {
 	// The combo boxes' top bar and buttons, three sprites each made on the
 	// heap (a sprite's constructor is sprite_construct's) and handed
 	// over (a failed read ends it all).
-	const auto combo = [&](gaddr<const char> name, Text<0x104> loaded, auto at, auto take) {
+	const auto combo = [&](gaddr<const char> name, civ3::FixedString<0x104>& loaded, auto at, auto take) {
 		const gaddr<char> path = changed(name, loaded);
 		if (!path) return true;
 		if (read(surface, path)) return false;
@@ -754,10 +758,10 @@ int32_t format_version_line() {
 		len += n;
 		line[len] = '\0';
 	};
-	append(civ3::bytes_of(version_text()).str());
-	if (version_remark().bytes()[0].get()) {
-		append(civ3::Bytes(::civ3::source_literals::str_dash.ptr()).str());
-		append(civ3::bytes_of(version_remark()).str());
+	append(cstr::view(version_text().data()));
+	if (version_remark()[0]) {
+		append(::civ3::source_literals::str_dash.get());
+		append(cstr::view(version_remark().data()));
 	}
 	const std::string_view suffix = platform::version::title_suffix();
 	if (!suffix.empty()) {
@@ -771,9 +775,9 @@ int32_t game_start(uint8_t quick) {
 	civ3::storage_t<int32_t[5]> result_storage{};
 	civ3::storage_t<int32_t[5]> result_value{};
 	civ3::storage_t<int32_t[5]> result_value_2{};
-	uint8_t game_name_storage[0x104]{};
-	uint8_t player_name_storage[0x104]{};
-	uint8_t fallback_storage[0x104]{};
+	civ3::FixedString<0x104> game_name{};
+	civ3::FixedString<0x104> player_name{};
+	civ3::FixedString<0x104> fallback{};
 	// The text reader, the popup of the choice of the default rules, the
 	// scenarios' choices and a hotseat game's names, where the original's
 	// frame has them; the calls go below it.
@@ -1018,13 +1022,14 @@ int32_t game_start(uint8_t quick) {
 			if (::civ3::mp_join_pending().get()) {
 				// A game being joined [guess]: its address, and the player's
 				// names or the session's.
-				civ3::bytes_of(::civ3::mp_setup::the_mp_setup().session_address()).strcpy(civ3::bytes_of(mp_join_address()));
+				// The original's strcpy from a field of 0x104 into one of 0x100.
+				civ3::ui::mp_session_address_copy(mp_join_address().view());
 				if (::civ3::mp_join_direct().get()) {
 					clear_player_records();
 					civ3::net::host_session(::civ3::mp_join_name().ptr().as<const char>(), mp_join_address().ptr().as<const char>());
 					mp_setup::the_mp_setup().game_type() = mp_join_type().get();
 				} else {
-					civ3::bytes_of(civ3::the_mp_session().session_name()).strcpy(civ3::bytes_of(::civ3::mp_join_name()));
+					civ3::the_mp_session().session_name().assign(::civ3::mp_join_name().view());
 					civ3::the_mp_session().session_name_flag() = 0;
 					::civ3::the_mp_session().session_joining() = 1;
 				}
@@ -1050,20 +1055,20 @@ int32_t game_start(uint8_t quick) {
 				if (!::civ3::mp_email_chosen().get() && !::civ3::mp_hotseat_chosen().get()) {
 					lobby = civ3::ui::mp_lobby_run(::civ3::the_mp_lobby());
 				} else {
-					const gaddr<char> game_name = civ3::local_view<uint8_t[0x104]>(game_name_storage).ptr().as<char>(), player_name = civ3::local_view<uint8_t[0x104]>(player_name_storage).ptr().as<char>(), fallback = civ3::local_view<uint8_t[0x104]>(fallback_storage).ptr().as<char>();
-					Bytes(game_name).at<uint8_t>(0).set(0);
-					Bytes(player_name).at<uint8_t>(0).set(0);
-					Bytes(fallback).at<uint8_t>(0).set(0);
-					::civ3::Bytes(fallback).strcpy(::civ3::Bytes(label(0x5c)));
-					civ3::prefs::read_string(::civ3::source_literals::str_net_name.ptr(), fallback, 0);
-					Bytes(player_name).strcpy(Bytes(civ3::prefs_value()));
-					::civ3::Bytes(game_name).strcpy(::civ3::Bytes(player_name));
-					civ3::temp_str().bytes()[0] = 0;
-					civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(label(0x94)));
-					::civ3::Bytes(game_name + static_cast<uint32_t>(::civ3::Bytes(game_name).str().size())).strcpy(civ3::bytes_of(civ3::temp_str()));
-					civ3::bytes_of(::civ3::mp_setup::the_mp_setup().session_address()).strcpy(::civ3::Bytes(game_name));
+					game_name[0] = 0;
+					player_name[0] = 0;
+					fallback[0] = 0;
+					fallback.assign(cstr::view(chars(label(0x5c))));
+					civ3::prefs::read_string(::civ3::source_literals::str_net_name.ptr(), fallback.ptr(), 0);
+					player_name.assign(cstr::view(chars(civ3::prefs_value().get())));
+					game_name.assign(player_name.view());
+					civ3::temp_str()[0] = 0;
+					civ3::temp_str().assign(cstr::view(chars(label(0x94))));
+					game_name.append(civ3::temp_str().view());
+					// The original's strcpy from a buffer of 0x104 into a field of 0x100.
+					civ3::ui::mp_session_address_copy(game_name.view());
 					clear_player_records();
-					civ3::net::host_session(player_name, game_name);
+					civ3::net::host_session(player_name.ptr(), game_name.ptr());
 					lobby = 2;
 				}
 				bl = lobby != 0;

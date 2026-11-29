@@ -5,7 +5,6 @@
 #include "civ3/game/prefs.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
@@ -110,13 +109,12 @@ int32_t count_of_style(PalaceView self) {
 bool may_build(PalaceView self, uint32_t built, int32_t i) {
 	if (built & (1u << (static_cast<uint32_t>(i) & 31))) return false;
 	if (i < 0 || i > count_of_style(self)) return false;
-	const uint32_t needs = Bytes(self.part_needs()[self.style()]).at<uint32_t>(4 * static_cast<uint32_t>(i)).get();
+	const uint32_t needs = self.part_needs()[self.style()][static_cast<uint32_t>(i)];
 	return (needs & built) == needs;
 }
 
 // A part's place on the picture.
-int32_t place_x(PalaceView self, int32_t i) { return Bytes(self.places()).at<int32_t>(8 * static_cast<uint32_t>(i)); }
-int32_t place_y(PalaceView self, int32_t i) { return Bytes(self.places()).at<int32_t>(8 * static_cast<uint32_t>(i) + 4); }
+PalacePlace place(PalaceView self, int32_t i) { return self.places()[static_cast<uint32_t>(i)]; }
 
 // The palace's view drawn with the parts its palace may build next, where it
 // has levels to build: its surface cleared (to colour 0xff), then each part
@@ -134,11 +132,11 @@ void draw_choices(PalaceView self) {
 		const int32_t count = self.part_counts()[self.style().get()];
 		const uint32_t built = Palace(self.palace()).built();
 		if (built & (1u << (static_cast<uint32_t>(i) & 31)) || i < 0 || i > count) continue;
-		const uint32_t needs = Bytes(self.part_needs()[self.style().get()].get()).at<uint32_t>(4 * static_cast<uint32_t>(i)).get();
+		const uint32_t needs = self.part_needs()[self.style().get()][static_cast<uint32_t>(i)];
 		if ((needs & built) != needs) continue;
-		const Bytes place = Bytes(self.places().get()) + 8 * static_cast<uint32_t>(i);
+		const PalacePlace place = self.places()[static_cast<uint32_t>(i)];
 		const Sprite sprite(self.style_sprites()[self.style().get()].get().plus(static_cast<uint32_t>(i)));
-		engine::sprite_draw_keyed(sprite, surface, static_cast<uint32_t>(place.at<int32_t>(0).get() + ox), static_cast<uint32_t>(place.at<int32_t>(4).get() + oy), static_cast<uint32_t>(i), Palette(0));
+		engine::sprite_draw_keyed(sprite, surface, static_cast<uint32_t>(place.x() + ox), static_cast<uint32_t>(place.y() + oy), static_cast<uint32_t>(i), Palette(0));
 	}
 }
 
@@ -147,15 +145,14 @@ void draw_choices(PalaceView self) {
 void palace_view_reset(PalaceView self) { self.style() = -1; }
 
 int32_t palace_view_load(PalaceView self) {
-	uint8_t name_storage[0x104]{};
-	alignas(uint32_t) uint8_t rect_storage[sizeof(UiRectLayout)]{};
+	civ3::FixedString<0x104> name{};
+	civ3::storage_t<UiRect> rect_storage{};
 	// Its locals that the original passes on: the surface each picture is
 	// read into, the name buffer of the pictures' paths and the text's
 	// sections, and the window's rectangle.
 	civ3::storage_t<Surface> pictures_storage{};
 	const Surface pictures = civ3::local_view<Surface>(pictures_storage);
-	const gaddr<char> name = civ3::local_view<uint8_t[0x104]>(name_storage).ptr().as<char>();
-	const gaddr<uint8_t> rect = civ3::local_view<uint8_t[sizeof(UiRectLayout)]>(rect_storage).ptr();
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Scenario scenario = civ3::the_scenario();
 	const auto resolve = [&](gaddr<const char> path) {
 		return paths::scenario_resolve(scenario, gaddr<const char>(path), true);
@@ -166,12 +163,13 @@ int32_t palace_view_load(PalaceView self) {
 		return civ3::engine::text_open(path, key) == 0;
 	};
 	const auto set_name = [&](std::string_view a, std::string_view b) {
-		Bytes(name).strcpy(std::string(a).append(b).c_str());
+		name.assign(a);
+		name.append(b);
 	};
 	// A picture read into the surface and copied into `sprite`: whether it
 	// was read.
 	const auto read_picture = [&](Sprite sprite, bool checked) {
-		const uint32_t status = civ3::engine::pcx_read(pictures, resolve(name), civ3::Palette::none(), 0, 0x100, 1);
+		const uint32_t status = civ3::engine::pcx_read(pictures, resolve(name.ptr()), civ3::Palette::none(), 0, 0x100, 1);
 		if (checked && status) return false;
 		uint32_t w = 0, h = 0;
 		if (const JglSurface jgl = *pictures.jgl_surface()) {
@@ -186,8 +184,8 @@ int32_t palace_view_load(PalaceView self) {
 	const auto read_path = [&] {
 		civ3::engine::text_read_line();
 		const gaddr<char> field = civ3::engine::text_read_field();
-		Bytes(name).strcpy(art_folder);
-		Bytes(name).strcat(Bytes(field));
+		name.assign(art_folder);
+		name.append(cstr::view(chars(field)));
 	};
 	const auto failed = [&] {
 		civ3::engine::surface_destruct(pictures);
@@ -199,9 +197,11 @@ int32_t palace_view_load(PalaceView self) {
 	const int32_t sw = screen_w(), sh = screen_h();
 	civ3::engine::surface_init(self.surface(), static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 8, 1, 0, 0);
 	civ3::engine::surface_fill(self.surface(), 0, 0, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), no_part);
-	for (const auto& [k, v] : {std::pair{0u, 0}, std::pair{1u, 0}, std::pair{2u, screen_w()}, std::pair{3u, screen_h()}})
-		Bytes(rect).at<int32_t>(4 * k) = v;
-	if (engine::window_set_rect(self.form(), UiRect(rect.as<UiRect>()), nullptr, 0, Window::none(), Window::none(), civ3::engine::WindowFrameMetrics::none())) return failed();
+	rect.left() = 0;
+	rect.top() = 0;
+	rect.right() = screen_w();
+	rect.bottom() = screen_h();
+	if (engine::window_set_rect(self.form(), rect, nullptr, 0, Window::none(), Window::none(), civ3::engine::WindowFrameMetrics::none())) return failed();
 	set_name(art_folder, "bkgr.pcx");
 	// The background's read is not checked.
 	read_picture(self.picture(), false);
@@ -209,7 +209,7 @@ int32_t palace_view_load(PalaceView self) {
 	self.most_parts() = 0;
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
 		set_name("PVFNAME_", style_names[k]);
-		if (!open(name)) return failed();
+		if (!open(name.ptr())) return failed();
 		civ3::engine::text_read_line();
 		int32_t count = static_cast<int32_t>(civ3::engine::text_read_number());
 		if (count > parts_most) count = parts_most;
@@ -218,50 +218,51 @@ int32_t palace_view_load(PalaceView self) {
 		gaddr<Sprite> sprites = nullptr;
 		if (block) {
 			// new[]'s block: the count in the dword before the sprites.
-			deref(block.as<int32_t>()) = count;
+			civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(count);
 			sprites = (block.as<uint8_t>() + SpriteArray::header_size).as<Sprite>();
 			crt::eh_vector_constructor_iterator(sprites, PalaceView::sprite_size, count, civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
 		}
 		self.style_sprites()[k] = sprites;
 		self.part_counts()[k] = count;
-		self.part_needs()[k] = crt::operator_new(static_cast<uint32_t>(count) * 4);
+		self.part_needs()[k] = crt::operator_new(static_cast<uint32_t>(count) * 4).as<uint32_t>();
 		for (int32_t i = 0; i < count; ++i) {
 			read_path();
 			if (!read_picture(self.style_sprites()[k][i], true)) return failed();
 		}
 		set_name("PVRULES_", style_names[k]);
-		if (!open(name)) return failed();
+		if (!open(name.ptr())) return failed();
 		for (int32_t i = 0; i < count; ++i) {
-			const auto needs = [&] { return Bytes(self.part_needs()[k]).at<uint32_t>(4 * static_cast<uint32_t>(i)); };
+			const auto needs = [&] { return self.part_needs()[k][static_cast<uint32_t>(i)]; };
 			needs() = 0;
 			civ3::engine::text_read_line();
 			const gaddr<char> field = civ3::engine::text_read_field();
-			if (static_cast<int32_t>(Bytes(field).str().size()) != count) return failed();
+			const std::string_view digits = cstr::view(chars(field));
+			if (static_cast<int32_t>(digits.size()) != count) return failed();
 			for (int32_t j = 0; j < count; ++j) {
-				const uint8_t digit = Bytes(field + static_cast<uint32_t>(j)).at<uint8_t>(0).get();
+				const uint8_t digit = static_cast<uint8_t>(digits[static_cast<uint32_t>(j)]);
 				if (digit != '0' && digit != '1') return failed();
 				if (digit == '1') needs() |= 1u << (static_cast<uint32_t>(j) & 31);
 			}
 		}
 		set_name("PVICONS_", style_names[k]);
-		if (!open(name)) return failed();
+		if (!open(name.ptr())) return failed();
 		for (uint32_t j = 0; j < pictures_per_style; ++j) {
 			read_path();
 			if (!read_picture(self.style_pictures()[pictures_per_style * k + j], true)) return failed();
 		}
 	}
-	self.places() = crt::operator_new(static_cast<uint32_t>(self.most_parts()) << 3);
+	self.places() = crt::operator_new(static_cast<uint32_t>(self.most_parts()) << 3).as<PalacePlace>();
 	if (!open(::source_literals::str_pv_sprite_xlocs.ptr()) || !self.places().get()) return failed();
 	for (int32_t i = 0; i < self.most_parts(); ++i) {
 		civ3::engine::text_read_line();
-		Bytes(self.places()).at<int32_t>(8 * static_cast<uint32_t>(i)) = static_cast<int32_t>(civ3::engine::text_read_number());
-		if (place_x(self, i) < 0) return failed();
+		place(self, i).x() = static_cast<int32_t>(civ3::engine::text_read_number());
+		if (place(self, i).x() < 0) return failed();
 	}
 	if (!open(::source_literals::str_pv_sprite_ylocs.ptr())) return failed();
 	for (int32_t i = 0; i < self.most_parts(); ++i) {
 		civ3::engine::text_read_line();
-		Bytes(self.places()).at<int32_t>(8 * static_cast<uint32_t>(i) + 4) = static_cast<int32_t>(civ3::engine::text_read_number());
-		if (place_y(self, i) < 0) return failed();
+		place(self, i).y() = static_cast<int32_t>(civ3::engine::text_read_number());
+		if (place(self, i).y() < 0) return failed();
 	}
 	self.loaded() = 1;
 	civ3::engine::surface_release(pictures);
@@ -312,13 +313,13 @@ void palace_view_paint(PalaceView self) {
 		// The style's sprites by the part's style, whatever it is, as the
 		// original reads them.
 		const Sprite sprite = self.style_sprites()[palace.parts()[i]][i];
-		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(place_x(self, i) + ox), static_cast<uint32_t>(place_y(self, i) + oy), civ3::Palette::none());
+		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(place(self, i).x() + ox), static_cast<uint32_t>(place(self, i).y() + oy), civ3::Palette::none());
 	}
 	if (palace_of(self).levels_to_build() && count_of_style(self) > 0) {
 		for (int32_t i = 0; i < count_of_style(self); ++i) {
 			if (!may_build(self, palace_of(self).built(), i) || self.hover() != i) continue;
 			const Sprite sprite = self.style_sprites()[self.style()][i];
-			civ3::engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(place_x(self, i) + ox), static_cast<uint32_t>(place_y(self, i) + oy), hover_shade, civ3::Palette::none(), 0);
+			civ3::engine::sprite_draw_tinted(sprite, surface, static_cast<uint32_t>(place(self, i).x() + ox), static_cast<uint32_t>(place(self, i).y() + oy), hover_shade, civ3::Palette::none(), 0);
 		}
 	}
 	const auto box = [&](uint32_t k) { return int32_t{self.close_box()[k]}; };
@@ -348,7 +349,7 @@ void palace_view_paint(PalaceView self) {
 		button.as<::civ3::Window>().refresh();
 	}
 	const Player viewer = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get()));
-	if (civ3::bytes_of(viewer.flags()).at<uint8_t>(0).get() & instructions_shown) return;
+	if (viewer.flags() & instructions_shown) return;
 	if (!palace_of(self).levels_to_build()) return;
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
@@ -447,7 +448,7 @@ void mp_send_palace(MpObject self, int32_t player, uint32_t achievements, gaddr<
 	civ3::storage_t<PalaceMessage> message_storage{};
 	const PalaceMessage message = civ3::local_view<PalaceMessage>(message_storage);
 	net::message_make(message.as<net::MessageHead>(), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
-	civ3::bytes_of(message.parts()).copy(Bytes(parts), Palace::count * sizeof(int32_t));
+	for (uint32_t k = 0; k < Palace::count; ++k) message.parts()[k] = deref(parts.plus(static_cast<int32_t>(k))).get();
 	message.achievements() = achievements;
 	message.levels_built() = levels_built;
 	message.levels_offered() = levels_offered;
@@ -484,9 +485,9 @@ uint32_t civ3::ui::palace_view_destruct(const civ3::PalaceView self) {
 	self.form().surface().vtable() = CIV3_VTABLE(palace_view_part_vtable);
 	for (uint32_t k = 0; k < civ3::PalaceView::styles; ++k) {
 		if (const civ3::Sprite sprites = *self.style_sprites()[k]) sprites.delete_vector(3);
-		if (const civ3::gaddr<void> needs = self.part_needs()[k]) civ3::crt::operator_delete(needs);
+		if (const civ3::gaddr<uint32_t> needs = self.part_needs()[k]) civ3::crt::operator_delete(needs);
 	}
-	if (const civ3::gaddr<void> places = self.places()) civ3::crt::operator_delete(places);
+	if (const civ3::gaddr<civ3::PalacePlace> places = self.places()) civ3::crt::operator_delete(places);
 	civ3::engine::surface_destruct(self.surface());
 	self.picture().vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(self.picture());

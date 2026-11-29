@@ -6,14 +6,15 @@
 #include "platform/lifetime.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/path_finder.h"
+#include "civ3/text.h"
 #include "civ3/game/image_strings.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/game_statics.h"
 #include "civ3/game/remarks.h"
 #include "civ3/guest/format_arguments.h"
 #include "civ3/game/source_literals.h"
+#include "civ3/raw.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/platform.h"
@@ -88,7 +89,7 @@ template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
 // The saved game's GUID starts as GUID_NULL. The copy goes through eax, ecx
 // and edx, which no caller reads.
 void civ3::game::save_guid_initialize() {
-	civ3::bytes_of(save_guid()).copy_forward(Bytes(::source_literals::guid_null.ptr()), 16);
+	std::memcpy(civ3::raw_bytes(save_guid().ptr()), civ3::raw_bytes(::source_literals::guid_null.ptr()), 16);
 	return;
 }
 // The game's lists by id, empty, each with the destructor that frees its
@@ -287,17 +288,18 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 	if (level > limit) return 0;
 	if (!format) return 1;
 
-	const Bytes line(civ3::local_view<uint8_t[0x400]>(line_storage).ptr());
-	crt::strncpy_msvc(line.ptr<char>(), group, 0x40u);
-	const uint32_t end = static_cast<uint32_t>(line.str().size());
-	line.at<uint8_t>(end) = ':';
-	line.at<uint8_t>(end + 1) = ' ';
-	const Bytes body = line + end + 2;
+	const gaddr<char> line = civ3::local_view<uint8_t[0x400]>(line_storage).ptr().as<char>();
+	crt::strncpy_msvc(line, group, 0x40u);
+	char* const text = civ3::chars(line);
+	const uint32_t end = static_cast<uint32_t>(std::strlen(text));
+	text[end] = ':';
+	text[end + 1] = ' ';
 	const uint32_t available = 0x3fc - end - 2;
-	const uint32_t written = crt::format_list(body.ptr<char>(), available, format, args);
-	(body + written).strcpy(::civ3::source_literals::str_newline.get());
+	const uint32_t written = crt::format_list(line + static_cast<int32_t>(end + 2), available, format, args);
+	// A truncated format returns -1, which puts the newline over the space.
+	civ3::cstr::copy(text + end + 2 + static_cast<int32_t>(written), ::civ3::source_literals::str_newline.get());
 	const RemarkOutput output = remark_output();
-	output(line.ptr<const char>(), level);
+	output(line, level);
 	return 1;
 }
 
@@ -306,18 +308,19 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 	civ3::storage_t<int32_t> level_slot_storage{};
 	const Local<int32_t> level_slot = civ3::local_view<int32_t>(level_slot_storage);
-	const Bytes command(line);
+	const char* const command = civ3::chars(line);
+	const auto at = [&](uint32_t k) { return static_cast<uint8_t>(command[k]); };
 	uint32_t p = 0;
-	while (const uint8_t ch = command.at<uint8_t>(p)) {
+	while (const uint8_t ch = at(p)) {
 		++p;
-		if (ch != '/' || command.at<uint8_t>(p) != 'R') continue;
+		if (ch != '/' || at(p) != 'R') continue;
 		++p;
-		const int32_t level = command.at<int8_t>(p) - '0';
+		const int32_t level = static_cast<int8_t>(command[p]) - '0';
 		level_slot.set(level);
 		if (static_cast<uint32_t>(level) > 3u) continue;
 		++p;
 		remarks_on() = 1;
-		const uint8_t next = command.at<uint8_t>(p);
+		const uint8_t next = at(p);
 		if (next == ' ' || next == 0) {
 			remark_groups_enabled() = static_cast<uint64_t>(level) * 0x5555555555555555ull;
 			continue;
@@ -326,15 +329,15 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 		if (next != ':') continue;
 		const uint32_t count = remark_group_count();
 		for (uint32_t i = 0; i < count; ++i) {
-			const Bytes name(remark_group_names()[i]);
+			const char* const name = civ3::chars(remark_group_names()[i].get());
 			uint32_t s = p, t = 0;
-			while (const int8_t ch = command.at<int8_t>(s)) {
-				const int8_t other = name.at<int8_t>(t);
+			while (const int8_t ch = static_cast<int8_t>(command[s])) {
+				const int8_t other = static_cast<int8_t>(name[t]);
 				if (crt::to_upper(static_cast<uint32_t>(ch)) != crt::to_upper(static_cast<uint32_t>(other))) break;
 				++s;
 				++t;
 			}
-			const uint8_t end = command.at<uint8_t>(s);
+			const uint8_t end = at(s);
 			if (end != ' ' && end != 0) continue;
 			const uint32_t shift = (2u * i) & 63u;
 			const uint64_t bits = remark_groups_enabled();
@@ -388,7 +391,7 @@ civ3::Game civ3::game::game_base_construct(const civ3::Game g) {
 	g.unknown_158() = 0;
 	g.is_offline_mp() = 0;
 	g.is_pbem() = 0;
-	g.password().bytes()[0] = 0;
+	g.password()[0] = 0;
 	g.time_limit() = 0;
 	g.victory_point_limit() = 50000;
 	g.turn_limit() = 540;

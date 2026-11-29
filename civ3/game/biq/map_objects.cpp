@@ -26,7 +26,7 @@ constexpr uint32_t max_city_size = 0xff;
 uint32_t civ3::game::biq_city_reset(const civ3::biq::City r) {
 	r.has_palace() = 0;
 	r.has_walls() = 0;
-	r.name() = "";
+	r.name().assign_padded("");
 	r.owner_type() = 2;
 	r.owner() = 0;
 	if (const gaddr<int32_t> buildings = r.buildings().get()) civ3::crt::operator_delete(buildings);
@@ -47,9 +47,9 @@ namespace {
 // allocation worked, as in the original), as `rep stosd` of the count's
 // bytes fills it.
 void allocate_buildings(const civ3::biq::City& r, uint32_t n) {
-	const civ3::gaddr<void> buildings = civ3::crt::operator_new(n << 2);
-	r.buildings().set(buildings.as<int32_t>());
-	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) civ3::Bytes(buildings).at<int32_t>(4 * k) = -1;
+	const civ3::gaddr<int32_t> buildings = civ3::crt::operator_new(n << 2).as<int32_t>();
+	r.buildings().set(buildings);
+	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) civ3::elements(buildings)[k] = -1;
 }
 
 } // namespace
@@ -104,7 +104,7 @@ civ3::biq::StartLocation civ3::game::biq_start_location_construct(const civ3::bi
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
 civ3::gaddr<char> civ3::game::biq_unit_reset(const civ3::biq::Unit r) {
-	r.name() = "";
+	r.name().assign_padded("");
 	r.owner_type() = 1;
 	r.experience() = 1;
 	r.ai_strategy() = -1;
@@ -112,7 +112,7 @@ civ3::gaddr<char> civ3::game::biq_unit_reset(const civ3::biq::Unit r) {
 	r.y() = -1;
 	r.owner() = civ3::biq::Unit::default_owner;
 	r.unit_type() = 0;
-	r.custom_name() = "";
+	r.custom_name().assign_padded("");
 	r.use_civ_king() = 0;
 	return r.custom_name().ptr();
 }

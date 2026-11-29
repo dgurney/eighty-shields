@@ -8,7 +8,6 @@
 // stay at the original's places below the entry esp, where their addresses
 // are passed on, and the calls go below them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/frame.h"
 #include "platform/timer.h"

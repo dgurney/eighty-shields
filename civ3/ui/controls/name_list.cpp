@@ -3,7 +3,7 @@
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/list_template.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/ui/name_list.h"
 
 #include <cstring>
@@ -235,8 +235,8 @@ void name_list_sort(NameList self, int32_t mode) {
 		int32_t best_at = i;
 		for (int32_t j = i + 1; j < self.count(); ++j) {
 			const gaddr<int8_t> name = name_list_next(self) ? self.current().name().get() : 0;
-			const char* const left = reinterpret_cast<const char*>(Bytes(name).contiguous_data());
-			const char* const right = reinterpret_cast<const char*>(Bytes(best).contiguous_data());
+			const char* const left = chars(name.as<const char>());
+			const char* const right = chars(best);
 			const int order = mode == 1 ? strcasecmp(left, right) : std::strcmp(left, right);
 			if (order < 0) {
 				best = name_list_cursor_name(self);
@@ -249,12 +249,12 @@ void name_list_sort(NameList self, int32_t mode) {
 
 int32_t name_list_fill_item(NameList self, NameItem item) {
 	if (self.name()) {
-		const uint32_t size = static_cast<uint32_t>(Bytes(self.name()).str().size()) + 1;
+		const uint32_t size = static_cast<uint32_t>(std::strlen(chars(self.name().get().as<const char>()))) + 1;
 		const gaddr<void> copy = self.arena() ? engine::arena_alloc(Arena(self.arena()), static_cast<int32_t>(size))
 		                                      : crt::malloc(size);
 		item.name().set(copy.as<int8_t>());
 		if (!copy) return 4;
-		Bytes(copy).strcpy(Bytes(self.name()));
+		cstr::copy(chars(copy.as<char>()), chars(self.name().get().as<const char>()));
 	}
 	item.unknown_8() = self.unknown_20().get().integer();
 	item.tag() = self.tag();
@@ -311,7 +311,7 @@ gaddr<void> palette_item_delete(ArenaVirtualBase base, uint32_t flags) {
 }
 
 gaddr<void> picture_item_delete(ArenaVirtualBase base, uint32_t flags) {
-	return delete_arena_object((civ3::bytes_of(base) - offsetof(PictureItemLayout, base)).ptr(), base, flags, true);
+	return delete_arena_object(civ3::containing<PictureItem>(base, offsetof(PictureItemLayout, base)).ptr(), base, flags, true);
 }
 
 void arena_list_destruct(gaddr<void> arena_base) {

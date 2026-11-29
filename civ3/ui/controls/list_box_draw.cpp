@@ -11,7 +11,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/scroll_bar.h"
@@ -99,22 +99,22 @@ void draw_text(ListBox b, UiRect rect) {
 		if (static_cast<int32_t>(rows.current().tag()) > 1) {
 			civ3::engine::surface_draw_wrapped_text(surface, name.as<const char>(), rect.as<civ3::Clip>(), nullptr, nullptr);
 		} else if (name) {
-			civ3::engine::surface_draw_text_left_in_rect(surface, name.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(name).str().size()));
+			civ3::engine::surface_draw_text_left_in_rect(surface, name.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(std::strlen(civ3::chars(name.as<const char>()))));
 		}
 	};
 	const gaddr<int8_t> name = rows.first() ? cursor_name(rows) : nullptr;
-	const civ3::Bytes caption(name);
-	const size_t bar = caption ? caption.str().find('|') : std::string_view::npos;
+	char* const caption = civ3::chars(name.as<char>());
+	const size_t bar = caption ? civ3::cstr::view(caption).find('|') : std::string_view::npos;
 	if (bar == std::string_view::npos) {
 		text();
 		return;
 	}
 	const uint32_t split = static_cast<uint32_t>(bar);
-	caption.at<int8_t>(split) = 0;
+	caption[split] = 0;
 	text();
-	caption.at<int8_t>(split) = '|';
-	const civ3::Bytes after = caption + (split + 1);
-	civ3::engine::surface_draw_text_right_in_rect(surface, after.ptr<const char>(), rect.as<civ3::Clip>(), after.str().size());
+	caption[split] = '|';
+	const gaddr<const char> after = name.as<const char>() + static_cast<int32_t>(split + 1);
+	civ3::engine::surface_draw_text_right_in_rect(surface, after, rect.as<civ3::Clip>(), std::strlen(civ3::chars(after)));
 }
 
 } // namespace

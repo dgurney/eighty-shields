@@ -8,7 +8,6 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/interface.h"

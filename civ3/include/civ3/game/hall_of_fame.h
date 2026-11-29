@@ -28,7 +28,7 @@ struct CampaignEntryLayout {
 	embed<DataIO> io;                  // 0x000, "GMRC", globals::campaign_entry_vtable
 	// Its format: 1 or more where its record holds the names (campaign_entry_read).
 	int32_t version;                   // 0x01c, 1 from clear
-	char name[0x104];                  // 0x020, the scenario's file name without its folder and extension
+	FixedString<0x104> name;           // 0x020, the scenario's file name without its folder and extension
 	int32_t campaign;                  // 0x124, the scenario's GAME unknown_1b94 when it was won; 1 as create makes it
 	int32_t score;                     // 0x128, the score won with; -1 as create makes it, for none
 	int32_t unknown_12c;               // 0x12c, 0 from clear; nothing else writes it
@@ -36,8 +36,8 @@ struct CampaignEntryLayout {
 	int32_t difficulty;                // 0x134, a DIFF record's index
 	int32_t victory;                   // 0x138, the kind of the win (Game+0x48)
 	int32_t race;                      // 0x13c, the RACE record's index again
-	char civilization_name[0x104];     // 0x140, its noun
-	char difficulty_name[0x104];       // 0x244
+	FixedString<0x104> civilization_name; // 0x140, its noun
+	FixedString<0x104> difficulty_name; // 0x244
 };
 struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	using View::View;

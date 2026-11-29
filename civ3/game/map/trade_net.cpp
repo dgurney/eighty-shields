@@ -6,7 +6,6 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/path_finder.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"

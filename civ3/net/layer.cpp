@@ -19,7 +19,8 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -117,28 +118,22 @@ constexpr size_t max_text = 0x104;
 std::string text(gaddr<const char> at) {
 	std::string s;
 	if (!at) return s;
-	const Bytes bytes(at);
-	for (uint32_t k = 0; k < max_text; ++k) {
-		const uint8_t c = bytes.at<uint8_t>(k);
-		if (!c) break;
-		s.push_back(static_cast<char>(c));
-	}
+	const char* const from = civ3::chars(at);
+	for (size_t k = 0; k < max_text && from[k]; ++k) s.push_back(from[k]);
 	return s;
 }
 // The same of another machine's string, which may hold anything.
 std::string text(const std::string& s) { return s.substr(0, std::min(s.find('\0'), max_text)); }
 
 std::vector<uint8_t> guest_bytes(gaddr<const void> at, uint32_t n) {
-	const Bytes bytes(at);
-	std::vector<uint8_t> v(n);
-	for (uint32_t k = 0; k < n; ++k) v[k] = bytes.at<uint8_t>(k);
-	return v;
+	const uint8_t* const bytes = civ3::raw_bytes(at);
+	return std::vector<uint8_t>(bytes, bytes + n);
 }
 std::vector<uint8_t> guest_text(gaddr<const char> text) {
-	const Bytes bytes(text);
+	const char* const from = civ3::chars(text);
 	std::vector<uint8_t> v;
-	for (uint32_t k = 0;; ++k) {
-		v.push_back(bytes.at<uint8_t>(k));
+	for (size_t k = 0;; ++k) {
+		v.push_back(static_cast<uint8_t>(from[k]));
 		if (!v.back()) return v;
 	}
 }
@@ -327,7 +322,7 @@ void Session::destroyed(pn::Player p, pn::Reason reason) {
 void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
 	const MessageHead block = civ3::view_from_host<MessageHead>(platform::heap::allocate(size));
-	if (!data.empty()) civ3::bytes_of(block).copy(data.data(), data.size());
+	if (!data.empty()) std::memmove(civ3::raw_bytes(block.ptr()), data.data(), data.size());
 	const uint32_t handle = next_buffer++;
 	buffers[handle] = block.ptr();
 	const MessageHead m = block;
@@ -363,10 +358,8 @@ void Session::host_found(const pn::Event& e) {
 		copy.application_reserved() = 0;
 		copy.application_reserved_size() = static_cast<uint32_t>(d.application_reserved.size());
 		// lstrcpynA's of 0x40.
-		const size_t n = std::min<size_t>(name.size(), 0x3f);
-		for (size_t k = 0; k < n; ++k) entry.name().bytes()[static_cast<uint32_t>(k)].set(static_cast<uint8_t>(name[k]));
-		entry.name().bytes()[static_cast<uint32_t>(n)].set(0);
-		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
+		entry.name().assign_capped(name.c_str(), 0x40);
+		if (size) std::memmove(civ3::raw_bytes(entry.reply().get()), e.data.data(), size);
 	};
 	net_globals::hosts_lock().lock();
 	const HostList hosts = the_host_list();
@@ -385,7 +378,7 @@ void Session::host_found(const pn::Event& e) {
 	}
 	const HostEntry entry = HostEntry(crt::operator_new(size + sizeof(HostEntryLayout)).as<HostEntry>());
 	entry.address() = 0;
-	entry.reply().set((civ3::bytes_of(entry) + static_cast<uint32_t>(sizeof(HostEntryLayout))).ptr());
+	entry.reply().set(entry.ptr().as<uint8_t>() + static_cast<int32_t>(sizeof(HostEntryLayout)));
 	entry.reply_size() = size;
 	describe(entry);
 	found[entry.ptr()] = e.found.host;
@@ -438,7 +431,7 @@ void host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	s.description = {};
 	s.description.migrate_host = true;
 	if (guid)
-		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = Bytes(guid).at<uint8_t>(k);
+		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = civ3::raw_bytes(guid)[k];
 	s.description.max_players = 8;
 	// The default name is DirectPlay's wide string of ASCII.
 	const auto& default_name = ::source_literals::str_mp_default_session.get();

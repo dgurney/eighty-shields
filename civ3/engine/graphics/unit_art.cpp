@@ -45,7 +45,6 @@ CIV3_STRING(str_ini_version_section, "Version");
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "platform/process.h"
 #include "civ3/ui/animator.h"
@@ -393,13 +392,13 @@ void civ3::engine::unit_art_refresh(const civ3::UnitArt units) {
 // where asked, its kinds' sounds.
 void civ3::engine::unit_art_load_animation(UnitArt units, gaddr<const char> path, Animation a, int32_t player, uint32_t flags, uint32_t, bool sounds) {
 	let_go(units, a);
-	const Bytes resolved(paths::scenario_resolve(the_scenario(), path, true));
+	const char* const resolved = civ3::chars(paths::scenario_resolve(the_scenario(), path, true));
 	UnitTypeArt art(0);
 	bool found = false;
 	const civ3::ListNode loaded = ListNode(units.loaded().get());
 	for (civ3::ListNode node = *loaded.next(); node != loaded; node = *node.next()) {
 		const civ3::gaddr<const char> name = UnitTypeArt(node.value().get().as<UnitTypeArt>()).ini_path();
-		if (Bytes(name).str() != resolved.str()) continue;
+		if (std::string_view(civ3::chars(name)) != resolved) continue;
 		const UnitTypeArt held = UnitTypeArt(node.value().get().as<UnitTypeArt>());
 		if (held.release_countdown() > 0) {
 			const civ3::ListNode released = ListNode(units.released().get());
@@ -482,9 +481,9 @@ void civ3::engine::unit_refresh_art(UnitArt units, Unit u) {
 	if (!civ3::units::animation_path(the_scenario(), u, player(owner).era(), path, owner)) return;
 	const Animation a = u.animation();
 	const UnitTypeArt art = a.art();
-	const Bytes resolved(paths::scenario_resolve(the_scenario(), path.as<const char>(), true));
+	const char* const resolved = civ3::chars(paths::scenario_resolve(the_scenario(), path.as<const char>(), true));
 	const civ3::gaddr<const char> name = art.ini_path();
-	if (Bytes(name).str() == resolved.str()) return;
+	if (std::string_view(civ3::chars(name)) == resolved) return;
 	let_go(units, a);
 	unit_art_load_animation(units, path.as<const char>(), a, u.owner(), 0xffffffffu, 1, true);
 }
@@ -613,7 +612,6 @@ void civ3::engine::units_set_animations() {
 // ------------------------------------------------------------------ a unit type's art's INI
 
 namespace {
-using civ3::Bytes;
 using civ3::gaddr;
 
 void append_dword(const DwordList& list, civ3::Word value) {
@@ -630,11 +628,11 @@ void free_at(civ3::gaddr<void> block) {
 }
 
 // A copy of the string on the heap (operator new's of its length).
-gaddr<int8_t> copy_of(Bytes text) {
-	const uint32_t n = static_cast<uint32_t>(text.str().size()) + 1;
-	const Bytes copy(civ3::crt::operator_new(n));
-	copy.strcpy(text);
-	return copy.ptr<int8_t>();
+gaddr<int8_t> copy_of(const char* text) {
+	const auto n = static_cast<uint32_t>(std::strlen(text)) + 1;
+	const gaddr<char> copy = civ3::crt::operator_new(n).as<char>();
+	civ3::cstr::copy(civ3::chars(copy), text);
+	return copy.as<int8_t>();
 }
 
 } // namespace
@@ -694,29 +692,35 @@ uint32_t civ3::engine::unit_type_art_finish(const civ3::UnitTypeArt art) {
 uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt art, gaddr<const char> path, uint32_t flags) {
 	civ3::storage_t<IniFile> file_storage{};
 	const IniFile file = civ3::local_view<IniFile>(file_storage);
-	char folder_storage[0x400]{}, value_storage[100]{};
-	const Bytes folder = bytes_of(local_view<char[0x400]>(folder_storage));
-	const Bytes value = bytes_of(local_view<char[100]>(value_storage));
+	civ3::FixedString<0x400> folder{};
+	civ3::FixedString<100> value{};
 	civ3::storage_t<float> seconds_storage{};
 	const Local<float> seconds = civ3::local_view<float>(seconds_storage);
 	civ3::storage_t<DwordList> names_storage{};
 	const DwordList names = civ3::local_view<DwordList>(names_storage);
 	const civ3::gaddr<char> resolved = resolve(path);
-	folder.strcpy(Bytes(path));
-	Bytes end = folder;
-	const size_t slash = folder.str().rfind('\\');
+	// The path is one the resolver has just found (a file of at most
+	// MAX_PATH bytes), so it and a 100-byte name after it fit the folder.
+	folder.assign(civ3::chars(path));
+	size_t end = 0;
+	const size_t slash = folder.view().rfind('\\');
 	if (slash != std::string_view::npos) {
-		end = folder + static_cast<uint32_t>(slash + 1);
-		end.at<uint8_t>(0) = 0;
+		end = slash + 1;
+		folder[end] = 0;
 	}
+	// strcpy of the value to the folder's end: the folder then names its file.
+	const auto in_folder = [&] {
+		folder[end] = 0;
+		folder.append(value);
+	};
 	ini_file::construct(file, resolved);
-	art.path().set(copy_of(Bytes(resolved)));
+	art.path().set(copy_of(civ3::chars(resolved)));
 	const auto section = [&](gaddr<const char> name) { ini_file::set_section(file, name); };
 	const auto number = [&](gaddr<const char> key, Field<int32_t> out, int32_t fallback) {
 		ini_file::read_int(file, key, out.ptr(), fallback);
 	};
 	const auto text = [&](gaddr<const char> key) {
-		ini_file::read_string(file, key, value.ptr<char>(), ::civ3::source_literals::str_none.ptr());
+		ini_file::read_string(file, key, value.ptr(), ::civ3::source_literals::str_none.ptr());
 	};
 	section(::source_literals::str_ini_speed.ptr());
 	number(::source_literals::str_ini_normal_speed.ptr(), art.normal_speed(), 100);
@@ -725,12 +729,13 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt art, gaddr<const char>
 	number(::source_literals::str_ini_version.ptr(), art.version(), 0);
 	section(::source_literals::str_ini_palette_section.ptr());
 	text(::source_literals::str_ini_palette.ptr());
-	const Bytes palette_path = civ3::bytes_of(art.palette_path());
-	if (!value.at<uint8_t>(0)) {
-		palette_path.strcpy(value);
+	civ3::FixedString<0x104>& palette_path = art.palette_path();
+	if (value.empty()) {
+		palette_path.assign(value);
 	} else {
-		end.strcpy(value);
-		palette_path.strcpy(Bytes(resolve(folder.ptr<const char>())));
+		in_folder();
+		// A file found, so at most MAX_PATH bytes with its NUL.
+		palette_path.assign(civ3::chars(resolve(folder.ptr())));
 	}
 	section(::source_literals::str_ini_animations.ptr());
 	number(::source_literals::str_ini_show_launch.ptr(), art.show_launch(), 1);
@@ -740,15 +745,15 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt art, gaddr<const char>
 	const auto kind_name = [](uint32_t k) { return image_strings::animation_kind_names()[k].get(); };
 	for (uint32_t k = 0; k < 19; ++k) {
 		text(kind_name(k));
-		end.strcpy(value);
-		if (!value.at<uint8_t>(0)) {
+		in_folder();
+		if (value.empty()) {
 			append_dword(art.flcs(), 0);
 			append_dword(art.flcs2(), 0);
 			append_dword(art.frame_counts(), 1);
 			continue;
 		}
 		uint32_t i = 0;
-		while (i < names.count() && Bytes(names.items<gaddr<char>>()[i].get()).str() != folder.str()) ++i;
+		while (i < names.count() && std::string_view(civ3::chars(names.items<gaddr<char>>()[i].get())) != folder.view()) ++i;
 		if (i < names.count()) {
 			const gaddr<Flc> flc = art.loaded().items<gaddr<Flc>>()[i].get();
 			append_dword(art.flcs(), flc);
@@ -756,9 +761,9 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt art, gaddr<const char>
 			append_dword(art.frame_counts(), art.loaded().items<gaddr<Flc>>()[i]->header()->frames_per_direction());
 			continue;
 		}
-		const civ3::gaddr<char> animation_path = resolve(folder.ptr<const char>());
+		const civ3::gaddr<char> animation_path = resolve(folder.ptr());
 		if (unit_type_art_load_flc(art, animation_path.as<const char>(), flags) == 0)
-			append_dword(names, copy_of(folder));
+			append_dword(names, copy_of(folder.data()));
 		else
 			append_dword(art.frame_counts(), 1);
 	}
@@ -787,25 +792,25 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt art, gaddr<const char>
 	section(::source_literals::str_ini_sound_effects.ptr());
 	for (uint32_t k = 0; k < 19; ++k) {
 		text(kind_name(k));
-		end.strcpy(value);
-		if (!value.at<uint8_t>(0)) {
+		in_folder();
+		if (value.empty()) {
 			append_dword(art.sounds(), 0);
 			continue;
 		}
-		if (value.str().find(::source_literals::str_amb.get()) != std::string_view::npos) {
+		if (value.view().find(::source_literals::str_amb.get()) != std::string_view::npos) {
 			if (art.sound_paths()[k].get()) {
 				free_at(art.sound_paths()[k].get());
 				art.sound_paths()[k] = nullptr;
 			}
-			const civ3::gaddr<char> sound_path = resolve(folder.ptr<const char>());
-			art.sound_paths()[k].set(copy_of(Bytes(sound_path)));
+			const civ3::gaddr<char> sound_path = resolve(folder.ptr());
+			art.sound_paths()[k].set(copy_of(civ3::chars(sound_path)));
 			append_dword(art.sounds(), 0);
 			continue;
 		}
 		const SoundProxy block = SoundProxy(crt::operator_new(sizeof(SoundProxyLayout)).as<SoundProxy>());
 		const SoundProxy sound = block ? sound_wave_construct(block) : block;
 		if (sound) {
-			const civ3::gaddr<char> sound_path = resolve(folder.ptr<const char>());
+			const civ3::gaddr<char> sound_path = resolve(folder.ptr());
 			if (sound.open_wave_file(sound_path.as<const char>(), 0) == 0) {
 				sound_mixer_add(the_sound_wave_manager(), 1, sound);
 				append_dword(art.sounds(), sound);

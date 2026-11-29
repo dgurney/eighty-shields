@@ -20,6 +20,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/game/scenario_load.h"
+#include "civ3/text.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
@@ -86,13 +87,25 @@ using civ3::NameList;
 using civ3::NameNode;
 using civ3::ScenarioScreen;
 CIV3_GLOBAL(conquests_list_made, conquests_scenario_list_made, uint8_t);
-std::string text(civ3::gaddr<const char> a) { return std::string(civ3::Bytes(a).str()); }
+std::string text(civ3::gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
 // A list item's name, as its layout types it.
 std::string text(civ3::gaddr<const int8_t> a) { return text(a.as<const char>()); }
 
-void put(const civ3::Bytes& to, std::string_view s) {
-	to.copy(s.data(), s.size());
-	to.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
+// strcpy into the screen's path (0x104 bytes): the originals' longer paths
+// (a folder of up to 0x103 bytes and a file name) run on into the labels
+// after it, so the spill is written into them in turn.
+void put_path(const ScenarioScreen& screen, std::string_view s) {
+	std::string text(s.substr(0, s.find('\0')));
+	text += '\0';
+	std::string_view rest = text;
+	const auto fill = [&](civ3::FixedString<0x104>& field) {
+		const size_t n = std::min(rest.size(), field.capacity);
+		std::memcpy(field.data(), rest.data(), n);
+		rest.remove_prefix(n);
+	};
+	fill(screen.path());
+	for (uint32_t k = 0; k < screen.labels().count && !rest.empty(); ++k) fill(screen.labels()[k]);
+	if (!rest.empty()) platform::fatal("a scenario path past the scenario screen's labels");
 }
 
 // The three lists, in the order the originals go through them: the
@@ -131,15 +144,14 @@ std::string root(uint32_t tag) {
 // Each name goes where the originals' find data has its cFileName, `name_at`
 // below c.esp, for the list's `name`.
 void list_files(uint32_t, NameList list, const std::string& pattern, uint32_t tag, int32_t& id) {
-	put(civ3::bytes_of(civ3::temp_str()), pattern);
-	file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
+	civ3::temp_str().assign(pattern);
+	file::Found first = file::find_first(civ3::cstr::view(civ3::chars(civ3::temp_str().ptr())));
 	if (first.error != file::Error::none) return;
 	file::Entry found = first.entry;
 	do {
 		if (found.directory) continue;
-		civ3::storage_t<char[260]> name_storage{};
-		const auto name = civ3::local_view<char[260]>(name_storage);
-		put(civ3::bytes_of(name), found.name);
+		civ3::FixedString<260> name{};
+		name.assign(found.name);
 		list.name().set(name.ptr().as<int8_t>());
 		list.unknown_20() = 0;
 		list.tag() = tag;
@@ -193,16 +205,14 @@ bool civ3::scenario_list::find(ScenarioScreen screen, gaddr<const char> name) {
 		civ3::ui::name_list_construct(list, 1);
 		platform::lifetime::on_exit(&ui::conquests_scenario_list_destruct);
 	}
-	civ3::bytes_of(screen.path()).fill(0, path_size);
+	std::memset(screen.path().data(), 0, path_size);
 	int32_t id = 0;
 	list_files(name_at, list, folder(screen) + text(::civ3::source_literals::str_any_extension.ptr()) + extension(Extension::biq), tag_conquests, id);
 	list.rewind();
 	for (int32_t i = 0; i < list.count(); ++i) {
-		if (Bytes(list.current().name().get()).str().find(Bytes(name).str()) != std::string_view::npos) {
-			// strcpy's, which a path longer than `path` overruns as the
-			// original's does.
-			put(civ3::bytes_of(civ3::temp_str()), folder(screen) + text(list.current().name().get()));
-			put(civ3::bytes_of(screen.path()), text(civ3::temp_str().ptr()));
+		if (civ3::cstr::view(civ3::chars(list.current().name().get().as<const char>())).find(civ3::cstr::view(civ3::chars(name))) != std::string_view::npos) {
+			civ3::temp_str().assign(folder(screen) + text(list.current().name().get()));
+			put_path(screen, civ3::temp_str());
 			return true;
 		}
 		list.advance();
@@ -229,7 +239,7 @@ bool civ3::scenario_list::find(ScenarioScreen screen, gaddr<const char> name) {
 
 void civ3::scenario_list::show(ScenarioScreen screen) {
 	const ListBox box = screen.list();
-	screen.path().bytes()[0] = 0;
+	screen.path()[0] = 0;
 	const civ3::Sprite frame[] = {
 		civ3::scenario_pane_top_left(), civ3::scenario_pane_top_right(), civ3::scenario_pane_bottom_left(),
 		civ3::scenario_pane_bottom_right(), civ3::scenario_pane_top(), civ3::scenario_pane_bottom(),
@@ -285,7 +295,7 @@ void civ3::scenario_list::show(ScenarioScreen screen) {
 				if (list.first()) path = root(list.current().tag());
 				path += folder(screen);
 				if (list.first()) path += text(list.current().name().get());
-				put(civ3::bytes_of(civ3::temp_str()), path);
+				civ3::temp_str().assign(path);
 				if (strcasecmp(path.c_str(), latest.c_str()) == 0)
 					id = list.first() ? list.at_cursor().id().get() : 0;
 				list.advance();
@@ -303,7 +313,7 @@ void civ3::scenario_list::show(ScenarioScreen screen) {
 
 void civ3::scenario_list::choose(ScenarioScreen screen, int32_t id) {
 	constexpr uint32_t mask_words = 5;
-	screen.path().bytes()[0] = 0;
+	screen.path()[0] = 0;
 	// Each list searched from its first node, its cursor left on the file
 	// or back on the first, its index past the last.
 	bool found = false;
@@ -314,7 +324,7 @@ void civ3::scenario_list::choose(ScenarioScreen screen, int32_t id) {
 		for (int32_t i = 0; i < list.count() && !found; ++i) {
 			if (list.at_cursor().id() == id) {
 				const NameItem item = list.current();
-				put(civ3::bytes_of(screen.path()),
+				put_path(screen,
 				    root(item.tag()) + folder(screen) + text(list.current().name().get()));
 				found = true;
 				break;

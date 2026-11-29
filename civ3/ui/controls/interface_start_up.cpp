@@ -10,6 +10,7 @@
 // the font table is made; the platform loads LSANS.TTF itself and writes
 // none.
 
+#include "civ3/text.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/snippets.h"
@@ -61,10 +62,10 @@ constexpr uint32_t language_mixed_case = 2;
 // A label of the labels' table in the game's temporary string, in upper
 // case where `upper`.
 void label_to_temp(uint32_t at, bool upper) {
-	civ3::temp_str().bytes()[0] = 0;
-	const Ptr<Ptr<Field<const char>>> labels = civ3::text_labels();
+	civ3::temp_str()[0] = 0;
+	const proxy_t<gaddr<gaddr<const char>>> labels = civ3::text_labels();
 	const civ3::gaddr<char> s = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), labels[at / ::civ3::labels::original_pointer_size].get());
-	civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(s));
+	civ3::temp_str().assign(civ3::chars(s));
 	if (upper) platform::cp1252::uppercase(civ3::host_buffer(civ3::temp_str().ptr()));
 }
 
@@ -104,8 +105,8 @@ void civ3::ui::interface_start_up() {
 }
 
 void civ3::ui::fonts_init() {
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(civ3::image_strings::script_file().get()));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().assign(civ3::chars(civ3::image_strings::script_file().get()));
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), civ3::temp_str().ptr(), true);
 	civ3::ui::script_set_path(script);
 	civ3::ui::popup_text_flags()[0] = 0xb;

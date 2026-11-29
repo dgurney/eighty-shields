@@ -3,7 +3,7 @@
 // field's limit, its line under an offset, its redraws and
 // its caret's blink; the group's fields' texts, limits and labels.
 #include "civ3/ui/edit_field.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
@@ -13,6 +13,8 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
+#include "civ3/raw.h"
 
 #include <cstring>
 
@@ -28,14 +30,14 @@ civ3::Word civ3::ui::text_field_set_limit(TextField f, uint32_t limit) {
 	f.length() = limit;
 	const civ3::gaddr<void> buffer = civ3::crt::malloc(limit + 1);
 	f.text().set(buffer.as<int8_t>());
-	Bytes(buffer).at<uint8_t>(0) = 0;
+	civ3::chars(buffer.as<char>())[0] = 0;
 	if (!old) {
-		Bytes(f.text()).at<uint8_t>(0) = 0;
+		civ3::chars(f.text().get().as<char>())[0] = 0;
 		return f.text().get();
 	}
 	const uint32_t kept = static_cast<int32_t>(old_limit) < static_cast<int32_t>(f.length().get())
 	                          ? old_limit : f.length().get();
-	Bytes(f.text()).copy_forward(Bytes(old), kept + 1);
+	civ3::copy_forward(civ3::raw_bytes(f.text().get()), civ3::raw_bytes(old), kept + 1);
 	return civ3::crt::free(old);
 }
 // The index, from the first line shown, of the line of `starts` (`count`
@@ -70,18 +72,17 @@ uint32_t civ3::ui::text_field_group_set_limits(TextFieldGroup self, uint32_t lim
 // The label of the group's field `index`: a copy of `text`, or (`text`
 // null) the old one emptied. 0, or 4 where the copy's block is not had.
 uint32_t civ3::ui::text_field_group_set_label(TextFieldGroup self, gaddr<const char> text, uint32_t index) {
-	const Ptr<Field<const char>> slot = self.labels()[index];
+	const proxy_t<gaddr<const char>> slot = self.labels()[index];
 	if (!text) {
-		if (slot) Bytes(slot).at<int8_t>(0) = 0;
+		if (slot) civ3::chars(slot.get().as<char>())[0] = 0;
 		return 0;
 	}
 	if (slot) crt::free(slot.get().as<void>());
-	const Bytes source(text);
-	const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
+	const uint32_t bytes = static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
 	const gaddr<void> label = crt::malloc(bytes);
 	slot.set(label.as<const char>());
 	if (!label) return 4;
-	Bytes(label).copy_forward(source, bytes);
+	civ3::copy_forward(civ3::raw_bytes(label), civ3::raw_bytes(text), bytes);
 	return 0;
 }
 // Its constructor, destructor, creation, focus and Tab.
@@ -165,7 +166,7 @@ uint32_t civ3::ui::text_field_create(const civ3::TextField f, const uint32_t x, 
 	civ3::engine::surface_set_style0(f.form().surface(), static_cast<uint32_t>(colors.text().get()), static_cast<uint32_t>(styles.text_shadow().get()), static_cast<uint32_t>(styles.shadow_dx().get()), static_cast<uint32_t>(styles.shadow_dy().get()));
 	civ3::engine::window_set_cursor(f.as<civ3::Window>(), static_cast<int32_t>(ibeam));
 	f.selection() = 0;
-	f.caret() = static_cast<int32_t>(civ3::Bytes(f.text()).str().size());
+	f.caret() = static_cast<int32_t>(std::strlen(civ3::chars(f.text().get().as<char>())));
 	f.redraw_field();
 	civ3::engine::timer_configure_callback(f.blink_timer(), civ3::timer_callback<&text_field_blink>(), f, blink_interval, blink_resolution);
 	f.redraw_field();

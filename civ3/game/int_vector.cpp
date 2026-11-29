@@ -9,11 +9,14 @@
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/cxx_string.h"
 #include "civ3/guest/diagnostics.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 
+#include <cstring>
 #include <exception>
 
 namespace {
@@ -29,8 +32,8 @@ Place place(Element p) { return p.as<uint8_t>(); }
 Element element(Place p) { return p.as<int32_t>(); }
 Place step(Place p, uint32_t bytes) { return p + static_cast<int32_t>(bytes); }
 Place back(Place p, uint32_t bytes) { return p - static_cast<int32_t>(bytes); }
-uint32_t rd(Place at) { return civ3::Bytes(at).at<uint32_t>(0).get(); }
-void wr(Place at, uint32_t v) { civ3::Bytes(at).at<uint32_t>(0) = v; }
+uint32_t rd(Place at) { return civ3::load<uint32_t>(civ3::raw_bytes(at)); }
+void wr(Place at, uint32_t v) { civ3::store(civ3::raw_bytes(at), v); }
 
 // A vector of elements of `Size` bytes: its count from its pointers, and
 // the uninitialised copy and fill of its elements, which skip the null
@@ -266,7 +269,7 @@ uint32_t civ3::int_vector::push_dword(DwordList list, Word value) {
 	if (room <= count) {
 		const uint32_t capacity = room ? room * 2 : 20;
 		const gaddr<Word> block = crt::operator_new(capacity * sizeof(Word)).as<Word>();
-		if (list.array()) Bytes(block).copy(Bytes(list.array()), size_t{count} * sizeof(Word));
+		if (list.array()) std::memmove(civ3::raw_bytes(block), civ3::raw_bytes(list.array().get()), size_t{count} * sizeof(Word));
 		crt::operator_delete(list.array().get());
 		list.array() = block;
 		list.capacity() = capacity;
@@ -314,10 +317,10 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	text.size() = 0;
 	text.capacity() = 0;
 	if (civ3::cxx_string::grow(text, size, 1u) & 0xff) {
-		const civ3::Bytes dst(text.text());
-		dst.copy(civ3::Bytes(str_invalid_vector_subscript.ptr()), size);
+		char* const dst = civ3::chars(text.text().get());
+		std::memmove(dst, civ3::chars(str_invalid_vector_subscript.ptr()), size);
 		text.size() = size;
-		dst.at<uint8_t>(size) = 0;
+		dst[size] = 0;
 	}
 	message.allocator() = text.allocator().get();
 	civ3::cxx_string::tidy(message, 0u);

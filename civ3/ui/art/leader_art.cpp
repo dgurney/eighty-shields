@@ -1,7 +1,6 @@
 #include "civ3/ui/controls.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
@@ -105,9 +104,9 @@ void leader_art_destruct(LeaderArt self) {
 
 int32_t leader_art_load(LeaderArt self, int32_t who, bool is_civilization, int32_t era) {
 	civ3::storage_t<gaddr<char>> forward_name_storage{};
-	const civ3::Ptr<civ3::Field<char>> forward_name = civ3::local_view<gaddr<char>>(forward_name_storage);
+	const civ3::proxy_t<gaddr<char>> forward_name = civ3::local_view<gaddr<char>>(forward_name_storage);
 	civ3::storage_t<gaddr<char>> backward_name_storage{};
-	const civ3::Ptr<civ3::Field<char>> backward_name = civ3::local_view<gaddr<char>>(backward_name_storage);
+	const civ3::proxy_t<gaddr<char>> backward_name = civ3::local_view<gaddr<char>>(backward_name_storage);
 	forward_name.set(nullptr);
 	backward_name.set(nullptr);
 	leader_art_files(self, forward_name.ptr(), backward_name.ptr(), who, is_civilization, era);

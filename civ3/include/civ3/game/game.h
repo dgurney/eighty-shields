@@ -17,7 +17,7 @@ struct DateLayout {
 	embed<DataIO> io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
 	// Its text, which its format (date_format) writes and reads as a string;
 	// empty from its construction, whose bytes past the NUL are the heap's.
-	char text[0x40];                   // 0x1c
+	FixedString<0x40> text;            // 0x1c
 	int32_t unit;                      // 0x5c, Date::Unit: what the date counts in [likely]
 	int32_t month;                     // 0x60
 	int32_t week;                      // 0x64
@@ -101,7 +101,7 @@ struct GameLayout {
 	// The game's own password, which a player's password's prompt takes as
 	// well as the player's own (player_change_password) [what: whose; its
 	// length]; empty from the constructor.
-	char password[0x264 - 0x15d];      // 0x15d
+	FixedString<0x264 - 0x15d> password; // 0x15d
 	uint32_t time_limit;               // 0x264, a network game's time limit (mp_object's clock, in ms), 0 for none; 0 from the constructor
 	int32_t victory_point_limit;       // 0x268, 50000 from the constructor
 	int32_t turn_limit;                // 0x26c, 540 from the constructor
@@ -245,11 +245,11 @@ struct NewGameLayout {
 	uint32_t governor;                 // 0x0d8, "Governor": bits
 	uint32_t governor_never;           // 0x0dc, "Gov Prod Never": bits
 	uint32_t governor_often;           // 0x0e0, "Gov Prod Often": bits
-	char leader_name[0x20];            // 0x0e4, "CustomLeaderName"
-	char leader_title[0x18];           // 0x104, "CustomLeaderTitle"
-	char formal_name[0x28];            // 0x11c, "CustomFormalName"
-	char noun[0x28];                   // 0x144, "CustomNoun"
-	char adjective[0x28];              // 0x16c, "CustomAdjective"
+	FixedString<0x20> leader_name;     // 0x0e4, "CustomLeaderName"
+	FixedString<0x18> leader_title;    // 0x104, "CustomLeaderTitle"
+	FixedString<0x28> formal_name;     // 0x11c, "CustomFormalName"
+	FixedString<0x28> noun;            // 0x144, "CustomNoun"
+	FixedString<0x28> adjective;       // 0x16c, "CustomAdjective"
 	int32_t gender;                    // 0x194, "CustomGender"
 	int32_t unknown_198;               // 0x198
 	int32_t aridity;                   // 0x19c, "WorldAridity"
@@ -260,7 +260,7 @@ struct NewGameLayout {
 	int32_t age;                       // 0x1b0, "WorldAge"
 	int32_t world_size;                // 0x1b4, "WorldSize"
 	int32_t seed;                      // 0x1b8, "WorldSeed"
-	char seed_name[10];                // 0x1bc, "WorldSeedName", without a NUL when it fills it
+	FixedString<10> seed_name;         // 0x1bc, "WorldSeedName", without a NUL when it fills it
 	uint8_t pad0[0x1c8 - 0x1c6];
 	int32_t final_aridity;             // 0x1c8, "ActualWorldAridity"
 	int32_t final_barbarian_activity;  // 0x1cc, "ActualBarbarianActivity"

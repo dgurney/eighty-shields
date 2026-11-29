@@ -120,8 +120,8 @@ civ3::Word civ3::biq::int_list::read(IntList list, gaddr<CrtFile> stream, gaddr<
 civ3::Word civ3::game::unit_type_reset(civ3::biq::UnitType t) {
 	t.unread() = 0;
 	t.zone_of_control() = 0;
-	t.name() = ::source_literals::str_new_proto.get();
-	t.civilopedia_entry() = "";
+	t.name().assign_padded(::source_literals::str_new_proto.get());
+	t.civilopedia_entry().assign_padded("");
 	t.bombard_strength() = civ3::clamp_int(0, 0, 1000);
 	t.bombard_range() = civ3::clamp_int(0, 0, 362);
 	t.capacity() = civ3::clamp_int(0, 0, 100);

@@ -2,9 +2,9 @@
 // (civ3/include/civ3/ui/main_screen.h): the units of a transport's tile or of
 // a tile woken, the tile's idle units fortified, and a city abandoned.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -232,12 +232,12 @@ void city_espionage_menu(City self) {
 		for (uint32_t k = 0; k < 3; ++k) {
 			const int32_t kind = self.hud_icons()[3 * k];
 			if (kind <= -1 || kind == capital_icon) continue;
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			if (kind == spy_icon || kind == embassy_icon) {
 				const uint32_t label = kind == spy_icon ? (own ? espionage_own : espionage_other) : (own ? embassy_own : embassy_other);
 				const gaddr<const char> entry = text_labels()[label / sizeof(uint32_t)].get();
 				const gaddr<char> text = engine::text_buffer_check_ptr(the_text_buffer(), entry);
-				civ3::bytes_of(temp_str()).strcat(Bytes(text));
+				temp_str().append(cstr::view(chars(text)));
 			}
 			popup_add_choice(form.choices(), temp_str().ptr(), kind);
 		}

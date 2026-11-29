@@ -341,7 +341,7 @@ void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit
 			text_clear();
 			text_add(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text_labels()[u.state() == 1 ? 0x100 : 0xff].get()));
 			text_add(::civ3::source_literals::str_space.ptr());
-			text_add(u.name().bytes()[0] ? u.name().ptr() : type_name);
+			text_add(u.name()[0] ? u.name().ptr() : type_name);
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add_number(civ3::units::attack_strength(unit));

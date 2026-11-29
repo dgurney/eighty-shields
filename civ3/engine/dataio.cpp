@@ -48,18 +48,18 @@ using civ3::DataIO;
 // city's improvements can still point at another CityBuildings' count.
 // Resolve the fields relative to that block's first member.
 template <class V>
-bool transfer_block(DataIO io, const civ3::SavedRange<V>& range, civ3::Bytes payload, uint32_t count, bool writing) {
-	const V owner = civ3::cast<V>(civ3::Bytes(io.block_begin()) - range.native_first);
-	if (writing) payload.fill(0, count);
+bool transfer_block(DataIO io, const civ3::SavedRange<V>& range, uint8_t* payload, uint32_t count, bool writing) {
+	const V owner = civ3::cast<V>(io.block_begin().get() - static_cast<int32_t>(range.native_first));
+	if (writing) std::memset(payload, 0, count);
 	civ3::detail::visit_saved_fields(owner, range.first, range.first + count, payload,
-		[writing](civ3::Bytes field, civ3::Bytes file, uint32_t size) {
-			if (writing) file.copy(field, size);
-			else field.copy(file, size);
+		[writing](uint8_t* field, uint8_t* file, uint32_t size) {
+			if (writing) std::memmove(file, field, size);
+			else std::memmove(field, file, size);
 		});
 	return true;
 }
 
-bool transfer_object_fields(DataIO io, civ3::Bytes payload, uint32_t count, bool writing) {
+bool transfer_object_fields(DataIO io, uint8_t* payload, uint32_t count, bool writing) {
 	const civ3::Vtable table = io.vtable();
 	if (table == CIV3_VTABLE(main_screen_cnsl_vtable)) {
 		civ3::ui::console_fields(io, {payload, count, writing});
@@ -150,25 +150,26 @@ uint32_t civ3::engine::dataio_serialize(DataIO io, bool write, gaddr<void> bytes
 // it, for a record that overlaps the object.
 uint32_t civ3::engine::dataio_write(const civ3::DataIO io, gaddr<void> bytes) {
 	if (io.size() <= 0 || !io.block_begin().get()) return 0;
-	const Bytes record(bytes);
-	record.at<uint32_t>(0) = io.fourcc().get();
-	record.at<int32_t>(4) = io.size().get();
+	uint8_t* const record = civ3::raw_bytes(bytes);
+	store(record + offsetof(RecordHeader, fourcc), io.fourcc().get());
+	store(record + offsetof(RecordHeader, size), io.size().get());
 	const uint32_t n = static_cast<uint32_t>(io.size().get());
 	if (!transfer_object_fields(io, record + DataIO::header, n, true))
-		(record + DataIO::header).copy_forward(Bytes(io.block_begin()), n);
+		civ3::copy_forward(record + DataIO::header, civ3::raw_bytes(io.block_begin().get()), n);
 #if defined(__clang__)
 #if __has_feature(memory_sanitizer)
 	// DataIO writes fixed records that carry unset fields zero-filled by
 	// platform::heap. Clear shadow only on the serialized output buffer so
 	// live game objects stay poisoned.
-	__msan_unpoison((record + DataIO::header).host(), n);
+	__msan_unpoison(record + DataIO::header, n);
 #endif
 #endif
 	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
 }
-std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO io, const Bytes& record) {
-	if (io.fourcc() == record.at<uint32_t>(0).get()) {
-		const int32_t size = record.at<int32_t>(4);
+std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO io, const uint8_t* record) {
+	const RecordHeader header = load<RecordHeader>(record);
+	if (io.fourcc() == header.fourcc) {
+		const int32_t size = header.size;
 		// dataio_read's signed minimum at 0x004fcbf1 gives rep movsd at
 		// 0x004fcbff a near-4 GiB copy for a negative length and faults.
 		if (size < 0) platform::fatal("negative DataIO payload size %d", size);
@@ -190,12 +191,12 @@ uint32_t civ3::engine::dataio_read(const civ3::DataIO io, gaddr<void> bytes) {
 	if (size <= 0) return 0;
 	const gaddr<uint8_t> block = io.block_begin().get();
 	if (!block) return 0;
-	const Bytes record(bytes);
+	uint8_t* const record = civ3::raw_bytes(bytes);
 	const auto recorded = dataio_payload_size(io, record);
 	if (!recorded) return 0;
 	const uint32_t count = std::min(*recorded, static_cast<uint32_t>(size));
 	if (!transfer_object_fields(io, record + DataIO::header, count, false))
-		Bytes(block).copy_forward(record + DataIO::header, count);
+		civ3::copy_forward(civ3::raw_bytes(block), record + DataIO::header, count);
 	return *recorded + DataIO::header;
 }
 // fail(has_code, code): sets last_error and shows "DataIO operation <what>:

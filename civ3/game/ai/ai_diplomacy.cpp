@@ -10,7 +10,6 @@
 // of the original's where it passes the address of a local (the deals'
 // lists), else at its entry esp.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/guest/override.h"
@@ -1106,18 +1105,18 @@ void propose_treaties(Player p, int32_t q) {
 		if (shares_landmass(p, q)) add(2);
 		// A city of `owner`'s on the landmass of a capital, as the other's
 		// table of cities by landmass names it.
-		const auto city_on_capital_landmass = [&](int32_t capital, civ3::Bytes by_landmass, int32_t owner) {
+		const auto city_on_capital_landmass = [&](int32_t capital, gaddr<int32_t> by_landmass, int32_t owner) {
 			const City city{the_city_list().object(capital).as<City>()};
 			if (!city) return false;
 			const Map map = the_map();
 			const Tile tile = civ3::map::tile_at(map, city.x(), city.y());
 			const int16_t landmass = static_cast<int16_t>(tile.get_landmass());
-			const City there{(the_city_list().object(by_landmass.at<int32_t>(static_cast<uint32_t>(int32_t{landmass}) * sizeof(int32_t)))).as<City>()};
+			const City there{(the_city_list().object(civ3::elements(by_landmass)[static_cast<uint32_t>(int32_t{landmass})])).as<City>()};
 			return there && int32_t{there.owner()} == owner;
 		};
-		if (city_on_capital_landmass(p.capital(), civ3::Bytes(p.unknown_1608()), q)) add(2);
+		if (city_on_capital_landmass(p.capital(), p.unknown_1608(), q)) add(2);
 		if (city_on_capital_landmass(civ3::player(q).capital(),
-		                             civ3::Bytes(civ3::player(q).unknown_1608()), p.id()))
+		                             civ3::player(q).unknown_1608(), p.id()))
 			add(2);
 		const auto aggression = [&](int32_t race) {
 			const auto civ = civ3::the_scenario().civilizations()[race];

@@ -30,13 +30,16 @@
 #include "civ3/engine/saved_fields.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario_load.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/guest/override.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "platform/file.h"
 #include "civ3/engine/state.h"
 
 #include <cstddef>
+#include <cstring>
 #include <string>
 #ifdef _WIN32
 // The UCRT's name for it; it folds ASCII only in the C locale.
@@ -62,18 +65,17 @@ bool default_rules_loaded(const Scenario& s) {
 } // namespace
 
 uint32_t civ3::biq::write_bic_record(Scenario s, gaddr<uint8_t> bytes) {
-	const uint32_t n = write_saved_record(s.io(), s, civ3::scenario_block, civ3::Bytes(bytes.as<void>()));
+	const uint32_t n = write_saved_record(s.io(), s, civ3::scenario_block, civ3::raw_bytes(bytes.as<void>()));
 	if (!n) return 0;
 	const uint32_t data = save_to_stream(s, gaddr<uint8_t>(bytes + n));
 	// Again, with the data's biq_size.
-	write_saved_record(s.io(), s, civ3::scenario_block, civ3::Bytes(bytes.as<void>()));
+	write_saved_record(s.io(), s, civ3::scenario_block, civ3::raw_bytes(bytes.as<void>()));
 	return data + n;
 }
 
 uint32_t civ3::biq::read_bic_record(Scenario s, gaddr<const uint8_t> bytes) {
-	const Bytes path_bytes = civ3::bytes_of(s.path());
-	const std::string folder(path_bytes.str());
-	const uint32_t n = read_saved_record(s.io(), s, civ3::scenario_block, civ3::Bytes(bytes.as<void>()));
+	const std::string folder(s.path().view());
+	const uint32_t n = read_saved_record(s.io(), s, civ3::scenario_block, civ3::raw_bytes(bytes.as<void>()));
 	// The kind stays only for a whole record.
 	uint8_t kind = s.rules_kind();
 	bool keep = kind != 0;
@@ -82,7 +84,7 @@ uint32_t civ3::biq::read_bic_record(Scenario s, gaddr<const uint8_t> bytes) {
 		kind = 0;
 	}
 	s.rules_kind() = kind;
-	s.path_changed() = strcasecmp(path_bytes.str().data(), folder.c_str()) != 0;
+	s.path_changed() = strcasecmp(s.path().data(), folder.c_str()) != 0;
 	s.from_saved_game() = 1;
 	const uint32_t data = load_from_stream(s, gaddr<const uint8_t>(bytes + n));
 	s.from_saved_game() = 0;
@@ -99,12 +101,12 @@ uint32_t civ3::biq::save_to_stream(Scenario s, gaddr<uint8_t> to) {
 	const gaddr<uint32_t> mask = local_view<uint32_t[5]>(words).ptr();
 	const gaddr<const char> path = civ3::image_strings::bic_out_tmp_name().get();
 	if (write_file(s, path, mask) != 0) return 0;
-	const file::Opened f = file::open(civ3::Bytes(path).str(), file::reading, file::Disposition::open_existing);
+	const file::Opened f = file::open(civ3::cstr::view(civ3::chars(path)), file::reading, file::Disposition::open_existing);
 	if (f.error != file::Error::none) return 0;
 	uint32_t r = 0;
 	if (const file::View v = file::map(f.handle, false); v.error == file::Error::none) {
 		r = s.biq_size();
-		Bytes(to).copy(v.data, r);
+		std::memmove(civ3::raw_bytes(to), v.data, r);
 		file::unmap(v.data);
 	}
 	file::close(f.handle);
@@ -114,7 +116,7 @@ uint32_t civ3::biq::save_to_stream(Scenario s, gaddr<uint8_t> to) {
 uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
 	const gaddr<const char> path = civ3::image_strings::bic_in_tmp_name().get();
 	const file::Opened f =
-		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_empty);
+		file::open(civ3::cstr::view(civ3::chars(path)), file::reading | file::writing, file::Disposition::create_empty);
 	if (f.error != file::Error::none) return 0;
 	bool copied = false;
 	// SetFilePointer's offset without its high dword is signed. An empty
@@ -123,7 +125,7 @@ uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
 	        file::Error::none &&
 	    file::truncate(f.handle) == file::Error::none) {
 		if (const file::View v = file::map(f.handle, true); v.error == file::Error::none) {
-			std::memcpy(v.data, Bytes(from).host(), s.biq_size());
+			std::memcpy(v.data, civ3::raw_bytes(from), s.biq_size());
 			file::unmap(v.data);
 			copied = true;
 		}
@@ -140,7 +142,7 @@ uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
 }
 
 void civ3::biq::remove_temp_files() {
-	file::remove(civ3::Bytes(civ3::image_strings::bic_in_tmp_name().get()).str());
-	file::remove(civ3::Bytes(civ3::image_strings::bic_out_tmp_name().get()).str());
+	file::remove(civ3::cstr::view(civ3::chars(civ3::image_strings::bic_in_tmp_name().get())));
+	file::remove(civ3::cstr::view(civ3::chars(civ3::image_strings::bic_out_tmp_name().get())));
 }
 

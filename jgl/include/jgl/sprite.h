@@ -31,7 +31,7 @@ struct SpriteLayout {
 	// The palette its 8-bit pixels index, or null for the global palette
 	// holder's (jgl::globals::global_palette_holder).
 	civ3::gaddr<Palette> palette;
-	civ3::gaddr<void> pixels;
+	civ3::gaddr<uint8_t> pixels;
 	uint32_t flags;
 	civ3::gaddr<void> runs; // a trimmed sprite's rows' runs
 	int32_t bits;           // 8 or 16

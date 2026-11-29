@@ -6,6 +6,7 @@
 #include "civ3/net/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/literal.h"
+#include "civ3/text.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_connect.h"
 #include "civ3/net/setup_resets.h"
@@ -32,8 +33,8 @@ uint8_t connect_direct(MpJoining self, gaddr<const char> name, gaddr<const char>
 	// address and a name of 239 characters or more together, overruns the
 	// original's frame and its return address; allocate enough room for the
 	// full line instead.
-	const std::string_view address_text = Bytes(address).str();
-	const std::string_view name_text = Bytes(name).str();
+	const std::string_view address_text = civ3::chars(address);
+	const std::string_view name_text = civ3::chars(name);
 	const uint32_t length = static_cast<uint32_t>(
 	    std::string_view(str_ip_log_format.get()).size() - 4 + address_text.size() + name_text.size());
 	const uint32_t line_at = std::max<uint32_t>(0x100, (length + 1 + 3) & ~3u);

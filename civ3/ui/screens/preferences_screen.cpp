@@ -17,9 +17,9 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/senders.h"
@@ -41,7 +41,6 @@
 
 namespace {
 
-using civ3::Bytes;
 using civ3::SoundProxy;
 using civ3::gaddr;
 using civ3::the_sound_wave_manager;
@@ -481,7 +480,7 @@ namespace {
 void preference_text(civ3::Surface surface, uint32_t label, int32_t x, int32_t y, bool center = false) {
 	const gaddr<const char> text = preference_label(label);
 	if (!text) return;
-	const int32_t n = static_cast<int32_t>(Bytes(text).str().size());
+	const int32_t n = static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
 	if (center) civ3::engine::surface_draw_text_centered_at(surface, text, x, y, n);
 	else civ3::engine::surface_draw_text(surface, text, x, y, n);
 }
@@ -508,7 +507,7 @@ uint32_t civ3::ui::preferences_paint(const civ3::AudioPreferences prefs) {
 	const ::civ3::JglSurface canvas = *prefs.speed_picker().surface().jgl_surface();
 	const uint32_t width = canvas ? canvas.width() : 0;
 	const gaddr<const char> animation_speed = preference_label(0xafc);
-	if (animation_speed) civ3::engine::surface_draw_text_centered(surface, animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(Bytes(animation_speed).str().size()));
+	if (animation_speed) civ3::engine::surface_draw_text_centered(surface, animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(civ3::cstr::view(civ3::chars(animation_speed)).size()));
 	for (uint32_t i = 0; i < 33; ++i) {
 		preference_text(surface, 0xb00 + i * 4, x + preference_box_x.get()[i] + 20, y + preference_box_y.get()[i]);
 		prefs.box(i).window().window().refresh();

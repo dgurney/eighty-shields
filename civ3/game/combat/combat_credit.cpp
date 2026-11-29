@@ -1,15 +1,16 @@
 // Kill credit, promotions, leaders and enslavement.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
+#include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/animation.h"
@@ -42,7 +43,7 @@ using civ3::Field;
 using civ3::Unit;
 using civ3::biq::UnitType;
 gaddr<char> name_of(Unit u) {
-	return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
+	return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
 }
 void text(uint32_t index, gaddr<char> value) {
 	civ3::engine::text_param_string(index, value, -1, -1);
@@ -93,7 +94,7 @@ void score_kill(Unit u, Unit loser, bool advancing) {
 				if (u.owner() == civ3::game::the_interface().screen_player()) {
 					const gaddr<const char> key = u.experience() == 1 ? ::civ3::source_literals::str_unit_promotion_regular.ptr() :
 					                     u.experience() == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr() : ::civ3::source_literals::str_unit_promotion_elite.ptr();
-					civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
+					civ3::temp_str().assign(civ3::chars(key));
 					text(0, name_of(u));
 					const bool there = at_loser(loser, advancing);
 					message(there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), civ3::temp_str().ptr(), false);

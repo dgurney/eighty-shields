@@ -12,7 +12,7 @@ struct WorldSizeLayout {
 	int32_t optimal_cities;            // 0x04, 16 from the constructor
 	int32_t tech_rate;                 // 0x08, 1000 from the constructor
 	uint8_t unknown_0c[24];            // 0x0c, one field of the reader's; the constructor leaves it
-	char name[32];                     // 0x24
+	FixedString<32> name;              // 0x24
 	int32_t height;                    // 0x44, 100 from the constructor
 	int32_t civ_distance;              // 0x48, 1 from the constructor
 	int32_t civ_count;                 // 0x4c, 8 from the constructor

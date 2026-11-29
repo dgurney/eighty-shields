@@ -13,6 +13,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "version.h"
 
 namespace {
@@ -107,9 +108,9 @@ uint32_t civ3::biq::game_setup::reset(GameSetup g) {
 	g.capture_special_unit_vp() = 1000;
 	g.unknown_1a72() = 0;
 	g.gold_for_capture() = 0;
-	g.search_folders() = "";
+	g.search_folders().assign_padded("");
 	for (uint32_t k = 0; k < 5; ++k)
-		for (uint32_t b = 0; b < 256; ++b) g.alliance_names()[k].bytes()[b] = 0;
+		for (uint32_t b = 0; b < 256; ++b) g.alliance_names()[k][b] = 0;
 	for (uint32_t k = 0; k < 5; ++k)
 		for (uint32_t j = 0; j < 5; ++j) g.alliance_wars()[k][j] = 0;
 	g.map_visible() = 0;
@@ -121,13 +122,13 @@ uint32_t civ3::biq::game_setup::reset(GameSetup g) {
 	g.plague_variation() = 0;
 	g.plague_duration() = 0;
 	g.plague_strength() = 0;
-	g.plague_name().strncpy<0x103>(::source_literals::str_black_death.get());
+	g.plague_name().assign_n(::source_literals::str_black_death.get(), 0x103);
 	g.plague_grace_period() = 1;
 	g.plague_max_occurrences() = 1;
 	g.unknown_1b90() = -1;
 	g.unknown_1b94() = 0;
 	// An inlined strcpy: the string and its NUL, and nothing after them.
-	Bytes(g.scenario_name().ptr()).strcpy(::source_literals::str_unknown.get());
+	g.scenario_name().assign(::source_literals::str_unknown.get());
 	g.retain_culture() = 0;
 	g.eruption_period() = 5000;
 	g.mp_base_time() = 24;
@@ -175,7 +176,7 @@ uint32_t civ3::game::biq_rules_reset(const civ3::biq::Rules r) {
 	for (uint32_t k = 0; k < 3; ++k) {
 		r.city_level_defence_bonus()[k] = civ3::clamp_int(0, 0, 1000);
 		r.city_level_max_size()[k] = civ3::clamp_int(0, 0, 1000);
-		r.city_level_names()[k] = "";
+		r.city_level_names()[k].assign_padded("");
 	}
 	r.default_money_resource() = -1;
 	r.shield_value_in_gold() = civ3::clamp_int(1, 1, 1000);

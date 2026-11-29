@@ -3,6 +3,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/list_part.h"
+#include "civ3/raw.h"
 
 namespace civ3::ui {
 
@@ -26,8 +27,8 @@ void drop_list_form_destruct(Form form) {
 	virtual_form.window().vfptr() = CIV3_VTABLE(drop_list_form_vtable);
 	virtual_form.surface().vfptr() = CIV3_VTABLE(drop_list_surface_vtable);
 	part.vfptr() = CIV3_VTABLE(drop_list_part_vtable);
-	virtual_form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(virtual_form) - civ3::bytes_of(self.fixed_form()));
-	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
+	virtual_form.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(virtual_form.ptr()) - civ3::raw_bytes(self.fixed_form().ptr()));
+	part.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(self.fixed_part().ptr()));
 	self.picker() = nullptr;
 	list_box_destruct(list_box_form(form));
 }

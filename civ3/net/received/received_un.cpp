@@ -6,7 +6,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
@@ -63,7 +63,7 @@ void receive_un_election(MpObject self, UnElectionMessage message) {
 	// The ballot, which the original's text sets through the popup class's
 	// vtable (0x00479062) rather than the popup's, which holds it.
 	set_text(popup.as<Popup>(), ::civ3::source_literals::str_diplo_victory_vote.ptr());
-	const gaddr<void> choices = popup.as<Popup>().choices();
+	const auto choices = popup.as<Popup>().choices();
 	civ3::ui::popup_add_choice(choices, civ3::labels::get(labels::abstain), 0);
 	self.un_candidates()[0] = 0;
 	for (uint32_t p = first_player; p < players; ++p) {
@@ -107,7 +107,7 @@ void receive_un_vote(MpObject self, UnVoteMessage message) {
 		for (uint32_t p = first_player; p < players; ++p) {
 			const Player pl = player(p);
 			if (!in_game(pl)) continue;
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			civ3::temp_append(::civ3::source_literals::str_caret.ptr());
 			civ3::temp_append(civ3::players::leader_name(pl));
 			civ3::temp_append(::civ3::source_literals::str_space.ptr());

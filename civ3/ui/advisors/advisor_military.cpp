@@ -14,7 +14,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/game/state.h"
@@ -26,14 +26,14 @@ namespace civ3::ui {
 namespace {
 
 // The strlen of what guest memory holds there.
-uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
+uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
 
 } // namespace
 
 void advisor_say_snippet(AdvisorWords self, int32_t advisor, gaddr<const char> snippet) {
 	if (advisor == 6) return;
-	const Text<0x100> word = self.words()[advisor];
-	word.bytes()[0] = 0;
+	civ3::FixedString<0x100>& word = self.words()[advisor];
+	word[0] = 0;
 	civ3::engine::process_text_snippet(snippet, word.ptr());
 }
 

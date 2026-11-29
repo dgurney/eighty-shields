@@ -3,7 +3,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/window.h"
 // The window's methods that the controls and the forms that hold them run

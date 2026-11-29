@@ -12,8 +12,8 @@ namespace civ3::biq {
 
 struct ResourceLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
-	char name[24];                     // 0x04
-	char civilopedia_entry[32];        // 0x1c
+	FixedString<24> name;              // 0x04
+	FixedString<32> civilopedia_entry; // 0x1c
 	int32_t type;                      // 0x3c, Resource::bonus, luxury or strategic
 	int32_t appearance_ratio;          // 0x40
 	int32_t disappearance_probability; // 0x44

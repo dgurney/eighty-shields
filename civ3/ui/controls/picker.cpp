@@ -10,7 +10,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
@@ -19,6 +18,9 @@
 #include "civ3/engine/rectangle.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
+#include "civ3/raw.h"
+#include <cstring>
 
 namespace {
 
@@ -214,8 +216,8 @@ void drop_list_vtables(PickerDropList drop) {
 	form.window().vtable() = CIV3_VTABLE(drop_list_form_vtable);
 	form.surface().vtable() = CIV3_VTABLE(drop_list_surface_vtable);
 	part.vtable() = CIV3_VTABLE(drop_list_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(drop.fixed_form()));
-	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(drop.fixed_part()));
+	form.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(drop.fixed_form().ptr()));
+	part.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(drop.fixed_part().ptr()));
 }
 
 } // namespace
@@ -311,7 +313,7 @@ uint32_t civ3::ui::picker_draw(const civ3::Picker p) {
 	const Clip rect = jgl ? jgl.bounds() : Clip(0);
 	const int32_t end = right + rect.left() - rect.right();
 	if (text) {
-		const int32_t length = static_cast<int32_t>(Bytes(text).str().size());
+		const int32_t length = static_cast<int32_t>(std::strlen(chars(text)));
 		if (p.flags() & Picker::centred)
 			engine::surface_draw_text(field_surface(p), text, 4, 4, length);
 		else

@@ -1,7 +1,6 @@
 #include "civ3/game/ai.h"
 
 #include "ai_movement.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
@@ -345,8 +344,8 @@ int32_t ai_airdrop_value(Unit u, int32_t x, int32_t y) {
 	const int32_t holder = map::holder_at(x, y, u.owner(), true);
 	if (holder != -1 && holder != u.owner()) return 0;
 	int32_t value = 0;
-	const civ3::Bytes homes(civ3::player(u.owner()).unknown_1608());
-	if (const City home{the_city_list().object(homes.at<int32_t>(static_cast<uint32_t>(land) * sizeof(int32_t))).as<City>()}; home) {
+	const gaddr<int32_t> homes = civ3::player(u.owner()).unknown_1608();
+	if (const City home{the_city_list().object(civ3::elements(homes)[static_cast<uint32_t>(land)]).as<City>()}; home) {
 		value = civ3::checked_div(0x400, map::distance(map, x, y, home.x(), home.y()), "unit_ai_airdrop_value");
 		civ3::storage_t<int32_t> dy_storage{};
 		civ3::storage_t<int32_t> dx_storage{};
@@ -377,7 +376,7 @@ int32_t ai_airdrop_value(Unit u, int32_t x, int32_t y) {
 	// Unclaimed territory is the byte 255. The original indexed reads
 	// at player+0xd30+255 and player+0xeb0+4*255 reach these two fields.
 	const bool hostile = territory == 255
-	    ? (static_cast<uint32_t>(owner.unknown_db0()[31].get()) >> 24) || (owner.password().bytes()[0xa8] & 0x20)
+	    ? (static_cast<uint32_t>(owner.unknown_db0()[31].get()) >> 24) || (owner.password()[0xa8] & 0x20)
 	    : owner.at_war()[territory] || (owner.contact()[territory] & 0x20);
 	if (!hostile) worth /= 8;
 	value = value + worth;
@@ -414,7 +413,7 @@ void ai_air_transport(Unit u) {
 		}
 	}
 	const IdList cities = the_city_list();
-	const civ3::Bytes homes(civ3::player(u.owner()).unknown_1608());
+	const gaddr<int32_t> homes = civ3::player(u.owner()).unknown_1608();
 	const auto landmasses = [&] {
 		const uint16_t n = civ3::the_map().stored_continent_count();
 		return n ? int32_t{n}
@@ -429,7 +428,7 @@ void ai_air_transport(Unit u) {
 		    !in_rebase_range(u, city.x(), city.y()))
 			continue;
 		for (int32_t k = 0; k < landmasses(); ++k) {
-			const City home{cities.object(homes.at<int32_t>(static_cast<uint32_t>(k) * sizeof(int32_t))).as<City>()};
+			const City home{cities.object(civ3::elements(homes)[static_cast<uint32_t>(k)]).as<City>()};
 			if (!home) continue;
 			const int32_t dy = map::distance_y(map, city.y(), home.y());
 			const int32_t dx = map::distance_x(map, city.x(), home.x());
@@ -512,8 +511,8 @@ void strike(Unit u, int32_t x, int32_t y) {
 	    units::can_precision_strike(u) && city) {
 		const int32_t land =
 		    static_cast<int16_t>(civ3::map::tile_at(map, city.x(), city.y()).get_landmass());
-		const civ3::Bytes homes(civ3::player(u.owner()).unknown_1608());
-		if (city.id() != homes.at<int32_t>(static_cast<uint32_t>(land) * sizeof(int32_t)) &&
+		const gaddr<int32_t> homes = civ3::player(u.owner()).unknown_1608();
+		if (city.id() != civ3::elements(homes)[static_cast<uint32_t>(land)] &&
 		    (city.population().size() > 1 || static_cast<uint8_t>(civ3::cities::has_improvements(city)))) {
 			civ3::units::set_escortee(u, -1);
 			precision_strike(u, x, y);

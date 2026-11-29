@@ -1,8 +1,8 @@
 // The engine's input routing: the bridges from the platform's events to a
 // window's key and pointer methods, which keep which window holds the
 // pressed button, and the window that takes the input.
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/window.h"
@@ -72,11 +72,11 @@ uint32_t window_route_key(Window window, uint32_t key, uint32_t down) {
 // Whether the last `n` characters typed differ from `text`'s, read back
 // from the ring of the last ten.
 uint32_t key_sequence_differs(gaddr<const char> text, int32_t n) {
-	const Bytes expected(text);
+	const char* const expected = civ3::chars(text);
 	const gaddr<uint8_t> start = typed_keys().ptr();
 	gaddr<uint8_t> typed = typed_key_cursor().get();
 	for (; n > 0; --n) {
-		if (deref(typed).get() != expected.at<uint8_t>(static_cast<uint32_t>(n) - 1).get()) return 1;
+		if (deref(typed).get() != static_cast<uint8_t>(expected[n - 1])) return 1;
 		typed -= 1;
 		if (typed < start) typed = start + 9;
 	}

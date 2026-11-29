@@ -9,9 +9,9 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/victory.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
@@ -49,15 +49,14 @@ void main_screen_retire(MainScreen) {
 void main_screen_victory_movie(MainScreen screen, uint8_t race) {
 	MoviePlayer::Layout playback{};
 	const MoviePlayer player = civ3::native_view<MoviePlayer>(playback);
-	civ3::storage_t<char[0x104]> path_storage{};
-	const Bytes path = civ3::bytes_of(civ3::local_view<char[0x104]>(path_storage));
+	civ3::FixedString<0x104> path{};
 	civ3::game::game_cleanup();
 	civ3::engine::movie_player_construct(player);
 	player.window() = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
 	const gaddr<const char> movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
 	const gaddr<char> file = paths::scenario_resolve(the_scenario(), movie, false);
-	path.strcpy(Bytes(file));
+	path.assign(civ3::chars(file));
 	const civ3::JglObject graphics = *civ3::the_jgl();
 	const auto clear = [&](civ3::Form form) {
 		civ3::engine::form_clear(form, 0x80000000u);
@@ -73,7 +72,7 @@ void main_screen_victory_movie(MainScreen screen, uint8_t race) {
 	civ3::engine::pump_messages_idle();
 	const auto play = [&](int32_t x, int32_t y) {
 		const gaddr<void> sound = civ3::engine::sound_wave_device_direct_sound(civ3::the_sound_wave_manager());
-		civ3::engine::movie_player_play(player, path.ptr<const char>(), x, y, sound);
+		civ3::engine::movie_player_play(player, path.ptr(), x, y, sound);
 	};
 	if (graphics.set_movie_mode(0x280, 0x1e0) == 0) {
 		play(0, 0x3c);

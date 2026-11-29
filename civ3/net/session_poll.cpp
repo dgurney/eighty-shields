@@ -11,7 +11,8 @@
 #include "civ3/ui/controls.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/game/save.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/override.h"
@@ -72,11 +73,10 @@ bool setup_kind(MessageKind k) {
 }
 
 void log_label(MpSession self, uint32_t offset) {
-	const gaddr<char> text = self.text().ptr();
-	Bytes(text).at<uint8_t>(0) = 0;
+	self.text()[0] = 0;
 	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)].get();
-	Bytes(text).strcat(Bytes(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), line)));
-	session_add_line(self, gaddr<const char>(text), MpSession::log_black);
+	self.text().append(civ3::chars(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), line)));
+	session_add_line(self, self.text().ptr(), MpSession::log_black);
 	self.redraw() = 1;
 }
 
@@ -102,8 +102,8 @@ void send_due(MpSession self) {
 		if (!self.owes_save_query()[k]) continue;
 		SaveQueryMessage::Layout message_storage{};
 		const SaveQueryMessage message = make_message<SaveQueryMessage>(message_storage);
-		civ3::bytes_of(message.path()).strcpy(civ3::bytes_of(mp_setup::the_mp_setup().load_path()));
-		civ3::bytes_of(message.guid()).copy(civ3::bytes_of(save_guid()), 16);
+		message.path().assign(mp_setup::the_mp_setup().load_path().view());
+		std::memmove(civ3::raw_bytes(message.guid().ptr()), civ3::raw_bytes(save_guid().ptr()), 16);
 		civ3::net::message_send(static_cast<int32_t>(k), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.owes_save_query()[k] = 0;
 	}

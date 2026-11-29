@@ -1,7 +1,7 @@
 // The Civilopedia's entries of the resources (civ3/include/civ3/ui/civilopedia_records.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
@@ -25,8 +25,8 @@ namespace {
 
 using namespace civilopedia_page;
 
-void temp_append(const char* s) { ::civ3::Bytes(civ3::temp_str().ptr() + civ3::bytes_of(civ3::temp_str()).str().size()).copy(s, std::strlen(s) + 1); }
-void temp_append_at(gaddr<char> s) { ::civ3::Bytes(civ3::temp_str().ptr() + static_cast<uint32_t>(civ3::bytes_of(civ3::temp_str()).str().size())).strcpy(::civ3::Bytes(s)); }
+void temp_append(const char* s) { civ3::temp_str().append(s); }
+void temp_append_at(gaddr<char> s) { civ3::temp_str().append(cstr::view(chars(s))); }
 
 // The section's label that heads the entries of a kind in the list of what
 // a resource allows, for the kinds that have one.
@@ -61,10 +61,10 @@ CivilopediaEntry civilopedia_good_construct(CivilopediaEntry self, int32_t recor
 	self.record() = record;
 	self.lines() = 0;
 	self.more_lines() = 0;
-	civ3::bytes_of(self.name()).strcpy(civ3::bytes_of(r.name()));
-	self.name().bytes()[0x3f].set(0);
-	civ3::bytes_of(self.key()).strcpy(civ3::bytes_of(biq::Resource(record_at(self).get().as<biq::Resource>()).civilopedia_entry()));
-	self.key().bytes()[0x3f].set(0);
+	self.name().assign(r.name().view());
+	self.name()[0x3f] = 0;
+	self.key().assign(biq::Resource(record_at(self).get().as<biq::Resource>()).civilopedia_entry().view());
+	self.key()[0x3f] = 0;
 	return self;
 }
 
@@ -75,13 +75,13 @@ CivilopediaEntry civilopedia_good_delete(CivilopediaEntry self, uint32_t flags) 
 void civilopedia_good_destruct(CivilopediaEntry self) { destruct(self, CIV3_VTABLE(civilopedia_good_vtable)); }
 
 void civilopedia_good_page(CivilopediaEntry self) {
-	uint8_t key_storage[0x104]{};
+	civ3::FixedString<0x104> key_buffer{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x298;
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	const gaddr<char> key = key_buffer.ptr();
 	const Page page(depth);
 	const biq::Resource r = resource(self.record());
 	record_at(self) = r.ptr();
@@ -106,7 +106,7 @@ void civilopedia_good_page(CivilopediaEntry self) {
 	// The tile's bonus of each yield, right of its icon; a bonus but 1 a
 	// little further left.
 	const auto bonus = [&](Field<int32_t> amount, Sprite icon, int32_t x) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		civ3::crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_plus_number.ptr(), static_cast<int32_t>(static_cast<uint32_t>(amount)));
 		page.draw_sprite(icon, x, page.baseline(text_font) / 2 - icon.height() / 2 + 0x179);
 		civ3::engine::surface_draw_text_right(page.surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x - (amount != 1 ? 3 : 1)), 0x179, static_cast<int32_t>(page.length(civ3::temp_str().ptr())));
@@ -129,7 +129,7 @@ void civilopedia_good_page(CivilopediaEntry self) {
 	for (int32_t i = 0; i < self.allowed_count(); ++i) {
 		const CivilopediaEntry e = page.pedia.entry(allowed.entry());
 		if (e.kind() != group) {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			temp_append("{");
 			if (const uint32_t offset = allowed_heading(e.kind())) temp_append_at(page.label(offset));
 			temp_append(":} ");
@@ -169,13 +169,13 @@ void civilopedia_good_link(CivilopediaEntry self) {
 }
 
 void civilopedia_good_picture(CivilopediaEntry self, int32_t x, int32_t y) {
-	if (self.large_picture().get().empty()) draw_scaled(map_sprite(self), form_surface(), x - 7, y - 7, 0x80);
+	if (self.large_picture().empty()) draw_scaled(map_sprite(self), form_surface(), x - 7, y - 7, 0x80);
 	else draw_file(self.large_picture().ptr(), form_surface(), x + 1, y + 1);
 }
 
 void civilopedia_good_icon(CivilopediaEntry self, int32_t x, int32_t y, Form window) {
 	small_ground(window, x, y, 0x80007ee7);
-	if (self.small_picture().get().empty()) draw_scaled(map_sprite(self), window_surface(window), x + 2, y + 2, 0x20);
+	if (self.small_picture().empty()) draw_scaled(map_sprite(self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(self.small_picture().ptr(), window_surface(window), x + 2, y + 2);
 }
 

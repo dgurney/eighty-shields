@@ -3,7 +3,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
 #include "platform/lines.h"
 
 namespace {

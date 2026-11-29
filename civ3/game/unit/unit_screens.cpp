@@ -1,9 +1,9 @@
 // What a unit shows (civ3/include/civ3/game/unit.h): its selection on the
 // main screen, and its type's icon in the Civilopedia's icons.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
@@ -140,14 +140,13 @@ void activate(Unit u) {
 // leader's (`flags` 2), then _<the player's era's Civilopedia entry>, else
 // without the era, else the type's own icon.
 int32_t icon_index(int32_t type, int32_t player, uint32_t flags) {
-	civ3::storage_t<char[260]> name_storage{};
-	const civ3::Text<260> name = civ3::local_view<char[260]>(name_storage);
+	civ3::FixedString<260> name{};
 	const gaddr<char> file = civ3::paths::scenario_resolve(civ3::the_scenario(), ::civ3::source_literals::str_pedia_icons.ptr(), true);
 	const UnitType t = civ3::scenario::unit_type(type);
 	const auto start = [&] {
-		civ3::bytes_of(name).strcpy(civ3::Bytes(::source_literals::str_unit_icon.ptr()));
-		civ3::bytes_of(name).strcat(civ3::bytes_of(t.civilopedia_entry()));
-		if (flags & scientific_icon) civ3::bytes_of(name).strcat(civ3::Bytes(::civ3::source_literals::str_unit_icon_scientific.ptr()));
+		name.assign(civ3::chars(::source_literals::str_unit_icon.ptr()));
+		name.append(t.civilopedia_entry());
+		if (flags & scientific_icon) name.append(civ3::chars(::civ3::source_literals::str_unit_icon_scientific.ptr()));
 	};
 	// Its entry's number: the line after the entry's.
 	const auto number = [&]() -> int32_t {
@@ -155,9 +154,9 @@ int32_t icon_index(int32_t type, int32_t player, uint32_t flags) {
 		return static_cast<int32_t>(civ3::engine::text_read_number());
 	};
 	start();
-	civ3::bytes_of(name).strcat(civ3::Bytes(::civ3::source_literals::str_pedia_separator.ptr()));
+	name.append(civ3::chars(::civ3::source_literals::str_pedia_separator.ptr()));
 	const auto era = civ3::the_scenario().eras()[civ3::player(player).era()];
-	civ3::bytes_of(name).strcat(civ3::bytes_of(era.civilopedia_entry()));
+	name.append(era.civilopedia_entry());
 	if (!civ3::engine::text_open(file, name.ptr())) return number();
 	start();
 	if (!civ3::engine::text_open(file, name.ptr())) return number();

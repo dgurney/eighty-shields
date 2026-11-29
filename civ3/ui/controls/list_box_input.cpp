@@ -7,7 +7,7 @@
 
 #include "civ3/guest/frame.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
@@ -328,7 +328,7 @@ uint32_t civ3::ui::list_box_key_down(Form self, uint32_t key) {
 		for (int32_t k = 0; k < rows.count(); ++k) {
 			rows.advance();
 			const gaddr<int8_t> name = rows.cursor() ? rows.current().name().get() : 0;
-			const int32_t first = civ3::Bytes(name).at<int8_t>(0).get();
+			const int32_t first = static_cast<int8_t>(civ3::chars(name.as<const char>())[0]);
 			if (first == letter || first == lower) {
 				civ3::ui::list_box_select_row(b, rows.index(), 1);
 				return 1;

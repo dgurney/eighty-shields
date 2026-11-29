@@ -1,15 +1,16 @@
 // Exe-side sound proxies and channel policy.
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "platform/audio.h"
 
 #include <memory>
 #include "platform/timer.h"
 
 #include <algorithm>
+#include <cstring>
 #include <utility>
 
 namespace {
@@ -33,9 +34,9 @@ template <class V> requires requires { typename V::Layout; } void release(const 
 	release(object.ptr());
 }
 civ3::gaddr<char> duplicate(civ3::gaddr<const char> text) {
-	const uint32_t n = static_cast<uint32_t>(civ3::Bytes(text).str().size()) + 1;
+	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
 	const civ3::gaddr<char> out = civ3::crt::operator_new(n).as<char>();
-	civ3::Bytes(out).copy_forward(civ3::Bytes(text), n);
+	std::memcpy(civ3::chars(out), civ3::chars(text), n);
 	return out;
 }
 audio::Sound& inner_of(const SoundProxy& proxy) { return civ3::engine::library_sound(*proxy.inner()); }
@@ -947,10 +948,11 @@ uint32_t civ3::engine::sound_stream_unload(const civ3::SoundProxy sound) {
 }
 uint32_t civ3::engine::sound_amb_load(civ3::SoundProxy sound, gaddr<const char> path) {
 	// Unloading can free the same name that the caller passes back in.
-	// Keep the original's guest-local copy alive across those calls.
-	civ3::storage_t<char[0x100]> name_storage{};
-	const auto name = civ3::local_view<char[0x100]>(name_storage);
-	civ3::bytes_of(name).strcpy(civ3::Bytes(path));
+	// Keep the original's guest-local copy alive across those calls. The
+	// original's copy is 0x100 bytes of its frame, which a resolved path of
+	// up to 0x103 characters can run past; this one holds any.
+	civ3::FixedString<0x104> name{};
+	name.assign(civ3::chars(path));
 	constexpr uint32_t depth = 0x108;
 	uint32_t result = 0;
 	if (sound.inner()) sound.unload();

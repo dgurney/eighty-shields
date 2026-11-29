@@ -1,10 +1,11 @@
 #pragma once
 
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/text_field.h"
 #include <climits>
+#include <cstring>
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
 
@@ -75,12 +76,12 @@ inline int32_t rows(TextField f, const char* fn) {
 
 // Writes the field's text as '*' characters into buffer at.
 inline void mask(TextField f, gaddr<char> at) {
-	const Bytes text(f.text());
-	const Bytes buffer(at);
-	const size_t n = text.str().size();
-	buffer.at<uint8_t>(0) = 0;
-	buffer.copy(text, n + 1);
-	for (uint32_t k = 0; k < n; ++k) buffer.at<uint8_t>(k) = '*';
+	const char* const text = chars(f.text().get().as<char>());
+	char* const buffer = chars(at);
+	const size_t n = std::strlen(text);
+	buffer[0] = 0;
+	std::memmove(buffer, text, n + 1);
+	for (uint32_t k = 0; k < n; ++k) buffer[k] = '*';
 }
 
 inline bool masked(TextField f) { return f.flags() & TextField::masked; }

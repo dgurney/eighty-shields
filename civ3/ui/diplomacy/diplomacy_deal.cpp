@@ -272,7 +272,7 @@ void diplomacy_form_advise_trade(DiplomacyForm self) {
 	const auto mine = [&] { return player(civ3::screen_player().get()); };
 	const auto other = [&] { return self.other().get(); };
 	const auto begin = [&] {
-		words.trade_word().bytes()[0] = 0;
+		words.trade_word()[0] = 0;
 		const gaddr<char> noun = civ3::players::civ_noun(player(other()));
 		civ3::engine::text_param_string(0, noun, -1, -1);
 		return words.trade_word().ptr();

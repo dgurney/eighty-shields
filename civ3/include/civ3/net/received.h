@@ -92,7 +92,7 @@ struct FoundCityMessageLayout {
 	int32_t unit;                      // 0x034
 	int32_t x;                         // 0x038
 	int32_t y;                         // 0x03c
-	char name[0x100];                  // 0x040
+	FixedString<0x100> name;           // 0x040
 	uint32_t governor;                 // 0x140
 	uint32_t build_never;              // 0x144
 	uint32_t build_often;              // 0x148

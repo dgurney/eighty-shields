@@ -10,12 +10,12 @@ namespace civ3::biq {
 
 struct WorkerJobLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
-	char name[32];                     // 0x04
-	char civilopedia_entry[32];        // 0x24
+	FixedString<32> name;              // 0x04
+	FixedString<32> civilopedia_entry; // 0x24
 	int32_t turns;                     // 0x44, 1 from the constructor
 	int32_t required_tech;             // 0x48, a TECH index or -1
 	int32_t required_resources[2];     // 0x4c, GOOD indices or -1, one field of the reader's
-	char order[32];                    // 0x54
+	FixedString<32> order;             // 0x54
 };
 static_assert(offsetof(WorkerJobLayout, name) == 0x04);
 static_assert(offsetof(WorkerJobLayout, civilopedia_entry) == 0x24);

@@ -31,7 +31,7 @@ struct NetworkState {
 	storage_t<net::MpAbandons> mp_abandons;
 	storage_t<MpObject> mp_object;
 	storage_t<MpPlayers> mp_players_state;
-	char mp_slot_names[mp_setup::slots][0x104];
+	FixedString<0x104> mp_slot_names[mp_setup::slots];
 	uint32_t mp_slot_words[2][mp_setup::slots];
 	storage_t<mp_setup::MpSetup> mp_setup;
 	embed<mp_player::Record> mp_player_record_base[mp_player::count];
@@ -40,9 +40,9 @@ struct NetworkState {
 	uint8_t back_to_menu;
 	uint8_t mp_join_pending;
 	uint8_t mp_join_direct;
-	char mp_join_connect[0x104];
-	char mp_join_name[0x104];
-	char mp_join_address[0x104];
+	FixedString<0x104> mp_join_connect;
+	FixedString<0x104> mp_join_name;
+	FixedString<0x104> mp_join_address;
 	int32_t mp_join_type;
 };
 inline NetworkState network_state;
@@ -89,11 +89,11 @@ CIV3_SHARED(the_mp_players, network_state, mp_players_state, MpPlayers);
 
 namespace civ3::mp_setup {
 
-CIV3_SHARED(slot_names, network_state, mp_slot_names, char[slots][0x104]);
+CIV3_SHARED(slot_names, network_state, mp_slot_names, FixedString<0x104>[slots]);
 CIV3_SHARED(slot_words, network_state, mp_slot_words, uint32_t[2][slots]);
 CIV3_SHARED(the_mp_setup, network_state, mp_setup, MpSetup);
 CIV3_GLOBAL_PART(mp_load_path, mp_load_path, int8_t, &(the_mp_setup().native().load_path));
-CIV3_GLOBAL_PART(mp_session_address, mp_session_address, char[0x100], &(the_mp_setup().native().session_address));
+CIV3_GLOBAL_PART(mp_session_address, mp_session_address, FixedString<0x100>, &(the_mp_setup().native().session_address));
 
 } // namespace civ3::mp_setup
 
@@ -120,12 +120,28 @@ namespace civ3::mp_setup {
 // The slots emptied: the name and the two words.
 inline void clear_slots() {
 	for (uint32_t k = 0; k < slots; ++k) {
-		slot_names()[k].bytes()[0] = 0;
+		slot_names()[k][0] = 0;
 		slot_words()[0][k] = 0;
 		slot_words()[1][k] = 0;
 	}
 }
 
+
+// strcpy of a name into slot k's: a name of 0x104 bytes, the most the layer
+// carries and a record's name holds, puts its NUL on the next slot's name,
+// or past the last slot's on the low byte of slot_words' first word.
+inline void slot_name_set(uint32_t k, std::string_view name) {
+	FixedString<0x104>& to = slot_names()[k];
+	if (name.size() < to.capacity) {
+		to.assign(name);
+		return;
+	}
+	to.assign_n(name, to.capacity);
+	if (k + 1 < slots)
+		slot_names()[k + 1][0] = 0;
+	else
+		slot_words()[0][0] = slot_words()[0][0].get() & ~0xffu;
+}
 } // namespace civ3::mp_setup
 
 namespace civ3::mp_player {
@@ -181,15 +197,15 @@ CIV3_SHARED(mp_join_direct, network_state, mp_join_direct, uint8_t);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(mp_join_connect, network_state, mp_join_connect, char[0x104]);
+CIV3_SHARED(mp_join_connect, network_state, mp_join_connect, FixedString<0x104>);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(mp_join_name, network_state, mp_join_name, char[0x104]);
+CIV3_SHARED(mp_join_name, network_state, mp_join_name, FixedString<0x104>);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(mp_join_address, network_state, mp_join_address, char[0x104]);
+CIV3_SHARED(mp_join_address, network_state, mp_join_address, FixedString<0x104>);
 } // namespace civ3
 
 namespace civ3 {

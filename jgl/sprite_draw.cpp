@@ -91,7 +91,7 @@ uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y) {
 		if (palette) {
 			// The table of the surface's format, which is RGB555 (SurfaceFormat).
 			const civ3::gaddr<uint16_t> table = palette.rgb555_table();
-			sprite.key() = (civ3::Bytes(table) + 2 * (static_cast<uint32_t>(sprite.key()) & 0xff)).at<uint16_t>(0).get();
+			sprite.key() = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (static_cast<uint32_t>(sprite.key()) & 0xff));
 		}
 	}
 	const uint16_t key = static_cast<uint16_t>(sprite.key());
@@ -121,7 +121,7 @@ uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y) {
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r.left().get()), top = static_cast<uint32_t>(r.top().get());
-	gaddr<void> from = sprite.pixels().get() +
+	gaddr<uint8_t> from = sprite.pixels().get() +
 	                2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
 	gaddr<uint8_t> to = surface.bits16().as<uint8_t>() + 2 * (to_pitch * top + left);
 	const uint32_t rows = static_cast<uint32_t>(r.bottom().get()) - top;
@@ -134,14 +134,16 @@ uint32_t draw_16(Sprite sprite, Surface surface, int32_t x, int32_t y) {
 	constexpr bool audited = false;
 #endif
 	for (uint32_t row = rows; row != 0; --row, from += 2 * from_pitch, to += 2 * to_pitch) {
-		const civ3::Bytes source(from), destination(to);
-		if (!audited && source.disjoint(destination, uint64_t{2} * width)) {
-			keyed::copy(destination.contiguous_data(), source.contiguous_data(), width, key);
+		const uint8_t* const source = civ3::raw_bytes(from);
+		uint8_t* const destination = civ3::raw_bytes(to);
+		const uintptr_t a = reinterpret_cast<uintptr_t>(source), b = reinterpret_cast<uintptr_t>(destination);
+		if (!audited && (a < b ? b - a : a - b) >= uint64_t{2} * width) {
+			keyed::copy(destination, source, width, key);
 			continue;
 		}
 		for (uint32_t k = 0; k != width; ++k) {
-			const uint16_t pixel = source.at<uint16_t>(2 * k).get();
-			if (pixel != key) destination.at<uint16_t>(2 * k) = pixel;
+			const uint16_t pixel = civ3::load<uint16_t>(source + 2 * k);
+			if (pixel != key) civ3::store<uint16_t>(destination + 2 * k, pixel);
 		}
 	}
 	surface.unlock(1);
@@ -169,17 +171,17 @@ uint32_t draw_8_to_16_with(Sprite sprite, Surface surface, int32_t x, int32_t y,
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = surface.get_pitch();
 	// The table of the surface's format, which is RGB555 (SurfaceFormat).
-	const civ3::Bytes table(palette.rgb555_table());
+	const uint8_t* const table = civ3::raw_bytes(palette.rgb555_table());
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                          const uint8_t index = civ3::Bytes(from).at<uint8_t>(0);
-		                          pixel(table, index, civ3::Bytes(to));
+		                          const uint8_t index = civ3::raw_bytes(from)[0];
+		                          pixel(table, index, civ3::raw_bytes(to));
 	                          });
 }
 
 // The same, but for the indices from `transparent` on.
 uint32_t draw_8_to_16_from(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t transparent) {
-	return draw_8_to_16_with(sprite, surface, x, y, [&](const civ3::Bytes& table, uint32_t index, const civ3::Bytes& to) {
-		if (index < transparent) to.at<uint16_t>(0) = table.at<uint16_t>(2 * index).get();
+	return draw_8_to_16_with(sprite, surface, x, y, [&](const uint8_t* table, uint32_t index, uint8_t* to) {
+		if (index < transparent) civ3::store<uint16_t>(to, civ3::load<uint16_t>(table + 2 * index));
 	});
 }
 
@@ -201,10 +203,10 @@ uint32_t draw_direct_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t 
 template <uint32_t Sixteenths>
 uint32_t draw_translucent_555(Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t skip_last_eight) {
 	const uint32_t transparent = static_cast<uint8_t>(skip_last_eight) ? 0xf8 : 0xff;
-	return draw_8_to_16_with(sprite, surface, x, y, [&](const civ3::Bytes& table, uint32_t index, const civ3::Bytes& to) {
+	return draw_8_to_16_with(sprite, surface, x, y, [&](const uint8_t* table, uint32_t index, uint8_t* to) {
 		if (index < transparent) {
-			const uint16_t colour = table.at<uint16_t>(2 * index);
-			to.at<uint16_t>(0) = blit::blend_555(Sixteenths, colour, to.at<uint16_t>(0));
+			const uint16_t colour = civ3::load<uint16_t>(table + 2 * index);
+			civ3::store<uint16_t>(to, blit::blend_555(Sixteenths, colour, civ3::load<uint16_t>(to)));
 		}
 	});
 }

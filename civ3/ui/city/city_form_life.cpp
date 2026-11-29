@@ -7,7 +7,6 @@
 // guest exceptions are never dispatched, so the unwind funclets never run.
 
 #include "platform/lifetime.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/audio.h"
@@ -182,7 +181,7 @@ CityForm city_form_construct(CityForm self) {
 	for (uint32_t k = 0; k < 3; ++k) self.queue_texts()[k] = 0;
 	for (uint32_t k = 0; k < 5; ++k) self.garrison_texts()[k] = 0;
 	// The paths it read its art from last: none yet.
-	for (uint32_t k = 0; k < 20; ++k) self.paths()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < 20; ++k) self.paths()[k][0] = 0;
 	return self;
 }
 

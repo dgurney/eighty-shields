@@ -44,8 +44,8 @@ struct IntList : View<IntList, IntListLayout> {
 struct UnitTypeLayout {
 	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
 	int32_t zone_of_control;           // 0x004, 1 for the units that exert one
-	char name[32];                     // 0x008
-	char civilopedia_entry[32];        // 0x028
+	FixedString<32> name;              // 0x008
+	FixedString<32> civilopedia_entry; // 0x028
 	int32_t bombard_strength;          // 0x048
 	int32_t bombard_range;             // 0x04c
 	int32_t capacity;                  // 0x050, the units it carries

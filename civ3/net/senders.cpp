@@ -2,7 +2,8 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/clamp.h"
@@ -55,29 +56,13 @@ namespace civ3::net {
 
 namespace {
 
-// strcpy's copy, to the NUL and no further: the text's bytes past it stay
-// what the frame held.
-void copy_text(gaddr<char> to, gaddr<const char> from) {
-	const Bytes source(from), destination(to);
-	for (uint32_t k = 0;; ++k) {
-		const uint8_t byte = source.at<uint8_t>(k);
-		destination.at<uint8_t>(k) = byte;
-		if (!byte) break;
-	}
-}
-
-// `text` and its terminator written at `to`.
-void put_text(gaddr<char> to, const std::string& text) {
-	const Bytes dest(to);
-	if (!text.empty()) dest.copy(text.data(), text.size());
-	dest.at<uint8_t>(static_cast<uint32_t>(text.size())) = 0;
-}
 
 // `n` dwords copied from `from` to `to`.
 void copy_dwords(gaddr<int32_t> to, gaddr<const int32_t> from, uint32_t n) {
-	const Bytes source(from), destination(to);
+	const uint8_t* source = civ3::raw_bytes(from);
+	uint8_t* destination = civ3::raw_bytes(to);
 	for (uint32_t k = 0; k < n; ++k)
-		destination.at<uint32_t>(4 * k) = source.at<uint32_t>(4 * k).get();
+		civ3::store<uint32_t>(destination + 4 * k, civ3::load<uint32_t>(source + 4 * k));
 }
 
 // The unit with id `unit` and its tile into a message whose fields `unit`,
@@ -125,7 +110,8 @@ void send_unit_name(MpObject self, int32_t unit, gaddr<const char> name) {
 	UnitNameMessage::Layout message_storage{};
 	const UnitNameMessage message = make_message<UnitNameMessage>(message_storage);
 	message.unit() = unit;
-	copy_text(message.name().ptr(), name);
+	// The rename's field takes 0x38 characters (main_screen_reports.cpp).
+	message.name().assign(civ3::chars(name));
 	send_to_all(self, message.head());
 }
 
@@ -201,7 +187,8 @@ void send_city_name(MpObject self, City city, gaddr<const char> name) {
 	CityNameMessage::Layout message_storage{};
 	const CityNameMessage message = make_message<CityNameMessage>(message_storage);
 	message.city() = city.id().get();
-	copy_text(message.name().ptr(), name);
+	// A city's name, or the rename's field of 0x17 characters.
+	message.name().assign(civ3::chars(name));
 	send(self, message);
 }
 
@@ -757,7 +744,7 @@ void send_build_city(MpObject self, Unit unit) {
 		return;
 	if (unit.status() & Unit::founding_sent) return;
 	if (!ask_city_name(the_main_screen())) return;
-	copy_text(message.name().ptr(), snippet_state::entered_text()[0].ptr());
+	message.name().assign(snippet_state::entered_text()[0].view());
 	message.unit() = unit.id().get();
 	message.x() = unit.x().get();
 	message.y() = unit.y().get();
@@ -840,27 +827,29 @@ void un_election(MpObject self) {
 }
 
 void save_game(MpObject self) {
-	uint8_t path_storage[0x104]{};
+	civ3::FixedString<0x104> path{};
 	// The original's frame (0x00473040): the GUID at its bottom, the
 	// message above it and the dialog's path above that, which the calls
 	// keep.
 	constexpr uint32_t path_room = 0xfe, head_time = 0x4c80;
 	if (!civ3::net::is_multiplayer_host()) return;
-	const gaddr<char> path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
-	if (save::save_file_dialog(path, path_room) != 0) return;
-	// strrchr's '\\': the name moved to the path's start.
-	gaddr<char> name = path;
-	for (gaddr<char> at = path; Bytes(at).at<uint8_t>(0); at += 1)
-		if (Bytes(at).at<uint8_t>(0) == '\\') name = at + 1;
-	copy_text(path, name);
-	const platform::file::Found found = platform::file::find_first(Bytes(path).str());
-	if (found.error == platform::file::Error::none) put_text(path, found.entry.name);
+	if (save::save_file_dialog(path.ptr(), path_room) != 0) return;
+	// strrchr's '\\': the name moved to the path's start, its bytes past
+	// the NUL left as the frame held them.
+	const char* name = path.data();
+	for (const char* at = path.data(); *at; ++at)
+		if (*at == '\\') name = at + 1;
+	path.assign(name);
+	// The name found matches the one asked for, so it is at most a file
+	// name's 255 bytes.
+	const platform::file::Found found = platform::file::find_first(path.view());
+	if (found.error == platform::file::Error::none) path.assign(found.entry.name);
 	uint8_t guid[sizeof(SaveGameMessageLayout::guid)];
 	platform::process::make_guid(guid);
 	civ3::storage_t<SaveGameMessage> message_storage{};
 	const SaveGameMessage message = civ3::local_view<SaveGameMessage>(message_storage);
 	message_make(message.head(), SaveGameMessage::kind, sizeof(SaveGameMessageLayout), 0u, int32_t{to_all});
-	copy_text(message.name().ptr(), path);
+	message.name().assign(path.view());
 	for (uint32_t k = 0; k < sizeof(SaveGameMessageLayout::guid); ++k)
 		message.guid()[k] = guid[k];
 	message.head().time() = head_time;

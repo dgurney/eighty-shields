@@ -24,9 +24,9 @@
 
 #include "civ3/engine/text.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/state.h"
 #include "civ3/game/state.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 
@@ -35,13 +35,14 @@ namespace {
 // The unit's army or transport, by the unit list's look-up, or none.
 Unit container_of(Unit u) { return Unit(the_unit_list().object(u.container()).as<Unit>()); }
 
-gaddr<char> name_of(Unit u) { return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
+gaddr<char> name_of(Unit u) { return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
 
 // strcmp's sign of two guest strings.
 int32_t compare_text(gaddr<char> a, gaddr<char> b) {
-	const Bytes left(a), right(b);
+	const char* const left = chars(a);
+	const char* const right = chars(b);
 	for (uint32_t i = 0;; ++i) {
-		const uint8_t x = left.at<uint8_t>(i), y = right.at<uint8_t>(i);
+		const uint8_t x = static_cast<uint8_t>(left[i]), y = static_cast<uint8_t>(right[i]);
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -53,11 +54,12 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 // Text appended to the temporary string, as strcat does.
 void append(gaddr<const char> text) {
-	const Bytes buffer = civ3::bytes_of(civ3::temp_str()), source(text);
-	uint32_t end = static_cast<uint32_t>(buffer.str().size());
+	char* const buffer = civ3::temp_str().data();
+	const char* const source = chars(text);
+	uint32_t end = static_cast<uint32_t>(civ3::temp_str().size());
 	for (uint32_t i = 0;; ++i, ++end) {
-		const uint8_t b = source.at<uint8_t>(i);
-		buffer.at<uint8_t>(end) = b;
+		const uint8_t b = static_cast<uint8_t>(source[i]);
+		buffer[end] = static_cast<char>(b);
 		if (!b) break;
 	}
 }
@@ -262,7 +264,7 @@ void menu_unit_items_resize(MenuUnitItems self, uint32_t n, MenuUnitItem value) 
 }
 
 void menu_unit_item_write_text(MenuUnitItem self) {
-	uint8_t digits_storage[0x104]{};
+	civ3::FixedString<0x104> digits_storage{};
 	// The item's line in the temporary string: indented by its depth; for
 	// the screen player's unit its orders' label (not in an army) and its
 	// race's adjective where another player's; for another's its owner, a
@@ -270,12 +272,12 @@ void menu_unit_item_write_text(MenuUnitItem self) {
 	// army), its name, its container's, and its strengths and moves. The
 	// frame's number text is where the original has it; its calls go at
 	// their depths in it, which change as it pushes and pops ebp.
-	const gaddr<char> digits = civ3::local_view<uint8_t[0x104]>(digits_storage).ptr().as<char>();
+	const gaddr<char> digits = digits_storage.ptr();
 	const auto number = [&](int32_t v) {
 		crt::write_decimal(digits.as<char>(), v);
 		append(digits);
 	};
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	for (int32_t k = 0; k < self.depth(); ++k) append(::civ3::source_literals::str_indent.ptr());
 	const Unit u(self.unit());
 	const int32_t screen = civ3::the_main_screen().screen_player().get();

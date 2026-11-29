@@ -31,7 +31,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/game/state.h"
@@ -191,20 +191,20 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 	civ3::storage_t<Clip> clip_storage{};
 	civ3::storage_t<Clip> band_storage{};
 	const Clip band = civ3::local_view<Clip>(band_storage), clip = civ3::local_view<Clip>(clip_storage);
-	char size_text_storage[48]{};
-	const gaddr<char> size_text = local_view<char[48]>(size_text_storage).ptr();
-	char order_line_storage[256]{};
-	const gaddr<char> order_line = local_view<char[256]>(order_line_storage).ptr();
-	char name_line_storage[256]{};
-	const gaddr<char> name_line = local_view<char[256]>(name_line_storage).ptr();
-	char building_digits_storage[12]{};
-	const gaddr<char> building_digits = local_view<char[12]>(building_digits_storage).ptr();
-	char unit_digits_storage[12]{};
-	const gaddr<char> unit_digits = local_view<char[12]>(unit_digits_storage).ptr();
-	char size_digits_storage[12]{};
-	const gaddr<char> size_digits = local_view<char[12]>(size_digits_storage).ptr();
-	char growth_digits_storage[12]{};
-	const gaddr<char> growth_digits = local_view<char[12]>(growth_digits_storage).ptr();
+	civ3::FixedString<48> size_text_storage{};
+	const gaddr<char> size_text = size_text_storage.ptr();
+	civ3::FixedString<256> order_line_storage{};
+	const gaddr<char> order_line = order_line_storage.ptr();
+	civ3::FixedString<256> name_line_storage{};
+	const gaddr<char> name_line = name_line_storage.ptr();
+	civ3::FixedString<12> building_digits_storage{};
+	const gaddr<char> building_digits = building_digits_storage.ptr();
+	civ3::FixedString<12> unit_digits_storage{};
+	const gaddr<char> unit_digits = unit_digits_storage.ptr();
+	civ3::FixedString<12> size_digits_storage{};
+	const gaddr<char> size_digits = size_digits_storage.ptr();
+	civ3::FixedString<12> growth_digits_storage{};
+	const gaddr<char> growth_digits = growth_digits_storage.ptr();
 	constexpr int32_t never = 9999;
 	if (!surface) surface = self ? self.surface() : Surface::none();
 	const Surface target = surface;
@@ -230,12 +230,12 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 		return static_cast<int32_t>(engine::surface_text_width(target, text));
 	};
 	const auto draw_text = [&](gaddr<const char> text, Clip box) {
-		engine::surface_draw_text_in_rect(target, text, box, static_cast<int32_t>(Bytes(text).str().size()));
+		engine::surface_draw_text_in_rect(target, text, box, static_cast<int32_t>(std::strlen(chars(text))));
 	};
 	const auto tint = [&](Clip box, uint32_t color, uint32_t percent) {
 		if (const JglSurface jgl = drawing_surface(target)) jgl.tint(box, color, percent);
 	};
-	const auto append = [&](gaddr<char> to, gaddr<const char> text) { Bytes(to).strcat(Bytes(text)); };
+	const auto append = [&](gaddr<char> to, gaddr<const char> text) { cstr::append(chars(to), cstr::view(chars(text))); };
 	const auto number = [&](gaddr<char> to, gaddr<char> digits, int32_t v) {
 		if (v == never) {
 			append(to, ::civ3::source_literals::str_dash_dash.ptr());
@@ -260,7 +260,7 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 		font(*self.city_font());
 		const Player owner = the_players()[city.owner()];
 		// Its name, and its civ's adjective.
-		Bytes(name_line).at<uint8_t>(0) = 0;
+		chars(name_line)[0] = 0;
 		append(name_line, city.name().ptr());
 		if (game.preferences() & 0x200000) {
 			append(name_line, ::civ3::source_literals::str_space.ptr());
@@ -293,7 +293,7 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 				else if (growth < 1) growth = 1;
 			}
 			number(name_line, growth_digits, growth);
-			Bytes(order_line).at<uint8_t>(0) = 0;
+			chars(order_line)[0] = 0;
 			cities::get_order(city, order.type().ptr(), order.id().ptr());
 			if (order.type() == City::improvement || order.type() == City::unit) {
 				append(order_line, order.type() == City::improvement
@@ -376,7 +376,7 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 			draw_text(order_line, order_box);
 		}
 		// Its size, shadowed, in the colour of its growth.
-		Bytes(size_text).at<uint8_t>(0) = 0;
+		chars(size_text)[0] = 0;
 		civ3::crt::write_decimal(size_digits.as<char>(), city.population().size());
 		append(size_text, size_digits);
 		if (game.preferences() & 0x2000000) {

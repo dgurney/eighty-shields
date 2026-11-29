@@ -3,7 +3,7 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/state.h"
-
+#include "civ3/raw.h"
 namespace civ3::ui {
 
 namespace {
@@ -14,8 +14,8 @@ void set_vtables(CheckBox self) {
 	form.window().vfptr() = CIV3_VTABLE(check_box_vtable);
 	form.surface().vtable() = CIV3_VTABLE(check_box_surface_vtable);
 	base.vtable() = CIV3_VTABLE(check_box_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(bytes_of(form) - bytes_of(self.fixed_form()));
-	base.vtordisp() = static_cast<int32_t>(bytes_of(base) - bytes_of(self.fixed_part()));
+	form.vtordisp() = static_cast<int32_t>(raw_bytes(form.ptr()) - raw_bytes(self.fixed_form().ptr()));
+	base.vtordisp() = static_cast<int32_t>(raw_bytes(base.ptr()) - raw_bytes(self.fixed_part().ptr()));
 }
 
 void reset_fields(CheckBox self) {

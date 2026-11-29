@@ -1,8 +1,8 @@
 // The diplomacy screen's table in a network game, as the other machine's
 // offers change it (civ3/include/civ3/net/received.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
+#include "civ3/raw.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/received.h"
@@ -230,8 +230,8 @@ void diplomacy_form_send_deal(DiplomacyForm self) {
 	civ3::storage_t<Offers> theirs_storage{};
 	civ3::storage_t<Offers> ours_storage{};
 	const Array<Array<Field<int32_t>, 3>, items> ours = civ3::local_view<Offers>(ours_storage), theirs = civ3::local_view<Offers>(theirs_storage);
-	civ3::bytes_of(ours).fill(0xff, sizeof(Offers));
-	civ3::bytes_of(theirs).fill(0xff, sizeof(Offers));
+	std::memset(raw_bytes(ours.ptr()), 0xff, sizeof(Offers));
+	std::memset(raw_bytes(theirs.ptr()), 0xff, sizeof(Offers));
 	const auto copy = [&](TripleList l, const Array<Array<Field<int32_t>, 3>, items>& out) {
 		uint32_t k = 0;
 		for (TripleNode n = *l.head(); n; n = *n.next(), ++k)

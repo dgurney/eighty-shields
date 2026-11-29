@@ -1,13 +1,14 @@
 #pragma once
 
-#include "civ3/guest/bytes.h"
 
+#include "civ3/guest/frame.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/text.h"
 
 // How the engine finds and reads its files: the reader of the `#KEY`
 // sections of the text files, through the C runtime's stream, and the file
@@ -19,8 +20,8 @@ namespace civ3 {
 // (`text_reader`), which the thunks use, and makes others on the stack.
 struct TextReaderLayout {
 	vptr vtable;                       // 0x000, TextReader's virtual methods
-	char name[0x104];                  // 0x004, the file's name as open was given it, ".txt" added
-	char path[0x104];                  // 0x108, where the search path found it
+	FixedString<0x104> name;           // 0x004, the file's name as open was given it, ".txt" added
+	FixedString<0x104> path;           // 0x108, where the search path found it
 	gaddr<char> next;                  // 0x20c, where the field reader goes on in the line
 	gaddr<CrtFile> stream;             // 0x210, null while no file is open
 	gaddr<char> line;                  // 0x214, the line read, of the size init gave
@@ -40,7 +41,7 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 // their counts stay 0.
 struct TextIndexLayout {
 	vptr vtable;                       // 0x000, TextIndex's virtual methods
-	char name[0x104];                  // 0x004
+	FixedString<0x104> name;           // 0x004
 	int32_t count;                     // 0x108, the keys
 	embed<Arena> arena;                // 0x10c, its buffer at 0x114
 };

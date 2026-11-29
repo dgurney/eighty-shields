@@ -9,12 +9,12 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "platform/timer.h"
 #include "civ3/net/layer.h"
 #include "civ3/ui/mp_joining.h"
@@ -39,7 +39,7 @@ namespace civ3::ui {
 
 namespace {
 
-void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
+template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
 
 int32_t seconds_since(MpJoining self) {
 	return static_cast<int32_t>((platform::timer::milliseconds() - self.started()) / 1000);
@@ -142,20 +142,19 @@ uint8_t mp_joining_run_address(MpJoining self, gaddr<const char> player, uint32_
 }
 
 void mp_joining_draw(MpJoining self) {
-	civ3::storage_t<char[0x104]> line_storage{};
-	const Text<0x104> line = civ3::local_view<char[0x104]>(line_storage);
+	civ3::FixedString<0x104> line{};
 	const Surface surface = self.form().surface();
 	const engine::WindowSurface jgl_surface = surface.jgl_surface()->as<engine::WindowSurface>();
 	const Clip rect = jgl_surface ? jgl_surface.bounds().as<Clip>() : Clip::none();
 	civ3::engine::surface_draw_sprite_frame(surface, rect, the_popup_frame());
-	line.bytes()[0] = 0;
-	civ3::bytes_of(line).strcpy(::civ3::Bytes(civ3::labels::get(labels::connecting_to_game)));
+	line[0] = 0;
+	line.assign(cstr::view(chars(civ3::labels::get(labels::connecting_to_game))));
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	crt::write_decimal(temp.as<char>(), MpJoining::timeout - self.seconds());
-	append(temp, ::civ3::source_literals::str_space.ptr());
-	append(temp, civ3::labels::get(labels::seconds));
+	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
+	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, 0x17c);
 }

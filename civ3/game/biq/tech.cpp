@@ -28,8 +28,8 @@ using civ3::biq::Tech;
 // which the original's stores leave in eax.
 civ3::gaddr<int32_t> civ3::biq::tech::init(Tech t) {
 	t.unread() = 0;
-	t.name() = ::source_literals::str_tech_name.get();
-	t.civilopedia() = "";
+	t.name().assign_padded(::source_literals::str_tech_name.get());
+	t.civilopedia().assign_padded("");
 	t.cost() = 0;
 	t.era() = -1;
 	t.x() = 0;

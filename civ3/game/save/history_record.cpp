@@ -12,19 +12,30 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/score.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 namespace {
 
-using civ3::Bytes;
 using civ3::History;
 using civ3::HistoryTurn;
 // Game::flags: a game of victory points, whose turns have them.
 constexpr uint32_t point_games = 0x26000;
-// The record's header and a turn's, its turn, year and count.
-constexpr uint32_t header = 0xc, turn_header = 0xc;
+// The record's header, and each turn's: its turn, year and count.
+struct Header {
+	uint32_t fourcc;
+	int32_t turn_count;
+	uint32_t players;
+};
+struct TurnHeader {
+	int32_t turn;
+	int32_t year;
+	int32_t count;
+};
+constexpr uint32_t header = sizeof(Header), turn_header = sizeof(TurnHeader);
+static_assert(header == 0xc && turn_header == 0xc);
 
 bool point_game() { return (civ3::the_game().flags() & point_games) != 0; }
 
@@ -51,18 +62,18 @@ HistoryTurn new_turn() {
 }
 
 // A turn's array copied to the record at `at`.
-void write_array(const HistoryTurn& t, ArrayField array, const Bytes& bytes, uint32_t& at) {
+void write_array(const HistoryTurn& t, ArrayField array, uint8_t* bytes, uint32_t& at) {
 	const uint32_t n = array_bytes(t);
-	(bytes + at).copy_forward(Bytes((t.*array)()), n);
+	civ3::copy_forward(bytes + at, civ3::raw_bytes((t.*array)().get()), n);
 	at += n;
 }
 
 // An array of the turn's count allocated into the field, and the record's
 // bytes at `at` copied into it.
-void read_array(const History& h, ArrayField array, const Bytes& bytes, uint32_t& at) {
+void read_array(const History& h, ArrayField array, const uint8_t* bytes, uint32_t& at) {
 	const uint32_t n = array_bytes(*h.last());
 	((*h.last()).*array)().set(civ3::crt::operator_new(n).as<int32_t>());
-	Bytes(((*h.last()).*array)()).copy_forward(bytes + at, array_bytes(*h.last()));
+	civ3::copy_forward(civ3::raw_bytes(((*h.last()).*array)().get()), bytes + at, array_bytes(*h.last()));
 	at += n;
 }
 
@@ -71,16 +82,12 @@ void read_array(const History& h, ArrayField array, const Bytes& bytes, uint32_t
 namespace civ3::history {
 
 int32_t write(History h, gaddr<uint8_t> record) {
-	const Bytes bytes(record);
+	uint8_t* const bytes = civ3::raw_bytes(record);
 	HistoryTurn t = *h.first();
-	bytes.at<uint32_t>(0) = h.io().fourcc();
-	bytes.at<int32_t>(4) = h.turn_count();
-	bytes.at<uint32_t>(8) = h.players();
+	civ3::store(bytes, Header{h.io().fourcc(), h.turn_count(), h.players()});
 	uint32_t at = header;
 	for (int32_t i = 0; i < h.turn_count(); ++i) {
-		bytes.at<int32_t>(at) = t.turn();
-		bytes.at<int32_t>(at + 4) = t.year();
-		bytes.at<int32_t>(at + 8) = t.count();
+		civ3::store(bytes + at, TurnHeader{t.turn(), t.year(), t.count()});
 		at += turn_header;
 		for (const ArrayField array : arrays) write_array(t, array, bytes, at);
 		if (point_game()) write_array(t, &HistoryTurn::victory_points, bytes, at);
@@ -93,9 +100,10 @@ int32_t write(History h, gaddr<uint8_t> record) {
 // none; where its allocation fails the last turn's next and the last are
 // cleared, and the reads of the turn crash.
 int32_t read(History h, gaddr<const uint8_t> record) {
-	const Bytes bytes(record);
-	h.turn_count() = bytes.at<int32_t>(4);
-	h.players() = bytes.at<uint32_t>(8);
+	const uint8_t* const bytes = civ3::raw_bytes(record);
+	const Header saved = civ3::load<Header>(bytes);
+	h.turn_count() = saved.turn_count;
+	h.players() = saved.players;
 	uint32_t at = header;
 	for (int32_t i = 0; i < h.turn_count(); ++i) {
 		if (h.last()) {
@@ -108,9 +116,10 @@ int32_t read(History h, gaddr<const uint8_t> record) {
 			h.first() = t;
 		}
 		const HistoryTurn t = *h.last();
-		t.turn() = bytes.at<int32_t>(at);
-		t.year() = bytes.at<int32_t>(at + 4);
-		t.count() = bytes.at<int32_t>(at + 8);
+		const TurnHeader turn = civ3::load<TurnHeader>(bytes + at);
+		t.turn() = turn.turn;
+		t.year() = turn.year;
+		t.count() = turn.count;
 		at += turn_header;
 		for (const ArrayField array : arrays) read_array(h, array, bytes, at);
 		if (point_game()) read_array(h, &HistoryTurn::victory_points, bytes, at);

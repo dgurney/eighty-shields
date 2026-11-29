@@ -6,7 +6,7 @@
 
 #include "civ3/game/replay.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/word.h"
@@ -14,6 +14,10 @@
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/game.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
+
+#include <cstring>
 
 namespace {
 namespace source_literals {
@@ -27,7 +31,6 @@ CIV3_STRING(str_rplt, "RPLT");
 
 namespace {
 
-using civ3::Bytes;
 using civ3::DataIO;
 using civ3::Field;
 using civ3::ListNode;
@@ -109,7 +112,7 @@ int32_t each(const civ3::Ptr<ListNode>& cursor, ListNode head, gaddr<uint8_t> by
 
 // A text and its NUL, as the original's strlen and copy go.
 uint32_t text_size(gaddr<const char> text) {
-	return static_cast<uint32_t>(Bytes(text).str().size()) + 1;
+	return static_cast<uint32_t>(civ3::cstr::view(civ3::chars(text)).size()) + 1;
 }
 
 // A list's nodes after its head unlinked and freed one by one, its count
@@ -306,17 +309,23 @@ void add(Replay r, uint8_t kind, int32_t player, int32_t x, int32_t y, gaddr<con
 		const uint32_t n = text_size(text);
 		const gaddr<char> copy = civ3::crt::operator_new(n).as<char>();
 		e.text() = copy;
-		Bytes(copy).copy(Bytes(text), n);
+		std::memmove(civ3::raw_bytes(copy), civ3::raw_bytes(text), n);
 	}
 	push_back(*now.entries(), e.ptr());
 	now.entry_count() += 1;
 	now.unknown_20() = 0;
 }
 
+// The log's header: its FOURCC and its count of turns.
+struct LogHeader {
+	uint32_t fourcc;
+	int32_t turn_count;
+};
+static_assert(sizeof(LogHeader) == 8);
+
 // The FOURCC and the count of turns, then the turns.
 int32_t write(Replay r, gaddr<uint8_t> bytes) {
-	Bytes(bytes).at<uint32_t>(0) = r.io().fourcc();
-	Bytes(bytes).at<int32_t>(4) = r.turn_count();
+	civ3::store(civ3::raw_bytes(bytes), LogHeader{r.io().fourcc(), r.turn_count()});
 	return each<true>(r.cursor(), *r.turns(), bytes + 8, 8);
 }
 
@@ -325,8 +334,9 @@ int32_t write(Replay r, gaddr<uint8_t> bytes) {
 // read's result is tested. A turn's byte at 0x24 is the low byte of where it
 // is read from, the original's argument slot.
 int32_t read(Replay r, gaddr<uint8_t> bytes) {
-	if (r.io().fourcc() != Bytes(bytes).at<uint32_t>(0)) return 0;
-	const int32_t count = Bytes(bytes).at<int32_t>(4);
+	const LogHeader header = civ3::load<LogHeader>(civ3::raw_bytes(bytes));
+	if (r.io().fourcc() != header.fourcc) return 0;
+	const int32_t count = header.turn_count;
 	gaddr<uint8_t> at = bytes + 8;
 	int32_t total = 8;
 	clear(r);
@@ -348,16 +358,16 @@ int32_t size(Replay r) { return each<false>(r.cursor(), *r.turns(), nullptr, 8);
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
 int32_t write_turn(ReplayTurn t, gaddr<uint8_t> bytes) {
-	const int32_t n = static_cast<int32_t>(write_saved_record(t.io(), t, turn_block, civ3::Bytes(bytes)));
-	Bytes(bytes).at<int32_t>(static_cast<uint32_t>(n)) = t.entry_count();
+	const int32_t n = static_cast<int32_t>(write_saved_record(t.io(), t, turn_block, civ3::raw_bytes(bytes)));
+	civ3::store(civ3::raw_bytes(bytes) + n, static_cast<int32_t>(t.entry_count()));
 	return each<true>(t.cursor(), *t.entries(), bytes + n + 4, n + 4);
 }
 
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
 int32_t read_turn(ReplayTurn t, gaddr<uint8_t> bytes) {
-	const int32_t n = static_cast<int32_t>(read_saved_record(t.io(), t, turn_block, civ3::Bytes(bytes)));
-	const int32_t count = Bytes(bytes).at<int32_t>(static_cast<uint32_t>(n));
+	const int32_t n = static_cast<int32_t>(read_saved_record(t.io(), t, turn_block, civ3::raw_bytes(bytes)));
+	const int32_t count = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n);
 	gaddr<uint8_t> at = bytes + n + 4;
 	int32_t total = n + 4;
 	for (int32_t i = 0; i < count; ++i) {
@@ -382,36 +392,35 @@ int32_t turn_size(ReplayTurn t) {
 
 int32_t write_entry(ReplayEntry e, gaddr<uint8_t> bytes) {
 	set_entry_block(e);
-	const Bytes record(bytes);
-	record.at<uint32_t>(0) = e.io().fourcc().get();
-	record.at<int32_t>(4) = e.io().size().get();
+	uint8_t* const record = civ3::raw_bytes(bytes);
+	civ3::store(record, civ3::RecordHeader{e.io().fourcc().get(), e.io().size().get()});
 	entry_fields(e, {record + DataIO::header, entry_payload_size, true});
 	constexpr uint32_t n = DataIO::header + entry_payload_size;
 	if (const gaddr<char> text = e.text()) {
 		const uint32_t m = text_size(text);
-		(Bytes(bytes) + n).copy(Bytes(text), m);
+		std::memmove(civ3::raw_bytes(bytes) + n, civ3::raw_bytes(text), m);
 		return static_cast<int32_t>(n + m);
 	}
-	Bytes(bytes).at<uint8_t>(n) = 0;
+	civ3::raw_bytes(bytes)[n] = 0;
 	return static_cast<int32_t>(n + 1);
 }
 
 int32_t read_entry(ReplayEntry e, gaddr<uint8_t> bytes) {
 	set_entry_block(e);
-	const Bytes record(bytes);
+	uint8_t* const record = civ3::raw_bytes(bytes);
 	const auto size = engine::dataio_payload_size(e.io(), record);
 	if (!size) return 0;
 	entry_fields(e, {record + DataIO::header, std::min(*size, entry_payload_size), false});
 	const uint32_t n = DataIO::header + *size;
 	const gaddr<const char> text = (bytes + static_cast<int32_t>(n)).as<const char>();
-	if (!Bytes(text).at<uint8_t>(0)) {
+	if (!civ3::raw_bytes(text)[0]) {
 		e.text() = nullptr;
 		return static_cast<int32_t>(n + 1);
 	}
 	const uint32_t m = text_size(text);
 	const gaddr<char> copy = civ3::crt::operator_new(m).as<char>();
 	e.text() = copy;
-	Bytes(copy).copy(Bytes(text), m);
+	std::memmove(civ3::raw_bytes(copy), civ3::raw_bytes(text), m);
 	return static_cast<int32_t>(n + m);
 }
 

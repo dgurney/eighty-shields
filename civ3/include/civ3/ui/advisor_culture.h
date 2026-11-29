@@ -23,8 +23,8 @@ struct CultureAdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Advisor> advisor;
-	char labels[30][0x104];            // 0x05b8
-	char button_text[4][0x104];        // 0x2430, CULTURE_ADVISOR_BUTTONS
+	FixedString<0x104> labels[30];     // 0x05b8
+	FixedString<0x104> button_text[4]; // 0x2430, CULTURE_ADVISOR_BUTTONS
 	uint8_t unknown_2840;              // 0x2840, cleared on initialization
 	uint8_t pad1[0x2944 - 0x2841];
 	gaddr<DrawingFont> row_font;       // 0x2944

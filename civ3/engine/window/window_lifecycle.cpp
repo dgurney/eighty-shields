@@ -159,7 +159,7 @@ uint32_t civ3::engine::window_reset(const civ3::Window window) {
 	window.client_background_surface() = nullptr;
 	window.center_client_background() = 1;
 	defaults(window);
-	if (const gaddr<int8_t> title = window.title().get()) {
+	if (const gaddr<char> title = window.title().get()) {
 		civ3::crt::free(title);
 		window.title().set(0);
 	}

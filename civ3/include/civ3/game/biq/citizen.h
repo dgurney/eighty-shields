@@ -12,9 +12,9 @@ namespace civ3::biq {
 struct CitizenLayout {
 	uint32_t unread;                   // 0x00, the record's length, then what is left of it
 	int32_t is_default;                // 0x04, the scenario's default_citizen is the last with it set
-	char name[32];                     // 0x08
-	char civilopedia[32];              // 0x28
-	char plural[32];                   // 0x48
+	FixedString<32> name;              // 0x08
+	FixedString<32> civilopedia;       // 0x28
+	FixedString<32> plural;            // 0x48
 	int32_t required_tech;             // 0x68, or -1
 	int32_t luxury;                    // 0x6c, read with research and tax as one field
 	int32_t research;                  // 0x70

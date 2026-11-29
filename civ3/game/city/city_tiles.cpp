@@ -7,7 +7,6 @@
 // addresses it passes, or an argument's slot it has read, which stay where
 // its frame has them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/source_literals.h"
@@ -407,13 +406,13 @@ Citizen add_to(IdList list, gaddr<int32_t> id) {
 	}
 	const int32_t had = list.capacity();
 	if (list.last() == had - 1 && list.free_count() == 0) {
-		const Bytes old(list.slots());
+		const gaddr<civ3::IdSlot> old = list.slots().get();
 		list.capacity() = had * 2;
 		list.slots().set(crt::operator_new(static_cast<uint32_t>(list.capacity()) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		for (int32_t k = 0; k < list.capacity(); ++k) {
 			const IdSlot slot = list.slots()[k];
 			if (k < had) {
-				const IdSlot from = old.at<IdSlot>(static_cast<uint32_t>(k) * sizeof(IdSlot::Layout));
+				const IdSlot from = civ3::elements(old)[static_cast<uint32_t>(k)];
 				slot.next_free() = from.next_free();
 				slot.item() = from.item();
 			} else {
@@ -421,7 +420,7 @@ Citizen add_to(IdList list, gaddr<int32_t> id) {
 				slot.item() = 0;
 			}
 		}
-		crt::operator_delete(old.ptr());
+		crt::operator_delete(old);
 	}
 	int32_t at;
 	if (list.free_count() > 0) {
@@ -441,7 +440,7 @@ Citizen add_to(IdList list, gaddr<int32_t> id) {
 		z.list_item().vtable() = CIV3_VTABLE(citizen_item_vtable);
 		z.status() = 0;
 		z.tile() = 0;
-		z.tip().bytes()[0] = 0;
+		z.tip()[0] = 0;
 		z.mood() = Citizen::content;
 		z.unknown_12c() = 0;
 		z.race_turn() = 0;

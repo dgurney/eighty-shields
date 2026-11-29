@@ -10,7 +10,7 @@ namespace civ3::biq {
 
 struct ExperienceLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
-	char name[32];                     // 0x04
+	FixedString<32> name;              // 0x04
 	int32_t base_hit_points;           // 0x24, 1 from the constructor
 	int32_t retreat_bonus;             // 0x28, a percentage
 };

@@ -10,10 +10,12 @@
 #include "civ3/source_literals.h"
 #include "civ3/engine/rectangle.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/state.h"
+
+#include <cstring>
 
 namespace {
 
@@ -161,7 +163,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 		return;
 	}
 	if (text)
-		civ3::engine::surface_draw_text_left_in_rect(surface, text.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(Bytes(text).str().size()));
+		civ3::engine::surface_draw_text_left_in_rect(surface, text.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(std::strlen(civ3::chars(text.as<const char>()))));
 	if (key) {
 		const int32_t inner = rect.bottom() - rect.top();
 		const uint32_t color = static_cast<uint32_t>(self.form().surface().text_colors()[0]);
@@ -173,7 +175,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 		civ3::engine::surface_hline(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(x + key_width), static_cast<uint32_t>(y), color);
 	}
 	if (after)
-		civ3::engine::surface_draw_text_right_in_rect(surface, after.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(Bytes(after).str().size()));
+		civ3::engine::surface_draw_text_right_in_rect(surface, after.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(std::strlen(civ3::chars(after.as<const char>()))));
 }
 void civ3::ui::context_menu_draw(const civ3::ContextMenu self) {
 	if (!context_menu_font())

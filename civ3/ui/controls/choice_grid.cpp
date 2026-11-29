@@ -8,7 +8,8 @@
 #include "civ3/guest/frame.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/choice_grid.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
+#include "civ3/raw.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/regions.h"
 #include "civ3/crt/runtime.h"
@@ -90,8 +91,8 @@ void set_vtables(ChoiceGrid grid) {
 	form.window().vtable() = CIV3_VTABLE(choice_grid_form_vtable);
 	form.surface().vtable() = CIV3_VTABLE(choice_grid_surface_vtable);
 	part.vtable() = CIV3_VTABLE(choice_grid_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(grid.fixed_form()));
-	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(grid.fixed_part()));
+	form.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(grid.fixed_form().ptr()));
+	part.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(grid.fixed_part().ptr()));
 }
 
 void reset_picture_settings(ChoiceGrid grid) {
@@ -336,7 +337,7 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid self, int32_t at) {
 	if (!rows2.first().get()) return;
 	const gaddr<int8_t> text = rows2.current().name().get();
 	if (!text) return;
-	const uint32_t n = static_cast<uint32_t>(civ3::Bytes(text).str().size());
+	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::chars(text.as<const char>())));
 	civ3::engine::surface_draw_text_left_in_rect(self.form().surface(), text.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(n));
 }
 int32_t civ3::ui::choice_grid_find(ChoiceGrid self, int32_t id) {

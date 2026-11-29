@@ -5,16 +5,17 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/game/biq/map_objects.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
+
+#include <cstring>
 
 namespace {
-
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::Scenario;
 
@@ -113,27 +114,25 @@ int32_t record(Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out) 
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
 void add_start_location(Scenario s, gaddr<biq::StartLocation> from) {
-	constexpr uint32_t header = std::max(alignof(biq::StartLocationLayout), sizeof(uint32_t));
+	constexpr uint32_t header = crt::array_header_size<biq::StartLocationLayout>;
 	constexpr uint32_t size = sizeof(biq::StartLocationLayout);
 	const int32_t n = s.start_location_count() + 1;
 	// The array follows its count, the dword its block begins with.
 	gaddr<uint8_t> array = nullptr;
 	if (const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(n) * size + header)) {
-		Bytes(block).at<int32_t>(0) = n;
+		crt::ArrayHeader(block.as<crt::ArrayHeader>()).count() = n;
 		array = block.as<uint8_t>() + header;
 		crt::eh_vector_constructor_iterator(array, size, n, code_of<&game::biq_start_location_construct>(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 	}
 	for (int32_t i = 0; i < s.start_location_count(); ++i)
-		for (uint32_t b = 0; b < size; b += 4)
-			(Bytes(array) + static_cast<uint32_t>(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[i]).at<uint32_t>(b).get();
+		std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(i) * size, civ3::raw_bytes(s.start_locations()[i].ptr()), size);
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
 		const gaddr<uint8_t> old_block = old.as<uint8_t>() - header;
-		crt::eh_vector_destructor_iterator(old, size, Bytes(old_block).at<int32_t>(0).get(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		crt::eh_vector_destructor_iterator(old, size, crt::array_header<biq::StartLocationLayout>(old).count(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 		crt::operator_delete(old_block);
 		s.start_locations().set(nullptr);
 	}
-	const Bytes last = Bytes(array) + static_cast<uint32_t>(s.start_location_count()) * size;
-	for (uint32_t b = 0; b < size; b += 4) last.at<uint32_t>(b) = Bytes(from).at<uint32_t>(b).get();
+	std::memmove(civ3::raw_bytes(array) + static_cast<uint32_t>(s.start_location_count()) * size, civ3::raw_bytes(from), size);
 	s.start_locations().set(array.as<biq::StartLocation>());
 	s.start_location_count() += 1;
 }

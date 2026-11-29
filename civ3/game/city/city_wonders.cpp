@@ -9,7 +9,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/files.h"

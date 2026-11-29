@@ -5,11 +5,10 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 
 namespace {
-
-using civ3::Bytes;
 
 // The palette's colours that the blends go toward: the first 16 that are
 // not the PCX's transparent blue (0, 0, 255).
@@ -33,13 +32,13 @@ struct Colour {
 // components `start` and `step` scaled by 256 (the shift's arithmetic as
 // the original's, of signed sums).
 template <typename Start>
-void fill(const Bytes& base, uint32_t table, int32_t step, Start start) {
+void fill(uint8_t* base, uint32_t table, int32_t step, Start start) {
 	for (int32_t r = 0, sr = start(0); r < 0x100; r += 8, sr += step) {
 		for (int32_t g = 0, sg = start(1); g < 0x100; g += 8, sg += step) {
 			for (int32_t b = 0, sb = start(2); b < 0x100; b += 8, sb += step) {
 				const uint16_t at = pack(static_cast<uint32_t>(r), static_cast<uint32_t>(g), static_cast<uint32_t>(b));
 				const uint16_t v = pack(static_cast<uint8_t>(sr >> 8), static_cast<uint8_t>(sg >> 8), static_cast<uint8_t>(sb >> 8));
-				base.at<uint16_t>(sizeof(uint16_t) * (table + at)) = v;
+				civ3::store<uint16_t>(base + sizeof(uint16_t) * (table + at), v);
 			}
 		}
 	}
@@ -84,7 +83,7 @@ void civ3::engine::shade_tables_make(gaddr<gaddr<uint8_t>> tables_out, gaddr<con
 	}
 	const int32_t tables = found + shades;
 	out.set(crt::operator_new(static_cast<uint32_t>(tables) << 16).as<uint8_t>());
-	const Bytes base(out);
+	uint8_t* const base = civ3::raw_bytes(out.get());
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;
 		fill(base, static_cast<uint32_t>(k - 1) << 15, step, [](int) { return 0; });

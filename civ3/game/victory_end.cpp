@@ -22,7 +22,6 @@
 #include "civ3/game/score.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/victory.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/layer.h"
@@ -47,8 +46,6 @@ CIV3_STRING(str_turn_limit_suffix, "2");
 } // namespace
 
 namespace {
-
-using civ3::Bytes;
 using civ3::Field;
 using civ3::Game;
 using civ3::Player;
@@ -98,7 +95,7 @@ void show_end_popup(const Game& game, const civ3::Date& date, civ3::game::Popup&
 	const bool won = winner == civ3::game::the_interface().screen_player() && kind != Game::end_retirement;
 	if (kind != Game::end_retirement && kind != Game::end_score) add_bonus(game, date, winner);
 	const bool known = static_cast<uint32_t>(kind) < std::size(victory_label);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	if (won) {
 		civ3::temp_append(::source_literals::str_end_game_win.ptr());
 		if (kind == Game::end_score) civ3::temp_append(::source_literals::str_turn_limit_suffix.ptr());

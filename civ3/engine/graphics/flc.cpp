@@ -12,8 +12,8 @@
 // The compiler inlined the files' and palettes' small methods, memcpy and
 // memset, and the palette list's `add` into open.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -90,10 +90,9 @@ using civ3::PaletteListNode;
 CIV3_GLOBAL(flc_list_palette, flc_list_palette, civ3::gaddr<Palette>);
 
 // `rep stosd` then `rep stosb`: n bytes of `byte`.
-void fill(civ3::gaddr<void> to, uint8_t byte, uint32_t n) {
-	civ3::gaddr<uint8_t> dst = to.as<uint8_t>();
-	for (uint32_t k = n >> 2; k; --k, dst += 4) civ3::Bytes(dst).at<uint32_t>(0).set(static_cast<uint32_t>(byte * 0x01010101u));
-	for (uint32_t k = n & 3; k; --k, dst += 1) civ3::Bytes(dst).at<uint8_t>(0).set(static_cast<uint8_t>(byte));
+void fill(uint8_t* dst, uint8_t byte, uint32_t n) {
+	for (uint32_t k = n >> 2; k; --k, dst += 4) civ3::store<uint32_t>(dst, static_cast<uint32_t>(byte * 0x01010101u));
+	for (uint32_t k = n & 3; k; --k, dst += 1) *dst = byte;
 }
 
 // The packet loops of byte_run and delta_flc are the largest part of a war
@@ -104,7 +103,7 @@ void fill(civ3::gaddr<void> to, uint8_t byte, uint32_t n) {
 // destination does not start inside the source after its start, which a
 // forward copy would read back. Everything else keeps the original's way.
 // The direction flag stays fixed through the packet loops.
-bool below_end(const civ3::Bytes& a, uint32_t n) { return a.fits(n); }
+bool below_end(const uint8_t* a, uint32_t n) { return n <= UINTPTR_MAX - reinterpret_cast<uintptr_t>(a); }
 
 // Packets of 32 bytes or fewer are copied and filled without a call: as up
 // to four accesses of up to eight bytes that may overlap, a copy's loads all
@@ -113,79 +112,80 @@ bool below_end(const civ3::Bytes& a, uint32_t n) { return a.fits(n); }
 // as a copy, whose record of the bytes goes with them.
 constexpr uint32_t short_packet = 32;
 
-void short_copy(civ3::Bytes dst, civ3::Bytes src, uint32_t n) {
+void short_copy(uint8_t* dst, const uint8_t* src, uint32_t n) {
 	constexpr uint32_t q = sizeof(uint64_t), d = sizeof(uint32_t);
 	if (n >= 2 * q) {
 		const uint32_t tail = n - 2 * q;
-		const uint64_t a = src.at<uint64_t>(0).get(), b = src.at<uint64_t>(q).get();
-		const uint64_t y = src.at<uint64_t>(tail).get(), z = src.at<uint64_t>(tail + q).get();
-		dst.at<uint64_t>(0).set(a);
-		dst.at<uint64_t>(q).set(b);
-		dst.at<uint64_t>(tail).set(y);
-		dst.at<uint64_t>(tail + q).set(z);
+		const uint64_t a = civ3::load<uint64_t>(src), b = civ3::load<uint64_t>(src + q);
+		const uint64_t y = civ3::load<uint64_t>(src + tail), z = civ3::load<uint64_t>(src + tail + q);
+		civ3::store<uint64_t>(dst, a);
+		civ3::store<uint64_t>(dst + q, b);
+		civ3::store<uint64_t>(dst + tail, y);
+		civ3::store<uint64_t>(dst + tail + q, z);
 	} else if (n >= q) {
 		const uint32_t tail = n - q;
-		const uint64_t a = src.at<uint64_t>(0).get(), z = src.at<uint64_t>(tail).get();
-		dst.at<uint64_t>(0).set(a);
-		dst.at<uint64_t>(tail).set(z);
+		const uint64_t a = civ3::load<uint64_t>(src), z = civ3::load<uint64_t>(src + tail);
+		civ3::store<uint64_t>(dst, a);
+		civ3::store<uint64_t>(dst + tail, z);
 	} else if (n >= d) {
 		const uint32_t tail = n - d;
-		const uint32_t a = src.at<uint32_t>(0).get(), z = src.at<uint32_t>(tail).get();
-		dst.at<uint32_t>(0).set(a);
-		dst.at<uint32_t>(tail).set(z);
+		const uint32_t a = civ3::load<uint32_t>(src), z = civ3::load<uint32_t>(src + tail);
+		civ3::store<uint32_t>(dst, a);
+		civ3::store<uint32_t>(dst + tail, z);
 	} else if (n) {
 		const uint32_t mid = n >> 1, last = n - 1;
-		const uint8_t a = src.at<uint8_t>(0).get(), b = src.at<uint8_t>(mid).get(), z = src.at<uint8_t>(last).get();
-		dst.at<uint8_t>(0).set(a);
-		dst.at<uint8_t>(mid).set(b);
-		dst.at<uint8_t>(last).set(z);
+		const uint8_t a = src[0], b = src[mid], z = src[last];
+		dst[0] = a;
+		dst[mid] = b;
+		dst[last] = z;
 	}
 }
 
-void short_fill(civ3::Bytes dst, uint8_t byte, uint32_t n) {
+void short_fill(uint8_t* dst, uint8_t byte, uint32_t n) {
 	constexpr uint32_t q = sizeof(uint64_t), d = sizeof(uint32_t);
 	const uint64_t v = byte * 0x0101010101010101ull;
 	if (n >= 2 * q) {
 		const uint32_t tail = n - 2 * q;
-		dst.at<uint64_t>(0).set(v);
-		dst.at<uint64_t>(q).set(v);
-		dst.at<uint64_t>(tail).set(v);
-		dst.at<uint64_t>(tail + q).set(v);
+		civ3::store<uint64_t>(dst, v);
+		civ3::store<uint64_t>(dst + q, v);
+		civ3::store<uint64_t>(dst + tail, v);
+		civ3::store<uint64_t>(dst + tail + q, v);
 	} else if (n >= q) {
 		const uint32_t tail = n - q;
-		dst.at<uint64_t>(0).set(v);
-		dst.at<uint64_t>(tail).set(v);
+		civ3::store<uint64_t>(dst, v);
+		civ3::store<uint64_t>(dst + tail, v);
 	} else if (n >= d) {
 		const uint32_t tail = n - d;
-		dst.at<uint32_t>(0).set(static_cast<uint32_t>(v));
-		dst.at<uint32_t>(tail).set(static_cast<uint32_t>(v));
+		civ3::store<uint32_t>(dst, static_cast<uint32_t>(v));
+		civ3::store<uint32_t>(dst + tail, static_cast<uint32_t>(v));
 	} else if (n) {
 		const uint32_t mid = n >> 1, last = n - 1;
-		dst.at<uint8_t>(0).set(byte);
-		dst.at<uint8_t>(mid).set(byte);
-		dst.at<uint8_t>(last).set(byte);
+		dst[0] = byte;
+		dst[mid] = byte;
+		dst[last] = byte;
 	}
 }
 
 void copy_packet(civ3::gaddr<uint8_t> to, civ3::gaddr<const uint8_t> from, uint32_t n) {
-	const civ3::Bytes dst(to), src(from);
-	if (below_end(src, n) && below_end(dst, n) && (dst <= src || dst - src >= n)) {
+	uint8_t* const dst = civ3::raw_bytes(to);
+	const uint8_t* const src = civ3::raw_bytes(from);
+	if (below_end(src, n) && below_end(dst, n) && (dst <= src || static_cast<uint32_t>(dst - src) >= n)) {
 #ifndef RC_STACK_AUDIT
 		if (n <= short_packet) return short_copy(dst, src, n);
 #endif
-		dst.copy(src, n);
+		if (n) std::memmove(dst, src, n);
 	} else {
-		dst.copy_forward(src, n);
+		civ3::copy_forward(dst, src, n);
 	}
 }
 
 void fill_packet(civ3::gaddr<uint8_t> to, uint8_t byte, uint32_t n) {
-	const civ3::Bytes dst(to);
+	uint8_t* const dst = civ3::raw_bytes(to);
 	if (n && below_end(dst, n)) {
 		if (n <= short_packet) short_fill(dst, byte, n);
-		else dst.fill(byte, n);
+		else std::memset(dst, byte, n);
 	} else {
-		fill(to, byte, n);
+		fill(dst, byte, n);
 	}
 }
 
@@ -383,7 +383,7 @@ uint32_t civ3::engine::flc_load(civ3::Flc flc, uint32_t flags) {
 	}
 	const uint32_t size = flc.file_size();
 	const civ3::MappedFile file = *flc.file();
-	civ3::Bytes(flc.data()).copy_forward(civ3::Bytes(file.view()), size);
+	civ3::copy_forward(civ3::raw_bytes(flc.data().get()), civ3::raw_bytes(file.view().get()), size);
 	// The file was there on entry, so the original's null check before its
 	// deleting destructor always passes. The call goes through the vtable in
 	// edx, which the destructor can leave there for open.
@@ -420,7 +420,7 @@ uint32_t civ3::engine::flc_index(civ3::Flc flc, uint32_t direction_count, uint32
 	if (const gaddr<gaddr<uint8_t>> old = flc.directions().get()) civ3::crt::operator_delete(old);
 	flc.directions().set(civ3::crt::operator_new(directions * sizeof(gaddr<uint8_t>)).as<gaddr<uint8_t>>());
 	flc.frames().set(civ3::crt::operator_new(directions * frames * sizeof(gaddr<uint8_t>)).as<gaddr<uint8_t>>());
-	fill(flc.frames().get(), 0, directions * frames);
+	fill(civ3::raw_bytes(flc.frames().get()), 0, directions * frames);
 	if (!flc.directions()) return Flc::out_of_memory;
 
 	gaddr<uint8_t> p = flc.data().get() + static_cast<int32_t>(flc.header()->oframe1());
@@ -429,7 +429,7 @@ uint32_t civ3::engine::flc_index(civ3::Flc flc, uint32_t direction_count, uint32
 		flc.directions()[d].set(p);
 		for (uint32_t f = 0; f <= frames; ++f) {
 			if (f == frames && d == directions - 1) break;
-			do p += static_cast<int32_t>(civ3::Bytes(p).at<uint32_t>(0).get());
+			do p += static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(p)));
 			while (FlcChunk(p.as<FlcChunk>()).type() != FlcChunk::frame);
 			if (f != frames) flc.frames()[k++].set(p);
 		}
@@ -502,7 +502,7 @@ civ3::Sprite civ3::engine::flc_next_frame(const civ3::Flc flc, const civ3::FlcPl
 		player.chunk().set(flc.directions()[static_cast<uint32_t>(player.direction())].get());
 		player.frame() = 0;
 	}
-	player.chunk().set(player.chunk().get() + static_cast<int32_t>(civ3::Bytes(player.chunk().get()).at<uint32_t>(0).get()));
+	player.chunk().set(player.chunk().get() + static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(player.chunk().get()))));
 	return player.sprite();
 }
 // decode_frame(direction, frame, player, target): the player at `frame` of
@@ -527,7 +527,7 @@ civ3::Sprite civ3::engine::flc_decode_frame(civ3::Flc flc, uint32_t direction_in
 		player.frame() = 0;
 		player.chunk().set(flc.directions()[static_cast<uint32_t>(direction)].get());
 		civ3::engine::flc_chunk(flc, FlcChunk(player.chunk().get().as<FlcChunk>()), player, target);
-		player.chunk().set(player.chunk().get() + static_cast<int32_t>(civ3::Bytes(player.chunk().get()).at<uint32_t>(0).get()));
+		player.chunk().set(player.chunk().get() + static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(player.chunk().get()))));
 	}
 	while (player.frame() != wanted) civ3::engine::flc_next_frame(flc, player, civ3::Sprite::none());
 	return player.sprite();
@@ -567,7 +567,7 @@ uint32_t civ3::engine::flc_chunk(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer 
 		} else {
 			civ3::engine::flc_chunk(flc, FlcChunk(sub.as<FlcChunk>()), player, target);
 		}
-		sub += static_cast<int32_t>(civ3::Bytes(sub).at<uint32_t>(0).get());
+		sub += static_cast<int32_t>(civ3::load<uint32_t>(civ3::raw_bytes(sub)));
 	}
 	return 0;
 }
@@ -589,15 +589,15 @@ uint32_t civ3::engine::flc_color(civ3::Flc flc, FlcChunk chunk) {
 	if (const auto colours = civ3::drawing_palette(*flc.palette()))
 		colours.get_entries(entries, 0, Palette::entries);
 	gaddr<const uint8_t> p = chunk.ptr().as<const uint8_t>() + static_cast<int32_t>(FlcChunk::data);
-	const uint32_t packets = civ3::Bytes(p).at<uint16_t>(0).get();
+	const uint32_t packets = civ3::load<uint16_t>(civ3::raw_bytes(p));
 	p += 2;
 	uint8_t index = 0;
 	for (uint32_t left = packets; left; --left) {
-		index = static_cast<uint8_t>(index + civ3::Bytes(p).at<uint8_t>(0).get());
-		const uint32_t count = civ3::Bytes(p + 1).at<uint8_t>(0).get() ? civ3::Bytes(p + 1).at<uint8_t>(0).get() : 0x100;
+		index = static_cast<uint8_t>(index + civ3::raw_bytes(p)[0]);
+		const uint32_t count = civ3::raw_bytes(p)[1] ? civ3::raw_bytes(p)[1] : 0x100;
 		p += 2;
 		const uint32_t bytes = count * 3;
-		civ3::Bytes(entries + index * 3).copy_forward(civ3::Bytes(p), bytes);
+		civ3::copy_forward(civ3::raw_bytes(entries + index * 3), civ3::raw_bytes(p), bytes);
 		index = static_cast<uint8_t>(index + count);
 		p += static_cast<int32_t>(bytes);
 	}
@@ -617,32 +617,32 @@ uint32_t civ3::engine::flc_delta_flc(civ3::Flc flc, FlcChunk chunk, civ3::FlcPla
 	gaddr<const uint8_t> p = chunk.ptr().as<const uint8_t>() + static_cast<int32_t>(FlcChunk::data);
 	gaddr<uint8_t> line = civ3::drawing_sprite(target).pixels();
 
-	uint16_t lines = civ3::Bytes(p).at<uint16_t>(0).get();
+	uint16_t lines = civ3::load<uint16_t>(civ3::raw_bytes(p));
 	p += 2;
 	while (lines--) {
 		uint16_t op;
 		for (;;) {
-			op = civ3::Bytes(p).at<uint16_t>(0).get();
+			op = civ3::load<uint16_t>(civ3::raw_bytes(p));
 			p += 2;
 			if ((op & 0xC000) != 0xC000) break;
 			const auto skip = static_cast<int16_t>(op);
 			line += static_cast<int32_t>((static_cast<uint32_t>(skip < 0 ? -skip : skip) & 0xFFFF) * static_cast<uint32_t>(width()));
 		}
 		if (op & 0x8000) {
-			civ3::Bytes(line + width() - 1).at<uint8_t>(0).set(static_cast<uint8_t>(op));
-			op = civ3::Bytes(p).at<uint16_t>(0).get();
+			civ3::raw_bytes(line + width() - 1)[0] = static_cast<uint8_t>(op);
+			op = civ3::load<uint16_t>(civ3::raw_bytes(p));
 			p += 2;
 		}
 		gaddr<uint8_t> dst = line;
 		for (uint16_t packets = op; packets--;) {
-			dst += civ3::Bytes(p).at<uint8_t>(0).get();
-			const auto count = static_cast<int8_t>(civ3::Bytes(p + 1).at<uint8_t>(0).get());
+			dst += civ3::raw_bytes(p)[0];
+			const auto count = static_cast<int8_t>(civ3::raw_bytes(p)[1]);
 			p += 2;
 			if (count < 0) {
-				const uint16_t word = civ3::Bytes(p).at<uint16_t>(0).get();
+				const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(p));
 				p += 2;
 				// -128 stays -128, and fills nothing.
-				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) civ3::Bytes(dst).at<uint16_t>(0).set(static_cast<uint16_t>(word));
+				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) civ3::store<uint16_t>(civ3::raw_bytes(dst), word);
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
 				copy_packet(dst, p, bytes);
@@ -661,7 +661,7 @@ uint32_t civ3::engine::flc_black(civ3::Flc, FlcChunk, civ3::FlcPlayer, const civ
 	const gaddr<uint8_t> pixels = civ3::drawing_sprite(target).pixels();
 	const civ3::JglSprite sprite = *target.jgl_sprite();
 	const uint32_t height = sprite.height();
-	fill(pixels, 0, height * sprite.width());
+	fill(civ3::raw_bytes(pixels), 0, height * sprite.width());
 	civ3::drawing_sprite(target).written(1);
 	return 0;
 }
@@ -678,18 +678,18 @@ uint32_t civ3::engine::flc_byte_run(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlay
 		uint32_t left = flc.header()->width();
 		p += 1;
 		while (left) {
-			const auto n = static_cast<int8_t>(civ3::Bytes(p).at<uint8_t>(0).get());
+			const auto n = static_cast<int8_t>(civ3::raw_bytes(p)[0]);
 			p += 1;
 			int32_t count;
 			if (n < 0) {
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
-				if (count < 0) civ3::Bytes(dst).copy_forward(civ3::Bytes(p), static_cast<uint32_t>(count));
+				if (count < 0) civ3::copy_forward(civ3::raw_bytes(dst), civ3::raw_bytes(p), static_cast<uint32_t>(count));
 				else copy_packet(dst, p, static_cast<uint32_t>(count));
 				p += count;
 			} else {
 				count = n;
-				const uint8_t value = civ3::Bytes(p).at<uint8_t>(0).get();
+				const uint8_t value = civ3::raw_bytes(p)[0];
 				p += 1;
 				fill_packet(dst, value, static_cast<uint32_t>(count));
 			}
@@ -707,7 +707,7 @@ uint32_t civ3::engine::flc_fli_copy(civ3::Flc, FlcChunk chunk, civ3::FlcPlayer, 
 	const gaddr<uint8_t> pixels = civ3::drawing_sprite(target).pixels();
 	const civ3::JglSprite sprite = *target.jgl_sprite();
 	const uint32_t height = sprite.height();
-	civ3::Bytes(pixels).copy_forward(civ3::bytes_of(chunk) + FlcChunk::data, height * sprite.width());
+	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(chunk.ptr()) + FlcChunk::data, height * sprite.width());
 	civ3::drawing_sprite(target).written(1);
 	return 0;
 }

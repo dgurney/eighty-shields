@@ -755,7 +755,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		for (int32_t g = scenario.resource_count().get() - 1; g >= 0; --g) {
 			const biq::Resource good = scenario.resources()[static_cast<uint32_t>(g)];
 			if (!cities::has_resource(city, g) || !biq::resource::is_strategic(good)) continue;
-			const std::string caption = std::string(good.name().get()) + ": " +
+			const std::string caption = std::string(good.name().view()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
 			const ScratchString text(caption);
 			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(civ3::the_map_renderer(), good.icon().get(), false);

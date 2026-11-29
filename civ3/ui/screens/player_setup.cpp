@@ -4,7 +4,7 @@
 #include "civ3/ui/popup.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/ui_styles.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/clamp.h"
 #include "civ3/ui/picker.h"
@@ -25,6 +25,7 @@
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/game.h"
 #include "civ3/guest/override.h"
+#include "civ3/raw.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/game/state.h"
@@ -109,7 +110,7 @@ PlayerSetupPicker player_setup_picker_construct(PlayerSetupPicker self) {
 int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<int32_t> civs, gaddr<CustomLeaderLayout> leader, uint8_t new_game) {
 	player_setup_current().set(self);
 	self.civs().set(civs);
-	civ3::bytes_of(self.custom_leader()).copy(::civ3::Bytes(leader), sizeof(CustomLeaderLayout));
+	std::memmove(raw_bytes(self.custom_leader().ptr()), raw_bytes(leader), sizeof(CustomLeaderLayout));
 	player_setup_load_art(self, new_game);
 	window_open(self.as<Window>(), 0u);
 	for (const Button b : {self.back_button(), self.ok_button(), self.description_button(), self.limits_button()})
@@ -143,10 +144,9 @@ int32_t player_setup_screen_run(PlayerSetup self, gaddr<int32_t> civ_out, gaddr<
 	if (self.civilization() > civ3::the_scenario().civilization_count().get() || self.civilization() <= 0) self.civilization() = civ3::the_scenario().civilization_count().get();
 	deref(civ_out) = self.civilization().get();
 	settings.factions()[0] = self.civilization();
-	const auto opponents = Bytes(civs).at<int32_t[decltype(settings.factions())::count]>(0);
 	for (int32_t k = 1; k < std::min(map_civs(), civ3::the_scenario().civilization_count().get() - 1); ++k)
-		settings.factions()[k] = opponents[k - 1].get();
-	::civ3::Bytes(leader).copy(civ3::bytes_of(self.custom_leader()), sizeof(CustomLeaderLayout));
+		settings.factions()[k] = civ3::elements(civs)[k - 1].get();
+	std::memmove(raw_bytes(leader), raw_bytes(self.custom_leader().ptr()), sizeof(CustomLeaderLayout));
 	// Its art let go of.
 	if (const gaddr<uint8_t> list = self.free_civs().get()) crt::operator_delete(gaddr<void>(list));
 	self.free_civs().set(nullptr);
@@ -247,7 +247,7 @@ void player_setup_make_civ_list(PlayerSetup self) {
 	const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().civilization_count().get() + 1);
 	const gaddr<void> list = crt::operator_new(n);
 	self.free_civs().set(list.as<uint8_t>());
-	::civ3::Bytes(list).fill(1, n);
+	std::memset(raw_bytes(list), 1, n);
 	for (int32_t k = 0; k < civ3::the_scenario().leader_count().get(); ++k) {
 		const biq::Leader l = leader_at(k);
 		if (!l.human() && l.civ() > -1) self.free_civs()[l.civ().get()].set(0);

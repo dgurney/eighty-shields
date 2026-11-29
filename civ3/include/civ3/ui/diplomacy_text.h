@@ -7,8 +7,8 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/net/multiplayer.h"
+#include "civ3/text.h"
 #include "civ3/ui/main_screen.h"
 #include <charconv>
 #include <cstring>
@@ -38,11 +38,11 @@ inline TripleNode deals(int32_t p, int32_t other) {
 inline void append_number(gaddr<char> to, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	Bytes(to).strcat(digits);
+	cstr::append(chars(to), digits);
 }
 inline void set_text(gaddr<char> text) {
-	civ3::temp_str().bytes()[0] = 0;
-	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(text));
+	civ3::temp_str()[0] = 0;
+	civ3::temp_str().append(cstr::view(chars(text)));
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
@@ -70,13 +70,13 @@ inline int32_t line_height(Surface surface) {
 
 // temp_str drawn from x, centred in a width from x, or ending at x.
 inline void draw_text(Surface surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
+	civ3::engine::surface_draw_text(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 inline void draw_text_centered(Surface surface, int32_t x, int32_t y, int32_t width) {
-	civ3::engine::surface_draw_text_centered(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
+	civ3::engine::surface_draw_text_centered(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width), static_cast<int32_t>(civ3::temp_str().size()));
 }
 inline void draw_text_right(Surface surface, int32_t x, int32_t y) {
-	civ3::engine::surface_draw_text_right(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::Bytes(civ3::temp_str().ptr()).length()));
+	civ3::engine::surface_draw_text_right(surface, civ3::temp_str().ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 // The room of the screen's wrapped texts, 0x8a lower while it shows the

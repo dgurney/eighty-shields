@@ -62,8 +62,8 @@ namespace civ3::ui {
 // government the tech allows: the offer of a revolution
 // (NEW_GOVERNMENT_AVAILABLE) with its civilopedia entry, until it is
 // answered; the second answer starts one.
-void main_screen_new_government_available(gaddr<void> screen, int32_t t) {
-	const auto who = [&] { return MainScreen(screen.as<MainScreen>()).screen_player().get(); };
+void main_screen_new_government_available(MainScreen screen, int32_t t) {
+	const auto who = [&] { return screen.screen_player().get(); };
 	const Popup popup{civ3::ui::get_popup_form()};
 	if (civ3::net::is_multiplayer()) {
 		const civ3::MpObject deferred_owner = civ3::the_mp_object();
@@ -96,10 +96,10 @@ void main_screen_new_government_available(gaddr<void> screen, int32_t t) {
 // it knows, its own among them), else confirmed on a popup on the stack,
 // through the network in a network game. The popup's text is set through
 // its vtable's slot, read from the vtable the original stores.
-void main_screen_confirm_revolution(gaddr<void> screen) {
+void main_screen_confirm_revolution(MainScreen screen) {
 	civ3::storage_t<GamePopup> popup_local_storage{};
 	const GamePopup popup_local = civ3::local_view<GamePopup>(popup_local_storage);
-	const auto who = [&] { return MainScreen(screen.as<MainScreen>()).screen_player().get(); };
+	const auto who = [&] { return screen.screen_player().get(); };
 	const Popup popup{civ3::ui::get_popup_form()};
 	const Scenario scenario = the_scenario();
 	if (scenario.transition_government() == player(who()).government()) {

@@ -1,6 +1,5 @@
 // The diplomacy screen's clicks (civ3/include/civ3/ui/diplomacy_click.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
@@ -10,6 +9,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/files.h"
+#include "civ3/text.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/multiplayer.h"
@@ -780,13 +780,12 @@ struct Click {
 	// income.
 	std::optional<int32_t> ask_gold(Player side, int32_t item) const {
 		constexpr int32_t per_turn = 0, sum = 1;
-		civ3::storage_t<char[16]> digits_storage{};
-		const auto digits = civ3::local_view<char[16]>(digits_storage);
+		civ3::FixedString<16> digits{};
 		const gaddr<char> text = civ3::temp_str().ptr(), entered = snippet_state::entered_text()[0].ptr();
 		construct_game_popup(popup);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		crt::write_decimal(digits.ptr().as<char>(), 0);
-		Bytes(text).strcat(civ3::bytes_of(digits));
+		civ3::temp_str().append(digits.view());
 		popup.as<Popup>().set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, text, 0x44, 0);
 		const Popup p = popup.as<Popup>();
 		civ3::ui::popup_prepare(popup.as<civ3::Popup>());

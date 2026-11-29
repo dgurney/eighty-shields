@@ -14,11 +14,12 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/tile_effect.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 namespace {
 
@@ -195,7 +196,7 @@ uint32_t civ3::game::tile_write(DataIO io, gaddr<void> bytes) {
 	const Tile t = tile_of(io);
 	uint32_t written = 0;
 	for (int k = 0; k < 4; ++k) {
-		const uint32_t n = civ3::write_saved_record(io, t, blocks[k], Bytes(bytes + written));
+		const uint32_t n = civ3::write_saved_record(io, t, blocks[k], civ3::raw_bytes(bytes + written));
 		if (!n) return written;
 		written += n;
 	}
@@ -205,7 +206,7 @@ uint32_t civ3::game::tile_write(DataIO io, gaddr<void> bytes) {
 // Reads up to 4 TILE records depending on version; first tile latches tile_record_version.
 uint32_t civ3::game::tile_read(DataIO io, gaddr<void> bytes) {
 	const Tile t = tile_of(io);
-	const uint32_t n = civ3::read_saved_record(io, t, blocks[0], Bytes(bytes));
+	const uint32_t n = civ3::read_saved_record(io, t, blocks[0], civ3::raw_bytes(bytes));
 	if (!n) return 0;
 	if (civ3::save_major() < first_major_with_version) t.version() = 0;
 	Field<int32_t> known = tile_record_version();
@@ -219,12 +220,12 @@ uint32_t civ3::game::tile_read(DataIO io, gaddr<void> bytes) {
 	}
 	uint32_t offset = n;
 	if (t.version() >= 3) {
-		const uint32_t r = civ3::read_saved_record(io, t, blocks[1], Bytes(bytes + n));
+		const uint32_t r = civ3::read_saved_record(io, t, blocks[1], civ3::raw_bytes(bytes + n));
 		if (!r) return 0;
 		offset += r;
 	}
 	if (t.version() >= 5) {
-		const uint32_t r = civ3::read_saved_record(io, t, blocks[2], Bytes(bytes + offset));
+		const uint32_t r = civ3::read_saved_record(io, t, blocks[2], civ3::raw_bytes(bytes + offset));
 		if (!r) return 0;
 		offset += r;
 	}
@@ -232,7 +233,7 @@ uint32_t civ3::game::tile_read(DataIO io, gaddr<void> bytes) {
 	if (t.version() >= Tile::current_version && civ3::save_minor() < first_minor_without_gap)
 		offset += gap_before_view;
 	civ3::tile::upgrade(t, civ3::the_scenario().old_format().get() != 0);
-	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], Bytes(bytes + offset));
+	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], civ3::raw_bytes(bytes + offset));
 	if (!r) return 0;
 	t.unit() = -1;
 	return r + offset;

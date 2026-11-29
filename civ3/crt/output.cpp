@@ -6,6 +6,8 @@
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/format_arguments.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 
 #include <bit>
 #include <charconv>
@@ -17,7 +19,6 @@
 
 namespace {
 
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::Local;
 
@@ -75,7 +76,7 @@ uint32_t format_string(gaddr<char> buffer, gaddr<const char> format, Args... arg
 }
 
 uint32_t write_stream(gaddr<civ3::CrtFile> file, gaddr<const char> format, FormatArguments args) {
-	return render(static_cast<const uint8_t*>(Bytes(format).host()), args,
+	return render(civ3::raw_bytes(format), args,
 	              [&](uint8_t ch) { return civ3::crt::put_byte(file, ch); });
 }
 
@@ -257,8 +258,8 @@ uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, g
 
 // _vsnprintf (0x0064c042) and fprintf (0x0064b0dc).
 uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args) {
-	auto* out = reinterpret_cast<char*>(Bytes(buffer).contiguous_data());
-	const uint32_t written = render(static_cast<const uint8_t*>(Bytes(format).host()), args, [&](uint8_t ch) {
+	char* out = civ3::chars(buffer);
+	const uint32_t written = render(civ3::raw_bytes(format), args, [&](uint8_t ch) {
 		if (!count) return false;
 		--count;
 		*out++ = static_cast<char>(ch);
@@ -269,9 +270,8 @@ uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const 
 }
 uint32_t civ3::crt::print_line_format(gaddr<CrtFile> stream, gaddr<const char> line) {
 	lock_stream(stream);
-	const Bytes text(line);
-	const auto* data = reinterpret_cast<const uint8_t*>(text.contiguous_data());
-	const FormatArguments args(std::span(data, text.str().size() + 1));
+	const uint8_t* const data = civ3::raw_bytes(line);
+	const FormatArguments args(std::span(data, std::strlen(civ3::chars(line)) + 1));
 	const uint32_t written = write_stream(stream, line, args);
 	unlock_stream(stream);
 	return written;
@@ -381,12 +381,12 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			text = static_cast<const uint8_t*>(args.pointer());
 			const uint8_t* p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = static_cast<const uint8_t*>(Bytes(null_wide_string().get()).host());
+				if (!text) text = civ3::raw_bytes(null_wide_string().get());
 				bufferiswide = true;
-				for (p = text; max-- && civ3::detail::Backing::read<uint16_t>(p); p += 2) {}
+				for (p = text; max-- && civ3::load<uint16_t>(p); p += 2) {}
 				textlen = static_cast<uint32_t>((p - text) >> 1);
 			} else {
-				if (!text) text = static_cast<const uint8_t*>(Bytes(null_string().get()).host());
+				if (!text) text = civ3::raw_bytes(null_string().get());
 				for (p = text; max-- && *p; p += 1) {}
 				textlen = static_cast<uint32_t>(p - text);
 			}
@@ -418,15 +418,15 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			const CountedString counted = civ3::detail::Backing::at_storage<CountedString>(args.pointer());
 			const gaddr<const char> s = counted ? counted.buffer().get() : 0;
 			if (!s) {
-				text = static_cast<const uint8_t*>(Bytes(null_string().get()).host());
+				text = civ3::raw_bytes(null_string().get());
 				textlen = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(text)));
 			} else if (flags & fl_widechar) {
-				text = static_cast<const uint8_t*>(Bytes(s).host());
+				text = civ3::raw_bytes(s);
 				textlen = sx16(counted.length().get()) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
-				text = static_cast<const uint8_t*>(Bytes(s).host());
+				text = civ3::raw_bytes(s);
 				textlen = sx16(counted.length().get());
 			}
 			break;
@@ -558,7 +558,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 				// bits).
 				const uint8_t* p = text;
 				for (uint32_t left = textlen; left; --left) {
-					const uint16_t wc = civ3::detail::Backing::read<uint16_t>(p);
+					const uint16_t wc = civ3::load<uint16_t>(p);
 					p += 2;
 					if (wc >= 0x100) break;
 					write_char(static_cast<uint8_t>(wc));
@@ -572,7 +572,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 
 	normal_char:
 		bufferiswide = false;
-		if (Bytes(character_types()).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
+		if (civ3::load<uint16_t>(civ3::raw_bytes(character_types().get()) + 2 * uint32_t{ch}) & 0x8000) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
 			ch = *format++;

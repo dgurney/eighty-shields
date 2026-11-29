@@ -30,12 +30,12 @@ struct CivilopediaAllowed : View<CivilopediaAllowed, CivilopediaAllowedLayout> {
 // 0x12c bytes. A class's own fields follow it.
 struct CivilopediaEntryLayout {
 	vptr vtable;                       // 0x000, CivilopediaEntry's slots
-	char name[0x40];                   // 0x004
-	char key[0x40];                    // 0x044, e.g. "PRTO_Warrior"
+	FixedString<0x40> name;            // 0x004
+	FixedString<0x40> key;             // 0x044, e.g. "PRTO_Warrior"
 	// The paths of its pictures (#ICON_<key>'s two lines), each empty for
 	// none or the class's own.
-	char small_picture[0x40];          // 0x084
-	char large_picture[0x40];          // 0x0c4
+	FixedString<0x40> small_picture;   // 0x084
+	FixedString<0x40> large_picture;   // 0x0c4
 	// Whether its second page is shown: its description, or for a concept
 	// and a civilization the rest of its text.
 	uint8_t shown_more;                // 0x104
@@ -143,7 +143,7 @@ struct CivilopediaStep : View<CivilopediaStep, CivilopediaStepLayout> {
 // The form (constructor civilopedia_construct), 0x917c bytes.
 struct CivilopediaLayout {
 	embed<Form> form;                  // 0x0000
-	char icons[0x104];                 // 0x0574, the path of the icons' file read (civilopedia_read)
+	FixedString<0x104> icons;          // 0x0574, the path of the icons' file read (civilopedia_read)
 	embed<GamePopup> popup;     // 0x0678, a popup of its own, which nothing shows [guess]
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
 	// and 4.
@@ -192,7 +192,7 @@ struct CivilopediaLayout {
 	int32_t row;                       // 0x9068
 	int32_t column;                    // 0x906c
 	int32_t count;                     // 0x9070, the entries'
-	char texts[0x104];                 // 0x9074, the path of the file read
+	FixedString<0x104> texts;          // 0x9074, the path of the file read
 	gaddr<gaddr<CivilopediaEntry>> entries; // 0x9178, an array of pointers to them
 };
 struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
@@ -263,6 +263,12 @@ void civilopedia_clear(Civilopedia self);
 // array): by their names, German letters spelt out, raised and without a
 // leading "THE ", then by their keys raised.
 int32_t civilopedia_compare(gaddr<const void> a, gaddr<const void> b);
+// The original's strcpy of `text` into one of the entry's four texts (name,
+// key, small_picture, large_picture): a longer one runs on into the texts
+// after it and then the entry's numbers, as their bytes, as far as `record`;
+// past that are its pointers, whose original 4-byte addresses the host's
+// cannot hold, so the game ends there.
+void civilopedia_entry_copy_text(CivilopediaEntry e, FixedString<0x40>& field, std::string_view text);
 // The index of the entry of `key`, or -1.
 int32_t civilopedia_find_key(Civilopedia self, gaddr<const char> key);
 

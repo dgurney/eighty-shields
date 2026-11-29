@@ -14,6 +14,8 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 
 namespace {
 
@@ -100,7 +102,7 @@ void assign_list(NameList<T> dst, const NameList<T>& src) {
 		dst.borrowed = 0;
 	}
 	if (const uint32_t n = static_cast<uint32_t>(dst.count.get()))
-		civ3::Bytes(dst.names).copy_forward(civ3::Bytes(src.names), n * civ3::elem_size<T>);
+		civ3::copy_forward(civ3::raw_bytes(dst.names.get()), civ3::raw_bytes(src.names.get()), n * civ3::elem_size<T>);
 }
 
 } // namespace
@@ -119,15 +121,15 @@ civ3::biq::Civilization civ3::game::biq_civilization_base_construct(const civ3::
 	r.city_names() = nullptr;
 	r.military_leaders() = nullptr;
 	r.scientific_leaders() = nullptr;
-	r.leader_name() = "";
-	r.leader_title() = "";
-	r.civilopedia() = "";
-	r.adjective() = "";
-	r.name() = "";
-	r.noun() = "";
+	r.leader_name().assign_padded("");
+	r.leader_title().assign_padded("");
+	r.civilopedia().assign_padded("");
+	r.adjective().assign_padded("");
+	r.name().assign_padded("");
+	r.noun().assign_padded("");
 	for (uint32_t k = 0; k < 4; ++k) {
-		r.forward_animations()[k] = "";
-		r.reverse_animations()[k] = "";
+		r.forward_animations()[k].assign_padded("");
+		r.reverse_animations()[k].assign_padded("");
 	}
 	r.culture_group() = -1;
 	r.leader_gender() = 0;
@@ -229,18 +231,18 @@ civ3::biq::Civilization civ3::game::biq_civilization_assign(civ3::biq::Civilizat
 	assign_list(scientific_leaders(r), scientific_leaders(src));
 	// The texts from src's getters, but for the civilopedia's key, which is
 	// copied directly.
-	const auto text = [&](gaddr<const char> name) { return Bytes(name).str(); };
-	r.leader_name() = text(src.get_leader_name_text());
-	r.leader_title() = text(src.get_leader_title_text());
-	r.civilopedia() = civ3::bytes_of(src.civilopedia()).str();
-	r.adjective() = text(src.get_adjective());
-	r.name() = text(src.get_name());
-	r.noun() = text(src.get_noun());
+	const auto text = [&](gaddr<const char> name) { return civ3::cstr::view(civ3::chars(name)); };
+	r.leader_name().assign_padded(text(src.get_leader_name_text()));
+	r.leader_title().assign_padded(text(src.get_leader_title_text()));
+	r.civilopedia().assign_padded(src.civilopedia().view());
+	r.adjective().assign_padded(text(src.get_adjective()));
+	r.name().assign_padded(text(src.get_name()));
+	r.noun().assign_padded(text(src.get_noun()));
 	// The animations; the original keeps the reverse ones' source in its
 	// argument's slot, which it leaves past the last.
 	for (uint32_t k = 0; k < 4; ++k) {
-		r.forward_animations()[k] = civ3::bytes_of(src.forward_animations()[k]).str();
-		r.reverse_animations()[k] = civ3::bytes_of(src.reverse_animations()[k]).str();
+		r.forward_animations()[k].assign_padded(src.forward_animations()[k].view());
+		r.reverse_animations()[k].assign_padded(src.reverse_animations()[k].view());
 	}
 	r.culture_group() = src.culture_group().get();
 	r.leader_gender() = src.leader_gender().get();

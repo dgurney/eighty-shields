@@ -7,6 +7,9 @@
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/override.h"
+#include "civ3/raw.h"
+
+#include <cstring>
 
 int32_t civ3::biq::world_characteristics::write(WorldCharacteristics w, gaddr<CrtFile> file) {
 	RecordWriter r(file);
@@ -94,10 +97,9 @@ int32_t civ3::biq::world_map::read(Map map, gaddr<CrtFile> file) {
 			map.resource_counts().set(nullptr);
 		}
 		if (n) {
-			const civ3::gaddr<void> counts = crt::operator_new(n * 4);
-			map.resource_counts().set(counts.as<int32_t>());
-			const Bytes resource_counts(counts);
-			for (uint32_t b = 0; b < n * 4; ++b) resource_counts.at<uint8_t>(b) = 0;
+			const civ3::gaddr<int32_t> counts = crt::operator_new(n * 4).as<int32_t>();
+			map.resource_counts().set(counts);
+			std::memset(raw_bytes(counts), 0, n * 4);
 		}
 	}
 	const uint32_t n = count.get();

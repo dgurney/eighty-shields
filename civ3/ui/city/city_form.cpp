@@ -10,7 +10,8 @@
 #include "civ3/engine/unit_art.h"
 // The city screen (civ3/include/civ3/ui/city_form.h).
 
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/audio.h"
@@ -108,7 +109,7 @@ namespace {
 
 void load_animation_of(CityForm self, int32_t type) {
 	const City city(self.city());
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const uint32_t owner = city.owner();
 	civ3::units::type_art_path(the_scenario(), type, player(owner).era(), civ3::temp_str().ptr(), static_cast<int32_t>(owner));
 	civ3::engine::unit_art_load_animation(civ3::the_unit_art(), civ3::temp_str().ptr(), self.unit_animation(), City(self.city()).owner(), 0xffffffff, 0xffffffff, false);
@@ -329,11 +330,10 @@ void city_form_draw_improvement_icons(Form list, int32_t building, uint32_t, int
 void city_form_print_production(CityForm self, CityProductionText out, uint32_t) {
 	// The turns' digits, where the original's frame has them; the calls go
 	// below it.
-	civ3::storage_t<char[0x4c]> digits_storage{};
-	const Text<0x4c> digits = civ3::local_view<char[0x4c]>(digits_storage);
+	civ3::FixedString<0x4c> digits{};
 	const gaddr<char> temp = civ3::temp_str().ptr();
-	const auto append = [&](gaddr<const char> text) { Bytes(temp).strcat(Bytes(text)); };
-	civ3::temp_str().bytes()[0] = 0;
+	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
+	civ3::temp_str()[0] = 0;
 	const City city(self.city());
 	const int32_t type = city.order().type(), id = city.order().id();
 	if (type == City::improvement) {
@@ -343,8 +343,8 @@ void city_form_print_production(CityForm self, CityProductionText out, uint32_t)
 		civ3::players::unit_cost(player(city.owner()), id, false);
 		append(civ3::the_scenario().unit_types()[id].name().ptr());
 	}
-	civ3::bytes_of(out.order()).strcpy(Bytes(temp));
-	civ3::temp_str().bytes()[0] = 0;
+	out.order().assign(cstr::view(chars(temp)));
+	civ3::temp_str()[0] = 0;
 	append(self.section_labels()[CityForm::turns_before_label].get());
 	append(::civ3::source_literals::str_space.ptr());
 	const auto turns = [&] { return cities::turns_to_build(City(self.city()), type, id, true); };
@@ -352,7 +352,7 @@ void city_form_print_production(CityForm self, CityProductionText out, uint32_t)
 	append(digits.ptr());
 	append(::civ3::source_literals::str_space.ptr());
 	append(self.section_labels()[turns() == 1 ? CityForm::turn_label : CityForm::turns_label].get());
-	civ3::bytes_of(out.turns()).strcpy(Bytes(temp));
+	out.turns().assign(cstr::view(chars(temp)));
 }
 
 void city_form_show(CityForm self, City city_addr, int32_t opener) {
@@ -801,7 +801,7 @@ const int32_t left = (civ3::the_scenario().screen_width() - self.background().wi
 			tip.right() = x - 20 + w;
 			civ3::engine::window_invalidate(form, tip);
 			const Unit u = unit;
-			const gaddr<char> name = u.name().bytes()[0]
+			const gaddr<char> name = u.name()[0]
 			                          ? u.name().ptr()
 			                          : civ3::the_scenario().unit_types()[u.type()].name().ptr();
 			civ3::engine::window_show_tip(form, name, tip);
@@ -840,8 +840,7 @@ void city_form_load_art(CityForm self) {
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	civ3::storage_t<char[0x104]> line_copy_storage{};
-	const Text<0x104> line_copy = civ3::local_view<char[0x104]>(line_copy_storage);
+	civ3::FixedString<0x104> line_copy{};
 	civ3::engine::surface_construct(surface);
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width().get()), static_cast<uint32_t>(civ3::the_scenario().screen_height().get()), 0, 1, 0, 0);
 	using Box = Array<Field<int32_t>, 4>;
@@ -852,7 +851,7 @@ void city_form_load_art(CityForm self) {
 		    paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), true);
 		const gaddr<char> last = self.paths()[kept].ptr();
 		if (crt::same_ignoring_case(path, last)) return false;
-		Bytes(last).strcpy(Bytes(path));
+		self.paths()[kept].assign(cstr::view(chars(path)));
 		civ3::engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 2);
 		return true;
 	};
@@ -882,8 +881,8 @@ void city_form_load_art(CityForm self) {
 		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = pictures[k];
 	};
 	const auto tooltip = [&](Button b, uint32_t offset) {
-		civ3::temp_str().bytes()[0] = 0;
-		civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(label(offset)));
+		civ3::temp_str()[0] = 0;
+		civ3::temp_str().assign(cstr::view(chars(label(offset))));
 		button_set_tooltip(b, civ3::temp_str().ptr().as<const char>());
 	};
 	const auto set_box = [&](Box box, int32_t l, int32_t t, int32_t r, int32_t b) {
@@ -1003,7 +1002,7 @@ void city_form_load_art(CityForm self) {
 			const gaddr<void> block = crt::operator_new(count * Sprite::size + SpriteArray::header_size);
 			gaddr<Sprite> sprites = nullptr;
 			if (block) {
-				Bytes(block).at<uint32_t>(0).set(count);
+				civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(count);
 				sprites = (block.as<uint8_t>() + SpriteArray::header_size).as<Sprite>();
 				crt::eh_vector_constructor_iterator(sprites, Sprite::size, static_cast<int32_t>(count), ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 			}
@@ -1022,15 +1021,15 @@ void city_form_load_art(CityForm self) {
 	    paths::scenario_resolve(civ3::the_scenario(), ::civ3::source_literals::str_labels_txt.ptr().as<const char>(), true);
 	const gaddr<char> labels_kept = self.paths()[CityForm::labels_path].ptr();
 	if (!crt::same_ignoring_case(labels, labels_kept)) {
-		Bytes(labels_kept).strcpy(Bytes(labels));
+		self.paths()[CityForm::labels_path].assign(cstr::view(chars(labels)));
 		civ3::engine::text_reader_construct(reader);
 		civ3::engine::text_reader_init(reader, 0x400);
 		const auto line = [&] { return civ3::engine::text_reader_read_line(reader); };
 		const auto keep = [&](gaddr<char> from) {
 			const gaddr<void> block =
-			    crt::operator_new(static_cast<uint32_t>(Bytes(from).str().size()) + 1);
-			Bytes(block).strcpy(Bytes(from));
-			return block;
+			    crt::operator_new(static_cast<uint32_t>(std::strlen(chars(from))) + 1);
+			cstr::copy(chars(block.as<char>()), cstr::view(chars(from)));
+			return block.as<char>();
 		};
 		const struct {
 			gaddr<const char> section;
@@ -1043,7 +1042,7 @@ void city_form_load_art(CityForm self) {
 		                {::source_literals::str_cs_garrison.ptr(), self.garrison_texts().ptr(), 5}};
 		for (const auto& sec : sections) {
 			if (civ3::engine::text_reader_open(reader, labels, sec.section)) continue;
-			for (uint32_t k = 0; k < sec.count; ++k) deref(sec.at.plus(static_cast<int32_t>(k))) = keep(line()).as<char>();
+			for (uint32_t k = 0; k < sec.count; ++k) deref(sec.at.plus(static_cast<int32_t>(k))) = keep(line());
 		}
 		if (!civ3::engine::text_reader_open(reader, labels, ::source_literals::str_cs_mouseover.ptr())) {
 			// The regions of the mouse's tips: the food's two boxes, the
@@ -1074,8 +1073,8 @@ void city_form_load_art(CityForm self) {
 				region(10 + k, at[2] + 0xf, at[1], sign.width(), sign.height());
 			}
 			// The last line, kept anew.
-			Bytes(line_copy.ptr()).strcpy(Bytes(line()));
-			if (const gaddr<void> old = self.line_copy()) {
+			line_copy.assign(cstr::view(chars(line())));
+			if (const gaddr<char> old = self.line_copy()) {
 				crt::operator_delete(old);
 				self.line_copy() = nullptr;
 			}
@@ -1100,8 +1099,7 @@ void city_form_draw(CityForm self) {
 	// counts its drawing returns, and the production's two lines; the calls
 	// go below it.
 
-	civ3::storage_t<char[12]> digits_storage{};
-	const Text<12> digits = civ3::local_view<char[12]>(digits_storage);
+	civ3::FixedString<12> digits{};
 	civ3::storage_t<int32_t[4]> stock_box_storage{};
 	const Array<Field<int32_t>, 4> stock_box = civ3::local_view<int32_t[4]>(stock_box_storage);
 	civ3::storage_t<UiRect> units_box_storage{};
@@ -1131,14 +1129,14 @@ void city_form_draw(CityForm self) {
 		style(0x80000000);
 	};
 	const auto draw_text = [&](gaddr<char> text, int32_t x, int32_t y) {
-		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Bytes(text).str().size()));
+		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(chars(text))));
 	};
 	// A heading of the screen's texts at (x, y), returning where it ends.
 	const auto heading = [&](CityForm::Label k, int32_t x, int32_t y) {
 		const gaddr<char> text = label_text(k);
 		return text ? draw_text(text, x, y) : x;
 	};
-	const auto append = [&](gaddr<const char> text) { Bytes(temp).strcat(Bytes(text)); };
+	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
 	const auto append_number = [&](int32_t v) {
 		civ3::crt::write_decimal(digits.ptr().as<char>(), v);
 		append(digits.ptr());
@@ -1198,7 +1196,7 @@ void city_form_draw(CityForm self) {
 	{
 		const int32_t end = heading(CityForm::culture_label, self.culture_box()[0] + 3, top + 8);
 		font_style(0xa);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append_number(city.culture_income());
 		append(::civ3::source_literals::str_space.ptr());
 		append(label_text(CityForm::per_turn_label));
@@ -1208,7 +1206,7 @@ void city_form_draw(CityForm self) {
 		const uint32_t color = 0x80006f0au;
 		civ3::engine::window_fill_rect(form, static_cast<uint32_t>(left + 0x2d0), static_cast<uint32_t>(top + 0x26), static_cast<uint32_t>(civ3::ftol(static_cast<double>(share) * 105.0)), 0xe, color);
 		if (city.culture_income() > 0) {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			append(label(labels::expand));
 			append(::civ3::source_literals::str_space.ptr());
 			append(label(labels::in));
@@ -1222,14 +1220,14 @@ void city_form_draw(CityForm self) {
 			draw_text(temp, left + 0x2d6, top + 0x29);
 		}
 	}
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::crt::format(temp, ::source_literals::str_culture_count.ptr(), civ3::crt::string_arg(self.culture_texts()[1].get()), static_cast<int32_t>(static_cast<uint32_t>(culture)), static_cast<int32_t>(static_cast<uint32_t>(next)));
 	draw_text(temp, left + 0x2d0, top + 0x3e);
 
 	// The food: the turns to grow (red when it starves), its two numbers, the
 	// icons and its stock.
 	font_style(0xa);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	{
 		gaddr<char> text = nullptr;
 		const int32_t surplus = city.yields()[City::food_surplus];
@@ -1269,7 +1267,7 @@ void city_form_draw(CityForm self) {
 		font_style(0xc);
 		const int32_t end = heading(k, x, y);
 		font_style(0xa);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append_number(number);
 		append(::civ3::source_literals::str_space.ptr());
 		append(label_text(CityForm::per_turn_label));
@@ -1322,7 +1320,7 @@ void city_form_draw(CityForm self) {
 	heading_number(CityForm::commerce_label, commerce_box[0] + 0xc, commerce_box[1] + 8,
 	               city.yields()[City::commerce_net] + city.yields()[City::corruption], commerce_box[1] + 10);
 	if (city.yields()[City::corruption] > 0) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append_number(city.yields()[City::corruption]);
 		draw_text(temp, self.corruption_box()[0] + 5, self.corruption_box()[3] + 10);
 	}
@@ -1334,14 +1332,14 @@ void city_form_draw(CityForm self) {
 	};
 	const auto commerce = [&](int32_t kind) { return cities::net_commerce(city, kind, true); };
 	for (const auto& r : rates) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append_number(commerce(r.kind));
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
 		append_number(rate(r.kind) * 10);
 		append(label_text(CityForm::percent_label));
 		append(::civ3::source_literals::str_close_paren.ptr());
-		civ3::engine::surface_draw_text_right(surface, temp, static_cast<uint32_t>(commerce_box[2] + 0x3c), static_cast<uint32_t>(commerce_box[1] + r.dy), Bytes(temp).str().size());
+		civ3::engine::surface_draw_text_right(surface, temp, static_cast<uint32_t>(commerce_box[2] + 0x3c), static_cast<uint32_t>(commerce_box[1] + r.dy), std::strlen(chars(temp)));
 	}
 	// Their icons, from the right of their boxes, and each row's sign past
 	// it.
@@ -1399,10 +1397,10 @@ void city_form_draw(CityForm self) {
 		for (int32_t g = good_count() - 1; g >= 0; --g) {
 			if (!strategic(g)) continue;
 			sprite(icon(g), x, top + 0x15);
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			append_number(player(City(self.city()).owner()).spare_resources()[g] + 1);
 			const int32_t h = icon(g).height();
-			civ3::engine::surface_draw_text_centered(surface, temp, static_cast<uint32_t>(x), static_cast<uint32_t>(h + top + 0x15), 0x31, Bytes(temp).str().size());
+			civ3::engine::surface_draw_text_centered(surface, temp, static_cast<uint32_t>(x), static_cast<uint32_t>(h + top + 0x15), 0x31, std::strlen(chars(temp)));
 			x += 0x24;
 		}
 		more_button.as<::civ3::Window>().close();
@@ -1444,7 +1442,7 @@ void city_form_draw(CityForm self) {
 		for (int32_t k = pollution; k > 0; --k, x = static_cast<int32_t>(static_cast<uint32_t>(x) + static_cast<uint32_t>(step))) sprite(icon, x, y);
 	}
 	// What is left in the text buffer, on the first button's surface.
-	civ3::engine::surface_draw_text(self.production_button().control().form().surface(), temp, static_cast<uint32_t>(left), static_cast<uint32_t>(top + 0x64), Bytes(temp).str().size());
+	civ3::engine::surface_draw_text(self.production_button().control().form().surface(), temp, static_cast<uint32_t>(left), static_cast<uint32_t>(top + 0x64), std::strlen(chars(temp)));
 	for (const Button b : {self.production_button(), self.hurry_button(), self.governor_button(), self.draft_button()}) redraw(b);
 	if (more) redraw(self.resources_button());
 
@@ -1460,7 +1458,7 @@ void city_form_draw(CityForm self) {
 		const DrawingFont f = civ3::ui::font_get(0xa, 0);
 		// The second of the two lines of city_form_print_production.
 		const gaddr<char> line = production.turns().ptr();
-		civ3::engine::surface_draw_text_centered_in(surface, f, line, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), Bytes(line).str().size());
+		civ3::engine::surface_draw_text_centered_in(surface, f, line, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), std::strlen(chars(line)));
 	}
 	// The City View button, shown but where game_setup_unknown_1a72 is set.
 	const Button city_view = self.city_view_button();

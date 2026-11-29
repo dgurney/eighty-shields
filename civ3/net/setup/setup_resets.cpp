@@ -3,7 +3,7 @@
 
 #include "civ3/net/source_literals.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/setup_resets.h"
 
@@ -52,17 +52,17 @@ void game_type_reset(mp_setup::MpSetup self, bool fresh) {
 	self.victory_points() = 50000;
 	self.turn_limit() = 0;
 	// Its low byte alone, as the original writes it (0x0048495d).
-	Bytes(self.ai_patrol().ptr()).at<uint8_t>(0) = 1;
+	self.ai_patrol() = (self.ai_patrol().get() & ~0xffu) | 1;
 	constexpr int32_t victory[] = {1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000};
 	for (uint32_t k = 0; k < 11; ++k) self.victory()[k] = victory[k];
 	self.gold_for_capture() = 0;
 	self.aggression() = 2;
-	civ3::bytes_of(self.rules_file()).strcpy(Bytes(::civ3::source_literals::str_conquests_biq.ptr()));
+	self.rules_file().assign(civ3::chars(::civ3::source_literals::str_conquests_biq.ptr()));
 	if (fresh) {
 		self.machine_count() = 0;
-		self.session_address().bytes()[0].set(0);
+		self.session_address()[0] = 0;
 	}
-	self.load_path().bytes()[0].set(0);
+	self.load_path()[0] = 0;
 	self.turn_timer() = 1;
 	self.rules() = 0x481df;
 }

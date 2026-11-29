@@ -43,13 +43,13 @@ bool clipped(Sprite sprite, Surface surface, Rect r, int32_t x, int32_t y) {
 // 0xf0..0xfe -> levels 0..0xe over `to` (or `under` where `to` is magenta).
 void blend(uint32_t index, civ3::gaddr<uint16_t> table, civ3::gaddr<const uint16_t> shades, gaddr<uint8_t> under, gaddr<uint8_t> to) {
 	if (index < 0xe0) {
-		civ3::Bytes(to).at<uint16_t>(0) = (civ3::Bytes(table) + 2 * index).at<uint16_t>(0).get();
+		civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * index));
 		return;
 	}
 	const uint32_t level = index < 0xf0 ? index - 0xd1 : index - 0xf0;
-	const uint16_t there = civ3::Bytes(to).at<uint16_t>(0).get();
-	const uint32_t pixel = there == magenta ? civ3::Bytes(under).at<uint16_t>(0).get() : there;
-	civ3::Bytes(to).at<uint16_t>(0) = civ3::Bytes(shades).at<uint16_t>(2 * (level << 15 | pixel)).get();
+	const uint16_t there = civ3::load<uint16_t>(civ3::raw_bytes(to));
+	const uint32_t pixel = there == magenta ? civ3::load<uint16_t>(civ3::raw_bytes(under)) : there;
+	civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(shades) + 2 * (level << 15 | pixel)));
 }
 
 // An 8-bit sprite onto an 8-bit surface: its indices below `transparent`.
@@ -60,8 +60,8 @@ uint32_t draw_8_to_8_from(Sprite sprite, Surface surface, int32_t x, int32_t y, 
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = surface.get_pitch();
 	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                         const uint8_t index = civ3::Bytes(from).at<uint8_t>(0).get();
-		                         if (index < transparent) civ3::Bytes(to).at<uint8_t>(0) = index;
+		                         const uint8_t index = civ3::raw_bytes(from)[0];
+		                         if (index < transparent) civ3::raw_bytes(to)[0] = index;
 	                         });
 }
 
@@ -87,7 +87,7 @@ uint32_t draw_keyed_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y,
 	const uint32_t to_pitch = surface.get_pitch();
 	const uint8_t drawn = scale.unscaled() ? colour : 0;
 	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
-		                         if (civ3::Bytes(from).at<uint8_t>(0).get() < 0xfe) civ3::Bytes(to).at<uint8_t>(0) = drawn;
+		                         if (civ3::raw_bytes(from)[0] < 0xfe) civ3::raw_bytes(to)[0] = drawn;
 	                         });
 }
 
@@ -129,18 +129,18 @@ uint32_t draw_masked(Sprite sprite, Sprite mask, Surface surface, int32_t x, int
 				sprite.palette() = own;
 				return past_end;
 			}
-			const uint32_t i = (civ3::Bytes(pixels) + index).at<uint8_t>(0).get();
+			const uint32_t i = civ3::raw_bytes(pixels)[index];
 			if (i == 0xff) continue;
 			const civ3::gaddr<uint8_t> rgb = Palette(sprite.palette().get()).entry_colour(i);
-			const uint32_t red = civ3::Bytes(rgb).at<uint8_t>(0).get(), green = (civ3::Bytes(rgb) + 1).at<uint8_t>(0).get(), blue = (civ3::Bytes(rgb) + 2).at<uint8_t>(0).get();
-			const uint32_t m = (civ3::Bytes(through) + index).at<uint8_t>(0).get();
+			const uint32_t red = civ3::raw_bytes(rgb)[0], green = civ3::raw_bytes(rgb)[1], blue = civ3::raw_bytes(rgb)[2];
+			const uint32_t m = civ3::raw_bytes(through)[index];
 			if (m == 0xff) continue;
 			const gaddr<uint8_t> dst = to + 2 * at;
-			if (m == 0) civ3::Bytes(dst).at<uint16_t>(0) = pixel(red, green, blue);
+			if (m == 0) civ3::store<uint16_t>(civ3::raw_bytes(dst), pixel(red, green, blue));
 			const uint32_t a = m + 1, rest = 0x100 - a;
-			const uint32_t there = civ3::Bytes(dst).at<uint16_t>(0).get();
+			const uint32_t there = civ3::load<uint16_t>(civ3::raw_bytes(dst));
 			const auto mix = [&](uint32_t mine, uint32_t theirs) { return ((mine * rest >> 8) + (theirs * a >> 8)) & 0xff; };
-			civ3::Bytes(dst).at<uint16_t>(0) = pixel(mix(red, there >> 7 & 0xf8), mix(green, there >> 2 & 0xf8), mix(blue, there << 3 & 0xf8));
+			civ3::store<uint16_t>(civ3::raw_bytes(dst), pixel(mix(red, there >> 7 & 0xf8), mix(green, there >> 2 & 0xf8), mix(blue, there << 3 & 0xf8)));
 		}
 		at += skip;
 	}
@@ -180,20 +180,20 @@ uint32_t draw_alpha_8_to_16(Sprite sprite, Sprite alpha, Surface under, Surface 
 	const auto channel = [](uint32_t mine, uint32_t theirs, uint32_t a) { return ((theirs * a >> 8) + mine) >> 3; };
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = width; k != 0; --k, from += 1, through += 1, from_under += 2, to += 2) {
-			const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
+			const uint32_t index = civ3::raw_bytes(from)[0];
 			if (index >= 0xff) continue;
-			const uint32_t a = civ3::Bytes(through).at<uint8_t>(0).get();
+			const uint32_t a = civ3::raw_bytes(through)[0];
 			if (a >= 0xff) continue;
-			const uint32_t mine = (civ3::Bytes(table) + 2 * index).at<uint16_t>(0).get();
+			const uint32_t mine = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * index);
 			if (a == 0) {
-				civ3::Bytes(to).at<uint16_t>(0) = static_cast<uint16_t>(mine);
+				civ3::store<uint16_t>(civ3::raw_bytes(to), static_cast<uint16_t>(mine));
 				continue;
 			}
-			const uint32_t theirs = civ3::Bytes(from_under).at<uint16_t>(0).get();
+			const uint32_t theirs = civ3::load<uint16_t>(civ3::raw_bytes(from_under));
 			const uint32_t red = channel(mine >> 7 & 0xf8, theirs >> 7 & 0xf8, a);
 			const uint32_t green = channel(mine >> 2 & 0xf8, theirs >> 2 & 0xf8, a);
 			const uint32_t blue = channel(mine << 3 & 0xf8, theirs << 3 & 0xf8, a);
-			civ3::Bytes(to).at<uint16_t>(0) = static_cast<uint16_t>(red << 10 | green << 5 | blue);
+			civ3::store<uint16_t>(civ3::raw_bytes(to), static_cast<uint16_t>(red << 10 | green << 5 | blue));
 		}
 		from += next;
 		through += next;
@@ -261,14 +261,14 @@ uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y
 			// Index 0xff draws nothing, so skip eight transparent pixels at
 			// once. Nothing is written between their reads, so this
 			// reads what the pixel loop would.
-			if (k >= 8 && civ3::Bytes(from).fits(8) && civ3::Bytes(from).at<uint64_t>(0).get() == ~uint64_t{0}) {
+			if (k >= 8 && 8 <= UINTPTR_MAX - reinterpret_cast<uintptr_t>(civ3::raw_bytes(from)) && civ3::load<uint64_t>(civ3::raw_bytes(from)) == ~uint64_t{0}) {
 				k -= 8;
 				from += 8;
 				from_under += 16;
 				to += 16;
 				continue;
 			}
-			const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
+			const uint32_t index = civ3::raw_bytes(from)[0];
 			if (index < 0xff) blend(index, table, shades, from_under, to);
 			--k;
 			from += 1;
@@ -343,7 +343,7 @@ uint32_t draw_blended_scaled_8_to_16(Sprite sprite, Surface under, int32_t x, in
 	do {
 		uint32_t counter = count;
 		do {
-			const uint32_t index = civ3::Bytes(from).at<uint8_t>(0).get();
+			const uint32_t index = civ3::raw_bytes(from)[0];
 			if (index < 0xff) blend(index, table, shades, from_under, to);
 			from += 2;
 			from_under += 2;

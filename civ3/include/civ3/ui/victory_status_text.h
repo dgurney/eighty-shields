@@ -10,7 +10,6 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/victory_status.h"

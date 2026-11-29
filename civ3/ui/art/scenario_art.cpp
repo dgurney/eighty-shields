@@ -56,7 +56,7 @@ CIV3_STRING(str_unit_palettes, "Art\\Units\\Palettes\\ntp");
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/unit_art.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/art_loader.h"
@@ -83,14 +83,14 @@ gaddr<char> resolve(gaddr<const char> name) {
 	return paths::scenario_resolve(the_scenario(), name, true);
 }
 
-bool changed(gaddr<char> path, Text<0x104> kept) {
+bool changed(gaddr<char> path, civ3::FixedString<0x104>& kept) {
 	if (crt::same_ignoring_case(path, kept.ptr())) return false;
-	civ3::bytes_of(kept).strcpy(Bytes(path));
+	kept.assign(cstr::view(chars(path)));
 	return true;
 }
 
 template <size_t N>
-void read_lines(TextReader reader, gaddr<char> file, gaddr<const char> section, Array<Text<0x104>, N> output) {
+void read_lines(TextReader reader, gaddr<char> file, gaddr<const char> section, Array<civ3::FixedString<0x104>&, N> output) {
 	if (engine::text_reader_open(reader, file.as<const char>(), section)) return;
 	for (uint32_t k = 0; k < N; ++k)
 		ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
@@ -122,8 +122,7 @@ int32_t unit_art_load_palettes(UnitArt self) {
 		if (k < 10) path += ::civ3::source_literals::str_zero.get();
 		path += std::to_string(k);
 		path += ::civ3::source_literals::str_pcx.get();
-		const Bytes name = civ3::bytes_of(temp_str());
-		name.strcpy(path.c_str());
+		temp_str().assign(path);
 		const Ptr<Palette> slot = self.palettes()[k];
 		if (const Palette old = *slot; old) {
 			engine::palette_destruct(old);
@@ -133,7 +132,7 @@ int32_t unit_art_load_palettes(UnitArt self) {
 		Palette palette = Palette(crt::operator_new(Palette::size).as<Palette>());
 		if (palette) palette = engine::palette_construct(palette);
 		slot.set(palette);
-		const gaddr<char> file = resolve(name.ptr<const char>());
+		const gaddr<char> file = resolve(temp_str().ptr());
 		if (engine::pcx_read(surface, file, *slot, 0, 0xff, 0)) {
 			result = 7;
 			break;
@@ -250,14 +249,13 @@ void advisors_load(AdvisorsForm self) {
 	civ3::storage_t<Surface> surface_storage{};
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	engine::surface_construct(surface);
-	const auto read = [&](gaddr<char> file, Text<0x104> kept, uint32_t mode, gaddr<const char> name) {
+	const auto read = [&](gaddr<char> file, civ3::FixedString<0x104>& kept, uint32_t mode, gaddr<const char> name) {
 		if (!changed(file, kept)) return false;
 		return engine::pcx_read(surface, name, civ3::Palette::none(), 0, 0x100, mode) == 0;
 	};
-	const Array<Text<0x104>, 10> backgrounds =
-		Bytes(::source_literals::advisor_background_files.ptr()).at<char[10][0x104]>(0);
-	for (uint32_t k = 0; k < backgrounds.count; ++k) {
-		const gaddr<char> file = resolve(backgrounds[k].ptr().as<const char>());
+	const gaddr<const char[0x104]> backgrounds = ::source_literals::advisor_background_files.ptr();
+	for (uint32_t k = 0; k < 10; ++k) {
+		const gaddr<char> file = resolve(backgrounds.plus(static_cast<int32_t>(k)).as<const char>());
 		if (read(file, self.loaded_backgrounds()[k], 1, file.as<const char>()))
 			copy_whole(self.background_sprites()[k], surface);
 	}
@@ -274,10 +272,9 @@ void advisors_load(AdvisorsForm self) {
 			for (uint32_t column = 0; column < 3; ++column)
 				cut(self.tab_sprites()[row][column], surface, 0x38 * static_cast<int32_t>(column), 0x38 * static_cast<int32_t>(row), 0x38, 0x38);
 	}
-	const Array<Text<0x104>, 6> pictures =
-		Bytes(::source_literals::advisor_picture_files.ptr()).at<char[6][0x104]>(0);
-	for (uint32_t k = 0; k < pictures.count; ++k) {
-		const gaddr<char> file = resolve(pictures[k].ptr().as<const char>());
+	const gaddr<const char[0x104]> pictures = ::source_literals::advisor_picture_files.ptr();
+	for (uint32_t k = 0; k < 6; ++k) {
+		const gaddr<char> file = resolve(pictures.plus(static_cast<int32_t>(k)).as<const char>());
 		if (!read(file, self.loaded_pictures()[k], 2, file.as<const char>())) continue;
 		uint32_t to = 16 * k;
 		for (int32_t y = 0x29; y < 0x29 + 4 * 0x96; y += 0x96)

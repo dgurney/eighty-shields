@@ -9,7 +9,8 @@
 #include "civ3/ui/controls.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/word.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/received.h"
@@ -69,9 +70,11 @@ TripleList frame_list(TripleList at) {
 // the original links it.
 constexpr uint32_t deal_offers = 0x264;
 void fill_list(TripleList l, gaddr<int32_t> items) {
-	const Array<Array<Field<int32_t>, 3>, deal_offers> offers = Bytes(items).at<int32_t[deal_offers][3]>(0);
+	// The offers, three dwords each.
+	const uint8_t* const offers = civ3::raw_bytes(items);
 	for (uint32_t k = 0; k < deal_offers; ++k) {
-		const int32_t kind = offers[k][0], sub = offers[k][1], amount = offers[k][2];
+		const uint8_t* const offer = offers + 12 * k;
+		const int32_t kind = civ3::load<int32_t>(offer), sub = civ3::load<int32_t>(offer + 4), amount = civ3::load<int32_t>(offer + 8);
 		if (kind < 0) break;
 		const TripleNode n = TripleNode(civ3::crt::operator_new(uint32_t{sizeof(TripleNodeLayout)}).as<TripleNode>());
 		if (n) {
@@ -184,9 +187,9 @@ void receive_accept_deal(MpObject self, AcceptDealMessage message) {
 			if (screen < form.other()) ui::diplomacy_form_send_deal(form);
 			we_have_not_accepted() = 1;
 			they_have_not_accepted() = 1;
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)].get());
-			civ3::bytes_of(civ3::temp_str()).strcat(Bytes(text));
+			civ3::temp_str().append(civ3::chars(text));
 			ui::message_log_add(civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), -1, -1);
 			end_meeting(self);
 		}

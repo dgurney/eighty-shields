@@ -8,7 +8,6 @@
 
 #include "civ3/game/replay.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"

@@ -23,7 +23,7 @@ import re
 
 import gdb
 
-_PROXY = re.compile(r"^civ3::(Field|Ptr|Array|Text|gaddr|embed)<")
+_PROXY = re.compile(r"^civ3::(Field|Ptr|Array|gaddr|embed)<")
 # The layouts' names, by the headers' convention.
 _LAYOUT = re.compile(r"^civ3::(\w+::)*\w+Layout(<.*>)?$")
 
@@ -61,8 +61,6 @@ def layout_type(t: gdb.Type) -> gdb.Type:
         return t.template_argument(0)
     if kind == "Ptr":
         return gdb.lookup_type("uint32_t")
-    if kind == "Text":
-        return gdb.lookup_type("char").array(int(t.template_argument(0)) - 1)
     if kind == "Array":
         return layout_type(t.template_argument(0)).array(int(t.template_argument(1)) - 1)
     base = _view_base(t)
@@ -100,10 +98,12 @@ class FieldPrinter(_Proxy):
         return _target(self.val)
 
 
-class TextPrinter(_Proxy):
+class FixedStringPrinter(_Proxy):
+    """A text field: its bytes to the first NUL, or all of them."""
+
     def to_string(self):
-        raw = bytes(int(b) & 0xFF for b in (_target(self.val)[i] for i in range(int(self.val.type.strip_typedefs()
-                                                                                    .template_argument(0)))))
+        chars = self.val["chars"]
+        raw = bytes(int(chars[i]) & 0xFF for i in range(int(self.val.type.strip_typedefs().template_argument(0))))
         text = raw.split(b"\0", 1)[0]
         return '"' + text.decode("cp1252", "replace") + '"' + ("" if b"\0" in raw else " (no NUL)")
 
@@ -160,7 +160,7 @@ class AggregatePrinter(_Proxy):
         return "array" if _kind(self.val.type.strip_typedefs().unqualified()) == "Array" else None
 
 
-_PRINTERS = {"Field": FieldPrinter, "Text": TextPrinter, "Ptr": PtrPrinter, "gaddr": GaddrPrinter,
+_PRINTERS = {"Field": FieldPrinter, "Ptr": PtrPrinter, "gaddr": GaddrPrinter,
              "embed": EmbedPrinter, "Array": AggregatePrinter}
 
 
@@ -168,6 +168,8 @@ def lookup(val: gdb.Value):
     t = val.type.strip_typedefs().unqualified()
     if t.code == gdb.TYPE_CODE_REF or t.code == gdb.TYPE_CODE_PTR:
         return None
+    if (t.name or "").startswith("civ3::FixedString<"):
+        return FixedStringPrinter(val)
     kind = _kind(t)
     if kind:
         return _PRINTERS[kind](val)

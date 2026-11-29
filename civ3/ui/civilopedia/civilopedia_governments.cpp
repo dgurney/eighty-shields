@@ -110,7 +110,7 @@ void civilopedia_government_picture(CivilopediaEntry self, int32_t x, int32_t y)
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite.as<civ3::Sprite>());
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
-	if (!self.large_picture().get().empty()) {
+	if (!self.large_picture().empty()) {
 		cut_whole(surface, sprite, self.large_picture().ptr());
 		draw(sprite);
 	} else if (const int32_t tech = government(self).required_tech(); tech != -1) {
@@ -150,7 +150,7 @@ void civilopedia_government_icon(CivilopediaEntry self, int32_t x, int32_t y, Fo
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(sprite.as<civ3::Sprite>());
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);
-	if (!self.small_picture().get().empty()) {
+	if (!self.small_picture().empty()) {
 		cut_whole(surface, sprite, self.small_picture().ptr());
 		draw(sprite);
 	} else if (const int32_t tech = government(self).required_tech(); tech != -1) {

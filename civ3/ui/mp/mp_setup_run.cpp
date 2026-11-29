@@ -15,7 +15,6 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
@@ -27,6 +26,7 @@
 #include "civ3/net/mp_object_life.h"
 #include "civ3/ui/mp_joining.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/guest/override.h"
 
@@ -68,8 +68,8 @@ DrawingFont font(int32_t size) { return civ3::ui::font_get(size, 0); }
 // The screen's text set to `text`: its first byte cleared, then the text
 // appended, as the originals' inlined strcpy and strcat.
 gaddr<char> set_text(MpSession self, gaddr<const char> text) {
-	self.text().bytes()[0] = 0;
-	civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(text));
+	self.text()[0] = 0;
+	self.text().assign(cstr::view(chars(text)));
 	return self.text().ptr();
 }
 
@@ -190,12 +190,12 @@ void mp_session_fill_civs(MpSession self) {
 	for (int32_t k = 0; k < 8; ++k) {
 		const MpSetupSlot slot = self.civs()[k];
 		clear_choices(slot);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		int32_t civ = 1;
 		for (; civ < civ3::the_scenario().civilization_count().get(); ++civ) {
-			self.text().bytes()[0] = 0;
+			self.text()[0] = 0;
 			const biq::Civilization record = civ3::the_scenario().civilizations()[civ];
-			civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(record.get_noun()));
+			self.text().assign(cstr::view(chars(record.get_noun())));
 			add(slot, self.text().ptr(), civ);
 		}
 		set_text(self, civ3::labels::get(0x478));
@@ -236,10 +236,10 @@ void mp_session_fill_settings(MpSession self) {
 	if (mp_setup::the_mp_setup().game_type() != 2) add_label(MpSetupSlot::turn_timer, 0x1e0, 3);
 	// The world's sizes, by their records' names, and random (0x884) last.
 	for (int32_t k = 0; k <= 5; ++k) {
-		self.text().bytes()[0] = 0;
+		self.text()[0] = 0;
 		const gaddr<char> name = k == 5 ? civ3::labels::get(0x884)
 		                                : civ3::the_scenario().world_sizes()[k].name().ptr();
-		civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(name));
+		self.text().assign(cstr::view(chars(name)));
 		add(setting(MpSetupSlot::world_size), self.text().ptr(), k);
 	}
 	for (int32_t k = -1; k <= 4; ++k) add_label(MpSetupSlot::barbarians, k == 4 ? 0x884 : 0x81c + 4 * static_cast<uint32_t>(k), k + 1);
@@ -250,8 +250,8 @@ void mp_session_fill_settings(MpSession self) {
 	for (int32_t k = 0; k <= 3; ++k) add_label(MpSetupSlot::age, k == 3 ? 0x884 : 0x86c + 4 * static_cast<uint32_t>(k), k);
 	// The scenario's difficulties, by their records' names.
 	for (int32_t k = 0; k < civ3::the_scenario().difficulty_count(); ++k) {
-		self.text().bytes()[0] = 0;
-		civ3::bytes_of(self.text()).strcpy(civ3::bytes_of(civ3::the_scenario().difficulties()[k].name()));
+		self.text()[0] = 0;
+		self.text().assign(civ3::the_scenario().difficulties()[k].name().view());
 		add(setting(MpSetupSlot::difficulty), self.text().ptr(), k);
 	}
 	for (int32_t k = 0; k < 11; ++k) {
@@ -285,22 +285,21 @@ void mp_session_fill_players(MpSession self, int32_t) {
 		add(slot, set_text(self, civ3::labels::get(0x190)), mp_player::closed);
 		add(slot, set_text(self, civ3::labels::get(0x1e4)), mp_player::ai);
 		if (type == 3 || type == 4) {
-			self.text().bytes()[0] = 0;
-			if (!record.name().get().empty()) {
+			self.text()[0] = 0;
+			if (!record.name().empty()) {
 				// The leader's name, cut to fit with the ellipsis.
-				civ3::bytes_of(self.text()).strcpy(civ3::bytes_of(record.name()));
+				self.text().assign(record.name().view());
 				if (!fits()) {
 					if (!fits()) {
 						do {
-							const uint32_t length = static_cast<uint32_t>(civ3::bytes_of(self.text()).str().size());
-							self.text().bytes()[length - 1] = 0;
+							const uint32_t length = static_cast<uint32_t>(self.text().size());
+							self.text().data()[static_cast<int32_t>(length) - 1] = 0;
 						} while (!fits());
 					}
-					const gaddr<char> end = self.text().ptr() + static_cast<uint32_t>(civ3::bytes_of(self.text()).str().size());
-					::civ3::Bytes(end).strcpy(::civ3::Bytes(::civ3::source_literals::str_ellipsis.ptr()));
+					self.text().append(cstr::view(chars(::civ3::source_literals::str_ellipsis.ptr())));
 				}
 			} else {
-				civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(civ3::labels::get(0xa8)));
+				self.text().assign(cstr::view(chars(civ3::labels::get(0xa8))));
 			}
 			add(slot, self.text().ptr(), mp_player::person);
 		}
@@ -332,7 +331,7 @@ uint8_t mp_session_set_up(MpSession self) {
 	self.setup_changed() = 0;
 	self.unknown_6210f() = 0;
 	self.leaving() = 0;
-	self.setup_load_path().bytes()[0] = 0;
+	self.setup_load_path()[0] = 0;
 	const int32_t rects[5][4] = {{0x17d, 0x18f, 0x28f, 0x1a6}, {0x29f, 0x18f, 0x38b, 0x1a6}, {0x168, 0x1be, 0x3ec, 0x24e},
 	                             {0x12, 0x25c, 0x3ec, 0x2c6}, {0x2a, 0x74, 0x13d, 0x90}};
 	const auto set_rect = [](const UiRect& r, int32_t left, int32_t top, int32_t right, int32_t bottom) {
@@ -389,7 +388,7 @@ uint8_t mp_session_set_up(MpSession self) {
 		mp_player::record(k).player() = k;
 	}
 	for (uint32_t k = 0; k < MpSession::messages_count; ++k) {
-		self.messages()[k].bytes()[0] = 0;
+		self.messages()[k][0] = 0;
 		self.message_colors()[k] = 0;
 		self.message_lines()[k] = -1;
 	}
@@ -431,8 +430,8 @@ uint8_t mp_session_set_up(MpSession self) {
 		// The join's names forgotten: the name cleared, nothing appended to
 		// the connection's (the original's strcat of "").
 		const auto forget = [&] {
-			::civ3::mp_join_name().bytes()[0] = 0;
-			civ3::bytes_of(mp_join_connect()).strcat(Bytes(::civ3::source_literals::str_none.ptr()));
+			::civ3::mp_join_name()[0] = 0;
+			mp_join_connect().append(cstr::view(chars(::civ3::source_literals::str_none.ptr())));
 			::civ3::mp_join_direct() = 0;
 			::civ3::mp_join_pending() = 0;
 			self.session_joining() = 0;
@@ -531,8 +530,8 @@ int32_t mp_session_run(MpSession self) {
 		::civ3::gamespy_peer_flag() = 0;
 		::civ3::gamespy_peer() = 0;
 	}
-	::civ3::mp_join_name().bytes()[0] = 0;
-	civ3::bytes_of(mp_join_connect()).strcat(Bytes(::civ3::source_literals::str_none.ptr()));
+	::civ3::mp_join_name()[0] = 0;
+	mp_join_connect().append(cstr::view(chars(::civ3::source_literals::str_none.ptr())));
 	::civ3::mp_join_direct() = 0;
 	::civ3::mp_join_pending() = 0;
 	const int32_t result = self.result();

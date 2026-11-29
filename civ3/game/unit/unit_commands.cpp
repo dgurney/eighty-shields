@@ -16,7 +16,6 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/replay.h"
 #include "civ3/guest/frame.h"
@@ -699,8 +698,8 @@ bool find_telepad(Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gadd
 		}
 		if (found == 1) first = v;
 		if (!at_screen()) continue;
-		civ3::temp_str().bytes()[0] = 0;
-		append(v.name().bytes()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
+		civ3::temp_str()[0] = 0;
+		append(v.name()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
 
@@ -831,8 +830,8 @@ bool choose_stealth_target(Unit u, int32_t player, int32_t x, int32_t y, bool as
 			continue;
 		}
 		if (popup) {
-			civ3::temp_str().bytes()[0] = 0;
-			append(v.name().bytes()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
+			civ3::temp_str()[0] = 0;
+			append(v.name()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
 			chooser.add_choice(civ3::temp_str().ptr(), v.id());
 		}
 		if (static_cast<uint32_t>(count) > size()) {

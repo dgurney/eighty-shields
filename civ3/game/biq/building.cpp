@@ -51,8 +51,8 @@ constexpr float added_in = 2.08f, removed_in = 11.18f;
 // are. Returns the last limit's value, 0.
 uint32_t civ3::biq::building::init(Building b) {
 	b.unread() = 0;
-	b.name() = ::source_literals::str_new_building.get();
-	b.civilopedia() = "";
+	b.name().assign_padded(::source_literals::str_new_building.get());
+	b.civilopedia().assign_padded("");
 	b.required_resources()[0] = -1;
 	b.required_resources()[1] = -1;
 	b.required_building() = -1;

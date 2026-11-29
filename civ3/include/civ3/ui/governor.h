@@ -59,7 +59,7 @@ struct GovernorLayout {
 	int32_t hover_button;              // 0x00c40
 	int32_t ok_sprite;                 // 0x00c44
 	int32_t close_sprite;              // 0x00c48
-	char texts[37][0x104];             // 0x00c4c, labels.txt's #GOVERNOR_WIN, by Text
+	FixedString<0x104> texts[37];      // 0x00c4c, labels.txt's #GOVERNOR_WIN, by Text
 	int32_t tab;                       // 0x031e0, 0 General, 1 Production
 	// The General tab's pickers, by row: the choices in 0 to 6 and their
 	// cities in 7 to 13; and the Production tab's, the choices in 0 to 14

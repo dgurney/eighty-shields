@@ -16,7 +16,7 @@ namespace civ3::biq {
 
 // The names of the lists.
 struct CityNameLayout {
-	char text[24];                     // 0x00
+	FixedString<24> text;              // 0x00
 };
 static_assert(sizeof(CityNameLayout) == 24);
 
@@ -26,7 +26,7 @@ struct CityName : View<CityName, CityNameLayout> {
 };
 
 struct LeaderNameLayout {
-	char text[32];                     // 0x00
+	FixedString<32> text;              // 0x00
 };
 static_assert(sizeof(LeaderNameLayout) == 32);
 
@@ -43,14 +43,14 @@ struct CivilizationLayout {
 	uint32_t unread;                   // 0x010, the record's length, then what is left of it
 	gaddr<CityName> city_names;        // 0x014, city_name_count of them, or null
 	gaddr<LeaderName> military_leaders; // 0x018, military_leader_count of them, or null
-	char leader_name[32];              // 0x01c
-	char leader_title[24];             // 0x03c
-	char civilopedia[32];              // 0x054, RACE_PERSIAN
-	char adjective[40];                // 0x074
-	char name[40];                     // 0x09c, the country's
-	char noun[40];                     // 0x0c4, the people's
-	char forward_animations[4][260];   // 0x0ec, the leader's, by era; read as one field
-	char reverse_animations[4][260];   // 0x4fc, as one field
+	FixedString<32> leader_name;       // 0x01c
+	FixedString<24> leader_title;      // 0x03c
+	FixedString<32> civilopedia;       // 0x054, RACE_PERSIAN
+	FixedString<40> adjective;         // 0x074
+	FixedString<40> name;              // 0x09c, the country's
+	FixedString<40> noun;              // 0x0c4, the people's
+	FixedString<260> forward_animations[4]; // 0x0ec, the leader's, by era; read as one field
+	FixedString<260> reverse_animations[4]; // 0x4fc, as one field
 	int32_t culture_group;             // 0x90c, or -1
 	int32_t leader_gender;             // 0x910
 	int32_t gender;                    // 0x914, the civilization's

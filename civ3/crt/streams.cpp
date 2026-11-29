@@ -6,8 +6,9 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/scan.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/platform.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "platform/stream.h"
 
 #include <mutex>
@@ -25,7 +26,6 @@ struct civ3::CrtFile {
 
 namespace {
 
-using civ3::Bytes;
 using civ3::CrtFile;
 
 CrtFile& of(civ3::gaddr<CrtFile> at) { return *reinterpret_cast<CrtFile*>(civ3::host_buffer(at.as<void>())); }
@@ -44,7 +44,7 @@ stream::Mode parse(std::string_view m) {
 } // namespace
 
 civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(gaddr<const char> name, gaddr<const char> mode) {
-	const stream::Opened o = stream::open(Bytes(name).str(), parse(Bytes(mode).str()));
+	const stream::Opened o = stream::open(civ3::chars(name), parse(civ3::chars(mode)));
 	if (!o.stream) return nullptr;
 	return civ3::pointer_from_host<CrtFile>(new CrtFile{o.stream, {}});
 }
@@ -62,7 +62,7 @@ int32_t civ3::crt::fclose(gaddr<CrtFile> at) {
 uint32_t civ3::crt::fread(gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> at) {
 	const uint32_t total = size * count;
 	if (!total) return 0;
-	const uint32_t n = stream::read(stream_of(at), Bytes(buffer).contiguous_data(), total);
+	const uint32_t n = stream::read(stream_of(at), civ3::raw_bytes(buffer), total);
 	return n == total ? count : n / size;
 }
 
@@ -70,7 +70,7 @@ uint32_t civ3::crt::fread(gaddr<void> buffer, uint32_t size, uint32_t count, gad
 uint32_t civ3::crt::fwrite(gaddr<const void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> at) {
 	const uint32_t total = size * count;
 	if (!total) return 0;
-	const uint32_t n = stream::write(stream_of(at), Bytes(buffer).contiguous_data(), total);
+	const uint32_t n = stream::write(stream_of(at), civ3::raw_bytes(buffer), total);
 	return n == total ? count : n / size;
 }
 
@@ -95,9 +95,9 @@ void civ3::crt::rewind(gaddr<CrtFile> at) {
 // buffer, or null where the stream ends or fails before a byte, which leaves
 // the buffer as it was. The game's n are 0x104 and 0x1ff.
 civ3::gaddr<char> civ3::crt::fgets(gaddr<char> buffer, int32_t n, gaddr<CrtFile> at) {
-	const uint32_t got = stream::read_line(stream_of(at), Bytes(buffer).contiguous_data(), static_cast<uint32_t>(n) - 1);
+	const uint32_t got = stream::read_line(stream_of(at), civ3::raw_bytes(buffer), static_cast<uint32_t>(n) - 1);
 	if (!got) return 0;
-	Bytes(buffer).at<uint8_t>(got) = 0;
+	civ3::chars(buffer)[got] = 0;
 	return buffer;
 }
 

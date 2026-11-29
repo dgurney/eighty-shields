@@ -1,7 +1,7 @@
 // The unit's constructors and its UNIT record's write, read and size.
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
@@ -10,6 +10,9 @@
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
+
+#include <cstring>
 
 namespace {
 namespace source_literals {
@@ -132,10 +135,10 @@ uint32_t civ3::units::record_size(Unit u) {
 // write(bytes): the UNIT record, of today's version, then the escorters'
 // after it, even after a failed write. Returns the bytes written.
 uint32_t civ3::units::write(Unit u, gaddr<void> output) {
-	const Bytes bytes(output);
+	uint8_t* const bytes = civ3::raw_bytes(output);
 	u.record_version() = Unit::current_record_version;
 	const uint32_t n = civ3::write_saved_record(u.io(), u, record, bytes);
-	return n + u.escorters().io().write((bytes + n).ptr());
+	return n + u.escorters().io().write(output + static_cast<int32_t>(n));
 }
 
 // read(bytes): the units it was escorted by are let go and its escorters
@@ -146,7 +149,7 @@ uint32_t civ3::units::write(Unit u, gaddr<void> output) {
 // and the bytes copied after it, whatever the record's read gives.
 uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
 	const UnitEscorters e = u.escorters();
-	const Bytes bytes(input);
+	const uint8_t* const bytes = civ3::raw_bytes(input);
 	const civ3::IdList units = civ3::the_unit_list();
 	uint32_t i = 0;
 	for (;;) {
@@ -171,7 +174,7 @@ uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
 			u.escortee() = -1;
 			return n;
 		}
-		return n + e.io().read((bytes + n).ptr());
+		return n + e.io().read((input + static_cast<int32_t>(n)).as<void>());
 	}
 	if (major >= first_major_as_one_record) {
 		const uint32_t n = civ3::read_saved_record(u.io(), u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race, bytes);
@@ -187,7 +190,7 @@ uint32_t civ3::units::read(Unit u, gaddr<const void> input) {
 	// size to n.
 	const auto copy = [&](const Range& r) {
 		u.io().set_block(u, r);
-		civ3::copy_saved(u, r, (bytes + n).ptr(), civ3::engine::dataio_size(u.as<civ3::DataIO>()));
+		civ3::copy_saved(u, r, bytes + n, civ3::engine::dataio_size(u.as<civ3::DataIO>()));
 		n += civ3::engine::dataio_size(u.as<civ3::DataIO>());
 	};
 	if (major >= first_major_with_long_path) {
@@ -226,7 +229,7 @@ void enter(Unit u, Tile t) {
 		const int32_t old = list.capacity();
 		list.capacity() = old * 2;
 		const auto slots = crt::operator_new(static_cast<uint32_t>(list.capacity()) * sizeof(TileUnitSlotLayout)).as<TileUnitSlot>();
-		Bytes(slots).copy(Bytes(list.slots().get()), static_cast<uint32_t>(old) * sizeof(TileUnitSlotLayout));
+		std::memmove(civ3::raw_bytes(slots), civ3::raw_bytes(list.slots().get()), static_cast<uint32_t>(old) * sizeof(TileUnitSlotLayout));
 		crt::operator_delete(list.slots().get());
 		list.slots() = slots;
 		for (int32_t i = old; i < list.capacity(); ++i) {

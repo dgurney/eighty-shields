@@ -3,8 +3,8 @@
 // start, the screen's fonts and messages set up for the turns, and whether
 // the screen player sees a unit, or a tile's units hide it.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/mp_lobby.h"
@@ -52,25 +52,24 @@ void main_screen_new_game(MainScreen self) {
 
 	MoviePlayer::Layout playback{};
 	const MoviePlayer movie = civ3::native_view<MoviePlayer>(playback);
-	civ3::storage_t<char[0x110]> path_storage{};
-	const gaddr<char> path = civ3::local_view<char[0x110]>(path_storage).ptr();
+	civ3::FixedString<0x110> path{};
 	const engine::WindowGraphics graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);
 	movie.window() = graphics.window_handle();
 	const gaddr<char> source = paths::scenario_resolve(the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
-	Bytes(path).strcpy(Bytes(source));
+	path.assign(cstr::view(chars(source)));
 	civ3::engine::pump_messages_idle();
 	engine::form_clear(self.as<Form>(), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
 	if (!graphics.switch_mode(0x280, 0x1e0)) {
 		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(the_sound_wave_manager());
-		engine::movie_player_play(movie, path, 0, 0x3c, device);
+		engine::movie_player_play(movie, path.ptr(), 0, 0x3c, device);
 		graphics.restore_mode();
 	} else {
 		const int32_t height = civ3::the_scenario().screen_height(), width = civ3::the_scenario().screen_width();
 		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(the_sound_wave_manager());
-		engine::movie_player_play(movie, path, (width - 0x280) / 2, (height - 0x168) / 2, device);
+		engine::movie_player_play(movie, path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
 	engine::form_clear(self.as<Form>(), 0x80000000u);
 	key_swallowed() = 0;
@@ -97,9 +96,14 @@ void main_screen_debug_start(MainScreen self) {
 		return civ3::the_scenario().civilizations()[player(civ3::the_main_screen().screen_player()).race()];
 	};
 	const std::string_view debug = "DEBUG";
-	civilization().name().set(debug);
-	civilization().adjective().set(debug);
-	civilization().noun().set(debug);
+	// Each of the 0x28-byte names NUL-padded after the mark.
+	const auto mark = [&](auto&& name) {
+		name.assign_n(debug, 0x27);
+		name[0x27] = 0;
+	};
+	mark(civilization().name());
+	mark(civilization().adjective());
+	mark(civilization().noun());
 }
 
 void main_screen_start_turns(MainScreen self) {

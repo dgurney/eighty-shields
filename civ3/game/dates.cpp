@@ -13,6 +13,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/dates.h"
+#include "civ3/raw.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
@@ -22,9 +23,9 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/state.h"
+#include "civ3/text.h"
 
 namespace civ3::image_strings {
 namespace {
@@ -48,10 +49,10 @@ CIV3_STRING(str_date_number_name, "%d %s");
 namespace {
 
 using civ3::Date;
-CIV3_GLOBAL(date_long_count_text, date_long_count_text, char[0x108]);
-CIV3_GLOBAL(date_mayan_text, date_mayan_text, char[0x108]);
-CIV3_GLOBAL(date_tzolkin_text, date_tzolkin_text, char[0x108]);
-CIV3_GLOBAL(date_haab_text, date_haab_text, char[0x104]);
+CIV3_GLOBAL(date_long_count_text, date_long_count_text, ::civ3::FixedString<0x108>);
+CIV3_GLOBAL(date_mayan_text, date_mayan_text, ::civ3::FixedString<0x108>);
+CIV3_GLOBAL(date_tzolkin_text, date_tzolkin_text, ::civ3::FixedString<0x108>);
+CIV3_GLOBAL(date_haab_text, date_haab_text, ::civ3::FixedString<0x104>);
 CIV3_GLOBAL_INIT(tzolkin_day_offset, tzolkin_day_offset, int32_t, 20);
 CIV3_GLOBAL_INIT(tzolkin_number_offset, tzolkin_number_offset, int32_t, 4);
 CIV3_GLOBAL_INIT(haab_month_offset, haab_month_offset, int32_t, 18);
@@ -142,8 +143,8 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 	const bool mayan = calendar != 0;
 	// Zero-initialize so a date with no unit appends an empty string rather than unset stack bytes.
 	char mayan_text[0x100] = {};
-	const auto copy_text = [&](const civ3::Text<0x108>& from) {
-		const size_t length = from.get().copy(mayan_text, sizeof mayan_text - 1);
+	const auto copy_text = [&](civ3::FixedString<0x108>& from) {
+		const size_t length = from.view().copy(mayan_text, sizeof mayan_text - 1);
 		mayan_text[length] = 0;
 	};
 	const auto mayan_date = [&](int32_t month) {
@@ -174,8 +175,8 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 	}
 	if (text) civ3::engine::process_text_snippet(civ3::labels::get(text), d.text().ptr());
 	const bool from_mayan = mayan && d.unit() != Date::weeks && calendar >= 1 && calendar <= 4;
-	if (from_mayan) civ3::Bytes(out).strcat(mayan_text);
-	else civ3::Bytes(out).strcat(civ3::bytes_of(d.text()));
+	if (from_mayan) civ3::cstr::append(civ3::chars(out), mayan_text);
+	else civ3::cstr::append(civ3::chars(out), d.text());
 	// The original's string copy leaves eax 0.
 	return 0;
 }
@@ -188,7 +189,7 @@ uint32_t construct(Date d) {
 	const civ3::biq::GameSetup setup = civ3::the_scenario().game_setup();
 	d.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_date.get()), true);
 	d.io().set_block(d, date_block);
-	d.text().bytes()[0] = 0;
+	d.text()[0] = 0;
 	d.unit() = setup.base_time_unit().get();
 	d.month() = setup.start_month().get() - 1;
 	d.week() = setup.start_week().get() - 1;
@@ -240,7 +241,7 @@ uint32_t civ3::game::date_format_current(gaddr<char> out) {
 	d.io().set_block(d, civ3::date_block);
 	const int32_t month = setup.start_month().get(), year = setup.start_year().get();
 	d.unit() = setup.base_time_unit().get();
-	d.text().bytes()[0] = 0;
+	d.text()[0] = 0;
 	d.month() = month - 1;
 	d.week() = setup.start_week().get() - 1;
 	d.year() = year;
@@ -272,24 +273,24 @@ uint32_t civ3::game::date_record_size(Date d) {
 }
 
 uint32_t civ3::game::date_write(Date d, gaddr<void> bytes) {
-	return write_saved_record(d.io(), d, civ3::date_block, civ3::Bytes(bytes));
+	return write_saved_record(d.io(), d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
 uint32_t civ3::game::date_read(Date d, gaddr<void> bytes) {
-	return read_saved_record(d.io(), d, civ3::date_block, civ3::Bytes(bytes));
+	return read_saved_record(d.io(), d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
 uint32_t civ3::game::date_copy_record(Date d, gaddr<const void> record) {
 	constexpr uint32_t copied = 0x50;
 	const civ3::DataIO io = d.io();
-	const civ3::Bytes bytes = Bytes(record);
 	if (io.size() <= 0 || !io.block_begin().get()) return 0;
-	if (io.fourcc() != bytes.at<uint32_t>(0).get()) {
+	const civ3::RecordHeader header = civ3::load<civ3::RecordHeader>(civ3::raw_bytes(record));
+	if (io.fourcc() != header.fourcc) {
 		platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_fourcc_mismatch.ptr()));
 		civ3::engine::dataio_fail(io, 0, civ3::DataIO::out_of_sync);
 		return 0;
 	}
-	copy_saved(d, date_block, (bytes + DataIO::header).ptr(), copied);
-	return bytes.at<uint32_t>(4).get() + civ3::DataIO::header;
+	copy_saved(d, date_block, civ3::raw_bytes(record) + DataIO::header, copied);
+	return static_cast<uint32_t>(header.size) + civ3::DataIO::header;
 }
 

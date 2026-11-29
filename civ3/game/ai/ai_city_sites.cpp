@@ -11,7 +11,6 @@
 // stay at the original's places below the entry esp, and the calls go below
 // them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/ai.h"
@@ -313,8 +312,7 @@ int32_t city_site_value(Game, int32_t x, int32_t y, int32_t player, bool fussy, 
 	if (details) {
 		const int32_t values[detail_count] = {food, shields, commerce, fresh_water, sea, luxuries, food_shields,
 		                                      food_commerce, rich, some, barren};
-		const civ3::Bytes output(details);
-		for (uint32_t k = 0; k < detail_count; ++k) output.at<int32_t>(sizeof(int32_t) * k) = values[k];
+		for (uint32_t k = 0; k < detail_count; ++k) civ3::elements(details)[k] = values[k];
 	}
 	return v < 1 ? 1 : v;
 }

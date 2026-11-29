@@ -2,7 +2,6 @@
 // the list of tiles to redraw with its insert (an MSVC 6 vector of the
 // places' x and y words).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/crt/runtime.h"
@@ -26,7 +25,7 @@ uint32_t word(civ3::gaddr<civ3::Point16> at) { return civ3::deref(at.as<uint32_t
 // The places from `from` to `to`, as the original divides their unsigned
 // difference, and a pointer `k` places on, as it adds k * 4.
 uint32_t between(civ3::gaddr<civ3::Point16> to, civ3::gaddr<civ3::Point16> from) {
-	return (civ3::Bytes(to) - civ3::Bytes(from)) / place;
+	return static_cast<uint32_t>(to.as<uint8_t>() - from.as<uint8_t>()) / place;
 }
 civ3::gaddr<civ3::Point16> on(civ3::gaddr<civ3::Point16> p, uint32_t k) { return p.plus(static_cast<int32_t>(k)); }
 

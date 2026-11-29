@@ -10,7 +10,9 @@
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
+
+#include <cstring>
 #include "civ3/guest/override.h"
 
 namespace {
@@ -70,16 +72,14 @@ void note_moved(const civ3::Arena& arena, gaddr<uint8_t> buffer, civ3::gaddr<voi
 
 namespace {
 
-civ3::Bytes text_end(const civ3::Bytes& text) {
-	return text + static_cast<uint32_t>(text.str().size());
-}
+char* text_end(char* text) { return text + std::strlen(text); }
 
 // The label's fixed-width copy, followed by the value as _itoa writes it.
-void append_number(const civ3::Bytes& text, const char* label, uint32_t bytes, uint32_t value) {
-	text_end(text).copy(label, bytes);
+void append_number(char* text, const char* label, uint32_t bytes, uint32_t value) {
+	std::memmove(text_end(text), label, bytes);
 	char digits[12];
 	*std::to_chars(digits, digits + sizeof digits - 1, static_cast<int32_t>(value)).ptr = 0;
-	text_end(text).strcpy(digits);
+	civ3::cstr::copy(text_end(text), digits);
 }
 
 // The arena's message before it ends the process, in the game's temporary
@@ -89,16 +89,17 @@ void append_number(const civ3::Bytes& text, const char* label, uint32_t bytes, u
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
 	constexpr uint32_t shortage_bytes = 33, label_bytes = 12, requested_bytes = 17;
-	const civ3::Bytes text = civ3::bytes_of(civ3::temp_str());
-	text.at<uint8_t>(0) = 0;
-	text.copy(::source_literals::str_heap_shortage.get(), shortage_bytes);
-	civ3::engine::append_newline(text.ptr<char>());
+	const gaddr<char> line = civ3::temp_str().ptr();
+	char* const text = civ3::chars(line);
+	text[0] = 0;
+	std::memmove(text, ::source_literals::str_heap_shortage.get(), shortage_bytes);
+	civ3::engine::append_newline(line);
 	append_number(text, ::source_literals::str_base_size.get(), label_bytes, static_cast<uint32_t>(arena.size().get()));
-	civ3::engine::append_newline(text.ptr<char>());
+	civ3::engine::append_newline(line);
 	append_number(text, ::source_literals::str_free_size.get(), label_bytes, static_cast<uint32_t>(arena.free().get()));
-	civ3::engine::append_newline(text.ptr<char>());
+	civ3::engine::append_newline(line);
 	append_number(text, ::source_literals::str_requested_size.get(), requested_bytes, size);
-	abort_with(text.ptr<char>(), ::source_literals::str_heap_notice.ptr());
+	abort_with(line, ::source_literals::str_heap_notice.ptr());
 }
 
 } // namespace

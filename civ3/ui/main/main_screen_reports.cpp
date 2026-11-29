@@ -2,9 +2,9 @@
 // the disorder's report and its choices, and the popup of an improvement a
 // city needs to grow.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -55,10 +55,7 @@ constexpr uint32_t no_growth_reports = 0x400000;
 constexpr uint32_t mp_request_population_limit = 0x100;
 
 void append(std::string_view text) {
-	const Bytes buffer = civ3::bytes_of(temp_str());
-	const Bytes end = buffer + static_cast<uint32_t>(buffer.str().size());
-	end.copy(text.data(), text.size());
-	end.at<int8_t>(static_cast<uint32_t>(text.size())) = 0;
+	temp_str().append(text);
 }
 
 } // namespace
@@ -86,7 +83,7 @@ void main_screen_disorder_report(MainScreen self, City city, uint8_t deferred) {
 	// not, and of war weariness where the war's and the aggression's unhappy
 	// are at least half the city's unhappy citizens.
 	const bool entertainers = static_cast<uint8_t>(civ3::cities::can_add_specialist(city, false));
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	append(entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war = int32_t{city.unhappiness()[City::unhappy_aggression]} + int32_t{city.unhappiness()[City::unhappy_war_weariness]};
 	if (war > 0) {
@@ -140,11 +137,11 @@ void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
 
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	civ3::storage_t<char[0x39]> offered_storage{};
-	const Text<0x39> offered = civ3::local_view<char[0x39]>(offered_storage);
+	civ3::FixedString<0x39> offered{};
 	construct_game_popup(popup);
-	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
-	offered.set(Bytes(name).at<char[0x38]>(0).get());
+	const gaddr<char> name = u.name()[0] ? u.name().ptr() : the_scenario().unit_types()[u.type()].name().ptr();
+	offered.assign_n(std::string_view(chars(name), 0x38), 0x38);
+	offered[0x38] = 0;
 	// A great leader's name (`leader`), or a rename of the unit.
 	gaddr<const char> key = ::source_literals::str_unit_produced_leader.ptr();
 	if (!leader) {
@@ -156,7 +153,7 @@ void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
 		if (civ3::net::is_multiplayer()) {
 			net::send_unit_name(the_mp_object(), u.id(), snippet_state::entered_text()[0].ptr().as<const char>());
 		} else {
-			civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(snippet_state::entered_text()));
+			u.name().assign(snippet_state::entered_text()[0].view());
 		}
 	}
 	game_popup_destruct(popup);

@@ -5,13 +5,14 @@
 #include "civ3/game/player.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 namespace {
 namespace source_literals {
@@ -23,8 +24,6 @@ CIV3_STRING(str_lead, "lead");
 } // namespace
 
 namespace {
-
-using civ3::Bytes;
 using civ3::DataIO;
 using civ3::Player;
 using civ3::TripleList;
@@ -69,19 +68,24 @@ void clear_list(const TripleList& list) {
 	list.count() = 0;
 }
 
-void write_lists(const civ3::Array<TripleList, list_count>& lists, const Bytes& buffer, uint32_t& offset) {
+// A list item in the record: its three values.
+struct TripleRecord {
+	int32_t values[3];
+};
+static_assert(sizeof(TripleRecord) == 12);
+
+void write_lists(const civ3::Array<TripleList, list_count>& lists, uint8_t* buffer, uint32_t& offset) {
 	for (uint32_t k = 0; k < list_count; ++k) {
 		const TripleList list = lists[k];
 		const int32_t count = list.count();
 		TripleNode node = *list.head();
-		buffer.at<int32_t>(offset) = count;
+		civ3::store(buffer + offset, count);
 		offset += 4;
 		if (count <= 0) continue;
 		uint32_t out = offset;
 		offset += 12 * static_cast<uint32_t>(count);
 		for (int32_t n = count; n; --n) {
-			for (uint32_t field = 0; field < 3; ++field)
-				buffer.at<int32_t>(out + field * 4) = node.item()[field];
+			civ3::store(buffer + out, TripleRecord{{node.item()[0], node.item()[1], node.item()[2]}});
 			out += 12;
 			node = *node.next();
 		}
@@ -98,15 +102,17 @@ uint32_t lists_size(const civ3::Array<TripleList, list_count>& lists, uint32_t t
 	return total;
 }
 
-void read_lists(const civ3::Array<TripleList, list_count>& lists, const Bytes& buffer, uint32_t& offset) {
+void read_lists(const civ3::Array<TripleList, list_count>& lists, const uint8_t* buffer, uint32_t& offset) {
 	for (uint32_t k = 0; k < list_count; ++k) {
-		const int32_t count = buffer.at<int32_t>(offset);
+		const int32_t count = civ3::load<int32_t>(buffer + offset);
 		offset += 4;
 		if (count <= 0) continue;
 		uint32_t item = offset;
 		offset += 12 * static_cast<uint32_t>(count);
-		for (int32_t n = count; n; --n, item += 12)
-			civ3::triple_list::append(lists[k], buffer.at<int32_t>(item), buffer.at<int32_t>(item + 4), buffer.at<int32_t>(item + 8));
+		for (int32_t n = count; n; --n, item += 12) {
+			const TripleRecord r = civ3::load<TripleRecord>(buffer + item);
+			civ3::triple_list::append(lists[k], r.values[0], r.values[1], r.values[2]);
+		}
 	}
 }
 
@@ -122,8 +128,8 @@ civ3::Player civ3::game::player_construct(const civ3::Player p) {
 civ3::Player civ3::game::player_base_construct(const civ3::Player p) {
 	civ3::engine::dataio_construct(p.as<civ3::DataIO>());
 	p.tech_acquired_pending() = 0;
-	p.tech_acquired_first_source().bytes()[0] = 0;
-	p.tech_acquired_second_source().bytes()[0] = 0;
+	p.tech_acquired_first_source()[0] = 0;
+	p.tech_acquired_second_source()[0] = 0;
 	p.acquired_tech() = -1;
 	const auto lists = [&](const civ3::Array<TripleList, list_count>& l) {
 		civ3::crt::eh_vector_constructor_iterator(l.ptr(), sizeof(civ3::TripleListLayout), list_count, civ3::code_of<&civ3::triple_list::construct>(), civ3::code_of<&civ3::triple_list::destruct>());
@@ -185,7 +191,7 @@ civ3::Player civ3::game::player_base_construct(const civ3::Player p) {
 	p.destroyed_by() = -1;
 	for (uint32_t k = 0; k < 4; ++k) p.score_parts()[k] = 0.0f;
 	p.repeat_unit_production() = 0;
-	p.password().bytes()[0] = 0;
+	p.password()[0] = 0;
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
 	for (uint32_t k = 0; k < list_count; ++k) {
@@ -246,19 +252,19 @@ uint32_t civ3::game::player_record_size(const civ3::Player p) {
 }
 
 uint32_t civ3::game::player_write(const civ3::Player p, gaddr<void> bytes) {
-	const Bytes buffer(bytes);
+	uint8_t* const buffer = civ3::raw_bytes(bytes);
 	p.record_version() = Player::current_record_version;
 	uint32_t offset = civ3::write_saved_record(p.io(), p, block, buffer);
 	if (!offset) return 0;
 	write_lists(p.lists(), buffer, offset);
 	const auto copy = [&](gaddr<const void> from, uint32_t n) {
 		if (!from) return;
-		(buffer + offset).copy_forward(Bytes(from), n);
+		civ3::copy_forward(buffer + offset, civ3::raw_bytes(from), n);
 		offset += n;
 	};
 	const auto copy_landmass = [&](gaddr<int32_t> from) {
 		if (!from) return;
-		(buffer + offset).copy_dwords_forward(Bytes(from), static_cast<uint32_t>(p.landmass_count().get()));
+		civ3::copy_dwords_forward(buffer + offset, civ3::raw_bytes(from), static_cast<uint32_t>(p.landmass_count().get()));
 		offset += 4 * static_cast<uint32_t>(p.landmass_count().get());
 	};
 	if (p.arrays_allocated()) {
@@ -267,7 +273,7 @@ uint32_t civ3::game::player_write(const civ3::Player p, gaddr<void> bytes) {
 		copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 		if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
 			const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().building_count().get());
-			(buffer + offset).copy_dwords_forward(Bytes(a), n);
+			civ3::copy_dwords_forward(buffer + offset, civ3::raw_bytes(a), n);
 			offset += 4 * n;
 		}
 		copy(p.small_wonders_announced().get(), static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
@@ -292,37 +298,37 @@ uint32_t civ3::game::player_write(const civ3::Player p, gaddr<void> bytes) {
 		copy_landmass(p.cities_on_landmass().get());
 	}
 	for (const DataIO io : {p.culture().io(), p.espionage()[0].io(), p.espionage()[1].io()}) {
-		const uint32_t n = io.write((buffer + offset).ptr());
+		const uint32_t n = io.write(bytes + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
 	}
 	const civ3::Ring ring = p.research_goals();
 	const int32_t ring_count = ring.count();
 	if (ring_count) {
-		buffer.at<uint32_t>(offset) = static_cast<uint32_t>(ring_count);
+		civ3::store(buffer + offset, static_cast<uint32_t>(ring_count));
 		offset += 4;
 		for (int32_t i = 0; i < ring_count; ++i) {
-			buffer.at<uint32_t>(offset) = ring.items()[ring_index(ring.start(), i)];
+			civ3::store(buffer + offset, static_cast<uint32_t>(ring.items()[ring_index(ring.start(), i)]));
 			offset += 4;
 		}
 	} else {
-		buffer.at<uint32_t>(offset) = 0;
+		civ3::store(buffer + offset, uint32_t{0});
 		offset += 4;
 	}
 	write_lists(p.hotseat_offers(), buffer, offset);
 	write_lists(p.lists_1ed0(), buffer, offset);
-	for (uint32_t k = 0; k < 4; ++k, offset += 4) buffer.at<uint32_t>(offset) = static_cast<uint32_t>(p.unknown_15b8()[k].get());
+	for (uint32_t k = 0; k < 4; ++k, offset += 4) civ3::store(buffer + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
 	for (const uint32_t v : {static_cast<uint32_t>(p.capital_loss_turns().get()),
 	                         static_cast<uint32_t>(p.capital_taker().get()), p.age_flags().get(), static_cast<uint32_t>(p.science_age_end().get()),
 	                         static_cast<uint32_t>(p.next_scientific_leader().get())}) {
-		buffer.at<uint32_t>(offset) = v;
+		civ3::store(buffer + offset, v);
 		offset += 4;
 	}
 	return offset;
 }
 
 uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
-	const Bytes buffer(bytes);
+	const uint8_t* const buffer = civ3::raw_bytes(bytes);
 	p.record_version() = 0;
 	uint32_t offset;
 	if (civ3::save_minor() == 0) {
@@ -330,7 +336,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		offset = civ3::engine::dataio_record_size(p.as<civ3::DataIO>());
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
 			p.io().set_block(p, run);
-			civ3::copy_saved(p, run, (buffer + offset).ptr(), civ3::engine::dataio_size(p.as<civ3::DataIO>()));
+			civ3::copy_saved(p, run, buffer + offset, civ3::engine::dataio_size(p.as<civ3::DataIO>()));
 			offset += civ3::engine::dataio_size(p.as<civ3::DataIO>());
 		}
 	} else {
@@ -342,7 +348,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 	read_lists(p.lists(), buffer, offset);
 	const auto copy = [&](gaddr<void> to, uint32_t n) {
 		if (!to) return;
-		Bytes(to).copy_forward(buffer + offset, n);
+		civ3::copy_forward(civ3::raw_bytes(to), buffer + offset, n);
 		offset += n;
 	};
 	if (p.arrays_allocated()) {
@@ -354,7 +360,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 			copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 			copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 			if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
-				Bytes(a).copy_dwords_forward(buffer + offset, static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
+				civ3::copy_dwords_forward(civ3::raw_bytes(a), buffer + offset, static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
 				offset += 4 * static_cast<uint32_t>(civ3::the_scenario().building_count().get());
 			}
 			copy(p.small_wonders_announced().get(), static_cast<uint32_t>(civ3::the_scenario().building_count().get()));
@@ -405,7 +411,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		uint32_t count = static_cast<uint32_t>(n);
 		const auto read_array = [&](gaddr<int32_t> a) {
 			if (!a) return;
-			Bytes(a).copy_dwords_forward(buffer + offset, count);
+			civ3::copy_dwords_forward(civ3::raw_bytes(a), buffer + offset, count);
 			count = static_cast<uint32_t>(p.landmass_count().get());
 			offset += 4 * count;
 		};
@@ -416,7 +422,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		read_array(p.cities_on_landmass().get());
 	}
 	for (const DataIO io : {p.culture().io(), p.espionage()[0].io(), p.espionage()[1].io()}) {
-		const uint32_t n = io.read((buffer + offset).ptr());
+		const uint32_t n = io.read(bytes + static_cast<int32_t>(offset));
 		if (!n) return 0;
 		offset += n;
 	}
@@ -426,11 +432,11 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		ring.count() = 0;
 		ring.changed() = 1;
 	}
-	uint32_t items = buffer.at<uint32_t>(offset);
+	uint32_t items = civ3::load<uint32_t>(buffer + offset);
 	offset += 4;
 	if (items) {
 		do {
-			const uint32_t item = buffer.at<uint32_t>(offset);
+			const uint32_t item = civ3::load<uint32_t>(buffer + offset);
 			const uint32_t index = ring_index(ring.start(), ring.count());
 			offset += 4;
 			ring.items()[index] = static_cast<int32_t>(item);
@@ -446,7 +452,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 	if (civ3::save_minor() >= first_minor_with_lists_1ed0) read_lists(p.lists_1ed0(), buffer, offset);
 	const int32_t version = p.record_version();
 	const auto field = [&](civ3::Field<int32_t> f) {
-		f = buffer.at<int32_t>(offset);
+		f = civ3::load<int32_t>(buffer + offset);
 		offset += 4;
 	};
 	if (version >= 1)
@@ -456,7 +462,7 @@ uint32_t civ3::game::player_read(const civ3::Player p, gaddr<void> bytes) {
 		field(p.capital_taker());
 	}
 	if (version >= 3) {
-		p.age_flags() = buffer.at<uint32_t>(offset);
+		p.age_flags() = civ3::load<uint32_t>(buffer + offset);
 		offset += 4;
 		field(p.science_age_end());
 	}

@@ -1,13 +1,13 @@
 // The frame's default sprite pointers, copied in the caller's order.
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/window.h"
 
 namespace civ3::engine {
 
 void window_frame_set_defaults(gaddr<const gaddr<Sprite>> source) {
 	if (!source) return;
-	const Array<Ptr<Sprite>, 11> input = Bytes(source).at<gaddr<Sprite>[11]>(0);
+	const Array<Ptr<Sprite>, 0> input = civ3::elements(source);
 	const Array<Ptr<Sprite>, 11> output = window_frame_defaults();
 	// Keep the assignment order as well as the permutation: callers pass
 	// a guest array and a later load can observe an earlier aliased store.

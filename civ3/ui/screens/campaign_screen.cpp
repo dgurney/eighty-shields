@@ -25,12 +25,12 @@
 #include "civ3/ui/hall_of_fame_screen.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/scenario_list.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scenario_screen.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/game/state.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -44,7 +44,6 @@ CIV3_STRING(str_campaign_buttons, "art\\interface\\campRec.pcx");
 namespace {
 
 namespace engine = civ3::engine;
-using civ3::Bytes;
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;
 using civ3::CampaignScreen;
@@ -76,9 +75,9 @@ constexpr uint32_t next_width = 0x56, next_height = 0x18;
 // The keys that close it: Escape (with the sound of a cancel) and Return.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
-void to_temp(gaddr<const char> src) { civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(src)); }
+void to_temp(gaddr<const char> src) { civ3::temp_str().assign(civ3::cstr::view(civ3::chars(src))); }
 int32_t temp_length() {
-	return static_cast<int32_t>(civ3::bytes_of(civ3::temp_str()).str().size());
+	return static_cast<int32_t>(civ3::temp_str().size());
 }
 
 // The text of src is drawn by way of temp_str.
@@ -254,8 +253,8 @@ void screen_paint(CampaignScreen self) {
 // with the Next button shown by it.
 void screen_draw_table(CampaignScreen self) {
 	const Surface surface = self.form().surface();
-	civ3::storage_t<char[12]> digits_storage{};
-	const gaddr<char> digits = civ3::local_view<char[12]>(digits_storage).ptr();
+	civ3::FixedString<12> digits_storage{};
+	const gaddr<char> digits = digits_storage.ptr();
 	const DrawingFont heads = ui::font_get(0x12, 0);
 	set_font(surface, heads);
 	table_text_style(surface, 0x80000000u);
@@ -283,16 +282,16 @@ void screen_draw_table(CampaignScreen self) {
 		if (score(int32_t{e.score()}, int32_t{e.difficulty()}) > 0) {
 			draw_text(surface, rows, e.name().ptr(), left, y);
 			crt::write_decimal(digits.as<char>(), score(int32_t{e.score()}, int32_t{e.difficulty()}));
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			draw_text(surface, rows, digits.as<const char>(), left + score_column, y);
-			if (!e.civilization_name().bytes()[0].get()) {
+			if (!e.civilization_name()[0]) {
 				const biq::Civilization civ = civ3::the_scenario().civilizations()[e.civilization()];
-				civ3::bytes_of(e.civilization_name()).strcpy(Bytes(civ.get_noun()));
+				e.civilization_name().assign(civ3::cstr::view(civ3::chars(civ.get_noun())));
 			}
 			draw_text(surface, rows, e.civilization_name().ptr(), left + civilization_column, y);
-			if (!e.difficulty_name().bytes()[0].get()) {
+			if (!e.difficulty_name()[0]) {
 				const biq::Difficulty level = civ3::the_scenario().difficulties()[e.difficulty()];
-				civ3::bytes_of(e.difficulty_name()).strcpy(civ3::bytes_of(level.name()));
+				e.difficulty_name().assign(level.name().view());
 			}
 			draw_text(surface, rows, e.difficulty_name().ptr(), left + difficulty_column, y);
 		} else {
@@ -317,7 +316,7 @@ bool screen_find_next(CampaignScreen self, gaddr<const char> name) {
 	const ScenarioScreen screen = civ3::local_view<ScenarioScreen>(screen_storage);
 	ui::scenario_screen_construct(screen, 0);
 	const bool found = scenario_list::find(screen, name);
-	if (found) civ3::bytes_of(self.next_path()).strcpy(civ3::bytes_of(screen.path()));
+	if (found) self.next_path().assign(screen.path().view());
 	civ3::ui::scenario_screen_destruct(screen);
 	return found;
 }

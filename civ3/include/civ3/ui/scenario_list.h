@@ -34,8 +34,8 @@ struct ScenarioScreenLayout {
 	gaddr<Sprite> frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
 	int32_t unknown_598;               // 0x0598, 7
 	embed<Surface> preview;            // 0x059c
-	char path[0x104];                  // 0x0854, the chosen scenario's file
-	char labels[11][0x104];             // 0x0958, SCENARIO_WINDOW_LABELS
+	FixedString<0x104> path;           // 0x0854, the chosen scenario's file
+	FixedString<0x104> labels[11];      // 0x0958, SCENARIO_WINDOW_LABELS
 	int32_t previewed;                 // 0x1484, 1 once the chosen file has loaded for its description, 2 with its map's picture
 	embed<Button> close_button;        // 0x1488
 	embed<Button> ok_button;           // 0x1b5c

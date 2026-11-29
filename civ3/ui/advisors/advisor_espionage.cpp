@@ -1,8 +1,8 @@
 // The espionage screen (civ3/include/civ3/ui/advisor_espionage.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/ui/front_end.h"
@@ -299,16 +299,16 @@ void espionage_screen_draw(EspionageState self) {
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(size, 0); };
 	const auto set_font = [&](uint32_t size) { civ3::engine::surface_set_font(surface, font(size), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none()); };
 	const auto text = [&](gaddr<char> at, int32_t x, int32_t y) {
-		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Bytes(at).str().size()));
+		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(chars(at))));
 	};
 	const auto label_text = [&](uint32_t offset, int32_t x, int32_t y) {
 		const gaddr<char> at = civ3::labels::get(offset);
 		return at ? text(at, x, y) : x;
 	};
 	const auto text_at = [&](DrawingFont with, gaddr<char> at, int32_t x, int32_t y) {
-		civ3::engine::surface_draw_text_at(surface, with, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), Bytes(at).str().size());
+		civ3::engine::surface_draw_text_at(surface, with, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(chars(at)));
 	};
-	const auto append = [&](gaddr<const char> at) { Bytes(temp).strcat(Bytes(at)); };
+	const auto append = [&](gaddr<const char> at) { civ3::temp_str().append(cstr::view(chars(at))); };
 	const auto yes_no = [&](bool yes) { return yes ? 0xbe4u : 0xbe0u; };
 	const auto gold = [&] { return static_cast<int32_t>(static_cast<uint32_t>(player_me.gold_key().get()) + static_cast<uint32_t>(player_me.gold_rest().get())); };
 
@@ -319,13 +319,13 @@ void espionage_screen_draw(EspionageState self) {
 	const gaddr<char> title = civ3::labels::get(0xba0);
 	const DrawingFont title_font = font(0x18);
 	if (title)
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, title_font, title, static_cast<uint32_t>(center), static_cast<uint32_t>(y0 + 0x14), Bytes(title).str().size());
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, title_font, title, static_cast<uint32_t>(center), static_cast<uint32_t>(y0 + 0x14), std::strlen(chars(title)));
 	set_font(0x12);
 	label_text(0xba4, x0 + 0x18b, y0 + 0x55);
 	label_text(0xba8, x0 + 0x18b, y0 + 0x89);
 	label_text(0xbac, x0 + 0x2c7, y0 + 0x55);
 	label_text(0xbb0, x0 + 0x2c7, y0 + 0x1f4);
-	temp_str().bytes()[0] = 0;
+	temp_str()[0] = 0;
 	append(civ3::players::civ_formal_name(player_me));
 	append(::civ3::source_literals::str_space.ptr());
 	append(::civ3::source_literals::str_hyphen.ptr());
@@ -334,10 +334,10 @@ void espionage_screen_draw(EspionageState self) {
 	text(temp, x0 + 0x18b, y0 + 0x1f4);
 	set_font(0x10);
 	label_text(0x24c, x0 + 0x193, y0 + 0x20c);
-	temp_str().bytes()[0] = 0;
+	temp_str()[0] = 0;
 	char digits[12];
 	*std::to_chars(digits, digits + 11, gold()).ptr = 0;
-	Bytes(temp).strcpy(digits);
+	civ3::temp_str().assign(digits);
 	append(::civ3::source_literals::str_space.ptr());
 	append(civ3::labels::get(0x360));
 	text(temp, x0 + 0x19a, y0 + 0x229);
@@ -427,7 +427,7 @@ void espionage_screen_draw(EspionageState self) {
 	for (int32_t m = 0; m < 9; ++m) {
 		const int32_t y = y0 + 0xa1 + m * (screen.plain_button().height().get() + 8);
 		set_font(0xe);
-		temp_str().bytes()[0] = 0;
+		temp_str()[0] = 0;
 		append(records[m].name().ptr());
 		const bool lit = (screen.agent().get() == 0 && can_run(0, m) && !player_me.at_war()[civ_selected()]) ||
 		                 (screen.agent().get() == 1 && can_run(1, m));
@@ -494,7 +494,7 @@ void espionage_screen_draw(EspionageState self) {
 		}
 		const int32_t end = label_text(0xbd0 + 4 * static_cast<uint32_t>(k), plain_width() + levels_x + 5, y + 6);
 		if (cost > 0) {
-			temp_str().bytes()[0] = 0;
+			temp_str()[0] = 0;
 			civ3::crt::format(temp, ::source_literals::str_espionage_cost.ptr(), static_cast<int32_t>(static_cast<uint32_t>(cost)), civ3::crt::string_arg(civ3::labels::get(0x360)));
 			text(temp, end, y + 6);
 		}

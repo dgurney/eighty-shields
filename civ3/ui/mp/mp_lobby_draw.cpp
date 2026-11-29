@@ -6,13 +6,13 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -38,14 +38,15 @@ namespace civ3::ui {
 namespace {
 
 void append(gaddr<char> to, gaddr<const char> text) {
-	::civ3::Bytes(to + static_cast<int32_t>(civ3::Bytes(to).length())).strcpy(::civ3::Bytes(text));
+	cstr::append(chars(to), cstr::view(chars(text)));
 }
+template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
 
-bool empty(gaddr<const char> text) { return Bytes(text).at<uint8_t>(0).get() == 0; }
+bool empty(gaddr<const char> text) { return chars(text)[0] == 0; }
 
 gaddr<char> set_temp(uint32_t offset) {
-	civ3::temp_str().bytes()[0] = 0;
-	append(civ3::temp_str().ptr(), civ3::labels::get(offset));
+	civ3::temp_str()[0] = 0;
+	append(civ3::temp_str(), civ3::labels::get(offset));
 	return civ3::temp_str().ptr();
 }
 
@@ -75,8 +76,8 @@ void fit_with_dots(Surface surface, gaddr<char> text, int32_t most) {
 	if (width(surface, text) <= most) return;
 	int32_t room = most - width(surface, ::civ3::source_literals::str_ellipsis.ptr());
 	while (width(surface, text) > room) {
-		const gaddr<char> last = text + static_cast<int32_t>(civ3::Bytes(text).length()) - 1;
-		Bytes(last).at<uint8_t>(0).set(0);
+		char* const s = chars(text);
+		s[static_cast<int32_t>(std::strlen(s)) - 1] = 0;
 		room = most - width(surface, ::civ3::source_literals::str_ellipsis.ptr());
 	}
 	append(text, ::civ3::source_literals::str_ellipsis.ptr());
@@ -103,7 +104,7 @@ void mp_lobby_draw_texts(MpLobby self) {
 	// "MULTIPLAYER"
 	set_temp(0x118);
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x19, 0x400, static_cast<int32_t>(civ3::Bytes(temp).length()));
+	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x19, 0x400, static_cast<int32_t>(std::strlen(chars(temp))));
 	if (self.location() == 1) {
 		font(surface, 0xe);
 		const Sprite box = self.hovered() == MpLobby::password_spot ? check_box_sprites()[1]
@@ -111,7 +112,7 @@ void mp_lobby_draw_texts(MpLobby self) {
 		                                                             : check_box_sprites()[0];
 		civ3::engine::sprite_draw(box, surface, 0x1a, 0x48, civ3::Palette::none());
 		set_temp(0x9c);
-		civ3::engine::surface_draw_text(surface, temp, 0x2c, 0x4a, static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text(surface, temp, 0x2c, 0x4a, static_cast<int32_t>(std::strlen(chars(temp))));
 		const UiRect spot = self.spots()[MpLobby::password_spot];
 		const int32_t w = width(surface, temp);
 		spot.left() = 0x1a;
@@ -129,37 +130,37 @@ void mp_lobby_draw_texts(MpLobby self) {
 		heading.top() = spot.top() - 2;
 		heading.right() = spot.right();
 		heading.bottom() = spot.bottom() - 2;
-		civ3::engine::surface_draw_text_in_rect(surface, temp, heading.as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text_in_rect(surface, temp, heading.as<civ3::Clip>(), static_cast<int32_t>(std::strlen(chars(temp))));
 		if (self.sort_column() == column)
 			civ3::engine::sprite_draw((self.ascending() ? self.arrow_ascending() : self.arrow_descending()), surface, static_cast<uint32_t>((spot.right() + spot.left()) / 2 - 0xf), 0x6a, civ3::Palette::none());
 	}
 	font(surface, 0x10);
 	style(surface, self.hovered() == MpLobby::nick_spot ? hover : black);
-	::civ3::Bytes(temp).strcpy(civ3::bytes_of(self.nick()));
+	civ3::temp_str().assign(self.nick().view());
 	fit_with_dots(surface, temp, 0xb4);
-	civ3::engine::surface_draw_text_in_rect(surface, temp, self.spots()[MpLobby::nick_spot].as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(temp).length()));
+	civ3::engine::surface_draw_text_in_rect(surface, temp, self.spots()[MpLobby::nick_spot].as<civ3::Clip>(), static_cast<int32_t>(std::strlen(chars(temp))));
 	// Host, Join, Refresh/Cancel Refresh, Location, LAN/Internet, Filters.
 	const std::array<uint32_t, 6> buttons = {0x134, 0x138, self.refreshing() ? 0xd4u : 0x13cu, 0x140,
 	                                          self.location() == 0 ? 0x114u : 0x144u, 0x148};
 	for (uint32_t k = 0; k < buttons.size(); ++k) {
 		style(surface, self.hovered() == static_cast<int32_t>(k) ? hover : plain);
 		set_temp(buttons[k]);
-		civ3::engine::surface_draw_text_in_rect(surface, temp, self.spots()[k].as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text_in_rect(surface, temp, self.spots()[k].as<civ3::Clip>(), static_cast<int32_t>(std::strlen(chars(temp))));
 	}
 	style(surface, black);
 	set_temp(0x130);
-	append(temp, ::civ3::source_literals::str_colon_space.ptr());
+	append(civ3::temp_str(), ::civ3::source_literals::str_colon_space.ptr());
 	const int32_t ping = self.ping_filter();
-	append(temp, civ3::labels::get(ping == 0 ? 0xe8 : ping == 1 ? 0xec : 0xf0));
-	civ3::engine::surface_draw_text(surface, temp, 0x19, 0x156, static_cast<int32_t>(civ3::Bytes(temp).length()));
+	append(civ3::temp_str(), civ3::labels::get(ping == 0 ? 0xe8 : ping == 1 ? 0xec : 0xf0));
+	civ3::engine::surface_draw_text(surface, temp, 0x19, 0x156, static_cast<int32_t>(std::strlen(chars(temp))));
 	font(surface, 0xe);
 	// State filters omit the trailing space after "," to match original.
-	Bytes(temp).at<uint8_t>(0).set(0);
+	chars(temp)[0] = 0;
 	bool first = true;
 	const auto add = [&](bool on, gaddr<const char> separator, uint32_t text) {
 		if (!on) return;
-		if (!first) append(temp, separator);
-		append(temp, civ3::labels::get(text));
+		if (!first) append(civ3::temp_str(), separator);
+		append(civ3::temp_str(), civ3::labels::get(text));
 		first = false;
 	};
 	const uint32_t players = self.player_filters(), states = self.state_filters(), types = self.type_filters(),
@@ -266,17 +267,17 @@ void mp_lobby_draw_game(MpLobby self, int32_t game, int32_t row, int32_t shown) 
 	// Original compares selection against visible index, not slot index (0x00480ff8).
 	if (self.selected() == shown)
 		civ3::engine::sprite_draw_tinted(self.bar(), surface, 0xe4, static_cast<uint32_t>(y + 0x81), 0x3e99999a, civ3::Palette::none(), 0);
-	Bytes(temp).at<uint8_t>(0).set(0);
-	append(temp, g.name().ptr());
+	chars(temp)[0] = 0;
+	append(civ3::temp_str(), g.name().ptr());
 	if (width(surface, temp) > 0xaa) {
 		while (width(surface, temp) > 0xaa) {
-			const gaddr<char> last = temp + static_cast<int32_t>(civ3::Bytes(temp).length()) - 1;
-			Bytes(last).at<uint8_t>(0).set(0);
+			char* const s = chars(temp);
+			s[static_cast<int32_t>(std::strlen(s)) - 1] = 0;
 		}
-		append(temp, ::civ3::source_literals::str_ellipsis.ptr());
+		append(civ3::temp_str(), ::civ3::source_literals::str_ellipsis.ptr());
 	}
 	const auto draw = [&](int32_t x) {
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x84), static_cast<int32_t>(civ3::Bytes(temp).length()));
+		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x84), static_cast<int32_t>(std::strlen(chars(temp))));
 	};
 	draw(0xec);
 	const auto clamp = [](int32_t v, int32_t most) { return v < 0 ? 0 : v > most ? most : v; };
@@ -286,16 +287,16 @@ void mp_lobby_draw_game(MpLobby self, int32_t game, int32_t row, int32_t shown) 
 	draw(0x241);
 	set_temp(0x14c + 4 * static_cast<uint32_t>(clamp(g.state(), 4)));
 	draw(0x2d0);
-	Bytes(temp).at<uint8_t>(0).set(0);
+	chars(temp)[0] = 0;
 	crt::format(temp, ::source_literals::str_players_of.ptr(), g.players().get(), g.most_players().get());
 	draw(0x32f);
 	const int32_t ping = g.ping();
 	const uint32_t box = ping < 200 ? 0 : ping < 400 ? 1 : 2;
 	civ3::engine::sprite_draw(self.small_boxes()[box], surface, 0x391, static_cast<uint32_t>(y + 0x82), civ3::Palette::none());
-	Bytes(temp).at<uint8_t>(0).set(0);
+	chars(temp)[0] = 0;
 	crt::format(temp, ::civ3::source_literals::str_number.ptr(), g.ping().get());
 	style(surface, black);
-	civ3::engine::surface_draw_text_in(surface, temp, 0x38f, static_cast<uint32_t>(y + 0x82), 0x2b, 0x10, static_cast<int32_t>(civ3::Bytes(temp).length()));
+	civ3::engine::surface_draw_text_in(surface, temp, 0x38f, static_cast<uint32_t>(y + 0x82), 0x2b, 0x10, static_cast<int32_t>(std::strlen(chars(temp))));
 	style(surface, games_colour);
 }
 
@@ -316,7 +317,7 @@ void mp_lobby_on_mouse_move(MpLobby self, int32_t x, int32_t y) {
 		}
 	const auto tip = [&](MpGame g) {
 		if (self.tip_shown() == self.hovered()) return;
-		self.tip().bytes()[0].set(0);
+		self.tip()[0] = 0;
 		append(self.tip().ptr(), g.name().ptr());
 		const UiRect r = self.tip_rect();
 		r.top() = y;

@@ -27,8 +27,8 @@ using civ3::biq::Resource;
 // Returns what the original leaves in eax, the yields' address.
 civ3::gaddr<int32_t> civ3::biq::resource::construct(Resource r) {
 	r.unread() = 0;
-	r.name() = ::source_literals::str_good_name.get();
-	r.civilopedia_entry() = "";
+	r.name().assign_padded(::source_literals::str_good_name.get());
+	r.civilopedia_entry().assign_padded("");
 	r.type() = 0;
 	r.appearance_ratio() = 0;
 	r.disappearance_probability() = 0;

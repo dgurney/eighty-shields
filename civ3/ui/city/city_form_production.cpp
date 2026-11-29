@@ -16,7 +16,8 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/choice_grid.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/audio.h"
@@ -96,10 +97,11 @@ bool controls_inline(CityForm self) {
 // each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
-void append_decimal(gaddr<char> dst, int32_t value) {
+// A number's digits after temp_str's text.
+void append_decimal(int32_t value) {
 	char text[16];
 	*std::to_chars(text, text + sizeof text - 1, value).ptr = 0;
-	Bytes(dst).strcat(text);
+	civ3::temp_str().append(text);
 }
 
 // The three fonts of a list's text, each the interface's 10 of style 0.
@@ -125,7 +127,7 @@ void draw_queue_title(CityForm self, DrawingFont font, gaddr<char> title) {
 	const UiRect rect = jgl ? jgl.bounds() : UiRect::none();
 	if (!title) return;
 	const int32_t width = rect.right() - rect.left();
-	civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), Bytes(title).str().size());
+	civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(chars(title)));
 }
 
 // The queue's bar drawn below its list.
@@ -215,11 +217,11 @@ void city_form_button(CityForm self, int32_t id) {
 			if (!cities::has_resource(city(), g)) continue;
 			const biq::Resource good = civ3::the_scenario().resources()[g];
 			if (!(static_cast<uint8_t>(static_cast<uint32_t>(civ3::biq::resource::is_strategic(good))) != 0)) continue;
-			civ3::temp_str().bytes()[0] = 0;
-			civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(good.name().ptr()));
-			civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_colon.ptr()));
+			civ3::temp_str()[0] = 0;
+			civ3::temp_str().append(cstr::view(chars(good.name().ptr())));
+			civ3::temp_str().append(::civ3::source_literals::str_colon.get());
 			const uint8_t spare = player(city().owner()).spare_resources()[g];
-			append_decimal(civ3::temp_str().ptr(), spare + 1);
+			append_decimal(spare + 1);
 			const Sprite sprite =
 				map_renderer_resource_sprite(the_map_renderer(), good.icon().get(), false);
 			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? Sprite::none() : sprite;
@@ -265,17 +267,15 @@ uint32_t city_form_draw_production_text(Form form, int32_t, int32_t, UiRect box,
 	// The row's box and its text, locals whose addresses the original
 	// passes on: the text is two, a name and the turns, apart at its `|`.
 	const UiRect rect = civ3::local_view<UiRect>(rect_value);
-	civ3::storage_t<char[0x100]> line_storage{};
-	const Text<0x100> line = civ3::local_view<char[0x100]>(line_storage);
+	civ3::FixedString<0x100> line{};
 	rect.left() = box.left().get();
 	rect.top() = box.top().get();
 	rect.right() = box.right().get();
 	rect.bottom() = box.bottom().get();
-	const Bytes copy = civ3::bytes_of(line);
-	copy.strcpy(Bytes(text));
-	const size_t bar = copy.str().find('|');
+	line.assign(cstr::view(chars(text)));
+	const size_t bar = line.view().find('|');
 	if (bar == std::string_view::npos) return 0;
-	line.bytes()[static_cast<uint32_t>(bar)] = 0;
+	line[bar] = 0;
 	const gaddr<char> second = line.ptr() + static_cast<uint32_t>(bar) + 1;
 	// The name's box ends at half the box's width (as a right edge, from
 	// the screen's left, whatever the box's left): what the name has of it
@@ -454,17 +454,17 @@ void city_form_queue_fill(CityForm self) {
 	// A row of each order queued, numbered from 2 (the first is the city's
 	// order), and an empty row where there is room.
 	for (int32_t k = 0; k < city().queue_count() + 1; ++k) {
-		civ3::temp_str().bytes()[0] = 0;
-		append_decimal(civ3::temp_str().ptr(), k + 2);
-		civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_period_spaces.ptr()));
+		civ3::temp_str()[0] = 0;
+		append_decimal(k + 2);
+		civ3::temp_str().append(::civ3::source_literals::str_period_spaces.get());
 		if (k < city().queue_count()) {
 			const CityOrder order = city().queue()[k];
 			if (order.type() == City::improvement)
-				civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::the_scenario().buildings()[order.id()].name().ptr()));
+				civ3::temp_str().append(cstr::view(chars(civ3::the_scenario().buildings()[order.id()].name().ptr())));
 			else if (order.type() == City::unit)
-				civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::the_scenario().unit_types()[order.id()].name().ptr()));
+				civ3::temp_str().append(cstr::view(chars(civ3::the_scenario().unit_types()[order.id()].name().ptr())));
 		} else if (city().queue_count() < City::queue_capacity) {
-			civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(self.queue_texts()[2].get()));
+			civ3::temp_str().append(cstr::view(chars(self.queue_texts()[2].get())));
 		} else {
 			continue;
 		}
@@ -570,38 +570,38 @@ void city_form_units_scroll(CityForm self, int32_t, int32_t position) {
 
 gaddr<char> city_form_order_text(CityForm self, int32_t id, int32_t use_stored, int32_t type) {
 	const gaddr<char> text = civ3::temp_str().ptr();
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const City city(self.city());
 	if (type == City::unit) {
 		const biq::UnitType unit = civ3::the_scenario().unit_types()[id];
-		civ3::Bytes(text).strcat(civ3::Bytes(unit.name().ptr()));
-		civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
-		civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
-		append_decimal(text, unit.attack());
+		civ3::temp_str().append(cstr::view(chars(unit.name().ptr())));
+		civ3::temp_str().append(::civ3::source_literals::str_space.get());
+		civ3::temp_str().append(::civ3::source_literals::str_space.get());
+		append_decimal(unit.attack());
 		if (unit.bombard_strength() > 0) {
-			civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_open_paren.ptr()));
-			append_decimal(text, unit.bombard_strength());
-			civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_close_paren.ptr()));
+			civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
+			append_decimal(unit.bombard_strength());
+			civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
 		}
-		civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_dot.ptr()));
-		append_decimal(text, unit.defence());
-		civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_dot.ptr()));
+		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
+		append_decimal(unit.defence());
+		civ3::temp_str().append(::civ3::source_literals::str_dot.get());
 		const int32_t moves = biq::unit_type::max_move_points(unit, int32_t{city.owner()});
-		append_decimal(text, moves / civ3::the_scenario().rules().road_movement_rate().get());
+		append_decimal(moves / civ3::the_scenario().rules().road_movement_rate().get());
 	} else {
-		civ3::Bytes(text).strcat(civ3::Bytes(civ3::the_scenario().buildings()[id].name().ptr()));
+		civ3::temp_str().append(cstr::view(chars(civ3::the_scenario().buildings()[id].name().ptr())));
 	}
 	const int32_t turns = cities::turns_to_build(city, type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
 	if (turns < turns_never.get()) {
-		civ3::Bytes(text).strcat(civ3::Bytes(::source_literals::str_bar.ptr()));
-		append_decimal(text, turns);
-		civ3::Bytes(text).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
-		civ3::Bytes(text).strcat(civ3::Bytes(self.section_labels()[turns == 1 ? CityForm::turn_label : CityForm::turns_label].get()));
+		civ3::temp_str().append(::source_literals::str_bar.get());
+		append_decimal(turns);
+		civ3::temp_str().append(::civ3::source_literals::str_space.get());
+		civ3::temp_str().append(cstr::view(chars(self.section_labels()[turns == 1 ? CityForm::turn_label : CityForm::turns_label].get())));
 	}
-	const auto length = static_cast<uint32_t>(Bytes(text).str().size());
+	const auto length = static_cast<uint32_t>(std::strlen(chars(text)));
 	if (!length) return nullptr;
 	const gaddr<void> copy = crt::malloc(length + 1);
-	Bytes(copy).copy(Bytes(text), length + 1);
+	std::memmove(raw_bytes(copy), chars(text), length + 1);
 	return copy.as<char>();
 }
 

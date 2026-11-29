@@ -21,9 +21,10 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/unit_art.h"
@@ -82,7 +83,6 @@ CIV3_STRING(str_yumbo, "Yumbo");
 
 namespace {
 
-using civ3::Bytes;
 using civ3::gaddr;
 namespace prefs = civ3::prefs;
 
@@ -137,11 +137,11 @@ void read_switches(const char* text) {
 		} else if (name == "connect") {
 			civ3::mp_join_pending() = 1;
 			civ3::mp_join_direct() = 0;
-			civ3::bytes_of(civ3::mp_join_connect()).strcpy(value.c_str());
+			civ3::mp_join_connect().assign(value.c_str());
 		} else if (name == "name") {
-			civ3::bytes_of(civ3::mp_join_name()).strcpy(value.c_str());
+			civ3::mp_join_name().assign(value.c_str());
 		} else if (name == "room") {
-			civ3::bytes_of(civ3::mp_join_address()).strcpy(value.c_str());
+			civ3::mp_join_address().assign(value.c_str());
 		} else if (name == "type") {
 			civ3::mp_join_type() = decimal(value);
 		}
@@ -178,7 +178,7 @@ void civ3::unit_art::init_tables() {
 	// none (0) but for those listed, and the direction it is drawn facing.
 	const auto actions = civ3::unit_art_actions();
 	const auto directions = civ3::unit_art_directions();
-	civ3::bytes_of(actions).fill(0, 19 * 9 * sizeof(uint32_t));
+	std::memset(civ3::raw_bytes(actions.ptr()), 0, 19 * 9 * sizeof(uint32_t));
 	for (uint32_t action = 0; action < 19; ++action)
 		for (uint32_t d = 0; d < 9; ++d) directions[action * 9 + d] = static_cast<int32_t>(d);
 	constexpr struct {
@@ -274,7 +274,7 @@ int32_t civ3::win_main() {
 	// finds is the FLC palette loader's choice of copy, which gives the same
 	// palette either way (civ3/engine/flc.cpp, flc_color), so the call is
 	// left out.
-	read_switches(Bytes(civ3::game::command_line()).str().data());
+	read_switches(civ3::cstr::view(civ3::chars(civ3::game::command_line())).data());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	civ3::the_game().random().state() = platform::timer::milliseconds();
 	civ3::crt::srand(platform::timer::milliseconds());

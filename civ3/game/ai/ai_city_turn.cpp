@@ -5,7 +5,6 @@
 // order whose turns it asks for stay at the original's places below the
 // entry esp, and the calls go below them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"

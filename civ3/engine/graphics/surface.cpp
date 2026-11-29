@@ -12,7 +12,6 @@
 // reader's string functions and the palette list's `add` but for the
 // template's.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
@@ -99,7 +98,7 @@ uint32_t jgl_flags(const Surface& s, uint32_t flags) {
 // only dot is first gets the extension too.
 bool has_extension(civ3::gaddr<const char> name, uint32_t length) {
 	for (civ3::gaddr<const char> p = name + static_cast<int32_t>(length); p != name; p -= 1)
-		if (civ3::Bytes(p).at<uint8_t>(0).get() == '.') return true;
+		if (civ3::chars(p)[0] == '.') return true;
 	return false;
 }
 
@@ -216,8 +215,8 @@ uint32_t civ3::engine::pcx_read(civ3::Surface s, gaddr<const char> path, Palette
 
 	civ3::storage_t<MappedFile> mapped_storage{};
 	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
-	civ3::storage_t<char[0x110]> name_storage{};
-	const gaddr<char> name = civ3::local_view<char[0x110]>(name_storage).ptr();
+	civ3::FixedString<0x110> name_storage{};
+	const gaddr<char> name = name_storage.ptr();
 	civ3::engine::mapped_file_construct(mapped);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;
@@ -246,10 +245,12 @@ uint32_t civ3::engine::pcx_read(civ3::Surface s, gaddr<const char> path, Palette
 		}
 		// strcat(name, path) of an empty name, and ".pcx" after it without a
 		// dot.
-		const auto length = static_cast<uint32_t>(civ3::Bytes(path).str().size());
-		civ3::Bytes(name).copy(civ3::Bytes(path), length + 1);
-		if (!has_extension(name, length))
-			civ3::Bytes(name + static_cast<int32_t>(length)).strcpy(::civ3::source_literals::str_pcx.get());
+		// The path is a file's, of at most MAX_PATH bytes with its NUL, so it
+		// and the extension fit the name.
+		const char* const source = civ3::chars(path);
+		const auto length = static_cast<uint32_t>(std::strlen(source));
+		name_storage.assign(source);
+		if (!has_extension(name, length)) name_storage.append(::civ3::source_literals::str_pcx.get());
 		if (!civ3::engine::mapped_file_open(mapped, name, MappedFile::sequential))
 			return Surface::not_found;
 		const gaddr<uint8_t> view = mapped.view().get();

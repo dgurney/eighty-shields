@@ -2,7 +2,6 @@
 // drawn into the screen's surface over the windows, the software cursor
 // drawn over everything, then jgl's present. A tooltip's text breaks its
 // lines at '^', and "^^" is a '^' of the text.
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -57,7 +56,7 @@ void grow(UiRect r, int32_t by) {
 void window_present_rectangle(UiRect rect) {
 	if (const Code<void()> before = before_present()) before();
 	const Surface screen = screen_surface();
-	if (const Bytes text = Bytes(tooltip_text()); text) {
+	if (const gaddr<char> text = tooltip_text().get(); text) {
 		if (rect) surface_set_clip(screen, rect.as<Clip>());
 		const uint32_t frame = text_back_color();
 		const UiRect box = tooltip_box();
@@ -67,20 +66,21 @@ void window_present_rectangle(UiRect rect) {
 		const DrawingFont no_font(0);
 		surface_set_font(screen, font(), no_font, no_font, no_font);
 		surface_set_style0(screen, tooltip_color(), 0xffffffff, 2, 2);
-		if (text.str().find('^') != std::string_view::npos) {
+		if (std::string_view(civ3::chars(text)).find('^') != std::string_view::npos) {
 			int32_t y = box.top() + 1;
-			for (Bytes line = text; ; ) {
-				const size_t end = line_end(line.str());
-				if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
-				const uint32_t length = static_cast<uint32_t>(line.str().size());
-				surface_draw_text_centered(screen, line.ptr<const char>(), static_cast<uint32_t>(box.left()), static_cast<uint32_t>(y), static_cast<uint32_t>(box.right() - box.left()), length);
+			for (gaddr<char> line = text; ; ) {
+				char* const bytes = civ3::chars(line);
+				const size_t end = line_end(bytes);
+				if (end != std::string_view::npos) bytes[end] = 0;
+				const auto length = static_cast<uint32_t>(std::strlen(bytes));
+				surface_draw_text_centered(screen, line, static_cast<uint32_t>(box.left()), static_cast<uint32_t>(y), static_cast<uint32_t>(box.right() - box.left()), length);
 				y += line_height(font());
 				if (end == std::string_view::npos) break;
-				line.at<uint8_t>(end) = '^';
-				line = line + static_cast<uint32_t>(end + 1);
+				bytes[end] = '^';
+				line += static_cast<int32_t>(end + 1);
 			}
 		} else {
-			surface_draw_text_in_rect(screen, text.ptr<const char>(), box.as<Clip>(), static_cast<int32_t>(text.str().size()));
+			surface_draw_text_in_rect(screen, text, box.as<Clip>(), static_cast<int32_t>(std::strlen(civ3::chars(text))));
 		}
 		grow(box, 1);
 		if (rect) {
@@ -127,16 +127,17 @@ void window_show_tip(Window window, gaddr<char> text, UiRect at) {
 	tooltip_hide();
 	tooltip_owner() = window;
 	int32_t lines = 0, width = 0;
-	for (Bytes line(text); ; ) {
-		const size_t end = line_end(line.str());
-		if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
+	for (gaddr<char> line = text; ; ) {
+		char* const bytes = civ3::chars(line);
+		const size_t end = line_end(bytes);
+		if (end != std::string_view::npos) bytes[end] = 0;
 		const int32_t space = static_cast<int32_t>(font_text_width(font(), source_literals::str_space.ptr()));
-		const int32_t w = static_cast<int32_t>(font_text_width(font(), line.ptr<char>()));
+		const int32_t w = static_cast<int32_t>(font_text_width(font(), line));
 		width = std::max(width, static_cast<int32_t>(static_cast<uint32_t>(w) + 2 * static_cast<uint32_t>(space)));
 		++lines;
 		if (end == std::string_view::npos) break;
-		line.at<uint8_t>(end) = '^';
-		line = line + static_cast<uint32_t>(end + 1);
+		bytes[end] = '^';
+		line += static_cast<int32_t>(end + 1);
 	}
 	const int32_t height = static_cast<int32_t>(static_cast<uint32_t>(line_height(font())) * static_cast<uint32_t>(lines));
 	int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top()) - static_cast<uint32_t>(height));
@@ -150,14 +151,14 @@ void window_show_tip(Window window, gaddr<char> text, UiRect at) {
 	box.top() = top;
 	box.right() = static_cast<int32_t>(static_cast<uint32_t>(left) + static_cast<uint32_t>(width));
 	box.bottom() = static_cast<int32_t>(static_cast<uint32_t>(top) + static_cast<uint32_t>(height));
-	tooltip_text().set(text.as<uint8_t>());
+	tooltip_text().set(text);
 	window_present_rectangle(box);
 }
 
 // The tooltip shown taken away: the windows under it drawn again and its
 // rectangle presented.
 uint32_t tooltip_hide() {
-	if (!tooltip_text()) return 0;
+	if (!tooltip_text().get()) return 0;
 	tooltip_owner() = nullptr;
 	tooltip_text().set(nullptr);
 	const UiRect box = tooltip_box();

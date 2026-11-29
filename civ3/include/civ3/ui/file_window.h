@@ -11,7 +11,7 @@ namespace civ3 {
 
 struct FileWindowLayout {
 	embed<Form> form;                  // 0x0000
-	char title[0x100];                 // 0x0574
+	FixedString<0x100> title;          // 0x0574
 	embed<FileBrowser> browser;        // 0x0674
 	embed<ScrollBar> scroll_bar;       // 0x3b30
 };

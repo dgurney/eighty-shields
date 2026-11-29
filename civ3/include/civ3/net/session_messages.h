@@ -79,7 +79,7 @@ struct LatencyMessage : View<LatencyMessage, LatencyMessageLayout> {
 struct ChatMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t player;                    // 0x30
-	char text[0x100];                  // 0x34
+	FixedString<0x100> text;           // 0x34
 };
 static_assert(offsetof(ChatMessageLayout, text) == 0x34);
 static_assert(sizeof(ChatMessageLayout) == 0x134);

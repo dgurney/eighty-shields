@@ -11,8 +11,9 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 #include <initializer_list>
 #include <utility>
@@ -39,6 +40,7 @@ public:
 	}
 
 	template <class F> bool field(const F& f) { return field(f.ptr(), elem_size<F>); }
+	template <size_t N> bool field(FixedString<N>& f) { return field(f.ptr(), N); }
 
 	void read(gaddr<void> at, uint32_t size) {
 		const uint32_t n = crt::fread(at, 1, size, f_);
@@ -51,7 +53,7 @@ public:
 		return true;
 	}
 
-	template <class... F> bool fields(const F&... f) { return (field(f) && ...); }
+	template <class... F> bool fields(F&&... f) { return (field(f) && ...); }
 
 	uint32_t finish() { return crt::fseek(f_, left(), seek_cur); }
 

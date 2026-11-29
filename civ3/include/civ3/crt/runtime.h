@@ -22,7 +22,7 @@ struct FindDataLayout {
 	int32_t time_access;               // 0x008
 	int32_t time_write;                // 0x00c
 	uint32_t size;                     // 0x010
-	char name[260];                    // 0x014
+	FixedString<260> name;             // 0x014
 };
 static_assert(offsetof(FindDataLayout, time_create) == 0x004);
 static_assert(offsetof(FindDataLayout, time_access) == 0x008);
@@ -90,6 +90,21 @@ using VirtualBaseConstructor = Code<void(gaddr<void>, uint32_t)>;
 uint32_t eh_vector_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction ctor, ElementFunction dtor);
 uint32_t eh_vector_vb_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, VirtualBaseConstructor ctor, ElementFunction dtor);
 void eh_vector_destructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction dtor);
+
+// new[] of elements with a destructor keeps their count in a header before
+// them, padded to the elements' alignment.
+struct ArrayHeaderLayout {
+	int32_t count;
+};
+struct ArrayHeader : View<ArrayHeader, ArrayHeaderLayout> {
+	using View::View;
+	CIV3_FIELDS(count)
+};
+template <class Layout> inline constexpr uint32_t array_header_size = alignof(Layout) > sizeof(int32_t) ? alignof(Layout) : sizeof(int32_t);
+// The header of an array that new[] made, from its first element.
+template <class Layout, class V> ArrayHeader array_header(gaddr<V> array) {
+	return ArrayHeader((array.template as<uint8_t>() - static_cast<int32_t>(array_header_size<Layout>)).template as<ArrayHeader>());
+}
 
 } // namespace crt
 

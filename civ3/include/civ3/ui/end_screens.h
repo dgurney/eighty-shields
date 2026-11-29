@@ -18,7 +18,7 @@ struct VictoryScreenLayout {
 	uint32_t next_change;              // 0x584, timeGetTime for next remark
 	int32_t leader_count;              // 0x588
 	int32_t leaders[8];                // 0x58c, player index per slot (-1 = none; slot 0 = screen player)
-	char remark[0x100];                // 0x5ac
+	FixedString<0x100> remark;         // 0x5ac
 	int32_t speaker;                   // 0x6ac, 1-based leader slot
 	int32_t hovered;                   // 0x6b0, close_box or -1
 	int32_t remark_lines;              // 0x6b4

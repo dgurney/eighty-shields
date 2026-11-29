@@ -36,26 +36,28 @@ CIV3_STRING(str_scroll, "Art\\Scroll.PCX");
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
+#include <cstring>
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(loaded_air_and_harbour, loaded_air_and_harbour, char[0x104]);
-CIV3_GLOBAL(loaded_barracks_icon, loaded_barracks_icon, char[0x104]);
-CIV3_GLOBAL(loaded_buttons_final, loaded_buttons_final, char[0x104]);
-CIV3_GLOBAL(loaded_cursor_pcx, loaded_cursor_pcx, char[0x104]);
-CIV3_GLOBAL(loaded_exit_box_background, loaded_exit_box_background, char[0x104]);
-CIV3_GLOBAL(loaded_exit_box_states, loaded_exit_box_states, char[0x104]);
-CIV3_GLOBAL(loaded_exit_x, loaded_exit_x, char[0x104]);
-CIV3_GLOBAL(loaded_old_interface, loaded_old_interface, char[0x104]);
-CIV3_GLOBAL(loaded_popup_borders, loaded_popup_borders, char[0x104]);
-CIV3_GLOBAL(loaded_progress_bar, loaded_progress_bar, char[0x104]);
-CIV3_GLOBAL(loaded_pulldown_arrows, loaded_pulldown_arrows, char[0x104]);
-CIV3_GLOBAL(loaded_scroll, loaded_scroll, char[0x104]);
+CIV3_GLOBAL(loaded_air_and_harbour, loaded_air_and_harbour, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_barracks_icon, loaded_barracks_icon, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_buttons_final, loaded_buttons_final, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_cursor_pcx, loaded_cursor_pcx, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_exit_box_background, loaded_exit_box_background, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_exit_box_states, loaded_exit_box_states, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_exit_x, loaded_exit_x, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_old_interface, loaded_old_interface, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_popup_borders, loaded_popup_borders, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_progress_bar, loaded_progress_bar, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_pulldown_arrows, loaded_pulldown_arrows, ::civ3::FixedString<0x104>);
+CIV3_GLOBAL(loaded_scroll, loaded_scroll, ::civ3::FixedString<0x104>);
 
 // Read a changed picture, take its cuts and let go of the surface.
-template <typename Cuts> void load(const Art& art, gaddr<const char> name, Text<0x104> loaded, Cuts cuts) {
+template <typename Cuts> void load(const Art& art, gaddr<const char> name, civ3::FixedString<0x104>& loaded, Cuts cuts) {
 	const gaddr<char> path = art.resolve(name);
 	if (!art.changed(path, loaded)) return;
 	art.read(path);
@@ -261,7 +263,7 @@ void popup_paint_background(Window window, gaddr<const char> text, Surface surfa
 	const Clip clip = bounds.as<Clip>();
 	engine::surface_set_clip(surface, clip);
 	clip.left() = clip.left() + window.title_indent();
-	const int32_t length = static_cast<int32_t>(Bytes(text).str().size());
+	const int32_t length = static_cast<int32_t>(std::strlen(chars(text)));
 	if (window.flags() & 0x10000) engine::surface_draw_text_left_in_rect(surface, text, clip, length);
 	else if (window.flags() & 0x40000) engine::surface_draw_text_right_in_rect(surface, text, clip, length);
 	else engine::surface_draw_text_in_rect(surface, text, clip, length);

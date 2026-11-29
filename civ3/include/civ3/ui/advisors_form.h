@@ -14,14 +14,14 @@ struct AdvisorsFormLayout {
 
 	embed<Form> form;                  // 0x0000
 	gaddr<struct Advisor> screens[8];  // 0x0574, by index, six and two empty places
-	char tab_names[7][0x104];          // 0x0594, the tabs' names, and the word after them
-	char mood_names[4][0x104];         // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
-	char tip[0x104];                   // 0x10c0, the hovered tab's tooltip
-	char loaded_backgrounds[10][0x104]; // 0x11c4, the ten backgrounds' last-loaded paths
-	char loaded_pictures[6][0x104];    // 0x1bec, the six advisors' pictures' last-loaded paths
-	char loaded_tabs[0x104];           // 0x2204, the tabs' last-loaded path
-	char loaded_close[0x104];          // 0x2308, the close button's last-loaded path
-	char loaded_labels[0x104];         // 0x240c, the labels' last-loaded path
+	FixedString<0x104> tab_names[7];   // 0x0594, the tabs' names, and the word after them
+	FixedString<0x104> mood_names[4];  // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
+	FixedString<0x104> tip;            // 0x10c0, the hovered tab's tooltip
+	FixedString<0x104> loaded_backgrounds[10]; // 0x11c4, the ten backgrounds' last-loaded paths
+	FixedString<0x104> loaded_pictures[6]; // 0x1bec, the six advisors' pictures' last-loaded paths
+	FixedString<0x104> loaded_tabs;    // 0x2204, the tabs' last-loaded path
+	FixedString<0x104> loaded_close;   // 0x2308, the close button's last-loaded path
+	FixedString<0x104> loaded_labels;  // 0x240c, the labels' last-loaded path
 	int32_t current;                   // 0x2510, the screen shown
 	int32_t hovered;                   // 0x2514, the tab under the mouse, or -1
 	int32_t mood;                      // 0x2518, of the advisor's picture [guess]

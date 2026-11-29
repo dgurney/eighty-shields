@@ -4,7 +4,6 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -16,6 +15,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/save.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 namespace {
 namespace source_literals {
@@ -68,7 +68,12 @@ constexpr civ3::SavedRange<City> extra_shields_block = CIV3_SAVED(City, extra_sh
 void set_head_block(const City& city, int k) { set_block(city, head_blocks[k]); }
 
 // Each timer is stored as a single-dword CITY record (0x004bc650).
-constexpr uint32_t timer_record_size = DataIO::header + sizeof(int32_t);
+// A timer's record: its header, then its value.
+struct TimerRecord {
+	civ3::RecordHeader header;
+	int32_t value;
+};
+constexpr uint32_t timer_record_size = sizeof(TimerRecord);
 
 } // namespace
 
@@ -212,7 +217,7 @@ uint32_t civ3::game::city_write(City city, gaddr<void> destination) {
 	const gaddr<void> bytes = destination;
 	uint32_t written = 0;
 	for (int k = 0; k < 5; ++k) {
-		const uint32_t n = civ3::write_saved_record(city.io(), city, head_blocks[k], Bytes(bytes + written));
+		const uint32_t n = civ3::write_saved_record(city.io(), city, head_blocks[k], civ3::raw_bytes(bytes + written));
 		if (!n) return 0;
 		written += n;
 	}
@@ -227,22 +232,19 @@ uint32_t civ3::game::city_write(City city, gaddr<void> destination) {
 		if (const Citizen citizen(citizens.object(k).as<Citizen>()); citizen && !part(citizen.io())) return 0;
 	}
 	if (!part(city.buildings().io()) || !part(city.improvements().io()) || !part(city.founded().io())) return 0;
-	uint32_t n = civ3::write_saved_record(city.io(), city, version_block, Bytes(bytes + written));
+	uint32_t n = civ3::write_saved_record(city.io(), city, version_block, civ3::raw_bytes(bytes + written));
 	if (!n) return 0;
 	written += n;
 	city.timer_count() = timer_size(city);
-	n = civ3::write_saved_record(city.io(), city, timer_count_block, Bytes(bytes + written));
+	n = civ3::write_saved_record(city.io(), city, timer_count_block, civ3::raw_bytes(bytes + written));
 	if (!n) return 0;
 	written += n;
 	for (int32_t k = 0; k < city.timer_count(); ++k) {
-		const Bytes record(bytes + written);
-		record.at<uint32_t>(0) = city.io().fourcc().get();
-		record.at<uint32_t>(4) = sizeof(int32_t);
-		record.at<int32_t>(DataIO::header) = city.timers()[static_cast<uint32_t>(k)].get();
+		civ3::store(civ3::raw_bytes(bytes + written), TimerRecord{{city.io().fourcc().get(), sizeof(int32_t)}, city.timers()[static_cast<uint32_t>(k)].get()});
 		written += timer_record_size;
 	}
 	part(city.ctpg().io());
-	n = civ3::write_saved_record(city.io(), city, extra_shields_block, Bytes(bytes + written));
+	n = civ3::write_saved_record(city.io(), city, extra_shields_block, civ3::raw_bytes(bytes + written));
 	return n ? n + written : 0;
 }
 
@@ -276,7 +278,7 @@ bool read_citizens(const City& city, gaddr<void> bytes, uint32_t& read) {
 		citizen.list_item().vtable() = CIV3_VTABLE(citizen_item_vtable);
 		citizen.status() = 0;
 		citizen.tile() = 0;
-		citizen.tip().bytes()[0] = 0;
+		citizen.tip()[0] = 0;
 		citizen.mood() = 1;
 		citizen.city_id() = -1;
 		citizen.index() = -1;
@@ -336,12 +338,12 @@ bool read_citizens(const City& city, gaddr<void> bytes, uint32_t& read) {
 uint32_t civ3::game::city_read(City city, gaddr<void> source) {
 	const gaddr<void> bytes = source;
 	city.record_version() = 0;
-	uint32_t read = civ3::read_saved_record(city.io(), city, head_blocks[0], Bytes(bytes));
+	uint32_t read = civ3::read_saved_record(city.io(), city, head_blocks[0], civ3::raw_bytes(bytes));
 	if (!read) return 0;
 	if (const auto animation = static_cast<uint32_t>(city.animation_id().get()))
 		civ3::cities::animation_setup(city, animation, true, animation_unread);
 	for (int k = 1; k < 5; ++k) {
-		const uint32_t n = civ3::read_saved_record(city.io(), city, head_blocks[k], Bytes(bytes + read));
+		const uint32_t n = civ3::read_saved_record(city.io(), city, head_blocks[k], civ3::raw_bytes(bytes + read));
 		if (!n) return 0;
 		read += n;
 	}
@@ -375,7 +377,7 @@ uint32_t civ3::game::city_read(City city, gaddr<void> source) {
 		civ3::date::set_turn(city.founded(), static_cast<int32_t>(turn));
 	}
 	if (civ3::save_major() >= first_major_with_version) {
-		n = civ3::read_saved_record(city.io(), city, version_block, Bytes(bytes + read));
+		n = civ3::read_saved_record(city.io(), city, version_block, civ3::raw_bytes(bytes + read));
 		if (!n) return 0;
 		read += n;
 	} else {
@@ -383,11 +385,11 @@ uint32_t civ3::game::city_read(City city, gaddr<void> source) {
 	}
 	if (city.record_version() >= 2) {
 		city.timer_count() = timer_size(city);
-		n = civ3::read_saved_record(city.io(), city, timer_count_block, Bytes(bytes + read));
+		n = civ3::read_saved_record(city.io(), city, timer_count_block, civ3::raw_bytes(bytes + read));
 		if (!n) return 0;
 		read += n;
 		for (int32_t k = 0; k < city.timer_count(); ++k) {
-			const Bytes record(bytes + read);
+			uint8_t* const record = civ3::raw_bytes(bytes + read);
 			const auto recorded = engine::dataio_payload_size(city.io(), record);
 			if (!recorded) return 0;
 			city.io().size() = sizeof(int32_t);
@@ -418,7 +420,7 @@ uint32_t civ3::game::city_read(City city, gaddr<void> source) {
 		civ3::game::city_ctpg_init(ctpg);
 	}
 	if (city.record_version() >= 4) {
-		n = civ3::read_saved_record(city.io(), city, extra_shields_block, Bytes(bytes + read));
+		n = civ3::read_saved_record(city.io(), city, extra_shields_block, civ3::raw_bytes(bytes + read));
 		if (!n) return 0;
 		read += n;
 	} else {
@@ -478,12 +480,12 @@ void civ3::game::city_ctpg_init(CityCtpg p) {
 }
 
 uint32_t civ3::game::city_ctpg_read(const civ3::CityCtpg p, const civ3::gaddr<uint8_t> bytes) {
-	const uint32_t n = read_saved_record(p.io(), p, ctpg_version, civ3::Bytes(bytes));
-	return n + read_saved_record(p.io(), p, ctpg_fields, civ3::Bytes(bytes + static_cast<int32_t>(n)));
+	const uint32_t n = read_saved_record(p.io(), p, ctpg_version, civ3::raw_bytes(bytes));
+	return n + read_saved_record(p.io(), p, ctpg_fields, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
 }
 uint32_t civ3::game::city_ctpg_write(const civ3::CityCtpg p, const civ3::gaddr<uint8_t> bytes) {
-	const uint32_t n = write_saved_record(p.io(), p, ctpg_version, civ3::Bytes(bytes));
-	return n + write_saved_record(p.io(), p, ctpg_fields, civ3::Bytes(bytes + static_cast<int32_t>(n)));
+	const uint32_t n = write_saved_record(p.io(), p, ctpg_version, civ3::raw_bytes(bytes));
+	return n + write_saved_record(p.io(), p, ctpg_fields, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
 }
 uint32_t civ3::game::city_ctpg_record_size(const civ3::CityCtpg p) {
 	p.io().set_block(p, ctpg_version);
@@ -494,15 +496,15 @@ uint32_t civ3::game::city_ctpg_record_size(const civ3::CityCtpg p) {
 
 uint32_t civ3::game::city_population_read(CityPopulation pop, gaddr<void> bytes) {
 	constexpr int32_t first_major_with_dwords = 0xb;
-	const Bytes record(bytes);
+	const uint8_t* const record = civ3::raw_bytes(bytes);
 	if (save_major() >= first_major_with_dwords)
 		return read_saved_record(pop.io(), pop, city_population_block, record);
 
 	// Pre-major-0xb POPD stores two uint8_t counts (0x004bcb00).
 	pop.io().size() = 2;
 	const auto count = engine::dataio_payload_size(pop.io(), record);
-	pop.specialists() = count && *count >= 1 ? record.at<uint8_t>(DataIO::header).get() : 0;
-	pop.size() = count && *count >= 2 ? record.at<uint8_t>(DataIO::header + 1).get() : 0;
+	pop.specialists() = count && *count >= 1 ? record[DataIO::header] : 0;
+	pop.size() = count && *count >= 2 ? record[DataIO::header + 1] : 0;
 	return count ? DataIO::header + *count : 0;
 }
 
@@ -517,13 +519,13 @@ uint32_t civ3::game::city_buildings_read(const civ3::CityBuildings b, const civ3
 		if (b.count()) new_entries(b);
 	}
 	const uint32_t size = static_cast<uint32_t>(b.count().get()) * entry_size;
-	civ3::Bytes(b.entries()).copy_forward((civ3::Bytes(bytes) + n), size);
+	civ3::copy_forward(civ3::raw_bytes(b.entries().get()), civ3::raw_bytes(bytes) + n, size);
 	return n + static_cast<uint32_t>(b.count().get()) * entry_size;
 }
 uint32_t civ3::game::city_buildings_write(const civ3::CityBuildings b, const civ3::gaddr<uint8_t> bytes) {
 	const uint32_t n = civ3::engine::dataio_write(b.io(), bytes);
 	if (!n) return 0;
-	(civ3::Bytes(bytes) + n).copy_forward(civ3::Bytes(b.entries()), static_cast<uint32_t>(b.count().get()) * entry_size);
+	civ3::copy_forward(civ3::raw_bytes(bytes) + n, civ3::raw_bytes(b.entries().get()), static_cast<uint32_t>(b.count().get()) * entry_size);
 	return n + static_cast<uint32_t>(b.count().get()) * entry_size;
 }
 uint32_t civ3::game::city_buildings_record_size(const civ3::CityBuildings b) {

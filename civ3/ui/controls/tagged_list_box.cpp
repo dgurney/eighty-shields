@@ -7,7 +7,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/window.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 
@@ -27,8 +27,8 @@ void install(TaggedListBox self) {
 	form.surface().vtable() = CIV3_VTABLE(tagged_list_box_surface_vtable);
 	const ListBoxBase part = box.base();
 	part.vtable() = CIV3_VTABLE(tagged_list_box_part_vtable);
-	set_vtordisp(form, civ3::bytes_of(form) - civ3::bytes_of(self.fixed_form()));
-	set_vtordisp(part, civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
+	set_vtordisp(form, static_cast<uint32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(self.fixed_form().ptr())));
+	set_vtordisp(part, static_cast<uint32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(self.fixed_part().ptr())));
 }
 
 } // namespace
@@ -71,7 +71,7 @@ void tagged_list_box_set_up(TaggedListBox self, gaddr<void> rect, int32_t capaci
 
 void tagged_list_box_add(TaggedListBox self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag) {
 	if (self.capacity() <= self.count()) return;
-	Bytes(self.values().get()).at<uint32_t>(4 * static_cast<uint32_t>(self.count())) = value;
+	self.values()[static_cast<uint32_t>(self.count())] = value;
 	++self.count();
 	list_box_add(self.box(), text, id, 1u);
 	// The row added, which the rows' cursor is on.

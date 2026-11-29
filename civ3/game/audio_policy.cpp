@@ -2,8 +2,9 @@
 #include "platform/lifetime.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/source_literals.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/audio.h"
@@ -25,8 +26,6 @@
 #include <string>
 
 namespace {
-
-using civ3::Bytes;
 using civ3::SoundPlaylist;
 using civ3::SoundProxy;
 using civ3::gaddr;
@@ -57,19 +56,19 @@ CIV3_GLOBAL_INIT(music_culture_order, map_music_culture_order, int32_t[4][5], {
 	{3, 2, 0, 1, 4}
 });
 CIV3_GLOBAL_INIT(music_names, map_music_names, civ3::embed<civ3::MusicTrack>[4][5], {
-	{{{"Ancient\\AncNA", 7}}, {{"Ancient\\AncEC", 9}}, {{"Ancient\\AncGR", 9}}, {{"Ancient\\AncME", 10}}, {{"Ancient\\AncOR", 5}}},
-	{{{"Middle Ages\\MidNA", 0}}, {{"Middle Ages\\MidEC", 0}}, {{"Middle Ages\\MidGR", 0}}, {{"Middle Ages\\MidME", 0}}, {{"Middle Ages\\MidOR", 0}}},
-	{{{"IndModern\\IndME", 0}}, {{"IndModern\\IndEC", 0}}, {{"IndModern\\IndGR", 0}}, {{"IndModern\\IndME", 0}}, {{"IndModern\\IndOR", 0}}},
-	{{{"IndModern\\Techno Mix", 0}}, {{"Misc\\Nightengale", 0}}, {{"IndModern\\Stars", 0}}, {{"Misc\\Modern", 0}}, {{"IndModern\\Smash", 0}}}
+	{{{{"Ancient\\AncNA"}, 7}}, {{{"Ancient\\AncEC"}, 9}}, {{{"Ancient\\AncGR"}, 9}}, {{{"Ancient\\AncME"}, 10}}, {{{"Ancient\\AncOR"}, 5}}},
+	{{{{"Middle Ages\\MidNA"}, 0}}, {{{"Middle Ages\\MidEC"}, 0}}, {{{"Middle Ages\\MidGR"}, 0}}, {{{"Middle Ages\\MidME"}, 0}}, {{{"Middle Ages\\MidOR"}, 0}}},
+	{{{{"IndModern\\IndME"}, 0}}, {{{"IndModern\\IndEC"}, 0}}, {{{"IndModern\\IndGR"}, 0}}, {{{"IndModern\\IndME"}, 0}}, {{{"IndModern\\IndOR"}, 0}}},
+	{{{{"IndModern\\Techno Mix"}, 0}}, {{{"Misc\\Nightengale"}, 0}}, {{{"IndModern\\Stars"}, 0}}, {{{"Misc\\Modern"}, 0}}, {{{"IndModern\\Smash"}, 0}}}
 });
 CIV3_GLOBAL_INIT(fantasy_music_names, map_music_fantasy_names, civ3::embed<civ3::MusicTrack>[5], {
-	{{"Fantasy\\Fantasy Mix", 0}},
-	{{"Middle Ages\\MidEC", 0}},
-	{{"Middle Ages\\MidGR", 0}},
-	{{"Fantasy\\Fantasy 2 Mix", 0}},
-	{{"Middle Ages\\MidOR", 0}}
+	{{{"Fantasy\\Fantasy Mix"}, 0}},
+	{{{"Middle Ages\\MidEC"}, 0}},
+	{{{"Middle Ages\\MidGR"}, 0}},
+	{{{"Fantasy\\Fantasy 2 Mix"}, 0}},
+	{{{"Middle Ages\\MidOR"}, 0}}
 });
-CIV3_GLOBAL(music_scenario, map_music_scenario, char[0x104]);
+CIV3_GLOBAL(music_scenario, map_music_scenario, ::civ3::FixedString<0x104>);
 CIV3_GLOBAL(title_music, title_music, SoundProxy);
 CIV3_GLOBAL(unused_playlist_proxy, unused_playlist_proxy, civ3::SoundPlaylistProxy);
 CIV3_GLOBAL(diplomacy_sounds, diplomacy_sounds, civ3::embed<SoundProxy>[3]);
@@ -94,7 +93,7 @@ CIV3_GLOBAL_INIT(default_sound_events, sound_event_defaults, uint8_t[0x118], {
 	0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x7f, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 });
-CIV3_GLOBAL_INIT(interface_filenames, interface_sound_filenames, char[0x620],
+CIV3_GLOBAL_INIT(interface_filenames, interface_sound_filenames, ::civ3::FixedString<0x620>,
 	"Sounds\\Era Change.wav\0\0\0"
 	"Sounds\\Enslave Ship.wav\0"
 	"Sounds\\Enslave Unit.wav\0"
@@ -179,26 +178,26 @@ void stop_map_music() {
 } // namespace
 
 uint32_t civ3::game::map_music_custom(bool cd, gaddr<const char> prefix) {
-	civ3::storage_t<char[0x104]> line_storage{};
-	civ3::storage_t<char[0x104]> path_storage{};
 
-	const auto line = civ3::local_view<char[0x104]>(line_storage);
-	const auto path = civ3::local_view<char[0x104]>(path_storage);
-	line.bytes()[0] = 0;
-	path.bytes()[0] = 0;
+	civ3::FixedString<0x104> line{};
+	// The original's path is MAX_PATH bytes, which "sounds\\build\\" and a
+	// line of music.txt past 0xf6 bytes overrun; this one holds both.
+	civ3::FixedString<sizeof("sounds\\build\\") - 1 + 0x104> path{};
+	line[0] = 0;
+	path[0] = 0;
 	const gaddr<const char> file = resolve_sound(::source_literals::str_music_list.ptr(), false).as<const char>();
 	if (crt::_access(file, 4) == -1) return 0;
 	const gaddr<CrtFile> stream = crt::fopen(file, ::source_literals::str_read.ptr());
 	if (stream) {
 		while (!crt::at_eof(stream)) {
-			if (!crt::fgets(line.ptr().as<char>(), line.count, stream)) continue;
+			if (!crt::fgets(line.ptr().as<char>(), line.capacity, stream)) continue;
 			engine::string_strip_newline(line.ptr());
 			engine::string_trim(line.ptr());
-			if (!line.bytes()[0]) continue;
+			if (!line[0]) continue;
 			custom_music_tracks() += 1;
-			const std::string track_name = std::string(prefix ? Bytes(prefix).str() : std::string_view()) +
-				"sounds\\build\\" + std::string(civ3::bytes_of(line).str());
-			civ3::bytes_of(path).strcpy(track_name.c_str());
+			const std::string track_name = std::string(prefix ? civ3::cstr::view(civ3::chars(prefix)) : std::string_view()) +
+				"sounds\\build\\" + std::string(line.view());
+			path.assign(track_name.c_str());
 			const gaddr<char> track = cd ? path.ptr().as<char>() : resolve_sound(path.ptr(), true);
 			engine::sound_playlist_add(SoundPlaylist(civ3::map_music().get().as<SoundPlaylist>()), track);
 		}
@@ -207,7 +206,7 @@ uint32_t civ3::game::map_music_custom(bool cd, gaddr<const char> prefix) {
 	return 1;
 }
 uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t introduction) {
-	civ3::storage_t<char[0x104]> path_storage{};
+	civ3::FixedString<0x104> path_storage{};
 	music_rolled_over() = 0;
 	custom_music_tracks() = 0;
 	custom_music_next() = 0;
@@ -224,11 +223,11 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 	if (!(the_game().preferences() & 8)) return result;
 	result = engine::sound_object_create(civ3::map_music().ptr(), nullptr, 8);
 	if (result) return result;
-	if (music_era() == 0xffffffffu) music_scenario().bytes()[0] = 0;
+	if (music_era() == 0xffffffffu) music_scenario()[0] = 0;
 	music_era() = era;
 	const Scenario scenario = the_scenario();
 	const bool custom = scenario.game_setup().unknown_1a72() &&
-		civ3::bytes_of(music_scenario()).str() != civ3::bytes_of(scenario.version().title()).str() &&
+		music_scenario().view() != scenario.version().title().view() &&
 		static_cast<uint8_t>(map_music_custom(false, gaddr<const char>(nullptr)));
 	if (custom) music_introductions() = 0;
 	else {
@@ -239,11 +238,10 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 		const MusicTrack own = track_at(static_cast<uint32_t>(culture));
 		const int32_t introductions = introduction && !fantasy ? own.introduction_count().get() : 0;
 		music_introductions() = introductions;
-		const Bytes path = civ3::bytes_of(civ3::local_view<char[0x104]>(path_storage));
-		const std::string own_name = "sounds\\build\\" + std::string(civ3::bytes_of(own.name()).str());
+		const std::string own_name = "sounds\\build\\" + std::string(own.name().view());
 		const auto add_track = [&](const std::string& name) {
-			path.strcpy(name.c_str());
-			const gaddr<char> file = resolve_sound(path.ptr<const char>(), true);
+			path_storage.assign(name);
+			const gaddr<char> file = resolve_sound(path_storage.ptr(), true);
 			engine::sound_playlist_add(SoundPlaylist(civ3::map_music().get().as<SoundPlaylist>()), file);
 		};
 		uint32_t order = 0;
@@ -252,7 +250,7 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 		while (order < 5 && music_culture_order()[era][order] != culture) ++order;
 		for (uint32_t i = 0; i < 5; ++i) {
 			const MusicTrack track = track_at(static_cast<uint32_t>(music_culture_order()[era][order].get()));
-			add_track("sounds\\build\\" + std::string(civ3::bytes_of(track.name()).str()) + "Full.mp3");
+			add_track("sounds\\build\\" + std::string(track.name().view()) + "Full.mp3");
 			order = (order + 1) % 5;
 		}
 	}
@@ -362,7 +360,7 @@ uint32_t civ3::game::interface_sound_load(gaddr<uint16_t>) {
 	};
 	for (const File file : files) {
 		const SoundProxy sound = civ3::interface_sounds()[file.sound];
-		const gaddr<char> path = resolve_sound((civ3::bytes_of(interface_filenames()) + file.filename).ptr<const char>(), true);
+		const gaddr<char> path = resolve_sound(interface_filenames().ptr().as<const char>() + static_cast<int32_t>(file.filename), true);
 		civ3::engine::sound_wave_open(sound, path, 0);
 		civ3::engine::sound_stream_set_volume(sound, volume);
 		// The original cross-registers the two added voices. Keep the
@@ -403,7 +401,7 @@ uint32_t civ3::game::ok_click_sound_play() {
 uint32_t civ3::game::button_hover_sound_play() { return civ3::engine::sound_play(civ3::button_hover_sound()); }
 uint32_t civ3::game::sound_set_up(gaddr<uint16_t> system) {
 	civ3::popup_choices_hook() = code_of<&unit_sound_event>().as<void(gaddr<void>, uint32_t)>();
-	civ3::bytes_of(civ3::ui::popup_choices_shown()).copy_forward(civ3::bytes_of(default_sound_events()), civ3::ui::popup_choices_shown().count);
+	civ3::copy_forward(civ3::raw_bytes(civ3::ui::popup_choices_shown().ptr()), civ3::raw_bytes(default_sound_events().ptr()), civ3::ui::popup_choices_shown().count);
 	civ3::engine::window_system().after_key() = code_of<&engine::debug_trace>();
 	civ3::engine::window_system().ok_click() = code_of<&ok_click_sound_play>();
 	civ3::engine::window_system().button_hover() = code_of<&button_hover_sound_play>();

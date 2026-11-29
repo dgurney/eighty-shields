@@ -254,11 +254,11 @@ void add_turn(History h) {
 		++count;
 	}
 	h.turn_count() += 1;
-	const gaddr<void> block = crt::operator_new(sizeof(HistoryTurn::Layout));
+	const gaddr<HistoryTurn> block = crt::operator_new(sizeof(HistoryTurn::Layout)).as<HistoryTurn>();
 	gaddr<HistoryTurn> added = nullptr;
 	if (block) {
 		const int32_t year = now.year();
-		added = construct_turn(HistoryTurn{block.as<HistoryTurn>()}, the_game().turn(), year ? year : 1, count).ptr();
+		added = construct_turn(HistoryTurn{block}, the_game().turn(), year ? year : 1, count).ptr();
 	}
 	if (!h.first()) h.first().set(added);
 	else h.last()->next().set(added);

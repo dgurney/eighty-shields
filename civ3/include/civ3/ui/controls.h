@@ -79,6 +79,7 @@ struct Button : View<Button, ButtonLayout> {
 	};
 };
 
+
 namespace ui {
 
 void window_open(Window self, uint32_t how);

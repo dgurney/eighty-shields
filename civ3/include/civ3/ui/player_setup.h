@@ -42,8 +42,8 @@ struct PlayerSetupPicker : View<PlayerSetupPicker, PlayerSetupPickerLayout> {
 struct PlayerSetupLayout {
 	embed<Form> form;                  // 0x00000
 	uint32_t leader_time;              // 0x00574, timeGetTime of the leader's last frame
-	char ok_tip[0x100];                // 0x00578
-	char back_tip[0x100];              // 0x00678
+	FixedString<0x100> ok_tip;         // 0x00578
+	FixedString<0x100> back_tip;       // 0x00678
 	embed<Surface> leader_surface;     // 0x00778, the leader's head is drawn on
 	embed<LeaderArt> leader;           // 0x00a30
 	// Its fonts: the title's (24), the headings' (16) and the texts' (14).

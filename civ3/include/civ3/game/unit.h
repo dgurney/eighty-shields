@@ -6,7 +6,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -75,7 +75,7 @@ struct UnitLayout {
 	uint8_t pad1[0x6c - 0x69];
 	int32_t recon_x;                   // 0x06c, the tile of its last air recon, -1 for none
 	int32_t recon_y;                   // 0x070
-	char name[0x3c];                   // 0x074, a name of its own, or empty [guess: 0x3c bytes]
+	FixedString<0x3c> name;            // 0x074, a name of its own, or empty [guess: 0x3c bytes]
 	int32_t goto_x;                    // 0x0b0, the go-to's destination, -1 for none
 	int32_t goto_y;                    // 0x0b4
 	int32_t target_x;                  // 0x0b8, a tile slot 0x60 gives it, -1 for none [guess: what for]

@@ -8,6 +8,7 @@
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/animation.h"
@@ -23,7 +24,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/player.h"
 #include "civ3/game/state.h"
 
@@ -194,7 +195,7 @@ uint32_t civ3::game::city_population_record_size(const civ3::CityPopulation p) {
 	return civ3::engine::dataio_record_size(p.io());
 }
 uint32_t civ3::game::city_population_write(const civ3::CityPopulation p, const gaddr<void> bytes) {
-	return civ3::write_saved_record(p.io(), p, civ3::city_population_block, Bytes(bytes));
+	return civ3::write_saved_record(p.io(), p, civ3::city_population_block, civ3::raw_bytes(bytes));
 }
 civ3::CityPopulation civ3::game::city_population_delete(CityPopulation self, uint32_t flags) {
 	city_population_destruct(self);
@@ -359,7 +360,7 @@ civ3::DataIO civ3::game::dataio_delete(DataIO self, uint32_t flags) {
 // leaves it its base's, its buckets freed; and its deleting destructor.
 civ3::Word civ3::game::player_hash_destruct(PlayerHash self) {
 	self.vtable() = CIV3_VTABLE(player_hash_base_vtable);
-	const gaddr<void> buckets = self.buckets();
+	const gaddr<void> buckets = self.buckets().get();
 	const civ3::Word result = buckets ? crt::operator_delete(buckets) : civ3::Word(0);
 	self.buckets() = 0;
 	return result;
@@ -556,16 +557,16 @@ void allocate_arrays(Player p) {
 	if (const int32_t n = scenario.rules().spaceship_part_count().get()) allocate(p.spaceship_parts(), static_cast<uint32_t>(n) * 2);
 	if (const int32_t goods = scenario.resource_count().get()) {
 		const uint32_t entries = static_cast<uint32_t>(goods) * Player::count;
-		const gaddr<void> trades = new_block(entries * 3);
+		const gaddr<uint8_t> trades = new_block(entries * 3).as<uint8_t>();
 		if (trades && static_cast<int32_t>(entries - 1) >= 0) {
+			const civ3::Array<civ3::Field<uint8_t>, 0> trade = civ3::elements(trades);
 			for (uint32_t i = 0; i < entries; ++i) {
-				const Bytes trade = Bytes(trades) + 3 * i;
-				trade.at<uint8_t>(0) = 0;
-				trade.at<uint8_t>(1) = 0;
-				trade.at<uint8_t>(2) = 1;
+				trade[3 * i] = 0;
+				trade[3 * i + 1] = 0;
+				trade[3 * i + 2] = 1;
 			}
 		}
-		p.unknown_1614().set(trades.as<uint8_t>());
+		p.unknown_1614().set(trades);
 		allocate(p.spare_resources(), static_cast<uint32_t>(scenario.resource_count().get()));
 	}
 	p.arrays_allocated() = 1;

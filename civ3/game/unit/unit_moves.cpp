@@ -12,7 +12,6 @@
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
@@ -466,9 +465,9 @@ Unit select_transport(Unit u, int32_t x, int32_t y, bool ask) {
 			if (!ask) return v;
 			if (found == 1) first = v;
 			if (at_screen()) {
-				civ3::temp_str().bytes()[0] = 0;
+				civ3::temp_str()[0] = 0;
 				const UnitType vt = civ3::scenario::unit_type(v.type());
-				append(v.name().bytes()[0] ? v.name().ptr() : vt.name().ptr());
+				append(v.name()[0] ? v.name().ptr() : vt.name().ptr());
 				append(::civ3::source_literals::str_space.ptr());
 				append(::civ3::source_literals::str_open_paren.ptr());
 

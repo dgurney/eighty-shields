@@ -10,7 +10,7 @@ struct RulesHeaderLayout {
 	uint8_t kind;
 	uint8_t default_kind;
 	uint8_t loaded;
-	char file[0x104];
+	FixedString<0x104> file;
 };
 static_assert(offsetof(RulesHeaderLayout, file) == 3);
 struct RulesHeader : View<RulesHeader, RulesHeaderLayout> {

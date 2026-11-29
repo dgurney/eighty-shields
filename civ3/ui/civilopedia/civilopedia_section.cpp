@@ -1,6 +1,6 @@
 // The Civilopedia's sections' heads (civ3/include/civ3/ui/civilopedia_section.h).
 
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/list_box.h"
@@ -136,10 +136,10 @@ CivilopediaSection civilopedia_section_construct(CivilopediaSection self, int32_
 	// reads it; initialize to -1.
 	self.chosen() = -1;
 	// Its name and key copied whole, then cut to their fields.
-	civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));
-	e.name().bytes()[0x3f].set(0);
-	civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(elements(::source_literals::civilopedia_section_keys.ptr())[number]));
-	e.key().bytes()[0x3f].set(0);
+	civilopedia_entry_copy_text(e, e.name(), cstr::view(chars(name)));
+	e.name()[0x3f] = 0;
+	civilopedia_entry_copy_text(e, e.key(), cstr::view(chars(elements(::source_literals::civilopedia_section_keys.ptr())[number].ptr())));
+	e.key()[0x3f] = 0;
 	return self;
 }
 
@@ -224,8 +224,10 @@ void civilopedia_section_page(CivilopediaSection self) {
 			if (lists(i)) count(i, form.entry(i));
 	} else {
 		civ3::ui::scroll_bar_defaults_large();
-		const int32_t bounds[4] = {0x36, 0x77, 0x1d9, 0x2b1};
-		civ3::bytes_of(rect).copy(bounds, sizeof bounds);
+		rect.left() = 0x36;
+		rect.top() = 0x77;
+		rect.right() = 0x1d9;
+		rect.bottom() = 0x2b1;
 		tagged_list_box_set_up(self.list(), rect.ptr(), form.count().get(), form.ptr());
 		list.row_draw() = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 		const ListBoxBase part = list.base();

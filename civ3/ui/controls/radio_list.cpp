@@ -14,6 +14,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/list_part.h"
+#include "civ3/raw.h"
 
 namespace civ3::ui {
 
@@ -32,8 +33,8 @@ void set_vtables(RadioList self) {
 	form.window().vfptr() = CIV3_VTABLE(radio_list_form_vtable);
 	form.surface().vfptr() = CIV3_VTABLE(radio_list_surface_vtable);
 	part.vfptr() = CIV3_VTABLE(radio_list_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(self.fixed_form()));
-	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
+	form.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(self.fixed_form().ptr()));
+	part.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(self.fixed_part().ptr()));
 }
 
 void reset_fields(RadioList self) {

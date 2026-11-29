@@ -5,6 +5,10 @@
 
 #include <mutex>
 
+namespace civ3 {
+struct Popup;
+}
+
 namespace civ3::net::net_globals {
 
 // The layer's critical sections (mp_hosts_lock 0x009afcb0, mp_received_lock

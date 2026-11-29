@@ -4,9 +4,9 @@
 // upgrade), an improvement's popup and its sale, the production button's
 // right click, and the network's messages they send.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/files.h"
@@ -359,9 +359,9 @@ void city_form_unit_menu(CityForm self, int32_t x, int32_t y, int32_t row) {
 		if (can(upgrade_command)) {
 			if (any) context_menu_add_separator(menu, separator);
 			const auto append = [&](gaddr<const char> text) {
-				civ3::bytes_of(civ3::temp_str()).strcat(Bytes(text));
+				civ3::temp_str().append(cstr::view(chars(text)));
 			};
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			append(self.garrison_texts()[4].get());
 			append(::civ3::source_literals::str_space.ptr());
 			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(civ3::units::upgrade_type(unit)));
@@ -443,7 +443,7 @@ void city_form_improvement_popup(CityForm self, int32_t building) {
 		add(id, civ3::temp_str().ptr());
 	};
 	const auto entry_name = [&](gaddr<const char> key) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(the_civilopedia(), key)));
 		// The entries' array of pointers.
 		const CivilopediaEntry e = pedia.entry(entry);
@@ -454,7 +454,7 @@ void city_form_improvement_popup(CityForm self, int32_t building) {
 	const uint32_t b = static_cast<uint32_t>(building);
 	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::has_unprotected_improvement(civ3::City(self.city()), static_cast<int32_t>(b)))) != 0)) add(sell, label(labels::sell));
 	const auto record = [&] { return civ3::the_scenario().buildings()[b]; };
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(record().name().ptr()));
 	add(improvement_entry, civ3::temp_str().ptr());
 	if (record().happy_all_cities() > 0 || record().happy() > 0)

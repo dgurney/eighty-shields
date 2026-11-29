@@ -1,6 +1,7 @@
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
@@ -73,15 +74,15 @@ void region_entry_destruct(RegionEntry entry) {
 }
 
 gaddr<void> region_entry_delete(RegionEntry entry, uint8_t flags) {
-	Bytes block = civ3::bytes_of(entry);
+	gaddr<void> block = entry.ptr().as<void>();
 	if (flags & 2) {
 		// new[]'s block: the count in the dword before the entries.
-		block = block - region_array_header;
-		const int32_t count = block.at<int32_t>(0).get();
+		block = (entry.ptr().as<uint8_t>() - static_cast<int32_t>(region_array_header)).as<void>();
+		const int32_t count = civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count();
 		crt::eh_vector_destructor_iterator(entry.ptr(), elem_size<RegionEntry>, count, code_of<&region_entry_destruct>());
 	} else region_entry_destruct(entry);
-	if (flags & 1) crt::operator_delete(block.ptr());
-	return block.ptr();
+	if (flags & 1) crt::operator_delete(block);
+	return block;
 }
 
 void region_map_initialize(RegionMap map) {
@@ -124,8 +125,8 @@ namespace {
 gaddr<RegionEntry> allocate(uint32_t count) {
 	const gaddr<void> block = crt::operator_new(count * elem_size<RegionEntry> + region_array_header);
 	if (!block) return nullptr;
-	Bytes(block).at<int32_t>(0) = static_cast<int32_t>(count);
-	const gaddr<RegionEntry> result = (Bytes(block) + region_array_header).ptr<RegionEntry>();
+	civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(count);
+	const gaddr<RegionEntry> result = (block.as<uint8_t>() + static_cast<int32_t>(region_array_header)).as<RegionEntry>();
 	crt::eh_vector_constructor_iterator(result.as<void>(), elem_size<RegionEntry>, static_cast<int32_t>(count), code_of<&region_entry_construct>(), code_of<&region_entry_destruct>());
 	return result;
 }
@@ -175,12 +176,11 @@ int32_t region_map_add(RegionMap map, int32_t id, int32_t detail, int32_t x, int
 	entry.id() = id;
 	entry.detail() = detail;
 	if (tooltip) {
-		const Bytes source(tooltip);
-		const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
+		const uint32_t bytes = static_cast<uint32_t>(std::strlen(chars(tooltip))) + 1;
 		const gaddr<void> copy = crt::malloc(bytes);
 		entry.tooltip().set(copy.as<int8_t>());
 		if (!copy) return 4;
-		Bytes(copy).copy(source, bytes);
+		std::memmove(raw_bytes(copy), chars(tooltip), bytes);
 	}
 	return index;
 }

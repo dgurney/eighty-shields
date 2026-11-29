@@ -129,7 +129,7 @@ struct PlayerHashBucket : View<PlayerHashBucket, PlayerHashBucketLayout> {
 
 struct PlayerHashLayout {
 	vptr vtable;                       // 0x00, 7 slots
-	gaddr<void> buckets;               // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
+	gaddr<PlayerHashBucket> buckets;   // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
 	int32_t count;                     // 0x08
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
@@ -184,8 +184,8 @@ struct PlayerLayout {
 	// (0x005a9390) sets the first and clears the second. Each writer
 	// copies through the noun's NUL.
 	uint8_t tech_acquired_pending;     // 0x00ac
-	char tech_acquired_first_source[32];  // 0x00ad
-	char tech_acquired_second_source[32]; // 0x00cd
+	FixedString<32> tech_acquired_first_source; // 0x00ad
+	FixedString<32> tech_acquired_second_source; // 0x00cd
 	uint8_t pad0[3];
 	int32_t acquired_tech;             // 0x00f0, -1 when clear
 	int32_t era;                       // 0x00f4
@@ -229,11 +229,11 @@ struct PlayerLayout {
 	// The new game's screen's custom leader and civilization (NewGame's
 	// leader_name to unknown_198, copied as one block); a player whose
 	// leader's name is set has them instead of its civilization's.
-	char custom_leader_name[0x20];     // 0x10fc
-	char custom_leader_title[0x18];    // 0x111c
-	char custom_formal_name[0x28];     // 0x1134
-	char custom_noun[0x28];            // 0x115c, the civilization's noun where it is set
-	char custom_adjective[0x28];       // 0x1184, and its adjective
+	FixedString<0x20> custom_leader_name; // 0x10fc
+	FixedString<0x18> custom_leader_title; // 0x111c
+	FixedString<0x28> custom_formal_name; // 0x1134
+	FixedString<0x28> custom_noun;     // 0x115c, the civilization's noun where it is set
+	FixedString<0x28> custom_adjective; // 0x1184, and its adjective
 	int32_t custom_gender;             // 0x11ac, the leader's gender where custom_leader_name is set
 	int32_t custom_198;                // 0x11b0, NewGame's unknown_198
 	uint8_t arrays_allocated;         // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
@@ -245,7 +245,7 @@ struct PlayerLayout {
 	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
 	int32_t outpost_count;             // 0x11e0, as players_outpost_count
 	uint8_t hotseat_accepted[32];      // 0x11e4, by other: it has accepted their deal in a hotseat game
-	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
+	FixedString<0x104> password;       // 0x1204, a multiplayer game's [guess: its length]
 	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
 	uint8_t repeat_unit_production;    // 0x130c
 	// What an AI has for a person of a hotseat game, by the AI's id, which
@@ -975,6 +975,14 @@ void ai_propose(Player p, int32_t from);
 // pixels of the screen's format.
 gaddr<char> civ_adjective(Player p);
 gaddr<char> civ_noun(Player p);
+// A TECH_ACQUIRED source (the second, or the first) set to a noun as the
+// original's strcpy does, running on past the field (civ3/game/player_research.cpp).
+void copy_tech_source(Player p, bool second, gaddr<const char> noun);
+// A custom leader's text (from custom_leader_name to custom_adjective) set as
+// the original's strcpy does, running on past the field into the player's
+// fields after it (civ3/game/player_names.cpp).
+enum class CustomText { leader_name, leader_title, formal_name, noun, adjective };
+void copy_custom_text(Player p, CustomText field, std::string_view text);
 gaddr<char> civ_formal_name(Player p);
 gaddr<char> leader_name(Player p);
 gaddr<char> leader_title(Player p);

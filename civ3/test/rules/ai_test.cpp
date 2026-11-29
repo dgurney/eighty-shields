@@ -38,7 +38,7 @@ constexpr uint32_t seed = 0x7fedcba9;
 void test_garrison(Harness& h) {
 h.load_save("saves/rome_city_wonders.SAV");
 	const City washington = map::city_at(48, 56);
-	h.require(washington && washington.name().get() == "Washington" && washington.owner() == 5,
+	h.require(washington && washington.name().view() == "Washington" && washington.owner() == 5,
 	          "Washington belongs to the saved AI");
 	const Player america = player(washington.owner()), rome = player(1);
 	h.require(!america.at_war()[1], "The two capitals' rulers are at peace");
@@ -48,7 +48,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 	int32_t defender_type = -1;
 	for (int32_t i = 0; i < the_scenario().unit_type_count(); ++i) {
 		const biq::UnitType type = the_scenario().unit_types()[static_cast<uint32_t>(i)];
-		if (type.name().get() == "Infantry" && (type.ai_strategies() & 2u)) {
+		if (type.name().view() == "Infantry" && (type.ai_strategies() & 2u)) {
 			defender_type = i;
 			break;
 		}
@@ -92,7 +92,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 void test_air_risk(Harness& h) {
 h.load_save("saves/rome_sam_interception.SAV");
 	const City washington = map::city_at(48, 56);
-	h.require(washington && washington.name().get() == "Washington" && cities::air_defence(washington) > 0,
+	h.require(washington && washington.name().view() == "Washington" && cities::air_defence(washington) > 0,
 	          "Washington has a SAM battery");
 	const IdList units = the_unit_list();
 	const auto first_aircraft = [&](int32_t owner, const char* name) {
@@ -100,7 +100,7 @@ h.load_save("saves/rome_sam_interception.SAV");
 			const Unit aircraft = find_unit(units, id);
 			if (!aircraft || aircraft.owner() != owner) continue;
 			const biq::UnitType type = the_scenario().unit_types()[static_cast<uint32_t>(aircraft.type().get())];
-			if (type.name().get() == name) return aircraft;
+			if (type.name().view() == name) return aircraft;
 		}
 		return Unit::none();
 	};
@@ -149,7 +149,7 @@ struct Case {
 		constexpr int32_t scout_type = 2, x = 27, owner = 3;
 		const Player rival = player(owner);
 		const biq::UnitType type = the_scenario().unit_types()[scout_type];
-		h.require(type.name().get() == "Scout" && (type.actions()[biq::UnitType::special_actions] & 0x4000u),
+		h.require(type.name().view() == "Scout" && (type.actions()[biq::UnitType::special_actions] & 0x4000u),
 		          "This scenario's Scout is a telepad");
 		// The explorer checks for a better tile when it carries the telepad
 		// action (0x004556e6). The debug unit creator can put two of the
@@ -338,7 +338,7 @@ const auto offer = [&](const char* name, const Player& from) {
 	const IdList cities = the_city_list();
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
-		if (!city || city.name().get() != "Vitoria") continue;
+		if (!city || city.name().view() != "Vitoria") continue;
 		offer("rival_down_to_one_city", player(city.owner()));
 		return;
 	}
@@ -585,7 +585,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	const Scenario s = the_scenario();
 	int32_t philosophy = -1;
 	for (int32_t i = 0; i < s.tech_count(); ++i) {
-		if (s.techs()[static_cast<uint32_t>(i)].name().get() == "Philosophy") {
+		if (s.techs()[static_cast<uint32_t>(i)].name().view() == "Philosophy") {
 			philosophy = i;
 			break;
 		}
@@ -618,7 +618,7 @@ h.load_save("saves/rome_worker_jobs.SAV");
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit unit = find_unit(units, id);
 		if (unit && unit.owner() == 1 &&
-		    the_scenario().unit_types()[static_cast<uint32_t>(unit.type().get())].name().get() == "Worker") {
+		    the_scenario().unit_types()[static_cast<uint32_t>(unit.type().get())].name().view() == "Worker") {
 			worker = unit;
 			break;
 		}
@@ -650,7 +650,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	constexpr int32_t x = 25, y = 123;
 	const Tile target = map::tile_at(x, y);
 	const City city = map::city_at(26, 120);
-	h.require(city && city.name().get() == "Washington" && city.owner() > 1,
+	h.require(city && city.name().view() == "Washington" && city.owner() > 1,
 	          "The pollution fixture contains Washington");
 	// City upkeep assigns workers before its pollution roll (0x004b2f80).
 	// Washington's roll at seed zero picks the worked tile at (25,123).
@@ -665,7 +665,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const Player ruler = player(city.owner());
 	int32_t worker_type = 0;
 	while (worker_type < scenario.unit_type_count() &&
-	       scenario.unit_types()[worker_type].name().get() != "Worker")
+	       scenario.unit_types()[worker_type].name().view() != "Worker")
 		++worker_type;
 	h.require(worker_type < scenario.unit_type_count(), "The stock rules include Worker");
 	// The debug creator (0x004e6cb0) can stack workers in friendly territory.
@@ -684,7 +684,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
 		const int32_t selected = cities::best_worker_tile(city, candidate, 1u);
-		h.check(name, Record().add("city", city.name().get()).add("x", city.x().get()).add("y", city.y().get())
+		h.check(name, Record().add("city", city.name().view()).add("x", city.x().get()).add("y", city.y().get())
 		        .add("workers_here", present).add("pollution_slot", pollution_slot).add("selected", selected)
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
@@ -703,7 +703,7 @@ void test_resource_roads(Harness& h) {
 constexpr const char* save = "saves/rome_multiplayer.SAV";
 	h.load_save(save);
 	const City city = map::city_at(48, 56);
-	h.require(city && city.name().get() == "Washington", "The saved map contains Washington");
+	h.require(city && city.name().view() == "Washington", "The saved map contains Washington");
 	const Player owner = player(city.owner());
 	constexpr int32_t x = 47, y = 57;
 	const Tile target = map::tile_at(x, y);
@@ -714,7 +714,7 @@ constexpr const char* save = "saves/rome_multiplayer.SAV";
 	          !trade_net::tile_connected(the_trade_net(), city, x, y),
 	          "The American resource is visible, tradable and unconnected");
 	int32_t worker_type = 0;
-	while (worker_type < rules.unit_type_count() && rules.unit_types()[worker_type].name().get() != "Worker")
+	while (worker_type < rules.unit_type_count() && rules.unit_types()[worker_type].name().view() != "Worker")
 		++worker_type;
 	h.require(worker_type < rules.unit_type_count(), "The scenario has a Worker type");
 	// The debug unit creator (0x004e6cb0) can place a Worker in
@@ -732,7 +732,7 @@ constexpr const char* save = "saves/rome_multiplayer.SAV";
 	h.set_crt_rng(seed);
 	h.require(units::ai_work_resource_route(worker, work.ptr()), "The city worker finds the road job");
 	h.require(worker.goto_x() == x && worker.goto_y() == y, "The road order leads to the unconnected resource");
-	h.check("roads_from_the_city", Record().add("save", save).add("city", city.name().get())
+	h.check("roads_from_the_city", Record().add("save", save).add("city", city.name().view())
 	        .add("cx", city.x().get()).add("cy", city.y().get()).add("resource", resource)
 	        .add("x", worker.goto_x().get()).add("y", worker.goto_y().get()).add("state", worker.state().get())
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -752,11 +752,11 @@ constexpr const char* save = "saves/rome_multiplayer.SAV";
 	const MainScreen screen = the_main_screen();
 	const Player ruler = player(1);
 	const City capital = find_city(the_city_list(), ruler.capital());
-	h.require(capital && capital.name().get() == "Rome" && (the_game().human_players() & 2),
+	h.require(capital && capital.name().view() == "Rome" && (the_game().human_players() & 2),
 	          "The saved player controls Rome and its workers");
 	const Scenario scenario = the_scenario();
 	int32_t type = 0;
-	while (type < scenario.unit_type_count() && scenario.unit_types()[type].name().get() != "Worker") ++type;
+	while (type < scenario.unit_type_count() && scenario.unit_types()[type].name().view() != "Worker") ++type;
 	h.require(type < scenario.unit_type_count(), "The scenario has a Worker type");
 
 	// The original debug unit creator can place a Worker in a city
@@ -782,7 +782,7 @@ constexpr const char* save = "saves/rome_multiplayer.SAV";
 	h.require(map::in_bounds(the_map(), x, y) && x == first.goto_x() && y == first.goto_y(),
 	          "The fifth worker follows the first worker's assigned route");
 	const int32_t workers = players::route_workers_to(ruler, x, y);
-	h.check("falls_back_to_assigned_route", Record().add("save", save).add("capital", capital.name().get())
+	h.check("falls_back_to_assigned_route", Record().add("save", save).add("capital", capital.name().view())
 	        .add("first_worker", first_worker).add("new_worker", new_worker).add("workers", workers)
 	        .add("x", last.x().get()).add("y", last.y().get()).add("target_x", x).add("target_y", y)
 	        .add("state", last.state().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -867,7 +867,7 @@ constexpr uint32_t manages_citizens = 1u, emphasises_food = 2u, emphasises_shiel
 	                              Setting{"manage_shields", manages_citizens | emphasises_shields, 0u}}) {
 		h.load_save("saves/iroquois_growth_limit.SAV");
 		const City city = find_city(the_city_list(), player(1).capital());
-		h.require(city && city.name().get() == "Salamanca", "The saved capital is Salamanca");
+		h.require(city && city.name().view() == "Salamanca", "The saved capital is Salamanca");
 		const Map map = the_map();
 		const auto location = [&](int32_t index) {
 			Scratch<int32_t> dx, dy;
@@ -911,13 +911,13 @@ for (const bool grant_hydro : {false, true}) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City city = map::city_at(29, 55);
 		const Game game = the_game();
-		h.require(city && city.name().get() == "Madrid" && !(game.human_players() & (1u << city.owner())),
+		h.require(city && city.name().view() == "Madrid" && !(game.human_players() & (1u << city.owner())),
 		          "Madrid is an AI city");
 		const Player owner = player(city.owner());
 		const Scenario scenario = the_scenario();
 		const auto building = [&](std::string_view name) {
 			for (int32_t i = 0; i < scenario.building_count(); ++i)
-				if (scenario.buildings()[static_cast<uint32_t>(i)].name().get() == name) return i;
+				if (scenario.buildings()[static_cast<uint32_t>(i)].name().view() == name) return i;
 			return -1;
 		};
 		const int32_t factory = building("Factory"), coal = building("Coal Plant");
@@ -979,7 +979,7 @@ constexpr const char* save = "saves/xerxes_espionage.SAV";
 	h.load_save(save);
 	constexpr int32_t id = 39;
 	const City city = find_city(the_city_list(), id);
-	h.require(city && city.name().get() == "Tsingtao" &&
+	h.require(city && city.name().view() == "Tsingtao" &&
 	          !(the_game().human_players() & (1u << city.owner())), "The saved AI controls Tsingtao");
 	const Player ruler = player(city.owner());
 	const int32_t government = ruler.government();
@@ -996,7 +996,7 @@ constexpr const char* save = "saves/xerxes_espionage.SAV";
 	h.set_crt_rng(seed);
 	city.rush_unit();
 	const int32_t spent = standing_gold - (ruler.gold_key() + ruler.gold_rest());
-	h.check("paid_rush_unit", Record().add("save", save).add("city", city.name().get())
+	h.check("paid_rush_unit", Record().add("save", save).add("city", city.name().view())
 	        .add("id", id).add("owner", ruler.id().get()).add("cities", ruler.city_count().get())
 	        .add("unit_type", city.order().id().get()).add("before", before)
 	        .add("shields", city.shields().get()).add("gold_spent", spent)
@@ -1008,7 +1008,7 @@ for (const int32_t extra_gold : {0, 1}) {
 		h.load_save("saves/xerxes_espionage.SAV");
 		const IdList cities = the_city_list();
 		const City city = find_city(cities, 39);
-		h.require(city && city.name().get() == "Tsingtao" && city.shields() > 0 && city.order().type() == City::unit,
+		h.require(city && city.name().view() == "Tsingtao" && city.shields() > 0 && city.order().type() == City::unit,
 		          "Tsingtao starts producing a unit");
 		const Player ruler = player(city.owner());
 		const City capital = find_city(cities, ruler.capital());
@@ -1017,7 +1017,7 @@ for (const int32_t extra_gold : {0, 1}) {
 		h.require(capital && scenario.governments()[government].hurrying() == biq::Government::paid,
 		          "The ruler has a capital and pays gold to hurry");
 		int32_t building = 0;
-		while (building < scenario.building_count() && scenario.buildings()[building].name().get() != "Wall Street")
+		while (building < scenario.building_count() && scenario.buildings()[building].name().view() != "Wall Street")
 			++building;
 		h.require(building < scenario.building_count(), "The standard rules contain Wall Street");
 		const auto interest_wonders = [&] {
@@ -1155,7 +1155,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 		const Unit settler = find_unit(units, id);
 		if (!settler || settler.owner() != 1) continue;
 		const biq::UnitType type = the_scenario().unit_types()[settler.type().get()];
-		if (type.name().get() != "Settler") continue;
+		if (type.name().view() != "Settler") continue;
 		// The tutorial asks for the score and details at the settler's
 		// own position using a zeroed eleven-word buffer (0x005b1050).
 		const ScratchView<SiteDetails> details{};
@@ -1320,7 +1320,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 		if (owner_id == 0 || (game.human_players() & (1u << owner_id))) continue;
 		const Player owner = player(owner_id);
 		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(settler.type().get())];
-		if (owner.city_count() != 0 || type.name().get() != "Settler") continue;
+		if (owner.city_count() != 0 || type.name().view() != "Settler") continue;
 		const int32_t x = settler.x(), y = settler.y(), settler_type = settler.type();
 		// The AI's first-city branch at 0x0045f630 checks that its
 		// starting tile permits founding before the site search.
@@ -1362,7 +1362,7 @@ for (const bool can_grow : {false, true}) {
 		const Scenario scenario = the_scenario();
 		int32_t settler_type = -1;
 		for (int32_t type = 0; type < scenario.unit_type_count(); ++type) {
-			if (scenario.unit_types()[static_cast<uint32_t>(type)].name().get() == "Settler") {
+			if (scenario.unit_types()[static_cast<uint32_t>(type)].name().view() == "Settler") {
 				settler_type = type;
 				break;
 			}
@@ -1612,7 +1612,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const Unit unit = find_unit(units, id);
 		if (!unit || unit.owner() != america.id()) continue;
 		const biq::UnitType type = the_scenario().unit_types()[static_cast<uint32_t>(unit.type().get())];
-		if (type.name().get() != "Settler") continue;
+		if (type.name().view() != "Settler") continue;
 		settler = unit;
 		break;
 	}
@@ -1733,7 +1733,7 @@ constexpr int32_t x = 46, y = 60, america = 5, rome = 1, rifleman = 124;
 		h.load_save("saves/rome_borders_buildings.SAV");
 		const Map map = the_map();
 		const biq::UnitType type = the_scenario().unit_types()[rifleman];
-		h.require(type.name().get() == "Rifleman", "Rome and America have the stock Rifleman type");
+		h.require(type.name().view() == "Rifleman", "Rome and America have the stock Rifleman type");
 		// This is the existing American city-site case with three
 		// foreign-owned tiles. Choose an empty neutral adjacent land
 		// tile whose occupant can change without adding foreign land.
@@ -1830,7 +1830,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	const IdList cities = the_city_list();
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
-		if (city && city.name().get() == "Veii") {
+		if (city && city.name().view() == "Veii") {
 			veii = city;
 			break;
 		}
@@ -1854,7 +1854,7 @@ Unit spawn_port_unit(City port, std::string_view name) {
 	const Player owner = player(port.owner());
 	for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
 		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
-		if (type.name().get() != name) continue;
+		if (type.name().view() != name) continue;
 		return players::spawn_unit(owner, id, port.x(), port.y(), -1, -1, 1, 0, -1);
 	}
 	return Unit::none();
@@ -1863,7 +1863,7 @@ Unit spawn_port_unit(City port, std::string_view name) {
 void test_army_boarding(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const City port = map::city_at(29, 55);
-	h.require(port && port.name().get() == "Madrid", "Madrid is the saved Spanish port");
+	h.require(port && port.name().view() == "Madrid", "Madrid is the saved Spanish port");
 	// The debug creator can place an Army and stock units in the same city
 	// (0x004e6cb0). The ground AI tries to board an army before it looks
 	// for a ship (0x00450af1, 0x00452941).
@@ -1920,7 +1920,7 @@ void test_army_routes(Harness& h) {
 for (const bool fill_army : {false, true}) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City port = map::city_at(29, 55);
-		h.require(port && port.name().get() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
+		h.require(port && port.name().view() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
 		          "Madrid belongs to a saved AI rival");
 		// The scenario's stock army and riflemen can be placed in the
 		// port using the debug creator. Load each member through 0x005c5110.
@@ -1985,7 +1985,7 @@ h.load_save("saves/rome_princess_captured.SAV");
 	          "The Chinese Horseman shares the tile with the captured Roman Princess");
 	h.require(horse.captive_race() == -1, "The Horseman is not already carrying a captive");
 	const City capital = find_city(the_city_list(), player(horse.owner()).capital());
-	h.require(capital && capital.name().get() == "Beijing", "The Chinese capital is available");
+	h.require(capital && capital.name().view() == "Beijing", "The Chinese capital is available");
 
 	const biq::GameSetup setup = the_scenario().game_setup();
 	h.require(setup.capture_any_flag() == 0, "The original saved rules forbid carrying any flag");
@@ -2036,16 +2036,16 @@ struct Case {
 		RuleEdits<int32_t> edits;
 		if (sample.follow_path) {
 			const biq::UnitType settler = the_scenario().unit_types()[0];
-			h.require(settler.name().get() == "Settler", "The rules have the stock Settler");
+			h.require(settler.name().view() == "Settler", "The rules have the stock Settler");
 			// BIQ PRTO records can give both units four moves (0x005e54b0).
 			// The settler can use its stored path while its escort keeps pace.
 			edits.set(settler.movement(), 4);
 			const biq::UnitType rifleman = the_scenario().unit_types()[124];
-			h.require(rifleman.name().get() == "Rifleman", "The rules have the stock Rifleman");
+			h.require(rifleman.name().view() == "Rifleman", "The rules have the stock Rifleman");
 			edits.set(rifleman.movement(), 4);
 		}
 		const City port = map::city_at(29, 55);
-		h.require(port && port.name().get() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
+		h.require(port && port.name().view() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
 		          "Madrid belongs to a saved AI rival");
 		// The debug creator can place the stock units in Madrid. The first
 		// three escorted settlers claim the sites within reach. The next
@@ -2059,7 +2059,7 @@ struct Case {
 			const auto spawn = [&](const char* name, int32_t type) -> Unit {
 				if (!starts_outside) return spawn_port_unit(port, name);
 				const Scenario rules = the_scenario();
-				h.require(rules.unit_types()[type].name().get() == name, "The scenario has the stock settler and rifleman");
+				h.require(rules.unit_types()[type].name().view() == name, "The scenario has the stock settler and rifleman");
 				return players::spawn_unit(player(port.owner()), type, x, y, -1, -1, 1, 0, -1);
 			};
 			if (starts_outside) {
@@ -2133,12 +2133,12 @@ struct Case {
 	for (const Case& sample : cases) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City madrid = map::city_at(29, 55);
-		h.require(madrid && madrid.name().get() == "Madrid", "Madrid is Spain's city in the fixture");
+		h.require(madrid && madrid.name().view() == "Madrid", "Madrid is Spain's city in the fixture");
 		const Player spain = player(madrid.owner());
 		constexpr int32_t settler_type = 0, rifleman_type = 124;
 		const Scenario scenario = the_scenario();
-		h.require(scenario.unit_types()[settler_type].name().get() == "Settler" &&
-		          scenario.unit_types()[rifleman_type].name().get() == "Rifleman", "The scenario has both stock unit types");
+		h.require(scenario.unit_types()[settler_type].name().view() == "Settler" &&
+		          scenario.unit_types()[rifleman_type].name().view() == "Rifleman", "The scenario has both stock unit types");
 		// Each tile is a reachable claim of the Madrid settlers above.
 		// The debug creator can place these stock units there (0x004e6cb0).
 		const Unit settler = players::spawn_unit(spain, settler_type, sample.x, sample.y, -1, -1, 0, 0, -1);
@@ -2179,7 +2179,7 @@ enum class Escort { absent, ready, spent };
 		h.load_save("saves/rome_multiplayer.SAV");
 		const Map map = the_map();
 		const City port = map::city_at(29, 55);
-		h.require(port && port.name().get() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
+		h.require(port && port.name().view() == "Madrid" && !(the_game().human_players() & (1u << port.owner())),
 		          "Madrid belongs to a saved AI rival");
 		Scratch<int32_t> direction, sea;
 		h.require(map::sea_direction(map, port.x(), port.y(), port.owner(), direction.ptr(), sea.ptr()) &&
@@ -2216,7 +2216,7 @@ enum class Escort { absent, ready, spent };
 		const Unit after = find_unit(units, ship_id), passenger = find_unit(units, settler_id);
 		h.require(after && passenger, "The transport and settler survive the port move");
 		h.check(sample.name, Record()
-		        .add("port", port.name().get()).add("x", after.x().get()).add("y", after.y().get())
+		        .add("port", port.name().view()).add("x", after.x().get()).add("y", after.y().get())
 		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get()).add("state", after.state().get())
 		        .add("carried", units::carried_count(after)).add("settler_aboard", passenger.container() == ship_id)
 		        .add("requires_escort", units::has_ability(after, 0x1e))
@@ -2267,7 +2267,7 @@ h.load_save("saves/rome_unit_actions.SAV");
 		h.require(static_cast<bool>(capital), "Rome has a capital");
 		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
 			const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
-			if (type.name().get() != "Flak") continue;
+			if (type.name().view() != "Flak") continue;
 			// Rome knows Flight in the save. The debug unit creator
 			// (Shift+F1) can place the stock Flak at its capital.
 			const Unit flak = players::spawn_unit(rome, id, capital.x(), capital.y(), -1, -1, 1, 0, -1);
@@ -2385,7 +2385,7 @@ constexpr uint32_t rival_id = 3;
 	players::make_contact(rival, human_id, false);
 	const Scenario scenario = the_scenario();
 	int32_t pottery = 0;
-	while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().get() != "Pottery") ++pottery;
+	while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().view() != "Pottery") ++pottery;
 	h.require(pottery < scenario.tech_count() && players::can_research(human, pottery),
 	          "India can learn Pottery");
 	if (!players::has_tech(rival, pottery)) {
@@ -3019,7 +3019,7 @@ constexpr uint32_t rival_id = 3;
 		players::set_treasury(human, human.gold_key() + human.gold_rest() + 1000);
 		const Scenario scenario = the_scenario();
 		int32_t pottery = 0;
-		while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().get() != "Pottery") ++pottery;
+		while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().view() != "Pottery") ++pottery;
 		h.require(pottery < scenario.tech_count() && players::can_research(human, pottery),
 		          "India can learn Pottery");
 		if (!players::has_tech(rival, pottery)) players::unlock_technology(rival, pottery, 0u, 1u, 1u);
@@ -3051,7 +3051,7 @@ constexpr uint32_t rival_id = 3;
 int32_t type_named(std::string_view name) {
 	const Scenario scenario = the_scenario();
 	for (int32_t id = 0; id < scenario.unit_type_count(); ++id)
-		if (scenario.unit_types()[static_cast<uint32_t>(id)].name().get() == name) return id;
+		if (scenario.unit_types()[static_cast<uint32_t>(id)].name().view() == name) return id;
 	return -1;
 }
 
@@ -3090,7 +3090,7 @@ struct Fixture {
 			if (std::string_view(type_name) == "Nuclear Submarine") {
 				const Scenario scenario = the_scenario();
 				for (int32_t id = type + 1; id < scenario.unit_type_count(); ++id)
-					if (scenario.unit_types()[static_cast<uint32_t>(id)].name().get() == type_name) type = id;
+					if (scenario.unit_types()[static_cast<uint32_t>(id)].name().view() == type_name) type = id;
 			}
 			h.require(type >= 0, "The stock rules have the unit");
 			const Unit u = players::spawn_unit(ai, type, port.x(), port.y(), -1, -1, 1, 0, -1);
@@ -3122,7 +3122,7 @@ struct Fixture {
 void test_escort_lists(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const City port = map::city_at(29, 55);
-	h.require(port && port.name().get() == "Madrid" && is_ai(port.owner()), "Madrid belongs to a saved AI");
+	h.require(port && port.name().view() == "Madrid" && is_ai(port.owner()), "Madrid belongs to a saved AI");
 	const Unit settler = spawn_port_unit(port, "Settler");
 	h.require(static_cast<bool>(settler), "The settler starts in Madrid");
 	const auto list = [&] {

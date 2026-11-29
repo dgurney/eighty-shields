@@ -4,10 +4,12 @@
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/menu_bar.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/state.h"
+
+#include <cstring>
 
 namespace civ3::ui {
 
@@ -16,15 +18,15 @@ namespace {
 CIV3_GLOBAL(menu_hover, menu_hover, uint32_t[2]);
 CIV3_GLOBAL(open_context_menu, menu_open, gaddr<ContextMenu>);
 
-gaddr<void> copy_string(Bytes source) {
-	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(source.str().size()) + 1);
-	if (block) Bytes(block).strcpy(source);
+gaddr<void> copy_string(const char* source) {
+	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
+	if (block) cstr::copy(chars(block.as<char>()), source);
 	return block;
 }
 
-Bytes find_char(Bytes text, char ch) {
-	const size_t offset = text.str().find(ch);
-	return offset == std::string_view::npos ? Bytes(gaddr<char>(nullptr)) : text + static_cast<uint32_t>(offset);
+char* find_char(char* text, char ch) {
+	const size_t offset = cstr::view(text).find(ch);
+	return offset == std::string_view::npos ? nullptr : text + offset;
 }
 
 int32_t line_height(DrawingFont font) {
@@ -43,29 +45,29 @@ int32_t context_menu_add_item(ContextMenu self, int32_t id, gaddr<int8_t> text, 
 	item.marked() = 0;
 	if (item.text()) return ContextMenu::slot_taken;
 	// Temporarily NUL-terminate at '|' to copy prefix before suffix.
-	const Bytes source(text);
-	const Bytes bar = find_char(source, '|');
-	if (bar) bar.at<uint8_t>(0) = 0;
-	const gaddr<void> copy = crt::malloc(static_cast<uint32_t>(source.str().size()) + 1);
+	char* const source = chars(text.as<char>());
+	char* const bar = find_char(source, '|');
+	if (bar) bar[0] = 0;
+	const gaddr<void> copy = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
 	item.text().set(copy.as<int8_t>());
 	if (!copy) {
 		item.id() = -1;
 		return ContextMenu::out_of_memory;
 	}
-	const Bytes output(copy);
-	output.at<uint8_t>(0) = 0;
+	char* const output = chars(copy.as<char>());
+	output[0] = 0;
 	item.key() = nullptr;
 	// Strip '&' mnemonic marker ('&&' escapes literal '&'; '& ' kept verbatim).
-	const Bytes amp = find_char(source, '&');
-	if (!amp || amp.at<uint8_t>(1) == ' ') {
-		output.strcpy(source);
+	char* const amp = find_char(source, '&');
+	if (!amp || amp[1] == ' ') {
+		cstr::copy(output, source);
 	} else {
-		amp.at<uint8_t>(0) = 0;
-		output.strcpy(source);
-		amp.at<uint8_t>(0) = '&';
-		if (amp.at<uint8_t>(1) != '&')
-			item.key().set(copy.as<int8_t>() + static_cast<int32_t>(output.str().size()));
-		(output + static_cast<uint32_t>(output.str().size())).strcpy(amp + 1);
+		amp[0] = 0;
+		cstr::copy(output, source);
+		amp[0] = '&';
+		if (amp[1] != '&')
+			item.key().set(copy.as<int8_t>() + static_cast<int32_t>(std::strlen(output)));
+		cstr::append(output, amp + 1);
 	}
 	if (bar) {
 		const gaddr<void> after = copy_string(bar + 1);
@@ -74,7 +76,7 @@ int32_t context_menu_add_item(ContextMenu self, int32_t id, gaddr<int8_t> text, 
 			item.id() = -1;
 			return ContextMenu::out_of_memory;
 		}
-		bar.at<uint8_t>(0) = '|';
+		bar[0] = '|';
 	}
 	item.flags() = MenuItem::used;
 	self.dirty() = 1;

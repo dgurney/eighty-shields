@@ -11,6 +11,17 @@
 // part of one of five styles at a place of the picture (civ3/ui/palace_view.cpp).
 namespace civ3 {
 
+// A part's place on the Palace View's picture, from PV_SPRITE_XLOCS and
+// PV_SPRITE_YLOCS.
+struct PalacePlaceLayout {
+	int32_t x, y;
+};
+static_assert(sizeof(PalacePlaceLayout) == 8);
+struct PalacePlace : View<PalacePlace, PalacePlaceLayout> {
+	using View::View;
+	CIV3_FIELDS(x, y)
+};
+
 // Palace View form; assets loaded on show (0x0057b550) and freed on close (0x0057bff0).
 struct PalaceViewLayout {
 	embed<Form> form;                  // 0x0000
@@ -22,10 +33,10 @@ struct PalaceViewLayout {
 	embed<Sprite> picture;             // 0x3114, art\PalaceView\bkgr.pcx
 	gaddr<Sprite> style_sprites[5];    // 0x3140
 	embed<Surface> surface;            // 0x3154, hit-test surface of selectable parts
-	gaddr<void> places;                // 0x340c, (x, y) coords per part
+	gaddr<PalacePlace> places;         // 0x340c, per part
 	int32_t style;                     // 0x3410, active style or -1
 	int32_t part_counts[5];            // 0x3414, up to 32 per style
-	gaddr<void> part_needs[5];         // 0x3428, prerequisite slot masks per part
+	gaddr<uint32_t> part_needs[5];     // 0x3428, per style, a mask per part of the parts it needs
 	int32_t most_parts;                // 0x343c, max part count across styles
 	int32_t hover;                     // 0x3440, hovered part index or -1
 	int32_t pending_key;               // 0x3444, advisor hotkey forwarded on close

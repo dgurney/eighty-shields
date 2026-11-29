@@ -9,7 +9,6 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -95,7 +94,7 @@ uint32_t civ3::engine::window_create_base(Window w, int32_t x, int32_t y, int32_
 	w.flags() = flags;
 	w.parent() = parent.as<Form>();
 	w.refreshed_with() = refreshed;
-	if (title && Bytes(title).at<uint8_t>(0) && !(flags & 0x400080)) w.flags() = flags | 0x10;
+	if (title && civ3::chars(title)[0] && !(flags & 0x400080)) w.flags() = flags | 0x10;
 	if (parent) {
 		window_add_child(parent, w);
 	} else {

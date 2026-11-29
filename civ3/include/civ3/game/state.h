@@ -109,8 +109,8 @@ struct GameState {
 	storage_t<biq::IntVector> replay_city_tiles;
 	uint32_t no_game_running;
 	int32_t quit_game;
-	char campaign_labels[19][0x104];
-	char saved_search_folder[0x100];
+	FixedString<0x104> campaign_labels[19];
+	FixedString<0x100> saved_search_folder;
 	int32_t start_pending;
 	uint8_t popup_choices_shown[0x118];
 };
@@ -151,7 +151,7 @@ CIV3_GLOBAL_PART(explosion_shade_tables, explosion_shade_tables, gaddr<uint8_t>,
 CIV3_GLOBAL_PART(the_fighter, fighter, Fighter, &(the_scenario().native().fighter));
 // The game's map.
 CIV3_GLOBAL_PART(the_map, map, Map, &(the_scenario().native().map));
-CIV3_GLOBAL_PART(scenario_file_path, scenario_file, char[0x104], &(the_scenario().native().file));
+CIV3_GLOBAL_PART(scenario_file_path, scenario_file, FixedString<0x104>, &(the_scenario().native().file));
 CIV3_GLOBAL_PART(scenario_rules_choice, scenario_rules_choice, uint8_t[3], &(the_scenario().native().rules_kind));
 CIV3_SHARED(the_history, game_state, history, History);
 CIV3_SHARED(tile_record_version, game_state, tile_record_version, int32_t);
@@ -342,11 +342,11 @@ CIV3_SHARED(quit_game, game_state, quit_game, int32_t);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(campaign_labels, game_state, campaign_labels, char[19][0x104]);
+CIV3_SHARED(campaign_labels, game_state, campaign_labels, FixedString<0x104>[19]);
 } // namespace civ3
 
 namespace civ3 {
-CIV3_SHARED(saved_search_folder, game_state, saved_search_folder, char[0x100]);
+CIV3_SHARED(saved_search_folder, game_state, saved_search_folder, FixedString<0x100>);
 } // namespace civ3
 
 namespace civ3 {

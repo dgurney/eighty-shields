@@ -3,7 +3,6 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/engine/sprites.h"
@@ -209,7 +208,7 @@ bool city_draw_units(City self, Surface surface, UiRect rect, int32_t skip, gadd
 				recolour_icon(player_palette(player(self.owner()).colour()), icon, colours.ptr());
 				engine::sprite_draw(icon, surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), Palette::none());
 				if (!compact) unit_draw_health_bar(unit, surface, left - 6, top, false);
-				temp_str().bytes()[0] = 0;
+				temp_str()[0] = 0;
 				at += 0x20;
 			}
 			++count;

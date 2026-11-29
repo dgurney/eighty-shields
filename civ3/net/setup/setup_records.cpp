@@ -3,8 +3,9 @@
 // leaders, rules and difficulty taken into them, a saved game's players
 // matched, a slot emptied, and the log's lines.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/ui/picker.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
@@ -53,7 +54,7 @@ void records_take_leaders() {
 		if (k + 1 >= n || leader(static_cast<uint32_t>(k) + 1).custom_civ_data() == 0) continue;
 		const biq::Leader l = leader(static_cast<uint32_t>(k));
 		const mp_player::Record r = mp_player::record(static_cast<uint32_t>(k) + 1);
-		if (l.name().bytes()[0].get() != 0) civ3::bytes_of(r.name()).strcpy(civ3::bytes_of(l.name()));
+		if (!l.name().empty()) r.name().assign(l.name().view());
 		r.gender() = l.gender().get();
 	}
 }
@@ -86,7 +87,7 @@ void setup_take_game_rules() {
 	// The GAME record's conditions from the cities' elimination count to the
 	// special unit's points, then the gold for its capture.
 	const gaddr<int32_t> from = g.city_elimination_count().ptr();
-	for (uint32_t k = 0; k < 11; ++k) s.victory()[k] = Bytes(from).at<int32_t>(4 * k).get();
+	for (uint32_t k = 0; k < 11; ++k) s.victory()[k] = civ3::load<int32_t>(civ3::raw_bytes(from) + 4 * k);
 	s.gold_for_capture() = g.gold_for_capture().get();
 }
 
@@ -118,7 +119,7 @@ void records_take_save_players(MpSession self) {
 		const int32_t id = pl.id();
 		if (!(bits & (1u << (static_cast<uint32_t>(id) & 31))) || id == 0) continue;
 		const gaddr<char> name = players::leader_name(pl);
-		if (std::strcmp(Bytes(name).str().data(), civ3::bytes_of(mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).name()).str().data()) != 0)
+		if (std::strcmp(civ3::chars(name), mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).name().data()) != 0)
 			continue;
 		any = true;
 		mp_player::record(static_cast<uint32_t>(mp_player::local_slot())).player() = static_cast<int32_t>(p);
@@ -127,7 +128,7 @@ void records_take_save_players(MpSession self) {
 }
 
 gaddr<mp_player::RecordLayout> setup_records_copy(SetupRecordsMessage self, gaddr<mp_player::RecordLayout> out, int32_t k) {
-	Bytes(out).copy(civ3::bytes_of(self.records()[k]), mp_player::size);
+	std::memmove(civ3::raw_bytes(out), civ3::raw_bytes(self.records()[k].ptr()), mp_player::size);
 	return out;
 }
 
@@ -164,7 +165,16 @@ void session_add_line(MpSession self, gaddr<const char> text, uint32_t colour) {
 	// The ring's indices wrap as the original's `% 256` of a signed int.
 	const auto wrap = [](int32_t v) { return v % 0x100; };
 	const uint32_t at = static_cast<uint32_t>(self.last_message());
-	civ3::bytes_of(self.messages()[at]).strcpy(Bytes(text));
+	// strcpy: a line past the field's 0x103 characters (a name's line of a
+	// name of 0x104 bytes) runs on into the ring's next line, and from the
+	// last over its padding (pad_72525, 0x72525, 3 bytes, which nothing
+	// reads) into message_colors.
+	const std::string_view line = civ3::chars(text);
+	MpSession::Layout& session = self.native();
+	if (at + 1 < MpSession::messages_count)
+		spill_text(line, session.messages[at], session.messages[at + 1]);
+	else
+		spill_text(line, session.messages[at], SpillSkip{sizeof session.pad_72525}, session.message_colors);
 	self.message_colors()[at] = colour;
 	self.message_lines()[at] = -1;
 	const int32_t count = self.messages_scroll() + 1;

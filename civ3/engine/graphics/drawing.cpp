@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -81,17 +81,16 @@ uint32_t civ3::engine::palette_set_quads(Palette p, BitmapInfo info, uint32_t fi
 	if (!info) return 3;
 	if (!p.jgl_palette()) p.make_palette();
 	uint8_t entries[256 * 3]{};
-	const Bytes colors(local_view<uint8_t[256 * 3]>(entries).ptr());
 	// BITMAPINFO's BGR quads become jgl's packed RGB triples.
 	if (static_cast<int32_t>(first) < static_cast<int32_t>(first + count)) {
 		for (uint32_t k = 0; k < count; ++k) {
 			const BitmapQuad quad = info.colors()[first + k];
-			colors.at<uint8_t>(k * 3) = quad.red();
-			colors.at<uint8_t>(k * 3 + 1) = quad.green();
-			colors.at<uint8_t>(k * 3 + 2) = quad.blue();
+			entries[k * 3] = quad.red();
+			entries[k * 3 + 1] = quad.green();
+			entries[k * 3 + 2] = quad.blue();
 		}
 	}
-	return drawing_palette(p).set_entries(colors.ptr<const uint8_t>(), first, count);
+	return drawing_palette(p).set_entries(local_view<uint8_t[256 * 3]>(entries).ptr(), first, count);
 }
 uint32_t civ3::engine::surface_set_font(Surface s, DrawingFont font, DrawingFont braces, DrawingFont brackets, DrawingFont link) {
 	if (!font) return 3;

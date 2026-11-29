@@ -93,7 +93,7 @@ ScienceAdvisor science_advisor_construct(ScienceAdvisor self) {
 	construct_advisor_base(self.as<Advisor>());
 	crt::eh_vector_constructor_iterator(self.arrows().ptr(), Button::size, 2, code_of<&button_construct>(), code_of<&button_destruct>());
 	set_form_vtables(self.form(), CIV3_VTABLE(science_advisor_vtable), CIV3_VTABLE(science_advisor_part_vtable));
-	for (uint32_t k = 0; k < self.player_texts().count; ++k) self.player_texts()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < self.player_texts().count; ++k) self.player_texts()[k][0] = 0;
 	for (uint32_t k = 0; k < self.colors().count; ++k) self.colors()[k] = 0xffffffffu;
 	for (uint32_t k = 0; k < self.arrow_places().count; ++k) self.arrow_places()[k] = 0;
 	self.first() = 0;

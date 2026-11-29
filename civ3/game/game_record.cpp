@@ -28,9 +28,10 @@
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/save.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 #include <cstring>
 
@@ -62,11 +63,11 @@ constexpr auto short_game_block = CIV3_SAVED(Game, save_nonce, is_offline_mp);
 
 // `n` bytes of an array to the record at `at`, and past them.
 void put(gaddr<uint8_t> bytes, uint32_t& at, gaddr<const void> array, uint32_t n) {
-	civ3::Bytes(bytes + at).copy_forward(civ3::Bytes(array), n);
+	civ3::copy_forward(civ3::raw_bytes(bytes + at), civ3::raw_bytes(array), n);
 	at += n;
 }
 void get(gaddr<void> array, gaddr<const uint8_t> bytes, uint32_t& at, uint32_t n) {
-	civ3::Bytes(array).copy_forward(civ3::Bytes(bytes + at), n);
+	civ3::copy_forward(civ3::raw_bytes(array), civ3::raw_bytes(bytes + at), n);
 	at += n;
 }
 
@@ -189,7 +190,7 @@ void reset_building_arrays(Game g) {
 // from the record's start.
 int32_t write(Game g, gaddr<uint8_t> bytes) {
 	g.record_version() = Game::current_record_version;
-	uint32_t at = write_saved_record(g.io(), g, game_block, civ3::Bytes(bytes));
+	uint32_t at = write_saved_record(g.io(), g, game_block, civ3::raw_bytes(bytes));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count().get()) * 4, units = static_cast<uint32_t>(unit_type_count()) * 4;
 	if (g.per_continent()) put(bytes, at, g.per_continent().get(), static_cast<uint32_t>(g.continent_count()) << 2);
 	if (g.per_tech_1()) put(bytes, at, g.per_tech_1().get(), techs);
@@ -202,9 +203,9 @@ int32_t write(Game g, gaddr<uint8_t> bytes) {
 	if (g.tech_kinds()) put(bytes, at, g.tech_kinds().get(), techs);
 	at += g.date().as<::civ3::DataIO>().write(bytes + at);
 	at += g.plague().as<::civ3::DataIO>().write(bytes + at);
-	civ3::Bytes(bytes).at<int32_t>(at) = g.gold_for_capture();
+	civ3::store(civ3::raw_bytes(bytes) + at, static_cast<int32_t>(g.gold_for_capture()));
 	at += 4;
-	civ3::Bytes(bytes).at<int32_t>(at) = g.aggression();
+	civ3::store(civ3::raw_bytes(bytes) + at, static_cast<int32_t>(g.aggression()));
 	return static_cast<int32_t>(at + 4);
 }
 
@@ -221,12 +222,12 @@ int32_t read(Game g, gaddr<const uint8_t> bytes) {
 	const int32_t major = civ3::save_major().get();
 	uint32_t at;
 	if (major < first_major_with_version) {
-		at = read_saved_record(g.io(), g, short_game_block, civ3::Bytes(bytes.as<void>()));
+		at = read_saved_record(g.io(), g, short_game_block, civ3::raw_bytes(bytes));
 		const uint32_t block = static_cast<uint32_t>(g.io().size());
 		if (major < first_major_with_cleared_block && at < block)
-			(civ3::bytes_of(g.save_nonce()) + at).fill(0, block - at);
+			std::memset(civ3::raw_bytes(g.save_nonce().ptr()) + at, 0, block - at);
 	} else {
-		at = read_saved_record(g.io(), g, game_block, civ3::Bytes(bytes.as<void>()));
+		at = read_saved_record(g.io(), g, game_block, civ3::raw_bytes(bytes));
 	}
 
 	const int32_t continents = g.continent_count();
@@ -275,11 +276,11 @@ int32_t read(Game g, gaddr<const uint8_t> bytes) {
 	if (g.record_version() >= version_with_plague) at += g.plague().as<::civ3::DataIO>().read((bytes + at).as<void>());
 	const int32_t last = g.record_version();
 	if (last >= version_with_gold_for_capture) {
-		g.gold_for_capture() = civ3::Bytes(bytes).at<int32_t>(at);
+		g.gold_for_capture() = civ3::load<int32_t>(civ3::raw_bytes(bytes) + at);
 		at += 4;
 	}
 	if (last >= version_with_aggression) {
-		g.aggression() = civ3::Bytes(bytes).at<int32_t>(at);
+		g.aggression() = civ3::load<int32_t>(civ3::raw_bytes(bytes) + at);
 		at += 4;
 	}
 	return static_cast<int32_t>(at);
@@ -325,8 +326,8 @@ constexpr auto plague_fields = CIV3_SAVED(Plague, occurrences, unknown_24);
 
 template <class Move, class MoveDate>
 uint32_t plague_move(Plague p, gaddr<void> bytes, Move move, MoveDate move_date) {
-	uint32_t n = move(p.io(), p, plague_version, civ3::Bytes(bytes));
-	n += move(p.io(), p, plague_fields, civ3::Bytes(bytes + n));
+	uint32_t n = move(p.io(), p, plague_version, civ3::raw_bytes(bytes));
+	n += move(p.io(), p, plague_fields, civ3::raw_bytes(bytes + n));
 	n += move_date(p.start().io(), bytes + n);
 	return n + move_date(p.checked().io(), bytes + n);
 }

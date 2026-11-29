@@ -15,6 +15,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/image_strings.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
@@ -40,24 +41,23 @@ void map_message_show(MapMessage self, int32_t x, int32_t y, gaddr<const char> k
 	// which the callees write.
 
 	civ3::storage_t<gaddr<char>> cursor_storage{};
-	const Ptr<Field<char>> cursor = civ3::local_view<gaddr<char>>(cursor_storage);
+	const proxy_t<gaddr<char>> cursor = civ3::local_view<gaddr<char>>(cursor_storage);
 	civ3::storage_t<uint32_t> duration_storage{};
 	const Local<uint32_t> duration = civ3::local_view<uint32_t>(duration_storage);
 	duration.set(3000);
 	if (net::is_multiplayer()) wait = 0;
 	self.x() = x;
 	self.y() = y;
-	self.text().bytes()[0] = 0;
+	self.text()[0] = 0;
 	const gaddr<char> path = paths::scenario_resolve(the_scenario(), image_strings::script_file().get(), true);
 	if (!engine::text_open(path.as<const char>(), key)) {
 		for (gaddr<char> line; (line = engine::text_read_line());) {
-			const Bytes text = civ3::bytes_of(temp_str());
 			cursor.set(line);
-			text.at<uint8_t>(0) = 0;
-			engine::process_text_snippet(line.as<const char>(), text.ptr<char>());
-			cursor.set(text.ptr<char>());
-			if (text.at<uint8_t>(0) == '#') {
-				cursor.set((text + 1).ptr<char>());
+			temp_str()[0] = 0;
+			engine::process_text_snippet(line.as<const char>(), temp_str().ptr());
+			cursor.set(temp_str().ptr());
+			if (static_cast<uint8_t>(temp_str()[0]) == '#') {
+				cursor.set(temp_str().ptr() + 1);
 				if (engine::script_keyword(cursor.ptr().as<gaddr<char>>()) != -1) continue;
 				const int32_t condition = script_line_condition(cursor.ptr().as<gaddr<char>>());
 				if (condition == -1) break;
@@ -70,11 +70,11 @@ void map_message_show(MapMessage self, int32_t x, int32_t y, gaddr<const char> k
 					duration.set(static_cast<uint32_t>(seconds) * 1000);
 				}
 			} else {
-				const Bytes message = civ3::bytes_of(self.text());
-				const Bytes end = message + static_cast<uint32_t>(message.str().size());
+				const char* const text = temp_str().data();
+				char* const end = self.text().data() + self.text().size();
 				for (uint32_t k = 0;; ++k) {
-					const uint8_t byte = text.at<uint8_t>(k);
-					end.at<uint8_t>(k) = byte;
+					const char byte = text[k];
+					end[k] = byte;
 					if (!byte) break;
 				}
 			}
@@ -135,9 +135,8 @@ void map_message_draw(MapMessage self, Surface surface, Surface screen) {
 	engine::surface_fill_rect(surface, rect, fill);
 	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette().get());
 	engine::surface_set_style0(surface, self.color(), static_cast<uint32_t>(self.back_color()), 2, 2);
-	const Bytes text = civ3::bytes_of(self.text());
-	const int32_t length = static_cast<int32_t>(text.str().size());
-	engine::surface_draw_text_rect_with_font(surface, DrawingFont(self.font()), text.ptr<const char>(), rect, length);
+	const int32_t length = static_cast<int32_t>(self.text().size());
+	engine::surface_draw_text_rect_with_font(surface, DrawingFont(self.font()), self.text().ptr().as<const char>(), rect, length);
 }
 
 gaddr<int32_t> map_message_rect(MapMessage self) {
@@ -180,7 +179,7 @@ MapMessage map_message_construct(MapMessage self) {
 	self.waiting() = 0;
 	self.lowered() = 0;
 	self.on_screen() = 0;
-	self.text().bytes()[0].set(0);
+	self.text()[0] = 0;
 	self.font() = 0;
 	self.flags() = 0xffffffff;
 	self.back_color() = -1;

@@ -37,14 +37,14 @@ CIV3_STRING(str_advice_deal_weak_reject, "DIPLOADVICETRADE_DEAL_WEAKREJECT");
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/prefs.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
-void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section) {
+void diplomacy_form_print_section(DiplomacyForm self, const FixedString<0x100>& section) {
 
 	civ3::storage_t<gaddr<char>> line_at_storage{};
 	const auto line_at = civ3::local_view<gaddr<char>>(line_at_storage);
@@ -63,7 +63,7 @@ void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section
 	for (;;) {
 		const gaddr<char> line = civ3::engine::text_read_line();
 		line_at.set(line);
-		if (Bytes(line).at<uint8_t>(0).get() != '#') break;
+		if (static_cast<uint8_t>(chars(line)[0]) != '#') break;
 		line_at.set(line + 1);
 		const auto value = [&] { return crt::read_decimal(line_at.get()); };
 		switch (civ3::ui::script_line_condition(line_at.ptr().as<gaddr<char>>())) {
@@ -104,26 +104,25 @@ void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section
 	}
 	skip += static_cast<uint32_t>(self.messages_said()) % count;
 	for (auto n = static_cast<int32_t>(skip); n >= 1; --n) civ3::engine::text_read_line();
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::engine::process_text_snippet(prefs_value().get(), civ3::temp_str().ptr());
 	if (civ3::net::is_multiplayer()) return;
 	// The debugging flag that shows the section's name [guess], which a
 	// network game clears.
 	if (civ3::net::is_multiplayer()) the_game().debug_bits() = the_game().debug_bits() & ~0xcu;
 	if (the_game().debug_bits() & 4) {
-		civ3::bytes_of(civ3::temp_str()).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
-		civ3::bytes_of(civ3::temp_str()).strcat(civ3::bytes_of(section));
+		civ3::temp_str().append(::civ3::source_literals::str_space.get());
+		civ3::temp_str().append(section.view());
 	}
 }
 
 void diplomacy_form_print_message(DiplomacyForm self, int32_t message, int32_t arg) {
 	// The name of the script's section, made where the original's frame
 	// has it; the calls go below it.
-	civ3::storage_t<char[0x100]> section_storage{};
-	const auto section = civ3::local_view<char[0x100]>(section_storage);
-	section.bytes()[0] = 0;
+	civ3::FixedString<0x100> section{};
+	section[0] = 0;
 	const uint32_t none = ~0u;
-	const auto name = [&](const char* text) { civ3::bytes_of(section).strcpy(text); };
+	const auto name = [&](const char* text) { section.assign(text); };
 	const auto param = [&](gaddr<char> text) { civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
@@ -181,7 +180,7 @@ void diplomacy_form_ai_answer(DiplomacyForm self) {
 	civ3::storage_t<int32_t> value_at_storage{};
 	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
 	const AdvisorWords words = the_advisor_words();
-	words.trade_word().bytes()[0] = 0;
+	words.trade_word()[0] = 0;
 	const auto me = civ3::the_main_screen().screen_player().get();
 	const TripleList ours = self.our_offers()[self.other()], theirs = self.their_offers()[self.other()];
 	const int32_t answer = players::consider_trade(player(self.other()), ours, theirs, me, 0u, 1u, false, false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));

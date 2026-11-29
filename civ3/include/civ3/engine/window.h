@@ -122,7 +122,7 @@ namespace civ3 {
 struct ProgressWindowLayout {
 	embed<Form> form;
 	gaddr<SurfaceFrame> frame;
-	char label[0x80];
+	FixedString<0x80> label;
 	double scale;
 	int32_t steps_done;
 	uint32_t bar_colour;

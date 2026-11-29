@@ -2,8 +2,8 @@
 // drawn on the map from the unit to the drag's tile, the tile's marker and
 // the turns the go-to takes.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/ui_styles.h"
@@ -163,12 +163,11 @@ void main_screen_draw_goto_marker(MainScreen, int32_t x, int32_t y) {
 void main_screen_goto_path(MainScreen self) {
 	civ3::storage_t<int32_t> px_storage{};
 	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<char[4]> digits_storage{};
+	civ3::FixedString<4> digits{};
 	// The drag's path, the marker on its tile and the go-to's turns there;
 	// the point and the number's text where the original has them.
 
 	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
-	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
 	const int32_t to_x = self.drag()[2], to_y = self.drag()[3];
 	int32_t cost = main_screen_draw_goto_path(self, to_x, to_y);
 	civ3::ui::main_screen_tile_to_point(self, to_x, to_y, px.ptr(), py.ptr());
@@ -182,7 +181,7 @@ void main_screen_goto_path(MainScreen self) {
 		last_goto_y() = self.drag()[3];
 		civ3::cast<Animator>(self.animator()).map_redraw() = 1;
 	}
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	// The turns: the cost less the moves left this turn, in whole turns of
 	// the unit's moves, and one.
 	const Unit u(self.current_unit());
@@ -198,13 +197,12 @@ void main_screen_goto_path(MainScreen self) {
 		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error("main_screen_goto_path");
 		turns = cost / moves + 1;
 	}
-	crt::write_decimal(digits.as<char>(), turns);
-	const Bytes turns_text = civ3::bytes_of(temp_str());
-	turns_text.strcat(Bytes(digits));
-	if (self.mode() == like_go_to) turns_text.strcat(::source_literals::str_plus.get());
+	crt::write_decimal(digits.ptr(), turns);
+	temp_str().append(digits.view());
+	if (self.mode() == like_go_to) temp_str().append(::source_literals::str_plus.get());
 	const int32_t width = civ3::the_map().zoomed() ? 0x40 : 0x80, height = civ3::the_map().zoomed() ? 0x20 : 0x40;
 	const DrawingFont font = font_get(0x10, 1);
-	engine::surface_draw_text_area_with_font(self.turn_window().surface(), font, turns_text.ptr<const char>(), static_cast<uint32_t>(px.get()), static_cast<uint32_t>(py.get()), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(turns_text.str().size()));
+	engine::surface_draw_text_area_with_font(self.turn_window().surface(), font, temp_str().ptr().as<const char>(), static_cast<uint32_t>(px.get()), static_cast<uint32_t>(py.get()), static_cast<uint32_t>(width), static_cast<uint32_t>(height), static_cast<int32_t>(temp_str().size()));
 }
 
 } // namespace civ3::ui

@@ -1,9 +1,9 @@
 // Unit lifecycle: upgrades, disbanding, sacrifice, healing, turn start, despawn, and static cleanup.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
 #include "civ3/net/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
@@ -81,7 +81,7 @@ constexpr uint32_t units_lost = 17;
 
 int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player()).id(); }
 civ3::gaddr<char> name_of(const Unit& u) {
-	return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
+	return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr();
 }
 
 bool has(const Unit& u, int32_t ability) {
@@ -158,7 +158,7 @@ Unit upgrade(Unit u, bool free) {
 			civ3::units::set_state(made, fortified);
 		}
 		gaddr<char> from = u.name().ptr(), to = made.name().ptr();
-		civ3::Bytes(to).strcpy(civ3::Bytes(from));
+		civ3::cstr::copy(civ3::chars(to), civ3::chars(from));
 		const int32_t level = u.experience();
 		made.experience() = level < 0 ? 0 : level > most_experience ? most_experience : level;
 		made.race() = u.race();
@@ -233,8 +233,7 @@ int32_t sacrifice_culture(Unit u) {
 }
 
 bool sacrifice(Unit u) {
-	civ3::storage_t<char[260]> name_storage{};
-	const civ3::Text<260> name = civ3::local_view<char[260]>(name_storage);
+	civ3::FixedString<260> name{};
 	if (u.owner() == 0 || has(u, UnitType::flag_unit) || hp_left(u) == 0) return false;
 	if (!players::knows_tech_with_flags(civ3::player(u.owner()), sacrifice_tech)) return false;
 	if (civ3::player(u.owner()).race() == u.race()) return false;
@@ -254,7 +253,7 @@ bool sacrifice(Unit u) {
 		else if (!civ3::net::is_multiplayer())
 			play_death(u);
 	}
-	civ3::bytes_of(name).strcpy(Bytes(name_of(u)));
+	name.assign(civ3::chars(name_of(u)));
 	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner).id())) {
 		if (civ3::net::is_multiplayer()) u.damage() = std::max<int32_t>(max_hit_points(u), 0);
 	} else {

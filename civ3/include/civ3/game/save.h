@@ -21,7 +21,7 @@ namespace dcl { struct Param; }
 // and the fields after them move up. The records follow.
 #pragma pack(push, 1)
 struct SaveHeaderLayout {
-	char magic[5];                     // 0x00, "CIV3" and its NUL
+	FixedString<5> magic;              // 0x00, "CIV3" and its NUL
 	uint8_t end_of_text;               // 0x05, 0x1a (^Z)
 	int32_t major;                     // 0x06
 	int32_t minor;                     // 0x0a
@@ -54,7 +54,7 @@ struct SaveHeader : View<SaveHeader, SaveHeaderLayout> {
 // "save<N>.tmp", once one of them has made it, and empty before. Its
 // destructor deletes the file. Nothing reads past the name's NUL.
 struct TempFileLayout {
-	char name[0x400];                  // 0x000
+	FixedString<0x400> name;           // 0x000
 };
 static_assert(sizeof(TempFileLayout) == 0x400);
 

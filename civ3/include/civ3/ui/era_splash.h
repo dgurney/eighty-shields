@@ -14,7 +14,7 @@ struct EraSplashLayout {
 	embed<Form> form;                  // 0x000
 	gaddr<Sprite> next_picture;        // 0x574
 	gaddr<Sprite> picture;             // 0x578
-	char text[0x104];                  // 0x57c
+	FixedString<0x104> text;           // 0x57c
 	int32_t era;                       // 0x680
 	uint32_t last_step;                // 0x684, timeGetTime of last fade step
 	uint32_t opened;                   // 0x688, timeGetTime on open

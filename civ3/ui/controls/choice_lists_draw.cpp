@@ -12,7 +12,9 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
+
+#include <cstring>
 
 namespace civ3 {
 namespace {
@@ -187,23 +189,23 @@ void set_style0(const Choices& l, int32_t color) {
 // Draws left/wrapped text, temporarily splitting on '|' for right-aligned suffix.
 void draw_text(const Choices& l, UiRect rect) {
 	const NameList rows = l.part.rows();
-	const auto name = [&]() -> Bytes { return {rows.first() ? rows.current().name().get() : 0}; };
+	const auto name = [&] { return rows.first() ? rows.current().name().get().as<char>() : gaddr<char>(nullptr); };
 	const bool one_line = rows.first() && rows.current().unknown_8() == 1;
-	const Bytes original = name();
-	const size_t bar = original.str().find('|');
+	const gaddr<char> original = name();
+	const size_t bar = cstr::view(chars(original)).find('|');
 	const bool has_bar = bar != std::string_view::npos;
-	if (has_bar) original.at<uint8_t>(static_cast<uint32_t>(bar)) = 0;
+	if (has_bar) chars(original)[bar] = 0;
 	const Clip clip = rect.as<Clip>();
 	if (one_line) {
-		if (const Bytes text = name())
-			engine::surface_draw_text_left_in_rect(l.surface(), text.ptr<const char>(), clip, static_cast<int32_t>(text.str().size()));
+		if (const gaddr<char> text = name())
+			engine::surface_draw_text_left_in_rect(l.surface(), gaddr<const char>(text), clip, static_cast<int32_t>(std::strlen(chars(text))));
 	} else {
-		engine::surface_draw_wrapped_text(l.surface(), name().ptr<const char>(), clip, gaddr<gaddr<const char>>(nullptr), gaddr<uint32_t>(nullptr));
+		engine::surface_draw_wrapped_text(l.surface(), gaddr<const char>(name()), clip, gaddr<gaddr<const char>>(nullptr), gaddr<uint32_t>(nullptr));
 	}
 	if (!has_bar) return;
-	original.at<uint8_t>(static_cast<uint32_t>(bar)) = '|';
-	const Bytes after = original + static_cast<uint32_t>(bar + 1);
-	engine::surface_draw_text_right_in_rect(l.surface(), after.ptr<const char>(), clip, static_cast<int32_t>(after.str().size()));
+	chars(original)[bar] = '|';
+	const gaddr<char> after = original + static_cast<int32_t>(bar + 1);
+	engine::surface_draw_text_right_in_rect(l.surface(), gaddr<const char>(after), clip, static_cast<int32_t>(std::strlen(chars(after))));
 }
 
 bool radio_row_at(const Choices& l, int32_t y) {

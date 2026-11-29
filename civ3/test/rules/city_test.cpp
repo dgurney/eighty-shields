@@ -34,7 +34,7 @@ void test_celebration(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const IdList cities = the_city_list();
 	const City niagara = find_city(cities, 9), chondote = find_city(cities, 171);
-	h.require(niagara && niagara.name().get() == "Niagara Falls" && chondote && chondote.name().get() == "New Chondote",
+	h.require(niagara && niagara.name().view() == "Niagara Falls" && chondote && chondote.name().view() == "New Chondote",
 	          "Both saved Iroquois cities exist");
 	const auto celebrate = [&](const char* name, City city) {
 		const bool before = city.status().get() & City::celebrating;
@@ -58,7 +58,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 void test_civil_disorder(Harness& h) {
 h.load_save("saves/iroquois_democracy_war_weary.SAV");
 	const City city = find_city(the_city_list(), 3);
-	h.require(city && city.name().get() == "Tenochtitlan", "The unrest fixture has Tenochtitlan");
+	h.require(city && city.name().view() == "Tenochtitlan", "The unrest fixture has Tenochtitlan");
 	const int32_t unhappy = cities::citizens_in_mood(city, int32_t{Citizen::unhappy});
 	const auto disorder = [&](const char* name, uint32_t draw_seed) {
 		const bool before = city.status().get() & City::civil_disorder;
@@ -84,7 +84,7 @@ void test_disorder_damage(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const IdList cities = the_city_list();
 	const City niagara = find_city(cities, 9);
-	h.require(niagara && niagara.name().get() == "Niagara Falls", "The rival's Niagara Falls exists");
+	h.require(niagara && niagara.name().view() == "Niagara Falls", "The rival's Niagara Falls exists");
 	const City capital = find_city(cities, player(niagara.owner()).capital());
 	h.require(capital && capital.id() != niagara.id(), "The rival has a separate capital");
 	const Scenario scenario = the_scenario();
@@ -117,7 +117,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			lost += std::to_string(id);
 		}
 		h.check(city.id() == capital.id() ? "capital_spared" : "ordinary_city_damage",
-		        Record().add("city", city.name().get()).add("improvements_before", static_cast<uint64_t>(before.size()))
+		        Record().add("city", city.name().view()).add("improvements_before", static_cast<uint64_t>(before.size()))
 		        .add("lost", lost.empty() ? "none" : lost).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
@@ -125,7 +125,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 void test_city_disease(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
 	const City city = find_city(the_city_list(), 9);
-	h.require(city && city.name().get() == "Niagara Falls" && city.owner() != 1 &&
+	h.require(city && city.name().view() == "Niagara Falls" && city.owner() != 1 &&
 	          city.population().size() >= 4 && !city.diseased(), "The saved rival city can lose three citizens");
 	city.assign_citizens(0);
 	const Map map = the_map();
@@ -181,7 +181,7 @@ void test_city_meltdown(Harness& h) {
 const auto attempt = [&](const char* name, bool disorder, bool has_plant, uint32_t rng) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
 		const City city = find_city(the_city_list(), 9);
-		h.require(city && city.name().get() == "Niagara Falls" && city.owner() != 1 &&
+		h.require(city && city.name().view() == "Niagara Falls" && city.owner() != 1 &&
 		          city.population().size() > 3 && !(city.status() & City::civil_disorder),
 		          "The rival city starts out of disorder");
 		const Game game = the_game();
@@ -190,7 +190,7 @@ const auto attempt = [&](const char* name, bool disorder, bool has_plant, uint32
 		int32_t plant = -1;
 		for (int32_t index = 0; index < scenario.building_count(); ++index) {
 			const biq::Building building = scenario.buildings()[index];
-			if (building.name().get() == "Nuclear Plant") plant = index;
+			if (building.name().view() == "Nuclear Plant") plant = index;
 		}
 		h.require(plant >= 0, "The stock nuclear plant is available");
 		// The City Form's debug B command adds improvements via
@@ -248,17 +248,17 @@ struct Case {
 	for (const Case& sample : cases) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City city = map::city_at(29, 55);
-		h.require(city && city.name().get() == "Madrid" && city.owner() != 1, "Madrid is controlled by a rival");
+		h.require(city && city.name().view() == "Madrid" && city.owner() != 1, "Madrid is controlled by a rival");
 		const Player owner = player(city.owner());
 		const Scenario scenario = the_scenario();
 		int32_t factory = -1, barracks = -1, rifle = -1;
 		for (int32_t id = 0; id < scenario.building_count(); ++id) {
 			const biq::Building building = scenario.buildings()[id];
-			if (building.name().get() == "Factory") factory = id;
-			if (building.name().get() == "Barracks") barracks = id;
+			if (building.name().view() == "Factory") factory = id;
+			if (building.name().view() == "Barracks") barracks = id;
 		}
 		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
-			if (scenario.unit_types()[id].name().get() == "Rifleman") rifle = id;
+			if (scenario.unit_types()[id].name().view() == "Rifleman") rifle = id;
 		}
 		h.require(factory >= 0 && barracks >= 0 && rifle >= 0, "The stock buildings and unit exist");
 		// The BIQ's BLDG record (0x005dff40) accepts a unit type,
@@ -329,7 +329,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	const Map map = the_map();
 	const City veii = map::city_at(50, 58);
 	const City washington = map::city_at(48, 56);
-	h.require(veii && washington && veii.name().get() == "Veii" && washington.name().get() == "Washington",
+	h.require(veii && washington && veii.name().view() == "Veii" && washington.name().view() == "Washington",
 	          "The saved Veii and Washington occupy their original tiles");
 
 	// territory_stronger_claim compares the cities' own culture before
@@ -339,7 +339,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	const City reversed = territory::stronger_claim(map, washington, veii);
 	h.check("rival_cities", Record().add("veii_culture", veii.culture()[veii.owner().get()].get())
 	        .add("washington_culture", washington.culture()[washington.owner().get()].get())
-	        .add("winner", first.name().get()).add("reversed", reversed.name().get()).hex("rng", h.game_rng()));
+	        .add("winner", first.name().view()).add("reversed", reversed.name().view()).hex("rng", h.game_rng()));
 
 	const auto claimant = [&](const char* name, int32_t x, int32_t y) {
 		h.set_game_rng(seed);
@@ -382,7 +382,7 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 	City city = City::none();
 	for (int32_t i = 0; i <= list.last(); ++i) {
 		const City c = find_city(list, i);
-		if (c && c.name().get() == "Pamplona") {
+		if (c && c.name().view() == "Pamplona") {
 			city = c;
 			break;
 		}
@@ -417,7 +417,7 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 		City city = City::none();
 		for (int32_t id = 0; id <= cities.last(); ++id) {
 			const City candidate = find_city(cities, id);
-			if (candidate && candidate.name().get() == name) {
+			if (candidate && candidate.name().view() == name) {
 				city = candidate;
 				break;
 			}
@@ -445,7 +445,7 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 		// (city_grow, 0x004b2030).
 		cities::grow(city);
 		h.check(loses_citizen ? "loses_citizen" : "uses_last_stored_food",
-		        Record().add("city", city.name().get()).add("before", size).add("stored", stored)
+		        Record().add("city", city.name().view()).add("before", size).add("stored", stored)
 		        .add("surplus", surplus).add("after", city.population().size().get()).add("food", city.food().get())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
@@ -744,7 +744,7 @@ using biq::Government;
 	for (const Case& sample : cases) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
 		const City city = find_city(the_city_list(), 9);
-		h.require(city && city.name().get() == "Niagara Falls" && city.population().size() >= 4 &&
+		h.require(city && city.name().view() == "Niagara Falls" && city.population().size() >= 4 &&
 		          !(the_game().human_players() & (1u << city.owner())) && !(city.status() & City::civil_disorder),
 		          "The saved AI city is large enough and starts out of disorder");
 		const Player owner = player(city.owner());
@@ -802,7 +802,7 @@ struct Attempt {
 		City city = City::none();
 		for (int32_t id = 0; id <= cities.last(); ++id) {
 			const City candidate = find_city(cities, id);
-			if (candidate && candidate.name().get() == "Antium") {
+			if (candidate && candidate.name().view() == "Antium") {
 				city = candidate;
 				break;
 			}
@@ -896,7 +896,7 @@ constexpr int32_t from_x = 51, from_y = 51, to_x = 50, to_y = 50;
 		for (int32_t id = 0; id <= units.last(); ++id) {
 			const Unit unit = find_unit(units, id);
 			if (!unit || unit.owner() != rome.id() || unit.x() != to_x || unit.y() != to_y) continue;
-			if (the_scenario().unit_types()[unit.type().get()].name().get() != "Worker") continue;
+			if (the_scenario().unit_types()[unit.type().get()].name().view() != "Worker") continue;
 			builder = unit;
 			break;
 		}
@@ -924,12 +924,12 @@ void test_recycling_sale(Harness& h) {
 for (const bool nearly_complete : {false, true}) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City city = map::city_at(50, 58);
-		h.require(city && city.name().get() == "Veii" && city.order().type() == City::unit,
+		h.require(city && city.name().view() == "Veii" && city.order().type() == City::unit,
 		          "Veii is producing a unit");
 		const Scenario scenario = the_scenario();
 		int32_t temple = -1;
 		for (int32_t id = 0; id < scenario.building_count(); ++id) {
-			if (scenario.buildings()[id].name().get() == "Temple") {
+			if (scenario.buildings()[id].name().view() == "Temple") {
 				temple = id;
 				break;
 			}
@@ -990,14 +990,14 @@ h.load_save("saves/rome_golden_ages.SAV");
 	const City rome = find_city(cities, romans.capital());
 	const Player americans = player(5);
 	const City washington = find_city(cities, americans.capital());
-	h.require(rome && rome.name().get() == "Rome" &&
-	          washington && washington.name().get() == "Washington" && americans.golden_age_end() == -1,
+	h.require(rome && rome.name().view() == "Rome" &&
+	          washington && washington.name().view() == "Washington" && americans.golden_age_end() == -1,
 	          "The saved Americans have never had a golden age");
 
 	const auto wonder_id = [&](std::string_view name) {
 		for (int32_t b = 0; b < scenario.building_count(); ++b) {
 			const biq::Building building = scenario.buildings()[b];
-			if ((building.characteristics() & biq::Building::wonder) && building.name().get() == name) return b;
+			if ((building.characteristics() & biq::Building::wonder) && building.name().view() == name) return b;
 		}
 		return -1;
 	};
@@ -1017,12 +1017,12 @@ h.load_save("saves/rome_golden_ages.SAV");
 	// 0x0055c9a0 checks ownership before counting a wonder's traits.
 	cities::add_or_remove_improvement(washington, pyramids, 1u, 1u);
 	h.check("rival_wonder_does_not_complete_traits", Record()
-	        .add("american_wonder", scenario.buildings()[pyramids].name().get())
+	        .add("american_wonder", scenario.buildings()[pyramids].name().view())
 	        .add("age_ends", americans.golden_age_end().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 
 	cities::add_or_remove_improvement(washington, lighthouse, 1u, 1u);
 	h.check("owned_wonders_complete_traits", Record()
-	        .add("american_wonder", scenario.buildings()[lighthouse].name().get())
+	        .add("american_wonder", scenario.buildings()[lighthouse].name().view())
 	        .add("turn", game.turn().get()).add("age_ends", americans.golden_age_end().get())
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 

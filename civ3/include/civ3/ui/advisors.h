@@ -23,9 +23,9 @@ struct AdvisorWordsLayout {
 	static constexpr bool partial = true;
 
 	vptr vtable;                       // 0x000
-	char trade_word[0x100];            // 0x004, the foreign advisor's word on trade with the diplomacy screen's other party
+	FixedString<0x100> trade_word;     // 0x004, the foreign advisor's word on trade with the diplomacy screen's other party
 	int32_t kind;                      // 0x104, the foreign advisor's next word's kind on the diplomacy screen, 0 to 10
-	char words[6][0x100];              // 0x108
+	FixedString<0x100> words[6];       // 0x108
 	int32_t said[6];                   // 0x708
 };
 struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {

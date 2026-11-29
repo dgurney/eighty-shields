@@ -17,7 +17,7 @@ struct WonderSplashLayout {
 	gaddr<Sprite> background;          // 0x0574
 	gaddr<Sprite> picture;             // 0x0578
 	embed<Sprite> eye[3];              // 0x057c
-	char text[0x100];                   // 0x0600
+	FixedString<0x100> text;            // 0x0600
 	int32_t building;                  // 0x0700
 	uint32_t fade_started;             // 0x0704
 	uint8_t faded;                     // 0x0708

@@ -42,7 +42,6 @@
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
@@ -52,6 +51,7 @@
 #include "civ3/crt/format.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/interface.h"
+#include "civ3/text.h"
 #include "civ3/game/biq/scenario_file.h"
 
 #include "version.h"
@@ -99,21 +99,16 @@ CIV3_GLOBAL_INIT(conquests_mb_name, conquests_mb_name, gaddr<const char>, str_co
 namespace {
 
 namespace biq = civ3::biq;
-namespace crt = civ3::crt;
-using civ3::Bytes;
-using civ3::Field;
+namespace crt = civ3::crt;using civ3::Field;
 using civ3::Local;
 using civ3::gaddr;
 using civ3::Scenario;
 uint8_t rd8(gaddr<const char> a) { return civ3::deref(a.as<const uint8_t>()).get(); }
 void wr8(gaddr<char> a, uint8_t v) { civ3::deref(a.as<uint8_t>()) = v; }
-std::string text(gaddr<const char> a) { return std::string(Bytes(a).str()); }
+std::string text(gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
 
 // strcpy's: the bytes and the NUL.
-void put(gaddr<char> to, std::string_view s) {
-	Bytes(to).copy(s.data(), s.size());
-	wr8(to + static_cast<uint32_t>(s.size()), 0);
-}
+void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
 
 // The original's strcpy can run past the buffer into the next one.
 void put_below(gaddr<char> to, std::string_view s, uint32_t size) {
@@ -139,8 +134,8 @@ void civ3::biq::reset_version(BiqVersion version) {
 	version.unknown_8() = 0;
 	version.major() = 12;
 	version.minor() = 8;
-	version.description() = "";
-	version.title() = "";
+	version.description().assign_padded("");
+	version.title().assign_padded("");
 }
 
 void civ3::biq::read_version(BiqVersion version, gaddr<CrtFile> file) {
@@ -500,10 +495,10 @@ constexpr uint32_t mask_words = 5;
 // later uses. A full title similarly reaches the path used for the stem.
 // Keep just these adjoining strings in their copy order.
 struct ScenarioLoadText {
-	char title[sizeof(civ3::BiqVersionLayout::title)];
-	char path[max_path];
-	char name[max_path];
-	char description[sizeof(civ3::BiqVersionLayout::description)];
+	civ3::FixedString<sizeof(civ3::BiqVersionLayout::title)> title;
+	civ3::FixedString<max_path> path;
+	civ3::FixedString<max_path> name;
+	civ3::FixedString<sizeof(civ3::BiqVersionLayout::description)> description;
 	civ3::TempFileLayout temporary;
 };
 
@@ -515,7 +510,7 @@ constexpr uint32_t none = 0xffffffff;
 // that of its rules_kind (scenario_rules_file_name, 0x0059b650, with its
 // argument set).
 gaddr<const char> default_rules(const Scenario& s) {
-	if (s.rules_file().bytes()[0]) return s.rules_file().ptr();
+	if (s.rules_file()[0]) return s.rules_file().ptr();
 	return s.rules_kind() == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr() : ::civ3::source_literals::str_conquests_biq.ptr();
 }
 
@@ -537,8 +532,7 @@ void set_text(civ3::game::Popup& popup, civ3::gaddr<const char> key, uint32_t fl
 int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
 	const platform::input::SystemCursor old_cursor = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
-	const auto sections = civ3::Bytes(mask).at<uint32_t[mask_words]>(0);
-	const auto word = [&](uint32_t k) { return sections[k].get(); };
+	const auto word = [&](uint32_t k) { return civ3::elements(mask)[k].get(); };
 	for (uint32_t k = 0; k < mask_words; ++k)
 		if (word(k)) s.sections_loaded()[k] = 0;
 	if (word(2)) {
@@ -558,13 +552,13 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 	const gaddr<char> path_copy = start + offsetof(ScenarioLoadText, path);
 	put_below(path_copy, text(path), sizeof(copies) - offsetof(ScenarioLoadText, path));
 	const TempFile temp = local_view<TempFile>(copies.temporary);
-	temp.name().bytes()[0] = 0;
+	temp.name()[0] = 0;
 	const gaddr<const char> file = save::decompress_file(temp, path, nullptr);
 	int32_t r = load_file(s, file, mask);
 	s.loaded() = r == 0;
 	if (r == 0) {
 		if (!s.sections_loaded()[0]) {
-			if (strcasecmp(Bytes(file).str().data(), Bytes(default_rules(s)).str().data()) == 0) {
+			if (strcasecmp(civ3::cstr::view(civ3::chars(file)).data(), civ3::cstr::view(civ3::chars(default_rules(s))).data()) == 0) {
 				r = no_default_rules;
 				civ3::game::Popup popup(civ3::game::PopupKind::shared);
 				const bool network = static_cast<uint8_t>(civ3::net::is_multiplayer());
@@ -575,12 +569,12 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 				// addresses, as the original copies them: the scenario it
 				// loads.
 				const BiqVersion current_version = the_scenario().version();
-				const Text<sizeof(BiqVersionLayout::title)> title = current_version.title();
-				const Text<sizeof(BiqVersionLayout::description)> description = current_version.description();
+				civ3::FixedString<sizeof(BiqVersionLayout::title)>& title = current_version.title();
+				civ3::FixedString<sizeof(BiqVersionLayout::description)>& description = current_version.description();
 				const gaddr<char> description_copy = start + offsetof(ScenarioLoadText, description);
 				put_below(start, text(title.ptr()), sizeof(copies));
 				put_below(description_copy, text(description.ptr()), sizeof(copies.description) + sizeof(copies.temporary));
-				if (default_rules_loaded(s) && !s.rules_file().bytes()[0]) {
+				if (default_rules_loaded(s) && !s.rules_file()[0]) {
 					r = 0;
 				} else {
 					s.default_rules_kind() = s.rules_kind();
@@ -593,8 +587,8 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 					s.default_rules_kind() = s.rules_kind();
 				}
 				s.unknown_331() = 0;
-				title.set(text(start));
-				description.set(text(description_copy));
+				title.assign_padded(text(start));
+				description.assign_padded(text(description_copy));
 			}
 		} else {
 			civ3::storage_t<uint32_t> expected_storage{};
@@ -620,27 +614,27 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 			s.first_human_player() = 0;
 		}
 	}
-	s.rules_file().bytes()[0] = 0;
+	s.rules_file()[0] = 0;
 	platform::input::set_cursor(old_cursor);
 	if (r < 0 || (r > 1 && r != bad_version)) {
 		civ3::game::Popup popup(civ3::game::PopupKind::shared);
 		set_text(popup, ::source_literals::str_load_scenario_error.ptr());
 	} else if (r == bad_version) {
 		civ3::game::Popup popup(civ3::game::PopupKind::shared);
-		const Text<0x1000> scratch = temp_str();
-		scratch.bytes()[0] = 0;
+		civ3::FixedString<0x1000>& scratch = temp_str();
+		scratch[0] = 0;
 		civ3::crt::format(scratch.ptr(), ::source_literals::str_version_format.ptr(), static_cast<int32_t>(s.version().major()), static_cast<int32_t>(s.version().minor()));
 		set_text(popup, ::source_literals::str_load_scenario_error_version.ptr());
-	} else if (Bytes(path_copy).str() != Bytes(civ3::image_strings::bic_in_tmp_name()).str()) {
+	} else if (civ3::cstr::view(civ3::chars(path_copy)) != civ3::cstr::view(civ3::chars(civ3::image_strings::bic_in_tmp_name().get()))) {
 		// The scenario's name: the file's, without its folder and extension,
 		// through the name's buffer, with the C runtime's strncpy, as the
 		// path's copy can go on into it.
-		const std::string_view copied_path = Bytes(path_copy).str();
+		const std::string_view copied_path = civ3::cstr::view(civ3::chars(path_copy));
 		const size_t slash = copied_path.rfind('\\'), dot = copied_path.rfind('.');
 		const uint32_t base = slash == std::string_view::npos ? 0 : static_cast<uint32_t>(slash + 1);
 		if (dot != std::string_view::npos && dot > base) {
 			const gaddr<char> name_copy = start + offsetof(ScenarioLoadText, name);
-			Bytes(name_copy).fill(0, max_path);
+			std::memset(civ3::chars(name_copy), 0, max_path);
 			crt::strncpy_msvc(gaddr<char>(name_copy), gaddr<const char>(path_copy + base), static_cast<uint32_t>(dot) - base);
 			put(s.game_setup().scenario_name().ptr(), text(name_copy));
 		}

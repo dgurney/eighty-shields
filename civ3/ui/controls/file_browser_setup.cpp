@@ -4,7 +4,8 @@
 #include "civ3/crt/strings.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
+#include "civ3/raw.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/list_box.h"
@@ -43,7 +44,9 @@ namespace civ3::ui {
 namespace {
 
 // strcat as the compiler inlines it.
-void append(gaddr<char> to, gaddr<const char> s) { (Bytes(to) + civ3::Bytes(to).length()).copy_forward(Bytes(s), civ3::Bytes(s).length() + 1); }
+void append(gaddr<char> to, gaddr<const char> s) {
+	copy_forward(raw_bytes(to) + std::strlen(chars(to)), raw_bytes(s), static_cast<uint32_t>(std::strlen(chars(s))) + 1);
+}
 
 // The longest file and folder the browser takes, without the NUL.
 constexpr uint32_t path_max = 0x104;
@@ -79,11 +82,11 @@ namespace {
 // What the constructor and the close leave of its strings: no file, no
 // extensions, and "." to start in.
 void clear_strings(FileBrowser self) {
-	self.path().bytes()[0].set(0);
-	self.name().bytes()[0].set(0);
-	self.file().bytes()[0].set(0);
+	self.path()[0] = 0;
+	self.name()[0] = 0;
+	self.file()[0] = 0;
 	self.extension_count() = 0;
-	self.start_folder().bytes()[0].set(0);
+	self.start_folder()[0] = 0;
 	append(self.start_folder().ptr(), ::civ3::source_literals::str_dot.ptr());
 }
 
@@ -141,8 +144,8 @@ int32_t file_browser_add_extension(FileBrowser self, gaddr<const char> extension
 	if (self.extension_count() == 4) return 1;
 	if (!extension) return 0x10;
 	const gaddr<char> slot = self.extension(self.extension_count());
-	Bytes(slot).at<uint8_t>(0) = 0;
-	if (civ3::Bytes(extension).length() > FileBrowser::extension_size - 1) return 3;
+	chars(slot)[0] = 0;
+	if (static_cast<uint32_t>(std::strlen(chars(extension))) > FileBrowser::extension_size - 1) return 3;
 	append(slot, extension);
 	self.extension_count() += 1;
 	return 0;
@@ -151,47 +154,47 @@ int32_t file_browser_add_extension(FileBrowser self, gaddr<const char> extension
 int32_t file_browser_set_start_folder(FileBrowser self, gaddr<const char> folder) {
 	const gaddr<char> to = self.start_folder().ptr();
 	if (!folder) {
-		Bytes(to).at<uint8_t>(0) = 0;
+		chars(to)[0] = 0;
 		return 0;
 	}
-	if (civ3::Bytes(folder).length() > path_max) return 3;
-	Bytes(to).at<uint8_t>(0) = 0;
+	if (static_cast<uint32_t>(std::strlen(chars(folder))) > path_max) return 3;
+	chars(to)[0] = 0;
 	append(to, folder);
 	return 0;
 }
 
 int32_t file_browser_set_file(FileBrowser self, gaddr<const char> path) {
-	uint8_t copy_storage[0x104]{};
+	civ3::FixedString<0x104> copy_storage{};
 	if (!path) {
-		self.file().bytes()[0].set(0);
+		self.file()[0] = 0;
 		return 0;
 	}
-	if (civ3::Bytes(path).length() > path_max) return 3;
+	if (static_cast<uint32_t>(std::strlen(chars(path))) > path_max) return 3;
 	// The path's copy, cut at its last '\' (but its first byte), stays where
 	// the original's frame has it: its folder goes to the start folder's
 	// setter, whose call goes below it.
-	const gaddr<char> copy = civ3::local_view<uint8_t[0x104]>(copy_storage).ptr().as<char>();
-	Bytes(copy).at<uint8_t>(0) = 0;
+	const gaddr<char> copy = copy_storage.ptr();
+	chars(copy)[0] = 0;
 	append(copy, path);
-	gaddr<char> slash = copy + static_cast<int32_t>(civ3::Bytes(copy).length());
-	while (slash != copy && Bytes(slash).at<uint8_t>(0).get() != '\\') slash -= 1;
+	gaddr<char> slash = copy + static_cast<int32_t>(std::strlen(chars(copy)));
+	while (slash != copy && chars(slash)[0] != '\\') slash -= 1;
 	gaddr<char> name = copy, folder = nullptr;
 	if (slash != copy) {
-		Bytes(slash).at<uint8_t>(0) = 0;
+		chars(slash)[0] = 0;
 		name = slash + 1;
 		folder = copy;
 	}
-	self.file().bytes()[0].set(0);
+	self.file()[0] = 0;
 	append(self.file().ptr(), name);
 	// A drive's folder ends with its '\' again.
-	if (folder && Bytes(folder + 1).at<uint8_t>(0).get() == ':') append(folder, ::civ3::source_literals::str_backslash.ptr());
+	if (folder && chars(folder + 1)[0] == ':') append(folder, ::civ3::source_literals::str_backslash.ptr());
 	file_browser_set_start_folder(self, gaddr<const char>(folder));
 	return 0;
 }
 
 bool file_browser_hides(FileBrowser self, gaddr<const char> name) {
 	if (!self.extension_count()) return false;
-	const auto dot = Bytes(name).str().rfind('.');
+	const size_t dot = cstr::view(chars(name)).rfind('.');
 	if (dot == std::string_view::npos) return true;
 	for (int32_t k = 0; k < self.extension_count(); ++k)
 		if (crt::same_ignoring_case(name.as<char>() + static_cast<uint32_t>(dot), self.extension(k))) return false;
@@ -284,15 +287,15 @@ uint32_t civ3::ui::file_browser_open(FileBrowser self, uint32_t, Window owner, F
 	const FileBrowserSettings layout = settings;
 	if (!layout || !parent) return done(0x10);
 	ui::file_browser_close(self);
-	civ3::bytes_of(the_file_browser_settings()).copy_forward(civ3::bytes_of(settings), sizeof(FileBrowserSettingsLayout));
+	civ3::copy_forward(civ3::raw_bytes(the_file_browser_settings().ptr()), civ3::raw_bytes(settings.ptr()), sizeof(FileBrowserSettingsLayout));
 	self.window() = parent;
 	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	if (flags & FileBrowser::own_icons) {
 		if (const auto error = static_cast<uint32_t>(ui::file_browser_load_icons())) return done(error);
 	}
 	self.flags() = flags;
-	civ3::bytes_of(self.field_rect()).copy_forward(civ3::bytes_of(settings.field()), sizeof(UiRectLayout));
-	civ3::bytes_of(self.list_rect()).copy_forward(civ3::bytes_of(settings.list()), sizeof(UiRectLayout));
+	civ3::copy_forward(civ3::raw_bytes(self.field_rect().ptr()), civ3::raw_bytes(settings.field().ptr()), sizeof(UiRectLayout));
+	civ3::copy_forward(civ3::raw_bytes(self.list_rect().ptr()), civ3::raw_bytes(settings.list().ptr()), sizeof(UiRectLayout));
 	const auto place = [](UiRect rect) -> std::array<uint32_t, 4> {
 		const uint32_t left = rect.left(), top = rect.top();
 		return {left, top, static_cast<uint32_t>(rect.right()) - left, static_cast<uint32_t>(rect.bottom()) - top};

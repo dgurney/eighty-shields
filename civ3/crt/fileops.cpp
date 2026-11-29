@@ -2,7 +2,7 @@
 // The latter is read only inside the CRT after _lseek and _write failures.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
 
@@ -47,36 +47,36 @@ void fill(FindData data, const file::Entry& e) {
 	data.time_access() = timet(e.accessed);
 	data.time_write() = timet(e.written);
 	data.size() = static_cast<uint32_t>(e.size);
-	civ3::Bytes(data.name().ptr()).strcpy(e.name.c_str());
+	data.name().assign(e.name);
 }
 
 } // namespace
 
 int32_t civ3::crt::remove(gaddr<const char> path) {
-	return file::remove(civ3::Bytes(path).str()) == file::Error::none ? 0 : -1;
+	return file::remove(civ3::chars(path)) == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::_access(gaddr<const char> path, int32_t mode) {
-	const file::Attributes a = file::attributes(civ3::Bytes(path).str());
+	const file::Attributes a = file::attributes(civ3::chars(path));
 	if (a.error != file::Error::none) return -1;
 	return a.read_only && mode & access_write ? -1 : 0;
 }
 
 // The platform does not track a read-only attribute; only existence is checked.
 int32_t civ3::crt::_chmod(gaddr<const char> path, int32_t) {
-	return file::attributes(civ3::Bytes(path).str()).error == file::Error::none ? 0 : -1;
+	return file::attributes(civ3::chars(path)).error == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::_mkdir(gaddr<const char> path) {
-	return file::make_directory(civ3::Bytes(path).str()) == file::Error::none ? 0 : -1;
+	return file::make_directory(civ3::chars(path)) == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::rename(gaddr<const char> from, gaddr<const char> to) {
-	return file::rename(civ3::Bytes(from).str(), civ3::Bytes(to).str()) == file::Error::none ? 0 : -1;
+	return file::rename(civ3::chars(from), civ3::chars(to)) == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData data) {
-	file::Found f = file::find_first(civ3::Bytes(pattern).str());
+	file::Found f = file::find_first(civ3::chars(pattern));
 	if (f.error != file::Error::none) return -1;
 	fill(data, f.entry);
 	auto it = std::find_if(g_searches.begin(), g_searches.end(), [](const auto& s) { return !s; });

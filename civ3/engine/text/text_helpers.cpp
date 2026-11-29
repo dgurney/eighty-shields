@@ -4,8 +4,11 @@
 #include "platform/cp1252.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
+#include "civ3/text.h"
+
+#include <cstring>
 
 namespace civ3::engine {
 
@@ -13,11 +16,11 @@ namespace civ3::engine {
 // it as a signed char), for 2 all of it (CharUpperA); otherwise unchanged.
 // Returns s.
 gaddr<char> text_change_case(gaddr<char> text, int32_t how) {
-	const Bytes bytes(text);
+	char* const bytes = chars(text);
 	switch (how) {
 	case 1: {
-		const int8_t first = bytes.at<int8_t>(0);
-		bytes.at<uint8_t>(0) = static_cast<uint8_t>(crt::to_upper(static_cast<uint32_t>(static_cast<int32_t>(first))));
+		const auto first = static_cast<int8_t>(bytes[0]);
+		bytes[0] = static_cast<char>(crt::to_upper(static_cast<uint32_t>(static_cast<int32_t>(first))));
 		break;
 	}
 	case 2: platform::cp1252::uppercase(civ3::host_buffer(text)); break;
@@ -30,14 +33,14 @@ gaddr<char> text_change_case(gaddr<char> text, int32_t how) {
 // adjacent letters. Its callers display the string starting at text[0].
 // The backward loop also wrote before the buffer after the first letter.
 gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
-	const Bytes bytes(text);
-	const size_t n = bytes.str().size();
+	char* const bytes = chars(text);
+	const size_t n = std::strlen(bytes);
 	if (n < 2) return text;
 	size_t end = n + (n - 1) * k;
-	bytes.at<uint8_t>(end) = 0;
+	bytes[end] = 0;
 	for (size_t i = n - 1; i > 0; --i) {
-		bytes.at<uint8_t>(--end) = bytes.at<uint8_t>(i).get();
-		for (uint32_t f = 0; f < k; ++f) bytes.at<uint8_t>(--end) = fill;
+		bytes[--end] = bytes[i];
+		for (uint32_t f = 0; f < k; ++f) bytes[--end] = static_cast<char>(fill);
 	}
 	return text;
 }
@@ -49,9 +52,9 @@ gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
 // span of passes walk. The original keeps the walk's index in count's
 // slot, which no caller reads.
 uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> values, bool descending) {
-	const Bytes index_data(indices), value_data(values);
-	const auto offset = [](int32_t i) { return 4 * static_cast<uint32_t>(i); };
-	const auto value = [&](int32_t i) { return value_data.at<uint32_t>(offset(i)).get(); };
+	const auto index_data = elements(indices);
+	const auto value_data = elements(values);
+	const auto value = [&](int32_t i) { return static_cast<uint32_t>(value_data[static_cast<uint32_t>(i)].get()); };
 	uint32_t least = 0x7fffffff, most = 0x80000000;
 	for (int32_t i = 0; i < count; ++i)
 		if (static_cast<int32_t>(value(i)) < static_cast<int32_t>(least)) least = value(i);
@@ -59,7 +62,7 @@ uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> v
 		if (static_cast<int32_t>(value(i)) > static_cast<int32_t>(most)) most = value(i);
 	int32_t last = count - 1;
 	const auto span = static_cast<int32_t>(most - least);
-	const auto swap = [](Field<uint32_t> a, Field<uint32_t> b) {
+	const auto swap = [](auto a, auto b) {
 		a = b.get() ^ a.get();
 		b = b.get() ^ a.get();
 		a = a.get() ^ b.get();
@@ -72,8 +75,8 @@ uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> v
 		do {
 			if (value(i) == target) {
 				if (i != last) {
-					swap(value_data.at<uint32_t>(offset(i)), value_data.at<uint32_t>(offset(last)));
-					swap(index_data.at<uint32_t>(offset(i)), index_data.at<uint32_t>(offset(last)));
+					swap(value_data[static_cast<uint32_t>(i)], value_data[static_cast<uint32_t>(last)]);
+					swap(index_data[static_cast<uint32_t>(i)], index_data[static_cast<uint32_t>(last)]);
 				}
 				--last;
 			} else {

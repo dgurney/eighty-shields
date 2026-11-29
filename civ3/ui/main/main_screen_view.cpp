@@ -6,7 +6,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"

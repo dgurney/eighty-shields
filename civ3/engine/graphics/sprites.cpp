@@ -5,11 +5,12 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
+#include <cstring>
+
 namespace {
-using civ3::Bytes;
 using civ3::FlcPlayer;
 using civ3::gaddr;
 using civ3::JglPalette;
@@ -122,12 +123,12 @@ void civ3::engine::sprite_release(const civ3::Sprite s) {
 uint32_t civ3::engine::sprite_defer_file(Sprite s, gaddr<const char> path, uint32_t w, uint32_t h) {
 	if (!path) return 0x10;
 	sprite_release(s);
-	const Bytes source(path);
-	const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
+	const char* const source = civ3::chars(path);
+	const auto bytes = static_cast<uint32_t>(std::strlen(source)) + 1;
 	const gaddr<void> name = civ3::crt::malloc(bytes);
 	s.path().set(name.as<int8_t>());
 	if (!name) return 4;
-	Bytes(name).copy(source, bytes);
+	std::memmove(civ3::chars(name.as<char>()), source, bytes);
 	dimensions(s, w, h);
 	return 0;
 }

@@ -1,7 +1,7 @@
 // Owned temporary values for rule cases and host callers of game functions.
 #pragma once
 
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/view.h"
 
 #include <algorithm>
 #include <memory>

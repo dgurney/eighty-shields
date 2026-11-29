@@ -1,6 +1,5 @@
 // Bombardment, collateral damage, and automatic bombardment.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
@@ -10,6 +9,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
+#include "civ3/text.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
@@ -208,10 +208,10 @@ void bombard_tile(Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
 	map::neighbor_offset(direction, dx, dy);
 	const int32_t step_x = civ3::deref(dx), step_y = civ3::deref(dy);
 	if (civ3::net::is_multiplayer() && net::check_current_combat(the_mp_object(), x, y)) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 
 		const gaddr<const char> notice = engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[labels::bombard_in_combat / 4].get());
-		civ3::bytes_of(temp_str()).strcpy(Bytes(notice));
+		temp_str().assign(civ3::chars(notice));
 		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 		return;
 	}

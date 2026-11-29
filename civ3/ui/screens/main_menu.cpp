@@ -14,7 +14,6 @@
 #include "civ3/game/audio.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/main_menu.h"
@@ -24,6 +23,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/screen_fit.h"
@@ -173,7 +173,7 @@ uint32_t civ3::ui::main_menu_draw() {
 	const auto font = [&](uint32_t size, uint32_t kind) {
 		return civ3::engine::font_table_get(civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(kind));
 	};
-	const auto length = [&](gaddr<char> s) { return static_cast<uint32_t>(static_cast<int32_t>(::civ3::Bytes(s).str().size())); };
+	const auto length = [&](gaddr<char> s) { return static_cast<uint32_t>(static_cast<int32_t>(std::strlen(civ3::chars(s)))); };
 
 	const Sprite title = ::civ3::title_background_sprite();
 	const int32_t width = civ3::the_scenario().screen_width().get(), height = civ3::the_scenario().screen_height().get();

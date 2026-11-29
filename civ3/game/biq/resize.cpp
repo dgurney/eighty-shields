@@ -44,13 +44,13 @@ civ3::Word civ3::biq::resize_cultures(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.cultures().get());
 	s.cultures() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Culture>);
+		const civ3::gaddr<biq::Culture> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Culture>).as<biq::Culture>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Culture r((array + i * civ3::elem_size<biq::Culture>).as<biq::Culture>());
+				const biq::Culture r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
-				r.name() = "";
+				r.name().assign_padded("");
 				r.propaganda_chance() = 0;
 				r.ratio_numerator() = 1;
 				r.ratio_denominator() = 1;
@@ -59,7 +59,7 @@ civ3::Word civ3::biq::resize_cultures(Scenario s, int32_t count) {
 				r.continued_resistance_chance() = 0;
 			}
 		}
-		s.cultures().set(array.as<biq::Culture>());
+		s.cultures().set(array);
 	}
 	s.culture_count() = static_cast<int32_t>(n);
 	return result;
@@ -72,13 +72,13 @@ civ3::Word civ3::biq::resize_difficulties(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.difficulties().get());
 	s.difficulties() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Difficulty>);
+		const civ3::gaddr<biq::Difficulty> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Difficulty>).as<biq::Difficulty>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Difficulty r((array + i * civ3::elem_size<biq::Difficulty>).as<biq::Difficulty>());
+				const biq::Difficulty r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
-				r.name() = "";
+				r.name().assign_padded("");
 				r.content_citizens() = 0;
 				r.max_government_transition() = 0;
 				r.ai_defensive_start_units() = 0;
@@ -95,7 +95,7 @@ civ3::Word civ3::biq::resize_difficulties(Scenario s, int32_t count) {
 				r.quelled_citizens() = 1;
 			}
 		}
-		s.difficulties().set(array.as<biq::Difficulty>());
+		s.difficulties().set(array);
 	}
 	s.difficulty_count() = static_cast<int32_t>(n);
 	return result;
@@ -108,19 +108,19 @@ civ3::Word civ3::biq::resize_eras(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.eras().get());
 	s.eras() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Era>);
+		const civ3::gaddr<biq::Era> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Era>).as<biq::Era>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Era r((array + i * civ3::elem_size<biq::Era>).as<biq::Era>());
+				const biq::Era r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
 				r.unknown_108() = 1;
-				r.name() = "";
-				r.civilopedia_entry() = "";
+				r.name().assign_padded("");
+				r.civilopedia_entry().assign_padded("");
 				biq::era::clear_researchers(r);
 			}
 		}
-		s.eras().set(array.as<biq::Era>());
+		s.eras().set(array);
 	}
 	s.era_count() = static_cast<int32_t>(n);
 	return result;
@@ -134,21 +134,21 @@ civ3::Word civ3::biq::resize_espionage(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.espionage().get());
 	s.espionage() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Espionage>);
+		const civ3::gaddr<biq::Espionage> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Espionage>).as<biq::Espionage>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Espionage r((array + i * civ3::elem_size<biq::Espionage>).as<biq::Espionage>());
+				const biq::Espionage r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
-				r.description() = "";
-				r.name() = "";
-				r.civilopedia_entry() = "";
+				r.description().assign_padded("");
+				r.name().assign_padded("");
+				r.civilopedia_entry().assign_padded("");
 				result = r.civilopedia_entry().ptr();
 				r.performed_by() = 0;
 				r.base_cost() = 0;
 			}
 		}
-		s.espionage().set(array.as<biq::Espionage>());
+		s.espionage().set(array);
 	}
 	s.espionage_count() = static_cast<int32_t>(n);
 	return result;
@@ -161,20 +161,19 @@ civ3::Word civ3::biq::resize_experience(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.experience().get());
 	s.experience() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array =
-			civ3::crt::operator_new(n * civ3::elem_size<biq::Experience>);
+		const civ3::gaddr<biq::Experience> array = civ3::crt::operator_new(n * civ3::elem_size<biq::Experience>).as<biq::Experience>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::Experience r((array + i * civ3::elem_size<biq::Experience>).as<biq::Experience>());
+				const biq::Experience r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
-				r.name() = "";
+				r.name().assign_padded("");
 				result = r.name().ptr();
 				r.base_hit_points() = 1;
 				r.retreat_bonus() = 0;
 			}
 		}
-		s.experience().set(array.as<biq::Experience>());
+		s.experience().set(array);
 	}
 	s.experience_count() = static_cast<int32_t>(n);
 	return result;
@@ -187,16 +186,15 @@ civ3::Word civ3::biq::resize_worker_jobs(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.worker_jobs().get());
 	s.worker_jobs() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array =
-			civ3::crt::operator_new(n * civ3::elem_size<biq::WorkerJob>);
+		const civ3::gaddr<biq::WorkerJob> array = civ3::crt::operator_new(n * civ3::elem_size<biq::WorkerJob>).as<biq::WorkerJob>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::WorkerJob r((array + i * civ3::elem_size<biq::WorkerJob>).as<biq::WorkerJob>());
+				const biq::WorkerJob r(array.plus(static_cast<int32_t>(i)));
 				result = biq::worker_job::construct(r).ptr();
 			}
 		}
-		s.worker_jobs().set(array.as<biq::WorkerJob>());
+		s.worker_jobs().set(array);
 	}
 	s.worker_job_count() = static_cast<int32_t>(n);
 	return result;
@@ -209,22 +207,22 @@ civ3::Word civ3::biq::resize_world_sizes(Scenario s, int32_t count) {
 	civ3::Word result = free_array(s.world_sizes().get());
 	s.world_sizes() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		const civ3::gaddr<void> array = civ3::crt::operator_new(n * civ3::elem_size<biq::WorldSize>);
+		const civ3::gaddr<biq::WorldSize> array = civ3::crt::operator_new(n * civ3::elem_size<biq::WorldSize>).as<biq::WorldSize>();
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const biq::WorldSize r((array + i * civ3::elem_size<biq::WorldSize>).as<biq::WorldSize>());
+				const biq::WorldSize r(array.plus(static_cast<int32_t>(i)));
 				r.unread() = 0;
 				r.optimal_cities() = 16;
 				r.tech_rate() = 1000;
-				r.name() = "";
+				r.name().assign_padded("");
 				r.height() = 100;
 				r.civ_distance() = 1;
 				r.civ_count() = 8;
 				r.width() = 100;
 			}
 		}
-		s.world_sizes().set(array.as<biq::WorldSize>());
+		s.world_sizes().set(array);
 	}
 	s.world_size_count() = static_cast<int32_t>(n);
 	return result;

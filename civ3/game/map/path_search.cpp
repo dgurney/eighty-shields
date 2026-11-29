@@ -11,7 +11,6 @@
 // `ret`s pop, nothing reads.
 
 #include "civ3/guest/frame.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
@@ -24,6 +23,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
+#include "civ3/raw.h"
 
 #include <cstring>
 #include <optional>
@@ -422,8 +422,8 @@ int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t 
 		}
 		// Both arrays cleared, and the start the frontier's one item.
 		const uint32_t bytes = static_cast<uint32_t>(map.tile_count()) * static_cast<uint32_t>(sizeof(PathStepLayout));
-		civ3::Bytes(steps_at).fill(0, bytes);
-		civ3::Bytes(frontier_at).fill(0, bytes);
+		std::memset(civ3::raw_bytes(steps_at), 0, bytes);
+		std::memset(civ3::raw_bytes(frontier_at), 0, bytes);
 		const PathStep head = item(0), start = item(1);
 		head.next() = 1;
 		start.flags() = PathStep::in_frontier;

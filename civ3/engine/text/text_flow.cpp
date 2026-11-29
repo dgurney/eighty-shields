@@ -7,7 +7,7 @@
 
 #include "civ3/engine/text.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/source_literals.h"
 #include "civ3/source_literals.h"
@@ -34,12 +34,12 @@ namespace {
 using civ3::Clip;
 using civ3::Surface;
 using civ3::TextFlow;
-using civ3::Bytes;
+using civ3::FixedString;
 using civ3::gaddr;
 using civ3::Local;
 namespace engine = civ3::engine;
 
-CIV3_GLOBAL(text_flow_buffer, text_flow_buffer, char[1024]);
+CIV3_GLOBAL(text_flow_buffer, text_flow_buffer, civ3::FixedString<1024>);
 
 // The styles and tag that the flows leave cleared as they end.
 void reset_styles(Surface surface) {
@@ -68,8 +68,8 @@ uint32_t wrapped(Surface surface, gaddr<const char> text, int32_t x, int32_t y, 
 		int32_t available = width;
 		civ3::text_flow_used() = 0;
 		const civ3::gaddr<const char> next =
-			engine::surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), civ3::Bytes(text).length());
-		const uint32_t count = next ? static_cast<uint32_t>(next - text) : civ3::Bytes(text).length();
+			engine::surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), static_cast<uint32_t>(std::strlen(civ3::chars(text))));
+		const uint32_t count = next ? static_cast<uint32_t>(next - text) : static_cast<uint32_t>(std::strlen(civ3::chars(text)));
 		const auto ux = static_cast<uint32_t>(x), uy = static_cast<uint32_t>(y);
 		switch (alignment) {
 		case Alignment::left:
@@ -118,7 +118,7 @@ uint32_t civ3::engine::surface_draw_text_in_rect(Surface surface, gaddr<const ch
 	if (!text || !rect) return 0;
 	const civ3::DrawingFont font = *surface.fonts()[0];
 	if (!font || !font.jgl_font()) return 3;
-	const int32_t full = static_cast<int32_t>(civ3::Bytes(text).length());
+	const int32_t full = static_cast<int32_t>(std::strlen(civ3::chars(text)));
 	const int32_t count = std::min(full, requested);
 	if (count <= 0) return 0;
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
@@ -179,9 +179,9 @@ uint32_t civ3::engine::surface_append_text_measure(Surface surface, gaddr<const 
 	if (!text) return static_cast<uint32_t>(flow.y());
 	if (!surface.fonts()[0]) surface.fonts()[0] = default_font().get();
 	int32_t available{};
-	while (Bytes(text).at<uint8_t>(0)) {
+	while (static_cast<uint8_t>(civ3::chars(text)[0])) {
 		available = flow.width() - flow.used();
-		text = surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), civ3::Bytes(text).length());
+		text = surface_wrap_text(surface, text, civ3::pointer_from_host<int32_t>(&available), static_cast<uint32_t>(std::strlen(civ3::chars(text))));
 		if (!text) {
 			flow.used() += static_cast<int32_t>(
 				surface_text_width(surface, ::civ3::source_literals::str_space.ptr()));
@@ -220,7 +220,7 @@ uint32_t civ3::engine::surface_begin_text_flow(Surface surface, gaddr<const char
 	flow.y() = input_y;
 	flow.width() = input_width;
 	surface.tag() = 0;
-	civ3::bytes_of(text_flow_buffer()).at<uint8_t>(0) = 0;
+	text_flow_buffer()[0] = 0;
 	return surface_append_text_flow(surface, input_text);
 }
 // append_flow(text): the text added to the line being built (after a space
@@ -228,32 +228,31 @@ uint32_t civ3::engine::surface_begin_text_flow(Surface surface, gaddr<const char
 // without a flow.
 uint32_t civ3::engine::surface_append_text_flow(Surface surface, gaddr<const char> input_text) {
 	const TextFlow flow = text_flow_state();
-	const Bytes buffer = civ3::bytes_of(text_flow_buffer());
+	FixedString<1024>& buffer = text_flow_buffer();
 	gaddr<const char> text = input_text;
 	if (!flow.width()) return 0;
-	if (!text || !Bytes(text).at<uint8_t>(0)) return static_cast<uint32_t>(flow.y());
+	if (!text || !static_cast<uint8_t>(civ3::chars(text)[0])) return static_cast<uint32_t>(flow.y());
 	civ3::storage_t<int32_t> available_storage{};
 	const Local<int32_t> available = civ3::local_view<int32_t>(available_storage);
 	for (;;) {
-		if (buffer.at<uint8_t>(0)) {
-			(buffer + civ3::Bytes(buffer.ptr()).length()).copy_forward(Bytes(::civ3::source_literals::str_space.ptr()), 2);
+		if (buffer[0]) {
+			buffer.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
 			flow.used() += static_cast<int32_t>(
 				surface_text_width(surface, ::civ3::source_literals::str_space.ptr()));
 		}
 		gaddr<const char> next = text;
 		if (flow.used() < flow.width()) {
 			available.set(flow.width() - flow.used());
-			next = surface_wrap_text(surface, text, available.ptr(), civ3::Bytes(text).length());
+			next = surface_wrap_text(surface, text, available.ptr(), static_cast<uint32_t>(std::strlen(civ3::chars(text))));
 		}
+		// What one line holds, which the buffer's 1024 bytes always fit.
 		if (!next) {
-			(buffer + civ3::Bytes(buffer.ptr()).length()).copy_forward(Bytes(text), civ3::Bytes(text).length() + 1);
+			buffer.append(civ3::chars(text));
 			break;
 		}
-		const Bytes end = buffer + civ3::Bytes(buffer.ptr()).length();
-		end.copy_forward(Bytes(text), next - text);
-		end.at<uint8_t>(next - text) = 0;
-		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), civ3::Bytes(buffer.ptr()).length());
-		buffer.at<uint8_t>(0) = 0;
+		buffer.append(std::string_view(civ3::chars(text), static_cast<size_t>(next - text)));
+		surface_draw_text(surface, buffer.ptr(), flow.x(), flow.y(), static_cast<uint32_t>(buffer.size()));
+		buffer[0] = 0;
 		flow.used() = 0;
 		surface.lines() += 1;
 		flow.y() += static_cast<int32_t>(surface_line_height(surface));
@@ -269,13 +268,13 @@ uint32_t civ3::engine::surface_append_text_flow(Surface surface, gaddr<const cha
 // end_flow(): the last line drawn where it has text; the y after it.
 uint32_t civ3::engine::surface_end_text_flow(const civ3::Surface surface) {
 	const TextFlow flow = text_flow_state();
-	const Bytes buffer = civ3::bytes_of(text_flow_buffer());
-	if (buffer.at<uint8_t>(0)) {
-		surface_draw_text(surface, buffer.ptr<const char>(), flow.x(), flow.y(), civ3::Bytes(buffer.ptr()).length());
+	FixedString<1024>& buffer = text_flow_buffer();
+	if (buffer[0]) {
+		surface_draw_text(surface, buffer.ptr(), flow.x(), flow.y(), static_cast<uint32_t>(buffer.size()));
 		flow.y() += static_cast<int32_t>(surface_line_height(surface));
 		surface.lines() += 1;
 	}
-	buffer.at<uint8_t>(0) = 0;
+	buffer[0] = 0;
 	flow.width() = 0;
 	reset_styles(surface);
 	return static_cast<uint32_t>(flow.y());

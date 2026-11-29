@@ -39,7 +39,7 @@ struct HurryMessage : View<HurryMessage, HurryMessageLayout> {
 struct UnitNameMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t unit;                      // 0x30
-	char name[0x3c];                   // 0x34
+	FixedString<0x3c> name;            // 0x34
 };
 static_assert(offsetof(UnitNameMessageLayout, name) == 0x34);
 static_assert(sizeof(UnitNameMessageLayout) == 0x70);
@@ -139,7 +139,7 @@ struct QueueSetMessage : View<QueueSetMessage, QueueSetMessageLayout> {
 struct CityNameMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t city;                      // 0x30
-	char name[0x100];                  // 0x34
+	FixedString<0x100> name;           // 0x34
 };
 static_assert(offsetof(CityNameMessageLayout, city) == 0x30);
 static_assert(offsetof(CityNameMessageLayout, name) == 0x34);
@@ -1017,7 +1017,7 @@ struct UnElectionMessage : View<UnElectionMessage, UnElectionMessageLayout> {
 // case).
 struct SaveGameMessageLayout {
 	embed<MessageHead> head;           // 0x000
-	char name[0x100];                  // 0x030
+	FixedString<0x100> name;           // 0x030
 	uint8_t guid[0x10];                // 0x130
 };
 static_assert(offsetof(SaveGameMessageLayout, name) == 0x30);
@@ -1040,7 +1040,7 @@ struct BuildCityMessageLayout {
 	int32_t unit;                      // 0x034
 	int32_t x;                         // 0x038
 	int32_t y;                         // 0x03c
-	char name[0x100];                  // 0x040
+	FixedString<0x100> name;           // 0x040
 	uint32_t governor;                 // 0x140
 	uint32_t build_never;              // 0x144
 	uint32_t build_often;              // 0x148

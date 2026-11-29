@@ -1,6 +1,7 @@
 // Unit turn loop, order dispatch, movement orders, and escort checks.
 
 #include "civ3/game/ai.h"
+#include "civ3/raw.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/game/biq/unit_type.h"
@@ -15,7 +16,6 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/multiplayer.h"
@@ -72,7 +72,7 @@ void forget_search() {
 void clear_visits(int32_t at) {
 	const TradeNet net = civ3::the_trade_net();
 	const uint32_t bytes = static_cast<uint32_t>(int32_t{civ3::the_map().tile_count()}) * 4;
-	civ3::Bytes(net.per_tile().get()).fill(0, bytes);
+	std::memset(civ3::raw_bytes(net.per_tile().get()), 0, bytes);
 	net.per_tile()[at] += 1;
 }
 

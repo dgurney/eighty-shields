@@ -33,7 +33,7 @@ struct CityFormLayout {
 	// (the 18th) as it read them last, whose art it reads anew where the
 	// scenario resolves another (C3X's City_Screen_FileNames): the second
 	// the background's.
-	char paths[20][0x104];             // 0x0574
+	FixedString<0x104> paths[20];      // 0x0574
 	// Set at the end of its start-up and cleared by its constructor; no code
 	// of the exe reads it.
 	uint8_t unknown_19c4;              // 0x19c4
@@ -199,7 +199,7 @@ struct CityFormLayout {
 	gaddr<char> culture_texts[2];      // 0x98a8
 	gaddr<char> queue_texts[3];        // 0x98b0, its title, its title with Shift, and its empty row
 	gaddr<char> garrison_texts[5];     // 0x98bc, the units' heading, then their menu's commands
-	gaddr<void> line_copy;             // 0x98d0
+	gaddr<char> line_copy;             // 0x98d0
 	uint8_t pad5[0x99d8 - 0x98d4];
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	embed<Sprite> queue_base;          // 0x99dc, City Screen\queuebase.pcx
@@ -684,8 +684,8 @@ void city_form_draw_food(CityForm self);
 void city_form_draw_improvement_icons(Form list, int32_t building, uint32_t unused, int32_t x, int32_t y);
 
 struct CityProductionTextLayout {
-	char order[0x100];
-	char turns[0x100];
+	FixedString<0x100> order;
+	FixedString<0x100> turns;
 };
 static_assert(offsetof(CityProductionTextLayout, turns) == 0x100);
 static_assert(sizeof(CityProductionTextLayout) == 0x200);

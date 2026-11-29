@@ -3,7 +3,6 @@
 // diseased and the screen's player's popup of it; and the meltdown of a
 // nuclear plant in disorder.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
@@ -16,6 +15,7 @@
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/terrain.h"
@@ -97,7 +97,7 @@ void disease_popup(City city, uint32_t, int32_t terrain_index) {
 	text(1, civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender)));
 	const int32_t era = civ3::player(own).era();
 	text(2, biq::researcher_name(the_scenario(), static_cast<uint32_t>(era)));
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const auto terrain_text = [&](int32_t t) {
 		text(3, biq::terrain::name(civ3::scenario::terrain(t)));
 	};
@@ -123,7 +123,7 @@ void disease_popup(City city, uint32_t, int32_t terrain_index) {
 		break;
 	default: break;
 	}
-	if (key) civ3::bytes_of(civ3::temp_str()).strcpy(civ3::Bytes(key));
+	if (key) civ3::temp_str().assign(civ3::chars(key));
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	popup.text(civ3::temp_str().ptr(), static_cast<int32_t>(none), nullptr, 0);
 	if (static_cast<uint32_t>(popup.show()) == 0) civ3::zoom_to_city() = 1;

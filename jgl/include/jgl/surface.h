@@ -141,10 +141,10 @@ struct SurfaceLayout {
 	// tests whether it is 0 (destroy here, the line object's init); the rest
 	// pass it on to the platform.
 	uint32_t dc;
-	civ3::gaddr<void> pixels; // the drawing surface's
+	civ3::gaddr<uint8_t> pixels; // the drawing surface's
 	int32_t dc_holds;         // slot 0x28's, which slot 0x2c undoes
 	int32_t locks;            // slot 0x10's, which slot 0x24 undoes
-	civ3::gaddr<void> locked; // the pixels while locked
+	civ3::gaddr<uint8_t> locked; // the pixels while locked
 	// What clears it (slot 0xc0): RGB555's magenta with bit 31 set, which the
 	// constructor picks by graphsy's IsRGB565 (SurfaceFormat). Slot 0x84
 	// draws the surface with it as its sprite's key.
@@ -157,8 +157,8 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
-	CIV3_VIRTUAL(pixel, surface_slot::pixel, civ3::gaddr<void>(int32_t, int32_t))
-	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, civ3::gaddr<void>())
+	CIV3_VIRTUAL(pixel, surface_slot::pixel, civ3::gaddr<uint8_t>(int32_t, int32_t))
+	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, civ3::gaddr<uint8_t>())
 	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, civ3::gaddr<uint8_t>(int32_t, int32_t))
 	CIV3_VIRTUAL(bits8, surface_slot::bits8, civ3::gaddr<uint8_t>())
 	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, civ3::gaddr<uint16_t>(int32_t, int32_t))

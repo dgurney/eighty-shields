@@ -2,7 +2,6 @@
 // mp_check_draws and the deferred United Nations prompt.
 #pragma once
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/state.h"

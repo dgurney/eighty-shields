@@ -8,7 +8,6 @@
 // globals where the original indexes them by a player, and through the
 // player's address where it has one.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/clamp.h"
@@ -474,7 +473,7 @@ Unit unit_to_disband(Player p) {
 			}
 		}
 		int32_t worth = civ3::checked_div(v, type.population_cost() + 1, "player_unit_to_disband");
-		if (!u.name().get().empty()) worth /= 16;
+		if (!u.name().view().empty()) worth /= 16;
 		civ3::map::nearest_city(u.x(), u.y(), p.id(), -1, -1, -1, civ3::City(0));
 		int32_t score = civ3::map::nearest_city_distance();
 		const auto at_sea = [&] { return static_cast<uint8_t>(tile().is_water()) != 0; };

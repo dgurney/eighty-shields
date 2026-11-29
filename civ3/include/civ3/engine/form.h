@@ -53,7 +53,7 @@ struct WindowLayout {
 	gaddr<struct Form> parent;         // 0x130, or null for top-level
 	embed<ControlList> controls;       // 0x134, cursor points to focused control
 
-	gaddr<int8_t> title;               // 0x14c, heap string or null
+	gaddr<char> title;                 // 0x14c, heap string or null
 	gaddr<Window> caption_buttons[3];  // 0x150
 	gaddr<Window> refreshed_with;      // 0x15c
 	uint32_t client_background_color;  // 0x160, 0x0060822f

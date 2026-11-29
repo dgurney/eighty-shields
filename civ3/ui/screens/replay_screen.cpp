@@ -12,7 +12,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/front_end.h"
@@ -23,6 +22,7 @@
 #include "civ3/ui/picker.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -79,9 +79,9 @@ constexpr uint32_t check_box_sound = 13;
 // the text buffer checks it.
 // The text buffer (temp_str) made a label's text.
 void set_temp(uint32_t offset) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const gaddr<char> text = civ3::labels::get(offset);
-	civ3::bytes_of(temp_str()).strcat(Bytes(text));
+	civ3::temp_str().append(cstr::view(chars(text)));
 }
 
 // The event list's rows emptied, as the originals inline the name list's
@@ -344,11 +344,11 @@ void replay_screen_mouse_move(B self, int32_t x, int32_t y) {
 		redraw();
 		tip.left() = x;
 		tip.top() = y - 0x14;
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		tip.right() = x + 0x14;
 		tip.bottom() = y - 0xa;
 		engine::window_invalidate(self.form().window(), tip);
-		civ3::bytes_of(temp_str()).strcpy(Bytes(civ3::labels::get(t.label)));
+		civ3::temp_str().assign(cstr::view(chars(civ3::labels::get(t.label))));
 		engine::window_show_tip(self.form().window(), temp_str().ptr(), tip);
 		return;
 	}

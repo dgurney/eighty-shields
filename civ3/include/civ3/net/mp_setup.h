@@ -12,11 +12,39 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
+#include "civ3/text.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <mutex>
+#include <type_traits>
+#include <string_view>
 
 namespace civ3 {
+
+// A member of `bytes` that spill_text passes over without writing: padding
+// that nothing reads.
+struct SpillSkip {
+	size_t bytes;
+};
+
+// strcpy of `text` into the first of `fields` that runs past it: its bytes
+// and NUL laid over the fields in order, the members that follow the first
+// in its layout.
+template <class... F> void spill_text(std::string_view text, F&&... fields) {
+	size_t at = 0;
+	const auto put = [&](auto&& field) {
+		if constexpr (std::is_same_v<std::remove_cvref_t<decltype(field)>, SpillSkip>) {
+			at = std::min(at + field.bytes, text.size() + 1);
+		} else {
+			auto* const to = reinterpret_cast<uint8_t*>(&field);
+			for (size_t k = 0; k < sizeof field && at <= text.size(); ++k, ++at)
+				to[k] = at < text.size() ? static_cast<uint8_t>(text[at]) : 0;
+		}
+	};
+	(put(fields), ...);
+	if (at <= text.size()) platform::fatal("%zu bytes of text past the fields after it", text.size() + 1 - at);
+}
 
 // The session's `lock` (mp_lock, 0x00990370): the game has one session, so
 // one host lock stands for its critical section, whose bytes nothing reads.
@@ -62,10 +90,10 @@ struct MpSetupLayout {
 	int32_t world_size;                // 0x024, 0 to 4
 	uint32_t seed;                     // 0x028
 	// The rules' file, conquests.biq from the reset (0x00484942).
-	char rules_file[0x104];            // 0x02c
+	FixedString<0x104> rules_file;     // 0x02c
 	// globals::mp_load_path: the saved game the host loads, of at most 0xff
 	// characters, as the setup's next field follows it.
-	char load_path[0x100];             // 0x130
+	FixedString<0x100> load_path;      // 0x130
 	uint32_t rules;                    // 0x230, the game's flags (Game::flags) at its start
 	// globals::mp_turn_timer: the staging screen's choice of Slow, Normal,
 	// Fast or None (0x0048ac72), None kept as -1.
@@ -74,7 +102,7 @@ struct MpSetupLayout {
 	// globals::mp_session_address, of at most 0xff characters too (the
 	// session's description copies 0x103 of them, 0x0048f981, which can take
 	// the difficulty's bytes after them).
-	char session_address[0x100];       // 0x23c
+	FixedString<0x100> session_address; // 0x23c
 	int32_t difficulty;                // 0x33c, a DIFF record
 	int32_t turn_limit;                // 0x340, 0 for the game's own, 540
 	int32_t victory_points;            // 0x344, 0 for the game's own, 50000

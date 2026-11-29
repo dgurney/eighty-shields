@@ -16,11 +16,11 @@ namespace civ3 {
 // and a player's 0x10fc to 0x11b3, where the start copies it. The setup
 // passes it to the start by value.
 struct CustomLeaderLayout {
-	char leader_name[0x20];            // 0x00
-	char leader_title[0x18];           // 0x20
-	char formal_name[0x28];            // 0x38
-	char noun[0x28];                   // 0x60
-	char adjective[0x28];              // 0x88
+	FixedString<0x20> leader_name;     // 0x00
+	FixedString<0x18> leader_title;    // 0x20
+	FixedString<0x28> formal_name;     // 0x38
+	FixedString<0x28> noun;            // 0x60
+	FixedString<0x28> adjective;       // 0x88
 	int32_t gender;                    // 0xb0
 	int32_t unknown_b4;                // 0xb4, NewGame's unknown_198
 };

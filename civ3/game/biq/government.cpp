@@ -16,7 +16,7 @@ using civ3::Scenario;
 using civ3::biq::Government;
 using civ3::biq::GovernmentRelation;
 
-constexpr uint32_t array_header = std::max(alignof(civ3::biq::GovernmentLayout), sizeof(uint32_t));
+constexpr uint32_t array_header = civ3::crt::array_header_size<civ3::biq::GovernmentLayout>;
 constexpr uint32_t relation_size = sizeof(civ3::biq::GovernmentRelationLayout);
 constexpr uint32_t government_record_size = sizeof(civ3::biq::GovernmentLayout);
 
@@ -36,12 +36,12 @@ civ3::biq::Government civ3::game::biq_government_construct(const civ3::biq::Gove
 	g.trade_bonus() = 0;
 	g.xenophobic() = 0;
 	g.force_resettlement() = 0;
-	g.name() = "";
-	g.civilopedia() = "";
+	g.name().assign_padded("");
+	g.civilopedia().assign_padded("");
 	g.ruler_title_pairs() = 0;
 	for (uint32_t k = 0; k < 4; ++k) {
-		g.ruler_titles()[k][0].bytes()[0] = 0;
-		g.ruler_titles()[k][1].bytes()[0] = 0;
+		g.ruler_titles()[k][0][0] = 0;
+		g.ruler_titles()[k][1][0] = 0;
 	}
 	g.corruption() = 0;
 	g.immune_to() = -1;
@@ -77,7 +77,7 @@ civ3::gaddr<void> civ3::game::biq_government_delete(civ3::biq::Government g, uin
 	civ3::gaddr<uint8_t> block = g.ptr().as<uint8_t>();
 	if (flags & 2) {
 		block = block - array_header;
-		civ3::crt::eh_vector_destructor_iterator(g.ptr(), government_record_size, static_cast<int32_t>(civ3::Bytes(block).at<uint32_t>(0).get()), civ3::code_of<&civ3::game::biq_government_destruct>());
+		civ3::crt::eh_vector_destructor_iterator(g.ptr(), government_record_size, civ3::crt::array_header<civ3::biq::GovernmentLayout>(g.ptr()).count(), civ3::code_of<&civ3::game::biq_government_destruct>());
 	} else {
 		g.vtable() = CIV3_VTABLE(government_vtable);
 		civ3::game::biq_government_set_relations(g, 0, 1);
@@ -163,7 +163,7 @@ civ3::Word civ3::biq::resize_governments(Scenario s, int32_t count) {
 		result = block;
 		civ3::gaddr<uint8_t> array = nullptr;
 		if (block) {
-			Bytes(block).at<uint32_t>(0) = n;
+			civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(n);
 			array = block + array_header;
 			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), civ3::code_of<&civ3::game::biq_government_construct>(), civ3::code_of<&civ3::game::biq_government_destruct>());
 		}

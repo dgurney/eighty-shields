@@ -16,7 +16,7 @@ namespace civ3::biq {
 // MSVC 6's std::vector<int> holds.
 struct FlavorLayout {
 	int32_t version;                   // 0x000, 1: the reader throws on another
-	char name[256];                    // 0x004
+	FixedString<256> name;             // 0x004
 	int32_t relation_count;            // 0x104, the group's count from the reset
 	embed<IntVector> relations;        // 0x108, by flavour: the reset's 100 for itself, 50 for the others
 };

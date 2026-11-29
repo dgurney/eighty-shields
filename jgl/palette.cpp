@@ -6,7 +6,8 @@
 #include "platform/timer.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 
 namespace jgl::palette {
 uint32_t update_tables(Palette self);
@@ -183,12 +184,12 @@ uint32_t jgl::palette::animate(Palette) { return global_palette_made(); }
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.
 uint32_t jgl::palette::get_entries(Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count) {
 	const Palette palette = self;
-	civ3::Bytes triples(out);
-	for (int32_t n = count, k = 0; n > 0; --n, ++k, triples = triples + 3) {
+	for (int32_t n = count, k = 0; n > 0; --n, ++k, out += 3) {
 		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
-		triples.at<uint8_t>(0) = e.red().get();
-		triples.at<uint8_t>(1) = e.green().get();
-		triples.at<uint8_t>(2) = e.blue().get();
+		uint8_t* const triple = civ3::raw_bytes(out);
+		triple[0] = e.red().get();
+		triple[1] = e.green().get();
+		triple[2] = e.blue().get();
 	}
 	return 0;
 }
@@ -197,12 +198,12 @@ uint32_t jgl::palette::get_entries(Palette self, civ3::gaddr<uint8_t> out, uint3
 // serial number.
 uint32_t jgl::palette::set_entries(Palette self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count) {
 	const Palette palette = self;
-	civ3::Bytes triples(in);
-	for (int32_t n = count, k = 0; n > 0; --n, ++k, triples = triples + 3) {
+	for (int32_t n = count, k = 0; n > 0; --n, ++k, in += 3) {
 		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
-		e.red() = triples.at<uint8_t>(0).get();
-		e.green() = triples.at<uint8_t>(1).get();
-		e.blue() = triples.at<uint8_t>(2).get();
+		const uint8_t* const triple = civ3::raw_bytes(in);
+		e.red() = triple[0];
+		e.green() = triple[1];
+		e.blue() = triple[2];
 	}
 	jgl::palette::renew(palette);
 	return 0;
@@ -224,11 +225,11 @@ civ3::gaddr<uint8_t> jgl::palette::entry_rgb(Palette self, uint32_t index) {
 }
 
 // Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).
-void jgl::palette::colour_table(Palette palette, civ3::gaddr<void> quads) {
+void jgl::palette::colour_table(Palette palette, civ3::gaddr<uint32_t> quads) {
 	for (uint32_t i = 0; i < 256; ++i) {
 		const PaletteEntry e = palette.entries()[i];
 		const uint32_t quad = static_cast<uint32_t>(e.blue()) | static_cast<uint32_t>(e.green()) << 8 |
 		                      static_cast<uint32_t>(e.red()) << 16;
-		civ3::Bytes(quads).at<uint32_t>(4 * i) = quad;
+		civ3::store<uint32_t>(civ3::raw_bytes(quads) + 4 * i, quad);
 	}
 }

@@ -23,8 +23,8 @@
 #include "platform/lifetime.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/crt/host.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/image_strings.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/dataio.h"
@@ -202,7 +202,7 @@ civ3::Map civ3::map::construct(Map map) {
 }
 
 void civ3::scenario::set_title(BiqVersion version, gaddr<const char> title) {
-	version.title() = Bytes(title).str();
+	version.title().assign_padded(civ3::cstr::view(civ3::chars(title)));
 }
 
 civ3::Scenario civ3::scenario::construct_base(Scenario s) {
@@ -213,7 +213,7 @@ civ3::Scenario civ3::scenario::construct_base(Scenario s) {
 	version.unknown_8() = 0;
 	version.major() = 12;
 	version.minor() = 8;
-	version.description() = std::string_view{};
+	version.description().assign_padded(std::string_view{});
 	set_title(version, ::civ3::image_strings::ansi_empty.ptr().as<const char>());
 	civ3::game::biq_game_setup_construct(s.game_setup());
 	const biq::Rules rules = s.rules();
@@ -249,10 +249,10 @@ civ3::Scenario civ3::scenario::construct_base(Scenario s) {
 	s.units() = nullptr;
 	s.world_sizes() = nullptr;
 	s.flavors() = nullptr;
-	s.path().bytes()[0] = 0;
-	s.file().bytes()[0] = 0;
-	s.load_path().bytes()[0] = 0;
-	s.rules_file().bytes()[0] = 0;
+	s.path()[0] = 0;
+	s.file()[0] = 0;
+	s.load_path()[0] = 0;
+	s.rules_file()[0] = 0;
 	set_up(s);
 	return s;
 }

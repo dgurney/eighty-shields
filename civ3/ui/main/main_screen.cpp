@@ -1,7 +1,7 @@
 #include "civ3/guest/native.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/biq/terrain.h"
@@ -757,7 +757,7 @@ const Game game = the_game();
 		return 1;
 	case 'G':
 		if (ctrl) issue(0x40008000);
-		else civ3::ui::main_screen_confirm_revolution(self.ptr());
+		else civ3::ui::main_screen_confirm_revolution(self);
 		return 1;
 	case 'H': case 'h':
 		if (ctrl) {
@@ -985,10 +985,8 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 
 	civ3::storage_t<GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
-	civ3::storage_t<char[64]> key_storage{};
-	const Bytes key = civ3::bytes_of(civ3::local_view<char[64]>(key_storage));
-	civ3::storage_t<char[64]> text_storage{};
-	const Bytes text = civ3::bytes_of(civ3::local_view<char[64]>(text_storage));
+	civ3::FixedString<64> key{};
+	civ3::FixedString<64> text{};
 	const auto param = [&](uint32_t index, gaddr<const char> value) {
 		engine::text_param_string(index, value, -1, -1);
 	};
@@ -1016,13 +1014,13 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 		ui::destroy_game_popup(popup);
 	} else {
 		const bool met = killer > 0 && (player_of(s).contact()[killer] & Player::has_contact);
-		key.strcpy(met ? ::source_literals::str_civ_destroyed_by_civ.get() : ::source_literals::str_civ_destroyed.get());
-		text.strcpy(::source_literals::str_verbose_prefix.get());
-		text.strcat(key);
-		self.game_popup().set_script_text(script_path().ptr(), text.ptr<const char>(), -1, 0, 0, 0);
-		text.strcpy(::source_literals::str_summary_prefix.get());
-		text.strcat(key);
-		main_gui_show_notice(civ3::cast<MainGui>(self.main_gui()), text.ptr<const char>(), code_of<&summary_open_foreign_advisor>());
+		key.assign(met ? ::source_literals::str_civ_destroyed_by_civ.get() : ::source_literals::str_civ_destroyed.get());
+		text.assign(::source_literals::str_verbose_prefix.get());
+		text.append(key.view());
+		self.game_popup().set_script_text(script_path().ptr(), text.ptr(), -1, 0, 0, 0);
+		text.assign(::source_literals::str_summary_prefix.get());
+		text.append(key.view());
+		main_gui_show_notice(civ3::cast<MainGui>(self.main_gui()), text.ptr(), code_of<&summary_open_foreign_advisor>());
 	}
 	if (player_of(dead).id() != 0)
 		civ3::palaces::earn_upgrade(the_palaces()[killer], 0x8000000);
@@ -1160,11 +1158,11 @@ void main_screen_cities_popup(MainScreen self) {
 		}
 		const auto at_cursor = [&] { return list.first() ? list.at_cursor().id().get() : 0; };
 		const auto append = [&](gaddr<const char> text) {
-			civ3::bytes_of(temp_str()).strcat(Bytes(text));
+			temp_str().append(cstr::view(chars(text)));
 		};
 		for (int32_t k = 0; k < list.count(); ++k) {
 			const City city(cities.object(at_cursor()).as<City>());
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			const int32_t owner = city.owner();
 			const bool others = owner != self.screen_player();
 			const bool capital = city.id() == player(owner).capital();
@@ -1373,10 +1371,10 @@ void player_change_password(Player self) {
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())); };
 	const auto name = [&] {
 		const Player p = me();
-		if (p.custom_formal_name().bytes()[0].get()) return gaddr<const char>(p.custom_formal_name().ptr());
+		if (p.custom_formal_name()[0]) return gaddr<const char>(p.custom_formal_name().ptr());
 		return the_scenario().civilizations()[p.race()].get_name();
 	};
-	const auto text = [&](gaddr<char> at) { return Bytes(at).str(); };
+	const auto text = [&](gaddr<char> at) { return cstr::view(chars(at)); };
 	if (text(self.password().ptr()) != ::civ3::source_literals::str_none.get()) {
 		civ3::engine::text_param_string(1, name(), -1, -1);
 		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::civ3::source_literals::str_mp_retrieve_password.ptr(), 0xe4, ::civ3::source_literals::str_none.ptr(), 0x44, nullptr);
@@ -1391,9 +1389,8 @@ void player_change_password(Player self) {
 	civ3::engine::text_param_string(1, name(), -1, -1);
 	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_enter_password.ptr(), 0xe4, ::civ3::source_literals::str_none.ptr(), 0x44, 0);
 	const bool cancelled = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) != 0;
-	const Bytes destination = civ3::bytes_of(me().password());
-	if (cancelled) destination.strcpy(::civ3::source_literals::str_none.get());
-	else destination.strcpy(civ3::bytes_of(snippet_state::entered_text()));
+	if (cancelled) me().password().assign(::civ3::source_literals::str_none.get());
+	else me().password().assign(snippet_state::entered_text()[0].view());
 }
 
 } // namespace civ3::ui

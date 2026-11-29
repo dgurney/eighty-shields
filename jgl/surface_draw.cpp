@@ -31,11 +31,11 @@
 namespace jgl::surface {
 
 // The accessors.
-gaddr<void> pixel(Surface s, int32_t x, int32_t y);
-gaddr<void> lock(Surface s);
+gaddr<uint8_t> pixel(Surface s, int32_t x, int32_t y);
+gaddr<uint8_t> lock(Surface s);
 int32_t unlock(Surface s, int32_t count);
-gaddr<void> pixel_sized(Surface s, int32_t x, int32_t y);
-gaddr<void> lock_sized(Surface s);
+gaddr<uint8_t> pixel_sized(Surface s, int32_t x, int32_t y);
+gaddr<uint8_t> lock_sized(Surface s);
 uint32_t clear_colour(Surface s);
 uint32_t reset_clip(Surface s);
 Rect get_clip(Surface s, Rect out);
@@ -52,7 +52,7 @@ civ3::gaddr<Palette> palette(Surface s);
 uint32_t fill(Surface s, Rect rect, int32_t colour);
 uint32_t fill_16(Surface s, Rect rect, int32_t colour);
 uint32_t fill_all_16(Surface s, int32_t colour);
-uint32_t fill_row_16(civ3::gaddr<void> to, uint32_t colour, int32_t count);
+uint32_t fill_row_16(civ3::gaddr<uint8_t> to, uint32_t colour, int32_t count);
 uint32_t fill_8(Surface s, Rect rect, int32_t colour);
 uint32_t fill_all_8(Surface s, int32_t colour);
 uint32_t line(Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t unused);
@@ -108,15 +108,16 @@ void to_pixel(Surface s, int32_t& colour) {
 		if (!palette) return;
 	}
 	const civ3::gaddr<uint16_t> table = palette.rgb555_table();
-	colour = (civ3::Bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff)).at<uint16_t>(0).get();
+	colour = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff));
 }
 
 // `rep stos` of `n` elements of `v` from `to` on, in the direction the
 // direction flag gives, as the originals that don't clear it first do;
 // where they do (`pushf; cld ... popf`), forwards() clears it around the
 // store and puts it back.
-template <class T> civ3::gaddr<uint8_t> store(civ3::gaddr<void> to, uint32_t v, uint32_t n) {
-	return civ3::Bytes(to).repeat<T>(v, n).template ptr<uint8_t>();
+template <class T> civ3::gaddr<uint8_t> store(civ3::gaddr<uint8_t> to, uint32_t v, uint32_t n) {
+	for (uint32_t i = 0; i < n; ++i, to += static_cast<int32_t>(sizeof(T))) civ3::store<T>(civ3::raw_bytes(to), static_cast<T>(v));
+	return to;
 }
 } // namespace
 
@@ -124,10 +125,10 @@ template <class T> civ3::gaddr<uint8_t> store(civ3::gaddr<void> to, uint32_t v, 
 // more (slot 0x10), or null where x or y is past the bounds' width or height
 // or there are no pixels. Neither is tested against 0, and a size other than
 // 8, 16, 24 or 32 bits gives null with the lock taken.
-gaddr<void> pixel(Surface s, int32_t x, int32_t y) {
+gaddr<uint8_t> pixel(Surface s, int32_t x, int32_t y) {
 	if (x >= static_cast<int32_t>(s.get_width())) return nullptr;
 	if (y >= static_cast<int32_t>(s.get_height())) return nullptr;
-	const gaddr<uint8_t> pixels = s.lock_pixels().as<uint8_t>();
+	const gaddr<uint8_t> pixels = s.lock_pixels();
 	if (!pixels) return nullptr;
 	const uint32_t at = static_cast<uint32_t>(s.pitch()) * static_cast<uint32_t>(y) + static_cast<uint32_t>(x);
 	switch (s.bits()) {
@@ -141,8 +142,8 @@ gaddr<void> pixel(Surface s, int32_t x, int32_t y) {
 
 // Slot 0x10: its pixels, which it holds as locked, counting the lock where
 // there are some.
-gaddr<void> lock(Surface s) {
-	const gaddr<void> pixels = s.pixels().get();
+gaddr<uint8_t> lock(Surface s) {
+	const gaddr<uint8_t> pixels = s.pixels().get();
 	s.locked().set(pixels);
 	if (pixels) s.locks() += 1;
 	return pixels;
@@ -161,12 +162,12 @@ int32_t unlock(Surface s, int32_t count) {
 }
 
 // Slots 0x14 and 0x1c, for 8- and 16-bit pixels: slot 0x0c's.
-gaddr<void> pixel_sized(Surface s, int32_t x, int32_t y) {
+gaddr<uint8_t> pixel_sized(Surface s, int32_t x, int32_t y) {
 	return s.pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
 
 // Slots 0x18 and 0x20: slot 0x10's.
-gaddr<void> lock_sized(Surface s) { return s.lock_pixels(); }
+gaddr<uint8_t> lock_sized(Surface s) { return s.lock_pixels(); }
 
 // Slot 0xc0: the colour that clears it.
 uint32_t clear_colour(Surface s) { return s.clear_colour(); }
@@ -242,7 +243,7 @@ uint32_t fill_all_16(Surface s, int32_t colour) {
 	const Rect clip = s.clip_rect();
 	if (civ3::get_rect(clip) != civ3::get_rect(bounds))
 		return s.fill(s.clip_rect(), colour);
-	const civ3::gaddr<uint16_t> to = s.bits16();
+	const civ3::gaddr<uint8_t> to = s.bits16().as<uint8_t>();
 	const uint32_t bottom = static_cast<uint32_t>(s.bounds_rect().bottom());
 	const uint32_t right = static_cast<uint32_t>(s.bounds_rect().right());
 	fill_row_16(to, static_cast<uint32_t>(colour), static_cast<int32_t>(right * bottom));
@@ -252,11 +253,11 @@ uint32_t fill_all_16(Surface s, int32_t colour) {
 // `count` 16-bit pixels of the low 16 bits of `colour` from `to` on: one
 // where the count is odd, then the rest in pairs. What the original leaves
 // in eax: the pair, or with no pairs to store, half the count.
-uint32_t fill_row_16(civ3::gaddr<void> to, uint32_t colour, int32_t count) {
+uint32_t fill_row_16(civ3::gaddr<uint8_t> to, uint32_t colour, int32_t count) {
 	const uint32_t pair = (colour & 0xffff) << 16 | (colour & 0xffff);
-	civ3::gaddr<void> at = to;
+	civ3::gaddr<uint8_t> at = to;
 	if (count & 1) {
-		civ3::Bytes(at).at<uint16_t>(0) = static_cast<uint16_t>(colour);
+		civ3::store<uint16_t>(civ3::raw_bytes(at), static_cast<uint16_t>(colour));
 		at += 2;
 	}
 	const int32_t pairs = count / 2;
@@ -330,7 +331,7 @@ namespace {
 template <class P>
 uint32_t bresenham(Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, P pixel) {
 	constexpr uint32_t size = sizeof(P);
-	const auto put = [&](civ3::gaddr<uint8_t> at) { civ3::Bytes(at).at<P>(0) = pixel; };
+	const auto put = [&](civ3::gaddr<uint8_t> at) { civ3::store<P>(civ3::raw_bytes(at), pixel); };
 	if (x1 < x0) {
 		std::swap(x0, x1);
 		std::swap(y0, y1);
@@ -556,7 +557,7 @@ civ3::Word vline_16(Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour
 	// The original's `loop`, which runs at least once.
 	uint32_t n = static_cast<uint32_t>(y1) - static_cast<uint32_t>(y0) + 1;
 	do {
-		civ3::Bytes(to).at<uint16_t>(0) = pixel;
+		civ3::store<uint16_t>(civ3::raw_bytes(to), pixel);
 		to += static_cast<int32_t>(step);
 	} while (--n != 0);
 	return s.unlock(1);
@@ -613,7 +614,7 @@ civ3::Word vline_8(Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour)
 	// The original's `loop`, which runs at least once.
 	uint32_t n = static_cast<uint32_t>(y1) - static_cast<uint32_t>(y0) + 1;
 	do {
-		civ3::Bytes(to).at<uint8_t>(0) = pixel;
+		civ3::raw_bytes(to)[0] = pixel;
 		to += static_cast<int32_t>(step);
 	} while (--n != 0);
 	return s.unlock(1);
@@ -657,13 +658,13 @@ struct Tint {
 	}
 
 	void blend(civ3::gaddr<uint8_t> at) const {
-		const uint32_t pr = red_of(civ3::Bytes(at).at<uint16_t>(0).get());
-		const uint32_t pg = green_of(civ3::Bytes(at).at<uint16_t>(0).get());
+		const uint32_t pr = red_of(civ3::load<uint16_t>(civ3::raw_bytes(at)));
+		const uint32_t pg = green_of(civ3::load<uint16_t>(civ3::raw_bytes(at)));
 		const uint32_t r = static_cast<uint32_t>(((static_cast<int32_t>(pr) * keep) >> 8) + mixed_red) & 0xff;
 		const uint32_t g = static_cast<uint32_t>(((static_cast<int32_t>(pg) * keep) >> 8) + mixed_green) & 0xff;
-		const uint32_t b = static_cast<uint32_t>(((static_cast<int32_t>(blue_of(civ3::Bytes(at).at<uint8_t>(0).get())) * keep) >> 8) + mixed_blue) & 0xff;
+		const uint32_t b = static_cast<uint32_t>(((static_cast<int32_t>(blue_of(civ3::raw_bytes(at)[0])) * keep) >> 8) + mixed_blue) & 0xff;
 		const uint32_t out = ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
-		civ3::Bytes(at).at<uint16_t>(0) = static_cast<uint16_t>(out);
+		civ3::store<uint16_t>(civ3::raw_bytes(at), static_cast<uint16_t>(out));
 	}
 };
 
@@ -729,9 +730,9 @@ uint32_t shade_16(Surface s, Rect rect, Surface from, int32_t level, civ3::gaddr
 	do {
 		uint16_t k = static_cast<uint16_t>(width);
 		do {
-			const uint32_t own = civ3::Bytes(to).at<uint16_t>(0).get();
-			const uint32_t index = base | (own == 0x7c1f ? civ3::Bytes(at).at<uint16_t>(0).get() : own);
-			civ3::Bytes(to).at<uint16_t>(0) = civ3::Bytes(table).at<uint16_t>(2 * index).get();
+			const uint32_t own = civ3::load<uint16_t>(civ3::raw_bytes(to));
+			const uint32_t index = base | (own == 0x7c1f ? civ3::load<uint16_t>(civ3::raw_bytes(at)) : own);
+			civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * index));
 			at += 2;
 			to += 2;
 		} while (--k != 0);
@@ -771,7 +772,7 @@ uint32_t replace_16(Surface s, int32_t x, int32_t y, int32_t width, int32_t heig
 	do {
 		uint32_t k = w;
 		do {
-			if (civ3::Bytes(at).at<uint16_t>(0).get() == was) civ3::Bytes(at).at<uint16_t>(0) = now;
+			if (civ3::load<uint16_t>(civ3::raw_bytes(at)) == was) civ3::store<uint16_t>(civ3::raw_bytes(at), now);
 			at += 2;
 		} while (--k != 0);
 		at += skip;
@@ -798,7 +799,7 @@ uint32_t replace_8(Surface s, int32_t x, int32_t y, int32_t width, int32_t heigh
 	do {
 		uint32_t k = w;
 		do {
-			if (civ3::Bytes(at).at<uint8_t>(0).get() == was) civ3::Bytes(at).at<uint8_t>(0) = now;
+			if (civ3::raw_bytes(at)[0] == was) civ3::raw_bytes(at)[0] = now;
 			at += 1;
 		} while (--k != 0);
 		at += skip;
@@ -832,8 +833,8 @@ uint32_t remap_8(Surface s, int32_t left, int32_t top, int32_t right, int32_t bo
 	do {
 		uint32_t k = width;
 		do {
-			const uint8_t index = civ3::Bytes(at).at<uint8_t>(0);
-			civ3::Bytes(at).at<uint8_t>(0) = civ3::Bytes(table).at<uint8_t>(index).get();
+			const uint8_t index = civ3::raw_bytes(at)[0];
+			civ3::raw_bytes(at)[0] = civ3::raw_bytes(table)[index];
 			at += 1;
 		} while (--k != 0);
 		at += skip;

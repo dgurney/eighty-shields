@@ -8,7 +8,6 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
@@ -204,7 +203,7 @@ Continent landmass_list_add(IdList list, gaddr<int32_t> id_out) {
 	gaddr<IdItem> item = nullptr;
 	if (const Continent block{crt::operator_new(sizeof(Continent::Layout)).as<Continent>()})
 		if (const Continent made = continent::construct(block))
-			item = (civ3::bytes_of(made) + IdList::item_base).ptr<IdItem>();
+			item = (made.ptr().as<uint8_t>() + static_cast<int32_t>(IdList::item_base)).as<IdItem>();
 	list.slots()[id].item() = item;
 	list.slots()[id].next_free() = -1;
 	if (id_out) civ3::deref(id_out) = static_cast<uint32_t>(id);
@@ -265,22 +264,22 @@ void finish_sorted_continents(Map map) {
 
 void sort_continents(Map map) {
 	const auto count = [&] { return map.continent_count(); };
-	const Bytes order(crt::operator_new(static_cast<uint32_t>(count()) * 4));
-	for (int32_t i = 0; i < count(); ++i) order.at<int32_t>(4 * static_cast<uint32_t>(i)) = i;
+	const gaddr<int32_t> order = crt::operator_new(static_cast<uint32_t>(count()) * 4).as<int32_t>();
+	for (int32_t i = 0; i < count(); ++i) elements(order)[static_cast<uint32_t>(i)] = i;
 	landmass_sort_map() = map;
-	crt::qsort(order.ptr(), static_cast<uint32_t>(count()), 4, code_of<&compare_continents>());
-	map.reorder_continents(order.ptr<const int32_t>());
+	crt::qsort(order, static_cast<uint32_t>(count()), 4, code_of<&compare_continents>());
+	map.reorder_continents(order);
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		for (int32_t j = 0; j < count(); ++j) {
 			const Tile tile = map.tile_unchecked(t);
 			const auto landmass = static_cast<int16_t>(tile.get_landmass());
-			if (int32_t{landmass} != order.at<int32_t>(4 * static_cast<uint32_t>(j))) continue;
+			if (int32_t{landmass} != elements(order)[static_cast<uint32_t>(j)]) continue;
 			const Tile again = map.tile_unchecked(t);
 			again.set_landmass(static_cast<uint32_t>(j));
 			break;
 		}
 	}
-	crt::operator_delete(order.ptr());
+	crt::operator_delete(order);
 }
 
 int32_t compare_continents(gaddr<const void> a, gaddr<const void> b) {

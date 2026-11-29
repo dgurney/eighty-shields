@@ -40,9 +40,9 @@ struct GovernmentLayout {
 	int32_t trade_bonus;               // 0x020
 	int32_t xenophobic;                // 0x024, read last but one
 	int32_t force_resettlement;        // 0x028, read last
-	char name[64];                     // 0x02c
-	char civilopedia[32];              // 0x06c
-	char ruler_titles[4][2][32];       // 0x08c, masculine and feminine, read as one field
+	FixedString<64> name;              // 0x02c
+	FixedString<32> civilopedia;       // 0x06c
+	FixedString<32> ruler_titles[4][2]; // 0x08c, masculine and feminine, read as one field
 	int32_t corruption;                // 0x18c, 0 (minimal) to 6
 	int32_t immune_to;                 // 0x190, or -1
 	int32_t diplomat_level;            // 0x194

@@ -56,8 +56,8 @@ struct WorldSetupLayout {
 	int32_t age;                       // 0x3c28
 	int32_t hovered;                   // 0x3c2c, the hit map's spot under the mouse, -1 for none
 	int32_t result;                    // 0x3c30, -1 cancelled
-	char ok_tip[0x100];                // 0x3c34
-	char back_tip[0x100];              // 0x3d34
+	FixedString<0x100> ok_tip;         // 0x3c34
+	FixedString<0x100> back_tip;       // 0x3d34
 };
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;

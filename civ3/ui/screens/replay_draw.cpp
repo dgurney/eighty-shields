@@ -10,7 +10,6 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
@@ -55,7 +54,7 @@ CIV3_GLOBAL(count, replay_city_tile_count, uint32_t);
 // The original's checked subscript (0x0058c170) accepts every index here.
 // The vector grows before count reaches its number of allocated slots.
 ReplayCityTile slot(uint32_t i) {
-	return civ3::Bytes(civ3::the_replay_city_tiles().first()).at<ReplayCityTile>(i * sizeof(ReplayCityTileLayout));
+	return ReplayCityTile(civ3::the_replay_city_tiles().first().get().as<ReplayCityTile>().plus(static_cast<int32_t>(i)));
 }
 
 // A founded city's tile kept: in the first free slot (x below 0), else at

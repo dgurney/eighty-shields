@@ -122,7 +122,7 @@ struct CitizenLayout {
 	uint8_t tile;                      // 0x021, 0 when made
 	// Its tip, which the city screen shows as the mouse is over it and
 	// citizen_set_tip (0x004abce0) writes; empty when made.
-	char tip[0x106];                   // 0x022
+	FixedString<0x106> tip;            // 0x022
 	int32_t mood;                      // 0x128, Citizen::Mood; 1 when made
 	int32_t unknown_12c;               // 0x12c, 0 when made
 	int32_t race_turn;                 // 0x130, the turn it took its city's owner's race as its own; 0 when made
@@ -222,7 +222,7 @@ struct CityLayout {
 	int32_t queue_row;                 // 0x1d4, 0 from the constructor; the production queue's row chosen on the city screen
 	int32_t rally_x;                   // 0x1d8, where its new units go [community: C3X's rally point]; -1 in a new city and for none
 	int32_t rally_y;                   // 0x1dc, read as words
-	char name[24];                     // 0x1e0
+	FixedString<24> name;              // 0x1e0
 	int32_t queue_count;               // 0x1f8, 0 to 9
 	embed<CityOrder> queue[9];         // 0x1fc
 	int32_t yields[12];                // 0x244, what it makes a turn, recomputed; the first is the food it eats

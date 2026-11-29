@@ -58,6 +58,24 @@ bug.
 | [A legacy terrain's upper flags and landmark tail](#a-legacy-terrains-upper-flags-and-landmark-tail) | Loading a legacy `.bic` (`civ3mod.bic`), whose TERR records omit flags and landmark fields, then writing BIQ rules | Zeros (`flags = 0`, zeroed landmark fields) | Upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings in written TERR records |
 | [A map message's wait in a masked drain](#a-map-messages-wait-in-a-masked-drain-273) | A map message that waits, shown while a drain of the queue mutes the timers: a city traded in the diplomacy screen whose citizens stop resisting | Its first second ended as its tick would | Whether the game goes on at all |
 | [Window messages nothing sends](#window-messages-nothing-sends) | Never: the host sends the game's window none of these messages | Their handlers left out | Nothing |
+| [The AMB sound's name past its frame](#the-amb-sounds-name-past-its-frame) | An AMB path of 0x100 characters or more | The whole path | The original's frame past its copy |
+| [jgl.dll's font path past its frame](#jgldlls-font-path-past-its-frame) | A current folder of about 0xfa characters or more | The whole path | The original's frame past its copy |
+| [A network save's path past its frame](#a-network-saves-path-past-its-frame) | A current folder and a saved game's name over 0x103 characters together | Room for 0x78 more | The original's frame past its copy |
+| [The search path's strings past their last](#the-search-paths-strings-past-their-last) | A search string of the four that runs past the base folder's end | Ends the game | Memory at 0x00ccc8f0 that nothing reads |
+| [A text file's found path past its field](#a-text-files-found-path-past-its-field) | A folder and a name over 0x103 characters together | Ends the game | The text reader's pointers |
+| [A received scenario's log line past its frame](#a-received-scenarios-log-line-past-its-frame) | A scenario file name over about 0xf8 characters | Ends the game | The original's frame past its copy |
+| [A resynchronisation's save path past its frame](#a-resynchronisations-save-path-past-its-frame) | A current folder over about 0xee characters | Ends the game | The original's frame past its copy |
+| [The scenario finder's candidates past MAX_PATH](#the-scenario-finders-candidates-past-max_path) | A scenario file name of more than about 0xe5 bytes | A buffer that holds the candidate | Nothing the game keeps |
+| [The strike animation's INI path past MAX_PATH](#the-strike-animations-ini-path-past-max_path) | A unit icons' folder line of more than 0x7a bytes | A buffer that holds the path | Nothing the game keeps |
+| [The custom music path past MAX_PATH](#the-custom-music-path-past-max_path) | A music.txt line of more than 0xf6 bytes | A buffer that holds the path | Nothing the game keeps |
+| [A high score's name past its buffer](#a-high-scores-name-past-its-buffer) | A word of 0x104 bytes or more in the high scores file | The game ends | The run, where the original goes on with its stack frame overwritten |
+| [A campaign entry's last name past the entry](#a-campaign-entrys-last-name-past-the-entry) | A campaign record whose difficulty name fills its 0x104 bytes without a NUL | The game ends | The run, where the original copies on into the heap beside the entry |
+| [The diplomacy chat past its buffers](#the-diplomacy-chat-past-its-buffers) | A chat line of 0x100 to 0x104 characters typed in the diplomacy screen | Buffers that hold it | Nothing the game keeps |
+| [The lobby's nick past its numbers](#the-lobbys-nick-past-its-numbers) | A conquests.ini Net Name of 0x54 bytes or more in the multiplayer lobby | The game ends | The run, where the original goes on with the Direct IP button's sprites overwritten |
+| [The hosted session's name past its buffer](#the-hosted-sessions-name-past-its-buffer) | Hosting a LAN game with a conquests.ini Net Name of about 0xfc bytes or more | The game ends | The run, where the original goes on with its frame overwritten |
+| [Label texts past their buffers](#label-texts-past-their-buffers) | An edited labels.txt or scenario whose texts make a line longer than its buffer | The game ends | The run, where the original goes on with its frame overwritten |
+| [A civilopedia text past its entry's numbers](#a-civilopedia-text-past-its-entrys-numbers) | A civilopedia text of 0x110 bytes or more from an edited text file | The game ends | The run, where the original goes on with the entry's pointers overwritten |
+| [A renamed leader past its frame](#a-renamed-leader-past-its-frame) | A network player's name of 0x102 or 0x103 bytes that another machine's player has | A buffer that holds the name and "_1" | Nothing the game keeps |
 
 ## Adding a case
 
@@ -1153,3 +1171,254 @@ zero for the two address bytes, as it does for an entry with no text.
   the capture's release, the beep, and the swap.
 - **Differs:** nothing the game sees; the sink's hit-test and network slots stay in its
   vtable, uncalled.
+
+## The AMB sound's name past its frame
+
+- **Where:** `sound_amb_load`, slot 0x10 of the AMB sound's vtable (0x00670fe0), its copy of
+  the path into 0x100 bytes of its frame, kept there across the unload that can free the
+  caller's string.
+- **When:** a unit's AMB path of 0x100 characters or more. The paths come from the art
+  loader's resolved names (`Scenario::found`, 0x104 bytes), so they reach 0x103.
+- **Original:** `strcpy` writes the rest of the path and its NUL over the frame above the
+  copy.
+- **Rewrite:** copies into 0x104 bytes, which hold any resolved path.
+- **Differs:** the bytes of the original's frame past the copy; the sound loads the same file.
+- **Known:** none: the install's and the tests' AMB paths are far shorter.
+
+## jgl.dll's font path past its frame
+
+- **Where:** jgl.dll's `Font::load`, slot 0x04 (0x1003c3e0), the current folder, `\` and
+  the file's name built in 0x104 bytes of its frame.
+- **When:** the current folder is about 0xfa characters or more (the only file is
+  `LSANS.TTF`, civ3/game/install.cpp). The platform's current folder is at most 0x102
+  characters (platform/src/io/file.cpp).
+- **Original:** writes the rest of the path over its frame.
+- **Rewrite:** gives the platform the whole path, built as a host string.
+- **Differs:** the bytes of the original's frame past the path; the same font loads.
+- **Known:** none: the tests' current folder is short.
+
+## A network save's path past its frame
+
+- **Where:** `mp_handle_message`, 0x0046f8b0, a saved game's message (0x29): the current
+  folder, `\Saves\` and the message's name (0x100 bytes) in 0x104 bytes of its frame.
+- **When:** the folder and the name are over 0x103 characters together.
+- **Original:** runs on over the governor's production array, 0x78 bytes above it, which
+  this case leaves unused, and past that over its caller's frame.
+- **Rewrite:** gives the path 0x104 + 0x78 bytes, so the same full path reaches the save;
+  past that room it ends the game.
+- **Differs:** the unused array's bytes; a path past both would end the game where the
+  original's frame is overrun.
+- **Known:** none: the tests' folders and names are short.
+
+## The search path's strings past their last
+
+- **Where:** `search_path_set_folder` and `search_path_find` (civ3/engine/files.cpp), the
+  search strings at 0x00ccc4f0: the last folder, the scenario folder, the buffer a name is
+  tried in and the base folder, 0x100 bytes each. The rewrite keeps them in one buffer of 0x400
+  bytes, so a string that runs past its 0x100 bytes goes on into the next as in the original.
+- **When:** a string that runs past the base folder's end: a scenario folder and a name, or
+  the buffer's run-on and a name, of over 0x400 bytes from the last folder's start.
+- **Original:** its inlined `strcat` writes on into 0x00ccc8f0 and after.
+- **Rewrite:** ends the game.
+- **Differs:** whether the game goes on.
+- **Known:** the original's bytes there have no determinate content to reproduce: no global
+  the rewrite models lies at 0x00ccc8f0 to 0x00ccc9f3 and nothing reads it. No stock input
+  reaches it: the install's search folders and file names are short.
+
+## A received scenario's log line past its frame
+
+- **Where:** `mp_receive_scenario_file`, 0x004938d0, its log line "Scenario: " and the
+  scenario's file (0x104 bytes) in 0x104 bytes of its frame.
+- **When:** the scenario's file name is over about 0xf8 characters.
+- **Original:** writes the rest of the line over its frame.
+- **Rewrite:** ends the game where the line does not fit.
+- **Differs:** whether the game goes on.
+- **Known:** no stock input reaches it: the host sends its own scenario's file, a path
+  under the install's folder.
+
+## A resynchronisation's save path past its frame
+
+- **Where:** `mp_check_draws`, 0x0046f020, the host's save before a resynchronisation: the
+  current folder, `\` and the save's name in 0x104 bytes of its frame (0x0046f02e).
+- **When:** the current folder is over about 0xee characters.
+- **Original:** writes the rest of the path over the popup above it in its frame.
+- **Rewrite:** ends the game where the path does not fit.
+- **Differs:** whether the game goes on.
+- **Known:** no stock input reaches it: the platform's current folder is the game's own,
+  short folder.
+
+## A text file's found path past its field
+
+- **Where:** `text_reader_open` (civ3/engine/files.cpp), the path the search found
+  copied into the reader's `path`, 0x104 bytes at 0x108.
+- **When:** the search string it found the file in runs past 0x103 characters (a folder
+  and a name over 0x103 characters together).
+- **Original:** `strcpy` writes on over the reader's `next`, `stream`, `line` and
+  `field` pointers.
+- **Rewrite:** ends the game.
+- **Differs:** whether the game goes on; the original then reads and closes through those
+  pointers.
+- **Known:** the original's bytes there are 32-bit addresses, which the rewrite's host
+  pointers do not hold, so there is no determinate content to reproduce. No stock input
+  reaches it: the install's folders and file names are short.
+
+## The scenario finder's candidates past MAX_PATH
+
+- **Where:** `paths_scenario_find_folder`, 0x00597fe0.
+- **When:** a scenario file whose name is longer than MAX_PATH less the Play the World
+  folder (`C:\Civ3\civ3PTW\`, 16 bytes) and "Scenarios\" (10 bytes): the finder tries the
+  file in "Scenarios\" of each install folder.
+- **Original:** strcpys each candidate into a MAX_PATH buffer of its frame, which a longer one
+  runs past.
+- **Rewrite:** the buffer holds the longest candidate, so nothing past it is written.
+- **Differs:** nothing the game keeps; the original's overwritten frame.
+- **Known:** none needed; no stock file name is that long.
+
+## The custom music path past MAX_PATH
+
+- **Where:** `map_music_custom`, the custom map music's list (music.txt).
+- **When:** a line of music.txt longer than 0xf6 bytes, with "sounds\build\" before it.
+- **Original:** strcpys the path into a MAX_PATH buffer of its frame, which a longer one runs
+  past.
+- **Rewrite:** the buffer holds "sounds\build\" and the longest line `fgets` reads.
+- **Differs:** nothing the game keeps; the original's overwritten frame.
+- **Known:** none needed; the install has no music.txt.
+
+## A high score's name past its buffer
+
+- **Where:** `high_scores_read`, 0x00540820, its `fscanf("%s ...")`.
+- **When:** a word of 0x104 bytes or more where a name goes in the high scores file.
+- **Original:** reads the word into a 0x104-byte buffer of its stack frame, past its end, over
+  the frame's other locals and saved registers.
+- **Rewrite:** ends the game when the word does not fit.
+- **Differs:** the run: the original goes on with its frame overwritten.
+- **Known:** none needed; the game writes each name from a leader's name of at most 0x27
+  bytes, so only an edited file reaches it. What the bytes overwrite is the stack frame, whose
+  content past the buffer is no state of the game.
+
+## A campaign entry's last name past the entry
+
+- **Where:** the campaign entry's assignment (`campaign_entry_vtable`'s records,
+  `civ3/game/save/campaign_entries.cpp`), its strcpy of the difficulty name.
+- **When:** a source entry whose difficulty name fills its 0x104 bytes without a NUL, as only
+  an edited campaign record file holds. The names before it run on into the entry's own
+  fields, which the rewrite copies as the original does.
+- **Original:** copies on past the entry's end, reading and writing the heap beside the two
+  entries until a NUL.
+- **Rewrite:** ends the game at the entry's end.
+- **Differs:** the run: the original goes on with the heap beside the entry overwritten.
+- **Known:** none needed; the game writes each name with its NUL. The bytes past the entry are
+  the heap block's neighbour, whose content depends on the allocator's history rather than on
+  the game.
+
+## The strike animation's INI path past MAX_PATH
+
+- **Where:** `animate_strike`, 0x005ca860, its call of `animation_path`.
+- **When:** the unit's folder line in the unit icons' file (`text\PediaIcons.txt`) longer
+  than 0x7a bytes: the INI's path is Art\Units\, the folder, \, the folder again and .INI.
+  A line is up to 0x1fe bytes (`TextReader::line_max`, fgets's limit).
+- **Original:** strcpys and strcats the path into a MAX_PATH buffer of its frame, which a
+  longer one runs past.
+- **Rewrite:** the buffer holds the longest path two such lines make.
+- **Differs:** nothing the game keeps; the original's overwritten frame.
+- **Known:** none needed; the stock folders are short names.
+
+## The diplomacy chat past its buffers
+
+- **Where:** `diplomacy_form_send_chat`, 0x0051c590.
+- **When:** a chat line of 0x100 characters or more sent from the diplomacy screen, whose
+  field takes up to 0x104 (`screens_start_up`'s `text_field_set_limit(chat, 0x104)`).
+- **Original:** strcpys the field's text into a 0x104-byte copy in its frame, whose NUL a
+  0x104-character line puts a byte past it, then the copy into the message's 0x100-byte text,
+  the last field of the 0x134-byte message in its frame, up to five bytes past its end.
+- **Rewrite:** the copy holds 0x105 bytes and the message has five spare bytes after it, so
+  nothing past them is written; the message sent is the same 0x134 bytes.
+- **Differs:** nothing the game keeps; the original's overwritten frame.
+- **Known:** none needed.
+
+## The lobby's nick past its numbers
+
+- **Where:** the lobby's run (`mp_lobby_run`, 0x0047f3e0) and its GameSpy connect
+  (`mp_lobby_connect_gamespy`, 0x0047ede0), which copy the Net Name into `MpLobby::nick`
+  (0x20 bytes at 0x1417c4).
+- **When:** a Net Name in conquests.ini of 0x54 bytes or more; the profile read gives at most
+  0xff.
+- **Original:** strcpys it into the nick, on through the lobby's numbers and padding after it
+  (written out at the site, `set_nick`), and from 0x141818 into the Direct IP button's
+  sprites: their vtables and pointers, which the original then calls and follows.
+- **Rewrite:** ends the game when the name passes the padding before the sprites.
+- **Differs:** the run: the original goes on with vtables and pointers made of text, which
+  the port's wider pointers cannot hold, so there is nothing determinate to reproduce.
+- **Known:** none needed; the game writes the Net Name from its nick popups, which take at
+  most 0x16 characters, so only an edited conquests.ini reaches it.
+
+## The hosted session's name past its buffer
+
+- **Where:** `mp_lobby_host`, 0x00481b30, and the front end's hosting of a direct game
+  (`game_start`'s session, label 0x94 after the name).
+- **When:** hosting a LAN game with a Net Name in conquests.ini long enough that it and the
+  `s_game` label ("'s Game") pass 0x103 bytes; the profile read gives at most 0xff.
+- **Original:** strcpys and strcats the name and the label into a 0x104-byte buffer of its
+  frame, past its end, then strcpys the whole into the session address (that copy's run into
+  the setup's fields after the address is written out at the site).
+- **Rewrite:** ends the game when the text does not fit the frame's buffer.
+- **Differs:** the run: the original goes on with its frame overwritten, memory with nothing
+  determinate in it.
+- **Known:** none needed; the game writes the Net Name from its nick popups, which take at
+  most 0x16 characters, so only an edited conquests.ini reaches it.
+
+## A renamed leader past its frame
+
+- **Where:** `mp_session_name_leader`'s rename of a leader whose name another machine's
+  player has (civ3/ui/mp/mp_setup_pickers.cpp): the name and "_1" into 0x104 bytes of its
+  frame, then strcpy back into the record's name.
+- **When:** a name of 0x102 or 0x103 bytes, which the network layer carries (names of up to
+  0x104 bytes, `session_add_player`), that another machine's player has too.
+- **Original:** writes the last bytes and the NUL past its buffer into its frame, then copies
+  the whole name back, whose last bytes run from the record's name into formal_name.
+- **Rewrite:** has room for the name and "_1"; the copy back writes the bytes past the name
+  into formal_name, as the original's does.
+- **Differs:** the original's frame past its buffer.
+- **Known:** none needed; the game's own name fields hold far shorter names.
+
+## Label texts past their buffers
+
+- **Where:** texts the interface builds from labels.txt and scenario texts into buffers of a
+  fixed size:
+  - the City Screen's art load (`city_form_load_art`): the last line of labels.txt's section,
+    read up to 0x3ff bytes, into a 0x104-byte buffer of its frame;
+  - the production list's row text (`city_form_draw_production_text`, 0x004237c0): the order's
+    name and turns into a 0x100-byte buffer of its frame;
+  - the diplomacy screen's deal text (`diplomacy_form_param_offers`, 0x0050ea80): up to six
+    items' names and their separators into a 0x100-byte buffer of its frame;
+  - the network setup's scenario line (`mp_session_load_scenario`, 0x00493b40): the label,
+    ": " and the scenario's file name into a 0x104-byte buffer of its frame;
+  - the advisors' tab tip (`advisors_hover_tabs`) and the domestic advisor's lines: labels
+    and numbers into 0x104-byte buffers of their frames;
+  - the hosted game's name (`game_start`'s hotseat and e-mail games, and the lobby's Host
+    button in `mp_lobby_on_left_click`): conquests.ini's Net Name, up to 0xff bytes, and
+    "'s_Game" into a 0x104-byte buffer of the frame.
+- **When:** an edited labels.txt, scenario or conquests.ini whose texts make one of these
+  longer than its buffer. In the lobby, set_nick ends the game first for a Net Name of more
+  than 83 bytes (`set_nick`, "The lobby's nick past its numbers").
+- **Original:** strcpys or strcats past the buffer, into its frame.
+- **Rewrite:** ends the game when the text does not fit.
+- **Differs:** the run: the original goes on with what follows the buffer overwritten.
+- **Known:** none needed; the install's labels and scenario names make each of these far
+  shorter than its buffer.
+
+## A civilopedia text past its entry's numbers
+
+- **Where:** the civilopedia's entries (`civilopedia_read`'s concepts, records and icons, and
+  `civilopedia_section_construct`): each strcpys its texts into 0x40-byte fields of the entry
+  and cuts them at 0x3f.
+- **When:** a text of 0x110 bytes or more from Civilopedia.txt, PediaIcons.txt or labels.txt,
+  which the reader takes up to 0x3ff bytes a line.
+- **Original:** the copy runs on through the entry's texts and numbers (written out at the
+  site, `civilopedia_entry_copy_text`) into its line arrays' pointers at 0x114 and on, which
+  the original then follows as addresses.
+- **Rewrite:** ends the game when the text passes `record`.
+- **Differs:** the run: the original goes on with addresses made of text, which the port's
+  wider pointers cannot hold, so there is nothing determinate to reproduce.
+- **Known:** none needed; the install's concept titles, icon paths and labels are far shorter
+  than 0x40 bytes.

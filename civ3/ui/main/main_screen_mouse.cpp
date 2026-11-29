@@ -3,7 +3,6 @@
 // a tile's unit, open a city or a unit's report, carry out a mode's command
 // on a tile or start the go-to that a held button drags.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/startup.h"

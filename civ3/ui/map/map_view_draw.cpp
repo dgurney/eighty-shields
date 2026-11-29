@@ -16,7 +16,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/int_vector.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/game/state.h"
@@ -47,13 +47,14 @@ void prepend_point(MapViewTile tile, gaddr<Point16> point) {
 	if (tile.last().get() == tile.end().get()) {
 		const int32_t capacity = count ? count * 2 : 1;
 		auto room = crt::operator_new(capacity * sizeof(point)).as<gaddr<Point16>>();
-		Bytes(room.plus(1)).copy(Bytes(first), count * sizeof(point));
+		// The first point is null until one is kept, when nothing is copied.
+		if (count) std::memmove(raw_bytes(room.plus(1)), raw_bytes(first), count * sizeof(point));
 		crt::operator_delete(first);
 		tile.first() = room;
 		tile.end() = room.plus(capacity);
 		first = room;
 	} else {
-		Bytes(first.plus(1)).copy(Bytes(first), count * sizeof(point));
+		std::memmove(raw_bytes(first.plus(1)), raw_bytes(first), count * sizeof(point));
 	}
 	deref(first) = point;
 	tile.last() = first.plus(count + 1);
@@ -277,8 +278,8 @@ void map_view_lay_out(MapView self, int32_t width, int32_t height, uint8_t draw)
 		}
 	if (const gaddr<MapViewTile> records = self.tiles().get()) {
 		// new[]'s block: the count in the dword before the records.
-		const gaddr<int32_t> block = (records.as<uint8_t>() - tile_array_header).as<int32_t>();
-		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTileLayout), deref(block), code_of<&map_view_tile_destruct>());
+		const gaddr<crt::ArrayHeader> block = (records.as<uint8_t>() - tile_array_header).as<crt::ArrayHeader>();
+		crt::eh_vector_destructor_iterator(records, sizeof(MapViewTileLayout), crt::ArrayHeader(block).count(), code_of<&map_view_tile_destruct>());
 		crt::operator_delete(block);
 		self.tiles().set(nullptr);
 	}
@@ -286,7 +287,7 @@ void map_view_lay_out(MapView self, int32_t width, int32_t height, uint8_t draw)
 	const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(count) * sizeof(MapViewTileLayout) + tile_array_header);
 	gaddr<MapViewTile> records = nullptr;
 	if (block) {
-		deref(block.as<int32_t>()) = count;
+		civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(count);
 		records = (block.as<uint8_t>() + tile_array_header).as<MapViewTile>();
 		crt::eh_vector_constructor_iterator(records, sizeof(MapViewTileLayout), count, code_of<&map_view_tile_construct>(), code_of<&map_view_tile_destruct>());
 	}
@@ -486,7 +487,7 @@ void map_view_draw_territory(MapView self) {
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 bool map_view_draw(MapView self, Surface target, UiRect box, uint32_t flags) {
-	const bool laid_out = (civ3::bytes_of(self.laid_out()).at<uint8_t>(0) & 1) != 0;
+	const bool laid_out = (static_cast<uint8_t>(self.laid_out().get()) & 1) != 0;
 	int32_t dx = 0, dy = 0;
 	if (self.aspect() > 1) dy = (self.box_height() - self.height()) / 2;
 	else if (self.aspect() < 1) dx = (self.box_width() - self.width()) / 2;

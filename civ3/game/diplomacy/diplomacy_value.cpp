@@ -1,6 +1,5 @@
 // AI deal valuation: per-item values and trade acceptance evaluation.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"

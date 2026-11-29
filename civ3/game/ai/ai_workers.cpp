@@ -12,7 +12,6 @@
 // gives and the length that the path search gives stay at the original's
 // places below the entry esp, and the calls go below them.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/map_yields.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"

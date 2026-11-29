@@ -15,11 +15,14 @@
 #include "civ3/engine/source_literals.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/state.h"
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 #include <string>
 
@@ -34,9 +37,8 @@ CIV3_STRING(str_nil, "-Nil-");
 
 CIV3_GLOBAL(prefs_value2, prefs_value2, civ3::gaddr<char>);
 CIV3_GLOBAL(text_label_count, text_label_count, uint32_t);
-CIV3_GLOBAL(loaded_labels_path, loaded_labels_path, char[0x104]);
+CIV3_GLOBAL(loaded_labels_path, loaded_labels_path, civ3::FixedString<0x104>);
 
-using civ3::Bytes;
 using civ3::StringPool;
 using civ3::TextIndex;
 using civ3::TextReader;
@@ -87,7 +89,7 @@ TextReader civ3::engine::text_reader_delete(TextReader reader, uint32_t flags) {
 }
 // The global reader's constructor allocates its line and field buffers.
 TextReader civ3::engine::text_reader_construct_sized(TextReader reader, uint32_t size) {
-	reader.name().bytes()[0] = 0;
+	reader.name()[0] = 0;
 	reader.next() = nullptr;
 	reader.stream() = nullptr;
 	reader.line() = nullptr;
@@ -99,19 +101,21 @@ TextReader civ3::engine::text_reader_construct_sized(TextReader reader, uint32_t
 // read_field(): the line from `next` up to a comma or its end, trimmed, in
 // the field buffer, which it returns; `next` goes on past the comma.
 gaddr<char> civ3::engine::text_reader_read_field(TextReader reader) {
-	const Bytes next(reader.next());
-	const Bytes field(reader.field());
-	uint32_t offset = 0;
-	uint8_t character = next.at<uint8_t>(offset);
+	const gaddr<char> next = reader.next().get();
+	const gaddr<char> field = reader.field().get();
+	const char* const from = chars(next);
+	char* const to = chars(field);
+	int32_t offset = 0;
+	char character = from[offset];
 	while (character && character != ',') {
-		field.at<uint8_t>(offset++) = character;
-		character = next.at<uint8_t>(offset);
+		to[offset++] = character;
+		character = from[offset];
 	}
-	field.at<uint8_t>(offset) = 0;
-	if (next.at<uint8_t>(offset)) ++offset;
-	reader.next().set((next + offset).ptr<char>());
-	string_trim(field.ptr<char>());
-	return field.ptr<char>();
+	to[offset] = 0;
+	if (from[offset]) ++offset;
+	reader.next().set(next + offset);
+	string_trim(field);
+	return field;
 }
 // The labels keep their text as copies in the global string pool.
 gaddr<char> civ3::engine::text_reader_read_line_pooled(TextReader reader) {
@@ -183,13 +187,13 @@ civ3::TextIndex civ3::engine::text_index_construct(const civ3::TextIndex index) 
 	civ3::engine::arena_construct(index.arena());
 	index.vtable() = CIV3_VTABLE(text_index_vtable);
 	index.count() = 0;
-	index.name().bytes()[0] = 0;
+	index.name()[0] = 0;
 	return index;
 }
 void civ3::engine::text_index_destruct(const civ3::TextIndex index) {
 	index.vtable() = CIV3_VTABLE(text_index_vtable);
 	index.count() = 0;
-	index.name().bytes()[0] = 0;
+	index.name()[0] = 0;
 	arena_destruct(index.arena());
 }
 TextIndex civ3::engine::text_index_delete(TextIndex index, uint32_t flags) {
@@ -202,17 +206,18 @@ TextIndex civ3::engine::text_index_delete(TextIndex index, uint32_t flags) {
 // without a dot), compared without case; -1 otherwise. The index has keys:
 // its caller looks only in those whose count is not 0.
 int32_t civ3::engine::text_index_lookup(TextIndex index, gaddr<const char> filename, gaddr<const char> key) {
-	std::string name(Bytes(filename).str());
+	std::string name(chars(filename));
 	if (name.find('.') == std::string::npos) name += ::civ3::source_literals::str_txt.get();
-	if (!same_ignoring_case(name, civ3::bytes_of(index.name()).str())) return -1;
-	const Bytes key_text(key);
-	const std::string_view wanted = (key_text + (key_text.at<uint8_t>(0) == '#')).str();
-	Bytes entry(index.arena().buffer());
+	if (!same_ignoring_case(name, index.name().view())) return -1;
+	const char* const key_text = chars(key);
+	const std::string_view wanted = key_text + (key_text[0] == '#');
+	// Each entry: the key's offset in the file, then the key and its NUL.
+	const uint8_t* entry = raw_bytes(index.arena().buffer().get());
 	int32_t left = index.count();
 	do {
-		const Bytes text = entry + sizeof(int32_t);
-		if (same_ignoring_case(wanted, text.str())) return entry.at<int32_t>(0);
-		entry = text + static_cast<uint32_t>(text.str().size()) + 1;
+		const char* const text = reinterpret_cast<const char*>(entry + sizeof(int32_t));
+		if (same_ignoring_case(wanted, text)) return load<int32_t>(entry);
+		entry = reinterpret_cast<const uint8_t*>(text + std::strlen(text) + 1);
 	} while (--left != 0);
 	return -1;
 }
@@ -270,10 +275,9 @@ bool civ3::engine::string_pool_reset(StringPool pool, uint32_t size) {
 	return false;
 }
 gaddr<char> civ3::engine::string_pool_add(StringPool pool, gaddr<const char> text) {
-	const Bytes source(text);
-	const uint32_t size = static_cast<uint32_t>(source.str().size()) + 1;
+	const uint32_t size = static_cast<uint32_t>(std::strlen(chars(text))) + 1;
 	const gaddr<uint8_t> copy = arena_alloc(pool.arena(), static_cast<int32_t>(size));
-	Bytes(copy).copy(source, size);
+	std::memmove(raw_bytes(copy), chars(text), size);
 	return copy.as<char>();
 }
 // check_ptr(p): p if it is in the pool's buffer, past its start, the start
@@ -299,9 +303,9 @@ void civ3::engine::text_labels_free() {
 bool civ3::engine::labels_load() {
 	constexpr uint32_t count = 0x362;
 	const gaddr<char> path = civ3::paths::scenario_resolve(the_scenario(), ::civ3::source_literals::str_labels_txt.ptr(), true);
-	const Bytes loaded_path = civ3::bytes_of(loaded_labels_path());
-	if (crt::same_ignoring_case(path, loaded_path.ptr<const char>().as<char>())) return false;
-	loaded_path.strcpy(Bytes(path));
+	FixedString<0x104>& loaded_path = loaded_labels_path();
+	if (crt::same_ignoring_case(path, loaded_path.ptr())) return false;
+	loaded_path.assign(chars(path));
 	string_pool_reset(the_text_buffer(), 0xc320);
 	text_labels_free();
 	if (text_open(path.as<const char>(), ::source_literals::str_labels.ptr())) return true;
@@ -333,14 +337,14 @@ void civ3::engine::text_buffer_destruct() {
 // Match the first keyword prefix in the image table's order (0x0060f6f0).
 int32_t civ3::engine::script_keyword(gaddr<gaddr<char>> cursor) {
 	if (!cursor) return -1;
-	const Ptr<Field<char>> next = deref(cursor);
-	const Bytes script(next);
+	const proxy_t<gaddr<char>> next = deref(cursor);
+	const gaddr<char> script = next.get();
 	const auto words = image_strings::script_keywords();
 	for (uint32_t k = 0; k < words.count; ++k) {
 		const gaddr<const char> word = words[k].get();
-		const uint32_t size = static_cast<uint32_t>(Bytes(word).str().size());
-		if (!crt::starts_ignoring_case(script.ptr<const char>(), word, size)) continue;
-		const gaddr<char> rest = (script + size).ptr<char>();
+		const uint32_t size = static_cast<uint32_t>(std::strlen(civ3::chars(word)));
+		if (!crt::starts_ignoring_case(script, word, size)) continue;
+		const gaddr<char> rest = script + static_cast<int32_t>(size);
 		next.set(rest);
 		string_trim(rest);
 		return static_cast<int32_t>(k);

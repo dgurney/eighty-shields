@@ -11,14 +11,13 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
 namespace {
 
 using civ3::City;
-using civ3::Bytes;
 using civ3::Player;
 using civ3::PlayerHash;
 using civ3::PlayerHashBucket;
@@ -27,15 +26,12 @@ constexpr int32_t none = -1;
 // A new table's buckets, and the least the shrinking leaves.
 constexpr int32_t first_buckets = 0x20, least_shrunk = 0x40;
 
-PlayerHashBucket bucket(const Bytes& buckets, uint32_t i) {
-	return buckets.at<PlayerHashBucket>(i * PlayerHash::bucket_size);
-}
 
 // Every bucket emptied: its value 0 and its key -1.
 void empty(const PlayerHash& h) {
 	h.count() = 0;
 	for (int32_t i = 0; i < h.bucket_count(); ++i) {
-		const PlayerHashBucket entry = bucket(Bytes(h.buckets().get()), static_cast<uint32_t>(i));
+		const PlayerHashBucket entry = h.buckets()[static_cast<uint32_t>(i)];
 		entry.value() = 0;
 		entry.key() = none;
 	}
@@ -49,12 +45,12 @@ void insert(const PlayerHash& h, int32_t key, uint32_t value) {
 	if (!h.buckets().get()) h.allocate_buckets();
 	if (h.is_too_full()) h.grow_buckets();
 	uint32_t i = h.bucket_for(key);
-	const auto key_at = [&] { return bucket(Bytes(h.buckets().get()), i).key().get(); };
+	const auto key_at = [&] { return h.buckets()[i].key().get(); };
 	for (int32_t k = key_at(); k != none; k = key_at()) {
 		if (k == key) return;
 		i = static_cast<int32_t>(i + 1) < h.bucket_count() ? i + 1 : 0;
 	}
-	const PlayerHashBucket entry = bucket(Bytes(h.buckets().get()), i);
+	const PlayerHashBucket entry = h.buckets()[i];
 	entry.value() = value;
 	entry.key() = key;
 	h.count() += 1;
@@ -63,17 +59,17 @@ void insert(const PlayerHash& h, int32_t key, uint32_t value) {
 // The buckets anew at a size, and the old ones' keys put back and freed.
 void rehash(const PlayerHash& h, int32_t size) {
 	const int32_t old_count = h.bucket_count();
-	const Bytes old(h.buckets().get());
+	const civ3::gaddr<PlayerHashBucket> old = h.buckets().get();
 	h.bucket_count() = size;
 	h.mask() = static_cast<uint32_t>(size - 1);
-	h.buckets() = civ3::crt::operator_new(static_cast<uint32_t>(size) * PlayerHash::bucket_size);
+	h.buckets() = civ3::crt::operator_new(static_cast<uint32_t>(size) * PlayerHash::bucket_size).as<PlayerHashBucket>();
 	if (h.buckets().get()) empty(h);
 	for (int32_t i = 0; i < old_count; ++i) {
-		const PlayerHashBucket entry = bucket(old, static_cast<uint32_t>(i));
+		const PlayerHashBucket entry = civ3::elements(old)[static_cast<uint32_t>(i)];
 		const int32_t key = entry.key();
 		if (key != none) insert(h, key, entry.value());
 	}
-	civ3::crt::operator_delete(old.ptr());
+	civ3::crt::operator_delete(old);
 }
 
 } // namespace
@@ -85,7 +81,7 @@ void allocate(PlayerHash h) {
 	h.bucket_count() = first_buckets;
 	h.mask() = static_cast<uint32_t>(first_buckets - 1);
 	if (h.buckets().get()) crt::operator_delete(h.buckets().get());
-	h.buckets() = crt::operator_new(static_cast<uint32_t>(h.bucket_count()) * PlayerHash::bucket_size);
+	h.buckets() = crt::operator_new(static_cast<uint32_t>(h.bucket_count()) * PlayerHash::bucket_size).as<PlayerHashBucket>();
 	if (h.buckets().get()) empty(h);
 }
 

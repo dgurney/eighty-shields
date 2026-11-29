@@ -8,7 +8,8 @@
 // exit destructors, the layer's debug remarks and voice, which is never
 // ready.
 
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
@@ -95,7 +96,7 @@ uint32_t remark_group_add(gaddr<const char> name) {
 void slot_add(gaddr<const char> name, PlayerId id, uint32_t word) {
 	for (uint32_t k = 0; k < slots; ++k) {
 		if (mp_setup::slot_words()[0][k].get()) continue;
-		civ3::bytes_of(mp_setup::slot_names()[k]).strcpy(Bytes(name));
+		mp_setup::slot_name_set(k, civ3::chars(name));
 		mp_setup::slot_words()[0][k] = id;
 		mp_setup::slot_words()[1][k] = word;
 		return;
@@ -320,7 +321,7 @@ void hosts_expire() {
 	net_globals::hosts_lock().unlock();
 }
 
-gaddr<const void> host_reply(int32_t index) {
+gaddr<const uint8_t> host_reply(int32_t index) {
 	const HostEntry e = host_at(index);
 	return e ? e.reply().get() : 0;
 }

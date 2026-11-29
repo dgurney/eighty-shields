@@ -7,7 +7,6 @@
 #include "civ3/net/state.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/error_message.h"
@@ -16,6 +15,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/map_scenario.h"
@@ -264,7 +264,7 @@ void start_saved_game() {
 		const mp_player::Record r = mp_player::record(k);
 		const Player p = player(r.player());
 		if (!in_game(p)) continue;
-		civ3::bytes_of(r.name()).strcpy(::civ3::Bytes(civ3::players::leader_name(p)));
+		r.name().assign(cstr::view(chars(civ3::players::leader_name(p))));
 		if (k == local_slot()) civ3::net::set_player_name(r.name().ptr());
 	}
 	open_main_screen();
@@ -457,16 +457,17 @@ void mp_start_players() {
 			if (kind == mp_player::remote) civ3::ui::error_message(::civ3::source_literals::str_start_loc_error.ptr(), 1);
 			continue;
 		}
-		const auto take = [&](gaddr<char> from, gaddr<char> into) {
-			if (::civ3::Bytes(from).str() == ::civ3::Bytes(::civ3::source_literals::str_none.ptr()).str()) return false;
-			::civ3::Bytes(into).strcpy(::civ3::Bytes(from));
+		using civ3::players::CustomText;
+		const auto take = [&](gaddr<char> from, CustomText into) {
+			if (cstr::view(chars(from)) == cstr::view(chars(::civ3::source_literals::str_none.ptr()))) return false;
+			civ3::players::copy_custom_text(p, into, cstr::view(chars(from)));
 			return true;
 		};
-		take(r.adjective().ptr(), p.custom_adjective().ptr());
-		take(r.formal_name().ptr(), p.custom_formal_name().ptr());
-		if (take(r.name().ptr(), p.custom_leader_name().ptr())) p.custom_gender() = r.gender();
-		take(r.noun().ptr(), p.custom_noun().ptr());
-		take(r.title().ptr(), p.custom_leader_title().ptr());
+		take(r.adjective().ptr(), CustomText::adjective);
+		take(r.formal_name().ptr(), CustomText::formal_name);
+		if (take(r.name().ptr(), CustomText::leader_name)) p.custom_gender() = r.gender();
+		take(r.noun().ptr(), CustomText::noun);
+		take(r.title().ptr(), CustomText::leader_title);
 	}
 	uint32_t humans = game.human_players();
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k)

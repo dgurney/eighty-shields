@@ -9,13 +9,13 @@
 // The constructor: no names, one turn, nothing required. Returns the record.
 civ3::biq::WorkerJob civ3::biq::worker_job::construct(WorkerJob r) {
 	r.unread() = 0;
-	r.name() = "";
-	r.civilopedia_entry() = "";
+	r.name().assign_padded("");
+	r.civilopedia_entry().assign_padded("");
 	r.turns() = 1;
 	r.required_tech() = -1;
 	r.required_resources()[0] = -1;
 	r.required_resources()[1] = -1;
-	r.order() = "";
+	r.order().assign_padded("");
 	return r;
 }
 

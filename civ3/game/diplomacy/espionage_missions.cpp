@@ -121,8 +121,7 @@ void choice_text(const Espionage& e, civ3::gaddr<char> name, int32_t m, int32_t 
 	civ3::temp_append(name);
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
-	civ3::storage_t<char[16]> digits_storage{};
-	const Text<16> digits = civ3::local_view<char[16]>(digits_storage);
+	civ3::FixedString<16> digits{};
 	civ3::crt::write_decimal(digits.ptr().as<char>(), civ3::espionage::cost(e, m, city));
 	civ3::temp_append(digits.ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
@@ -159,7 +158,7 @@ bool start_on_player(Espionage e, int32_t target, int32_t m, int32_t chance, gad
 			if (!(civ3::player(e.owner()).contact()[j] & 1) || !filter(j)) continue;
 			if (civ3::scenario::government(q.government()).immune_to() == m) continue;
 			++count;
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			choice_text(e, players::civ_formal_name(q), m, q.capital());
 			popup.add_choice(civ3::temp_str().ptr(), j);
 		}
@@ -217,7 +216,7 @@ int32_t choose_city(const Espionage& e, int32_t target, int32_t m, bool costs, b
 		if (immune(city.owner(), m)) continue;
 		++count;
 		if (costs) {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			choice_text(e, city.name().ptr(), m, by_slot ? id : city.id());
 			popup.add_choice(civ3::temp_str().ptr(), id);
 		} else {

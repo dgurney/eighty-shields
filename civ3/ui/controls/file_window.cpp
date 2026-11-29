@@ -25,7 +25,7 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 
 namespace {
@@ -120,7 +120,7 @@ void file_window_create(FileWindow self) {
 	const FileBrowser browser = self.browser();
 		civ3::engine::surface_construct(surface);
 	civ3::ui::scroll_bar_defaults_large();
-	self.title().bytes()[0] = 0;
+	self.title()[0] = 0;
 	civ3::engine::window_create(self.form(), (civ3::the_scenario().screen_width().get() - 0x13c) / 2, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_height().get()) - 0x25a), 0x156, 0x192, ::civ3::source_literals::str_none.ptr(), 0, civ3::the_main_screen().as<civ3::Window>(), civ3::Window(0), civ3::engine::WindowFrameMetrics(0));
 	civ3::engine::window_center(self.form().window());
 	if (const engine::WindowSurface drawing = self.form().surface().jgl_surface()->as<engine::WindowSurface>()) {
@@ -235,7 +235,7 @@ void file_window_chosen(FileWindow self, uint32_t) {
 	const TextField field = self.browser().field();
 	ui::text_field_set_text(field, name);
 	field.selection() = 0;
-	field.caret() = static_cast<int32_t>(Bytes(field.text()).str().size());
+	field.caret() = static_cast<int32_t>(std::strlen(chars(field.text().get().as<char>())));
 	field.redraw_field();
 	field.redraw_field();
 }
@@ -256,8 +256,7 @@ ScrollBar file_window_make_scroll_bar(FileWindow self) {
 void file_window_paint(FileWindow self) {
 	const Surface surface = self.form().surface();
 	engine::surface_set_font(surface, ui::font_get(0x18, 0), DrawingFont(0), DrawingFont(0), DrawingFont(0));
-	const Bytes title = civ3::bytes_of(self.title());
-	engine::surface_draw_text_in(surface, title.ptr<const char>(), 0, 4, 0x156, 0x16, static_cast<int32_t>(title.str().size()));
+	engine::surface_draw_text_in(surface, gaddr<const char>(self.title().ptr()), 0, 4, 0x156, 0x16, static_cast<int32_t>(self.title().size()));
 }
 
 void file_window_destruct(FileWindow self) {

@@ -126,16 +126,16 @@ struct MpSessionLayout {
 	uint8_t owes_save_query[9];          // 0x6211c, by slot, cleared by the set-up
 	// The messages, a ring of 256: each one's text, colour (0 the default)
 	// and lines as the last draw wrapped it (-1 not yet drawn).
-	char messages[256][0x104];         // 0x62125
+	FixedString<0x104> messages[256];  // 0x62125
 	uint8_t pad_72525[3];
 	int32_t message_colors[256];       // 0x72528
 	int32_t message_lines[256];        // 0x72928
 	// The session's name, which the main menu gives a join, and its flag
 	// (session_name_flag below) [what: the flag].
-	char session_name[0x104];          // 0x72d28
-	char setup_load_path[0x104];       // 0x72e2c, most recent setup file
+	FixedString<0x104> session_name;   // 0x72d28
+	FixedString<0x104> setup_load_path; // 0x72e2c, most recent setup file
 	// The text that the screen builds its labels and messages in.
-	char text[0x1000];                 // 0x72f30
+	FixedString<0x1000> text;          // 0x72f30
 	// The messages' ring: the first, the last and the scroll bar's place.
 	int32_t first_message;             // 0x73f30
 	int32_t last_message;              // 0x73f34

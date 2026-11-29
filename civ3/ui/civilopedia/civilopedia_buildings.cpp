@@ -2,7 +2,7 @@
 
 #include "civ3/ui/interface_art.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
@@ -66,10 +66,10 @@ CivilopediaEntry civilopedia_building_construct(CivilopediaEntry self, int32_t r
 	self.line_count() = -1;
 	self.lines() = 0;
 	self.more_lines() = 0;
-	civ3::bytes_of(self.name()).strcpy(civ3::bytes_of(b.name()));
-	self.name().bytes()[0x3f].set(0);
-	civ3::bytes_of(self.key()).strcpy(civ3::bytes_of(b.civilopedia()));
-	self.key().bytes()[0x3f].set(0);
+	self.name().assign(b.name().view());
+	self.name()[0x3f] = 0;
+	self.key().assign(b.civilopedia().view());
+	self.key()[0x3f] = 0;
 	return self;
 }
 
@@ -82,13 +82,13 @@ void civilopedia_building_destruct(CivilopediaEntry self) {
 }
 
 void civilopedia_building_page(CivilopediaEntry self) {
-	uint8_t key_storage[0x104]{};
+	civ3::FixedString<0x104> key_buffer{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x28c;
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	const gaddr<char> key = key_buffer.ptr();
 	const Page page(depth);
 	const biq::Building b = civ3::scenario::building(self.record());
 	record_at(self) = b.ptr();
@@ -137,7 +137,7 @@ void civilopedia_building_page(CivilopediaEntry self) {
 	page.icon_after_text(commerce_icon(), 0xb7, y);
 	line();
 	if (b.culture() != 0) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<const char> per_turn = page.label(labels::per_turn);
 		const gaddr<const char> culture = page.label(labels::culture);
 		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_per_number.ptr(), civ3::crt::string_arg(culture), civ3::crt::string_arg(per_turn), static_cast<int32_t>(static_cast<uint32_t>(b.culture())));
@@ -170,14 +170,14 @@ void civilopedia_building_link(CivilopediaEntry self) {
 
 void civilopedia_building_picture(CivilopediaEntry self, int32_t x, int32_t y) {
 	const gaddr<const char> path = art_path(self, true);
-	if (!Bytes(path).at<uint8_t>(0).get()) draw_scaled(city_icon(self), form_surface(), x - 7, y - 7, 0x80);
+	if (!chars(path)[0]) draw_scaled(city_icon(self), form_surface(), x - 7, y - 7, 0x80);
 	else draw_file(path, form_surface(), x + 1, y + 1);
 }
 
 void civilopedia_building_icon(CivilopediaEntry self, int32_t x, int32_t y, Form window) {
 	small_ground(window, x, y, 0x80007fe0);
 	const gaddr<const char> path = art_path(self, false);
-	if (!Bytes(path).at<uint8_t>(0).get()) draw_scaled(city_icon(self), window_surface(window), x + 2, y + 2, 0x20);
+	if (!chars(path)[0]) draw_scaled(city_icon(self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(path, window_surface(window), x + 2, y + 2);
 }
 

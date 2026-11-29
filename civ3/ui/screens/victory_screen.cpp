@@ -16,13 +16,13 @@
 #include "civ3/engine/startup.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -382,15 +382,14 @@ void victory_screen_set_up(VictoryScreen self) {
 	};
 	// The key's entry of Text\PediaIcons.txt read: the art's path, or its
 	// error, which ends the game.
-	const Bytes key_text = civ3::bytes_of(temp_str());
 	const gaddr<const char> pedia_icons = ::civ3::source_literals::str_pedia_icons.ptr();
 	const auto report_missing_entry = [&] {
 		engine::text_param_string(0, resolve(pedia_icons), default_text_parameter, default_text_parameter);
-		engine::text_param_string(1, key_text.ptr<const char>(), default_text_parameter, default_text_parameter);
+		engine::text_param_string(1, civ3::temp_str().ptr(), default_text_parameter, default_text_parameter);
 		error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	};
 	const auto entry_of = [&]() -> gaddr<const char> {
-		if (!engine::text_reader_open(reader, resolve(pedia_icons), key_text.ptr<const char>()))
+		if (!engine::text_reader_open(reader, resolve(pedia_icons), civ3::temp_str().ptr()))
 			return engine::text_reader_read_line(reader);
 		report_missing_entry();
 		return 0;
@@ -409,7 +408,7 @@ void victory_screen_set_up(VictoryScreen self) {
 		if (k > the_game().last_player()) continue;
 		const int32_t sp = civ3::screen_player().get(), w = self.winner(), kind = self.kind();
 		int32_t slot = next;
-		key_text.at<uint8_t>(0) = 0;
+		civ3::temp_str()[0] = 0;
 		const bool allied = k != w && alliances && (player(w).treaties()[k] & treaty_alliance);
 		gaddr<const char> key;
 		if (sp == k) {
@@ -423,8 +422,8 @@ void victory_screen_set_up(VictoryScreen self) {
 			const bool alive = in_game(k);
 			key = mood_key(kind, false, alive, alive && allied);
 		}
-		key_text.strcat(Bytes(key));
-		key_text.strcat(Bytes(civilopedia_of(player(k).race())));
+		civ3::temp_str().append(cstr::view(chars(key)));
+		civ3::temp_str().append(cstr::view(chars(civilopedia_of(player(k).race()))));
 		const gaddr<const char> path = entry_of();
 		if (slot != 0) {
 			if (slot >= int32_t{VictoryScreen::leader_slots}) continue;
@@ -437,9 +436,9 @@ void victory_screen_set_up(VictoryScreen self) {
 	}
 	if (self.kind() == VictoryScreen::culture) {
 		// The winner's civilization's icon, keyed, over the leaders.
-		key_text.at<uint8_t>(0) = 0;
-		key_text.strcat(Bytes(::source_literals::str_loved_.ptr()));
-		key_text.strcat(Bytes(civilopedia_of(player(self.winner()).race())));
+		civ3::temp_str()[0] = 0;
+		civ3::temp_str().append(cstr::view(chars(::source_literals::str_loved_.ptr())));
+		civ3::temp_str().append(cstr::view(chars(civilopedia_of(player(self.winner()).race()))));
 		if (const gaddr<const char> line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
@@ -477,13 +476,13 @@ void victory_screen_draw(VictoryScreen self) {
 			} while (thrown <= rand_mod(0x1f));
 		}
 		const uint32_t late = civ3::crt::rand() & 0x200;
-		self.remark().bytes()[0].set(0);
+		self.remark()[0] = 0;
 		self.next_change() = late + static_cast<uint32_t>(now) + static_cast<uint32_t>(next_after);
 		const Remarks r = remarks_of(self, self.leaders()[self.speaker()]);
 		const uint32_t at = r.at[rand_mod(r.n)];
 		const gaddr<const char> label = civ3::text_labels()[at / sizeof(uint32_t)].get();
 		const gaddr<char> text = engine::text_buffer_check_ptr(the_text_buffer(), label);
-		civ3::bytes_of(self.remark()).strcat(Bytes(text));
+		self.remark().append(cstr::view(chars(text)));
 		engine::surface_wrap(surface, self.remark().ptr(), self.bubble_top().width() - 2 * margin, nullptr, nullptr);
 		// The bubble over the speaker, centred on its place, but not above the
 		// screen's top.

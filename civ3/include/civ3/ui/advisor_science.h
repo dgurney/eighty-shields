@@ -11,8 +11,8 @@ struct ScienceAdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Advisor> advisor;
-	char player_texts[14][0x104];      // 0x05b8
-	char arrow_texts[4][0x104];        // 0x13f0, text and tooltip per arrow
+	FixedString<0x104> player_texts[14]; // 0x05b8
+	FixedString<0x104> arrow_texts[4]; // 0x13f0, text and tooltip per arrow
 	embed<Button> arrows[2];           // 0x1800, next and back
 	gaddr<DrawingFont> font;           // 0x25a8
 	gaddr<DrawingFont> small_font;     // 0x25ac

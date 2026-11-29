@@ -271,7 +271,7 @@ void test_radar_odds(Harness& h) {
 	const Scenario scenario = the_scenario();
 	int32_t warrior = -1;
 	for (int32_t i = 0; i < scenario.unit_type_count(); ++i) {
-		if (scenario.unit_types()[static_cast<uint32_t>(i)].name().get() == "Warrior") {
+		if (scenario.unit_types()[static_cast<uint32_t>(i)].name().view() == "Warrior") {
 			warrior = i;
 			break;
 		}

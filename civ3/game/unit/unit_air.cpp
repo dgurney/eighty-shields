@@ -18,7 +18,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
@@ -251,7 +250,7 @@ int32_t disembark_passengers(Unit t, int32_t x, int32_t y) {
 					return;
 			}
 			found = true;
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			// A fighting unit's experience and, outside an army, its hit
 			// points: "Veteran (3/4) ".
 			if (attack_strength(v) > 0 || defence_strength(v) > 0) [&] {
@@ -270,7 +269,7 @@ int32_t disembark_passengers(Unit t, int32_t x, int32_t y) {
 				append(::civ3::source_literals::str_close_paren.ptr());
 				append(::civ3::source_literals::str_space.ptr());
 			}();
-			append(v.name().bytes()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
+			append(v.name()[0] ? v.name().ptr() : civ3::scenario::unit_type(v.type()).name().ptr());
 			append(::civ3::source_literals::str_dot.ptr());
 			form.add_choice(civ3::temp_str().ptr(), v.id() + choice_ids);
 		}();

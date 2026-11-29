@@ -4,7 +4,7 @@
 #include "civ3/engine/arena.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/ui/name_list.h"
 
 namespace civ3 {
@@ -41,10 +41,10 @@ struct Links : View<Links, LinksLayout> {
 inline gaddr<void> make(uint32_t size, Arena arena, Vtable vbtable, Vtable vtable) {
 	const gaddr<void> object = new_in_arena(size, arena);
 	if (!object) return object;
-	const Bytes bytes(object);
-	const VptrField table = bytes.at<vptr>(0);
+	uint8_t* const bytes = raw_bytes(object);
+	const VptrField table = detail::Backing::at_storage<VptrField>(bytes);
 	table.set(vbtable);
-	const ArenaVirtualBase base = bytes.at<ArenaVirtualBase>(size - sizeof(ArenaVirtualBaseLayout));
+	const ArenaVirtualBase base = detail::Backing::at_storage<ArenaVirtualBase>(bytes + size - sizeof(ArenaVirtualBaseLayout));
 	base.vtable() = CIV3_VTABLE(arena_object_vtable);
 	base.arena() = object_arena();
 	object_arena() = nullptr;

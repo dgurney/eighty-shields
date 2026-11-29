@@ -3,7 +3,6 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
@@ -11,6 +10,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/ui/picker.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/tech.h"
@@ -48,7 +48,7 @@ int32_t unit_count() { return static_cast<int32_t>(static_cast<uint32_t>(civ3::t
 // picker has in its order's unit's item and its improvements' (not in its
 // order's improvement's or its units').
 void item_text(gaddr<char> name) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::temp_append(name);
 }
 void item_turns(int32_t turns, bool spaced) {
@@ -57,7 +57,7 @@ void item_turns(int32_t turns, bool spaced) {
 	civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
 	char digits[16];
 	*std::to_chars(digits, digits + sizeof digits - 1, turns).ptr = 0;
-	civ3::bytes_of(temp_str()).strcat(digits);
+	temp_str().append(digits);
 	if (spaced) civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
 	civ3::temp_append(engine::text_buffer_check_ptr(the_text_buffer(), text_labels()[label / sizeof(uint32_t)].get()).as<const char>());

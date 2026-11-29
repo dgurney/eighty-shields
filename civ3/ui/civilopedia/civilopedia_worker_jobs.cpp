@@ -1,7 +1,7 @@
 // The Civilopedia's entries of the worker jobs (civ3/include/civ3/ui/civilopedia_records.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
@@ -41,21 +41,21 @@ CivilopediaMadeEntry civilopedia_worker_job_construct(CivilopediaMadeEntry self,
 	if (!made) {
 		const biq::WorkerJob job = civ3::the_scenario().worker_jobs()[index];
 		self.record_at() = job.ptr();
-		civ3::bytes_of(e.name()).strcpy(civ3::bytes_of(job.name()));
-		e.name().bytes()[0x3f] = 0;
-		civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(job.civilopedia_entry()));
+		e.name().assign(job.name().view());
+		e.name()[0x3f] = 0;
+		e.key().assign(job.civilopedia_entry().view());
 	} else {
 		const biq::WorkerJob record(crt::operator_new(sizeof(civ3::storage_t<biq::WorkerJob>)).as<biq::WorkerJob>());
 		self.record_at() = record ? civ3::biq::worker_job::construct(record).ptr() : nullptr;
 		const gaddr<char> name = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[(labels::build_colony) / 4].get());
-		civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(name));
-		e.name().bytes()[0x3f] = 0;
-		civ3::bytes_of(e.key()).copy("TFRM_Build_Colony", 18);
+		e.name().assign(cstr::view(chars(name)));
+		e.name()[0x3f] = 0;
+		e.key().assign("TFRM_Build_Colony");
 	}
 	e.record() = index;
 	e.more_count() = -1;
 	e.line_count() = -1;
-	e.key().bytes()[0x3f] = 0;
+	e.key()[0x3f] = 0;
 	e.lines() = 0;
 	e.more_lines() = 0;
 	return self;
@@ -85,13 +85,13 @@ void civilopedia_worker_job_destruct(CivilopediaMadeEntry self) {
 }
 
 void civilopedia_worker_job_page(CivilopediaMadeEntry self) {
-	uint8_t key_storage[0x104]{};
+	civ3::FixedString<0x104> key_buffer{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	const gaddr<char> key = key_buffer.ptr();
 	const Page page(depth);
 	const CivilopediaEntry e = self.entry();
 	if (!self.made()) self.record_at() = civ3::the_scenario().worker_jobs()[e.record()].ptr();
@@ -158,7 +158,7 @@ void civilopedia_worker_job_picture(CivilopediaMadeEntry self, int32_t x, int32_
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(cut.as<civ3::Sprite>());
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(picture, cut, e.large_picture().bytes()[0] ? e.large_picture().ptr() : ::civ3::source_literals::str_concepts_large.ptr());
+	cut_whole(picture, cut, e.large_picture()[0] ? e.large_picture().ptr() : ::civ3::source_literals::str_concepts_large.ptr());
 	civ3::engine::sprite_draw(cut.as<civ3::Sprite>(), form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), civ3::Palette(0));
 	civ3::engine::sprite_release(cut.as<civ3::Sprite>());
 	civ3::engine::surface_release(picture);
@@ -178,7 +178,7 @@ void civilopedia_worker_job_icon(CivilopediaMadeEntry self, int32_t x, int32_t y
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	civ3::engine::window_fill_rect(form, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x24, 0x24, 0x800003e0);
-	cut_whole(picture, cut, e.small_picture().bytes()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
+	cut_whole(picture, cut, e.small_picture()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
 	civ3::engine::sprite_draw(cut.as<civ3::Sprite>(), window_surface(form), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), civ3::Palette(0));
 	civ3::engine::surface_release(picture);
 	civ3::engine::sprite_release(cut.as<civ3::Sprite>());

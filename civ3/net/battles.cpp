@@ -10,7 +10,7 @@
 #include "civ3/net/screen_views.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
@@ -121,9 +121,9 @@ bool fight_one(MpObject self, Unit u) {
 	if (!self.battle_tiles().get()) return false;
 	const uint32_t at = battle_tile(u.x(), u.y());
 	if (self.battle_tiles()[at].get()) return false;
-	if (Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(target.x(), target.y())).get()) return false;
+	if (self.battle_tiles()[battle_tile(target.x(), target.y())].get()) return false;
 	self.battle_tiles()[at].set(1);
-	Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(target.x(), target.y())) = 1;
+	self.battle_tiles()[battle_tile(target.x(), target.y())].set(1);
 	if (!fighter::fight(the_fighter(), u, u.attack_direction().get(), Unit{0})) return true;
 	set_kind(u, battle_over);
 	if (opponent(u)) set_kind(opponent(u), battle_over);
@@ -687,7 +687,7 @@ bool fight_attacks(MpObject self, bool again) {
 	if (!self.battle_tiles().get() || self.animating()) return true;
 	const gaddr<uint8_t> tiles = self.battle_tiles().get();
 	const uint32_t n = the_map().tile_count();
-	Bytes(tiles).fill(0, n);
+	std::memset(civ3::raw_bytes(tiles), 0, n);
 	const UnitIdList list = self.attacks();
 	const IdList units = the_unit_list();
 	for (UnitIdNode at = *list.first(); at; at = *at.next()) {

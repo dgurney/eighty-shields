@@ -32,7 +32,7 @@ struct CampaignScreenLayout {
 	uint8_t show_next;                 // 0x1aa0, the set-up's flag: the Hall of Fame and Next buttons
 	uint8_t pad1[3];
 	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
-	char next_path[0x104];             // 0x1aa8, campaign_path: the next campaign's file, which Next plays
+	FixedString<0x104> next_path;      // 0x1aa8, campaign_path: the next campaign's file, which Next plays
 };
 struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 	using View::View;
@@ -49,7 +49,7 @@ struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 // A high score as the Hall of Fame keeps it, 0x11c bytes, in a list by score.
 struct HighScoreLayout {
 	vptr vtable;                       // 0x000, globals::high_score_vtable
-	char name[0x100];                  // 0x004, the leader's, '_' for each space in the file
+	FixedString<0x100> name;           // 0x004, the leader's, '_' for each space in the file
 	int32_t race;                      // 0x104
 	int32_t score;                     // 0x108
 	int32_t difficulty;                // 0x10c
@@ -115,7 +115,7 @@ struct HallOfFameLayout {
 	// names fit domination to the space race; a score's end shows 12's
 	// "Retired", and retirement, wonders and victory points the heads' 13 to
 	// 15.
-	char labels[24][0x104];            // 0x0574
+	FixedString<0x104> labels[24];     // 0x0574
 	embed<Sprite> background;          // 0x1dd4
 	embed<Sprite> unused_1e00;         // 0x1e00
 	embed<Sprite> unused_1e2c;         // 0x1e2c

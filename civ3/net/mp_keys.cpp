@@ -7,7 +7,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
@@ -302,7 +302,7 @@ if (vk == 0x1b) {
 		break;
 	case 'G':
 		if (ctrl) issue(0x40008000);
-		else ui::main_screen_confirm_revolution(screen.ptr());
+		else ui::main_screen_confirm_revolution(screen);
 		break;
 	case 'H': case 'h':
 		if (ctrl) {
@@ -491,10 +491,11 @@ void chat(MpObject self) {
 	const GamePopup popup = GamePopup(crt::operator_new(uint32_t{sizeof(GamePopupLayout)}).as<GamePopup>());
 	if (popup) ui::construct_game_popup(popup);
 	mp_popup().set(popup.as<Popup>().ptr());
-	snippet_state::entered_text()[0].bytes()[0] = 0;
+	snippet_state::entered_text()[0][0] = 0;
 	ui::popup_form_set_text(popup.as<Popup>(), civ3::script_path().ptr().as<const char>(), ::source_literals::str_mp_dialog.ptr().as<const char>(), int32_t{line_limit}, nullptr, 0x44u, nullptr);
-	if (!ui::popup_show(popup.as<Popup>(), 0, 0) && snippet_state::entered_text()[0].bytes()[0]) {
-		const std::string line(civ3::bytes_of(snippet_state::entered_text()).str().data());
+	if (!ui::popup_show(popup.as<Popup>(), 0, 0) && snippet_state::entered_text()[0][0]) {
+		// The field takes line_limit characters, so the line fits the message.
+		const std::string line(snippet_state::entered_text()[0].view());
 		uint32_t in_game = the_game().player_bits();
 		for (int32_t slot = 1; slot <= static_cast<int32_t>(mp_player::machines); ++slot) {
 			// The slot's place among players 1 to 8 in the game, from 1, and
@@ -516,7 +517,7 @@ void chat(MpObject self) {
 			civ3::storage_t<ChatMessage> message_storage{};
 			const ChatMessage message = civ3::local_view<ChatMessage>(message_storage);
 			message_make(message.head(), ChatMessage::kind, uint32_t{sizeof(ChatMessageLayout)}, 0u, int32_t{to_all});
-			civ3::bytes_of(message.text()).strcpy(line.c_str());
+			message.text().assign(line);
 			message.player() = player;
 			civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(slot))), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 			in_game = the_game().player_bits();

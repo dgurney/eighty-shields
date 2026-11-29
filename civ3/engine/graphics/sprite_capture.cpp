@@ -8,12 +8,11 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/override.h"
 
 namespace {
 
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::JglPalette;
 using civ3::JglSprite;
@@ -50,15 +49,15 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 	made.set_key(a.index);
 	sprite.height() = height;
 	sprite.width() = width;
-	const auto at = [&](int32_t px, int32_t py) {
-		return Bytes(jgl ? jgl.pixel8(px, py) : 0);
+	const auto at = [&](int32_t px, int32_t py) -> const uint8_t* {
+		return jgl ? civ3::raw_bytes(jgl.pixel8(px, py)) : nullptr;
 	};
-	const auto in_range = [&](const Bytes& pixel) {
-		const int32_t value = pixel.at<uint8_t>(0);
+	const auto in_range = [&](const uint8_t* pixel) {
+		const int32_t value = *pixel;
 		return value >= a.low && value <= a.high;
 	};
-	const auto clear = [&](const Bytes& pixel) { return in_range(pixel) && a.trim; };
-	Bytes row = at(x, y);
+	const auto clear = [&](const uint8_t* pixel) { return in_range(pixel) && a.trim; };
+	const uint8_t* row = at(x, y);
 	if (!row) {
 		if (jgl) jgl.unlock(1);
 		return 7;
@@ -70,7 +69,7 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 		bool blank = true;
 		for (int32_t k = 0; k < width && blank; ++k) blank = clear(row + k);
 		if (!blank) break;
-		row = row + pitch;
+		row += pitch;
 		sprite.origin_y() += 1;
 	}
 	if (sprite.origin_y() == height) {
@@ -85,7 +84,7 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 		bool blank = true;
 		for (int32_t k = width; k > 0 && blank; --k) blank = clear(row + (k - 1));
 		if (!blank) break;
-		row = row + (0u - pitch);
+		row -= pitch;
 		sprite.trimmed_height() -= 1;
 	}
 	if (!sprite.trimmed_height()) {
@@ -100,7 +99,7 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 		int32_t k = 0;
 		while (k < width && clear(row + k)) ++k;
 		if (k < sprite.origin_x()) sprite.origin_x() = k;
-		row = row + pitch;
+		row += pitch;
 	}
 	jgl.unlock(1);
 	// And at the right.
@@ -110,7 +109,7 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 		int32_t k = 0;
 		for (int32_t p = width; p > 0 && clear(row + (p - 1)); --p) ++k;
 		if (k < right) right = k;
-		row = row + pitch;
+		row += pitch;
 	}
 	jgl.unlock(1);
 	sprite.trimmed_width() = width - right - sprite.origin_x();
@@ -123,15 +122,15 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 		return 4;
 	}
 	row = at(x + sprite.origin_x(), y + sprite.origin_y());
-	Bytes to(buffer);
+	uint8_t* to = civ3::raw_bytes(buffer);
 	for (uint32_t r = 0; r < cut_height; ++r) {
-		to.copy_forward(row, cut_width);
+		civ3::copy_forward(to, row, cut_width);
 		if (a.replace) {
 			for (uint32_t k = 0; k < cut_width; ++k)
-				if (in_range(to + k)) to.at<uint8_t>(k) = static_cast<uint8_t>(a.index);
+				if (in_range(to + k)) to[k] = static_cast<uint8_t>(a.index);
 		}
-		row = row + pitch;
-		to = to + cut_width;
+		row += pitch;
+		to += cut_width;
 	}
 	const gaddr<JglPalette> palette = jgl.palette();
 	const uint32_t loaded = drawing_sprite(sprite).load(buffer.as<const uint8_t>(), cut_width, cut_height, 8, a.flags, palette);

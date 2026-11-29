@@ -3,7 +3,8 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
+#include "civ3/raw.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/list_box.h"
@@ -24,8 +25,8 @@ void set_vtables(ListBox box) {
 	form.window().vtable() = CIV3_VTABLE(list_box_form_vtable);
 	form.surface().vtable() = CIV3_VTABLE(list_box_surface_vtable);
 	part.vtable() = CIV3_VTABLE(list_box_part_vtable);
-	civ3::set_vtordisp(form, civ3::bytes_of(form) - civ3::bytes_of(box) - ListBox::form_at);
-	civ3::set_vtordisp(part, civ3::bytes_of(part) - civ3::bytes_of(box) - ListBox::base_at);
+	civ3::set_vtordisp(form, static_cast<uint32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(box.ptr())) - ListBox::form_at);
+	civ3::set_vtordisp(part, static_cast<uint32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(box.ptr())) - ListBox::base_at);
 }
 
 int32_t seek_id(ListBoxBase self, int32_t id) {
@@ -125,7 +126,7 @@ int32_t list_box_find(ListBox self, gaddr<const char> text) {
 	const int32_t at = rows.index();
 	int32_t found = -1;
 	for (int32_t k = 0; k < rows.count(); ++k) {
-		if (!strcasecmp(Bytes(name_list_next_name(rows)).str().data(), Bytes(text).str().data())) {
+		if (!strcasecmp(civ3::chars(name_list_next_name(rows)), civ3::chars(text))) {
 			found = rows.index();
 			break;
 		}

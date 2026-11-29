@@ -23,7 +23,7 @@
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/crt/host.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/debug_trace.h"
@@ -94,7 +94,10 @@ namespace civ3::ui {
 namespace {
 
 CIV3_LITERAL(citizen_head_width, int32_t, 49);
-CIV3_GLOBAL(citizen_tip_text, citizen_tip_text, char[0x104]);
+// The original's buffer is 0x104 bytes, and a citizen's 0x106-byte tip copied
+// whole runs two bytes past it, into memory no code of the exe references;
+// the two are kept here so that the copy needs no cut.
+CIV3_GLOBAL(citizen_tip_text, citizen_tip_text, ::civ3::FixedString<0x106>);
 
 // The player's city, or another's for anyone outside a network game with
 // the debug bits' 4, which a network game clears, as the draft button's
@@ -367,7 +370,7 @@ void city_form_lay_out_production(CityForm self) {
 	const UiRect rect = surface.jgl_surface() ? surface.jgl_surface()->as<civ3::engine::WindowSurface>().bounds() : UiRect::none();
 	if (const gaddr<char> title = self.queue_texts()[shift ? 1 : 0]) {
 		const int32_t width = rect.right() - rect.left();
-		civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), Bytes(title).str().size());
+		civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(chars(title)));
 	}
 	// The list laid out below the queue, as wide as its window was.
 	const engine::WindowSurface list_jgl = list.surface().jgl_surface()->as<engine::WindowSurface>();
@@ -450,8 +453,7 @@ void city_form_citizen_tip(CityForm self, int32_t x, int32_t y, bool popup, bool
 	civ3::storage_t<int32_t[9]> shares_storage{};
 	civ3::storage_t<int32_t[9]> causes_storage{};
 	const Array<Field<int32_t>, 9> causes = civ3::local_view<int32_t[9]>(causes_storage), shares = civ3::local_view<int32_t[9]>(shares_storage);
-	civ3::storage_t<char[0x100]> line_storage{};
-	const Text<0x100> line = civ3::local_view<char[0x100]>(line_storage);
+	civ3::FixedString<0x100> line{};
 	const UiRect box = UiRect(self.citizens_box().ptr().as<UiRect>());
 	bool hide = false;
 	if (civ3::get_rect(box).contains(static_cast<uint32_t>(x), static_cast<uint32_t>(y))) {
@@ -489,7 +491,7 @@ void city_form_citizen_tip(CityForm self, int32_t x, int32_t y, bool popup, bool
 				popup_show(form, 0, 0);
 			}
 			civ3::ui::citizen_set_tip(citizen);
-			civ3::bytes_of(citizen_tip_text()).strcpy(civ3::bytes_of(citizen.tip()));
+			citizen_tip_text().assign(citizen.tip().view());
 			civ3::engine::window_show_tip(self.as<civ3::Window>(), citizen_tip_text().ptr(), rect);
 			civ3::engine::window_present_pending();
 			self.tip_shown() = 1;
@@ -677,7 +679,7 @@ void city_form_list_refresh(TaggedListBox self) {
 				else
 					value = queued_or_built(City(the_city_form().city().get()), id()) ? 1 : 0;
 			}
-			Bytes(self.values()).at<uint32_t>(sizeof(uint32_t) * static_cast<uint32_t>(k)).set(value);
+			self.values()[static_cast<uint32_t>(k)] = value;
 		}
 		rows.advance();
 	}
@@ -731,8 +733,8 @@ void city_form_load_improvement_art(CityForm self) {
 	const auto sprites = [&](int32_t n) -> gaddr<Sprite> {
 		const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(n) * Sprite::size + SpriteArray::header_size);
 		if (!block) return nullptr;
-		Bytes(block).at<int32_t>(0).set(n);
-		const gaddr<void> first = (Bytes(block) + SpriteArray::header_size).ptr();
+		civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(n);
+		const gaddr<void> first = (block.as<uint8_t>() + static_cast<int32_t>(SpriteArray::header_size)).as<void>();
 		crt::eh_vector_constructor_iterator(first, Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 		return first.as<Sprite>();
 	};
@@ -788,7 +790,7 @@ uint32_t city_form_draw_improvement_text(Form form, int32_t id, int32_t, UiRect 
 	rect.right() = rect.right() + 2;
 	rect.bottom() = rect.bottom() + 2;
 	if (text)
-		civ3::engine::surface_draw_text_left_in_rect(form.surface(), text, rect.as<civ3::Clip>(), Bytes(text).str().size());
+		civ3::engine::surface_draw_text_left_in_rect(form.surface(), text, rect.as<civ3::Clip>(), std::strlen(chars(text)));
 	return 1;
 }
 
@@ -841,8 +843,8 @@ void city_form_fill_improvements(CityForm self) {
 	const civ3::gaddr<Building> buildings = civ3::the_scenario().buildings().get();
 	const auto add = [&](int32_t k) {
 		if (!cities::has_improvement(City(self.city()), k, true)) return;
-		civ3::temp_str().bytes()[0] = 0;
-		civ3::bytes_of(civ3::temp_str()).strcpy(civ3::bytes_of(Building(buildings.plus(k)).name()));
+		civ3::temp_str()[0] = 0;
+		civ3::temp_str().assign(Building(buildings.plus(k)).name().view());
 		tagged_list_box_add(list, civ3::temp_str().ptr().as<const char>(), k, 0u, 0u);
 	};
 	const auto plain = [&](const Building r) {
@@ -928,9 +930,8 @@ void city_form_draw_header(CityForm self, int32_t x, int32_t y) {
 	// The treasury's and the population's digits, where the original's frame
 	// has them; the calls go below it.
 
-	civ3::storage_t<char[12]> population_digits_storage{};
-	civ3::storage_t<char[12]> gold_digits_storage{};
-	const Text<12> gold_digits = civ3::local_view<char[12]>(gold_digits_storage), population_digits = civ3::local_view<char[12]>(population_digits_storage);
+	civ3::FixedString<12> population_digits{};
+	civ3::FixedString<12> gold_digits{};
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	const Surface surface = self.form().surface();
 	const auto city = [&] { return City(self.city()); };
@@ -942,8 +943,8 @@ void city_form_draw_header(CityForm self, int32_t x, int32_t y) {
 		civ3::engine::surface_set_font(surface, civ3::ui::font_get(size, 0), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
 	};
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
-	const auto len = [&](gaddr<char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); };
-	const auto append = [&](gaddr<const char> text) { Bytes(temp).strcat(Bytes(text)); };
+	const auto len = [&](gaddr<char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); };
+	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
 	const auto centred = [&](gaddr<char> text, int32_t at) {
 		civ3::engine::surface_draw_text_centered(surface, text, 0, static_cast<uint32_t>(at), static_cast<uint32_t>(civ3::the_scenario().screen_width().get()), static_cast<int32_t>(len(text)));
 	};
@@ -957,13 +958,13 @@ void city_form_draw_header(CityForm self, int32_t x, int32_t y) {
 	// Its founding.
 	font(0xc);
 	style(0x80002108u);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	append(self.city_name_texts()[0].get());
 	append(::civ3::source_literals::str_space.ptr());
 	civ3::game::date_format(temp, city().founded());
 	centred(temp, y + 0x1b);
 	// Its owner's treasury.
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	style(0x80000000);
 	crt::write_decimal(gold_digits.ptr().as<char>(), owner().gold_key() + owner().gold_rest());
 	append(gold_digits.ptr());
@@ -974,7 +975,7 @@ void city_form_draw_header(CityForm self, int32_t x, int32_t y) {
 	// Its population: of each of its sizes a city's ten thousand times the
 	// size, and its food's share of the next, with commas between the
 	// thousands.
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	append(self.city_name_texts()[1].get());
 	append(::civ3::source_literals::str_space.ptr());
 	append(::civ3::source_literals::str_space.ptr());
@@ -983,22 +984,22 @@ void city_form_draw_header(CityForm self, int32_t x, int32_t y) {
 	if (cost_factor == 0 || (cost_factor == -1 && food == INT32_MIN)) divide_error("city_form_draw_header");
 	const uint32_t people = static_cast<uint32_t>(size * (size + 1) / 2 * 10000) + static_cast<uint32_t>(food / cost_factor);
 	civ3::crt::format(population_digits.ptr(), ::source_literals::str_unsigned.ptr(), static_cast<unsigned long>(people));
-	std::string digits(civ3::bytes_of(population_digits).str());
+	std::string digits(population_digits.view());
 	for (size_t k = digits.size(), n = 0; k > 0; --k, ++n)
 		if (n == 3) {
 			digits.insert(k, 1, ',');
 			n = 0;
 		}
-	Bytes(temp).strcat(digits.c_str());
+	civ3::temp_str().append(digits);
 	crt::upper_case(temp);
 	text(left, y + 0x3c);
 	// Its owner's government and the date.
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const biq::Government government = civ3::the_scenario().governments()[owner().government()];
 	append(government.name().ptr());
 	crt::upper_case(temp);
 	text(right, y + 0x2b);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	crt::upper_case(temp);
 	text(right, y + 0x3c);
@@ -1029,8 +1030,7 @@ void luxury_list_sort(LuxuryList self) {
 void city_form_draw_luxuries(CityForm self) {
 	// The digits of a spare count, where the original's frame has them; the
 	// calls go below it.
-	civ3::storage_t<char[12]> digits_storage{};
-	const Text<12> digits = civ3::local_view<char[12]>(digits_storage);
+	civ3::FixedString<12> digits{};
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	const Surface surface = self.form().surface();
 	const int32_t left = (civ3::the_scenario().screen_width() - self.background().width()) / 2;
@@ -1041,7 +1041,7 @@ void city_form_draw_luxuries(CityForm self) {
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
 	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
 	if (const gaddr<char> heading = self.section_labels()[CityForm::luxuries_label])
-		civ3::engine::surface_draw_text(surface, heading, static_cast<uint32_t>(left + 0xa2), static_cast<uint32_t>(top + 0x202), Bytes(heading).str().size());
+		civ3::engine::surface_draw_text(surface, heading, static_cast<uint32_t>(left + 0xa2), static_cast<uint32_t>(top + 0x202), std::strlen(chars(heading)));
 	const int32_t row_height = (0xbe) / 8;
 	int32_t y = top + 0x20c + 3;
 	const bool marketplace =
@@ -1079,13 +1079,13 @@ void city_form_draw_luxuries(CityForm self) {
 		}
 		civ3::engine::sprite_draw(self.luxury_icons()[index], surface, static_cast<uint32_t>(column + 0xc), static_cast<uint32_t>(y), civ3::Palette(0));
 		// "(n)": the owner's spare copies, plus one.
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const uint8_t spare = player(city.owner()).spare_resources()[g];
-		Bytes(temp).strcpy(Bytes(::civ3::source_literals::str_open_paren.ptr()));
+		civ3::temp_str().assign(::civ3::source_literals::str_open_paren.get());
 		crt::write_decimal(digits.ptr().as<char>(), spare + 1);
-		Bytes(temp).strcat(civ3::bytes_of(digits));
-		Bytes(temp).strcat(Bytes(::civ3::source_literals::str_close_paren.ptr()));
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(column), static_cast<uint32_t>(y + 8), Bytes(temp).str().size());
+		civ3::temp_str().append(digits.view());
+		civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
+		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(column), static_cast<uint32_t>(y + 8), std::strlen(chars(temp)));
 		const Sprite face = self.icons()[CityForm::luxury_icon];
 		if (marketplace) {
 			// The marketplace's faces of this luxury, the table's step.

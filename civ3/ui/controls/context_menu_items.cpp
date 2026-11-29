@@ -1,5 +1,5 @@
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
@@ -254,7 +254,7 @@ void context_menu_measure(ContextMenu self, gaddr<const char> text) {
 		return;
 	}
 	const auto width = [&] {
-		const size_t bar = Bytes(text).str().find('|');
+		const size_t bar = cstr::view(chars(text)).find('|');
 		if (bar != std::string_view::npos) {
 			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =

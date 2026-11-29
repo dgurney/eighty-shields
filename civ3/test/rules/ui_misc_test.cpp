@@ -60,7 +60,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	ui::main_screen_debug_start(screen);
 	h.check("main_screen_debug_start", "0x004e3210", "single_player", Record().hex("debug_bits", game.debug_bits().get())
 	        .add("score", static_cast<int32_t>(player(static_cast<uint32_t>(me)).score().get()))
-	        .add("name", std::string(civ().name().get())).add("noun", std::string(civ().noun().get())));
+	        .add("name", std::string(civ().name().view())).add("noun", std::string(civ().noun().view())));
 	const auto record = [&] {
 		return Record().add("mode", screen.mode().get()).add("type", screen.debug_type().get())
 		       .add("player", screen.debug_player().get()).add("experience", screen.debug_experience().get());

@@ -6,7 +6,7 @@
 #include "civ3/net/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/net/meetings.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
@@ -38,21 +38,37 @@ namespace civ3::net {
 
 namespace {
 
+// An array of the queues with each of its bytes `byte` (0xff for -1).
+template <class A> void fill(const A& array, uint8_t byte) {
+	uint8_t* const first = civ3::raw_bytes(array.ptr());
+	std::memset(first, byte, static_cast<size_t>(civ3::raw_bytes(array.ptr().plus(A::count)) - first));
+}
+
 // The network game's queues of animations and of moves
-// (civ3/game/animation_queue.cpp), 0x2000 entries each in arrays of the
-// network object: their offsets in it, their elements' size, and the byte
-// each byte of them takes (0xff for -1); and the queue of moves' change mark.
-struct Fill {
-	uint32_t at, size;
-	uint8_t byte;
-};
-constexpr uint32_t queue = 0x2000;
-constexpr Fill queues[] = {
-	{0x02268, 1, 0}, {0x04268, 4, 0xff}, {0x0c268, 4, 0},    {0x14268, 4, 0xff}, {0x1c268, 1, 0},
-	{0x1e268, 1, 0}, {0x20268, 4, 0xff}, {0x28268, 4, 0xff}, {0x30268, 4, 0xff}, {0x38268, 1, 0},
-	{0x3a268, 4, 0}, {0x42268, 1, 0},    {0x44268, 4, 0xff}, {0x4c268, 4, 0xff}, {0x54268, 4, 0xff},
-	{0x5c268, 4, 0}, {0x64268, 1, 0},    {0x66268, 1, 0},    {0x68268, 1, 0},    {0x6a268, 4, 0},
-};
+// (civ3/game/animation_queue.cpp), in the original's order, all but the
+// actions' other units.
+void clear_queues(const mp::Queues q) {
+	fill(q.started(), 0);
+	fill(q.unit(), 0xff);
+	fill(q.kind(), 0);
+	fill(q.player(), 0xff);
+	fill(q.played(), 0);
+	fill(q.flag_b(), 0);
+	fill(q.action(), 0xff);
+	fill(q.by(), 0xff);
+	fill(q.facing(), 0xff);
+	fill(q.byte_38268(), 0);
+	fill(q.time(), 0);
+	fill(q.move_started(), 0);
+	fill(q.move_unit(), 0xff);
+	fill(q.move_x(), 0xff);
+	fill(q.move_y(), 0xff);
+	fill(q.move_step(), 0);
+	fill(q.move_follow(), 0);
+	fill(q.move_fast(), 0);
+	fill(q.move_done(), 0);
+	fill(q.move_time(), 0);
+}
 
 // The pending deal's two lists (mp_pending_deal's, at 0x1c and 0x2c: their
 // heads, the words after and before), each node destroyed through its
@@ -110,10 +126,10 @@ void mp_restart(MpObject self) {
 		self.draws()[k] = -1;
 		self.go_replied_at()[k] = 0;
 	}
-	civ3::bytes_of(mp_tech_flags()).fill(0, 0x200);
-	civ3::bytes_of(mp_city_flags()).fill(1, 0x200);
+	std::memset(civ3::raw_bytes(mp_tech_flags().ptr()), 0, 0x200);
+	std::memset(civ3::raw_bytes(mp_city_flags().ptr()), 1, 0x200);
 	self.animation_queues().moves_changed() = 0;
-	for (const Fill& f : queues) (civ3::bytes_of(self) + f.at).fill(f.byte, f.size * queue);
+	clear_queues(self.animation_queues());
 	// By player (0 to 8): its turn not done, its mark, its drop and its
 	// meeting cleared.
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
@@ -128,7 +144,8 @@ void mp_restart(MpObject self) {
 		self.un_votes()[k] = -1;
 		self.un_voted()[k] = 0;
 	}
-	civ3::bytes_of(the_meetings().kinds()[9]).at<uint8_t>(0) = 0;
+	// Its low byte alone, as the original writes it.
+	the_meetings().kinds()[9] = static_cast<int32_t>(static_cast<uint32_t>(the_meetings().kinds()[9].get()) & ~0xffu);
 }
 
 void apply_resynch(MpObject self, ResynchMessage message) {

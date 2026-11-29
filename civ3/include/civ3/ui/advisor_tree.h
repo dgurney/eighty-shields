@@ -27,9 +27,9 @@ struct TechRow : View<TechRow, TechRowLayout> {
 struct TechTreeLayout {
 	embed<Advisor> advisor;
 	uint8_t stole;
-	char labels[4][0x104];
-	char tip[0x400];
-	char art_paths[5][0x104];
+	FixedString<0x104> labels[4];
+	FixedString<0x400> tip;
+	FixedString<0x104> art_paths[5];
 	uint8_t before_city[3];
 	gaddr<City> target_city;
 	uint32_t era;

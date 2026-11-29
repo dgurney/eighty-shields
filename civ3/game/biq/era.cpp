@@ -24,8 +24,8 @@ civ3::gaddr<char> civ3::biq::researcher_name(Scenario s, uint32_t index) {
 // Returns what the original leaves: the address past the last name.
 civ3::gaddr<char> civ3::biq::era::clear_researchers(Era r) {
 	r.researcher_name_count() = 0;
-	for (uint32_t k = 0; k < 5; ++k) r.researcher_names()[k].bytes()[0] = 0;
-	return (civ3::bytes_of(r.researcher_names()) + elem_size<decltype(r.researcher_names())>).ptr<char>();
+	for (uint32_t k = 0; k < 5; ++k) r.researcher_names()[k][0] = 0;
+	return r.researcher_names()[0].ptr() + static_cast<int32_t>(sizeof(r.researcher_names()));
 }
 
 // The record reader (civ3/include/civ3/game/biq/reader.h): the names alone,

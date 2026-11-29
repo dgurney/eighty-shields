@@ -11,9 +11,9 @@ namespace civ3::biq {
 
 struct BuildingLayout {
 	uint32_t unread;                   // 0x000, the record's length, then what is left of it
-	char description[64];              // 0x004
-	char name[32];                     // 0x044
-	char civilopedia[32];              // 0x064, the Civilopedia's key, BLDG_Palace
+	FixedString<64> description;       // 0x004
+	FixedString<32> name;              // 0x044
+	FixedString<32> civilopedia;       // 0x064, the Civilopedia's key, BLDG_Palace
 	int32_t doubles_happiness_of;      // 0x084, a building, or -1
 	int32_t gain_in_every_city;        // 0x088, a building, or -1
 	int32_t gain_on_continent;         // 0x08c, a building, or -1

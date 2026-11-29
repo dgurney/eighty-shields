@@ -39,8 +39,8 @@ struct BiqVersionLayout {
 	uint32_t unknown_8;                // 0x008
 	uint32_t major;                    // 0x00c, 2 to 12
 	uint32_t minor;                    // 0x010
-	char description[640];             // 0x014
-	char title[64];                    // 0x294
+	FixedString<640> description;      // 0x014
+	FixedString<64> title;             // 0x294
 };
 static_assert(offsetof(BiqVersionLayout, unknown_4) == 0x004);
 static_assert(offsetof(BiqVersionLayout, unknown_8) == 0x008);
@@ -94,19 +94,19 @@ struct ScenarioLayout {
 	uint8_t rules_kind;                // 0x001c, the default rules it has: 1 conquests.biq's, 2 civ3F.bix's, 0 others
 	uint8_t default_rules_kind;        // 0x001d, the rules_kind of the default rules the load sequence loaded last
 	uint8_t loaded;                    // 0x001e, the last load sequence's load succeeded
-	char rules_file[0x104];            // 0x001f, the default rules' file instead of rules_kind's, or empty
+	FixedString<0x104> rules_file;     // 0x001f, the default rules' file instead of rules_kind's, or empty
 	uint8_t pad0[0x124 - 0x123];
 	uint32_t biq_size;                 // 0x0124, the BIQ data's bytes
-	char path[0x104];                  // 0x0128, the scenario's folder: its file without the extension
-	char file[0x104];                  // 0x022c, the scenario's file, which set_folder sets the folder from
+	FixedString<0x104> path;           // 0x0128, the scenario's folder: its file without the extension
+	FixedString<0x104> file;           // 0x022c, the scenario's file, which set_folder sets the folder from
 	uint8_t path_changed;              // 0x0330, set_folder (or a saved game's record) changed the folder
 	uint8_t unknown_331;               // 0x0331, set while a saved game's scenario loads, cleared after default rules
 	uint8_t from_saved_game;           // 0x0332, set while the "BIC " record's read loads a saved game's scenario
-	char civ3_folder[0x104];           // 0x0333, Civilization III's, with a '\' at its end: empty until it is asked for
-	char ptw_folder[0x104];            // 0x0437, Play the World's, the same
+	FixedString<0x104> civ3_folder;    // 0x0333, Civilization III's, with a '\' at its end: empty until it is asked for
+	FixedString<0x104> ptw_folder;     // 0x0437, Play the World's, the same
 	uint8_t pad3[0x63f - 0x53b];
-	char load_path[0x104];             // 0x063f, the file the loader reads
-	char found[0x104];                 // 0x0743, the resolver's result: where it found a file, or the file's name
+	FixedString<0x104> load_path;      // 0x063f, the file the loader reads
+	FixedString<0x104> found;          // 0x0743, the resolver's result: where it found a file, or the file's name
 	uint8_t pad4[0x848 - 0x847];
 	uint32_t sections_loaded[5];       // 0x0848, by the bits of the loader's request mask
 	int32_t default_citizen;           // 0x085c, the last CTZN record whose first field is set

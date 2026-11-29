@@ -28,7 +28,6 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/pcx.h"
@@ -37,6 +36,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/ui/end_screens.h"
 #include "civ3/game/state.h"
 
@@ -146,14 +146,13 @@ void sound_bulb(int32_t pitch_n, float per) {
 // The label beside bulb row `row`: "<the leader's name> <its title>",
 // centred in the column.
 void draw_title(RankView self, uint32_t title_at, int32_t y) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const gaddr<const char> title = label_text(title_at);
 	const Player p = player(civ3::the_main_screen().screen_player());
 	const gaddr<char> name = players::leader_name(p);
 	crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_two_texts.ptr(), crt::string_arg(name), crt::string_arg(title));
-	const Bytes text = civ3::bytes_of(temp_str());
-	const int32_t length = static_cast<int32_t>(text.str().size());
-	engine::surface_draw_text_centered(self.form().surface(), text.ptr<const char>(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
+	const int32_t length = static_cast<int32_t>(civ3::temp_str().size());
+	engine::surface_draw_text_centered(self.form().surface(), civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
 }
 
 void draw_at(Sprite sprite, Surface surface, int32_t x, int32_t y) {
@@ -314,7 +313,7 @@ void rank_view_draw(RankView self) {
 	const gaddr<const char> title = label_text(labels::rank_view_title);
 	const DrawingFont font = font_get(static_cast<int32_t>(title_font), 0);
 	if (title) {
-		const int32_t length = static_cast<int32_t>(Bytes(title).str().size());
+		const int32_t length = static_cast<int32_t>(std::strlen(chars(title)));
 		engine::surface_draw_text_centered_at_with_font(surface, font, title, static_cast<uint32_t>(title_x), static_cast<uint32_t>(title_y), length);
 	}
 	const int32_t elapsed = static_cast<int32_t>(platform::timer::milliseconds() - self.phase_started());

@@ -5,7 +5,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/main_screen.h"
@@ -15,6 +15,8 @@
 #include "civ3/ui/state.h"
 #include "civ3/ui/text_field_group.h"
 #include "civ3/ui/regions.h"
+
+#include <cstring>
 
 namespace civ3::ui {
 namespace {
@@ -31,10 +33,11 @@ void place_in_owner(Popup self) {
 }
 
 void reset_button_art(Popup self) {
-	const Array art = popup_button_art();
-	for (uint32_t row = 0; row < 10; ++row)
+	const ButtonArt art = popup_button_art();
+	for (uint32_t k = 0; k < 3; ++k) self.button_art().state_fills()[k] = art.state_fills()[k].get();
+	for (uint32_t kind = 0; kind < 9; ++kind)
 		for (uint32_t k = 0; k < 3; ++k)
-			self.button_art()[row][k] = art[row][k].get();
+			self.button_art().piece_sprites()[kind][k] = art.piece_sprites()[kind][k].get();
 }
 
 // The look that a popup whose byte 0x574 is set keeps (its fonts, its
@@ -89,8 +92,8 @@ void popup_reset(Popup self) {
 	self.reset_contents();
 	self.style() = popup_style().get();
 	self.choices_hook() = popup_choices_hook().get();
-	civ3::bytes_of(self.choices_shown()).copy(civ3::bytes_of(popup_choices_shown()), sizeof(PopupSound::Layout));
-	civ3::bytes_of(self.choices_hidden()).copy(civ3::bytes_of(popup_choices_hidden()), sizeof(PopupSound::Layout));
+	std::memmove(raw_bytes(self.choices_shown().ptr()), raw_bytes(popup_choices_shown().ptr()), sizeof(PopupSound::Layout));
+	std::memmove(raw_bytes(self.choices_hidden().ptr()), raw_bytes(popup_choices_hidden().ptr()), sizeof(PopupSound::Layout));
 	free_text(self.ok_text());
 	free_text(self.cancel_text());
 	delete_text(self.ok_tooltip());

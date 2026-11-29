@@ -12,7 +12,6 @@
 // allocates are allocated too: a landmass's index that the tiles hold reads
 // them as the original's does, past their ends where it is out of range.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include <array>
 #include <cstdlib>

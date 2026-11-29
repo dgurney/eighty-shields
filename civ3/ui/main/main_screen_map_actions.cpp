@@ -27,7 +27,8 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/override.h"
@@ -137,8 +138,8 @@ void main_screen_debug_key(MainScreen self) {
 	// A choice of each name of a table, the one of `chosen` selected.
 	const auto choose_from = [&](gaddr<const char> names, uint32_t stride, int32_t count, int32_t chosen) {
 		for (int32_t k = 0; k < count; ++k) {
-			civ3::temp_str().bytes()[0] = 0;
-			civ3::bytes_of(temp_str()).strcpy(Bytes(names + static_cast<int32_t>(stride * static_cast<uint32_t>(k))));
+			civ3::temp_str()[0] = 0;
+			temp_str().assign(cstr::view(chars(names + static_cast<int32_t>(stride * static_cast<uint32_t>(k)))));
 			popup_add_choice(p.choices(), civ3::temp_str().ptr().as<const char>(), k);
 			if (k == chosen) p.preset() = k;
 		}
@@ -148,8 +149,8 @@ void main_screen_debug_key(MainScreen self) {
 		popup_form_set_text(p, civ3::script_path().ptr().as<const char>(), ::source_literals::str_debug_unit.ptr().as<const char>(), -1, nullptr, Popup::cancel, nullptr);
 		const Scenario scenario = the_scenario();
 		for (int32_t t = 0; t < static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count().get())); ++t) {
-			civ3::temp_str().bytes()[0] = 0;
-			civ3::bytes_of(temp_str()).strcpy(civ3::bytes_of(scenario.unit_types()[t].name()));
+			civ3::temp_str()[0] = 0;
+			temp_str().assign(scenario.unit_types()[t].name().view());
 			popup_add_choice(p.choices(), civ3::temp_str().ptr().as<const char>(), t);
 			if (t == debug_unit_type().get()) p.preset() = t;
 		}
@@ -336,8 +337,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	civ3::storage_t<MenuUnitItem> blank_storage{};
 	const MenuUnitItem blank = civ3::local_view<MenuUnitItem>(blank_storage);
-	civ3::storage_t<char[4]> digits_storage{};
-	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
+	civ3::FixedString<4> digits{};
 	civ3::storage_t<GamePopup> rename_popup_storage{};
 	const Popup rename_popup = civ3::local_view<GamePopup>(rename_popup_storage).popup();
 	civ3::storage_t<GamePopup> abandon_popup_storage{};
@@ -351,13 +351,13 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text_labels()[offset / sizeof(uint32_t)].get());
 	};
 	const auto append = [&](gaddr<const char> text) {
-		civ3::bytes_of(temp_str()).strcat(Bytes(text));
+		temp_str().append(cstr::view(chars(text)));
 	};
 	const auto number = [&](int32_t v) {
-		civ3::crt::write_decimal(digits.as<char>(), v);
-		append(digits);
+		civ3::crt::write_decimal(digits.ptr(), v);
+		append(digits.ptr());
 	};
-	const auto clear = [&] { civ3::temp_str().bytes()[0] = 0; };
+	const auto clear = [&] { civ3::temp_str()[0] = 0; };
 	const auto add = [&](int32_t id) {
 		context_menu_add_item(menu, id, civ3::temp_str().ptr().as<int8_t>(), false, civ3::Sprite::none());
 	};
@@ -402,9 +402,9 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 	}
 	// The types of the units listed, whose Civilopedia entries it offers: a
 	// strategy's under its base type.
-	gaddr<void> types = nullptr;
-	if (type_count()) types = civ3::crt::operator_new(static_cast<uint32_t>(type_count()));
-	for (int32_t i = 0; i < type_count(); ++i) Bytes(types).at<uint8_t>(static_cast<uint32_t>(i)) = 0;
+	gaddr<uint8_t> types = nullptr;
+	if (type_count()) types = civ3::crt::operator_new(static_cast<uint32_t>(type_count())).as<uint8_t>();
+	for (int32_t i = 0; i < type_count(); ++i) raw_bytes(types)[i] = 0;
 	self.units_listed() = 0;
 
 	for (;;) {
@@ -463,7 +463,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				const Unit v(item.unit());
 				if (!v) continue;
 				const int32_t base = civ3::scenario::unit_type(v.type()).base_type();
-				Bytes(types).at<uint8_t>(static_cast<uint32_t>(base != -1 ? base : v.type())) = 1;
+				raw_bytes(types)[base != -1 ? base : v.type()] = 1;
 				self.units_listed() = 1;
 				civ3::ui::menu_unit_item_write_text(item);
 				const uint32_t colored = item.colored() || v.captive_race() != -1;
@@ -559,7 +559,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 		if (self.units_listed()) {
 			separator();
 			for (int32_t i = 0; i < type_count(); ++i) {
-				if (!Bytes(types).at<uint8_t>(static_cast<uint32_t>(i)).get()) continue;
+				if (!raw_bytes(types)[i]) continue;
 				clear();
 				append(label(labels::civilopedia_entry_for));
 				append(::civ3::source_literals::str_space.ptr());
@@ -600,11 +600,11 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				// The name taken unless it is empty or another city's.
 				if (static_cast<uint32_t>(civ3::ui::popup_show(rename_popup, 0, 0))) break;
 				civ3::engine::string_trim(snippet_state::entered_text()[0].ptr());
-				bool ok = snippet_state::entered_text()[0].bytes()[0] != 0;
+				bool ok = snippet_state::entered_text()[0][0] != 0;
 				const IdList cities = the_city_list();
 				for (int32_t i = 0; ok && i <= cities.last(); ++i) {
 					const City other = City(cities.object(i).as<City>());
-					if (other && other != city && snippet_state::entered_text()[0].bytes()[0] &&
+					if (other && other != city && snippet_state::entered_text()[0][0] &&
 					    crt::same_ignoring_case(other.name().ptr(), snippet_state::entered_text()[0].ptr()))
 						ok = false;
 				}
@@ -616,10 +616,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				net::send_city_name(the_mp_object(), city, snippet_state::entered_text()[0].ptr());
 			} else {
 				// lstrcpynA's: at most 23 bytes and a NUL.
-				uint32_t i = 0;
-				for (; i + 1 < 0x18 && snippet_state::entered_text()[0].bytes()[i].get(); ++i)
-					Bytes(name).at<uint8_t>(i) = snippet_state::entered_text()[0].bytes()[i].get();
-				Bytes(name).at<uint8_t>(i) = 0;
+				city.name().assign_capped(snippet_state::entered_text()[0].data(), 0x18);
 				self.as<Window>().refresh();
 			}
 			ui::destroy_game_popup(rename_popup.as<GamePopup>());
@@ -730,8 +727,7 @@ void open_tile_info(Form self, int32_t sx, int32_t sy, int32_t player) {
 	const Local<int32_t> food = civ3::local_view<int32_t>(food_storage), shields = civ3::local_view<int32_t>(shields_storage);
 	civ3::storage_t<int32_t> commerce_storage{};
 	const Local<int32_t> commerce = civ3::local_view<int32_t>(commerce_storage);
-	civ3::storage_t<char[4]> digits_storage{};
-	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
+	civ3::FixedString<4> digits{};
 	const Local<int32_t> at_x = civ3::local_view<int32_t>(sx_slot_storage), at_y = civ3::local_view<int32_t>(sy_slot_storage);
 	const TileInfo info = self.as<TileInfo>();
 	const Sprite sprite = info.background();
@@ -786,14 +782,14 @@ const Game game = the_game();
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text_labels()[offset / sizeof(uint32_t)].get());
 	};
 	const auto append = [&](gaddr<const char> text) {
-		civ3::bytes_of(temp_str()).strcat(Bytes(text));
+		temp_str().append(cstr::view(chars(text)));
 	};
 	const auto number = [&](int32_t v) {
-		civ3::crt::write_decimal(digits.as<char>(), v);
-		append(digits);
+		civ3::crt::write_decimal(digits.ptr(), v);
+		append(digits.ptr());
 	};
 	const auto draw = [&](int32_t at_left, int32_t at_top) {
-		const uint32_t n = static_cast<uint32_t>(civ3::bytes_of(temp_str()).str().size());
+		const uint32_t n = static_cast<uint32_t>(temp_str().size());
 		engine::surface_draw_text(box, temp_str().ptr(), static_cast<uint32_t>(at_left), static_cast<uint32_t>(at_top), static_cast<int32_t>(n));
 	};
 	const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::player(player).id().get()) & 31);
@@ -801,7 +797,7 @@ const Game game = the_game();
 	if (!explored) {
 		civ3::engine::sprite_draw(sprite, self ? box : Surface::none(), 0, 0, civ3::Palette::none());
 		style();
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(label(labels::no_information));
 		draw(0x1e, 0x7e);
 	} else {
@@ -819,7 +815,7 @@ const Game game = the_game();
 		shields.set(yield.operator()<map::shield_yield_at>());
 		commerce.set(yield.operator()<map::commerce_yield_at>());
 		style();
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(label(labels::food));
 		append(::civ3::source_literals::str_space.ptr());
 		number(food.get());
@@ -829,13 +825,13 @@ const Game game = the_game();
 		append(::civ3::source_literals::str_space.ptr());
 		number(commerce.get());
 		draw(0x62, 0x7c);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(label(labels::shields));
 		append(::civ3::source_literals::str_space.ptr());
 		number(shields.get());
 		draw(0x6e, 0x8a);
 		const Tile t = tile();
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const bool landmark = static_cast<uint8_t>(t.is_landmark()) != 0;
 		const biq::Terrain terrain = the_scenario().terrains()[t.terrain_type()];
 		append((landmark ? biq::terrain::landmark_name(terrain)
@@ -845,7 +841,7 @@ const Game game = the_game();
 			debug(8) ? static_cast<uint32_t>(t.get_resource())
 			         : static_cast<uint32_t>(civ3::tile::resource_visible_to(t, player)));
 		if (resource != -1) {
-			civ3::temp_str().bytes()[0] = 0;
+			civ3::temp_str()[0] = 0;
 			append(the_scenario().resources()[resource].name().ptr());
 			draw(0x1e, 0x8a);
 		}
@@ -853,14 +849,14 @@ const Game game = the_game();
 	if (!civ3::net::is_multiplayer() && debug(4)) {
 		// The tile's place, in the middle of its picture's width.
 		style();
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		append(::civ3::source_literals::str_open_paren.ptr());
 		number(x);
 		append(::civ3::source_literals::str_comma_space.ptr());
 		number(y);
 		append(::civ3::source_literals::str_close_paren.ptr());
 		const uint32_t w = the_map().zoomed() ? 0x40 : 0x80;
-		const uint32_t n = static_cast<uint32_t>(civ3::bytes_of(temp_str()).str().size());
+		const uint32_t n = static_cast<uint32_t>(temp_str().size());
 		engine::surface_draw_text_in(box, temp_str().ptr(), w, 0, 0x1e, 0xf, static_cast<int32_t>(n));
 	}
 	close_popups(false);

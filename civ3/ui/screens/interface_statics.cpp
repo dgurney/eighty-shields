@@ -9,7 +9,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/source_literals.h"
@@ -105,8 +104,8 @@ void civ3::ui::cursor_sprites_destroy() {
 civ3::CitizenArt civ3::ui::citizen_art_construct(CitizenArt self) {
 	civ3::crt::eh_vector_constructor_iterator(self.sprites().ptr(), sizeof(Sprite::Layout), CitizenArt::sprite_count, code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	self.vtable() = CIV3_VTABLE(citizen_art_vtable);
-	self.heads_file().bytes()[0] = 0;
-	self.texts_file().bytes()[0] = 0;
+	self.heads_file()[0] = 0;
+	self.texts_file()[0] = 0;
 	return self;
 }
 void civ3::ui::citizen_art_destruct(CitizenArt self) {
@@ -137,8 +136,8 @@ uint32_t civ3::ui::preferences_destroy() { return civ3::ui::preferences_destruct
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.
 void civ3::ui::mp_join_initialize() {
-	civ3::mp_join_name().bytes()[0] = 0;
-	civ3::bytes_of(civ3::mp_join_connect()).strcat(::civ3::source_literals::str_none.get());
+	civ3::mp_join_name()[0] = 0;
+	civ3::mp_join_connect().append(::civ3::source_literals::str_none.get());
 	civ3::mp_join_direct() = 0;
 	civ3::mp_join_pending() = 0;
 }

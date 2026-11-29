@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/control_list.h"
 #include "civ3/ui/control_node.h"

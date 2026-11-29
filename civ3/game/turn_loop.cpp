@@ -13,9 +13,9 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/game/game.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -65,8 +65,6 @@ CIV3_STRING(str_mp_pbem_question, "MP_PBEM_QUESTION");
 } // namespace
 
 namespace {
-
-using civ3::Bytes;
 using civ3::City;
 using civ3::Field;
 using civ3::IdList;
@@ -89,22 +87,8 @@ constexpr int32_t loaded_none = 0x521;
 
 bool quitting() { return civ3::quit_game() != 0; }
 // The C runtime's strcmp's equality and strcpy, which the original inlines.
-bool same(civ3::gaddr<char> a, civ3::gaddr<const char> b) {
-	for (;; a += 1, b += 1) {
-		const uint8_t x = Bytes(a).at<uint8_t>(0), y = Bytes(b).at<uint8_t>(0);
-		if (x != y) return false;
-		if (!x) return true;
-	}
-}
-void copy_string(civ3::gaddr<char> to, civ3::gaddr<const char> from) {
-	uint8_t b;
-	do {
-		b = Bytes(from).at<uint8_t>(0);
-		from += 1;
-		Bytes(to).at<uint8_t>(0) = b;
-		to += 1;
-	} while (b);
-}
+bool same(civ3::gaddr<char> a, civ3::gaddr<const char> b) { return civ3::cstr::view(civ3::chars(a)) == civ3::cstr::view(civ3::chars(b)); }
+void copy_string(civ3::gaddr<char> to, civ3::gaddr<const char> from) { civ3::cstr::copy(civ3::chars(to), civ3::chars(from)); }
 
 // The power ranking's points: of a city's strategic and luxury resources,
 // of a nuclear weapon (ability 0x10), and of an improvement

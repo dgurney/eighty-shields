@@ -127,9 +127,9 @@ void military_advisor_draw_taken_units(MilitaryAdvisor self) {
 		text_add(said);
 		if (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a) {
 			do {
-				civ3::temp_str().bytes()[text_length(civ3::temp_str().ptr()) - 1] = 0;
+				civ3::temp_str().data()[static_cast<int32_t>(text_length(civ3::temp_str().ptr())) - 1] = 0;
 			} while (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a);
-			civ3::bytes_of(temp_str()).strcat(source_literals::str_ellipsis.get());
+			civ3::temp_str().append(source_literals::str_ellipsis.get());
 		}
 		const uint32_t x = static_cast<uint32_t>((panel.count - page) * 62 + panel.left);
 		civ3::engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr(), x, 0x2ce, static_cast<int32_t>(text_length(civ3::temp_str().ptr())));

@@ -4,7 +4,6 @@
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/startup.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/bytes.h"
 // The game's fatal error (0x005cdac0): a message in a game popup of its
 // frame, then the game shut down and the process ended; and that shutdown
 // (0x0056c540), which win_main's end does inline.
@@ -16,6 +15,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/state.h"
 #include "platform/process.h"
@@ -59,20 +59,20 @@ uint32_t civ3::ui::error_message(gaddr<const char> key, int32_t code) {
 		const int32_t word_slot = net::local_player_slot();
 		const uint32_t word = civ3::mp_player::player_records()[word_slot].id();
 		const int32_t name_slot = net::local_player_slot();
-		const auto name = civ3::mp_player::player_records()[name_slot].name();
+		const civ3::mp_player::Record named = civ3::mp_player::player_records()[name_slot];
 		for (uint32_t k = 0; k < mp_setup::slots; ++k) {
 			if (mp_setup::slot_words()[0][k]) continue;
-			civ3::bytes_of(mp_setup::slot_names()[k]).strcpy(civ3::bytes_of(name));
+			mp_setup::slot_names()[k].assign(named.name().view());
 			mp_setup::slot_words()[0][k] = word;
 			mp_setup::slot_words()[1][k] = 0;
 			break;
 		}
 	}
 	popup.popup().set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const gaddr<const char> label = civ3::text_labels()[label_fatal / ::civ3::labels::original_pointer_size].get();
 	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
-	civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(text));
+	civ3::temp_str().assign(cstr::view(chars(text)));
 	civ3::ui::popup_add_text(popup.as<civ3::Popup>(), civ3::temp_str().ptr(), false);
 	civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0);
 	civ3::ui::game_shutdown();

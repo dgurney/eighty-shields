@@ -17,9 +17,9 @@ using civ3::biq::Citizen;
 civ3::biq::Citizen civ3::biq::citizen::construct(Citizen z) {
 	z.unread() = 0;
 	z.is_default() = 0;
-	z.name() = "";
-	z.civilopedia() = "";
-	z.plural() = "";
+	z.name().assign_padded("");
+	z.civilopedia().assign_padded("");
+	z.plural().assign_padded("");
 	z.luxury() = 0;
 	z.research() = 0;
 	z.tax() = 0;

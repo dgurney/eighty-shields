@@ -1,6 +1,5 @@
 // Defensive bombardment, army fighter selection, and unit retreat.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"

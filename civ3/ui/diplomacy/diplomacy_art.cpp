@@ -1,6 +1,5 @@
 // The diplomacy screen's pictures and names (civ3/include/civ3/ui/diplomacy_window.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
@@ -8,6 +7,7 @@
 #include "civ3/ui/source_literals.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -56,7 +56,7 @@ void diplomacy_form_load_art(DiplomacyForm self) {
 	const auto read = [&](gaddr<const char> name, DiplomacyForm::Path kept) {
 		const gaddr<char> path = resolve(name), last = self.paths()[kept].ptr();
 		if (crt::same_ignoring_case(path, last)) return false;
-		Bytes(last).strcpy(Bytes(path));
+		self.paths()[kept].assign(cstr::view(chars(path)));
 		civ3::engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 2);
 		return true;
 	};
@@ -105,7 +105,7 @@ void diplomacy_form_load_art(DiplomacyForm self) {
 	// the AI's moods, the categories, and the items of those whose items
 	// have names of their own (one name for all of the players' three).
 	const gaddr<char> words = resolve(::civ3::source_literals::str_diplomacy_file.ptr());
-	civ3::bytes_of(self.paths()[DiplomacyForm::words_path]).strcpy(Bytes(words));
+	self.paths()[DiplomacyForm::words_path].assign(cstr::view(chars(words)));
 	const auto open = [&](gaddr<const char> section) { return static_cast<uint32_t>(civ3::engine::text_open(words, section)) == 0; };
 	const auto name = [&] {
 		civ3::engine::text_read_line();

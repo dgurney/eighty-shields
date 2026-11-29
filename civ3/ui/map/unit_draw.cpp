@@ -16,7 +16,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/controls.h"
@@ -53,8 +53,9 @@ constexpr uint32_t build_city = 0x20000002;
 // (0x0064aa50) do. The copies go past rc/guest.h, so the stack audit is
 // told of them: otherwise it takes the frame's bytes for dead, and its
 // poison overwrites the colours the palette is then given.
-void repeat_colours(Bytes colours, int32_t times) {
-	for (int32_t k = 1; k < times; ++k) (colours + 0x30 * static_cast<uint32_t>(k)).copy(colours, 0x30);
+void repeat_colours(gaddr<uint8_t> colours, int32_t times) {
+	uint8_t* const first = raw_bytes(colours);
+	for (int32_t k = 1; k < times; ++k) std::memmove(first + static_cast<int32_t>(0x30 * static_cast<uint32_t>(k)), first, 0x30);
 }
 
 } // namespace
@@ -151,7 +152,7 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 	uint8_t colours_storage[0x40 * 3]{};
 	// The palette's colours, where the original's frame has them, as their
 	// address is passed on.
-	const Bytes colours(civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
+	const gaddr<uint8_t> colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr();
 	if ((debug_bits() & 1) == 1 && (clean_map_bits().get() & 0x10000)) return;
 	const auto screen_player = civ3::the_main_screen().screen_player().get();
 	const auto has = [&](uint32_t ability) {
@@ -169,10 +170,10 @@ void unit_draw(Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
 		const Palette own = *player_palettes()[player(self.owner()).colour()];
-		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
+		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours, 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette.jgl_palette()) palette.make_palette();
-		drawing_palette(palette).set_entries(colours.ptr<const uint8_t>(), 0x40u, 0x40u);
+		drawing_palette(palette).set_entries(gaddr<const uint8_t>(colours), 0x40u, 0x40u);
 		if (self.army_top_defender() != -1) {
 			civ3::ui::unit_draw_army(self, surface, dx, dy, palette, rest);
 			return;
@@ -254,7 +255,7 @@ void unit_draw_army(Unit self, Surface surface, int32_t dx, int32_t dy, Palette 
 	uint8_t colours_storage[0x40 * 3]{};
 	// The colours, where the original's frame has them, as their address is
 	// passed on.
-	const Bytes colours(civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
+	const gaddr<uint8_t> colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr();
 	const Unit top(the_unit_list().object(self.army_top_defender()).as<Unit>());
 	const Animation a = self.animation();
 	const Animation at = self.moving() ? a : top.animation();
@@ -282,12 +283,12 @@ void unit_draw_army(Unit self, Surface surface, int32_t dx, int32_t dy, Palette 
 	// original pushes the owner it compared, not the 0 it keeps for the oval.
 	const Palette top_palette = eng::animation_player_palette(top.animation(), self.owner().get());
 	const Palette first = *player_palettes()[player(0).colour()];
-	if (const JglPalette jgl = drawing_palette(first)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
+	if (const JglPalette jgl = drawing_palette(first)) jgl.get_entries(colours, 0u, 0x10u);
 	const int32_t size = self.army_size() >= 4 ? 4 : self.army_size();
 	repeat_colours(colours, size);
 	const Palette mine = palette;
 	if (!mine.jgl_palette()) mine.make_palette();
-	drawing_palette(mine).set_entries(colours.ptr<const uint8_t>(), 0x40u, static_cast<uint32_t>(size) << 4);
+	drawing_palette(mine).set_entries(gaddr<const uint8_t>(colours), 0x40u, static_cast<uint32_t>(size) << 4);
 	const auto viewer = civ3::the_main_screen().screen_player().get();
 	if (!static_cast<uint8_t>(units::is_visible_to(self, viewer, 1u)) &&
 	    (debug_bits() & reveal_all) != reveal_all)
@@ -345,7 +346,7 @@ void unit_draw_still(Unit self, Surface surface, gaddr<int32_t> box) {
 	uint8_t colours_storage[0x40 * 3]{};
 	// The colours, where the original's frame has them, as their address is
 	// passed on.
-	const Bytes colours(civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
+	const gaddr<uint8_t> colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr();
 	const Animation a = self.animation();
 	const FlcPlayer flc = a.player();
 	const UnitTypeArt art(a.info().get().as<UnitTypeArt>());
@@ -359,10 +360,10 @@ void unit_draw_still(Unit self, Surface surface, gaddr<int32_t> box) {
 	a.kind() = kind;
 	if (static_cast<uint8_t>(units::has_ability(self, civ3::biq::UnitType::army))) {
 		const Palette own = *player_palettes()[player(self.owner()).colour()];
-		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours.ptr<uint8_t>(), 0u, 0x10u);
+		if (const JglPalette jgl = drawing_palette(own)) jgl.get_entries(colours, 0u, 0x10u);
 		repeat_colours(colours, 4);
 		if (!palette.jgl_palette()) palette.make_palette();
-		drawing_palette(palette).set_entries(colours.ptr<const uint8_t>(), 0x40u, 0x40u);
+		drawing_palette(palette).set_entries(gaddr<const uint8_t>(colours), 0x40u, 0x40u);
 	}
 	const UiRect rect = UiRect(box.as<UiRect>());
 	const int32_t y = (rect.bottom() - rect.top()) / 2 - sprite.origin_y() - sprite.trimmed_height() / 2 + rect.top();

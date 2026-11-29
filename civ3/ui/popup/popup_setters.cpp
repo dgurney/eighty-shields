@@ -3,7 +3,7 @@
 // selection, and its place.
 #include "civ3/guest/frame.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/net/layer_globals.h"
@@ -23,11 +23,10 @@ namespace {
 namespace crt = civ3::crt;
 using civ3::Popup;
 
-using civ3::Bytes;
 using civ3::gaddr;
 
 uint32_t length(gaddr<const char> text) {
-	return static_cast<uint32_t>(Bytes(text).str().size()) + 1;
+	return static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
 }
 
 // Title and label strings are malloc blocks. The tooltip strings use
@@ -35,15 +34,15 @@ uint32_t length(gaddr<const char> text) {
 template <class Cell>
 uint32_t set_copy(Cell cell, gaddr<const char> text, uint32_t full) {
 	if (!text) return 3;
-	if (const gaddr<int8_t> old = cell.get()) {
+	if (const auto old = cell.get()) {
 		crt::free(old);
 		cell.set(nullptr);
 	}
 	const uint32_t size = length(text);
 	const civ3::gaddr<void> copy = crt::malloc(size);
-	cell.set(copy.as<int8_t>());
+	cell.set([&]<class V>(gaddr<V>) { return copy.as<V>(); }(cell.get()));
 	if (!copy) return full;
-	Bytes(copy).copy(Bytes(text), size);
+	std::memmove(civ3::chars(copy.as<char>()), civ3::chars(text), size);
 	return 0;
 }
 
@@ -57,7 +56,7 @@ uint32_t set_new_copy(civ3::Ptr<civ3::Field<int8_t>> cell, gaddr<const char> tex
 	const civ3::gaddr<void> copy = crt::operator_new(size);
 	cell.set(copy.as<int8_t>());
 	if (!copy) return 4;
-	Bytes(copy).copy(Bytes(text), size);
+	std::memmove(civ3::chars(copy.as<char>()), civ3::chars(text), size);
 	return 0;
 }
 
@@ -218,7 +217,7 @@ uint32_t civ3::ui::script_set_path(gaddr<const char> path) {
 	if (!path) return 3;
 	const uint32_t size = length(path);
 	if (size - 1 > 0x4f) return 3;
-	civ3::bytes_of(civ3::script_path()).copy(Bytes(path), size);
+	civ3::script_path().assign(civ3::cstr::view(civ3::chars(path)));
 	return 0;
 }
 // ------------------------------------------------------------ small methods

@@ -15,7 +15,8 @@
 #include "platform/surface.h"
 #include "platform/text.h"
 #include "platform/dialog.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/raw.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/object.h"
 #include "jgl/graphsy.h"
@@ -129,7 +130,7 @@ uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint3
 	const platform::surface::Created made =
 		platform::surface::create(width, height, static_cast<uint32_t>(self.bits().get()), self.native().colours);
 	self.dc() = made.surface;
-	self.pixels() = civ3::pointer_from_host<void>(made.pixels);
+	self.pixels() = civ3::pointer_from_host<uint8_t>(made.pixels);
 	if (!made.surface) {
 		// The original formats the system's message into its frame's 0x400
 		// bytes, which nothing shows; then the program ends.
@@ -298,10 +299,10 @@ uint32_t draw_behind_8_to_16(Surface self, Surface onto, int32_t x, int32_t y, i
 	const uint32_t from_pitch = self.get_pitch();
 	// IntersectRect left a rectangle that is not empty.
 	const uint32_t rows = static_cast<uint32_t>(p.bottom - p.top), columns = static_cast<uint32_t>(p.right - p.left);
-	const uint16_t keyed = (civ3::Bytes(table) + 2 * (key & 0xff)).at<uint16_t>(0).get();
+	const uint16_t keyed = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (key & 0xff));
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, from += 1, to += 2) {
-			if (civ3::Bytes(to).at<uint16_t>(0).get() == keyed) civ3::Bytes(to).at<uint16_t>(0) = (civ3::Bytes(table) + 2 * civ3::Bytes(from).at<uint8_t>(0).get()).at<uint16_t>(0).get();
+			if (civ3::load<uint16_t>(civ3::raw_bytes(to)) == keyed) civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * civ3::raw_bytes(from)[0]));
 		}
 		from += from_pitch - columns;
 		to += 2 * (to_pitch - columns);
@@ -326,7 +327,7 @@ uint32_t draw_behind_8_to_8(Surface self, Surface onto, int32_t x, int32_t y, in
 	const uint8_t keyed = static_cast<uint8_t>(key);
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, from += 1, to += 1) {
-			if (civ3::Bytes(to).at<uint8_t>(0).get() == keyed) civ3::Bytes(to).at<uint8_t>(0) = civ3::Bytes(from).at<uint8_t>(0).get();
+			if (civ3::raw_bytes(to)[0] == keyed) civ3::raw_bytes(to)[0] = civ3::raw_bytes(from)[0];
 		}
 		from += from_pitch - columns;
 		to += to_pitch - columns;

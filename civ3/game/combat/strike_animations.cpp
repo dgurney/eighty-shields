@@ -7,6 +7,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/engine/animation.h"
+#include "civ3/engine/files.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -509,8 +510,10 @@ void animate_strike_flight(Unit u, int32_t x, int32_t y, int32_t direction, Anim
 void animate_strike(Unit u, int32_t x, int32_t y) {
 	civ3::storage_t<Animation> effect_storage{};
 	const Animation effect = civ3::local_view<Animation>(effect_storage);
-	civ3::storage_t<char[260]> path_storage{};
-	const civ3::Text<260> path = civ3::local_view<char[260]>(path_storage);
+	// The original's path is MAX_PATH bytes. The INI's path names the unit
+	// icons' folder line twice, and a line is up to TextReader::line_max - 1
+	// bytes, so this one holds Art\Units\, both, \, .INI and the NUL.
+	civ3::FixedString<sizeof("Art\\Units\\\\.INI") + 2 * (civ3::TextReader::line_max - 1)> path{};
 	civ3::storage_t<int32_t> offset_a_storage{}, offset_b_storage{};
 	const civ3::Local<int32_t> offset_a = civ3::local_view<int32_t>(offset_a_storage);
 	const civ3::Local<int32_t> offset_b = civ3::local_view<int32_t>(offset_b_storage);

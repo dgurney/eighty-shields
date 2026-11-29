@@ -9,7 +9,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/files.h"
@@ -179,26 +179,26 @@ void pause_received(MpObject self, PauseMessage message) {
 			self.clock() += static_cast<int32_t>(platform::timer::milliseconds() - self.clock_started());
 		self.clock_started() = platform::timer::milliseconds();
 	}
-	const gaddr<char> text = civ3::temp_str().ptr();
-	Bytes(text).at<uint8_t>(0) = 0;
+	civ3::FixedString<0x1000>& text = civ3::temp_str();
+	text[0] = 0;
 	const bool paused = the_mp_object().paused() != 0;
 	const auto log = [&] {
-		ui::message_log_add(civ3::the_main_gui(), gaddr<const char>(text), -1, -1);
+		ui::message_log_add(civ3::the_main_gui(), gaddr<const char>(text.ptr()), -1, -1);
 		the_mp_object().paused() = !the_mp_object().paused();
 	};
 	if (message.player() == -1) {
-		Bytes(text).strcat(Bytes(civ3::labels::get(label_resynch_pause)));
+		text.append(civ3::chars(civ3::labels::get(label_resynch_pause)));
 		log();
 		return;
 	}
-	Bytes(text).strcat(Bytes(players::leader_name(player(message.player()))));
-	Bytes(text).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
+	text.append(civ3::chars(players::leader_name(player(message.player()))));
+	text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
 	if (paused) {
-		Bytes(text).strcat(Bytes(civ3::labels::get(label_resumed)));
+		text.append(civ3::chars(civ3::labels::get(label_resumed)));
 		log();
 		return;
 	}
-	Bytes(text).strcat(Bytes(civ3::labels::get(label_paused)));
+	text.append(civ3::chars(civ3::labels::get(label_paused)));
 	// The players in the game whom persons play: their pauses are counted
 	// only where there are two or more (0x00474f20's count too).
 	const Game game = the_game();
@@ -208,12 +208,12 @@ void pause_received(MpObject self, PauseMessage message) {
 		if (game.player_bits() & bit && game.human_players() & bit) ++persons;
 	}
 	if (persons > 1) {
-		Bytes(text).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
+		text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
 		char digits[12];
 		*std::to_chars(digits, digits + 11, message.pauses_left().get()).ptr = 0;
-		Bytes(text).strcat(digits);
-		Bytes(text).strcat(Bytes(::civ3::source_literals::str_space.ptr()));
-		Bytes(text).strcat(Bytes(civ3::labels::get(label_pauses_remain)));
+		text.append(digits);
+		text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
+		text.append(civ3::chars(civ3::labels::get(label_pauses_remain)));
 	}
 	log();
 }

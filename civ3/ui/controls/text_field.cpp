@@ -3,7 +3,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/control_node.h"
@@ -12,8 +12,10 @@
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/ui/text_field_group.h"
+#include "civ3/raw.h"
 
 #include <climits>
+#include <cstring>
 
 namespace civ3::ui {
 
@@ -24,7 +26,7 @@ CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
 
 void caret_to_end(TextField self) {
 	self.selection() = 0;
-	self.caret() = static_cast<int32_t>(Bytes(self.text()).str().size());
+	self.caret() = static_cast<int32_t>(std::strlen(chars(self.text().get().as<char>())));
 	self.redraw_field();
 }
 
@@ -34,8 +36,8 @@ void set_vtables(TextFieldGroup self) {
 	form.window().vtable() = CIV3_VTABLE(text_field_group_form_vtable);
 	form.surface().vtable() = CIV3_VTABLE(text_field_group_surface_vtable);
 	part.vtable() = CIV3_VTABLE(text_field_group_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(self.fixed_form()));
-	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
+	form.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(form.ptr()) - civ3::raw_bytes(self.fixed_form().ptr()));
+	part.vtordisp() = static_cast<int32_t>(civ3::raw_bytes(part.ptr()) - civ3::raw_bytes(self.fixed_part().ptr()));
 }
 
 void style(Surface surface, ListBoxBase part) {
@@ -66,13 +68,13 @@ gaddr<const char> next_name(NameList list) {
 void text_field_set_text(TextField self, gaddr<int8_t> text) {
 	if (!self.text()) return;
 	self.first_shown() = 0;
-	const Bytes buffer(self.text());
-	buffer.at<uint8_t>(0) = 0;
-	if (const Bytes s(text); s) {
+	char* const buffer = chars(self.text().get().as<char>());
+	buffer[0] = 0;
+	if (char* const s = chars(text.as<char>()); s) {
 		// Truncates the caller's string in place to fit, matching the original.
-		for (size_t n = s.str().size(); n && n > self.length(); n = s.str().size())
-			s.at<uint8_t>(static_cast<uint32_t>(n) - 1) = 0;
-		buffer.strcpy(s);
+		for (size_t n = std::strlen(s); n && n > self.length(); n = std::strlen(s))
+			s[static_cast<uint32_t>(n) - 1] = 0;
+		cstr::copy(buffer, s);
 	}
 	caret_to_end(self);
 }
@@ -144,14 +146,12 @@ uint32_t text_field_group_add(TextFieldGroup self, gaddr<const char> name, gaddr
 	if (n == TextFieldGroup::count) return 1;
 	if (label) {
 		if (const gaddr<const char> old = self.labels()[n].get()) crt::free(old.as<void>());
-		const Bytes initial(label);
-		const uint32_t size = static_cast<uint32_t>(initial.str().size()) + 1;
+		const uint32_t size = static_cast<uint32_t>(std::strlen(chars(label))) + 1;
 		const gaddr<void> copy = crt::malloc(size);
 		self.labels()[n].set(copy.as<const char>());
 		if (!copy) return 4;
-		const Bytes destination(copy);
-		destination.at<uint8_t>(0) = 0;
-		destination.copy_forward(initial, static_cast<uint32_t>(initial.str().size()) + 1);
+		chars(copy.as<char>())[0] = 0;
+		copy_forward(raw_bytes(copy), raw_bytes(label), static_cast<uint32_t>(std::strlen(chars(label))) + 1);
 	}
 	list.name().set(name.as<int8_t>());
 	list.unknown_20() = 0;
@@ -245,7 +245,7 @@ uint32_t text_field_group_make(ListBoxBase base, Window parent, int32_t x, int32
 			field.frame_width() = part.unknown_b8();
 			field.padding() = part.margin();
 			field.selection() = 0;
-			field.caret() = static_cast<int32_t>(Bytes(field.text()).str().size());
+			field.caret() = static_cast<int32_t>(std::strlen(chars(field.text().get().as<char>())));
 			field.redraw_field();
 			input.window().open(0);
 			top += part.row_height();
@@ -282,7 +282,7 @@ void text_field_group_paint(Form entry) {
 		rect.bottom() = bottom0;
 		for (int32_t col = 0; col < part.column_rows(); ++col) {
 			if (const gaddr<const char> name = next_name(list)) {
-				const uint32_t length = static_cast<uint32_t>(Bytes(name).str().size());
+				const uint32_t length = static_cast<uint32_t>(std::strlen(chars(name)));
 				engine::surface_draw_text_left_in_rect(surface, name, rect.as<Clip>(), static_cast<int32_t>(length));
 			}
 			rect.top() += part.row_height();

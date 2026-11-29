@@ -11,6 +11,7 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/guest/view.h"
+#include <span>
 
 namespace civ3 {
 struct Advisor;
@@ -64,8 +65,8 @@ struct MilitaryAdvisorLayout {
 	embed<UnitRows> shown_rows;        // 0x05d4
 	gaddr<Unit> first_leader;          // 0x05f0
 	int32_t leader_count;              // 0x05f4
-	char section_labels[38][0x104];    // 0x05f8, MILITARY_ADVISOR
-	char button_text[8][0x104];        // 0x2c90, MILITARY_ADVISOR_BUTTONS
+	FixedString<0x104> section_labels[38]; // 0x05f8, MILITARY_ADVISOR
+	FixedString<0x104> button_text[8]; // 0x2c90, MILITARY_ADVISOR_BUTTONS
 	uint8_t unknown_34b0;
 	uint8_t before_hovered_unit[0x35b4 - 0x34b1];
 	gaddr<Unit> hovered_unit;          // 0x35b4
@@ -140,8 +141,8 @@ struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
 	            our_list_buttons, left_list_edge, shown_list_buttons, right_list_edge, our_hit_rows, shown_hit_rows, our_city_names, our_unit_rows, shown_city_names, shown_unit_rows,
 	            tabs, our_heading, shown_heading, chooser_box, unknown_10008, leaders_panel, capture_panels, leader_controls, hit_regions, sprites_before_navigation, navigation, page_bars, row_bars, capture_bars, panel_row_limits, row_ranges, capture_ranges, map_cursor, closing, unknown_28d38)
 
-	Array<Text<0x104>, 37> labels() const { return civ3::cast<Array<Text<0x104>, 37>>(section_labels()[1]); }
-	Array<Text<0x104>, 5> capture_text() const { return civ3::cast<Array<Text<0x104>, 5>>(section_labels()[33]); }
+	std::span<FixedString<0x104>, 37> labels() const { return std::span<FixedString<0x104>, 37>(&section_labels()[1], 37); }
+	std::span<FixedString<0x104>, 5> capture_text() const { return std::span<FixedString<0x104>, 5>(&section_labels()[33], 5); }
 };
 
 // MSVC 6 vector<UnitRow> operations (0x00576db0 - 0x005778e0).

@@ -12,7 +12,6 @@
 
 #include "civ3/game/biq/terrain.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_queries.h"

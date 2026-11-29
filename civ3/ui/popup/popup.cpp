@@ -15,7 +15,8 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/game/scenario.h"
@@ -94,10 +95,11 @@ void button_text(Popup self, Ptr<Field<int8_t>> text, gaddr<int8_t> label, gaddr
 	const bool none = self.flags() & Popup::no_texts;
 	if (!text && !none) {
 		const gaddr<const char> from = label ? label.as<const char>() : builtin;
-		const Bytes source(from);
-		const gaddr<void> block = crt::malloc(static_cast<uint32_t>(source.str().size()) + 1);
-		Bytes(block).at<uint8_t>(0).set(0);
-		Bytes(block).strcpy(source);
+		const char* const source = chars(from);
+		const gaddr<void> block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
+		char* const copy = chars(block.as<char>());
+		copy[0] = 0;
+		cstr::copy(copy, source);
 		text.set(block.as<int8_t>());
 	} else if (text && none) {
 		crt::free(text.get());
@@ -112,9 +114,9 @@ void style_button(Popup self, Button b, const gaddr<Sprite>* pictures) {
 		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = pictures[k];
 	} else {
 		for (uint32_t k = 0; k < 3; ++k) {
-			b.state_fills()[k] = self.button_art()[0][k].get().as<SurfaceFrame>();
+			b.state_fills()[k] = self.button_art().state_fills()[k].get();
 			for (uint32_t kind = 0; kind < 9; ++kind)
-				b.piece_sprites()[kind][k] = self.button_art()[kind + 1][k].get().as<Sprite>();
+				b.piece_sprites()[kind][k] = self.button_art().piece_sprites()[kind][k].get();
 		}
 	}
 	civ3::engine::surface_set_font(b.control().form().surface(), civ3::DrawingFont(self.button_fonts()[0]), civ3::DrawingFont(self.button_fonts()[1]), civ3::DrawingFont(self.button_fonts()[2]), civ3::DrawingFont::none());
@@ -156,8 +158,8 @@ int32_t popup_add_text(Popup self, gaddr<const char> text, bool first) {
 	// "^^" 2 (the byte after it skipped too if it is a third "^").
 	gaddr<const char> t = text;
 	int32_t align = 0;
-	if (Bytes(t).at<uint8_t>(0).get() == '^') {
-		const uint8_t next = Bytes(t).at<uint8_t>(1).get();
+	if (static_cast<uint8_t>(chars(t)[0]) == '^') {
+		const uint8_t next = static_cast<uint8_t>(chars(t)[1]);
 		if (!next) {
 			align = 3;
 			t += 1;
@@ -166,7 +168,7 @@ int32_t popup_add_text(Popup self, gaddr<const char> text, bool first) {
 			t += 1;
 		} else {
 			align = 2;
-			t += Bytes(t).at<uint8_t>(2).get() == '^' ? 3 : 2;
+			t += static_cast<uint8_t>(chars(t)[2]) == '^' ? 3 : 2;
 		}
 	}
 	const NameList texts = self.texts();
@@ -182,8 +184,8 @@ int32_t popup_add_text(Popup self, gaddr<const char> text, bool first) {
 	return added ? 1 : 0;
 }
 
-int32_t popup_add_choice(gaddr<void> choices, gaddr<const char> text, int32_t value) {
-	const PopupChoicesStorage storage = PopupChoicesStorage(choices.as<PopupChoicesStorage>());
+int32_t popup_add_choice(gaddr<PopupChoicesStorage> choices, gaddr<const char> text, int32_t value) {
+	const PopupChoicesStorage storage = PopupChoicesStorage(choices);
 	switch (storage.kind()) {
 	case kind_list_box:
 		return civ3::ui::list_box_add(civ3::ListBox(choices.as<civ3::ListBox>()), text, value, 0);
@@ -214,11 +216,12 @@ Popup popup_construct(Popup self) {
 	self.unknown_574() = 0;
 	self.style() = popup_style().get();
 	self.choices_hook() = popup_choices_hook().get();
-	civ3::bytes_of(self.choices_shown()).copy(civ3::bytes_of(popup_choices_shown()), 0x118);
-	civ3::bytes_of(self.choices_hidden()).copy(civ3::bytes_of(popup_choices_hidden()), 0x118);
-	for (uint32_t kind = 0; kind < 10; ++kind)
+	std::memmove(raw_bytes(self.choices_shown().ptr()), raw_bytes(popup_choices_shown().ptr()), 0x118);
+	std::memmove(raw_bytes(self.choices_hidden().ptr()), raw_bytes(popup_choices_hidden().ptr()), 0x118);
+	for (uint32_t k = 0; k < 3; ++k) self.button_art().state_fills()[k] = popup_button_art().state_fills()[k].get();
+	for (uint32_t kind = 0; kind < 9; ++kind)
 		for (uint32_t k = 0; k < 3; ++k)
-			self.button_art()[kind][k] = popup_button_art()[kind][k].get();
+			self.button_art().piece_sprites()[kind][k] = popup_button_art().piece_sprites()[kind][k].get();
 	self.unknown_1460() = 0;
 	self.text_style() = -1;
 	self.ok_text() = nullptr;
@@ -560,20 +563,19 @@ int32_t popup_begin_showing(GamePopup self) {
 	};
 	if ((static_cast<uint32_t>(civ3::net::is_multiplayer()) & 0xff) && screens_taken() && (popup.flags() & Popup::not_now)) {
 		// Its lines, a space between them, as far as 0x100 bytes take them.
-		civ3::storage_t<char[0x100]> line_storage{};
-		const Bytes line = civ3::bytes_of(civ3::local_view<char[0x100]>(line_storage));
-		line.at<uint8_t>(0).set(0);
+		civ3::FixedString<0x100> line{};
+		line[0] = 0;
 		const NameList texts = popup.texts();
 		list_seek_last(texts);
 		for (int32_t k = 0; k < texts.count().get(); ++k) {
-			const Bytes name(list_next_name(texts));
-			const size_t used = line.str().size();
-			if (name.str().size() + 1 >= 0x100 - used) break;
-			(line + static_cast<uint32_t>(used)).strcpy(name);
+			const std::string_view name = cstr::view(chars(list_next_name(texts)));
+			const size_t used = line.size();
+			if (name.size() + 1 >= 0x100 - used) break;
+			line.append(name);
 			if (k < texts.count().get() - 1)
-				line.strcat(Bytes(::civ3::source_literals::str_space.ptr()));
+				line.append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
 		}
-		civ3::ui::message_log_add(civ3::the_main_gui(), line.ptr().as<const char>(), -1, -1);
+		civ3::ui::message_log_add(civ3::the_main_gui(), gaddr<const char>(line.ptr()), -1, -1);
 		return 0;
 	}
 	engine::window_frame_set_defaults(engine::window_frame_initial().ptr());

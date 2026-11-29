@@ -5,7 +5,6 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/popup.h"
@@ -28,6 +27,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/game/state.h"
@@ -108,7 +108,7 @@ void animator_init(Animator self) {
 
 void advisors_init(AdvisorsForm self) {
 	engine::window_create(self.form(), left_margin(), top_margin(), 0x400, 0x300, gaddr<const char>(nullptr), 0x20, the_main_screen().as<Window>(), Window::none(), engine::WindowFrameMetrics::none());
-	self.tip().bytes()[0] = 0;
+	self.tip()[0] = 0;
 	self.hovered() = -1;
 	self.plain_font() = civ3::ui::font_get(10, 0);
 	self.bold_font() = civ3::ui::font_get(10, 1);
@@ -153,7 +153,7 @@ void palace_view_init(PalaceView self) {
 }
 
 bool demographics_init(Demographics self) {
-	for (uint32_t k = 0; k < 25; ++k) self.labels()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < 25; ++k) self.labels()[k][0] = 0;
 	for (uint32_t k = 0; k < 5; ++k) self.best_cities()[k] = -1;
 	// -1.0, as the original stores its bits.
 	for (uint32_t k = 0; k < Demographics::statistic_count; ++k) {
@@ -233,7 +233,7 @@ void city_form_init(CityForm self) {
 	// The background read anew where its path differs from the one kept,
 	// whose copy is the original's inlined strcpy.
 	if (!crt::same_ignoring_case(path, kept)) {
-		Bytes(kept).strcpy(Bytes(path));
+		self.paths()[1].assign(cstr::view(chars(path)));
 		engine::pcx_read(surface, path, civ3::Palette::none(), 0, 0x100, 2);
 		// Its size, none without a jgl surface; the original reads the jgl
 		// surface again before the width.
@@ -352,10 +352,10 @@ void diplomacy_form_init(DiplomacyForm self) {
 }
 
 void advisor_words_init(AdvisorWords self) {
-	self.trade_word().bytes()[0] = 0;
+	self.trade_word()[0] = 0;
 	self.kind() = 0;
 	for (uint32_t k = 0; k < 6; ++k) {
-		self.words()[k].bytes()[0] = 0;
+		self.words()[k][0] = 0;
 		self.said()[k] = 0;
 	}
 }

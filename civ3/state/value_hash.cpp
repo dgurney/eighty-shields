@@ -266,8 +266,8 @@ private:
 	template <class P, size_t N> void any(const Array<P, N>& a) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
 	}
-	template <size_t N> void any(const Text<N>& t) {
-		const std::string_view s = t.get();
+	template <size_t N> void any(const civ3::FixedString<N>& t) {
+		const std::string_view s = t.view();
 		mix(s.data(), s.size());
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}

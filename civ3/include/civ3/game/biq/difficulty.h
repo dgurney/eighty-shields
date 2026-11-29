@@ -10,7 +10,7 @@ namespace civ3::biq {
 
 struct DifficultyLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
-	char name[64];                     // 0x04
+	FixedString<64> name;              // 0x04
 	int32_t content_citizens;          // 0x44
 	int32_t max_government_transition; // 0x48
 	int32_t ai_defensive_start_units;  // 0x4c

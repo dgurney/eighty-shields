@@ -2,7 +2,6 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/drawing.h"
@@ -24,6 +23,7 @@
 #include "civ3/ui/radio_list.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/text.h"
 
 namespace {
 namespace source_literals {
@@ -62,17 +62,6 @@ constexpr uint32_t science_advisor = 5;
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 // The fade's step and its end, and the next picture's share's bounds.
 constexpr double fade_step = 0.0625, fade_end = 0.0, share_most = 0.9375;
-
-// lstrcpynA's: at most n - 1 bytes, and a NUL after them.
-void copy_line(const Bytes& to, const Bytes& from, uint32_t n) {
-	uint32_t k = 0;
-	for (; k + 1 < n; ++k) {
-		const uint8_t byte = from.at<uint8_t>(k);
-		if (!byte) break;
-		to.at<uint8_t>(k) = byte;
-	}
-	to.at<uint8_t>(k) = 0;
-}
 
 void delete_sprite(Ptr<Sprite> picture) {
 	if (const Sprite sprite = *picture) {
@@ -131,12 +120,9 @@ void era_splash_show(EraSplash self, int32_t era) {
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::storage_t<Surface> surface_storage{};
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<char[0x104]> name_storage{};
-	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
-	civ3::storage_t<char[0x104]> first_path_storage{};
-	const Bytes first_path = civ3::bytes_of(civ3::local_view<char[0x104]>(first_path_storage));
-	civ3::storage_t<char[16]> number_storage{};
-	const Bytes number = civ3::bytes_of(civ3::local_view<char[16]>(number_storage));
+	civ3::FixedString<0x104> name{};
+	civ3::FixedString<0x104> first_path{};
+	civ3::FixedString<16> number{};
 	engine::text_reader_construct(reader);
 	engine::surface_construct(surface);
 	self.era() = era - 1;
@@ -152,42 +138,42 @@ void era_splash_show(EraSplash self, int32_t era) {
 
 	const Scenario scenario = the_scenario();
 	const auto key_of = [&](int32_t k) {
-		name.at<uint8_t>(0) = 0;
-		name.strcpy(Bytes(::source_literals::str_era_splash_prefix.ptr()));
-		name.strcat(civ3::bytes_of(scenario.eras()[k].civilopedia_entry()));
+		name[0] = 0;
+		name.assign(::source_literals::str_era_splash_prefix.get());
+		name.append(scenario.eras()[k].civilopedia_entry().view());
 	};
 	const auto icons = [&] {
 		return paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true).as<const char>();
 	};
 	const auto read_name = [&] {
-		name.at<uint8_t>(0) = 0;
-		copy_line(name, Bytes(engine::text_reader_read_line(reader)), 0x104);
+		name[0] = 0;
+		name.assign_capped(chars(engine::text_reader_read_line(reader)), 0x104);
 	};
 	key_of(era - 1);
 	self.next_picture() = nullptr;
 	self.picture() = nullptr;
 	const gaddr<const char> first = icons();
-	if (engine::text_reader_open(reader, first, name.ptr<const char>())) {
+	if (engine::text_reader_open(reader, first, name.ptr())) {
 		engine::text_param_string(0, icons(), -1, -1);
-		engine::text_param_string(1, name.ptr<const char>(), -1, -1);
+		engine::text_param_string(1, name.ptr(), -1, -1);
 		ui::error_message(civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	} else {
 		read_name();
-		copy_line(first_path, name, 0x104);
-		picture(surface, name.ptr<const char>(), self.picture());
+		first_path.assign_capped(name.data(), 0x104);
+		picture(surface, name.ptr(), self.picture());
 		bool next = false;
 		if (era < scenario.era_count()) {
 			key_of(era);
-			if (!engine::text_reader_open(reader, icons(), name.ptr<const char>())) {
+			if (!engine::text_reader_open(reader, icons(), name.ptr())) {
 				read_name();
-				next = picture(surface, name.ptr<const char>(), self.next_picture());
+				next = picture(surface, name.ptr(), self.next_picture());
 			}
 		}
 		if (!next) {
 			// Use the current era's picture again when the next one is unavailable.
-			name.at<uint8_t>(0) = 0;
-			copy_line(name, first_path, 0x104);
-			picture(surface, name.ptr<const char>(), self.next_picture());
+			name[0] = 0;
+			name.assign_capped(first_path.data(), 0x104);
+			picture(surface, name.ptr(), self.next_picture());
 		}
 	}
 
@@ -202,29 +188,28 @@ void era_splash_show(EraSplash self, int32_t era) {
 	const int32_t own_era = player(the_main_screen().screen_player()).era();
 	const gaddr<char> era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
 	engine::text_param_string(1u, era_name.as<const char>(), -1, -1);
-	const Bytes text = civ3::bytes_of(temp_str());
-	text.at<uint8_t>(0) = 0;
-	text.strcpy(Bytes(::source_literals::str_tech_new_era.ptr()));
+	temp_str()[0] = 0;
+	temp_str().assign(::source_literals::str_tech_new_era.get());
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
-	crt::write_decimal(number.ptr().as<char>(), (r & 0xffff) + 1);
-	text.strcat(number);
+	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
+	temp_str().append(number.view());
 	const gaddr<const char> script = paths::scenario_resolve(scenario, civ3::image_strings::script_file().get(), true).as<const char>();
-	if (!engine::text_reader_open(reader, script, text.ptr<const char>())) {
+	if (!engine::text_reader_open(reader, script, temp_str().ptr())) {
 		read_name();
-		text.at<uint8_t>(0) = 0;
+		temp_str()[0] = 0;
 	}
-	engine::process_text_snippet(name.ptr<const char>(), text.ptr<char>());
-	self.text().bytes()[0].set(0);
-	civ3::bytes_of(self.text()).strcpy(text);
+	engine::process_text_snippet(name.ptr(), temp_str().ptr());
+	self.text()[0] = 0;
+	self.text().assign(temp_str().view());
 
 	// The choices: the science advisor's label and the other's.
 	const RadioList list = self.choices();
 	ui::radio_list_reset(list);
 	ui::list_part_set_bounds(list.base(), 0xf, 0x22b, 0x118, 0x50, 0);
 	const auto label = [&](uint32_t at) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), gaddr<const char>(text_labels()[at / 4].get()));
-		civ3::bytes_of(temp_str()).strcpy(Bytes(text));
+		civ3::temp_str().assign(cstr::view(chars(text)));
 	};
 	label(0x2c0);
 	civ3::ui::choice_list_add(list.base(), civ3::temp_str().ptr(), 0);

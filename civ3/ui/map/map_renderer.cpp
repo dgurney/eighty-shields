@@ -46,7 +46,8 @@ CIV3_LITERAL(art_terrain_files, char[9][260], {
 
 #include "civ3/engine/rectangle.h"
 #include "platform/terrain_art.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
@@ -78,46 +79,46 @@ namespace civ3::ui {
 namespace {
 
 struct MapArtNamesLayout {
-	char resource_shadows[0x1c];
-	char resources[0x14];
-	char victory[0x1c];
-	char airfields_shadows[0x30];
-	char airfields[0x28];
-	char craters[0x18];
-	char pollution[0x1c];
-	char buildings[0x24];
-	char huts[0x1c];
-	char yields[0x14];
-	char landmarks[0x24];
-	char tundra_forests[0x20];
-	char plains_forests[0x20];
-	char grassland_forests[0x24];
-	char landmark_forests[0x1c];
-	char territory[0x1c];
-	char railroads[0x1c];
-	char roads[0x18];
-	char snow_mountains[0x20];
-	char jungle_mountains[0x24];
-	char forest_mountains[0x24];
-	char mountains[0x1c];
-	char landmark_mountains[0x1c];
-	char marsh[0x18];
-	char snow_volcanoes[0x20];
-	char jungle_volcanoes[0x24];
-	char forest_volcanoes[0x24];
-	char volcanoes[0x1c];
-	char tundra_irrigation[0x24];
-	char grass_irrigation[0x1c];
-	char plains_irrigation[0x24];
-	char desert_irrigation[0x24];
-	char waterfalls[0x1c];
-	char flood_plains[0x1c];
-	char fog[0x1c];
-	char landmark_hills[0x18];
-	char jungle_hills[0x1c];
-	char forest_hills[0x20];
-	char hills[0x18];
-	char polar_icecaps[0x24];
+	civ3::FixedString<0x1c> resource_shadows;
+	civ3::FixedString<0x14> resources;
+	civ3::FixedString<0x1c> victory;
+	civ3::FixedString<0x30> airfields_shadows;
+	civ3::FixedString<0x28> airfields;
+	civ3::FixedString<0x18> craters;
+	civ3::FixedString<0x1c> pollution;
+	civ3::FixedString<0x24> buildings;
+	civ3::FixedString<0x1c> huts;
+	civ3::FixedString<0x14> yields;
+	civ3::FixedString<0x24> landmarks;
+	civ3::FixedString<0x20> tundra_forests;
+	civ3::FixedString<0x20> plains_forests;
+	civ3::FixedString<0x24> grassland_forests;
+	civ3::FixedString<0x1c> landmark_forests;
+	civ3::FixedString<0x1c> territory;
+	civ3::FixedString<0x1c> railroads;
+	civ3::FixedString<0x18> roads;
+	civ3::FixedString<0x20> snow_mountains;
+	civ3::FixedString<0x24> jungle_mountains;
+	civ3::FixedString<0x24> forest_mountains;
+	civ3::FixedString<0x1c> mountains;
+	civ3::FixedString<0x1c> landmark_mountains;
+	civ3::FixedString<0x18> marsh;
+	civ3::FixedString<0x20> snow_volcanoes;
+	civ3::FixedString<0x24> jungle_volcanoes;
+	civ3::FixedString<0x24> forest_volcanoes;
+	civ3::FixedString<0x1c> volcanoes;
+	civ3::FixedString<0x24> tundra_irrigation;
+	civ3::FixedString<0x1c> grass_irrigation;
+	civ3::FixedString<0x24> plains_irrigation;
+	civ3::FixedString<0x24> desert_irrigation;
+	civ3::FixedString<0x1c> waterfalls;
+	civ3::FixedString<0x1c> flood_plains;
+	civ3::FixedString<0x1c> fog;
+	civ3::FixedString<0x18> landmark_hills;
+	civ3::FixedString<0x1c> jungle_hills;
+	civ3::FixedString<0x20> forest_hills;
+	civ3::FixedString<0x18> hills;
+	civ3::FixedString<0x24> polar_icecaps;
 };
 static_assert(sizeof(MapArtNamesLayout) == 0x4c8);
 struct MapArtNames : View<MapArtNames, MapArtNamesLayout> {
@@ -131,46 +132,46 @@ struct MapArtNames : View<MapArtNames, MapArtNamesLayout> {
 	            jungle_hills, forest_hills, hills, polar_icecaps)
 };
 CIV3_GLOBAL_INIT(art_names, art_names, MapArtNames, {
-	"Art\\resources_shadows.pcx",
-	"Art\\resources.pcx",
-	"Art\\Terrain\\x_victory.pcx",
-	"Art\\Terrain\\X_AIRfields and detect_shadow.PCX",
-	"Art\\Terrain\\x_airfields and detect.PCX",
-	"Art\\Terrain\\craters.pcx",
-	"Art\\Terrain\\pollution.pcx",
-	"Art\\Terrain\\TerrainBuildings.PCX",
-	"Art\\Terrain\\goodyhuts.pcx",
-	"Art\\Terrain\\tnt.pcx",
-	"Art\\Terrain\\landmark_terrain.pcx",
-	"Art\\Terrain\\tundra forests.pcx",
-	"Art\\Terrain\\plains forests.pcx",
-	"Art\\Terrain\\grassland forests.pcx",
-	"Art\\Terrain\\LMForests.pcx",
-	"Art\\Terrain\\Territory.pcx",
-	"Art\\Terrain\\railroads.pcx",
-	"Art\\Terrain\\roads.pcx",
-	"Art\\Terrain\\Mountains-snow.pcx",
-	"Art\\Terrain\\mountain jungles.pcx",
-	"Art\\Terrain\\mountain forests.pcx",
-	"Art\\Terrain\\Mountains.pcx",
-	"Art\\Terrain\\LMMountains.pcx",
-	"Art\\Terrain\\marsh.pcx",
-	"Art\\Terrain\\Volcanos-snow.pcx",
-	"Art\\Terrain\\Volcanos jungles.pcx",
-	"Art\\Terrain\\Volcanos forests.pcx",
-	"Art\\Terrain\\Volcanos.pcx",
-	"Art\\Terrain\\irrigation TUNDRA.pcx",
-	"Art\\Terrain\\irrigation.pcx",
-	"Art\\Terrain\\irrigation PLAINS.pcx",
-	"Art\\Terrain\\irrigation DESETT.pcx",
-	"Art\\Terrain\\waterfalls.pcx",
-	"Art\\Terrain\\floodplains.pcx",
-	"Art\\Terrain\\FogOfWar.pcx",
-	"Art\\Terrain\\LMHills.pcx",
-	"Art\\Terrain\\hill jungle.pcx",
-	"Art\\Terrain\\hill forests.pcx",
-	"Art\\Terrain\\xhills.pcx",
-	"Art\\Terrain\\polarICEcaps-final.pcx",
+	{"Art\\resources_shadows.pcx"},
+	{"Art\\resources.pcx"},
+	{"Art\\Terrain\\x_victory.pcx"},
+	{"Art\\Terrain\\X_AIRfields and detect_shadow.PCX"},
+	{"Art\\Terrain\\x_airfields and detect.PCX"},
+	{"Art\\Terrain\\craters.pcx"},
+	{"Art\\Terrain\\pollution.pcx"},
+	{"Art\\Terrain\\TerrainBuildings.PCX"},
+	{"Art\\Terrain\\goodyhuts.pcx"},
+	{"Art\\Terrain\\tnt.pcx"},
+	{"Art\\Terrain\\landmark_terrain.pcx"},
+	{"Art\\Terrain\\tundra forests.pcx"},
+	{"Art\\Terrain\\plains forests.pcx"},
+	{"Art\\Terrain\\grassland forests.pcx"},
+	{"Art\\Terrain\\LMForests.pcx"},
+	{"Art\\Terrain\\Territory.pcx"},
+	{"Art\\Terrain\\railroads.pcx"},
+	{"Art\\Terrain\\roads.pcx"},
+	{"Art\\Terrain\\Mountains-snow.pcx"},
+	{"Art\\Terrain\\mountain jungles.pcx"},
+	{"Art\\Terrain\\mountain forests.pcx"},
+	{"Art\\Terrain\\Mountains.pcx"},
+	{"Art\\Terrain\\LMMountains.pcx"},
+	{"Art\\Terrain\\marsh.pcx"},
+	{"Art\\Terrain\\Volcanos-snow.pcx"},
+	{"Art\\Terrain\\Volcanos jungles.pcx"},
+	{"Art\\Terrain\\Volcanos forests.pcx"},
+	{"Art\\Terrain\\Volcanos.pcx"},
+	{"Art\\Terrain\\irrigation TUNDRA.pcx"},
+	{"Art\\Terrain\\irrigation.pcx"},
+	{"Art\\Terrain\\irrigation PLAINS.pcx"},
+	{"Art\\Terrain\\irrigation DESETT.pcx"},
+	{"Art\\Terrain\\waterfalls.pcx"},
+	{"Art\\Terrain\\floodplains.pcx"},
+	{"Art\\Terrain\\FogOfWar.pcx"},
+	{"Art\\Terrain\\LMHills.pcx"},
+	{"Art\\Terrain\\hill jungle.pcx"},
+	{"Art\\Terrain\\hill forests.pcx"},
+	{"Art\\Terrain\\xhills.pcx"},
+	{"Art\\Terrain\\polarICEcaps-final.pcx"},
 });
 
 // A sprite's bytes, in the arrays of the resources' sprites.
@@ -669,8 +670,8 @@ template <auto Files, uint32_t Index> gaddr<const char> terrain_art() {
 	return Files->ptr().plus(static_cast<int32_t>(Index)).template as<const char>();
 }
 
-using CachedPath = Text<0x104> (*)(MapRenderer);
-template <auto Field, uint32_t Index> Text<0x104> cached_path(MapRenderer renderer) {
+using CachedPath = civ3::FixedString<0x104>& (*)(MapRenderer);
+template <auto Field, uint32_t Index> civ3::FixedString<0x104>& cached_path(MapRenderer renderer) {
 	return (renderer.*Field)()[Index];
 }
 struct Art {
@@ -841,13 +842,13 @@ void map_renderer_load_images(MapRenderer self) {
 	const Run* run = runs;
 	for (const Art& art : arts) {
 		const gaddr<char> path = resolve(art.file());
-		const auto loaded = art.loaded(self);
+		civ3::FixedString<0x104>& loaded = art.loaded(self);
 		// A file the renderer has read last keeps its sprites.
 		if (crt::same_ignoring_case(path, loaded.ptr())) {
 			run += art.runs;
 			continue;
 		}
-		Bytes(art.kept ? art.kept(self).ptr() : loaded.ptr()).strcpy(Bytes(path));
+		cstr::copy(chars(art.kept ? art.kept(self).ptr() : loaded.ptr()), cstr::view(chars(path)));
 		const uint32_t result = read(path);
 		if (art.special == Special::fog) {
 			// The original keeps the scenario file's palette and dimensions
@@ -855,10 +856,11 @@ void map_renderer_load_images(MapRenderer self) {
 			// identical to the decoded base install's FogOfWar.pcx).
 			const JglSurface jgl = *surface.jgl_surface();
 			// Without a jgl surface, the original writes at the read's result,
-			// taken as an address.
-			const Bytes target = jgl ? Bytes(jgl.lock()) : Bytes(gaddr<void>(nullptr)) + result;
+			// taken as an address, where nothing here is: that ends the game.
+			if (!jgl && result) platform::fatal("offset into a null byte buffer");
+			uint8_t* const target = jgl ? raw_bytes(jgl.lock()) : nullptr;
 			const auto indices = platform::terrain_art::fog_indices();
-			target.copy(indices.data(), indices.size());
+			std::memmove(target, indices.data(), indices.size());
 		} else if (art.special == Special::territory) {
 			// Its first two colours transparent [guess].
 			engine::surface_set_transparent(surface, 0, 0xff);
@@ -893,7 +895,7 @@ void map_renderer_load_images(MapRenderer self) {
 			gaddr<Sprite> sprites = nullptr;
 			if (block) {
 				// new[]'s block: the count in the dword before the sprites.
-				deref(block.as<uint32_t>()) = count;
+				civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(count);
 				sprites = (block.as<uint8_t>() + SpriteArray::header_size).as<Sprite>();
 				crt::eh_vector_constructor_iterator(sprites, sprite_size, static_cast<int32_t>(count), code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 			}
@@ -1785,12 +1787,12 @@ MapRenderer map_renderer_construct(MapRenderer self) {
 	civ3::set_rect(self.area(), {});
 	self.resource_sprites().set(0);
 	self.resource_shadow_sprites().set(0);
-	for (const uint32_t at : loaded_names) self.cached_art_paths()[at].bytes()[0] = 0;
+	for (const uint32_t at : loaded_names) self.cached_art_paths()[at][0] = 0;
 	// The rivers' two names, and the terrain's: 81 a 0x104 apart from
 	// 0x3570, which the original empties though the terrain's files are
 	// nine, past them into its arrays of sprites made above.
-	for (uint32_t k = 0; k < 2; ++k) self.cached_river_paths()[k].bytes()[0] = 0;
-	for (uint32_t k = 0; k < 0x51; ++k) self.cached_terrain_paths()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < 2; ++k) self.cached_river_paths()[k][0] = 0;
+	for (uint32_t k = 0; k < 0x51; ++k) self.cached_terrain_paths()[k][0] = 0;
 	return self;
 }
 

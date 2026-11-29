@@ -51,7 +51,7 @@ struct NameItem : View<NameItem, NameItemLayout> {
 struct PictureItemLayout {
 	vptr vbtable;
 	gaddr<struct Sprite> picture;
-	gaddr<void> text;
+	gaddr<char> text;
 	uint32_t kind;
 	uint32_t values[2];
 	embed<ArenaVirtualBase> base;

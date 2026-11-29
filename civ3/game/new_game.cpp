@@ -17,6 +17,9 @@
 #include "civ3/game/tutorial.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/scenario_load.h"
+#include "civ3/raw.h"
+
+#include <cstring>
 #include "civ3/source_literals.h"
 #include "platform/timer.h"
 #include "civ3/game/interface.h"
@@ -151,11 +154,11 @@ int32_t set_up(int32_t mode) {
 	const SetupCivilizations civs = civ3::local_view<int32_t[Player::count]>(civs_storage);
 	civ3::storage_t<CustomLeader> leader_storage{};
 	const CustomLeader leader = civ3::local_view<CustomLeader>(leader_storage);
-	const Bytes saved_leader = civ3::bytes_of(ng.leader_name());
+	uint8_t* const saved_leader = civ3::raw_bytes(ng.leader_name().ptr());
 	const auto civ_at = [&](int32_t k) { return civs[k]; };
 	const bool generated = !(mode == mode_scenario && scenario_sections_loaded() != 0);
 	for (uint32_t k = 0; k < Player::count; ++k) civs[k] = -1;
-	civ3::bytes_of(leader).copy(saved_leader, sizeof(CustomLeaderLayout));
+	std::memmove(civ3::raw_bytes(leader.ptr()), saved_leader, sizeof(CustomLeaderLayout));
 	civ3::scenario::read_calendar();
 	if (!civ3::net::is_multiplayer() && the_tutorial().on())
 		ng.difficulty() = 0;
@@ -231,7 +234,7 @@ int32_t set_up(int32_t mode) {
 	}
 	map.civ_count() = count < 1 ? 1 : count > 31 ? 31 : count;
 	s.game_setup().unknown_1a72() = mode == mode_scenario ? 1 : 0;
-	saved_leader.copy(civ3::bytes_of(leader), sizeof(CustomLeaderLayout));
+	std::memmove(saved_leader, civ3::raw_bytes(leader.ptr()), sizeof(CustomLeaderLayout));
 	// The seafaring civilizations, whose players start by the sea; the AI's
 	// random ones drawn on rand, but where the start draws them: one not
 	// playable, or one no player has.
@@ -361,7 +364,7 @@ void reset() {
 	civ3::game::reset_wonder_arrays(g);
 	civ3::game::reset_tech_array(g);
 	for (uint32_t k = 0; k < cleared_game_bytes; ++k) g.barbarian_tribes_in_use()[k] = 0;
-	civ3::bytes_of(g.unknown_13c()).fill(0, sizeof(GameLayout::unknown_13c));
+	std::memset(civ3::raw_bytes(g.unknown_13c().ptr()), 0, sizeof(GameLayout::unknown_13c));
 	civ3::game::reset_building_arrays(g);
 }
 

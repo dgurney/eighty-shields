@@ -13,7 +13,8 @@
 #include "civ3/engine/files.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/game/clamp.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -63,8 +64,6 @@ CIV3_STRING(str_gcon_strengths, "GCON_Strengths");
 } // namespace
 
 namespace {
-
-using civ3::Bytes;
 using civ3::Field;
 using civ3::Local;
 using civ3::Game;
@@ -112,9 +111,8 @@ bool scenario_players(const Scenario& s) { return s.leader_count() > 0 && s.firs
 
 // The civilization a player of the game was given (`civs`), for the
 // players other than the barbarians and the screen player, in their order.
-Local<int32_t> civ_of(gaddr<int32_t> civs, int32_t i, int32_t screen) {
-	const uint32_t at = (static_cast<uint32_t>(i) - 1 - (i >= screen ? 1u : 0u)) * sizeof(int32_t);
-	return Bytes(civs).at<int32_t>(at);
+civ3::Field<int32_t> civ_of(gaddr<int32_t> civs, int32_t i, int32_t screen) {
+	return civ3::elements(civs)[static_cast<uint32_t>(i) - 1 - (i >= screen ? 1u : 0u)];
 }
 
 bool seafaring(int32_t civ) {
@@ -129,10 +127,10 @@ int16_t landmass_at(Tile t) { return static_cast<int16_t>(t.get_landmass()); }
 // The progress dialog's step with the text of a label (cleared, then the
 // label appended, as the original's strcat).
 gaddr<char> label_text(uint32_t label) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const gaddr<const char> text = civ3::text_labels()[label / sizeof(uint32_t)].get();
 	const gaddr<char> value = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text);
-	civ3::bytes_of(civ3::temp_str()).strcpy(Bytes(value));
+	civ3::temp_str().assign(civ3::chars(value));
 	return civ3::temp_str().ptr();
 }
 void log_progress(uint32_t flag, gaddr<const char> text) {
@@ -143,13 +141,12 @@ void log_label(uint32_t label, uint32_t flag = 1) { log_progress(flag, label_tex
 // "...".
 void log_player(int32_t i) {
 	label_text(label_player);
-	const Bytes out = civ3::bytes_of(civ3::temp_str());
 	char number[16] = {};
 	std::to_chars(number, number + sizeof number - 1, i);
-	out.strcat(::civ3::source_literals::str_space.get());
-	out.strcat(number);
-	out.strcat(::civ3::source_literals::str_ellipsis.get());
-	log_progress(1, out.ptr<const char>());
+	civ3::temp_str().append(::civ3::source_literals::str_space.get());
+	civ3::temp_str().append(number);
+	civ3::temp_str().append(::civ3::source_literals::str_ellipsis.get());
+	log_progress(1, civ3::temp_str().ptr());
 }
 
 void start(int32_t i, int32_t civ) { civ3::players::start(civ3::player(i), civ); }
@@ -207,7 +204,7 @@ int32_t random_civ(int32_t i, int32_t count, const uint8_t (&placed)[32]) {
 }
 
 void copy_leader(const civ3::CustomLeader& leader, int32_t slot) {
-	civ3::bytes_of(civ3::player(slot).custom_leader_name()).copy(civ3::bytes_of(leader), sizeof(civ3::CustomLeaderLayout));
+	std::memmove(civ3::raw_bytes(civ3::player(slot).custom_leader_name().ptr()), civ3::raw_bytes(leader.ptr()), sizeof(civ3::CustomLeaderLayout));
 }
 
 // A hotseat player's custom leader from its network record: the name, and
@@ -215,13 +212,14 @@ void copy_leader(const civ3::CustomLeader& leader, int32_t slot) {
 void copy_mp_leader(int32_t i) {
 	const Player p = civ3::player(i);
 	const civ3::mp_player::Record record = civ3::mp_player::record(static_cast<uint32_t>(i));
-	const auto copy = [&](gaddr<char> to, gaddr<char> from) { Bytes(to).strcpy(Bytes(from)); };
-	copy(p.custom_leader_name().ptr(), record.name().ptr());
-	if (record.adjective().bytes()[0]) copy(p.custom_adjective().ptr(), record.adjective().ptr());
-	if (record.formal_name().bytes()[0]) copy(p.custom_formal_name().ptr(), record.formal_name().ptr());
+	using civ3::players::CustomText;
+	const auto copy = [&](CustomText to, std::string_view from) { civ3::players::copy_custom_text(p, to, from); };
+	copy(CustomText::leader_name, record.name());
+	if (record.adjective()[0]) copy(CustomText::adjective, record.adjective());
+	if (record.formal_name()[0]) copy(CustomText::formal_name, record.formal_name());
 	if (const int32_t gender = record.gender()) p.custom_gender() = gender;
-	if (record.noun().bytes()[0]) copy(p.custom_noun().ptr(), record.noun().ptr());
-	if (record.title().bytes()[0]) copy(p.custom_leader_title().ptr(), record.title().ptr());
+	if (record.noun()[0]) copy(CustomText::noun, record.noun());
+	if (record.title()[0]) copy(CustomText::leader_title, record.title());
 }
 
 // A seafaring player's start location swapped with the first coastal one
@@ -392,8 +390,8 @@ void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_va
 			const biq::Leader r = leader_of(i);
 			if (r.custom_civ_data() == 0) continue;
 			const Player p = civ3::player(i);
-			civ3::bytes_of(p.custom_leader_name()).strcpy(civ3::bytes_of(r.name()));
-			if (p.custom_leader_name().bytes()[0].get()) p.custom_gender() = r.gender().get();
+			civ3::players::copy_custom_text(p, civ3::players::CustomText::leader_name, r.name());
+			if (p.custom_leader_name()[0]) p.custom_gender() = r.gender().get();
 		}
 	}
 	game.is_offline_mp() = hotseat ? 1 : 0;
@@ -459,7 +457,7 @@ void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_va
 		}
 		for (int32_t i = 1; i <= count; ++i) {
 			if (i == civ3::game::the_interface().screen_player() || placed[i] || start_at(i) < 0) continue;
-			Local<int32_t> slot = civ_of(civs, i, civ3::game::the_interface().screen_player());
+			civ3::Field<int32_t> slot = civ_of(civs, i, civ3::game::the_interface().screen_player());
 			if (slot != s.civilization_count()) continue;
 			const int32_t civ = random_civ(i, count, placed);
 			slot = civ;
@@ -605,14 +603,14 @@ void param(uint32_t k, civ3::gaddr<const char> text) {
 // where the setup's 1a72 is set), "only OK" in a network game; its title
 // the scenario's or the era's (none at 4000 BC).
 void civ3::game::game_start_single() {
-	civ3::storage_t<char[sizeof(civ3::DateLayout)]> digits_storage{};
+	civ3::FixedString<sizeof(civ3::DateLayout)> digits_storage{};
 	civ3::storage_t<civ3::Date> date_storage{};
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const Game game = civ3::the_game();
 	if (static_cast<int32_t>(game.human_players().get()) <= 0) return;
 	const int32_t sp = civ3::game::the_interface().screen_player();
 	const Player p = civ3::player(sp);
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	param(param_date, civ3::temp_str().ptr());
 	param(param_leader, civ3::players::leader_name(p));
@@ -627,7 +625,7 @@ void civ3::game::game_start_single() {
 	int32_t traits = 0;
 	for (int32_t t = 0; t < 8; ++t)
 		if (has_trait(t)) ++traits;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	bool any_trait = false;
 	for (int32_t t = 0; t < 8 && traits != 0; ++t) {
 		if (!has_trait(t)) continue;
@@ -655,7 +653,7 @@ void civ3::game::game_start_single() {
 	for (int32_t k = 0; k < free_techs; ++k)
 		if (free_tech(k) > -1) ++listed;
 	if (listed >= most_listed) listed = most_listed;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	bool any_tech = false;
 	struct Kept {
 		int32_t tech, cost;
@@ -679,7 +677,7 @@ void civ3::game::game_start_single() {
 				break;
 			}
 	}
-	const gaddr<char> digits = civ3::local_view<char[sizeof(civ3::DateLayout)]>(digits_storage).ptr();
+	const gaddr<char> digits = digits_storage.ptr();
 	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
 		const int32_t tech = kept[k].tech;
 		if (tech == -1) continue;

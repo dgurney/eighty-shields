@@ -11,24 +11,25 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
 #include <charconv>
+#include <cstring>
 
 namespace civ3::ui::military {
 
-inline uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }
-inline void text_clear() { temp_str().bytes()[0] = 0; }
-inline void text_add(gaddr<const char> s) { civ3::bytes_of(temp_str()).strcat(Bytes(s)); }
+inline uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
+inline void text_clear() { temp_str()[0] = 0; }
+inline void text_add(gaddr<const char> s) { temp_str().append(cstr::view(chars(s))); }
 inline void text_add_number(int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	civ3::bytes_of(temp_str()).strcat(digits);
+	temp_str().append(digits);
 }
 
 // RGB555 colors (IsRGB565 always returns 0).
@@ -57,10 +58,10 @@ inline void fit_text(Surface surface) {
 	if (width() <= 0x3c) return;
 	gaddr<char> end = civ3::temp_str().ptr() + text_length(civ3::temp_str().ptr());
 	do {
-		Bytes(end).at<uint8_t>(0) = 0;
+		chars(end)[0] = 0;
 		end -= 1;
 	} while (width() > 0x3c);
-	civ3::bytes_of(temp_str()).strcat(source_literals::str_ellipsis.get());
+	temp_str().append(source_literals::str_ellipsis.get());
 }
 
 // Multiplayer clears debug bits 2 and 3 before checking.

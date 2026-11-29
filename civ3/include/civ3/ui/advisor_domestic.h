@@ -29,7 +29,7 @@ inline constexpr uint32_t top_at = 0x401c, count_at = 0x401e, ids_at = 0x4080;
 
 struct DomesticAdvisorLayout {
 	embed<Advisor> advisor;
-	char labels[55][0x104];
+	FixedString<0x104> labels[55];
 	embed<UiRect> row_boxes[9];
 	embed<UiRect> order_boxes[9];
 	gaddr<DrawingFont> row_font;

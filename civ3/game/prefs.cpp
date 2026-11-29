@@ -6,12 +6,13 @@
 #include "civ3/source_literals.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/prefs.h"
 
 #include "civ3/engine/files.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/text.h"
 #include "platform/ini.h"
 #include "civ3/game/state.h"
 
@@ -37,20 +38,15 @@ CIV3_STRING(prefs_format_key, "Prefs Format");
 } // namespace
 
 namespace {
-
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::WorldCharacteristics;
 using civ3::NewGame;
 // The guest string in place: every caller is done with it before the game
 // writes guest memory again, and put copies before it writes.
-std::string_view text(gaddr<const char> a) { return Bytes(a).str(); }
+std::string_view text(gaddr<const char> a) { return civ3::cstr::view(civ3::chars(a)); }
 
 // strcpy's: the bytes and the NUL.
-void put(gaddr<char> to, std::string_view s) {
-	const std::string terminated(s);
-	Bytes(to).copy(terminated.c_str(), terminated.size() + 1);
-}
+void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
 
 std::string_view file() { return text(::civ3::image_strings::prefs_file().get()); }
 std::string_view section() { return text(::civ3::image_strings::prefs_section().get()); }
@@ -77,14 +73,15 @@ gaddr<char> line() {
 
 // atoi's in the C locale: white space, a sign and the digits, wrapping.
 int32_t number(gaddr<char> s) {
-	const Bytes bytes(s);
-	uint32_t at = 0;
-	uint8_t ch = bytes.at<uint8_t>(at);
-	while (ch == ' ' || (ch >= '\t' && ch <= '\r')) ch = bytes.at<uint8_t>(++at);
+	const char* const text = civ3::chars(s);
+	const auto at = [&](uint32_t k) { return static_cast<uint8_t>(text[k]); };
+	uint32_t k = 0;
+	uint8_t ch = at(k);
+	while (ch == ' ' || (ch >= '\t' && ch <= '\r')) ch = at(++k);
 	const uint8_t sign = ch;
-	if (sign == '-' || sign == '+') ch = bytes.at<uint8_t>(++at);
+	if (sign == '-' || sign == '+') ch = at(++k);
 	uint32_t total = 0;
-	for (; ch >= '0' && ch <= '9'; ch = bytes.at<uint8_t>(++at)) total = total * 10 + ch - '0';
+	for (; ch >= '0' && ch <= '9'; ch = at(++k)) total = total * 10 + ch - '0';
 	return static_cast<int32_t>(sign == '-' ? 0 - total : total);
 }
 
@@ -183,8 +180,8 @@ constexpr Key text_key(std::string_view name, gaddr<const char> value) {
 	return {.name = name, .kind = Kind::text, .default_text = value,
 		.load_text = [](NewGame setup) { return gaddr<const char>((setup.*Member)().ptr()); },
 		.store_text = [](NewGame setup, std::string_view text) {
-			if constexpr (FullLength) (setup.*Member)().strncpy(text);
-			else (setup.*Member)().set(text);
+			if constexpr (FullLength) (setup.*Member)().assign_n(text, sizeof((setup.*Member)()));
+			else (setup.*Member)().assign_padded(text);
 		}};
 }
 
@@ -271,7 +268,7 @@ void read_key(NewGame setup, const Key& k, int32_t reset) {
 			break;
 		case Kind::text:
 			read_text(key, k.default_text, reset);
-			k.store_text(setup, Bytes(civ3::engine::text_read_field()).str());
+			k.store_text(setup, civ3::cstr::view(civ3::chars(civ3::engine::text_read_field())));
 			break;
 		}
 	}

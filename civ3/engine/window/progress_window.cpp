@@ -9,6 +9,7 @@
 #include "civ3/engine/rectangle.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 namespace source_literals {
@@ -60,7 +61,7 @@ ProgressWindow progress_window_construct(gaddr<ProgressWindow> storage) {
 
 // No steps done of none, and the default label.
 void progress_window_reset(ProgressWindow window) {
-	civ3::bytes_of(window.label()).strcpy(Bytes(image_strings::ansi_empty.ptr()));
+	window.label().assign(civ3::chars(image_strings::ansi_empty.ptr()));
 	window.scale() = 0.0;
 	window.steps_done() = 0;
 	window.bar_colour() = 0;
@@ -107,12 +108,12 @@ uint32_t progress_window_step(ProgressWindow window, int32_t steps, gaddr<const 
 	const int32_t end = civ3::ftol(static_cast<double>(done) * window.scale());
 	window.bar_end() = end;
 	if (label) {
-		const Bytes text(label);
-		const Text<0x80> destination = window.label();
+		// At most 0x7f bytes, the rest of the field NUL.
+		const char* const text = civ3::chars(label);
+		civ3::FixedString<0x80>& destination = window.label();
 		size_t n = 0;
-		while (n < destination.count - 1 && text.at<uint8_t>(n)) ++n;
-		for (size_t i = 0; i < destination.count; ++i)
-			destination.bytes()[i] = i < n ? text.at<uint8_t>(i).get() : 0;
+		while (n < destination.capacity - 1 && text[n]) ++n;
+		destination.assign_n({text, n}, destination.capacity);
 	}
 	if (!end && !label) return 0u;
 	const Window form = window.form().window();
@@ -123,8 +124,7 @@ uint32_t progress_window_step(ProgressWindow window, int32_t steps, gaddr<const 
 
 // The label is drawn twice with different clips and colours.
 uint32_t progress_window_paint(ProgressWindow window) {
-	char percent_text[16]{};
-	const Bytes percent(pointer_from_host<char>(percent_text));
+	civ3::FixedString<16> percent{};
 	civ3::storage_t<UiRect> rest_storage{};
 	civ3::storage_t<UiRect> bar_storage{};
 	const UiRect bar = civ3::local_view<UiRect>(bar_storage), rest = civ3::local_view<UiRect>(rest_storage);
@@ -140,18 +140,18 @@ uint32_t progress_window_paint(ProgressWindow window) {
 	copy_rect(bar, window.area());
 	bar.right() = window.bar_end();
 	form_fill_area(window.form(), bar, window.bar_colour());
-	Bytes text = civ3::bytes_of(window.label());
-	if (!text.at<uint8_t>(0)) {
+	gaddr<const char> text = window.label().ptr();
+	if (window.label().empty()) {
 		const int32_t steps = window.steps();
 		const int32_t share = window.steps_done() * 100;
 		if (!steps || (share == INT32_MIN && steps == -1)) divide_error("progress_window_paint");
-		crt::format(percent.ptr<char>(), ::source_literals::str_percent_format.ptr(), share / steps);
-		text = percent;
+		crt::format(percent.ptr(), ::source_literals::str_percent_format.ptr(), share / steps);
+		text = percent.ptr();
 	}
 	const auto label = [&](uint32_t width, uint32_t height) {
 		const uint32_t line = surface_baseline_height(surface);
 		const int32_t y = static_cast<int32_t>(height - line) / 2;
-		surface_draw_text_centered(surface, text.ptr<const char>(), 0, y, width, static_cast<int32_t>(text.str().size()));
+		surface_draw_text_centered(surface, text, 0, y, width, static_cast<int32_t>(std::strlen(civ3::chars(text))));
 	};
 	surface_set_clip(surface, bar.as<Clip>());
 	surface_set_style0(surface, window.text_colour(), ~0u, 2, 2);

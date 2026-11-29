@@ -31,7 +31,8 @@
 #include "platform/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/ui/advisor_trade.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/text.h"
 
 #include <cstring>
 #include <string>
@@ -190,8 +191,7 @@ bool advisors_hover_tabs(F self, int32_t x, int32_t y) {
 	// The tooltip's rectangle and text, on the stack as the callees read
 	// them; the calls go below them.
 
-	civ3::storage_t<char[0x104]> text_storage{};
-	const Text<0x104> text = civ3::local_view<char[0x104]>(text_storage);
+	civ3::FixedString<0x104> text{};
 	civ3::storage_t<UiRect> rect_storage{};
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
@@ -214,18 +214,18 @@ bool advisors_hover_tabs(F self, int32_t x, int32_t y) {
 	// The name and the word after it, which reads the other way in the
 	// install's language 4, from the form of the global's own.
 	const AdvisorsForm global = the_advisors();
-	const std::string_view name = civ3::bytes_of(global.tab_names()[tab]).str();
-	const std::string_view word = civ3::bytes_of(global.tab_names()[6]).str();
+	const std::string_view name = global.tab_names()[tab].view();
+	const std::string_view word = global.tab_names()[6].view();
 	std::string tip;
 	if (civ3::language().get() == 4)
 		tip.append(" ").append(word).append(":  ").append(name);
 	else
 		tip.append(name).append(" ").append(word);
-	civ3::bytes_of(text).copy(tip.c_str(), tip.size() + 1);
+	text.assign(tip);
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 	const uint32_t width = civ3::engine::surface_text_width(surface, text.ptr());
-	const Text<0x104> stored_tip = self.tip();
-	civ3::bytes_of(stored_tip).strcpy(civ3::bytes_of(text));
+	civ3::FixedString<0x104>& stored_tip = self.tip();
+	stored_tip.assign(text.view());
 	rect.left() = 0x42;
 	rect.top() = y;
 	rect.right() = static_cast<int32_t>(width + 0x42);
@@ -300,11 +300,11 @@ F advisors_construct(F self) {
 	civ3::ui::map_view_construct(self.advisor_map());
 	self.form().window().vtable() = CIV3_VTABLE(advisors_vtable);
 	self.form().surface().vtable() = CIV3_VTABLE(advisors_part_vtable);
-	for (uint32_t k = 0; k < 10; ++k) self.loaded_backgrounds()[k].bytes()[0] = 0;
-	for (uint32_t k = 0; k < 6; ++k) self.loaded_pictures()[k].bytes()[0] = 0;
-	self.loaded_tabs().bytes()[0].set(0);
-	self.loaded_close().bytes()[0].set(0);
-	self.loaded_labels().bytes()[0].set(0);
+	for (uint32_t k = 0; k < 10; ++k) self.loaded_backgrounds()[k][0] = 0;
+	for (uint32_t k = 0; k < 6; ++k) self.loaded_pictures()[k][0] = 0;
+	self.loaded_tabs()[0] = 0;
+	self.loaded_close()[0] = 0;
+	self.loaded_labels()[0] = 0;
 	self.screens()[0] = the_domestic_advisor().as<Advisor>();
 	self.screens()[6] = nullptr;
 	self.screens()[1] = the_trade_advisor().as<Advisor>();
@@ -313,8 +313,8 @@ F advisors_construct(F self) {
 	self.screens()[4] = the_culture_advisor().as<Advisor>();
 	self.screens()[5] = the_tech_tree().as<Advisor>();
 	self.screens()[7] = nullptr;
-	for (uint32_t k = 0; k < 7; ++k) self.tab_names()[k].bytes()[0] = 0;
-	for (uint32_t k = 0; k < 4; ++k) self.mood_names()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < 7; ++k) self.tab_names()[k][0] = 0;
+	for (uint32_t k = 0; k < 4; ++k) self.mood_names()[k][0] = 0;
 	self.current() = 0;
 	self.area_top() = 0;
 	self.area_left() = 0;
@@ -380,9 +380,9 @@ void civ3::ui::map_view_destruct(const civ3::MapView view) {
 	const civ3::MapView self = view;
 	if (const gaddr<civ3::MapViewTile> records = self.tiles().get()) {
 		// The array allocation stores the element count before the first record.
-		const civ3::gaddr<int32_t> cookie = (records.as<uint8_t>() - static_cast<int32_t>(civ3::tile_array_header)).as<int32_t>();
-		civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>(records), sizeof(civ3::MapViewTileLayout), civ3::deref(cookie).get(), ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
-		civ3::crt::operator_delete(cookie.as<void>());
+		const civ3::gaddr<civ3::crt::ArrayHeader> cookie = (records.as<uint8_t>() - static_cast<int32_t>(civ3::tile_array_header)).as<civ3::crt::ArrayHeader>();
+		civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>(records), sizeof(civ3::MapViewTileLayout), civ3::crt::ArrayHeader(cookie).count(), ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
+		civ3::crt::operator_delete(cookie);
 	}
 	if (const gaddr<civ3::Point16> points = self.points().get())
 		civ3::crt::operator_delete(civ3::gaddr<void>(points));

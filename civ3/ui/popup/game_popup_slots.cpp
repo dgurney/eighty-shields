@@ -20,12 +20,13 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/net/session.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/context_menu.h"
@@ -38,6 +39,7 @@
 #include "civ3/game/state.h"
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 
 namespace civ3 {
@@ -100,11 +102,11 @@ CIV3_GLOBAL_INIT(directive_names, directive_texts, gaddr<const char>[count],
 int32_t directive(gaddr<char>& text) {
 	int32_t found = none;
 	for (int32_t i = 0; i < count && found == none; ++i) {
-		const Bytes name(directive_names()[i].get());
-		const uint32_t length = static_cast<uint32_t>(name.str().size());
-		if (!crt::starts_ignoring_case(text, name.ptr().as<const char>(), length)) continue;
+		const gaddr<const char> name = directive_names()[i].get();
+		const uint32_t length = static_cast<uint32_t>(std::strlen(chars(name)));
+		if (!crt::starts_ignoring_case(text, name, length)) continue;
 		found = i;
-		text = (Bytes(text) + length).ptr<char>();
+		text = text + length;
 		engine::string_trim(text);
 	}
 	return found;
@@ -185,7 +187,7 @@ uint32_t civ3::ui::game_popup_draw_title(gaddr<Form>, gaddr<const char> text, Su
 	const JglSurface drawing = drawing_surface(surface);
 	const int32_t height = drawing ? drawing.height() : 0;
 	if (!text) return 0u;
-	return engine::surface_draw_text_at(surface, DrawingFont(0), text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(Bytes(text).str().size()));
+	return engine::surface_draw_text_at(surface, DrawingFont(0), text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(chars(text))));
 }
 // The popup's style: of its window 1, the radio buttons' sprites for its
 // choices, the surface's text style, the choices' two colours (of the
@@ -243,7 +245,7 @@ void civ3::ui::game_popup_text_limit(GamePopup self, gaddr<int32_t> out, uint32_
 	if (image && !(popup.flags() & Popup::no_ok)) {
 		const JglSurface drawing = drawing_surface(popup.form().surface());
 		const int32_t width = drawing ? drawing.width() : 0;
-		Bytes(out).at<int32_t>(0) = width - image.width() * 3;
+		deref(out) = width - image.width() * 3;
 	}
 }
 // The head's window opened (its slot 4, with 0), where it has one.
@@ -265,7 +267,7 @@ uint32_t civ3::ui::game_popup_place_beside_head(const civ3::GamePopup self) {
 // The directive that a line of a script starts with (cdecl, the line's
 // pointer, which it moves past the directive): its index, or -1.
 int32_t civ3::ui::script_line_condition(gaddr<gaddr<char>> line) {
-	const Ptr<Field<int8_t>> cursor = Bytes(line).at<gaddr<int8_t>>(0);
+	const Ptr<Field<int8_t>> cursor = deref(line.as<gaddr<int8_t>>());
 	gaddr<char> text = cursor.get().as<char>();
 	const int32_t found = directive(text);
 	if (found != none) cursor.set(text.as<int8_t>());
@@ -311,7 +313,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 	const AdvisorsForm advisors = civ3::the_advisors();
 	advisors_evaluate(advisors, text, self.advisor().ptr(), self.mood().ptr());
 	const int32_t who = self.advisor();
-	const auto name = [&](int32_t k) { return std::string(civ3::bytes_of(advisors.tab_names()[k]).str()); };
+	const auto name = [&](int32_t k) { return std::string(advisors.tab_names()[k].view()); };
 	std::string title;
 	if (language() == 4) {
 		if (who < GamePopup::no_advisor) title += " " + name(GamePopup::no_advisor) + ":  ";
@@ -325,12 +327,11 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 	// the labels' 0x104 each can be longer, which overflows the original's
 	// return address; truncate to fit.
 	constexpr uint32_t title_room = 0x104;
-	civ3::storage_t<char[title_room]> title_text_storage{};
-	const Text<title_room> title_text = civ3::local_view<char[title_room]>(title_text_storage);
+	civ3::FixedString<title_room> title_text{};
 	const size_t letters = std::min(title.size(), title_room - size_t{1});
-	civ3::bytes_of(title_text).copy(title.data(), letters);
-	title_text.bytes()[letters] = 0;
-	popup_set_title(self.popup(), title_text.ptr().as<const char>());
+	std::memmove(title_text.data(), title.data(), letters);
+	title_text[letters] = 0;
+	popup_set_title(self.popup(), gaddr<const char>(title_text.ptr()));
 	if (who != GamePopup::no_advisor) {
 		const MainScreen screen = the_main_screen();
 		const int32_t era = the_players()[screen.screen_player()].era();

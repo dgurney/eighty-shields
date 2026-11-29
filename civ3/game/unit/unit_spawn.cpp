@@ -5,7 +5,6 @@
 // The spawn's arguments' slots, which its `ret` pops, hold what the
 // original leaves in them: its type after a person's choice of its base
 // type's strategy, and the cursor it puts back.
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
@@ -101,7 +100,7 @@ void init(Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 	u.recon_y() = -1;
 	u.bombard_x() = -1;
 	u.bombard_y() = -1;
-	u.name().bytes()[0] = 0;
+	u.name()[0] = 0;
 	u.goto_x() = -1;
 	u.goto_y() = -1;
 	u.target_x() = -1;
@@ -124,7 +123,7 @@ void init(Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 		if (const Unit v = find_unit(units, escorter)) set_escortee(v, -1);
 	}
 	escorters_reset(e);
-	u.name().bytes()[0] = 0;
+	u.name()[0] = 0;
 	u.record_version() = Unit::current_record_version;
 	u.unknown_26c()[0] = civ3::the_scenario().screen_width();
 	u.unknown_26c()[1] = civ3::the_scenario().screen_height();
@@ -158,7 +157,7 @@ namespace civ3::players {
 
 void name_leader(Player p, Unit u) {
 	if (!u) return;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	const Civilization race = race_of(p);
 	const auto pick = [&](Field<int32_t> next, gaddr<biq::LeaderName> names, int32_t count) {
 		civ3::temp_append(names.plus(next).as<const char>());
@@ -169,7 +168,7 @@ void name_leader(Player p, Unit u) {
 		pick(p.next_scientific_leader(), race.scientific_leaders().get(), race.scientific_leader_count());
 	else
 		pick(p.next_military_leader(), race.military_leaders().get(), race.military_leader_count());
-	civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(civ3::temp_str()));
+	u.name().assign(civ3::temp_str());
 }
 
 Unit spawn_unit(Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok, int32_t leader_kind, int32_t race) {
@@ -256,11 +255,11 @@ Unit spawn_unit(Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int
 	if (units::has_ability(u, UnitType::king)) {
 		// The leader's title, a space and the leader's name, as
 		// player_leader_title and player_leader_name give them (inlined).
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		civ3::temp_append(leader_title_text(p));
-		civ3::bytes_of(civ3::temp_str()).strcat(::civ3::source_literals::str_space.get());
+		civ3::temp_str().append(::civ3::source_literals::str_space.get());
 		civ3::temp_append(leader_name_text(p));
-		civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(civ3::temp_str()));
+		u.name().assign(civ3::temp_str());
 	} else if (units::is_leader(u)) {
 		name_leader(p, u);
 	}

@@ -4,6 +4,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/interface.h"
+#include "civ3/text.h"
 // The scenario's readers of the other sections that the loader calls:
 // DIFF, ESPN, LEAD, RULE, TFRM,
 // UNIT and WSIZ. Each reads its section's tag and count, resizes its array
@@ -257,8 +258,8 @@ void add_job(const Scenario& s, uint32_t index, gaddr<const char> entry, int32_t
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), text);
 	};
 	const civ3::gaddr<char> name = label(0);
-	job().name() = civ3::Bytes(name).str();
-	job().civilopedia_entry() = civ3::Bytes(entry).str();
+	job().name().assign_padded(civ3::cstr::view(civ3::chars(name)));
+	job().civilopedia_entry().assign_padded(civ3::cstr::view(civ3::chars(entry)));
 	if (index == biq::WorkerJob::airfield) {
 		job().turns() = civ3::clamp_int(1, 1, 1000);
 	} else {
@@ -267,7 +268,7 @@ void add_job(const Scenario& s, uint32_t index, gaddr<const char> entry, int32_t
 	job().required_tech() = tech;
 	for (uint32_t k = 0; k < 2; ++k) job().required_resources()[k] = -1;
 	const civ3::gaddr<char> order = label(1);
-	job().order() = civ3::Bytes(order).str();
+	job().order().assign_padded(civ3::cstr::view(civ3::chars(order)));
 }
 
 } // namespace
@@ -311,8 +312,8 @@ void civ3::biq::read_units(Scenario s, gaddr<CrtFile> file) {
 		debug_message(::source_literals::str_unit_11_07.ptr());
 		for (int32_t i = 0; i < s.unit_count(); ++i) {
 			const Unit u = s.units()[static_cast<uint32_t>(i)];
-			u.custom_name() = civ3::bytes_of(u.name()).str();
-			s.units()[static_cast<uint32_t>(i)].name() = "";
+			u.custom_name().assign_padded(u.name().view());
+			s.units()[static_cast<uint32_t>(i)].name().assign_padded("");
 		}
 	}
 }

@@ -11,7 +11,6 @@
 // and the tile walk's next slot stay at their places in the original's
 // frames, below which the calls go.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"

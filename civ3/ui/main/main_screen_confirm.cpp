@@ -1,5 +1,5 @@
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -43,7 +43,7 @@ namespace {
 
 constexpr uint32_t none = 0xffffffffu;
 
-gaddr<char> name_of(Unit u) { return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
+gaddr<char> name_of(Unit u) { return u.name()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
 
 void set_text(Popup popup, gaddr<const char> key) {
 	popup.set_script_text(civ3::script_path().ptr(), key, none, 0, 0, 0);
@@ -128,37 +128,35 @@ uint8_t main_screen_confirm_upgrade(MainScreen, Unit u) {
 }
 
 void main_screen_found_city(MainScreen self) {
-	uint8_t offered_storage[0x104]{};
-	civ3::storage_t<char[0x100]> name_storage{};
-	const gaddr<char> name = civ3::local_view<char[0x100]>(name_storage).ptr();
-	const gaddr<char> offered = civ3::local_view<uint8_t[0x104]>(offered_storage).ptr().as<char>();
+	civ3::FixedString<0x104> offered{};
+	civ3::FixedString<0x100> name{};
 	civ3::storage_t<civ3::GamePopup> popup_storage{};
 	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
-	Bytes(name).at<int8_t>(0) = 0;
+	name[0] = 0;
 	const Unit u(self.current_unit());
 	if (u.owner() == self.screen_player()) {
 		construct_game_popup(popup);
 		for (;;) {
 			const Popup form = Popup(get_popup_form());
-			players::next_city_name(player(self.screen_player()), offered, City::none());
+			players::next_city_name(player(self.screen_player()), offered.ptr(), City::none());
 			if (civ3::net::is_multiplayer()) {
 				// Multiplayer automatically uses the suggested city name.
-				Bytes(snippet_state::entered_text()[0].ptr()).strcpy(Bytes(offered));
+				snippet_state::entered_text()[0].assign(offered.view());
 			} else {
-				popup_set_text_key(form, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_newcity.ptr().as<const char>(), 0x17, offered, 0x44u);
+				popup_set_text_key(form, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_newcity.ptr().as<const char>(), 0x17, offered.ptr(), 0x44u);
 				if (static_cast<uint32_t>(civ3::ui::popup_show(form, 0, 0))) {
 					destroy_game_popup(popup);
 					return;
 				}
 			}
-			Bytes(name).strcpy(civ3::bytes_of(snippet_state::entered_text()));
-			civ3::engine::string_trim(name);
+			name.assign(snippet_state::entered_text()[0].view());
+			civ3::engine::string_trim(name.ptr());
 			// Reject empty or duplicate city names.
-			bool ok = Bytes(name).at<int8_t>(0).get() != 0;
+			bool ok = name[0] != 0;
 			const IdList cities = the_city_list();
 			for (int32_t id = 0; ok && id <= cities.last(); ++id) {
 				const City city = find_city(cities, id);
-				if (city && civ3::bytes_of(city.name()).str() == Bytes(name).str()) ok = false;
+				if (city && city.name().view() == name.view()) ok = false;
 			}
 			if (ok) break;
 			set_text(popup.as<Popup>(), ::civ3::source_literals::str_bad_city_name.ptr());
@@ -166,9 +164,9 @@ void main_screen_found_city(MainScreen self) {
 		}
 		destroy_game_popup(popup);
 	}
-	const City city = units::found_city(u, gaddr<const char>(name), -1);
+	const City city = units::found_city(u, gaddr<const char>(name.ptr()), -1);
 	if (!city) return;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(0, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));

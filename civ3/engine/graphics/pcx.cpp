@@ -7,8 +7,8 @@
 // small methods of the engine's. The compiler inlined
 // the small methods, strlen, memcpy and memset.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/pcx.h"
@@ -39,8 +39,8 @@ using civ3::gaddr;
 void dotted(gaddr<uint8_t> p, uint32_t n, uint32_t step, uint32_t value, bool words) {
 	uint32_t k = n >> 1;
 	do {
-		if (words) civ3::Bytes(p).at<uint16_t>(0).set(static_cast<uint16_t>(value));
-		else civ3::Bytes(p).at<uint8_t>(0).set(static_cast<uint8_t>(value));
+		if (words) civ3::store<uint16_t>(civ3::raw_bytes(p), static_cast<uint16_t>(value));
+		else civ3::raw_bytes(p)[0] = static_cast<uint8_t>(value);
 		p += static_cast<int32_t>(step);
 	} while (--k);
 }
@@ -83,11 +83,11 @@ struct Run {
 	uint32_t byte, count;
 };
 Run next_run(gaddr<const uint8_t>& p) {
-	uint32_t b = civ3::Bytes(p).at<uint8_t>(0).get(), count = 1;
+	uint32_t b = civ3::raw_bytes(p)[0], count = 1;
 	p += 1;
 	if ((b & PcxHeader::run) == PcxHeader::run) {
 		count = b & PcxHeader::run_count;
-		b = civ3::Bytes(p).at<uint8_t>(0).get();
+		b = civ3::raw_bytes(p)[0];
 		p += 1;
 	}
 	return {b, count};
@@ -137,16 +137,22 @@ namespace {
 // The data past the prefix and its NUL if it starts with it, as strncmp of
 // the prefix's length finds.
 PcxHeader past_prefix(std::string_view magic, PcxHeader data) {
-	const auto* text = reinterpret_cast<const char*>(civ3::bytes_of(data).contiguous_data());
+	const auto* text = reinterpret_cast<const char*>(civ3::raw_bytes(data.ptr()));
 	if (std::strncmp(text, magic.data(), magic.size())) return data;
-	return PcxHeader((civ3::bytes_of(data) + static_cast<uint32_t>(magic.size()) + 1).ptr<PcxHeader>());
+	return PcxHeader((data.ptr().as<uint8_t>() + static_cast<int32_t>(magic.size() + 1)).as<PcxHeader>());
 }
 // The file's bytes `at` bytes past the start of `data`.
-gaddr<const uint8_t> bytes_past(PcxHeader data, uint32_t at) { return (civ3::bytes_of(data) + at).ptr<const uint8_t>(); }
+gaddr<const uint8_t> bytes_past(PcxHeader data, uint32_t at) {
+	return data.ptr().as<const uint8_t>() + static_cast<int32_t>(at);
+}
+// The bytes of the prefix that `past` skips.
+uint32_t prefix_bytes(PcxHeader past, PcxHeader data) {
+	return static_cast<uint32_t>(past.ptr().as<uint8_t>() - data.ptr().as<uint8_t>());
+}
 
 // The header copied into the frame at `to` (`rep movsd`).
 PcxHeader copy_header(PcxHeader to, PcxHeader data) {
-	civ3::bytes_of(to).copy(civ3::bytes_of(data), PcxHeader::size);
+	std::memmove(civ3::raw_bytes(to.ptr()), civ3::raw_bytes(data.ptr()), PcxHeader::size);
 	return to;
 }
 
@@ -162,7 +168,7 @@ PcxHeader copy_header(PcxHeader to, PcxHeader data) {
 uint32_t civ3::engine::pcx_decode(Surface surface, PcxHeader data, uint32_t size, civ3::Palette palette, uint32_t first, uint32_t count) {
 	if (!data) return 3;
 	const PcxHeader past = past_prefix(::civ3::source_literals::pcx_magic.get(), data);
-	size -= civ3::bytes_of(past) - civ3::bytes_of(data);
+	size -= prefix_bytes(past, data);
 	data = past;
 	if (data.bits_per_pixel() != 8) return 0x17;
 	const bool sixteen =
@@ -209,7 +215,7 @@ uint32_t civ3::engine::pcx_decode16(Surface surface, PcxHeader data, uint32_t, c
 		const gaddr<uint16_t> dst = graphics.bits16();
 		if (!dst) return 7;
 		decode_runs(bytes_past(data, PcxHeader::size), dst.as<uint8_t>(), line, line * height, first, 2, [&](gaddr<uint8_t> at, uint32_t b, uint32_t n) {
-			    const uint16_t word = civ3::Bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * b)).at<uint16_t>(0);
+			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * b)));
 			    civ3::engine::fill16(at, word, n);
 		    }, [&] {
 			    const auto current = civ3::drawing_surface(surface);
@@ -233,7 +239,7 @@ uint32_t civ3::engine::pcx_decode8(Surface surface, PcxHeader data, uint32_t siz
 	const PcxHeader header_at = local_view<PcxHeader>(header);
 	if (!data) return 3;
 	const PcxHeader past = past_prefix(::source_literals::pcx_magic8.get(), data);
-	size -= civ3::bytes_of(past) - civ3::bytes_of(data);
+	size -= prefix_bytes(past, data);
 	data = past;
 	const PcxHeader h = copy_header(header_at, data);
 	if (!readable(h, palette)) return 3;
@@ -246,7 +252,7 @@ uint32_t civ3::engine::pcx_decode8(Surface surface, PcxHeader data, uint32_t siz
 	if (!graphics) return 7;
 	const gaddr<uint8_t> dst = graphics.bits8();
 	if (!dst) return 7;
-	decode_runs(bytes_past(data, PcxHeader::size), dst, line, line * height, first, 1, [&](gaddr<uint8_t> at, uint32_t b, uint32_t n) { civ3::Bytes(at).fill(static_cast<int>(b), n); }, [&] {
+	decode_runs(bytes_past(data, PcxHeader::size), dst, line, line * height, first, 1, [&](gaddr<uint8_t> at, uint32_t b, uint32_t n) { std::memset(civ3::raw_bytes(at), static_cast<int>(b), n); }, [&] {
 		    const auto current = civ3::drawing_surface(surface);
 		    return current ? current.pitch() : 0;
 	    });
@@ -257,12 +263,12 @@ uint32_t civ3::engine::pcx_decode8(Surface surface, PcxHeader data, uint32_t siz
 	if (size < PcxHeader::palette_bytes || first > 256 || count > 256 - first) return 3;
 	BitmapInfoLayout colour_table{};
 	const BitmapInfo info = local_view<BitmapInfo>(colour_table);
-	const Bytes rgb(bytes_past(data, size - PcxHeader::palette_bytes));
+	const uint8_t* const rgb = civ3::raw_bytes(bytes_past(data, size - PcxHeader::palette_bytes));
 	for (uint32_t i = 0; i < count; ++i) {
 		const BitmapQuad quad = info.colors()[first + i];
-		quad.red() = rgb.at<uint8_t>(3 * i).get();
-		quad.green() = rgb.at<uint8_t>(3 * i + 1).get();
-		quad.blue() = rgb.at<uint8_t>(3 * i + 2).get();
+		quad.red() = rgb[3 * i];
+		quad.green() = rgb[3 * i + 1];
+		quad.blue() = rgb[3 * i + 2];
 	}
 	palette_set_quads(palette, info, first, count);
 	surface_set_palette(surface, palette);
@@ -299,7 +305,7 @@ void dotted_line(Surface surface, uint32_t across, uint32_t a, uint32_t b, uint3
 				if (const auto current = graphics()) current.format();
 				const auto colors = civ3::drawing_palette(palette);
 				const gaddr<const uint16_t> table = colors ? colors.lut555() : nullptr;
-				colour = civ3::Bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * (colour & 0xFF))).at<uint16_t>(0).get();
+				colour = civ3::load<uint16_t>(civ3::raw_bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * (colour & 0xFF))));
 			}
 		}
 		colour &= 0xFFFF;

@@ -1,4 +1,3 @@
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/clamp.h"
 #include "civ3/source_literals.h"

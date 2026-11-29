@@ -1,14 +1,14 @@
 // Text boundaries, metrics and alignment on the engine's surfaces.
 #include "civ3/engine/text.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 
 #include <algorithm>
+#include <cstring>
 #include <string_view>
 
 namespace {
-using civ3::Bytes;
 using civ3::Clip;
 using civ3::DrawingFont;
 using civ3::gaddr;
@@ -19,15 +19,15 @@ namespace engine = civ3::engine;
 gaddr<const char> scan(gaddr<const char> text, gaddr<uint32_t> count_at, std::string_view delimiters) {
 	const Local<uint32_t> count = civ3::deref(count_at);
 	uint32_t left = count;
-	Bytes at(text);
+	gaddr<const char> at = text;
 	while (left) {
-		const uint8_t ch = at.at<uint8_t>(0);
-		if (ch && delimiters.find(static_cast<char>(ch)) != std::string_view::npos) break;
-		at = at + 1;
+		const char ch = civ3::chars(at)[0];
+		if (ch && delimiters.find(ch) != std::string_view::npos) break;
+		at += 1;
 		--left;
 	}
 	count.set(left);
-	return at.ptr<const char>();
+	return at;
 }
 
 DrawingFont primary_font(Surface surface) {
@@ -41,7 +41,7 @@ bool valid_font(Surface surface) {
 }
 
 int32_t text_count(gaddr<const char> text, int32_t requested) {
-	const int32_t length = static_cast<int32_t>(Bytes(text).str().size());
+	const int32_t length = static_cast<int32_t>(std::strlen(civ3::chars(text)));
 	return std::min(length, requested);
 }
 

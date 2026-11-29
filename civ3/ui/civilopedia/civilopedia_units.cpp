@@ -153,13 +153,13 @@ void civilopedia_unit_link(CivilopediaEntry self) {
 }
 
 void civilopedia_unit_picture(CivilopediaEntry self, int32_t x, int32_t y) {
-	if (self.large_picture().get().empty()) draw_scaled(unit_icon(self), form_surface(), x - 7, y - 7, 0x80);
+	if (self.large_picture().empty()) draw_scaled(unit_icon(self), form_surface(), x - 7, y - 7, 0x80);
 	else draw_file(self.large_picture().ptr(), form_surface(), x + 1, y + 1);
 }
 
 void civilopedia_unit_icon(CivilopediaEntry self, int32_t x, int32_t y, Form window) {
 	small_ground(window, x, y, blue);
-	if (self.small_picture().get().empty()) draw_scaled(unit_icon(self), window_surface(window), x + 2, y + 2, 0x20);
+	if (self.small_picture().empty()) draw_scaled(unit_icon(self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(self.small_picture().ptr(), window_surface(window), x + 2, y + 2);
 }
 

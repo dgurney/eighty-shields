@@ -161,13 +161,13 @@ int32_t civ3::biq::write_version(BiqVersion version, gaddr<CrtFile> file) {
 
 int32_t civ3::biq::write_file(Scenario s, gaddr<const char> path, gaddr<uint32_t> mask) {
 	constexpr int32_t cannot_open = 6;
-	const Bytes request(mask);
+	const civ3::Array<civ3::Field<uint32_t>, 0> request = civ3::elements(mask);
 	const auto wanted = [&](uint32_t word, uint32_t bits) {
-		return (request.at<uint32_t>(4 * word).get() & bits) != 0;
+		return (request[word].get() & bits) != 0;
 	};
 	// Without LEAD records or a human player, no LEAD section.
 	if (s.leader_count() <= 0 || s.first_human_player() < 0)
-		request.at<uint32_t>(8) &= ~uint32_t{2};
+		request[2] &= ~uint32_t{2};
 	const civ3::gaddr<civ3::CrtFile> f = crt::fopen(path, ::civ3::source_literals::str_wb.ptr());
 	if (!f) return cannot_open;
 	put(f, Scenario::magic_bicq);

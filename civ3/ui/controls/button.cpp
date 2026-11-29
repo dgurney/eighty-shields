@@ -4,17 +4,17 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/state.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 
 namespace {
 
 gaddr<char> copy_string(gaddr<const char> text) {
-	const Bytes source(text);
-	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(source.str().size()) + 1);
-	if (block) Bytes(block).strcpy(source);
+	const std::string_view source = cstr::view(chars(text));
+	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(source.size()) + 1);
+	if (block) cstr::copy(chars(block.as<char>()), source);
 	return block.as<char>();
 }
 
@@ -41,9 +41,9 @@ Button button_construct(Button self) {
 	self.unknown_634() = -1;
 	self.sound().set(::civ3::source_literals::str_mouseoverleft.ptr().as<int8_t>());
 	for (uint32_t k = 0; k < 3; ++k) {
-		self.state_fills()[k] = button_art()[0][k].get().as<SurfaceFrame>();
+		self.state_fills()[k] = button_art().state_fills()[k].get();
 		self.unknown_63c()[k] = -1;
-		for (uint32_t kind = 0; kind < 9; ++kind) self.piece_sprites()[kind][k] = button_art()[kind + 1][k].get().as<Sprite>();
+		for (uint32_t kind = 0; kind < 9; ++kind) self.piece_sprites()[kind][k] = button_art().piece_sprites()[kind][k].get();
 		self.images()[k] = 0;
 	}
 	return self;

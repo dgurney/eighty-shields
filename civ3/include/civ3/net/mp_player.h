@@ -54,13 +54,13 @@ enum Kind : int32_t { open = 0, closed = 1, ai = 2, person = 3, remote = 4 };
 // empty, the slot and the civilization none (-1), the leader the first.
 struct RecordLayout {
 	uint32_t id;                       // 0x000, the machine's DirectPlay id, 0 for none
-	char name[0x104];                  // 0x004, the leader's name
-	char formal_name[0x104];           // 0x108
-	char noun[0x104];                  // 0x20c
-	char adjective[0x104];             // 0x310
-	char title[0x104];                 // 0x414
+	FixedString<0x104> name;           // 0x004, the leader's name
+	FixedString<0x104> formal_name;    // 0x108
+	FixedString<0x104> noun;           // 0x20c
+	FixedString<0x104> adjective;      // 0x310
+	FixedString<0x104> title;          // 0x414
 	int32_t gender;                    // 0x518
-	char unknown_51c[0x104];           // 0x51c, emptied as a machine joins (0x004918b1) [what: not known]
+	FixedString<0x104> unknown_51c;    // 0x51c, emptied as a machine joins (0x004918b1) [what: not known]
 	// Its own index among the records, which a message of it carries
 	// (net::SetupPlayerMessage), -1 from the constructor.
 	int32_t slot;                      // 0x620
@@ -98,13 +98,13 @@ struct Record : View<Record, RecordLayout> {
 	// (0x004916c1, 0x0049170b).
 	void reset() const {
 		id() = 0;
-		name().bytes()[0] = 0;
-		formal_name().bytes()[0] = 0;
-		noun().bytes()[0] = 0;
-		adjective().bytes()[0] = 0;
-		title().bytes()[0] = 0;
+		name()[0] = 0;
+		formal_name()[0] = 0;
+		noun()[0] = 0;
+		adjective()[0] = 0;
+		title()[0] = 0;
 		gender() = 0;
-		unknown_51c().bytes()[0] = 0;
+		unknown_51c()[0] = 0;
 		slot() = -1;
 		ready() = 0;
 		unknown_628() = 2;

@@ -5,7 +5,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/wonder_splash.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/files.h"
@@ -74,8 +74,7 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::storage_t<TextReader> reader_storage{};
 	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
-	civ3::storage_t<char[line_size]> line_storage{};
-	const Text<line_size> line = civ3::local_view<char[line_size]>(line_storage);
+	civ3::FixedString<line_size> line{};
 	const auto resolve = [&](gaddr<const char> name) {
 		return paths::scenario_resolve(the_scenario(), gaddr<const char>(name), true);
 	};
@@ -108,12 +107,12 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	whole(*self.background());
 	engine::text_reader_init(reader, 0x820);
 	// The icon's key: WON_SPLASH_ and the wonder's civilopedia entry.
-	line.bytes()[0] = 0;
-	civ3::bytes_of(line).strcat(Bytes(::source_literals::str_won_splash.ptr()));
-	civ3::bytes_of(line).strcat(civ3::bytes_of(civ3::scenario::building(building).civilopedia()));
+	line[0] = 0;
+	line.append(civ3::chars(::source_literals::str_won_splash.ptr()));
+	line.append(civ3::scenario::building(building).civilopedia());
 	self.picture().set(0);
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, resolve(::civ3::source_literals::str_pedia_icons.ptr()), line.ptr())) == 0) {
-		line.bytes()[0] = 0;
+		line[0] = 0;
 		const gaddr<char> text = civ3::engine::text_reader_read_line(reader);
 		platform::cp1252::copy_bounded(civ3::host_buffer(line.ptr()), civ3::host_text(text), line_size);
 		if (civ3::engine::pcx_read(surface, resolve(line.ptr()), Palette::none(), 0, 0x100, 1) == 0) {
@@ -136,14 +135,14 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	civ3::engine::text_param_link(0, civ3::scenario::building(building).name().ptr(), static_cast<int32_t>(link));
 	const gaddr<char> script = resolve(civ3::image_strings::script_file().get());
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, script, ::source_literals::str_wondersplash.ptr())) == 0) {
-		line.bytes()[0] = 0;
+		line[0] = 0;
 		const gaddr<char> text = civ3::engine::text_reader_read_line(reader);
 		platform::cp1252::copy_bounded(civ3::host_buffer(line.ptr()), civ3::host_text(text), line_size);
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 	}
 	civ3::engine::process_text_snippet(line.ptr(), civ3::temp_str().ptr());
-	self.text().bytes()[0] = 0;
-	civ3::bytes_of(self.text()).strcat(civ3::bytes_of(civ3::temp_str()));
+	self.text()[0] = 0;
+	self.text().append(civ3::temp_str());
 	civ3::engine::pcx_read(surface, resolve(::source_literals::str_wonders_eye.ptr()), Palette::none(), 0, 0x100, 2);
 	for (uint32_t k = 0; k < 3; ++k)
 		engine::sprite_from_surface(self.eye()[k], surface, 1, 1 + k * eye_height, eye_width, eye_height, 1, 1);

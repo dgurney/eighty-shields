@@ -38,10 +38,10 @@ using namespace civ3;
 using namespace civ3::rule_test;
 
 template <size_t N>
-uint32_t nonzero_bytes(const Text<N>& text) {
+uint32_t nonzero_bytes(civ3::FixedString<N>& text) {
 	uint32_t result = 0;
 	for (uint32_t i = 0; i < N; ++i) {
-		if (text.bytes()[i].get()) ++result;
+		if (text[i]) ++result;
 	}
 	return result;
 }
@@ -54,8 +54,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// Reset a ruleset that used the last character of each C string before
 	// writing a new VER#. The original writer (0x005e8080) copies both
 	// complete fields, including the bytes cleared by setup (0x005940f0).
-	previous.title() = std::string(previous.title().count - 1, 'T');
-	previous.description() = std::string(previous.description().count - 1, 'D');
+	previous.title().assign_padded(std::string(previous.title().capacity - 1, 'T'));
+	previous.description().assign_padded(std::string(previous.description().capacity - 1, 'D'));
 	scenario::set_up(scenario);
 
 	const ScratchString path(R"(C:\Civ3\Conquests\rule-version.biq)");
@@ -116,7 +116,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 			        .add("impassable", terrain.impassable().get())
 			        .add("wheeled_impassable", terrain.impassable_by_wheeled().get())
 			        .add("landmark", terrain.landmark_enabled().get())
-			        .add("landmark_matches_name", terrain.landmark_name().get() == terrain.name().get())
+			        .add("landmark_matches_name", terrain.landmark_name().view() == terrain.name().view())
 			        .add("landmark_food", terrain.landmark_food().get())
 			        .add("landmark_movement", terrain.landmark_movement_cost().get())
 			        .add("landmark_defence", terrain.landmark_defence_bonus().get()));
@@ -139,7 +139,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(scenario.version().major() < 10, "The rules use the old action words");
 	for (const std::string_view name : {"Settler", "Worker", "Fighter"}) {
 		int32_t index = 0;
-		while (index < scenario.unit_type_count() && scenario.unit_types()[index].name().get() != name) ++index;
+		while (index < scenario.unit_type_count() && scenario.unit_types()[index].name().view() != name) ++index;
 		h.require(index < scenario.unit_type_count(), "The original rule table has the required unit");
 		const biq::UnitType type = scenario.unit_types()[index];
 		h.check(name, Record().hex("orders", type.actions()[biq::UnitType::orders])
@@ -300,9 +300,9 @@ h.load_save("saves/xerxes_espionage.SAV");
 		          "The game prepares the SAV file filter and starting name");
 		const gaddr<char> result = choose(dialog);
 		h.check(function, address, "cancelled", Record().add("cancelled", result == 0)
-		        .add("same_title", dialog.title().get() == path.str())
-		        .add("same_extension", dialog.extension().get() == "SAV")
-		        .add("same_filter", dialog.filter().get() == "Save Files"));
+		        .add("same_title", dialog.title().view() == path.str())
+		        .add("same_extension", dialog.extension().view() == "SAV")
+		        .add("same_filter", dialog.filter().view() == "Save Files"));
 		file_dialog::destruct(dialog);
 	};
 	check("file_dialog_save", "0x0062e250", [&](FileDialog dialog) {
@@ -377,7 +377,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchView<CivilopediaMadeEntry> storage{};
 		const CivilopediaMadeEntry entry = ui::civilopedia_terrain_construct(storage.view(), scenario.terrain_count() + 1, 1);
 		const biq::Terrain shown(entry.record_at().get().as<biq::Terrain>());
-		h.require(shown && entry.entry().key().get() == "TERR_Grassland_with_Shield",
+		h.require(shown && entry.entry().key().view() == "TERR_Grassland_with_Shield",
 		          "The original constructed the shield-grassland description");
 		h.check(sample.name, Record().add("defence", shown.defence_bonus().get())
 		        .add("shields", shown.shields().get()).add("movement", shown.movement_cost().get()));
@@ -492,7 +492,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit unit = find_unit(units, id);
 		if (!unit || unit.owner() != romans.id() ||
-		    scenario.unit_types()[unit.type()].name().get() != "Worker") continue;
+		    scenario.unit_types()[unit.type()].name().view() != "Worker") continue;
 		const Tile ground = map::tile_at(unit.x(), unit.y());
 		if (ground.terrain_type() == Tile::grassland &&
 		    units::can_perform_command(unit, plant_forest_command) &&

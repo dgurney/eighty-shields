@@ -6,7 +6,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/city.h"
@@ -99,12 +99,6 @@ void show_popup(civ3::game::Popup& popup, civ3::gaddr<const char> key) {
 	const uint32_t flag = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
 	popup.text(key, -1, nullptr, flag);
 	popup.show();
-}
-// The original's strcpy: the string's bytes and its NUL.
-void copy_string(gaddr<char> to, civ3::gaddr<char> from) {
-	const civ3::Bytes source(from), target(to);
-	const uint32_t size = static_cast<uint32_t>(source.str().size()) + 1;
-	for (uint32_t i = 0; i < size; ++i) target.at<uint8_t>(i) = source.at<uint8_t>(i).get();
 }
 // idiv's: a divide error for none and for the one quotient that does not fit.
 // The node after n, none after none.
@@ -467,8 +461,8 @@ void apply_deal_item(Player p, int32_t other, int32_t kind, int32_t sub, int32_t
 	case item_tech:
 		if (p.research() == sub) {
 			p.tech_acquired_pending() = 1;
-			copy_string(p.tech_acquired_first_source().ptr(), civ3::players::civ_noun(them));
-			p.tech_acquired_second_source().bytes()[0] = 0;
+			civ3::players::copy_tech_source(p, false, civ3::players::civ_noun(them));
+			p.tech_acquired_second_source()[0] = 0;
 			p.acquired_tech() = sub;
 		}
 		unlock_technology(p, sub, 0, 1, 1);

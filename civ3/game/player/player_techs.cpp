@@ -21,7 +21,6 @@
 #include "civ3/game/palace.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/worker_job.h"
@@ -124,7 +123,7 @@ void summary(civ3::gaddr<const char> key) {
 }
 // A unit's name: its own, else its type's.
 civ3::gaddr<char> unit_name(const Unit& u) {
-	return u.name().bytes()[0]
+	return u.name()[0]
 	           ? u.name().ptr()
 	           : civ3::the_scenario().unit_types()[u.type()].name().ptr();
 }
@@ -178,7 +177,7 @@ void unlock_technology(Player p, int32_t t, uint32_t researched_arg, uint32_t si
 	p.tech_count() = p.tech_count() + 1;
 	const bool screen = p.id() == civ3::game::the_interface().screen_player();
 	if (screen && !researched && !silent) {
-		const int32_t gender = p.custom_leader_name().bytes()[0].get() ? p.custom_gender().get()
+		const int32_t gender = p.custom_leader_name()[0] ? p.custom_gender().get()
 		                                                                     : int32_t{civ_of(p.race()).leader_gender()};
 		text_param(0, civ3::biq::government::leader_title(leader_titles().ptr(), p.government(), gender));
 		text_param(1, civ3::biq::researcher_name(the_scenario(), static_cast<uint32_t>(p.era())));
@@ -293,7 +292,7 @@ void unlock_technology(Player p, int32_t t, uint32_t researched_arg, uint32_t si
 		}
 	}
 	if (!civ3::net::is_multiplayer() && !civ3::net::is_multiplayer() && the_tutorial().on() && told()) {
-		civ3::temp_str().bytes()[0] = 0;
+		civ3::temp_str()[0] = 0;
 		civ3::temp_append(::source_literals::str_achieved.ptr());
 		civ3::temp_append(civ3::scenario::tech(t).civilopedia().ptr());
 		civ3::game::the_interface().notice(civ3::temp_str().ptr(), civ3::game::NoticeAction::none);
@@ -417,8 +416,8 @@ void enter_new_era(Player p, uint32_t silent, uint32_t local_arg) {
 // at random among them by the game's random number; -1 for none, or where
 // the list's allocation fails.
 int32_t era_free_tech(Player p, bool this_era) {
-	const gaddr<void> storage = crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count().get()) * sizeof(int32_t));
-	const Array<Field<int32_t>, 0> list = elements(storage.as<int32_t>());
+	const gaddr<int32_t> storage = crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count().get()) * sizeof(int32_t)).as<int32_t>();
+	const Array<Field<int32_t>, 0> list = elements(storage);
 	if (!storage) return -1;
 	int32_t n = 0;
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count().get(); ++t) {

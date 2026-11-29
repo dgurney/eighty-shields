@@ -11,7 +11,6 @@
 // player's address where it has one; the hand-written code does the same,
 // as the tester keeps the two apart.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/game.h"

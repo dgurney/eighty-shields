@@ -9,7 +9,7 @@
 namespace civ3 {
 
 struct MusicTrackLayout {
-	char name[24];
+	FixedString<24> name;
 	int32_t introduction_count;
 };
 static_assert(offsetof(MusicTrackLayout, introduction_count) == 0x18);

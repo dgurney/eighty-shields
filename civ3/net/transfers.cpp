@@ -12,9 +12,10 @@
 // whose bytes the heap keeps after they are freed, hold the address of
 // their streams in their frames, as the originals' do (civ3/game/save.cpp).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/picker.h"
 #include "civ3/net/multiplayer.h"
@@ -78,15 +79,6 @@ gaddr<CrtFile> compress_to(TempFile temp, gaddr<const char> path, gaddr<const ch
 	return crt::fopen(name, ::civ3::source_literals::str_rb.ptr().as<const char>());
 }
 
-// lstrcpynA's copy: at most n - 1 bytes of `from`, and a NUL after them.
-void copy_at_most(gaddr<char> to, gaddr<const char> from, uint32_t n) {
-	const Bytes source(from), destination(to);
-	uint32_t length = 0;
-	while (length < n - 1 && source.at<uint8_t>(length)) ++length;
-	destination.copy(source, length);
-	destination.at<uint8_t>(length) = 0;
-}
-
 // `size` bytes of `data` written to the file `name`, which is opened anew;
 // the stream, or null where it cannot be.
 gaddr<CrtFile> write_file(gaddr<const char> name, gaddr<const uint8_t> data, uint32_t size) {
@@ -107,8 +99,8 @@ gaddr<char> label(uint32_t offset) {
 // The log's line of a label in the session's black (the originals' ask of
 // jgl's IsRGB565 before it answers 0: every surface is RGB555).
 void log_label(MpSession self, uint32_t offset) {
-	self.text().bytes()[0] = 0;
-	civ3::bytes_of(self.text()).strcat(Bytes(label(offset)));
+	self.text()[0] = 0;
+	self.text().append(civ3::chars(label(offset)));
 	session_add_line(self, self.text().ptr().as<const char>(), MpSession::log_black);
 }
 
@@ -165,8 +157,8 @@ void send_rules_file(int32_t to) {
 		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
-		Bytes(message.ptr()).fill(0, RulesFileMessage::extra);
-		Bytes(message.data().ptr()).at<uint8_t>(size) = 0;
+		std::memset(civ3::raw_bytes(message.ptr()), 0, RulesFileMessage::extra);
+		civ3::raw_bytes(message.data().ptr())[size] = 0;
 		message.defaults() = game::has_setup_kind(the_game(), uint8_t{2}) ? 0 : 1;
 		message.head().size() = size + RulesFileMessage::extra;
 		message.head().kind() = MessageKind::rules_file;
@@ -193,10 +185,11 @@ void send_scenario_file(MpSession self, int32_t to) {
 		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
-		Bytes(message.ptr()).fill(0, ScenarioFileMessage::extra);
-		Bytes(message.data().ptr()).at<uint8_t>(size) = 0;
+		std::memset(civ3::raw_bytes(message.ptr()), 0, ScenarioFileMessage::extra);
+		civ3::raw_bytes(message.data().ptr())[size] = 0;
 		message.head().kind() = MessageKind::scenario_file;
-		copy_at_most(message.path().ptr(), the_scenario().file().ptr(), 0x104);
+		// lstrcpynA's copy (0x104).
+		message.path().assign_capped(the_scenario().file().data(), 0x104);
 		message.size() = size;
 		message.head().size() = size + ScenarioFileMessage::extra;
 		crt::fread(message.data().ptr(), 1u, size, stream);
@@ -225,25 +218,23 @@ void receive_rules_file(MpSession self, gaddr<const uint8_t> data, uint32_t size
 }
 
 void receive_scenario_file(MpSession self, gaddr<const uint8_t> data, uint32_t size, gaddr<const char> path) {
-	uint8_t line_storage[0x104]{};
-	// The scenario's load's mask and the log's line, where the original's
-	// frame has them.
+	// The log's line, where the original's frame has it.
+	civ3::FixedString<0x104> line{};
 	crt::remove(scenario_temp());
 	if (!write_file(scenario_temp(), data, size)) return;
 	if (self.custom_rules()) {
 		const Scenario s = the_scenario();
 		if (const gaddr<const char> rules = rules_temp(); rules)
-			copy_at_most(s.rules_file().ptr(), rules, 0x104);
+			s.rules_file().assign_capped(civ3::chars(rules), 0x104);
 		else
-			s.rules_file().bytes()[0].set(0);
+			s.rules_file()[0] = 0;
 	}
 	load_scenario(scenario_temp(), path, {~0u, ~0u, ~0u, ~0u, ~0u});
 	// "Scenario: <its file>".
-	const gaddr<uint8_t> line = civ3::local_view<uint8_t[0x104]>(line_storage).ptr();
-	Bytes(line).strcpy(Bytes(label(labels::scenario)));
-	Bytes(line).strcat(Bytes(::civ3::source_literals::str_colon_space.ptr()));
-	Bytes(line).strcat(civ3::bytes_of(the_scenario().file()));
-	session_add_line(self, line.as<const char>(), 0u);
+	line.assign(civ3::chars(label(labels::scenario)));
+	line.append(civ3::chars(::civ3::source_literals::str_colon_space.ptr()));
+	line.append(the_scenario().file().view());
+	session_add_line(self, line.ptr(), 0u);
 	self.sends_scenario() = 1;
 	self.from_save() = 0;
 }
@@ -287,7 +278,7 @@ bool scenario_file_is_tournament() {
 			}
 			uint32_t a = sum & 0xffff, b = sum >> 16;
 			for (uint32_t k = 0; k < n; ++k) {
-				a = (Bytes(buffer).at<uint8_t>(k).get() + a) % 0xfff1;
+				a = (civ3::raw_bytes(buffer)[k] + a) % 0xfff1;
 				b = (b + a) % 0xfff1;
 			}
 			sum = b << 16 | a;
@@ -309,7 +300,7 @@ void scenario_write_temp(Scenario self, gaddr<const char> path) {
 	const bool own_rules = self.loaded() && self.rules_kind() && self.default_rules_kind() == self.rules_kind();
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> to = path && Bytes(path).at<uint8_t>(0) ? path : image_strings::bic_out_tmp_name().get();
+	const gaddr<const char> to = path && civ3::chars(path)[0] ? path : image_strings::bic_out_tmp_name().get();
 	biq::write_file(self, to, mask.ptr().as<uint32_t>());
 }
 
@@ -318,7 +309,7 @@ void scenario_load_temp(Scenario self, gaddr<const char> path) {
 	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> from = path && Bytes(path).at<uint8_t>(0) ? path : image_strings::bic_in_tmp_name().get();
+	const gaddr<const char> from = path && civ3::chars(path)[0] ? path : image_strings::bic_in_tmp_name().get();
 	scenario::load(self, from, gaddr<const char>(nullptr), mask.ptr().as<const uint32_t>(), 0u);
 }
 

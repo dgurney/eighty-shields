@@ -18,7 +18,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/code.h"
@@ -59,6 +59,8 @@ CIV3_STRING(str_the, "THE ");
 } // namespace
 
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/text_spill.h"
+#include "civ3/raw.h"
 
 #include <cstring>
 #include <algorithm>
@@ -131,8 +133,8 @@ namespace {
 
 // The bytes of two texts compared as strcmp does them, unsigned: -1, 0 or 1.
 int32_t compare_text(gaddr<const char> a, gaddr<const char> b) {
-	for (;; a += 1, b += 1) {
-		const uint8_t x = Bytes(a).at<uint8_t>(0).get(), y = Bytes(b).at<uint8_t>(0).get();
+	for (const char *p = chars(a), *q = chars(b);; ++p, ++q) {
+		const uint8_t x = static_cast<uint8_t>(*p), y = static_cast<uint8_t>(*q);
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -141,26 +143,26 @@ int32_t compare_text(gaddr<const char> a, gaddr<const char> b) {
 // An entry's name for its order: copied with the German letters spelt out
 // (ß, ä, ö, ü as ss, ae, oe, ue), raised, and without a leading "THE ".
 void sorting_name(gaddr<char> to, gaddr<char> from) {
-	gaddr<char> at = to;
-	for (uint8_t ch; (ch = Bytes(from).at<uint8_t>(0).get()) != 0; from += 1) {
+	char* at = chars(to);
+	for (const char* s = chars(from); *s; ++s) {
+		const uint8_t ch = static_cast<uint8_t>(*s);
 		const char* spelt = ch == 0xdf ? "ss" : ch == 0xe4 ? "ae" : ch == 0xf6 ? "oe" : ch == 0xfc ? "ue" : nullptr;
 		if (spelt) {
-			Bytes(at).at<uint8_t>(0) = static_cast<uint8_t>(spelt[0]);
-			Bytes(at).at<uint8_t>(1) = static_cast<uint8_t>(spelt[1]);
+			at[0] = spelt[0];
+			at[1] = spelt[1];
 			at += 2;
 		} else {
-			Bytes(at).at<uint8_t>(0) = ch;
-			at += 1;
+			*at++ = *s;
 		}
 	}
-	Bytes(at).at<uint8_t>(0) = 0;
+	*at = 0;
 }
 
 void drop_article(gaddr<char> name) {
 	crt::upper_case(name);
-	const uint32_t n = static_cast<uint32_t>(::civ3::Bytes(::source_literals::str_the.ptr()).str().size());
-	if (std::strncmp(::source_literals::str_the.get(), reinterpret_cast<const char*>(Bytes(name).contiguous_data()), n) == 0)
-		Bytes(name).strcpy(Bytes(name + n));
+	char* const s = chars(name);
+	const size_t n = std::strlen(::source_literals::str_the.get());
+	if (std::strncmp(::source_literals::str_the.get(), s, n) == 0) cstr::copy(s, s + n);
 }
 
 } // namespace
@@ -188,23 +190,35 @@ void civilopedia_clear(Civilopedia self) {
 // The qsort order of the entries (civilopedia_read's): by their names as
 // sorting_name makes them, then by their keys raised. The two texts are
 // made where the original's frame has them, 0x48 bytes each.
+void civilopedia_entry_copy_text(CivilopediaEntry e, FixedString<0x40>& field, std::string_view text) {
+	TextSpill spill(text);
+	FixedString<0x40>* const texts[] = {&e.name(), &e.key(), &e.small_picture(), &e.large_picture()};
+	uint32_t k = 0;
+	while (texts[k] != &field) ++k;
+	for (; k < std::size(texts); ++k) spill.into(*texts[k]);
+	spill.into(e.shown_more());
+	// pad0 (0x105, 3 bytes): nothing reads it.
+	spill.skip(sizeof(CivilopediaEntry::Layout::pad0));
+	spill.into(e.place()).into(e.kind()).into(e.record());
+	spill.end("CivilopediaEntry::record");
+}
+
 int32_t civilopedia_compare(gaddr<const void> a, gaddr<const void> b) {
 
-	civ3::storage_t<char[0x48]> second_storage{};
-	civ3::storage_t<char[0x48]> first_storage{};
-	const gaddr<char> first = civ3::local_view<char[0x48]>(first_storage).ptr(), second = civ3::local_view<char[0x48]>(second_storage).ptr();
+	civ3::FixedString<0x48> second{};
+	civ3::FixedString<0x48> first{};
 	const CivilopediaEntry x = *deref(a.as<gaddr<CivilopediaEntry>>());
 	const CivilopediaEntry y = *deref(b.as<gaddr<CivilopediaEntry>>());
-	sorting_name(first, x.name().ptr());
-	sorting_name(second, y.name().ptr());
-	drop_article(first);
-	drop_article(second);
-	if (const int32_t by_name = compare_text(first, second)) return by_name;
-	Bytes(first).strcpy(civ3::bytes_of(x.key()));
-	Bytes(second).strcpy(civ3::bytes_of(y.key()));
-	crt::upper_case(second);
-	crt::upper_case(first);
-	return compare_text(first, second);
+	sorting_name(first.ptr(), x.name().ptr());
+	sorting_name(second.ptr(), y.name().ptr());
+	drop_article(first.ptr());
+	drop_article(second.ptr());
+	if (const int32_t by_name = compare_text(first.ptr(), second.ptr())) return by_name;
+	first.assign(x.key().view());
+	second.assign(y.key().view());
+	crt::upper_case(second.ptr());
+	crt::upper_case(first.ptr());
+	return compare_text(first.ptr(), second.ptr());
 }
 
 // The index of the entry of `key`, or -1.
@@ -231,7 +245,7 @@ int32_t civilopedia_link_kind(Civilopedia self, int32_t link) {
 int32_t civilopedia_find(Civilopedia self, gaddr<const char> name, int32_t kind) {
 	for (int32_t i = 0; i < self.count(); ++i) {
 		const CivilopediaEntry e = self.entry(i);
-		if (e.kind() == kind && ::civ3::Bytes(name).str() == civ3::bytes_of(e.name()).str()) return i;
+		if (e.kind() == kind && cstr::view(chars(name)) == e.name().view()) return i;
 	}
 	return -1;
 }
@@ -239,7 +253,7 @@ int32_t civilopedia_find(Civilopedia self, gaddr<const char> name, int32_t kind)
 void civilopedia_open(Civilopedia self, gaddr<const char> key, uint8_t remember) {
 	int32_t found = -1;
 	for (int32_t i = 0; i < self.count(); ++i)
-		if (::civ3::Bytes(key).str() == civ3::bytes_of(self.entry(i).key()).str()) {
+		if (cstr::view(chars(key)) == self.entry(i).key().view()) {
 			found = i;
 			break;
 		}
@@ -397,8 +411,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	// has them; the calls go below it.
 	TextReader::Layout reader_storage{};
 	const TextReader reader = local_view<TextReader>(reader_storage);
-	char icons_storage[260]{}, texts_storage[260]{};
-	const gaddr<char> icons_path = local_view<char[260]>(icons_storage).ptr(), texts_path = local_view<char[260]>(texts_storage).ptr();
+	civ3::FixedString<260> icons_path{}, texts_path{};
 	const gaddr<char> texts_at = self.texts().ptr(), icons_at = self.icons().ptr();
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
 	const auto label = [&](uint32_t offset) {
@@ -414,16 +427,16 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	civ3::engine::text_reader_construct(reader);
 	self.current() = -1;
 	self.step().set(nullptr);
-	::civ3::Bytes(icons_path).strcpy(::civ3::Bytes(resolve(icons)));
-	::civ3::Bytes(texts_path).strcpy(::civ3::Bytes(resolve(texts)));
+	icons_path.assign(cstr::view(chars(resolve(icons))));
+	texts_path.assign(cstr::view(chars(resolve(texts))));
 	// The same files read before are kept, where `keep`.
-	if (keep && crt::same_ignoring_case(texts_at, texts_path) && crt::same_ignoring_case(icons_at, icons_path)) {
+	if (keep && crt::same_ignoring_case(texts_at, texts_path.ptr()) && crt::same_ignoring_case(icons_at, icons_path.ptr())) {
 		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
 		return;
 	}
-	::civ3::Bytes(texts_at).strcpy(::civ3::Bytes(texts_path));
-	::civ3::Bytes(icons_at).strcpy(::civ3::Bytes(icons_path));
+	self.texts().assign(texts_path.view());
+	self.icons().assign(icons_path.view());
 	civ3::ui::civilopedia_clear(self);
 	civ3::engine::text_reader_init(reader, 0x400);
 	// The game concepts' keys (GAME_CONCEPTS_KEYS), up to an empty line or
@@ -434,16 +447,16 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	if (!open(texts_at, ::source_literals::str_game_concepts_keys.ptr())) {
 		for (;;) {
 			const gaddr<char> line = read_line();
-			const uint8_t first = Bytes(line).at<uint8_t>(0);
+			const uint8_t first = static_cast<uint8_t>(chars(line)[0]);
 			if (!first || first == '#') break;
 			const ConceptKey node(alloc(sizeof(ConceptKey::Layout)).as<ConceptKey>());
 			if (!head) head = node;
 			else last.next() = node;
 			node.next() = nullptr;
 			last = node;
-			const gaddr<void> key = alloc(static_cast<uint32_t>(Bytes(line).str().size()) + 1);
+			const gaddr<void> key = alloc(static_cast<uint32_t>(std::strlen(chars(line))) + 1);
 			node.key().set(key.as<const char>());
-			Bytes(key).strcpy(Bytes(line));
+			cstr::copy(chars(key.as<char>()), cstr::view(chars(line)));
 			++keys;
 		}
 	}
@@ -519,20 +532,21 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 		e.more_count() = -1;
 		e.line_count() = -1;
 	};
-	const auto text = [&](Text<0x40> field, gaddr<const char> value) {
-		civ3::bytes_of(field).strcpy(Bytes(value));
-		field.bytes()[0x3f] = 0;
+	// Copied whole, then cut to the field.
+	const auto text = [&](CivilopediaEntry e, civ3::FixedString<0x40>& field, gaddr<const char> value) {
+		civilopedia_entry_copy_text(e, field, cstr::view(chars(value)));
+		field[0x3f] = 0;
 	};
 	const auto fill = [&](CivilopediaEntry e, Vtable vtable, int32_t kind, gaddr<const char> name, gaddr<const char> key) {
 		initialize(e, vtable, kind);
-		text(e.name(), name);
-		text(e.key(), key);
+		text(e, e.name(), name);
+		text(e, e.key(), key);
 	};
 	const auto invalid = [&](CivilopediaEntry addr, gaddr<const char> key) {
 		const CivilopediaEntry e = addr;
 		initialize(e, CIV3_VTABLE(civilopedia_invalid_vtable), CivilopediaEntry::invalid);
-		text(e.name(), label(labels::invalid));
-		text(e.key(), key);
+		text(e, e.name(), label(labels::invalid));
+		text(e, e.key(), key);
 	};
 	// The concepts, each its first line from Text\Civilopedia.txt where the
 	// scenario's file has not its section; the keys freed.
@@ -544,7 +558,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 			failed = open(::civ3::source_literals::str_civilopedia_file.ptr(), key);
 		gaddr<char> line = nullptr;
 		if (!failed) line = read_line();
-		const bool found = !failed && Bytes(line).at<uint8_t>(0) != '#';
+		const bool found = !failed && static_cast<uint8_t>(chars(line)[0]) != '#';
 		const CivilopediaEntry e = CivilopediaEntry(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 		if (found) {
 			if (e) {
@@ -562,8 +576,8 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 		addr = ConceptKey(next);
 	}
 	// A record's entry, the invalid one where its key is empty.
-	const auto record = [&](auto name, auto key, auto make) {
-		if (!key.bytes()[0].get()) {
+	const auto record = [&](auto& name, auto& key, auto make) {
+		if (!key[0]) {
 			const CivilopediaEntry e(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 			if (e) invalid(e, name.ptr());
 			add(e);
@@ -627,7 +641,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	};
 	for (int32_t i = 0; i < terrains; ++i) {
 		const biq::Terrain ground = scenario.terrains()[i];
-		if (!ground.civilopedia_entry().bytes()[0].get()) {
+		if (!ground.civilopedia_entry()[0]) {
 			const CivilopediaEntry e(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 			if (e) invalid(e, biq::terrain::name(ground));
 			add(e);
@@ -647,7 +661,7 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 	// records (Civilization::get_name_slot, slot 0xc) once each is made.
 	for (int32_t i = 1; i < civs; ++i) {
 		const biq::Civilization rec = civ3::the_scenario().civilizations()[i];
-		const bool missing = !rec.civilopedia().bytes()[0].get();
+		const bool missing = !rec.civilopedia()[0];
 		const CivilopediaEntry e = CivilopediaEntry(alloc(sizeof(CivilopediaEntry::Layout)).as<CivilopediaEntry>());
 		if (e) {
 			const gaddr<const char> name = rec.get_name();
@@ -673,19 +687,20 @@ void civilopedia_read(Civilopedia self, gaddr<const char> texts, gaddr<const cha
 			self.links()[std::min(kind, int32_t{CivilopediaEntry::section})][e.record()] = i;
 		// Its icons' two lines (#ICON_<key> of the icons' file), none for
 		// buildings or for a line of '#'.
-		const auto icon = [&](Text<0x40> to, gaddr<const char> from) {
-			if (from && Bytes(from).at<uint8_t>(0) != '#') civ3::bytes_of(to).strcpy(Bytes(from));
-			else to.bytes()[0] = 0;
-			to.bytes()[0x3f] = 0;
+		const auto icon = [&](civ3::FixedString<0x40>& to, gaddr<const char> from) {
+			// Copied whole and cut, as the entry's texts are.
+			if (from && static_cast<uint8_t>(chars(from)[0]) != '#') civilopedia_entry_copy_text(e, to, cstr::view(chars(from)));
+			else to[0] = 0;
+			to[0x3f] = 0;
 		};
 		if (kind == CivilopediaEntry::great_wonder || kind == CivilopediaEntry::improvement || kind == CivilopediaEntry::small_wonder) {
 			icon(e.large_picture(), nullptr);
 			icon(e.small_picture(), nullptr);
 			continue;
 		}
-		temp_str().bytes()[0] = 0;
-		civ3::bytes_of(temp_str()).copy("ICON_", 6);
-		Bytes(temp_str().ptr() + 5).strcpy(civ3::bytes_of(e.key()));
+		temp_str()[0] = 0;
+		temp_str().assign("ICON_");
+		temp_str().append(e.key().view());
 		if (open(icons_at, temp_str().ptr())) {
 			icon(e.large_picture(), nullptr);
 			icon(e.small_picture(), nullptr);

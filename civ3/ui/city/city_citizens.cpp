@@ -298,7 +298,7 @@ void city_citizen_menu(City city, int32_t x, int32_t y, Citizen citizen, bool of
 void citizen_set_tip(Citizen z) {
 	constexpr int32_t specialist_template = 4;
 	constexpr uint32_t none = 0xFFFFFFFFu;
-	z.tip().bytes()[0] = 0;
+	z.tip()[0] = 0;
 	const auto ctzn = civ3::the_scenario().citizens()[z.worker_type()];
 	civ3::engine::text_param_string(0, ctzn.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t q = static_cast<uint32_t>(civ3::biq::civilization::player(civ3::the_scenario().civilizations()[z.race()]));

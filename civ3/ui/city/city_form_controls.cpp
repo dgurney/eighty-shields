@@ -11,7 +11,7 @@
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/net/multiplayer.h"
@@ -96,22 +96,22 @@ void draw_text(ListBox b, UiRect rect) {
 			civ3::engine::surface_draw_wrapped_text(surface, cursor_name(rows), rect.as<civ3::Clip>(), civ3::gaddr<civ3::gaddr<const char>>(nullptr),
 				civ3::gaddr<uint32_t>(nullptr));
 		} else if (const civ3::gaddr<const char> name = cursor_name(rows)) {
-			civ3::engine::surface_draw_text_left_in_rect(surface, name, rect.as<civ3::Clip>(), civ3::Bytes(name).str().size());
+			civ3::engine::surface_draw_text_left_in_rect(surface, name, rect.as<civ3::Clip>(), std::strlen(civ3::chars(name)));
 		}
 	};
 	const civ3::gaddr<const char> name = cursor_name(rows);
-	const civ3::Bytes label(name);
-	const size_t bar = name ? label.str().find('|') : std::string_view::npos;
+	const size_t bar = name ? civ3::cstr::view(civ3::chars(name)).find('|') : std::string_view::npos;
 	if (bar == std::string_view::npos) {
 		text();
 		return;
 	}
-	const auto separator = label.at<uint8_t>(static_cast<uint32_t>(bar));
-	separator.set(0);
+	// The cut is written into the row's own text.
+	char* const label = civ3::chars(name.as<char>());
+	label[bar] = 0;
 	text();
-	separator.set('|');
-	const auto after = label + static_cast<uint32_t>(bar + 1);
-	civ3::engine::surface_draw_text_right_in_rect(surface, after.ptr<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(after.str().size()));
+	label[bar] = '|';
+	const civ3::gaddr<const char> after = name + static_cast<uint32_t>(bar + 1);
+	civ3::engine::surface_draw_text_right_in_rect(surface, after, rect.as<civ3::Clip>(), static_cast<int32_t>(std::strlen(civ3::chars(after))));
 }
 
 } // namespace

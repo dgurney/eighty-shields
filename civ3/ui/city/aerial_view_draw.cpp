@@ -1,7 +1,6 @@
 // The City View's drawing (civ3/include/civ3/ui/aerial_view.h): its terrain,
 // its roads and its lots, and the buildings' art by building.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
@@ -37,7 +36,7 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL_INIT(art_keys, aerial_view_art_keys, char[0x52c],
+CIV3_GLOBAL_INIT(art_keys, aerial_view_art_keys, ::civ3::FixedString<0x52c>,
 	"BLDG_Empty\0\0"
 	"BLDG_Commercial_Dock\0\0\0\0"
 	"BLDG_Stock_Exchange\0"

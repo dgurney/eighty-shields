@@ -10,8 +10,8 @@ namespace civ3::biq {
 
 struct TechLayout {
 	uint32_t unread;                   // 0x00, the record's length, then what is left of it
-	char name[32];                     // 0x04
-	char civilopedia[32];              // 0x24, TECH_Bronze_Working
+	FixedString<32> name;              // 0x04
+	FixedString<32> civilopedia;       // 0x24, TECH_Bronze_Working
 	int32_t cost;                      // 0x44
 	int32_t era;                       // 0x48, or -1, which the loader does not count
 	int32_t icon;                      // 0x4c [guess: the BIQ's advance icon]; the init leaves it

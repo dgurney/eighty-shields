@@ -7,7 +7,7 @@
 #include "civ3/net/senders.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/game/id_list.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/guest/frame.h"
@@ -78,7 +78,7 @@ void receive_step(MpObject self, MessageHead) {
 	}
 	send_step(self, 0);
 	// The turns done of the players' machines, nine bytes.
-	Bytes(the_mp_object().turn_done().ptr()).fill(0, 9);
+	std::memset(civ3::raw_bytes(the_mp_object().turn_done().ptr()), 0, 9);
 	const MpAbandons abandons = the_mp_abandons();
 	const IdList cities = the_city_list();
 	for (uint32_t k = 0; k < MpAbandons::count; ++k) {

@@ -1,6 +1,5 @@
 // Unit attribute, visibility, army, and escorter queries.
 
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"

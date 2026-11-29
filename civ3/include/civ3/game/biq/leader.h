@@ -28,7 +28,7 @@ struct LeaderLayout {
 	uint32_t unread;                   // 0x00, of the record's length, the bytes not read
 	int32_t custom_civ_data;           // 0x04
 	int32_t human;                     // 0x08, reset's argument
-	char name[40];                     // 0x0c, one field of the reader's; reset clears 40 bytes
+	FixedString<40> name;              // 0x0c, one field of the reader's; reset clears 40 bytes
 	gaddr<StartUnit> start_units;      // 0x34, new StartUnit[start_unit_count]
 	int32_t gender;                    // 0x38
 	gaddr<int32_t> start_techs;        // 0x3c, TECH indices: new int[start_tech_count], -1 at first

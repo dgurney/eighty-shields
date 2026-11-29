@@ -5,8 +5,8 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/image_strings.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
+#include "civ3/text.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
@@ -113,14 +113,15 @@ namespace {
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(gaddr<char> to, gaddr<const char> from, uint32_t n) {
-	const Bytes source(from), destination(to);
+	const char* const source = chars(from);
+	char* const destination = chars(to);
 	uint32_t k = 0;
 	for (; k + 1 < n; ++k) {
-		const uint8_t b = source.at<uint8_t>(k);
+		const char b = source[k];
 		if (!b) break;
-		destination.at<uint8_t>(k) = b;
+		destination[k] = b;
 	}
-	destination.at<uint8_t>(k) = 0;
+	destination[k] = 0;
 }
 
 // The advisor's sound and word when shown, with its fade reset.
@@ -135,7 +136,7 @@ void announce(Advisor self, uint32_t sound) {
 // A section of Text\labels.txt, where it opens, read a line at a time
 // into the destination label buffers.
 template <size_t N>
-void read_section(TextReader reader, gaddr<const char> name, Array<Text<0x104>, N> lines, uint32_t count = N) {
+void read_section(TextReader reader, gaddr<const char> name, Array<civ3::FixedString<0x104>&, N> lines, uint32_t count = N) {
 	const gaddr<char> labels = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::labels_file().get()), true);
 	if (civ3::engine::text_reader_open(reader, labels, name)) return;
 	for (uint32_t k = 0; k < count; ++k)
@@ -177,7 +178,7 @@ Sprite new_sprite() {
 gaddr<Sprite> new_sprites() {
 	const gaddr<void> block = crt::operator_new(3 * Sprite::size + civ3::SpriteArray::header_size);
 	if (!block) return nullptr;
-	deref(block.as<int32_t>()) = 3;
+	civ3::crt::ArrayHeader(block.as<civ3::crt::ArrayHeader>()).count() = static_cast<int32_t>(3);
 	const gaddr<Sprite> sprites = (block.as<uint8_t>() + civ3::SpriteArray::header_size).as<Sprite>();
 	crt::eh_vector_constructor_iterator(sprites, Sprite::size, 3, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	return sprites;
@@ -192,11 +193,11 @@ void advisors_evaluate(AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advis
 	bool named = false, moody = false;
 	// The first of `count` texts at `at` that the line starts with, case
 	// aside: the line past it and its spaces, its index kept at `out`.
-	const auto match = [&](gaddr<char[260]> at, int32_t count, bool& found, gaddr<int32_t> out) {
+	const auto match = [&](auto names, int32_t count, bool& found, gaddr<int32_t> out) {
 		for (int32_t k = 0; line && !found && k < count; ++k) {
-			const gaddr<char[260]> text = at.plus(k);
-			const auto n = static_cast<uint32_t>(Bytes(text).str().size());
-			if (!crt::starts_ignoring_case(line, text.as<const char>(), n)) continue;
+			const FixedString<260>& text = names[static_cast<uint32_t>(k)];
+			const auto n = static_cast<uint32_t>(std::strlen(text.data()));
+			if (!crt::starts_ignoring_case(line, text.ptr(), n)) continue;
 			found = true;
 			line += n;
 			civ3::engine::string_trim_start(line);
@@ -204,14 +205,14 @@ void advisors_evaluate(AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advis
 		}
 	};
 	for (int32_t pass = 0; line && !(named && moody) && pass < 2; ++pass) {
-		match(self.tab_names().ptr(), 6, named, advisor);
-		match(self.mood_names().ptr(), 4, moody, mood);
+		match(self.tab_names(), 6, named, advisor);
+		match(self.mood_names(), 4, moody, mood);
 	}
 }
 
 void advisor_say(AdvisorWords self, int32_t other) {
 	the_advisors().mood() = 0;
-	self.trade_word().bytes()[0] = 0;
+	self.trade_word()[0] = 0;
 	do {
 		if (++self.kind() > 10) self.kind() = 0;
 	} while (!foreign_advisor_word(self, self.trade_word().ptr(), other));
@@ -220,7 +221,7 @@ void advisor_say(AdvisorWords self, int32_t other) {
 void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name) {
 	if (advisor == 6) return;
 	const gaddr<char> word = self.words()[advisor].ptr();
-	self.words()[advisor].bytes()[0] = 0;
+	self.words()[advisor][0] = 0;
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
@@ -239,7 +240,7 @@ bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<ch
 	if (civ3::engine::text_open(script, name)) return false;
 	civ3::engine::text_read_line();
 	for (;;) {
-		if (Bytes(parse.get()).at<uint8_t>(0) == '#') parse.set(parse.get() + 1);
+		if (chars(parse.get())[0] == '#') parse.set(parse.get() + 1);
 		deref(line_at) = parse.get().as<char>();
 		const auto kind = civ3::ui::script_line_condition(line_at);
 		if (kind == -1) {
@@ -263,7 +264,7 @@ void advisor_say_skipping(gaddr<const void>, gaddr<const char> name, gaddr<char>
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
 	const auto line = [&] {
-		if (Bytes(parse.get()).at<uint8_t>(0) == '#') parse.set(parse.get() + 1);
+		if (chars(parse.get())[0] == '#') parse.set(parse.get() + 1);
 		return parse.get();
 	};
 	while (static_cast<uint8_t>(script_line_skip(line().as<char>()))) {
@@ -291,8 +292,8 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 	civ3::storage_t<int32_t> value_at_storage{};
 	civ3::storage_t<int32_t> other_at_storage{};
 	const gaddr<int32_t> other_at = civ3::local_view<int32_t>(other_at_storage).ptr(), value_at = civ3::local_view<int32_t>(value_at_storage).ptr();
-	civ3::storage_t<char[0xa]> pronoun_storage{};
-	const gaddr<char> pronoun = civ3::local_view<char[0xa]>(pronoun_storage).ptr();
+	civ3::FixedString<0xa> pronoun_storage{};
+	const gaddr<char> pronoun = pronoun_storage.ptr();
 	const auto me = [&] { return civ3::the_main_screen().screen_player().get(); };
 	const auto param = [&](uint32_t index, gaddr<char> s) { civ3::engine::text_param_string(index, s, -1, -1); };
 	const auto adjective = [&](int32_t p) { return civ3::players::civ_adjective(player(p)); };
@@ -548,9 +549,9 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 	civ3::storage_t<int32_t> other_at_storage{};
 	civ3::storage_t<int32_t> value_at_storage{};
 	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
-	const auto word = self.words()[advisor];
+	FixedString<0x100>& word = self.words()[advisor];
 	const gaddr<char> text = word.ptr();
-	word.bytes()[0] = 0;
+	word[0] = 0;
 	the_advisors().mood() = 0;
 	// How many of each advisor's words it says before starting over.
 	static constexpr int32_t limits[] = {5, 6, 4, 1, 6, 3};
@@ -587,7 +588,7 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 					if (!civ3::engine::text_open(script, ::source_literals::str_foreign_advice_rank.ptr())) {
 						civ3::engine::text_read_line();
 						for (;;) {
-							if (Bytes(prefs.get()).at<uint8_t>(0) == '#') prefs.set(prefs.get() + 1);
+							if (chars(prefs.get())[0] == '#') prefs.set(prefs.get() + 1);
 							line_at.set(prefs.get().as<char>());
 							const auto kind = civ3::ui::script_line_condition(line_at.ptr().as<gaddr<char>>());
 							if (kind == -1) {

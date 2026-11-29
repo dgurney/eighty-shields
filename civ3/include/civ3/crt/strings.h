@@ -1,7 +1,8 @@
 // MSVC 6 C-locale character classification and number conversions.
 #pragma once
 
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 
 #include <charconv>
@@ -59,9 +60,9 @@ constexpr bool is_print(int8_t ch) {
 
 // _stricmp in the C locale (0x0064ccc0); avoids host locale folding bytes >= 0x80.
 inline int32_t compare_ignoring_case(gaddr<char> a, gaddr<char> b) {
-	const Bytes first(a), second(b);
+	const char *first = chars(a), *second = chars(b);
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t x = lower_ascii(first.at<uint8_t>(k)), y = lower_ascii(second.at<uint8_t>(k));
+		const uint8_t x = lower_ascii(static_cast<uint8_t>(first[k])), y = lower_ascii(static_cast<uint8_t>(second[k]));
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -69,9 +70,9 @@ inline int32_t compare_ignoring_case(gaddr<char> a, gaddr<char> b) {
 
 // _strnicmp(a, b, n) == 0 in the C locale (0x0064cfc0).
 inline bool starts_ignoring_case(gaddr<const char> a, gaddr<const char> b, uint32_t n) {
-	const Bytes first(a), second(b);
+	const char *first = chars(a), *second = chars(b);
 	for (uint32_t k = 0; k < n; ++k) {
-		const uint8_t x = first.at<uint8_t>(k), y = second.at<uint8_t>(k);
+		const auto x = static_cast<uint8_t>(first[k]), y = static_cast<uint8_t>(second[k]);
 		if (lower_ascii(x) != lower_ascii(y)) return false;
 		if (!x) return true;
 	}
@@ -89,37 +90,30 @@ inline uint32_t to_lower(uint32_t ch) {
 
 inline bool same_ignoring_case(gaddr<char> a, gaddr<char> b) {
 #ifdef _WIN32
-	return _stricmp(Bytes(a).str().data(), Bytes(b).str().data()) == 0;
+	return _stricmp(chars(a), chars(b)) == 0;
 #else
-	return strcasecmp(Bytes(a).str().data(), Bytes(b).str().data()) == 0;
+	return strcasecmp(chars(a), chars(b)) == 0;
 #endif
 }
 
 inline void upper_case(gaddr<char> s) {
-	const Bytes text(s);
-	for (uint32_t k = 0;; ++k) {
-		const uint8_t byte = text.at<uint8_t>(k);
-		if (!byte) break;
-		text.at<uint8_t>(k) = static_cast<uint8_t>(to_upper(byte));
-	}
+	for (char* p = chars(s); *p; ++p) *p = static_cast<char>(to_upper(static_cast<uint8_t>(*p)));
 }
 
 inline void write_decimal(gaddr<char> dst, int32_t value) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, value).ptr = 0;
-	Bytes(dst).strcpy(digits);
+	cstr::copy(chars(dst), digits);
 }
 
 // MSVC atoi: wraps on 32-bit overflow rather than saturating.
 inline int32_t read_decimal(gaddr<const char> s) {
-	const Bytes text(s);
-	uint32_t offset = 0;
-	uint8_t byte = text.at<uint8_t>(offset);
-	while (is_space(byte)) byte = text.at<uint8_t>(++offset);
-	const uint8_t sign = byte;
-	if (sign == '-' || sign == '+') byte = text.at<uint8_t>(++offset);
+	const auto* p = reinterpret_cast<const uint8_t*>(chars(s));
+	while (is_space(*p)) ++p;
+	const uint8_t sign = *p;
+	if (sign == '-' || sign == '+') ++p;
 	uint32_t total = 0;
-	for (; is_decimal_digit(byte); byte = text.at<uint8_t>(++offset))
+	for (uint8_t byte = *p; is_decimal_digit(byte); byte = *++p)
 		total = total * 10 + static_cast<uint32_t>(byte - '0');
 	return static_cast<int32_t>(sign == '-' ? 0 - total : total);
 }
@@ -127,21 +121,19 @@ inline int32_t read_decimal(gaddr<const char> s) {
 inline gaddr<char> write_unsigned_decimal(gaddr<char> dst, uint32_t value) {
 	char digits[11];
 	*std::to_chars(digits, digits + 10, value).ptr = 0;
-	Bytes(dst).strcpy(digits);
+	cstr::copy(chars(dst), digits);
 	return dst;
 }
 
 // MSVC strtoul base 10 (strtoxl, 0x0064c702): saturates at 32-bit ULONG_MAX regardless of sign.
 inline uint32_t read_unsigned_decimal(gaddr<int8_t> s) {
-	const Bytes text(s);
-	uint32_t offset = 0;
-	uint8_t byte = text.at<uint8_t>(offset);
-	while (is_space(byte)) byte = text.at<uint8_t>(++offset);
-	const uint8_t sign = byte;
-	if (sign == '-' || sign == '+') byte = text.at<uint8_t>(++offset);
+	const uint8_t* p = raw_bytes(s);
+	while (is_space(*p)) ++p;
+	const uint8_t sign = *p;
+	if (sign == '-' || sign == '+') ++p;
 	uint32_t total = 0;
 	bool overflow = false;
-	for (; is_decimal_digit(byte); byte = text.at<uint8_t>(++offset)) {
+	for (uint8_t byte = *p; is_decimal_digit(byte); byte = *++p) {
 		const auto digit = static_cast<uint32_t>(byte - '0');
 		if (total < 0xffffffffu / 10 || (total == 0xffffffffu / 10 && digit <= 0xffffffffu % 10))
 			total = total * 10 + digit;

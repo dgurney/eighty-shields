@@ -4,7 +4,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/virtual.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/code.h"
 #include "jgl/surface.h"
 
@@ -130,7 +130,7 @@ struct Graphsy : civ3::View<Graphsy, GraphsyLayout> {
 // original also keeps their DEVMODEA records, as EnumDisplaySettingsA gave
 // them, in a second array (0x10070f1c), which slot 0x64 reads.
 inline Mode mode_at(const GrowingArray& modes, uint32_t i) {
-	return civ3::Bytes(modes.elements()).at<Mode>(i * sizeof(ModeLayout));
+	return civ3::elements(modes.elements().get().as<Mode>())[i];
 }
 
 // Slots of the exe's event sink (vtable 0x0067138c), called by the window procedure.

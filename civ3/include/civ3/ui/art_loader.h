@@ -6,21 +6,14 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/game/state.h"
+#include "civ3/text.h"
 
 namespace civ3::ui {
 
 // Matches lstrcpynA: copies up to buffer-1 bytes and NUL-terminates without zeroing trailing bytes.
-inline void copy_art_line(Text<0x104> destination, gaddr<const char> source) {
-	const Bytes text(source);
-	uint32_t k = 0;
-	for (; k + 1 < Text<0x104>::count; ++k) {
-		const uint8_t ch = text.at<uint8_t>(k);
-		if (!ch) break;
-		destination.bytes()[k] = ch;
-	}
-	destination.bytes()[k] = 0;
+inline void copy_art_line(FixedString<0x104>& destination, gaddr<const char> source) {
+	destination.assign_capped(chars(source), FixedString<0x104>::capacity);
 }
 
 class Art {
@@ -40,10 +33,10 @@ public:
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.
-	bool changed(gaddr<char> path, Text<0x104> loaded) const { return changed(path, loaded.ptr()); }
+	bool changed(gaddr<char> path, FixedString<0x104>& loaded) const { return changed(path, loaded.ptr()); }
 	bool changed(gaddr<char> path, gaddr<char> loaded) const {
 		if (crt::same_ignoring_case(path, loaded)) return false;
-		Bytes(loaded).strcpy(Bytes(path));
+		cstr::copy(chars(loaded), cstr::view(chars(path)));
 		return true;
 	}
 	uint32_t read(gaddr<char> path) const {

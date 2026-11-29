@@ -51,7 +51,7 @@ struct SetupGameMessage : View<SetupGameMessage, SetupGameMessageLayout> {
 // (mp_session_add_line, 0x00491460), whose copy stops at the NUL too.
 struct SetupChatMessageLayout {
 	embed<MessageHead> head;           // 0x000
-	char text[0x104];                  // 0x030
+	FixedString<0x104> text;           // 0x030
 	uint32_t colour;                   // 0x134
 };
 static_assert(offsetof(SetupChatMessageLayout, colour) == 0x134);
@@ -120,7 +120,7 @@ struct RulesFileMessage : View<RulesFileMessage, RulesFileMessageLayout> {
 struct ScenarioFileMessageLayout {
 	static constexpr bool partial = true;
 	embed<MessageHead> head;           // 0x000
-	char path[0x104];                  // 0x030, globals::scenario_file
+	FixedString<0x104> path;           // 0x030, globals::scenario_file
 	uint32_t size;                     // 0x134
 	uint8_t data[4];                   // 0x138, the first of them
 };
@@ -183,7 +183,7 @@ struct SetupRecordsMessage : View<SetupRecordsMessage, SetupRecordsMessageLayout
 // (mp_session_poll): its path, as strcpy copies it, and the game's GUID.
 struct SaveQueryMessageLayout {
 	embed<MessageHead> head;           // 0x000
-	char path[0x104];                  // 0x030, globals::mp_load_path
+	FixedString<0x104> path;           // 0x030, globals::mp_load_path
 	uint8_t guid[16];                  // 0x134, globals::save_guid
 };
 static_assert(offsetof(SaveQueryMessageLayout, guid) == 0x134);

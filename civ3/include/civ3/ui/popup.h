@@ -3,13 +3,14 @@
 #include "civ3/game/interface.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/word.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/radio_list.h"
 #include "civ3/ui/text_field_group.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
 #include "civ3/guest/native.h"
 
 // The popup: the form that every message,
@@ -102,8 +103,8 @@ struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout
 		window.window().vtable() = CIV3_VTABLE(popup_choices_form_vtable);
 		window.surface().vtable() = CIV3_VTABLE(popup_choices_surface_vtable);
 		rows.vtable() = CIV3_VTABLE(popup_choices_part_vtable);
-		window.vtordisp() = static_cast<int32_t>(civ3::bytes_of(window) - civ3::bytes_of(form()));
-		rows.vtordisp() = static_cast<int32_t>(civ3::bytes_of(rows) - civ3::bytes_of(part()));
+		window.vtordisp() = static_cast<int32_t>(raw_bytes(window.ptr()) - raw_bytes(form().ptr()));
+		rows.vtordisp() = static_cast<int32_t>(raw_bytes(rows.ptr()) - raw_bytes(part().ptr()));
 	}
 
 	// Slot bodies receive a base at the stand-alone offset of that
@@ -128,7 +129,7 @@ struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout
 // The sound stored for each popup transition by popup_read_script
 // (0x00610df0). The shown and hidden callbacks receive the whole record.
 struct PopupSoundLayout {
-	char file[0x104];
+	FixedString<0x104> file;
 	int32_t number;
 	int32_t volume;
 	int32_t fade;
@@ -174,7 +175,7 @@ struct PopupLayout {
 	gaddr<Form> frame;                 // 0x05bc
 	int32_t result;                    // 0x05c0, what popup_show returns unless cancelled
 	int32_t preset;                    // 0x05c4, the choices' default, -1 (none) from the constructor
-	gaddr<int8_t> title;               // 0x05c8, owned title string
+	gaddr<char> title;                 // 0x05c8, owned title string
 	uint8_t pad1[0x5dc - 0x5cc];
 	embed<Button> ok_button;           // 0x05dc
 	embed<Button> cancel_button;       // 0x0cb0
@@ -246,7 +247,7 @@ struct PopupLayout {
 	// their states'], which take the place of their colours.
 	gaddr<Sprite> ok_pictures[3];      // 0x2090
 	gaddr<Sprite> cancel_pictures[3];    // 0x209c
-	gaddr<void> button_art[10][3];     // 0x20a8, its buttons' art (Button's state_fills, then piece_sprites), from popup_button_art
+	embed<ButtonArt> button_art;       // 0x20a8, its buttons' art, from popup_button_art
 	gaddr<int8_t> ok_text;               // 0x2120, the OK button's text, a block of the heap, or null
 	gaddr<int8_t> cancel_text;           // 0x2124
 	gaddr<int8_t> cancel_tooltip;        // 0x2128
@@ -274,7 +275,7 @@ struct Popup : View<Popup, PopupLayout> {
 	// drawn with.
 	static constexpr uint32_t choices_vbtable = choices_at + offsetof(ListBoxFieldsLayout, vbtable);
 	// The list of its choices, the `this` of popup_add_choice.
-	gaddr<void> choices() const { return choices_storage().ptr().as<void>(); }
+	gaddr<PopupChoicesStorage> choices() const { return choices_storage().ptr(); }
 	// The list part of its choices, their list's virtual base by the
 	// vbtable's third entry (popup_setters.cpp's choices_part).
 	ListBoxBase choices_part() const { return choices_storage().virtual_part(); }
@@ -376,7 +377,7 @@ int32_t popup_add_text(Popup self, gaddr<const char> text, bool first);
 
 // A choice in the popup's list, `text` with its `value`, as the list's kind
 // takes one. 0 for a kind that takes none.
-int32_t popup_add_choice(gaddr<void> choices, gaddr<const char> text, int32_t value);
+int32_t popup_add_choice(gaddr<PopupChoicesStorage> choices, gaddr<const char> text, int32_t value);
 
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.

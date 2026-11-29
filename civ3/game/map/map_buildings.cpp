@@ -12,7 +12,6 @@
 
 #include "civ3/game/interface.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"

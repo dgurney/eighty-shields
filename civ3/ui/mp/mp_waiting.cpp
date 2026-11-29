@@ -10,13 +10,13 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
+#include "civ3/text.h"
 #include "platform/timer.h"
 #include "civ3/ui/mp_waiting.h"
 
@@ -37,7 +37,8 @@ namespace civ3::ui {
 
 namespace {
 
-void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
+void append(gaddr<char> to, gaddr<const char> text) { cstr::append(chars(to), cstr::view(chars(text))); }
+template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
 
 int32_t seconds_since(MpWaiting self) {
 	return static_cast<int32_t>((platform::timer::milliseconds() - self.started()) / 1000);
@@ -77,16 +78,15 @@ void mp_waiting_destruct(MpWaiting self) {
 void mp_waiting_draw(MpWaiting self) {
 	// Whom it waits on is written to a line in the frame, where the
 	// original has it, as its address is passed on; the calls go below it.
-	civ3::storage_t<char[0x104]> line_storage{};
-	const Text<0x104> line = civ3::local_view<char[0x104]>(line_storage);
+	civ3::FixedString<0x104> line{};
 	const Surface surface = self.form().surface();
 	const engine::WindowSurface jgl_surface = surface.jgl_surface()->as<engine::WindowSurface>();
 	const Clip rect = jgl_surface ? jgl_surface.bounds().as<Clip>() : Clip::none();
 	civ3::engine::surface_draw_sprite_frame(surface, rect, the_popup_frame());
-	line.bytes()[0] = 0;
+	line[0] = 0;
 	const int32_t player = self.player();
 	if (player == -1) {
-		civ3::bytes_of(line).strcpy(::civ3::Bytes(civ3::labels::get(labels::waiting_for_players)));
+		line.assign(cstr::view(chars(civ3::labels::get(labels::waiting_for_players))));
 	} else {
 		// The label's text is the format, as the original's sprintf takes it.
 		const gaddr<char> name = mp_player::record(static_cast<uint32_t>(player)).name().ptr();
@@ -99,7 +99,7 @@ void mp_waiting_draw(MpWaiting self) {
 	if (width(line.ptr()) > MpWaiting::line_width) {
 		int32_t room = MpWaiting::line_width - width(::civ3::source_literals::str_ellipsis.ptr());
 		while (width(line.ptr()) > room) {
-			line.bytes()[static_cast<int32_t>(civ3::bytes_of(line).str().size()) - 1] = 0;
+			line.data()[static_cast<int32_t>(line.size()) - 1] = 0;
 			room = MpWaiting::line_width - width(::civ3::source_literals::str_ellipsis.ptr());
 		}
 		append(line.ptr(), ::civ3::source_literals::str_ellipsis.ptr());
@@ -109,8 +109,8 @@ void mp_waiting_draw(MpWaiting self) {
 	// the poll whose seconds reach it.
 	const gaddr<char> temp = civ3::temp_str().ptr();
 	crt::write_decimal(temp.as<char>(), MpWaiting::timeout - self.seconds());
-	append(temp, ::civ3::source_literals::str_space.ptr());
-	append(temp, civ3::labels::get(labels::seconds));
+	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
+	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;
 	civ3::engine::surface_draw_wrapped_at(surface, temp, 0xa, y, MpWaiting::line_width);
 }

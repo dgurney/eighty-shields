@@ -11,7 +11,6 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/ui/picker.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
@@ -24,6 +23,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -351,12 +352,12 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 				entered = false;
 				break;
 			}
-			if (snippet_state::entered_text()[0].get().size() != 0) break;
+			if (snippet_state::entered_text()[0].size() != 0) break;
 		}
 		if (entered) {
-			for (uint32_t k = 0; k < snippet_state::entered_text()[0].get().size(); ++k)
-				if (snippet_state::entered_text()[0].bytes()[k] == ' ') snippet_state::entered_text()[0].bytes()[k] = '_';
-			civ3::bytes_of(game.session_address()).strcpy(civ3::bytes_of(snippet_state::entered_text()));
+			for (uint32_t k = 0; k < snippet_state::entered_text()[0].size(); ++k)
+				if (snippet_state::entered_text()[0][k] == ' ') snippet_state::entered_text()[0][k] = '_';
+			game.session_address().assign(snippet_state::entered_text()[0].view());
 			self.hosting() = 1;
 		}
 	}
@@ -403,15 +404,15 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 				if (mp_player::record(k).id() == 0) continue;
 				net::message_make(state.head(), net::MessageKind::setup_records, uint32_t{sizeof(net::SetupRecordsMessageLayout)}, 0u, 0);
 				crt::eh_vector_constructor_iterator(state.records()[0].ptr(), mp_player::size, 9, ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>)>());
-				civ3::bytes_of(state.records()[0]).copy(civ3::bytes_of(mp_player::record(0)), mp_player::size * 9);
+				std::memmove(raw_bytes(state.records()[0].ptr()), raw_bytes(mp_player::record(0).ptr()), mp_player::size * 9);
 				civ3::net::message_send(k, state.as<civ3::net::MessageHead>(), net::guaranteed);
 				crt::eh_vector_destructor_iterator(state.records()[0].ptr(), mp_player::size, 9, ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>)>());
 			}
 			net::message_make(closing, net::MessageKind::setup_countdown, net::head_size, 0u, 0);
 			civ3::net::message_send(static_cast<int32_t>(net::to_all), closing, net::guaranteed);
 			for (const uint32_t offset : {0xb4u, 0xb8u}) {
-				civ3::temp_str().bytes()[0] = 0;
-				civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(label(offset)));
+				civ3::temp_str()[0] = 0;
+				civ3::temp_str().assign(cstr::view(chars(label(offset))));
 				const uint32_t black = civ3::engine::color_from_rgb(0, 0, 0);
 				civ3::net::session_add_line(self.as<civ3::net::MpSession>(), civ3::temp_str().ptr(), black);
 				self.redraw() = 1;
@@ -568,13 +569,11 @@ struct Limit {
 // victory condition at -1 ends the popup instead. The settings are then
 // sent again (hosting).
 void command_limits(MpSession self) {
-	uint8_t key_at_storage[0x104]{};
-	uint8_t label_at_storage[0x104]{};
+	civ3::FixedString<0x104> key_at{};
+	civ3::FixedString<0x104> label_at{};
 	if (mp_player::record(local_slot()).ready()) return;
 	civ3::storage_t<GamePopup> entry_storage{};
 	const GamePopup entry = civ3::local_view<GamePopup>(entry_storage);
-	const gaddr<char> key_at = civ3::local_view<uint8_t[0x104]>(key_at_storage).ptr().as<char>(),
-	                  label_at = civ3::local_view<uint8_t[0x104]>(label_at_storage).ptr().as<char>();
 	construct_game_popup(entry);
 	const Popup form = Popup(civ3::ui::get_popup_form());
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup();
@@ -589,7 +588,7 @@ void command_limits(MpSession self) {
 	// An entered number, where it is one: 0 only as "0", none below 0.
 	const auto entered = [&](int32_t& n) {
 		n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
-		return n == 0 ? snippet_state::entered_text()[0].get() == Bytes(::civ3::source_literals::str_zero.ptr()).str() : n > 0;
+		return n == 0 ? snippet_state::entered_text()[0].view() == cstr::view(chars(::civ3::source_literals::str_zero.ptr())) : n > 0;
 	};
 	// The victory conditions, the popup's choices 3 to 14.
 	Field<int32_t> victory[] = {game.victory()[0],  game.victory()[1],
@@ -612,7 +611,7 @@ void command_limits(MpSession self) {
 	const auto ask = [&](gaddr<const char> key, bool virtual_text, uint32_t label_offset, Field<int32_t> value, int32_t most) {
 		if (virtual_text) entry.popup().set_script_text(script_path().ptr(), key, -1, 0, Popup::cancel | 0x4, 0);
 		else popup_form_set_text(entry.popup(), script_path().ptr(), key, -1, nullptr, Popup::cancel | 0x4, nullptr);
-		self.text().bytes()[0] = 0;
+		self.text()[0] = 0;
 		crt::write_decimal(self.text().ptr().as<char>(), value);
 		civ3::ui::text_field_group_add(entry.popup().choices_storage().text_fields(), label(label_offset), self.text().ptr(), 0x14);
 		if (show(entry.popup()) != 0) return;
@@ -642,14 +641,14 @@ void command_limits(MpSession self) {
 			ask(::civ3::source_literals::str_limit_vp.ptr(), true, 0x74c, game.victory_points(), INT32_MAX);
 		} else if (picked >= 3 && picked <= 14) {
 			const Limit& limit = limits[picked - 3];
-			::civ3::Bytes(key_at).strcpy(::civ3::Bytes(limit.key));
-			::civ3::Bytes(label_at).strcpy(::civ3::Bytes(label(limit.label)));
+			key_at.assign(cstr::view(chars(limit.key)));
+			label_at.assign(cstr::view(chars(label(limit.label))));
 			Field<int32_t> value = victory[picked - 3];
 			if (value == -1) break;
-			entry.as<Popup>().set_script_text(civ3::script_path().ptr(), key_at, -1, 0, Popup::cancel | 0x4, 0);
-			civ3::temp_str().bytes()[0] = 0;
+			entry.as<Popup>().set_script_text(civ3::script_path().ptr(), key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
+			civ3::temp_str()[0] = 0;
 			crt::write_decimal(civ3::temp_str().ptr().as<char>(), value);
-			civ3::ui::text_field_group_add(entry.popup().choices_storage().text_fields(), label_at, civ3::temp_str().ptr(), 0x14);
+			civ3::ui::text_field_group_add(entry.popup().choices_storage().text_fields(), label_at.ptr(), civ3::temp_str().ptr(), 0x14);
 			if (show(entry.popup()) != 0) continue;
 			int32_t n;
 			if (!entered(n)) continue;

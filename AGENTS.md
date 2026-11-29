@@ -86,6 +86,10 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `jgl/include/jgl/state.h`) with `CIV3_SHARED`; a part of another global that has an
   address of its own is a `CIV3_GLOBAL_PART` beside its owner. Enforced by ctest's
   `globals_check`. New state with no original address is an ordinary static.
+- **Typed buffers:** text is `FixedString<N>` (`civ3/text.h`; copies never overrun, a real
+  original overrun is written out at its site), records read at offsets are layouts, raw data
+  is `std::span`/`uint8_t*` with `load`/`store` (`civ3/raw.h`). No offset reads into untyped
+  memory (`docs/ARCHITECTURE.md`, "Text, records, and raw data").
 
 ## Testing
 

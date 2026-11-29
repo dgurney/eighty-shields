@@ -16,8 +16,8 @@ struct TerrainLayout {
 	uint32_t resource_bits_borrowed;   // 0x00, 0 while `resource_bits` is the terrain's own, which it frees
 	uint32_t unread;                   // 0x04, of the record's length, the bytes not read
 	gaddr<uint8_t> resource_bits;      // 0x08, a bit per GOOD record that can appear on it, or null
-	char name[32];                     // 0x0c
-	char civilopedia_entry[32];        // 0x2c
+	FixedString<32> name;              // 0x0c
+	FixedString<32> civilopedia_entry; // 0x2c
 	int32_t irrigation_bonus;          // 0x4c
 	int32_t mining_bonus;              // 0x50
 	int32_t road_bonus;                // 0x54
@@ -48,8 +48,8 @@ struct TerrainLayout {
 	int32_t landmark_road_bonus;       // 0x9c
 	int32_t landmark_movement_cost;    // 0xa0
 	int32_t landmark_defence_bonus;    // 0xa4
-	char landmark_name[32];            // 0xa8
-	char landmark_civilopedia_entry[32]; // 0xc8
+	FixedString<32> landmark_name;     // 0xa8
+	FixedString<32> landmark_civilopedia_entry; // 0xc8
 	uint32_t flags;                    // 0xe8, by Terrain::Flags
 	int32_t disease_strength;          // 0xec
 };

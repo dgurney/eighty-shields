@@ -8,7 +8,8 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/biq_record_destruct.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/scroll_bar.h"
@@ -141,9 +142,9 @@ mp_player::Record mp_player_record_construct(mp_player::Record self) {
 	self.id() = 0;
 	for (const auto& text : {self.name().ptr(), self.formal_name().ptr(), self.noun().ptr(), self.adjective().ptr(),
 	                         self.title().ptr()})
-		::civ3::Bytes(text).at<uint8_t>(0) = 0;
+		chars(text)[0] = 0;
 	self.gender() = 0;
-	self.unknown_51c().bytes()[0] = 0;
+	self.unknown_51c()[0] = 0;
 	self.slot() = -1;
 	self.ready() = 0;
 	self.unknown_628() = 2;
@@ -161,9 +162,9 @@ int32_t mp_session_player_limit() {
 
 void mp_player_record_swap(mp_player::Record self, mp_player::Record other) {
 	std::array<uint8_t, mp_player::size> held;
-	std::memcpy(held.data(), civ3::bytes_of(other).contiguous_data(), held.size()); // raw: the destination is a host array
-	civ3::bytes_of(other).copy(civ3::bytes_of(self), held.size());
-	civ3::bytes_of(self).copy(held.data(), held.size());
+	std::memcpy(held.data(), raw_bytes(other.ptr()), held.size());
+	std::memmove(raw_bytes(other.ptr()), raw_bytes(self.ptr()), held.size());
+	std::memmove(raw_bytes(self.ptr()), held.data(), held.size());
 }
 
 namespace {

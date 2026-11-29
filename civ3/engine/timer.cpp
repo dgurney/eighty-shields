@@ -6,6 +6,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/raw.h"
 #include "platform/timer.h"
 #include "platform/window.h"
 
@@ -22,13 +23,13 @@ uint32_t start(civ3::EngineTimer timer, bool periodic) {
 		const auto tick = [](uint32_t timer_id, void* user) {
 			timer_callback_tick(timer_id, 0, view_from_host<EngineTimer>(user), 0, 0);
 		};
-		id = platform::timer::start(platform::timer::Firing::threaded, timer.interval(), periodic, {tick, bytes_of(timer).contiguous_data()});
+		id = platform::timer::start(platform::timer::Firing::threaded, timer.interval(), periodic, {tick, raw_bytes(timer.ptr())});
 	} else {
 		if (!periodic) timer.flags() = (timer.flags() & ~uint32_t{2}) | 1;
 		const auto tick = [](uint32_t, void* user) {
 			timer_message_tick(0, 0, view_from_host<EngineTimer>(user), 0);
 		};
-		id = platform::timer::start(platform::timer::Firing::queued, timer.interval(), true, {tick, bytes_of(timer).contiguous_data()});
+		id = platform::timer::start(platform::timer::Firing::queued, timer.interval(), true, {tick, raw_bytes(timer.ptr())});
 	}
 	timer.id() = id;
 	return id ? 0 : 2;

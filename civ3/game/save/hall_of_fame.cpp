@@ -22,6 +22,8 @@
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/engine/state.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/image_strings.h"
 #include "civ3/game/interface.h"
@@ -82,19 +84,15 @@ namespace crt = civ3::crt;
 namespace engine = civ3::engine;
 namespace file = platform::file;
 
-using civ3::Bytes;
+using civ3::Local;
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;
 using civ3::gaddr;
 using civ3::MappedFile;
-std::string text(gaddr<const char> a) { return std::string(Bytes(a).str()); }
+std::string text(gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
 
 // strcpy's: the bytes and the NUL.
-void put(gaddr<char> to, std::string_view s) {
-	const Bytes dest(to);
-	dest.copy(s.data(), s.size());
-	dest.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
-}
+void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
 
 gaddr<const char> record_file() { return civ3::image_strings::campaign_record_file().get(); }
 
@@ -285,7 +283,7 @@ bool civ3::hall_of_fame::record_create(CampaignRecord record) {
 	put(civ3::temp_str().ptr(), text(::civ3::source_literals::str_conquests_folder.ptr()) + text(::civ3::source_literals::str_any_extension.ptr()) +
 	        text(::civ3::image_strings::scenario_extension().get()));
 	file::Entry found;
-	file::Found first = file::find_first(civ3::Bytes(civ3::temp_str().ptr()).str());
+	file::Found first = file::find_first(civ3::cstr::view(civ3::chars(civ3::temp_str().ptr())));
 	if (first.error != file::Error::none) return false;
 	found = first.entry;
 	bool added = false;
@@ -293,7 +291,7 @@ bool civ3::hall_of_fame::record_create(CampaignRecord record) {
 		const std::string& name = found.name;
 		bool known = false;
 		for (int32_t i = 0; i < record.count() && !known; ++i)
-			known = std::strcmp(record.entry(i).name().get().data(), name.c_str()) == 0;
+			known = std::strcmp(record.entry(i).name().view().data(), name.c_str()) == 0;
 		if (known) continue;
 		CampaignEntry::Layout e_storage{};
 		const CampaignEntry e = make_entry(e_storage);
@@ -306,7 +304,7 @@ bool civ3::hall_of_fame::record_create(CampaignRecord record) {
 		bool campaign = false;
 		for (uint32_t i = first_campaign; i < first_campaign + campaigns; ++i) {
 			const std::string l = text(label(i));
-			campaign = campaign || std::strncmp(l.c_str(), e.name().get().data(), l.size()) == 0;
+			campaign = campaign || std::strncmp(l.c_str(), e.name().view().data(), l.size()) == 0;
 		}
 		if (campaign) {
 			e.score() = CampaignEntry::no_score;
@@ -373,7 +371,7 @@ bool civ3::hall_of_fame::record_add(CampaignRecord record, int32_t campaign, gad
 	read_or_create(record, mapped);
 	engine::mapped_file_destruct(mapped);
 	int32_t i = 0;
-	while (i < record.count() && std::strcmp(record.entry(i).name().get().data(), won.name().get().data()) != 0) ++i;
+	while (i < record.count() && std::strcmp(record.entry(i).name().view().data(), won.name().view().data()) != 0) ++i;
 	const CampaignEntry e = record.entry(i);
 	// The campaign's entry takes the win where its own weighs no more.
 	const auto old_weight = [&] {
@@ -390,10 +388,10 @@ bool civ3::hall_of_fame::record_add(CampaignRecord record, int32_t campaign, gad
 	e.difficulty() = difficulty;
 	// Names that the scenario left empty are asked for again: the
 	// difficulty's by the entry's own, which is the first.
-	if (won.difficulty_name().get().empty())
+	if (won.difficulty_name().view().empty())
 		put(won.difficulty_name().ptr(), text(difficulty_name(won.difficulty())));
 	put(e.difficulty_name().ptr(), text(won.difficulty_name().ptr()));
-	if (won.civilization_name().get().empty())
+	if (won.civilization_name().view().empty())
 		put(won.civilization_name().ptr(), text(civilization_noun(won.civilization())));
 	put(e.civilization_name().ptr(), text(won.civilization_name().ptr()));
 	write(record, mapped);
@@ -411,7 +409,7 @@ void civ3::hall_of_fame::record_read(CampaignRecord record, MappedFile mapped) {
 }
 
 void civ3::hall_of_fame::scores_write(gaddr<void>, int32_t victory, int32_t won) {
-	civ3::storage_t<char[0x100]> buffer_storage{};
+	civ3::FixedString<0x100> buffer_storage{};
 	// The calls are below the original's frame, which saves edi only around
 	// the loop.
 	const civ3::gaddr<civ3::CrtFile> f = crt::fopen(::source_literals::str_high_scores.ptr().as<const char>(), ::source_literals::str_append.ptr().as<const char>())
@@ -421,8 +419,7 @@ void civ3::hall_of_fame::scores_write(gaddr<void>, int32_t victory, int32_t won)
 	std::string name = text(civ3::players::leader_name(p));
 	for (char& ch : name)
 		if (ch == ' ') ch = '_';
-	const Bytes buffer = civ3::bytes_of(civ3::local_view<char[0x100]>(buffer_storage));
-	put(buffer.ptr<char>(), name);
+	buffer_storage.assign(name);
 	int32_t score;
 	if (the_game().flags() & victory_point_flags) {
 		score = p.victory_points()[0];
@@ -431,9 +428,9 @@ void civ3::hall_of_fame::scores_write(gaddr<void>, int32_t victory, int32_t won)
 	}
 	const char* format = ::source_literals::str_high_score_format.get();
 	const int32_t race = p.race(), difficulty = p.difficulty();
-	const int n = std::snprintf(nullptr, 0, format, buffer.str().data(), race, score, difficulty, victory, won);
+	const int n = std::snprintf(nullptr, 0, format, buffer_storage.data(), race, score, difficulty, victory, won);
 	std::string line(static_cast<size_t>(n) + 1, '\0');
-	std::snprintf(line.data(), line.size(), format, buffer.str().data(), race, score, difficulty, victory, won); // raw: a host string
+	std::snprintf(line.data(), line.size(), format, buffer_storage.data(), race, score, difficulty, victory, won); // raw: a host string
 	line.pop_back();
 	crt::lock_stream(gaddr<CrtFile>(f));
 	crt::put_text(gaddr<CrtFile>(f), line);
@@ -464,7 +461,7 @@ civ3::CampaignEntry civ3::game::campaign_entry_delete(CampaignEntry entry, uint3
 // version 1, its names'. The bytes read.
 uint32_t civ3::game::campaign_entry_read(const civ3::CampaignEntry e, const gaddr<uint8_t> bytes) {
 	const auto read = [&](const civ3::SavedRange<civ3::CampaignEntry>& r, gaddr<uint8_t> at) {
-		return read_saved_record(e.io(), e, r, civ3::Bytes(at));
+		return read_saved_record(e.io(), e, r, civ3::raw_bytes(at));
 	};
 	uint32_t n = read(civ3::campaign_entry_version, bytes);
 	n += read(civ3::campaign_entry_fields, bytes + static_cast<int32_t>(n));

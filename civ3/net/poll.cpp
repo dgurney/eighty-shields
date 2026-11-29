@@ -14,7 +14,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/net/popup_text.h"
-#include "civ3/guest/bytes.h"
+#include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
@@ -259,7 +259,7 @@ void slot_joined_received(SlotJoinedMessage m) {
 	if (id) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (mp_setup::slot_words()[0][k].get()) continue;
-			civ3::bytes_of(mp_setup::slot_names()[k]).strcpy(Bytes(record));
+			mp_setup::slot_name_set(k, civ3::chars(record));
 			mp_setup::slot_words()[0][k] = id;
 			mp_setup::slot_words()[1][k] = 1;
 			break;
@@ -575,7 +575,7 @@ void open_pending_diplomacy(MpObject self) {
 
 void check_draws(MpObject self, int32_t step, int32_t draw, int32_t player) {
 	civ3::storage_t<GamePopup> popup_value{};
-	uint8_t path_storage[0x104]{};
+	civ3::FixedString<0x104> path{};
 	// The path of the save sits 0x4e78 below the entry esp and the popups
 	// 0x26c0 and 0x4d74 below it (0x0046f02e's frame), the calls under them.
 	if (!mp_player::id_of(player)) return;
@@ -598,15 +598,12 @@ void check_draws(MpObject self, int32_t step, int32_t draw, int32_t player) {
 		// (MP_CLIENT_RESYNCH); either ends its game's run.
 		self.resynching() = 1;
 		if (is_multiplayer_host()) {
-			const gaddr<char> path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
 			const std::string folder = platform::file::current_directory();
-			if (folder.size() < 0x104) {
-				Bytes(path).strcpy(folder.c_str());
-			}
-			Bytes(path).strcat(Bytes(::civ3::source_literals::str_backslash.ptr()));
-			Bytes(path).strcat(Bytes(::civ3::source_literals::str_resynch_save.ptr()));
+			if (folder.size() < 0x104) path.assign(folder);
+			path.append(civ3::chars(::civ3::source_literals::str_backslash.ptr()));
+			path.append(civ3::chars(::civ3::source_literals::str_resynch_save.ptr()));
 			pump(self);
-			save::save_game(path, true, gaddr<const uint8_t>(nullptr));
+			save::save_game(path.ptr(), true, gaddr<const uint8_t>(nullptr));
 			self.resynching() = 0;
 			turn_waiting() = 1;
 			the_mp_object().game_end_running() = 1;

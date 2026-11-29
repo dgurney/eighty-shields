@@ -8,16 +8,17 @@
 // block comes from operator new and goes back to operator delete.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/cxx_string.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/diagnostics.h"
+#include "civ3/raw.h"
+#include "civ3/text.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 
-using civ3::Bytes;
 using civ3::gaddr;
 using civ3::CxxString;
 using civ3::Local;
@@ -28,9 +29,7 @@ constexpr uint32_t max_size = 0xfffffffd;
 // The count of a block that is shared no more.
 constexpr uint8_t frozen = 0xff;
 
-Local<uint8_t> sharers(gaddr<char> text) {
-	return Bytes(text - 1).at<uint8_t>(0);
-}
+civ3::Field<uint8_t> sharers(gaddr<char> text) { return civ3::deref((text - 1).as<uint8_t>()); }
 
 bool shared(const CxxString s) {
 	const gaddr<char> text = s.text().get();
@@ -42,7 +41,7 @@ bool shared(const CxxString s) {
 void release(const CxxString s) {
 	const gaddr<char> text = s.text().get();
 	if (!text) return;
-	Local<uint8_t> n = sharers(text);
+	civ3::Field<uint8_t> n = sharers(text);
 	if (n == 0 || n == frozen) civ3::crt::operator_delete(text - 1);
 	else --n;
 }
@@ -61,13 +60,13 @@ void copy(const CxxString s, uint32_t n) {
 	const int32_t bytes = static_cast<int32_t>(room + 2);
 	const civ3::gaddr<void> block = civ3::crt::operator_new(static_cast<uint32_t>(std::max(bytes, 0)));
 	const uint32_t kept = std::min(s.size().get(), room);
-	if (kept) Bytes(block + 1).copy(Bytes(s.text()), kept);
+	if (kept) std::memmove(civ3::raw_bytes(block + 1), civ3::chars(s.text().get()), kept);
 	release(s);
-	Bytes(block).at<uint8_t>(0) = 0;
+	civ3::raw_bytes(block)[0] = 0;
 	s.text().set((block + 1).as<char>());
 	s.capacity() = room;
 	s.size() = kept;
-	Bytes(s.text()).at<uint8_t>(kept) = 0;
+	civ3::chars(s.text().get())[kept] = 0;
 }
 
 // _Grow(n, trim): room for n characters, whether there is some. An empty
@@ -91,7 +90,7 @@ bool grow(const CxxString s, uint32_t n, bool trim) {
 			clear(s);
 		} else if (s.text()) {
 			s.size() = 0;
-			Bytes(s.text()).at<uint8_t>(0) = 0;
+			civ3::chars(s.text().get())[0] = 0;
 		}
 		return false;
 	}
@@ -108,7 +107,7 @@ bool grow(const CxxString s, uint32_t n, bool trim) {
 
 void set_size(const CxxString s, uint32_t n) {
 	s.size() = n;
-	Bytes(s.text()).at<uint8_t>(n) = 0;
+	civ3::chars(s.text().get())[n] = 0;
 }
 
 // _Split: a shared text copied into a block of the string's own, up to
@@ -118,10 +117,10 @@ void split(const CxxString s) {
 	const gaddr<char> old = s.text().get();
 	--sharers(old);
 	clear(s);
-	const uint32_t n = static_cast<uint32_t>(Bytes(old).str().size());
+	const uint32_t n = static_cast<uint32_t>(civ3::cstr::view(civ3::chars(old)).size());
 	if (!n) return;
 	copy(s, n);
-	Bytes(s.text()).copy(Bytes(old), n);
+	std::memmove(civ3::chars(s.text().get()), civ3::chars(old), n);
 	set_size(s, n);
 }
 
@@ -135,9 +134,9 @@ void split(const CxxString s) {
 // and the length cut, where it has room for it.
 void erase(const CxxString s, uint32_t at, uint32_t n) {
 	if (!n) return;
-	const Bytes text(s.text());
+	char* const text = civ3::chars(s.text().get());
 	const uint32_t size = s.size();
-	(text + at).copy(text + at + n, size - at - n);
+	std::memmove(text + at, text + at + n, size - at - n);
 	if (grow(s, size - n, false)) set_size(s, size - n);
 }
 
@@ -167,7 +166,7 @@ CxxString civ3::cxx_string::assign(CxxString s, CxxString from, uint32_t at, uin
 		return s;
 	}
 	if (grow(s, n, true)) {
-		Bytes(s.text()).copy(Bytes(from.text()) + at, n);
+		std::memmove(civ3::chars(s.text().get()), civ3::chars(from.text().get()) + at, n);
 		set_size(s, n);
 	}
 	return s;

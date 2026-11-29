@@ -44,7 +44,7 @@ struct MapMessageLayout {
 	uint8_t pad2[0x28 - 0x27];
 	int32_t rect[4];                   // 0x028, left, top, right and bottom on the screen, or 0s
 	embed<EngineTimer> timer;          // 0x038, a Timer: its first second's end, then the restart of its time
-	char text[0x100];                  // 0x068, cleared as the animator ends it
+	FixedString<0x100> text;           // 0x068, cleared as the animator ends it
 	uint32_t shown_at;                 // 0x168
 	uint32_t duration;                 // 0x16c, in milliseconds
 };
@@ -189,13 +189,13 @@ struct MainGuiLayout {
 	int32_t units_control;             // 0x0058c
 	// The message log: its texts by slot (twelve in turn, and a thirteenth
 	// that the check of the newest against the last reads for slot 0).
-	char messages[13][0x100];          // 0x00590
+	FixedString<0x100> messages[13];   // 0x00590
 	uint8_t pad1[0x1294 - 0x1290];
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
 	// (main_gui_load_art), 0x104 bytes each.
-	char labels[26][0x104];            // 0x01294
-	char menu_tooltip[0x104];           // 0x02cfc
-	char civilopedia_tooltip[0x104];   // 0x02e00
+	FixedString<0x104> labels[26];     // 0x01294
+	FixedString<0x104> menu_tooltip;    // 0x02cfc
+	FixedString<0x104> civilopedia_tooltip; // 0x02e00
 	uint8_t pad2[0x2f0c - 0x2f04];
 	// The paths of the pictures that main_gui_load_art read last, each as the
 	// scenario resolved it: it reads one again only where the scenario
@@ -204,23 +204,23 @@ struct MainGuiLayout {
 	// the global warming's, the boxes' six (right, left and trans, each color
 	// and alpha), the menu buttons' and their alpha, the player list's
 	// arrows' three (alpha, rollover, select) and its bar.
-	char loaded_cycle_buttons[4][0x104]; // 0x02f0c
-	char loaded_next_turn[2][0x104];   // 0x0331c
-	char loaded_global_warming[0x104]; // 0x03524
-	char loaded_boxes[6][0x104];       // 0x03628
-	char loaded_menu_buttons[2][0x104]; // 0x03c40
-	char loaded_player_list_arrows[3][0x104]; // 0x03e48
-	char loaded_player_list_bar[0x104]; // 0x04154
+	FixedString<0x104> loaded_cycle_buttons[4]; // 0x02f0c
+	FixedString<0x104> loaded_next_turn[2]; // 0x0331c
+	FixedString<0x104> loaded_global_warming; // 0x03524
+	FixedString<0x104> loaded_boxes[6]; // 0x03628
+	FixedString<0x104> loaded_menu_buttons[2]; // 0x03c40
+	FixedString<0x104> loaded_player_list_arrows[3]; // 0x03e48
+	FixedString<0x104> loaded_player_list_bar; // 0x04154
 	// The commands' texts are at command_texts by CommandButton::text, a
 	// command's index among all 59 of them plus 6, which reaches
 	// unit_actions; the six before it are these paths: the player list's
 	// parts', Text\labels.txt's, and the normal, alpha, rollover and
 	// highlighted buttons'.
-	char loaded_player_list_parts[0x104]; // 0x04258
-	char loaded_labels[0x104];         // 0x0435c
-	char loaded_buttons[4][0x104];     // 0x04460: normal, alpha, rollover, highlighted
+	FixedString<0x104> loaded_player_list_parts; // 0x04258
+	FixedString<0x104> loaded_labels;  // 0x0435c
+	FixedString<0x104> loaded_buttons[4]; // 0x04460: normal, alpha, rollover, highlighted
 	// The commands' texts, Text\labels.txt's #UNIT_ACTIONS.
-	char unit_actions[59][0x104];      // 0x04870
+	FixedString<0x104> unit_actions[59]; // 0x04870
 	// Its buttons: the advisors', the menu's, the map's (geography),
 	// the Civilopedia's, then the map navigator's eight.
 	embed<Button> advisors_button;     // 0x0845c
@@ -943,8 +943,8 @@ void main_screen_abandon_city(MainScreen self, int32_t id, int32_t by);
 void main_screen_retire(MainScreen self);
 // The person's offer of a revolution to each government a tech allows
 // (NEW_GOVERNMENT_AVAILABLE), and the person's request of one.
-void main_screen_new_government_available(gaddr<void> screen, int32_t tech);
-void main_screen_confirm_revolution(gaddr<void> screen);
+void main_screen_new_government_available(MainScreen screen, int32_t tech);
+void main_screen_confirm_revolution(MainScreen screen);
 // The victory movie, or with `race` the space race's, played over the
 // cleared screen with the map's music faded out and in again.
 void main_screen_victory_movie(MainScreen self, uint8_t race);

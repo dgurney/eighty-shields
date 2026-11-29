@@ -1,7 +1,7 @@
 // The network game's queue of held messages (civ3/include/civ3/net/net_queue.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/state.h"
+#include "civ3/raw.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/override.h"
 
@@ -178,22 +178,24 @@ MessageHead queue_take(NetQueue q, uint32_t step) {
 }
 
 uint32_t queue_read(NetQueue q, gaddr<const void> bytes) {
-	const Bytes saved(bytes);
-	const int32_t count = saved.at<int32_t>(0);
+	const uint8_t* const saved = civ3::raw_bytes(bytes);
+	// Each message's size, the first dword of its head.
+	const auto size_at = [&](uint32_t at) { return civ3::load<uint32_t>(saved + at + offsetof(MessageHeadLayout, size)); };
+	const int32_t count = civ3::load<int32_t>(saved);
 	uint32_t at = NetQueue::count_size;
 	if (count != 0) {
-		const uint32_t size = saved.at<MessageHead>(at).size().get();
+		const uint32_t size = size_at(at);
 		const QueueNode node = new_node();
 		q.head().set(node);
 		q.cursor().set(node);
 		const gaddr<void> message = crt::operator_new(size);
-		Bytes(message).copy_forward(saved + at, size);
+		civ3::copy_forward(civ3::raw_bytes(message), saved + at, size);
 		at += size;
 		q.head()->message().set(message.as<MessageHead>());
 		q.head()->next().set(0);
 	}
 	for (int32_t i = 1; i < count; ++i) {
-		const uint32_t size = saved.at<MessageHead>(at).size().get();
+		const uint32_t size = size_at(at);
 		const QueueNode node = new_node();
 		q.cursor()->next().set(node);
 		q.cursor().set(q.cursor()->next().get());
@@ -202,7 +204,7 @@ uint32_t queue_read(NetQueue q, gaddr<const void> bytes) {
 			platform::process::debug_output(civ3::host_text(::source_literals::str_net_queue_bad_count.ptr()));
 			return at;
 		}
-		Bytes(message).copy_forward(saved + at, size);
+		civ3::copy_forward(civ3::raw_bytes(message), saved + at, size);
 		q.cursor()->message().set(message.as<MessageHead>());
 		at += size;
 		q.cursor()->next().set(0);
@@ -230,16 +232,17 @@ uint32_t queue_write(NetQueue q, gaddr<void> bytes) {
 	// the copy counted them.
 	uint32_t count = 0;
 	walk(q, [&](MessageHead m) { count += queue_saves(m) ? 1 : 0; });
-	Bytes(bytes).at<uint32_t>(0) = count;
+	uint8_t* const out = civ3::raw_bytes(bytes);
+	civ3::store<uint32_t>(out, count);
 	count = 0;
 	uint32_t at = NetQueue::count_size;
 	walk(q, [&](MessageHead m) {
 		if (!queue_saves(m)) return;
-		(Bytes(bytes) + at).copy_forward(civ3::bytes_of(m), m.size());
+		civ3::copy_forward(out + at, civ3::raw_bytes(m.ptr()), m.size());
 		at += m.size();
 		++count;
 	});
-	Bytes(bytes).at<uint32_t>(0) = count;
+	civ3::store<uint32_t>(out, count);
 	return at;
 }
 

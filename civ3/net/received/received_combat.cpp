@@ -1,10 +1,10 @@
 // The handlers of the network game's received messages of units' steps,
 // battles, air missions and promotions (civ3/include/civ3/net/received.h).
 
-#include "civ3/guest/bytes.h"
 #include "civ3/net/senders.h"
 #include "civ3/engine/state.h"
 #include "civ3/net/state.h"
+#include "civ3/text.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/dates.h"
@@ -281,14 +281,15 @@ void receive_unit_experience(MpObject, UnitExperienceMessage message) {
 	                     : u.experience() == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr()
 	                     : u.experience() == 3 ? ::civ3::source_literals::str_unit_promotion_elite.ptr()
 	                                           : 0;
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	if (key) {
+		const char* const from = civ3::chars(key);
 		uint32_t k = 0;
-		for (uint8_t byte; (byte = Bytes(key).at<uint8_t>(k)) != 0; ++k) civ3::temp_str().bytes()[k] = byte;
-		civ3::temp_str().bytes()[k] = 0;
+		for (char c; (c = from[k]) != 0; ++k) civ3::temp_str()[k] = c;
+		civ3::temp_str()[k] = 0;
 	}
 	const biq::UnitType type = civ3::the_scenario().unit_types()[u.type()];
-	const gaddr<char> name = u.name().get().empty() ? type.name().ptr() : u.name().ptr();
+	const gaddr<char> name = u.name().empty() ? type.name().ptr() : u.name().ptr();
 	civ3::engine::text_param_string(0, name, -1, -1);
 	ui::main_screen_map_message(the_main_screen(), u.x().get(), u.y().get(), civ3::temp_str().ptr().as<const char>(), 0);
 	if (!u.animation().holds_art()) return;
@@ -304,7 +305,7 @@ void receive_unit_experience(MpObject, UnitExperienceMessage message) {
 namespace civ3::ui {
 
 void main_screen_city_founded(MainScreen, City city, bool zoom) {
-	civ3::temp_str().bytes()[0] = 0;
+	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(0, city.name().ptr(), -1, -1);
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), -1, -1);
