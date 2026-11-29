@@ -144,8 +144,19 @@ if(NOT civ3_release_build AND CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 		cmake_path(GET ccache_base PARENT_PATH ccache_base)
 		cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
 	endwhile()
+	# The project's own cache, instead of the user's, which other projects
+	# share and fill. One commit's objects for all five gate configurations
+	# (GCC, Clang, their sanitizers) take about 0.8 GiB compressed, so 10 GiB
+	# keeps a dozen such sets: several worktrees' recent commits.
+	# Precompiled headers are cacheable only if ccache trusts that their
+	# macros are those of the header's text, and only with each compiler's
+	# flag below.
+	set(CIV3_CCACHE_DIR "${CIV3_CACHE_ROOT}/ccache" CACHE PATH "ccache's directory for development builds")
+	set(CIV3_CCACHE_SIZE "10G" CACHE STRING "Largest size of CIV3_CCACHE_DIR (ccache's max_size)")
 	foreach(lang C CXX)
-		set(CMAKE_${lang}_COMPILER_LAUNCHER "${CMAKE_COMMAND}" -E env "CCACHE_BASEDIR=${ccache_base}")
+		set(CMAKE_${lang}_COMPILER_LAUNCHER "${CMAKE_COMMAND}" -E env "CCACHE_BASEDIR=${ccache_base}"
+			"CCACHE_DIR=${CIV3_CCACHE_DIR}" "CCACHE_MAXSIZE=${CIV3_CCACHE_SIZE}"
+			"CCACHE_SLOPPINESS=pch_defines,time_macros")
 		if(CIV3_SLOT AND NOT CIV3_SLOT MATCHES "[ \t]")
 			list(APPEND CMAKE_${lang}_COMPILER_LAUNCHER "CCACHE_PREFIX=${CIV3_SLOT}" "${CCACHE}")
 		else()
@@ -161,6 +172,18 @@ if(NOT civ3_release_build AND CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 	# source tree.
 	add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=${source_from_build}"
 		"-ffile-prefix-map=${CMAKE_BINARY_DIR}=.")
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		add_compile_options(-fpch-preprocess)
+	elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		add_compile_options("SHELL:-Xclang -fno-pch-timestamp")
+		# Clang's precompiled header names each header it read by its full
+		# path, so one made in another checkout redefines everything that the
+		# source then includes from this one. ccache would hand such a header
+		# over, as it keys compiles by paths relative to the checkout: the
+		# compiles that make or use the precompiled header are keyed by this
+		# checkout's place too.
+		set(civ3_pch_checkout "CIV3_PCH_CHECKOUT=\"${CMAKE_SOURCE_DIR}\"")
+	endif()
 endif()
 
 set(CIV3_SANITIZER "none" CACHE STRING "Native instrumentation: none, address-undefined, or memory")
@@ -515,6 +538,9 @@ foreach(module civ3 jgl)
 	target_link_libraries(Civ3Remaster PRIVATE handwritten_${module})
 endforeach()
 target_precompile_headers(handwritten_civ3 PRIVATE <civ3/pch.h>)
+if(civ3_pch_checkout)
+	target_compile_definitions(handwritten_civ3 PRIVATE "${civ3_pch_checkout}")
+endif()
 target_link_libraries(Civ3Remaster PRIVATE platform)
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,

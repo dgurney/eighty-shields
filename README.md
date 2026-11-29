@@ -58,9 +58,9 @@ ninja -C build
 SDL3 is built from source when no system package is found; FFmpeg (Bink
 decoders only), miniaudio, ENet, Dear ImGui, and TLSF always are. FFmpeg is
 cached in `~/.cache/civ3-remaster/` (`$XDG_CACHE_HOME`, or
-`-DCIV3_CACHE_DIR`) and objects go through ccache when installed
-(`-DCIV3_CCACHE=OFF` disables it), so multiple build directories and
-worktrees reuse them.
+`-DCIV3_CACHE_DIR`) and objects go through ccache when installed, in its
+`ccache/` directory (`-DCIV3_CCACHE=OFF` disables it), so multiple build
+directories and worktrees reuse them.
 
 In a git checkout, configure also enables the repository's git hooks
 (`tools/hooks/install.sh`, `docs/testing.md`, "The hooks").

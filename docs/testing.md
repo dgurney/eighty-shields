@@ -282,6 +282,20 @@ contains spaces, the launcher wraps ccache and its hits also take a slot.
   gives isolated tests a separate private directory on a local filesystem.
   Keep the pool files in place while jobs are using them.
 
+## ccache
+
+Development builds compile through ccache where it is installed
+(`-DCIV3_CCACHE=OFF` disables it; release builds never use it). They use the
+project's own cache, `ccache/` in the build cache (`CIV3_CCACHE_DIR`, by
+default `~/.cache/civ3-remaster/ccache`), limited to `CIV3_CCACHE_SIZE`
+(default 10 GiB, about a dozen commits' objects for all five gate
+configurations), so other projects neither share nor evict it. Paths in
+arguments and debug information are relative, so every build directory and
+worktree at the same inputs shares its objects. Precompiled-header compiles
+are cacheable: the launcher sets `pch_defines,time_macros` sloppiness, GCC
+compiles with `-fpch-preprocess`, and Clang with `-fno-pch-timestamp`. Its
+statistics: `CCACHE_DIR=~/.cache/civ3-remaster/ccache ccache -s`.
+
 ## Prefix replay
 
 On Linux, headless single-player runs (`golden`, `golden verify`, `golden
