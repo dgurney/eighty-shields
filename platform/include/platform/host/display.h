@@ -60,7 +60,8 @@ bool fit_wanted();
 // and current modes (keeping their depth and rate), the mode list and the
 // screen buffer. The new size, or nothing where it is unchanged.
 std::optional<std::pair<uint32_t, uint32_t>> refit();
-// A script's resolution (at least 1024x768), which refit takes whatever the
+// A script's resolution (at least 1024x768, an odd width rounded down to
+// even, as the window's is), which refit takes whatever the
 // mode and settings; the window is resized to match where the settings
 // leave its size to decide the resolution.
 void request_fit(uint32_t width, uint32_t height);

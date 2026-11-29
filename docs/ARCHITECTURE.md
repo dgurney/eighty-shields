@@ -250,7 +250,7 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
 The original chooses its resolution once, as it starts. When the window's
 pixel size, display scale or fullscreen state changes, the display marks a
 new resolution as wanted (window pixels / `Scale`, at least 1024x768, an
-explicit `GameWidth` or `GameHeight` kept) and posts one display change
+explicit `GameWidth` or `GameHeight` kept, the width rounded down to even) and posts one display change
 event to wake the game (`platform/include/platform/display.h`). The game takes it
 only at three points where nothing open keeps the old size
 (`civ3/ui/screens/screen_fit.cpp`, new code with no original address):

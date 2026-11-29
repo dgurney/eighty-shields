@@ -73,7 +73,9 @@ endfunction()
 # Plays `script` started at `from` and resized to `to` by `resize_step`, and
 # started at `to` with a resize to its own size there; their screen hashes
 # (and value hashes with `values`) must be equal. `script` may hold @RESIZE@
-# for where the resize is asked for. `log_var` gets the resized run's log.
+# for where the resize is asked for. The resolution taken has `to`'s width
+# rounded down to even, as the game's widths are. `log_var` gets the resized
+# run's log.
 function(compare name from_w from_h to_w to_h script values log_var)
 	string(REPLACE "@RESIZE@" "resize ${to_w} ${to_h}" resized "${script}")
 	run_case("${name}_resized" ${from_w} ${from_h} "${resized}" log_resized)
@@ -93,7 +95,8 @@ function(compare name from_w from_h to_w to_h script values log_var)
 			fail("${name}: ${kind} hashes differ\n  resized: ${resized_hashes}\n  fresh:   ${fresh_hashes}")
 		endif()
 	endforeach()
-	if(NOT log_resized MATCHES "game resolution -> ${to_w}x${to_h}")
+	math(EXPR game_w "${to_w} / 2 * 2")
+	if(NOT log_resized MATCHES "game resolution -> ${game_w}x${to_h}")
 		fail("${name}: the resolution never changed:\n${log_resized}")
 	endif()
 	set(${log_var} "${log_resized}" PARENT_SCOPE)
@@ -144,7 +147,7 @@ function(game_steps width height out_var)
 	set(${out_var} "${steps}" PARENT_SCOPE)
 endfunction()
 
-# The main menu, growing, shrinking and to an odd size.
+# The main menu, growing, shrinking and to an odd width (taken as 1280).
 compare(menu_grow 1024 768 1600 900 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
 compare(menu_shrink 1600 900 1024 768 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
 compare(menu_odd 1024 768 1281 801 "wait idle;@RESIZE@;wait idle;move 5 5;wait idle;hash" ON log)
@@ -172,7 +175,8 @@ foreach(sizes IN ITEMS "1024;768;1600;900" "1600;900;1024;768" "1024;768;1281;80
 		fail("popup ${from_w}x${from_h} to ${to_w}x${to_h}: screen hashes differ\n  resized: ${resized_hashes}\n  fresh:   ${fresh_hashes}")
 	endif()
 	math(EXPR summary_x "726 + (${from_w} - 1024) / 2")
-	expect_order("popup ${from_w}x${from_h} to ${to_w}x${to_h}" "${log_resized}" "autotest: click ${summary_x} 232" "game resolution -> ${to_w}x${to_h}")
+	math(EXPR game_w "${to_w} / 2 * 2")
+	expect_order("popup ${from_w}x${from_h} to ${to_w}x${to_h}" "${log_resized}" "autotest: click ${summary_x} 232" "game resolution -> ${game_w}x${to_h}")
 endforeach()
 
 # The save loaded, the map centred on the sea at the old size, then a resize

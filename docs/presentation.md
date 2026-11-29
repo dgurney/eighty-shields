@@ -208,6 +208,12 @@ through `layout()`.
 - The game resolution is at least 1024x768, which the game's screens are
   laid out for. A smaller `GameWidth`/`GameHeight` is raised, with a
   warning.
+- The game width is even: an odd one, from the window or `GameWidth`, is
+  rounded down. jgl rounds a 16-bit surface's rows up to whole dwords, and
+  its masked sprite draw (sprite slot 0x58) steps rows by the surface's
+  width, not its pitch, so on an odd-width screen it shears what it draws by
+  a pixel a row (the multiplayer players' list's arrow). The original's
+  modes all had even widths.
 - **The resolution follows the window.** Resizing the window, changing the
   display scale or toggling fullscreen changes the game resolution by the
   same rule as at startup, unless both `GameWidth` and `GameHeight` are
@@ -262,7 +268,7 @@ through `layout()`.
 | `[Display] Fullscreen` | 0 | borderless desktop fullscreen (Alt+Enter toggles) |
 | `WindowWidth`, `WindowHeight` | 0 | windowed size in desktop units; 0 = 85% of the desktop |
 | `HighDPI` | 1 | present at the display's full pixel density |
-| `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768; 0 = window pixels / `Scale`, following the window; both set: fixed |
+| `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768, the width even; 0 = window pixels / `Scale`, following the window; both set: fixed |
 | `Scale` | 0 | UI scale; 0 = the desktop's |
 | `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
 | `IntegerScale` | 0 | whole multiples only |

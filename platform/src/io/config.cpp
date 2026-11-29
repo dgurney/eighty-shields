@@ -42,7 +42,8 @@ WindowHeight=0
 ; Draw at the display's full pixel density on HiDPI (scaled) desktops. 0 lets
 ; the desktop upscale the window instead.
 HighDPI=1
-; Resolution the game renders at, at least 1024x768. 0 = window size in
+; Resolution the game renders at, at least 1024x768, an odd width rounded
+; down to even. 0 = window size in
 ; pixels divided by Scale, which follows the window as it is resized (taken
 ; at the main menu or on the map; other screens keep the old size until
 ; then). Both set: fixed.

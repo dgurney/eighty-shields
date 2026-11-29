@@ -166,7 +166,7 @@ package's data folder).
 |---|---|
 | `[Display] Fullscreen` | Borderless fullscreen on the current desktop |
 | `WindowWidth`, `WindowHeight` | Window size (0 = fit the desktop) |
-| `GameWidth`, `GameHeight` | Render resolution, at least 1024×768 (0 = window size ÷ `Scale`) |
+| `GameWidth`, `GameHeight` | Render resolution, at least 1024×768, the width even (0 = window size ÷ `Scale`) |
 | `Scale` | UI scale for HiDPI (0 = desktop scale factor) |
 | `Filter` | `pixelart` (sharp at any scale), `nearest`, `linear` |
 | `ForceKeepRes` | Keep this resolution even when `conquests.ini` asks for 1024×768 |

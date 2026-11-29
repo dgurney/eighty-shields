@@ -665,16 +665,27 @@ struct Size {
 	uint32_t width, height;
 };
 
+// A game width made even, by rounding down. jgl rounds a 16-bit surface's
+// rows up to whole dwords, so a screen-wide surface of odd width has a pitch
+// a pixel wider than its width; the masked sprite draw (jgl's sprite slot
+// 0x58, as in the original) steps its rows by the surface's width, and so
+// shears what it draws there by a pixel a row (the multiplayer players'
+// list's arrow). Every mode the original offered had an even width.
+uint32_t even_width(uint32_t width) { return width & ~1u; }
+
 // The game resolution for a window of pw x ph pixels at UI scale `scale`: an
 // explicit GameWidth or GameHeight, else the pixels divided by the scale, at
-// least 1024x768, which the game's screens are laid out for.
+// least 1024x768, which the game's screens are laid out for, with the width
+// made even.
 Size fit(int pw, int ph, float scale, bool warn) {
 	const Config& cfg = config();
 	const uint32_t gw = cfg.game_width > 0 ? static_cast<uint32_t>(cfg.game_width) : static_cast<uint32_t>(std::lround(pw / scale));
 	const uint32_t gh = cfg.game_height > 0 ? static_cast<uint32_t>(cfg.game_height) : static_cast<uint32_t>(std::lround(ph / scale));
 	if (warn && ((cfg.game_width > 0 && gw < 1024) || (cfg.game_height > 0 && gh < 768)))
 		PLATFORM_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
-	return {std::max<uint32_t>(gw, 1024), std::max<uint32_t>(gh, 768)};
+	else if (warn && cfg.game_width > 0 && gw != even_width(gw))
+		PLATFORM_WARN("GameWidth %u rounded down to %u: the game's widths are even", gw, even_width(gw));
+	return {even_width(std::max<uint32_t>(gw, 1024)), std::max<uint32_t>(gh, 768)};
 }
 
 float window_scale() {
@@ -949,7 +960,7 @@ std::optional<std::pair<uint32_t, uint32_t>> refit() {
 
 void request_fit(uint32_t width, uint32_t height) {
 	std::lock_guard lk(g_lock);
-	g_fit_request = Size{std::max<uint32_t>(width, 1024), std::max<uint32_t>(height, 768)};
+	g_fit_request = Size{even_width(std::max<uint32_t>(width, 1024)), std::max<uint32_t>(height, 768)};
 	g_fit_wanted = true;
 	game_window::post_display_change();
 	// The window follows where its size is what decides the resolution.
