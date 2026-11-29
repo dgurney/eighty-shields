@@ -3,6 +3,7 @@
 
 #include "civ3/guest/bytes.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -41,7 +42,9 @@ private:
 
 class ScratchString {
 public:
-	explicit ScratchString(std::string_view text) : buffer_(text.size() + 1) { text.copy(buffer_.data(), text.size()); }
+	// std::copy rather than string_view::copy: GCC's -Wrestrict checks the
+	// latter's memcpy against the length whose + 1 wraps to 0, and warns.
+	explicit ScratchString(std::string_view text) : buffer_(text.size() + 1) { std::copy(text.begin(), text.end(), buffer_.begin()); }
 	explicit ScratchString(uint32_t capacity) : buffer_(capacity ? capacity : 1u) {}
 	gaddr<const char> ptr() const { return detail::Backing::pointer_to<gaddr<const char>>(buffer_.data()); }
 	gaddr<char> mut_ptr() const { return detail::Backing::pointer_to<gaddr<char>>(buffer_.data()); }

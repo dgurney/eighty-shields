@@ -115,7 +115,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			lost += std::to_string(id);
 		}
 		h.check(city.id() == capital.id() ? "capital_spared" : "ordinary_city_damage",
-		        Record().add("city", city.name().get()).add("improvements_before", before.size())
+		        Record().add("city", city.name().get()).add("improvements_before", static_cast<uint64_t>(before.size()))
 		        .add("lost", lost.empty() ? "none" : lost).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
