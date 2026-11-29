@@ -235,9 +235,48 @@ fn parse_args(args: &[String]) -> Result<GateArgs, &'static str> {
     Ok(GateArgs { skip_build, full, gcc, clang })
 }
 
+/// The untracked files at `root` that would change the receipt key: those not
+/// ignored and not Markdown, which `tools/hooks/inputs-tree.sh` drops. A receipt
+/// keyed with any of them matches no commit made without them, so the gate refuses
+/// to start rather than pass and leave a receipt that no push can use. A directory
+/// without its own `.git` (a `git archive` copy, Boat's snapshot) has none: all of
+/// its files are its content.
+fn untracked_inputs(root: &Path) -> Result<Vec<String>, String> {
+    if !root.join(".git").exists() {
+        return Ok(Vec::new());
+    }
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "--others", "--exclude-standard", "-z", "--", ":(exclude,top,glob)**/*.md"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("git ls-files: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("git ls-files: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(out.stdout.split(|&b| b == 0).filter(|f| !f.is_empty()).map(|f| String::from_utf8_lossy(f).into_owned()).collect())
+}
+
+fn refuse_untracked(files: &[String]) -> Result<(), String> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    let mut msg = String::from("refused: untracked files would key the receipt to content no commit has:\n");
+    for f in files {
+        msg += &format!("  {f}\n");
+    }
+    msg += "commit, delete, or ignore them (.git/info/exclude for local files) and run again";
+    Err(msg)
+}
+
 pub fn command(args: &[String]) -> i32 {
     let opts = parse_args(args).unwrap_or_else(|e| crate::die(e));
     let repo = repo_root().canonicalize().unwrap_or_else(|e| crate::die(&format!("source tree: {e}")));
+    untracked_inputs(&repo).and_then(|f| refuse_untracked(&f)).unwrap_or_else(|e| crate::die(&e));
     let clang_asan = sibling_build(&opts.clang, "address-undefined");
     let clang_msan = cfg!(target_os = "linux").then(|| sibling_build(&opts.clang, "memory"));
     let gcc_asan_dir = sibling_build(&opts.gcc, "address-undefined");
@@ -354,6 +393,31 @@ mod tests {
         assert!(parse_args(&["--bogus".into()]).is_err());
         assert!(parse_args(&["only-one".into()]).is_err());
         assert!(parse_args(&["same".into(), "same".into()]).is_err());
+    }
+
+    #[test]
+    fn untracked_inputs_are_refused() {
+        let dir = std::env::temp_dir().join(format!("civ3-gate-untracked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&dir).args(args).status().unwrap().success());
+        assert!(untracked_inputs(&dir).unwrap().is_empty(), "no .git: a copy has no untracked files");
+        git(&["init", "-q"]);
+        std::fs::write(dir.join(".gitignore"), "build/\n").unwrap();
+        git(&["add", ".gitignore"]);
+        std::fs::create_dir_all(dir.join("build")).unwrap();
+        std::fs::write(dir.join("build/out.o"), "").unwrap();
+        std::fs::write(dir.join("docs/notes.md"), "").unwrap();
+        assert!(untracked_inputs(&dir).unwrap().is_empty(), "ignored and Markdown files are no inputs");
+        assert!(refuse_untracked(&[]).is_ok());
+        std::fs::write(dir.join("docs/scratch.sh"), "").unwrap();
+        std::fs::write(dir.join("test.sh"), "").unwrap();
+        let mut found = untracked_inputs(&dir).unwrap();
+        found.sort();
+        assert_eq!(found, ["docs/scratch.sh", "test.sh"]);
+        let msg = refuse_untracked(&found).unwrap_err();
+        assert!(msg.contains("  docs/scratch.sh\n") && msg.contains("  test.sh\n"), "{msg}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

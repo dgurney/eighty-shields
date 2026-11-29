@@ -100,6 +100,11 @@ rebase that changes no input keeps its receipt. The key is taken under the
 heavy lock before phases start and again at the end; if it changed, the run
 exits `PARTIAL` (3) and writes no receipt.
 
+In a git checkout the gate refuses to start (exit 2) while untracked files
+that aren't ignored or Markdown are present, and lists them: they would be
+part of the key, so the receipt would match no commit made without them.
+Commit, delete, or ignore them (`.git/info/exclude` for local scratch files).
+
 Receipts are plain `name = value` files in
 `${XDG_STATE_HOME:-~/.local/state}/civ3-receipts/<key>.gate`, shared across
 checkouts and worktrees (`tools/tester/crates/golden/src/receipt.rs`),
