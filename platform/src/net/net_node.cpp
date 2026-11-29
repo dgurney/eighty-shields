@@ -3,7 +3,7 @@
 #include "net_node.h"
 #include "net_wire.h"
 
-#include "net_identity.h"
+#include "build_stamp.h"
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/rounds.h"
@@ -80,10 +80,9 @@ bool Identity::comparable() const {
 }
 
 Identity identity() {
-	namespace id = platform::net::identity_of_build;
 	Identity i;
 	i.protocol = platform::net::wire::kProtocol;
-	i.inputs_key = id::inputs_key;
+	i.inputs_key = std::string(platform::build_stamp::inputs_key());
 	if (const char* v = std::getenv("CIV3R_NET_BUILD_KEY"); v && *v) i.inputs_key = v;
 	return i;
 }

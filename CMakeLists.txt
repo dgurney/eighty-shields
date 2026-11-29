@@ -510,9 +510,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
-# written by a step of every build.
-target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
-add_dependencies(platform build_identity build_version)
+# written by a step of every build, which only build_stamp's one object sees:
+# a commit that changes nothing else rebuilds that object alone, and golden
+# gate's reuse of results keys an executable by its other link inputs.
+add_library(build_stamp STATIC platform/stamp/build_stamp.cpp)
+target_include_directories(build_stamp PUBLIC platform/stamp PRIVATE "${CMAKE_BINARY_DIR}/generated")
+add_dependencies(build_stamp build_identity build_version)
+target_compile_options(build_stamp PRIVATE ${CIV3_WARNINGS})
+target_link_libraries(platform PRIVATE build_stamp)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 if(CIV3_DEBUG_OVERLAY)
