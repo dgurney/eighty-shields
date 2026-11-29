@@ -25,6 +25,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 using namespace platform::net;
 namespace hn = platform::host::net;
@@ -80,6 +85,38 @@ struct Recorder : Listener {
 static std::vector<uint8_t> bytes(const char* s) { return {s, s + std::string(s).size()}; }
 
 static std::string g_lan;
+
+// The tests' ports lie in a window of 1000 from 47100, shifted by this run's
+// window: runs of the tests in several build trees at once each hold a window
+// of their own, by an flock on its file, which the system lets go of however
+// the run ends. The windows stay above the multiplayer sessions' ports (below
+// 47000) and under 65535.
+static uint16_t g_window = 0;
+
+static uint16_t port(uint16_t p) {
+	return static_cast<uint16_t>(p + g_window);
+}
+
+static void claim_window() {
+#ifndef _WIN32
+	constexpr int kWindows = 16;
+	const auto dir = std::filesystem::temp_directory_path();
+	for (int pass = 0; pass < 2; ++pass) {
+		for (int k = 0; k < kWindows; ++k) {
+			const auto file = dir / ("civ3r-net-test-" + std::to_string(getuid()) + "-" + std::to_string(k) + ".lock");
+			const int fd = open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+			if (fd < 0) continue;
+			// The first pass takes a free window; the second waits for the first window.
+			if (flock(fd, pass == 0 ? LOCK_EX | LOCK_NB : LOCK_EX) == 0) {
+				g_window = static_cast<uint16_t>(k * 1000);
+				return;
+			}
+			close(fd);
+			if (pass == 1) break;
+		}
+	}
+#endif
+}
 
 // A machine: its node, the listener its game would be, and a port base of
 // its own (another run of these tests may hold the ports next to it).
@@ -149,7 +186,7 @@ static void not_started() {
 }
 
 static void hosting_alone() {
-	Machine a("alone", 47100);
+	Machine a("alone", port(47100));
 	Recorder& r = a.r;
 	Node& n = a.node;
 	CHECK(n.start(&r) == Result::already_started);
@@ -160,7 +197,7 @@ static void hosting_alone() {
 	Description d = game("Player's_Game");
 	d.players = 99; // ignored
 	CHECK(n.host(d, me) == Result::ok);
-	CHECK(n.port() >= 47100 && n.port() < 47116);
+	CHECK(n.port() >= port(47100) && n.port() < port(47116));
 	// The local player's creation reached the listener before host() returned,
 	// with its information already there to ask for.
 	CHECK(r.events.size() == 1 && r.events[0].kind == Event::Kind::player_created);
@@ -247,11 +284,11 @@ static void hosting_alone() {
 }
 
 static void join_fails() {
-	Machine j("nobody's", 47140);
+	Machine j("nobody's", port(47140));
 	PlayerInfo me = named("Joiner");
 	// Nothing listens there: the link is lost at its timeout, and the failure
 	// is due no sooner than DirectPlay would give up.
-	CHECK(j.node.join({"127.0.0.1", 47139}, me, bytes("Firaxis"), false) == Result::pending);
+	CHECK(j.node.join({"127.0.0.1", port(47139)}, me, bytes("Firaxis"), false) == Result::pending);
 	CHECK(j.flush());
 	j.step();
 	CHECK(j.r.events.empty());
@@ -265,7 +302,7 @@ static void join_fails() {
 	j.r.clear();
 
 	// Stopping the join: its result is due at once, cancelled.
-	CHECK(j.node.join({"127.0.0.1", 47139}, me, {}, false) == Result::pending);
+	CHECK(j.node.join({"127.0.0.1", port(47139)}, me, {}, false) == Result::pending);
 	j.node.stop_joining();
 	j.node.dispatch();
 	CHECK(j.r.events.size() == 1 && j.r.events[0].result == Result::cancelled);
@@ -273,7 +310,7 @@ static void join_fails() {
 }
 
 static void session() {
-	Machine a("host", 47160), b("b", 47180), c("c", 47200);
+	Machine a("host", port(47160)), b("b", port(47180)), c("c", port(47200));
 	a.r.join_reply = bytes("come in");
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	a.r.clear();
@@ -355,7 +392,7 @@ static void session() {
 	CHECK(b.r.last(Event::Kind::player_destroyed)->player == 3 && b.node.players() == (std::vector<Player>{1, 2}));
 
 	// A machine that joins later takes the next id.
-	Machine d("d", 47220);
+	Machine d("d", port(47220));
 	admit(a, d, "Dave", {&b});
 	CHECK(d.node.players() == (std::vector<Player>{1, 2, 4}));
 
@@ -373,7 +410,7 @@ static void session() {
 }
 
 static void refusals() {
-	Machine a("host", 47240), b("b", 47260);
+	Machine a("host", port(47240)), b("b", port(47260));
 	CHECK(a.node.host(game("Small", 2), named("Alice")) == Result::ok);
 	// The game's handler refuses, with its reply.
 	a.r.accept = false;
@@ -387,7 +424,7 @@ static void refusals() {
 	b.r.clear();
 	admit(a, b, "Bob");
 	CHECK(b.r.last(Event::Kind::join_result)->result == Result::ok);
-	Machine c("c", 47280);
+	Machine c("c", port(47280));
 	const size_t asked = a.r.join_data.size();
 	admit(a, c, "Carol", {&b});
 	CHECK(c.r.last(Event::Kind::join_result)->result == Result::session_full);
@@ -396,8 +433,8 @@ static void refusals() {
 	// Another build: refused by the host's transport, and both are told why.
 	hn::Identity other = hn::identity();
 	other.inputs_key = "0123456789abcdef0123456789abcdef01234567";
-	Machine e("other build", 47300, other);
-	Machine f("host 2", 47320);
+	Machine e("other build", port(47300), other);
+	Machine f("host 2", port(47320));
 	CHECK(f.node.host(game("Game"), named("Fran")) == Result::ok);
 	admit(f, e, "Eve");
 	CHECK(e.r.last(Event::Kind::join_result) && e.r.last(Event::Kind::join_result)->result == Result::other_build);
@@ -424,7 +461,7 @@ static void uncompared() {
 	unknown.inputs_key = "unknown";
 	CHECK(!unknown.comparable() && hn::identity().comparable());
 	{
-		Machine h("uncompared host", 47740, unknown), j("uncompared joiner", 47760, unknown);
+		Machine h("uncompared host", port(47740), unknown), j("uncompared joiner", port(47760), unknown);
 		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
 		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) &&
@@ -438,7 +475,7 @@ static void uncompared() {
 	}
 	{
 		// The host allows it, the joiner doesn't: refused all the same.
-		Machine h("allowing host", 47780, unknown, true, true), j("unwilling joiner", 47800, unknown);
+		Machine h("allowing host", port(47780), unknown, true, true), j("unwilling joiner", port(47800), unknown);
 		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
 		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) &&
@@ -447,7 +484,7 @@ static void uncompared() {
 	}
 	{
 		// Both allow it.
-		Machine h("allowing host", 47820, unknown, true, true), j("allowing joiner", 47840, unknown, true, true);
+		Machine h("allowing host", port(47820), unknown, true, true), j("allowing joiner", port(47840), unknown, true, true);
 		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
 		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::ok);
@@ -455,7 +492,7 @@ static void uncompared() {
 	}
 	{
 		// A build with the key and one without are other builds, allowed or not.
-		Machine h("keyed host", 47860, hn::identity(), true, true), j("unkeyed joiner", 47880, unknown, true, true);
+		Machine h("keyed host", port(47860), hn::identity(), true, true), j("unkeyed joiner", port(47880), unknown, true, true);
 		CHECK(h.node.host(game("Game"), named("Hana")) == Result::ok);
 		admit(h, j, "Jo");
 		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::other_build);
@@ -639,7 +676,7 @@ static void reader_bounds() {
 		CHECK(!s.ok);
 	}
 	// What this machine would send that others would refuse, it refuses.
-	Machine a("ceilings", 47600);
+	Machine a("ceilings", port(47600));
 	PlayerInfo long_name = named("");
 	long_name.name.assign(w::kMaxText + 1, 'x');
 	CHECK(a.node.set_local_info(long_name) == Result::not_allowed);
@@ -653,7 +690,7 @@ static void reader_bounds() {
 // it does not expect from a stranger, or names no member, changes nothing,
 // and the session goes on.
 static void malformed_to_host() {
-	Machine a("host", 47620), b("b", 47640);
+	Machine a("host", port(47620)), b("b", port(47640));
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	const Player alice = a.node.players()[0];
 	a.r.clear();
@@ -739,7 +776,7 @@ static void malformed_to_host() {
 // A member's transport, sent what only its host may tell it, by another
 // machine that reaches its port: nothing changes.
 static void malformed_to_member() {
-	Machine a("host", 47660), b("b", 47680);
+	Machine a("host", port(47660)), b("b", port(47680));
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	admit(a, b, "Bob");
 	const Player alice = a.node.players()[0], bob = a.node.players()[1];
@@ -766,14 +803,14 @@ static void malformed_to_member() {
 // A joiner, answered with nonsense by what it took for a host: no player is
 // created, and its join fails.
 static void malformed_welcome() {
-	Raw fake(47700, true);
-	Machine j("joiner", 47720);
-	CHECK(j.node.join({"127.0.0.1", 47700}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
+	Raw fake(port(47700), true);
+	Machine j("joiner", port(47720));
+	CHECK(j.node.join({"127.0.0.1", port(47700)}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
 	CHECK(fake.accept());
 	const auto welcome = [](Player you, Player host, std::vector<Player> ids, uint32_t count) {
 		w::Writer m = kind(w::Kind::welcome);
 		m.u32(you).u32(host).description(game("Fake")).u32(count);
-		for (Player id : ids) m.u32(id).info(named("P")).address({"127.0.0.1", 47700});
+		for (Player id : ids) m.u32(id).info(named("P")).address({"127.0.0.1", port(47700)});
 		return m.bytes({}).b;
 	};
 	fake.send(welcome(2, 1, {1}, 1));                      // this machine isn't a member
@@ -812,7 +849,7 @@ static void other_protocol() {
 		return m.bytes({});
 	};
 	{
-		Machine h("host", 47960);
+		Machine h("host", port(47960));
 		CHECK(h.node.host(game("Game"), named("Alice")) == Result::ok);
 		Raw j(h.node.port());
 		j.send(kind(w::Kind::join).b + identity_of(old).u8(0).b + old_info("Old").bytes(bytes("Firaxis")).b);
@@ -832,9 +869,9 @@ static void other_protocol() {
 		CHECK(said.size() == 1 && said[0].find("version " + std::to_string(old.protocol)) != std::string::npos);
 	}
 	{
-		Raw fake(47980, true);
-		Machine j("joiner", 47900);
-		CHECK(j.node.join({"127.0.0.1", 47980}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
+		Raw fake(port(47980), true);
+		Machine j("joiner", port(47900));
+		CHECK(j.node.join({"127.0.0.1", port(47980)}, named("Jo"), bytes("Firaxis"), false) == Result::pending);
 		CHECK(fake.accept());
 		fake.send(kind(w::Kind::refuse).u32(uint32_t(Result::other_build)).bytes({}).b + identity_of(old).b);
 		for (const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -851,7 +888,7 @@ static void other_protocol() {
 
 // Datagrams from anywhere on the network: a host answers only a well-formed search.
 static void malformed_datagrams() {
-	Machine a("host", 47740 + 200);
+	Machine a("host", port(47740) + 200);
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	enet_initialize();
 	ENetSocket s = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
@@ -909,7 +946,7 @@ static void malformed_datagrams() {
 }
 
 static void migration() {
-	Machine a("host", 47340), b("b", 47360), c("c", 47380);
+	Machine a("host", port(47340)), b("b", port(47360)), c("c", port(47380));
 	CHECK(a.node.host(game("Game"), named("Alice")) == Result::ok);
 	admit(a, b, "Bob");
 	admit(a, c, "Carol", {&b});
@@ -938,12 +975,12 @@ static void migration() {
 	c.step();
 	CHECK(c.r.events.size() == 1 && c.r.events[0].player == 2);
 	// A new machine joins the new host.
-	Machine d("d", 47400);
+	Machine d("d", port(47400));
 	admit(b, d, "Dave", {&c});
 	CHECK(d.node.players() == (std::vector<Player>{2, 3, 4}) && c.node.players().size() == 3);
 
 	// Without migrate_host the host's departure ends the session.
-	Machine e("host 2", 47420), f("f", 47440);
+	Machine e("host 2", port(47420)), f("f", port(47440));
 	CHECK(e.node.host(game("Game", 8, false), named("Eve")) == Result::ok);
 	admit(e, f, "Fran");
 	f.r.clear();
@@ -955,7 +992,7 @@ static void migration() {
 }
 
 static void finding() {
-	Machine a("host", 47460), d("finder", 47480);
+	Machine a("host", port(47460)), d("finder", port(47480));
 	Description g = game("Lan game");
 	CHECK(a.node.host(g, named("Alice")) == Result::ok);
 	a.r.find_reply = bytes("setup");
@@ -1014,14 +1051,14 @@ static void finding() {
 // Without deterministic mode's gate: what arrives is dispatched at once, and
 // a search on the local network reaches a host on this machine.
 static void ungated() {
-	Machine a("host", 47500, hn::identity(), false), b("b", 47520, hn::identity(), false);
+	Machine a("host", port(47500), hn::identity(), false), b("b", port(47520), hn::identity(), false);
 	CHECK(a.node.host(game("Live"), named("Alice")) == Result::ok);
 	const auto until = [](auto done) {
 		for (int i = 0; i < 300 && !done(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		return done();
 	};
 	// The search asks at the ports from the base: give B the host's base.
-	Machine f("finder", 47500, hn::identity(), false);
+	Machine f("finder", port(47500), hn::identity(), false);
 	CHECK(f.node.find_hosts(Guid{}, std::nullopt, {}) == Result::pending);
 	CHECK(until([&] {
 		a.node.dispatch();
@@ -1051,6 +1088,7 @@ int main() {
 	const auto lan = std::filesystem::temp_directory_path() / ("civ3-net-test-" + std::to_string(std::rand()) + "-" +
 	                                                           std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	g_lan = lan.string();
+	claim_window();
 	not_started();
 	hosting_alone();
 	join_fails();

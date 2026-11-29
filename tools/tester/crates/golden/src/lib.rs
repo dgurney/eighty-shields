@@ -15,6 +15,8 @@ pub mod play;
 #[cfg(unix)]
 pub mod receipt;
 pub mod roundtrip;
+#[cfg(unix)]
+pub mod reuse;
 pub mod save;
 pub mod seeds;
 pub mod sessions;
@@ -34,9 +36,9 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [<build> | <candidate> <reference>]
            golden mp list
            golden record [--oracle=<build>] [--no-build] [build dir]
-           golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
-           golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
-           golden gate [--no-build] [--full] [<GCC build dir> <Clang build dir>]
+           golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=[sp/|mp/]<session>,...] [--passed=<file>] [--no-build] [build dir]
+           golden roundtrip [--saves=<save>,...] [--passed=<file>] [--no-build] [--keep=<dir>] [-v] [build dir]
+           golden gate [--no-build] [--full] [--fresh] [<GCC build dir> <Clang build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden slot --slots=all -- <command>...
@@ -269,8 +271,7 @@ pub(crate) fn mp_check_sessions(
     let mut plays = Vec::new();
     for s in chosen {
         for (tag, exes) in mp::variants(&on, &off, s.games) {
-            let k = plays.len();
-            plays.push(mp::Play { session: s, exes, paired: true, tag: tag.to_owned(), port: mp::port_base(k) });
+            plays.push(mp::Play { session: s, exes, paired: true, tag: tag.to_owned() });
         }
     }
     let results = mp::play_all(&plays, &o, o.jobs);
@@ -422,8 +423,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
         make_dirs(&o.logs);
         let plays: Vec<mp::Play> = chosen
             .iter()
-            .enumerate()
-            .map(|(k, s)| {
+            .map(|s| {
                 let mut exes = vec![build.join(check::ON); s.games];
                 for (c, exe) in &swaps {
                     let g = (*c as usize).wrapping_sub('a' as usize);
@@ -431,7 +431,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
                         exes[g] = exe.clone();
                     }
                 }
-                mp::Play { session: s, exes, paired: false, tag: String::new(), port: mp::port_base(k) }
+                mp::Play { session: s, exes, paired: false, tag: String::new() }
             })
             .collect();
         let mut failed = false;
@@ -549,14 +549,16 @@ fn stop_cmd(argv: &[String]) -> i32 {
     }
 }
 
-/// `golden verify`, by a library call for the reference-free gate.
-#[cfg(unix)]
-pub fn verify_build(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
-    verify_selected(build, sp_only, mp_only, only, repo, false)
+/// Writes what passed, a line each, for `golden gate`, which keeps them for reuse.
+fn write_passed(path: Option<&Path>, passed: &[String]) {
+    if let Some(path) = path {
+        let text: String = passed.iter().map(|p| format!("{p}\n")).collect();
+        std::fs::write(path, text).unwrap_or_else(|e| die(&format!("{}: {e}", path.display())));
+    }
 }
 
 #[cfg(unix)]
-fn verify_selected(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path, first_failure: bool) -> Result<bool, String> {
+fn verify_selected(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path, first_failure: bool) -> Result<verify::Verdict, String> {
     let work = Work::new();
     let mut o = base_options(repo, &work.0);
     if let Some(g) = check::cached(build, "CIV3_DIR") {
@@ -569,7 +571,7 @@ fn verify_selected(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec
 fn verify_cmd(argv: &[String]) -> i32 {
     let (mut build_first, mut sp_only, mut mp_only) = (true, false, false);
     let mut first_failure = false;
-    let mut only = None;
+    let (mut only, mut passed) = (None, None);
     let mut positional = Vec::new();
     for a in argv {
         match a.as_str() {
@@ -580,6 +582,8 @@ fn verify_cmd(argv: &[String]) -> i32 {
             _ => {
                 if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
+                } else if let Some(v) = a.strip_prefix("--passed=") {
+                    passed = Some(absolute(v));
                 } else if a.starts_with("--") {
                     die(USAGE);
                 } else {
@@ -610,7 +614,10 @@ fn verify_cmd(argv: &[String]) -> i32 {
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
-        Ok(ok) => i32::from(!ok),
+        Ok(v) => {
+            write_passed(passed.as_deref(), &v.passed);
+            i32::from(v.failed > 0)
+        }
         Err(e) => die(&e),
     }
 }
@@ -668,8 +675,7 @@ fn record_cmd(argv: &[String]) -> i32 {
     }
 }
 
-/// `golden roundtrip`, by a library call for the reference-free gate.
-pub fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<bool, String> {
+fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<(bool, Vec<String>), String> {
     let work = Work::new();
     let mut o = base_options(repo, &work.0);
     if let Some(g) = check::cached(build, "CIV3_DIR") {
@@ -680,7 +686,7 @@ pub fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&P
 
 fn roundtrip_cmd(argv: &[String]) -> i32 {
     let (mut build_first, mut verbose) = (true, false);
-    let (mut only, mut keep) = (None, None);
+    let (mut only, mut keep, mut passed) = (None, None, None);
     let mut positional = Vec::new();
     for a in argv {
         match a.as_str() {
@@ -689,6 +695,8 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
             _ => {
                 if let Some(v) = a.strip_prefix("--saves=") {
                     only = Some(names_of(v));
+                } else if let Some(v) = a.strip_prefix("--passed=") {
+                    passed = Some(absolute(v));
                 } else if let Some(v) = a.strip_prefix("--keep=") {
                     keep = Some(absolute(v));
                 } else if a.starts_with("--") {
@@ -713,7 +721,10 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
-        Ok(ok) => i32::from(!ok),
+        Ok((ok, saves)) => {
+            write_passed(passed.as_deref(), &saves);
+            i32::from(!ok)
+        }
         Err(e) => die(&e),
     }
 }

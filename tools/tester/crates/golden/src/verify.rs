@@ -195,6 +195,12 @@ pub fn compare_session(kind: &str, name: &str, expected: &[String], actual: &[St
     Some(out)
 }
 
+/// Whether `only` (or None for all) names a session of `kind` ("sp" or "mp"): by
+/// its bare name, which picks both kinds, or as `<kind>/<name>`.
+fn named(only: &Option<Vec<String>>, kind: &str, name: &str) -> bool {
+    only.as_ref().is_none_or(|names| names.iter().any(|n| n == name || n.strip_prefix(kind).and_then(|r| r.strip_prefix('/')) == Some(name)))
+}
+
 /// Selects the SP and MP sessions matching `only` (or all when `only` is None).
 /// Errors if a name in `only` matches neither SP nor MP sessions.
 fn select<'a>(
@@ -206,9 +212,10 @@ fn select<'a>(
 ) -> Result<(Vec<&'a sessions::Session>, Vec<&'a mp::Session>), String> {
     if let Some(names) = only {
         for n in names {
-            let in_sp = !mp_only && sp_all.iter().any(|s| &s.name == n);
+            let one = Some(std::slice::from_ref(n).to_vec());
+            let in_sp = !mp_only && sp_all.iter().any(|s| named(&one, "sp", &s.name));
             #[cfg(unix)]
-            let in_mp = !sp_only && mp_all.iter().any(|s| &s.name == n);
+            let in_mp = !sp_only && mp_all.iter().any(|s| named(&one, "mp", &s.name));
             #[cfg(not(unix))]
             let in_mp = false;
             if !in_sp && !in_mp {
@@ -216,17 +223,9 @@ fn select<'a>(
             }
         }
     }
-    let sp = if mp_only {
-        Vec::new()
-    } else {
-        sp_all.iter().filter(|s| only.as_ref().is_none_or(|names| names.contains(&s.name))).collect()
-    };
+    let sp = if mp_only { Vec::new() } else { sp_all.iter().filter(|s| named(only, "sp", &s.name)).collect() };
     #[cfg(unix)]
-    let mp = if sp_only {
-        Vec::new()
-    } else {
-        mp_all.iter().filter(|s| only.as_ref().is_none_or(|names| names.contains(&s.name))).collect()
-    };
+    let mp = if sp_only { Vec::new() } else { mp_all.iter().filter(|s| named(only, "mp", &s.name)).collect() };
     Ok((sp, mp))
 }
 
@@ -245,10 +244,39 @@ pub fn preflight(repo: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<St
     check_staleness(&recorded, &sp_keys, &mp_keys, !mp_only && only.is_none(), !sp_only && only.is_none())
 }
 
-/// Plays the selected sessions on one build (`Civ3Remaster`) and checks every
-/// machine-independent hash against `tools/tests/golden-hashes.txt`.
+/// What a verification found: the sessions that matched, as `sp/<name>` and
+/// `mp/<name>`, and how many did not.
+#[derive(Debug, Default)]
+pub struct Verdict {
+    pub passed: Vec<String>,
+    pub failed: usize,
+}
+
+/// The lines a multiplayer play left, or why it failed.
 #[cfg(unix)]
-pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options, first_failure: bool) -> Result<bool, String> {
+fn mp_lines(name: &str, res: Result<Vec<play::Report>, String>) -> Result<Vec<String>, ()> {
+    match res {
+        Err(e) => {
+            eprintln!("FAIL mp/{name}: {e}");
+            Err(())
+        }
+        Ok(reports) => {
+            let mut had_err = false;
+            for e in reports.iter().filter_map(|r| r.error.as_ref()) {
+                eprintln!("FAIL mp/{name}: {e}");
+                had_err = true;
+            }
+            if had_err { Err(()) } else { Ok(mp::lines(&reports)) }
+        }
+    }
+}
+
+/// Plays the selected sessions on one build (`Civ3Remaster`) and checks every
+/// machine-independent hash against `tools/tests/golden-hashes.txt`. The
+/// multiplayer sessions play beside the single-player ones: they mostly wait on
+/// their games' network timers.
+#[cfg(unix)]
+pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options, first_failure: bool) -> Result<Verdict, String> {
     let recorded = load(&base.repo)?;
     let sp_all = sessions::load(&base.repo)?;
     let mp_all = mp::load(&base.repo)?;
@@ -260,81 +288,74 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
     check_staleness(&recorded, &sp_keys, &mp_keys, !mp_only && only.is_none(), !sp_only && only.is_none())?;
 
     let exe = build.join(check::ON);
-    let mut failed = 0usize;
+    let o = Options { unset: true, memory: false, ..base.clone() };
+    let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
+    let plays: Vec<mp::Play> = mp_chosen
+        .iter()
+        .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new() })
+        .collect();
+    // Sessions of both kinds may share a name, and so a folder: the multiplayer
+    // ones play in a folder of their own.
+    let mp_opts = Options { work: base.work.join("mp"), ..base.clone() };
+    std::fs::create_dir_all(&mp_opts.work).map_err(|e| format!("{}: {e}", mp_opts.work.display()))?;
+    let (sp_reports, mp_results) = std::thread::scope(|scope| {
+        let mp = scope.spawn(|| if plays.is_empty() { Vec::new() } else { mp::play_all(&plays, &mp_opts, base.jobs) });
+        let sp = if jobs.is_empty() {
+            Vec::new()
+        } else {
+            play::all_until(&jobs, o.jobs, |i, r| {
+                first_failure && r.error.is_none() && portable_lines(&r.lines) != recorded.sp[&sp_chosen[i].name].lines
+            })
+        };
+        (sp, mp.join().expect("the multiplayer sessions don't panic"))
+    });
+
+    let mut verdict = Verdict::default();
     let mut total_lines = 0usize;
     let mut total_sessions = 0usize;
-
-    if !sp_chosen.is_empty() {
-        let o = Options { unset: true, memory: false, ..base.clone() };
-        let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
-        let reports = play::all_until(&jobs, o.jobs, |i, r| {
-            first_failure && r.error.is_none() && portable_lines(&r.lines) != recorded.sp[&sp_chosen[i].name].lines
-        });
-        for (s, r) in sp_chosen.iter().zip(&reports) {
-            let Some(r) = r else { continue };
-            total_sessions += 1;
-            if let Some(e) = &r.error {
-                eprintln!("FAIL sp/{}: {e}", s.name);
-                failed += 1;
-                continue;
-            }
-            let actual = portable_lines(&r.lines);
-            let expected = &recorded.sp[&s.name].lines;
-            total_lines += actual.len();
-            if let Some(msg) = compare_session("sp", &s.name, expected, &actual) {
-                eprint!("FAIL {msg}");
-                failed += 1;
-            }
+    for (s, r) in sp_chosen.iter().zip(&sp_reports) {
+        let Some(r) = r else { continue };
+        total_sessions += 1;
+        if let Some(e) = &r.error {
+            eprintln!("FAIL sp/{}: {e}", s.name);
+            verdict.failed += 1;
+            continue;
+        }
+        let actual = portable_lines(&r.lines);
+        total_lines += actual.len();
+        if let Some(msg) = compare_session("sp", &s.name, &recorded.sp[&s.name].lines, &actual) {
+            eprint!("FAIL {msg}");
+            verdict.failed += 1;
+        } else {
+            verdict.passed.push(format!("sp/{}", s.name));
+        }
+    }
+    for (s, res) in mp_chosen.iter().zip(mp_results) {
+        total_sessions += 1;
+        let Ok(lines) = mp_lines(&s.name, res) else {
+            verdict.failed += 1;
+            continue;
+        };
+        let actual = portable_lines(&lines);
+        total_lines += actual.len();
+        if let Some(msg) = compare_session("mp", &s.name, &recorded.mp[&s.name].lines, &actual) {
+            eprint!("FAIL {msg}");
+            verdict.failed += 1;
+        } else {
+            verdict.passed.push(format!("mp/{}", s.name));
         }
     }
 
-    if !mp_chosen.is_empty() {
-        total_sessions += mp_chosen.len();
-        let plays: Vec<mp::Play> = mp_chosen
-            .iter()
-            .enumerate()
-            .map(|(k, s)| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new(), port: mp::port_base(k) })
-            .collect();
-        let results = mp::play_all(&plays, base, base.jobs);
-        for (s, res) in mp_chosen.iter().zip(results) {
-            match res {
-                Err(e) => {
-                    eprintln!("FAIL mp/{}: {e}", s.name);
-                    failed += 1;
-                }
-                Ok(reports) => {
-                    let mut had_err = false;
-                    for e in reports.iter().filter_map(|r| r.error.as_ref()) {
-                        eprintln!("FAIL mp/{}: {e}", s.name);
-                        had_err = true;
-                    }
-                    if had_err {
-                        failed += 1;
-                        continue;
-                    }
-                    let actual = portable_lines(&mp::lines(&reports));
-                    let expected = &recorded.mp[&s.name].lines;
-                    total_lines += actual.len();
-                    if let Some(msg) = compare_session("mp", &s.name, expected, &actual) {
-                        eprint!("FAIL {msg}");
-                        failed += 1;
-                    }
-                }
-            }
-        }
-    }
-
-    if failed == 0 {
+    if verdict.failed == 0 {
         println!(
             "verify: {total_sessions} sessions matched ({} SP, {} MP, {total_lines} lines)",
             sp_chosen.len(),
             mp_chosen.len()
         );
-        Ok(true)
     } else {
-        eprintln!("verify: {failed} of {total_sessions} sessions failed");
-        Ok(false)
+        eprintln!("verify: {} of {total_sessions} sessions failed", verdict.failed);
     }
+    Ok(verdict)
 }
 
 fn snapshot_keys(repo: &Path) -> Result<(Vec<sessions::Session>, Vec<mp::Session>, Vec<(String, String)>, Vec<(String, String)>), String> {
@@ -387,7 +408,17 @@ pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(),
         std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
         let sp_opts = Options { work: sp_work, unset: true, memory: false, ..base.clone() };
         let jobs: Vec<Job> = sp_refs.iter().map(|s| Job { exe: &exe, session: s, options: &sp_opts, tag: String::new() }).collect();
-        let sp_reports = play::all(&jobs, sp_opts.jobs);
+        let plays: Vec<mp::Play> = mp_refs
+            .iter()
+            .map(|s| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new() })
+            .collect();
+        let mp_opts = Options { work: base.work.join("mp"), ..base.clone() };
+        std::fs::create_dir_all(&mp_opts.work).map_err(|e| format!("{}: {e}", mp_opts.work.display()))?;
+        let (sp_reports, mp_results) = std::thread::scope(|scope| {
+            let mp = scope.spawn(|| mp::play_all(&plays, &mp_opts, base.jobs));
+            let sp = play::all(&jobs, sp_opts.jobs);
+            (sp, mp.join().expect("the multiplayer sessions don't panic"))
+        });
         let mut sp_map = BTreeMap::new();
         let mut sp_failed = false;
         for (s, r) in sp_refs.iter().zip(sp_reports) {
@@ -398,37 +429,18 @@ pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(),
                 return Err(format!("sp/{}: duplicate report", s.name));
             }
         }
-        if sp_failed {
-            return Err("single-player sessions failed; refusing to write golden-hashes.txt".into());
-        }
-
-        let plays: Vec<mp::Play> = mp_refs
-            .iter()
-            .enumerate()
-            .map(|(k, s)| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new(), port: mp::port_base(k) })
-            .collect();
-        let mp_results = mp::play_all(&plays, base, base.jobs);
         let mut mp_map = BTreeMap::new();
         let mut mp_failed = false;
         for (s, res) in mp_refs.iter().zip(mp_results) {
-            match res {
-                Err(e) => {
-                    eprintln!("FAIL mp/{}: {e}", s.name);
-                    mp_failed = true;
+            match mp_lines(&s.name, res) {
+                Ok(lines) => {
+                    mp_map.insert(s.name.clone(), lines);
                 }
-                Ok(reports) => {
-                    let mut had_err = false;
-                    for e in reports.iter().filter_map(|r| r.error.as_ref()) {
-                        eprintln!("FAIL mp/{}: {e}", s.name);
-                        had_err = true;
-                    }
-                    if had_err {
-                        mp_failed = true;
-                    } else {
-                        mp_map.insert(s.name.clone(), mp::lines(&reports));
-                    }
-                }
+                Err(()) => mp_failed = true,
             }
+        }
+        if sp_failed {
+            return Err("single-player sessions failed; refusing to write golden-hashes.txt".into());
         }
         if mp_failed {
             return Err("multiplayer sessions failed; refusing to write golden-hashes.txt".into());

@@ -27,8 +27,7 @@ pub(crate) fn pooled() -> bool {
 }
 
 impl Slots {
-    /// Zero reserves the whole pool. A multiplayer session reserves all of
-    /// its peers together, so partially started sessions never wait for one another.
+    /// Zero reserves the whole pool.
     pub(crate) fn acquire(count: usize) -> Result<Self, String> {
         let ptr = unsafe { civ3_slots_acquire(count, cancelled) };
         NonNull::new(ptr).map(Self).ok_or_else(|| format!("acquiring build/test slots: {}", io::Error::last_os_error()))

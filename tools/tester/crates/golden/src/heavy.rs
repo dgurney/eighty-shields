@@ -311,6 +311,14 @@ fn end_runs(holders: &[i32], with_holders: bool) {
     }
 }
 
+/// Ends the processes and everything they started, as `golden stop --now` ends
+/// a run: for `golden gate`, whose jobs stop once one of them fails.
+pub fn end_processes(pids: &[i32]) {
+    if !pids.is_empty() {
+        end_runs(pids, true);
+    }
+}
+
 #[cfg(not(target_os = "macos"))]
 fn parent_of(pid: i32) -> i32 {
     let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { return 0 };

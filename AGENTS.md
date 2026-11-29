@@ -123,7 +123,11 @@ Required before pushing committed code:
   hook tests, and `json_ban`), committed session hash verification (`golden verify`, 134 SP
   + 35 MP sessions), save round-tripping (`golden roundtrip`, 67 saves), and sanitizer
   builds (Clang ASan+UBSan and, on Linux, Clang MSan; `--full` adds all 169 sessions under
-  every sanitizer plus GCC ASan+UBSan when `libubsan` is installed).
+  every sanitizer plus GCC ASan+UBSan when `libubsan` is installed). The trees build side
+  by side and each tree's checks start once it is built, all in one pool that fails fast.
+  A session, round trip, or tree's `ctest` that passed under the same key (executable link
+  inputs without the build stamps, definitions, expected hashes, install, tool) is reused;
+  `--fresh` reuses nothing (`docs/testing.md`, "Reuse of passes").
 - **Receipts:** a passing `golden gate` run writes a receipt keyed by tree content without
   Markdown files (`tools/hooks/inputs-tree.sh`), so commits, checkouts, and copies with
   identical inputs share one. `tools/hooks/pre-push` refuses pushes to `main` touching

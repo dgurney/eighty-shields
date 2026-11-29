@@ -212,8 +212,6 @@ pub struct Play<'a> {
     pub exes: Vec<PathBuf>,
     /// Tells plays of one session apart, in its folder's name and its report.
     pub tag: String,
-    /// The first of the ports the games' sessions take (CIV3R_NET_PORT), 32 of them.
-    pub port: u16,
 }
 
 struct Game {
@@ -236,11 +234,60 @@ fn tail(path: &Path) -> String {
 
 /// Where a play's control sockets live: Unix socket paths are limited in length
 /// (103 bytes on macOS), and the session's folder may be deep.
-fn sockets(p: &Play) -> PathBuf {
-    std::env::temp_dir().join(format!("civ3mp-{}-{}", std::process::id(), p.port))
+fn sockets(ports: &Ports) -> PathBuf {
+    std::env::temp_dir().join(format!("civ3mp-{}-{}", std::process::id(), ports.base))
 }
 
-fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slots) -> Result<Game, String> {
+/// How many ports a play's games search from its base (CIV3R_NET_PORT): the game
+/// tries 16 (platform/src/net/net_node.h, kPorts), and a block keeps room past them.
+const BLOCK: u16 = 32;
+const FIRST_PORT: u16 = 20000;
+/// Below the network test's windows (platform/test/net_test.cpp), from 47100.
+const BLOCKS: u16 = (47000 - FIRST_PORT) / BLOCK;
+
+/// A block of ports that one play holds while its games run: an flock on the
+/// block's file in a per-user directory keeps every other play of this user's,
+/// whichever process, tree or worktree runs it, off the block, and the kernel lets
+/// go of it however the holder ends. Each port was free to bind when claimed, so a
+/// block that another user's or another program's socket holds is passed over.
+pub struct Ports {
+    pub base: u16,
+    _lock: std::fs::File,
+}
+
+fn ports_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("civ3r-ports-{}", unsafe { libc::getuid() }))
+}
+
+fn bindable(port: u16) -> bool {
+    std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok() && std::net::TcpListener::bind(("0.0.0.0", port)).is_ok()
+}
+
+/// Claims a free block, starting the search at a place of its own so that plays
+/// started together rarely try the same blocks.
+pub fn claim_ports() -> Result<Ports, String> {
+    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::io::AsRawFd;
+    let dir = ports_dir();
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+    let start = (std::process::id() as u16).wrapping_mul(97).wrapping_add(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    for k in 0..BLOCKS {
+        let n = (start.wrapping_add(k)) % BLOCKS;
+        let path = dir.join(format!("block-{n}"));
+        let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            continue;
+        }
+        let base = FIRST_PORT + n * BLOCK;
+        if (base..base + BLOCK).all(bindable) {
+            return Ok(Ports { base, _lock: file });
+        }
+    }
+    Err(format!("no free block of {BLOCK} ports from {FIRST_PORT} (claims in {})", dir.display()))
+}
+
+fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slots, ports: &Ports) -> Result<Game, String> {
     let s = p.session;
     let name = letter(g).to_string();
     let overlay = dir.join(&name).join("overlay");
@@ -266,11 +313,11 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize, slots: &crate::slots::Slo
     let mut cmd = Command::new(&p.exes[g]);
     cmd.current_dir(dir)
         .env("CIV3R_DETERMINISTIC", "1")
-        .env("CIV3R_CONTROL", sockets(p).join(format!("ctl-{name}")))
+        .env("CIV3R_CONTROL", sockets(ports).join(format!("ctl-{name}")))
         .env("CIV3R_OVERLAY", &overlay)
         .env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
         .env("CIV3_DIR", &o.game)
-        .env("CIV3R_NET_PORT", p.port.to_string())
+        .env("CIV3R_NET_PORT", ports.base.to_string())
         .env("CIV3R_NET_LAN", dir.join("lan"))
         .env("CIV3R_NET_TIMEOUT_MS", "3000")
         .env("SDL_VIDEO_DRIVER", "offscreen")
@@ -421,7 +468,8 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
 /// Plays a session, and gives each game's report.
 pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
     let s = p.session;
-    let socks = sockets(p);
+    let ports = claim_ports()?;
+    let socks = sockets(&ports);
     // A path over the Unix socket limit makes every game exit before it
     // can answer. All peers have a one-letter suffix, so check one path.
     let control = socks.join("ctl-a");
@@ -429,13 +477,16 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
     let dir = o.work.join(format!("{}{}", s.name, if p.tag.is_empty() { String::new() } else { format!("-{}", p.tag) }));
     let _ = std::fs::remove_dir_all(&dir);
     io(&dir, std::fs::create_dir_all(&dir))?;
-    let slots = crate::slots::Slots::acquire(s.games)?;
+    // One slot for the whole play: the harness steps one game at a time, so its
+    // games together use about 0.6 of a CPU (107 CPU-s over 179 s of the 35
+    // sessions' play, on a 24-thread Ryzen 9 9900X), its peers mostly waiting.
+    let slots = crate::slots::Slots::acquire(1)?;
     let limit = std::env::var("CIV3R_SESSION_TIMEOUT").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1800);
     let deadline = Instant::now() + if limit == 0 { Duration::from_secs(u64::MAX / 4) } else { Duration::from_secs(limit) };
     io(&socks, std::fs::create_dir_all(&socks))?;
     let mut games = Vec::new();
     for g in 0..s.games {
-        match launch(p, o, &dir, g, &slots) {
+        match launch(p, o, &dir, g, &slots, &ports) {
             Ok(game) => games.push(game),
             Err(error) => {
                 for game in &mut games {
@@ -546,7 +597,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
     Ok(reports)
 }
 
-/// Plays the plays, `jobs` at a time, each with ports of its own.
+/// Plays the plays, `jobs` at a time, each with ports of its own (`claim_ports`).
 pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Report>, String>> {
     let next = Mutex::new(0usize);
     let out: Vec<Mutex<Option<Result<Vec<Report>, String>>>> = plays.iter().map(|_| Mutex::new(None)).collect();
@@ -572,13 +623,6 @@ pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Repo
     out.into_iter().map(|m| m.into_inner().unwrap().unwrap_or_else(|| Err("not played".to_owned()))).collect()
 }
 
-/// A port base for the k-th play of this run: apart from another run's (another
-/// user's, or a run that a drained one left), and 32 for each play.
-pub fn port_base(k: usize) -> u16 {
-    let run = (std::process::id() % 64) as usize;
-    (20000 + run * 640 + k * 32) as u16
-}
-
 /// The variants of `golden mp check`: what each game plays.
 pub fn variants(on: &Path, off: &Path, games: usize) -> Vec<(&'static str, Vec<PathBuf>)> {
     vec![
@@ -596,6 +640,28 @@ pub fn lines(reports: &[Report]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn port_blocks_are_never_shared() {
+        let held: Vec<Ports> = (0..8).map(|_| claim_ports().unwrap()).collect();
+        let mut bases: Vec<u16> = held.iter().map(|p| p.base).collect();
+        bases.sort_unstable();
+        bases.dedup();
+        assert_eq!(bases.len(), held.len());
+        // Another process's claims are a separate open file of the same lock.
+        let other = std::process::Command::new("flock").arg("-n").arg(ports_dir().join(format!("block-{}", (held[0].base - FIRST_PORT) / BLOCK))).arg("true").status();
+        if let Ok(status) = other {
+            assert!(!status.success(), "another process took a held block");
+        }
+        let base = held[0].base;
+        drop(held);
+        // A port another socket holds puts its block out of reach.
+        let busy = std::net::UdpSocket::bind(("0.0.0.0", base + 3)).ok();
+        for _ in 0..4 {
+            let p = claim_ports().unwrap();
+            assert!(busy.is_none() || p.base != base);
+        }
+    }
 
     #[test]
     fn steps_go_to_the_games_named() {

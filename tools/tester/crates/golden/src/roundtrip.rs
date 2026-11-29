@@ -540,7 +540,8 @@ pub fn compare(orig_path: &Path, resaved_path: &Path, defaults: &BiqCounts, verb
 
 /// Round-trips every save in `saves/` (or only those named in `only`) on one
 /// build, returning `Ok(true)` when every non-skipped save matches.
-pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, base: &Options) -> Result<bool, String> {
+/// Round-trips the saves on `build`: whether all matched, and the stems of those that did.
+pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, base: &Options) -> Result<(bool, Vec<String>), String> {
     let all = sessions::save_sessions(&base.repo)?;
     if let Some(names) = only {
         for n in names {
@@ -574,6 +575,7 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
     let jobs: Vec<Job> = chosen.iter().map(|(_, s)| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
     let reports = play::all(&jobs, o.jobs);
     let mut failed = 0usize;
+    let mut passed = Vec::new();
     for ((stem, s), r) in chosen.iter().zip(&reports) {
         if let Some(e) = &r.error {
             eprintln!("FAIL {stem}: {e}");
@@ -583,7 +585,7 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
         let orig = base.repo.join(s.save.as_ref().unwrap());
         let resaved: PathBuf = saves_dir.join(format!("{}-saved.SAV", s.name));
         match compare(&orig, &resaved, &defaults, verbose) {
-            Ok(None) => {}
+            Ok(None) => passed.push(stem.clone()),
             Ok(Some(diff)) => {
                 eprintln!("FAIL {stem}: saved data differs\n{diff}");
                 failed += 1;
@@ -600,13 +602,13 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
             chosen.len(),
             chosen.len() + skipped
         );
-        Ok(true)
+        Ok((true, passed))
     } else {
         eprintln!(
             "roundtrip: {failed} of {} saves failed ({skipped} skipped)",
             chosen.len()
         );
-        Ok(false)
+        Ok((false, passed))
     }
 }
 

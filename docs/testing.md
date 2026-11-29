@@ -17,30 +17,29 @@ compare a native build against the old guest-machine oracle, check out
 ## The gate
 
 ```sh
-tools/tests/tool.sh golden gate [--no-build] [--full] [<GCC build> <Clang build>]
+tools/tests/tool.sh golden gate [--no-build] [--full] [--fresh] [<GCC build> <Clang build>]
 ```
 
 This is the single gate required before pushing changes to `civ3/`, `jgl/`,
 or `tools/tester/` to `main` (`AGENTS.md`, "The gate"). It takes the heavy
-lock once and runs:
+lock once and checks:
 
-1. **Tooling unit tests:** `cargo test --workspace --release --locked` in
-   `tools/tester`.
-2. **GCC build (`build` by default):** configure if absent, build, `ctest`
-   (including `json_ban`, platform/hook/lock tests, and the `rule_tests_*`
-   shards of all 16 groups), `golden verify` (all 134 single-player and 35 multiplayer
-   sessions), and `golden roundtrip` (all 67 saves).
-3. **Clang build (`build-clang` by default):** same build, `ctest`, 169
-   session hashes, and 67 save round-trips.
-4. **Clang ASan+UBSan (`<Clang build>-address-undefined`):** build, `ctest`
-   (excluding `json_ban`, already checked above, while keeping
-   `json_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
-   with `--full`).
-5. **Clang MSan on Linux (`<Clang build>-memory`):** build, `ctest`, and the
-   14-session sanitizer subset (or all 169 sessions with `--full`).
-6. **GCC ASan+UBSan (`--full` only, `<GCC build>-address-undefined`):** runs
-   all 169 sessions when `gcc` can link `-fsanitize=address,undefined` (or
-   that build directory is already configured).
+- **Tooling unit tests:** `cargo test --workspace --release --locked` in
+  `tools/tester`.
+- **GCC build (`build` by default):** configure if absent, build, `ctest`
+  (including `json_ban`, platform/hook/lock tests, and the `rule_tests_*`
+  shards of all 16 groups), all 134 single-player and 35 multiplayer session hashes, and all
+  67 save round trips.
+- **Clang build (`build-clang` by default):** the same.
+- **Clang ASan+UBSan (`<Clang build>-address-undefined`):** build, `ctest`
+  (excluding `json_ban`, already checked above, while keeping
+  `json_ban_self`), and the 14-session sanitizer subset (or all 169 sessions
+  with `--full`).
+- **Clang MSan on Linux (`<Clang build>-memory`):** build, `ctest`, and the
+  14-session sanitizer subset (or all 169 sessions with `--full`).
+- **GCC ASan+UBSan (`--full` only, `<GCC build>-address-undefined`):** all 169
+  sessions when `gcc` can link `-fsanitize=address,undefined` (or that build
+  directory is already configured).
 
 The curated 14-session sanitizer subset (9 SP and 5 MP: `mode_refresh`,
 `benchmark`, `newgame`, `telepads`, `advisors`, `wondermovie`, `savedialog`,
@@ -48,13 +47,76 @@ The curated 14-session sanitizer subset (9 SP and 5 MP: `mode_refresh`,
 `scenario` select both SP and MP) covers gameplay, UI, map generation, saves,
 FFmpeg video, teleports, and ENet multiplayer.
 
+### One pool of jobs
+
+The checks are not phases run one after another but jobs in one pool
+(`crates/golden/src/gate.rs`):
+
+- The tooling tests and the builds of all trees start at once. A tree's
+  `ctest`, its `golden verify --no-build`, and its `golden roundtrip
+  --no-build` start as soon as that tree is built, beside every other tree's.
+- Each job is a process with its output in a file of its own. A job that
+  fails prints its output (ninja's from its first `FAILED:` edge, otherwise
+  the last 200 lines, without progress lines), ends every other job and what
+  they started, and the gate exits `FAIL`.
+- The work inside the jobs (compiles, links, games, heavy tests) takes the
+  machine's slots ("Shared build and test slots"), which keep all CPUs busy
+  without overloading them. Inside a `verify`, multiplayer sessions play
+  beside single-player ones.
+- A phase line reads `g++ session hashes: PASS in 180.3s (765 CPU-s, 169 ran,
+  0 reused; 4.7s to 185.0s)`: the wall span from its first job's start to its
+  last's end (phases overlap), the CPU time its processes used, and how many
+  checks ran or were reused. The receipt keeps the same figures.
+- `golden stop` lets running jobs finish their current step and starts no
+  more (`DRAINED`); `golden stop --now` and the watchdog end everything.
+
+### Reuse of passes
+
+A check that passed before under the same key passes again without running
+(`crates/golden/src/reuse.rs`). Keys cover everything that decides a result:
+
+| Check | Keyed by |
+|---|---|
+| A session, per tree | The session's definition and saves (`key.rs`), its expected lines in `golden-hashes.txt`, the executable, the install, the tool, the environment, the sanitizer, and whether the inputs key is comparable (the multiplayer handshake depends only on that and on equality) |
+| A save's round trip, per tree | The save's content, the executable, the install, the tool, the environment |
+| A tree's `ctest` | The source inputs key (its tests read the whole repository), the tree's build files (`build.ninja`, `rules.ninja`, `CTestTestfile.cmake`, `CMakeCache.txt`), the executable, the install, the tool, the environment, the arguments |
+
+- **The executable** is keyed by what the linker recorded reading
+  (`-Wl,--dependency-file`, which ninja keeps: `ninja -t deps Civ3Remaster`),
+  each file by content (archives by their members' names and contents, not
+  their dates), with the link command, the compiler driver and linker, the
+  shared libraries `ldd` resolves, and whether a bundled `game/` is beside it.
+  The stamp library `libbuild_stamp.a` is left out: it alone holds the commit
+  hash and inputs key, which change with almost every commit, and no other
+  object can include their headers. The list is written to
+  `<build>/civ3-link-inputs/Civ3Remaster.txt`; content hashes are cached by
+  file identity in `<build>/civ3-gate-hashes.txt`.
+- **The install** is keyed by each file's path, size, and modification time;
+  **the tool** by the sources of `tools/tester` and `tools/slot` with the
+  `rustc` and `cargo` versions (`tool.sh` builds it from them); **the
+  environment** by the variables that can change a result (`CIV3R_*` but the
+  lock's and slots' own, `SDL_*`, `*SAN_OPTIONS`, `LD_*`, locale, `CIV3_DIR`).
+- So a commit that changes only Markdown, only the stamps, or tooling outside
+  `tools/tester` reuses every session and round trip; any change of a
+  non-Markdown file reruns the four ctests; a change to `tools/tester` or
+  to what an executable links reruns that executable's checks.
+- A failed, drained, or killed check is never kept. A pass is kept only if the
+  tree's executable key at the end of the run is the one it ran under, and a
+  ctest pass only if the inputs key held and the run built the tree.
+- Passes live in `${XDG_STATE_HOME:-~/.local/state}/civ3-results/<key>.pass`
+  (plain `name = value`, shared across checkouts and worktrees); a hit
+  refreshes a file's date, and beyond 40,000 files the oldest go.
+- `--full` reuses like the default run. `--fresh` reuses nothing (and keeps
+  what passes). A receipt is written only when every check either ran or was
+  reused under its key.
+
 Verdicts:
 
 | Verdict | Exit | Meaning |
 |---|---|---|
-| `PASS in` | 0 | Every phase ran and passed on unchanged inputs; writes a `.gate` receipt |
-| `PARTIAL in` | 3 | Phases passed, but `--no-build` skipped compiling or inputs changed mid-run; no receipt |
-| `FAIL in` | 1 | A phase failed |
+| `PASS in` | 0 | Every check passed or was reused on unchanged inputs; writes a `.gate` receipt |
+| `PARTIAL in` | 3 | Checks passed, but `--no-build` skipped compiling or inputs changed mid-run; no receipt |
+| `FAIL in` | 1 | A check failed |
 | `DRAINED in` | 75 | `golden stop` drained heavy runs ("The heavy lock") |
 
 ### Sanitizer builds
@@ -75,16 +137,23 @@ on `sp/mode_refresh`, Clang MSan ran in 3.5s vs. 131.6s under Valgrind
 Clang already run it and MSan-instrumented `std::regex` over the repository
 takes over three minutes; `json_ban_self` still runs under every sanitizer.
 
-Measured wall times on a 24-thread Ryzen 9 9900X (warm builds):
+Measured on a 24-thread Ryzen 9 9900X with warm builds (`golden gate`,
+post-lock times):
 
-| Phase | Per-push (`golden gate`) | Pre-merge (`golden gate --full`) |
+| Run | Wall | What ran |
 |---|---|---|
-| `g++` (`ctest`, 169 sessions, 67 round-trips) | ~115s | ~115s |
-| `clang++` (`ctest`, 169 sessions, 67 round-trips) | ~110s | ~110s |
-| `clang++ address-undefined` (`ctest` + sessions) | ~106s (14 sessions) | ~240s (169 sessions) |
-| `clang++ memory` (`ctest` + sessions) | ~166s (14 sessions) | ~355s (169 sessions) |
-| Total (without GCC ASan+UBSan) | ~500s | ~820s |
-| `g++ address-undefined` (`ctest` + 169 sessions, when `libubsan` is present) | — | ~1,190s |
+| Before the pool (phases one after another) | ~650s | Everything |
+| `--fresh`, or a change to `tools/tester` | 162s | All 504 checks, about 3,340 CPU-s |
+| No change | 0.8s | Nothing: 504 checks reused |
+| A commit that changes only the stamps or only Markdown | 3.3–3.4s | Relinks after the stamp object; all reused |
+
+A run with nothing reused is bound by the machine: its CPU time is about 139s
+of 24 busy threads. The sessions of GCC and Clang (about 600 CPU-s each) and
+the sanitizer trees' ctests (about 510 and 760 CPU-s) are most of it. The
+longest single test is a shard of `rule_tests_ai_units`, about 30s under MSan.
+Clang's sanitizer objects change with any edit of their source, even a
+comment: DWARF 5 line tables hold each source file's MD5. Their sessions then
+run again, which costs time but never reuses a wrong pass.
 
 ### Receipts
 
@@ -109,7 +178,8 @@ Receipts are plain `name = value` files in
 `${XDG_STATE_HOME:-~/.local/state}/civ3-receipts/<key>.gate`, shared across
 checkouts and worktrees (`tools/tester/crates/golden/src/receipt.rs`),
 recording `key`, `kind = gate`, UTC `date`, `head`, `tool`, `mode`, compiler
-versions, and each phase's wall time. Boat's `gate` mode brings back its
+versions, how many checks ran and were reused, and each phase's wall span,
+CPU time, and counts. Boat's `gate` mode brings back its
 receipt and installs it locally when its key matches the uploaded snapshot.
 
 ### The hooks
@@ -166,8 +236,10 @@ Most session-playing commands run via `tools/tests/tool.sh` (which builds
   hashes (`value hash`, `--unset` `save`, and `file` lines) for all 134
   single-player and 35 multiplayer sessions.
   - `tools/tests/tool.sh golden verify [--sp-only [--first-failure] |
-    --mp-only] [--sessions=<name>,...] [--no-build] [build]` checks a single
-    build against `tools/tests/golden-hashes.txt`. Before launching any game,
+    --mp-only] [--sessions=[sp/|mp/]<name>,...] [--passed=<file>] [--no-build]
+    [build]` checks a single build against `tools/tests/golden-hashes.txt`. A
+    bare name selects sessions of both kinds, `sp/` or `mp/` one kind;
+    `--passed` lists the sessions that matched, for the gate's reuse. Before launching any game,
     it checks every session's definition and input-file SHA-256 key
     (`crates/golden/src/key.rs`) and fails if `golden-hashes.txt` is stale.
   - `tools/tests/tool.sh golden record [--oracle=<build>] [--no-build]
@@ -268,9 +340,14 @@ launcher admits individual jobs even when Ninja or CTest explicitly asks
 for more parallelism. Direct ccache hits bypass it. If the launcher's path
 contains spaces, the launcher wraps ccache and its hits also take a slot.
 
-- A compiler invocation, a rule or window test, or a single-player replay
-  takes one slot. A normal link takes two. A multiplayer replay reserves
-  one slot per peer together, up to the pool size. Release links and
+- A compiler invocation, a rule or window test, a single-player replay, or a
+  whole multiplayer replay takes one slot: the harness steps one game at a
+  time, so a play's games together use about 0.6 of a CPU (107 CPU-s over
+  179 s of the 35 sessions' play). A normal link takes two.
+- Each multiplayer play holds a block of 32 ports between 20000 and 46999 by
+  an flock in `/tmp/civ3r-ports-<uid>/`, taking only a block whose ports all
+  bind, so plays of any process, tree, or worktree never share ports.
+  `net_test` likewise holds one of 16 windows of 1000 ports from 47100. Release links and
   `bench.sh` reserve the whole pool. The release linker uses the slot count
   to size its LTO worker pool. Benchmark timing and CTest's heavy test
   timeouts start after admission.
