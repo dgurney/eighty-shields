@@ -419,6 +419,22 @@ endif()
 # in all modes, and it would change the game's x87 arithmetic and the
 # rasterised map lines.
 add_compile_options(-ffp-contract=off)
+# GCC spends most of its time on the game's code looking up whether memory
+# accesses alias, while value numbering (GCC 16: 79% of advisor_tree.cpp's
+# compile). Capping the lookups per access (default 1000) costs the game no
+# speed and plays the same game (every session hash). A full build of the
+# default configuration on 24 CPUs, without ccache:
+#
+#   cap        1000  400  200  100  50   25   10   5    2
+#   wall s     149   119  95   79   69   63   57   52   52
+#   CPU s      3190  2585 2039  1673 1438 1311 1163 1048 1043
+#
+# At 1 or 0 value numbering misses enough to give false
+# -Wmaybe-uninitialized warnings, which fail the build; 10 keeps a margin
+# from that for little more time than 5.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	add_compile_options(--param=sccvn-max-alias-queries-per-access=10)
+endif()
 if(WIN32)
 	# The UCRT's warnings that the standard C functions are unsafe, and that
 	# its POSIX names are deprecated.
