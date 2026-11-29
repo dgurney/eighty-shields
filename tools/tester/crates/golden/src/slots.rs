@@ -19,6 +19,13 @@ extern "C" fn cancelled() -> libc::c_int {
 
 pub(crate) struct Slots(NonNull<c_void>);
 
+/// Whether games take slots of the shared pool, which `CIV3R_SLOTS=0` (or, without
+/// it, `CIV3R_JOBS=0`) turns off, as civ3_slot.c reads them.
+pub(crate) fn pooled() -> bool {
+    let set = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    set("CIV3R_SLOTS").or_else(|| set("CIV3R_JOBS")).is_none_or(|v| v != "0")
+}
+
 impl Slots {
     /// Zero reserves the whole pool. A multiplayer session reserves all of
     /// its peers together, so partially started sessions never wait for one another.

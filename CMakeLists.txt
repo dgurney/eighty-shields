@@ -501,6 +501,13 @@ if(IOS)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
 target_include_directories(platform PUBLIC platform/include PRIVATE platform/src)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	# A prefix replay's root takes a slot of the shared pool for each suffix
+	# it plays beside the others (platform/src/core/prefix.cpp).
+	target_sources(platform PRIVATE tools/slot/civ3_slot.c)
+	set_source_files_properties(tools/slot/civ3_slot.c PROPERTIES COMPILE_DEFINITIONS CIV3_SLOT_LIBRARY)
+	target_include_directories(platform PRIVATE tools/slot)
+endif()
 target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
 # The build's identity (net_identity.h) and commit hash (build_version.h),
 # written by a step of every build.

@@ -101,6 +101,25 @@ rm "$tmp/child.pid"
 ready "$tmp/after-kill"
 wait "$single"
 
+# A first request takes the freed slot ahead of a single one that waited
+# longer.
+"$slot" sh -c "$hold" sh "$tmp/held" "$tmp/held-release" &
+held=$!
+ready "$tmp/held"
+"$slot" touch "$tmp/plain" &
+plain=$!
+blocked "$tmp/plain"
+"$slot" --first sh -c "$hold" sh "$tmp/first" "$tmp/first-release" &
+first=$!
+blocked "$tmp/first"
+touch "$tmp/held-release"
+wait "$held"
+ready "$tmp/first"
+blocked "$tmp/plain"
+touch "$tmp/first-release"
+wait "$first" "$plain"
+[[ -f $tmp/plain ]]
+
 if [[ $(uname) == Linux ]]; then
 	export CIV3R_SLOTS=2 CIV3R_SLOT_MEM_FLOOR_MB=99999999999
 	"$slot" sh -c "$hold" sh "$tmp/low-memory" "$tmp/memory-release" &

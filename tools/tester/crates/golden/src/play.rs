@@ -181,7 +181,7 @@ fn session_limit() -> Option<std::time::Duration> {
 }
 
 /// Plays a session with the executable, into `dir`, and says what it left. `sessions`
-/// is how many the process plays: a prefix's root plays its group's one after another.
+/// is how many the process plays: a prefix's root plays its group's.
 fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path>, sessions: usize) -> Result<(std::process::ExitStatus, String, PathBuf), String> {
     let overlay = dir.join("overlay");
     set_up(s, o, &overlay)?;
@@ -429,23 +429,26 @@ struct Unit {
 /// How the jobs are played, decided from the job list and the worker budget alone, so
 /// a run plays the same schedule every time and nothing estimates it from earlier ones.
 ///
-/// A unit plays its sessions' shared prefix once, from a root that then plays their
-/// suffixes one after another (platform/src/core/prefix.cpp). That saves the prefix's CPU for all
-/// but one of them, and makes one worker's chain longer than any of its sessions, which
-/// starts where its first session would. So a unit holds at most half a worker's fair
-/// share of the sessions, jobs / (2 * budget): on 24 workers, chains of 2 of the 109
-/// sessions and of 4 of `golden check`'s 218 plays, on 4 workers whole groups. Whole
-/// groups made 24 workers slower than fresh playback (63 s against 47 s; the 11 spies
-/// sessions alone took 58 s, the 3 doomstacked ones 48 s). Playing a group's suffixes
-/// side by side instead, from a root that held several workers, kept workers idle while
-/// a group waited for enough of them and while its longest suffix ended, and made 8
-/// workers slower than fresh playback (71 s against 61 s). A group is cut in its
-/// sessions' order, as evenly as it divides; a part that cannot share a prefix
-/// (`shared_steps`) and a part of one session play fresh. Units start in the order of
-/// their first session, each in a worker of its own, so that no more than `budget`
-/// games are ever live.
-fn units(jobs: &[Job], groups: Vec<Vec<usize>>, budget: usize) -> Vec<Unit> {
-    let most = (jobs.len() / (2 * budget.max(1))).max(1);
+/// A unit plays its sessions' shared prefix once, from a root (platform/src/core/prefix.cpp).
+/// With the shared slot pool, the root then plays their suffixes side by side, each
+/// in a slot of the pool as soon as it has one, so a unit takes about as long as its
+/// longest session and a group stays whole. Units of more sessions start first, as
+/// they hold the most work.
+///
+/// Without the pool (`serial`, the worker budget), the root plays the suffixes one
+/// after another. That saves the prefix's CPU for all but one of them, and makes one
+/// worker's chain longer than any of its sessions, which starts where its first
+/// session would. So a unit holds at most half a worker's fair share of the sessions,
+/// jobs / (2 * budget): on 24 workers, chains of 2 of the 109 sessions and of 4 of
+/// `golden check`'s 218 plays, on 4 workers whole groups. Whole groups made 24 workers
+/// slower than fresh playback (63 s against 47 s; the 11 spies sessions alone took
+/// 58 s, the 3 doomstacked ones 48 s). A group is cut in its sessions' order, as
+/// evenly as it divides, and units start in the order of their first session.
+///
+/// Either way, a part that cannot share a prefix (`shared_steps`) and a part of one
+/// session play fresh, and each unit plays in a worker of its own.
+fn units(jobs: &[Job], groups: Vec<Vec<usize>>, serial: Option<usize>) -> Vec<Unit> {
+    let most = serial.map_or(usize::MAX, |budget| (jobs.len() / (2 * budget.max(1))).max(1));
     let mut out = Vec::new();
     for g in groups {
         let n = g.len().div_ceil(most);
@@ -458,6 +461,9 @@ fn units(jobs: &[Job], groups: Vec<Vec<usize>>, budget: usize) -> Vec<Unit> {
                 cut => out.push(Unit { members: part.to_vec(), cut }),
             }
         }
+    }
+    if serial.is_none() {
+        out.sort_by_key(|u| std::cmp::Reverse(u.members.len()));
     }
     out
 }
@@ -572,7 +578,7 @@ pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) 
 /// Stops taking replay units once a report satisfies `stop`. Started units
 /// finish, including any suffixes sharing the same prefix.
 pub fn all_until(jobs: &[Job], max: usize, stop: impl Fn(usize, &Report) -> bool + Sync) -> Vec<Option<Report>> {
-    let units = units(jobs, groups(jobs), max);
+    let units = units(jobs, groups(jobs), (!crate::slots::pooled()).then_some(max));
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
     let found = AtomicBool::new(false);
     let drained = AtomicBool::new(false);
@@ -718,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn units_cut_groups_into_chains_of_half_a_workers_share() {
+    fn units_keep_groups_whole_with_the_pool_and_cut_chains_without() {
         let o = Options::default();
         let mut s: Vec<Session> = "abcde".chars().map(|c| session_of(&c.to_string(), 1, &format!("wait idle;hash;key {c};quit"))).collect();
         s.push(session_of("f", 1, "wait idle;shot f.png;quit"));
@@ -737,13 +743,21 @@ mod tests {
             (4, (0..5).map(fresh).collect()),
             (24, (0..5).map(fresh).collect()),
         ] {
-            let u = units(&jobs, groups(), budget);
-            assert_eq!(u, units(&jobs, groups(), budget));
+            let u = units(&jobs, groups(), Some(budget));
+            assert_eq!(u, units(&jobs, groups(), Some(budget)));
             assert_eq!(u.iter().flat_map(|u| u.members.clone()).collect::<Vec<_>>(), (0..12).collect::<Vec<_>>());
             assert_eq!(u[..first.len()], first, "budget {budget}");
             // The group that takes a screenshot plays fresh, as do single sessions.
             assert_eq!(u[first.len()..], (5..12).map(fresh).collect::<Vec<_>>()[..]);
         }
+        // With the pool, a group plays whole and before the sessions that play fresh.
+        let mut together = vec![shared(&[0, 1, 2, 3, 4])];
+        together.extend((5..12).map(fresh));
+        assert_eq!(units(&jobs, groups(), None), together);
+        let later = || [vec![7], vec![8], vec![0, 1, 2, 3, 4], vec![5, 6], vec![9], vec![10], vec![11]].into_iter().collect::<Vec<_>>();
+        let mut first = vec![shared(&[0, 1, 2, 3, 4])];
+        first.extend([7, 8, 5, 6, 9, 10, 11].map(fresh));
+        assert_eq!(units(&jobs, later(), None), first);
     }
 
     /// A stand-in for the game: a `hash` step prints hashes named by its place in the

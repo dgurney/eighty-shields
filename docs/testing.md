@@ -282,6 +282,9 @@ contains spaces, the launcher wraps ccache and its hits also take a slot.
   `CIV3R_JOBS` when set. The default is the smaller of online CPU count and
   one slot per 1,536 MiB after reserving 2,048 MiB, with a minimum of one
   slot. `CIV3R_SLOTS=0` disables the pool for the invocation.
+- A first request (`civ3-slot --first`, or a prefix replay's root taking a
+  slot for a suffix) waits ahead of the other single-slot jobs: while one
+  waits, they don't take a freed slot.
 - On Linux, the launcher stops admitting jobs above slot zero when
   `MemAvailable` is below 2 GiB or 10% of RAM, whichever is greater.
   Multi-slot jobs can still run alone once the pool is idle.
@@ -309,13 +312,19 @@ statistics: `CCACHE_DIR=~/.cache/civ3-remaster/ccache ccache -s`.
 On Linux, headless single-player runs (`golden`, `golden verify`, `golden
 check`, `golden seeds`) share deterministic script prefixes by default
 (`CIV3R_PREFIX_REPLAY=0` disables it). Sessions sharing executable, options,
-save, INI, and initial steps are grouped into chains of at most
-`jobs / (2 * workers)` sessions (`units` in `crates/golden/src/play.rs`). A
-quiescent single-threaded root executes the common prefix and forks private
-suffixes with copied overlays, independent file descriptors, and disabled
-D-Bus. Watch mode, coverage, value dumps, and unknown `CIV3R_*` variables
-automatically fall back to fresh processes. `CIV3R_PREFIX_CROSSCHECK=1`
-replays every branched session fresh as well and fails on any disagreement.
+save, INI, and initial steps are grouped (`units` in
+`crates/golden/src/play.rs`). A quiescent single-threaded root executes the
+common prefix and forks private suffixes with copied overlays, independent
+file descriptors, and disabled D-Bus. With the shared slot pool, the suffixes
+play side by side: the first in the root's slot and each other once the root
+takes a slot of the pool for it, ahead of other single-slot jobs, so a group
+takes about as long as its longest session, and groups start before the
+sessions that play alone. Without the pool (`CIV3R_SLOTS=0`), the root plays
+them one after another and groups are cut into chains of at most
+`jobs / (2 * workers)` sessions. Watch mode, coverage, value dumps, and
+unknown `CIV3R_*` variables automatically fall back to fresh processes.
+`CIV3R_PREFIX_CROSSCHECK=1` replays every branched session fresh as well
+and fails on any disagreement.
 
 ## Boat
 

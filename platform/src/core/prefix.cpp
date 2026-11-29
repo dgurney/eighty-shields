@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,10 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+extern "C" {
+#include "civ3_slot.h"
+}
 #endif
 
 namespace platform::host::autotest {
@@ -84,6 +89,22 @@ bool slot_descriptor(int fd) {
 		&& (fd == slot || fd == active) && caller_descriptor(fd, getppid());
 }
 
+// The slot of the shared pool that a branch plays in, which it keeps.
+std::vector<int> g_branch_slot;
+
+// Whether the root's own slot has no branch playing in it, for a wait for
+// another slot to end on.
+std::function<bool()> g_root_slot_free;
+int root_slot_free() { return g_root_slot_free(); }
+
+// Whether the golden master gave the root a slot of the shared pool, so that
+// each further branch waits for one of its own.
+bool pooled() {
+	const char* value = std::getenv("CIV3R_SLOT_FDS");
+	int slot, active;
+	return value && std::sscanf(value, "%d %d", &slot, &active) == 2;
+}
+
 bool infrastructure(int fd) {
 	if (slot_descriptor(fd)) return true;
 	const char* owner = std::getenv("CIV3R_HEAVY_OWNER");
@@ -134,6 +155,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 		if (fd == instance_lock) continue;
 		// Keep the worker's slot if the root is killed while this branch is running.
 		if (slot_descriptor(fd)) continue;
+		if (std::find(g_branch_slot.begin(), g_branch_slot.end(), fd) != g_branch_slot.end()) continue;
 		const std::string path = path_of(fd);
 		const bool guest = std::find(guests.begin(), guests.end(), fd) != guests.end();
 		if (!guest && (fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY) {
@@ -190,16 +212,64 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 	supported();
 	std::fflush(nullptr);
 	const fs::path from = platform::vfs::overlay_dir();
+	const pid_t root = getpid();
+	// With the shared pool, the branches play side by side: one at a time in
+	// the root's slot, which the golden master holds until the root ends, and
+	// each other once the pool gives it a slot of its own, so that no more
+	// games run than the pool has slots. A branch waits for whichever comes
+	// first, a slot of the pool or the root's own: were the root's slot left
+	// empty after its first branch, a pool with a root in every slot would
+	// have none left for any of them. The root spends no CPU while they run.
+	// Without the pool they play one after another in the root's worker.
+	const bool together = pooled();
+	std::vector<pid_t> live(p.branches.size(), 0);
 	bool failed = false;
-	// Each root consumes one golden worker. Sequential suffixes bound live roots
-	// and children to that worker budget; roots spend no CPU while a child runs.
-	for (const Branch& b : p.branches) {
-		const pid_t root = getpid();
+	const auto reap = [&](int options) {
+		int status = 0;
+		rusage usage{};
+		pid_t pid;
+		while ((pid = wait4(-1, &status, options, &usage)) < 0)
+			if (errno != EINTR) platform::fatal("prefix: cannot wait for suffix");
+		if (pid == 0) return false;
+		const auto at = std::find(live.begin(), live.end(), pid);
+		if (at == live.end()) return true;
+		*at = 0;
+		failed |= !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+		const fs::path result = p.branches[static_cast<size_t>(at - live.begin())].log.string() + ".status";
+		std::ofstream out(result);
+		out << (WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)) << ' '
+		    << usage.ru_utime.tv_sec * 1000000LL + usage.ru_utime.tv_usec << ' '
+		    << usage.ru_stime.tv_sec * 1000000LL + usage.ru_stime.tv_usec << ' ' << usage.ru_maxrss << '\n';
+		if (!out) platform::fatal("prefix: cannot write suffix status");
+		return true;
+	};
+	const auto running = [&] { return std::any_of(live.begin(), live.end(), [](pid_t pid) { return pid != 0; }); };
+	// The branch that plays in the root's slot.
+	size_t in_root_slot = 0;
+	g_root_slot_free = [&] {
+		while (live[in_root_slot] && reap(WNOHANG)) {}
+		return live[in_root_slot] == 0;
+	};
+	for (size_t n = 0; n < p.branches.size(); ++n) {
+		const Branch& b = p.branches[n];
+		civ3_slots* slot = nullptr;
+		if (together && n > 0) {
+			slot = civ3_slots_acquire_first(root_slot_free);
+			if (slot) {
+				size_t count = 0;
+				const int* fds = civ3_slots_fds(slot, &count);
+				g_branch_slot.assign(fds, fds + count);
+			} else if (errno == ECANCELED) {
+				in_root_slot = n;
+			} else {
+				platform::fatal("prefix: cannot take a slot for a suffix");
+			}
+		}
 		const pid_t pid = fork();
 		if (pid < 0) platform::fatal("prefix: cannot fork");
 		if (pid == 0) {
 			// A root that the golden master kills for taking too long takes
-			// the branch it waits for with it.
+			// the branches it waits for with it.
 			if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != root) std::_Exit(1);
 			p.cut = 0;
 			const int log = open(b.log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
@@ -212,17 +282,14 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 			suffix.assign(std::istreambuf_iterator<char>(script), {});
 			return true;
 		}
-		int status = 0;
-		rusage usage{};
-		while (wait4(pid, &status, 0, &usage) < 0) if (errno != EINTR) platform::fatal("prefix: cannot wait for suffix");
-		failed |= !WIFEXITED(status) || WEXITSTATUS(status) != 0;
-		const fs::path result = b.log.string() + ".status";
-		std::ofstream out(result);
-		out << (WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)) << ' '
-		    << usage.ru_utime.tv_sec * 1000000LL + usage.ru_utime.tv_usec << ' '
-		    << usage.ru_stime.tv_sec * 1000000LL + usage.ru_stime.tv_usec << ' ' << usage.ru_maxrss << '\n';
-		if (!out) platform::fatal("prefix: cannot write suffix status");
+		live[n] = pid;
+		// The branch holds its slot now; the root lets go of its own copy.
+		if (slot) civ3_slots_release(slot);
+		g_branch_slot.clear();
+		if (!together) reap(0);
+		while (running() && reap(WNOHANG)) {}
 	}
+	while (running()) reap(0);
 	platform::process::release_instance_lock_for_exit();
 	std::_Exit(failed ? 1 : 0);
 #else

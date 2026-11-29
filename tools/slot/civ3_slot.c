@@ -181,7 +181,7 @@ static int take_slots(int dir, struct civ3_slots *slots, size_t n, size_t start,
 	return 0;
 }
 
-struct civ3_slots *civ3_slots_acquire(size_t count, int (*cancelled)(void))
+static struct civ3_slots *acquire(size_t count, int (*cancelled)(void), int first)
 {
 	uint64_t total = total_mib();
 	size_t n = capacity(total);
@@ -211,14 +211,35 @@ struct civ3_slots *civ3_slots_acquire(size_t count, int (*cancelled)(void))
 	int dir = open_pool();
 	int gate = dir < 0 ? -1 : open_lock(dir, "gate.lock");
 	int active = gate < 0 ? -1 : open_lock(dir, "active.lock");
-	if (active < 0)
+	/* First requests hold this shared while they wait; other single ones
+	 * wait while they can't take it alone. */
+	int ahead = active < 0 ? -1 : open_lock(dir, "first.lock");
+	if (ahead < 0)
 		goto fail;
+	if (first) {
+		int result;
+		do {
+			result = flock(ahead, LOCK_SH);
+		} while (result < 0 && errno == EINTR);
+		if (result < 0)
+			goto fail;
+	}
 	size_t held = 0;
 	int in_gate = 0;
 	for (;;) {
 		if (cancelled && cancelled()) {
 			errno = ECANCELED;
 			goto fail;
+		}
+		if (single && !first && !in_gate) {
+			int alone = try_lock(ahead, LOCK_EX);
+			if (alone < 0)
+				goto fail;
+			if (!alone) {
+				backoff();
+				continue;
+			}
+			flock(ahead, LOCK_UN);
 		}
 		if (!in_gate) {
 			in_gate = try_lock(gate, single ? LOCK_SH : LOCK_EX);
@@ -247,6 +268,7 @@ struct civ3_slots *civ3_slots_acquire(size_t count, int (*cancelled)(void))
 					if (!memory)
 						slots->lto_jobs = 1;
 					slots->fds[n] = active;
+					close(ahead);
 					close(gate);
 					close(dir);
 					return slots;
@@ -266,6 +288,8 @@ struct civ3_slots *civ3_slots_acquire(size_t count, int (*cancelled)(void))
 fail:
 	{
 		int error = errno;
+		if (ahead >= 0)
+			close(ahead);
 		if (active >= 0)
 			close(active);
 		if (gate >= 0)
@@ -276,6 +300,16 @@ fail:
 		errno = error;
 		return NULL;
 	}
+}
+
+struct civ3_slots *civ3_slots_acquire(size_t count, int (*cancelled)(void))
+{
+	return acquire(count, cancelled, 0);
+}
+
+struct civ3_slots *civ3_slots_acquire_first(int (*cancelled)(void))
+{
+	return acquire(1, cancelled, 1);
 }
 
 #ifndef CIV3_SLOT_LIBRARY
@@ -312,6 +346,9 @@ int main(int argc, char **argv)
 		else if (number(value, INT_MAX, &count) < 0 || !count)
 			arg = argc;
 	}
+	int first = count == 1 && arg < argc && strcmp(argv[arg], "--first") == 0;
+	if (first)
+		++arg;
 	int test = arg < argc && strcmp(argv[arg], "--test") == 0;
 	if (test)
 		++arg;
@@ -321,10 +358,10 @@ int main(int argc, char **argv)
 	if (arg < argc && strcmp(argv[arg], "--") == 0)
 		++arg;
 	if (arg == argc) {
-		fprintf(stderr, "usage: civ3-slot [--slots=<n|all>] [--test] [--lto] [--] command [args ...]\n");
+		fprintf(stderr, "usage: civ3-slot [--slots=<n|all> | --first] [--test] [--lto] [--] command [args ...]\n");
 		return 2;
 	}
-	struct civ3_slots *slots = civ3_slots_acquire(count, NULL);
+	struct civ3_slots *slots = first ? civ3_slots_acquire_first(NULL) : civ3_slots_acquire(count, NULL);
 	if (!slots) {
 		perror("civ3-slot: acquire slots");
 		return 1;
