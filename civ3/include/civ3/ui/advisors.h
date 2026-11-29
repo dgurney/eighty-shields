@@ -33,8 +33,6 @@ struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 	CIV3_FIELDS(vtable, trade_word, kind, words, said)
 };
 
-CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
-
 namespace ui {
 
 // A section of the script said into a text, for the functions whose frames

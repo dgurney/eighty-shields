@@ -3,6 +3,7 @@
 // fields (net/messages.h) and sends it.
 #pragma once
 
+#include "civ3/net/state.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/native.h"

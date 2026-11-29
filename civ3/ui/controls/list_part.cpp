@@ -6,6 +6,7 @@
 // rows' items and nodes are deleted through their virtual bases' deleting
 // destructors, after the list's slot 4 frees an item's name.
 #include "civ3/engine/arena.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "platform/input.h"
@@ -14,15 +15,10 @@
 #include "civ3/guest/override.h"
 
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 namespace {
-
-CIV3_GLOBAL(image_defaults, list_part_image_defaults, ListPartImageDefaults);
-CIV3_GLOBAL_ALIAS(list_color_defaults, list_part_image_defaults, image_defaults().native().colors);
-CIV3_GLOBAL_ALIAS(unknown_0074cf90, list_part_image_defaults, image_defaults().native().flags);
-CIV3_GLOBAL(live_defaults, list_part_live_defaults, ListPartLiveDefaults);
-CIV3_GLOBAL_ALIAS(list_font_defaults, list_part_live_defaults, live_defaults().native().fonts);
 
 // The deleting destructor of the object whose virtual base's vbtable entry
 // is at `vbtable`'s second word: the virtual base's slot 0, with 1.
@@ -48,8 +44,8 @@ bool resize(ListBoxBase self, int32_t bytes, gaddr<Arena>& arena) {
 
 // The defaults that the constructor and the reset set.
 void set_defaults(ListBoxBase self) {
-	const ListPartImageDefaults image = image_defaults();
-	const ListPartLiveDefaults live = live_defaults();
+	const ListPartImageDefaults image = list_image_defaults();
+	const ListPartLiveDefaults live = list_live_defaults();
 	self.flags() = image.flags();
 	self.x() = 0;
 	self.y() = 0;
@@ -116,8 +112,8 @@ ListBoxBase list_part_construct(ListBoxBase self) {
 	const NameList rows = self.rows();
 	rows.vbtable() = CIV3_VTABLE(name_list_vbtable);
 	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	rows.base_arena() = civ3::object_arena().get();
-	civ3::object_arena().set(0);
+	rows.base_arena() = object_arena().get();
+	object_arena().set(0);
 	rows.first() = 0;
 	rows.cursor() = 0;
 	rows.count() = 0;
@@ -146,7 +142,7 @@ void list_part_destruct(ListBoxBase self) {
 	rows.base_vtable() = CIV3_VTABLE(name_list_base_vbase_vtable);
 	name_list_clear_inline(rows);
 	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	civ3::object_arena().set(rows.base_arena());
+	object_arena().set(rows.base_arena());
 	engine::arena_destruct(self.arena());
 }
 

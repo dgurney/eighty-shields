@@ -29,6 +29,8 @@
 #include "civ3/ui/replay_screen.h"
 #include "civ3/ui/victory_status.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string_view>
 
@@ -41,12 +43,6 @@ constexpr uint32_t prefs_fade_music = 0x1;
 constexpr uint32_t setup_own_rules = 2;
 constexpr uint32_t fade_ms = 2000;
 
-CIV3_GLOBAL(campaign_scenario_path, scenario_file, char[0x104]);
-CIV3_GLOBAL(campaign_screen, campaign_screen, civ3::CampaignScreen);
-CIV3_GLOBAL(replay_screen, replay_screen, civ3::ReplayScreen);
-CIV3_GLOBAL(high_scores, hall_of_fame, civ3::HallOfFame);
-CIV3_GLOBAL(credits_playlist, credits_music, civ3::SoundProxy);
-CIV3_GLOBAL(menu_playlist, menu_music, civ3::SoundProxy);
 
 template <auto Construct, auto Destroy, class Item, size_t N>
 void construct_array(const civ3::Array<Item, N>& items) {
@@ -94,13 +90,13 @@ void show_rank_view() {
 }
 
 void add_campaign_win(const Game& game) {
-	const int32_t screen = civ3::ui::screen_player().get();
+	const int32_t screen = civ3::screen_player().get();
 	if (screen != game.winner() || game.end_kind() == Game::end_retirement) return;
 	const int32_t campaign = civ3::the_scenario().game_setup().unknown_1b94();
 	if (!campaign) return;
 	civ3::storage_t<char[0x104]> name_storage{};
 	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
-	const std::string_view file = campaign_scenario_path().get();
+	const std::string_view file = civ3::scenario_file_path().get();
 	const std::string_view basename = file.substr(file.rfind('\\') + 1);
 	name.copy(basename.data(), basename.size());
 	name.at<uint8_t>(static_cast<uint32_t>(basename.size())) = 0;
@@ -118,7 +114,7 @@ void add_campaign_win(const Game& game) {
 		return;
 	if (civ3::hall_of_fame::record_all_won(record))
 		civ3::ui::main_screen_victory_movie(civ3::the_main_screen(), 0);
-	civ3::hall_of_fame::screen_show(campaign_screen(), 0);
+	civ3::hall_of_fame::screen_show(civ3::the_campaign_screen(), 0);
 }
 
 bool in_close_box(civ3::VictoryScreen self, civ3::UiRect rect, int32_t x, int32_t y) {
@@ -147,21 +143,21 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	screen.form().window().vtable() = CIV3_VTABLE(victory_screen_vtable);
 	screen.form().surface().vtable() = CIV3_VTABLE(victory_screen_part_vtable);
 	civ3::ui::victory_screen_show(screen, kind, winner);
-	civ3::ui::replay_screen_show(replay_screen());
-	civ3::ui::demographics_show(civ3::net::screens::demographics());
-	civ3::ui::victory_status_show(civ3::net::screens::victory_status());
+	civ3::ui::replay_screen_show(the_replay_screen());
+	civ3::ui::demographics_show(the_demographics());
+	civ3::ui::victory_status_show(the_victory_status());
 	if (!civ3::the_scenario().game_setup().unknown_1a72().get()) show_rank_view();
 
 	if (!civ3::game::has_setup_kind(civ3::the_game(), setup_own_rules)) {
-		const bool won = game.winner() == civ3::ui::screen_player().get() && game.end_kind() != Game::end_retirement;
-		const civ3::HallOfFame hall = high_scores();
+		const bool won = game.winner() == screen_player().get() && game.end_kind() != Game::end_retirement;
+		const civ3::HallOfFame hall = the_hall_of_fame();
 		civ3::hall_of_fame::scores_write(hall.ptr(), int32_t{game.end_kind()}, int32_t{won});
 		civ3::hall_of_fame::hall_show(hall);
 	}
 	add_campaign_win(game);
 	if (civ3::the_new_game().preferences() & prefs_fade_music) {
-		civ3::engine::sound_fade_out(menu_playlist(), fade_ms);
-		civ3::engine::sound_fade_out(credits_playlist(), fade_ms);
+		civ3::engine::sound_fade_out(menu_music(), fade_ms);
+		civ3::engine::sound_fade_out(credits_music(), fade_ms);
 	}
 
 	destruct_victory_screen(screen);

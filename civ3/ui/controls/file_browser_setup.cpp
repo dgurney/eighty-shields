@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/code.h"
@@ -25,6 +26,8 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
 
 #include <array>
 #include <cstring>
@@ -39,7 +42,6 @@ namespace civ3::ui {
 
 namespace {
 
-
 // strcat as the compiler inlines it.
 void append(gaddr<char> to, gaddr<const char> s) { (Bytes(to) + civ3::Bytes(to).length()).copy_forward(Bytes(s), civ3::Bytes(s).length() + 1); }
 
@@ -53,14 +55,10 @@ struct Icon {
 	Sprite (*sprite)();
 	uint8_t bit;
 };
-CIV3_GLOBAL(folder_sprite, file_browser_folder_icon, Sprite);
-CIV3_GLOBAL(file_sprite, file_browser_file_icon, Sprite);
-CIV3_GLOBAL(up_sprite, file_browser_up_icon, Sprite);
 CIV3_GLOBAL(icons_destructed, file_browser_icons_destructed, uint8_t);
-CIV3_GLOBAL(popup_images, popup_button_images, gaddr<Sprite>[6]);
 
-const Icon folder_icon{folder_sprite, 1}, file_icon{file_sprite, 2},
-	up_icon{up_sprite, 4};
+const Icon folder_icon{file_browser_folder_icon, 1}, file_icon{file_browser_file_icon, 2},
+	up_icon{file_browser_up_icon, 4};
 
 Sprite construct_icon(const Icon& icon) { return civ3::engine::sprite_construct(icon.sprite()); }
 
@@ -243,13 +241,10 @@ uint32_t civ3::ui::file_browser_up_icon_destroy() { return civ3::ui::destroy_ico
 // folder above (2) into the form's surface, a quarter of the folder icon's
 // width into the row and centred in the row's height by its own, after
 // jgl's slot 0x9c.
-namespace {
-CIV3_GLOBAL(drawing_list_box, list_box_drawing, civ3::gaddr<civ3::ListBox>);
-}
 
 void civ3::ui::file_browser_row_icon(Form form, uint32_t kind, uint32_t, int32_t x, int32_t y, int32_t height) {
-	if (!drawing_list_box()) return;
-	if (const JglObject jgl = *jgl_object_ptr()) jgl.set_sprite_scale(1, 1, 1);
+	if (!civ3::list_box_drawing()) return;
+	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	Sprite sprite = Sprite::none();
 	switch (kind) {
 	case 0: sprite = folder_icon.sprite(); break;
@@ -258,13 +253,13 @@ void civ3::ui::file_browser_row_icon(Form form, uint32_t kind, uint32_t, int32_t
 	default: return;
 	}
 	const Sprite icon = sprite;
-	const int32_t left = folder_sprite().width() / 4 + x;
+	const int32_t left = civ3::file_browser_folder_icon().width() / 4 + x;
 	const int32_t top = (height - icon.height()) / 2 + y;
 	engine::sprite_draw(icon, form ? form.surface() : Surface(0), static_cast<uint32_t>(left), static_cast<uint32_t>(top), Palette(0));
 }
 // The game's file window's row callback: the browser's while the window is open.
 void civ3::ui::file_window_row_icon(Form form, uint32_t kind, uint32_t row, int32_t x, int32_t y, int32_t height) {
-	if (drawing_list_box() && open_file_window())
+	if (civ3::list_box_drawing() && civ3::open_file_window())
 		file_browser_row_icon(form, kind, row, x, y, height);
 }
 // open(_, parent, layout, flags): the browser made in `parent` (the file
@@ -291,7 +286,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser self, uint32_t, Window owner, F
 	ui::file_browser_close(self);
 	civ3::bytes_of(the_file_browser_settings()).copy_forward(civ3::bytes_of(settings), sizeof(FileBrowserSettingsLayout));
 	self.window() = parent;
-	if (const JglObject jgl = *jgl_object_ptr()) jgl.set_sprite_scale(1, 1, 1);
+	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	if (flags & FileBrowser::own_icons) {
 		if (const auto error = static_cast<uint32_t>(ui::file_browser_load_icons())) return done(error);
 	}
@@ -313,7 +308,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser self, uint32_t, Window owner, F
 	};
 	const auto images = [&](Button button, uint32_t first) {
 		for (uint32_t k = 0; k < 3; ++k)
-			button.images()[k] = popup_images()[first + k].get();
+			button.images()[k] = civ3::ui::popup_button_images()[first / 3][k].get();
 	};
 	if (const uint32_t error = button(self.ok_button(), -1, settings.ok())) return done(error);
 	images(self.ok_button(), 0);
@@ -324,7 +319,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser self, uint32_t, Window owner, F
 	if (const uint32_t e = ui::list_part_set_bounds_rect(self.list().base(), self.list_rect(), 0))
 		return done(e);
 	// The rows' text starts one and a half file icons in.
-	self.list().base().text_indent() = file_sprite().width() * 3 / 2;
+	self.list().base().text_indent() = civ3::file_browser_file_icon().width() * 3 / 2;
 	self.list().row_draw() = code_of<&file_browser_row_icon>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 	// The original makes a hidden LISTBOX window here, which it only keeps
 	// (list_window) and destroys on closing; it fails only where that window

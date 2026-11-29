@@ -1,4 +1,5 @@
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
@@ -8,17 +9,13 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
 
 #include <strings.h>
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(default_fonts, list_font_defaults, gaddr<DrawingFont>[3]);
-CIV3_GLOBAL(default_style_values, list_color_defaults, int32_t[13]);
-
-
 
 void set_vtables(ListBox box) {
 	box.vtable() = CIV3_VTABLE(list_box_vtable);
@@ -330,9 +327,9 @@ void list_set_alternate_text_style(ListBoxBase self, int32_t color, int32_t shad
 
 uint32_t control_set_default_fonts(DrawingFont main, gaddr<DrawingFont> selected, gaddr<DrawingFont> alternate) {
 	if (!main) return 3;
-	if (main.jgl_font()) default_fonts()[0] = main;
-	default_fonts()[1] = selected;
-	default_fonts()[2] = alternate;
+	if (main.jgl_font()) list_font_defaults()[0] = main;
+	list_font_defaults()[1] = selected;
+	list_font_defaults()[2] = alternate;
 	return 0;
 }
 
@@ -340,7 +337,7 @@ void list_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int3
 	if (style < 0 || style > 3) style = 0;
 	// Style 3 intentionally spills into the following three-entry array, matching the original.
 	const uint32_t index = static_cast<uint32_t>(style);
-	const Array<Field<int32_t>, 13> values = default_style_values();
+	const Array<Field<int32_t>, 13> values = list_color_defaults();
 	values[index] = color;
 	values[3 + index] = shadow;
 	values[6 + index] = dx;

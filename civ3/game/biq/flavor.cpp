@@ -17,6 +17,7 @@
 // original's does.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/biq/flavor.h"
@@ -26,6 +27,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/diagnostics.h"
+#include "civ3/game/state.h"
 
 #include <exception>
 #include <string>

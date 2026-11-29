@@ -15,6 +15,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
 #include "platform/clock.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstdint>
 #include <string>

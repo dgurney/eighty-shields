@@ -3,6 +3,7 @@
 // again where it failed and nobody cancelled it.
 
 #include "civ3/crt/format.h"
+#include "civ3/net/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/literal.h"
 #include "civ3/net/layer.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <string>
 #include "civ3/guest/platform.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 

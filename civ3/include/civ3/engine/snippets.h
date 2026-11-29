@@ -54,27 +54,6 @@ inline constexpr uint32_t text_count = 10;
 inline constexpr uint32_t text_size = 0x1000;
 inline constexpr uint32_t number_count = 20;
 
-CIV3_GLOBAL(strings, entered_text, char[text_count][text_size]);
-CIV3_GLOBAL(numbers, text_param_numbers, int32_t[number_count]);
-CIV3_GLOBAL(genders, text_param_colors, uint32_t[text_count]);
-CIV3_GLOBAL(plurals, text_param_plurals, uint32_t[text_count]);
-CIV3_GLOBAL(links, text_param_links, embed<SnippetLink>[text_count]);
-CIV3_GLOBAL(choices, text_param_choices, embed<SnippetChoice>[text_count]);
-CIV3_GLOBAL(lists, text_param_lists, embed<SnippetList>[text_count]);
-CIV3_GLOBAL(default_gender, text_param_default_gender, int32_t);
-CIV3_GLOBAL(default_plural, text_param_default_plural, int32_t);
-CIV3_GLOBAL(saved_strings, text_param_saved_strings, char[text_count][text_size]);
-CIV3_GLOBAL(saved_genders, text_param_saved_genders, uint32_t[text_count]);
-// Save and restore copy all 20 numbers starting here (0x0061bb80 and 0x0061bc10).
-// The last ten overlap the start of saved_links, which each routine copies later.
-CIV3_GLOBAL(saved_numbers, text_param_saved_numbers, int32_t[number_count]);
-CIV3_GLOBAL(saved_plurals, text_param_saved_plurals, uint32_t[text_count]);
-CIV3_GLOBAL(saved_choices, text_param_saved_choices, embed<SnippetChoice>[text_count]);
-CIV3_GLOBAL(saved_links, text_param_saved_links, embed<SnippetLink>[text_count]);
-CIV3_GLOBAL(saved_gender, text_param_saved_gender, int32_t);
-CIV3_GLOBAL(saved_plural, text_param_saved_plural, int32_t);
-CIV3_GLOBAL(language, language, uint32_t);
-
 } // namespace snippet_state
 } // namespace civ3
 

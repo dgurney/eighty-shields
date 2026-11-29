@@ -1,5 +1,6 @@
 // A form's resize and its caption buttons' places.
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/debug_trace.h"
@@ -8,8 +9,6 @@
 
 namespace civ3::engine {
 namespace {
-
-CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
 
 uint32_t area_width(civ3::Window w) {
 	return static_cast<uint32_t>(w.area_right().get()) - static_cast<uint32_t>(w.area_left().get());
@@ -114,7 +113,7 @@ uint32_t window_resize_base(Window window, int32_t input_width, int32_t input_he
 	window_update_clip(window, window.clip_area());
 	if (window.routing_root() != window) Window(window.routing_root()).resize(width, height, 0, 0);
 	window_fit(window, area_width(window), area_height(window));
-	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->invalidate_window(UiRect(0));
+	if (const WindowGraphics graphics = window_graphics()) graphics.invalidate_window(UiRect(0));
 	window.paint();
 	return 0;
 }

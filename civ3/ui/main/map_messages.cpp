@@ -4,6 +4,7 @@
 // second and then starts its time again.
 
 #include "civ3/crt/scan.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -19,11 +20,12 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/game_popup.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The script's condition that gives a message its time, in seconds
 // (script_line_condition's 7, "#time").

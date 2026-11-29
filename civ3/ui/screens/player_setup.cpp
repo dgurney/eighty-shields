@@ -27,11 +27,13 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(player_setup_current, player_setup_current, gaddr<PlayerSetup>);
 
 int32_t map_civs() { return civ3::the_map().civ_count(); }
 biq::Leader leader_at(int32_t k) {
@@ -49,8 +51,6 @@ bool playable(int32_t civ) {
 }
 
 Field<int32_t> civ_of(PlayerSetup self, int32_t k) { return self.civs()[k]; }
-
-
 
 } // namespace
 

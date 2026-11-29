@@ -209,14 +209,6 @@ struct Game : View<Game, GameLayout> {
 	};
 };
 
-CIV3_GLOBAL(the_game, game, Game);
-CIV3_GLOBAL_ALIAS(ai_patrol, game, the_game().native().ai_patrol);
-
-namespace game {
-inline bool player_in_game(int32_t id) { return (the_game().player_bits() & bit(id)) != 0; }
-inline bool player_is_human(int32_t id) { return (the_game().human_players() & bit(id)) != 0; }
-} // namespace game
-
 // The new-game setup: the choices of the setup's screens, which the game
 // keeps in conquests.ini between games (civ3/game/prefs.cpp) and a new game
 // starts from (0x0054e140 copies the rules, the difficulty, the limits and
@@ -347,12 +339,6 @@ struct NewGame : View<NewGame, NewGameLayout> {
 	            final_barbarian_activity, final_landmass, final_ocean_coverage, final_temperature, final_age,
 	            final_world_size, final_civs, seafaring)
 };
-
-CIV3_GLOBAL(the_new_game, new_game, NewGame);
-CIV3_GLOBAL_ALIAS(clean_map, new_game, the_new_game().native().clean_map);
-CIV3_GLOBAL_ALIAS(main_volume, new_game, the_new_game().native().main_volume);
-CIV3_GLOBAL_ALIAS(music_volume, new_game, the_new_game().native().music_volume);
-CIV3_GLOBAL_ALIAS(sound_volume, new_game, the_new_game().native().sound_volume);
 
 namespace game {
 

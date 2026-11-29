@@ -2,6 +2,7 @@
 // of a city (civ3/include/civ3/ui/main_screen.h).
 
 #include "civ3/guest/frame.h"
+#include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/unit_type.h"
@@ -17,11 +18,12 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The worker job's tech (TFRM's 3: a road, 4: a railroad).
 int32_t job_tech(int32_t job) {
@@ -86,7 +88,7 @@ void main_screen_production_menu(MainScreen self, City city, int32_t sx, int32_t
 	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(sx_slot_storage);
 	py = sy;
 	px = sx;
-	const ContextMenu menu = civ3::the_right_click_menu();
+	const ContextMenu menu = the_right_click_menu().menu();
 	city_production_menu(city, menu);
 	engine::window_to_screen(self.as<Window>(), px.ptr(), py.ptr());
 	if (menu.count() > 0x16) civ3::ui::context_menu_split(menu, 0, menu.count() - 1, 0x16);
@@ -97,7 +99,7 @@ void main_screen_production_menu(MainScreen self, City city, int32_t sx, int32_t
 	if (id < 0) return;
 	// The item's link: a unit type's (kind 9, order kind 2) or an
 	// improvement's (1).
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const int32_t record = civilopedia_link_record(pedia, id);
 	const int32_t kind = civilopedia_link_kind(pedia, id) != 9 ? 1 : 2;
 	if (civ3::net::is_multiplayer()) {

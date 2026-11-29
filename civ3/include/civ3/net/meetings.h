@@ -54,7 +54,4 @@ struct MpPendingDeal : View<MpPendingDeal, MpPendingDealLayout> {
 	CIV3_FIELDS(open, message, arg, civ, no_audience, meeting, their_proposal, our_offers, their_offers)
 };
 
-CIV3_GLOBAL(the_meetings, mp_meetings, MpMeetings);
-CIV3_GLOBAL(the_pending_deal, mp_pending_deal, MpPendingDeal);
-
 } // namespace civ3::net

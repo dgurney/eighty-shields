@@ -19,15 +19,13 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 #include <bit>
 #include <climits>
 #include <algorithm>
 
 namespace {
-
-CIV3_GLOBAL(flavor_relation_portion, flavor_relation_portion, float);
-CIV3_GLOBAL(flavor_relation_type, flavor_relation_type, int32_t);
 
 namespace source_literals {
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "civ3/engine/arena.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/name_list.h"
@@ -45,8 +46,8 @@ inline gaddr<void> make(uint32_t size, Arena arena, Vtable vbtable, Vtable vtabl
 	table.set(vbtable);
 	const ArenaVirtualBase base = bytes.at<ArenaVirtualBase>(size - sizeof(ArenaVirtualBaseLayout));
 	base.vtable() = CIV3_VTABLE(arena_object_vtable);
-	base.arena() = flc_object_arena();
-	flc_object_arena() = nullptr;
+	base.arena() = object_arena();
+	object_arena() = nullptr;
 	table.virtual_base<ArenaVirtualBase>(1).vtable() = vtable;
 	return object;
 }

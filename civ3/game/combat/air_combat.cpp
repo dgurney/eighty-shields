@@ -2,6 +2,7 @@
 
 #include "civ3/guest/override.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/fighter.h"
@@ -9,6 +10,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <cstdint>

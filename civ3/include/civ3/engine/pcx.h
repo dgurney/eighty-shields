@@ -263,7 +263,6 @@ struct JglObject : View<JglObject, JglObjectLayout> {
 	CIV3_VIRTUAL(set_sprite_scale, 0x9c, uint32_t(uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(screen_width, 0xa8, int32_t())
 };
-CIV3_GLOBAL(jgl_object_ptr, jgl, gaddr<JglObject>);
 
 struct JglSurface : View<JglSurface, JglObjectLayout> {
 	using View::View;
@@ -311,11 +310,6 @@ struct JglSurface : View<JglSurface, JglObjectLayout> {
 };
 
 inline JglSurface drawing_surface(Surface surface) { return JglSurface(surface.jgl_surface()); }
-CIV3_GLOBAL(default_palette_ptr, default_palette, gaddr<Palette>);
-CIV3_GLOBAL(default_font_ptr, default_font, gaddr<struct DrawingFont>);
-CIV3_GLOBAL_INIT(surface_markup, surface_markup, uint32_t, 1);
-CIV3_GLOBAL(surface_creating, surface_creating, uint32_t);
-CIV3_GLOBAL(pcx_list_palette_ptr, pcx_list_palette, gaddr<Palette>);
 
 // jgl's palette's lookup tables of 256 pixels, which
 // the 16-bit decoder and lines convert palette indices through.

@@ -4,6 +4,7 @@
 // (0x0061f330), each with its CRT startup initializer, constructor, atexit
 // registration and guarded exit destructor.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/flc.h"

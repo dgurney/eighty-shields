@@ -2,6 +2,7 @@
 // positions (civ3/include/civ3/ui/advisor_military.h).
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -16,13 +17,13 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 using namespace military;
 
 namespace {
-
 
 void set_position(MilitaryAdvisor self, int32_t id, uint32_t v) {
 	const MilitaryAdvisor screen = self;
@@ -145,8 +146,8 @@ void military_advisor_draw_taken_units(MilitaryAdvisor self) {
 		const Unit u = at;
 		if (u.race() == player(u.owner()).race()) continue;
 		const int32_t shown = self.shown_player().get();
-		if (u.owner() == civ3::ui::screen_player().get()) row(ours_taken, u, true);
-		if (u.race() == player(civ3::ui::screen_player().get()).race()) row(ours_lost, u, false);
+		if (u.owner() == civ3::screen_player().get()) row(ours_taken, u, true);
+		if (u.race() == player(civ3::screen_player().get()).race()) row(ours_lost, u, false);
 		if (u.owner() == shown) row(theirs_taken, u, true);
 		if (u.race() == player(shown).race()) row(theirs_lost, u, false);
 	}

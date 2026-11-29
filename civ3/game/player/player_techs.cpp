@@ -6,6 +6,8 @@
 // Its calls keep the original depths below the locals whose addresses it passes.
 
 #include "civ3/engine/flc.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/replay.h"
@@ -46,6 +48,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

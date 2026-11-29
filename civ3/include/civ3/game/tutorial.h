@@ -47,10 +47,6 @@ struct Tutorial : View<Tutorial, TutorialLayout> {
 
 inline constexpr SavedRange<Tutorial> tutorial_block = CIV3_SAVED(Tutorial, on, given);
 
-CIV3_GLOBAL(the_tutorial, tutorial, Tutorial);
-CIV3_GLOBAL_ALIAS(achievement_city_tries, tutorial, the_tutorial().native().given[5]);
-CIV3_GLOBAL_ALIAS(tutorial_on, tutorial, the_tutorial().native().on);
-
 namespace tutorial {
 
 // Where it runs: its texts freed (null after) and it stopped, as

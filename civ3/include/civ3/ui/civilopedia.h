@@ -242,12 +242,6 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	enum ButtonId : int32_t { close_id, next_id, back_id, up_id, forward_id, backward_id, more_id };
 };
 
-CIV3_GLOBAL(the_civilopedia, civilopedia, Civilopedia);
-CIV3_GLOBAL(civilopedia_covers, civilopedia_covers, embed<Sprite>[8]);
-CIV3_GLOBAL(civilopedia_row_scroll, civilopedia_row_scroll, ScrollBar);
-CIV3_GLOBAL(civilopedia_column_scroll, civilopedia_column_scroll, ScrollBar);
-CIV3_GLOBAL(culture_icon, culture_icon, Sprite);
-
 namespace ui {
 
 // The entry of a kind's `index`th item (0x004cbba0), which

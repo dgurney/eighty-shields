@@ -6,6 +6,7 @@
 // and its undoing, as the screen steps back.
 
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
@@ -14,6 +15,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
@@ -48,13 +50,12 @@ struct ReplayCityTile : civ3::View<ReplayCityTile, ReplayCityTileLayout> {
 	}
 };
 
-CIV3_GLOBAL(tiles, replay_city_tiles, IntVector);
 CIV3_GLOBAL(count, replay_city_tile_count, uint32_t);
 
 // The original's checked subscript (0x0058c170) accepts every index here.
 // The vector grows before count reaches its number of allocated slots.
 ReplayCityTile slot(uint32_t i) {
-	return civ3::Bytes(tiles().first()).at<ReplayCityTile>(i * sizeof(ReplayCityTileLayout));
+	return civ3::Bytes(civ3::the_replay_city_tiles().first()).at<ReplayCityTile>(i * sizeof(ReplayCityTileLayout));
 }
 
 // A founded city's tile kept: in the first free slot (x below 0), else at
@@ -65,15 +66,15 @@ ReplayCityTile slot(uint32_t i) {
 void keep(int32_t x, int32_t y) {
 	civ3::storage_t<ReplayCityTile> fill_storage{};
 	const ReplayCityTile fill = civ3::local_view<ReplayCityTile>(fill_storage);
-	for (uint32_t i = 0; i < civ3::int_vector::pairs_count(tiles()); ++i) {
+	for (uint32_t i = 0; i < civ3::int_vector::pairs_count(civ3::the_replay_city_tiles()); ++i) {
 		if (slot(i).x() < 0) {
 			slot(i).set(x, y);
 			return;
 		}
 	}
-	if (count() >= civ3::int_vector::pairs_count(tiles())) {
+	if (count() >= civ3::int_vector::pairs_count(civ3::the_replay_city_tiles())) {
 		fill.set(free_slot, free_slot);
-		civ3::int_vector::lava_resize(tiles(), civ3::int_vector::pairs_count(tiles()) + grow_by, fill.ptr());
+		civ3::int_vector::lava_resize(civ3::the_replay_city_tiles(), civ3::int_vector::pairs_count(civ3::the_replay_city_tiles()) + grow_by, fill.ptr());
 	}
 	slot(count()).set(x, y);
 	count() = count() + 1;
@@ -81,7 +82,7 @@ void keep(int32_t x, int32_t y) {
 
 // The first slot of (x, y), or 0.
 ReplayCityTile find(int32_t x, int32_t y) {
-	const uint32_t size = civ3::int_vector::pairs_count(tiles());
+	const uint32_t size = civ3::int_vector::pairs_count(civ3::the_replay_city_tiles());
 	for (uint32_t i = 0; i < size; ++i) {
 		const ReplayCityTile tile = slot(i);
 		if (tile.x() == x && tile.y() == y) return tile;
@@ -107,7 +108,7 @@ namespace civ3::ui {
 // one, with the mark of a city kept there drawn again over it; then the
 // entry handed to the screen with the turn's number.
 void replay_draw_turn(Replay self, MapView view) {
-	IntVector v = tiles();
+	IntVector v = the_replay_city_tiles();
 	v.last().set(v.first().get());
 	count() = 0;
 	const auto entries = [&]() -> gaddr<ListNode> { return turn_of(*self.cursor()).entries().get(); };
@@ -125,7 +126,7 @@ void replay_draw_turn(Replay self, MapView view) {
 		case Replay::city_razed:
 		case Replay::city_razed_own: {
 			if (entry().kind() == Replay::city_razed) {
-				jgl_object_ptr()->is_rgb565();
+				the_jgl()->is_rgb565();
 				replay_mark_razed_city(view, x(), y(), no_colour);
 			} else {
 				const uint32_t colour = colour_of(entry().player());
@@ -169,7 +170,7 @@ void replay_undraw_turn(Replay self, MapView view, uint8_t quiet) {
 		switch (uint8_t{entry().kind()}) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
-			jgl_object_ptr()->is_rgb565();
+			the_jgl()->is_rgb565();
 			replay_mark_razed_city(view, x(), y(), no_colour);
 			break;
 		case Replay::city_razed:

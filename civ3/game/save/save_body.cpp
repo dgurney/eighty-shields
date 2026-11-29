@@ -26,6 +26,8 @@
 // It passes no local's address on, so its calls go from its entry esp.
 
 #include "civ3/game/image_strings.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/unit_art.h"
@@ -55,6 +57,7 @@
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -72,9 +75,6 @@ using civ3::Game;
 using civ3::IdList;
 using civ3::Player;
 using civ3::Unit;
-CIV3_GLOBAL(console_record, cnsl, DataIO);
-CIV3_GLOBAL(saved_folder, saved_search_folder, char[0x100]);
-
 
 // A list emptied as the original inlines id_list_clear(0): its free list and
 // last cleared, then where it has slots each one freed and its object, if
@@ -224,7 +224,6 @@ void empty_units() {
 	civ3::game::the_interface().select_unit(Unit::none(), 0u);
 }
 
-
 } // namespace
 
 uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
@@ -239,7 +238,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		r.progress();
 	if (!r.serialize(game.io())) return 0;
 	r.progress();
-	if (!r.serialize(console_record())) return 0;
+	if (!r.serialize(civ3::game::the_interface().console_record())) return 0;
 	r.progress();
 	if (save_minor() >= first_minor_with_early_world) {
 		if (!world()) return 0;
@@ -258,7 +257,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	Unit selected = Unit::none();
 	if (write) {
 		if (!r.write_list(the_unit_list()) || !r.write_list(the_city_list()) ||
-		    !r.write_list(colonies()))
+		    !r.write_list(civ3::the_colony_list()))
 			return 0;
 	} else {
 		// The units' list is emptied with the animator's and the tiles' chains.
@@ -278,13 +277,13 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		};
 		if (!r.read_list<Unit>(the_unit_list(), game.unit_count(), make_unit, place) ||
 		    !r.read_list<City>(the_city_list(), game.city_count(), make_city) ||
-		    !r.read_list<MapBuilding>(colonies(), game.colony_count(),
+		    !r.read_list<MapBuilding>(civ3::the_colony_list(), game.colony_count(),
 		                 constructed<game::colony_construct>()))
 			return 0;
 	}
 	{
-		const gaddr<uint8_t> from = write ? saved_folder().ptr().as<uint8_t>() : r.here();
-		const gaddr<uint8_t> to = write ? r.here() : saved_folder().ptr().as<uint8_t>();
+		const gaddr<uint8_t> from = write ? civ3::saved_search_folder().ptr().as<uint8_t>() : r.here();
+		const gaddr<uint8_t> to = write ? r.here() : civ3::saved_search_folder().ptr().as<uint8_t>();
 		Bytes(to).copy_forward(Bytes(from), scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {
@@ -294,7 +293,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		}
 	}
 	for (uint32_t i = 0; i < Palace::count; ++i) {
-		const Palace p = the_palaces()[i];
+		const Palace p = civ3::the_palaces()[i];
 		if (!write) civ3::palaces::reset(p);
 		const DataIO record = p.as<DataIO>();
 		if (!r.add(write ? engine::dataio_write(record, r.here())
@@ -302,13 +301,13 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 	}
 	const Tutorial tutorial = the_tutorial();
 	if (write) {
-		if (!r.add(static_cast<uint32_t>(history::write(the_history(), r.here())))) return 0;
+		if (!r.add(static_cast<uint32_t>(history::write(civ3::the_history(), r.here())))) return 0;
 		if (!r.add(civ3::engine::dataio_write(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
 		civ3::game::history_clear(civ3::the_history());
-		if (!r.add(static_cast<uint32_t>(history::read(the_history(), r.here())))) return 0;
+		if (!r.add(static_cast<uint32_t>(history::read(civ3::the_history(), r.here())))) return 0;
 		r.progress();
 		if (!civ3::net::is_multiplayer() && tutorial.on()) tutorial::unload(tutorial);
 		if (!r.add(civ3::engine::dataio_read(tutorial.as<civ3::DataIO>(), r.here()))) return 0;
@@ -318,7 +317,7 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		}
 		r.progress();
 	}
-	if (!r.serialize(faxx_record())) return 0;
+	if (!r.serialize(civ3::game::the_interface().foreign_advisor_record())) return 0;
 	r.progress();
 	if (!r.serialize(the_replay().io())) return 0;
 	r.progress();
@@ -337,17 +336,17 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 		r.add(n);
 	}
 	if (write)
-		return r.write_list(airbases()) && r.write_list(victory_locations()) &&
-		               r.write_list(radar_towers()) && r.write_list(outposts())
+		return r.write_list(civ3::the_airbase_list()) && r.write_list(the_victory_location_list()) &&
+		               r.write_list(civ3::the_radar_tower_list()) && r.write_list(civ3::the_outpost_list())
 		           ? r.total
 		           : 0;
 	r.progress();
-	if (!r.read_list<MapBuilding>(airbases(), game.airbase_count(), constructed<game::airfield_construct>()) ||
-	    !r.read_list<MapBuilding>(victory_locations(), game.victory_location_count(),
+	if (!r.read_list<MapBuilding>(civ3::the_airbase_list(), game.airbase_count(), constructed<game::airfield_construct>()) ||
+	    !r.read_list<MapBuilding>(the_victory_location_list(), game.victory_location_count(),
 	                 constructed<game::victory_location_construct>()) ||
-	    !r.read_list<MapBuilding>(radar_towers(), game.radar_tower_count(),
+	    !r.read_list<MapBuilding>(civ3::the_radar_tower_list(), game.radar_tower_count(),
 	                 constructed<game::radar_tower_construct>()) ||
-	    !r.read_list<MapBuilding>(outposts(), game.outpost_count(),
+	    !r.read_list<MapBuilding>(civ3::the_outpost_list(), game.outpost_count(),
 	                 constructed<game::outpost_construct>()))
 		return 0;
 	civ3::game::Interface& ui = civ3::game::the_interface();

@@ -21,6 +21,7 @@
 // names that the create makes before it compares them, and the find data.
 
 #include "civ3/engine/saved_fields.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/image_strings.h"
 #include "civ3/game/interface.h"
@@ -42,11 +43,21 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "platform/file.h"
+#include "civ3/game/state.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <string_view>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(campaign_record_file, campaign_record_file, gaddr<const char>, str_campaign_record_file_text.ptr());
+CIV3_GLOBAL_INIT(scenario_extension, scenario_extension, gaddr<const char>, str_scenario_extensions_2.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {
@@ -158,10 +169,9 @@ void write(CampaignRecord record, MappedFile mapped) {
 // the screen's texts, then from the tenth the campaigns' names, which a
 // scenario's file name starts with.
 constexpr uint32_t label_size = 0x104, label_count = 19, first_campaign = 10, campaigns = 9;
-CIV3_GLOBAL(campaign_labels, campaign_labels, char[label_count][label_size]);
 CIV3_GLOBAL(campaign_labels_loaded, campaign_labels_loaded, uint8_t);
 
-gaddr<char> label(uint32_t i) { return campaign_labels()[i].ptr(); }
+gaddr<char> label(uint32_t i) { return civ3::campaign_labels()[i].ptr(); }
 
 // The score weighed by the difficulty, as the original's switch: twice it,
 // 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it from the hardest down, 0.6

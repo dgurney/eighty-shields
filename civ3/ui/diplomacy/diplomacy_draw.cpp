@@ -2,6 +2,7 @@
 // for its table (diplomacy_table.cpp) and its lists (diplomacy_form.cpp).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/engine/window_graphics.h"
@@ -28,6 +29,8 @@
 #include "civ3/game/attitude.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/diplomacy_text.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -130,7 +133,7 @@ void diplomacy_form_draw_advice(DiplomacyForm self) {
 	if (!self.advice_fades()) self.advice_shade() = 0;
 	const uint32_t shade = static_cast<uint32_t>(self.advice_shade()) & 0xff;
 	style(surface, pixel(shade, shade, shade));
-	set_text(civ3::the_advisor_words().trade_word().ptr());
+	set_text(the_advisor_words().trade_word().ptr());
 	civ3::engine::surface_draw_wrapped_at(surface, civ3::temp_str().ptr(), 0x32f, 0x6c, 0xc1);
 	set_font(surface, 2);
 	style_red(surface);
@@ -163,7 +166,7 @@ void diplomacy_form_draw_their_message(DiplomacyForm self) {
 	set_text(civ3::players::civ_formal_name(other()));
 	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
 	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_open_paren.ptr()));
-	const int32_t mood = players::mood_toward(other(), civ3::ui::screen_player().get(), 0);
+	const int32_t mood = players::mood_toward(other(), civ3::screen_player().get(), 0);
 	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), self.moods()[mood].get().as<const char>())));
 	// The attitude's number, with the debug bits' 4 outside a network game.
 	if (!civ3::net::is_multiplayer()) {
@@ -171,7 +174,7 @@ void diplomacy_form_draw_their_message(DiplomacyForm self) {
 		if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
 		if ((game.debug_bits() & 4) == 4) {
 			civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_space.ptr()));
-			append_number(civ3::temp_str().ptr(), players::attitude_toward(other(), civ3::ui::screen_player().get(), false));
+			append_number(civ3::temp_str().ptr(), players::attitude_toward(other(), civ3::screen_player().get(), false));
 		}
 	}
 	civ3::Bytes(civ3::temp_str().ptr()).strcat(civ3::Bytes(::civ3::source_literals::str_close_paren.ptr()));
@@ -278,7 +281,7 @@ void diplomacy_form_draw(DiplomacyForm self) {
 	copy_leader();
 	// The foreign advisor's head, by the player's era and the advice's mood.
 	const AdvisorsForm advisors = the_advisors();
-	const uint32_t head = static_cast<uint32_t>(player(civ3::ui::screen_player().get()).era()) * 4 + static_cast<uint32_t>(advisors.mood());
+	const uint32_t head = static_cast<uint32_t>(player(civ3::screen_player().get()).era()) * 4 + static_cast<uint32_t>(advisors.mood());
 	civ3::engine::sprite_draw(advisors.advisor_pictures()[3 * 16 + head], surface, 0x352, 0, civ3::Palette(0));
 	diplomacy_form_draw_advice(self);
 	diplomacy_form_draw_their_message(self);

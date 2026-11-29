@@ -168,8 +168,6 @@ uint32_t surface_render_text_run(Surface self, gaddr<const char> text, int32_t x
 
 namespace civ3::engine {
 
-CIV3_GLOBAL(text_sprites, text_sprites, embed<Sprite>[3]);
-
 uint32_t text_sprites_load();
 uint32_t text_sprites_release();
 

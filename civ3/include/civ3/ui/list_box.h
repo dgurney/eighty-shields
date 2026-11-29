@@ -198,9 +198,6 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	ListBoxBase base() const { return vbtable().virtual_base<ListBoxBase>(2); }
 };
 
-CIV3_GLOBAL(list_box_drawing, list_box_drawing, gaddr<ListBox>);
-CIV3_GLOBAL(list_box_shown_row, list_box_shown_row, int32_t);
-
 struct ListBoxLookLayout {
 	int32_t frame_light, frame_width, selected_text;
 	uint32_t selected_fill;
@@ -224,9 +221,6 @@ struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
 	using View::View;
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
 };
-
-CIV3_GLOBAL_INIT(the_list_box_look, list_box_look, ListBoxLook, {247, 2, -1, 0xffffffffu});
-CIV3_GLOBAL(the_list_box_settings, list_box_settings, ListBoxSettings);
 
 // A list box that keeps a value of each row (constructor
 // tagged_list_box_construct), 0x6e8 bytes: the list box's own fields
@@ -261,8 +255,6 @@ struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	static TaggedListBox from_form(Form form) { return civ3::containing<TaggedListBox>(form, form_at); }
 	static TaggedListBox from_part(ListBoxBase part) { return civ3::containing<TaggedListBox>(part, part_at); }
 };
-
-CIV3_GLOBAL(list_box_notice, list_box_notice, uint32_t);
 
 namespace ui {
 

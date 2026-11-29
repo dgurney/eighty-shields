@@ -2,6 +2,7 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -18,6 +19,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -95,7 +97,6 @@ bool in_contact(int32_t screen, const Unit& u) {
 }
 
 bool has(Unit u, int32_t ability) { return civ3::units::has_ability(u, ability); }
-
 
 // Walk defenders at (x, y) and pick the best according to `prefer`.
 template <class Prefer>

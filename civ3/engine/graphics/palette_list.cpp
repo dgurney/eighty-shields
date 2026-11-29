@@ -1,5 +1,7 @@
 // The palette list's template instance and static drawing resources.
+#include "civ3/engine/arena.h"
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/drawing.h"
@@ -14,6 +16,8 @@ using civ3::PaletteList;
 using civ3::PaletteListItem;
 using civ3::PaletteListNode;
 using civ3::Sprite;
+
+CIV3_GLOBAL(secondary_palette, palette_secondary, Palette);
 
 CIV3_GLOBAL(palette_list_destroyed, palette_list_destroyed, uint8_t);
 CIV3_GLOBAL(global_sprite, sprite_global, civ3::Sprite);
@@ -50,8 +54,8 @@ PaletteList civ3::engine::palette_list_construct(PaletteList list, uint32_t cons
 		list.vbtable() = CIV3_VTABLE(palette_list_vbtable);
 		const ArenaVirtualBase base = list.complete_base();
 		base.vtable() = CIV3_VTABLE(arena_object_vtable);
-		base.arena() = flc_object_arena();
-		flc_object_arena() = nullptr;
+		base.arena() = object_arena();
+		object_arena() = nullptr;
 	}
 	list.vtable() = CIV3_VTABLE(palette_list_base_vtable);
 	list.base().vtable() = CIV3_VTABLE(palette_list_base_virtual_vtable);
@@ -68,8 +72,8 @@ PaletteListNode civ3::engine::palette_list_node_construct(PaletteListNode node, 
 	if (construct_base) {
 		node.vbtable() = CIV3_VTABLE(palette_node_vbtable);
 		node.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-		node.base_arena() = flc_object_arena();
-		flc_object_arena() = nullptr;
+		node.base_arena() = object_arena();
+		object_arena() = nullptr;
 	}
 	base_of(node.vbtable()).vtable() = CIV3_VTABLE(palette_node_virtual_vtable);
 	return node;
@@ -78,8 +82,8 @@ PaletteListItem civ3::engine::palette_list_item_construct(PaletteListItem item, 
 	if (construct_base) {
 		item.vbtable() = CIV3_VTABLE(palette_item_vbtable);
 		item.base().vtable() = CIV3_VTABLE(arena_object_vtable);
-		item.base().arena() = flc_object_arena();
-		flc_object_arena() = nullptr;
+		item.base().arena() = object_arena();
+		object_arena() = nullptr;
 	}
 	base_of(item.vbtable()).vtable() = CIV3_VTABLE(palette_item_virtual_vtable);
 	return item;
@@ -98,20 +102,20 @@ PaletteList civ3::engine::palette_list_delete(ArenaVirtualBase base, uint32_t fl
 	palette_list_destruct(base);
 	base.vtable() = CIV3_VTABLE(arena_object_vtable);
 	const civ3::Arena arena = *base.arena();
-	flc_object_arena() = arena;
+	object_arena() = arena;
 	if ((flags & 1) && list) {
 		if (!arena) civ3::crt::free(list.ptr());
-		flc_object_arena() = nullptr;
+		object_arena() = nullptr;
 	}
 	return list;
 }
 void civ3::engine::palette_manager_shutdown() {
 	clear(the_palette_list());
-	if (jgl_object_ptr()) jgl_object_ptr()->release_global_palette();
+	if (the_jgl()) the_jgl()->release_global_palette();
 }
 uint32_t civ3::engine::palette_manager_init() {
 	palette_manager_shutdown();
-	return jgl_object_ptr()->init_global_palette(primary_palette(), secondary_palette());
+	return the_jgl()->init_global_palette(primary_palette(), secondary_palette());
 }
 uint32_t civ3::engine::palette_primary_initialize() {
 	palette_primary_construct();
@@ -155,7 +159,7 @@ void civ3::engine::palette_list_global_destruct() {
 		const ArenaVirtualBase base = the_palette_list().complete_base();
 		palette_list_destruct(base);
 		base.vtable() = CIV3_VTABLE(arena_object_vtable);
-		flc_object_arena() = base.arena();
+		object_arena() = base.arena();
 	}
 }
 uint32_t civ3::engine::sprite_global_initialize() {

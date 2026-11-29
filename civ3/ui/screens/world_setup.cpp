@@ -1,4 +1,5 @@
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -24,13 +25,12 @@
 #include "civ3/game/biq/world_size.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 // The colours of a choice's text, chosen and under the mouse, RGB555's; a
 // plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for

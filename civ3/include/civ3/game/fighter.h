@@ -29,8 +29,6 @@ struct Fighter : View<Fighter, FighterLayout> {
 	            attack_direction, defence_direction, attacker_x, attacker_y, defender_x, defender_y)
 };
 
-CIV3_GLOBAL(the_fighter, fighter, Fighter);
-
 namespace fighter {
 
 // Unit comparison helpers for defender/attacker/stealth-target selection.

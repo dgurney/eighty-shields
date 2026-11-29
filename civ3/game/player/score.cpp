@@ -15,6 +15,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -164,7 +165,7 @@ void update_averages(Game game) {
 		average(p.score(), score, turn_d, next_d);
 	}
 	if (!(global.flags() & location_games)) return;
-	const IdList places = victory_locations();
+	const IdList places = the_victory_location_list();
 	for (int32_t id = 0; id <= places.last(); ++id) {
 		const MapBuilding place{places.object(id).as<MapBuilding>()};
 		if (place) hold_location(game, place);

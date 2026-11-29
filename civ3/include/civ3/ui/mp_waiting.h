@@ -39,7 +39,6 @@ struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
 	static constexpr int32_t line_width = 0x118;
 };
 
-CIV3_GLOBAL(the_mp_waiting, mp_wait_dialog, MpWaiting);
 
 // The dialog that waits for a machine that has not replied
 // (globals::mp_wait_dialog), a form: its Drop Player button and the

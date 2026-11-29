@@ -1,4 +1,5 @@
 #include "civ3/ui/screen_statics.h"
+#include "civ3/engine/state.h"
 // The main screen's small methods and slots (civ3/include/civ3/ui/main_screen.h):
 // its deleting destructor, the mouse wheel's scroll, the end of a mode, the
 // zoom's toggle, the Tab key's voice, the ambient sound's timer, the
@@ -18,6 +19,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
+#include "civ3/ui/state.h"
 #include "platform/input.h"
 #include "civ3/net/layer.h"
 #include "civ3/crt/runtime.h"
@@ -27,17 +29,13 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/animator.h"
 #include "civ3/game/prefs.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-
-CIV3_GLOBAL(the_interface_sounds, interface_sounds, embed<SoundProxy>[63]);
-CIV3_GLOBAL(unused_popup_a, unused_game_popup_a, GamePopup);
-CIV3_GLOBAL(unused_popup_b, unused_game_popup_b, GamePopup);
-
-RightClickScroll menu_scroll(ContextMenu menu) {
+RightClickScroll right_click_scroll(ContextMenu menu) {
 	return menu.member_at<RightClickScroll>(static_cast<uint32_t>(sizeof(ContextMenuLayout)));
 }
 
@@ -72,7 +70,7 @@ uint32_t main_screen_record_size(DataIO dataio) { return civ3::engine::dataio_re
 
 void main_screen_paint(MainScreen self) {
 	// Its drawing is the animator's: the map drawn anew, but as the game quits.
-	if (!civ3::quit_game().get()) civ3::cast<Animator>(self.animator()).map_redraw() = 1;
+	if (!quit_game().get()) civ3::cast<Animator>(self.animator()).map_redraw() = 1;
 }
 
 void main_screen_wheel(MainScreen self, int32_t delta, int32_t, int32_t) {
@@ -152,7 +150,7 @@ void main_screen_ambient_sound(MainScreen self) {
 	const int32_t pan = static_cast<int32_t>((static_cast<int32_t>(civ3::crt::rand()) % 0x7f) & 0xffff) - 0x3f;
 	const int32_t pick = static_cast<int32_t>(civ3::crt::rand()) % 8;
 	self.ambient_sound() = 0x3e - static_cast<int32_t>(static_cast<uint32_t>(pick) & 0xffff);
-	const auto sound = [&] { return the_interface_sounds()[self.ambient_sound()]; };
+	const auto sound = [&] { return interface_sounds()[self.ambient_sound()]; };
 	civ3::engine::sound_set_pan(sound(), static_cast<uint32_t>(pan));
 	const int32_t pitch = static_cast<int32_t>((static_cast<int32_t>(civ3::crt::rand()) % 0x4b0) & 0xffff) - 0x258;
 	civ3::engine::sound_set_pitch(sound(), static_cast<uint32_t>(pitch));
@@ -166,9 +164,9 @@ void main_screen_timer_tick(MainScreen screen) {
 }
 
 void right_click_menu_flip_scroll(ContextMenu self) {
-	Field<int32_t> direction = menu_scroll(self).direction();
+	Field<int32_t> direction = right_click_scroll(self).direction();
 	direction = direction < 0 ? 1 : -1;
-	const Sprite state = menu_scroll_icons()[direction > 0 ? 1 : 0];
+	const Sprite state = menu_scroll_arrows()[direction > 0 ? 1 : 0];
 	context_menu_set_state(self, -2, state);
 	const int32_t item = context_menu_find(self, -2);
 	context_menu_draw_item(self, item, 0);
@@ -179,7 +177,7 @@ void right_click_menu_wheel(ContextMenu self, int32_t delta, int32_t, int32_t) {
 	// scroll's direction; the menu refreshed where it answers.
 	const Code<uint32_t(int32_t, gaddr<void>)> hook = self.hook();
 	if (!hook) return;
-	const int32_t direction = menu_scroll(self).direction().get();
+	const int32_t direction = right_click_scroll(self).direction().get();
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
 	if (hook(-2, self.ptr())) self.as<::civ3::Window>().refresh();
 }
@@ -188,7 +186,7 @@ void right_click_menu_wheel(ContextMenu self, int32_t delta, int32_t, int32_t) {
 // past the first page hidden, and its More item (id -2, labels' 0xb98) with
 // the down arrow, which context_menu_more pages by.
 void context_menu_split(ContextMenu self, int32_t first, int32_t last, int32_t count) {
-	const RightClickScroll scroll = menu_scroll(self);
+	const RightClickScroll scroll = right_click_scroll(self);
 	scroll.last() = last;
 	scroll.top() = first;
 	scroll.first() = first;
@@ -201,7 +199,7 @@ void context_menu_split(ContextMenu self, int32_t first, int32_t last, int32_t c
 	const gaddr<const char> label = text_labels()[0xb98 / sizeof(uint32_t)].get();
 	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), label);
 	context_menu_add_item(self, -2, text.as<int8_t>(), false, civ3::Sprite::none());
-	context_menu_set_state(self, -2, menu_scroll_icons()[1]);
+	context_menu_set_state(self, -2, menu_scroll_arrows()[1]);
 }
 
 // The More item's hook (cdecl (item, menu)): a page on in the scroll's
@@ -210,7 +208,7 @@ void context_menu_split(ContextMenu self, int32_t first, int32_t last, int32_t c
 uint32_t context_menu_more(int32_t item, ContextMenu menu) {
 	if (!menu) return 0;
 	const ContextMenu self = menu;
-	const RightClickScroll scroll = menu_scroll(self);
+	const RightClickScroll scroll = right_click_scroll(self);
 	const int32_t count = scroll.page();
 	Sprite arrow = Sprite::none();
 	if (scroll.direction() < 1) {
@@ -222,7 +220,7 @@ uint32_t context_menu_more(int32_t item, ContextMenu menu) {
 		}
 		if (scroll.top() != scroll.first()) return 1;
 		scroll.direction() = 1;
-		arrow = menu_scroll_icons()[1];
+		arrow = menu_scroll_arrows()[1];
 	} else {
 		if (static_cast<uint32_t>(scroll.top() + count) <= static_cast<uint32_t>(scroll.last())) {
 			context_menu_hide(self, scroll.top().get());
@@ -231,15 +229,15 @@ uint32_t context_menu_more(int32_t item, ContextMenu menu) {
 		}
 		if (static_cast<uint32_t>(scroll.page() + scroll.top()) <= static_cast<uint32_t>(scroll.last())) return 1;
 		scroll.direction() = -1;
-		arrow = menu_scroll_icons()[0];
+		arrow = menu_scroll_arrows()[0];
 	}
 	scroll.arrow_shown() = 1;
 	context_menu_set_state(self, item, arrow);
 	return 1;
 }
 
-void unused_game_popup_a_destroy() { civ3::ui::game_popup_destruct(unused_popup_a()); }
-void unused_game_popup_b_destroy() { civ3::ui::game_popup_destruct(unused_popup_b()); }
+void unused_game_popup_a_destroy() { civ3::ui::game_popup_destruct(unused_game_popup_a()); }
+void unused_game_popup_b_destroy() { civ3::ui::game_popup_destruct(unused_game_popup_b()); }
 
 } // namespace civ3::ui
 

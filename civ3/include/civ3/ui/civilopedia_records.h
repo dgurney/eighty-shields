@@ -27,12 +27,6 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/civilopedia.h"
 
-namespace civ3 {
-
-Form the_tech_tree();
-CIV3_GLOBAL(tech_icons, tech_icons, gaddr<Sprite>);
-}
-
 namespace civ3::ui {
 
 // A resource's (vtable 0x0066b01c): it requires its tech, shows its tile

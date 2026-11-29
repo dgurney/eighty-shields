@@ -11,6 +11,8 @@
 // in its frame is read by nothing else.
 
 #include "civ3/engine/files.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
 #include "civ3/engine/snippets.h"
@@ -42,6 +44,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/state.h"
 
 #include <charconv>
 #include <cstring>
@@ -574,7 +577,6 @@ constexpr int32_t default_free_techs = 4, most_listed = 4;
 // The first turn's date, 4000 BC in years, whose title is none.
 constexpr int32_t first_year = -4000;
 
-
 // A list's separator after an item, `left` the items still to come: " and "
 // before the last, ", " before the others.
 void separate(int32_t left) {
@@ -617,7 +619,7 @@ void civ3::game::game_start_single() {
 	{
 		const uint32_t government = static_cast<uint32_t>(p.government());
 		const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(p));
-		param(param_title, civ3::biq::government::leader_title(biq::government::leader_title_receiver().ptr(), static_cast<int32_t>(government), static_cast<int32_t>(gender)));
+		param(param_title, civ3::biq::government::leader_title(civ3::leader_titles().ptr(), static_cast<int32_t>(government), static_cast<int32_t>(gender)));
 	}
 	param(param_researcher, civ3::biq::researcher_name(the_scenario(), static_cast<uint32_t>(p.era())));
 	const biq::Civilization civ = race(p.race());

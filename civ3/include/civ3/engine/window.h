@@ -95,7 +95,6 @@ uint32_t surface_draw_sprite_frame(Surface surface, Clip rect, SurfaceFrame fram
 
 namespace civ3::engine {
 
-CIV3_GLOBAL(engine_pump_mask, engine_pump_mask, uint32_t);
 uint32_t engine_poll_movies();
 
 uint32_t pump_frame();
@@ -154,9 +153,6 @@ uint32_t progress_window_paint(ProgressWindow);
 } // namespace civ3::engine
 
 namespace civ3::engine {
-
-CIV3_GLOBAL(capture_bounds, window_capture_state, UiRect);
-CIV3_GLOBAL(captured_window, window_captured, gaddr<Window>);
 
 uint32_t window_capture(civ3::Window window, civ3::UiRect requested);
 void window_release_capture(civ3::Window window);
@@ -228,7 +224,6 @@ int32_t window_hit_frame(civ3::Window window, int32_t x, int32_t y);
 
 namespace civ3::engine {
 
-CIV3_GLOBAL(host_window, window_host, gaddr<Window>);
 void window_from_pointer(civ3::Window window, gaddr<int32_t> x, gaddr<int32_t> y);
 void window_set_host(civ3::Window window);
 
@@ -277,9 +272,6 @@ civ3::WindowHooks window_hooks_delete(civ3::WindowHooks hooks, uint32_t flags);
 } // namespace civ3::engine
 
 namespace civ3::engine {
-
-CIV3_GLOBAL(window_drawing_count, window_drawing_count, uint32_t);
-CIV3_GLOBAL(window_drawing_order, window_drawing_order, gaddr<Window>[0x800 / sizeof(uint32_t)]);
 
 void window_register(civ3::Window window);
 void window_register_root(const Window window);
@@ -354,16 +346,6 @@ void window_scroll_h_page(Window window, int32_t page);
 
 namespace civ3::engine {
 
-CIV3_GLOBAL(window_frame_defaults, window_frame_defaults, gaddr<Sprite>[11]);
-CIV3_GLOBAL_INIT(window_frame_initial, window_frame_initial, gaddr<Sprite>[11],
-                 {global_ptr<&art_assets::popup_border_top_left>(), global_ptr<&art_assets::popup_border_top_right>(),
-                  global_ptr<&art_assets::popup_border_bottom_left>(),
-                  global_ptr<&art_assets::popup_border_bottom_right>(), global_ptr<&art_assets::popup_border_top>(),
-                  global_ptr<&art_assets::popup_border_left>(), global_ptr<&art_assets::popup_border_right>(),
-                  global_ptr<&art_assets::popup_border_bottom>(), global_ptr<&art_assets::popup_border_top>(),
-                  global_ptr<&art_assets::popup_border_top_left>(),
-                  global_ptr<&art_assets::popup_border_top_right>()});
-
 void window_frame_set_defaults(gaddr<const gaddr<Sprite>> source);
 
 } // namespace civ3::engine
@@ -392,14 +374,5 @@ uint32_t tooltip_hide();
 void window_present_rectangle(civ3::UiRect rect);
 void window_cursor_erase(uint32_t present);
 void window_show_tip(civ3::Window window, gaddr<char> text, civ3::UiRect anchor);
-
-CIV3_GLOBAL(tooltip_box, window_pending_rectangle, UiRect);
-CIV3_GLOBAL(tooltip_text, window_tooltip_text, gaddr<uint8_t>);
-CIV3_GLOBAL(cursor_sprite, window_cursor_sprite, gaddr<Sprite>);
-CIV3_GLOBAL(cursor_x, window_cursor_x, int32_t);
-CIV3_GLOBAL(cursor_y, window_cursor_y, int32_t);
-CIV3_GLOBAL(cursor_width, window_cursor_width, uint32_t);
-CIV3_GLOBAL(cursor_height, window_cursor_height, uint32_t);
-CIV3_GLOBAL(cursor_dirty, window_cursor_dirty, UiRect);
 
 } // namespace civ3::engine

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "civ3/engine/rectangle.h"
+#include "jgl/state.h"
 #include "civ3/guest/bytes.h"
 #include "jgl/sprite.h"
 
@@ -35,7 +36,6 @@ struct Ratios {
 
 // MSVC _ftol (0x1004d9ec).
 inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
-
 
 inline bool clip(Surface surface, Rect r) {
 	const Rect clip = surface.clip_rect();

@@ -27,6 +27,9 @@
 #include "civ3/ui/scenario_screen.h"
 #include "platform/dialog.h"
 #include "platform/vfs.h"
+#include "civ3/game/state.h"
+#include "civ3/engine/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 #include <string_view>
@@ -118,7 +121,7 @@ std::string le32(uint32_t v) {
 // keys the rule tests' overlay starts with, so no earlier case's keys stay.
 constexpr std::string_view ini_head = "[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n";
 
-std::string prefs_path() { return std::string(Bytes(image_strings::prefs_file().get()).str()); }
+std::string prefs_path() { return std::string(Bytes(civ3::image_strings::prefs_file().get()).str()); }
 
 void test_prefs_reads(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
@@ -603,10 +606,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(write_file(ini, std::string(ini_head) + "Prefs Format=2\r\n"), "The preferences file can be written");
 	const std::string guest = R"(C:\Civ3\Conquests\Saves\RuleTest\Rule Saved.SAV)";
 	remove_file(guest);
-	net::net_globals::turn_waiting() = 1;
+	civ3::turn_waiting() = 1;
 	answer_dialog(guest);
 	save::save_game_dialog();
-	net::net_globals::turn_waiting() = 0;
+	civ3::turn_waiting() = 0;
 	const GameFile saved = read_file(guest);
 	const ScratchString key("Latest Save"), none("none");
 	const std::string latest(Bytes(prefs::read_string(key.ptr(), none.ptr(), 0)).str());
@@ -643,7 +646,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	                                               R"(Conquests\8 Napoleonic Europe Copy.biq)"};
 	for (const char* copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
 	remove_file(file);
-	const CampaignRecord record = the_campaign_record();
+	const CampaignRecord record = civ3::the_campaign_record();
 	hall_of_fame::record_reload(record);
 	const GameFile made = read_file(file);
 	h.check("campaign_record_create", "0x004a9050", "eleven_campaign_files", Record()
@@ -682,8 +685,8 @@ CIV3_RULE_TEST("files", "scenario_find_folder", "0x00597fe0", test_find_folder);
 // The game's exit removes the scenario's two temporary files (0x0059a240).
 void test_remove_temp_files(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const std::string in(Bytes(biq::bic_input_path().get()).str()),
-	    out(Bytes(biq::bic_output_path().get()).str());
+	const std::string in(Bytes(civ3::image_strings::bic_in_tmp_name().get()).str()),
+	    out(Bytes(civ3::image_strings::bic_out_tmp_name().get()).str());
 	h.require(write_file(in, "BICQ") && write_file(out, "BICQ"), "The temporary files can be written");
 	biq::remove_temp_files();
 	h.check("scenario_remove_temp_files", "0x0059a240", "both_there", Record()
@@ -868,12 +871,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 		ui::scenario_screen_load_art(screen);
 		scenario_list::fill(screen);
 		// The second list's files of the player, and how many it has.
-		const std::string bix = list_names(scenario_bix_files());
+		const std::string bix = list_names(civ3::scenario_bix_files());
 		std::string players;
 		for (size_t at = bix.find("Rule "); at != std::string::npos; at = bix.find("Rule ", at + 1))
 			players += bix.substr(at, bix.find(';', at) - at) + ";";
-		const Record lists = Record().add("biq", list_names(scenario_biq_files()))
-		                         .add("bix_count", scenario_bix_files().count().get()).add("bix_players", players);
+		const Record lists = Record().add("biq", list_names(civ3::scenario_biq_files()))
+		                         .add("bix_count", civ3::scenario_bix_files().count().get()).add("bix_players", players);
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		const Scenario s = the_scenario();
 		engine::window_create(screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u, Window::none(), Window::none(), engine::WindowFrameMetrics::none());

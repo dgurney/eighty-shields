@@ -2,6 +2,8 @@
 // (civ3/include/civ3/ui/mp_waiting.h).
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/front_end.h"
@@ -29,12 +31,11 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/senders.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
 
 void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
 
@@ -154,11 +155,11 @@ MpWaiting mp_waiting_delete_from_surface(Surface surface, int32_t flags) {
 }
 
 int32_t mp_waiting_static_initialize() {
-	mp_waiting_construct(::civ3::the_mp_waiting());
+	mp_waiting_construct(the_mp_waiting());
 	return platform::lifetime::on_exit(&civ3::ui::mp_waiting_static_destroy);
 }
 
-void mp_waiting_static_destroy() { mp_waiting_destruct(::civ3::the_mp_waiting()); }
+void mp_waiting_static_destroy() { mp_waiting_destruct(the_mp_waiting()); }
 
 } // namespace civ3::ui
 

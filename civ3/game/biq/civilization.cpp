@@ -5,6 +5,7 @@
 // index it names.
 
 #include "civ3/guest/code.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/clamp.h"
@@ -12,6 +13,7 @@
 #include "records.h"
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -346,12 +348,9 @@ int32_t civ3::biq::civilization::write(Civilization r, gaddr<CrtFile> file) {
 // leader's name and title.
 namespace {
 
-CIV3_GLOBAL(text_default_plural, text_param_default_plural, int32_t);
-CIV3_GLOBAL(text_default_gender, text_param_default_gender, int32_t);
-
 civ3::gaddr<char> grammar(int32_t gender, int32_t plural, civ3::gaddr<char> text) {
-	text_default_plural() = plural;
-	text_default_gender() = gender;
+	civ3::text_param_default_plural() = plural;
+	civ3::text_param_default_gender() = gender;
 	return text;
 }
 

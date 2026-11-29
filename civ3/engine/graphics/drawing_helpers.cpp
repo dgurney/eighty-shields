@@ -1,5 +1,6 @@
 // Numeric and memory helpers called by the engine's drawing objects.
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
@@ -82,7 +83,7 @@ civ3::UiRect civ3::engine::rect_set(UiRect r, uint32_t x, uint32_t y, uint32_t w
 // Packs 8-bit RGB channels into a high-bit-tagged RGB565 or RGB555 pixel
 // matching jgl's format (0x0048d180).
 uint32_t civ3::engine::color_from_rgb(uint32_t red, uint32_t green, uint32_t blue) {
-	const uint32_t is_565 = jgl_object_ptr()->is_rgb565();
+	const uint32_t is_565 = the_jgl()->is_rgb565();
 	const uint32_t b = (blue & 0xffu) >> 3;
 	if (is_565 == 1) return 0x80000000u | ((red & 0xf8u) << 8) | ((green & 0xfcu) << 3) | b;
 	return 0x80000000u | ((red & 0xf8u) << 7) | ((green & 0xf8u) << 2) | b;

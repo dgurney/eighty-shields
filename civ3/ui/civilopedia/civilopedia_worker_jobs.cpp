@@ -1,6 +1,7 @@
 // The Civilopedia's entries of the worker jobs (civ3/include/civ3/ui/civilopedia_records.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
@@ -14,6 +15,8 @@
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

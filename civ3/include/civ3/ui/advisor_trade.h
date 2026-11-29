@@ -46,8 +46,6 @@ struct TradeAdvisor : View<TradeAdvisor, TradeAdvisorLayout> {
 
 };
 
-CIV3_GLOBAL(the_trade_advisor, trade_advisor, TradeAdvisor);
-
 namespace ui {
 
 void trade_reset(TradeAdvisor self);

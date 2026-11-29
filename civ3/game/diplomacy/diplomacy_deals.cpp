@@ -2,6 +2,7 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/override.h"
@@ -18,6 +19,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 
@@ -65,8 +67,6 @@ constexpr int32_t alliance_war = 0x22;
 // Resource trade table layout: 3 bytes per player, 32 players per GOOD record.
 constexpr uint32_t trade_by_player = 3, max_players = 32;
 
-CIV3_GLOBAL(hotseat_screen_player, screen_player, int32_t);
-
 bool screen_sees(int32_t q) {
 	const int32_t s = civ3::game::the_interface().screen_player();
 	return (civ3::player(s).embassy()[q] && !civ3::player(s).at_war()[q]) ||
@@ -78,7 +78,7 @@ TripleList others_list(int32_t q, int32_t who) {
 civ3::Ptr<Field<uint8_t>> trades_of(int32_t q) { return civ3::player(q).unknown_1614(); }
 uint32_t trade_at(int32_t good, int32_t q) { return (static_cast<uint32_t>(good) * max_players + static_cast<uint32_t>(q)) * trade_by_player; }
 void take_back_acceptance(int32_t other) {
-	const int32_t screen = hotseat_screen_player();
+	const int32_t screen = civ3::game::the_interface().screen_player();
 	civ3::player(screen).hotseat_accepted()[other] = 0;
 	civ3::player(other).hotseat_accepted()[screen] = 0;
 }

@@ -20,6 +20,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -38,7 +39,6 @@ using civ3::Map;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
-
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 // The owner's war with another, as the original indexes it from the first

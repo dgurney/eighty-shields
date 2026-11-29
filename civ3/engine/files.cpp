@@ -14,6 +14,7 @@
 // whose results some of its functions return.
 
 #include "civ3/crt/strings.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"

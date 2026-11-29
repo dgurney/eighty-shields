@@ -28,18 +28,6 @@ inline std::recursive_mutex& session_lock() {
 namespace mp_setup {
 
 inline constexpr uint32_t slots = 8;
-CIV3_GLOBAL(slot_names, mp_slot_names, char[slots][0x104]);
-CIV3_GLOBAL(slot_words, mp_slot_words, uint32_t[2][slots]);
-
-// The slots emptied: the name and the two words.
-inline void clear_slots() {
-	for (uint32_t k = 0; k < slots; ++k) {
-		slot_names()[k].bytes()[0] = 0;
-		slot_words()[0][k] = 0;
-		slot_words()[1][k] = 0;
-	}
-}
-
 // The game's type (globals::mp_game_type): the main menu's hotseat and e-mail
 // games; the others are the lobby's.
 enum Type : int32_t { hotseat = 3, email = 4 };
@@ -133,10 +121,6 @@ struct MpSetup : View<MpSetup, MpSetupLayout> {
 	            rules_file, load_path, rules, turn_timer, machine_count, session_address, difficulty, turn_limit, victory_points,
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };
-
-CIV3_GLOBAL(the_mp_setup, mp_setup, MpSetup);
-CIV3_GLOBAL_ALIAS(mp_load_path, mp_setup, the_mp_setup().native().load_path);
-CIV3_GLOBAL_ALIAS(mp_session_address, mp_setup, the_mp_setup().native().session_address);
 
 } // namespace mp_setup
 } // namespace civ3

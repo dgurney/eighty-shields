@@ -10,6 +10,8 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
@@ -114,7 +116,7 @@ void civilopedia_government_picture(CivilopediaEntry self, int32_t x, int32_t y)
 	} else if (const int32_t tech = government(self).required_tech(); tech != -1) {
 		// Its tech's picture.
 		civ3::engine::sprite_construct(other_sprite.as<civ3::Sprite>());
-		civ3::ui::tech_picture(the_tech_tree(), tech, other_sprite.as<civ3::Sprite>());
+		civ3::ui::tech_picture(the_tech_tree().advisor().form(), tech, other_sprite.as<civ3::Sprite>());
 		draw(other_sprite);
 		civ3::engine::sprite_release(other_sprite.as<civ3::Sprite>());
 		end_sprite(other_sprite);

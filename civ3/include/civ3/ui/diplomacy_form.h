@@ -241,8 +241,6 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	CIV3_VIRTUAL(leave, leave_slot, void(uint8_t))
 };
 
-CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
-
 namespace ui {
 
 DiplomacyForm diplomacy_form_construct(DiplomacyForm self);

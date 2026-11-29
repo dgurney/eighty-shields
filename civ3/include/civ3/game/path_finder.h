@@ -41,8 +41,6 @@ struct PathFinder : View<PathFinder, PathFinderLayout> {
 	};
 };
 
-CIV3_GLOBAL(the_path_finder, path_finder, PathFinder);
-
 namespace path_finder {
 
 int32_t find(PathFinder f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);

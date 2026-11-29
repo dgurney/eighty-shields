@@ -9,6 +9,8 @@ namespace {
 
 constexpr uint32_t node_size = sizeof(jgl::ObjectNodeLayout);
 
+JGL_GLOBAL(the_object_list, object_list, ObjectList);
+
 } // namespace
 
 Object construct(Object self) {

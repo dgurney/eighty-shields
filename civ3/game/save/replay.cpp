@@ -13,6 +13,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/game.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -38,7 +39,6 @@ using civ3::gaddr;
 uint32_t make_fourcc(const char* text) {
 	return civ3::record_code(reinterpret_cast<const uint8_t*>(text), true);
 }
-
 
 // A list's head node, linked to itself.
 ListNode new_head() {

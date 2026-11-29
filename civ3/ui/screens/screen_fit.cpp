@@ -19,6 +19,7 @@
 // nothing reads; and the fonts the start-up picks, which differ only for a
 // screen 800 wide, below the least resolution.
 #include "civ3/ui/screen_fit.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -37,12 +38,12 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screens_start_up.h"
 #include "platform/display.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(advisor_map_view, advisor_map_view, MapView);
 
 // The game's depth, which it asks of the display as it starts.
 constexpr uint32_t depth_bits = 16;
@@ -152,7 +153,7 @@ void fit_main_gui(MainGui gui, uint32_t width, uint32_t height) {
 	// in a game (views_steps) also draws them again, which a fresh start
 	// does not: the cities' marks would come out otherwise.
 	map_view_lay_out(civ3::cast<MapView>(gui.navigator()), -1, -1, 1);
-	map_view_lay_out(advisor_map_view(), 0x12c, 0x91, 1);
+	map_view_lay_out(the_advisor_map_view(), 0x12c, 0x91, 1);
 }
 
 // What the start-up sets by the screen's size, set again for the new size,
@@ -166,11 +167,11 @@ void fit_screens(uint32_t width, uint32_t height) {
 	the_scenario().screen_height() = static_cast<int32_t>(height);
 	// jgl.dll 0x1003b810: the screen surface made anew at the size, the
 	// display left as it is.
-	engine::window_graphics()->keep_mode(width, height, depth_bits, 1);
+	engine::window_graphics().keep_mode(width, height, depth_bits, 1);
 	// The host window's resize reaches the main screen's form through
 	// engine_sink_size, as the start-up's window_set_host does; the line
 	// renderer then takes the form's new surface, as main_screen_init does.
-	engine::window_graphics()->place_window(0, 0, width, height);
+	engine::window_graphics().place_window(0, 0, width, height);
 	engine::opengl_init(the_line_renderer(), screen.surface());
 	popup_set_owner(screen.as<Window>().ptr(), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height));
 	resize(screen.turn_window(), width, height);

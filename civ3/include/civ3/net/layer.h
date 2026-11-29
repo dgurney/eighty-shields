@@ -141,8 +141,6 @@ struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
 };
 
-CIV3_GLOBAL(the_received, mp_received, MessageDeque);
-
 // ---------------------------------------------------------------- the hosts found
 
 // DPN_APPLICATION_DESC as a host found describes its session: the found
@@ -216,8 +214,6 @@ struct HostList : View<HostList, HostListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, head, size)
 };
-
-CIV3_GLOBAL(the_hosts, mp_hosts, HostList);
 
 // A found host's entry is kept for three of DirectPlay's enumeration
 // intervals since its last answer (0x0049b4e0, 0x0049ae60).

@@ -15,6 +15,7 @@
 #include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/save.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -43,7 +44,6 @@ using civ3::IdSlot;
 constexpr uint32_t animation_unread = 5;
 constexpr uint32_t list_capacity = 100;
 constexpr int32_t first_major_with_version = 0x14, first_minor_with_date = 4;
-
 
 void set_block(const City& city, const civ3::SavedRange<City>& r) {
 	city.io().set_block(city, r);

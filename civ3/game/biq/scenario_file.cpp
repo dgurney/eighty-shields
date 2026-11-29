@@ -37,6 +37,7 @@
 // logger (0x005f9920), which is not called.
 
 #include "civ3/engine/snippets.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/scenario_load.h"
@@ -58,6 +59,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/save.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <cstring>
@@ -83,6 +85,15 @@ CIV3_STRING(str_version_format, "%d.%02d");
 #define strcasecmp _stricmp
 #else
 #include <strings.h>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(conquests_mb_name, conquests_mb_name, gaddr<const char>, str_conquests_mb_name_text.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
+
 #endif
 
 namespace {
@@ -174,7 +185,6 @@ constexpr uint32_t largest_file = 0xfffffffd;
 // The locals that fread reads into, where the original's frame has them:
 // the magic and each section's tag, and the count and the
 // record's length of a section that is skipped. The calls go below them.
-
 
 // The tag and count of each section that the loader reads itself, where the
 // original's frame has them.
@@ -522,8 +532,6 @@ void set_text(civ3::game::Popup& popup, civ3::gaddr<const char> key, uint32_t fl
 	popup.show();
 }
 
-CIV3_GLOBAL(conquests_checksum_path, conquests_mb_name, gaddr<const char>);
-
 } // namespace
 
 int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
@@ -592,7 +600,7 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 			civ3::storage_t<uint32_t> expected_storage{};
 			Local<uint32_t> expected = civ3::local_view<uint32_t>(expected_storage);
 			expected = 0;
-			const gaddr<const char> mb_name(conquests_checksum_path().get());
+			const gaddr<const char> mb_name(civ3::image_strings::conquests_mb_name().get());
 			if (const civ3::gaddr<civ3::CrtFile> mb = crt::fopen(mb_name, ::civ3::source_literals::str_rb.ptr())) {
 				crt::fread(expected.ptr(), 4u, 1u, mb);
 				crt::fclose(mb);
@@ -623,7 +631,7 @@ int32_t civ3::biq::load_sequence(Scenario s, gaddr<const char> path, gaddr<const
 		scratch.bytes()[0] = 0;
 		civ3::crt::format(scratch.ptr(), ::source_literals::str_version_format.ptr(), static_cast<int32_t>(s.version().major()), static_cast<int32_t>(s.version().minor()));
 		set_text(popup, ::source_literals::str_load_scenario_error_version.ptr());
-	} else if (Bytes(path_copy).str() != Bytes(bic_input_path()).str()) {
+	} else if (Bytes(path_copy).str() != Bytes(civ3::image_strings::bic_in_tmp_name()).str()) {
 		// The scenario's name: the file's, without its folder and extension,
 		// through the name's buffer, with the C runtime's strncpy, as the
 		// path's copy can go on into it.

@@ -2,6 +2,9 @@
 // helpers (civ3/include/civ3/net/received.h).
 
 #include "civ3/engine/unit_art.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
+#include "civ3/net/senders.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/game/id_list.h"
 #include "civ3/guest/bytes.h"
@@ -26,16 +29,16 @@
 #include "civ3/net/battles.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/history_book.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/state.h"
 #include "platform/process.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 
 namespace {
-
-CIV3_GLOBAL(the_history_book, history_book, HistoryBook);
-
 
 // Whether this machine is the session's host (is_multiplayer_host, through
 // the network interface's jump to it at 0x0047b550 on mp_host).
@@ -132,7 +135,7 @@ void receive_step(MpObject self, MessageHead) {
 			players::do_production_phase(pl);
 			players::begin_turn(pl);
 		}
-		if (!net_globals::quit_game()) {
+		if (!quit_game()) {
 			game::ai_diplomacy(game);
 			world_turn();
 		}
@@ -249,7 +252,7 @@ void world_turn() {
 	++the_game().turn();
 	history::record_turn(the_history());
 	ui::window_refresh(civ3::the_main_gui().as<Form>());
-	net_globals::map_redraw() = 1;
+	map_redraw() = 1;
 	civ3::engine::unit_art_refresh(civ3::the_unit_art());
 	civ3::game::deferred_deletions_flush();
 }

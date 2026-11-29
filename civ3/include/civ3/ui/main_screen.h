@@ -140,24 +140,6 @@ struct RightClickScroll : View<RightClickScroll, RightClickScrollLayout> {
 		arrow_shown() = 1;
 	}
 };
-CIV3_GLOBAL(menu_scroll_icons, menu_scroll_arrows, embed<Sprite>[2]);
-CIV3_GLOBAL_INIT(main_screen_input_disabled, keys_off, uint8_t, 1);
-CIV3_GLOBAL_INIT(last_zoom_city, zoom_city, int32_t, -1);
-CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
-CIV3_GLOBAL(map_range_shown, map_range_shown, int32_t);
-CIV3_GLOBAL(right_click_scroll, right_click_menu_scroll, RightClickScroll);
-CIV3_GLOBAL(map_range, map_range, int32_t);
-CIV3_GLOBAL(map_range_x, map_range_x, int32_t);
-CIV3_GLOBAL(map_range_y, map_range_y, int32_t);
-CIV3_GLOBAL(screen_cursor_sprites, cursor_sprites, embed<Sprite>[23]);
-CIV3_GLOBAL(cursor_hot_x, cursor_hot_x, int32_t[23]);
-CIV3_GLOBAL(cursor_hot_y, cursor_hot_y, int32_t[23]);
-CIV3_GLOBAL_ELEMENT(cursor_images, cursor_sprites, screen_cursor_sprites, 12);
-CIV3_GLOBAL_ELEMENT(city_cursor, cursor_sprites, screen_cursor_sprites, 13);
-CIV3_GLOBAL_ELEMENT(cursor_images_hot_x, cursor_hot_x, cursor_hot_x, 12);
-CIV3_GLOBAL_ELEMENT(city_cursor_x, cursor_hot_x, cursor_hot_x, 13);
-CIV3_GLOBAL_ELEMENT(cursor_images_hot_y, cursor_hot_y, cursor_hot_y, 12);
-CIV3_GLOBAL_ELEMENT(city_cursor_y, cursor_hot_y, cursor_hot_y, 13);
 
 // A unit command's button on the main screen's interface (C3X's
 // Command_Button), 0x6dc bytes: a button, the command it issues and the
@@ -350,11 +332,6 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	static constexpr int32_t first_button = 0x2a;
 };
 
-CIV3_GLOBAL(the_main_gui, main_gui, MainGui);
-CIV3_GLOBAL_ALIAS(turn_panel_1, main_gui, the_main_gui().native().civilopedia_button);
-CIV3_GLOBAL_ALIAS(turn_panel_2, main_gui, the_main_gui().native().menu_button);
-CIV3_GLOBAL_ALIAS(turn_panel_3, main_gui, the_main_gui().native().advisors_button);
-
 struct MainScreenLayout {
 	static constexpr bool partial = true;
 
@@ -489,21 +466,8 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 
 // Original MainScreenLayout.surface = Form::surface_at.
 // Original MainScreenLayout.game_popup = MainScreen::popup_at.
-CIV3_GLOBAL(the_main_screen, main_screen, MainScreen);
-CIV3_GLOBAL_ALIAS(cnsl, main_screen, the_main_screen().native().cnsl);
-CIV3_GLOBAL_ALIAS(loading, main_screen, the_main_screen().native().loading);
-CIV3_GLOBAL_ALIAS(screen_player, main_screen, the_main_screen().native().screen_player);
-CIV3_GLOBAL_ALIAS(scroll_speed, main_screen, the_main_screen().native().scroll_speed);
-CIV3_GLOBAL_ALIAS(turn_waiting, main_screen, the_main_screen().native().turn_waiting);
-CIV3_GLOBAL_ALIAS(turn_window, main_screen, the_main_screen().native().turn_window);
-
-CIV3_GLOBAL_ALIAS(main_gui, main_screen, the_main_screen().native().main_gui.value);
-CIV3_GLOBAL_ALIAS(map_view, main_gui, the_main_gui().native().navigator.value);
-CIV3_GLOBAL_ALIAS(animator, main_screen, the_main_screen().native().animator.value);
 
 namespace ui {
-
-inline Field<int32_t> screen_player() { return the_main_screen().screen_player(); }
 
 void main_gui_show_notice(MainGui gui, gaddr<const char> key, NoticeAction action);
 

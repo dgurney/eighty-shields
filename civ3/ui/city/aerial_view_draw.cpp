@@ -30,8 +30,12 @@ CIV3_STRING(str_building_failed_to_draw, "building failed to draw\n");
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
 #include "civ3/ui/city_form.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
+
+namespace {
 
 CIV3_GLOBAL_INIT(art_keys, aerial_view_art_keys, char[0x52c],
 	"BLDG_Empty\0\0"
@@ -102,6 +106,8 @@ CIV3_GLOBAL_INIT(art_keys, aerial_view_art_keys, char[0x52c],
 	"BLDG_Granary\0\0\0\0"
 	"BLDG_Barracks\0\0\0"
 	"BLDG_Palace");
+
+} // namespace
 
 using namespace aerial;
 

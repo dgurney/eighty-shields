@@ -1,6 +1,8 @@
 // The domestic advisor's screen (civ3/include/civ3/ui/advisor_domestic.h).
 
 #include "civ3/ui/art_assets.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/aerial_view_parts.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/civilopedia_page.h"
@@ -59,6 +61,8 @@ CIV3_STRING(str_gcon_mobilization, "GCON_Mobilization");
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/regions.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <array>
 #include <cstring>
@@ -73,10 +77,6 @@ using namespace advisor_text;
 // The screen's fields, by their places in the form.
 // The window's slots.
 constexpr uint32_t rows = 9;
-CIV3_GLOBAL(domestic_culture_advisor, culture_advisor, Form);
-CIV3_GLOBAL(advisor_background, advisor_background, Surface);
-CIV3_GLOBAL(default_tooltip_font, default_tooltip_font, gaddr<DrawingFont>);
-CIV3_GLOBAL(happy_icon, happy_icon, Sprite);
 
 Surface surface_of(Form self) { return self.surface(); }
 void clear_dragging(DomesticAdvisor advisor) {
@@ -182,7 +182,7 @@ bool over_left_of(UiRect box, int32_t x, int32_t y) {
 void say_again(Form self) {
 	self.as<Advisor>().said_at() = platform::timer::milliseconds();
 	self.as<Advisor>().fading() = 0;
-	advisor_advice(civ3::the_advisor_words(), 0);
+	advisor_advice(the_advisor_words(), 0);
 }
 
 void hover_refresh(Form self) {
@@ -381,10 +381,10 @@ void domestic_advisor_right_up(Form self, int32_t x, int32_t y) {
 		const City chosen = city_at(held);
 		if (!chosen) continue;
 		// To the cultural advisor, on that city.
-		culture_advisor_select_city(domestic_culture_advisor(), chosen);
+		culture_advisor_select_city(the_culture_advisor().form(), chosen);
 		Field<int32_t> current = the_advisors().current();
 		if (current.get() == 4) continue;
-		const AdvisorsForm advisors = civ3::the_advisors();
+		const AdvisorsForm advisors = the_advisors();
 		if (!advisors_can_close(advisors)) continue;
 		current = 4;
 		if (!civ3::engine::window_shown(advisors.as<civ3::Window>())) continue;
@@ -523,7 +523,7 @@ void domestic_advisor_mouse_move(Form self, int32_t x, int32_t y) {
 			self.as<DomesticAdvisor>().hovered_order() = found;
 		}
 	}
-	const bool tab = static_cast<uint8_t>(civ3::ui::advisors_hover_tabs(civ3::the_advisors(), x, y));
+	const bool tab = static_cast<uint8_t>(civ3::ui::advisors_hover_tabs(the_advisors(), x, y));
 	if (!tab && !over) civ3::engine::tooltip_hide();
 }
 
@@ -603,7 +603,7 @@ void domestic_advisor_scrolled(Form self, int32_t, int32_t position) {
 void domestic_advisor_help_at(Form self, int32_t x, int32_t y) {
 	const auto open = [&](gaddr<const char> page) {
 		civ3::engine::tooltip_hide();
-		civ3::ui::civilopedia_open(civ3::the_civilopedia(), page, 1);
+		civ3::ui::civilopedia_open(the_civilopedia(), page, 1);
 	};
 	if (y > 0xf5 && y < 0x122) {
 		if (x > 0xea && x < 0x117) open(::civ3::source_literals::str_gcon_food.ptr());
@@ -721,7 +721,7 @@ bool domestic_advisor_city_advice(Form self) {
 	const DomesticAdvisor advisor = self.as<DomesticAdvisor>();
 	const Array<Text<0x104>, 55> labels = advisor.labels();
 	param_text(0, city.name().ptr());
-	Field<int32_t> value = civ3::the_advisors().mood();
+	Field<int32_t> value = the_advisors().mood();
 	const int32_t surplus = city.yields()[City::food_surplus];
 	if (surplus > 1) {
 		param_text(1, labels[42].ptr());
@@ -740,7 +740,7 @@ bool domestic_advisor_city_advice(Form self) {
 	param_text(4, ::civ3::source_literals::str_none.ptr());
 	// The city's size level: 0 or 1 within the second's most, else 2.
 	const int32_t size = city.population().size();
-	const Array<Field<int32_t>, 3> most = aerial::city_level_max_sizes();
+	const Array<Field<int32_t>, 3> most = city_level_max_sizes();
 	int32_t level = 2;
 	if (size <= most[1]) level = size > most[0] ? 1 : 0;
 	const int32_t food = city.food();
@@ -775,7 +775,7 @@ bool domestic_advisor_happiness_advice(Form self) {
 	if (!city) return true;
 	param_text(1, city.name().ptr());
 	const auto mood = [&](int32_t m) { return cities::citizens_in_mood(city, m); };
-	Field<int32_t> value = civ3::the_advisors().mood();
+	Field<int32_t> value = the_advisors().mood();
 	uint32_t line;
 	const int32_t unhappy = mood(2);
 	if (mood(0) > unhappy) {
@@ -1234,7 +1234,7 @@ void city_draw_order_icon(City city, Surface surface, int32_t x, int32_t y) {
 	const int32_t kind = order.type(), which = order.id();
 	Sprite sprite = Sprite::none();
 	if (kind == 2) sprite = the_unit_icons()[the_scenario().unit_types()[which].icon().get()];
-	else if (kind == 1) sprite = city_form_building_icon(civ3::the_city_form(), static_cast<int32_t>(which), false);
+	else if (kind == 1) sprite = city_form_building_icon(the_city_form(), static_cast<int32_t>(which), false);
 	else return;
 	civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette::none());
 }

@@ -4,6 +4,8 @@
 // players' records, in the setup or in a game.
 
 #include "civ3/net/layer_globals.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/mp_setup.h"
@@ -20,7 +22,10 @@
 #include "civ3/net/mp_session.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/session.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -65,7 +70,7 @@ bool left_game(int32_t r) {
 	if (the_game().player_bits() & 1u << (civ3::player(static_cast<uint32_t>(record.player().get())).id() & 0x1f))
 		send_check_elimination(the_mp_object(), record.player().get());
 	if (record.player() == civ3::the_main_screen().screen_player().get()) {
-		net_globals::quit_game() = 1;
+		quit_game() = 1;
 		net_globals::back_to_menu() = 1;
 		return false;
 	}

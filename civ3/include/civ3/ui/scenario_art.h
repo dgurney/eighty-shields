@@ -35,9 +35,6 @@ struct CitizenArt : View<CitizenArt, CitizenArtLayout> {
 
 };
 
-CIV3_GLOBAL(the_citizen_art, citizen_art, CitizenArt);
-CIV3_GLOBAL_ALIAS(unhappiness_cause_names, citizen_art, the_citizen_art().native().unhappiness_reasons);
-
 namespace ui {
 
 // The units' thirty-two palettes (0x00406540, of globals::unit_art): 0, or

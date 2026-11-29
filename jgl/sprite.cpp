@@ -2,6 +2,7 @@
 // Trimmed sprites (sprite_flag::trimmed) never occur and their paths are omitted.
 
 #include "jgl/crt.h"
+#include "jgl/state.h"
 #include "jgl/object.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/sprite.h"

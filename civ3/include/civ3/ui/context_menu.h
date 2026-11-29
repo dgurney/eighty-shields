@@ -43,13 +43,6 @@ struct ContextMenuMarkedColors : View<ContextMenuMarkedColors, ContextMenuMarked
 	CIV3_FIELDS(text, shadow)
 };
 
-CIV3_GLOBAL_INIT(the_context_menu_colors, menu_look, ContextMenuColors, {247, 255, 7, -1, -1, -1, 7, 248});
-CIV3_GLOBAL(the_context_menu_selection_colors, menu_colors, ContextMenuSelectionColors);
-CIV3_GLOBAL_INIT(the_context_menu_marked_colors, menu_item_colors, ContextMenuMarkedColors, {249, 248});
-CIV3_GLOBAL_INIT(context_menu_border, menu_border, int32_t, 2);
-CIV3_GLOBAL_INIT(context_menu_margin, menu_margin, int32_t, 10);
-CIV3_GLOBAL(context_menu_font, font_14, gaddr<DrawingFont>);
-
 // Menu item (0x1c bytes): text split at '|', with '&' stripped for its mnemonic key.
 struct MenuItemLayout {
 	gaddr<int8_t> text;                // 0x00, heap string, or null for a free slot
@@ -85,8 +78,6 @@ struct ContextMenuDrawHooks : View<ContextMenuDrawHooks, ContextMenuDrawHooksLay
 	using View::View;
 	CIV3_FIELDS(item, menu)
 };
-
-CIV3_GLOBAL(context_menu_draw_hooks, menu_hooks, ContextMenuDrawHooks);
 
 struct ContextMenuLayout {
 	static constexpr bool partial = true;
@@ -131,8 +122,6 @@ struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 		out_of_range = 0x1b,
 	};
 };
-
-CIV3_GLOBAL(the_right_click_menu, right_click_menu, ContextMenu);
 
 namespace ui {
 

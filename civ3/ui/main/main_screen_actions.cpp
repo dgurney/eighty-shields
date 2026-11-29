@@ -14,13 +14,12 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 int32_t moves_left(Unit u) {
 	const int32_t used = u.moves_used();

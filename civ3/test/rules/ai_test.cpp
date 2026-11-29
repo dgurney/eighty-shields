@@ -21,6 +21,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 #include <string_view>

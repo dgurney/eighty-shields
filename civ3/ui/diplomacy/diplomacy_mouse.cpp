@@ -14,6 +14,8 @@
 #include <algorithm>
 
 #include "civ3/ui/diplomacy_text.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -186,7 +188,7 @@ bool hover_deals(DiplomacyForm self, int32_t x, int32_t y) {
 	self.hovered_their_offer() = row;
 	self.hovered_our_offer() = row;
 	if (!feedback_on()) return true;
-	TripleNode theirs = deals(self.other(), civ3::ui::screen_player().get()), ours = deals(civ3::ui::screen_player().get(), self.other());
+	TripleNode theirs = deals(self.other(), civ3::screen_player().get()), ours = deals(civ3::screen_player().get(), self.other());
 	uint32_t n = 0;
 	while (theirs && ours) {
 		const int32_t end_turn = ours.item()[2];
@@ -227,7 +229,7 @@ int32_t box_effect(DiplomacyForm self, int32_t box) {
 	const TripleList theirs = self.their_offers()[other], ours = self.our_offers()[other];
 	const bool came = self.hovered_box() != box;
 	const bool trading = self.trade_state() == 1;
-	const auto any_deals = [&] { return deals(civ3::ui::screen_player().get(), self.other()) || deals(self.other(), civ3::ui::screen_player().get()); };
+	const auto any_deals = [&] { return deals(civ3::screen_player().get(), self.other()) || deals(self.other(), civ3::screen_player().get()); };
 	// The rows of a list of what can be traded that its room does not hold.
 	const auto rows_below = [&](bool our_side) {
 		uint32_t rows = 0;
@@ -244,7 +246,7 @@ int32_t box_effect(DiplomacyForm self, int32_t box) {
 	};
 	// The rows of the deals in force: of each, as many as the side with more.
 	const auto deals_below = [&] {
-		TripleNode their_deal = deals(self.other(), civ3::ui::screen_player().get()), our_deal = deals(civ3::ui::screen_player().get(), self.other());
+		TripleNode their_deal = deals(self.other(), civ3::screen_player().get()), our_deal = deals(civ3::screen_player().get(), self.other());
 		uint32_t rows = 0;
 		while (their_deal && our_deal) {
 			const int32_t their_count = their_deal.item()[1], our_count = our_deal.item()[1];

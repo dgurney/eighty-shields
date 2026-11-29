@@ -55,8 +55,6 @@ struct GamespyStaging : View<GamespyStaging, GamespyStagingLayout> {
 	ScrollBar scroll_bar() const { return member_at<ScrollBar>(static_cast<uint32_t>(offsetof(GamespyStagingLayout, scroll))); }
 };
 
-CIV3_GLOBAL(the_gamespy_staging, gamespy_staging, GamespyStaging);
-
 namespace ui {
 
 // A picker's constructor (0x00496880) and destructor (0x004968a0): the

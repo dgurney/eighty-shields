@@ -1,5 +1,6 @@
 // Sprites and the FLC player's drawing state.
 #include "civ3/engine/sprites.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
@@ -18,8 +19,6 @@ using civ3::Sprite;
 using civ3::Surface;
 namespace engine = civ3::engine;
 
-CIV3_GLOBAL(temporary_surface, sprite_temporary_surface, Surface);
-
 gaddr<JglPalette> palette(Palette p) { return p ? p.jgl_palette().get() : nullptr; }
 
 void dimensions(Sprite s, uint32_t w, uint32_t h) {
@@ -32,7 +31,7 @@ void dimensions(Sprite s, uint32_t w, uint32_t h) {
 }
 
 uint32_t deferred(Sprite s, Surface dest, uint32_t x, uint32_t y, uint32_t key, bool keyed) {
-	const Surface temp = temporary_surface();
+	const Surface temp = civ3::sprite_temporary_surface();
 	const uint32_t result = engine::pcx_read(temp, s.path().get().as<const char>(), Palette::none(), 10, 0xec, 0);
 	if (result) return result;
 	const uint32_t copied = keyed ? engine::surface_copy_keyed(temp, dest, x, y, key)
@@ -63,15 +62,15 @@ uint32_t scaled_draw(Sprite s, Surface dest, uint32_t x, uint32_t y, Mode mode, 
 	const Local<uint32_t> oldy = civ3::local_view<uint32_t>(oldy_storage);
 	civ3::storage_t<uint32_t> oldden_storage{};
 	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
-	civ3::jgl_object_ptr()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
-	civ3::jgl_object_ptr()->set_sprite_scale(sx, sy, den);
+	civ3::the_jgl()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
+	civ3::the_jgl()->set_sprite_scale(sx, sy, den);
 	const int32_t ox = s.origin_x(), oy = s.origin_y();
 	s.origin_x() = scaled_origin(ox, sx, den);
 	s.origin_y() = scaled_origin(oy, sy, den);
 	const uint32_t result = Draw(s, dest, x, y, mode, pal);
 	s.origin_x() = ox;
 	s.origin_y() = oy;
-	civ3::jgl_object_ptr()->set_sprite_scale(oldx, oldy, oldden);
+	civ3::the_jgl()->set_sprite_scale(oldx, oldy, oldden);
 	return result;
 }
 
@@ -107,8 +106,8 @@ gaddr<void> civ3::engine::sprite_vector_delete(Sprite s, uint32_t flags) {
 	return block;
 }
 void civ3::engine::sprite_release(const civ3::Sprite s) {
-	if (!jgl_object_ptr()) return;
-	if (s.jgl_sprite()) jgl_object_ptr()->destroy_sprite(s.jgl_sprite());
+	if (!the_jgl()) return;
+	if (s.jgl_sprite()) the_jgl()->destroy_sprite(s.jgl_sprite());
 	if (s.path().get()) {
 		civ3::crt::free(s.path().get());
 		s.path() = nullptr;
@@ -218,13 +217,13 @@ void civ3::engine::sprite_copy(Sprite s, Sprite source) {
 	s.origin_x() = source.origin_x();
 	s.origin_y() = source.origin_y();
 	s.flags() = source.flags();
-	s.jgl_sprite() = jgl_object_ptr()->make_sprite(s.jgl_sprite().ptr(), s.flags());
+	s.jgl_sprite() = the_jgl()->make_sprite(s.jgl_sprite().ptr(), s.flags());
 	drawing_sprite(s).set_key(0xff);
 	drawing_sprite(s).copy(source.jgl_sprite().get());
 }
 uint32_t civ3::engine::sprite_create8(Sprite s, uint32_t w, uint32_t h) {
 	sprite_release(s);
-	s.jgl_sprite() = jgl_object_ptr()->make_sprite(s ? s.jgl_sprite().ptr() : nullptr, 1);
+	s.jgl_sprite() = the_jgl()->make_sprite(s ? s.jgl_sprite().ptr() : nullptr, 1);
 	drawing_sprite(s).set_key(0xff);
 	const uint32_t result = drawing_sprite(s).load(nullptr, w, h, 8, 1, palette(primary_palette()));
 	if (!result) dimensions(s, w, h);
@@ -232,7 +231,7 @@ uint32_t civ3::engine::sprite_create8(Sprite s, uint32_t w, uint32_t h) {
 }
 uint32_t civ3::engine::sprite_create_screen(Sprite s, uint32_t w, uint32_t h) {
 	sprite_release(s);
-	s.jgl_sprite() = jgl_object_ptr()->make_sprite(s ? s.jgl_sprite().ptr() : nullptr, 1);
+	s.jgl_sprite() = the_jgl()->make_sprite(s ? s.jgl_sprite().ptr() : nullptr, 1);
 	drawing_sprite(s).set_key(0xff);
 	const gaddr<const uint32_t> format = screen_pixel_format();
 	const uint32_t result = drawing_sprite(s).load(nullptr, w, h, deref(format), 1, palette(primary_palette()));
@@ -278,7 +277,7 @@ uint32_t civ3::engine::sprite_draw(Sprite s, Surface dest, uint32_t x, uint32_t 
 	const Local<uint32_t> sy = civ3::local_view<uint32_t>(sy_storage);
 	civ3::storage_t<uint32_t> den_storage{};
 	const Local<uint32_t> den = civ3::local_view<uint32_t>(den_storage);
-	jgl_object_ptr()->get_sprite_scale(sx.ptr(), sy.ptr(), den.ptr());
+	the_jgl()->get_sprite_scale(sx.ptr(), sy.ptr(), den.ptr());
 	return drawing_sprite(s).draw(dest.jgl_surface().get(), scaled_origin(s.origin_x(), sx, den) + x, scaled_origin(s.origin_y(), sy, den) + y, palette(pal));
 }
 uint32_t civ3::engine::sprite_draw_scaled(Sprite s, Surface dest, uint32_t x, uint32_t y, uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
@@ -292,10 +291,10 @@ uint32_t civ3::engine::sprite_draw_scaled(Sprite s, Surface dest, uint32_t x, ui
 	const Local<uint32_t> oldy = civ3::local_view<uint32_t>(oldy_storage);
 	civ3::storage_t<uint32_t> oldden_storage{};
 	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
-	jgl_object_ptr()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
-	jgl_object_ptr()->set_sprite_scale(sx, sy, den);
+	the_jgl()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
+	the_jgl()->set_sprite_scale(sx, sy, den);
 	drawing_sprite(s).draw(dest.jgl_surface().get(), scaled_origin(s.origin_x(), sx, den) + x, scaled_origin(s.origin_y(), sy, den) + y, palette(pal));
-	jgl_object_ptr()->set_sprite_scale(oldx, oldy, oldden);
+	the_jgl()->set_sprite_scale(oldx, oldy, oldden);
 	return 0;
 }
 uint32_t civ3::engine::sprite_draw_blended_scaled(Sprite s, Surface under, Surface onto, uint32_t x, uint32_t y, uint32_t sx, uint32_t sy, uint32_t den, gaddr<const uint8_t> mode, Palette pal) {
@@ -309,14 +308,14 @@ uint32_t civ3::engine::sprite_draw_blended_scaled(Sprite s, Surface under, Surfa
 	civ3::storage_t<uint32_t> oldden_storage{};
 	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
 	const int32_t ox = s.origin_x(), oy = s.origin_y();
-	jgl_object_ptr()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
-	jgl_object_ptr()->set_sprite_scale(sx, sy, den);
+	the_jgl()->get_sprite_scale(oldx.ptr(), oldy.ptr(), oldden.ptr());
+	the_jgl()->set_sprite_scale(sx, sy, den);
 	s.origin_x() = scaled_origin(ox, sx, den);
 	s.origin_y() = scaled_origin(oy, sy, den);
 	const uint32_t result = drawing_sprite(s).draw_blended_scaled(under.jgl_surface().get(), onto.jgl_surface().get(), s.origin_x() + x, s.origin_y() + y, sx, sy, den, mode, palette(pal));
 	s.origin_x() = ox;
 	s.origin_y() = oy;
-	jgl_object_ptr()->set_sprite_scale(oldx, oldy, oldden);
+	the_jgl()->set_sprite_scale(oldx, oldy, oldden);
 	return result;
 }
 uint32_t civ3::engine::flc_player_attach(FlcPlayer p, Flc flc, uint32_t cache) {
@@ -335,7 +334,7 @@ uint32_t civ3::engine::flc_player_attach(FlcPlayer p, Flc flc, uint32_t cache) {
 	main.origin_y() = header.top();
 	main.width() = header.sprite_width();
 	main.height() = header.sprite_height();
-	const Palette pal = flc.palette() ? *flc.palette() : *default_palette_ptr();
+	const Palette pal = flc.palette() ? *flc.palette() : *default_palette();
 	if (main.jgl_sprite() && pal) drawing_sprite(main).set_palette(palette(pal));
 	if (cache) {
 		const uint32_t count = header.directions();

@@ -5,6 +5,7 @@
 // the grammar's gender and plurality for the text that follows.
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/labels.h"
@@ -19,6 +20,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/platform.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -31,21 +33,19 @@ Civilization race_of(const Player& p) {
 
 // The grammar's gender for the text that follows, in the singular.
 void set_gender(int32_t gender) {
-	civ3::snippet_state::default_plural() = 0;
-	civ3::snippet_state::default_gender() = gender;
+	civ3::text_param_default_plural() = 0;
+	civ3::text_param_default_gender() = gender;
 }
 
 // Whether a text is set: its first byte, as the original tests it.
 template <size_t N> bool set(const civ3::Text<N>& t) { return t.bytes()[0] != 0; }
-
-CIV3_GLOBAL(player_palette_schemes, player_palettes, civ3::gaddr<civ3::Palette>[32]);
 
 // A colour scheme's palette entry, as an opaque RGB555 pixel: the original
 // asks jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat). A scheme's palette always has its jgl palette; without one
 // the original reads the bytes at address 0.
 uint32_t scheme_pixel(int32_t scheme, uint32_t entry) {
-	const civ3::JglPalette palette = civ3::drawing_palette(*player_palette_schemes()[scheme]);
+	const civ3::JglPalette palette = civ3::drawing_palette(*civ3::player_palettes()[scheme]);
 	const civ3::Bytes rgb(palette ? palette.entry_colour(entry) : civ3::gaddr<uint8_t>(nullptr));
 	const uint32_t r = rgb.at<uint8_t>(0), g = rgb.at<uint8_t>(1), b = rgb.at<uint8_t>(2);
 	return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;

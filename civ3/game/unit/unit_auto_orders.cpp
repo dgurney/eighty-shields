@@ -19,6 +19,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -50,8 +51,6 @@ constexpr uint32_t sea_tech = 0x2000, ocean_tech = 0x4000, sea_wonder = 1;
 constexpr uint32_t irrigates_anywhere = 2;
 constexpr int32_t most_points = 9999;
 
-
-
 int32_t moves_left_now(const Unit& u) {
 	const int32_t v = civ3::units::max_move_points(u) - u.moves_used();
 	return v < 0 ? 0 : v > most_points ? most_points : v;
@@ -62,7 +61,6 @@ bool alive_now(const Unit& u) {
 void give_orders(const Unit& u, int32_t state) {
 	civ3::units::set_state(u, state);
 }
-
 
 Tile tile_there_unchecked(int32_t x, int32_t y) {
 	const Map map = civ3::the_map();

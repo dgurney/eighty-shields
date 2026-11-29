@@ -2,6 +2,8 @@
 // (civ3/include/civ3/ui/mp_setup_screen.h).
 
 #include "civ3/crt/format.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/text_field_group.h"
 #include "civ3/ui/ui_styles.h"
@@ -54,12 +56,12 @@ CIV3_STRING(str_mp_tournament, "Scenarios\\MPTournament.biq");
 #include "civ3/net/session.h"
 #include "civ3/net/setup_resets.h"
 #include "civ3/net/setup_messages.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
 
 bool human_leader() {
 	return civ3::the_scenario().leader_count() > 0 &&
@@ -157,20 +159,20 @@ void mp_session_name_leader(MpSession self, int32_t k) {
 			// spaces made underscores; a new leader's name asks for its
 			// gender too.
 			bool renamed = false;
-			if (::civ3::Bytes(name_at).str() != civ3::bytes_of(civ3::entered_text_slots()[0]).str()) {
-				const Bytes name = civ3::bytes_of(civ3::entered_text_slots()[0]);
+			if (::civ3::Bytes(name_at).str() != civ3::bytes_of(snippet_state::entered_text()[0]).str()) {
+				const Bytes name = civ3::bytes_of(snippet_state::entered_text()[0]);
 				for (uint32_t i = 0; name.at<uint8_t>(i); ++i)
 					if (name.at<uint8_t>(i) == ' ') name.at<uint8_t>(i) = '_';
-				civ3::bytes_of(r.name()).strcpy(civ3::bytes_of(civ3::entered_text_slots()[0]));
+				civ3::bytes_of(r.name()).strcpy(civ3::bytes_of(snippet_state::entered_text()[0]));
 				renamed = true;
 			}
 			const auto take = [&](gaddr<uint8_t> shown_at, gaddr<char> entered, gaddr<char> into) {
 				if (::civ3::Bytes(shown_at).str() != ::civ3::Bytes(entered).str()) ::civ3::Bytes(into).strcpy(::civ3::Bytes(entered));
 			};
-			take(formal_at, civ3::entered_text_slots()[1].ptr(), r.formal_name().ptr());
-			take(noun_at, civ3::entered_text_slots()[2].ptr(), r.noun().ptr());
-			take(adjective_at, civ3::entered_text_slots()[3].ptr(), r.adjective().ptr());
-			take(title_at, civ3::entered_text_slots()[4].ptr(), r.title().ptr());
+			take(formal_at, snippet_state::entered_text()[1].ptr(), r.formal_name().ptr());
+			take(noun_at, snippet_state::entered_text()[2].ptr(), r.noun().ptr());
+			take(adjective_at, snippet_state::entered_text()[3].ptr(), r.adjective().ptr());
+			take(title_at, snippet_state::entered_text()[4].ptr(), r.title().ptr());
 			if (renamed) {
 				civ3::engine::text_param_string(0, r.name().ptr(), -1, -1);
 				form.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_customgender.ptr(), -1, 0, 0, 0);

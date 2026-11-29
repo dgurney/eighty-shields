@@ -8,8 +8,6 @@
 // Changing flags or resources also updates yields for the local city.
 namespace civ3 {
 
-CIV3_GLOBAL(tile_record_version, tile_record_version, int32_t);
-
 struct Player;
 struct Unit;
 
@@ -54,12 +52,6 @@ struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 // `airlifted`.
 inline constexpr SavedRange<MapBuilding> map_building_block = CIV3_SAVED_TO(MapBuilding, id, owner, 4);
 inline constexpr SavedRange<MapBuilding> airbase_block = CIV3_SAVED_TO(MapBuilding, id, airlifted, 4);
-
-CIV3_GLOBAL(airbases, airbase_list, IdList);
-CIV3_GLOBAL(colonies, colony_list, IdList);
-CIV3_GLOBAL(radar_towers, radar_tower_list, IdList);
-CIV3_GLOBAL(victory_locations, victory_location_list, IdList);
-CIV3_GLOBAL(outposts, outpost_list, IdList);
 
 namespace tile {
 

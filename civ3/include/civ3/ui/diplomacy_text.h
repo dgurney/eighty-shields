@@ -3,6 +3,7 @@
 #pragma once
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
@@ -18,6 +19,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui::diplomacy_screen {
 

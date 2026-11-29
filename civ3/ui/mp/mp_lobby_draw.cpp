@@ -1,4 +1,5 @@
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -30,13 +31,11 @@ CIV3_STRING(str_players_of, "%d / %d");
 #include "civ3/crt/format.h"
 #include "civ3/game/labels.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 void append(gaddr<char> to, gaddr<const char> text) {
 	::civ3::Bytes(to + static_cast<int32_t>(civ3::Bytes(to).length())).strcpy(::civ3::Bytes(text));

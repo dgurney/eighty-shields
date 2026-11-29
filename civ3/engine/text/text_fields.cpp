@@ -5,6 +5,7 @@
 // reader then goes on after the comma. The string pool is an arena that
 // keeps copies of the label file's lines; text_buffer is the game's one.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/image_strings.h"
@@ -16,6 +17,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/source_literals.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <iterator>
@@ -30,7 +32,6 @@ CIV3_STRING(str_nil, "-Nil-");
 
 } // namespace source_literals
 
-CIV3_GLOBAL(prefs_value, prefs_value, civ3::gaddr<char>);
 CIV3_GLOBAL(prefs_value2, prefs_value2, civ3::gaddr<char>);
 CIV3_GLOBAL(text_label_count, text_label_count, uint32_t);
 CIV3_GLOBAL(loaded_labels_path, loaded_labels_path, char[0x104]);
@@ -41,6 +42,8 @@ using civ3::TextIndex;
 using civ3::TextReader;
 using civ3::gaddr;
 namespace crt = civ3::crt;
+
+CIV3_GLOBAL(the_text_indexes, text_indexes, civ3::embed<TextIndex>[TextIndex::count_of]);
 
 bool same_ignoring_case(std::string_view a, std::string_view b) {
 	return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](uint8_t first, uint8_t second) {
@@ -166,7 +169,7 @@ void civ3::engine::text_reader_global_destruct() {
 // captures the buffers allocated by the global reader's constructor.
 gaddr<char> civ3::engine::prefs_value_init() {
 	const gaddr<char> line = the_text_reader().line().get();
-	prefs_value().set(line);
+	civ3::prefs_value().set(line);
 	return line;
 }
 gaddr<char> civ3::engine::prefs_value2_init() {

@@ -17,6 +17,8 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <string_view>

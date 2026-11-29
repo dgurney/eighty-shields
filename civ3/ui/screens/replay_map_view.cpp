@@ -14,11 +14,11 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The grey a tile of no one's goes halfway to: RGB555's, as the originals
 // pick it for IsRGB565's 0 (0x800039e7 for RGB565).

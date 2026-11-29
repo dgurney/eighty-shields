@@ -23,10 +23,6 @@ struct WindowEventSink : View<WindowEventSink, WindowEventSinkLayout> {
 	CIV3_FIELDS(vtable)
 };
 
-CIV3_GLOBAL(window_event_sink, window_jgl_hook, WindowEventSink);
-CIV3_GLOBAL(pending_surface, window_pending_surface, Surface);
-CIV3_GLOBAL(screen_surface, window_screen_surface, Surface);
-
 struct WindowGraphics : View<WindowGraphics, WindowGraphicsLayout> {
 	using View::View;
 	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink, gaddr<const char>, Surface, uint32_t))
@@ -60,8 +56,6 @@ struct WindowGraphics : View<WindowGraphics, WindowGraphicsLayout> {
 	CIV3_VIRTUAL(window_rect, 0x38, void(UiRect))
 	CIV3_VIRTUAL(invalidate_window, 0x30, uint32_t(UiRect))
 };
-
-CIV3_GLOBAL(window_graphics, jgl, gaddr<WindowGraphics>);
 
 struct WindowSurfaceLayout {
 	static constexpr bool partial = true;

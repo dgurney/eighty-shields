@@ -2,6 +2,7 @@
 #pragma once
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/unit.h"
@@ -14,6 +15,8 @@
 #include "civ3/source_literals.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/interface_art.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <charconv>
 
@@ -59,7 +62,6 @@ inline void fit_text(Surface surface) {
 	} while (width() > 0x3c);
 	civ3::bytes_of(temp_str()).strcat(source_literals::str_ellipsis.get());
 }
-
 
 // Multiplayer clears debug bits 2 and 3 before checking.
 inline bool debug_bit(uint32_t bit) {

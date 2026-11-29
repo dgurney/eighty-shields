@@ -4,6 +4,7 @@
 // was started. The cursor's static sprite, which a start option would load,
 // lives with them.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/debug_trace.h"
@@ -11,7 +12,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/popup.h"
-#include "civ3/ui/window_defaults.h"
+#include "civ3/engine/window_defaults.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/startup.h"
@@ -22,8 +23,6 @@
 namespace {
 
 CIV3_GLOBAL(engine_start_flags, engine_start_flags, uint32_t);
-CIV3_GLOBAL(global_font, font_global, civ3::DrawingFont);
-CIV3_GLOBAL(window_resources, window_resource_defaults, civ3::WindowResourceDefaults);
 CIV3_GLOBAL(engine_cursor_width, engine_cursor_width, uint32_t);
 CIV3_GLOBAL(engine_cursor_height, engine_cursor_height, uint32_t);
 CIV3_GLOBAL(engine_cursor_sprite, engine_cursor_sprite, civ3::Sprite);
@@ -54,7 +53,7 @@ enum Flag : uint32_t {
 uint32_t civ3::engine::engine_start(gaddr<const char> path, gaddr<const char> title, uint32_t flags, uint32_t resource) {
 	engine_start_flags() = flags;
 	const civ3::engine::WindowGraphics jgl = civ3::engine::engine_load_jgl(path);
-	civ3::engine::window_graphics() = jgl;
+	civ3::the_jgl() = jgl.ptr().as<civ3::JglObject>();
 	if (!jgl) return 0x19;
 	if (flags & jgl_window) {
 		const uint32_t result = jgl.initialize(civ3::engine::window_event_sink(), title, civ3::engine::screen_surface(), resource);
@@ -68,17 +67,17 @@ uint32_t civ3::engine::engine_start(gaddr<const char> path, gaddr<const char> ti
 	}
 	if (flags & palettes) {
 		palette_manager_init();
-		default_palette_ptr() = primary_palette();
+		default_palette() = primary_palette();
 		civ3::engine::palette_make(primary_palette());
 		civ3::engine::palette_present(primary_palette());
 	}
-	if (flags & engine_state) {
+	if (flags & Flag::engine_state) {
 		if (const uint32_t result = engine_zero()) return result;
 	}
 	if (flags & fonts) {
-		if (const uint32_t result = civ3::engine::fonts_initialize(global_font())) return result;
-		ui::button_set_default_fonts(global_font(), gaddr<DrawingFont>{}, gaddr<DrawingFont>{});
-		window_resources().title_font() = default_font_ptr().get();
+		if (const uint32_t result = civ3::engine::fonts_initialize(civ3::global_font())) return result;
+		ui::button_set_default_fonts(civ3::global_font(), gaddr<DrawingFont>{}, gaddr<DrawingFont>{});
+		civ3::window_resources().title_font() = default_font().get();
 	}
 	if (flags & file_labels) {
 		if (const uint32_t result = civ3::engine::file_window_title_load()) return result;

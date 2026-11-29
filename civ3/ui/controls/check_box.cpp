@@ -2,11 +2,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/check_box.h"
-
-
-namespace {
-CIV3_GLOBAL(check_box_images, check_box_images, civ3::gaddr<civ3::Sprite>[3]);
-}
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -26,9 +22,8 @@ void reset_fields(CheckBox self) {
 	self.cursor_row() = 0;
 	self.on_change() = nullptr;
 	self.on_choose() = nullptr;
-	for (uint32_t k = 0; k < 3; ++k) self.images()[k] = check_box_images()[k];
+	for (uint32_t k = 0; k < 3; ++k) self.images()[k] = check_box_marks()[k];
 }
-
 
 uint32_t seek(CheckBox self, int32_t id) {
 	const NameList rows = self.base().rows();

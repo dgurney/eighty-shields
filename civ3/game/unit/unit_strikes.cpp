@@ -2,6 +2,7 @@
 
 #include "civ3/guest/frame.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -15,6 +16,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 

@@ -2,6 +2,8 @@
 
 #include "civ3/engine/files.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/frame.h"
@@ -23,6 +25,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -83,7 +86,6 @@ constexpr uint32_t relation_spies_caught = 4;
 // The kinds of espionage object.
 constexpr int32_t kind_diplomat = 1, kind_spy = 2;
 
-
 City city_at(int32_t id) { return {civ3::the_city_list().object(id).as<City>()}; }
 int32_t capital(int32_t q) { return civ3::player(q).capital(); }
 // Whether player q's government is immune to a mission.
@@ -100,7 +102,6 @@ int32_t table(gaddr<const int32_t> at, int32_t i) { return elements(at)[i]; }
 void text_param(uint32_t index, gaddr<char> text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-
 
 // The game's popup with a text, shown.
 void tell(civ3::game::Popup& popup, gaddr<const char> text) {

@@ -23,6 +23,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 #include <optional>
@@ -68,7 +69,6 @@ constexpr int32_t most_steps = 0x100;
 constexpr uint32_t offence = 1;
 constexpr uint32_t of_type = 1;
 
-
 uint32_t id_bit(int32_t player) {
 	return 1u << (civ3::the_players()[static_cast<uint32_t>(player)].id().get() & 31);
 }
@@ -86,7 +86,6 @@ int32_t relation_18(int32_t player, int32_t other) {
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
-
 
 // Whether the player has explored (x, y), and whether it sees it now.
 bool explored(const Map& map, int32_t player, int32_t x, int32_t y) {

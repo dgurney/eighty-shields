@@ -20,8 +20,6 @@ struct FileWindow : View<FileWindow, FileWindowLayout> {
 	CIV3_FIELDS(form, title, browser, scroll_bar)
 };
 
-CIV3_GLOBAL(open_file_window, file_window_open, gaddr<FileWindow>);
-
 namespace ui {
 
 // 0x004a0650 / 0x004a0670

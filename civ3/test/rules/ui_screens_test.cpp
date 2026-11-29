@@ -1,4 +1,5 @@
 #include "civ3/test/rules/harness.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -32,6 +33,8 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_clears.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <string>
 
@@ -44,7 +47,7 @@ using namespace civ3::rule_test;
 // before its run loop: the page chosen while the form is closed, the form
 // opened and its page refreshed, which shows it.
 AdvisorsForm open_advisors(int32_t page) {
-	const AdvisorsForm advisors = the_advisors();
+	const AdvisorsForm advisors = civ3::the_advisors();
 	advisors.current() = page;
 	ui::window_open(advisors.form().window(), 0u);
 	ui::advisors_refresh(advisors);
@@ -56,11 +59,10 @@ AdvisorsForm open_advisors(int32_t page) {
 // and this the advisors' map view, which the cultural advisor draws.
 void load(Harness& h, const char* save) {
 	h.load_save(save);
-const MapView view(ui::the_culture_advisor().map().get());
+const MapView view(civ3::ui::the_culture_advisor().map().get());
 	ui::map_view_lay_out(view, 0x12c, 0x91, uint8_t{1});
 	ui::map_view_update(view);
 }
-
 
 int32_t mid_x(UiRect box) { return (box.left().get() + box.right().get()) / 2; }
 int32_t mid_y(UiRect box) { return (box.top().get() + box.bottom().get()) / 2; }
@@ -68,8 +70,8 @@ int32_t mid_y(UiRect box) { return (box.top().get() + box.bottom().get()) / 2; }
 void test_culture_advisor(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
 	const AdvisorsForm advisors = open_advisors(0);
-	const ui::DomesticAdvisor domestic = ui::domestic_advisor_state();
-	const ui::CultureAdvisor culture = ui::the_culture_advisor();
+	const ui::DomesticAdvisor domestic = civ3::the_domestic_advisor();
+	const ui::CultureAdvisor culture = civ3::ui::the_culture_advisor();
 	h.require(civ3::engine::is_window_shown(domestic.form().window()) && domestic.city_count() > 8,
 	          "The domestic advisor lists more than a page of Persia's cities");
 	const auto domestic_city = [&](uint32_t row) {
@@ -119,7 +121,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 
 	// The culture meter's panel opens the Civilopedia's page on culture
 	// (civilopedia_open), which the player leaves with Escape.
-	const Civilopedia pedia = the_civilopedia();
+	const Civilopedia pedia = civ3::the_civilopedia();
 	const auto pedia_record = [&] {
 		return record().add("pedia_entry", pedia.current().get()).add("pedia_shown", civ3::engine::is_window_shown(pedia.form().window()));
 	};
@@ -157,7 +159,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const int32_t row_city = culture.city_ids()[static_cast<uint32_t>(culture.first_city().get()) + 2];
 	h.queue_input("key ESCAPE");
 	ui::culture_advisor_double_click(culture.form(), city_row.left().get() + 8, mid_y(city_row));
-	const CityForm city_form = the_city_form();
+	const CityForm city_form = civ3::the_city_form();
 	h.check("culture_advisor_double_click", "0x004fbcf0", "city_row_opens_city_screen",
 	        record().add("row_city", row_city).add("form_shown", civ3::engine::is_window_shown(advisors.form().window()))
 	        .add("city_screen_open", city_form.open().get()).add("city_screen_shown", civ3::engine::is_window_shown(city_form.form().window())));
@@ -193,7 +195,7 @@ void test_trade_advisor(Harness& h) {
 	// to its capital, more than the list's seven rows.
 	load(h, "saves/rome_conquest.SAV");
 	AdvisorsForm advisors = open_advisors(1);
-	TradeAdvisor trade = the_trade_advisor();
+	TradeAdvisor trade = civ3::the_trade_advisor();
 	h.require(civ3::engine::is_window_shown(trade.advisor().form().window()), "The trade advisor is shown");
 	const Surface surface = trade.advisor().form().surface();
 	const auto goods = [&] {
@@ -224,7 +226,7 @@ void test_trade_advisor(Harness& h) {
 
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(1);
-	trade = the_trade_advisor();
+	trade = civ3::the_trade_advisor();
 	ui::trade_paint(trade);
 	const auto offsets = [&] {
 		return Record().add("connected", trade.offset_connected().get()).add("unconnected", trade.offset_unconnected().get())
@@ -264,7 +266,7 @@ void test_trade_advisor(Harness& h) {
 	// which the player leaves.
 	{
 		const int32_t me = the_main_screen().screen_player().get();
-		const Civilopedia pedia = the_civilopedia();
+		const Civilopedia pedia = civ3::the_civilopedia();
 		int32_t box = -1, good = -1, total = 0;
 		for (uint32_t k = 1; k < 8 && box == -1; ++k) {
 			const int32_t civ = trade.civ_ids()[k];
@@ -304,7 +306,7 @@ void test_trade_advisor(Harness& h) {
 	// which the player leaves with Escape.
 	{
 		const UiRect partner = trade.civ_boxes()[1];
-		const DiplomacyForm diplomacy = the_diplomacy_form();
+		const DiplomacyForm diplomacy = civ3::the_diplomacy_form();
 		h.queue_input("key ESCAPE");
 		ui::trade_double_click(trade, mid_x(partner), mid_y(partner));
 		h.check("trade_double_click", "0x005afbd0", "partner_box_diplomacy",
@@ -338,7 +340,7 @@ void test_military_advisor(Harness& h) {
 	// heading (0x00571ff6) lists nobody and opens no menu.
 	load(h, "saves/middle_ages_histograph.SAV");
 	AdvisorsForm advisors = open_advisors(2);
-	ui::MilitaryAdvisor military = ui::the_military_advisor();
+	ui::MilitaryAdvisor military = civ3::ui::the_military_advisor();
 	h.require(civ3::engine::is_window_shown(military.form().window()), "The military advisor is shown");
 	ui::military_advisor_choose_player(military);
 	h.check("military_advisor_choose_player", "0x00570e20", "nobody_met", rows(military));
@@ -346,7 +348,7 @@ void test_military_advisor(Harness& h) {
 
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(2);
-	military = ui::the_military_advisor();
+	military = civ3::ui::the_military_advisor();
 	// Persia has met six civilizations: the menu of them runs until the
 	// player leaves it (Escape, no choice) or chooses with the arrows and
 	// Return (context_menu_key_down).
@@ -455,7 +457,7 @@ void test_foreign_advisor(Harness& h) {
 	const auto run = [&](const char* save, const char* name, bool embargo) {
 		load(h, save);
 		const AdvisorsForm advisors = open_advisors(3);
-		const ui::ForeignAdvisor foreign = ui::the_foreign_advisor();
+		const ui::ForeignAdvisor foreign = civ3::ui::the_foreign_advisor();
 		h.require(civ3::engine::is_window_shown(foreign.form().window()), "The foreign advisor is shown");
 		const Triple triple = first_triple(embargo);
 		h.require(triple.a != -1, "Two civilizations hold a pact against a third");
@@ -519,7 +521,7 @@ CIV3_RULE_TEST("ui_screens", "foreign_advisor_count_crossing", "0x00534120", tes
 void test_foreign_deals(Harness& h) {
 load(h, "saves/celts_space_race.SAV");
 	const AdvisorsForm advisors = open_advisors(3);
-	const ui::ForeignAdvisor foreign = ui::the_foreign_advisor();
+	const ui::ForeignAdvisor foreign = civ3::ui::the_foreign_advisor();
 	const ScrollBar bar = foreign.deals_bar();
 	// The deals tab with each other leader chosen in turn, until one's
 	// deals overflow the panel, whose drawing (0x0052fbd0) opens the bar.
@@ -554,7 +556,7 @@ CIV3_RULE_TEST("ui_screens", "foreign_advisor_scrolled", "0x00535aa0", test_fore
 
 void test_espionage_screen(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
-	const ui::EspionageState screen = net::screens::espionage_screen();
+	const ui::EspionageState screen = civ3::the_espionage_screen();
 	const Form self = screen.form();
 	// The screen set up and opened as espionage_screen_open's reopen does
 	// before its run loop (0x0052b170), on the civilization row with the
@@ -602,7 +604,7 @@ CIV3_RULE_TEST("ui_screens", "espionage_screen_scrolled", "0x0052b210", test_esp
 
 void test_wonders_screen(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
-	const Form screen = net::screens::wonders_screen();
+	const Form screen = civ3::the_wonders_screen().form();
 	// Set up and opened as wonders_screen_show (0x005d08a0) does before its
 	// run loop. Its rows are known only by what it draws: the page's
 	// pixels after each wheel's turn.
@@ -674,7 +676,7 @@ CIV3_RULE_TEST("ui_screens", "button_delete", "0x00416060", test_script_buttons)
 void test_button_drag(Harness& h) {
 load(h, "saves/benchmark_civ3complete.SAV");
 	const AdvisorsForm advisors = open_advisors(1);
-	const TradeAdvisor trade = the_trade_advisor();
+	const TradeAdvisor trade = civ3::the_trade_advisor();
 	const Button button = trade.close();
 	const Control control = button.control();
 	h.require(civ3::engine::is_window_shown(control.form().window()), "The trade advisor's close button is shown");
@@ -748,7 +750,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const auto run = [&](const std::string& steps) {
 		ui::popup_clear_choices(popup, 0u, 0);
 		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, gaddr<const char>(the_city_form().section_labels()[CityForm::resources_label].get()));
+		ui::popup_set_title(popup, gaddr<const char>(civ3::the_city_form().section_labels()[CityForm::resources_label].get()));
 		popup.choices_part().most_column_rows() = 10;
 		for (int32_t g = scenario.resource_count().get() - 1; g >= 0; --g) {
 			const biq::Resource good = scenario.resources()[static_cast<uint32_t>(g)];
@@ -756,7 +758,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 			const std::string caption = std::string(good.name().get()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
 			const ScratchString text(caption);
-			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(the_map_renderer(), good.icon().get(), false);
+			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(civ3::the_map_renderer(), good.icon().get(), false);
 			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? gaddr<Sprite>(nullptr) : sprite.ptr();
 			ui::popup_picture_set(popup.picture_grid(), sprite.ptr(), text.ptr(), g);
 		}
@@ -814,7 +816,7 @@ CIV3_RULE_TEST("ui_screens", "choice_grid_draw_item", "0x00615150", test_resourc
 
 void test_spaceship_screen(Harness& h) {
 load(h, "saves/celts_space_race.SAV");
-	const Form screen = net::screens::spaceship_screen();
+	const Form screen = civ3::the_spaceship_screen().form();
 	// Loaded, filled and opened as spaceship_screen_update (0x005a3910)
 	// does before its own loop.
 	ui::spaceship_screen_load(screen);
@@ -824,7 +826,7 @@ load(h, "saves/celts_space_race.SAV");
 	h.require(civ3::engine::is_window_shown(screen.window()), "The spaceship screen is shown");
 	// A right-click away from the hot spots: the hot spot's map holds
 	// 0xff there, past the buildings, so no page opens (0x005a5300).
-	const Civilopedia pedia = the_civilopedia();
+	const Civilopedia pedia = civ3::the_civilopedia();
 	const int32_t entry = pedia.current();
 	ui::spaceship_screen_right_click(screen, 2, 2);
 	h.check("away_from_spots", Record().add("pedia_shown", civ3::engine::is_window_shown(pedia.form().window()))

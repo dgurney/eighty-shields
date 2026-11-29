@@ -1,6 +1,8 @@
 // The espionage screen (civ3/include/civ3/ui/advisor_espionage.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/ui/front_end.h"
@@ -55,37 +57,32 @@ CIV3_STRING(str_gcon_espionage_missions, "GCON_Espionage_Missions");
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-
-CIV3_GLOBAL(spy_city_cursor, city_cursor, Sprite);
-CIV3_GLOBAL(spy_city_cursor_x, city_cursor_x, int32_t);
-CIV3_GLOBAL(spy_city_cursor_y, city_cursor_y, int32_t);
-
 int32_t screen_w() { return civ3::the_scenario().screen_width().get(); }
 int32_t screen_h() { return civ3::the_scenario().screen_height().get(); }
-
 
 // The screen's corner, centred; its size is the background sprite's.
 int32_t left_of(EspionageState self) { return (screen_w() - self.background().width().get()) / 2; }
 int32_t top_of(EspionageState self) { return (screen_h() - self.background().height().get()) / 2; }
-
 
 // Whether the screen's player has explored the city's tile.
 bool city_known(City city) {
 	const int32_t half = the_map().width().get() >> 1;
 	const uint32_t index = (static_cast<uint32_t>(half) * static_cast<uint16_t>(city.y().get()) + (static_cast<uint16_t>(city.x().get()) >> 1)) & 0xffff;
 	const Tile tile = civ3::map::tile(the_map(), static_cast<int32_t>(index));
-	return (tile.explored() & (1u << (player(civ3::ui::screen_player().get()).id() & 31))) != 0;
+	return (tile.explored() & (1u << (player(civ3::screen_player().get()).id() & 31))) != 0;
 }
 
 // The agent a civilization's row starts with: the diplomat where the slot
 // allows one, else the spy, or none.
 int32_t first_agent() {
-	const Player p = player(civ3::ui::screen_player().get());
+	const Player p = player(civ3::screen_player().get());
 	if (p.espionage()[0].can_run_mission()) return 0;
 	return p.espionage()[1].can_run_mission() ? 1 : -1;
 }
@@ -208,8 +205,8 @@ void espionage_screen_setup(EspionageState self, int32_t row) {
 		button.unknown_630() = 0;
 		button.as<::civ3::Window>().close();
 	};
-	make_button(self.ok_button(), 0, x0 + 0x3c0, civ3::ok_button_sprites(), 0x374);
-	make_button(self.close_button(), -1, x0 + 0x3de, civ3::close_button_sprites(), 0x378);
+	make_button(self.ok_button(), 0, x0 + 0x3c0, ok_button_sprites(), 0x374);
+	make_button(self.close_button(), -1, x0 + 0x3de, close_button_sprites(), 0x378);
 	self.hover() = -1;
 	civ3::engine::surface_init(self.hit_surface(), static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 8, 1, 0, 0);
 	civ3::engine::surface_fill(self.hit_surface(), 0, 0, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0xff);
@@ -221,8 +218,8 @@ void espionage_screen_setup(EspionageState self, int32_t row) {
 	Game game = the_game();
 for (int32_t p = 0; p < 32; ++p) {
 		self.civs()[p] = -1;
-		if (!civ3::game::player_in_game(civ3::player(p).id()) || p == 0 || p == civ3::ui::screen_player().get()) continue;
-		if (!(player(civ3::ui::screen_player().get()).contact()[p] & 1)) {
+		if (!civ3::game::player_in_game(civ3::player(p).id()) || p == 0 || p == civ3::screen_player().get()) continue;
+		if (!(player(civ3::screen_player().get()).contact()[p] & 1)) {
 			if (civ3::net::is_multiplayer()) continue;
 			if (civ3::net::is_multiplayer()) game.debug_bits() &= ~0x0cu;
 			if ((game.debug_bits() & 4) != 4) continue;
@@ -272,7 +269,7 @@ void espionage_screen_draw(EspionageState self) {
 		reopen(self, -1);
 		return;
 	}
-	const int32_t mine = civ3::ui::screen_player().get();
+	const int32_t mine = civ3::screen_player().get();
 	if (!civ3::game::player_in_game(civ3::player(mine).id())) {
 		self.open() = 0;
 		self.as<Window>().close();
@@ -370,7 +367,7 @@ void espionage_screen_draw(EspionageState self) {
 	// The civilizations' rows: as many as the players but the player and the
 	// barbarians, of which it shows ten.
 	const auto others = [&] { return static_cast<int32_t>(civ3::game::count_bits(game.player_bits().get())) - 2; };
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	for (int32_t k = screen.first_shown()[0].get(); k < others(); ++k) {
 		const int32_t row = k - screen.first_shown()[0].get();
 		if (row >= 10) break;
@@ -599,7 +596,7 @@ void espionage_screen_on_move(EspionageState self, int32_t x, int32_t y) {
 	const int32_t now = self.hover().get();
 	if (over_missions(x, y, x0, y0) || (now != before && now != -1 && now < 0x20)) {
 		if ((the_game().preferences() & 0x80000) && !self.cursor_set().get()) {
-			civ3::engine::window_set_cursor_image(self.as<Window>(), spy_city_cursor().ptr().as<Sprite>(), spy_city_cursor_x().get(), spy_city_cursor_y().get());
+			civ3::engine::window_set_cursor_image(self.as<Window>(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 			self.cursor_set() = 1;
 		}
 		if (civ3::engine::feedback_on()) civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverright.ptr());
@@ -613,7 +610,7 @@ void espionage_screen_on_move(EspionageState self, int32_t x, int32_t y) {
 void espionage_screen_on_right(EspionageState self, int32_t x, int32_t y) {
 	const int32_t x0 = left_of(self), y0 = top_of(self);
 	hover_at(self, x, y);
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	if (over_missions(x, y, x0, y0)) {
 		const auto entry = civ3::ui::civilopedia_find_key(pedia, ::source_literals::str_gcon_espionage_missions.ptr());
 		civilopedia_show_entry(pedia, entry, static_cast<uint8_t>(1));
@@ -675,7 +672,7 @@ void espionage_screen_on_left(EspionageState self, int32_t x, int32_t y) {
 		if (civ_selected() == chosen && civ3::game::player_in_game(civ3::player(chosen).id()) && city && city.owner() == chosen) {
 			choice.city() = target;
 			choice.level() = self.level().get();
-			const civ3::Espionage agent = player(civ3::ui::screen_player().get()).espionage()[self.agent().get() == 0 ? 0 : 1];
+			const civ3::Espionage agent = player(civ3::screen_player().get()).espionage()[self.agent().get() == 0 ? 0 : 1];
 			espionage::start(agent, self.mission().get(), chosen, choice.ptr().as<EspionageChoice>());
 		}
 	}

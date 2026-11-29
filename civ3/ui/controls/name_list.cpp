@@ -1,4 +1,5 @@
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/list_template.h"
@@ -11,7 +12,6 @@
 namespace civ3::ui {
 
 namespace {
-
 
 // Matches original cdq/xor/sub magnitude where INT32_MIN stays negative.
 
@@ -123,7 +123,7 @@ NameList name_list_base_construct(NameList self, int32_t complete) {
 		const ArenaVirtualBase base = self.member_at<ArenaVirtualBase>(NameList::base_size);
 		base.vtable() = CIV3_VTABLE(arena_object_vtable);
 		base.arena() = object_arena().get();
-		civ3::object_arena().set(nullptr);
+		object_arena().set(nullptr);
 	}
 	set_base_vtables(self);
 	self.first() = 0;
@@ -144,8 +144,8 @@ NameList name_list_construct(NameList self, int32_t complete) {
 	if (complete) {
 		self.vbtable() = CIV3_VTABLE(name_list_vbtable);
 		self.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-		self.base_arena() = civ3::object_arena().get();
-		civ3::object_arena().set(nullptr);
+		self.base_arena() = object_arena().get();
+		object_arena().set(nullptr);
 	}
 	const ArenaVirtualBase base = virtual_base(self);
 	self.vtable() = CIV3_VTABLE(name_list_base_vtable);
@@ -163,7 +163,7 @@ NameList name_list_construct(NameList self, int32_t complete) {
 void name_list_destruct_base(NameList self) {
 	arena_list_destruct(self.base_vtable().ptr());
 	self.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	civ3::object_arena().set(self.base_arena());
+	object_arena().set(self.base_arena());
 }
 
 int32_t name_list_count(NameList self) { return self.count(); }

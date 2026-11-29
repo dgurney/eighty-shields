@@ -1,6 +1,7 @@
 // 8-to-8 sprite draws and alpha/masked/blended sprite slots (0x50, 0x58, 0x88, 0x8c).
 
 #include "jgl/blit.h"
+#include "jgl/state.h"
 #include "jgl/sprite.h"
 
 namespace jgl::sprite {
@@ -13,7 +14,6 @@ constexpr uint32_t no_pixels = 3;
 constexpr uint32_t no_palette = 0x10;
 constexpr uint32_t bad_bits = 0x17;
 constexpr uint32_t past_end = 0x1b;
-
 
 // The key colour of 16-bit surfaces, RGB555 magenta, which the blended
 // draws read as where `onto` shows `under`.

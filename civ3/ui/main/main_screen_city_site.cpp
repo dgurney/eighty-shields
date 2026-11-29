@@ -1,4 +1,5 @@
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/map.h"
@@ -10,6 +11,8 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -17,15 +20,10 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(site_line_renderer, opengl_renderer, LineRenderer);
-
-
 constexpr uint32_t build_city = 0x20000002;
 
 // Center tile + 8 inner ring + 12 outer ring.
 constexpr int32_t site_tiles = 21, near_tiles = 9;
-
-
 
 // Negated sign of non-zero offset (-v / |v|).
 int32_t away(int32_t v) { return -(v / (v < 0 ? -v : v)); }
@@ -58,7 +56,7 @@ void main_screen_draw_city_site(MainScreen self) {
 			}
 		}
 	}
-	const LineRenderer lines = site_line_renderer();
+	const LineRenderer lines = the_line_renderer();
 	civ3::engine::opengl_init(lines, self.surface());
 	const uint32_t colour = civ3::players::civ_color(civ3::player(unit().owner()));
 	civ3::engine::opengl_set_color(lines, colour);

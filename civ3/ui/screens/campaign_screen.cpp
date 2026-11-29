@@ -11,6 +11,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
@@ -27,7 +28,9 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scenario_screen.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -58,10 +61,8 @@ int32_t screen_height() { return static_cast<int32_t>(civ3::the_scenario().scree
 constexpr uint32_t label_size = 0x104;
 constexpr uint32_t title_label = 0, scenario_label = 3, score_label = 6, civilization_label = 4, difficulty_label = 5,
                    unplayed_label = 7;
-CIV3_GLOBAL(campaign_labels, campaign_labels, char[19][label_size]);
-CIV3_GLOBAL(the_hall_of_fame, hall_of_fame, HallOfFame);
 
-gaddr<const char> label(uint32_t k) { return campaign_labels()[k].ptr(); }
+gaddr<const char> label(uint32_t k) { return civ3::campaign_labels()[k].ptr(); }
 
 // The table's columns past its left (the background's, + 0xc4), and its
 // rows' step.

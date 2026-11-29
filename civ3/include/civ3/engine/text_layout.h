@@ -15,9 +15,4 @@ struct TextFlow : View<TextFlow, TextFlowLayout> {
 	using View::View;
 	CIV3_FIELDS(x, y, width, used)
 };
-CIV3_GLOBAL(text_flow_state, text_flow, TextFlow);
-CIV3_GLOBAL_ALIAS(text_flow_used, text_flow, text_flow_state().native().used);
-CIV3_GLOBAL(text_flow_used, text_flow_used, int32_t);
-CIV3_GLOBAL(text_flow_buffer, text_flow_buffer, char[1024]);
-CIV3_GLOBAL(last_text_x, last_text_x, uint32_t);
 } // namespace civ3

@@ -1,6 +1,8 @@
 // The diplomacy screen's clicks (civ3/include/civ3/ui/diplomacy_click.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/ui_styles.h"
@@ -40,6 +42,7 @@ CIV3_STRING(str_confirm_renegotiate_peace, "CONFIRMRENEGOTIATEPEACE");
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/territory.h"
@@ -47,6 +50,8 @@ CIV3_STRING(str_confirm_renegotiate_peace, "CONFIRMRENEGOTIATEPEACE");
 #include "civ3/ui/diplomacy_deal.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -111,7 +116,6 @@ enum Choice : int32_t {
 	declare_war = 0x4c,
 	leave = 0x4d,
 };
-
 
 // The original's idiv, which traps on a zero divisor.
 
@@ -778,7 +782,7 @@ struct Click {
 		constexpr int32_t per_turn = 0, sum = 1;
 		civ3::storage_t<char[16]> digits_storage{};
 		const auto digits = civ3::local_view<char[16]>(digits_storage);
-		const gaddr<char> text = civ3::temp_str().ptr(), entered = civ3::entered_text().ptr();
+		const gaddr<char> text = civ3::temp_str().ptr(), entered = snippet_state::entered_text()[0].ptr();
 		construct_game_popup(popup);
 		civ3::temp_str().bytes()[0] = 0;
 		crt::write_decimal(digits.ptr().as<char>(), 0);
@@ -1038,7 +1042,7 @@ struct Click {
 			TripleNode offer = TripleNode(crt::operator_new(sizeof(civ3::storage_t<TripleNode>)).as<TripleNode>());
 			if (offer) offer = triple_list::construct_node(offer, static_cast<int32_t>(kind), static_cast<int32_t>(id), static_cast<int32_t>(amount));
 			put_last(our_offers(), offer);
-			ours_item = players::remove_deal_node(player(civ3::ui::screen_player()), other(), ours_item);
+			ours_item = players::remove_deal_node(player(civ3::screen_player()), other(), ours_item);
 		}
 		self.trade_state() = DiplomacyForm::new_deal;
 		assemble();
@@ -1063,9 +1067,9 @@ struct Click {
 			}
 			row -= deal_rows;
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(theirs_items) + 1); k > 0; --k)
-				theirs_head = players::next_deal_node(theirs(), civ3::ui::screen_player(), theirs_head);
+				theirs_head = players::next_deal_node(theirs(), civ3::screen_player(), theirs_head);
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(ours_items) + 1); k > 0; --k)
-				ours_head = players::next_deal_node(player(civ3::ui::screen_player()), other(), ours_head);
+				ours_head = players::next_deal_node(player(civ3::screen_player()), other(), ours_head);
 		}
 		civ3::ui::game_popup_destruct(deals_popup);
 	}
@@ -1073,15 +1077,15 @@ struct Click {
 	// The rows of all the deals in force.
 	int32_t deals_rows() const {
 		int32_t total = 0;
-		TripleNode theirs_head = players::first_deal_node(theirs(), civ3::ui::screen_player());
-		TripleNode ours_head = players::first_deal_node(player(civ3::ui::screen_player()), other());
+		TripleNode theirs_head = players::first_deal_node(theirs(), civ3::screen_player());
+		TripleNode ours_head = players::first_deal_node(player(civ3::screen_player()), other());
 		while (theirs_head && ours_head) {
 			const int32_t theirs_items = theirs_head.item()[1], ours_items = ours_head.item()[1];
 			total += theirs_items > ours_items ? theirs_items : ours_items;
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(theirs_items) + 1); k > 0; --k)
-				theirs_head = players::next_deal_node(theirs(), civ3::ui::screen_player(), theirs_head);
+				theirs_head = players::next_deal_node(theirs(), civ3::screen_player(), theirs_head);
 			for (int32_t k = static_cast<int32_t>(static_cast<uint32_t>(ours_items) + 1); k > 0; --k)
-				ours_head = players::next_deal_node(player(civ3::ui::screen_player()), other(), ours_head);
+				ours_head = players::next_deal_node(player(civ3::screen_player()), other(), ours_head);
 		}
 		return total;
 	}
@@ -1153,7 +1157,7 @@ struct Click {
 		if (diplomacy_form_other_is_person(self) || multiplayer()) return;
 		self.leave(1);
 		self.open() = 1;
-		civ3::ui::advisors_open(civ3::the_advisors(), 3);
+		civ3::ui::advisors_open(the_advisors(), 3);
 		diplomacy_form_run(the_diplomacy_form(), 2u, 0u);
 		civ3::ui::window_open(the_diplomacy_form().form().window(), 0);
 		civ3::ui::window_open(self.as<civ3::Window>(), 0);
@@ -1169,15 +1173,15 @@ struct Click {
 			sound(0xb);
 			return;
 		}
-		const auto screen = [&] { return player(civ3::ui::screen_player()); };
+		const auto screen = [&] { return player(civ3::screen_player()); };
 		const auto in_game = [&](Player p) { return static_cast<uint8_t>(civ3::players::in_game(p)) != 0; };
 		players::toggle_hotseat_accepted(screen(), other());
 		if (players::hotseat_accepted(screen(), other()) &&
-		    players::hotseat_accepted(theirs(), civ3::ui::screen_player()) && in_game(screen()) && in_game(theirs())) {
+		    players::hotseat_accepted(theirs(), civ3::screen_player()) && in_game(screen()) && in_game(theirs())) {
 			players::toggle_hotseat_accepted(screen(), other());
-			players::toggle_hotseat_accepted(theirs(), civ3::ui::screen_player());
+			players::toggle_hotseat_accepted(theirs(), civ3::screen_player());
 			clear(players::hotseat_offers(screen(), other()));
-			clear(players::hotseat_offers(theirs(), civ3::ui::screen_player()));
+			clear(players::hotseat_offers(theirs(), civ3::screen_player()));
 			make_deal(true);
 		}
 		sound(0xb);
@@ -1245,7 +1249,7 @@ struct Click {
 			// The foreign advisor's word again.
 			if (diplomacy_form_other_is_person(self)) break;
 			self.advice_stays() = 0;
-			civ3::ui::advisor_say(civ3::the_advisor_words(), other());
+			civ3::ui::advisor_say(the_advisor_words(), other());
 			sound(0x13);
 			break;
 		case DiplomacyForm::accept_box: box_accept(); break;
@@ -1282,7 +1286,7 @@ struct Click {
 		const int32_t chosen = civ3::checked_div(static_cast<int32_t>(from_top), static_cast<int32_t>(static_cast<uint32_t>(sprite_height(radio)) + 2), "diplomacy_form_handle_left_click");
 		self.hovered_expression() = chosen;
 		self.expression() = chosen;
-		net::send_expression(the_mp_object(), civ3::ui::screen_player(), other(), chosen);
+		net::send_expression(the_mp_object(), civ3::screen_player(), other(), chosen);
 	}
 };
 

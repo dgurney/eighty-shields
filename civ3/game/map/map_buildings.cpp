@@ -28,6 +28,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -50,8 +51,6 @@ constexpr int32_t colony_tiles = 9, radar_tiles = 25;
 // The terrains (Tile::terrain_type_slot) that widen an outpost's sight: the
 // hills a ring, the mountains and the volcanoes two.
 constexpr int32_t hills = 5, mountains = 6, volcano = 0xa;
-
-
 
 // The neighbour k of (x, y), by the offsets at dx and dy, wrapped.
 std::pair<int32_t, int32_t> neighbour(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t k, int32_t x, int32_t y) {
@@ -88,7 +87,7 @@ void airbase_gone(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, const MapBui
 	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).airbase_count() -= 1;
 	civ3::the_game().airbase_count() -= 1;
-	free_slot(civ3::airbases(), id);
+	free_slot(civ3::the_airbase_list(), id);
 	clear_overlay(civ3::map::tile_at(x, y), airfield_bit, x, y);
 	if (recompute) civ3::trade_net::recompute_resources(civ3::the_trade_net(), false);
 	const Map map = civ3::the_map();
@@ -128,7 +127,7 @@ namespace civ3::buildings {
 
 MapBuilding add_airbase(Player p, int32_t x, int32_t y, int32_t id, bool recompute) {
 	if (tile_for_building(x, y).has_airfield(0)) return MapBuilding::none();
-	const MapBuilding obj = insert<game::airfield_construct>(civ3::airbases(), id);
+	const MapBuilding obj = insert<game::airfield_construct>(civ3::the_airbase_list(), id);
 	if (!obj) return MapBuilding::none();
 	p.airbase_count() += 1;
 	the_game().airbase_count() += 1;
@@ -139,7 +138,7 @@ MapBuilding add_airbase(Player p, int32_t x, int32_t y, int32_t id, bool recompu
 
 void add_radar_tower(Player p, int32_t x, int32_t y, int32_t id) {
 	if (tile_for_building(x, y).has_radar(0)) return;
-	const MapBuilding obj = insert<game::radar_tower_construct>(civ3::radar_towers(), id);
+	const MapBuilding obj = insert<game::radar_tower_construct>(the_radar_tower_list(), id);
 	if (!obj) return;
 	p.radar_tower_count() += 1;
 	the_game().radar_tower_count() += 1;
@@ -149,7 +148,7 @@ void add_radar_tower(Player p, int32_t x, int32_t y, int32_t id) {
 
 void add_outpost(Player p, int32_t x, int32_t y, int32_t id) {
 	if (tile_for_building(x, y).has_outpost(0)) return;
-	const MapBuilding obj = insert<game::outpost_construct>(civ3::outposts(), id);
+	const MapBuilding obj = insert<game::outpost_construct>(the_outpost_list(), id);
 	if (!obj) return;
 	p.outpost_count() += 1;
 	the_game().outpost_count() += 1;
@@ -164,7 +163,7 @@ MapBuilding add_colony(Player p, int32_t x, int32_t y, int32_t id, bool recomput
 	const Map map = the_map();
 	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 	if (tile::has_colony(map::tile(map, index))) return MapBuilding::none();
-	const MapBuilding obj = colonies().at_address<MapBuilding>(id_list::insert(civ3::colonies(), id, [&]() -> gaddr<void> {
+	const MapBuilding obj = the_colony_list().at_address<MapBuilding>(id_list::insert(civ3::the_colony_list(), id, [&]() -> gaddr<void> {
 		const MapBuilding mem(civ3::crt::operator_new(sizeof(civ3::MapBuildingLayout)).as<MapBuilding>());
 		return mem ? civ3::game::colony_construct(mem).ptr() : nullptr;
 	}));
@@ -309,7 +308,7 @@ void remove_colony(MapBuilding b, bool recompute) {
 	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).colony_count() -= 1;
 	the_game().colony_count() -= 1;
-	free_slot(civ3::colonies(), id);
+	free_slot(civ3::the_colony_list(), id);
 	const Player p = civ3::player(owner);
 	const auto jobs = civ3::the_scenario().worker_jobs();
 	if (!players::has_tech(p, jobs[road_job].required_tech()))
@@ -374,7 +373,7 @@ void remove_radar_tower(MapBuilding b) {
 	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).radar_tower_count() -= 1;
 	the_game().radar_tower_count() -= 1;
-	free_slot(civ3::radar_towers(), id);
+	free_slot(the_radar_tower_list(), id);
 	clear_overlay(civ3::map::tile_at(x, y), radar_bit, x, y);
 	const Map map = the_map();
 	const Player p = civ3::player(owner);
@@ -409,7 +408,7 @@ void remove_outpost(MapBuilding b) {
 	civ3::map::tile_at(x, y).set_building(-1);
 	civ3::player(owner).outpost_count() -= 1;
 	the_game().outpost_count() -= 1;
-	free_slot(civ3::outposts(), id);
+	free_slot(the_outpost_list(), id);
 	clear_overlay(civ3::map::tile_at(x, y), outpost_bit, x, y);
 	const auto terrain = [&] {
 		return static_cast<int32_t>(civ3::map::tile_at(x, y).terrain_type());
@@ -452,7 +451,7 @@ MapBuilding building_at(int32_t x, int32_t y, IdList list) {
 // (for an id, by the constructor inlined), counted, its id given to the
 // tile, and placed. The list's calls are 0x1c below the entry esp.
 MapBuilding add_victory_location(Map, int32_t x, int32_t y, int32_t id) {
-	const IdList list = victory_locations();
+	const IdList list = the_victory_location_list();
 	const bool given = id >= 0;
 	const MapBuilding obj = list.at_address<MapBuilding>(id_list::insert(list, id, [&]() -> gaddr<void> {
 		const MapBuilding mem(civ3::crt::operator_new(sizeof(civ3::MapBuildingLayout)).as<MapBuilding>());
@@ -480,13 +479,13 @@ MapBuilding add_victory_location(Map, int32_t x, int32_t y, int32_t id) {
 
 void remove_radar_tower(Map, int32_t x, int32_t y) {
 	if (!civ3::map::tile_at(x, y).has_radar(0)) return;
-	if (const MapBuilding b = building_at(x, y, radar_towers()))
+	if (const MapBuilding b = building_at(x, y, the_radar_tower_list()))
 		civ3::buildings::remove_radar_tower(b);
 }
 
 void remove_outpost(Map, int32_t x, int32_t y) {
 	if (!civ3::map::tile_at(x, y).has_outpost(0)) return;
-	if (const MapBuilding b = building_at(x, y, outposts()))
+	if (const MapBuilding b = building_at(x, y, the_outpost_list()))
 		civ3::buildings::remove_outpost(b);
 }
 

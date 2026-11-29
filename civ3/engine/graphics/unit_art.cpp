@@ -2,6 +2,7 @@
 // its lists' deleting destructors, and the units' art (globals::unit_art,
 // civ3/include/civ3/engine/unit_art.h): its making and its end at the exit.
 #include "civ3/engine/image_strings.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/ini_file.h"
 #include "civ3/engine/animation.h"
@@ -48,6 +49,8 @@ CIV3_STRING(str_ini_version_section, "Version");
 #include "civ3/guest/frame.h"
 #include "platform/process.h"
 #include "civ3/ui/animator.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <bit>
 #include <cstring>
@@ -294,7 +297,7 @@ struct Sheet : civ3::View<Sheet, SheetLayout> {
 } // namespace
 
 uint32_t civ3::engine::unit_art_release_lists() {
-	if (const DwordList palettes = *unit_art_palette_list()) {
+	if (const DwordList palettes = *unit_art_palettes()) {
 		for (uint32_t k = 0; k < palettes.count(); ++k) {
 			const Palette palette = *palettes.items<civ3::gaddr<Palette>>()[k];
 			if (!palette) continue;
@@ -302,19 +305,19 @@ uint32_t civ3::engine::unit_art_release_lists() {
 			free_block(palette);
 		}
 		palettes.delete_with(1);
-		unit_art_palette_list() = nullptr;
+		unit_art_palettes() = nullptr;
 	}
-	if (const DwordList sheets = *unit_art_sheet_list()) {
+	if (const DwordList sheets = *unit_art_sheets()) {
 		for (uint32_t k = 0; k < sheets.count(); ++k)
 			if (const Sheet sheet = *sheets.items<civ3::gaddr<Sheet>>()[k]) sheet.delete_with(1);
 		sheets.delete_with(1);
-		unit_art_sheet_list() = nullptr;
+		unit_art_sheets() = nullptr;
 	}
 	return 0;
 }
 // The dimmed colour tables' block freed (0x00404330), its pointer left. 0.
 uint32_t civ3::engine::unit_art_free_shades() {
-	if (const civ3::gaddr<uint16_t> shades = resource_shades().get()) free_block(shades);
+	if (const civ3::gaddr<uint16_t> shades = resource_shade().get()) free_block(shades);
 	return 0;
 }
 // ------------------------------------------------------------------ an animation's art

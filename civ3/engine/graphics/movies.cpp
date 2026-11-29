@@ -1,14 +1,15 @@
 // The engine movie loop on the shared FFmpeg-backed Bink operations.
 #include "civ3/engine/movies.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/ui/main_screen.h"
 #include "platform/input.h"
 #include "platform/movie.h"
 
 namespace civ3::engine {
 namespace {
 namespace movie = platform::movie;
-CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
 }
 
 MoviePlayer movie_player_construct(MoviePlayer player) {

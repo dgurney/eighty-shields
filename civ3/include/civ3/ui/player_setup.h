@@ -19,9 +19,6 @@
 
 namespace civ3 {
 
-CIV3_GLOBAL_INIT(player_setup_leader_era, player_setup_leader_era, int32_t, -1);
-CIV3_GLOBAL_INIT(player_setup_leader_mood, player_setup_leader_mood, int32_t, 90);
-
 // A picker of the screen's other players (constructor
 // player_setup_picker_construct, vtable player_setup_picker_vtable): which
 // player it is and where the screen made it.
@@ -92,8 +89,6 @@ struct PlayerSetup : View<PlayerSetup, PlayerSetupLayout> {
 	            unknown_2e2c, victory, civs, hovered, open_picker, custom_leader, pickers, result, free_civs,
 	            fixed_players)
 };
-
-CIV3_GLOBAL(player_setup_current, player_setup_current, gaddr<PlayerSetup>);
 
 namespace ui {
 

@@ -31,6 +31,8 @@ CIV3_STRING(str_goody_tech, "GOODY_TECH");
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/choice_grid.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
@@ -88,7 +90,7 @@ void main_screen_hut_message(MainScreen self, int32_t player, int32_t x, int32_t
 		return tell(::source_literals::str_goody_mercenaries.ptr());
 	case tech: {
 		tribe_name();
-		const int32_t link = civilopedia_find(civ3::the_civilopedia(), text(), pedia_tech);
+		const int32_t link = civilopedia_find(the_civilopedia(), text(), pedia_tech);
 		engine::text_param_link(0, text(), link);
 		const Popup form = Popup(get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;

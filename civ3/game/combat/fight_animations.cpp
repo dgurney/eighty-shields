@@ -14,6 +14,7 @@
 #include "civ3/game/map.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 namespace civ3 {
 

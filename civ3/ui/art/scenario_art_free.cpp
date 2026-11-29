@@ -10,6 +10,7 @@
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/scenario_art_free.h"
+#include "civ3/ui/state.h"
 
 void civ3::ui::advisors_free_art(AdvisorsForm advisors) {
 	const Array<Sprite, 96> pictures = advisors.advisor_pictures();
@@ -36,15 +37,14 @@ void civ3::ui::combo_art_free() {
 
 namespace {
 
-CIV3_GLOBAL(unit_icon_array, unit_icons, civ3::gaddr<civ3::Sprite>);
 
 } // namespace
 
 void civ3::ui::interface_art_free() {
 	improvement_art_free();
 	// The vector deleting destructor's flags: an array (2), freed (1).
-	if (const Sprite icons = *unit_icon_array()) {
+	if (const Sprite icons = *civ3::the_unit_icons()) {
 		(void)icons.delete_vector(3);
-		unit_icon_array() = nullptr;
+		civ3::the_unit_icons() = nullptr;
 	}
 }

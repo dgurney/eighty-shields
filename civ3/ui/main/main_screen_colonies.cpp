@@ -1,4 +1,5 @@
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/advisors_form.h"
@@ -18,13 +19,12 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(colony_line_renderer, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(colony_resource_shade, resource_shade, gaddr<const uint16_t>);
 
 // Text label offset and RGB555 box colors (original queries IsRGB565, which returns 0).
 constexpr uint32_t colony_label = 0xacc;
@@ -50,8 +50,8 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 	civ3::storage_t<Clip> flag_box_storage{};
 	civ3::storage_t<Clip> good_band_storage{};
 	const Clip good_band = civ3::local_view<Clip>(good_band_storage), flag_box = civ3::local_view<Clip>(flag_box_storage);
-	if (civ3::engine::window_shown(civ3::the_advisors().as<civ3::Window>())) return;
-	const LineRenderer gl = colony_line_renderer();
+	if (civ3::engine::window_shown(the_advisors().as<civ3::Window>())) return;
+	const LineRenderer gl = the_line_renderer();
 	const Surface dest = surface;
 	civ3::engine::opengl_init(gl, dest);
 	civ3::engine::opengl_set_opacity(gl, 0xff);
@@ -71,7 +71,7 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 		const biq::Resource g = civ3::the_scenario().resources()[good];
 		return static_cast<uint8_t>(civ3::players::has_tech(player(owner), g.required_tech())) != 0;
 	};
-	const IdList buildings = colonies();
+	const IdList buildings = the_colony_list();
 	for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint16_t>(map.tile_count())); ++i) {
 		if (!civ3::tile::has_colony(tile(i))) continue;
 		bool has_good = false;
@@ -152,7 +152,7 @@ void main_screen_draw_colony_labels(MainScreen self, Surface surface) {
 		const int32_t fx = flag_box.left(), fy = flag_box.top();
 		const auto icon = [&] { return record->icon().get(); };
 		const Sprite shaded = civ3::ui::map_renderer_resource_sprite(the_map_renderer(), icon(), true);
-		civ3::engine::sprite_draw_shaded_scaled(shaded, self.surface(), static_cast<uint32_t>(fx), static_cast<uint32_t>(fy), colony_resource_shade().get(), 1, 1, 2, civ3::Palette::none());
+		civ3::engine::sprite_draw_shaded_scaled(shaded, self.surface(), static_cast<uint32_t>(fx), static_cast<uint32_t>(fy), civ3::resource_shade().get(), 1, 1, 2, civ3::Palette::none());
 		const Sprite plain = civ3::ui::map_renderer_resource_sprite(the_map_renderer(), icon(), false);
 		civ3::engine::sprite_draw_scaled(plain, dest, static_cast<uint32_t>(flag_box.left()), static_cast<uint32_t>(flag_box.top()), 1, 1, 2, civ3::Palette::none());
 	}

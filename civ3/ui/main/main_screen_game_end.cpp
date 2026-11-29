@@ -16,6 +16,9 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/engine/state.h"
+#include "civ3/ui/state.h"
 
 namespace {
 namespace source_literals {
@@ -50,12 +53,12 @@ void main_screen_victory_movie(MainScreen screen, uint8_t race) {
 	const Bytes path = civ3::bytes_of(civ3::local_view<char[0x104]>(path_storage));
 	civ3::game::game_cleanup();
 	civ3::engine::movie_player_construct(player);
-	player.window() = civ3::jgl_object_ptr()->window_handle();
+	player.window() = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
 	const gaddr<const char> movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
 	const gaddr<char> file = paths::scenario_resolve(the_scenario(), movie, false);
 	path.strcpy(Bytes(file));
-	const civ3::JglObject graphics = *civ3::jgl_object_ptr();
+	const civ3::JglObject graphics = *civ3::the_jgl();
 	const auto clear = [&](civ3::Form form) {
 		civ3::engine::form_clear(form, 0x80000000u);
 	};
@@ -74,7 +77,7 @@ void main_screen_victory_movie(MainScreen screen, uint8_t race) {
 	};
 	if (graphics.set_movie_mode(0x280, 0x1e0) == 0) {
 		play(0, 0x3c);
-		civ3::jgl_object_ptr()->restore_movie_mode();
+		civ3::the_jgl()->restore_movie_mode();
 	} else {
 		const int32_t height = civ3::the_scenario().screen_height(), width = civ3::the_scenario().screen_width();
 		play((width - 0x280) / 2, (height - 0x168) / 2);

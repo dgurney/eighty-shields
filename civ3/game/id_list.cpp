@@ -5,12 +5,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
-
-namespace {
-
-CIV3_GLOBAL(the_deferred_deletions, deferred_deletions, civ3::IdList);
-
-} // namespace
+#include "civ3/game/state.h"
 
 namespace civ3::id_list {
 
@@ -18,7 +13,6 @@ namespace {
 
 // The capacity a list without slots starts with.
 constexpr uint32_t start_capacity = 100;
-
 
 // An object's list-item base, at item_base in each object a list holds.
 gaddr<IdItem> item_of(gaddr<void> obj) {
@@ -192,7 +186,7 @@ void put(IdList list, int32_t id, gaddr<void> obj) {
 // deleted (its slot 0 with 1, from its list-item base), its slot freed
 // first, as the turns and the saves' loads do between their steps.
 void civ3::game::deferred_deletions_flush() {
-	const civ3::IdList list = the_deferred_deletions();
+	const civ3::IdList list = civ3::the_deferred_deletions();
 	for (int32_t i = 0; i <= list.last(); ++i) {
 		if (!list.slots().get()) continue;
 		const civ3::IdSlot slot = list.slots()[static_cast<uint32_t>(i)];

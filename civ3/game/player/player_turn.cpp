@@ -5,6 +5,7 @@
 // Calls keep the original stack depths.
 
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
@@ -28,6 +29,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/meetings.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 #include <utility>
@@ -112,7 +114,6 @@ constexpr int32_t meeting_slot_74 = 0, meeting_threat = 1, meeting_new = 2;
 // mutual protection pact, an alliance and an embargo against a third player
 // (civ3/game/ai_offers.cpp).
 constexpr uint32_t offer_peace = 0x18, offer_tribute = 2, offer_pact = 0x1a, offer_alliance = 0x1d, offer_embargo = 0x1e;
-
 
 } // namespace
 

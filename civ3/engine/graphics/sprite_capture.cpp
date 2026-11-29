@@ -6,6 +6,7 @@
 // index.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
@@ -43,7 +44,7 @@ uint32_t capture(const civ3::Sprite sprite, const Capture& a) {
 	// The surface stays taken on these returns, as the original leaves it.
 	if (x + width > static_cast<int32_t>(jgl ? jgl.width() : 0)) return 3;
 	if (y + height > static_cast<int32_t>(jgl ? jgl.height() : 0)) return 3;
-	const JglSprite made(civ3::jgl_object_ptr()->make_sprite(sprite ? sprite.jgl_sprite().ptr() : 0, a.flags));
+	const JglSprite made(civ3::the_jgl()->make_sprite(sprite ? sprite.jgl_sprite().ptr() : 0, a.flags));
 	sprite.jgl_sprite() = made;
 	sprite.flags() = a.flags;
 	made.set_key(a.index);

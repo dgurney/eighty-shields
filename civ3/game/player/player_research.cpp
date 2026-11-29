@@ -8,6 +8,8 @@
 // as the tester keeps the two apart.
 
 #include "civ3/engine/flc.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -39,6 +41,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -68,7 +71,6 @@ constexpr int32_t never = 9999;
 // that must know a tech for it to give it.
 constexpr uint32_t great_library = 2;
 constexpr int32_t library_knowers = 2;
-
 
 bool human(const Player& p) { return (civ3::the_game().human_players() & civ3::bit(p.id())) != 0; }
 
@@ -407,7 +409,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 		if (chosen == civ3::the_scenario().tech_count().get() || chosen == -1) {
 			push_back(p, civ3::the_scenario().tech_count().get());
 			// The first text parameter's list, which the choice's popup may name, dropped.
-			snippet_state::lists()[0].picker() = nullptr;
+			text_param_lists()[0].picker() = nullptr;
 		} else {
 			// A line of the list: the tech's name and its turns.
 			const auto line = [&](int32_t t) {
@@ -488,7 +490,7 @@ int32_t choose_research(Player p, uint32_t goal_reached_arg) {
 			} while (t == -1);
 			set_goal(p, t);
 			// The first text parameter's list, which the choice's popup may name, dropped.
-			snippet_state::lists()[0].picker() = nullptr;
+			text_param_lists()[0].picker() = nullptr;
 		}
 	} else {
 		drop_spent_goals(p);

@@ -1,6 +1,7 @@
 // The controls', popups' and cursors' art (civ3/include/civ3/ui/control_art.h).
 
 #include "civ3/engine/unit_art.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/animator.h"
 #include "civ3/guest/override.h"
 
@@ -34,6 +35,7 @@ CIV3_STRING(str_scroll, "Art\\Scroll.PCX");
 #include "civ3/ui/art_loader.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -51,8 +53,6 @@ CIV3_GLOBAL(loaded_popup_borders, loaded_popup_borders, char[0x104]);
 CIV3_GLOBAL(loaded_progress_bar, loaded_progress_bar, char[0x104]);
 CIV3_GLOBAL(loaded_pulldown_arrows, loaded_pulldown_arrows, char[0x104]);
 CIV3_GLOBAL(loaded_scroll, loaded_scroll, char[0x104]);
-CIV3_GLOBAL(control_styles, control_styles, embed<SurfaceFrame>[3]);
-
 
 // Read a changed picture, take its cuts and let go of the surface.
 template <typename Cuts> void load(const Art& art, gaddr<const char> name, Text<0x104> loaded, Cuts cuts) {
@@ -172,8 +172,8 @@ void controls_load_art() {
 	});
 	// The drop lists' arrows, plain and pressed.
 	load(art, ::source_literals::str_pulldown_arrows.ptr(), loaded_pulldown_arrows(), [&] {
-		cut(art, menu_scroll_icons()[0], 1, 1, 0x14, 0x14);
-		cut(art, menu_scroll_icons()[1], 1, 0x15, 0x14, 0x14);
+		cut(art, menu_scroll_arrows()[0], 1, 1, 0x14, 0x14);
+		cut(art, menu_scroll_arrows()[1], 1, 0x15, 0x14, 0x14);
 	});
 	// The scroll bars' arrows, three states of each of four, of the large
 	// and of the small bars, their thumbs and tracks, the sliders' track and

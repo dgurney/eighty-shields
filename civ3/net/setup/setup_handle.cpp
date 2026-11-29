@@ -3,6 +3,8 @@
 // lines, the files, and the countdown.
 
 #include "civ3/engine/drawing.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/clamp.h"
@@ -38,11 +40,12 @@ CIV3_STRING(str_load_tournament_error, "LOAD_TOURNAMENT_ERROR");
 #include "civ3/ui/popup.h"
 #include "platform/process.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.

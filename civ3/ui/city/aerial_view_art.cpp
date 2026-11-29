@@ -100,8 +100,12 @@ CIV3_STRING(str_city_view_x_stockexchange_shadow, "art\\city view\\Buildings\\x_
 #include "civ3/game/scenario.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
+
+namespace {
 
 CIV3_GLOBAL_INIT(background_paths, aerial_view_background_paths, char[0x1b0],
 	"art\\city view\\Backgrounds\\P-SML.pcx\0"
@@ -116,6 +120,8 @@ CIV3_GLOBAL_INIT(background_paths, aerial_view_background_paths, char[0x1b0],
 	"art\\city view\\Backgrounds\\G-SML.pcx\0"
 	"art\\city view\\Backgrounds\\G-MED.pcx\0"
 	"art\\city view\\Backgrounds\\G-LRG.pcx");
+
+} // namespace
 
 using namespace aerial;
 

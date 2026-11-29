@@ -1,6 +1,7 @@
 // The advisors' base class (civ3/include/civ3/ui/advisor_base.h).
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/startup.h"
@@ -18,6 +19,8 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/advisors_form.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -29,7 +32,7 @@ uint32_t now() { return platform::timer::milliseconds(); }
 
 bool on_word_box(int32_t x, int32_t y) { return x >= 0x32c && x <= 0x3ea && y >= 0x75 && y <= 0xef; }
 
-void say_next(Advisor self) { advisor_advice(civ3::the_advisor_words(), self.kind()); }
+void say_next(Advisor self) { advisor_advice(the_advisor_words(), self.kind()); }
 
 } // namespace
 
@@ -47,11 +50,11 @@ void advisor_click(Advisor self, int32_t x, int32_t y) {
 	say_next(self);
 	self.fading() = 0;
 	self.as<::civ3::Window>().refresh();
-	window_refresh(civ3::the_advisors().form());
+	window_refresh(the_advisors().form());
 }
 
 void advisor_mouse_move(Advisor self, int32_t x, int32_t y) {
-	advisors_hover_tabs(civ3::the_advisors(), x, y);
+	advisors_hover_tabs(the_advisors(), x, y);
 	if (!engine::feedback_on() || self.kind() == 6) return;
 	if (!on_word_box(x, y)) {
 		if (!self.mouse_away()) self.mouse_away() = -1;
@@ -82,7 +85,7 @@ void advisor_draw(Advisor self) {
 	// black, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	const uint32_t grey = static_cast<uint8_t>(self.fade());
 	style(((grey >> 3 | 0xffe00000u) << 5 | grey >> 3) << 5 | grey >> 3);
-	append_to_temp(advisor_word(civ3::the_advisor_words(), self.kind()));
+	append_to_temp(advisor_word(the_advisor_words(), self.kind()));
 	civ3::engine::surface_draw_wrapped_at(surface, text, 0x32c, 0x75, 0xbe);
 
 	// "More" in bold red, against the box's right.
@@ -107,7 +110,7 @@ int32_t advisor_poll(Advisor self) {
 			self.said_at() = now();
 			civ3::game::play_sound_effect(0x13);
 			self.as<::civ3::Window>().refresh();
-			window_refresh(civ3::the_advisors().form());
+			window_refresh(the_advisors().form());
 		} else {
 			self.as<::civ3::Window>().refresh();
 		}

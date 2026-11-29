@@ -19,15 +19,6 @@
 // game's code constructs on its stack are the same class.
 namespace civ3 {
 
-// script_set_path (0x00613760) accepts fewer than 0x50 characters.
-CIV3_GLOBAL(script_path, script_path, char[0x50]);
-CIV3_GLOBAL(entered_text, entered_text, char[0xa000]);
-CIV3_GLOBAL(entered_text_slots, entered_text, char[10][0x1000]);
-CIV3_GLOBAL(popup_button_fonts, popup_button_fonts, gaddr<DrawingFont>[3]);
-CIV3_GLOBAL(popup_fonts, popup_fonts, gaddr<DrawingFont>[4]);
-CIV3_GLOBAL(popup_choices_hook, popup_choices_hook, Code<void(gaddr<void>, uint32_t)>);
-CIV3_GLOBAL(popup_depth_reset, popup_depth_reset, uint32_t);
-CIV3_GLOBAL_INIT(popup_owner_size, popup_owner_size, uint32_t[2], {100, 100});
 // The window that popups are shown over and its place (popup_set_owner's).
 struct PopupOwnerLayout {
 	gaddr<Window> window;
@@ -38,9 +29,6 @@ struct PopupOwner : View<PopupOwner, PopupOwnerLayout> {
 	using View::View;
 	CIV3_FIELDS(window, x, y)
 };
-CIV3_GLOBAL(popup_owner, popup_owner, PopupOwner);
-CIV3_GLOBAL(popup_cancel_label, popup_cancel_label, gaddr<int8_t>);
-CIV3_GLOBAL(popup_ok_label, popup_ok_label, gaddr<int8_t>);
 
 // Image defaults read by constructors and set by the interface startup.
 struct PopupButtonDefaultLayout {
@@ -70,18 +58,6 @@ struct PopupDefaults : View<PopupDefaults, PopupDefaultsLayout> {
 	            button_text_colors, button_shadow_colors, button_shadow_dx, button_shadow_dy,
 	            button_setting_5fc, button_settings)
 };
-CIV3_GLOBAL_INIT(popup_defaults, popup_defaults, PopupDefaults,
-                 {{1, 1, 255},
-                  {0, -1, -1, -1},
-                  {-1, -1, -1, -1},
-                  {1, 1, 1, 1},
-                  {1, 1, 1, 1},
-                  {{{0, {0, 0, 0}}}, {{0xff, {0xff, 0xff, 0xff}}}, {{0xff, {0xff, 0xff, 0xff}}}},
-                  {-1, -1, -1},
-                  {1, 1, 1},
-                  {1, 1, 1},
-                  {{0xf7, {0, 0, 0}}},
-                  {7, 248, 2}});
 
 // The controls share a form and a list part (popup_choices_construct,
 // 0x00619150). The list box, radio list and check box views include their
@@ -504,20 +480,6 @@ uint32_t popup_choices_measure(PopupChoicesStorage self);
 uint32_t popup_choices_count(PopupChoicesStorage self);
 uint32_t popup_choices_set_allocation(PopupChoicesStorage self, int32_t bytes);
 uint32_t popup_choices_set_arena(PopupChoicesStorage self, gaddr<Arena> arena);
-
-CIV3_GLOBAL(popup_choices_top, popup_choices_top, int32_t);
-CIV3_GLOBAL(popup_choices_left, popup_choices_left, int32_t);
-
-CIV3_GLOBAL(popup_style, popup_style, uint32_t);
-CIV3_GLOBAL(popup_choices_shown, popup_choices_shown, uint8_t[0x118]);
-CIV3_GLOBAL(popup_choices_hidden, popup_choices_hidden, uint8_t[0x118]);
-CIV3_GLOBAL(popup_button_art, popup_button_art, gaddr<void>[10][3]);
-CIV3_GLOBAL(popup_text_margins, popup_text_margins, int32_t[4]);
-CIV3_GLOBAL_INIT(popup_text_flags, popup_text_flags, uint32_t[2], {10, 4});
-CIV3_GLOBAL(popup_13dc, popup_13dc, gaddr<Surface>[3]);
-CIV3_GLOBAL(popup_button_settings, popup_button_settings, int32_t[2]);
-CIV3_GLOBAL(popup_parent, popup_parent, gaddr<Window>);
-CIV3_GLOBAL(popup_button_images, popup_button_images, gaddr<Sprite>[2][3]);
 
 uint32_t popup_none_shown(Popup self);
 uint32_t popup_defaults_init();

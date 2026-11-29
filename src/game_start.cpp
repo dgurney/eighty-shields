@@ -49,13 +49,11 @@ void initialize_game_process() {
 	civ3::ui::install_interface();
 	platform::host::attach_thread_id();
 	platform::host::rounds::set_globals([](const platform::heap::Visitor& visit) {
-		// Several views may name the same variable. Hash each owning
-		// allocation once, including fields outside partial views.
+		// A part's bytes are its owner's.
 		static const auto ranges = [] {
 			std::map<const void*, size_t> objects;
 			for (auto* g = civ3::detail::globals; g; g = g->next)
-				if (g->size && g->storage == *g->location)
-					objects[g->storage] = std::max(objects[g->storage], g->size);
+				if (!g->part) objects[g->storage] = g->size;
 			return objects;
 		}();
 		for (const auto& [pointer, bytes] : ranges) visit(pointer, bytes);

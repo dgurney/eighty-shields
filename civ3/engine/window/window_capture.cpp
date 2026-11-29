@@ -1,4 +1,5 @@
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "platform/input.h"
 #include "platform/window.h"

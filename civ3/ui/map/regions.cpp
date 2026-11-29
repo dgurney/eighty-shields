@@ -1,4 +1,5 @@
 #include "civ3/engine/window_state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
@@ -8,6 +9,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -23,7 +25,6 @@ struct RegionArrayLayout {
 constexpr uint32_t region_array_header = offsetof(RegionArrayLayout, first);
 
 CIV3_GLOBAL(region_entries_moving, region_entries_moving, uint32_t);
-CIV3_GLOBAL(text_back_color, text_back_color, uint32_t);
 
 int32_t hit(RegionMap map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect rect) {
 	// Later regions cover earlier ones, including for tooltip hit testing.
@@ -214,7 +215,7 @@ void region_map_show_tip(RegionMap map, int32_t index) {
 	rect.bottom() += dy;
 	gaddr<DrawingFont> font = map.font();
 	if (!font) font = region_tip_font().get();
-	if (!font) font = default_font_ptr().get();
+	if (!font) font = default_font().get();
 	engine::window_system().tooltip_font().set(font);
 	engine::window_system().tooltip_background() = static_cast<uint32_t>(map.color().get());
 	text_back_color() = map.background().get();

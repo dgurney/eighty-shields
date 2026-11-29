@@ -28,6 +28,7 @@
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -55,7 +56,6 @@ void records(gaddr<CrtFile> f, const Field<int32_t>& count, const Ptr<V>& array)
 	for (int32_t i = 0; i < count; ++i)
 		write(array[static_cast<uint32_t>(i)], civ3::gaddr<civ3::CrtFile>(f));
 }
-
 
 template <auto write, class V>
 void section(gaddr<CrtFile> f, uint32_t tag, const Field<int32_t>& count, const Ptr<V>& array) {

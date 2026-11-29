@@ -11,6 +11,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <functional>
 
@@ -31,7 +32,6 @@ int32_t count_if(const City& city, const std::function<bool(Citizen)>& counts) {
 }
 
 constexpr int32_t percent = 100;
-
 
 int32_t culture_total(int32_t player) {
 	return civ3::player(player).culture().total();

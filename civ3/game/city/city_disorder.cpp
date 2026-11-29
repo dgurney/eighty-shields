@@ -4,6 +4,7 @@
 
 #include "civ3/game/image_strings.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/audio.h"
 #include "civ3/guest/override.h"
@@ -22,6 +23,15 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
+#include "civ3/game/state.h"
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_key_civil_disorder, tutorial_key_civil_disorder, gaddr<const char>, str_tutorial_keys_15.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {

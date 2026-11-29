@@ -14,6 +14,7 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_statics.h"
 #include "civ3/ui/tutorial_popup.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

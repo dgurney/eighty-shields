@@ -2,6 +2,9 @@
 // battles, air missions and promotions (civ3/include/civ3/net/received.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/senders.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/dates.h"
@@ -27,14 +30,14 @@
 #include "civ3/net/mp_screens.h"
 #include "civ3/ui/main_screen.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
 namespace civ3::net {
 
 namespace {
-
-
 
 // The frame's TileHolders of the steps' handlers, 0x14 below the entry esp
 // (their `sub esp, 0x18` and four pushes put it at esp+0x14), which
@@ -56,7 +59,7 @@ bool fighting(MpObject self, int32_t x, int32_t y) {
 }
 
 // The flag of mp_city_flags of the city of an id.
-Field<uint8_t> city_flag(int32_t id) { return net_globals::city_flags()[id]; }
+Field<uint8_t> city_flag(int32_t id) { return mp_city_flags()[id]; }
 
 // Whether the unit has no moves left: its most less those it used, none
 // or fewer (the original tests the difference's sign, then whether it is

@@ -12,6 +12,7 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
 #include "civ3/crt/runtime.h"
@@ -38,6 +39,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/net/meetings.h"
+#include "civ3/game/state.h"
 
 #include <bit>
 #include <climits>
@@ -133,7 +135,6 @@ constexpr int32_t loan_reserve_per_city = 16, loan_least = 0x19;
 // The answer of slot 0x94 to a deal it will not hear of, and a deal's item
 // of a city.
 constexpr int32_t answer_never = 0x28, item_city = 9;
-
 
 // The list emptied as the game does it inline: each node deleted through its
 // vtable, then the list's fields zeroed.

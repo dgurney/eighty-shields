@@ -32,8 +32,6 @@ struct EraSplash : View<EraSplash, EraSplashLayout> {
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
 };
 
-CIV3_GLOBAL(the_era_splash, era_splash, EraSplash);
-
 namespace ui {
 
 // 0x00523080: show splash for era (1-based).

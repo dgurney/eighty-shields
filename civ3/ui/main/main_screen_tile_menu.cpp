@@ -3,6 +3,8 @@
 // a tile woken, the tile's idle units fortified, and a city abandoned.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -21,6 +23,7 @@ CIV3_STRING(str_whichicon, "WHICHICON");
 } // namespace source_literals
 } // namespace
 
+#include "civ3/ui/state.h"
 #include "platform/timer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -35,12 +38,11 @@ CIV3_STRING(str_whichicon, "WHICHICON");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
 
 constexpr int32_t no_orders = 0, fortified = 1;
 // A unit's message of its move, the network game's code of the menu's
@@ -183,15 +185,12 @@ void main_screen_abandon_city(MainScreen self, int32_t id, int32_t by) {
 
 namespace {
 
-CIV3_GLOBAL(espionage_screen_surface, espionage_screen, Surface);
-
 // A city box's icons (City::hud_icons' kinds): the spy's, the capital's
 // and the embassy's; the mouse's buttons of an action on one.
 constexpr int32_t spy_icon = 0, capital_icon = 1, embassy_icon = 2, left_button = 0, right_button = 2;
 // The labels of the icons' choices: the espionage's and the embassy's, of
 // the screen's player's own city and of another's (Text\labels.txt).
 constexpr uint32_t espionage_own = 0x2ec, embassy_own = 0x2f0, espionage_other = 0x2f4, embassy_other = 0x2f8;
-
 
 } // namespace
 
@@ -200,11 +199,11 @@ void main_screen_box_action(MainScreen, City, int32_t icon, int32_t button) {
 	// espionage screen, but on the capital's icon.
 	if (button == right_button) {
 		if (icon == embassy_icon)
-			civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
+			civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
 		else if (icon == spy_icon)
-			civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
+			civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
 	} else if (button == left_button && icon != -1 && icon != capital_icon) {
-		civ3::ui::espionage_screen_open(espionage_screen_surface().as<civ3::ui::EspionageState>(), static_cast<int32_t>(0xffffffff));
+		civ3::ui::espionage_screen_open(the_espionage_screen().as<civ3::ui::EspionageState>(), static_cast<int32_t>(0xffffffff));
 	}
 }
 

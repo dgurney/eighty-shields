@@ -2,6 +2,7 @@
 // screen, back to front, the software cursor's background saved under it,
 // and the rectangle presented.
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
@@ -17,7 +18,6 @@ void write(UiRect r, const platform::Rect& v) {
 	r.right() = v.right;
 	r.bottom() = v.bottom;
 }
-
 
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
 // form has: window_create fails without its surface.
@@ -74,7 +74,7 @@ uint32_t window_blit(Form form) {
 	window_to_screen(window, x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
 	write(r, {r.left() + dx, r.top() + dy, r.right() + dx, r.bottom() + dy});
-	return window_graphics()->invalidate_window(r);
+	return window_graphics().invalidate_window(r);
 }
 
 // The window's rectangle, in its own coordinates (none: everything), drawn
@@ -113,10 +113,10 @@ void windows_redraw(UiRect rect, Window) {
 		if (window.style() & Window::child) window.paint_frame(rect, -1);
 		Window(window.routing_root()).paint_surface(rect);
 	}
-	if (!cursor_sprite()) return;
-	const int32_t cx = cursor_x(), cy = cursor_y();
-	platform::Rect r{cx, cy, cx + (static_cast<int32_t>(cursor_width().get())),
-	                 cy + (static_cast<int32_t>(cursor_height().get()))};
+	if (!window_cursor_sprite()) return;
+	const int32_t cx = window_cursor_x(), cy = window_cursor_y();
+	platform::Rect r{cx, cy, cx + (static_cast<int32_t>(window_cursor_width().get())),
+	                 cy + (static_cast<int32_t>(window_cursor_height().get()))};
 	if (rect) {
 		r = r.intersect(read(rect));
 		if (r.empty()) return;

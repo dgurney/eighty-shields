@@ -117,39 +117,6 @@ struct Record : View<Record, RecordLayout> {
 	bool human() const { return kind() == remote || kind() == person; }
 };
 
-CIV3_GLOBAL(player_records, mp_player_record_base, embed<Record>[count]);
-inline Record record(uint32_t k) { return player_records()[k]; }
-
-// The machine's DirectPlay id, the player it plays and its setup slot.
-inline uint32_t id_of(int32_t k) { return record(static_cast<uint32_t>(k)).id(); }
-inline int32_t player_of(int32_t k) { return record(static_cast<uint32_t>(k)).player(); }
-inline int32_t slot_of(int32_t k) { return record(static_cast<uint32_t>(k)).slot(); }
-
-// The record (1 to 8) of the machine that plays `player`: the first with
-// the player and an id, or 9, past them, where none has both (the senders'
-// loop, mp_send_clear_deal's at 0x00472c32).
-inline int32_t machine_of(int32_t player) {
-	uint32_t k = 1;
-	for (; k <= machines; ++k) {
-		const Record candidate = record(k);
-		if (candidate.player() == player && candidate.id()) break;
-	}
-	return static_cast<int32_t>(k);
-}
-
-// This machine's record (mp_local_player_slot, 0x00495ab0, which most of its
-// callers inline): the screen player's where the network object finds no
-// machine's (MpObject::unknown_1c), else the first of 1 to 8 whose id is this
-// machine's (the network layer's getter of globals::mp_local_id, 0x0049a340,
-// which each step of the loop calls), or 0.
-inline int32_t local_slot() {
-	if (!the_mp_object().unknown_1c()) return game::the_interface().screen_player();
-	const uint32_t local = net::net_globals::mp_local_id().get();
-	for (uint32_t k = 1; k <= machines; ++k)
-		if (record(k).id() == local) return static_cast<int32_t>(k);
-	return 0;
-}
-
 } // namespace civ3::mp_player
 
 namespace civ3::net {

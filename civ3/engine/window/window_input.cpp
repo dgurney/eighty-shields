@@ -1,5 +1,6 @@
 // Input propagates to the selected control before the containing window.
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/engine/window_hooks.h"
@@ -12,7 +13,6 @@ namespace civ3::engine {
 namespace {
 
 using PointerCallback = Code<uint32_t(uint32_t, uint32_t)>;
-CIV3_GLOBAL(left_down_callback, engine_left_down_callback, PointerCallback);
 
 bool disabled(civ3::Window window) {
 	return (window.flags() & 0x200000) || (window.style() & 8);
@@ -99,7 +99,7 @@ void pointer_event(PointerWindow window, uint32_t x, uint32_t y, uint32_t altern
 		if (callback) callback(x, y);
 	}
 	if (event == 3) {
-		if (const PointerCallback callback = left_down_callback()) callback(x, y);
+		if (const PointerCallback callback = window_system().left_press_callback().get().as<uint32_t(uint32_t, uint32_t)>()) callback(x, y);
 	}
 	if (alternate) {
 		(window.*on_alternate)(x, y);

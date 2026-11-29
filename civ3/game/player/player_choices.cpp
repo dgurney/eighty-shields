@@ -20,6 +20,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <cstdint>
 
@@ -39,14 +40,11 @@ constexpr uint32_t propaganda_flag = 0x80;
 // The distance below which an uprising's camp is near a city; none found.
 constexpr int32_t camp_near = 10, far = 9999;
 
-
 bool knows(const Player& p, int32_t t) {
 	return (static_cast<uint32_t>(civ3::the_game().per_tech_1()[t].get()) & civ3::bit(p.id())) != 0;
 }
 
 // The tile at (x, y), by the index the original inlines.
-
-CIV3_GLOBAL(nearest_distance, nearest_city_distance, int32_t);
 
 // A signed division as the original's idiv, which traps on a zero divisor
 // and on the one overflow.
@@ -183,11 +181,11 @@ City city_for_message(Player p, int32_t landmass, gaddr<int32_t> tribe) {
 		if (!civ3::map::tile_at(x, y).has_camp(0u)) continue;
 		const int32_t on = civ3::map::tile_at(x, y).get_landmass();
 		const City city = map::nearest_city(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), p.id(), on, none, none, City(0));
-		if (!city || nearest_distance() >= camp_near || nearest_distance() >= best) continue;
+		if (!city || map::nearest_city_distance() >= camp_near || map::nearest_city_distance() >= best) continue;
 		if (tribe)
 			deref(tribe) =
 			    static_cast<int16_t>(civ3::map::tile_at(x, y).get_barbarian_tribe());
-		best = nearest_distance();
+		best = map::nearest_city_distance();
 		found = city;
 	}
 	return found;
@@ -229,7 +227,7 @@ int32_t ai_propaganda_target(Player p, int32_t target) {
 		const int32_t ours = civ3::cities::count_citizens_of_race(city, p.race());
 		int32_t v = static_cast<int32_t>(static_cast<uint32_t>(city.population().size()) + static_cast<uint32_t>(ours));
 		civ3::map::nearest_city(int32_t{city.x()}, int32_t{city.y()}, p.id(), static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(0));
-		v = civ3::checked_div(v * 1000, nearest_distance(), "player_ai_propaganda_target");
+		v = civ3::checked_div(v * 1000, map::nearest_city_distance(), "player_ai_propaganda_target");
 		const int32_t units =
 		    civ3::map::count_units_at(int32_t{city.x()}, int32_t{city.y()}, 4, static_cast<int32_t>(none), 0, static_cast<int32_t>(none));
 		if (units == 0) v = (v * 3) / 2;

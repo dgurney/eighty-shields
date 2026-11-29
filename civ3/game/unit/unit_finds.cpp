@@ -11,6 +11,7 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
@@ -42,6 +43,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 #include <optional>
 
@@ -144,7 +146,6 @@ constexpr int32_t air = 2;
 // The kinds of aggression a pillage counts against a tile's owner.
 constexpr uint32_t aggression_pillage = 1;
 
-
 Tech tech_of(int32_t t) { return civ3::the_scenario().techs()[t]; }
 Civilization civ_of(int32_t race) {
 	return civ3::the_scenario().civilizations()[race];
@@ -185,7 +186,6 @@ bool screen_sees(int32_t x, int32_t y) {
 	const Tile t = civ3::map::tile_at(x, y);
 	return ((first | t.visible()[1] | t.visible()[2] | t.visible_by_recon()) & civ3::bit(id)) != 0;
 }
-
 
 int32_t draw(uint32_t limit) {
 	return civ3::random::draw(civ3::the_game().random(), limit) & 0xffff;
@@ -587,7 +587,7 @@ void destroy_tile_improvements(Unit u, bool bombard, int32_t x, int32_t y, int32
 	} else {
 		if (static_cast<uint8_t>(t.has_airfield(0))) {
 			const auto id = static_cast<int16_t>(t.get_building());
-			if (const MapBuilding base = civ3::airbases().at_address<MapBuilding>(civ3::airbases().object(id)))
+			if (const MapBuilding base = civ3::the_airbase_list().at_address<MapBuilding>(civ3::the_airbase_list().object(id)))
 				civ3::buildings::remove_airbase(base, true);
 		}
 		if (static_cast<uint8_t>(t.has_outpost(0)))
@@ -876,7 +876,7 @@ uint8_t capture_units(Unit u, int32_t x, int32_t y, int32_t player) {
 			const City city = map::city_at(x, y);
 			if (city) {
 				if (const City listed{civ3::the_city_list().object(city.id()).as<City>()})
-					civ3::captured_city_flags()[listed.id()] = 0;
+					mp_city_flags()[listed.id()] = 0;
 			}
 			const uint32_t facing = static_cast<uint32_t>(civ3::map::direction(x - u.x(), y - u.y()));
 			net::send_capture(the_mp_object(), u, facing);

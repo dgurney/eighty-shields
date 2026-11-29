@@ -7,6 +7,7 @@
 // Its calls keep the original depths below the locals whose addresses it passes.
 
 #include "civ3/guest/frame.h"
+#include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/replay.h"
 #include "civ3/engine/snippets.h"
@@ -31,6 +32,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -320,7 +322,7 @@ void update_cities_and_units(Player p) {
 		if (age && p.id() == civ3::game::the_interface().screen_player()) summary(::source_literals::str_summary_end_science_age.ptr());
 		p.age_flags() = p.age_flags() & ~1u;
 	}
-	const IdList bases = airbases();
+	const IdList bases = the_airbase_list();
 	for (int32_t i = 0; i <= bases.last(); ++i) {
 		const MapBuilding b{bases.object(i).as<MapBuilding>()};
 		if (b && int32_t{b.owner()} == p.id()) civ3::buildings::reset_airlift(b);

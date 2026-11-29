@@ -1,6 +1,7 @@
 // jgl.dll startup (0x10050260): initialize the display-mode list's growth factor.
 
 #include "jgl/graphsy.h"
+#include "jgl/state.h"
 #include "civ3/guest/jgl_override.h"
 
 #include <mutex>

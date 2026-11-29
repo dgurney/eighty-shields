@@ -1,6 +1,7 @@
 // The Civilopedia's entries (civ3/include/civ3/ui/civilopedia_entry.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
@@ -18,13 +19,13 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 using namespace civilopedia_page;
-
 
 Civilopedia the_form() { return the_civilopedia(); }
 
@@ -282,7 +283,7 @@ void civilopedia_invalid_page(CivilopediaEntry self) {
 }
 
 void civilopedia_invalid_picture(CivilopediaEntry, int32_t x, int32_t y) {
-	civ3::engine::window_fill_rect(civ3::the_civilopedia().as<civ3::Form>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
+	civ3::engine::window_fill_rect(the_civilopedia().as<civ3::Form>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x82, 0x82, black);
 }
 
 void civilopedia_invalid_icon(CivilopediaEntry, int32_t x, int32_t y, Form form) {

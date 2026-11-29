@@ -7,6 +7,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/window_graphics.h"
+#include "civ3/ui/list_box.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/code.h"
@@ -23,13 +24,12 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/regions.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
 namespace {
-
-CIV3_GLOBAL(drawing_list, list_box_drawing, civ3::gaddr<civ3::TaggedListBox>);
-CIV3_GLOBAL(drawing_list_row, list_box_shown_row, int32_t);
 
 using civ3::Form;
 using civ3::ListBox;
@@ -39,7 +39,6 @@ using civ3::UiRect;
 
 // The guest's wrapping arithmetic, for the sizes the lists' owners set,
 // which nothing bounds.
-
 
 // The row's rectangle and the frame's, where the original's frame has
 // them, 0x20 and 0x10 bytes below the entry esp; every call is made from
@@ -192,8 +191,8 @@ uint32_t civ3::ui::city_list_draw_row(TaggedListBox list, int32_t row) {
 	seek(rows, row);
 	if (const Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b.row_draw().get()); draw) {
 		if (rect.bottom() > p.height()) return 0;
-		drawing_list() = list;
-		const int32_t shown = drawing_list_row();
+		civ3::list_box_drawing() = list.as<civ3::ListBox>();
+		const int32_t shown = civ3::list_box_shown_row();
 		draw(form, id, b.top() + shown, rect.left(), rect.top(), rect.bottom() - rect.top());
 	}
 	if (const Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)> whole(b.draw_entire_row().get()); whole) {
@@ -236,7 +235,7 @@ uint32_t civ3::ui::city_production_button_draw(Button self) {
 	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	civ3::storage_t<CityProductionText> lines_storage{};
 	const CityProductionText lines = civ3::local_view<CityProductionText>(lines_storage);
-	const CityForm screen = the_city_form();
+	const CityForm screen = civ3::the_city_form();
 	box.left() = 0;
 	box.top() = 0;
 	box.right() = 0;
@@ -275,7 +274,7 @@ uint32_t civ3::ui::city_list_right_press(Form form_base, int32_t x, int32_t y) {
 	const ListBox b = list.box();
 	const ListBoxBase p = b.base();
 	const NameList rows = p.rows();
-	const civ3::City city(the_city_form().city());
+	const civ3::City city(civ3::the_city_form().city());
 	if (city.owner() != static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) {
 		if (civ3::net::is_multiplayer()) return 0u;
 		if (!civ3::game::has_debug_bit(the_game(), 4)) return 0u;

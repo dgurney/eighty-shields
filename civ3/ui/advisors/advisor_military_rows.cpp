@@ -10,11 +10,11 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 constexpr uint32_t row_size = UnitRow::size;
 // The original counts a vector<int> with a signed shift and a

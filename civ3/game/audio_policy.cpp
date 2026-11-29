@@ -1,5 +1,7 @@
 // Music selection, interface sounds, and static sound lifetimes.
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/debug_trace.h"
@@ -16,6 +18,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/install.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <bit>
 #include <cstring>
@@ -67,19 +70,10 @@ CIV3_GLOBAL_INIT(fantasy_music_names, map_music_fantasy_names, civ3::embed<civ3:
 	{{"Middle Ages\\MidOR", 0}}
 });
 CIV3_GLOBAL(music_scenario, map_music_scenario, char[0x104]);
-CIV3_GLOBAL(menu_music, menu_music, SoundProxy);
-CIV3_GLOBAL(credits_music, credits_music, SoundProxy);
-CIV3_GLOBAL(diplomacy_music, diplomacy_music, SoundProxy);
 CIV3_GLOBAL(title_music, title_music, SoundProxy);
 CIV3_GLOBAL(unused_playlist_proxy, unused_playlist_proxy, civ3::SoundPlaylistProxy);
 CIV3_GLOBAL(diplomacy_sounds, diplomacy_sounds, civ3::embed<SoundProxy>[3]);
 CIV3_GLOBAL(ok_sound, ok_click_sound, SoundProxy);
-CIV3_GLOBAL(hover_sound, button_hover_sound, SoundProxy);
-CIV3_GLOBAL(play_click_hook, ok_click_hook, civ3::Code<uint32_t()>);
-CIV3_GLOBAL(play_hover_hook, button_hover_hook, civ3::Code<uint32_t()>);
-CIV3_GLOBAL(audio_choices_hook, popup_choices_hook, civ3::Code<uint32_t(civ3::AudioEvent)>);
-CIV3_GLOBAL(after_key_hook, engine_after_key_hook, civ3::Code<uint32_t()>);
-CIV3_GLOBAL(audio_choices_shown, popup_choices_shown, uint8_t[0x118]);
 CIV3_GLOBAL_INIT(default_sound_events, sound_event_defaults, uint8_t[0x118], {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -168,7 +162,6 @@ CIV3_GLOBAL_INIT(menu_music_name, menu_music_filename, gaddr<int8_t>, source_lit
 CIV3_GLOBAL(unit_sounds, unit_sounds, civ3::embed<SoundProxy>[5]);
 CIV3_GLOBAL(current_unit_sound, current_unit_sound, uint32_t);
 CIV3_GLOBAL(ok_click_pitch, ok_click_pitch, int32_t);
-CIV3_GLOBAL(window_hook_defaults, window_hook_defaults, civ3::WindowHookDefaults);
 
 gaddr<char> resolve_sound(gaddr<const char> name, bool fatal) {
 	return civ3::paths::scenario_resolve(civ3::the_scenario(), name, fatal);
@@ -270,14 +263,9 @@ uint32_t civ3::game::initialize_map_music(uint32_t player, uint32_t era, uint8_t
 	previous_music_track() = -1;
 	return result;
 }
-namespace {
-
-CIV3_GLOBAL(interface_sounds, interface_sounds, civ3::embed<civ3::SoundProxy>[63]);
-
-} // namespace
 
 uint32_t civ3::game::play_sound_effect(uint32_t effect) {
-	return civ3::engine::sound_play(interface_sounds()[effect]);
+	return civ3::engine::sound_play(civ3::interface_sounds()[effect]);
 }
 uint32_t civ3::game::main_menu_music() {
 	const int32_t main = civ3::prefs::read_int(::source_literals::str_main_volume.ptr(), 127, 0);
@@ -291,10 +279,10 @@ uint32_t civ3::game::main_menu_music() {
 }
 uint32_t civ3::game::map_music_stop() { stop_map_music(); return 0; }
 uint32_t civ3::game::game_cleanup() {
-	civ3::engine::sound_proxy_stop(menu_music());
+	civ3::engine::sound_proxy_stop(civ3::menu_music());
 	stop_map_music();
-	civ3::engine::sound_wave_unload(diplomacy_music());
-	return civ3::engine::sound_proxy_stop(credits_music());
+	civ3::engine::sound_wave_unload(civ3::diplomacy_music());
+	return civ3::engine::sound_proxy_stop(civ3::credits_music());
 }
 // 0x00535d80: starts map music, or queues its next track. Game events such
 // as a discovery call it, and so does map_music_poll.
@@ -355,7 +343,7 @@ uint32_t civ3::game::map_music_poll() {
 }
 uint32_t civ3::game::interface_sound_load(gaddr<uint16_t>) {
 	for (uint32_t i = 0; i < 63; ++i) {
-		const SoundProxy sound = interface_sounds()[i];
+		const SoundProxy sound = civ3::interface_sounds()[i];
 		civ3::engine::sound_mixer_remove(the_sound_wave_manager(), sound);
 		civ3::engine::sound_wave_unload(sound);
 	}
@@ -373,14 +361,14 @@ uint32_t civ3::game::interface_sound_load(gaddr<uint16_t>) {
 		{48,0x8c},{49,0x74},{51,0x58},{50,0x48},{52,0x30},{53,0x18},{54,0}
 	};
 	for (const File file : files) {
-		const SoundProxy sound = interface_sounds()[file.sound];
+		const SoundProxy sound = civ3::interface_sounds()[file.sound];
 		const gaddr<char> path = resolve_sound((civ3::bytes_of(interface_filenames()) + file.filename).ptr<const char>(), true);
 		civ3::engine::sound_wave_open(sound, path, 0);
 		civ3::engine::sound_stream_set_volume(sound, volume);
 		// The original cross-registers the two added voices. Keep the
 		// channel membership order even though their loading order differs.
 		const uint32_t registered = file.sound == 55 ? 47 : file.sound == 47 ? 55 : file.sound;
-		civ3::engine::sound_mixer_add(the_sound_wave_manager(), 1, interface_sounds()[registered]);
+		civ3::engine::sound_mixer_add(the_sound_wave_manager(), 1, civ3::interface_sounds()[registered]);
 	}
 	return 0;
 }
@@ -412,25 +400,25 @@ uint32_t civ3::game::ok_click_sound_play() {
 	ok_click_pitch() = pitch;
 	return result;
 }
-uint32_t civ3::game::button_hover_sound_play() { return civ3::engine::sound_play(hover_sound()); }
+uint32_t civ3::game::button_hover_sound_play() { return civ3::engine::sound_play(civ3::button_hover_sound()); }
 uint32_t civ3::game::sound_set_up(gaddr<uint16_t> system) {
-	audio_choices_hook() = code_of<&unit_sound_event>();
-	civ3::bytes_of(audio_choices_shown()).copy_forward(civ3::bytes_of(default_sound_events()), audio_choices_shown().count);
-	after_key_hook() = code_of<&engine::debug_trace>();
-	play_click_hook() = code_of<&ok_click_sound_play>();
-	play_hover_hook() = code_of<&button_hover_sound_play>();
+	civ3::popup_choices_hook() = code_of<&unit_sound_event>().as<void(gaddr<void>, uint32_t)>();
+	civ3::bytes_of(civ3::ui::popup_choices_shown()).copy_forward(civ3::bytes_of(default_sound_events()), civ3::ui::popup_choices_shown().count);
+	civ3::engine::window_system().after_key() = code_of<&engine::debug_trace>();
+	civ3::engine::window_system().ok_click() = code_of<&ok_click_sound_play>();
+	civ3::engine::window_system().button_hover() = code_of<&button_hover_sound_play>();
 	civ3::game::main_menu_music();
 	civ3::game::interface_sound_load(system);
 	const gaddr<char> menu = resolve_sound(menu_music_name().get().as<const char>(), true);
-	civ3::engine::sound_wave_open(menu_music(), menu, 0x506);
-	civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, menu_music());
+	civ3::engine::sound_wave_open(civ3::menu_music(), menu, 0x506);
+	civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, civ3::menu_music());
 	const gaddr<char> credits = resolve_sound(::source_literals::credits_music_filename.ptr(), true);
-	civ3::engine::sound_wave_open(credits_music(), credits, 0x506);
-	civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, credits_music());
+	civ3::engine::sound_wave_open(civ3::credits_music(), credits, 0x506);
+	civ3::engine::sound_mixer_add(the_sound_wave_manager(), 0, civ3::credits_music());
 	const uint32_t preferences = civ3::the_game().preferences();
 	if (!(preferences & 4)) civ3::engine::sound_mixer_disable(the_sound_wave_manager(), 1);
 	if (!(preferences & 8)) the_sound_wave_manager().channel(0).enabled() = 0;
-	const WindowHookDefaults hooks = window_hook_defaults();
+	const WindowHookDefaults hooks = civ3::window_hook_defaults();
 	hooks.hook8() = 0;
 	hooks.closed_hook() = nullptr;
 	hooks.opened_hook() = nullptr;
@@ -448,18 +436,18 @@ uint32_t civ3::game::unused_playlist_destroy() {
 	return civ3::engine::sound_playlist_proxy_destroy(unused_playlist_proxy());
 }
 uint32_t civ3::game::menu_sound_initialize() {
-	civ3::engine::sound_wave_construct(menu_music());
+	civ3::engine::sound_wave_construct(civ3::menu_music());
 	return platform::lifetime::on_exit(&menu_sound_destroy);
 }
 uint32_t civ3::game::menu_sound_destroy() {
-	return civ3::engine::sound_wave_destroy(menu_music());
+	return civ3::engine::sound_wave_destroy(civ3::menu_music());
 }
 uint32_t civ3::game::credits_sound_initialize() {
-	civ3::engine::sound_wave_construct(credits_music());
+	civ3::engine::sound_wave_construct(civ3::credits_music());
 	return platform::lifetime::on_exit(&credits_sound_destroy);
 }
 uint32_t civ3::game::credits_sound_destroy() {
-	return civ3::engine::sound_wave_destroy(credits_music());
+	return civ3::engine::sound_wave_destroy(civ3::credits_music());
 }
 uint32_t civ3::game::unit_sounds_initialize() {
 	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{unit_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 5, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
@@ -470,11 +458,11 @@ uint32_t civ3::game::unit_sounds_destroy() {
 	return 0;
 }
 uint32_t civ3::game::interface_sounds_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{civ3::interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return platform::lifetime::on_exit(&interface_sounds_destroy);
 }
 uint32_t civ3::game::interface_sounds_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{civ3::interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_destroy>());
 	return 0;
 }
 uint32_t civ3::game::diplomacy_sounds_initialize() {
@@ -486,11 +474,11 @@ uint32_t civ3::game::diplomacy_sounds_destroy() {
 	return 0;
 }
 uint32_t civ3::game::button_hover_sound_initialize() {
-	civ3::engine::sound_wave_construct(hover_sound());
+	civ3::engine::sound_wave_construct(civ3::button_hover_sound());
 	return platform::lifetime::on_exit(&button_hover_sound_destroy);
 }
 uint32_t civ3::game::button_hover_sound_destroy() {
-	return civ3::engine::sound_wave_destroy(hover_sound());
+	return civ3::engine::sound_wave_destroy(civ3::button_hover_sound());
 }
 uint32_t civ3::game::ok_click_sound_initialize() {
 	civ3::engine::sound_wave_construct(ok_sound());
@@ -500,11 +488,11 @@ uint32_t civ3::game::ok_click_sound_destroy() {
 	return civ3::engine::sound_wave_destroy(ok_sound());
 }
 uint32_t civ3::game::diplomacy_sound_initialize() {
-	civ3::engine::sound_wave_construct(diplomacy_music());
+	civ3::engine::sound_wave_construct(civ3::diplomacy_music());
 	return platform::lifetime::on_exit(&diplomacy_sound_destroy);
 }
 uint32_t civ3::game::diplomacy_sound_destroy() {
-	return civ3::engine::sound_wave_destroy(diplomacy_music());
+	return civ3::engine::sound_wave_destroy(civ3::diplomacy_music());
 }
 uint32_t civ3::game::title_sound_initialize() {
 	civ3::engine::sound_wave_construct(title_music());

@@ -17,13 +17,13 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The strlen of what guest memory holds there.
 uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(Bytes(text).str().size()); }

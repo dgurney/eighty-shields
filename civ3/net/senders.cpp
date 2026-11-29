@@ -1,6 +1,7 @@
 // The network game's senders (civ3/include/civ3/net/senders.h).
 
 #include "civ3/game/unit_state.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/snippets.h"
@@ -46,11 +47,13 @@ CIV3_STRING(str_faction_upkeep, "Faction Upkeep -- m_iTurnSlice == %d, GetTurnSl
 #include "civ3/net/mp_player.h"
 #include "civ3/net/poll.h"
 #include "platform/timer.h"
+#include "civ3/engine/state.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // strcpy's copy, to the NUL and no further: the text's bytes past it stay
 // what the frame held.
@@ -76,7 +79,6 @@ void copy_dwords(gaddr<int32_t> to, gaddr<const int32_t> from, uint32_t n) {
 	for (uint32_t k = 0; k < n; ++k)
 		destination.at<uint32_t>(4 * k) = source.at<uint32_t>(4 * k).get();
 }
-
 
 // The unit with id `unit` and its tile into a message whose fields `unit`,
 // `x` and `y` follow one another.
@@ -152,7 +154,7 @@ void send_goto(MpObject self, Unit unit, int32_t x, int32_t y) {
 	if (!may_act(self) || !unit) return;
 	GoToMessage::Layout message_storage{};
 	const GoToMessage message = make_message<GoToMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.unit() = unit.id().get();
 	message.goto_x() = x;
 	message.goto_y() = y;
@@ -165,7 +167,7 @@ void send_teleport(MpObject self, Unit unit, Unit by, int32_t x, int32_t y) {
 	if (!may_act(self) || !unit) return;
 	TeleportMessage::Layout message_storage{};
 	const TeleportMessage message = make_message<TeleportMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.unit() = unit.id().get();
 	message.x() = x;
 	message.y() = y;
@@ -176,7 +178,7 @@ void send_teleport(MpObject self, Unit unit, Unit by, int32_t x, int32_t y) {
 void send_rate_change(MpObject self, int32_t change, uint8_t science) {
 	RateChangeMessage::Layout message_storage{};
 	const RateChangeMessage message = make_message<RateChangeMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.change() = change;
 	message.science() = science;
 	send(self, message);
@@ -209,7 +211,7 @@ void unit_set_state(MpObject self, int32_t unit, int32_t state) {
 	const UnitSetStateMessage message = make_message<UnitSetStateMessage>(message_storage);
 	message.unit() = unit;
 	message.state() = state;
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	send(self, message);
 }
 
@@ -237,7 +239,7 @@ void send_end_audience(MpObject, int32_t player, bool here) {
 void send_espionage(MpObject self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost, int32_t mission, int32_t spy_kind) {
 	EspionageMessage::Layout message_storage{};
 	const EspionageMessage message = make_message<EspionageMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.chance() = chance;
 	message.city() = city;
 	message.unknown_3c() = unknown_3c;
@@ -473,7 +475,7 @@ void send_wake_transported(MpObject self, int32_t unit) {
 void send_research(MpObject self, int32_t bulbs) {
 	ResearchMessage::Layout message_storage{};
 	const ResearchMessage message = make_message<ResearchMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.bulbs() = bulbs;
 	send(self, message);
 }
@@ -636,7 +638,7 @@ CaptureMessage make_capture(CaptureMessage m, int32_t player, int32_t unit, int3
 }
 
 bool speaks_for(int32_t player) {
-	if (player == civ3::ui::screen_player()) return true;
+	if (player == civ3::screen_player()) return true;
 	if (!civ3::net::is_multiplayer_host()) return false;
 	const uint32_t id = static_cast<uint32_t>(civ3::player(player).id().get());
 	return !(the_game().human_players() & 1u << (id & 0x1f));
@@ -662,7 +664,7 @@ void despawn(MpObject self, int32_t unit, int32_t killer, uint8_t count_loss, ui
 
 void unlock_technology(MpObject self, int32_t player, int32_t tech, uint8_t researched, uint8_t silent, uint8_t era_check) {
 	if (!speaks_for(player)) return;
-	net_globals::tech_flags()[tech] = 1;
+	mp_tech_flags()[tech] = 1;
 	UnlockTechnologyMessage::Layout message_storage{};
 	const UnlockTechnologyMessage message = make_message<UnlockTechnologyMessage>(message_storage);
 	message.player() = player;
@@ -716,7 +718,7 @@ namespace {
 // say so and it has one, else the setup's.
 template <class M> void set_governor(M message) {
 	const City capital = (the_game().preferences() & Game::capital_governor)
-	                         ? find_city(the_city_list(), civ3::player(civ3::ui::screen_player()).capital())
+	                         ? find_city(the_city_list(), civ3::player(civ3::screen_player()).capital())
 	                         : City::none();
 	if (capital) {
 		message.governor() = game::city_get_governor(capital);
@@ -747,7 +749,7 @@ void send_build_city(MpObject self, Unit unit) {
 	constexpr uint32_t build_city_bit = 1u << 1;
 	BuildCityMessage::Layout message_storage{};
 	const BuildCityMessage message = make_message<BuildCityMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	if (!may_act(self) || !unit) return;
 	if (!(the_scenario().unit_types()[unit.type()].actions()[2] & build_city_bit)) return;
 	if (unit_needs_war(unit, territory_under(unit), false) &&
@@ -755,7 +757,7 @@ void send_build_city(MpObject self, Unit unit) {
 		return;
 	if (unit.status() & Unit::founding_sent) return;
 	if (!ask_city_name(the_main_screen())) return;
-	copy_text(message.name().ptr(), civ3::entered_text().ptr());
+	copy_text(message.name().ptr(), snippet_state::entered_text()[0].ptr());
 	message.unit() = unit.id().get();
 	message.x() = unit.x().get();
 	message.y() = unit.y().get();
@@ -881,7 +883,7 @@ void send_end_turn(MpObject self) {
 	self.turn_begun() = 0;
 	EndTurnMessage::Layout message_storage{};
 	const EndTurnMessage message = make_message<EndTurnMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step().get();
 	if (game_type() == game_type_1) ui::main_screen_select_unit(the_main_screen(), Unit::none(), 0u);
@@ -935,7 +937,7 @@ void send_battle(MpObject self, Unit unit, int32_t direction) {
 		ui::main_screen_map_message(the_main_screen(), unit.x(), unit.y(), why, 0);
 	BattleMessage::Layout message_storage{};
 	const BattleMessage message = make_message<BattleMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.unit() = unit.id().get();
 	message.direction() = direction;
 	message.x() = unit.x().get();
@@ -952,7 +954,7 @@ void send_capture(MpObject self, Unit unit, int32_t direction) {
 	if (!war_confirmed(unit, direction)) return;
 	CaptureMessage::Layout message_storage{};
 	const CaptureMessage message = make_message<CaptureMessage>(message_storage);
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.unit() = unit.id().get();
 	message.direction() = direction;
 	message.x() = unit.x().get();
@@ -982,13 +984,13 @@ template <class M> void send_unit_message(MpObject self, Unit unit, uint32_t tim
 		message.x() = unit.x().get();
 		message.unit() = unit.id().get();
 		message.y() = unit.y().get();
-		message.player() = civ3::ui::screen_player();
+		message.player() = civ3::screen_player();
 	}
 	message.head().due_step() = static_cast<uint32_t>(self.step()) + static_cast<uint32_t>(due_after(self));
 	message.head().time() = static_cast<uint32_t>(unit.id()) + time;
 	if (moves_held(self, unit.id())) return;
 	const int32_t owner = unit.owner();
-	if (owner != civ3::ui::screen_player()) {
+	if (owner != civ3::screen_player()) {
 		const uint32_t id = static_cast<uint32_t>(civ3::player(owner).id().get());
 		if (the_game().human_players() & 1u << (id & 0x1f)) return;
 		if (!civ3::net::is_multiplayer_host()) return;
@@ -1104,7 +1106,7 @@ void send_unit_command(MpObject self, int32_t unit, uint32_t command) {
 	UnitCommandMessage::Layout message_storage{};
 	const UnitCommandMessage message = make_message<UnitCommandMessage>(message_storage);
 	message.command() = command;
-	message.player() = civ3::ui::screen_player();
+	message.player() = civ3::screen_player();
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
@@ -1210,7 +1212,7 @@ bool alliances_at_war(int32_t other) {
 	const auto alliance = [&](int32_t player) {
 		return biq::game_setup::civ_alliance(setup, civ3::player(player).race().get());
 	};
-	const int32_t mine = alliance(civ3::ui::screen_player());
+	const int32_t mine = alliance(civ3::screen_player());
 	const int32_t theirs = alliance(other);
 	return setup.alliance_wars()[mine][theirs] != 0;
 }
@@ -1232,7 +1234,7 @@ void send_audience(MpObject self, int32_t asker, int32_t asked) {
 	if (!biq::game_setup::has_alliances(setup) || !alliances_at_war(asked)) return;
 	// The refusal: the screen player's leader's title and the asked's formal
 	// name, in the game's popup (MP_DIPLOREJECT).
-	const Player me = civ3::player(civ3::ui::screen_player());
+	const Player me = civ3::player(civ3::screen_player());
 	const int32_t government = me.government();
 	const gaddr<char> title = biq::government::leader_title(civ3::leader_titles().ptr(), government, players::leader_gender(me));
 	civ3::engine::text_param_string(0, title, -1, -1);

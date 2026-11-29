@@ -15,6 +15,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/territory.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -34,8 +35,6 @@ using civ3::Field;
 using civ3::biq::Building;
 
 constexpr int32_t catastrophic = 4;
-
-
 
 int32_t points(const City& city, int32_t b) {
 	return civ3::culture::building_points(civ3::player(city.owner()).culture(), b, city);
@@ -116,7 +115,7 @@ void recompute_cultural_level(City city, bool force, bool quiet, bool keep_borde
 				const uint8_t own = city.owner();
 				const int32_t government = civ3::player(own).government();
 				const int32_t gender = civ3::players::leader_gender(player(own));
-				const gaddr<char> title = civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender));
+				const gaddr<char> title = civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender));
 				civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 				civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 				const uint32_t networked = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000u : 0u;

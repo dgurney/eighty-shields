@@ -4,6 +4,7 @@
 // on a tile or start the go-to that a held button drags.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/front_end.h"
@@ -34,12 +35,12 @@ CIV3_STRING(str_consoledrag, "consoledrag");
 #include "civ3/game/unit.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(espionage_screen_surface, espionage_screen, Surface);
 
 // The interface's input shut off: by a task (keys_off) or the main menu.
 bool input_off() {
@@ -307,9 +308,9 @@ void main_screen_right_up(MainScreen self, int32_t sx, int32_t sy) {
 	if (part == no_box)
 		civ3::ui::main_screen_right_click_tile(self, tx.get(), ty.get(), sx, sy);
 	else if (part == box_embassies)
-		civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
+		civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_embassies.ptr(), 1);
 	else if (part == box_espionage)
-		civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
+		civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_espionage.ptr(), 1);
 }
 
 void main_screen_mouse_move(MainScreen self, int32_t sx, int32_t sy) {
@@ -368,7 +369,7 @@ void main_screen_left_double_click(MainScreen self, int32_t sx, int32_t sy) {
 	} else if (self.clicked_box_part() != no_box) {
 		// A city's box: its espionage, but on its name.
 		if (self.clicked_box_part() != box_name)
-			civ3::ui::espionage_screen_open(espionage_screen_surface().as<civ3::ui::EspionageState>(), static_cast<int32_t>(0xffffffff));
+			civ3::ui::espionage_screen_open(the_espionage_screen().as<civ3::ui::EspionageState>(), static_cast<int32_t>(0xffffffff));
 	} else {
 		// The clicked city opened: the screen player's where it has explored
 		// the city's tile, another's only with the debug mode's show-all.

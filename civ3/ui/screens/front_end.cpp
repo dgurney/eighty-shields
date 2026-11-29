@@ -1,6 +1,8 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
 #include "civ3/engine/frame.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
@@ -105,6 +107,11 @@ CIV3_STRING(str_world_setup_temperature, "art\\worldsetup\\temperature.pcx");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
+#include "civ3/ui/advisor_culture.h"
+#include "civ3/ui/advisor_foreign.h"
+#include "civ3/ui/advisor_military.h"
+#include "civ3/ui/art_assets.h"
+#include "civ3/ui/check_box.h"
 #include "civ3/ui/control_art.h"
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
@@ -113,30 +120,21 @@ CIV3_STRING(str_world_setup_temperature, "art\\worldsetup\\temperature.pcx");
 #include "civ3/ui/player_setup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_clears.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/ui/window_defaults.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(the_campaign_screen, campaign_screen, CampaignScreen);
-CIV3_GLOBAL(popup_background_hook, popup_background_hook, Code<void(Window, gaddr<const char>, Surface)>);
-CIV3_GLOBAL(initial_button_art, button_art, gaddr<void>[3]);
-CIV3_GLOBAL(control_metrics, control_metrics, uint32_t[7]);
-CIV3_GLOBAL(unknown_0074cedc, unknown_0074cedc, uint32_t);
-CIV3_GLOBAL(check_box_images, check_box_images, gaddr<Sprite>[3]);
-CIV3_GLOBAL(unknown_0074cf90, unknown_0074cf90, uint32_t);
-CIV3_GLOBAL(keys_off, keys_off, uint8_t);
-CIV3_GLOBAL(scenario_rules_choice, scenario_rules_choice, uint8_t[3]);
-CIV3_GLOBAL(start_pending, start_pending, uint32_t);
+CIV3_GLOBAL(version_text, version_text, char[0x20]);
+CIV3_GLOBAL(version_remark, version_remark, char[0x100]);
+
 CIV3_GLOBAL(sound_opened, sound_opened, uint8_t);
 CIV3_GLOBAL(unknown_00b64a00, unknown_00b64a00, uint32_t);
 CIV3_GLOBAL(mp_lock_held, mp_lock_held, uint8_t);
-CIV3_GLOBAL(mp_join_type, mp_join_type, int32_t);
-CIV3_GLOBAL(mp_session_name_flag, mp_session_name_flag, uint32_t);
-CIV3_GLOBAL(popup_background_surface, popup_background_surface, Surface);
-CIV3_GLOBAL(title_alpha_sprite, title_alpha_sprite, Sprite);
-CIV3_GLOBAL(control_styles, control_styles, civ3::embed<civ3::SurfaceFrame>[3]);
 CIV3_GLOBAL(loaded_popup_background, loaded_popup_background, char[0x104]);
 CIV3_GLOBAL(loaded_title_background, loaded_title_background, char[0x104]);
 CIV3_GLOBAL(loaded_title_buttons, loaded_title_buttons, char[0x104]);
@@ -145,12 +143,6 @@ CIV3_GLOBAL(loaded_ok_close_states, loaded_ok_close_states, char[0x104]);
 CIV3_GLOBAL(loaded_check_boxes, loaded_check_boxes, char[0x104]);
 CIV3_GLOBAL(loaded_combo_topbar, loaded_combo_topbar, char[0x104]);
 CIV3_GLOBAL(loaded_combo_buttons, loaded_combo_buttons, char[0x104]);
-CIV3_GLOBAL(mp_join_address, mp_join_address, char[0x104]);
-CIV3_GLOBAL(mp_session_name, mp_session_name, char[0x104]);
-CIV3_GLOBAL(credits, credits, Credits);
-CIV3_GLOBAL(menu_music, menu_music, SoundProxy);
-CIV3_GLOBAL(credits_music, credits_music, SoundProxy);
-
 
 } // namespace
 
@@ -595,7 +587,7 @@ void title_load_art() {
 	civ3::storage_t<gaddr<Sprite>[3]> parts_storage{};
 	const auto parts = civ3::local_view<gaddr<Sprite>[3]>(parts_storage);
 	civ3::engine::surface_construct(surface);
-	popup_background_hook() = code_of<&popup_paint_background>();
+	popup_background_hook() = code_of<&popup_paint_background>().as<void(gaddr<Form>, gaddr<const char>, Surface)>();
 	// A picture's path, where the scenario resolves it to another than the
 	// one kept at `loaded` (kept there anew), else none.
 	const auto changed = [&](gaddr<const char> name, Text<0x104> loaded) -> gaddr<char> {
@@ -621,8 +613,8 @@ void title_load_art() {
 	// The popups' and menus' background, a surface of its own that the
 	// popups take (a failed read ends it all).
 	if (const gaddr<char> path = changed(::source_literals::str_popup_background.ptr(), loaded_popup_background())) {
-		if (read(popup_background_surface(), path)) return done();
-		popup_13dc()[0].set(popup_background_surface());
+		if (read(art_assets::popup_background_surface(), path)) return done();
+		popup_13dc()[0].set(art_assets::popup_background_surface());
 	}
 	// The title's background, whole.
 	if (const gaddr<char> path = changed(::source_literals::str_title_background.ptr(), loaded_title_background())) {
@@ -635,24 +627,30 @@ void title_load_art() {
 	if (const gaddr<char> path = changed(::source_literals::str_title_buttons.ptr(), loaded_title_buttons())) {
 		read(surface, path);
 		for (int32_t k = 0; k < 3; ++k)
-			cut(::civ3::title_button_sprites()[k], jgl_size(true) / 3 * k, 0, 0x27, 0x27, 0);
+			cut(art_assets::title_button_sprites()[k], jgl_size(true) / 3 * k, 0, 0x27, 0x27, 0);
 		release();
 	}
 	if (const gaddr<char> path = changed(::source_literals::str_title_alpha.ptr(), loaded_title_alpha())) {
 		read(surface, path);
-		cut(title_alpha_sprite(), 0, 0, 0x26, 0x26, 0);
+		cut(art_assets::title_alpha_sprite(), 0, 0, 0x26, 0x26, 0);
 		release();
 	}
 	// The popups' and the buttons' first row of art, the states' fills, from
 	// the control styles.
-	for (const auto art : {popup_button_art()[0], initial_button_art()}) {
+	for (const auto art : {popup_button_art()[0], button_art()[0]}) {
 		art[1].set(control_styles()[1].ptr());
 		art[2].set(control_styles()[2].ptr());
 		art[0].set(control_styles()[0].ptr());
 	}
-	for (const uint32_t index : {4u, 0u, 3u}) control_metrics()[index] = 0x23;
-	unknown_0074cedc() = 0x23;
-	for (const uint32_t index : {6u, 5u, 2u, 1u}) control_metrics()[index] = 0xa;
+	const WindowMetrics metrics = the_window_metrics();
+	metrics.after_title_height()[0] = 0x23;
+	metrics.before_title_height()[0] = 0x23;
+	metrics.title_height() = 0x23;
+	window_frame_settings().title_height() = 0x23;
+	metrics.after_title_height()[2] = 0xa;
+	metrics.after_title_height()[1] = 0xa;
+	metrics.before_title_height()[2] = 0xa;
+	metrics.before_title_height()[1] = 0xa;
 	// The OK and close buttons' three states each, which the popups' table
 	// of their images takes.
 	if (const gaddr<char> path = changed(::source_literals::str_ok_close_states.ptr(), loaded_ok_close_states())) {
@@ -673,7 +671,7 @@ void title_load_art() {
 		read(surface, path);
 		for (int32_t k = 0, x = 1; k < 3; ++k, x += 0x10) cut(check_box_sprites()[k], x, 1, 0x10, 0x10, 1);
 		for (uint32_t k = 0; k < 3; ++k)
-			check_box_images()[k].set(check_box_sprites()[k]);
+			check_box_marks()[k].set(check_box_sprites()[k]);
 		release();
 	}
 	popup_load_art();
@@ -756,10 +754,10 @@ int32_t format_version_line() {
 		len += n;
 		line[len] = '\0';
 	};
-	append(civ3::bytes_of(::civ3::version_text()).str());
-	if (::civ3::version_remark().bytes()[0].get()) {
+	append(civ3::bytes_of(version_text()).str());
+	if (version_remark().bytes()[0].get()) {
 		append(civ3::Bytes(::civ3::source_literals::str_dash.ptr()).str());
-		append(civ3::bytes_of(::civ3::version_remark()).str());
+		append(civ3::bytes_of(version_remark()).str());
 	}
 	const std::string_view suffix = platform::version::title_suffix();
 	if (!suffix.empty()) {
@@ -821,11 +819,11 @@ int32_t game_start(uint8_t quick) {
 	unknown_0074cf90() = unknown_0074cf90().get() & ~4u;
 	civ3::ui::ui_styles_init();
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
-	civ3::crt::format(::civ3::version_text().ptr(), ::source_literals::str_version_number.ptr(), ::civ3::source_literals::version_major.get(), ::civ3::source_literals::version_minor.get(), int32_t{static_cast<int8_t>(::civ3::source_literals::version_letter.get())});
+	civ3::crt::format(version_text().ptr(), ::source_literals::str_version_number.ptr(), ::civ3::source_literals::version_major.get(), ::civ3::source_literals::version_minor.get(), int32_t{static_cast<int8_t>(::civ3::source_literals::version_letter.get())});
 	const gaddr<char> version_file =
 	    paths::scenario_resolve(civ3::the_scenario(), ::civ3::source_literals::str_version_txt.ptr().as<const char>(), true);
 	if (!static_cast<uint32_t>(civ3::engine::text_open(version_file, ::source_literals::str_remark.ptr())) && civ3::engine::text_read_line())
-		platform::cp1252::copy_bounded(civ3::host_buffer(::civ3::version_remark().ptr()), civ3::host_text(civ3::engine::text_read_field()), 0x100);
+		platform::cp1252::copy_bounded(civ3::host_buffer(version_remark().ptr()), civ3::host_text(civ3::engine::text_read_field()), 0x100);
 	civ3::scenario::set_up(civ3::the_scenario());
 	civ3::engine::labels_load();
 	const NewGame settings = the_new_game();
@@ -872,14 +870,14 @@ int32_t game_start(uint8_t quick) {
 		int32_t choice;
 		if (quick) {
 			choice = 2;
-			keys_off() = 0;
+			main_screen_input_disabled() = 0;
 		} else if (::civ3::mp_join_pending().get()) {
 			choice = 8;
-			keys_off() = 0;
+			main_screen_input_disabled() = 0;
 		} else {
 			::civ3::main_menu_choice() = none;
 			::civ3::main_menu_shown() = 1;
-			keys_off() = 0;
+			main_screen_input_disabled() = 0;
 			if (settings.preferences() & 8) {
 				if (playing(credits_track)) fade(credits_track, 0x7d0);
 				civ3::game::main_menu_music();
@@ -892,11 +890,11 @@ int32_t game_start(uint8_t quick) {
 		}
 		settings.top_menu() = choice;
 		civ3::prefs::write_setup();
-		domestic_advisor_reset_for_game(domestic_advisor_state());
+		domestic_advisor_reset_for_game(the_domestic_advisor());
 		trade_advisor_reset_for_game(the_trade_advisor());
-		military_advisor_reset_for_game(military_advisor_state());
-		foreign_advisor_reset_for_game(foreign_advisor_state());
-		culture_advisor_reset_for_game(culture_advisor_state());
+		military_advisor_reset_for_game(the_military_advisor());
+		foreign_advisor_reset_for_game(the_foreign_advisor());
+		culture_advisor_reset_for_game(the_culture_advisor());
 		tutorial::set_on(the_tutorial(), false);
 		const auto load_default = [&](bool with_third) { return scenario::load_default(civ3::the_scenario(), with_third) != 0; };
 		const auto new_game = [&](int32_t mode) { return main_menu_new_game(mode); };
@@ -906,7 +904,7 @@ int32_t game_start(uint8_t quick) {
 			return static_cast<uint32_t>(civ3::scenario::load(civ3::the_scenario(), path, nullptr, choices.ptr().as<const uint32_t>(), flag)) != 0;
 		};
 		const auto mp_end = [&] { civ3::net::host_end(); };
-		const auto clear_player_records = [&] { net::player_records_clear(net::the_mp_session()); };
+		const auto clear_player_records = [&] { net::player_records_clear(the_mp_session()); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
@@ -978,7 +976,7 @@ int32_t game_start(uint8_t quick) {
 			::civ3::mp_email_chosen() = 0;
 			mp_setup::the_mp_setup().game_rules() = 0;
 			if (!sound_opened().get() && prefs_int(::civ3::source_literals::str_no_sound.ptr(), 0)) {
-				const uint32_t device = engine::window_graphics()->window_handle();
+				const uint32_t device = engine::window_graphics().window_handle();
 				civ3::engine::sound_open_device(device, 2);
 				game::sound_set_up(game::sound_system().ptr().as<uint16_t>());
 				sound_opened() = 1;
@@ -1002,7 +1000,7 @@ int32_t game_start(uint8_t quick) {
 				form.set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_choose_gametype.ptr(), -1, 0, 0x40u, 0u);
 				const auto r = civ3::ui::popup_show(form, 0, 0);
 				if (r < 0 || r > 3) {
-					if (civ3::net::net_globals::quit_game().get()) return end(static_cast<int32_t>(civ3::net::net_globals::quit_game().get()));
+					if (civ3::quit_game().get()) return end(static_cast<int32_t>(civ3::quit_game().get()));
 					continue;
 				}
 				const int32_t location = r == 0 ? 1 : r == 1 ? 0 : -1;
@@ -1020,15 +1018,15 @@ int32_t game_start(uint8_t quick) {
 			if (::civ3::mp_join_pending().get()) {
 				// A game being joined [guess]: its address, and the player's
 				// names or the session's.
-				civ3::bytes_of(::civ3::mp_session_address()).strcpy(civ3::bytes_of(mp_join_address()));
+				civ3::bytes_of(::civ3::mp_setup::the_mp_setup().session_address()).strcpy(civ3::bytes_of(mp_join_address()));
 				if (::civ3::mp_join_direct().get()) {
 					clear_player_records();
 					civ3::net::host_session(::civ3::mp_join_name().ptr().as<const char>(), mp_join_address().ptr().as<const char>());
 					mp_setup::the_mp_setup().game_type() = mp_join_type().get();
 				} else {
-					civ3::bytes_of(mp_session_name()).strcpy(civ3::bytes_of(::civ3::mp_join_name()));
-					mp_session_name_flag() = 0;
-					::civ3::mp_session_joining() = 1;
+					civ3::bytes_of(civ3::the_mp_session().session_name()).strcpy(civ3::bytes_of(::civ3::mp_join_name()));
+					civ3::the_mp_session().session_name_flag() = 0;
+					::civ3::the_mp_session().session_joining() = 1;
 				}
 				const auto r = mp_session_run(the_mp_session());
 				if (r == 0) {
@@ -1058,12 +1056,12 @@ int32_t game_start(uint8_t quick) {
 					Bytes(fallback).at<uint8_t>(0).set(0);
 					::civ3::Bytes(fallback).strcpy(::civ3::Bytes(label(0x5c)));
 					civ3::prefs::read_string(::civ3::source_literals::str_net_name.ptr(), fallback, 0);
-					Bytes(player_name).strcpy(Bytes(civ3::prefs::value()));
+					Bytes(player_name).strcpy(Bytes(civ3::prefs_value()));
 					::civ3::Bytes(game_name).strcpy(::civ3::Bytes(player_name));
 					civ3::temp_str().bytes()[0] = 0;
 					civ3::bytes_of(civ3::temp_str()).strcpy(::civ3::Bytes(label(0x94)));
 					::civ3::Bytes(game_name + static_cast<uint32_t>(::civ3::Bytes(game_name).str().size())).strcpy(civ3::bytes_of(civ3::temp_str()));
-					civ3::bytes_of(::civ3::mp_session_address()).strcpy(::civ3::Bytes(game_name));
+					civ3::bytes_of(::civ3::mp_setup::the_mp_setup().session_address()).strcpy(::civ3::Bytes(game_name));
 					clear_player_records();
 					civ3::net::host_session(player_name, game_name);
 					lobby = 2;
@@ -1076,7 +1074,7 @@ int32_t game_start(uint8_t quick) {
 				// end, never come: the lobby gives them only where GameSpy's
 				// peer is connected, which the dropped SDK's never is
 				// (civ3/libs/gamespy.cpp, civ3/ui/mp_lobby.cpp).
-				::civ3::mp_session_joining() = 0;
+				::civ3::the_mp_session().session_joining() = 0;
 				const auto r = mp_session_run(the_mp_session());
 				bl = r == 1;
 				if (r >= 2 && r <= 5) message(r);
@@ -1105,17 +1103,17 @@ int32_t game_start(uint8_t quick) {
 				volumes();
 				civ3::engine::sound_play(credits_track);
 			}
-			civ3::ui::credits_run(credits());
+			civ3::ui::credits_run(the_credits());
 			if (playing(credits_track)) fade(credits_track, 0x7d0);
 			again = true;
 			break;
 		default: break;
 		}
 		if (!again) {
-			if (!civ3::net::net_globals::quit_game().get() && (settings.preferences() & 8)) fade(music, 0x1388);
-			return end(static_cast<int32_t>(civ3::net::net_globals::quit_game().get()));
+			if (!civ3::quit_game().get() && (settings.preferences() & 8)) fade(music, 0x1388);
+			return end(static_cast<int32_t>(civ3::quit_game().get()));
 		}
-		if (civ3::net::net_globals::quit_game().get()) return end(static_cast<int32_t>(civ3::net::net_globals::quit_game().get()));
+		if (civ3::quit_game().get()) return end(static_cast<int32_t>(civ3::quit_game().get()));
 	}
 }
 

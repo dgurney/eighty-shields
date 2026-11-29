@@ -1,6 +1,7 @@
 // A network message's head (civ3/include/civ3/net/message.h).
 
 #include "civ3/net/message.h"
+#include "civ3/net/state.h"
 
 #include "civ3/net/mp_object.h"
 

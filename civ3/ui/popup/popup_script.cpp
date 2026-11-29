@@ -10,6 +10,8 @@
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/text_field_group.h"
+#include "civ3/engine/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 namespace {
@@ -85,7 +87,7 @@ uint32_t popup_read_script(Popup self, gaddr<const char> path, gaddr<const char>
 					buffer = text;
 				else {
 					const uint32_t index = popup_choices_count(choices);
-					buffer = snippet_state::strings()[index].ptr().as<const char>();
+					buffer = snippet_state::entered_text()[index].ptr().as<const char>();
 				}
 				text_field_group_add(choices.text_fields(), expanded_line.as<const char>(), buffer, static_cast<uint32_t>(choice));
 			} else if (numbered) {

@@ -6,6 +6,8 @@
 // them over first.
 
 #include "civ3/engine/files.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
 #include "civ3/net/multiplayer.h"
@@ -35,13 +37,12 @@ CIV3_STRING(str_cancel_governor_citizens, "CANCELGOVCITIZENS");
 #include "civ3/game/biq/civilization.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/scenario_art.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 int32_t default_citizen() { return the_scenario().default_citizen(); }
 int32_t citizen_kinds() { return the_scenario().citizen_count(); }

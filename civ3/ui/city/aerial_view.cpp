@@ -2,6 +2,7 @@
 // its art's freeing, its opening, its city's site and plan, and its methods.
 
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/guest/code.h"
@@ -33,7 +34,6 @@ CIV3_STRING(str_mouseoverwonder, "mouseoverwonder");
 } // namespace source_literals
 } // namespace
 
-
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/map.h"
@@ -41,12 +41,10 @@ CIV3_STRING(str_mouseoverwonder, "mouseoverwonder");
 #include "civ3/ui/aerial_view_parts.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
-
-CIV3_GLOBAL(city_cursor, city_cursor, Sprite);
-CIV3_GLOBAL(city_cursor_x, city_cursor_x, int32_t);
-CIV3_GLOBAL(city_cursor_y, city_cursor_y, int32_t);
 
 using namespace aerial;
 
@@ -81,14 +79,13 @@ void arrow_back(AerialView self) {
 // a right click asks for as the left one does).
 void open_page(int32_t b) {
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const int32_t link = civilopedia_link(pedia, b, static_cast<int32_t>(kind));
 	civilopedia_show_entry(pedia, link, uint8_t{1});
 }
 
 // A tile of the map by its place, as the view reads them: the index's low
 // 16 bits.
-
 
 // The background's terrain for the city's tile's base terrain (Tile's).
 int32_t terrain_for(Tile t) {
@@ -394,7 +391,7 @@ void aerial_view_mouse_move(AerialView self, int32_t x, int32_t y) {
 	if (now >= 0 && now < civ3::the_scenario().building_count().get()) {
 		civ3::engine::window_show_tip(self.form().window(), civ3::scenario::building(now).name().ptr(), rect);
 		if ((the_game().preferences().get() & 0x80000) && !self.cursor_set()) {
-			civ3::engine::window_set_cursor_image(self.form().window(), city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
+			civ3::engine::window_set_cursor_image(self.form().window(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 			self.cursor_set() = 1;
 		}
 		if (civ3::engine::feedback_on()) {
@@ -454,10 +451,10 @@ uint32_t aerial_view_key(AerialView self, int32_t, int32_t key) {
 
 // The global view's static constructor, and its destructor registered.
 uint32_t civ3::ui::aerial_view_static_init() {
-	civ3::ui::aerial_view_construct(civ3::ui::aerial::the_aerial_view());
+	civ3::ui::aerial_view_construct(civ3::the_aerial_view());
 	return platform::lifetime::on_exit(&civ3::ui::aerial_view_static_destruct);
 }
 void civ3::ui::aerial_view_static_destruct() {
-	civ3::ui::aerial_view_destruct(civ3::ui::aerial::the_aerial_view());
+	civ3::ui::aerial_view_destruct(civ3::the_aerial_view());
 	return;
 }

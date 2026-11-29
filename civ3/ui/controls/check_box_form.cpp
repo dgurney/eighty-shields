@@ -1,4 +1,5 @@
 #include "civ3/ui/check_box.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -15,7 +16,6 @@ using civ3::CheckBox;
 using civ3::Form;
 using civ3::ListBoxBase;
 using civ3::Window;
-
 
 CheckBox box_of(Form form) { return CheckBox::from_form(form); }
 
@@ -41,7 +41,7 @@ void changed(CheckBox box) {
 uint32_t refresh(CheckBox box) { return box.window().window().refresh(); }
 
 void set_dispatch(CheckBox box) {
-	civ3::ui::window_handling() = box.window().window().parent()->window();
+	civ3::engine::window_handling() = box.window().window().parent()->window();
 }
 
 } // namespace
@@ -122,7 +122,7 @@ civ3::Word civ3::ui::check_box_paint(Form self) {
 	const Form form = box.window();
 	const Window parent = form.window().parent()->window();
 	if (!parent) return box.vbtable().get();
-	civ3::ui::window_handling() = parent;
+	civ3::engine::window_handling() = parent;
 	if (!parent.draw_control_background(form.window())) {
 		const civ3::Surface surface = form.surface();
 		const civ3::JglSurface jgl = civ3::drawing_surface(surface);

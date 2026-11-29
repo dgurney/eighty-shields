@@ -9,6 +9,7 @@
 
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
@@ -20,6 +21,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -34,7 +36,6 @@ constexpr uint32_t reset_slots = 10;
 // one is replaced.
 constexpr int32_t no_distance = 50000;
 
-
 uint32_t size_of(const UnitEscorters& e) {
 	const civ3::gaddr<int32_t> first = e.first().get();
 	return first ? static_cast<uint32_t>(static_cast<int32_t>(e.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2) : 0;
@@ -47,7 +48,6 @@ void set_id(const UnitEscorters& e, uint32_t i, int32_t id) {
 }
 // The count the record saves, the vector's size as it is now.
 void recount(const UnitEscorters& e) { e.count() = static_cast<int32_t>(size_of(e)); }
-
 
 // The vector grown to n with 0s from the local `zero` (depth bytes below the
 // entry esp, its calls below it), or cut to n: the elements after n moved
@@ -83,7 +83,6 @@ void reset(const UnitEscorters& e, bool by_calls) {
 }
 
 constexpr auto escorter_block = CIV3_SAVED(UnitEscorters, unknown_1c, count);
-
 
 } // namespace
 

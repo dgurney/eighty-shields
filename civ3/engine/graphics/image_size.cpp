@@ -2,6 +2,7 @@
 // are laid out by.
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/source_literals.h"
 #include "civ3/source_literals.h"
@@ -15,7 +16,6 @@
 namespace civ3::engine {
 namespace {
 
-CIV3_GLOBAL(language, language, uint32_t);
 CIV3_STRING(str_pcf, ".pcf");
 CIV3_STRING(str_pcg, ".pcg");
 

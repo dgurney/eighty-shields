@@ -103,8 +103,6 @@ struct Replay : View<Replay, ReplayLayout> {
 	};
 };
 
-CIV3_GLOBAL(the_replay, replay, Replay);
-
 namespace replay {
 
 // The log's constructor (with its first turn, 0) and destructor (which

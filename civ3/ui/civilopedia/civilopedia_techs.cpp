@@ -1,6 +1,7 @@
 // The Civilopedia's entries of the techs (civ3/include/civ3/ui/civilopedia_records.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -32,6 +33,8 @@ CIV3_STRING(str_name_link, "$LINK<%s=%d>");
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
@@ -263,7 +266,7 @@ void civilopedia_tech_picture(CivilopediaEntry self, int32_t x, int32_t y) {
 	civ3::storage_t<Sprite> picture_storage{};
 	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
 	civ3::engine::sprite_construct(picture);
-	civ3::ui::tech_picture(the_tech_tree(), self.record(), picture);
+	civ3::ui::tech_picture(the_tech_tree().advisor().form(), self.record(), picture);
 	civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), civ3::Palette(0));
 	civ3::engine::sprite_release(picture);
 	end_sprite(picture);

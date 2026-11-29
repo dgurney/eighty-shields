@@ -2,11 +2,13 @@
 #pragma once
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/bytes.h"
+#include "civ3/game/state.h"
 
 #include <charconv>
 

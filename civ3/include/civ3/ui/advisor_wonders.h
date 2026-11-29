@@ -9,7 +9,35 @@
 
 namespace civ3::ui {
 
-Form the_wonders_screen();
+struct WondersScreenLayout {
+	embed<Form> form;
+	embed<Sprite> background, row_back, row_front;
+	embed<ScrollBar> scroll;
+	embed<UiRect> boxes[6];
+	char labels[5][0x104];
+	int32_t top, count, shown[6];
+	uint32_t kept_key;
+	uint8_t hand;
+	uint8_t pad[3];
+	embed<Button> close_button;
+};
+// Original WondersScreenLayout.background = 0x574.
+// Original WondersScreenLayout.row_back = 0x5a0.
+// Original WondersScreenLayout.row_front = 0x5cc.
+// Original WondersScreenLayout.scroll = 0x5f8.
+// Original WondersScreenLayout.boxes = 0x19b8.
+// Original WondersScreenLayout.labels = 0x1a18.
+// Original WondersScreenLayout.top = 0x1f2c.
+// Original WondersScreenLayout.count = 0x1f30.
+// Original WondersScreenLayout.shown = 0x1f34.
+// Original WondersScreenLayout.kept_key = 0x1f4c.
+// Original WondersScreenLayout.hand = 0x1f50.
+// Original WondersScreenLayout.close_button = 0x1f54.
+
+struct WondersScreen : View<WondersScreen, WondersScreenLayout> {
+	using View::View;
+	CIV3_FIELDS(form, background, row_back, row_front, scroll, boxes, labels, top, count, shown, kept_key, hand, close_button)
+};
 
 // Whether a city of the player's builds the wonder.
 bool player_building_wonder(Player p, int32_t building);

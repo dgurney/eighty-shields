@@ -32,6 +32,8 @@
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -53,11 +55,6 @@ constexpr uint32_t sprite_size = sizeof(civ3::SpriteLayout);
 constexpr uint32_t splash_style = 0x1000020, eye_width = 0x42, eye_height = 0x30, splash_sound = 0x28;
 constexpr int32_t splash_w = 0x400, splash_h = 0x300;
 constexpr uint32_t line_size = 0x104;
-CIV3_GLOBAL(wonder_splash_eye_sprite, wonder_splash_eye_sprite, civ3::Sprite);
-CIV3_GLOBAL(close_button_sprites, close_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(city_cursor_sprite, city_cursor, civ3::Sprite);
-CIV3_GLOBAL(city_cursor_x, city_cursor_x, int32_t);
-CIV3_GLOBAL(city_cursor_y, city_cursor_y, int32_t);
 
 } // namespace
 
@@ -131,11 +128,11 @@ void wonder_movie_play(WonderSplash self, int32_t building, City city) {
 	const int32_t own = city.owner();
 	const int32_t government = civ3::player(own).government();
 	const int32_t gender = civ3::players::leader_gender(player(own));
-	const gaddr<char> title = civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender));
+	const gaddr<char> title = civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), building, static_cast<int32_t>(kind)));
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), building, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, civ3::scenario::building(building).name().ptr(), static_cast<int32_t>(link));
 	const gaddr<char> script = resolve(civ3::image_strings::script_file().get());
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, script, ::source_literals::str_wondersplash.ptr())) == 0) {
@@ -244,7 +241,7 @@ int32_t wonder_movie_idle(WonderSplash self) {
 void wonder_movie_mouse_move(WonderSplash self, int32_t x, int32_t y) {
 	if (in_movie(self, x, y)) {
 		if (!(the_game().preferences() & 0x80000) || self.city_cursor_set()) return;
-		engine::window_set_cursor_image(self.form().window(), city_cursor_sprite().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
+		engine::window_set_cursor_image(self.form().window(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 		self.city_cursor_set() = 1;
 		return;
 	}
@@ -258,8 +255,8 @@ void wonder_movie_click(WonderSplash self, int32_t x, int32_t y) {
 	if (!in_movie(self, x, y)) return;
 	const uint32_t building = self.building();
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(building);
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::net::screens::civilopedia(), static_cast<int32_t>(building), static_cast<int32_t>(kind)));
-	civ3::ui::civilopedia_show_entry(civ3::net::screens::civilopedia(), static_cast<int32_t>(link), 1);
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), static_cast<int32_t>(building), static_cast<int32_t>(kind)));
+	civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 }
 
 } // namespace civ3::ui

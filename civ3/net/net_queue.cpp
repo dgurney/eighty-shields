@@ -1,6 +1,7 @@
 // The network game's queue of held messages (civ3/include/civ3/net/net_queue.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/override.h"
 

@@ -1,4 +1,5 @@
 #include "civ3/ui/controls.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/flc.h"
@@ -17,11 +18,11 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // Frame index at `percent` (clamped to [4, 96]) of `last`.
 int32_t frame_at(int32_t last, int32_t percent) {
@@ -139,7 +140,7 @@ uint32_t leader_art_draw(LeaderArt self, uint32_t since, Surface surface) {
 	const uint32_t now = platform::timer::milliseconds();
 	leader_art_advance(self, static_cast<int32_t>(now - since));
 	const FlcPlayer player = self.forward_shown() ? self.forward_player() : self.backward_player();
-	civ3::engine::sprite_draw(player.sprite(), surface, 0, 0, *button_palette());
+	civ3::engine::sprite_draw(player.sprite(), surface, 0, 0, *engine::window_palette());
 	return now;
 }
 

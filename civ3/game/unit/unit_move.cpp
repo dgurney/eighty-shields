@@ -16,6 +16,8 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -50,6 +52,7 @@
 #include "civ3/net/battles.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -132,10 +135,6 @@ constexpr uint32_t has_attacked = 4;
 // (Unit::ai_pillage_at).
 // The worker job (TFRM) whose tech lets a unit take an enemy's airfield.
 constexpr uint32_t airfield_job = 9;
-
-
-
-
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 int32_t building_owner(const Tile& t) {
@@ -561,7 +560,7 @@ void move(Unit u, int32_t x, int32_t y) {
 	}
 	police(u, u.x(), u.y());
 	if (tile::has_colony(to)) {
-		const MapBuilding colony{civ3::colonies().object(building_id(to)).as<MapBuilding>()};
+		const MapBuilding colony{civ3::the_colony_list().object(building_id(to)).as<MapBuilding>()};
 		if (colony && u.owner() != colony.owner()) {
 			civ3::players::count_aggression(civ3::player(u.owner()), static_cast<int32_t>(colony.owner()), static_cast<int32_t>(aggression_taken));
 			if (colony.owner() == static_cast<uint32_t>(civ3::game::the_interface().screen_player())) {
@@ -595,7 +594,7 @@ void move(Unit u, int32_t x, int32_t y) {
 		const int32_t owner = building_owner(at);
 		if (owner != u.owner()) {
 			civ3::players::count_aggression(civ3::player(u.owner()), owner, static_cast<int32_t>(aggression_taken));
-			const MapBuilding base = civ3::airbases().at_address<MapBuilding>(civ3::airbases().object(building_id(at)));
+			const MapBuilding base = civ3::the_airbase_list().at_address<MapBuilding>(civ3::the_airbase_list().object(building_id(at)));
 			if (base) {
 				const auto j = civ3::the_scenario().worker_jobs()[airfield_job];
 				if (players::has_tech(civ3::player(u.owner()), j.required_tech()))
@@ -653,7 +652,7 @@ void move(Unit u, int32_t x, int32_t y) {
 	}
 	// A flag brought to a victory location.
 	if (u.captive_race() != -1 && the_game().flags() & return_the_flag) {
-		const IdList places = civ3::victory_locations();
+		const IdList places = civ3::the_victory_location_list();
 		for (int32_t k = 0; k <= places.last(); ++k) {
 			const MapBuilding place(places.object(k).as<MapBuilding>());
 			if (!place || u.x() != int32_t{place.x()} ||

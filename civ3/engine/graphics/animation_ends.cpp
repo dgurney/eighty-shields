@@ -1,4 +1,5 @@
 #include "civ3/game/tile_effect.h"
+#include "civ3/engine/state.h"
 // The making and the ends of the animations and their parts
 // (civ3/include/civ3/engine/animation.h): the animation's, the FLC player's,
 // the animation's base's, its summary's (C3X's AnimationSummary, at 4), its

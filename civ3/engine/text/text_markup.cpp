@@ -1,5 +1,6 @@
 // The engine's inline text styles, links and drop-down markers.
 #include "civ3/engine/text.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text_layout.h"
 #include "civ3/guest/bytes.h"
@@ -108,7 +109,7 @@ uint32_t civ3::engine::surface_text_width_n(Surface surface, gaddr<const char> i
 	uint32_t input_length_slot_storage = input_length;
 	const gaddr<const char> text = input_text;
 	uint32_t remaining = input_length;
-	if (!surface.fonts()[0]) surface.fonts()[0] = default_font_ptr().get();
+	if (!surface.fonts()[0]) surface.fonts()[0] = default_font().get();
 	if (!surface.markup()) return civ3::engine::font_text_width_n(*surface.fonts()[0], text, static_cast<int32_t>(remaining));
 	Markup markup{surface, surface.measure_style(), surface.measure_dropdown()};
 	const gaddr<const char> end = text + Bytes(text).str().size();
@@ -147,7 +148,7 @@ civ3::gaddr<const char> civ3::engine::surface_wrap_text(Surface surface, gaddr<c
 	const gaddr<int32_t> available = input_available;
 	uint32_t remaining = input_length;
 	if (!available) return 0;
-	if (!surface.fonts()[0]) surface.fonts()[0] = default_font_ptr().get();
+	if (!surface.fonts()[0]) surface.fonts()[0] = default_font().get();
 	if (surface.wrap_dropdown() == 2) surface.wrap_dropdown() = 1;
 	if (!surface.markup()) return font_wrap_text(*surface.fonts()[0], first, available, remaining);
 	Markup markup{surface, surface.wrap_style(), surface.wrap_dropdown()};

@@ -1,7 +1,9 @@
 // A unit's drawing on the map: its picture, its marks and its rectangle on
 // the screen.
 
+#include "civ3/engine/unit_art.h"
 #include "civ3/game/scenario.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/animator.h"
 #include "civ3/engine/rectangle.h"
@@ -20,16 +22,14 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/unit_draw.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 namespace eng = civ3::engine;
-CIV3_GLOBAL(clean_map_bits, clean_map_bits, uint32_t);
-CIV3_GLOBAL(player_palettes, player_palettes, gaddr<Palette>[32]);
-CIV3_GLOBAL(unit_art_mirror, unit_art_mirror, uint32_t[8]);
-
 
 // The debug bits that a network game clears, and the one that shows
 // everything (as map_renderer.cpp's).

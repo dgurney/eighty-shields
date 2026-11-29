@@ -5,6 +5,7 @@
 // tzolkin and haab dates.
 
 #include "civ3/engine/saved_fields.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -23,6 +24,16 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/clamp.h"
+#include "civ3/game/state.h"
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(haab_months, haab_months, gaddr<const char>[20], { 0, str_haab_months_1.ptr(), str_haab_months_2.ptr(), str_haab_months_3.ptr(), str_haab_months_4.ptr(), str_haab_months_5.ptr(), str_haab_months_6.ptr(), str_haab_months_7.ptr(), str_haab_months_8.ptr(), str_haab_months_9.ptr(), str_haab_months_10.ptr(), str_haab_months_11.ptr(), str_haab_months_12.ptr(), str_haab_months_13.ptr(), str_haab_months_14.ptr(), str_haab_months_15.ptr(), str_haab_months_16.ptr(), str_haab_months_17.ptr(), str_haab_months_18.ptr(), str_haab_months_19.ptr() });
+CIV3_GLOBAL_INIT(tzolkin_days, tzolkin_days, gaddr<const char>[21], { 0, str_tzolkin_days_1.ptr(), str_tzolkin_days_2.ptr(), str_tzolkin_days_3.ptr(), str_tzolkin_days_4.ptr(), str_tzolkin_days_5.ptr(), str_tzolkin_days_6.ptr(), str_tzolkin_days_7.ptr(), str_tzolkin_days_8.ptr(), str_tzolkin_days_9.ptr(), str_tzolkin_days_10.ptr(), str_tzolkin_days_11.ptr(), str_tzolkin_days_12.ptr(), str_tzolkin_days_13.ptr(), str_tzolkin_days_14.ptr(), str_tzolkin_days_15.ptr(), str_tzolkin_days_16.ptr(), str_tzolkin_days_17.ptr(), str_tzolkin_days_18.ptr(), str_tzolkin_days_19.ptr(), str_tzolkin_days_20.ptr() });
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {
@@ -37,8 +48,6 @@ CIV3_STRING(str_date_number_name, "%d %s");
 namespace {
 
 using civ3::Date;
-CIV3_GLOBAL(tzolkin_day_names, tzolkin_days, civ3::gaddr<const char>[21]);
-CIV3_GLOBAL(haab_months, haab_months, civ3::gaddr<const char>[20]);
 CIV3_GLOBAL(date_long_count_text, date_long_count_text, char[0x108]);
 CIV3_GLOBAL(date_mayan_text, date_mayan_text, char[0x108]);
 CIV3_GLOBAL(date_tzolkin_text, date_tzolkin_text, char[0x108]);
@@ -47,7 +56,6 @@ CIV3_GLOBAL_INIT(tzolkin_day_offset, tzolkin_day_offset, int32_t, 20);
 CIV3_GLOBAL_INIT(tzolkin_number_offset, tzolkin_number_offset, int32_t, 4);
 CIV3_GLOBAL_INIT(haab_month_offset, haab_month_offset, int32_t, 18);
 CIV3_GLOBAL_INIT(haab_day_offset, haab_day_offset, int32_t, 8);
-CIV3_GLOBAL(date_calendar, date_calendar, int32_t);
 
 // The Mayan calendar's year.
 CIV3_LITERAL(days_per_year, float, 365.25f);
@@ -65,15 +73,12 @@ constexpr int32_t long_count_start = 0x1159f6, haab_start = 0x1159e2;
 constexpr int32_t baktun = 144000, katun = 7200, tun = 360, uinal = 20;
 constexpr int32_t haab_year = 365, tzolkin_numbers = 13, tzolkin_days = 20;
 
-
-
 // A year's days from the Mayan calendar's start: the year by the year's days
 // (365.25), with `days` added, cut by ftol.
 int32_t days_of(int32_t year, int32_t days, int32_t day) {
 	return civ3::ftol(static_cast<double>(year) * static_cast<double>(days_per_year.get()) +
 	                  static_cast<double>(days) + static_cast<double>(day));
 }
-
 
 // The long count of the year (none counting as 1) and of `days` more, into
 // the long count's text.
@@ -105,7 +110,7 @@ civ3::gaddr<char> civ3::game::date_haab(int32_t day, int32_t month, int32_t year
 	                      static_cast<uint32_t>(haab_start)) %
 	                  haab_year;
 	const int32_t m = civ3::clamp_int(r / 20 + 1, 1, 19);
-	civ3::crt::format(date_haab_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(r % 20)), civ3::crt::string_arg(haab_months()[m].get()));
+	civ3::crt::format(date_haab_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(r % 20)), civ3::crt::string_arg(civ3::image_strings::haab_months()[m].get()));
 	return date_haab_text().ptr();
 }
 
@@ -118,7 +123,7 @@ civ3::gaddr<char> civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t y
 	const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(v) + static_cast<uint32_t>(long_count_start));
 	const int32_t number = static_cast<int32_t>(static_cast<uint32_t>(tzolkin_number_offset().get()) + static_cast<uint32_t>(d) - 1) % tzolkin_numbers + 1;
 	const int32_t name = civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(tzolkin_day_offset().get()) + static_cast<uint32_t>(d) - 1) % tzolkin_days + 1, 1, 20);
-	civ3::crt::format(date_tzolkin_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(number)), civ3::crt::string_arg(tzolkin_day_names()[name].get()));
+	civ3::crt::format(date_tzolkin_text().ptr(), ::source_literals::str_date_number_name.ptr(), static_cast<int32_t>(static_cast<uint32_t>(number)), civ3::crt::string_arg(civ3::image_strings::tzolkin_days()[name].get()));
 	return date_tzolkin_text().ptr();
 }
 
@@ -133,7 +138,7 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, const civ3::Date d
 	const int32_t year = year_or_1();
 	civ3::engine::text_param_int(0, static_cast<int32_t>(year < 0 ? 0u - static_cast<uint32_t>(year) : static_cast<uint32_t>(year)));
 	civ3::engine::text_param_string(0, civ3::labels::get(label_bc + (year_or_1() >= 0 ? 4 : 0)), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const int32_t calendar = date_calendar().get();
+	const int32_t calendar = civ3::date_calendar().get();
 	const bool mayan = calendar != 0;
 	// Zero-initialize so a date with no unit appends an empty string rather than unset stack bytes.
 	char mayan_text[0x100] = {};

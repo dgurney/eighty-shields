@@ -1,4 +1,5 @@
 #include "civ3/test/rules/harness.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
@@ -25,6 +26,9 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 #include <string_view>
@@ -259,8 +263,8 @@ CIV3_RULE_TEST("engine", "flavors_read", "0x0052d2c0", test_flavor_counts);
 // later ticks press the arrow again (slot 0x78).
 void test_scroll_arrow_repeat(Harness& h) {
 h.load_save("saves/middle_ages_histograph.SAV");
-	const VictoryStatus screen = net::screens::victory_status();
-	const History history = the_history();
+	const VictoryStatus screen = civ3::the_victory_status();
+	const History history = civ3::the_history();
 	screen.game_over() = 1;
 	ui::victory_status_set_up(screen, false);
 	h.require(history.first() && history.last(), "The saved game has a history range");
@@ -374,8 +378,8 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// The player's preference for travelers' reports (0x4000000).
 	the_game().preferences() = the_game().preferences() | 0x4000000u;
 	const auto texts = [&](Record& r, const std::string& prefix) {
-		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), snippet_state::strings()[k].get());
-		r.add(prefix + "link", snippet_state::links()[0].text().get()).add(prefix + "target", snippet_state::links()[0].target().get());
+		for (uint32_t k = 0; k < 2; ++k) r.add(prefix + std::to_string(k), civ3::snippet_state::entered_text()[k].get());
+		r.add(prefix + "link", text_param_links()[0].text().get()).add(prefix + "target", text_param_links()[0].target().get());
 	};
 	h.queue_input("key ESCAPE");
 	ui::main_screen_wonder_started(screen, rival, wonder);

@@ -11,6 +11,8 @@
 // as the tester keeps the two apart.
 
 #include "civ3/game/unit_state.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/game.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/bytes.h"
@@ -50,6 +52,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_screens.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -84,7 +87,7 @@ constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
 
-bool quitting() { return civ3::net::net_globals::quit_game() != 0; }
+bool quitting() { return civ3::quit_game() != 0; }
 // The C runtime's strcmp's equality and strcpy, which the original inlines.
 bool same(civ3::gaddr<char> a, civ3::gaddr<const char> b) {
 	for (;; a += 1, b += 1) {
@@ -348,13 +351,13 @@ void people_turns() {
 	Field<int32_t> hotseat_player = game.unknown_158();
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	const auto screen_player = [&] { return ui.screen_player(); };
-	Field<uint8_t> loading = civ3::loading_game();
+	const auto loading = [] { return civ3::game::the_interface().loading(); };
 	const auto player = [&](int32_t k) { return civ3::player(k); };
 	const auto id_of = [&](int32_t k) { return player(k).id().get(); };
 	const auto in_game = [&](int32_t id) { return (game.player_bits() & civ3::bit(id)) != 0; };
 	const auto human = [&](int32_t id) { return (game.human_players() & civ3::bit(id)) != 0; };
 	const auto quit = [&] {
-		civ3::net::net_globals::quit_game() = 1;
+		quit_game() = 1;
 		civ3::net::net_globals::back_to_menu() = 1;
 	};
 	const auto label = [&](uint32_t k) {
@@ -458,7 +461,7 @@ void people_turns() {
 		ui.set_screen_player(q);
 		if (game.is_offline_mp() && id != 0 && !hotseat()) break;
 		if (game.is_offline_mp()) {
-			if (human(id_of(screen_player())) && (!loading || game.is_pbem())) {
+			if (human(id_of(screen_player())) && (!loading() || game.is_pbem())) {
 				players::do_production_phase(player(screen_player()));
 				civ3::engine::pump_messages();
 			}
@@ -467,13 +470,13 @@ void people_turns() {
 				victory::hotseat_vote(screen_player());
 			}
 		}
-		if (!loading) {
+		if (!loading()) {
 			players::begin_turn(player(screen_player()));
 			players::review_units(player(screen_player()));
 			players::begin_unit_turns(player(screen_player()));
 			save::autosave();
 		}
-		loading = 0;
+		civ3::game::the_interface().set_loading(false);
 		ui.end_human_turn();
 		if (!game.is_pbem() || id_of(screen_player()) == 0) continue;
 		// The next person's offer, round from the first where none follows.
@@ -526,8 +529,8 @@ void game_loop(int32_t mode) {
 	// every game this loop starts, each popup built over what the last left.
 	civ3::game::Popup popup(civ3::game::PopupKind::own_slot);
 	const Game game = the_game();
-	Field<uint8_t> loading = civ3::loading_game();
-	Field<int32_t> quit = civ3::net::net_globals::quit_game();
+	const auto loading = [] { return civ3::game::the_interface().loading(); };
+	Field<int32_t> quit = quit_game();
 	Field<uint8_t> back = civ3::net::net_globals::back_to_menu();
 	civ3::Local<uint8_t> loaded = civ3::local_view<uint8_t>(loaded_storage);
 	if (mode == 0) ui.new_game();
@@ -550,7 +553,7 @@ void game_loop(int32_t mode) {
 			ui.start_turns();
 			ui.lay_out_advisor_map();
 		}
-		if (!loading) history::record_turn(the_history());
+		if (!loading()) history::record_turn(the_history());
 		ui.history_book_start();
 		if (!civ3::net::is_multiplayer()) {
 			const Map map = the_map();
@@ -560,7 +563,7 @@ void game_loop(int32_t mode) {
 			const int32_t x = (y & 1) + (t % half) * 2;
 			ui.show_main_screen(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF));
 		}
-		if (!loading) {
+		if (!loading()) {
 			if (the_scenario().sections_loaded()[1] && !civ3::net::is_multiplayer())
 				map::place_scenario_things(the_map());
 			map::reveal(the_map(), civ3::the_scenario().game_setup().map_visible() != 0);
@@ -609,7 +612,7 @@ void game_loop(int32_t mode) {
 			while (!quit) {
 				people_turns();
 				if (quit) break;
-				if (loading) continue;
+				if (loading()) continue;
 				const int32_t ended = game.end_kind();
 				interturn();
 				if (ended == -1 && game.end_kind() != -1) {

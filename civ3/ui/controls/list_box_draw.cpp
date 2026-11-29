@@ -7,6 +7,7 @@
 // entry esp, and every call is made from below them.
 
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
@@ -14,6 +15,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 

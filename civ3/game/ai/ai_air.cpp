@@ -24,6 +24,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 #include <array>
@@ -88,7 +89,6 @@ int32_t half_distance(const Map& map, int32_t x, int32_t y, int32_t ux, int32_t 
 	const int32_t dy = along(wraps & Map::wraps_y, map.height(), y - uy);
 	return (dx + dy) / 2;
 }
-
 
 } // namespace
 
@@ -457,7 +457,7 @@ void ai_air_transport(Unit u) {
 // If the first pass never searched, there is no length to reuse.
 civ3::MapBuilding ai_captive_home(Unit u) {
 	const int16_t land = map::tile_at(u.x(), u.y()).get_landmass();
-	const IdList places = civ3::victory_locations();
+	const IdList places = civ3::the_victory_location_list();
 	const biq::GameSetup setup = civ3::the_scenario().game_setup();
 	civ3::storage_t<int32_t> length_storage{};
 	const gaddr<int32_t> length = civ3::local_view<int32_t>(length_storage).ptr();
@@ -568,7 +568,7 @@ void ai_air_defence(Unit u) {
 		    static_cast<uint8_t>(carrier.escorter_here()))
 			weigh(carrier.x(), carrier.y());
 	}
-	const IdList bases = civ3::airbases();
+	const IdList bases = civ3::the_airbase_list();
 	for (int32_t id = 0; id <= bases.last(); ++id) {
 		const civ3::MapBuilding b{bases.object(id).as<civ3::MapBuilding>()};
 		if (b && b.owner() == u.owner() && in_rebase_range(u, b.x(), b.y()) &&
@@ -637,7 +637,7 @@ void ai_air_bombard(Unit u) {
 	};
 	const IdList cities = the_city_list();
 	const IdList units = the_unit_list();
-	const IdList bases = civ3::airbases();
+	const IdList bases = civ3::the_airbase_list();
 	const auto landmasses = [&] {
 		const uint16_t n = civ3::the_map().stored_continent_count();
 		return n ? int32_t{n}

@@ -8,6 +8,7 @@
 #include "civ3/game/player.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {

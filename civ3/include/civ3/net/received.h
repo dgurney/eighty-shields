@@ -17,7 +17,6 @@
 #include "civ3/net/message.h"
 #include "civ3/net/messages.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/net/senders.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/view.h"
@@ -82,25 +81,6 @@ struct QueueAddMessage : View<QueueAddMessage, QueueAddMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::queue_add;
 };
 
-// The cities whose abandonment the abandon_city messages ask (the global
-// mp_abandons, the network object's from 0x7a3d4): a city's id or -1, the
-// steps left before the turn's step abandons it (0x00476330), and the player
-// that asked.
-struct MpAbandonsLayout {
-	int32_t city[0x200];               // 0x0000
-	int32_t steps[0x200];              // 0x0800
-	int32_t player[0x200];             // 0x1000
-};
-static_assert(offsetof(MpAbandonsLayout, steps) == 0x800);
-static_assert(sizeof(MpAbandonsLayout) == 0x1800);
-
-struct MpAbandons : View<MpAbandons, MpAbandonsLayout> {
-	using View::View;
-	CIV3_FIELDS(city, steps, player)
-	static constexpr uint32_t count = 0x200;
-};
-
-CIV3_GLOBAL(the_mp_abandons, mp_abandons, MpAbandons);
 
 // A city founded by a unit (0x00470ee0, from the founding's command): the
 // sender's screen player, the unit, the tile, the city's name and the

@@ -2,6 +2,7 @@
 // light and the lines of the units stacked with it.
 
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/biq/unit_type.h"
@@ -21,11 +22,12 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/game/clamp.h"
 #include "civ3/ui/art_assets.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // jgl's IsRGB565 (jgl/include/jgl/surface.h), which picks each colour's
 // form: 1 for RGB565, else RGB555. The top bit makes it a colour, not a
@@ -39,7 +41,7 @@ constexpr Colour green{0x800007e0u, 0x800003e0u}, yellow{0x8000ffe0u, 0x80007fe0
                  white{0x8000ffffu, 0x80007fffu};
 
 uint32_t colour(Colour k) {
-	return jgl_object_ptr()->is_rgb565() == 1 ? k.rgb565 : k.rgb555;
+	return the_jgl()->is_rgb565() == 1 ? k.rgb565 : k.rgb555;
 }
 
 void put_rect(UiRect r, int32_t left, int32_t top, int32_t right, int32_t bottom) {
@@ -119,7 +121,7 @@ void unit_draw_health_bar(Unit self, Surface surface, int32_t x, int32_t y, uint
 	// The bar's sides are read back from guest memory after the fills it is
 	// passed to, as the original reads them.
 	if (units::attack_strength(self) > 0 || units::defence_strength(self) > 0) {
-		jgl_object_ptr()->is_rgb565();
+		the_jgl()->is_rgb565();
 		engine::surface_fill_rect(dest, bar.as<Clip>(), black);
 		put_rect(step, bar.left(), bar.top(), bar.right(), bar.bottom());
 		const int32_t damage = self.damage();

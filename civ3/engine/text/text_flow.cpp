@@ -6,6 +6,7 @@
 // reuse it), and the calls that follow go below it.
 
 #include "civ3/engine/text.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/source_literals.h"
@@ -38,6 +39,7 @@ using civ3::gaddr;
 using civ3::Local;
 namespace engine = civ3::engine;
 
+CIV3_GLOBAL(text_flow_buffer, text_flow_buffer, char[1024]);
 
 // The styles and tag that the flows leave cleared as they end.
 void reset_styles(Surface surface) {
@@ -175,7 +177,7 @@ uint32_t civ3::engine::surface_append_text_measure(Surface surface, gaddr<const 
 	gaddr<const char> text = input_text;
 	if (!flow.width()) return 0;
 	if (!text) return static_cast<uint32_t>(flow.y());
-	if (!surface.fonts()[0]) surface.fonts()[0] = default_font_ptr().get();
+	if (!surface.fonts()[0]) surface.fonts()[0] = default_font().get();
 	int32_t available{};
 	while (Bytes(text).at<uint8_t>(0)) {
 		available = flow.width() - flow.used();

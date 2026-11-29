@@ -69,6 +69,8 @@
 #include "civ3/ui/animator_state.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/ui/wonder_splash.h"
+#include "civ3/ui/state.h"
+#include "civ3/engine/state.h"
 
 #include <memory>
 
@@ -88,15 +90,7 @@ namespace civ3::ui {
 
 namespace {
 
-// The espionage advisor's picture of an embassy.
-CIV3_GLOBAL(embassy_picture, embassy_picture, Sprite);
 
-CIV3_GLOBAL(history_book_static, history_book, HistoryBook);
-CIV3_GLOBAL(advisor_map_view, advisor_map_view, MapView);
-CIV3_GLOBAL(no_game_running, no_game_running, int32_t);
-CIV3_GLOBAL(map_grid_shown, map_grid_shown, int32_t);
-// The popups' kind of player list (ui_styles.cpp resets it).
-CIV3_GLOBAL(player_list_kind, popup_player_list, uint32_t);
 // The main screen's and the turn window's state while a person of a hotseat
 // game gives a password [guess]. The original asks jgl's IsRGB565 (slot
 // 0xb4) before each window's state and doesn't use the answer, which is 0
@@ -164,7 +158,7 @@ public:
 	void popup_add_field(PopupForm* form, gaddr<const char> label, gaddr<const char> text, int32_t size) override {
 		text_field_group_add(form->popup.choices_storage().text_fields(), label, text, static_cast<uint32_t>(size));
 	}
-	gaddr<char> popup_entered(PopupForm*) override { return entered_text().ptr(); }
+	gaddr<char> popup_entered(PopupForm*) override { return snippet_state::entered_text()[0].ptr(); }
 	void popup_title(PopupForm* form, gaddr<const char> text) override { popup_set_title(form->popup, text); }
 	void popup_add_flags(PopupForm* form, uint32_t flags) override { form->popup.flags() |= flags; }
 	void popup_place(PopupForm* form) override {
@@ -177,7 +171,7 @@ public:
 		popup_picture_set(grid, picture.ptr(), nullptr, id);
 	}
 	void popup_drop_picture(PopupForm* form, Sprite picture) override { ui::popup_drop_picture(form->popup, picture); }
-	void tech_picture(int32_t tech, Sprite sprite) override { ui::tech_picture(the_tech_tree(), tech, sprite); }
+	void tech_picture(int32_t tech, Sprite sprite) override { ui::tech_picture(the_tech_tree().form(), tech, sprite); }
 	void large_scroll_bars() override { scroll_bar_defaults_large(); }
 	void research_menu_open() override {
 		research_menu_ = std::make_unique<storage_t<ContextMenu>>();
@@ -221,11 +215,11 @@ public:
 	void close_popups(bool force) override { ui::close_popups(force); }
 	uint32_t error(gaddr<const char> key, int32_t code) override { return error_message(key, code); }
 
-	int32_t civilopedia_link(int32_t record, int32_t kind) override { return ui::civilopedia_link(net::screens::civilopedia(), record, kind); }
-	void open_civilopedia(gaddr<const char> key, bool remember) override { civilopedia_open(net::screens::civilopedia(), key, remember); }
+	int32_t civilopedia_link(int32_t record, int32_t kind) override { return ui::civilopedia_link(the_civilopedia(), record, kind); }
+	void open_civilopedia(gaddr<const char> key, bool remember) override { civilopedia_open(the_civilopedia(), key, remember); }
 	void open_city(City city, int32_t opener) override { city_form_show(the_city_form(), city, opener); }
 	void open_advisor(int32_t advisor) override { advisors_open(the_advisors(), advisor); }
-	void open_espionage(int32_t row) override { espionage_screen_open(net::screens::espionage_screen(), row); }
+	void open_espionage(int32_t row) override { espionage_screen_open(the_espionage_screen(), row); }
 	void diplomacy(int32_t message, int32_t arg, int32_t civ, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList our_offers,
 	               TripleList their_offers) override {
 		diplomacy_form_do_diplomacy(the_diplomacy_form(), message, arg, civ, no_audience, meeting, their_proposal, our_offers, their_offers);
@@ -241,8 +235,8 @@ public:
 	bool in_diplomacy() override { return the_diplomacy_form().open() != 0; }
 	void new_government_available(int32_t tech) override { main_screen_new_government_available(the_main_screen().ptr(), tech); }
 	void era_splash(int32_t era) override { era_splash_show(the_era_splash(), era); }
-	void palace_view(Palace palace) override { palace_view_show(net::screens::palace_view(), palace); }
-	int32_t palace_view_parts() override { return net::screens::palace_view().most_parts(); }
+	void palace_view(Palace palace) override { palace_view_show(the_palace_view(), palace); }
+	int32_t palace_view_parts() override { return the_palace_view().most_parts(); }
 	void end_screens(int32_t kind, int32_t winner) override { end_screens_show(kind, winner); }
 	void file_window_open() override {
 		file_window_ = std::make_unique<storage_t<FileWindow>>();
@@ -265,14 +259,14 @@ public:
 	}
 	bool in_game() override { return no_game_running() == 0; }
 	void lay_out_loaded_views() override {
-		const MapView view = net::screens::map_view();
+		const MapView view = map_view();
 		map_view_lay_out(view, -1, -1, 1);
 		message_log_progress(the_main_gui(), 1, nullptr);
 		map_view_update(view);
 		message_log_progress(the_main_gui(), 1, nullptr);
-		map_view_lay_out(advisor_map_view(), 0x12c, 0x91, 1);
+		map_view_lay_out(the_advisor_map_view(), 0x12c, 0x91, 1);
 		message_log_progress(the_main_gui(), 1, nullptr);
-		map_view_update(advisor_map_view());
+		map_view_update(the_advisor_map_view());
 		message_log_progress(the_main_gui(), 1, nullptr);
 	}
 	void player_setup_open() override {
@@ -287,7 +281,7 @@ public:
 		player_setup_.reset();
 	}
 	void victory_movie(bool race) override { main_screen_victory_movie(the_main_screen(), race); }
-	void popup_player_list(int32_t list) override { player_list_kind() = static_cast<uint32_t>(list); }
+	void popup_player_list(int32_t list) override { civ3::popup_player_list() = static_cast<uint32_t>(list); }
 
 	// ------------------------------------------------------------- messages
 
@@ -322,8 +316,8 @@ public:
 	void redraw_screen() override { request_redraw(); }
 	void redraw_map() override { the_animator().map_redraw() = 1; }
 	void redraw_sight() override { the_animator().sight_redraw() = 1; }
-	void refresh_map(int32_t x, int32_t y, int32_t level) override { map_view_refresh(net::screens::map_view(), x, y, level); }
-	void redraw_all_tiles() override { map_view_redraw_tiles(net::screens::map_view(), 1); }
+	void refresh_map(int32_t x, int32_t y, int32_t level) override { map_view_refresh(map_view(), x, y, level); }
+	void redraw_all_tiles() override { map_view_redraw_tiles(map_view(), 1); }
 	void refresh_map_view(uint32_t bits) override { the_main_screen().map_view_flags() |= bits; }
 	void remove_tile_effect(TileEffect effect) override { animator_remove_animation(the_animator(), effect, 1); }
 	// The renderer's teardown as the map's destructor inlines it.
@@ -346,7 +340,7 @@ public:
 	void city_drafted() override {
 		if (engine::window_shown(the_city_form().as<Window>())) city_form_after_draft(the_city_form());
 	}
-	void spaceship_changed(bool locked) override { spaceship_screen_update(net::screens::spaceship_screen(), locked); }
+	void spaceship_changed(bool locked) override { spaceship_screen_update(the_spaceship_screen().form(), locked); }
 	bool show_tile(int32_t x, int32_t y) override { return main_screen_show_tile(the_main_screen(), x, y) != 0; }
 	void center_on(int32_t x, int32_t y, int32_t force, bool always) override { main_screen_center_on(the_main_screen(), x, y, 0, force, always); }
 	void scroll_back() override {
@@ -407,8 +401,8 @@ public:
 	}
 	void game_running() override { no_game_running() = 0; }
 	void start_turns() override { main_screen_start_turns(the_main_screen()); }
-	void lay_out_advisor_map() override { map_view_lay_out(advisor_map_view(), 0x12c, 0x91, 1); }
-	void history_book_start() override { ui::history_book_start(history_book_static()); }
+	void lay_out_advisor_map() override { map_view_lay_out(the_advisor_map_view(), 0x12c, 0x91, 1); }
+	void history_book_start() override { ui::history_book_start(the_history_book()); }
 	void show_main_screen(int32_t x, int32_t y) override {
 		const MainScreen s = the_main_screen();
 		window_open(s.turn_window().window(), 0);
@@ -426,7 +420,7 @@ public:
 	void stop_turn_timer() override { engine::timer_stop(the_main_screen().turn_timer()); }
 	bool turn_waiting() override { return the_main_screen().turn_waiting() != 0; }
 	void set_turn_waiting(bool waiting) override { the_main_screen().turn_waiting() = waiting; }
-	void history_book(int32_t era) override { history_book_turn(history_book_static(), era); }
+	void history_book(int32_t era) override { history_book_turn(the_history_book(), era); }
 	void hide_main() override {
 		const MainScreen s = the_main_screen();
 		engine::form_clear(s.as<Form>(), window_hidden);
@@ -437,9 +431,9 @@ public:
 	// The person's screens: the map's view, the main screen, the turn's
 	// panels, and the log, opened or (the first time) refreshed.
 	void show_turn_screens() override {
-		map_view_update(net::screens::map_view());
+		map_view_update(map_view());
 		window_refresh(the_main_screen().as<Form>());
-		for (const Form panel : {net::screens::turn_panel_1(), net::screens::turn_panel_2(), net::screens::turn_panel_3()})
+		for (const Form panel : {turn_panel_1(), turn_panel_2(), turn_panel_3()})
 			panel.window().open(0);
 		Field<uint8_t> log_shown = the_main_screen().main_gui_open();
 		if (!log_shown) {
@@ -467,16 +461,26 @@ public:
 		window_close(the_main_screen().turn_window().window());
 	}
 
+	DataIO console_record() override { return civ3::console_record(); }
+	DataIO foreign_advisor_record() override { return civ3::ui::faxx_record(); }
+	bool loading() override { return civ3::loading_game() != 0; }
+	void set_loading(bool loading) override { civ3::loading_game() = loading ? 1 : 0; }
+	void set_tech_tree_theft(int32_t thief, int32_t victim) override {
+		civ3::technology_thief() = thief;
+		civ3::technology_victim() = victim;
+	}
+	void add_list_defaults_flags(uint32_t bits) override { civ3::unknown_0074cf90() |= bits; }
+
 	// ------------------------------------------------- the game's lifecycle
 
-	void send_session_setup() override { net::send_game_setup(net::the_mp_session(), 0); }
+	void send_session_setup() override { net::send_game_setup(the_mp_session(), 0); }
 
 	void start_fonts() override { interface_start_up(); }
 	void start_up_screens(Scenario scenario) override { screens_start_up(scenario); }
 	void start_up_advisor_words() override { advisor_words_start_up(); }
 	void load_scenario_art(bool keep) override;
 	void free_scenario_art() override;
-	void reset_palace_view() override { palace_view_reset(net::screens::palace_view()); }
+	void reset_palace_view() override { palace_view_reset(the_palace_view()); }
 	void set_popup_script(gaddr<const char> path) override { script_set_path(path); }
 	void scenario_screen_open(int32_t scenarios) override {
 		scenario_screen_ = std::make_unique<storage_t<ScenarioScreen>>();
@@ -494,11 +498,11 @@ public:
 	void reset_animations() override { animator_reset(the_animator()); }
 	void reset_screens() override {
 		diplomacy_form_reset(the_diplomacy_form());
-		domestic_advisor_reset_for_game(domestic_advisor_state());
+		domestic_advisor_reset_for_game(the_domestic_advisor());
 		trade_advisor_reset_for_game(the_trade_advisor());
-		military_advisor_reset_for_game(military_advisor_state());
-		foreign_advisor_reset_for_game(foreign_advisor_state());
-		culture_advisor_reset_for_game(culture_advisor_state());
+		military_advisor_reset_for_game(the_military_advisor());
+		foreign_advisor_reset_for_game(the_foreign_advisor());
+		culture_advisor_reset_for_game(the_culture_advisor());
 	}
 	bool turns_started() override { return the_main_screen().city_font() != nullptr; }
 	void new_game() override { main_screen_new_game(the_main_screen()); }
@@ -509,7 +513,7 @@ public:
 		for (uint32_t k = 0; k < 4; ++k) s.dirty_area()[k] = -1;
 	}
 	void show_grid() override {
-		if (map_grid_shown() == 0) the_map_renderer().toggle_grid();
+		if (grid_shown() == 0) the_map_renderer().toggle_grid();
 	}
 
 private:
@@ -534,7 +538,7 @@ private:
 		case Screen::diplomacy: return the_diplomacy_form().as<Form>();
 		case Screen::advisors: return the_advisors().as<Form>();
 		case Screen::aerial: return the_aerial_view().form();
-		case Screen::spaceship: return net::screens::spaceship_screen();
+		case Screen::spaceship: return the_spaceship_screen().form();
 		case Screen::popup: return ::civ3::Popup(get_popup_form()).as<Form>();
 		case Screen::busy_cursor: return cast<Form>(the_main_screen().cursor_object());
 		}
@@ -556,7 +560,7 @@ void GameInterface::notice(gaddr<const char> key, game::NoticeAction action) {
 // A picture of the popup's grid under `kind`, kept as the popup's own where
 // it has none yet.
 void GameInterface::popup_picture(PopupForm* form, PopupPicture, int32_t, int32_t kind) {
-	const Sprite sprite = embassy_picture();
+	const Sprite sprite = art_assets::embassy_picture();
 	const ChoiceGrid grid = form->popup.picture_grid();
 	form->popup.unknown_13d8() = grid.pictures().count() == 0 ? sprite.ptr() : nullptr;
 	popup_picture_set(grid, sprite.ptr(), nullptr, kind);
@@ -582,7 +586,7 @@ void GameInterface::load_scenario_art(bool keep) {
 	civilopedia_read(the_civilopedia(), ::civ3::source_literals::str_civilopedia_file.ptr(), ::civ3::source_literals::str_pedia_icons.ptr(),
 	                 static_cast<uint8_t>(keep));
 	step();
-	history_book_load_art(history_book_static());
+	history_book_load_art(the_history_book());
 	step();
 	main_gui_load_art(the_main_gui());
 	step();
@@ -592,7 +596,7 @@ void GameInterface::load_scenario_art(bool keep) {
 // interface's, as the original lets go of them.
 void GameInterface::free_scenario_art() {
 	advisors_free_art(the_advisors());
-	engine::form_reset(net::screens::palace_view().form());
+	engine::form_reset(the_palace_view().form());
 	civilopedia_clear(the_civilopedia());
 	engine::text_labels_free();
 	engine::string_pool_clear(the_text_buffer());

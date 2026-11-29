@@ -12,6 +12,39 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/tutorial_popup.h"
+#include "civ3/ui/state.h"
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_key_shields, tutorial_key_shields, gaddr<const char>, str_tutorial_keys_20.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_key_production_button, tutorial_key_production_button, gaddr<const char>, str_tutorial_keys_19.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_key_first_city_management, tutorial_key_first_city_management, gaddr<const char>, str_tutorial_keys_18.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_key_citizens, tutorial_key_citizens, gaddr<const char>, str_tutorial_keys_21.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::ui {
 

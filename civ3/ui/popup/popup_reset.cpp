@@ -12,6 +12,7 @@
 #include "civ3/ui/choice_grid.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/radio_list.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/text_field_group.h"
 #include "civ3/ui/regions.h"
 
@@ -216,15 +217,6 @@ uint32_t popup_clear_choices(Popup self, uint32_t flags, int32_t bytes) {
 // the main screen's popup, the notice popup and the popup that runs; the
 // tile's information box's form reset where it is shown; and the network
 // game's popup [guess] reset where shown, and forgotten.
-namespace {
-
-CIV3_GLOBAL(main_popup, popup_form, civ3::Popup);
-CIV3_GLOBAL(notice_popup, notice_popup, civ3::Popup);
-CIV3_GLOBAL(running_popup, popup_running, civ3::gaddr<civ3::Popup>);
-CIV3_GLOBAL(tile_info_form, tile_info, civ3::Form);
-CIV3_GLOBAL(multiplayer_popup, mp_popup, civ3::gaddr<civ3::Popup>);
-
-} // namespace
 
 void civ3::ui::close_popups(bool force) {
 	if (!net::is_multiplayer() && !force) return;
@@ -235,13 +227,13 @@ void civ3::ui::close_popups(bool force) {
 		if (shown(popup.form().window()) && (popup.flags() & Popup::not_now))
 			popup_reset(popup);
 	};
-	close(main_popup());
+	close(civ3::the_popup_form().popup());
 	close(the_main_screen().game_popup());
-	close(notice_popup());
-	if (running_popup()) close(*running_popup());
-	const Form tile_info = tile_info_form();
+	close(civ3::the_notice_popup().popup().popup());
+	if (civ3::popup_running()) close(*civ3::popup_running());
+	const Form tile_info = civ3::the_tile_info().form();
 	if (shown(tile_info.window())) engine::form_reset(tile_info);
-	const Ptr<Popup> mp = multiplayer_popup();
+	const Ptr<Popup> mp = civ3::mp_popup();
 	if (mp && shown(mp->form().window())) {
 		popup_reset(*mp);
 		mp.set(0);

@@ -1,6 +1,7 @@
 // The cultural advisor's screen (civ3/include/civ3/ui/advisor_culture.h).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
@@ -37,6 +38,8 @@
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <array>
 
@@ -46,14 +49,9 @@ namespace {
 
 using namespace advisor_text;
 
-CIV3_GLOBAL(advisor_background, advisor_background, Surface);
-CIV3_GLOBAL(advisor_map, advisor_map_view, MapView);
-CIV3_GLOBAL(culture_text_formatter, unknown_00a2a7e8, uint32_t);
-
 // The screen's fields, by their places in the form.
 // The window's slots.
 constexpr uint32_t rows = 8, building_rows = 7;
-
 
 int32_t slot(Form self, int32_t k) { return self.as<CultureAdvisor>().city_ids()[k].get(); }
 Surface surface_of(Form self) { return self.surface(); }
@@ -212,7 +210,7 @@ void culture_advisor_init(Form self) {
 	// The map's frame (left, top, right, bottom, twice).
 	static constexpr std::array<uint32_t, 8> frame = {0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7};
 	for (uint32_t k = 0; k < frame.size(); ++k) screen.map_frame()[k] = static_cast<int32_t>(frame[k]);
-	screen.map() = advisor_map();
+	screen.map() = the_advisor_map_view();
 	civ3::ui::scroll_bar_defaults_small();
 	civ3::ui::scroll_bar_create(screen.rows_bar(), 0x5e, 0x142, 0xa, 0x160, self.window().ptr(), 0, 0);
 	civ3::ui::scroll_bar_create(screen.buildings_bar(), 0x3c5, 0x131, 0xa, 0x18d, self.window().ptr(), 1, 0);
@@ -232,7 +230,7 @@ void culture_advisor_command(Form self, int32_t id) {
 	self.window().close();
 	civ3::game::play_sound_effect(7);
 	aerial_view_open(the_aerial_view(), city.ptr());
-	civ3::ui::window_open(civ3::the_advisors().form().window(), 0);
+	civ3::ui::window_open(the_advisors().form().window(), 0);
 	civ3::ui::window_open(self.as<civ3::Window>(), 0);
 }
 
@@ -600,7 +598,7 @@ void culture_advisor_select_city(Form self, City city) {
 
 void culture_advisor_right_up(Form self, int32_t x, int32_t y) {
 	if (over_culture_help(x, y)) {
-		civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_culture.ptr(), 1);
+		civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_culture.ptr(), 1);
 		return;
 	}
 	const int32_t id = region_id_at(self, x, y);
@@ -621,8 +619,8 @@ void culture_advisor_right_up(Form self, int32_t x, int32_t y) {
 	const int32_t building = self.as<CultureAdvisor>().shown_buildings()[n].get();
 	if (building == -1) return;
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(building));
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), building, static_cast<int32_t>(kind)));
-	civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), building, static_cast<int32_t>(kind)));
+	civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 }
 
 bool culture_advisor_release(Form self) {
@@ -811,7 +809,7 @@ void culture_advisor_sort(Form self) {
 // over four thirds of the second (0x004f8dd4), else 2 where it is over three
 // quarters of it (0x004f8dee), else left. Its `this` is unread.
 gaddr<char> culture_compare_text(gaddr<void> receiver, int32_t mine, int32_t theirs) {
-	Field<int32_t> value = civ3::the_advisors().mood();
+	Field<int32_t> value = the_advisors().mood();
 	// The products wrap, as the original's lea and shl do.
 	if (theirs * 4 < mine * 3) value = 0;
 	else if (mine * 4 - theirs * 3 != 0 && theirs * 3 <= mine * 4) value = 2;
@@ -901,7 +899,7 @@ bool culture_advisor_opinion_advice(CultureAdvisor) {
 			const Player them = player(p);
 			param_text(0, players::civ_formal_name(them));
 			const int32_t mine = player(screen_player_id()).culture().total();
-			param_text(1, culture_compare_text(culture_text_formatter().ptr(), mine, them.culture().total()));
+			param_text(1, culture_compare_text(culture::opinion_receiver().ptr(), mine, them.culture().total()));
 			param_text(2, players::civ_adjective(them));
 			return true;
 		}

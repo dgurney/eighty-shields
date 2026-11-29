@@ -144,8 +144,6 @@ struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
 	Array<Text<0x104>, 5> capture_text() const { return civ3::cast<Array<Text<0x104>, 5>>(section_labels()[33]); }
 };
 
-CIV3_GLOBAL(the_military_advisor, military_advisor, MilitaryAdvisor);
-
 // MSVC 6 vector<UnitRow> operations (0x00576db0 - 0x005778e0).
 UnitRow unit_row_make(UnitRow self);
 void unit_row_reset(UnitRow self);

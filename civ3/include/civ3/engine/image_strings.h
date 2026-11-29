@@ -49,52 +49,5 @@ CIV3_STRING(str_script_keywords_20, "sprite");
 CIV3_STRING(str_script_keywords_21, "comment");
 CIV3_STRING(str_script_keywords_22, "ok_text");
 CIV3_STRING(str_script_keywords_23, "cancel_text");
-CIV3_IMAGE_SLOTS(animation_kind_names, gaddr<const char>[19], {
-	str_animation_kind_names_0.ptr(),
-	str_animation_kind_names_1.ptr(),
-	str_animation_kind_names_2.ptr(),
-	str_animation_kind_names_3.ptr(),
-	str_animation_kind_names_4.ptr(),
-	str_animation_kind_names_5.ptr(),
-	str_animation_kind_names_6.ptr(),
-	str_animation_kind_names_7.ptr(),
-	str_animation_kind_names_8.ptr(),
-	str_animation_kind_names_9.ptr(),
-	str_animation_kind_names_10.ptr(),
-	str_animation_kind_names_11.ptr(),
-	str_animation_kind_names_12.ptr(),
-	str_animation_kind_names_13.ptr(),
-	str_animation_kind_names_14.ptr(),
-	str_animation_kind_names_15.ptr(),
-	str_animation_kind_names_16.ptr(),
-	str_animation_kind_names_17.ptr(),
-	str_animation_kind_names_18.ptr()
-});
-CIV3_IMAGE_SLOTS(script_keywords, gaddr<const char>[24], {
-	str_script_keywords_0.ptr(),
-	str_script_keywords_1.ptr(),
-	str_script_keywords_2.ptr(),
-	str_script_keywords_3.ptr(),
-	str_script_keywords_4.ptr(),
-	str_script_keywords_5.ptr(),
-	str_script_keywords_6.ptr(),
-	str_script_keywords_7.ptr(),
-	str_script_keywords_8.ptr(),
-	str_script_keywords_9.ptr(),
-	str_script_keywords_10.ptr(),
-	str_script_keywords_11.ptr(),
-	str_script_keywords_12.ptr(),
-	str_script_keywords_13.ptr(),
-	str_script_keywords_14.ptr(),
-	str_script_keywords_15.ptr(),
-	str_script_keywords_16.ptr(),
-	str_script_keywords_17.ptr(),
-	str_script_keywords_18.ptr(),
-	str_script_keywords_19.ptr(),
-	str_script_keywords_20.ptr(),
-	str_script_keywords_21.ptr(),
-	str_script_keywords_22.ptr(),
-	str_script_keywords_23.ptr()
-});
 
 } // namespace civ3::image_strings

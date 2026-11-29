@@ -1,6 +1,7 @@
 // The splash of a new era (civ3/include/civ3/ui/era_splash.h).
 
 #include "civ3/game/unit_state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/ui_styles.h"
@@ -43,21 +44,17 @@ CIV3_STRING(str_tech_new_era, "TECH_NEW_ERA");
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/controls.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(close_button_sprites_art, close_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(ok_button_sprites_art, ok_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(radio_button_sprites_art, radio_button_sprites, civ3::embed<civ3::Sprite>[3]);
-
-CIV3_GLOBAL(popup_border, popup_frame, civ3::SurfaceFrame);
-
 
 // The science advisor, which choice 0 opens.
 constexpr uint32_t science_advisor = 5;
@@ -93,7 +90,7 @@ void take(bool advisor) {
 		const int32_t tech = players::era_free_tech(p, true);
 		const Player again = player(the_main_screen().screen_player());
 		players::set_research(again, tech);
-		civ3::ui::advisors_open(civ3::the_advisors(), static_cast<int32_t>(science_advisor));
+		civ3::ui::advisors_open(the_advisors(), static_cast<int32_t>(science_advisor));
 	}
 	const EraSplash g = the_era_splash();
 	delete_sprite(g.next_picture());
@@ -150,7 +147,7 @@ void era_splash_show(EraSplash self, int32_t era) {
 	const Surface canvas = self.form().surface();
 	const JglSurface drawing(canvas.jgl_surface());
 	const Clip bounds = drawing ? drawing.bounds() : Clip(0);
-	engine::surface_draw_sprite_frame(canvas, bounds, popup_border());
+	engine::surface_draw_sprite_frame(canvas, bounds, the_popup_frame());
 	engine::text_reader_init(reader, 0x820);
 
 	const Scenario scenario = the_scenario();
@@ -233,7 +230,7 @@ void era_splash_show(EraSplash self, int32_t era) {
 	civ3::ui::choice_list_add(list.base(), civ3::temp_str().ptr(), 0);
 	label(0x2bc);
 	civ3::ui::choice_list_add(list.base(), civ3::temp_str().ptr(), 1);
-	const Array<Sprite, 3> radio_sprites = radio_button_sprites_art();
+	const Array<Sprite, 3> radio_sprites = radio_button_sprites();
 	list.images()[0] = radio_sprites[0];
 	list.images()[1] = radio_sprites[2];
 	list.images()[2] = radio_sprites[1];
@@ -249,8 +246,8 @@ void era_splash_show(EraSplash self, int32_t era) {
 		for (uint32_t i = 0; i < 3; ++i) control.images()[i] = sprites[i];
 		control.control().form().window().close();
 	};
-	button(self.ok(), 0, 0x26c, ok_button_sprites_art());
-	button(self.close(), 1, 0x285, close_button_sprites_art());
+	button(self.ok(), 0, 0x26c, ok_button_sprites());
+	button(self.close(), 1, 0x285, close_button_sprites());
 
 	self.last_step() = platform::timer::milliseconds();
 	self.opened() = platform::timer::milliseconds();
@@ -270,7 +267,7 @@ void era_splash_draw(EraSplash self) {
 	const Surface surface = self.form().surface();
 	const JglSurface drawing(surface.jgl_surface());
 	const Clip bounds = drawing ? drawing.bounds() : Clip(0);
-	engine::surface_draw_sprite_frame(surface, bounds, popup_border());
+	engine::surface_draw_sprite_frame(surface, bounds, the_popup_frame());
 	if (self.picture() && platform::timer::milliseconds() - self.opened() < EraSplash::hold_ms)
 		civ3::engine::sprite_draw_direct(*self.picture(), surface, 0xf, 0xf, civ3::Palette(0));
 	if (self.faded() != 1 && self.picture() && self.next_picture()) {

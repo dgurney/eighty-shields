@@ -7,6 +7,7 @@
 // change by timeGetTime, which the original calls at each split.
 
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -24,6 +25,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -57,8 +59,6 @@ constexpr uint32_t status_capitalizing = 0x20;
 // The rates' sum, in tenths.
 constexpr int32_t rates_total = 10;
 
-
-
 civ3::biq::Difficulty difficulty(int32_t d) {
 	return civ3::the_scenario().difficulties()[d];
 }
@@ -76,7 +76,6 @@ template <class F> int32_t sum_cities(const Player& p, F field) {
 	each_city(p, [&](const City& city) { sum = sum + field(city); });
 	return sum;
 }
-
 
 // A government's support of a player's units, as unit_support gives it.
 struct Support {

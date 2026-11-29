@@ -9,8 +9,6 @@
 // Picture grid control with virtual bases Form and ListBoxBase.
 namespace civ3 {
 
-CIV3_GLOBAL(choice_grid_frame_color, choice_grid_frame_color, uint32_t);
-
 struct ChoiceGridLayout {
 	vptr vbtable;
 	uint32_t selected_frame;

@@ -1,6 +1,7 @@
 // The foreign advisor's screen (civ3/include/civ3/ui/advisor_foreign.h).
 
 #include "civ3/ui/art_assets.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/net/layer_globals.h"
@@ -76,6 +77,8 @@ CIV3_STRING(str_more_civs, "MORE_CIVS_FA_1");
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -107,17 +110,7 @@ enum Label : uint32_t {
 
 enum class RelationBox : uint32_t { war, peace, pact, passage, alliance, mpp, trading, route, embargo };
 
-CIV3_GLOBAL(foreign_background, advisor_background, Surface);
-CIV3_GLOBAL(foreign_lines, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(foreign_cursor, city_cursor, Sprite);
-CIV3_GLOBAL(foreign_cursor_x, city_cursor_x, int32_t);
-CIV3_GLOBAL(foreign_cursor_y, city_cursor_y, int32_t);
-CIV3_GLOBAL(relations_tab_art, foreign_tab_sprite, Sprite);
-CIV3_GLOBAL(trade_tab_art, foreign_trade_tab_sprite, Sprite);
-CIV3_GLOBAL(deals_tab_art, foreign_deals_sprite, Sprite);
-CIV3_GLOBAL(embassy_art, embassy_picture, Sprite);
 // culture_compare_text ignores this receiver, but the original passes it.
-CIV3_GLOBAL(culture_comparison_receiver, unknown_00a2a7e8, uint8_t);
 
 struct HighlightSprite : View<HighlightSprite, FlcMediaObjectLayout> {
 	using View::View;
@@ -131,7 +124,6 @@ TripleNode deals(int32_t a, int32_t b) { return *player(a).lists()[b].head(); }
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 // for each, even for those of both formats, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
-
 
 void set(gaddr<char> at, gaddr<const char> text) {
 	Bytes(at).at<uint8_t>(0) = 0;
@@ -156,7 +148,7 @@ int32_t leader_y(int32_t k) {
 
 // The place of a player in the list, the screen's player first, or -1.
 int32_t place_of(ForeignAdvisor self, int32_t p) {
-	if (p == civ3::ui::screen_player().get()) return 0;
+	if (p == civ3::screen_player().get()) return 0;
 	for (int32_t k = 0; k < 8; ++k)
 		if (self.record().compared()[k].get() == p) return k;
 	return -1;
@@ -168,7 +160,7 @@ bool in_box(UiRect rect, int32_t x, int32_t y) {
 
 void set_city_cursor(ForeignAdvisor self) {
 	if (self.cursor_set().get()) return;
-	civ3::engine::window_set_cursor_image(self.as<civ3::Window>(), foreign_cursor().ptr().as<Sprite>(), foreign_cursor_x().get(), foreign_cursor_y().get());
+	civ3::engine::window_set_cursor_image(self.as<civ3::Window>(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 	self.cursor_set() = 1;
 }
 
@@ -185,7 +177,7 @@ bool debug_shows() {
 
 bool foreign_advisor_knows_pair(ForeignAdvisor, int32_t a, int32_t b) {
 	if (debug_shows()) return true;
-	const int32_t m = civ3::ui::screen_player().get();
+	const int32_t m = civ3::screen_player().get();
 	if (a == m || b == m) return true;
 	if (!met(m, a) || !met(m, b)) return false;
 	const Player mine = player(m);
@@ -194,7 +186,7 @@ bool foreign_advisor_knows_pair(ForeignAdvisor, int32_t a, int32_t b) {
 
 bool foreign_advisor_knows_triple(ForeignAdvisor, int32_t a, int32_t b, int32_t d) {
 	if (debug_shows()) return true;
-	const int32_t m = civ3::ui::screen_player().get();
+	const int32_t m = civ3::screen_player().get();
 	if (a == m || b == m || d == m) return true;
 	if (!met(m, a) || !met(m, b) || !met(m, d)) return false;
 	const Player mine = player(m);
@@ -234,7 +226,7 @@ void foreign_advisor_count_crossing(ForeignAdvisor self, int32_t a, int32_t b, i
 }
 
 void foreign_advisor_draw_line(ForeignAdvisor self, int32_t a, int32_t b, uint32_t color) {
-	const LineRenderer gl = foreign_lines();
+	const LineRenderer gl = the_line_renderer();
 	const auto xs = [&](int32_t k) { return self.leader_xs()[k].get(); };
 	const auto ys = [&](int32_t k) { return self.leader_ys()[k].get(); };
 	int32_t x1 = xs(a), y1 = ys(a), x2 = xs(b), y2 = ys(b);
@@ -271,7 +263,7 @@ void foreign_advisor_draw_line(ForeignAdvisor self, int32_t a, int32_t b, uint32
 }
 
 void foreign_advisor_draw_triangle(ForeignAdvisor self, int32_t a, int32_t b, int32_t d, uint32_t color) {
-	const LineRenderer gl = foreign_lines();
+	const LineRenderer gl = the_line_renderer();
 	const auto xs = [&](int32_t k) { return self.leader_xs()[k].get(); };
 	const auto ys = [&](int32_t k) { return self.leader_ys()[k].get(); };
 	int32_t x1 = xs(a), y1 = ys(a), x2 = xs(b), y2 = ys(b);
@@ -418,7 +410,7 @@ void foreign_advisor_draw_leaders(ForeignAdvisor self) {
 	for (int32_t k = 0; k < 8; ++k) {
 		const int32_t p = slot(k);
 		if (p == -1 || !civ3::game::player_in_game(civ3::player(p).id())) continue;
-		const int32_t m = civ3::ui::screen_player().get();
+		const int32_t m = civ3::screen_player().get();
 		if (p == m) {
 			draw(picture(m, 0), 0x16b, 0x63);
 			continue;
@@ -436,8 +428,8 @@ void foreign_advisor_draw_leaders(ForeignAdvisor self) {
 		default: break;
 		}
 		draw(picture(p, face), leader_x(k), leader_y(k));
-		if (players::embassy_or_spy(player(civ3::ui::screen_player().get()), slot(k)))
-			draw(embassy_art(), leader_x(k) - 10, leader_y(k) - 10);
+		if (players::embassy_or_spy(player(civ3::screen_player().get()), slot(k)))
+			draw(art_assets::embassy_picture(), leader_x(k) - 10, leader_y(k) - 10);
 	}
 }
 
@@ -453,7 +445,7 @@ struct Legend {
 	// each side, with a tick at each end. `dashed` dashes the line's left part.
 	void show(gaddr<char> text, int32_t y, uint32_t colour, bool dashed = false) {
 		const Surface surface = self.form().surface();
-		const LineRenderer gl = foreign_lines();
+		const LineRenderer gl = the_line_renderer();
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
 		set(buffer, text);
 		civ3::engine::surface_draw_text_centered_in(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(civ3::Bytes(buffer).length()));
@@ -521,13 +513,13 @@ void foreign_advisor_draw_relations_panel(ForeignAdvisor self) {
 	civ3::storage_t<char[0x100]> buffer_storage{};
 	const auto buffer = civ3::local_view<char[0x100]>(buffer_storage);
 	const Surface surface = self.as<Form>().surface();
-	tab_sprite(self, relations_tab_art());
+	tab_sprite(self, art_assets::foreign_tab_sprite());
 	DrawingFont font = civ3::ui::font_get(0xc, 0);
 	this_tab(self, font, Label::tab_relations, 0x2e7);
 	tab_title(self, font, Label::tab_trade, 0x32f, 0);
 	tab_title(self, font, Label::tab_deals, 0x37b, 2);
 	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
-	civ3::engine::opengl_set_line_width(foreign_lines(), 3);
+	civ3::engine::opengl_set_line_width(the_line_renderer(), 3);
 	font = civ3::ui::font_get(0xe, 0);
 	Legend legend{self, buffer.ptr(), font, depth};
 
@@ -595,7 +587,7 @@ void foreign_advisor_draw_trade_panel(ForeignAdvisor self) {
 	civ3::storage_t<char[0x100]> buffer_storage{};
 	const auto buffer = civ3::local_view<char[0x100]>(buffer_storage);
 	const Surface surface = self.as<Form>().surface();
-	tab_sprite(self, trade_tab_art());
+	tab_sprite(self, art_assets::foreign_trade_tab_sprite());
 	DrawingFont font = civ3::ui::font_get(0xc, 0);
 	this_tab(self, font, Label::tab_trade, 0x32f);
 	font = civ3::ui::font_get(0xc, 0);
@@ -603,7 +595,7 @@ void foreign_advisor_draw_trade_panel(ForeignAdvisor self) {
 	tab_title(self, font, Label::tab_deals, 0x37b, 2);
 	font = civ3::ui::font_get(0xe, 0);
 	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
-	civ3::engine::opengl_set_line_width(foreign_lines(), 3);
+	civ3::engine::opengl_set_line_width(the_line_renderer(), 3);
 	font = civ3::ui::font_get(0xe, 0);
 	Legend legend{self, buffer.ptr(), font, depth};
 	legend.show(self.labels()[Label::trading].ptr(), 0x14e, 0x8000001f);
@@ -635,7 +627,7 @@ void foreign_advisor_draw_trade_panel(ForeignAdvisor self) {
 void foreign_advisor_draw_deals_panel(ForeignAdvisor self) {
 	const Surface surface = self.form().surface();
 	const gaddr<char> temp = civ3::temp_str().ptr();
-	tab_sprite(self, deals_tab_art());
+	tab_sprite(self, art_assets::foreign_deals_sprite());
 	DrawingFont font = civ3::ui::font_get(0xc, 0);
 	this_tab(self, font, Label::tab_deals, 0x37a);
 	font = civ3::ui::font_get(0xc, 0);
@@ -644,7 +636,7 @@ void foreign_advisor_draw_deals_panel(ForeignAdvisor self) {
 	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 
 	const auto wrapped = [&](uint32_t text, int32_t y) {
-		const int32_t width = deals_tab_art().width().get() - 0x14;
+		const int32_t width = art_assets::foreign_deals_sprite().width().get() - 0x14;
 		set(temp, self.labels()[text].ptr());
 		civ3::engine::surface_draw_wrapped_at(surface, temp, 0x2e9, y, width);
 	};
@@ -654,7 +646,7 @@ void foreign_advisor_draw_deals_panel(ForeignAdvisor self) {
 		return;
 	}
 	const int32_t other = self.record().compared()[static_cast<uint32_t>(static_cast<int32_t>(chosen))].get();
-	const int32_t m = civ3::ui::screen_player().get();
+	const int32_t m = civ3::screen_player().get();
 	if (!(((other != m && deals(m, other)) || deals(other, m)) && civ3::game::player_in_game(civ3::player(other).id()) && civ3::game::player_in_game(civ3::player(m).id()))) {
 		wrapped(Label::deals_none, 0x149);
 		return;
@@ -754,9 +746,9 @@ void foreign_advisor_draw_title(ForeignAdvisor self) {
 	box.right() = 0x309;
 	box.bottom() = 0x2f;
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-	const engine::WindowSurface art = civ3::cast<civ3::engine::WindowSurface>(foreign_background().jgl_surface().get());
+	const engine::WindowSurface art = civ3::cast<civ3::engine::WindowSurface>(advisor_background().jgl_surface().get());
 	const uint32_t width = art ? art.width() : 0;
-	civ3::engine::surface_copy_same_area(foreign_background(), surface, 0, 0x15, width, 0x2f - 0x15);
+	civ3::engine::surface_copy_same_area(advisor_background(), surface, 0, 0x15, width, 0x2f - 0x15);
 	civ3::engine::surface_draw_text_in_rect(surface, temp, box.as<civ3::Clip>(), static_cast<int32_t>(civ3::Bytes(temp).length()));
 }
 
@@ -789,19 +781,19 @@ void foreign_advisor_draw_names(ForeignAdvisor self) {
 		box.bottom() = b;
 		civ3::engine::surface_draw_wrapped_text_with_font(surface, font, temp, box.as<civ3::Clip>());
 	};
-	const int32_t m = civ3::ui::screen_player().get();
+	const int32_t m = civ3::screen_player().get();
 	temp_str().bytes()[0] = 0;
 	color_of(m);
 	name_of(m);
-	self.record().compared()[0] = civ3::ui::screen_player().get();
+	self.record().compared()[0] = civ3::screen_player().get();
 	show(0x16b, 0xe4, 0x1dd, 0x134);
 	for (int32_t p = 0; p < 32; ++p) {
-		if (!civ3::game::player_in_game(civ3::player(p).id()) || player(p).id() == 0 || p == civ3::ui::screen_player().get()) continue;
+		if (!civ3::game::player_in_game(civ3::player(p).id()) || player(p).id() == 0 || p == civ3::screen_player().get()) continue;
 		int32_t k = 0;
 		for (; k < 8; ++k)
 			if (self.record().compared()[k].get() == p) break;
 		if (k == 8) continue;
-		if (!met(civ3::ui::screen_player().get(), p) && !debug_shows()) continue;
+		if (!met(civ3::screen_player().get(), p) && !debug_shows()) continue;
 		name_of(p);
 		const int32_t x = leader_x(k), top = leader_y(k) + (k != 7 ? 0xae : 0) - 0x2d;
 		color_of(p);
@@ -838,14 +830,14 @@ void foreign_advisor_draw(ForeignAdvisor self) {
 		    check_box_marked_id(self.check_boxes()[k + 6], 0) != 0;
 	const engine::WindowSurface jgl = civ3::cast<civ3::engine::WindowSurface>(self.form().surface().jgl_surface().get());
 	civ3::engine::form_clear(self.as<civ3::Form>(), jgl ? jgl.clear_colour() : 0xff);
-	const engine::WindowSurface art = civ3::cast<civ3::engine::WindowSurface>(foreign_background().jgl_surface().get());
+	const engine::WindowSurface art = civ3::cast<civ3::engine::WindowSurface>(advisor_background().jgl_surface().get());
 	const uint32_t height = art ? art.height() : 0;
-	const engine::WindowSurface art_2 = civ3::cast<civ3::engine::WindowSurface>(foreign_background().jgl_surface().get());
+	const engine::WindowSurface art_2 = civ3::cast<civ3::engine::WindowSurface>(advisor_background().jgl_surface().get());
 	const int32_t width = art_2 ? static_cast<int32_t>(art_2.width()) : 0;
-	civ3::engine::surface_copy_same_area(foreign_background(), surface, 0x42, 0, static_cast<uint32_t>(width - 0x42), height);
+	civ3::engine::surface_copy_same_area(advisor_background(), surface, 0x42, 0, static_cast<uint32_t>(width - 0x42), height);
 	foreign_advisor_draw_title(self);
-	civ3::engine::opengl_init(foreign_lines(), surface);
-	civ3::engine::opengl_set_opacity(foreign_lines(), 0x80);
+	civ3::engine::opengl_init(the_line_renderer(), surface);
+	civ3::engine::opengl_set_opacity(the_line_renderer(), 0x80);
 	foreign_advisor_draw_names(self);
 	const int32_t mode = self.record().mode().get();
 	if (mode == 0)
@@ -928,7 +920,7 @@ void foreign_advisor_on_move(ForeignAdvisor self, int32_t x, int32_t y) {
 		const int32_t p = self.record().compared()[k].get();
 		if (p == -1 || !in_box(self.leader_boxes()[k], x, y)) continue;
 		if (!civ3::game::player_in_game(civ3::player(p).id())) continue;
-		if (!met(civ3::ui::screen_player().get(), p) && p != civ3::ui::screen_player().get()) continue;
+		if (!met(civ3::screen_player().get(), p) && p != civ3::screen_player().get()) continue;
 		if (!self.spoken()[k].get()) {
 			if (k != 0) {
 				self.spoken()[k] = 1;
@@ -981,7 +973,7 @@ void foreign_advisor_on_move(ForeignAdvisor self, int32_t x, int32_t y) {
 		refresh();
 	}
 	if (!over_leader) civ3::bytes_of(self.spoken()).fill(0, 8);
-	if (!civ3::ui::advisors_hover_tabs(civ3::the_advisors(), x, y) && !over_leader) civ3::engine::tooltip_hide();
+	if (!civ3::ui::advisors_hover_tabs(the_advisors(), x, y) && !over_leader) civ3::engine::tooltip_hide();
 }
 
 void foreign_advisor_reset(Advisor self) {
@@ -1079,7 +1071,7 @@ void foreign_advisor_on_left(ForeignAdvisor self, int32_t x, int32_t y) {
 	for (int32_t k = 0; k < 8; ++k) {
 		if (!in_box(self.leader_boxes()[k], x, y)) continue;
 		const int32_t p = self.record().compared()[k].get();
-		if (p == -1 || (p != civ3::ui::screen_player().get() && !met(civ3::ui::screen_player().get(), p))) continue;
+		if (p == -1 || (p != civ3::screen_player().get() && !met(civ3::screen_player().get(), p))) continue;
 		self.deals_bar().form().window().close();
 		civ3::game::play_sound_effect(0x19);
 		self.deals_scroll() = 0;
@@ -1094,7 +1086,7 @@ void foreign_advisor_on_left(ForeignAdvisor self, int32_t x, int32_t y) {
 			civ3::bytes_of(self.record().compared_flags()).fill(0, 8);
 			flag = 1;
 			if (self.record().mode().get() == 2)
-				self.deals_of() = static_cast<uint16_t>(self.record().compared()[k].get() == civ3::ui::screen_player().get() ? -1 : k);
+				self.deals_of() = static_cast<uint16_t>(self.record().compared()[k].get() == civ3::screen_player().get() ? -1 : k);
 		}
 	}
 	const auto mark = [&](UiRect box, uint32_t on) {
@@ -1122,11 +1114,11 @@ namespace {
 template <class F>
 void each_unlisted(ForeignAdvisor self, F f) {
 	for (int32_t p = 0; p < 32; ++p) {
-		if (!civ3::game::player_in_game(civ3::player(p).id()) || player(p).id() == 0 || p == civ3::ui::screen_player().get()) continue;
+		if (!civ3::game::player_in_game(civ3::player(p).id()) || player(p).id() == 0 || p == civ3::screen_player().get()) continue;
 		bool listed = false;
 		for (uint32_t k = 0; k < 8; ++k)
 			if (self.record().compared()[k].get() == p) listed = true;
-		if (listed || !met(civ3::ui::screen_player().get(), p)) continue;
+		if (listed || !met(civ3::screen_player().get(), p)) continue;
 		if (f(p)) return;
 	}
 }
@@ -1206,12 +1198,12 @@ void foreign_advisor_on_double(Window self, int32_t x, int32_t y) {
 	for (int32_t k = 0; k < 8; ++k) {
 		if (!in_box(self.as<ForeignAdvisor>().leader_boxes()[k], x, y)) continue;
 		const auto p = [&] { return self.as<ForeignAdvisor>().record().compared()[k].get(); };
-		if (p() == -1 || !met(civ3::ui::screen_player().get(), p())) continue;
-		if (net::net_globals::diplomacy_form_is_open().get()) {
+		if (p() == -1 || !met(civ3::screen_player().get(), p())) continue;
+		if (diplomacy_form_is_open().get()) {
 			if (p() == the_diplomacy_form().other().get()) self.parent()->window().close();
 			continue;
 		}
-		if (!players::would_meet_with(player(p()), civ3::ui::screen_player().get())) {
+		if (!players::would_meet_with(player(p()), civ3::screen_player().get())) {
 			const Popup form(get_popup_form());
 			const gaddr<const char> noun = players::civ_noun(player(p())).as<const char>();
 			engine::text_param_string(0, noun, -1, -1);
@@ -1224,8 +1216,8 @@ void foreign_advisor_on_double(Window self, int32_t x, int32_t y) {
 		self.parent()->window().close();
 		self.close();
 		diplomacy_form_do_diplomacy(the_diplomacy_form(), -1, 0, p(), uint8_t{1}, uint8_t{0}, uint8_t{0}, TripleList::none(), TripleList::none());
-		civ3::the_advisors().as<Window>().run(2, 0, 0);
-		window_open(civ3::the_advisors().form().window(), 0u);
+		the_advisors().as<Window>().run(2, 0, 0);
+		window_open(the_advisors().form().window(), 0u);
 		window_open(self, 0u);
 		self.as<ForeignAdvisor>().in_diplomacy() = 0;
 	}
@@ -1237,7 +1229,7 @@ void foreign_advisor_on_right(ForeignAdvisor self, int32_t x, int32_t y) {
 	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
 	civ3::ui::context_menu_construct(menu);
 	const bool row = y >= 0x122 && y < 0x136;
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	if (row && x >= 0x2df && x < 0x327) {
 		civilopedia_open(pedia, ::civ3::source_literals::str_gcon_agreements.ptr(), static_cast<uint8_t>(1));
 	} else if (row && x >= 0x32b && x < 0x373) {
@@ -1273,7 +1265,7 @@ void foreign_advisor_on_right(ForeignAdvisor self, int32_t x, int32_t y) {
 				}
 			} else {
 				const int32_t p = self.record().compared()[k].get();
-				if (p == civ3::ui::screen_player().get() || met(civ3::ui::screen_player().get(), p)) {
+				if (p == civ3::screen_player().get() || met(civ3::screen_player().get(), p)) {
 					const int32_t link = civilopedia_link(pedia, player(p).race().get(), 0xc);
 					civilopedia_show_entry(pedia, link, static_cast<uint8_t>(1));
 				}
@@ -1301,7 +1293,7 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 	// Its frame's 0x14 bytes and four registers saved.
 	const auto compared = [&](int32_t k) { return self.as<ForeignAdvisor>().record().compared()[k].get(); };
 	if (which == -1) {
-		const auto known = [&](int32_t k) { return compared(k) != -1 && met(civ3::ui::screen_player().get(), compared(k)); };
+		const auto known = [&](int32_t k) { return compared(k) != -1 && met(civ3::screen_player().get(), compared(k)); };
 		int32_t count = 0;
 		for (int32_t k = 1; k < 8; ++k)
 			if (known(k)) ++count;
@@ -1327,7 +1319,7 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 	const auto noun = [&] { return players::civ_noun(them); };
 	const auto advisor_key = [&](gaddr<const char> key) {
 		const auto advisor = static_cast<int32_t>(self.as<ForeignAdvisor>().kind());
-		advisor_say_key(civ3::the_advisor_words(), advisor, key);
+		advisor_say_key(the_advisor_words(), advisor, key);
 	};
 	const auto opened = [&] {
 		self.said_at() = platform::timer::milliseconds();
@@ -1344,12 +1336,12 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 		// Its mood toward the player, in the words of the labels' lines
 		// 0x1c to 0x20.
 		param(0, noun());
-		const int32_t mood = players::mood_toward(them, civ3::ui::screen_player().get(), 0);
+		const int32_t mood = players::mood_toward(them, civ3::screen_player().get(), 0);
 		const auto line = [&](uint32_t k) { return self.as<ForeignAdvisor>().labels()[k].ptr(); };
 		const auto mood_word = [&](uint32_t k, int32_t value, gaddr<const char> key) {
 			param(1, line(k));
-			civ3::the_advisors().mood() = value;
-			civ3::ui::window_refresh(civ3::the_advisors().form());
+			the_advisors().mood() = value;
+			civ3::ui::window_refresh(the_advisors().form());
 			advisor_key(key);
 		};
 		if (mood == 0 || mood == 1) mood_word(0x1c + (mood != 0), 0, ::source_literals::str_fa_happiness_1.ptr());
@@ -1387,7 +1379,7 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 	}
 	if (relations && kind == 2) {
 		param(0, adjective());
-		param(1, culture_compare_text(culture_comparison_receiver().ptr(), mine.culture().total(), them.culture().total()));
+		param(1, culture_compare_text(culture::opinion_receiver().ptr(), mine.culture().total(), them.culture().total()));
 		return say(::source_literals::str_fa_cultural.ptr());
 	}
 	if (relations || (kind != 1 && kind != 2)) return true;
@@ -1398,7 +1390,7 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 		return say(::source_literals::str_fa_no_can_trade.ptr());
 	}
 	const Player seller = kind == 1 ? them : mine;
-	const int32_t buyer = kind == 1 ? civ3::ui::screen_player().get() : other;
+	const int32_t buyer = kind == 1 ? civ3::screen_player().get() : other;
 	for (int32_t g = 0; g < the_scenario().resource_count(); ++g) {
 		if (!players::can_export(seller, buyer, g, true, 1, true)) continue;
 		param(0, noun());
@@ -1411,7 +1403,7 @@ bool foreign_advice_text(Advisor self, int32_t which, int32_t kind) {
 
 void foreign_advisor_arrange(ForeignAdvisor self) {
 	self.close_button().control().form().window().open(0);
-	const int32_t sp = civ3::ui::screen_player().get();
+	const int32_t sp = civ3::screen_player().get();
 	const uint32_t bits = the_game().player_bits();
 	int32_t met = 0;
 	for (int32_t p = 0; p < 32; ++p) {

@@ -5,6 +5,7 @@
 // background, draws its picture and its text, and leaves where the choices
 // go.
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
@@ -12,13 +13,13 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/text_field_group.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 namespace {
 
 using Choices = PopupChoicesStorage;
 CIV3_GLOBAL(popup_drawing, popup_drawing, gaddr<Popup>);
-
 
 // A line's kind (its item's word +8, popup_add_text's from its leading
 // carets): after "^^" a line on its own, which is wrapped, and a lone "^"
@@ -62,7 +63,7 @@ void place_in_owner(Popup self, int32_t height, int32_t spacing) {
 }
 
 void jgl_set_scale(uint32_t x, uint32_t y, uint32_t divisor) {
-	if (const Ptr<JglObject> jgl = jgl_object_ptr()) jgl->set_sprite_scale(x, y, divisor);
+	if (const Ptr<JglObject> jgl = the_jgl()) jgl->set_sprite_scale(x, y, divisor);
 }
 
 int32_t text_width(Surface surface, gaddr<const char> text) {
@@ -89,7 +90,7 @@ uint32_t popup_prepare(Popup self) {
 	if (self.owner()) {
 		self.button_bottom() = 0;
 		self.button_gap() = static_cast<int32_t>(self.text_flags()[1]);
-	} else if (!(flags & Popup::big) && jgl_object_ptr() && jgl_object_ptr()->screen_width() >= 0x400) {
+	} else if (!(flags & Popup::big) && the_jgl() && the_jgl()->screen_width() >= 0x400) {
 		self.button_bottom() = ((static_cast<int32_t>(self.text_flags()[0])) * 3) / 2;
 		self.button_gap() = ((static_cast<int32_t>(self.text_flags()[1])) * 3) / 2;
 	} else {
@@ -147,7 +148,7 @@ uint32_t popup_prepare(Popup self) {
 			set_fonts(self.drawing_frame().surface(), self);
 		}
 		int32_t least = 0;
-		const Picker picker(snippet_state::lists()[0].picker().get());
+		const Picker picker(text_param_lists()[0].picker().get());
 		if (picker && picker_selected_text(picker)) {
 			int32_t width = text_width(own, picker_selected_text(picker));
 			width = width < 200 ? 200 : text_width(own, picker_selected_text(picker));

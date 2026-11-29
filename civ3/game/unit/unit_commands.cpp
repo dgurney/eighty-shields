@@ -12,6 +12,7 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/text.h"
@@ -39,6 +40,24 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/clamp.h"
+#include "civ3/game/state.h"
+
+namespace civ3 {
+namespace {
+
+CIV3_GLOBAL(teleport_x, teleport_x, int32_t);
+CIV3_GLOBAL(teleport_y, teleport_y, int32_t);
+
+} // namespace
+} // namespace civ3
+
+
+namespace civ3 {
+namespace {
+
+
+} // namespace
+} // namespace civ3
 
 namespace {
 namespace source_literals {
@@ -108,7 +127,6 @@ enum Job : uint32_t {
 	clear_jungle = 7, clear_pollution = 8, airfield = 9, radar_tower = 0x0a, outpost = 0x0b, barricade = 0x0c,
 };
 
-
 WorkerJob job_of(Job j) { return civ3::the_scenario().worker_jobs()[j]; }
 
 // A player's field as the original reads it, from the first player's.
@@ -136,7 +154,7 @@ int32_t improvements_with_flag(const City& city, uint32_t flag) {
 // original looks it up in the airbases' list; 0 for none.
 civ3::MapBuilding airbase_at(const Tile& t) {
 	const auto id = static_cast<int16_t>(t.get_building());
-	return civ3::airbases().at_address<civ3::MapBuilding>(civ3::airbases().object(id));
+	return civ3::the_airbase_list().at_address<civ3::MapBuilding>(civ3::the_airbase_list().object(id));
 }
 
 // Whether the player has the tech of a worker job, and the resources it

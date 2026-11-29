@@ -2,6 +2,7 @@
 // the window's events to the event sink's slots, and painting.
 
 #include "civ3/guest/jgl_override.h"
+#include "jgl/state.h"
 #include "jgl/graphsy.h"
 #include "jgl/palette.h"
 #include "jgl/surface.h"

@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -23,12 +24,22 @@
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/source_literals.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(city_icons_file, city_icons_file, gaddr<const char>, str_city_icons_file_text.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {
@@ -88,10 +99,6 @@ CIV3_GLOBAL(loaded_foreign_tabs, loaded_foreign_tabs, char[0x104]);
 CIV3_GLOBAL(loaded_more_civs_button, loaded_more_civs_button, char[0x104]);
 CIV3_GLOBAL(loaded_city_icons, loaded_city_icons, char[0x104]);
 CIV3_GLOBAL(loaded_movement_leds, loaded_movement_leds, char[0x104]);
-CIV3_GLOBAL(city_wall_sprites, city_wall_sprites, embed<Sprite>[20]);
-CIV3_GLOBAL(unit_icons, unit_icons, gaddr<Sprite>);
-CIV3_GLOBAL(improvements, improvement_art, gaddr<ImprovementArt>);
-
 
 gaddr<const char> temp(std::string_view text) {
 	const Bytes buffer = civ3::bytes_of(civ3::temp_str());
@@ -186,7 +193,7 @@ void cities_load_art() {
 			art.read(path);
 			const int32_t h = art.height() / 4;
 			for (int32_t era = 0; era < 4; ++era)
-				art.cut(city_wall_sprites()[static_cast<uint32_t>(era) * 5 + group], 0, era * h, art.width(), h, 1);
+				art.cut(art_assets::city_wall_sprites()[static_cast<uint32_t>(era) * 5 + group], 0, era * h, art.width(), h, 1);
 		}
 	}
 	const gaddr<char> path = art.resolve(::source_literals::str_city_destroyed.ptr());
@@ -199,7 +206,7 @@ void cities_load_art() {
 
 void units_load_art() {
 	const Art art;
-	const Ptr<Sprite> icons = unit_icons();
+	const Ptr<Sprite> icons = the_unit_icons();
 	if (const Sprite first = *icons; first) {
 		first.delete_vector(3);
 		icons.set(0);
@@ -272,7 +279,7 @@ void movement_leds_load() {
 }
 
 void improvement_art_free() {
-	const Ptr<ImprovementArt> records = improvements();
+	const Ptr<ImprovementArt> records = the_improvement_art();
 	if (const ImprovementArt first = *records; first) {
 		const ArtArray<ImprovementArt> array = ArtArray<ImprovementArt>::from_first(first);
 		crt::eh_vector_destructor_iterator(first.ptr(), ImprovementArt::size, array.count(), code_of<&improvement_art_destruct>());
@@ -290,7 +297,7 @@ void improvement_art_load(gaddr<const char> file) {
 	engine::surface_construct(surface);
 	engine::text_reader_init(reader, 0x400);
 	const gaddr<const char> name = file ? file : ::civ3::source_literals::str_pedia_icons.ptr();
-	const Ptr<ImprovementArt> records = improvements();
+	const Ptr<ImprovementArt> records = the_improvement_art();
 	improvement_art_free();
 	const Scenario scenario = the_scenario();
 	if (const int32_t count = scenario.building_count()) {

@@ -2,6 +2,7 @@
 // (bevelled edges, a background and the title), its background drawn into
 // the screen, and its frame's surfaces copied into the screen around it.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -20,7 +21,6 @@ using civ3::Surface;
 using civ3::UiRect;
 using civ3::Window;
 
-
 platform::Rect read(UiRect r) { return {r.left(), r.top(), r.right(), r.bottom()}; }
 void write(UiRect r, const platform::Rect& v) {
 	r.left() = v.left;
@@ -33,9 +33,6 @@ constexpr uint32_t titled = 0x10, untitled = 0x400000;
 int32_t frame_top(Window w) { return (w.flags() & titled) && !(w.flags() & untitled) ? w.frame_width() : w.frame_top(); }
 int32_t frame_bottom(Window w) { return w.frame_bottom() == -1 ? w.frame_top() : w.frame_bottom(); }
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
-
-CIV3_GLOBAL(frame_palette, window_palette, gaddr<Palette>);
-CIV3_GLOBAL(frame_colour_key, color_key, uint32_t);
 
 WindowSurface surface_bounds(Surface surface) {
 	return surface.jgl_surface()->as<WindowSurface>();
@@ -55,8 +52,8 @@ void window_draw_frame(Window w) {
 	auto make = [&](Surface address, int32_t width, int32_t height) {
 		const Surface surface = address;
 		surface_init(surface, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0, 1, 0, 0);
-		surface_set_palette(surface, *frame_palette());
-		surface_clear(surface, frame_colour_key());
+		surface_set_palette(surface, *window_palette());
+		surface_clear(surface, color_key());
 	};
 	make(*w.frame_surfaces()[0], w.right() - w.left(), top);
 	if (w.frame_bottom()) make(*w.frame_surfaces()[3], w.right() - w.left(), bottom);
@@ -236,7 +233,7 @@ void window_draw_background(Window w, UiRect rect) {
 void window_draw_frame_to_screen(Window w, UiRect rect, int32_t which) {
 	if (!(w.flags() & 0x11)) return;
 	if (!civ3::engine::window_shown(w)) return;
-	if (const Ptr<JglObject> jgl = jgl_object_ptr()) jgl->set_sprite_scale(1, 1, 1);
+	if (const Ptr<JglObject> jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 
 	civ3::storage_t<int32_t> py_storage{};
 	civ3::storage_t<int32_t> px_storage{};

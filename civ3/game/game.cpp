@@ -12,6 +12,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/multiplayer.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 

@@ -11,6 +11,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/ui/diplomacy_click.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 
@@ -86,7 +88,6 @@ h.load_save("saves/iroquois_democracy_research.SAV");
 	h.check("player_research_turns", "0x00566140", "current_technology",
 	        Record().add("remaining", remaining).add("total", total).hex("rng", h.game_rng()));
 }
-
 
 void test_gold_deals(Harness& h) {
 h.load_save("saves/xerxes_rich_rivals_tribute.SAV");

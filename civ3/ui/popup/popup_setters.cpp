@@ -2,6 +2,7 @@
 // Cancel labels, its title, a line of its list, the choices' row size and
 // selection, and its place.
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/sprites.h"
@@ -13,6 +14,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -63,8 +65,8 @@ uint32_t set_new_copy(civ3::Ptr<civ3::Field<int8_t>> cell, gaddr<const char> tex
 // of its own (no owner) without flag 0x400.
 int32_t scaled(Popup p, int32_t value) {
 	if (p.owner() || p.flags() & 0x400) return value;
-	const civ3::Ptr<civ3::engine::WindowGraphics> jgl = civ3::engine::window_graphics();
-	if (!jgl || static_cast<int32_t>((*jgl).width()) < 0x400) return value;
+	const civ3::engine::WindowGraphics jgl = civ3::engine::window_graphics();
+	if (!jgl || static_cast<int32_t>(jgl.width()) < 0x400) return value;
 	return 3 * value / 2;
 }
 
@@ -131,7 +133,7 @@ uint32_t civ3::ui::popup_checked(Popup p) {
 // font is missing) and their buttons' three. 3 without a main font.
 uint32_t civ3::ui::popup_set_default_fonts(DrawingFont main, gaddr<DrawingFont> second, gaddr<DrawingFont> third, gaddr<DrawingFont> fourth) {
 	if (!main) return 3;
-	const Array<Ptr<DrawingFont>, 4> fonts = popup_fonts();
+	const Array<Ptr<DrawingFont>, 4> fonts = civ3::popup_fonts();
 	if (main.jgl_font()) fonts[0].set(main);
 	fonts[1].set(second);
 	fonts[2].set(third);
@@ -193,15 +195,15 @@ uint32_t civ3::ui::popup_none_shown(Popup) { return popup_depth_reset().get() ==
 // The popups' defaults as the startup gives them: the engine's font, then
 // "Cancel" and "OK"; and their release.
 uint32_t civ3::ui::popup_defaults_init() {
-	const gaddr<civ3::DrawingFont> font = default_font_ptr().get();
-	popup_fonts()[0].set(font);
+	const gaddr<civ3::DrawingFont> font = default_font().get();
+	civ3::popup_fonts()[0].set(font);
 	popup_button_fonts()[0].set(font);
 	popup_set_cancel_text(::civ3::source_literals::str_cancel.ptr());
 	popup_set_ok_text(::civ3::source_literals::str_ok.ptr());
 	return 0;
 }
 void civ3::ui::popup_defaults_release() {
-	popup_fonts()[0] = nullptr;
+	civ3::popup_fonts()[0] = nullptr;
 	popup_button_fonts()[0] = nullptr;
 	for (const auto& label : {popup_ok_label(), popup_cancel_label()}) {
 		if (label) {
@@ -354,7 +356,7 @@ uint32_t civ3::ui::popup_take_answer(Popup popup, uint32_t) {
 // The running popup's answer from outside it (a key's): its result, the
 // answer 0, and its end; not for a check box's.
 uint32_t civ3::ui::popup_answer_running() {
-	const Popup popup(net::net_globals::popup_running().get().as<Popup>());
+	const Popup popup(popup_running().get().as<Popup>());
 	if (!popup) return 0u;
 	const uint32_t kind = popup.choices_storage().kind();
 	const uint32_t flags = popup.flags();

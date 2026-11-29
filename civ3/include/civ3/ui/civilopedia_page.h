@@ -5,6 +5,7 @@
 #pragma once
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
@@ -29,6 +30,8 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/regions.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <algorithm>
 #include <cstring>
@@ -38,7 +41,6 @@ namespace civ3::ui::civilopedia_page {
 CIV3_STRING(str_label_number, "%s: %d");
 CIV3_STRING(str_label_link, "%s: $LINK<%s=%d>");
 CIV3_STRING(str_links_limit, "Maximum hypertext links exceeded!");
-
 
 constexpr uint32_t black = 0x80000000, blue = 0x8000001f;
 // The form's fonts by what the pages draw with them: a title's, a

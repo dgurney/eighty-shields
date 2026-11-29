@@ -19,11 +19,12 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/advisors_form.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
 // each, even for black, which answers 0 (jgl/include/jgl/surface.h,

@@ -38,8 +38,6 @@ struct WonderSplash : View<WonderSplash, WonderSplashLayout> {
 	            choices, eye_button, close_button, city, movie)
 };
 
-CIV3_GLOBAL(the_wonder_splash, wonder_movie, WonderSplash);
-
 } // namespace civ3
 
 namespace civ3::ui {

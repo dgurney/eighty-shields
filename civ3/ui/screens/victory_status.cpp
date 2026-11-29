@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/victory_status.h).
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
@@ -40,7 +41,9 @@ CIV3_STRING(str_histograph_win5, "art\\histograph-win5_final.pcx");
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/victory_status_text.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
@@ -361,17 +364,17 @@ void victory_status_set_up(VictoryStatus self, bool small) {
 		scroll_bar_set_range(bar, 0, listed - VictoryStatus::ranking_rows);
 		scroll_bar_set_position(bar, self.scroll().get());
 		bar.as<::civ3::Window>().open(0);
-		victory_scrolls() = 1;
+		victory_status_scrolls() = 1;
 		bar.as<::civ3::Window>().close();
 	} else {
-		victory_scrolls() = 0;
+		victory_status_scrolls() = 0;
 	}
 	engine::surface_destruct(surface);
 }
 
 void victory_status_show(VictoryStatus self) {
-	if (civ3::net::is_multiplayer() && engine::window_shown(the_right_click_menu().form().window()))
-		window_dismiss(civ3::the_right_click_menu().form().window());
+	if (civ3::net::is_multiplayer() && engine::window_shown(the_right_click_menu().menu().form().window()))
+		window_dismiss(the_right_click_menu().menu().form().window());
 	self.key_after() = 0;
 	self.game_over() = the_game().end_kind() != Game::end_none;
 	victory_status_set_up(self, false);

@@ -25,10 +25,6 @@ struct FontHolder : civ3::View<FontHolder, FontHolderLayout> {
 	CIV3_FIELDS(font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
 };
 
-// 1 while the fonts' measuring context is open (graphsy slots 0xb8 to 0xbc),
-// where the original keeps that context, a memory DC.
-JGL_GLOBAL(fonts_measuring, fonts_measuring, uint32_t);
-
 // Its flags (+0x14).
 namespace font_flag {
 // Its font file is installed (slot 0x04): a new font of it (slot 0x08) keeps

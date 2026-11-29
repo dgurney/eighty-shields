@@ -10,6 +10,7 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
@@ -25,6 +26,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -50,7 +52,6 @@ constexpr uint32_t has_attacked = 4;
 constexpr uint32_t carries_one_more = 4;
 // The moves left are clamped to this.
 constexpr int32_t most_moves = 9999;
-
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 
@@ -95,7 +96,6 @@ int32_t room(const Unit& t) {
 	const auto used = static_cast<uint32_t>(civ3::units::carried_count(t));
 	return static_cast<int32_t>(has - used);
 }
-
 
 // The game's temporary string, appended to as the original inlines strcat.
 void append(civ3::gaddr<const char> s) {

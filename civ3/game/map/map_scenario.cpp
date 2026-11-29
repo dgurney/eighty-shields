@@ -11,6 +11,8 @@
 // a city's name) stays at the original's place below the entry esp.
 
 #include "civ3/game/biq/map_objects.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/window.h"
@@ -47,6 +49,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -72,7 +75,6 @@ using civ3::Tile;
 using civ3::gaddr;
 namespace biq = civ3::biq;
 namespace map = civ3::map;
-
 
 // The records' owner_type: the barbarians', a civilization's, a player's,
 // and for start locations anyone's.
@@ -370,7 +372,7 @@ void place_scenario_camps(Map map) {
 		if (!static_cast<uint8_t>(t.has_victory_location())) continue;
 		const Place p = civ3::map::tile_coords(map, i, "map_place_scenario_camps");
 		const int32_t id = static_cast<int16_t>(t.get_victory_location());
-		const MapBuilding there(civ3::victory_locations().object(id).as<MapBuilding>());
+		const MapBuilding there(civ3::the_victory_location_list().object(id).as<MapBuilding>());
 		if (there && static_cast<int16_t>(there.x()) == static_cast<int32_t>((static_cast<uint32_t>(p.x) & 0xffffu)) &&
 		    static_cast<int16_t>(there.y()) == static_cast<int32_t>((static_cast<uint32_t>(p.y) & 0xffffu)))
 			continue;

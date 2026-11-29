@@ -83,8 +83,6 @@ struct ReplayScreen : View<ReplayScreen, ReplayScreenLayout> {
 	                          rewind_pictures = 12;
 };
 
-CIV3_GLOBAL(the_replay_screen, replay_screen, ReplayScreen);
-
 namespace ui {
 
 // (0x0058c630) Its destructor, its members' in the reverse of the

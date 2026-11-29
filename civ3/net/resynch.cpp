@@ -3,6 +3,7 @@
 // rules, screen player and preferences.
 
 #include "civ3/game/animation_queue.h"
+#include "civ3/net/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/bytes.h"
@@ -30,6 +31,8 @@ CIV3_STRING(str_temp_rules_resynch, "TempRulesResynch.sav");
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/map_view.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
@@ -107,8 +110,8 @@ void mp_restart(MpObject self) {
 		self.draws()[k] = -1;
 		self.go_replied_at()[k] = 0;
 	}
-	civ3::bytes_of(net_globals::tech_flags()).fill(0, 0x200);
-	civ3::bytes_of(net_globals::city_flags()).fill(1, 0x200);
+	civ3::bytes_of(mp_tech_flags()).fill(0, 0x200);
+	civ3::bytes_of(mp_city_flags()).fill(1, 0x200);
 	self.animation_queues().moves_changed() = 0;
 	for (const Fill& f : queues) (civ3::bytes_of(self) + f.at).fill(f.byte, f.size * queue);
 	// By player (0 to 8): its turn not done, its mark, its drop and its
@@ -148,11 +151,11 @@ void apply_resynch(MpObject self, ResynchMessage message) {
 	save::load_game_dialog(save.as<char>());
 	self.resynching() = 0;
 	crt::remove(save);
-	net_globals::turn_waiting() = 1;
+	turn_waiting() = 1;
 	civ3::the_main_screen().screen_player() = static_cast<int32_t>(screen);
 	scenario_load_temp(the_scenario(), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());
 	the_game().preferences() = preferences;
-	ui::map_view_update(screens::map_view());
+	ui::map_view_update(map_view());
 	the_game().random().state() = mp_setup::the_mp_setup().seed().get();
 	save::temp_file_destruct(temp);
 }

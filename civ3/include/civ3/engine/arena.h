@@ -29,8 +29,6 @@ struct Arena : View<Arena, ArenaLayout> {
 	static constexpr int32_t growth = 0x400;
 };
 
-CIV3_GLOBAL(object_arena, object_arena, gaddr<Arena>);
-
 // operator new(size, arena) (arena_new), which many callers inline: the
 // block of an object in `arena`, or malloc's for none (0 if it fails); an
 // arena that cannot take it ends the process ("out of heap space in new

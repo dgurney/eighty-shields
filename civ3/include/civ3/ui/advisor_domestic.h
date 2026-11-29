@@ -2,6 +2,7 @@
 #pragma once
 
 #include "civ3/ui/advisor_base.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/engine/drawing.h"
 #include "civ3/game/player.h"
@@ -9,6 +10,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/game/player.h"
 
 namespace civ3::game {
 

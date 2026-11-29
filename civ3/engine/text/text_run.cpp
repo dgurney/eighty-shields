@@ -2,6 +2,7 @@
 // (styles, links and drop-downs), and the plain pieces between its marks.
 
 #include "civ3/engine/text.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/bytes.h"
@@ -34,18 +35,6 @@ using civ3::Bytes;
 using civ3::gaddr;
 using civ3::JglSurface;
 using civ3::Surface;
-
-struct TextParameterListLayout {
-	gaddr<civ3::Picker> picker;
-	uint8_t pad[4];
-};
-// Original TextParameterListLayout size = 8.
-struct TextParameterList : civ3::View<TextParameterList, TextParameterListLayout> {
-	using View::View;
-	CIV3_FIELDS(picker)
-};
-
-CIV3_GLOBAL(text_parameter_lists, text_param_lists, civ3::embed<TextParameterList>[10]);
 
 // The plain run's frame: its locals and saved registers, 0x12c bytes, with
 // the piece of text it draws at a time in the top 0x104 of them, which
@@ -189,7 +178,7 @@ uint32_t civ3::engine::surface_render_text_run(Surface surface, gaddr<const char
 	uint32_t count_storage = static_cast<uint32_t>(remaining);
 	const Local<uint32_t> count = local_view<uint32_t>(count_storage);
 	const auto dropdown_list = [&] {
-		return *text_parameter_lists()[static_cast<uint32_t>(surface.dropdown().get())].picker();
+		return *civ3::text_param_lists()[static_cast<uint32_t>(surface.dropdown().get())].picker();
 	};
 	const auto draw = [&](gaddr<const char> from, gaddr<const char> to, int32_t at_x) {
 		return static_cast<int32_t>(surface_draw_plain_text(surface, from, at_x, y, to - from));

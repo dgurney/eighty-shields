@@ -1,4 +1,5 @@
 #include "civ3/ui/menu_bar.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/engine/drawing.h"
@@ -12,12 +13,12 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/check_box.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
 using civ3::ContextMenu;
 using civ3::MenuItem;
-
 
 civ3::Surface surface_of(ContextMenu self) { return self.form().surface(); }
 
@@ -100,7 +101,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 	if (index == -1) return;
 	const MenuItem item = self.items()[index];
 	if (!(item.flags() & MenuItem::used)) return;
-	if (const JglObject jgl = *jgl_object_ptr(); jgl) jgl.set_sprite_scale(1u, 1u, 1u);
+	if (const JglObject jgl = *the_jgl(); jgl) jgl.set_sprite_scale(1u, 1u, 1u);
 	int32_t row = 0;
 	for (int32_t k = 0; k < index; ++k)
 		if (self.items()[k].flags() & MenuItem::used) ++row;
@@ -127,13 +128,13 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 			                 : civ3::the_context_menu_colors().background().get()));
 	const civ3::Surface surface = surface_of(self);
 	if (flags & MenuItem::checked) {
-		const civ3::Sprite mark = *check_box_marks()[2];
+		const civ3::Sprite mark = *civ3::check_box_marks()[2];
 		const int32_t y = (rect.bottom() - mark.height() - rect.top()) / 2 + rect.top();
 		civ3::engine::sprite_draw(mark, surface, static_cast<uint32_t>(rect.left()), static_cast<uint32_t>(y), civ3::Palette(0));
-		rect.left() = rect.left() + check_box_marks()[2]->width();
+		rect.left() = rect.left() + civ3::check_box_marks()[2]->width();
 	}
 	if (flags & MenuItem::has_icon) {
-		if (const JglObject jgl = *jgl_object_ptr(); jgl)
+		if (const JglObject jgl = *the_jgl(); jgl)
 			jgl.set_sprite_scale(static_cast<uint32_t>(self.icon_scale_x()), static_cast<uint32_t>(self.icon_scale_y()), static_cast<uint32_t>(self.icon_scale()));
 		const civ3::Sprite icon(item.icon());
 		const int32_t over = self.icon_scale();
@@ -145,7 +146,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 		civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(rect.left() - ox), static_cast<uint32_t>(y), civ3::Palette(0));
 		const civ3::Sprite again(item.icon());
 		rect.left() = rect.left() + scale(again.trimmed_width(), self.icon_scale_x(), self.icon_scale());
-		if (const JglObject jgl = *jgl_object_ptr(); jgl) jgl.set_sprite_scale(1u, 1u, 1u);
+		if (const JglObject jgl = *the_jgl(); jgl) jgl.set_sprite_scale(1u, 1u, 1u);
 	}
 	set_item_style(self, item, chosen, flags);
 	if (const civ3::DrawingFont font = DrawingFont(context_menu_font().get()))
@@ -176,7 +177,7 @@ void civ3::ui::context_menu_draw_item(ContextMenu self, int32_t index, uint32_t 
 }
 void civ3::ui::context_menu_draw(const civ3::ContextMenu self) {
 	if (!context_menu_font())
-		context_menu_font().set(default_font_ptr().get());
+		context_menu_font().set(default_font().get());
 	const civ3::Surface surface = surface_of(self);
 	if (civ3::engine::surface_set_font(surface, civ3::DrawingFont(context_menu_font().get()), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0)))
 		return;

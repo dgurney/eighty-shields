@@ -1,6 +1,7 @@
 // The screens' start-up (civ3/include/civ3/ui/screens_start_up.h).
 
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/startup.h"
@@ -29,25 +30,18 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
-CIV3_GLOBAL(the_demographics, demographics, Demographics);
 
 // The globals that are members of the screens that the start-up makes: each
 // name's place within its screen, which every other declaration of the name
 // (the network layer's diplomacy_form_is_open, the dialogs' advisor_map_view
 // and the others) shares.
-CIV3_GLOBAL_ALIAS(advice_value, advisors, (the_advisors)().native().mood);
-CIV3_GLOBAL_ALIAS(advisor_map_view, advisors, (the_advisors)().native().advisor_map);
-CIV3_GLOBAL_ALIAS(advisor_sprites, advisors, (the_advisors)().native().advisor_pictures);
-CIV3_GLOBAL_ALIAS(building_icons, city_form, (the_city_form)().native().improvement_icons_small);
-CIV3_GLOBAL_ALIAS(city_form_open, city_form, (the_city_form)().native().open);
-CIV3_GLOBAL_ALIAS(wonder_splash_eye_sprite, city_form, (the_city_form)().native().city_view_pictures);
-CIV3_GLOBAL_ALIAS(diplomacy_form_is_open, diplomacy_form, (the_diplomacy_form)().native().open);
 
 
 // The screen's size, as the scenario's run set it (1024 by 768 and up);
@@ -70,7 +64,6 @@ constexpr uint32_t child_flags = 0x1000020, main_child_flags = 0x1000022;
 // The jgl surface's slot that gives the colour a form is cleared with
 // [what: not known], and the one cleared with where it has none.
 constexpr uint32_t no_clear_color = 0xff;
-CIV3_GLOBAL(popup_parent_window, popup_parent, gaddr<Window>);
 
 // The turn window's surface cleared to its colour key, and its text style.
 void turn_window_clear(Form child) {
@@ -92,7 +85,7 @@ void main_screen_init(MainScreen self) {
 	engine::window_create(form, 0, 0, the_screen_width(), the_screen_height(), gaddr<const char>(nullptr), 0, absent, absent, no_frame);
 	engine::window_set_host(screen);
 	engine::window_show(screen);
-	popup_parent_window() = screen;
+	popup_parent() = screen;
 	popup_set_owner(screen.ptr().as<Window>(), 0, 0, the_screen_width(), the_screen_height());
 	screen.open(Window::no_paint);
 	engine::opengl_init(the_line_renderer(), form.surface());

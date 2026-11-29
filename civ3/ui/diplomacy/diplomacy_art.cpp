@@ -39,6 +39,7 @@ CIV3_STRING(str_maps, "MAPS");
 #include "civ3/engine/pcx.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 

@@ -1,6 +1,7 @@
 // The player setup screen's drawing (civ3/include/civ3/ui/player_setup.h).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -33,11 +34,12 @@ CIV3_STRING(str_question_mark, "\?");
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/player_setup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 int32_t difficulty_count() { return civ3::the_scenario().difficulty_count(); }
 int32_t map_civs() { return civ3::the_map().civ_count(); }
@@ -59,8 +61,6 @@ bool may_take(PlayerSetup self, int32_t civ) {
 biq::Civilization record(int32_t civ) {
 	return civ3::the_scenario().civilizations()[civ];
 }
-
-
 
 // The colours of a choice's text, chosen and under the mouse, RGB555's; a
 // plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for

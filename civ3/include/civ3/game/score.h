@@ -43,8 +43,6 @@ struct History : View<History, HistoryLayout> {
 	CIV3_FIELDS(io, turn_count, players, first, last, top_cities)
 };
 
-CIV3_GLOBAL(the_history, history, History);
-
 namespace score {
 
 int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content, gaddr<int32_t> territory, gaddr<int32_t> future_techs);

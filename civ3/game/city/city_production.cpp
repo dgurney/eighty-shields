@@ -14,6 +14,7 @@
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/city.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/replay.h"
@@ -38,6 +39,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -92,7 +94,6 @@ constexpr uint32_t mp_pending_lost_wonder = 0x10;
 constexpr uint32_t state_go_to = 0x10;
 constexpr int32_t air = 2;
 constexpr int32_t max_experience = 3;
-
 
 civ3::biq::Citizen citizen_type(int32_t t) {
 	return civ3::the_scenario().citizens()[t];
@@ -357,7 +358,7 @@ void spawn_unit_if_done(City city) {
 		if (on_screen_player(city)) {
 			const int32_t r = civ3::game::the_interface().confirm_population_unit(id, city);
 			if (r < 2) {
-				if (r == 1) civ3::zoom_to_city() = 1;
+				if (r == 1) zoom_to_city() = 1;
 				return;
 			}
 		} else if (!human(city)) {

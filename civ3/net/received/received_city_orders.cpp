@@ -2,6 +2,7 @@
 // production, queues and citizens (civ3/include/civ3/net/received.h).
 
 #include "civ3/net/screen_views.h"
+#include "civ3/net/senders.h"
 #include "civ3/engine/startup.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/ui/main_screen.h"
@@ -14,12 +15,12 @@
 #include "civ3/ui/advisor_spaceship.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 
 namespace {
-
-
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
@@ -36,9 +37,9 @@ void receive_production(MpObject, ProductionMessage message) {
 	if ((type == City::unit && cities::can_build_unit(city, id, true, 1, 0u)) ||
 	    (type == City::improvement && cities::can_build_improvement(city, id, 1u)))
 		cities::set_production(city, type, id, 1u);
-	const CityForm form = screens::city_form();
+	const CityForm form = the_city_form();
 	if (!civ3::engine::is_window_shown(form)) {
-		net_globals::map_redraw() = 1;
+		map_redraw() = 1;
 		return;
 	}
 	ui::city_form_list_refresh(form.production_list());
@@ -52,7 +53,7 @@ void receive_queue_set(MpObject, QueueSetMessage message) {
 	if (city)
 		cities::queue_set(city, message.type().get(), message.id().get(), message.row().get(), message.add().get());
 	if (city.owner() != civ3::the_main_screen().screen_player()) return;
-	const CityForm form = screens::city_form();
+	const CityForm form = the_city_form();
 	if (civ3::engine::is_window_shown(form))
 		ui::city_form_queue_changed(form, message.type().get(), message.id().get(), static_cast<uint32_t>(message.add()), message.selected().get());
 }
@@ -94,7 +95,7 @@ void receive_spaceship_choice(MpObject, SpaceshipChoiceMessage message) {
 	const int32_t choice = message.choice();
 	if (choice == SpaceshipChoiceMessage::show_city) {
 		if (message.player() != civ3::the_main_screen().screen_player()) return;
-		ui::spaceship_screen_close(screens::spaceship_screen());
+		ui::spaceship_screen_close(the_spaceship_screen().form());
 		engine::window_show(the_main_screen().as<Window>());
 		cities::zoom_to(city, 0);
 		return;

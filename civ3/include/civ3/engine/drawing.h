@@ -57,8 +57,6 @@ struct DrawingFont : View<DrawingFont, DrawingFontLayout> {
 } // namespace civ3
 
 namespace civ3 {
-CIV3_GLOBAL(primary_palette, palette_primary, Palette);
-CIV3_GLOBAL(secondary_palette, palette_secondary, Palette);
 
 struct PaletteListItemLayout {
 	vptr vbtable;
@@ -106,8 +104,6 @@ struct LineRenderer : View<LineRenderer,LineRendererLayout> {
 	CIV3_FIELDS(vtable,nt_dib_order,active,context,mode,rgba)
 };
 
-CIV3_GLOBAL(the_line_renderer, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(resource_shade, resource_shade, gaddr<uint16_t>);
 } // namespace civ3
 
 namespace platform::movie { struct Playback; }

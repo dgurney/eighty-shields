@@ -13,6 +13,8 @@
 
 #include "civ3/game/int_vector.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
@@ -41,6 +43,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 #include <string>
@@ -126,7 +129,6 @@ constexpr uint32_t map_view_refresh_bit = 2;
 constexpr int32_t variant_count = 6, variants_copied = 4, variant_kinds = 8;
 // The city names' length.
 constexpr uint32_t name_size = 24;
-
 
 Civilization civ_of(int32_t race) {
 	return civ3::the_scenario().civilizations()[race];
@@ -308,7 +310,7 @@ City create_city(Player p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr
 // from there.
 void next_city_name(Player p, gaddr<char> name, City city) {
 	const gaddr<char> temp = civ3::temp_str().ptr();
-	const auto language = [&] { return civ3::snippet_state::language().get(); };
+	const auto language = [&] { return civ3::language().get(); };
 	const auto label = [&] {
 		return civ3::engine::text_buffer_check_ptr(civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::new_city / 4].get());
 	};
@@ -533,12 +535,12 @@ void set_up(City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t 
 	// The colony, airbase, radar tower or outpost that was there goes.
 	if (tile::has_colony(civ3::map::tile_at(x, y))) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y).get_building());
-		const MapBuilding colony{colonies().object(at).as<MapBuilding>()};
+		const MapBuilding colony{the_colony_list().object(at).as<MapBuilding>()};
 		if (colony) buildings::remove_colony(colony, true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y).has_airfield(0))) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y).get_building());
-		const MapBuilding airbase{airbases().object(at).as<MapBuilding>()};
+		const MapBuilding airbase{the_airbase_list().object(at).as<MapBuilding>()};
 		if (airbase) buildings::remove_airbase(airbase, true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y).has_radar(0)))

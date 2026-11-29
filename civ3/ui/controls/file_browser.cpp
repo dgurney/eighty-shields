@@ -1,4 +1,5 @@
 #include "civ3/engine/sprites.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/code.h"
@@ -49,6 +50,7 @@ CIV3_STRING(str_filewin_saveexists, "FILEWIN_SAVEEXISTS");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
 #include "platform/file.h"
 
 #include <cstring>
@@ -64,10 +66,9 @@ CIV3_STRING(str_filewin_saveexists, "FILEWIN_SAVEEXISTS");
 
 namespace civ3::ui {
 
-CIV3_GLOBAL(running_browser, file_browser_running, gaddr<FileBrowser>);
-CIV3_GLOBAL(lost_focus, focus_lost, gaddr<Window>);
-
 namespace {
+
+CIV3_GLOBAL(running_browser, file_browser_running, gaddr<FileBrowser>);
 
 namespace file = platform::file;
 uint8_t rd8(gaddr<const char> a) { return Bytes(a).at<uint8_t>(0).get(); }
@@ -421,7 +422,7 @@ void file_browser_clicked(FileBrowser self, int32_t id) {
 		// browser ran: an earlier lost_focus pointer may belong to a destroyed
 		// or unrelated window that reused the same address.
 		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
-		    civ3::same_place(lost_focus().get(), self.field()))
+		    civ3::same_place(focus_lost().get(), self.field()))
 			control_list_has(Window(self.window()).controls(), self.field());
 		file_browser_accept(self);
 		break;

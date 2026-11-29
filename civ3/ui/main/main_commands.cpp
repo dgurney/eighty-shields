@@ -1,4 +1,5 @@
 #include "civ3/game/scenario.h"
+#include "civ3/net/state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/ui/popup.h"
@@ -22,16 +23,12 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/guest/frame.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(achievement_city_tries, achievement_city_tries, int32_t);
-
-
-
-
 
 // MainScreen::mode values for tile-targeting commands.
 enum Mode : int32_t {
@@ -146,7 +143,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 		case 0x10000040: {
 			if (!can(command)) return 1;
 			const Unit army = units::form_army(u);
-			if (army && u.owner() == civ3::ui::screen_player().get()) main_screen_select_unit(self, army, 0u);
+			if (army && u.owner() == civ3::screen_player().get()) main_screen_select_unit(self, army, 0u);
 			return 1;
 		}
 		case 0x10000080:
@@ -158,7 +155,7 @@ uint8_t main_screen_issue_command(MainScreen self, uint32_t command, Unit u) {
 			    !civ3::ui::main_screen_confirm_upgrade(self, u))
 				return 1;
 			const Unit upgraded = units::upgrade(u, false);
-			if (civ3::ui::screen_player().get() == upgraded.owner() && !civ3::net::is_multiplayer())
+			if (civ3::screen_player().get() == upgraded.owner() && !civ3::net::is_multiplayer())
 				main_screen_select_unit(self, upgraded, 0u);
 			return 1;
 		}

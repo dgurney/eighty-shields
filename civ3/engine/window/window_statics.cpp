@@ -1,5 +1,6 @@
 // Startup-owned drawing surfaces and their guarded atexit cleanup.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"

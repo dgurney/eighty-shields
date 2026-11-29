@@ -1,12 +1,12 @@
 // Keyed, shaded, and filtered sprite draws (sprite slots 0x74, 0x7c, 0x84).
 
 #include "jgl/blit.h"
+#include "jgl/state.h"
 #include "jgl/sprite.h"
 
 namespace jgl::sprite {
 
 namespace {
-
 
 constexpr uint32_t ok = 0;
 constexpr uint32_t no_pixels = 3;

@@ -3,12 +3,9 @@
 // colours back to the buttons' defaults
 // (button_art).
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
-
-namespace {
-CIV3_GLOBAL(button_art, button_art, civ3::gaddr<void>[10][3]);
-}
 
 void civ3::engine::button_destruct_members(const civ3::Button button) {
 	button.unknown_630() = 1000;
@@ -17,7 +14,7 @@ void civ3::engine::button_destruct_members(const civ3::Button button) {
 	button.control().unknown_574() = 0;
 	button.unknown_634() = -1;
 	civ3::ui::control_reset(button.control());
-	const civ3::proxy_t<civ3::gaddr<void>[10][3]> defaults = button_art();
+	const civ3::proxy_t<civ3::gaddr<void>[10][3]> defaults = civ3::button_art();
 	for (uint32_t i = 0; i < 3; ++i) {
 		button.unknown_63c()[i] = -1;
 		button.state_fills()[i] = defaults[0][i].get().as<civ3::SurfaceFrame>();

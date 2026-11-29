@@ -5,7 +5,10 @@
 // the engine's string copies and heap, and the button's setters of its
 // colours and settings.
 
+#include "civ3/ui/state.h"
 #include "platform/host/autotest.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/text_field_group.h"
@@ -33,13 +36,13 @@
 #include "civ3/net/mp_screens.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The virtual base of the choices' list (the class with a virtual base at
 // Popup::choices_at), from its vbtable's second entry.
@@ -53,11 +56,9 @@ constexpr uint32_t kind_list_box = 2;
 // The name list's fields that its add takes the item from: its text, its
 // alignment and a value.
 
-CIV3_GLOBAL(popup_form, popup_form, Popup);
 CIV3_GLOBAL(popup_depth, popup_depth, uint32_t);
 CIV3_GLOBAL(popup_last_place, popup_last_place, int32_t[2]);
 CIV3_GLOBAL_INIT(popup_cancelled, popup_cancelled, int32_t, -1);
-CIV3_GLOBAL(advisor_portraits, advisor_sprites, embed<Sprite>[96]);
 
 // The window's style bits that popup_show adds to the popup's.
 enum WindowStyle : uint32_t {
@@ -135,7 +136,7 @@ void style_button(Popup self, Button b, const gaddr<Sprite>* pictures) {
 
 } // namespace
 
-gaddr<Popup> get_popup_form() { return popup_form().ptr().as<Popup>(); }
+gaddr<Popup> get_popup_form() { return the_popup_form().ptr().as<Popup>(); }
 
 void popup_drop_picture(Popup popup, Sprite picture) {
 	if (popup.unknown_13d8() == picture) popup.unknown_13d8() = nullptr;
@@ -319,7 +320,7 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 	uint32_t style = self.style();
 	if (flags & 0x20) style |= style_20;
 	style |= self.owner() ? owned : framed;
-	if (engine::window_frame_defaults()[0].get()) style |= topmost;
+	if (civ3::engine::window_frame_defaults()[0].get()) style |= topmost;
 	if (self.picture()) style |= pictured;
 	if (flags & (Popup::hidden | Popup::not_now)) style |= hidden_style;
 	if ((flags & Popup::no_frame) || self.owner()) style |= unframed;
@@ -522,19 +523,18 @@ int32_t popup_show(Popup self, int32_t no_run, int32_t a) {
 		if (self.flags() & Popup::cancel) self.cancel_button().as<::civ3::Window>().open(0);
 	}
 	int32_t ran = 0;
-	const auto popup_running = net::net_globals::popup_running();
-	const gaddr<void> running = popup_running.get();
+	const gaddr<Popup> running = popup_running().get();
 	const uint32_t run_flag = (self.flags() & Popup::modal_flags) ? 1 : 0;
 	if (!(self.flags() & (Popup::hidden | Popup::not_now)) && own_frame) {
 		++popup_depth();
-		popup_running.set(self.ptr());
+		popup_running().set(self.ptr());
 		ran = static_cast<int32_t>(
 			::civ3::Window(self.owner() ? self.owner().get() : self.as<Window>().ptr()).run(run_flag, static_cast<uint32_t>(a), 0));
-		popup_running.set(running);
+		popup_running().set(running);
 		popup_last_place()[0] = window.left().get();
 		popup_last_place()[1] = window.top().get();
 	}
-	if ((self.flags() & Popup::not_now) && engine::window_system().modal_window() && !popup_running.get())
+	if ((self.flags() & Popup::not_now) && engine::window_system().modal_window() && !popup_running().get())
 		self.as<::civ3::Window>().run(run_flag | 2, static_cast<uint32_t>(a), 0);
 	if (!(self.flags() & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
 		const uint32_t d = popup_depth().get() - 1;
@@ -588,7 +588,7 @@ int32_t popup_begin_showing(GamePopup self) {
 		if (self.advisor() == GamePopup::no_advisor) return 1;
 		const int32_t era = civ3::player(civ3::the_main_screen().screen_player()).era();
 		const Form head = self.head();
-		const Sprite sprite = advisor_portraits()[(era + self.advisor() * 4) * 4 + self.mood()];
+		const Sprite sprite = advisor_sprites()[(era + self.advisor() * 4) * 4 + self.mood()];
 		head.window().open(0);
 		civ3::engine::sprite_draw(sprite, head.surface(), 0, 0, civ3::Palette::none());
 		head.window().present();

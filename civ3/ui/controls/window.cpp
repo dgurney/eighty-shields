@@ -1,4 +1,5 @@
 #include "civ3/engine/window_state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/guest/code.h"
@@ -14,14 +15,12 @@
 
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/text_field.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(tooltip_owner, tooltip_owner, gaddr<Window>);
-CIV3_GLOBAL(lost_focus_control, focus_lost, gaddr<Window>);
 
 struct WindowLifecycleHookLayout { vptr vtable; };
 struct WindowLifecycleHook : View<WindowLifecycleHook, WindowLifecycleHookLayout> {
@@ -76,7 +75,7 @@ void window_open(Window self, uint32_t how) {
 	rect.bottom() = b - t;
 	if (child) engine::window_invalidate_child(self, rect);
 	else engine::window_invalidate(self, rect);
-	if (const auto jgl = *engine::window_graphics()) jgl.invalidate_window(rect);
+	if (const auto jgl = engine::window_graphics()) jgl.invalidate_window(rect);
 	tell(self.opened_hook());
 	if (engine::captured_window().get() == self)
 		civ3::engine::window_capture(self, engine::capture_bounds());
@@ -104,7 +103,7 @@ void window_close(Window self) {
 	self.style() &= ~Window::open_style;
 	if (engine::window_system().modal_window().get() == self) self.end_modal();
 	civ3::engine::windows_update();
-	if (const auto jgl = *engine::window_graphics()) jgl.invalidate_window(UiRect(0));
+	if (const auto jgl = engine::window_graphics()) jgl.invalidate_window(UiRect(0));
 	tell(self.closed_hook());
 }
 
@@ -114,7 +113,7 @@ void window_end_modal(Window self) {
 	const uint32_t top = count - 1;
 	engine::window_system().modal_count() = static_cast<int32_t>(top);
 	const auto window_at = [&](uint32_t k) { return engine::modal_windows()[k]; };
-	const auto other_at = [&](uint32_t k) { return engine::modal_companions()[k]; };
+	const auto other_at = [&](uint32_t k) { return engine::modal_others()[k]; };
 	if (window_at(top).get() != self) {
 		// Taken out from under the top, where it is on the stack at all.
 		uint32_t k = 0;
@@ -158,7 +157,7 @@ uint64_t g_focus_lost_writes = 0;
 } // namespace
 
 void set_focus_lost(Window control) {
-	lost_focus_control() = control.ptr();
+	focus_lost() = control.ptr();
 	++g_focus_lost_writes;
 }
 
@@ -173,6 +172,15 @@ void window_focus(Window self, Window control) {
 	if (!control_list_has(controls, control.as<TextField>())) return;
 	if (old && controls.count() > 1) ::civ3::Window(old).set_focus(0);
 	if (const gaddr<Window> now = focused(controls)) ::civ3::Window(now).set_focus(1);
+}
+
+int32_t screen_width() {
+	const engine::WindowGraphics graphics = engine::window_graphics();
+	return graphics ? static_cast<int32_t>(graphics.width()) : 0;
+}
+int32_t screen_height() {
+	const engine::WindowGraphics graphics = engine::window_graphics();
+	return graphics ? static_cast<int32_t>(graphics.height()) : 0;
 }
 
 } // namespace civ3::ui

@@ -2,6 +2,7 @@
 // (civ3/include/civ3/net/setup_resets.h).
 
 #include "civ3/net/source_literals.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/setup_resets.h"
@@ -9,6 +10,7 @@
 #include "civ3/game/map.h"
 #include "civ3/net/mp_player.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 

@@ -2,6 +2,7 @@
 
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/game/map_queries.h"
@@ -20,6 +21,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/tile_effect.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 #include <cstdlib>
 
@@ -647,13 +649,13 @@ void bombard_animation(Unit u, int32_t x, int32_t y, bool hit) {
 	effect.direction() = 5;
 	effect.queued_kind() = Animation::death;
 	// Linked at the end of the effects' list.
-	if (const gaddr<TileEffect> first = civ3::first_tile_effect().get()) {
+	if (const gaddr<TileEffect> first = civ3::tile_effects().get()) {
 		TileEffect last(first);
 		while (last.next()) last = *last.next();
 		last.next() = at;
 		e.prev() = last;
 	} else {
-		civ3::first_tile_effect() = at;
+		civ3::tile_effects() = at;
 	}
 	wait(500);
 }

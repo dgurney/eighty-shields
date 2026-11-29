@@ -7,6 +7,7 @@
 // player's (players + 0x183c) indexed by the owner, unchecked.
 
 #include "civ3/game/replay.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
@@ -25,6 +26,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -53,7 +55,6 @@ constexpr int32_t first_pair[2] = {7, 3}, second_pair[2] = {1, 5};
 constexpr int32_t around = 9;
 
 constexpr uint32_t M32 = 0xFFFFFFFFu;
-
 
 // A coordinate wrapped once where the map wraps that way, as the original
 // inlines map_wrap_x and map_wrap_y.
@@ -208,7 +209,6 @@ bool water_there(const Map& map, int32_t x, int32_t y) {
 }
 int32_t tile_total(const Map& map) { return map.tile_count() & 0xFFFF; }
 
-
 using Spot = civ3::map::TileCoords;
 uint8_t territory_there(const Map& map, int32_t x, int32_t y) {
 	return static_cast<int32_t>(civ3::map::tile_at(map, x, y).get_territory());
@@ -293,7 +293,7 @@ void give_tile(Map map, int32_t x, int32_t y, int32_t player) {
 		return list.object(id);
 	};
 	if (tile::has_colony(here())) {
-		if (const MapBuilding colony{building_in(colonies()).as<MapBuilding>()}) civ3::buildings::remove_colony(colony, true);
+		if (const MapBuilding colony{building_in(the_colony_list()).as<MapBuilding>()}) civ3::buildings::remove_colony(colony, true);
 	}
 	if (here().has_camp(0)) civ3::players::capture_camp(owner, x, y);
 	if (here().has_goody_hut(0))
@@ -315,7 +315,7 @@ void give_tile(Map map, int32_t x, int32_t y, int32_t player) {
 			else
 				civ3::units::despawn(u, 0, false, false, false, false, false, false);
 		}
-		if (const MapBuilding airfield{building_in(airbases()).as<MapBuilding>()}) {
+		if (const MapBuilding airfield{building_in(the_airbase_list()).as<MapBuilding>()}) {
 			const int32_t tech = civ3::the_scenario().worker_jobs()[airfield_job].required_tech();
 			if (players::has_tech(owner, tech))
 				civ3::buildings::transfer_airbase(airfield, player);
@@ -326,13 +326,13 @@ void give_tile(Map map, int32_t x, int32_t y, int32_t player) {
 	if (here().has_radar(0) && other_owner() != player &&
 	    civ3::map::tile_at(map, x, y).has_radar(0)) {
 		const int16_t id = static_cast<int16_t>(civ3::map::tile_at(map, x, y).get_building());
-		if (const MapBuilding tower = civ3::radar_towers().at_address<MapBuilding>(civ3::radar_towers().object(id)))
+		if (const MapBuilding tower = the_radar_tower_list().at_address<MapBuilding>(the_radar_tower_list().object(id)))
 			civ3::buildings::remove_radar_tower(tower);
 	}
 	if (here().has_outpost(0) && other_owner() != player &&
 	    civ3::map::tile_at(map, x, y).has_outpost(0)) {
 		const int16_t id = static_cast<int16_t>(civ3::map::tile_at(map, x, y).get_building());
-		if (const MapBuilding outpost = civ3::outposts().at_address<MapBuilding>(civ3::outposts().object(id)))
+		if (const MapBuilding outpost = the_outpost_list().at_address<MapBuilding>(the_outpost_list().object(id)))
 			civ3::buildings::remove_outpost(outpost);
 	}
 }

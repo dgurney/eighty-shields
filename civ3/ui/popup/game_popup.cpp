@@ -1,6 +1,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/flc.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/city.h"
@@ -13,6 +14,9 @@
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/regions.h"
+#include "civ3/engine/state.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstdio>
 
@@ -93,7 +97,7 @@ uint32_t popup_slot_1ac(uint32_t, uint32_t) { return 0u; }
 void game_popup_center_on_city(GamePopup, gaddr<const char> number) {
 	int32_t n;
 	if (std::sscanf(Bytes(number).str().data(), "%d", &n) != 1) return;
-	const Bytes wanted = civ3::bytes_of(entered_text()) + (static_cast<uint32_t>(n) << 12);
+	const Bytes wanted = civ3::bytes_of(snippet_state::entered_text()) + (static_cast<uint32_t>(n) << 12);
 	const IdList cities = the_city_list();
 	const MainScreen screen = the_main_screen();
 	for (int32_t id = 0; id <= cities.last(); ++id) {

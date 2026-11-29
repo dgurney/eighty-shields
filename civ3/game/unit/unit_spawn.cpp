@@ -7,6 +7,8 @@
 // type's strategy, and the cursor it puts back.
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/files.h"
@@ -26,6 +28,7 @@
 #include "civ3/net/mp_queries.h"
 #include "civ3/guest/override.h"
 
+#include "civ3/game/state.h"
 
 #include <cstring>
 

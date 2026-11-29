@@ -9,6 +9,7 @@
 // calls below the frame.
 
 #include "civ3/engine/arena.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/window.h"
@@ -55,34 +56,16 @@ CIV3_LITERAL(victory_condition_bits, int32_t[6], {
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/paths.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <string>
 
 namespace {
 
-CIV3_GLOBAL(close_button_sprites_art, close_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(ok_button_sprites_art, ok_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(scenario_background_art, scenario_background, civ3::Sprite);
-CIV3_GLOBAL(scenario_icon_bic_art, scenario_icon_bic, civ3::Sprite);
-CIV3_GLOBAL(scenario_icon_bix_art, scenario_icon_bix, civ3::Sprite);
-CIV3_GLOBAL(scenario_icon_file_art, scenario_icon_file, civ3::Sprite);
-CIV3_GLOBAL(scenario_list_bic_data, scenario_list_bic, civ3::NameList);
-CIV3_GLOBAL(scenario_list_biq_data, scenario_list_biq, civ3::NameList);
-CIV3_GLOBAL(scenario_list_bix_data, scenario_list_bix, civ3::NameList);
-CIV3_GLOBAL(scenario_pane_bottom_art, scenario_pane_bottom, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_bottom_left_art, scenario_pane_bottom_left, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_bottom_right_art, scenario_pane_bottom_right, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_left_art, scenario_pane_left, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_middle_art, scenario_pane_middle, civ3::Surface);
-CIV3_GLOBAL(scenario_pane_right_art, scenario_pane_right, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_top_art, scenario_pane_top, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_top_left_art, scenario_pane_top_left, civ3::Sprite);
-CIV3_GLOBAL(scenario_pane_top_right_art, scenario_pane_top_right, civ3::Sprite);
-
 using civ3::gaddr;
-CIV3_GLOBAL(conquests_scenarios, conquests_scenario_list, civ3::NameList);
-CIV3_GLOBAL(scenario_has_map, scenario_map_sections_loaded, uint32_t);
 
 constexpr uint32_t line = 0x104;
 // The screen's lines of Text\labels.txt's SCENARIO_WINDOW_LABELS, from
@@ -173,7 +156,7 @@ namespace civ3::ui {
 
 // The atexit end of Conquests!' list (0x0059eb50): its list's base's.
 void conquests_scenario_list_destruct() {
-	const NameList list = conquests_scenarios();
+	const NameList list = the_conquests_scenario_list();
 	ui::arena_list_destruct(list.base_vtable().ptr());
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	object_arena().set(list.base_arena());
@@ -210,26 +193,26 @@ void scenario_screen_load_art(ScenarioScreen) {
 	const JglSurface drawing(surface.jgl_surface());
 	const int32_t h = drawing ? drawing.height() : 0;
 	const int32_t w = drawing ? JglSurface(surface.jgl_surface()).width() : 0;
-	civ3::engine::sprite_from_surface(scenario_background_art(), surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+	civ3::engine::sprite_from_surface(scenario_background(), surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	civ3::engine::surface_release(surface);
 	read(::source_literals::str_scenario_pane.ptr());
 	const struct {
 		Sprite sprite;
 		uint32_t x, y;
 	} pane[] = {
-		{scenario_pane_top_left_art(), 0xfb, 1},    {scenario_pane_top_art(), 0x139, 1},
-		{scenario_pane_top_right_art(), 0x177, 1},  {scenario_pane_left_art(), 0xfb, 0x2e},
-		{scenario_pane_right_art(), 0x177, 0x2e},   {scenario_pane_bottom_left_art(), 0xfb, 0x5b},
-		{scenario_pane_bottom_art(), 0x139, 0x5b},  {scenario_pane_bottom_right_art(), 0x177, 0x5b},
+		{scenario_pane_top_left(), 0xfb, 1},    {scenario_pane_top(), 0x139, 1},
+		{scenario_pane_top_right(), 0x177, 1},  {scenario_pane_left(), 0xfb, 0x2e},
+		{scenario_pane_right(), 0x177, 0x2e},   {scenario_pane_bottom_left(), 0xfb, 0x5b},
+		{scenario_pane_bottom(), 0x139, 0x5b},  {scenario_pane_bottom_right(), 0x177, 0x5b},
 	};
 	for (const auto& p : pane) cut(p.sprite, surface, p.x, p.y, 0x3d, 0x2c);
-	civ3::engine::surface_init(scenario_pane_middle_art(), 0x3d, 0x2c, 0, 1, 0, 0);
-	civ3::engine::surface_copy_area(surface, scenario_pane_middle_art(), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
+	civ3::engine::surface_init(scenario_pane_middle(), 0x3d, 0x2c, 0, 1, 0, 0);
+	civ3::engine::surface_copy_area(surface, scenario_pane_middle(), 0x139, 0x2e, 0, 0, 0x3d, 0x2c);
 	civ3::engine::surface_release(surface);
 	read(::source_literals::str_file_icons.ptr());
-	cut(scenario_icon_bic_art(), surface, 0x41, 1, 0x10, 0xe);
-	cut(scenario_icon_bix_art(), surface, 0x31, 1, 0x10, 0xe);
-	cut(scenario_icon_file_art(), surface, 0x51, 1, 0x10, 0xe);
+	cut(scenario_icon_bic(), surface, 0x41, 1, 0x10, 0xe);
+	cut(scenario_icon_bix(), surface, 0x31, 1, 0x10, 0xe);
+	cut(scenario_icon_file(), surface, 0x51, 1, 0x10, 0xe);
 	civ3::engine::surface_release(surface);
 	civ3::engine::surface_destruct(surface);
 }
@@ -243,8 +226,8 @@ void scenario_screen_make_buttons(civ3::ScenarioScreen self) {
 		Array<Sprite, 3> sprites;
 		gaddr<char> tip;
 	} buttons[] = {
-		{self.ok_button(), -1, 0x3c5, ok_button_sprites_art(), label(self, 1)},
-		{self.close_button(), -2, 0x3e3, close_button_sprites_art(), label(self, 0)},
+		{self.ok_button(), -1, 0x3c5, ok_button_sprites(), label(self, 1)},
+		{self.close_button(), -2, 0x3e3, close_button_sprites(), label(self, 0)},
 	};
 	for (const auto& b : buttons) {
 		const Sprite normal = b.sprites[0];
@@ -259,7 +242,7 @@ void scenario_screen_run(civ3::ScenarioScreen self) {
 	scenario_screen_load_labels(self);
 	scenario_screen_load_art(self);
 	scenario_list::fill(self);
-	const Sprite background = scenario_background_art();
+	const Sprite background = scenario_background();
 	const int32_t w = background.width(), h = background.height();
 	civ3::engine::window_create(self.form(), (civ3::the_scenario().screen_width().get() - w) / 2, (civ3::the_scenario().screen_height().get() - h) / 2, w, h, nullptr, 0, civ3::Window::none(), civ3::Window::none(), civ3::engine::WindowFrameMetrics::none());
 	scenario_screen_make_buttons(self);
@@ -282,7 +265,7 @@ void scenario_screen_run(civ3::ScenarioScreen self) {
 // even; drawn by the minimap's draw, and previewed 2. Else previewed 0.
 void scenario_screen_describe(civ3::ScenarioScreen self) {
 	civ3::engine::surface_release(self.preview());
-	if (!scenario_has_map()) {
+	if (!scenario_sections_loaded()) {
 		self.previewed() = 0;
 		return;
 	}
@@ -301,7 +284,7 @@ void scenario_screen_describe(civ3::ScenarioScreen self) {
 // scenario's description, which the original's tail jump to it draws.
 void scenario_screen_paint(civ3::ScenarioScreen self) {
 	const Surface surface = self ? self.form().surface() : Surface::none();
-	civ3::engine::sprite_draw(scenario_background_art(), surface, 0, 0, civ3::Palette::none());
+	civ3::engine::sprite_draw(scenario_background(), surface, 0, 0, civ3::Palette::none());
 	font(self.form().surface(), 0x18, 0, black);
 	temp(text(label(self, 10)));
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x1000, 0x20, 2);
@@ -320,7 +303,7 @@ void scenario_screen_draw_description(civ3::ScenarioScreen self) {
 	const gaddr<char> digits = civ3::local_view<char[16]>(digits_storage).ptr();
 	const Surface s = self.form().surface();
 	const Scenario sc = civ3::the_scenario();
-	const bool has_map = scenario_has_map() != 0;
+	const bool has_map = scenario_sections_loaded() != 0;
 	const bool has_players = sc.leader_count() > 0 && sc.first_human_player() > -1;
 	if (has_map || has_players) {
 		font(s, 0x12, 0, black);
@@ -390,14 +373,14 @@ void scenario_screen_draw_description(civ3::ScenarioScreen self) {
 // row's height a quarter of the icon's width in. Each list's cursor is left
 // at its search's end.
 void scenario_row_draw(Form owner, int32_t id, uint32_t, int32_t x, int32_t y, int32_t height) {
-	if (const JglObject jgl = *jgl_object_ptr()) jgl.set_sprite_scale(1, 1, 1);
+	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	const struct {
 		NameList list;
 		Sprite icon;
 	} lists[] = {
-		{scenario_list_biq_data(), scenario_icon_file_art()},
-		{scenario_list_bic_data(), scenario_icon_bic_art()},
-		{scenario_list_bix_data(), scenario_icon_bix_art()},
+		{scenario_biq_files(), scenario_icon_file()},
+		{scenario_bic_files(), scenario_icon_bic()},
+		{scenario_bix_files(), scenario_icon_bix()},
 	};
 	for (const auto& l : lists) {
 		const NameList list = l.list;
@@ -455,14 +438,14 @@ uint32_t scenario_screen_end(civ3::ScenarioScreen self) {
 	box.top() = 0;
 	box.lines() = 0;
 	list_box_clear(box);
-	civ3::engine::surface_release(scenario_pane_middle_art());
+	civ3::engine::surface_release(scenario_pane_middle());
 	for (const Sprite sprite :
-	     {scenario_background_art(), scenario_pane_bottom_art(), scenario_pane_bottom_left_art(),
-	      scenario_pane_bottom_right_art(), scenario_pane_left_art(), scenario_pane_right_art(),
-	      scenario_pane_top_art(), scenario_pane_top_left_art(), scenario_pane_top_right_art(),
-	      scenario_icon_bic_art(), scenario_icon_bix_art()})
+	     {scenario_background(), scenario_pane_bottom(), scenario_pane_bottom_left(),
+	      scenario_pane_bottom_right(), scenario_pane_left(), scenario_pane_right(),
+	      scenario_pane_top(), scenario_pane_top_left(), scenario_pane_top_right(),
+	      scenario_icon_bic(), scenario_icon_bix()})
 		(civ3::engine::sprite_release(sprite));
-	for (const NameList list : {scenario_list_bic_data(), scenario_list_bix_data(), scenario_list_biq_data()}) {
+	for (const NameList list : {scenario_bic_files(), scenario_bix_files(), scenario_biq_files()}) {
 		const NameList l = list;
 		name_list_clear(l);
 		l.index() = 0;

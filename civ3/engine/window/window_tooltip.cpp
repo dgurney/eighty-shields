@@ -3,6 +3,7 @@
 // drawn over everything, then jgl's present. A tooltip's text breaks its
 // lines at '^', and "^^" is a '^' of the text.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
@@ -15,6 +16,7 @@
 #include <cstring>
 
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::engine {
 namespace {
@@ -22,11 +24,8 @@ namespace {
 using civ3::DrawingFont;
 using civ3::UiRect;
 
-CIV3_GLOBAL(tooltip_owner, tooltip_owner, gaddr<Window>);
 CIV3_GLOBAL_INIT(tooltip_color, window_tooltip_color, uint32_t, 0xff);
-CIV3_GLOBAL(text_background, text_back_color, uint32_t);
 CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
-
 
 DrawingFont font() { return *window_system().tooltip_font(); }
 int32_t line_height(const DrawingFont& font) {
@@ -60,7 +59,7 @@ void window_present_rectangle(UiRect rect) {
 	const Surface screen = screen_surface();
 	if (const Bytes text = Bytes(tooltip_text()); text) {
 		if (rect) surface_set_clip(screen, rect.as<Clip>());
-		const uint32_t frame = text_background();
+		const uint32_t frame = text_back_color();
 		const UiRect box = tooltip_box();
 		surface_draw_frame_rect(screen, box.as<Clip>(), frame, frame);
 		grow(box, -1);
@@ -88,11 +87,11 @@ void window_present_rectangle(UiRect rect) {
 			if (const JglSurface surface = drawing_surface(screen)) surface.reset_clip();
 		}
 	}
-	if (const Sprite cursor = *cursor_sprite()) {
-		if (const Ptr<JglObject> graphics = jgl_object_ptr()) graphics->set_sprite_scale(1, 1, 1);
-		sprite_draw(cursor, screen, static_cast<uint32_t>(cursor_x()), static_cast<uint32_t>(cursor_y()), Palette(0));
+	if (const Sprite cursor = *window_cursor_sprite()) {
+		if (const Ptr<JglObject> graphics = the_jgl()) graphics->set_sprite_scale(1, 1, 1);
+		sprite_draw(cursor, screen, static_cast<uint32_t>(window_cursor_x()), static_cast<uint32_t>(window_cursor_y()), Palette(0));
 	}
-	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->present(rect);
+	if (const WindowGraphics graphics = window_graphics()) graphics.present(rect);
 }
 
 // The software cursor's rectangle copied back from the screen into its
@@ -100,22 +99,22 @@ void window_present_rectangle(UiRect rect) {
 // cursor drawn) where `present` asks for it.
 void window_cursor_erase(uint32_t present) {
 	civ3::storage_t<UiRect> rect_value{};
-	if (!cursor_sprite()) return;
-	const int32_t x = cursor_x(), y = cursor_y();
-	const uint32_t w = cursor_width(), h = cursor_height();
+	if (!window_cursor_sprite()) return;
+	const int32_t x = window_cursor_x(), y = window_cursor_y();
+	const uint32_t w = window_cursor_width(), h = window_cursor_height();
 	surface_copy_area(pending_surface(), screen_surface(), 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), w, h);
 	const UiRect rect = civ3::local_view<UiRect>(rect_value);
 	rect.left() = x;
 	rect.top() = y;
 	rect.right() = static_cast<int32_t>(static_cast<uint32_t>(x) + w);
 	rect.bottom() = static_cast<int32_t>(static_cast<uint32_t>(y) + h);
-	const UiRect dirty = cursor_dirty();
+	const UiRect dirty = window_cursor_dirty();
 	civ3::set_rect(dirty, civ3::get_rect(dirty).united(civ3::get_rect(rect)));
 	if (!present) return;
-	const Sprite cursor = *cursor_sprite();
-	cursor_sprite() = nullptr;
+	const Sprite cursor = *window_cursor_sprite();
+	window_cursor_sprite() = nullptr;
 	window_present_rectangle(dirty);
-	cursor_sprite() = cursor;
+	window_cursor_sprite() = cursor;
 	dirty.left() = 0;
 	dirty.right() = 0;
 }

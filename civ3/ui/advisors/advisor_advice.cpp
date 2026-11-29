@@ -55,11 +55,12 @@ CIV3_STRING(str_tradeadvicewehavenothing, "TRADEADVICEWEHAVENOTHING");
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The frame of the words' functions: the line's parse position and
 // advisors_evaluate's two results, below the entry esp; the calls go
@@ -84,7 +85,7 @@ bool say(gaddr<const char> name, gaddr<char> text) {
 // Whether a word was said: the rank's where the section is missing too.
 bool domestic_advisor_advice(AdvisorWords self, gaddr<char> text) {
 
-	const Form domestic = civ3::net::screens::domestic_advisor();
+	const Form domestic = the_domestic_advisor().form();
 	switch (self.said()[0]) {
 	case 0:
 		if (domestic_advisor_city_advice(domestic)) return false;

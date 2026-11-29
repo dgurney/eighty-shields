@@ -17,6 +17,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 

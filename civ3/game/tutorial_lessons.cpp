@@ -2,6 +2,7 @@
 
 #include "civ3/game/image_strings.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/scenario.h"
@@ -18,11 +19,42 @@
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tutorial_keys, tutorial_keys, gaddr<const char>[22], {
+	str_tutorial_keys_0.ptr(),
+	str_tutorial_keys_1.ptr(),
+	str_tutorial_keys_2.ptr(),
+	str_tutorial_keys_3.ptr(),
+	str_tutorial_keys_4.ptr(),
+	str_tutorial_keys_5.ptr(),
+	str_tutorial_keys_6.ptr(),
+	str_tutorial_keys_7.ptr(),
+	str_tutorial_keys_8.ptr(),
+	str_tutorial_keys_9.ptr(),
+	str_tutorial_keys_10.ptr(),
+	str_tutorial_keys_11.ptr(),
+	str_tutorial_keys_12.ptr(),
+	str_tutorial_keys_13.ptr(),
+	str_tutorial_keys_14.ptr(),
+	str_tutorial_keys_15.ptr(),
+	str_tutorial_keys_16.ptr(),
+	str_tutorial_keys_17.ptr(),
+	str_tutorial_keys_18.ptr(),
+	str_tutorial_keys_19.ptr(),
+	str_tutorial_keys_20.ptr(),
+	str_tutorial_keys_21.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::tutorial {
 
 namespace {
-
 
 constexpr uint32_t none = 0xffffffff;
 

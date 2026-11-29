@@ -99,8 +99,6 @@ struct ForeignAdvisor : View<ForeignAdvisor, ForeignAdvisorLayout> {
 	}
 };
 
-CIV3_GLOBAL(the_foreign_advisor, foreign_advisor, ForeignAdvisor);
-
 bool foreign_advisor_knows_pair(ForeignAdvisor self, int32_t a, int32_t b);
 bool foreign_advisor_knows_triple(ForeignAdvisor self, int32_t a, int32_t b, int32_t d);
 void foreign_advisor_count_crossing(ForeignAdvisor self, int32_t a, int32_t b, int32_t d);

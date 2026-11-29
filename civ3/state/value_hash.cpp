@@ -35,6 +35,8 @@
 #include <vector>
 
 #include "original_offsets.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::state {
 

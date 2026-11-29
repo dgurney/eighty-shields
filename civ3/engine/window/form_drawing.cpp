@@ -1,4 +1,5 @@
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 // The form's drawing: a rectangle of it shown, its surface made again at a
 // new size, its frame's four surfaces drawn from its sprites, and its
 // surface copied into the screen as the drawing order reaches it.
@@ -21,7 +22,6 @@ using civ3::Surface;
 using civ3::UiRect;
 using civ3::Window;
 
-
 platform::Rect read(UiRect r) { return {r.left(), r.top(), r.right(), r.bottom()}; }
 void write(UiRect r, const platform::Rect& v) {
 	r.left() = v.left;
@@ -29,8 +29,6 @@ void write(UiRect r, const platform::Rect& v) {
 	r.right() = v.right;
 	r.bottom() = v.bottom;
 }
-
-CIV3_GLOBAL(form_palette, window_palette, gaddr<Palette>);
 
 int32_t width(Surface surface) {
 	const JglSurface drawing = drawing_surface(surface);
@@ -47,7 +45,7 @@ UiRect clip(Surface surface) {
 }
 
 void lock_screen() {
-	if (const Ptr<JglObject> drawing = jgl_object_ptr()) drawing->set_sprite_scale(1, 1, 1);
+	if (const Ptr<JglObject> drawing = the_jgl()) drawing->set_sprite_scale(1, 1, 1);
 }
 
 // The frame's height above its client area: the title's for a window of a
@@ -103,7 +101,7 @@ void form_blit_rect(Form form, UiRect rectangle) {
 	window_to_screen(form.window(), x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
 	write(r, {static_cast<int32_t>(static_cast<uint32_t>(cut.left) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.top) + static_cast<uint32_t>(dy)), static_cast<int32_t>(static_cast<uint32_t>(cut.right) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.bottom) + static_cast<uint32_t>(dy))});
-	window_graphics()->invalidate_window(r);
+	window_graphics().invalidate_window(r);
 }
 
 // A form's slot 0x13c: its surface copied into the screen at its place,
@@ -153,15 +151,15 @@ uint32_t form_resize_surface(Form form, uint32_t how, uint32_t wd, uint32_t ht) 
 		wd = static_cast<uint32_t>(width(surface));
 		ht = static_cast<uint32_t>(height(surface));
 	}
-	const uint32_t bar = scroll_bar_width();
+	const uint32_t bar = static_cast<uint32_t>(civ3::scroll_bar_width().get());
 	if (w.flags() & 8) wd -= bar;
 	if (w.flags() & 4) ht -= bar;
 	surface_init(surface, wd, ht, static_cast<uint32_t>(surface.kind()), 1, 0, 0);
-	surface_set_palette(surface, *form_palette());
+	surface_set_palette(surface, *window_palette());
 	const Surface background(form.background_surface());
 	if ((w.flags() & 0x40000000) && background) {
 		surface_create(background, wd, ht, 0);
-		surface_set_palette(background, *form_palette());
+		surface_set_palette(background, *window_palette());
 	}
 	w.draw_frame();
 	w.paint_frame(UiRect::none(), -1);

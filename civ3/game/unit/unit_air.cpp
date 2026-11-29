@@ -14,6 +14,8 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/bytes.h"
@@ -40,6 +42,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -369,7 +372,7 @@ void airlift(Unit u, int32_t x, int32_t y) {
 		city.status() |= airlifted;
 	} else if (static_cast<uint8_t>(civ3::map::tile_at(u.x(), u.y()).has_airfield(0))) {
 		const auto id = static_cast<int16_t>(civ3::map::tile_at(u.x(), u.y()).get_building());
-		if (const MapBuilding base = civ3::airbases().at_address<MapBuilding>(civ3::airbases().object(id))) base.airlifted() = 1;
+		if (const MapBuilding base = civ3::the_airbase_list().at_address<MapBuilding>(civ3::the_airbase_list().object(id))) base.airlifted() = 1;
 	}
 	civ3::units::move(u, x, y);
 	u.moves_used() = max_move_points(u);
@@ -529,7 +532,7 @@ bool try_flying_over_tile(Unit u, int32_t x, int32_t y) {
 	// The flak of the four enemy units on the tile with the best air
 	// defence: each an aircraft's draw against
 	// its experience and defence.
-	const auto flak = civ3::flak_candidates();
+	const auto flak = civ3::flak_units();
 	for (uint32_t i = 0; i < flak_slots; ++i) flak[i] = nullptr;
 	if (map::in_bounds(the_map(), x, y)) {
 		const Stack s{next.ptr()};

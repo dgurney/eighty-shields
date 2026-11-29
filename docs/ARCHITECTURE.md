@@ -52,7 +52,7 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, Dear ImGui, and TLSF: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
-| `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
+| `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
 | `tools/hooks/` | Git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, `inputs-tree.sh`, `install.sh`) and agent harness hooks (`agent-bash.sh`). |
 | `tools/ghidra/` | Headless Ghidra export scripts for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for typed views. |
@@ -169,6 +169,26 @@ class listing its fields with `CIV3_FIELDS(...)`:
   `jgl/include/jgl/symbols.h`, and `civ3/state/code_identities.cpp` keep the
   original 32-bit addresses of globals, vtables, and `Code<>`-stored functions
   so value hashing produces stable, platform-independent identities.
+- **Globals:** every writable global of the original is registered under
+  its original address (`symbols.h`), which value hashing and pointer
+  identities read, and has one declaration. A global one file uses is
+  private to it: declared in that file's unnamed namespace. A global
+  several files use is a member of one owner struct per layer, one object
+  each: `GameState game_state` (`civ3/include/civ3/game/state.h`),
+  `InterfaceState interface_state` (`ui/state.h`), `EngineState
+  engine_state` (`engine/state.h`), `NetworkState network_state`
+  (`net/state.h`) and `JglState jgl_state` (`jgl/include/jgl/state.h`).
+  Members are named after their symbols; `CIV3_SHARED` registers each
+  member and defines its accessor (`the_game()`). A field or element that
+  the original names by its own address is a `CIV3_GLOBAL_PART`, with an
+  accessor and a registration of its place, so pointers into it hash by
+  that address. Owner structs have no constructors: the objects are
+  zero-filled, initial values (`_INIT`) are set by `bind_globals` once
+  every global is registered, and `src/game_start.cpp` constructs the
+  static objects in their original order. `bind_globals` fails on a
+  second declaration of an address, and ctest's `globals_check` refuses a
+  declaration outside these places. Host state with no original address
+  (such as the installed interface) is an ordinary static.
 - **Save serialization:** The save codec walks named fields in file order
   for city, unit, player, tile, and world records (`civ3/include/civ3/engine/dataio.h`,
   `saved_fields.h`), zeroing gaps on write and accepting truncated prefixes
@@ -199,7 +219,7 @@ class listing its fields with `CIV3_FIELDS(...)`:
 | `virtual.h` | `CIV3_VIRTUAL` named virtual method declarations and dispatch. |
 | `code.h` | Native `Code<Sig, Convention>` function pointers and `code_of<&fn>()`. |
 | `frame.h` | Stack-local wrappers (`Local<T>`, `Frame`) whose addresses are passed to callees. |
-| `global.h` | Mutable global declarations (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`, `JGL_GLOBAL`, `JGL_GLOBAL_INIT`) backed by host storage. |
+| `global.h` | Mutable global declarations: private (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`, `JGL_GLOBAL`, `JGL_GLOBAL_INIT`), owner-struct members (`CIV3_SHARED`, `CIV3_SHARED_INIT`, `JGL_SHARED`, `JGL_SHARED_INIT`), and parts of another global (`CIV3_GLOBAL_PART`). |
 | `literal.h` | Original strings and numeric/table constants (`CIV3_STRING`, `CIV3_LITERAL`, `JGL_STRING`, `JGL_LITERAL`). |
 | `vtable.h` | Native vtable and vbtable definitions (`CIV3_VTABLE_DEF`, `CIV3_VBTABLE_DEF`, `JGL_VTABLE_DEF`). |
 | `symbols.h` | Original addresses of globals, literals, vtables, and proven wait/round tokens. |
@@ -467,5 +487,6 @@ Multiplayer runs over `platform/include/platform/net.h` and
 - **Unit and rule tests (`ctest`):** platform tests (`vfs`, `platform_file`,
   `platform_stream`, `ini`, `gesture`, `net`, `rounds`, `heap`, `gl_raster`),
   JGL tests (`jgl_keyed`, `jgl_exit_status`), tooling checks (`json_ban`,
-  `ui_ban` and their `_self` tests, `hooks`, `heavy`), and 16 headless C++ rule-test groups
+  `ui_ban`, `globals_check` and their `_self` tests, `hooks`, `heavy`), and
+  16 headless C++ rule-test groups
   (`rule_tests_*`, `civ3/test/rules/`).

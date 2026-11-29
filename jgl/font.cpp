@@ -1,6 +1,7 @@
 // jgl.dll font object: construction, TrueType installation, metrics, and text measurement.
 
 #include "jgl/crt.h"
+#include "jgl/state.h"
 #include "jgl/object.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/font.h"

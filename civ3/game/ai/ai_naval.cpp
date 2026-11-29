@@ -24,6 +24,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 #include <array>

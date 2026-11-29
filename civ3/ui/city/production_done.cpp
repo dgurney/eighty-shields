@@ -25,6 +25,9 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
+#include "civ3/engine/state.h"
 
 #include <memory>
 
@@ -70,10 +73,10 @@ game::BuildChoice production_done_popup(City city, int32_t type, int32_t id) {
 	const uint8_t own = city.owner();
 	const int32_t government = civ3::player(own).government();
 	const int32_t gender = civ3::players::leader_gender(player(own));
-	const gaddr<char> title = civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender));
+	const gaddr<char> title = civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city.name().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const Civilopedia pedia = civ3::net::screens::civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const auto link = [&](int32_t t, int32_t k) { return ui::civilopedia_link(pedia, t, k); };
 	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b)))); };
 	const gaddr<char> unit_name = type == City::unit ? civ3::the_scenario().unit_types()[id].name().ptr() : 0;
@@ -110,7 +113,7 @@ game::BuildChoice production_done_popup(City city, int32_t type, int32_t id) {
 
 void production_done_end() {
 	// The first text parameter's list, the picker, dropped.
-	snippet_state::lists()[0].picker().set(0);
+	text_param_lists()[0].picker().set(0);
 	game_popup_destruct(local_view<GamePopup>(*popup_storage));
 	picker_destruct(local_view<Picker>(*picker_storage));
 	popup_storage.reset();

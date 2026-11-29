@@ -2,6 +2,7 @@
 // (civ3/include/civ3/net/received.h).
 
 #include "civ3/net/screen_views.h"
+#include "civ3/net/state.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/scenario.h"
@@ -18,14 +19,12 @@
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
-CIV3_GLOBAL(pending_attacks, mp_attacks, UnitIdList);
-
-
 
 // The unit moved to (x, y), where it is elsewhere: the move that each of the
 // sender's commands made first.
@@ -173,7 +172,7 @@ void receive_unit_command(MpObject self, UnitCommandMessage message) {
 			else send_unit(self, u);
 		}
 	}
-	const CityForm form = screens::city_form();
+	const CityForm form = the_city_form();
 	if (civ3::engine::window_shown(form.as<civ3::Window>())) ui::city_form_units_scroll(form, 0, 0);
 	after_command(self, u);
 }
@@ -227,7 +226,7 @@ void receive_attack(MpObject, AttackMessage message) {
 	move_to(u, message.x(), message.y());
 	u.attack_direction() = message.attack_direction().get();
 	units::set_network_ready(u, false);
-	game::unit_id_list_append(pending_attacks(), u.id());
+	game::unit_id_list_append(mp_attacks(), u.id());
 }
 
 void receive_pillage(MpObject, PillageMessage message) {

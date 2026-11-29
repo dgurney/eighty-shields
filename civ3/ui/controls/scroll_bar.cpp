@@ -1,4 +1,6 @@
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/engine/state.h"
+#include "civ3/ui/state.h"
 
 #include <utility>
 
@@ -41,7 +43,7 @@ void scroll_bar_set_range(ScrollBar self, int32_t minimum, int32_t maximum) {
 }
 
 void scroll_bar_set_position(ScrollBar self, int32_t position) {
-	window_handling() = self.form().window().parent().get().as<Window>();
+	engine::window_handling() = self.form().window().parent().get().as<Window>();
 	const int32_t low = self.minimum(), high = self.maximum();
 	if (position < low) position = low;
 	else if (position > high) position = high;

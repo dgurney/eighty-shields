@@ -5,6 +5,7 @@
 // pictures and colours.
 
 #include "civ3/ui/radio_list.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -19,8 +20,8 @@ namespace civ3::ui {
 namespace {
 
 CIV3_GLOBAL_INIT(radio_list_defaults, radio_list_defaults, RadioListDefaults,
-                 {{global_ptr<&engine::text_sprites>(), global_ptr<&engine::text_sprites>().plus(1),
-                   global_ptr<&engine::text_sprites>().plus(2)},
+                 {{global_ptr<&civ3::engine::text_sprites>(), global_ptr<&civ3::engine::text_sprites>().plus(1),
+                   global_ptr<&civ3::engine::text_sprites>().plus(2)},
                   source_literals::str_mouseoverleft.ptr()});
 
 // The shared virtual bases retain their own positions when this list is
@@ -104,7 +105,7 @@ uint32_t check_box_attach(ListBoxBase part, Window parent, int32_t x, int32_t y,
 // These entries take the form, which is 0x28 bytes into the radio list.
 uint32_t radio_list_chosen(Form form, int32_t, int32_t) {
 	const RadioList self = RadioList::from_form(form);
-	window_handling() = self.window().window().parent().get().as<Window>();
+	engine::window_handling() = self.window().window().parent().get().as<Window>();
 	const Code<uint32_t(int32_t)> callback = self.on_choice().get().as<uint32_t(int32_t)>();
 	if (!callback) return 0;
 	const int32_t id = list_box_selected_id(self.base());

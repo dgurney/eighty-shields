@@ -2,6 +2,7 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -17,6 +18,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

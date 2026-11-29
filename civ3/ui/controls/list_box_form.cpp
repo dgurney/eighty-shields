@@ -1,4 +1,5 @@
 #include "civ3/ui/list_box.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
@@ -6,6 +7,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -83,7 +85,7 @@ uint32_t list_box_form_slot_e8(Form form, uint32_t how, uint32_t value) {
 
 void list_box_scroll(Form form, int32_t how, int32_t value) {
 	const ListBox box = box_of(form);
-	window_handling() = parent_of(box);
+	engine::window_handling() = parent_of(box);
 	const int32_t top = box.top();
 	const ListBoxBase base = box.base();
 	const int32_t selected = base.selected();
@@ -104,7 +106,7 @@ void list_box_scroll(Form form, int32_t how, int32_t value) {
 
 void list_box_chosen(Form form, uint32_t, uint32_t) {
 	const ListBox box = box_of(form);
-	window_handling() = parent_of(box);
+	engine::window_handling() = parent_of(box);
 	forget_hover(box);
 	if (const Code<void(int32_t)> callback = box.on_chosen().get())
 		callback(list_box_selected_id(box.base()));

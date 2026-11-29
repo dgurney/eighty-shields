@@ -12,6 +12,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -27,11 +28,9 @@ constexpr int32_t first_ring_end = 9, around = 25;
 
 CIV3_LITERAL(ring2_between, int32_t[32], {8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0});
 
-
 bool on_screen(const Player& p) {
 	return p.id() == civ3::game::the_interface().screen_player();
 }
-
 
 void redraw(int32_t x, int32_t y) {
 	civ3::game::the_interface().redraw_tile(x, y);
@@ -56,7 +55,6 @@ Field<uint32_t> by_units(const Tile& t) { return t.visible()[0]; }
 Field<uint32_t> by_buildings(const Tile& t) { return t.visible()[1]; }
 Field<uint32_t> by_territory(const Tile& t) { return t.visible()[2]; }
 Field<uint32_t> by_air_recon(const Tile& t) { return t.visible_by_recon(); }
-
 
 bool owns_building(const Player& p, const Tile& t) {
 	return static_cast<int32_t>(t.building_owner()) == p.id();

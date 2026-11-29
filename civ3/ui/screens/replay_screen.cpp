@@ -2,6 +2,7 @@
 // its showing and set-up, and its slots of input and time.
 
 #include "civ3/ui/advisors_form.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
@@ -46,14 +47,16 @@ CIV3_STRING(str_replay_progressbar, "art\\Replay\\replay_progressbar.pcx");
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 using B = ReplayScreen;
-
 
 Replay the_replay() { return civ3::the_replay(); }
 
@@ -71,7 +74,6 @@ constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 // interface's 13th, as the preferences' check boxes have it
 // (civ3/game/audio_policy.cpp).
 constexpr uint32_t check_box_sound = 13;
-CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 
 // A label of the text labels' table (civ3/include/civ3/game/labels.h), as
 // the text buffer checks it.
@@ -236,7 +238,7 @@ void replay_screen_set_up(B self) {
 	self.playing() = 0;
 	self.stepped_at() = 0;
 	self.turn().set(replay::first_turn_caught_up(the_replay(), self.view().ptr()));
-	victory_status_set_up(net::screens::victory_status(), true);
+	victory_status_set_up(the_victory_status(), true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	const Picker picker = self.the_picker();
 	const ListBox drop = picker.drop().as<ListBox>();
@@ -255,7 +257,7 @@ void replay_screen_set_up(B self) {
 	measure(labels::culture, 3);
 	if (the_game().flags() & victory_point_rules) measure(labels::victory_points, 4);
 	picker_create(picker, 0x182, 0x1b6, 0x64, 0x5a, self.form().window(), 0);
-	civ3::ui::picker_select(picker, net::screens::victory_status().page());
+	civ3::ui::picker_select(picker, the_victory_status().page());
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(static_cast<int32_t>(size), 0); };
 	const DrawingFont no_font{0};
 	engine::surface_set_font(picker.field().form().surface(), font(0xc), no_font, no_font, no_font);
@@ -473,7 +475,7 @@ uint32_t replay_screen_tick(B self) {
 void replay_picker_choose(Picker self) {
 	game::play_sound_effect(0xf);
 	if (self.chosen() == -1) return;
-	net::screens::victory_status().page() = self.chosen().get();
+	the_victory_status().page() = self.chosen().get();
 	window_refresh(the_replay_screen().form());
 }
 

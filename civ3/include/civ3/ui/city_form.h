@@ -3,6 +3,7 @@
 #include "civ3/game/interface.h"
 
 #include "civ3/guest/virtual.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
@@ -388,19 +389,6 @@ struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 	int32_t size() const { return first().get() ? last().get().elements_since(first().get()) : 0; }
 };
 
-CIV3_GLOBAL(the_city_form, city_form, CityForm);
-CIV3_GLOBAL_ALIAS(domestic_icons, city_form, the_city_form().native().icons[1]);
-CIV3_GLOBAL(city_form_shift_held, city_form_shift_held, uint8_t);
-
-CIV3_GLOBAL(city_form_kept_log, city_form_kept_log, uint8_t);
-CIV3_GLOBAL(city_form_kept_zoom, city_form_kept_zoom, uint8_t);
-CIV3_GLOBAL(city_form_kept_domestic_advisor, city_form_kept_domestic_advisor, uint8_t);
-CIV3_GLOBAL(city_form_kept_military_advisor, city_form_kept_military_advisor, uint8_t);
-CIV3_GLOBAL(map_city_shown, map_city_shown, gaddr<City>);
-CIV3_GLOBAL(the_luxury_list, luxury_list, LuxuryList);
-CIV3_GLOBAL(worked_elsewhere_marker, worked_elsewhere_sprite, Sprite);
-CIV3_GLOBAL(building_icons, building_icons, gaddr<Sprite>);
-
 namespace ui {
 
 uint32_t city_production_button_right_click(Button button, uint32_t x, uint32_t y);
@@ -443,9 +431,8 @@ uint32_t city_list_right_press(Form form_base, int32_t x, int32_t y);
 inline constexpr uint32_t city_cursor_index = 13;
 
 // The palette of a player's colour scheme (Player::colour).
-CIV3_GLOBAL(player_palette_schemes, player_palettes, gaddr<Palette>[32]);
 inline Palette player_palette(int32_t scheme) {
-	return *player_palette_schemes()[static_cast<uint32_t>(scheme)];
+	return *player_palettes()[static_cast<uint32_t>(scheme)];
 }
 
 // A unit's icon in a player's colours: the first 0x40 colours of `palette`

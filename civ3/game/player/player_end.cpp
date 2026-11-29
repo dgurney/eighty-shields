@@ -10,6 +10,7 @@
 // as the tester keeps the two apart. neighbor_offset's offsets stay where
 // the original's frame has them, and the calls are below them.
 
+#include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/ai.h"
@@ -33,6 +34,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/layer_globals.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -75,7 +77,6 @@ constexpr uint32_t pact_alliance = 1, pact_embargo = 2;
 // players (mp_player.h).
 constexpr int32_t end_destroyed = 1;
 constexpr uint32_t mp_players = 8;
-
 
 Civilization civ_of(int32_t race) {
 	return civ3::the_scenario().civilizations()[race];
@@ -147,14 +148,14 @@ bool check_elimination(Player p, int32_t landmass, int32_t killer, bool forced) 
 			if (city && int32_t{city.owner()} == p.id() && city.population().size() != 0)
 				cities::raze(city, killer, true);
 		}
-		bool removed = remove_buildings(colonies(), p.id(), [&](MapBuilding b) {
+		bool removed = remove_buildings(the_colony_list(), p.id(), [&](MapBuilding b) {
 			buildings::remove_colony(b, false);
 		});
-		removed = remove_buildings(airbases(), p.id(), [&](MapBuilding b) {
+		removed = remove_buildings(the_airbase_list(), p.id(), [&](MapBuilding b) {
 			buildings::remove_airbase(b, false);
 		}) || removed;
-		remove_buildings(radar_towers(), p.id(), [&](MapBuilding b) { buildings::remove_radar_tower(b); });
-		remove_buildings(outposts(), p.id(), [&](MapBuilding b) { buildings::remove_outpost(b); });
+		remove_buildings(the_radar_tower_list(), p.id(), [&](MapBuilding b) { buildings::remove_radar_tower(b); });
+		remove_buildings(the_outpost_list(), p.id(), [&](MapBuilding b) { buildings::remove_outpost(b); });
 		for (int32_t i = 0; i <= units.last(); ++i) {
 			const Unit u = find_unit(units, i);
 			if (!u || u.owner() != p.id()) continue;
@@ -291,7 +292,7 @@ bool check_elimination(Player p, int32_t landmass, int32_t killer, bool forced) 
 				game.end_kind() = end_destroyed;
 				game.winner() = winner;
 				net::net_globals::back_to_menu() = 1;
-				net::net_globals::quit_game() = 1;
+				quit_game() = 1;
 				if (was == -1) {
 					if (civ3::net::is_multiplayer()) civ3::net::close();
 					victory::end(int32_t{end_destroyed}, winner);

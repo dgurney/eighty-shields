@@ -3,6 +3,7 @@
 // close, the default sprites of every picker's field and button, and its
 // field's constructor and destructors.
 #include "civ3/ui/picker.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -17,6 +18,7 @@
 #include "civ3/ui/popup.h"
 #include "civ3/engine/rectangle.h"
 #include "civ3/engine/window_state.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
@@ -25,7 +27,6 @@ using namespace civ3;
 using SpritePointers = Array<Ptr<Sprite>, 3>;
 CIV3_GLOBAL(picker_field_defaults, picker_field_defaults, gaddr<Sprite>[3]);
 CIV3_GLOBAL(picker_button_defaults, picker_button_defaults, gaddr<Sprite>[3]);
-CIV3_GLOBAL(popup_fonts, popup_fonts, gaddr<DrawingFont>[4]);
 
 // The three images of a picker field or button.
 SpritePointers sprites_at(gaddr<gaddr<Sprite>> sprites) {
@@ -267,7 +268,7 @@ int32_t surface_height(Surface surface) {
 
 void style_field(Picker p) {
 	engine::surface_set_style0(field_surface(p), 0x8000001f, 0xffffffffu, 2, 2);
-	engine::surface_set_font(field_surface(p), *popup_fonts()[3], DrawingFont::none(), DrawingFont::none(), DrawingFont::none());
+	engine::surface_set_font(field_surface(p), *civ3::popup_fonts()[3], DrawingFont::none(), DrawingFont::none(), DrawingFont::none());
 }
 
 // The cursor rests on the first row of the id, or past the last one.

@@ -8,6 +8,7 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/city.h"
@@ -29,6 +30,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

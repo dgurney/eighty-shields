@@ -367,11 +367,7 @@ struct City : View<City, CityLayout> {
 	CIV3_VIRTUAL(worst_worked_tile, worst_worked_tile_slot, int32_t())
 };
 
-// The game's cities by id (a static object, not the game's), and a city in
-// it.
-CIV3_GLOBAL(the_city_list, city_list, IdList);
 inline City find_city(const IdList& cities, int32_t id) { return cities.at_address<City>(cities.object(id)); }
-inline City find_city(int32_t id) { return find_city(the_city_list(), id); }
 inline Citizen find_citizen(const IdList& citizens, int32_t id) { return citizens.at_address<Citizen>(citizens.object(id)); }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
@@ -811,13 +807,6 @@ void set_owner(Citizen z, int32_t player);
 void set_resisting(Citizen z, bool resisting);
 
 } // namespace citizens
-
-} // namespace civ3
-
-namespace civ3 {
-
-CIV3_GLOBAL(zoom_to_city, zoom_to_city, uint8_t);
-CIV3_GLOBAL(city_form_open, city_form_open, uint8_t);
 
 } // namespace civ3
 

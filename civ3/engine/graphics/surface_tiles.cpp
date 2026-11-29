@@ -1,5 +1,6 @@
 // Pattern tiling with the original's clipping and phase.
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/override.h"
@@ -18,7 +19,7 @@ void write(Clip r, platform::Rect value) {
 uint32_t tile(Surface dest, Surface source, int32_t ox, int32_t oy, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t key, bool masked, bool sprite) {
 	if (!dest.jgl_surface()) return 7;
 	if (sprite) {
-		const civ3::JglObject jgl = *civ3::jgl_object_ptr();
+		const civ3::JglObject jgl = *civ3::the_jgl();
 		if (jgl) jgl.set_sprite_scale(1, 1, 1);
 	}
 

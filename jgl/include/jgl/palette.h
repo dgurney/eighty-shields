@@ -40,9 +40,6 @@ struct PaletteHolder : civ3::View<PaletteHolder, PaletteHolderLayout> {
 	CIV3_VIRTUAL(create_palette, 0x00, uint32_t())
 };
 
-JGL_GLOBAL(global_palette_holder, global_palette_holder, civ3::gaddr<PaletteHolder>);
-JGL_GLOBAL(global_palette_second_holder, global_palette_second_holder, civ3::gaddr<PaletteHolder>);
-
 struct PaletteLayout {
 	civ3::vptr vtable;
 	uint32_t unknown_04; // the constructor leaves it
@@ -79,12 +76,6 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, civ3::gaddr<uint16_t>())
 	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
 };
-
-// 1 while graphsy's global palette is made (0x1003d220, released by
-// 0x1003d350), where the original keeps the Windows palette it makes of the
-// system colours. Windows palettes change no pixel of the game's 16-bit
-// display, so the platform makes none.
-JGL_GLOBAL(global_palette_made, global_palette_made, uint32_t);
 
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {

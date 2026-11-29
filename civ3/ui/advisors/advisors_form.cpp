@@ -1,6 +1,7 @@
 // The advisors' form (civ3/include/civ3/ui/advisors_form.h).
 
 #include "civ3/ui/advisor_base.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_foreign.h"
@@ -40,16 +41,18 @@
 #include "civ3/game/player.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);
 using F = AdvisorsForm;
 
 constexpr int32_t tab_count = 6, tab_first_y = 0xf2, tab_height = 0x3e, tab_x = 4, tab_width = 0x40;
 constexpr int32_t no_tab = -1;
-
 
 Advisor screen(F self) { return *self.screens()[self.current()]; }
 
@@ -214,7 +217,7 @@ bool advisors_hover_tabs(F self, int32_t x, int32_t y) {
 	const std::string_view name = civ3::bytes_of(global.tab_names()[tab]).str();
 	const std::string_view word = civ3::bytes_of(global.tab_names()[6]).str();
 	std::string tip;
-	if (civ3::snippet_state::language().get() == 4)
+	if (civ3::language().get() == 4)
 		tip.append(" ").append(word).append(":  ").append(name);
 	else
 		tip.append(name).append(" ").append(word);
@@ -269,8 +272,8 @@ void advisors_close(F self) {
 }
 
 void advisors_open(F self, int32_t which) {
-	if (civ3::net::is_multiplayer() && shown(civ3::the_right_click_menu()))
-		window_dismiss(civ3::the_right_click_menu().form().window());
+	if (civ3::net::is_multiplayer() && shown(the_right_click_menu().menu()))
+		window_dismiss(the_right_click_menu().menu().form().window());
 	choose(self, which);
 	if (shown(self)) return;
 	self.key_after() = 0;
@@ -302,7 +305,7 @@ F advisors_construct(F self) {
 	self.loaded_tabs().bytes()[0].set(0);
 	self.loaded_close().bytes()[0].set(0);
 	self.loaded_labels().bytes()[0].set(0);
-	self.screens()[0] = net::screens::domestic_advisor().as<Advisor>();
+	self.screens()[0] = the_domestic_advisor().as<Advisor>();
 	self.screens()[6] = nullptr;
 	self.screens()[1] = the_trade_advisor().as<Advisor>();
 	self.screens()[2] = the_military_advisor().as<Advisor>();

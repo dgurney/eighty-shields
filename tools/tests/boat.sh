@@ -92,6 +92,10 @@ root=/home/user/civ3-tests
 
 boat resume "$sandbox" --ttl 7200 > /dev/null
 boat extend "$sandbox" --ttl 7200 > /dev/null
+# A resumed sandbox's home is swapped for the restored copy once its files
+# have copied in; a build running across the swap keeps paths into the old
+# copy (precompiled headers among them), which later builds can't read.
+until [[ $(boat info "$sandbox" --json | jq -r .sandbox.hydrated) == true ]]; do sleep 5; done
 
 # A passing remote `golden gate` receipt counts locally when its key matches
 # what was uploaded.

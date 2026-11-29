@@ -6,6 +6,7 @@
 // frame has it, 0x10 bytes below the entry esp.
 
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window.h"
@@ -15,6 +16,7 @@
 #include "civ3/engine/window_hooks.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/regions.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
@@ -24,7 +26,6 @@ using civ3::ListBoxBase;
 using civ3::NameList;
 
 // idiv's quotient, which traps as the original's does.
-
 
 ListBox box_of(Form form) { return ListBox::from_form(form); }
 civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
@@ -94,7 +95,7 @@ void blit(ListBox b) { civ3::engine::window_blit(b.window()); }
 civ3::Form parent_of(ListBox b) { return *b.window().window().parent(); }
 
 void dispatch_to_parent(ListBox b) {
-	civ3::ui::window_handling() = parent_of(b).as<civ3::Window>().ptr();
+	civ3::engine::window_handling() = parent_of(b).as<civ3::Window>().ptr();
 }
 
 uint32_t selected_id(ListBox b) { return static_cast<uint32_t>(civ3::ui::list_box_selected_id(b.base())); }
@@ -191,7 +192,7 @@ uint32_t civ3::ui::list_box_paint(Form self) {
 	const Form form = b.window();
 	const civ3::Window parent = parent_of(b).as<Window>();
 	if (!parent) return 0;
-	civ3::ui::window_handling() = parent;
+	civ3::engine::window_handling() = parent;
 	const NameList rows = p.rows();
 	if (p.columns() == 1 && b.top() >= 0) {
 		b.shown() = 0;

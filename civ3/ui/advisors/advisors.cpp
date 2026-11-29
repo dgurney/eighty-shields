@@ -1,6 +1,7 @@
 // The advisors' screens (civ3/include/civ3/ui/advisors.h).
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/image_strings.h"
@@ -100,6 +101,8 @@ CIV3_STRING(str_trade_advisor_buttons, "TRADE_ADVISOR_BUTTONS");
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/advisors_form.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 #include <utility>
@@ -107,7 +110,6 @@ CIV3_STRING(str_trade_advisor_buttons, "TRADE_ADVISOR_BUTTONS");
 namespace civ3::ui {
 
 namespace {
-
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(gaddr<char> to, gaddr<const char> from, uint32_t n) {
@@ -127,7 +129,7 @@ void announce(Advisor self, uint32_t sound) {
 	civ3::game::play_sound_effect(sound);
 	self.said_at() = platform::timer::milliseconds();
 	self.fading() = 0;
-	advisor_advice(civ3::the_advisor_words(), self.kind());
+	advisor_advice(the_advisor_words(), self.kind());
 }
 
 // A section of Text\labels.txt, where it opens, read a line at a time
@@ -208,7 +210,7 @@ void advisors_evaluate(AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advis
 }
 
 void advisor_say(AdvisorWords self, int32_t other) {
-	civ3::the_advisors().mood() = 0;
+	the_advisors().mood() = 0;
 	self.trade_word().bytes()[0] = 0;
 	do {
 		if (++self.kind() > 10) self.kind() = 0;
@@ -222,7 +224,7 @@ void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name)
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
-	civ3::engine::process_text_snippet(prefs::value().get(), word);
+	civ3::engine::process_text_snippet(prefs_value().get(), word);
 }
 
 // The section `name` of the script, read where it opens, its lines (past
@@ -232,7 +234,7 @@ void advisor_say_key(AdvisorWords self, int32_t advisor, gaddr<const char> name)
 // result (at `value_at`, its first at `other_at`), with the line's parse
 // position at `line_at`. Whether the section opened.
 bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<char>> line_at, gaddr<int32_t> other_at, gaddr<int32_t> value_at) {
-	const global_t<gaddr<const char>> parse = prefs::value();
+	const global_t<gaddr<char>> parse = prefs_value();
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
 	if (civ3::engine::text_open(script, name)) return false;
 	civ3::engine::text_read_line();
@@ -245,8 +247,8 @@ bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<ch
 			return true;
 		}
 		if (kind == 0) {
-			civ3::ui::advisors_evaluate(civ3::the_advisors(), deref(line_at).get(), other_at, value_at);
-			civ3::the_advisors().mood() = deref(value_at).get();
+			civ3::ui::advisors_evaluate(the_advisors(), deref(line_at).get(), other_at, value_at);
+			the_advisors().mood() = deref(value_at).get();
 		}
 		parse.set(parse.get() - 1);
 		civ3::engine::text_read_line();
@@ -256,7 +258,7 @@ bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<ch
 // The section `name` of the script, its lines (past a leading '#')
 // skipped while script_line_skip says so, the next one's text made `into`.
 void advisor_say_skipping(gaddr<const void>, gaddr<const char> name, gaddr<char> into) {
-	const global_t<gaddr<const char>> parse = prefs::value();
+	const global_t<gaddr<char>> parse = prefs_value();
 	const gaddr<char> script = paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(::civ3::image_strings::script_file().get()), true);
 	if (civ3::engine::text_open(script, name)) return;
 	civ3::engine::text_read_line();
@@ -383,7 +385,7 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 		return compare(player(me()).tech_count(), them.tech_count(), 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
 		               ::source_literals::str_dipl_science_less.ptr(), ::source_literals::str_dipl_science_equal.ptr(), true);
 	case 4: // the two cultures
-		param(0, civ3::ui::culture_compare_text(civ3::culture::opinion_receiver().ptr(), them.culture().total(), player(me()).culture().total()));
+		param(0, civ3::ui::culture_compare_text(culture::opinion_receiver().ptr(), them.culture().total(), player(me()).culture().total()));
 		param(1, adjective(other));
 		return script(::source_literals::str_dipl_cultural.ptr());
 	case 5: { // the other's best unit
@@ -401,10 +403,10 @@ bool foreign_advisor_word(AdvisorWords self, gaddr<char> text, int32_t other) {
 	case 7: { // the other's culture against the player's, with the
 		      // condition's value turned over (0 and 2 swapped) and 0 unless
 		      // the player's is below three quarters of the other's
-		param(0, civ3::ui::culture_compare_text(civ3::culture::opinion_receiver().ptr(), player(me()).culture().total(), them.culture().total()));
+		param(0, civ3::ui::culture_compare_text(culture::opinion_receiver().ptr(), player(me()).culture().total(), them.culture().total()));
 		param(1, adjective(other));
 		advisor_say_script(::source_literals::str_dipl_their_cultural.ptr(), text, line_at, other_at, value_at);
-		Field<int32_t> value = civ3::the_advisors().mood();
+		Field<int32_t> value = the_advisors().mood();
 		if (value.get() == 0)
 			value = 2;
 		else if (value.get() == 2)
@@ -549,10 +551,10 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 	const auto word = self.words()[advisor];
 	const gaddr<char> text = word.ptr();
 	word.bytes()[0] = 0;
-	civ3::the_advisors().mood() = 0;
+	the_advisors().mood() = 0;
 	// How many of each advisor's words it says before starting over.
 	static constexpr int32_t limits[] = {5, 6, 4, 1, 6, 3};
-	const auto prefs = civ3::prefs::value();
+	const auto prefs = civ3::prefs_value();
 	for (;;) {
 		if (advisor_quip(self, advisor)) return;
 		Field<int32_t> said = self.said()[advisor];
@@ -593,8 +595,8 @@ void advisor_advice(AdvisorWords self, int32_t advisor) {
 								break;
 							}
 							if (kind == 0) {
-								civ3::ui::advisors_evaluate(civ3::the_advisors(), line_at.get(), other_at.ptr(), value_at.ptr());
-								civ3::the_advisors().mood() = value_at.get();
+								civ3::ui::advisors_evaluate(the_advisors(), line_at.get(), other_at.ptr(), value_at.ptr());
+								the_advisors().mood() = value_at.get();
 							}
 							prefs.set(prefs.get() - 1);
 							civ3::engine::text_read_line();

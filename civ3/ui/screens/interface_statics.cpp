@@ -21,6 +21,9 @@
 #include "civ3/ui/scenario_art.h"
 #include "civ3/ui/screen_statics.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace {
 
@@ -40,12 +43,7 @@ template <class V> void delete_if(V self, uint32_t flags) {
 	if (flags & 1) civ3::crt::operator_delete(self.ptr());
 }
 
-CIV3_GLOBAL(the_victory_status, victory_status, civ3::VictoryStatus);
-CIV3_GLOBAL(the_audio_preferences, preferences_screen, civ3::AudioPreferences);
 
-// A colour of three dwords (red, green and blue), which the spaceship
-// screen adds to its parts' glow.
-CIV3_GLOBAL(spaceship_colors, spaceship_colors, int32_t[2][3]);
 CIV3_GLOBAL(unread_spaceship_colors, unread_spaceship_colors, int32_t[2][3]);
 
 void color(const civ3::Array<civ3::Field<int32_t>, 3>& rgb, int32_t r, int32_t g, int32_t b) {
@@ -60,11 +58,11 @@ void color(const civ3::Array<civ3::Field<int32_t>, 3>& rgb, int32_t r, int32_t g
 // its own static constructor, and a copy of them that another of the
 // screen's sources defines and nothing reads.
 void civ3::ui::spaceship_colors_initialize() {
-	color(spaceship_colors()[0], -0x44, 0x73, 0x34);
+	color(civ3::spaceship_colors()[0], -0x44, 0x73, 0x34);
 	return;
 }
 void civ3::ui::spaceship_ready_colors_initialize() {
-	color(spaceship_colors()[1], 0x17, 0x5d, 0x40);
+	color(civ3::spaceship_colors()[1], 0x17, 0x5d, 0x40);
 	return;
 }
 void civ3::ui::unread_spaceship_colors_initialize() {
@@ -79,11 +77,11 @@ void civ3::ui::unread_spaceship_ready_colors_initialize() {
 // constructor sets, and the destructor, which only puts the class's vtable
 // back.
 uint32_t civ3::ui::advisor_words_initialize() {
-	the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
+	civ3::the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
 	return at_exit<&advisor_words_destroy>();
 }
 void civ3::ui::advisor_words_destroy() {
-	the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
+	civ3::the_advisor_words().vtable() = CIV3_VTABLE(advisor_words_vtable);
 	return;
 }
 // The advisors' words' scalar deleting destructor, slot 0 of their vtable.
@@ -99,7 +97,7 @@ uint32_t civ3::ui::cursor_sprites_initialize() {
 	return at_exit<&cursor_sprites_destroy>();
 }
 void civ3::ui::cursor_sprites_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(screen_cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(civ3::screen_cursor_sprites().ptr(), sizeof(Sprite::Layout), 23, code_of<&engine::sprite_destruct>());
 	return;
 }
 // The constructor at 0x004ac290 builds the 0x208 sprites and empties the
@@ -121,21 +119,21 @@ civ3::CitizenArt civ3::ui::citizen_art_delete(CitizenArt self, uint32_t flags) {
 	delete_if(self, flags);
 	return self;
 }
-uint32_t civ3::ui::citizen_art_destroy() { return (civ3::ui::citizen_art_destruct(the_citizen_art()), 0u); }
+uint32_t civ3::ui::citizen_art_destroy() { return (civ3::ui::citizen_art_destruct(civ3::the_citizen_art()), 0u); }
 uint32_t civ3::ui::citizen_art_initialize() {
-	return construct_global<&citizen_art_construct, &citizen_art_destroy>(the_citizen_art());
+	return construct_global<&citizen_art_construct, &citizen_art_destroy>(civ3::the_citizen_art());
 }
 uint32_t civ3::ui::victory_status_initialize() {
-	return construct_global<&ui::victory_status_construct, &victory_status_destroy>(the_victory_status());
+	return construct_global<&ui::victory_status_construct, &victory_status_destroy>(civ3::the_victory_status());
 }
 void civ3::ui::victory_status_destroy() {
-	civ3::ui::victory_status_destruct(the_victory_status());
+	civ3::ui::victory_status_destruct(civ3::the_victory_status());
 	return;
 }
 uint32_t civ3::ui::preferences_initialize() {
-	return construct_global<&civ3::ui::preferences_construct, &preferences_destroy>(the_audio_preferences());
+	return construct_global<&civ3::ui::preferences_construct, &preferences_destroy>(civ3::the_audio_preferences());
 }
-uint32_t civ3::ui::preferences_destroy() { return civ3::ui::preferences_destruct(the_audio_preferences()); }
+uint32_t civ3::ui::preferences_destroy() { return civ3::ui::preferences_destruct(civ3::the_audio_preferences()); }
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.
 void civ3::ui::mp_join_initialize() {
@@ -154,3 +152,4 @@ civ3::CampaignScreen civ3::ui::campaign_screen_delete(CampaignScreen self, uint3
 civ3::CampaignScreen civ3::ui::campaign_screen_part_delete(Surface part, uint32_t flags) {
 	return campaign_screen_delete(Form::from_surface(part).as<CampaignScreen>(), flags);
 }
+

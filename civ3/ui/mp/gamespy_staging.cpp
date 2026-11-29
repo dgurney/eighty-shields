@@ -13,6 +13,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

@@ -12,6 +12,7 @@
 #include "civ3/guest/override.h"
 #include "platform/clock.h"
 #include "platform/log.h"
+#include "civ3/game/state.h"
 
 #include <array>
 #include <cstdlib>

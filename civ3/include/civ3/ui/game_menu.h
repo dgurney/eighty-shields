@@ -17,8 +17,6 @@ struct GameMenu : View<GameMenu, GameMenuLayout> {
 	CIV3_FIELDS(popup, screen, flags, fonts)
 };
 
-CIV3_GLOBAL(the_game_menu, game_menu, GameMenu);
-
 GamePopup game_menu_construct(GamePopup self);
 void game_menu_destruct(GamePopup self);
 GamePopup game_menu_delete(GamePopup self, uint32_t flags);

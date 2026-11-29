@@ -25,8 +25,6 @@ struct TileEffect : View<TileEffect, TileEffectLayout> {
 	CIV3_FIELDS(x, y, kind, animation, unknown_194, next, prev, random_start)
 };
 
-CIV3_GLOBAL(first_tile_effect, tile_effects, gaddr<TileEffect>);
-
 } // namespace civ3
 
 namespace civ3::engine {

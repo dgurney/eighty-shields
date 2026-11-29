@@ -3,6 +3,8 @@
 // the countdown to the game's start.
 
 #include "civ3/engine/drawing.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
@@ -29,11 +31,14 @@ CIV3_STRING(str_receiving_setup_message, "Receiving setup message.\n");
 #include "civ3/ui/popup.h"
 #include "platform/process.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 
 namespace {
 
+CIV3_GLOBAL(mp_session_poll_ticks, mp_session_poll_ticks, uint32_t);
+CIV3_GLOBAL(mp_session_poll_once, mp_session_poll_once, uint8_t);
 
 uint32_t now() { return platform::timer::milliseconds(); }
 // Whether the screen's window is shown: a view of a class that begins with
@@ -159,8 +164,8 @@ void count_down(MpSession self) {
 int32_t session_poll(MpSession self) {
 	// The time of the last poll's check of the three seconds, which the first
 	// poll takes from the clock (a static local's guard).
-	Field<uint32_t> last_check = net_globals::session_poll_ticks();
-	Field<uint8_t> once = net_globals::session_poll_once();
+	Field<uint32_t> last_check = mp_session_poll_ticks();
+	Field<uint8_t> once = mp_session_poll_once();
 	if (!(once & 1)) {
 		once |= 1;
 		last_check = now();

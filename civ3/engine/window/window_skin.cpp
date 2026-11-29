@@ -1,5 +1,6 @@
 // The frame's default sprite pointers, copied in the caller's order.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 
 namespace civ3::engine {

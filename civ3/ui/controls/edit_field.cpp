@@ -12,6 +12,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -159,8 +160,8 @@ uint32_t civ3::ui::text_field_create(const civ3::TextField f, const uint32_t x, 
 	if (const uint32_t error = civ3::engine::window_create(f.as<civ3::Form>(), static_cast<int32_t>(x), static_cast<int32_t>(y), width, static_cast<int32_t>(height), nullptr, window_style, parent, civ3::Window::none(), civ3::engine::WindowFrameMetrics::none()))
 		return error;
 	civ3::ui::surface_set_markup(f.form().surface(), 0);
-	const edit_field::EditFieldStyle styles = edit_field::the_edit_field_style();
-	const edit_field::EditFieldColors colors = edit_field::the_edit_field_colors();
+	const edit_field::EditFieldStyle styles = civ3::edit_field::the_edit_field_style();
+	const edit_field::EditFieldColors colors = civ3::edit_field::the_edit_field_colors();
 	civ3::engine::surface_set_style0(f.form().surface(), static_cast<uint32_t>(colors.text().get()), static_cast<uint32_t>(styles.text_shadow().get()), static_cast<uint32_t>(styles.shadow_dx().get()), static_cast<uint32_t>(styles.shadow_dy().get()));
 	civ3::engine::window_set_cursor(f.as<civ3::Window>(), static_cast<int32_t>(ibeam));
 	f.selection() = 0;

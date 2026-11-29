@@ -1,6 +1,7 @@
 // The Civilopedia's entries of the terrains (civ3/include/civ3/ui/civilopedia_records.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/engine/text.h"
@@ -29,6 +30,7 @@ CIV3_STRING(str_label_percent, "%s: +%d%%");
 
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 

@@ -37,6 +37,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace {
 namespace source_literals {
@@ -82,10 +84,7 @@ constexpr int32_t lake_tiles = 20;
 // Below this the screen's player hears of a falling treasury.
 constexpr int32_t low_treasury = 10;
 
-
 int32_t players_in_game() { return std::popcount(uint32_t{civ3::the_game().player_bits()}); }
-
-
 
 // What its units of a class number, as a word.
 int16_t units_of_class(const Player& p, int32_t unit_class) {

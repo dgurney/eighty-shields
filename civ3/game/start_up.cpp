@@ -14,6 +14,8 @@
 #include "civ3/game/prefs.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace civ3::game {
 
@@ -65,10 +67,10 @@ bool scenario_start_up(Scenario self) {
 	tile_units.no_unit() = -1;
 	tile_units.slots().set(crt::operator_new(list_capacity * sizeof(TileUnitSlotLayout)).as<civ3::TileUnitSlot>());
 	tile_units_reset(tile_units);
-	for (const IdList& list : {the_city_list(), colonies(), airbases(), radar_towers()})
+	for (const IdList& list : {the_city_list(), the_colony_list(), the_airbase_list(), the_radar_tower_list()})
 		make_anew(list);
-	civ3::id_list::reset(outposts(), list_capacity);
-	civ3::id_list::reset(victory_locations(), list_capacity);
+	civ3::id_list::reset(the_outpost_list(), list_capacity);
+	civ3::id_list::reset(the_victory_location_list(), list_capacity);
 	game::the_interface().start_up_advisor_words();
 	for (uint32_t p = 0; p < Player::count; ++p) player(p).id() = static_cast<int32_t>(p);
 	biq::flavors::reset(*self.flavors());

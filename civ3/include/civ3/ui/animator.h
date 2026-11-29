@@ -12,11 +12,6 @@
 
 namespace civ3 {
 
-CIV3_GLOBAL(the_animator, animator, Animator);
-CIV3_GLOBAL_ALIAS(animating, animator, the_animator().native().animating);
-CIV3_GLOBAL_ALIAS(keep_cursor, animator, the_animator().native().keep_cursor);
-CIV3_GLOBAL_ALIAS(map_redraw, animator, the_animator().native().map_redraw);
-
 namespace ui {
 
 int32_t animator_add_moving(Animator self, Unit unit);

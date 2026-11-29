@@ -68,8 +68,6 @@ struct VictoryStatusLayout {
 	uint8_t pad0[2];
 	embed<VictoryStatusPicker> pickers[2]; // 0x2090
 };
-CIV3_GLOBAL(victory_scrolls, victory_status_scrolls, uint8_t);
-CIV3_GLOBAL(victory_row_count, victory_status_count, int32_t);
 
 struct VictoryStatus : View<VictoryStatus, VictoryStatusLayout> {
 	using View::View;

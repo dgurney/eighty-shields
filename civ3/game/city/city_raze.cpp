@@ -14,6 +14,7 @@
 
 #include "civ3/game/replay.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/mp_object.h"
@@ -38,6 +39,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <utility>
 
@@ -81,7 +83,6 @@ constexpr int32_t sea = 1, air = 2;
 // [guess: what it means].
 constexpr uint32_t sale_tech = 0x40, sold = 0x10;
 
-
 int32_t less_one(int32_t v) {
 	const int32_t w = v - 1;
 	return w < 0 ? 0 : w;
@@ -110,7 +111,6 @@ void free_slot(const IdList& list, int32_t id) {
 	list.free_head() = id;
 	list.free_count() += 1;
 }
-
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 

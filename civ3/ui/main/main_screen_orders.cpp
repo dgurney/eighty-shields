@@ -3,6 +3,7 @@
 // main_screen_issue_command hands each of the other commands to.
 
 #include "civ3/guest/frame.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/native.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/window.h"
@@ -17,17 +18,16 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/override.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/controls.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(worked_elsewhere_marker, worked_elsewhere_sprite, Sprite);
-
-
 
 int32_t hot_x(int32_t mode) { return cursor_hot_x()[mode].get(); }
 int32_t hot_y(int32_t mode) { return cursor_hot_y()[mode].get(); }
@@ -227,7 +227,7 @@ void main_screen_mode_path(MainScreen self) {
 	main_screen_tile_to_point(self, tile_x.get(), tile_y.get(), sx.ptr(), sy.ptr());
 	const Surface surface = self.turn_window().surface();
 	const uint32_t scale = civ3::the_scenario().map_zoomed() ? 2 : 1;
-	civ3::engine::sprite_draw_scaled(worked_elsewhere_marker(), surface, static_cast<uint32_t>(sx.get()), static_cast<uint32_t>(sy.get()), 1, 1, scale, civ3::Palette::none());
+	civ3::engine::sprite_draw_scaled(art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(sx.get()), static_cast<uint32_t>(sy.get()), 1, 1, scale, civ3::Palette::none());
 }
 
 void main_screen_load(MainScreen, Unit u) {

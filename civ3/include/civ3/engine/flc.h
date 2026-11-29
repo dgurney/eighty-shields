@@ -387,10 +387,6 @@ struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	static constexpr uint32_t size = sizeof(PaletteListNodeLayout);
 };
 
-CIV3_GLOBAL(flc_object_arena, object_arena, gaddr<Arena>);
-CIV3_GLOBAL(the_palette_list, palette_list, PaletteList);
-CIV3_GLOBAL(flc_list_palette_ptr, flc_list_palette, gaddr<Palette>);
-
 } // namespace civ3
 
 namespace civ3::engine {

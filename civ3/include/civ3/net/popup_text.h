@@ -5,6 +5,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/code.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 

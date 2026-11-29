@@ -70,8 +70,6 @@ struct CultureAdvisor : View<CultureAdvisor, CultureAdvisorLayout> {
 	Array<Sprite, 3> city_view_sprites() const { return at_address<Array<Sprite, 3>>(view_icons().get()); }
 };
 
-CIV3_GLOBAL(the_culture_advisor, culture_advisor, CultureAdvisor);
-
 bool culture_date_after(Date self, Date other);
 // 0x004fc4c0
 bool date_before(Date self, Date other);

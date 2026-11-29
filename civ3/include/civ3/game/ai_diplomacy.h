@@ -6,8 +6,6 @@
 
 namespace civ3::players {
 
-CIV3_GLOBAL_INIT(tech_trade_flavor_min, tech_trade_flavor_min, int32_t, 25);
-
 // Player vtable slots 0x70..0x80 and 0xa0.
 void expire_deals(Player p);
 void hold_meeting(Player p, int32_t q, bool propose);

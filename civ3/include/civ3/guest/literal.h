@@ -7,6 +7,7 @@
 #include <bit>
 #include <cstdint>
 #include <type_traits>
+#include <unordered_set>
 
 namespace civ3 {
 
@@ -22,58 +23,34 @@ struct LiteralRecord {
 // Constant-initialized head so static initializers can register in any order.
 inline constinit const LiteralRecord* literals = nullptr;
 
-// Every declaration of the same symbol observes a single object. Some
-// names identify a member of another global (for example, the scenario map).
-template <uint32_t Id> inline constinit void* global_location = nullptr;
 template <uint32_t Id, class T> inline T variable{};
 
 struct GlobalRecord {
 	uint32_t identity;
-	void** location;
 	void* storage;
 	size_t size;
 	void (*initialize)(void*);
-	void* (*member)();
-	uint32_t owner;
+	// A part of another global, whose bytes its owner's record holds.
+	bool part;
 	const GlobalRecord* next;
 };
 inline constinit const GlobalRecord* globals = nullptr;
 
 struct GlobalDefinition {
 	GlobalRecord record;
-	GlobalDefinition(uint32_t id, void** location, void* storage, size_t size,
-	                 void (*initialize)(void*) = nullptr, void* (*member)() = nullptr, uint32_t owner = 0)
-		: record{id, location, storage, size, initialize, member, owner, globals} { globals = &record; }
+	GlobalDefinition(uint32_t id, void* storage, size_t size, void (*initialize)(void*) = nullptr, bool part = false)
+		: record{id, storage, size, initialize, part, globals} { globals = &record; }
 	GlobalDefinition(const GlobalDefinition&) = delete;
 };
 
-template <uint32_t Id, class T> void* global_data() {
-	return global_location<Id> ? global_location<Id> : &variable<Id, T>;
-}
-
+// Each original global has one declaration; a part at its owner's start
+// shares the owner's address. Initial values are set once every
+// global is registered, as a pointer initial value may name another.
 inline void bind_globals() {
-	// Declarations include partial views of some screens. Allocate the
-	// complete object and bind every name before evaluating pointer initializers.
-	std::unordered_map<uint32_t, size_t> extents;
-	for (auto* r = globals; r; r = r->next) {
-		auto& extent = extents[r->identity];
-		if (r->size > extent) {
-			*r->location = r->storage;
-			extent = r->size;
-		}
-	}
-	std::unordered_map<uint32_t, const GlobalRecord*> members;
-	for (auto* r = globals; r; r = r->next) if (r->member) members.emplace(r->identity, r);
-	const auto bind_member = [&](auto& bind, uint32_t id) -> void {
-		const auto it = members.find(id);
-		if (it == members.end()) return;
-		const GlobalRecord* record = it->second;
-		members.erase(it);
-		bind(bind, record->owner);
-		*record->location = record->member();
-	};
-	while (!members.empty()) bind_member(bind_member, members.begin()->first);
-	for (auto* r = globals; r; r = r->next) if (r->initialize) r->initialize(*r->location);
+	std::unordered_set<uint32_t> seen;
+	for (auto* r = globals; r; r = r->next)
+		if (!r->part && !seen.insert(r->identity).second) platform::fatal("a global is declared twice: %#x", r->identity);
+	for (auto* r = globals; r; r = r->next) if (r->initialize) r->initialize(r->storage);
 }
 
 template <class T> inline constexpr bool exact_bytes =
@@ -109,31 +86,8 @@ private:
 	detail::LiteralRecord record_{};
 };
 
-// Mutable string pointer slot initialized with its original target literal.
-template <uint32_t Id, class T> class ImageStringSlots {
-public:
-	ImageStringSlots(const char* name, const typename Literal<T>::Value& initial)
-		: initial_(name, Id, initial), definition_(Id, &detail::global_location<Id>,
-			&detail::variable<Id, T>, sizeof(T)) {
-		std::memcpy(&detail::variable<Id, T>, &initial.v, sizeof(T));
-	}
-	proxy_t<T> operator()() const {
-		return detail::Backing::at_storage<proxy_t<T>>(detail::global_data<Id, T>());
-	}
-
-private:
-	Literal<T> initial_;
-	detail::GlobalDefinition definition_;
-};
-
-template <class F> void for_each_literal(F&& f) {
-	for (const detail::LiteralRecord* r = detail::literals; r; r = r->next) f(r->name, r->addr, r->bytes, r->size);
-}
-
 } // namespace civ3
 
 #define CIV3_LITERAL_IN(ns, name, T, ...) \
 	inline const ::civ3::Literal<T> name { #name, ::ns::globals::name, {__VA_ARGS__} }
 
-#define CIV3_IMAGE_SLOTS(name, T, ...) \
-	inline const ::civ3::ImageStringSlots<::civ3::globals::name, T> name { #name, {__VA_ARGS__} }

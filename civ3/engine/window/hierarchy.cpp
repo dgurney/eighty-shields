@@ -1,5 +1,6 @@
 // Window child hierarchy, control list, notification hooks, focus, and modal loop.
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
@@ -9,6 +10,7 @@
 #include "civ3/ui/control_list.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
 #include "platform/host/autotest.h"
 #include "platform/input.h"
 
@@ -37,9 +39,6 @@ void clear_control_list(ControlList list) {
 namespace civ3::engine {
 
 namespace {
-
-CIV3_GLOBAL(the_window_hook_defaults, window_hook_defaults, WindowHookDefaults);
-CIV3_GLOBAL(focus_lost, focus_lost, gaddr<Window>);
 
 Window selected(civ3::ControlList list) {
 	return list.first() ? *list.cursor()->control() : Window::none();
@@ -74,7 +73,7 @@ civ3::gaddr<void> allocate_control(civ3::ControlList list, uint32_t size) {
 
 // 0x0062bf30
 void window_hooks_reset(WindowHooks hooks) {
-	const WindowHookDefaults defaults = the_window_hook_defaults();
+	const WindowHookDefaults defaults = window_hook_defaults();
 	hooks.hook4() = defaults.hook4();
 	hooks.hook8() = defaults.hook8();
 	hooks.opened_hook() = defaults.opened_hook();
@@ -252,7 +251,7 @@ uint32_t window_run_modal(Window window, uint32_t flags, Code<uint32_t()> poll, 
 	const int32_t count = state.modal_count();
 	if (count >= 4) return 0;
 	modal_windows()[count] = window;
-	modal_companions()[count] = other;
+	modal_others()[count] = other;
 	state.modal_window() = window;
 	state.modal_count() = count + 1;
 	state.hovered_window() = nullptr;

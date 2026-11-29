@@ -7,9 +7,6 @@
 
 namespace civ3::map {
 
-CIV3_GLOBAL(nearest_city_distance, nearest_city_distance, int32_t);
-CIV3_GLOBAL(nearest_city_steps, nearest_city_steps, int32_t);
-
 // Maximum tile count for a water body to count as a fresh-water lake.
 inline constexpr int32_t lake_tiles = 20;
 

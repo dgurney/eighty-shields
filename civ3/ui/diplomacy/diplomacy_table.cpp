@@ -1,6 +1,8 @@
 // The diplomacy screen's table (civ3/include/civ3/ui/diplomacy_draw.h).
 
 #include "civ3/net/mp_object.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
 #include "civ3/source_literals.h"
@@ -10,6 +12,8 @@
 #include <algorithm>
 
 #include "civ3/ui/diplomacy_text.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -44,7 +48,7 @@ template <class Who> void draw_head(Surface surface, bool ours, Who who, uint32_
 // have deals in force.
 void draw_view_tabs(DiplomacyForm self, bool in_force) {
 	const Surface surface = surface_of(self);
-	if (!deals(civ3::ui::screen_player().get(), self.other()) && !deals(self.other(), civ3::ui::screen_player().get())) return;
+	if (!deals(civ3::screen_player().get(), self.other()) && !deals(self.other(), civ3::screen_player().get())) return;
 	if (in_force)
 		style_black(surface);
 	else
@@ -68,18 +72,18 @@ void draw_acceptance(DiplomacyForm self) {
 		return the_game().is_offline_mp() && !player(by).hotseat_accepted()[of];
 	};
 	style_black(surface);
-	const bool accept = not_accepted(the_mp_object().we_have_not_accepted(), civ3::ui::screen_player().get(), self.other());
+	const bool accept = not_accepted(the_mp_object().we_have_not_accepted(), civ3::screen_player().get(), self.other());
 	draw_centered_label(surface, accept ? labels::accept : labels::do_not_accept, 0x220, 0x294, 0x55);
 	const bool send = the_game().is_offline_mp() && (theirs.count() != 0 || ours.count() != 0);
 	draw_centered_label(surface, send ? labels::send : labels::exit_talk, 0x27a, 0x294, 0x55);
-	if (not_accepted(the_mp_object().we_have_not_accepted(), civ3::ui::screen_player().get(), self.other())) {
+	if (not_accepted(the_mp_object().we_have_not_accepted(), civ3::screen_player().get(), self.other())) {
 		style_red(surface);
 		draw_centered_label(surface, labels::we_not_accepted, 0x140, 0x26c, 0xc2);
 	} else {
 		style_blue(surface);
 		draw_centered_label(surface, labels::we_accepted, 0x140, 0x26c, 0xc2);
 	}
-	if (not_accepted(the_mp_object().they_have_not_accepted(), self.other(), civ3::ui::screen_player().get())) {
+	if (not_accepted(the_mp_object().they_have_not_accepted(), self.other(), civ3::screen_player().get())) {
 		style_red(surface);
 		draw_centered_label(surface, labels::they_not_accepted, 0x140, 0x248, 0xc2);
 	} else {
@@ -195,7 +199,7 @@ void draw_deals(DiplomacyForm self) {
 	const Surface surface = surface_of(self);
 	uint32_t y_theirs = 0x1cc, y_ours = 0x1cc;
 	int32_t row = 0;
-	TripleNode theirs = deals(self.other(), civ3::ui::screen_player().get()), ours = deals(civ3::ui::screen_player().get(), self.other());
+	TripleNode theirs = deals(self.other(), civ3::screen_player().get()), ours = deals(civ3::screen_player().get(), self.other());
 	while (theirs && ours) {
 		const int32_t end_turn = ours.item()[2];
 		const int32_t their_count = theirs.item()[1], our_count = ours.item()[1];
@@ -266,8 +270,8 @@ void diplomacy_form_draw_table(DiplomacyForm self) {
 		if (self.mode() == 2) draw_view_tabs(self, true);
 		draw_deals(self);
 		const auto leader = [&] { return civ3::players::leader_name(player(self.other())); };
-		if (deals(self.other(), civ3::ui::screen_player().get())) draw_head(surface, false, leader, labels::gives);
-		if (deals(civ3::ui::screen_player().get(), self.other())) draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
+		if (deals(self.other(), civ3::screen_player().get())) draw_head(surface, false, leader, labels::gives);
+		if (deals(civ3::screen_player().get(), self.other())) draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
 	}
 }
 

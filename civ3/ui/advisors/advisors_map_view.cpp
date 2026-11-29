@@ -8,6 +8,7 @@
 #include "civ3/guest/virtual.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 

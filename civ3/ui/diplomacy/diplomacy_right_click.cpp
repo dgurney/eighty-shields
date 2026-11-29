@@ -1,6 +1,7 @@
 // The diplomacy screen's right click (civ3/include/civ3/ui/diplomacy_window.h).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
 #include "civ3/engine/files.h"
@@ -14,16 +15,18 @@
 #include <cstring>
 
 #include "civ3/crt/strings.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The popup's slot that measures it before it is shown (popup.h's ready).
 constexpr uint32_t strategic = DiplomacyForm::strategic_resources, luxuries = DiplomacyForm::luxuries,
@@ -40,7 +43,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 	civ3::storage_t<char[0x50]> digits_storage{};
 	const auto digits = civ3::local_view<char[0x50]>(digits_storage);
 	const Popup popup = Popup(civ3::ui::get_popup_form());
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const auto paint = [&] { self.as<::civ3::Window>().paint(); };
 	const auto person = [&] { return (the_game().human_players() & (1u << (player(self.other()).id() & 31))) != 0; };
 	const auto trading = [&] { return self.mode() == 2 && self.trade_state() == 1; };
@@ -131,7 +134,7 @@ void diplomacy_form_right_click(DiplomacyForm self, int32_t x, int32_t y) {
 		civ3::ui::popup_set_position(popup, left, top);
 	}
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) return paint();
-	const auto entered = [&] { return crt::read_decimal(civ3::entered_text().ptr()); };
+	const auto entered = [&] { return crt::read_decimal(snippet_state::entered_text()[0].ptr()); };
 	if (entered() > 0) {
 		// The lump sum [guess: the gold's second item] cannot be more than
 		// the side's treasury.

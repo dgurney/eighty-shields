@@ -17,6 +17,8 @@
 
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 #include "civ3/game/audio.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/replay.h"
@@ -47,6 +49,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -158,7 +161,6 @@ Field<int32_t> relation(const Player& p, int32_t other, uint32_t k) { return p.r
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 
-
 void text_param(uint32_t index, gaddr<const char> text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
@@ -171,7 +173,7 @@ void int_param(uint32_t index, int32_t value) {
 gaddr<char> ruler_title(const Player& p) {
 	const int32_t gender = p.custom_leader_name().bytes()[0] ? p.custom_gender().get()
 	                                                                     : civ_of(p.race()).leader_gender().get();
-	return civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), p.government(), gender);
+	return civ3::biq::government::leader_title(civ3::leader_titles().ptr(), p.government(), gender);
 }
 gaddr<const char> noun(const Player& p) {
 	if (p.custom_noun().bytes()[0]) return p.custom_noun().ptr();
@@ -324,7 +326,7 @@ bool capture_city(Player p, City city, Unit u, bool involuntary, bool converted)
 
 	if (civ3::net::is_multiplayer()) {
 		const City listed(id_list::object(the_city_list(), city.id()).as<City>());
-		if (listed) net::net_globals::city_flags()[listed.id()] = 1;
+		if (listed) mp_city_flags()[listed.id()] = 1;
 		net::forget_city(the_mp_object(), city.id());
 	}
 
@@ -810,7 +812,7 @@ void capture_citizens(City city, int32_t taker, int32_t loser, bool involuntary,
 	const int32_t owner = city.owner();
 	const int32_t government = civ3::player(owner).government();
 	const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(civ3::player(owner)));
-	text_param(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	text_param(0, civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender)));
 	text_param(1, city.name().ptr());
 	popup_text(popup, ::source_literals::str_resisters.ptr());
 	show(popup);

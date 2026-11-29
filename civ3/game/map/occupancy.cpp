@@ -10,6 +10,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -24,10 +25,7 @@ constexpr int32_t none = -1, barbarians = 0;
 // The building the filters' wonders count: the small wonder flag 4.
 constexpr uint32_t carries_one_more = 4;
 
-
 // The tile's index, as the original inlines tile_at's: unchecked.
-
-
 
 // The original's tile_units_get inlined with `next` in a register.
 int32_t step(const TileUnits& list, int32_t slot, int32_t& next) {

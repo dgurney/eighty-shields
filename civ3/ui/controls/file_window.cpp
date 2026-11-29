@@ -39,25 +39,19 @@ CIV3_STRING(str_file_window_icons, "art\\file.pcx");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/file_window.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace {
 
-CIV3_GLOBAL(close_button_sprites_art, close_button_sprites, civ3::embed<civ3::Sprite>[3]);
-CIV3_GLOBAL(file_browser_file_icon_art, file_browser_file_icon, civ3::Sprite);
-CIV3_GLOBAL(file_browser_folder_icon_art, file_browser_folder_icon, civ3::Sprite);
-CIV3_GLOBAL(file_browser_up_icon_art, file_browser_up_icon, civ3::Sprite);
-CIV3_GLOBAL(ok_button_sprites_art, ok_button_sprites, civ3::embed<civ3::Sprite>[3]);
-
-CIV3_GLOBAL(popup_border, popup_frame, civ3::SurfaceFrame);
-
 using civ3::FileBrowser;
 using civ3::FileWindow;
 using civ3::gaddr;
-CIV3_GLOBAL(file_field_font, file_field_font, gaddr<civ3::DrawingFont>);
 
 // The text field's destructor as both destructors inline it, with its
 // scroll bar's (`whole_last`: its last button's destructor inlined, the
@@ -131,10 +125,10 @@ void file_window_create(FileWindow self) {
 	civ3::engine::window_center(self.form().window());
 	if (const engine::WindowSurface drawing = self.form().surface().jgl_surface()->as<engine::WindowSurface>()) {
 		drawing.get_bounds(rect);
-		engine::surface_draw_sprite_frame(self.form().surface(), rect.as<Clip>(), popup_border());
+		engine::surface_draw_sprite_frame(self.form().surface(), rect.as<Clip>(), the_popup_frame());
 	}
-	const uint32_t ok = ok_button_sprites_art()[0].trimmed_width();
-	const uint32_t cancel = close_button_sprites_art()[0].trimmed_width();
+	const uint32_t ok = ok_button_sprites()[0].trimmed_width();
+	const uint32_t cancel = close_button_sprites()[0].trimmed_width();
 	layout.flags() = 0x80020;
 	const auto place = [](UiRect area, int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		area.left() = left;
@@ -151,16 +145,16 @@ void file_window_create(FileWindow self) {
 	const Surface list_surface = box.window().surface();
 	const JglSurface list_drawing(list_surface.jgl_surface());
 	const Clip list_frame = list_drawing ? list_drawing.bounds() : Clip(0);
-	engine::surface_draw_sprite_frame(list_surface, list_frame, popup_border());
+	engine::surface_draw_sprite_frame(list_surface, list_frame, the_popup_frame());
 	const gaddr<char> file = paths::scenario_resolve(civ3::the_scenario(), ::source_literals::str_file_window_icons.ptr().as<const char>(), true)
 	                          ;
 	civ3::engine::pcx_read(surface, file, civ3::Palette::none(), 0, 0x100, 2);
 	const struct {
 		civ3::Sprite sprite;
 		uint32_t x;
-	} icons[] = {{file_browser_up_icon_art(), 1}, {file_browser_folder_icon_art(), 0x11}, {file_browser_file_icon_art(), 0x21}};
+	} icons[] = {{file_browser_up_icon(), 1}, {file_browser_folder_icon(), 0x11}, {file_browser_file_icon(), 0x21}};
 	for (const auto& i : icons) civ3::engine::sprite_from_surface(i.sprite, surface, static_cast<int32_t>(i.x), 1, 0x10, 0xe, 1, 1);
-	browser.list().base().text_indent() = file_browser_folder_icon_art().width() * 3 / 2;
+	browser.list().base().text_indent() = file_browser_folder_icon().width() * 3 / 2;
 	// The palette values use RGB555 as reported by this JGL surface.
 	ui::list_set_normal_text_style(browser.list().base(), static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	box.unknown_18() = static_cast<int32_t>(0x80007c00u);

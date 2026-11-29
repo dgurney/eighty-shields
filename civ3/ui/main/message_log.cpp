@@ -1,4 +1,5 @@
 #include "civ3/engine/window_graphics.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -13,11 +14,12 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 constexpr int32_t messages_kept = 12;
 
@@ -107,7 +109,7 @@ void message_log_begin_progress(MainGui self, uint32_t steps, int32_t where, Dra
 	if (where == 0) {
 		put(at(0), at(1), at(2) - at(0) + at(0), at(1) + 0x18);
 	} else if (where == 1) {
-		const engine::WindowGraphics jgl = *engine::window_graphics();
+		const engine::WindowGraphics jgl = engine::window_graphics();
 		const auto height = static_cast<int32_t>(jgl.height());
 		const int32_t top = height / 2 - 0x18;
 		const auto width = static_cast<int32_t>(jgl.width());

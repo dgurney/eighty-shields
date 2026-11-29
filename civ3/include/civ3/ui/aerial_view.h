@@ -170,8 +170,6 @@ struct AerialView : View<AerialView, AerialViewLayout> {
 	};
 };
 
-CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
-
 namespace ui {
 
 // The view's life (civ3/ui/aerial_view.cpp): the global view's constructor,

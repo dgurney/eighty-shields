@@ -23,6 +23,9 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
+#include "civ3/ui/state.h"
 
 #include <bit>
 #include <string>
@@ -228,8 +231,8 @@ CIV3_RULE_TEST("scenario", "scenario_clear_loaded", "0x0059a260", test_failed_lo
 
 void test_ranking_scroll(Harness& h) {
 h.load_save("saves/middle_ages_histograph.SAV");
-	const VictoryStatus screen = net::screens::victory_status();
-	const History history = the_history();
+	const VictoryStatus screen = civ3::the_victory_status();
+	const History history = civ3::the_history();
 	const int32_t listed = std::popcount(history.players().get() & ~1u);
 	h.require(listed == 18, "The saved game has eighteen ranked civilizations");
 	// The original show sets this on retirement before it lays out all

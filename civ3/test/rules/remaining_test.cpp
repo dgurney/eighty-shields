@@ -13,6 +13,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 
@@ -61,7 +63,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const auto run = [&](const std::string& steps) {
 		ui::popup_clear_choices(popup, 0u, 0);
 		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, gaddr<const char>(the_city_form().section_labels()[CityForm::resources_label].get()));
+		ui::popup_set_title(popup, gaddr<const char>(civ3::the_city_form().section_labels()[CityForm::resources_label].get()));
 		popup.choices_part().most_column_rows() = 10;
 		for (int32_t g = scenario.resource_count().get() - 1; g >= 0; --g) {
 			const biq::Resource good = scenario.resources()[static_cast<uint32_t>(g)];
@@ -69,7 +71,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 			const std::string caption = std::string(good.name().get()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
 			const ScratchString text(caption);
-			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(the_map_renderer(), good.icon().get(), false);
+			const civ3::Sprite sprite = ui::map_renderer_resource_sprite(civ3::the_map_renderer(), good.icon().get(), false);
 			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? gaddr<Sprite>(nullptr) : sprite.ptr();
 			ui::popup_picture_set(popup.picture_grid(), sprite.ptr(), text.ptr(), g);
 		}
@@ -104,7 +106,7 @@ const auto record = [&](City city, int32_t size, uint32_t seed) {
 		return Record().add("city", city.id().get()).add("seed", seed).add("size_before", size)
 		       .add("size", city.population().size().get()).add("diseased", city.diseased().get())
 		       .add("kind", city.disease_kind().get()).hex("flags", player(static_cast<uint32_t>(me)).flags().get())
-		       .add("zoom", zoom_to_city().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
+		       .add("zoom", civ3::zoom_to_city().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
 	};
 	const auto largest = [&](int32_t me) {
 		City city(0);
@@ -123,7 +125,7 @@ const auto record = [&](City city, int32_t size, uint32_t seed) {
 		city.disease_kind() = 3;
 		Field<uint32_t> flags = player(static_cast<uint32_t>(the_main_screen().screen_player().get())).flags();
 		flags = flags & ~0x10u;
-		zoom_to_city() = 0;
+		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x2468);
 		h.set_crt_rng(0x2468);
 		const int32_t size = city.population().size();
@@ -148,7 +150,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const MainScreen screen = the_main_screen();
 	const auto record = [&](int32_t result) {
 		return Record().add("result", result).add("mode", screen.mode().get()).add("mode_5", screen.mode_5().get())
-		       .add("target", screen.unknown_4ed4().get()).add("range_shown", map_range_shown().get());
+		       .add("target", screen.unknown_4ed4().get()).add("range_shown", civ3::map_range_shown().get());
 	};
 	h.check("no_mode", record(ui::main_screen_end_mode(screen)));
 	ui::main_screen_set_mode(screen, 0xa, -1);

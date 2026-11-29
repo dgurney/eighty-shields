@@ -1,6 +1,7 @@
 // jgl.dll palette object: entries, serial tracking, and RGB555/RGB565 lookup tables.
 
 #include "jgl/crt.h"
+#include "jgl/state.h"
 #include "jgl/object.h"
 #include "platform/timer.h"
 #include "civ3/guest/jgl_override.h"

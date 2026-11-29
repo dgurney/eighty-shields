@@ -21,6 +21,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 #include <utility>
@@ -565,7 +566,7 @@ int32_t ai_seek_victory_location(Unit u, uint32_t own, int32_t turns) {
 	civ3::storage_t<int32_t> length_storage{};
 	const gaddr<int32_t> length = civ3::local_view<int32_t>(length_storage).ptr();
 	return seek(u, own, turns, length, [&](auto&& visit) {
-		    const IdList places = civ3::victory_locations();
+		    const IdList places = civ3::the_victory_location_list();
 		    for (int32_t i = 0; i <= places.last(); ++i)
 			    if (const MapBuilding place{places.object(i).as<MapBuilding>()})
 				    visit(place, int32_t{place.x()}, int32_t{place.y()});
@@ -586,7 +587,7 @@ int32_t seek_colony(Unit u, uint32_t own, int32_t turns) {
 	const gaddr<int32_t> length = civ3::local_view<int32_t>(length_storage).ptr();
 	const Map map = the_map();
 	return seek(u, own, turns, length, [&](auto&& visit) {
-		    const IdList colonies = civ3::colonies();
+		    const IdList colonies = civ3::the_colony_list();
 		    for (int32_t i = 0; i <= colonies.last(); ++i)
 			    if (const MapBuilding place{colonies.object(i).as<MapBuilding>()})
 				    visit(place, int32_t{place.x()}, int32_t{place.y()});
@@ -1656,7 +1657,7 @@ void ai_defence(Unit u) {
 		return nearest(stays, [&](auto&& visit) {
 			for (int32_t i = 0; i <= items.last(); ++i) {
 				const civ3::MapBuilding b{items.object(i).as<civ3::MapBuilding>()};
-				if (!b || (items != civ3::victory_locations() && static_cast<uint32_t>(b.owner()) != static_cast<uint32_t>(u.owner()))) continue;
+				if (!b || (items != civ3::the_victory_location_list() && static_cast<uint32_t>(b.owner()) != static_cast<uint32_t>(u.owner()))) continue;
 				const int32_t x = b.x(), y = b.y();
 				if (tile_at(x, y).get_landmass() != land || !wanted(x, y)) continue;
 				if (!visit(x, y)) return;
@@ -1787,7 +1788,7 @@ void ai_defence(Unit u) {
 				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (flags() & 0x2000) {
-			const int32_t d = nearest_building(true, civ3::victory_locations(), [&](int32_t x, int32_t y) {
+			const int32_t d = nearest_building(true, civ3::the_victory_location_list(), [&](int32_t x, int32_t y) {
 				const int32_t holder = map::holder_at(x, y, u.owner(), true);
 				return holder == -1 || (holder == u.owner() && defenders_at(x, y) <= 1);
 			});
@@ -1825,9 +1826,9 @@ void ai_defence(Unit u) {
 		const auto colony_open = [&](int32_t x, int32_t y) {
 			return defenders_at(x, y) == 0 && tile_at(x, y).connected_city()[u.owner()] != -1;
 		};
-		if (int32_t d = nearest_building(false, civ3::colonies(), colony_open)) return d;
-		if (int32_t d = nearest_building(false, civ3::airbases(), [&](int32_t x, int32_t y) { return defenders_at(x, y) < 2; })) return d;
-		if (int32_t d = nearest_building(false, civ3::radar_towers(), [&](int32_t x, int32_t y) { return defenders_at(x, y) == 0; })) return d;
+		if (int32_t d = nearest_building(false, civ3::the_colony_list(), colony_open)) return d;
+		if (int32_t d = nearest_building(false, civ3::the_airbase_list(), [&](int32_t x, int32_t y) { return defenders_at(x, y) < 2; })) return d;
+		if (int32_t d = nearest_building(false, the_radar_tower_list(), [&](int32_t x, int32_t y) { return defenders_at(x, y) == 0; })) return d;
 		{
 			int32_t fewest = 9999, bx = -1, by = -1;
 			map_tiles([&](int32_t x, int32_t y, int32_t column, int32_t row) {
@@ -2276,14 +2277,13 @@ bool fortify_at(Unit u) {
 // A coordinate plus an offset, wrapped once around a map that wraps, as the
 // original inlines map::wrap_x and wrap_y.
 
-
 } // namespace
 
 int32_t ai_seek_airbase(Unit u, int32_t turns) {
-	return seek_building(u, civ3::airbases(), turns, "unit_ai_seek_airbase");
+	return seek_building(u, civ3::the_airbase_list(), turns, "unit_ai_seek_airbase");
 }
 int32_t ai_seek_radar_tower(Unit u, int32_t turns) {
-	return seek_building(u, civ3::radar_towers(), turns, "unit_ai_seek_radar_tower");
+	return seek_building(u, the_radar_tower_list(), turns, "unit_ai_seek_radar_tower");
 }
 
 // The walk of the tile's units keeps its next in y's argument slot.

@@ -1,6 +1,8 @@
 // The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
@@ -54,15 +56,10 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
-
-namespace {
-
-CIV3_GLOBAL(wrapped_text_width, text_flow_used, uint32_t);
-
-
-} // namespace
 
 void diplomacy_form_param_offers(DiplomacyForm self, uint32_t index, TripleList list, uint8_t skip_peace) {
 	// The text, where the original's frame has it; the calls go below it.
@@ -100,7 +97,7 @@ void diplomacy_form_print_any_message(DiplomacyForm self, int32_t message, int32
 
 gaddr<const char> surface_wrap_line(Surface surface, gaddr<const char> text, int32_t input_width) {
 	if (!text) return nullptr;
-	wrapped_text_width() = 0;
+	civ3::text_flow_used() = 0;
 	const Local<int32_t> width = civ3::local_view<int32_t>(input_width);
 	return civ3::engine::surface_wrap_text(surface, text, width.ptr(), static_cast<uint32_t>(Bytes(text).str().size()));
 }
@@ -119,7 +116,7 @@ int32_t diplomacy_form_set_their_message(DiplomacyForm self, int32_t message, in
 	do {
 		room = width;
 		if (text) {
-			wrapped_text_width() = 0;
+			civ3::text_flow_used() = 0;
 			text = civ3::engine::surface_wrap_text(surface, text, room.ptr(), static_cast<uint32_t>(Bytes(text).str().size()));
 		}
 		++lines;
@@ -339,7 +336,7 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm self) {
 		civ3::ui::diplomacy_form_ai_answer(self);
 	} else {
 		self.advice_stays().set(static_cast<int32_t>(0));
-		civ3::ui::advisor_say(civ3::the_advisor_words(), other());
+		civ3::ui::advisor_say(the_advisor_words(), other());
 		civ3::game::play_sound_effect(0x13);
 		self.advice_time().set(platform::timer::milliseconds());
 	}

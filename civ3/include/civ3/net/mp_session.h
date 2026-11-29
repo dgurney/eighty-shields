@@ -7,6 +7,7 @@
 #pragma once
 
 #include "civ3/net/mp_setup.h"
+#include "civ3/net/state.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/ui/mp_setup_screen.h"
 
@@ -18,6 +19,5 @@ namespace civ3::net {
 enum SessionResult : int32_t { started = 1, kicked = 2, host_left = 3, full = 4, bad_version = 5 };
 
 using ::civ3::MpSession;
-using ::civ3::the_mp_session;
 
 } // namespace civ3::net

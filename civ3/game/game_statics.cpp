@@ -4,6 +4,7 @@
 // on each walk of its callbacks, last registered first. What a constructor
 // that writes no more than its globals returns no caller reads.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/path_finder.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/guest/bytes.h"
@@ -39,6 +40,8 @@
 #include "civ3/game/score.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit_state.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 #include <cstring>
 
@@ -68,13 +71,7 @@ uint32_t construct_global(Object object) {
 	return at_exit<Destroy>();
 }
 
-CIV3_GLOBAL(the_deferred_deletions, deferred_deletions, civ3::IdList);
 CIV3_GLOBAL(deferred_deletions_destroyed, deferred_deletions_destroyed, uint8_t);
-CIV3_GLOBAL(the_input_timer, input_timer, civ3::EngineTimer);
-CIV3_GLOBAL(the_lava, lava, civ3::biq::IntVector);
-CIV3_GLOBAL(the_opengl_renderer, opengl_renderer, civ3::LineRenderer);
-CIV3_GLOBAL(the_static_palette, static_palette, civ3::Palette);
-CIV3_GLOBAL(the_replay_city_tiles, replay_city_tiles, civ3::biq::IntVector);
 
 // A list by id as its constructor leaves it: empty, with no slots.
 template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
@@ -101,23 +98,23 @@ uint32_t civ3::game::city_list_initialize() {
 	return at_exit<&city_list_destroy>();
 }
 uint32_t civ3::game::colony_list_initialize() {
-	empty_id_list(colonies(), CIV3_VTABLE(colony_id_list_vtable));
+	empty_id_list(civ3::the_colony_list(), CIV3_VTABLE(colony_id_list_vtable));
 	return at_exit<&colony_list_destroy>();
 }
 uint32_t civ3::game::airbase_list_initialize() {
-	empty_id_list(airbases(), CIV3_VTABLE(airbase_id_list_vtable));
+	empty_id_list(civ3::the_airbase_list(), CIV3_VTABLE(airbase_id_list_vtable));
 	return at_exit<&airbase_list_destroy>();
 }
 uint32_t civ3::game::radar_tower_list_initialize() {
-	empty_id_list(radar_towers(), CIV3_VTABLE(radar_tower_id_list_vtable));
+	empty_id_list(civ3::the_radar_tower_list(), CIV3_VTABLE(radar_tower_id_list_vtable));
 	return at_exit<&radar_tower_list_destroy>();
 }
 uint32_t civ3::game::outpost_list_initialize() {
-	empty_id_list(outposts(), CIV3_VTABLE(outpost_id_list_vtable));
+	empty_id_list(civ3::the_outpost_list(), CIV3_VTABLE(outpost_id_list_vtable));
 	return at_exit<&outpost_list_destroy>();
 }
 uint32_t civ3::game::victory_location_list_initialize() {
-	empty_id_list(victory_locations(), CIV3_VTABLE(victory_location_id_list_vtable));
+	empty_id_list(the_victory_location_list(), CIV3_VTABLE(victory_location_id_list_vtable));
 	return at_exit<&victory_location_list_destroy>();
 }
 uint32_t civ3::game::unit_list_initialize() {
@@ -209,12 +206,12 @@ uint32_t civ3::game::players_initialize() {
 	return at_exit<&players_destroy>();
 }
 uint32_t civ3::game::palaces_initialize() {
-	civ3::crt::eh_vector_constructor_iterator(the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_constructor_iterator(civ3::the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&palace_construct>(), code_of<&dataio_only_destruct>());
 	return at_exit<&palaces_destroy>();
 }
 // That destructor, which exit calls: the 32 palaces' DataIO parts.
 void civ3::game::palaces_destroy() {
-	civ3::crt::eh_vector_destructor_iterator(the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&dataio_only_destruct>());
+	civ3::crt::eh_vector_destructor_iterator(civ3::the_palaces().ptr(), sizeof(Palace::Layout), Palace::count, code_of<&dataio_only_destruct>());
 	return;
 }
 // The destructor of the classes whose own destructor is DataIO's alone (the
@@ -243,7 +240,7 @@ CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
 // add (the network layer's NetWork, 0x00499810, an initialiser before this
 // one) puts its group after it. So the add finds it at 0 and goes on.
 uint32_t civ3::game::remark_groups_initialize() {
-	remark_levels() = 0;
+	remark_groups_enabled() = 0;
 	remark_parse_command_line(command_line());
 	const uint32_t result = print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), 0u, ::civ3::image_strings::remark_group_main().get());
 	remark_return_address() = 0;
@@ -285,7 +282,7 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 		output_remark(::source_literals::str_remark_group_not_found.ptr(), crt::FormatArguments(words));
 		index = 0;
 	}
-	const uint64_t enabled = remark_levels();
+	const uint64_t enabled = remark_groups_enabled();
 	const int32_t limit = static_cast<int32_t>((enabled >> ((2u * index) & 63u)) & 3u);
 	if (level > limit) return 0;
 	if (!format) return 1;
@@ -322,7 +319,7 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 		remarks_on() = 1;
 		const uint8_t next = command.at<uint8_t>(p);
 		if (next == ' ' || next == 0) {
-			remark_levels() = static_cast<uint64_t>(level) * 0x5555555555555555ull;
+			remark_groups_enabled() = static_cast<uint64_t>(level) * 0x5555555555555555ull;
 			continue;
 		}
 		++p;
@@ -340,8 +337,8 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 			const uint8_t end = command.at<uint8_t>(s);
 			if (end != ' ' && end != 0) continue;
 			const uint32_t shift = (2u * i) & 63u;
-			const uint64_t bits = remark_levels();
-			remark_levels() = (bits & ~(uint64_t{3} << shift)) | (static_cast<uint64_t>(level) << shift);
+			const uint64_t bits = remark_groups_enabled();
+			remark_groups_enabled() = (bits & ~(uint64_t{3} << shift)) | (static_cast<uint64_t>(level) << shift);
 		}
 	}
 }
@@ -495,25 +492,25 @@ uint32_t civ3::game::unit_art_initialize() {
 	return at_exit<&engine::unit_art_destroy>();
 }
 uint32_t civ3::game::input_timer_initialize() {
-	return construct_global<&engine::timer_construct, &input_timer_destroy>(the_input_timer());
+	return construct_global<&engine::timer_construct, &input_timer_destroy>(civ3::input_timer());
 }
 uint32_t civ3::game::lava_initialize() {
-	return construct_global<&int_vector_construct_empty, &lava_destroy>(the_lava());
+	return construct_global<&int_vector_construct_empty, &lava_destroy>(civ3::the_lava());
 }
 uint32_t civ3::game::game_initialize() {
 	return construct_global<&game_construct, &game_destroy>(the_game());
 }
 uint32_t civ3::game::opengl_renderer_initialize() {
-	return construct_global<&engine::opengl_construct, &opengl_renderer_destroy>(the_opengl_renderer());
+	return construct_global<&engine::opengl_construct, &opengl_renderer_destroy>(civ3::the_line_renderer());
 }
 uint32_t civ3::game::history_initialize() {
-	return construct_global<&history_construct, &history_destroy>(the_history());
+	return construct_global<&history_construct, &history_destroy>(civ3::the_history());
 }
 uint32_t civ3::game::static_palette_initialize() {
-	return construct_global<&engine::palette_construct, &static_palette_destroy>(the_static_palette());
+	return construct_global<&engine::palette_construct, &static_palette_destroy>(civ3::the_static_palette());
 }
 uint32_t civ3::game::replay_city_tiles_initialize() {
-	return construct_global<&int_vector_construct_empty, &replay_city_tiles_destroy>(the_replay_city_tiles());
+	return construct_global<&int_vector_construct_empty, &replay_city_tiles_destroy>(civ3::the_replay_city_tiles());
 }
 uint32_t civ3::game::flak_units_initialize() {
 	units::flak_units_construct();
@@ -523,7 +520,7 @@ uint32_t civ3::game::dummy_tile_initialize() {
 	return construct_global<&tile_construct, &dummy_tile_destroy>(dummy_tile());
 }
 uint32_t civ3::game::campaign_record_initialize() {
-	civ3::hall_of_fame::record_construct(the_campaign_record());
+	civ3::hall_of_fame::record_construct(civ3::the_campaign_record());
 	return at_exit<&campaign_record_destroy>();
 }
 uint32_t civ3::game::replay_initialize() {
@@ -531,13 +528,13 @@ uint32_t civ3::game::replay_initialize() {
 	return at_exit<&replay_destroy>();
 }
 // Their destroyers, each its class's destructor on its global.
-uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(the_input_timer()); }
-uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(the_lava()); }
-void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(the_campaign_record()); }
+uint32_t civ3::game::input_timer_destroy() { return civ3::engine::timer_destruct(civ3::input_timer()); }
+uint32_t civ3::game::lava_destroy() { return civ3::units::int_vector_destruct(civ3::the_lava()); }
+void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(civ3::the_campaign_record()); }
 void civ3::game::history_destroy() { history_destruct(the_history()); }
-void civ3::game::static_palette_destroy() { engine::palette_destruct(the_static_palette()); }
+void civ3::game::static_palette_destroy() { engine::palette_destruct(civ3::the_static_palette()); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
-	return civ3::units::int_vector_destruct(the_replay_city_tiles());
+	return civ3::units::int_vector_destruct(civ3::the_replay_city_tiles());
 }
 void civ3::game::replay_destroy() {
 	civ3::replay::destruct(civ3::the_replay());

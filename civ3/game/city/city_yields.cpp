@@ -33,6 +33,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -86,7 +87,6 @@ int32_t optimal_cities() {
 	const int32_t size = civ3::the_map().world().world_size();
 	return civ3::the_scenario().world_sizes()[size].optimal_cities();
 }
-
 
 // The tile's index as the original inlines tile_at's, unchecked, of 16-bit
 // coordinates.

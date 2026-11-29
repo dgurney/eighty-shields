@@ -22,6 +22,7 @@
 
 #include "platform/lifetime.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/image_strings.h"
@@ -44,6 +45,8 @@
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace {
 namespace source_literals {
@@ -134,7 +137,7 @@ void civ3::map::construct_job(MapJob job, int32_t index) {
 }
 
 civ3::Map civ3::map::set_tile_map(Map map) {
-	tile_rules_map() = map;
+	tile_map() = map;
 	return map;
 }
 

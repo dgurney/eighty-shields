@@ -23,6 +23,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <utility>
 #include <algorithm>
@@ -34,7 +35,6 @@ using civ3::Map;
 using civ3::Ptr;
 using civ3::Tile;
 namespace biq = civ3::biq;
-
 
 // The civilizations' traits that the yields ask: commercial (more commerce
 // in a city's tile), industrious (more shields there), agricultural (more
@@ -55,7 +55,6 @@ constexpr int32_t penalty_above = 2;
 // A city's production order of a unit (City::OrderType).
 constexpr int32_t order_unit = 2;
 
-
 // The game's map's tile at (x, y) by tile_at's index.
 Tile game_tile(int32_t x, int32_t y) {
 	const Map map = civ3::the_map();
@@ -71,7 +70,6 @@ template <auto plain, auto landmark> int32_t terrain_value(const Tile& t) {
 	const biq::Terrain rec = civ3::the_scenario().terrains()[type];
 	return is_landmark ? (rec.*landmark)().get() : (rec.*plain)().get();
 }
-
 
 bool has_tech(int32_t player, int32_t tech) {
 	return civ3::players::viewer_has_tech(player, tech);
@@ -119,7 +117,6 @@ int32_t level_of(const City& city) {
 }
 
 bool golden_age(int32_t player) { return civ3::the_game().turn() < civ3::player(player).golden_age_end(); }
-
 
 } // namespace
 

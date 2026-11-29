@@ -1,6 +1,7 @@
 // Tile construction, reset, serialization, and volcano/tile effects.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/saved_fields.h"
@@ -17,6 +18,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -24,7 +26,6 @@ using civ3::Animation;
 using civ3::Tile;
 using civ3::TileEffect;
 
-CIV3_GLOBAL(effect_list, tile_effects, civ3::gaddr<TileEffect>);
 CIV3_LITERAL(volcano_shake, int32_t[16], {0, 0, -11, 11, -15, 16, 6, -12, 6, 11, 0, 2, 16, 22, 11, 8});
 
 constexpr uint32_t ocean = Tile::ocean;
@@ -35,7 +36,6 @@ constexpr int32_t first_minor_without_gap = 8;
 constexpr uint32_t gap_before_view = 12;
 constexpr uint32_t random_start_kind = 3;
 constexpr int32_t effect_direction = 5;
-
 
 Tile tile_of(civ3::DataIO io) {
 	return civ3::containing<Tile>(io, offsetof(Tile::Layout, io));
@@ -154,9 +154,9 @@ void start_effect(Tile t, int32_t kind, int32_t x, int32_t y, uint8_t random_sta
 		a.frame() = r % frames;
 		a.queued_kind() = 0;
 	}
-	TileEffect last{effect_list().get()};
+	TileEffect last{tile_effects().get()};
 	if (!last) {
-		effect_list() = e;
+		tile_effects() = e;
 		return;
 	}
 	while (last.next()) last = *last.next();

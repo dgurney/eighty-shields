@@ -1,6 +1,8 @@
 // The city governor's dialog (civ3/include/civ3/ui/governor.h).
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/files.h"
@@ -44,11 +46,12 @@ CIV3_STRING(str_governor_win, "GOVERNOR_WIN");
 #include "civ3/guest/bytes.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/front_end.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // The frame of the popups (Art\popupborders.pcx's pieces) drawn around a
 // surface's jgl surface, whose slot 0xd4 gives its rectangle; none without
@@ -538,7 +541,7 @@ int32_t governor_on_key(Governor self, int32_t character, int32_t key) {
 }
 
 uint32_t governor_picker_open(GovernorPicker self) {
-	const Governor governor = net::screens::governor();
+	const Governor governor = the_governor();
 	if (governor.open_picker() != -1) governor_close_picker(governor);
 	governor.open_picker() = self.id().get();
 	draw_popup_frame(self.picker().drop().box().window().surface());
@@ -546,7 +549,7 @@ uint32_t governor_picker_open(GovernorPicker self) {
 }
 
 void governor_picker_chosen(GovernorPicker self) {
-	const Governor governor = net::screens::governor();
+	const Governor governor = the_governor();
 	const int32_t id = self.id();
 	const int32_t chosen = self.picker().chosen();
 	// The ids follow the arrays: the General tab's 14, then the Production
@@ -575,12 +578,12 @@ civ3::Governor civ3::ui::governor_base_delete(Surface surface, uint32_t flags) {
 // The static constructor of the global `governor` (in the C runtime's table
 // of initialisers), and its destructor registered.
 uint32_t civ3::ui::governor_static_initialize() {
-	civ3::ui::governor_construct(civ3::net::screens::governor());
+	civ3::ui::governor_construct(civ3::the_governor());
 	return platform::lifetime::on_exit(&civ3::ui::governor_static_destroy);
 }
 // That destructor, which exit calls.
 void civ3::ui::governor_static_destroy() {
-	civ3::ui::governor_destruct(civ3::net::screens::governor());
+	civ3::ui::governor_destruct(civ3::the_governor());
 	return;
 }
 // The picker's destructor as the arrays of pickers of the governor and of

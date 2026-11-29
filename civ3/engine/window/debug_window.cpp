@@ -4,6 +4,7 @@
 // process's start and destroyed at its exit.
 
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
@@ -13,8 +14,6 @@
 
 namespace civ3::engine {
 namespace {
-
-CIV3_GLOBAL(debug_window, debug_window, DebugWindow);
 
 void set_vtables(DebugWindow self) {
 	self.form().window().vtable() = CIV3_VTABLE(debug_window_vtable);

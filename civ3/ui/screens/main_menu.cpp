@@ -6,6 +6,7 @@
 // Escape the last item, Up and Down move the line, a click the item under
 // the mouse) until a pick sets main_menu_choice.
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
@@ -26,13 +27,14 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/screen_fit.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace {
 
 using civ3::Sprite;
-
 
 constexpr int32_t items = 11, spacing = 0x2a;
 constexpr uint32_t none = 0xffffffff;
@@ -64,7 +66,7 @@ bool under_mouse(Place at, int32_t k, int32_t width) {
 	const int32_t x = screen.mouse_x(), y = screen.mouse_y();
 	const int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top) + static_cast<uint32_t>(k) * spacing);
 	return x >= at.left && x < static_cast<int32_t>(static_cast<uint32_t>(width) + 0x40 + static_cast<uint32_t>(at.left)) && y >= top &&
-	       y < static_cast<int32_t>(static_cast<uint32_t>(::civ3::title_button_sprites()[0].height()) + static_cast<uint32_t>(top));
+	       y < static_cast<int32_t>(static_cast<uint32_t>(civ3::art_assets::title_button_sprites()[0].height()) + static_cast<uint32_t>(top));
 }
 
 // The menu's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
@@ -125,7 +127,7 @@ void civ3::ui::main_menu_choose() {
 }
 void civ3::ui::main_menu_style() {
 	civ3::engine::surface_set_style0(civ3::the_main_screen().surface(), 0x80007fff, none, 2, 2);
-	const civ3::DrawingFont font = civ3::engine::font_table_get(font_table(), 0x12, 0);
+	const civ3::DrawingFont font = civ3::engine::font_table_get(civ3::font_table(), 0x12, 0);
 	civ3::engine::surface_set_font(civ3::the_main_screen().surface(), font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
 }
 // The pick of item `item`, or with -1 of the one under the mouse (none,
@@ -169,7 +171,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		civ3::engine::surface_set_style0(civ3::the_main_screen().surface(), colour, shadow, dx, dy);
 	};
 	const auto font = [&](uint32_t size, uint32_t kind) {
-		return civ3::engine::font_table_get(font_table(), static_cast<int32_t>(size), static_cast<int32_t>(kind));
+		return civ3::engine::font_table_get(civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(kind));
 	};
 	const auto length = [&](gaddr<char> s) { return static_cast<uint32_t>(static_cast<int32_t>(::civ3::Bytes(s).str().size())); };
 
@@ -212,7 +214,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		const uint32_t state = under_mouse(at, k, w)                                         ? 1
 		                       : civ3::the_main_screen().main_menu_line() == k ? 2
 		                                                                                        : 0;
-		civ3::engine::sprite_draw(::civ3::title_button_sprites()[state], civ3::the_main_screen().surface(), static_cast<uint32_t>(at.left), static_cast<uint32_t>(top), civ3::Palette::none());
+		civ3::engine::sprite_draw(civ3::art_assets::title_button_sprites()[state], civ3::the_main_screen().surface(), static_cast<uint32_t>(at.left), static_cast<uint32_t>(top), civ3::Palette::none());
 		const uint32_t shadow = 0x80001084;
 		const uint32_t colour = state == 1   ? 0x80006b5a
 		                        : state == 2 ? 0x80007fff

@@ -12,11 +12,6 @@
 
 namespace civ3::ui {
 
-CIV3_GLOBAL(domestic_advisor_state, domestic_advisor, DomesticAdvisor);
-CIV3_GLOBAL(military_advisor_state, military_advisor, MilitaryAdvisor);
-CIV3_GLOBAL(foreign_advisor_state, foreign_advisor, ui::ForeignAdvisor);
-CIV3_GLOBAL(culture_advisor_state, culture_advisor, CultureAdvisor);
-
 // The domestic advisor (0x0051f250): its list's first row shown and its
 // count of rows, and the cities' ids by row.
 void domestic_advisor_reset_for_game(DomesticAdvisor self);

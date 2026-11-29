@@ -1,18 +1,13 @@
 // The network object's life (civ3/include/civ3/net/mp_object_life.h).
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
-
-namespace {
-namespace source_literals {
-
-} // namespace source_literals
-} // namespace
 
 #include "civ3/net/mp_object_life.h"
 
@@ -25,11 +20,12 @@ namespace source_literals {
 #include "civ3/net/poll.h"
 #include "civ3/net/received.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // The deal an AI offers this machine's person, at the network object's
 // MpObject::pending_deal_at (globals::mp_pending_deal).
@@ -123,7 +119,7 @@ void reset(MpObject self) {
 	constexpr int32_t start_latency = 0x32, no_end_turn_step = -2, start_pauses = 3, start_elimination_step = -100;
 	constexpr int32_t timer_slow = 0, timer_fast = 2;
 	queue_clear(self.queue());
-	net_globals::mp_popup().set(0);
+	mp_popup().set(0);
 	self.unknown_1c() = 1;
 	self.turn_begun() = 0;
 	self.running() = 0;
@@ -200,8 +196,8 @@ void reset(MpObject self) {
 	}
 	// The bytes by tech and by city (globals::mp_tech_flags, mp_city_flags).
 	constexpr uint32_t flags = 0x200;
-	for (uint32_t k = 0; k < flags; ++k) net_globals::tech_flags()[k] = 0;
-	for (uint32_t k = 0; k < flags; ++k) net_globals::city_flags()[k] = 1;
+	for (uint32_t k = 0; k < flags; ++k) mp_tech_flags()[k] = 0;
+	for (uint32_t k = 0; k < flags; ++k) mp_city_flags()[k] = 1;
 	const MpMeetings meetings = the_meetings();
 	mp::reset_queues();
 	for (uint32_t p = 0; p < players; ++p) {
@@ -236,4 +232,3 @@ int32_t init() {
 void end() { destruct(the_mp_object()); }
 
 } // namespace civ3::net
-

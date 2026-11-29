@@ -3,6 +3,7 @@
 // window's clipping rectangle, its frame's on the screen cut by its
 // parents'.
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/window_graphics.h"
@@ -22,9 +23,6 @@ constexpr uint32_t stays_back = 0x2000000;
 // outer rectangle rather than its client area.
 constexpr uint32_t over_siblings = 0x20, clipped_by_frame = 0x8000;
 
-CIV3_GLOBAL(window_root_count, window_root_count, int32_t);
-CIV3_GLOBAL(window_roots, window_roots, gaddr<Window>[0x200 / sizeof(uint32_t)]);
-
 int32_t root_count() { return window_root_count(); }
 void set_root_count(int32_t n) { window_root_count() = n; }
 gaddr<Window> root(int32_t i) { return window_roots()[i].get(); }
@@ -35,7 +33,6 @@ void to_front(int32_t i, Window window) {
 	for (; i > 0; --i) set_root(i, root(i - 1));
 	set_root(0, window.ptr());
 }
-
 
 WindowSurface screen_jgl_surface() { return screen_surface().jgl_surface()->as<WindowSurface>(); }
 

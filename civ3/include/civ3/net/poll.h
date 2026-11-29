@@ -54,8 +54,6 @@ struct MpPlayers : View<MpPlayers, MpPlayersLayout> {
 	CIV3_FIELDS(gos, unknown_04, unknown_08, unknown_0c, started_at, turn_player, turn_begun, turn_ended)
 };
 
-CIV3_GLOBAL(the_mp_players, mp_players_state, MpPlayers);
-
 // The dialog that waits for a machine that has not replied
 // (civ3/include/civ3/ui/mp_waiting.h).
 struct MpWaitDialog;

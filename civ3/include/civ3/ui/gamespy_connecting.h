@@ -38,8 +38,6 @@ struct GamespyConnecting : View<GamespyConnecting, GamespyConnectingLayout> {
 	static constexpr int32_t timeout = 120;
 };
 
-CIV3_GLOBAL(the_gamespy_connecting, gamespy_connecting, GamespyConnecting);
-
 namespace ui {
 
 // The constructor (0x0053a160): its form's, its button's and its sprites',

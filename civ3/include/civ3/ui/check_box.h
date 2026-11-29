@@ -10,11 +10,6 @@
 // base().selected() stores the checked rows as a bitmask.
 namespace civ3 {
 
-CIV3_GLOBAL_INIT(check_box_marks, check_box_images, gaddr<Sprite>[3],
-                 {global_ptr<&engine::engine_check_box_sprites>(),
-                  global_ptr<&engine::engine_check_box_sprites>().plus(1),
-                  global_ptr<&engine::engine_check_box_sprites>().plus(2)});
-
 struct CheckBoxFieldsLayout {
 	vptr vbtable;                       // 0x00, Form at 0x20, ListBoxBase at 0x598
 	int32_t cursor_row;                 // 0x04

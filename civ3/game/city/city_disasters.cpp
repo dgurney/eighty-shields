@@ -5,6 +5,8 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/frame.h"
@@ -23,6 +25,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
@@ -91,7 +94,7 @@ void disease_popup(City city, uint32_t, int32_t terrain_index) {
 	text(0, city.name().ptr());
 	const int32_t government = civ3::player(own).government();
 	const int32_t gender = civ3::players::leader_gender(player(own));
-	text(1, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	text(1, civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender)));
 	const int32_t era = civ3::player(own).era();
 	text(2, biq::researcher_name(the_scenario(), static_cast<uint32_t>(era)));
 	civ3::temp_str().bytes()[0] = 0;

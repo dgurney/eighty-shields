@@ -3,6 +3,7 @@
 // (civ3/include/civ3/net/received.h).
 
 #include "civ3/net/screen_views.h"
+#include "civ3/net/senders.h"
 #include "civ3/game/city.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/main_screen.h"
@@ -16,11 +17,12 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/leader_art.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
@@ -62,9 +64,9 @@ void receive_rate_change(MpObject, RateChangeMessage message) {
 		sound = 0x20;
 	}
 	if (p != civ3::the_main_screen().screen_player()) return;
-	if (!civ3::engine::is_window_shown(screens::domestic_advisor())) return;
+	if (!civ3::engine::is_window_shown(the_domestic_advisor())) return;
 	civ3::game::play_sound_effect(sound);
-	if (civ3::engine::is_window_shown(screens::domestic_advisor())) ui::window_refresh(screens::domestic_advisor().as<Form>());
+	if (civ3::engine::is_window_shown(the_domestic_advisor())) ui::window_refresh(the_domestic_advisor().as<Form>());
 }
 
 void receive_city_owner(MpObject, CityOwnerMessage message) {
@@ -87,12 +89,12 @@ void receive_specialist_type(MpObject, SpecialistTypeMessage message) {
 	cities::recompute_food_and_yields(city);
 	const City home = find_city(cities, citizen.city_id());
 	if (!home || home.owner() != civ3::the_main_screen().screen_player()) return;
-	const Form form = screens::city_form().as<Form>();
+	const Form form = the_city_form().as<Form>();
 	if (civ3::engine::is_window_shown(form)) ui::window_refresh(form);
 }
 
 void receive_expression(MpObject, ExpressionMessage message) {
-	const DiplomacyForm form = screens::diplomacy_form();
+	const DiplomacyForm form = the_diplomacy_form();
 	if (civ3::engine::is_window_shown(form)) ui::diplomacy_form_set_expression(form, message.expression().get());
 }
 

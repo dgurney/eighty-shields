@@ -4,6 +4,7 @@
 // matched, a slot emptied, and the log's lines.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
 #include "civ3/ui/picker.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
@@ -17,13 +18,13 @@
 #include "civ3/net/setup_resets.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace civ3::net {
 
 namespace {
-
 
 biq::Leader leader(uint32_t k) {
 	return civ3::the_scenario().leaders()[k];
@@ -70,7 +71,7 @@ void session_take_leader_civs(MpSession self) {
 		const int32_t civ = leader(static_cast<uint32_t>(r.player().get()) - 1).civ();
 		r.civ() = civ;
 		civ3::ui::picker_select(self.as<civ3::MpSession>().civs()[k - 1].picker(), civ);
-		if (r.id() == net_globals::mp_local_id().get()) self.owes_record()[k] = 1;
+		if (r.id() == mp_local_id().get()) self.owes_record()[k] = 1;
 	}
 }
 

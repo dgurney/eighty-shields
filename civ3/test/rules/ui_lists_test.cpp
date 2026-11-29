@@ -1,4 +1,7 @@
 #include "civ3/test/rules/harness.h"
+#include "civ3/net/senders.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -27,6 +30,8 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/scenario_screen.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 
@@ -231,10 +236,10 @@ struct VictoryPages {
 	DropList drop;
 
 	explicit VictoryPages(Harness& harness)
-	    : h(harness), screen(net::screens::victory_status()),
+	    : h(harness), screen(civ3::the_victory_status()),
 	      picker(screen.pickers()[0].picker()), drop(picker.drop().as<DropList>()) {
 		ui::victory_status_set_up(screen, false);
-		const History history = the_history();
+		const History history = civ3::the_history();
 		h.require(history.first() && history.last(), "The saved game has a history range");
 		screen.range_from() = history.first()->turn();
 		screen.range_to() = history.last()->turn();
@@ -322,9 +327,9 @@ struct NetworkMeeting {
 	// The network layer joined, as a joining machine's is (0x0049ac9f
 	// writes the phase).
 	NetworkMeeting(Harness& harness, int32_t with)
-	    : h(harness), form(the_diplomacy_form()),
+	    : h(harness), form(civ3::the_diplomacy_form()),
 	      me(the_main_screen().screen_player().get()), other(with),
-	      phase(net::net_globals::multiplayer_state()), previous(phase) {
+	      phase(net::multiplayer_state()), previous(phase) {
 		phase = net::layer_joined;
 		form.other() = other;
 		form.mode() = 2;
@@ -543,7 +548,7 @@ CIV3_RULE_TEST("ui_lists", "context_menu_right_down", "0x0061a930", test_context
 // (city_form_vtable 0x006658b0).
 void test_city_lists(Harness& h) {
 	h.load_save("saves/iroquois_wonders.SAV");
-const CityForm form = the_city_form();
+const CityForm form = civ3::the_city_form();
 	const Player p = player(1);
 	const City city(the_city_list().object(p.capital()).as<City>());
 	h.require(static_cast<bool>(city), "The player has a capital");

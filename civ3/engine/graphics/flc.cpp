@@ -13,6 +13,7 @@
 // memset, and the palette list's `add` into open.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -85,6 +86,8 @@ namespace {
 
 using civ3::PaletteList;
 using civ3::PaletteListNode;
+
+CIV3_GLOBAL(flc_list_palette, flc_list_palette, civ3::gaddr<Palette>);
 
 // `rep stosd` then `rep stosb`: n bytes of `byte`.
 void fill(civ3::gaddr<void> to, uint8_t byte, uint32_t n) {
@@ -227,8 +230,8 @@ void add_list_palette() {
 				const PaletteListNode n = head;
 				n.vbtable() = CIV3_VTABLE(palette_node_vbtable);
 				n.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-				n.base_arena() = civ3::flc_object_arena().get();
-				civ3::flc_object_arena() = nullptr;
+				n.base_arena() = civ3::object_arena().get();
+				civ3::object_arena() = nullptr;
 				n.vbtable().virtual_base<civ3::ArenaVirtualBase>(1).vtable() = CIV3_VTABLE(palette_node_virtual_vtable);
 			}
 		} else {
@@ -477,7 +480,7 @@ uint32_t civ3::engine::flc_open(civ3::Flc flc, gaddr<const char> source, uint32_
 			add_list_palette();
 			palette = *civ3::the_palette_list().made();
 			palette.make_palette();
-			civ3::flc_list_palette_ptr().set(palette);
+			flc_list_palette().set(palette);
 		}
 		flc.palette().set(palette);
 		if (const uint32_t r = civ3::engine::flc_load(flc, flags)) return fail(r);

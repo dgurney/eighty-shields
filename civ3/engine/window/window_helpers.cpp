@@ -2,6 +2,7 @@
 // release, its frame's surfaces, and the form's forwarders to its surface
 // and to the window's frame.
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 
 namespace {

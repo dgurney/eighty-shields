@@ -1,4 +1,5 @@
 #include "civ3/ui/main_screen.h"
+#include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/layer.h"
 #include "civ3/guest/override.h"
@@ -23,6 +24,8 @@ CIV3_STRING(str_mp_two_players_with_same_number, "MP_TWO_PLAYERS_WITH_SAME_NUMBE
 #include "platform/timer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

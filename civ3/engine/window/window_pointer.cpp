@@ -4,6 +4,7 @@
 // sprite of its own drawn by the engine over the hidden system cursor, a
 // system cursor, or a resize cursor over its frame's edges.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
@@ -20,7 +21,6 @@ using civ3::Surface;
 using civ3::UiRect;
 using civ3::Window;
 
-
 struct PointerPositionLayout { int32_t x, y; };
 struct PointerPosition : View<PointerPosition, PointerPositionLayout> {
 	using View::View;
@@ -35,14 +35,11 @@ struct CursorHandle : View<CursorHandle, CursorHandleLayout> {
 static_assert(offsetof(CursorHandleLayout, handle) == 4);
 
 CIV3_GLOBAL(pointer_screen, pointer_screen, PointerPosition);
-CIV3_GLOBAL(window_roots, window_roots, gaddr<Window>[0x80]);
-CIV3_GLOBAL(window_root_count, window_root_count, int32_t);
-CIV3_GLOBAL(transparent_color, color_key, uint32_t);
 CIV3_GLOBAL(cursor_hotspot, window_cursor_hotspot, PointerPosition);
 CIV3_GLOBAL(resize_cursor, window_resize_cursor, uint32_t);
 
 bool open(Window w) { return w.style() & Window::open_style; }
-uint32_t key() { return transparent_color().get() & 0x7fffffff; }
+uint32_t key() { return color_key().get() & 0x7fffffff; }
 uint32_t pixel(Surface surface, int32_t x, int32_t y) {
 	return surface_get_pixel(surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 }
@@ -245,8 +242,8 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 	if (x != -1 && y != -1) {
 		lx = x;
 		ly = y;
-	} else if (const Ptr<WindowGraphics> graphics = window_graphics()) {
-		graphics->screen_to_client(lx.ptr(), ly.ptr());
+	} else if (const WindowGraphics graphics = window_graphics()) {
+		graphics.screen_to_client(lx.ptr(), ly.ptr());
 	} else {
 		// With no graphics object the original leaves the point unset.
 		lx = 0;
@@ -259,7 +256,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 	else window_origin_from_screen(window, xs.ptr(), ys.ptr());
 	auto erase = [&](uint32_t show) { window_cursor_erase(show); };
 	auto system = [&](uint32_t name) {
-		cursor_sprite() = nullptr;
+		window_cursor_sprite() = nullptr;
 		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name));
 	};
 	if (!window) {
@@ -270,36 +267,36 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 	const Window w = window;
 	if (!window_system().pointer_in_frame().get() && !(w.flags() & 0x4000000)) {
 		if (w.cursor_image()) {
-			if (!cursor_sprite().get()) {
+			if (!window_cursor_sprite().get()) {
 				while (platform::input::show_cursor(false) >= 0) {
 				}
 			} else {
 				erase(0);
 			}
-			if (w.cursor_image() != cursor_sprite().get()) {
+			if (w.cursor_image() != window_cursor_sprite().get()) {
 				const civ3::Sprite sprite(w.cursor_image());
-				cursor_width() = static_cast<uint32_t>(sprite.width());
-				cursor_height() = static_cast<uint32_t>(sprite.height());
+				window_cursor_width() = static_cast<uint32_t>(sprite.width());
+				window_cursor_height() = static_cast<uint32_t>(sprite.height());
 				cursor_hotspot().x() = w.cursor_x();
 				cursor_hotspot().y() = w.cursor_y();
 				const Surface pending = pending_surface();
 				const JglSurface before = drawing_surface(pending);
-				const uint32_t cw = cursor_width(), ch = cursor_height();
+				const uint32_t cw = window_cursor_width(), ch = window_cursor_height();
 				bool same = static_cast<uint32_t>(before ? before.width() : 0) == cw;
 				if (same) {
 					const JglSurface again = drawing_surface(pending);
 					same = static_cast<uint32_t>(again ? again.height() : 0) == ch;
 				}
 				if (!same)
-					surface_init(pending, cursor_width().get(), cursor_height().get(), 0, 1, 0, 0);
+					surface_init(pending, window_cursor_width().get(), window_cursor_height().get(), 0, 1, 0, 0);
 			}
 			const int32_t cx = lx.get() - cursor_hotspot().x().get();
 			const int32_t cy = ly.get() - cursor_hotspot().y().get();
-			cursor_x() = cx;
-			cursor_y() = cy;
-			cursor_sprite().set(w.cursor_image());
-			const uint32_t cw = cursor_width().get();
-			const uint32_t ch = cursor_height().get();
+			window_cursor_x() = cx;
+			window_cursor_y() = cy;
+			window_cursor_sprite().set(w.cursor_image());
+			const uint32_t cw = window_cursor_width().get();
+			const uint32_t ch = window_cursor_height().get();
 			surface_copy_area(screen_surface(), pending_surface(), static_cast<uint32_t>(cx), static_cast<uint32_t>(cy), 0, 0, cw, ch);
 			civ3::storage_t<UiRect> r_storage{};
 			const UiRect r = civ3::local_view<UiRect>(r_storage);
@@ -307,7 +304,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 			r.top() = cy;
 			r.right() = static_cast<int32_t>(cw + static_cast<uint32_t>(cx));
 			r.bottom() = static_cast<int32_t>(ch + static_cast<uint32_t>(cy));
-			const UiRect dirty = cursor_dirty();
+			const UiRect dirty = window_cursor_dirty();
 			civ3::set_rect(dirty, civ3::get_rect(r).united(civ3::get_rect(dirty)));
 			if (!present) return;
 			const uint32_t was = window_system().presenting();
@@ -317,12 +314,12 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 			dirty.left() = dirty.right();
 			return;
 		}
-		if (cursor_sprite().get()) {
+		if (window_cursor_sprite().get()) {
 			erase(1);
 			while (platform::input::show_cursor(true) < 1) {
 			}
 		}
-		cursor_sprite() = nullptr;
+		window_cursor_sprite() = nullptr;
 		if (const CursorHandle cursor = CursorHandle(w.cursor_214().get().as<CursorHandle>()); cursor && cursor.handle()) {
 			platform::input::set_cursor(static_cast<platform::input::SystemCursor>(cursor.handle().get()));
 			return;
@@ -366,7 +363,7 @@ void window_cursor_update(Window window, uint32_t present, int32_t x, int32_t y)
 		return;
 	}
 	erase(1);
-	cursor_sprite() = nullptr;
+	window_cursor_sprite() = nullptr;
 	resize_cursor() = 1;
 	platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name));
 }

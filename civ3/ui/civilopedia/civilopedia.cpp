@@ -1,4 +1,5 @@
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/image_strings.h"
 #include "civ3/ui/popup.h"
 #include "civ3/engine/drawing.h"
@@ -70,17 +71,44 @@ CIV3_STRING(str_the, "THE ");
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/controls.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(civilopedia_backgrounds, civilopedia_backgrounds, gaddr<const char>[8], {
+	str_civilopedia_backgrounds_0.ptr(),
+	str_civilopedia_backgrounds_1.ptr(),
+	str_civilopedia_backgrounds_2.ptr(),
+	str_civilopedia_backgrounds_3.ptr(),
+	str_civilopedia_backgrounds_4.ptr(),
+	str_civilopedia_backgrounds_5.ptr(),
+	str_civilopedia_backgrounds_6.ptr(),
+	str_civilopedia_backgrounds_7.ptr()
+});
+CIV3_GLOBAL_INIT(civilopedia_cover_pictures, civilopedia_cover_pictures, gaddr<const char>[8], {
+	str_civilopedia_cover_pictures_0.ptr(),
+	str_civilopedia_cover_pictures_1.ptr(),
+	str_civilopedia_cover_pictures_2.ptr(),
+	str_civilopedia_cover_pictures_3.ptr(),
+	str_civilopedia_cover_pictures_4.ptr(),
+	str_civilopedia_cover_pictures_5.ptr(),
+	str_civilopedia_cover_pictures_6.ptr(),
+	str_civilopedia_cover_pictures_7.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(the_slider_track_sprite, slider_track_sprite, Sprite);
-CIV3_GLOBAL(civilopedia_covers, civilopedia_covers, embed<Sprite>[8]);
 
 // A key kept while civilopedia_read reads the concepts (0x004c9930).
 struct ConceptKeyLayout {
@@ -96,7 +124,6 @@ struct ConceptKey : View<ConceptKey, ConceptKeyLayout> {
 	using View::View;
 	CIV3_FIELDS(next, key)
 };
-
 
 } // namespace
 
@@ -356,7 +383,7 @@ void civilopedia_show(Civilopedia self) {
 	civ3::ui::scroll_bar_create(row_bar, 0x1b, 0x228, 0x14, 0x96, self.form().window().ptr(), 0, 0);
 	row_bar.as<Window>().close();
 	civ3::ui::scroll_bar_create(column_bar, 0x94, 0x208, 0x12c, 0x14, self.form().window().ptr(), 1, 0);
-	column_bar.colors()[1] = the_slider_track_sprite();
+	column_bar.colors()[1] = art_assets::slider_track_sprite();
 	column_bar.as<Window>().close();
 	civ3::ui::window_open(self.form().window(), 0);
 	civ3::game::play_sound_effect(0x15);

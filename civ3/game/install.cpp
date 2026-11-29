@@ -11,6 +11,7 @@
 // The start-up's folders go through the C runtime's _mkdir, which is the
 // platform's (civ3/crt/), and leaves errno as the original's does.
 
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -23,6 +24,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -41,7 +43,6 @@ namespace {
 namespace crt = civ3::crt;
 using namespace civ3;
 
-CIV3_GLOBAL_INIT(install_no_game_running, no_game_running, uint32_t, 1);
 
 } // namespace
 
@@ -50,7 +51,7 @@ bool civ3::install::min_install() { return false; }
 bool civ3::install::startup_init() {
 	for (const gaddr<const char> folder : {::source_literals::str_saves.ptr(), ::source_literals::str_saves_auto.ptr(), ::source_literals::str_scenarios_folder.ptr()})
 		crt::_mkdir(folder);
-	install_no_game_running() = 1;
+	civ3::no_game_running() = 1;
 	const gaddr<char> version =
 		paths::scenario_resolve(the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
 	civ3::engine::text_open(version, ::source_literals::str_language_key.ptr());

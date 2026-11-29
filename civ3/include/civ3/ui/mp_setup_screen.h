@@ -203,10 +203,6 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	CIV3_VIRTUAL(scrolled, scrolled_slot, void(int32_t, int32_t))
 };
 
-CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
-CIV3_GLOBAL_ALIAS(mp_session_joining, mp_session, the_mp_session().native().session_joining);
-CIV3_GLOBAL_ALIAS(mp_session_name, mp_session, the_mp_session().native().session_name);
-CIV3_GLOBAL_ALIAS(mp_session_name_flag, mp_session, the_mp_session().native().session_name_flag);
 
 } // namespace civ3
 

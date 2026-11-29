@@ -1,4 +1,5 @@
 #include "civ3/engine/arena.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -13,6 +14,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
+#include "civ3/ui/state.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -21,15 +23,11 @@ namespace {
 
 namespace crt = civ3::crt;
 
-
 using civ3::ChoiceGrid;
 using civ3::NameList;
 
 civ3::ListBoxBase part_of(ChoiceGrid grid) { return grid.part(); }
 civ3::Surface surface_of(ChoiceGrid grid) { return grid.form().surface(); }
-
-CIV3_GLOBAL(staged_object_arena, object_arena, civ3::gaddr<civ3::Arena>);
-
 
 bool seek(NameList list, int32_t at) {
 	const int32_t count = list.count();
@@ -121,8 +119,8 @@ ChoiceGrid civ3::ui::choice_grid_construct(ChoiceGrid self, uint32_t most_derive
 	const NameList list = self.pictures();
 	list.vbtable() = CIV3_VTABLE(choice_grid_names_vbtable);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	list.base_arena() = staged_object_arena();
-	staged_object_arena() = nullptr;
+	list.base_arena() = civ3::object_arena();
+	civ3::object_arena() = nullptr;
 	set_name_vtables(list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	list.first() = 0;
 	list.cursor() = 0;
@@ -154,7 +152,7 @@ void civ3::ui::choice_grid_destruct(Form form) {
 	set_name_vtables(list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	name_list_clear_inline(list);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	staged_object_arena() = list.base_arena();
+	civ3::object_arena() = list.base_arena();
 	table_destruct(self.regions());
 }
 void civ3::ui::choice_grid_names_clear(gaddr<void> base) {
@@ -167,10 +165,10 @@ NameList civ3::ui::choice_grid_names_delete(gaddr<void> base, uint32_t flags) {
 	choice_grid_names_clear(base);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	const gaddr<civ3::Arena> arena = list.base_arena();
-	staged_object_arena() = arena;
+	civ3::object_arena() = arena;
 	if ((flags & 1) && list) {
 		if (!arena) crt::free(list.ptr());
-		staged_object_arena() = nullptr;
+		civ3::object_arena() = nullptr;
 	}
 	return list;
 }
@@ -292,7 +290,7 @@ uint32_t civ3::ui::choice_grid_attach_thunk(ListBoxBase entry, Window parent, in
 void civ3::ui::choice_grid_draw_item(ChoiceGrid self, int32_t at) {
 	const Form parent = *self.form().window().parent();
 	if (!parent) return;
-	if (const civ3::JglObject jgl = *civ3::jgl_object_ptr(); jgl)
+	if (const civ3::JglObject jgl = *civ3::the_jgl(); jgl)
 		jgl.set_sprite_scale(static_cast<uint32_t>(self.scale_num()), static_cast<uint32_t>(self.scale_num()), static_cast<uint32_t>(self.scale_den()));
 	civ3::ListBoxBase part = self.part();
 	const int32_t per = part.column_rows().get();

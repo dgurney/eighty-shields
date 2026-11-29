@@ -4,6 +4,7 @@
 // the frame.
 
 #include "civ3/engine/text.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/frame.h"

@@ -75,12 +75,6 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	                          industrial_background = 0x266c;
 };
 
-CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
-CIV3_GLOBAL_ALIAS(advisor_background, advisors, the_advisors().form().surface().native());
-
-CIV3_GLOBAL(science_advisor_page, science_advisor_page, uint32_t);
-CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);
-
 namespace ui {
 
 // The screen shown refreshed, and shown if it asks to be; the science

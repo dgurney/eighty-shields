@@ -24,7 +24,6 @@ struct TutorialScreen : View<TutorialScreen, TutorialScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(lesson_state, showing, lesson_popup)
 };
-CIV3_GLOBAL(the_tutorial_screen, tutorial_screen, TutorialScreen);
 
 } // namespace civ3
 

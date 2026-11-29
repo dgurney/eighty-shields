@@ -4,6 +4,7 @@
 // the screen player sees a unit, or a tile's units hide it.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/mp_lobby.h"
@@ -35,16 +36,13 @@ CIV3_STRING(str_play_intro, "PlayIntro");
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
+#include "civ3/net/state.h"
 
 #include <cstddef>
 
 namespace civ3::ui {
-
-namespace {
-
-
-
-} // namespace
 
 void main_screen_new_game(MainScreen self) {
 	if (mp_join_pending()) return;
@@ -56,7 +54,7 @@ void main_screen_new_game(MainScreen self) {
 	const MoviePlayer movie = civ3::native_view<MoviePlayer>(playback);
 	civ3::storage_t<char[0x110]> path_storage{};
 	const gaddr<char> path = civ3::local_view<char[0x110]>(path_storage).ptr();
-	const engine::WindowGraphics graphics = *engine::window_graphics();
+	const engine::WindowGraphics graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);
 	movie.window() = graphics.window_handle();
 	const gaddr<char> source = paths::scenario_resolve(the_scenario(), ::source_literals::str_intro_movie.ptr(), false);

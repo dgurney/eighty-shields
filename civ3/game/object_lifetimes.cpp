@@ -7,6 +7,7 @@
 // are never dispatched.
 
 #include "civ3/engine/saved_fields.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/object_lifetimes.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/animation.h"
@@ -24,6 +25,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/player.h"
+#include "civ3/game/state.h"
 
 #include <array>
 
@@ -35,8 +37,6 @@ CIV3_STRING(str_espn, "Espn");
 
 } // namespace source_literals
 } // namespace
-
-CIV3_GLOBAL(lifetime_line_renderer, opengl_renderer, civ3::LineRenderer);
 
 namespace {
 
@@ -254,23 +254,23 @@ void civ3::game::city_list_destroy() {
 	return;
 }
 void civ3::game::colony_list_destroy() {
-	id_list_end(civ3::colonies(), CIV3_VTABLE(colony_id_list_vtable));
+	id_list_end(civ3::the_colony_list(), CIV3_VTABLE(colony_id_list_vtable));
 	return;
 }
 void civ3::game::airbase_list_destroy() {
-	id_list_end(civ3::airbases(), CIV3_VTABLE(airbase_id_list_vtable));
+	id_list_end(civ3::the_airbase_list(), CIV3_VTABLE(airbase_id_list_vtable));
 	return;
 }
 void civ3::game::radar_tower_list_destroy() {
-	id_list_end(civ3::radar_towers(), CIV3_VTABLE(radar_tower_id_list_vtable));
+	id_list_end(civ3::the_radar_tower_list(), CIV3_VTABLE(radar_tower_id_list_vtable));
 	return;
 }
 void civ3::game::outpost_list_destroy() {
-	id_list_end(civ3::outposts(), CIV3_VTABLE(outpost_id_list_vtable));
+	id_list_end(civ3::the_outpost_list(), CIV3_VTABLE(outpost_id_list_vtable));
 	return;
 }
 void civ3::game::victory_location_list_destroy() {
-	id_list_end(civ3::victory_locations(), CIV3_VTABLE(victory_location_id_list_vtable));
+	id_list_end(civ3::the_victory_location_list(), CIV3_VTABLE(victory_location_id_list_vtable));
 	return;
 }
 void civ3::game::unit_list_destroy() {
@@ -291,7 +291,7 @@ void civ3::game::players_destroy() {
 	return;
 }
 civ3::Word civ3::game::game_destroy() { return game_destruct(the_game()); }
-uint32_t civ3::game::opengl_renderer_destroy() { return (civ3::engine::opengl_destruct(lifetime_line_renderer()), 0u); }
+uint32_t civ3::game::opengl_renderer_destroy() { return (civ3::engine::opengl_destruct(civ3::the_line_renderer()), 0u); }
 // The game's base class's destructor: its arrays by continent (with their
 // count), tech and building freed, the rest of its arrays, then its date's,
 // plague's and its records' DataIO destructors. The game's own destructor

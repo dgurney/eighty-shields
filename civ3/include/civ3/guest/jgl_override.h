@@ -20,5 +20,7 @@
 // A mutable global, string or constant of jgl.dll.
 #define JGL_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(jgl, accessor, name, __VA_ARGS__)
 #define JGL_GLOBAL_INIT(accessor, name, T, ...) CIV3_GLOBAL_INIT_IN(jgl, accessor, name, T, __VA_ARGS__)
+#define JGL_SHARED(accessor, owner, name, ...) CIV3_SHARED_IN(jgl, accessor, owner, name, __VA_ARGS__)
+#define JGL_SHARED_INIT(accessor, owner, name, T, ...) CIV3_SHARED_INIT_IN(jgl, accessor, owner, name, T, __VA_ARGS__)
 #define JGL_LITERAL(name, T, ...) CIV3_LITERAL_IN(jgl, name, T, __VA_ARGS__)
 #define JGL_STRING(name, text) CIV3_LITERAL_IN(jgl, name, char[sizeof(text)], text)

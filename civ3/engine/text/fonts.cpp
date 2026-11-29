@@ -1,5 +1,6 @@
 // Engine font objects and the eight style rows of the font table.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
@@ -25,9 +26,6 @@ using civ3::gaddr;
 using civ3::JglFont;
 using civ3::Local;
 
-CIV3_GLOBAL(global_font, font_global, DrawingFont);
-
-
 struct FontArrayLayout {
 	int32_t count;
 	civ3::embed<DrawingFont> first;
@@ -47,7 +45,7 @@ civ3::DrawingFont civ3::engine::font_construct(const civ3::DrawingFont font) {
 	return font;
 }
 void civ3::engine::font_release(const civ3::DrawingFont font) {
-	if (font.jgl_font()) jgl_object_ptr()->destroy_font(font.jgl_font());
+	if (font.jgl_font()) the_jgl()->destroy_font(font.jgl_font());
 	font.baseline_height()=0;font.line_height()=0;font.ascent()=0;font.descent()=0;font.extra_height()=-1;
 	return;
 }
@@ -58,13 +56,13 @@ void civ3::engine::font_destruct(const civ3::DrawingFont font) {
 uint32_t civ3::engine::font_create(DrawingFont font, gaddr<const char> name, uint32_t size, uint32_t style) {
 	if (!name) return 3;
 	font_release(font);
-	font.jgl_font() = jgl_object_ptr()->make_font(font ? font.jgl_font().ptr() : nullptr);
+	font.jgl_font() = the_jgl()->make_font(font ? font.jgl_font().ptr() : nullptr);
 	return font.jgl_font()->create(name, size, style);
 }
 uint32_t civ3::engine::font_create_file(DrawingFont font, gaddr<const char> path, gaddr<const char> name, uint32_t size, uint32_t style) {
 	if (!path || !name) return 0x10;
 	font_release(font);
-	font.jgl_font() = jgl_object_ptr()->make_font(font ? font.jgl_font().ptr() : nullptr);
+	font.jgl_font() = the_jgl()->make_font(font ? font.jgl_font().ptr() : nullptr);
 	return font.jgl_font()->create_file(path, name, size, style);
 }
 uint32_t civ3::engine::font_text_width(const civ3::DrawingFont font, const gaddr<const char> text) {
@@ -119,15 +117,15 @@ civ3::gaddr<const char> civ3::engine::font_wrap_text(DrawingFont font, gaddr<con
 uint32_t civ3::engine::fonts_initialize(const civ3::DrawingFont font) {
 	if (!font) return 3;
 	civ3::engine::fonts_shutdown();
-	const uint32_t result=jgl_object_ptr()->initialize_fonts();
+	const uint32_t result=the_jgl()->initialize_fonts();
 	if (result) return result;
-	default_font_ptr() = font;
+	default_font() = font;
 	if (!font.jgl_font()) return font_create(font, ::source_literals::font_default_name.ptr(), 12, 0);
 	return 0;
 }
 void civ3::engine::fonts_shutdown() {
-	if (jgl_object_ptr()) jgl_object_ptr()->shutdown_fonts();
-	default_font_ptr() = nullptr;
+	if (the_jgl()) the_jgl()->shutdown_fonts();
+	default_font() = nullptr;
 	return;
 }
 civ3::DrawingFontTable civ3::engine::font_table_construct(const civ3::DrawingFontTable table) {
@@ -197,9 +195,9 @@ DrawingFont civ3::engine::font_table_get(const civ3::DrawingFontTable table, con
 	return table.fonts()[static_cast<uint32_t>(count) * static_cast<uint32_t>(style) + static_cast<uint32_t>(index)];
 }
 uint32_t civ3::engine::font_global_initialize() {civ3::engine::font_global_construct();return civ3::engine::font_global_register();}
-civ3::DrawingFont civ3::engine::font_global_construct() {return civ3::engine::font_construct(global_font());}
+civ3::DrawingFont civ3::engine::font_global_construct() {return civ3::engine::font_construct(civ3::global_font());}
 uint32_t civ3::engine::font_global_register() {return platform::lifetime::on_exit(&civ3::engine::font_global_destruct);}
 void civ3::engine::font_global_destruct() {
-	global_font().vtable()=CIV3_VTABLE(font_vtable);
-	civ3::engine::font_release(global_font());
+	civ3::global_font().vtable()=CIV3_VTABLE(font_vtable);
+	civ3::engine::font_release(civ3::global_font());
 }

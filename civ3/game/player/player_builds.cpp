@@ -20,6 +20,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -57,7 +58,6 @@ constexpr int32_t scale_per_city = 6, scale_least = 3, scale_most = 10;
 constexpr uint32_t wonder_flag_100 = 0x100;
 // A city's order of an improvement.
 constexpr int32_t order_improvement = 1;
-
 
 civ3::biq::Civilization civilization(const Player& p) {
 	return civ3::the_scenario().civilizations()[p.race()];

@@ -1,4 +1,5 @@
 #include "civ3/engine/window_state.h"
+#include "civ3/engine/state.h"
 // The edit field's wrap, its caret's place and its paint. The locals whose
 // addresses they pass on (the asterisks' buffer, the starts of the lines,
 // the rectangle and the count of lines) stay where the original's frames
@@ -19,7 +20,6 @@ using civ3::TextField;
 using civ3::gaddr;
 using civ3::Surface;
 namespace ef = civ3::edit_field;
-
 
 // Whether `a` is below `b` as the original compares two of the text's
 // places, as signed dwords (jl). A masked field's line starts point into its

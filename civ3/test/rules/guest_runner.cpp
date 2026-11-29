@@ -1,5 +1,6 @@
 // Runs the hand-written rules against the original game's committed results.
 #include "platform/log.h"
+#include "civ3/engine/state.h"
 #include "platform/host/process.h"
 #include "civ3/test/rules/harness.h"
 
@@ -23,6 +24,8 @@
 #include "platform/host/config.h"
 #include "platform/vfs.h"
 #include "game_start.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <SDL3/SDL.h>
 
@@ -45,11 +48,6 @@
 namespace fs = std::filesystem;
 
 namespace {
-
-CIV3_GLOBAL(window_defaults_word, unknown_0074cf90, uint32_t);
-CIV3_GLOBAL(text_palette, text_palette, civ3::gaddr<civ3::Palette>);
-CIV3_GLOBAL(static_palette, static_palette, civ3::Palette);
-CIV3_GLOBAL(color_key, color_key, uint32_t);
 
 std::vector<civ3::rule_test::TestEntry>& registry() {
 	static std::vector<civ3::rule_test::TestEntry> list;
@@ -133,7 +131,7 @@ ExpectedFile load_expected(const fs::path& file) {
 void init_engine_and_scenario() {
 	civ3::the_game().random().state() = 1;
 	civ3::crt::srand(1u);
-	window_defaults_word() |= 4;
+	civ3::unknown_0074cf90() |= 4;
 	civ3::flavors::read_prefs();
 	civ3::engine::debug_trace();
 
@@ -144,12 +142,12 @@ void init_engine_and_scenario() {
 	    civ3::engine::engine_start(jgl_dll.ptr(), title.ptr(), start_flags, icon);
 	if (failed) throw std::runtime_error("engine_start failed");
 
-	const uint32_t mode_failed = civ3::engine::window_graphics()->set_mode(1024, 768, 16);
+	const uint32_t mode_failed = civ3::engine::window_graphics().set_mode(1024, 768, 16);
 	if (mode_failed) throw std::runtime_error("window_graphics::set_mode failed");
 
-	text_palette().set(static_palette());
-	color_key() = 0x80007c1fu;
-	civ3::engine::window_graphics()->start();
+	civ3::text_palette().set(civ3::the_static_palette());
+	civ3::color_key() = 0x80007c1fu;
+	civ3::engine::window_graphics().start();
 
 	civ3::ScratchView<civ3::UiRect> rect;
 	rect->left() = 0;
@@ -192,7 +190,7 @@ public:
 		// Allocate MapView tile records and surfaces just as load_game_dialog
 		// does after loading, so rules that refresh territory borders (city
 		// capture, culture expansion, founding, razing) have valid map views.
-		civ3::ui::map_view_lay_out(civ3::net::screens::map_view(), 160, 120, uint8_t{0});
+		civ3::ui::map_view_lay_out(civ3::map_view(), 160, 120, uint8_t{0});
 	}
 
 	void set_game_rng(uint32_t seed) override { civ3::the_game().random().state() = seed; }

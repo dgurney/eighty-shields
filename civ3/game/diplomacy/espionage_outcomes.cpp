@@ -2,6 +2,8 @@
 
 #include "civ3/engine/files.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/unit_state.h"
@@ -21,6 +23,7 @@
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -72,8 +75,6 @@ using namespace civ3;
 using civ3::Map;
 using civ3::Player;
 using civ3::gaddr;
-CIV3_GLOBAL(technology_thief, advisor_spy, int32_t);
-CIV3_GLOBAL(technology_victim, advisor_victim, int32_t);
 CIV3_GLOBAL(technology_target_city, advisor_city, gaddr<City>);
 
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -103,7 +104,6 @@ constexpr uint32_t relation_spies_caught = 4;
 // The labels that a theft gives a person's science advisor.
 constexpr uint32_t order_improvement = 1, order_unit = 2;
 
-
 City city_at(int32_t id) { return {the_city_list().object(id).as<City>()}; }
 // The name of player q's capital, as the original reads it of no city too.
 gaddr<char> capital_name(int32_t q) {
@@ -126,7 +126,7 @@ void text(uint32_t index, gaddr<const char> s) {
 gaddr<char> government_title(int32_t q) {
 	const int32_t government = civ3::player(q).government();
 	const int32_t gender = players::leader_gender(civ3::player(q));
-	return civ3::biq::government::leader_title(leader_titles().ptr(), government, gender);
+	return civ3::biq::government::leader_title(civ3::leader_titles().ptr(), government, gender);
 }
 template <auto Name>
 civ3::gaddr<char> of_player(int32_t q) {
@@ -325,8 +325,7 @@ void steal_tech(Espionage e) {
 	Field<int32_t> era = civ3::player(victim).era();
 	const int32_t kept = era;
 	era = civ3::player(e.owner()).era();
-	technology_thief() = e.owner();
-	technology_victim() = victim;
+	civ3::game::the_interface().set_tech_tree_theft(e.owner(), victim);
 	technology_target_city() = city;
 	civ3::game::the_interface().open_advisor(static_cast<int32_t>(science_advisor));
 	civ3::player(city.owner()).era() = kept;

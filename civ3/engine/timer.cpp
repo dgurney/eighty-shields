@@ -2,6 +2,7 @@
 // timer (timeSetEvent), on a thread of its own, and a longer one as a window
 // timer (SetTimer), whose ticks come with the window's messages.
 #include "civ3/engine/timer.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/runtime.h"

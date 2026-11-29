@@ -137,14 +137,6 @@ struct SoundPlaylistProxy : View<SoundPlaylistProxy, SoundPlaylistProxyLayout> {
 	using View::View;
 	CIV3_FIELDS(wave, tracks, count)
 };
-CIV3_GLOBAL(the_sound_wave_manager, sound_wave_manager, SoundDevice);
-CIV3_GLOBAL(the_sound_midi_manager, sound_midi_manager, SoundDevice);
-CIV3_GLOBAL(the_sound_input_manager, sound_input_manager, SoundDevice);
-CIV3_GLOBAL(sound_first, sound_first, gaddr<SoundProxy>);
-CIV3_GLOBAL(sound_last, sound_last, gaddr<SoundProxy>);
-
-CIV3_GLOBAL(sound_initialized, sound_initialized, uint32_t);
-CIV3_GLOBAL(sound_module, sound_module, uint32_t);
 
 } // namespace civ3
 

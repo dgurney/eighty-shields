@@ -27,6 +27,7 @@
 #include "civ3/game/map_placement.h"
 #include "civ3/game/new_game.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -35,7 +36,6 @@ using civ3::Map;
 using civ3::Tile;
 using civ3::gaddr;
 namespace map = civ3::map;
-
 
 // The features' bit of a chokepoint, which mark_chokepoints sets, and bit 22,
 // of a tile that the terrain's fixes keep, which the generation clears after

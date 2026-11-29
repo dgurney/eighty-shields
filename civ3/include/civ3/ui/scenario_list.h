@@ -49,11 +49,6 @@ struct ScenarioScreen : View<ScenarioScreen, ScenarioScreenLayout> {
 	static constexpr uint32_t redraw = 0x124, show = 0x128;
 };
 
-// The three lists (scenario_lists_fill's), for what reads them by name.
-CIV3_GLOBAL(scenario_biq_files, scenario_list_biq, NameList);
-CIV3_GLOBAL(scenario_bix_files, scenario_list_bix, NameList);
-CIV3_GLOBAL(scenario_bic_files, scenario_list_bic, NameList);
-
 namespace scenario_list {
 
 // The lists made from the folders: Conquests!' (`scenarios` 0), its BIQ

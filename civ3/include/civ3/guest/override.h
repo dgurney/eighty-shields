@@ -22,5 +22,7 @@
 // Mutable globals, strings, and constants of Civ3Conquests.exe.
 #define CIV3_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(civ3, accessor, name, __VA_ARGS__)
 #define CIV3_GLOBAL_INIT(accessor, name, T, ...) CIV3_GLOBAL_INIT_IN(civ3, accessor, name, T, __VA_ARGS__)
+#define CIV3_SHARED(accessor, owner, name, ...) CIV3_SHARED_IN(civ3, accessor, owner, name, __VA_ARGS__)
+#define CIV3_SHARED_INIT(accessor, owner, name, T, ...) CIV3_SHARED_INIT_IN(civ3, accessor, owner, name, T, __VA_ARGS__)
 #define CIV3_LITERAL(name, T, ...) CIV3_LITERAL_IN(civ3, name, T, __VA_ARGS__)
 #define CIV3_STRING(name, text) CIV3_LITERAL_IN(civ3, name, char[sizeof(text)], text)

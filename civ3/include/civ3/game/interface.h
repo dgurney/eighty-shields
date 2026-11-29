@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "civ3/engine/animation.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/new_game.h"
@@ -405,6 +406,20 @@ public:
 	virtual void resume_input() = 0;
 	// The main screen and its turn window closed at a game's end.
 	virtual void leave_main() = 0;
+
+	// The interface's records that a saved game holds (the main screen's
+	// CNSL, the foreign advisor's FAXX), and whether a load is being resumed
+	// (the main screen's loading).
+	virtual DataIO console_record() = 0;
+	virtual DataIO foreign_advisor_record() = 0;
+	virtual bool loading() = 0;
+	virtual void set_loading(bool loading) = 0;
+	// The science advisor's tree set to show what a spy stole: the thief and
+	// the player it stole from.
+	virtual void set_tech_tree_theft(int32_t thief, int32_t victim) = 0;
+	// Bits joined to the list parts' image defaults' flags (WinMain's 4)
+	// [what: their meaning].
+	virtual void add_list_defaults_flags(uint32_t bits) = 0;
 
 	// ------------------------------------------------- the game's lifecycle
 

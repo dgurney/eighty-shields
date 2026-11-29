@@ -6,6 +6,7 @@
 // time and the remark among those the speaker's fate allows.
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/image_strings.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
@@ -74,11 +75,32 @@ CIV3_LITERAL(victory_screen_leader_y, int32_t[80], {
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/end_screens.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <optional>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(victory_screen_pictures, victory_screen_pictures, gaddr<const char>[10], {
+	str_victory_screen_pictures_0.ptr(),
+	str_victory_screen_pictures_1.ptr(),
+	str_victory_screen_pictures_2.ptr(),
+	str_victory_screen_pictures_3.ptr(),
+	str_victory_screen_pictures_4.ptr(),
+	str_victory_screen_pictures_5.ptr(),
+	str_victory_screen_pictures_6.ptr(),
+	str_victory_screen_pictures_6.ptr(),
+	str_victory_screen_pictures_6.ptr(),
+	str_victory_screen_pictures_4.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::ui {
 
@@ -184,7 +206,7 @@ struct Remarks {
 // The labels of the speaker `p`'s remark, by the end's kind and its fate.
 Remarks remarks_of(VictoryScreen self, int32_t p) {
 	Remarks r;
-	const int32_t kind = self.kind(), sp = civ3::ui::screen_player().get();
+	const int32_t kind = self.kind(), sp = civ3::screen_player().get();
 	const Player who = player(p);
 	if (self.winner() == sp && kind != VictoryScreen::retirement) {
 		// To the screen player's victory.
@@ -207,7 +229,7 @@ Remarks remarks_of(VictoryScreen self, int32_t p) {
 			} else if (kind == VictoryScreen::domination) {
 				for (int k = 0; k < 4; ++k) r.add(labels::remarks_domination, 2);
 			}
-		} else if (who.destroyed_by() == civ3::ui::screen_player().get()) {
+		} else if (who.destroyed_by() == civ3::screen_player().get()) {
 			for (int k = 0; k < 2; ++k) r.add(labels::remarks_eliminated, 4);
 			if (kind == VictoryScreen::diplomatic) r.repeat(labels::remark_needed_no_allies, 8);
 			if (kind == VictoryScreen::culture) r.repeat(labels::remark_assimilated, 8);
@@ -229,7 +251,7 @@ Remarks remarks_of(VictoryScreen self, int32_t p) {
 	// conquest's or a score's), but tests the screen's kind, which is 7 in
 	// every defeat (victory_screen_show, 0x005ce830), so they never come.
 	r.add(labels::remarks_defeat, 10);
-	if (!in_game(p)) r.repeat(who.destroyed_by() == civ3::ui::screen_player().get() ? labels::remark_killed_off : labels::remark_together, 4);
+	if (!in_game(p)) r.repeat(who.destroyed_by() == civ3::screen_player().get() ? labels::remark_killed_off : labels::remark_together, 4);
 	return r;
 }
 
@@ -281,7 +303,7 @@ void victory_screen_show(VictoryScreen self, int32_t kind, int32_t winner) {
 	rng.state() = static_cast<uint32_t>(the_map().seed()) * 31u;
 	random::step(rng);
 	random::step(rng);
-	if (winner == civ3::ui::screen_player().get()) {
+	if (winner == civ3::screen_player().get()) {
 		// The screen player's victory, by the end's kind (Game::EndKind).
 		static constexpr int32_t kinds[] = {VictoryScreen::domination, VictoryScreen::conquest, VictoryScreen::culture,
 		                                    VictoryScreen::diplomatic,  VictoryScreen::space_race, VictoryScreen::score,
@@ -385,7 +407,7 @@ void victory_screen_set_up(VictoryScreen self) {
 	for (int32_t k = 1; k < int32_t{Player::count}; ++k) {
 		if (next >= int32_t{VictoryScreen::leader_slots} && k >= self.winner()) break;
 		if (k > the_game().last_player()) continue;
-		const int32_t sp = civ3::ui::screen_player().get(), w = self.winner(), kind = self.kind();
+		const int32_t sp = civ3::screen_player().get(), w = self.winner(), kind = self.kind();
 		int32_t slot = next;
 		key_text.at<uint8_t>(0) = 0;
 		const bool allied = k != w && alliances && (player(w).treaties()[k] & treaty_alliance);
@@ -489,11 +511,11 @@ void victory_screen_draw(VictoryScreen self) {
 				const uint32_t b = static_cast<uint32_t>(civ3::ftol(static_cast<double>(faded) * static_cast<double>(blue))) & 0xff;
 				// An RGB colour (bit 31) of the display's format.
 				uint32_t colour;
-				if ((*jgl_object_ptr()).is_rgb565() == 1) colour = ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3;
+				if ((*the_jgl()).is_rgb565() == 1) colour = ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3;
 				else colour = ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
 				engine::surface_set_style0(surface, colour, no_shadow, 2, 2);
 				draw_remark(self);
-				(*jgl_object_ptr()).is_rgb565();
+				(*the_jgl()).is_rgb565();
 				engine::surface_set_style0(surface, default_colour, no_shadow, 2, 2);
 			}
 		}

@@ -18,6 +18,7 @@
 // unwinds, is left out.
 
 #include "civ3/engine/rectangle.h"
+#include "jgl/state.h"
 #include "jgl/blit.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"

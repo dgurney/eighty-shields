@@ -1,6 +1,7 @@
 // The network object's queries and changes (civ3/include/civ3/net/mp_queries.h).
 
 #include "civ3/ui/main_screen.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/layer.h"
@@ -13,11 +14,12 @@
 #include "civ3/net/received.h"
 #include "civ3/net/senders.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 Unit current_unit() { return {civ3::the_main_screen().current_unit().get()}; }
 

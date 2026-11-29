@@ -1,4 +1,6 @@
 #include "civ3/ui/main_screen.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -50,9 +52,11 @@
 #include "civ3/ui/palace_view.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/source_literals.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "platform/input.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
@@ -72,30 +76,10 @@ CIV3_STRING(str_tile_info_pcx, "art\\TileInfo.pcx");
 namespace civ3::ui {
 namespace {
 
-CIV3_GLOBAL(popup_player_list, popup_player_list, uint32_t);
 CIV3_GLOBAL(debug_unit_type, debug_unit_type, int32_t);
 CIV3_GLOBAL(debug_unit_all, debug_unit_all, uint32_t);
 CIV3_GLOBAL_INIT(debug_unit_experience, debug_unit_experience, int32_t, 1);
-CIV3_GLOBAL(cursor_images_hot_x, cursor_images_hot_x, int32_t);
-CIV3_GLOBAL(cursor_images_hot_y, cursor_images_hot_y, int32_t);
 CIV3_GLOBAL(menu_font, menu_font, gaddr<DrawingFont>);
-CIV3_GLOBAL(governor_city, governor_city, int32_t);
-CIV3_GLOBAL(editor_cursor_images, cursor_images, embed<Sprite>[10]);
-CIV3_GLOBAL(the_menu_unit_items, menu_unit_items, MenuUnitItems);
-CIV3_GLOBAL(unit_menu_palette, menu_item_colors, uint32_t[2]);
-
-struct TileInfoLayout {
-	embed<Form> form;
-	embed<Sprite> background;
-	embed<Button> close_button;
-};
-struct TileInfo : View<TileInfo, TileInfoLayout> {
-	using View::View;
-	CIV3_FIELDS(form, background, close_button)
-};
-CIV3_GLOBAL(the_tile_info, tile_info, TileInfo);
-
-
 
 gaddr<char> type_name(int32_t type) {
 	return the_scenario().unit_types()[type].name().ptr();
@@ -358,7 +342,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 	const Popup rename_popup = civ3::local_view<GamePopup>(rename_popup_storage).popup();
 	civ3::storage_t<GamePopup> abandon_popup_storage{};
 	const Popup abandon_popup = civ3::local_view<GamePopup>(abandon_popup_storage).popup();
-	const ContextMenu menu = civ3::the_right_click_menu();
+	const ContextMenu menu = the_right_click_menu().menu();
 	const Game game = the_game();
 	const IdList units = the_unit_list();
 	const MenuUnitItems items = the_menu_unit_items();
@@ -472,8 +456,8 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 			// The coloured items' colours [guess: red], RGB555's: the original
 			// asks jgl's IsRGB565 (slot 0xb4), which answers 0
 			// (jgl/include/jgl/surface.h, SurfaceFormat).
-			unit_menu_palette()[1] = 0xffffffffu;
-			unit_menu_palette()[0] = 0x80007c00u;
+			the_context_menu_marked_colors().shadow() = -1;
+			the_context_menu_marked_colors().text() = static_cast<int32_t>(0x80007c00u);
 			for (int32_t k = 0; k < n; ++k) {
 				const MenuUnitItem item = item_at(static_cast<uint32_t>(k));
 				const Unit v(item.unit());
@@ -615,13 +599,13 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				rename_popup.set_script_text(civ3::script_path().ptr(), ::source_literals::str_rename_city.ptr(), 0x17, name, 0x44, 0);
 				// The name taken unless it is empty or another city's.
 				if (static_cast<uint32_t>(civ3::ui::popup_show(rename_popup, 0, 0))) break;
-				civ3::engine::string_trim(civ3::entered_text().ptr());
-				bool ok = entered_text().bytes()[0] != 0;
+				civ3::engine::string_trim(snippet_state::entered_text()[0].ptr());
+				bool ok = snippet_state::entered_text()[0].bytes()[0] != 0;
 				const IdList cities = the_city_list();
 				for (int32_t i = 0; ok && i <= cities.last(); ++i) {
 					const City other = City(cities.object(i).as<City>());
-					if (other && other != city && entered_text().bytes()[0] &&
-					    crt::same_ignoring_case(other.name().ptr(), civ3::entered_text().ptr()))
+					if (other && other != city && snippet_state::entered_text()[0].bytes()[0] &&
+					    crt::same_ignoring_case(other.name().ptr(), snippet_state::entered_text()[0].ptr()))
 						ok = false;
 				}
 				if (ok) break;
@@ -629,12 +613,12 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 				civ3::ui::popup_show(rename_popup, 0, 0);
 			}
 			if (civ3::net::is_multiplayer()) {
-				net::send_city_name(the_mp_object(), city, civ3::entered_text().ptr());
+				net::send_city_name(the_mp_object(), city, snippet_state::entered_text()[0].ptr());
 			} else {
 				// lstrcpynA's: at most 23 bytes and a NUL.
 				uint32_t i = 0;
-				for (; i + 1 < 0x18 && entered_text().bytes()[i].get(); ++i)
-					Bytes(name).at<uint8_t>(i) = entered_text().bytes()[i].get();
+				for (; i + 1 < 0x18 && snippet_state::entered_text()[0].bytes()[i].get(); ++i)
+					Bytes(name).at<uint8_t>(i) = snippet_state::entered_text()[0].bytes()[i].get();
 				Bytes(name).at<uint8_t>(i) = 0;
 				self.as<Window>().refresh();
 			}
@@ -657,7 +641,7 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 		case 12: civ3::ui::city_espionage_menu(city); break;
 		case 13:
 			governor_city() = city.id().get();
-			civ3::ui::governor_open(net::screens::governor());
+			civ3::ui::governor_open(the_governor());
 			break;
 		case 14: case 15: {
 			// The rally point's modes, which a click on a tile ends
@@ -713,8 +697,8 @@ void main_screen_open_right_click_menu(MainScreen self, int32_t x, int32_t y, in
 			// [guess: its info].
 			const int32_t count = type_count();
 			if (id < count + 0x13) {
-				const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), id - 0x13, 9));
-				civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
+				const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), id - 0x13, 9));
+				civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 				break;
 			}
 			const Unit v(units.object(id - count - 0x13).as<Unit>());

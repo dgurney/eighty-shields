@@ -209,17 +209,26 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 
 inline constexpr SavedRange<MpObject> mp_object_block = CIV3_SAVED(MpObject, step, progress_to);
 
-CIV3_GLOBAL(the_mp_object, mp_object, MpObject);
-CIV3_GLOBAL_ALIAS(mp_animation_queues, mp_object, the_mp_object().native().animation_queues);
-CIV3_GLOBAL_ALIAS(mp_attacks, mp_object, the_mp_object().native().attacks);
-CIV3_GLOBAL_ALIAS(mp_city_flags, mp_object, the_mp_object().native().city_flags);
-CIV3_GLOBAL_ALIAS(mp_meetings, mp_object, the_mp_object().native().meetings);
-CIV3_GLOBAL_ALIAS(mp_paused, mp_object, the_mp_object().native().paused);
-CIV3_GLOBAL_ALIAS(mp_pending_deal, mp_object, the_mp_object().native().pending_deal);
-CIV3_GLOBAL_ALIAS(mp_player_marks, mp_object, the_mp_object().native().player_marks);
-CIV3_GLOBAL_ALIAS(mp_running, mp_object, the_mp_object().native().running);
-CIV3_GLOBAL_ALIAS(mp_turn_done, mp_object, the_mp_object().native().turn_done);
-CIV3_GLOBAL_ALIAS(mp_turn_player, mp_object, the_mp_object().native().turn_player);
-CIV3_GLOBAL_ALIAS(mp_waiting, mp_object, the_mp_object().native().waiting);
-
 } // namespace civ3
+
+namespace civ3::net {
+
+// The cities whose abandonment the abandon_city messages ask (the global
+// mp_abandons, the network object's from 0x7a3d4): a city's id or -1, the
+// steps left before the turn's step abandons it (0x00476330), and the player
+// that asked.
+struct MpAbandonsLayout {
+	int32_t city[0x200];               // 0x0000
+	int32_t steps[0x200];              // 0x0800
+	int32_t player[0x200];             // 0x1000
+};
+static_assert(offsetof(MpAbandonsLayout, steps) == 0x800);
+static_assert(sizeof(MpAbandonsLayout) == 0x1800);
+
+struct MpAbandons : View<MpAbandons, MpAbandonsLayout> {
+	using View::View;
+	CIV3_FIELDS(city, steps, player)
+	static constexpr uint32_t count = 0x200;
+};
+
+} // namespace civ3::net

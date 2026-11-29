@@ -1,4 +1,5 @@
 #include "civ3/guest/code.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/dataio.h"
@@ -36,14 +37,14 @@ CIV3_STRING(str_score_tenths, "%5.1f");
 #include "civ3/game/player.h"
 #include "civ3/game/score.h"
 #include "civ3/ui/victory_status_text.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <bit>
 #include <cmath>
 #include <cstring>
 
 namespace civ3::ui {
-
-CIV3_GLOBAL(graph_history, history, History);
 
 namespace {
 
@@ -140,7 +141,6 @@ bool page_value(VictoryStatus self, HistoryTurn turn, int32_t k, double& v) {
 	}
 }
 
-
 } // namespace
 
 int32_t histograph_compare(HistographRank a, HistographRank b) {
@@ -219,7 +219,7 @@ void histograph_draw_graph(VictoryStatus self, int32_t from, int32_t to, gaddr<S
 	set_font(own, *self.graph_font());
 	if (plain) left = top = 0;
 	// The first turn of the span.
-	HistoryTurn t = *graph_history().first();
+	HistoryTurn t = *the_history().first();
 	if (!t) return;
 	const int32_t axis = self.axis();
 	for (;;) {
@@ -339,7 +339,7 @@ void histograph_draw_side(VictoryStatus self) {
 	civ3::storage_t<embed<Rank>[32]> ranks_storage{};
 	const Ranks ranks = civ3::local_view<embed<Rank>[32]>(ranks_storage);
 	const Surface s = self.form().surface();
-	const int32_t sp = civ3::ui::screen_player();
+	const int32_t sp = civ3::screen_player();
 	const bool alliances = alliances_win();
 	const int32_t own_alliance = alliances ? alliance_of(civ3::player(sp).race()) : 0;
 	const int32_t top = centred(civ3::the_scenario().screen_height(), self.histograph_art().height());
@@ -425,7 +425,7 @@ void histograph_draw_side(VictoryStatus self) {
 			}
 			continue;
 		}
-		if (!(graph_history().players() & civ3::bit(p)) || !shown(self, p)) continue;
+		if (!(the_history().players() & civ3::bit(p)) || !shown(self, p)) continue;
 		ranks[count].player() = p;
 		ranks[count].value() = static_cast<float>(value_of(p));
 		++count;
@@ -469,7 +469,7 @@ void histograph_draw_points_side(VictoryStatus self) {
 	int32_t count = 0;
 	for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
 		const Player pl = civ3::player(p);
-		const int32_t sp = civ3::ui::screen_player();
+		const int32_t sp = civ3::screen_player();
 		if (!civ3::game::player_in_game(pl.id()) || (p != sp && !(civ3::player(sp).contact()[p] & 1))) continue;
 		const int32_t points = pl.victory_points()[0];
 		if (alliances) {
@@ -505,13 +505,13 @@ void histograph_draw_points_side(VictoryStatus self) {
 	int32_t at_y = wrapped(s, civ3::labels::get(label::your_points), x, top + 0x172, 0x96) + 5;
 	temp_clear();
 	set_font(s, font(0x10, 1));
-	append_decimal(civ3::player(civ3::ui::screen_player()).victory_points()[0]);
+	append_decimal(civ3::player(civ3::screen_player()).victory_points()[0]);
 	at_y = fitted(s, x, at_y, 0x96);
 	temp_clear();
 	const auto source = [&](uint32_t what, auto of) {
 		set_font(s, font(0xe));
 		const int32_t y1 = wrapped(s, civ3::labels::get(what), x, at_y + 5, 0x96) + 1;
-		const int32_t sp = civ3::ui::screen_player();
+		const int32_t sp = civ3::screen_player();
 		const int32_t a = alliances ? alliance_of(civ3::player(sp).race()) : 0;
 		int32_t v = 0;
 		if (a) {

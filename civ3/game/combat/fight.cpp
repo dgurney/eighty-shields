@@ -2,6 +2,8 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/format.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/drawing.h"
@@ -28,6 +30,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <cstdint>
 
@@ -61,7 +64,6 @@ constexpr uint32_t attacked_near = 0xa4, attacked_far = 0xa0, won_near = 0x3c, w
 // A city found by find_nearest_city names a message only this near, in
 // moves.
 constexpr int32_t near_city = 6;
-
 
 struct Battle {
 	Fighter f;

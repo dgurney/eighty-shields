@@ -13,6 +13,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -25,7 +26,6 @@ using civ3::biq::Building;
 constexpr int32_t none = -1;
 // A new table's buckets, and the least the shrinking leaves.
 constexpr int32_t first_buckets = 0x20, least_shrunk = 0x40;
-
 
 PlayerHashBucket bucket(const Bytes& buckets, uint32_t i) {
 	return buckets.at<PlayerHashBucket>(i * PlayerHash::bucket_size);

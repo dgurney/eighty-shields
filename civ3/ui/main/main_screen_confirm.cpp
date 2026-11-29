@@ -1,4 +1,5 @@
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -33,13 +34,14 @@ CIV3_STRING(str_upgrade, "UPGRADE");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 constexpr uint32_t none = 0xffffffffu;
-
 
 gaddr<char> name_of(Unit u) { return u.name().bytes()[0] ? u.name().ptr() : civ3::scenario::unit_type(u.type()).name().ptr(); }
 
@@ -141,7 +143,7 @@ void main_screen_found_city(MainScreen self) {
 			players::next_city_name(player(self.screen_player()), offered, City::none());
 			if (civ3::net::is_multiplayer()) {
 				// Multiplayer automatically uses the suggested city name.
-				Bytes(entered_text().ptr()).strcpy(Bytes(offered));
+				Bytes(snippet_state::entered_text()[0].ptr()).strcpy(Bytes(offered));
 			} else {
 				popup_set_text_key(form, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_newcity.ptr().as<const char>(), 0x17, offered, 0x44u);
 				if (static_cast<uint32_t>(civ3::ui::popup_show(form, 0, 0))) {
@@ -149,7 +151,7 @@ void main_screen_found_city(MainScreen self) {
 					return;
 				}
 			}
-			Bytes(name).strcpy(civ3::bytes_of(entered_text()));
+			Bytes(name).strcpy(civ3::bytes_of(snippet_state::entered_text()));
 			civ3::engine::string_trim(name);
 			// Reject empty or duplicate city names.
 			bool ok = Bytes(name).at<int8_t>(0).get() != 0;

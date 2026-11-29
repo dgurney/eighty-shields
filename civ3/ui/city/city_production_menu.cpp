@@ -1,6 +1,7 @@
 // A city's production menu (civ3/include/civ3/ui/city_citizens.h).
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -21,6 +22,8 @@
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <charconv>
 #include <cstring>
@@ -28,7 +31,6 @@
 namespace civ3::ui {
 
 namespace {
-
 
 // The city's order's type and id, and the palette's 0x40 colours of a
 // unit's icon, locals whose addresses the original passes on.
@@ -38,7 +40,6 @@ namespace {
 constexpr uint32_t unit_link = 9;
 // What a city that makes no shields takes to build anything.
 constexpr int32_t never = 9999;
-
 
 int32_t unit_count() { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count().get())); }
 
@@ -125,7 +126,7 @@ struct Menu {
 	void unit(int32_t t) {
 		const biq::UnitType type = civ3::the_scenario().unit_types()[t];
 		text(type.name().ptr());
-		const int32_t link = civilopedia_link(civ3::the_civilopedia(), t, static_cast<int32_t>(unit_link));
+		const int32_t link = civilopedia_link(the_civilopedia(), t, static_cast<int32_t>(unit_link));
 		turns(cities::turns_to_build(city, int32_t{City::unit}, t, true));
 		const uint32_t index = static_cast<uint32_t>(civ3::units::icon_index(t, static_cast<int32_t>(city.owner()), 0));
 		const Sprite icon = the_unit_icons()[index];
@@ -139,9 +140,9 @@ struct Menu {
 		const biq::Building record = civ3::the_scenario().buildings()[b];
 		text(record.name().ptr());
 		const uint32_t kind = biq::building::civilopedia_kind(static_cast<uint32_t>(b));
-		const int32_t link = civilopedia_link(civ3::the_civilopedia(), b, static_cast<int32_t>(kind));
+		const int32_t link = civilopedia_link(the_civilopedia(), b, static_cast<int32_t>(kind));
 		turns(cities::turns_to_build(city, int32_t{City::improvement}, b, true));
-		add(link, city_form_building_icon(civ3::the_city_form(), b, false));
+		add(link, city_form_building_icon(the_city_form(), b, false));
 	}
 
 	// Whether `id` of `type` is the city's order, which comes first.
@@ -176,7 +177,7 @@ void city_production_picker(City city, Picker picker) {
 	const Local<int32_t> order_id = civ3::local_view<int32_t>(order_id_storage);
 	cities::get_order(city, order_type.ptr(), order_id.ptr());
 	const int32_t type = order_type, id = order_id;
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const auto add = [&](int32_t link) { picker_add(picker, temp_str().ptr(), link); };
 	const auto unit = [&](int32_t t, bool spaced) {
 		item_text(civ3::the_scenario().unit_types()[t].name().ptr());

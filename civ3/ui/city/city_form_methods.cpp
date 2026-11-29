@@ -11,6 +11,8 @@
 // SurfaceFormat).
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/window.h"
@@ -53,6 +55,7 @@ CIV3_STRING(str_unsigned, "%lu");
 } // namespace source_literals
 } // namespace
 
+#include "civ3/ui/art_assets.h"
 #include "platform/timer.h"
 #include "platform/window.h"
 #include "platform/input.h"
@@ -80,6 +83,8 @@ CIV3_STRING(str_unsigned, "%lu");
 #include "civ3/ui/list_part.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 #include <string>
@@ -89,12 +94,7 @@ namespace civ3::ui {
 namespace {
 
 CIV3_LITERAL(citizen_head_width, int32_t, 49);
-CIV3_GLOBAL(plane_sprites, plane_sprites, embed<Sprite>[6]);
-CIV3_GLOBAL(small_plane_sprites, small_plane_sprites, embed<Sprite>[6]);
 CIV3_GLOBAL(citizen_tip_text, citizen_tip_text, char[0x104]);
-CIV3_GLOBAL(unhappiness_cause_names, unhappiness_cause_names, char[City::unhappy_causes][0x104]);
-
-
 
 // The player's city, or another's for anyone outside a network game with
 // the debug bits' 4, which a network game clears, as the draft button's
@@ -252,7 +252,7 @@ void city_form_close(CityForm self) {
 	window_refresh(civ3::the_main_gui().as<Form>());
 	civ3::engine::window_present(civ3::the_main_screen().as<civ3::Form>(), 0);
 	if (city_form_kept_log()) {
-		for (const Form panel : {net::screens::turn_panel_1(), net::screens::turn_panel_2(), net::screens::turn_panel_3()})
+		for (const Form panel : {turn_panel_1(), turn_panel_2(), turn_panel_3()})
 			panel.window().open(0);
 		if (!civ3::the_main_screen().main_gui_open()) {
 			civ3::the_main_screen().main_gui_open() = 1;
@@ -552,7 +552,7 @@ bool city_form_draw_highlighted_yields(CityForm self, int32_t x, int32_t y, int3
 	    tile().city_area() != City(self.city()).id()) {
 		const int32_t w = tile_width() / 2;
 		const int32_t h = tile_height() / 2;
-		civ3::engine::sprite_draw(worked_elsewhere_marker(), surface, static_cast<uint32_t>(px - w), static_cast<uint32_t>(py - h), civ3::Palette(0));
+		civ3::engine::sprite_draw(art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(px - w), static_cast<uint32_t>(py - h), civ3::Palette(0));
 	}
 	// The tile highlighted before, unless it is this one, given back its
 	// yields.
@@ -670,12 +670,12 @@ void city_form_list_refresh(TaggedListBox self) {
 		if (rows.first() && rows.current().unknown_8() == City::improvement) {
 			uint32_t value = 0;
 			if (!civ3::city_form_shift_held()) {
-				const City city(civ3::the_city_form().city().get());
+				const City city(the_city_form().city().get());
 				const auto id = [&] { return rows.first() ? rows.at_cursor().id().get() : 0; };
 				if (!cities::can_build_improvement(city, id(), 1u))
 					value = 1;
 				else
-					value = queued_or_built(City(civ3::the_city_form().city().get()), id()) ? 1 : 0;
+					value = queued_or_built(City(the_city_form().city().get()), id()) ? 1 : 0;
 			}
 			Bytes(self.values()).at<uint32_t>(sizeof(uint32_t) * static_cast<uint32_t>(k)).set(value);
 		}
@@ -780,7 +780,7 @@ uint32_t city_form_draw_improvement_text(Form form, int32_t id, int32_t, UiRect 
 	rect.top() = box.top();
 	rect.right() = box.right();
 	rect.bottom() = (box.bottom() - box.top()) / 2 + box.top();
-	city_form_load_improvement_art(civ3::the_city_form());
+	city_form_load_improvement_art(the_city_form());
 	// Right of the icon, two pixels down and to the right.
 	const int32_t width = building_icons()[id].width();
 	rect.left() = rect.left() + width + 2;
@@ -1127,8 +1127,8 @@ void city_form_draw_unit_art(CityForm self, uint32_t, uint32_t, Surface surface_
 	// their shadows, in the owner's colours, but in a game of the setup's
 	// kind 2.
 	if (!(static_cast<uint8_t>(static_cast<uint32_t>(civ3::game::has_setup_kind(the_game(), 2))) != 0) && type > 0x28 && type < 0x2f) {
-		const Sprite shadow = small_plane_sprites()[type - 0x29];
-		const Sprite plane = plane_sprites()[type - 0x29];
+		const Sprite shadow = art_assets::small_plane_sprites()[type - 0x29];
+		const Sprite plane = art_assets::plane_sprites()[type - 0x29];
 		const UiRect a = bounds(), b = bounds();
 		const int32_t x = (b.right() - b.left()) / 2 - plane.origin_x() - plane.trimmed_width() / 2 + a.left();
 		const UiRect d = bounds(), e = bounds();
@@ -1158,8 +1158,8 @@ void city_form_draw_production_art(CityForm self, int32_t type, int32_t id, Form
 	crt::eh_vector_constructor_iterator(surfaces.ptr(), Surface::size, 3, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
 	if (type == City::improvement) {
 		// The improvement's large icon, centred on the form, 0x13 pixels up.
-		city_form_load_improvement_art(civ3::the_city_form());
-		const Sprite icon = civ3::the_city_form().improvement_icons_large()[id];
+		city_form_load_improvement_art(the_city_form());
+		const Sprite icon = the_city_form().improvement_icons_large()[id];
 		const Surface surface = form.surface();
 		const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>();
 		icon.origin_x() = ((jgl ? static_cast<int32_t>(jgl.width()) : 0) - icon.trimmed_width()) / 2;
@@ -1177,7 +1177,7 @@ void city_form_draw_production_art(CityForm self, int32_t type, int32_t id, Form
 
 // The production list's choice (its on_select, cdecl), of the global screen.
 uint32_t civ3::ui::city_form_production_choose(int32_t id) {
-	city_form_choose_order(the_city_form(), id);
+	city_form_choose_order(civ3::the_city_form(), id);
 	return 0u;
 }
 // The luxuries' list's static constructor, entry 0x00680010 of the C

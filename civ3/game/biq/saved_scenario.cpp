@@ -34,6 +34,7 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
+#include "civ3/engine/state.h"
 
 #include <cstddef>
 #include <string>
@@ -96,7 +97,7 @@ uint32_t civ3::biq::read_bic_record(Scenario s, gaddr<const uint8_t> bytes) {
 uint32_t civ3::biq::save_to_stream(Scenario s, gaddr<uint8_t> to) {
 	uint32_t words[5] = {default_rules_loaded(s) ? 0 : none, 0, none, none, none};
 	const gaddr<uint32_t> mask = local_view<uint32_t[5]>(words).ptr();
-	const gaddr<const char> path = bic_output_path().get();
+	const gaddr<const char> path = civ3::image_strings::bic_out_tmp_name().get();
 	if (write_file(s, path, mask) != 0) return 0;
 	const file::Opened f = file::open(civ3::Bytes(path).str(), file::reading, file::Disposition::open_existing);
 	if (f.error != file::Error::none) return 0;
@@ -111,7 +112,7 @@ uint32_t civ3::biq::save_to_stream(Scenario s, gaddr<uint8_t> to) {
 }
 
 uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
-	const gaddr<const char> path = bic_input_path().get();
+	const gaddr<const char> path = civ3::image_strings::bic_in_tmp_name().get();
 	const file::Opened f =
 		file::open(civ3::Bytes(path).str(), file::reading | file::writing, file::Disposition::create_empty);
 	if (f.error != file::Error::none) return 0;
@@ -133,13 +134,13 @@ uint32_t civ3::biq::load_from_stream(Scenario s, gaddr<const uint8_t> from) {
 	s.unknown_331() = 1;
 	uint32_t words[5] = {none, 0, none, none, none};
 	const gaddr<uint32_t> mask = local_view<uint32_t[5]>(words).ptr();
-	if (scenario::load(s, bic_input_path().get(), gaddr<const char>{}, mask.as<const uint32_t>(), 0u))
+	if (scenario::load(s, civ3::image_strings::bic_in_tmp_name().get(), gaddr<const char>{}, mask.as<const uint32_t>(), 0u))
 		return 0;
 	return size;
 }
 
 void civ3::biq::remove_temp_files() {
-	file::remove(civ3::Bytes(bic_input_path().get()).str());
-	file::remove(civ3::Bytes(bic_output_path().get()).str());
+	file::remove(civ3::Bytes(civ3::image_strings::bic_in_tmp_name().get()).str());
+	file::remove(civ3::Bytes(civ3::image_strings::bic_out_tmp_name().get()).str());
 }
 

@@ -32,6 +32,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 #include <climits>
 #include <cstring>
@@ -63,7 +64,6 @@ constexpr uint32_t pays_trade_maintenance = Building::pays_trade_maintenance;
 constexpr uint32_t status_10 = 0x10;
 // The bonus a tile that one of the player's radar towers covers adds.
 constexpr int32_t radar_bonus = 25;
-
 
 int32_t city_level_max_size(uint32_t level) {
 	return civ3::the_scenario().rules().city_level_max_size()[level];

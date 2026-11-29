@@ -18,6 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -37,7 +38,6 @@ constexpr int32_t whole_weariness = 2;
 // The wonder flag of a wonder that reduces war weariness in all its
 // owner's cities.
 constexpr uint32_t wonder_reduces_weariness = 1u << 11;
-
 
 int32_t weariness(int32_t player, int32_t other) {
 	return civ3::player(player).unknown_cb0()[other];

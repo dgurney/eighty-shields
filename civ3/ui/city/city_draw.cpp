@@ -1,6 +1,7 @@
 // A city's parts as the screens draw them (civ3/include/civ3/ui/city_draw.h).
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -24,6 +25,8 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/scenario_art.h"
 #include "civ3/ui/unit_draw.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <algorithm>
 
@@ -38,7 +41,6 @@ CIV3_LITERAL(citizen_head_width, int32_t, 49);
 namespace civ3::ui {
 
 namespace {
-
 
 // The sprites of domestic_icons that the city's drawing takes, by their
 // index (advisor_domestic.cpp's luxury_icon is the 11th): a citizen's
@@ -247,7 +249,7 @@ void draw_hud_icon(City city, Surface surface, int32_t x, int32_t y) {
 		if (viewer.embassy()[owner] && !viewer.at_war()[owner]) icons[n++] = embassy_icon;
 	}
 	for (int32_t i = 0; i < n; ++i) {
-		civ3::engine::sprite_draw(the_city_icons()[icons[i]], surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
+		civ3::engine::sprite_draw(art_assets::city_icon_sprites()[icons[i]], surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
 		city.hud_icons()[3 * i] = icons[i];
 		city.hud_icons()[3 * i + 1] = x;
 		city.hud_icons()[3 * i + 2] = y;
@@ -278,7 +280,7 @@ void draw_framed(City city, Surface surface, int32_t x, int32_t y, uint32_t, uin
 	if (level == 0 && cities::size_level(city) <= 0 && cities::bombard_defence(city) > 0)
 		level = 3;
 	const int32_t group = civ3::the_scenario().civilizations()[owner.race()].culture_group();
-	const Sprite sprite = the_city_sprites()[(owner.era() + level * 4) * 5 + group];
+	const Sprite sprite = art_assets::city_sprites()[(owner.era() + level * 4) * 5 + group];
 	const uint32_t width_shift = static_cast<uint32_t>(shift) & 31;
 	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(x - (sprite.width().get() >> width_shift)), static_cast<uint32_t>(y - (sprite.height().get() >> width_shift)), a5, a6, static_cast<uint32_t>(shift), Palette(0));
 	// The map's zoom asked twice, its answer unread.

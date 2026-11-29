@@ -1,4 +1,6 @@
 #include "civ3/engine/window.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
@@ -33,6 +35,8 @@ CIV3_STRING(str_mp_no_load, "MP_NO_LOAD");
 #include "civ3/net/senders.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace {
 
@@ -134,7 +138,7 @@ uint32_t civ3::ui::game_menu_show_map(const GameMenu self) {
 	const civ3::MainScreen screen = civ3::the_main_screen();
 	switch (item) {
 	case 0:
-		the_map_renderer().toggle_grid();
+		civ3::the_map_renderer().toggle_grid();
 		return (civ3::ui::window_refresh(screen.as<civ3::Form>()), 0u);
 	case 1:
 		if (const civ3::Unit unit = Unit(civ3::the_main_screen().current_unit().get())) {

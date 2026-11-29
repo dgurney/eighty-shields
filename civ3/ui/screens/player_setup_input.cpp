@@ -2,6 +2,7 @@
 // and its pickers' slots (civ3/include/civ3/ui/player_setup.h).
 
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/text_field_group.h"
 #include "civ3/ui/choice_grid.h"
@@ -49,11 +50,12 @@ CIV3_STRING(str_end_game_limits_scenario, "END_GAME_LIMITS_SCENARIO");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/player_setup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 int32_t difficulty_count() { return civ3::the_scenario().difficulty_count(); }
 int32_t map_civs() { return civ3::the_map().civ_count(); }
@@ -103,7 +105,7 @@ void close_open_picker(PlayerSetup screen) {
 
 // A civilization's Civilopedia page, the civilizations' where it is random.
 void show_civilization(int32_t civ) {
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	const int32_t link = civ < civ3::the_scenario().civilization_count().get() ? civilopedia_link(pedia, civ, pedia_civilization)
 	                                        : civilopedia_link(pedia, 1, pedia_civilizations);
 	civilopedia_show_entry(pedia, link, static_cast<uint8_t>(1));
@@ -269,8 +271,8 @@ void limits(PlayerSetup self) {
 		crt::write_decimal(civ3::temp_str().ptr().as<char>(), v);
 		civ3::ui::text_field_group_add(entry.popup().choices_storage().text_fields(), civ3::local_view<uint8_t[0x104]>(limit_label_at_storage).ptr().as<const char>(), civ3::temp_str().ptr(), 0x14);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(entry.as<civ3::Popup>(), 0, 0)) != 0) continue;
-		const int32_t n = crt::read_decimal(civ3::entered_text().ptr());
-		if (n == 0 ? civ3::entered_text().get() != Bytes(::civ3::source_literals::str_zero.ptr()).str() : n < 0) continue;
+		const int32_t n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
+		if (n == 0 ? snippet_state::entered_text()[0].get() != Bytes(::civ3::source_literals::str_zero.ptr()).str() : n < 0) continue;
 		v = n;
 		if (n < limit.least) v = limit.least;
 		else if (n > limit.most) v = limit.most;
@@ -360,11 +362,11 @@ void player_setup_name_leader(PlayerSetup self) {
 		::civ3::Bytes(into).strcpy(::civ3::Bytes(entered));
 		return true;
 	};
-	const bool renamed = take(name_at, civ3::entered_text_slots()[0].ptr(), l.leader_name().ptr());
-	take(formal_at, civ3::entered_text_slots()[1].ptr(), l.formal_name().ptr());
-	take(noun_at, civ3::entered_text_slots()[2].ptr(), l.noun().ptr());
-	take(adjective_at, civ3::entered_text_slots()[3].ptr(), l.adjective().ptr());
-	take(title_at, civ3::entered_text_slots()[4].ptr(), l.leader_title().ptr());
+	const bool renamed = take(name_at, snippet_state::entered_text()[0].ptr(), l.leader_name().ptr());
+	take(formal_at, snippet_state::entered_text()[1].ptr(), l.formal_name().ptr());
+	take(noun_at, snippet_state::entered_text()[2].ptr(), l.noun().ptr());
+	take(adjective_at, snippet_state::entered_text()[3].ptr(), l.adjective().ptr());
+	take(title_at, snippet_state::entered_text()[4].ptr(), l.leader_title().ptr());
 	if (!renamed) return;
 	civ3::engine::text_param_string(0, l.leader_name().ptr(), -1, -1);
 	popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_customgender.ptr(), -1, 0, 0, 0);

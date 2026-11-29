@@ -2,6 +2,8 @@
 // pickers' choices (civ3/include/civ3/ui/mp_setup_screen.h).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
 #include "civ3/libs/gamespy.h"
@@ -54,13 +56,12 @@ CIV3_LITERAL(str_mp_setup_background, char[40], "art\\Multiplayer\\x_setup backg
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 DrawingFont font(int32_t size) { return civ3::ui::font_get(size, 0); }
 
@@ -71,7 +72,6 @@ gaddr<char> set_text(MpSession self, gaddr<const char> text) {
 	civ3::bytes_of(self.text()).strcpy(::civ3::Bytes(text));
 	return self.text().ptr();
 }
-
 
 // A picker's drop list, and its choices cleared, as the screen's fills
 // inline it: the rows emptied, no row selected, and the list's top and

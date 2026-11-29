@@ -2,6 +2,8 @@
 // retirement that the Retire command ends a game with.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/drawing.h"
@@ -29,6 +31,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/interface.h"
+#include "civ3/game/state.h"
 
 #include <string_view>
 
@@ -59,7 +62,6 @@ constexpr int32_t defeat_label[] = {1, 4, 5, 3, 2, 7, 0, 6, 8};
 constexpr int32_t other_victory_label = 3, other_defeat_label = 0;
 constexpr int32_t ms_per_second = 1000, sixty = 60;
 
-CIV3_GLOBAL(credits_playlist, credits_music, civ3::SoundProxy);
 
 
 
@@ -156,7 +158,7 @@ void end(int32_t kind, int32_t winner) {
 	if (counted & (counted - 1)) {
 		civ3::game::the_interface().stop_turn_timer();
 		stop_map_music();
-		if (the_new_game().preferences() & prefs_credits_music) civ3::engine::sound_play(credits_playlist());
+		if (the_new_game().preferences() & prefs_credits_music) civ3::engine::sound_play(credits_music());
 		show_end_popup(game, date, form, kind, winner);
 		show_end_screens(game, kind, winner);
 	}
@@ -167,7 +169,7 @@ void end(int32_t kind, int32_t winner) {
 void retire() {
 	const Game game = the_game();
 	Field<uint8_t> back = civ3::net::net_globals::back_to_menu();
-	Field<int32_t> quit = civ3::net::net_globals::quit_game();
+	Field<int32_t> quit = quit_game();
 	back = 1;
 	quit = 1;
 	if (game.is_offline_mp()) {

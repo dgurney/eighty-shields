@@ -11,6 +11,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 

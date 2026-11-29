@@ -265,12 +265,8 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, Unit))
 };
 
-// The unit list, a static object (`Game+0x828`),
-// an IdList of the units by id, and a unit in it.
 // Original UnitLayout.item_vtable = IdList::item_base.
-CIV3_GLOBAL(the_unit_list, unit_list, IdList);
 inline Unit find_unit(const IdList& units, int32_t id) { return units.at_address<Unit>(units.object(id)); }
-inline Unit find_unit(int32_t id) { return find_unit(the_unit_list(), id); }
 
 // The units on each tile (C3X's TileUnits): a static list by id
 // (0x00a52dd4) laid out as an IdList, but whose slots hold
@@ -301,8 +297,6 @@ struct TileUnits : View<TileUnits, TileUnitsLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
 };
-
-CIV3_GLOBAL(the_tile_units, tile_units, TileUnits);
 
 namespace tile_units {
 
@@ -920,27 +914,6 @@ Unit opponent(UnitBattle battle);
 } // namespace units
 
 } // namespace civ3
-
-namespace civ3::units {
-
-// A walk of the units on a tile as the original's: the first through the
-// tile's get_unit and tile_units_get, with the walk's `next` a local of the
-// frame at `next` (its address is passed), and the others as the original
-// inlines tile_units_get. The calls are `depth` below the entry esp, below
-// `next` where it is a local.
-struct Stack {
-		gaddr<int32_t> next;
-
-	int32_t first(const Tile& t) const {
-		const auto slot = t.get_unit();
-		return tile_units::get(the_tile_units(), slot, next);
-	}
-	int32_t after() const {
-		return tile_units::get(the_tile_units(), deref(next).get(), next);
-	}
-};
-
-} // namespace civ3::units
 
 namespace civ3::game {
 

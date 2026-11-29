@@ -1,15 +1,15 @@
 // Coordinate conversions and frame extents of engine windows.
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/ui/regions.h"
+#include "civ3/ui/scroll_bar.h"
 
 namespace civ3::engine {
 namespace {
-
-CIV3_GLOBAL(scroll_bar_width, scroll_bar_width, uint32_t);
 
 struct CompanionWindow : Window {
 	using Window::Window;
@@ -72,7 +72,7 @@ void size(Window window, gaddr<int32_t> width, gaddr<int32_t> height, bool outer
 	if (!width || !height) return;
 	const uint32_t flags = window.flags();
 	const uint32_t direction = outer ? 1 : -uint32_t{1};
-	const uint32_t bar = scroll_bar_width().get();
+	const uint32_t bar = static_cast<uint32_t>(civ3::scroll_bar_width().get());
 	if (flags & 4) shift(deref(height), bar * direction);
 	if (flags & 8) shift(deref(width), bar * direction);
 	const uint32_t border = static_cast<uint32_t>(window.frame_top().get());
@@ -93,7 +93,7 @@ void size(Window window, gaddr<int32_t> width, gaddr<int32_t> height, bool outer
 void rectangle(Window window, UiRect rect, bool outer) {
 	if (!rect) return;
 	const uint32_t flags = window.flags(), border = static_cast<uint32_t>(window.frame_top().get());
-	const uint32_t bar = scroll_bar_width().get();
+	const uint32_t bar = static_cast<uint32_t>(civ3::scroll_bar_width().get());
 	const uint32_t direction = outer ? 1 : -uint32_t{1};
 	if (flags & 4) shift(rect.bottom(), bar * direction);
 	if (flags & 8) shift(rect.right(), bar * direction);

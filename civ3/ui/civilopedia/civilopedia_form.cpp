@@ -1,6 +1,7 @@
 // The Civilopedia's form (civ3/include/civ3/ui/civilopedia_form.h).
 
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
 #include "civ3/guest/code.h"
@@ -38,14 +39,13 @@ CIV3_LITERAL(civilopedia_kind_backgrounds, int32_t[17], {
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/regions.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 using Entry = CivilopediaEntry;
-
-
 
 // The labels the form draws.
 constexpr uint32_t title_label = 0x590;         // "CIVILOPEDIA"

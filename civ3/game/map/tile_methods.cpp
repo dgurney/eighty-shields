@@ -17,6 +17,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -63,7 +64,6 @@ void put_flags(const Tile& t, Tile::Flags kind, uint32_t mask) {
 void drop_flags(const Tile& t, Tile::Flags kind, uint32_t mask) {
 	t.clear_flags(static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
-
 
 // The trade network told of a road's change at (x, y) [guess: it updates
 // the routes there].
@@ -129,9 +129,9 @@ civ3::biq::Terrain terrain_record(const Tile& t) {
 	civ3::storage_t<civ3::gaddr<void>> record_storage{};
 	const civ3::proxy_t<civ3::gaddr<void>> record = civ3::local_view<civ3::gaddr<void>>(record_storage);
 	record.set(t.ptr());
-	const auto lookup = civ3::tile_rules_map()->capture_scenario_record();
+	const auto lookup = civ3::tile_map()->capture_scenario_record();
 	const int32_t type = t.terrain_type();
-	lookup(*civ3::tile_rules_map(), civ3::biq::Terrain::tag, type, record.ptr());
+	lookup(*civ3::tile_map(), civ3::biq::Terrain::tag, type, record.ptr());
 	return civ3::biq::Terrain(record.get().as<civ3::biq::Terrain>());
 }
 int32_t or_base(const Tile& t, int32_t type) { return type == Tile::any ? base_terrain_of(t) : type; }
@@ -321,7 +321,7 @@ uint8_t has_improvement(Tile t, uint32_t which) {
 int32_t terrain_rule_70(Tile t) {
 	const int32_t job = terrain_record(t).worker_job();
 	if (job == -1) return -1;
-	return or_base(t, tile_rules_map()->jobs()[static_cast<uint32_t>(job)].changes_terrain());
+	return or_base(t, tile_map()->jobs()[static_cast<uint32_t>(job)].changes_terrain());
 }
 
 int32_t terrain_rule_74(Tile t) { return or_base(t, terrain_record(t).pollution_effect()); }
@@ -420,10 +420,10 @@ int32_t city_owner(Tile t) {
 int32_t building_owner(Tile t) {
 	if (!(static_cast<uint8_t>(t.has_building()) != 0)) return -1;
 	const auto owner = [&](IdList list) { return building_owner_in(list, t.get_building()); };
-	if (t.has_airfield(0)) return owner(airbases());
-	if (t.has_radar(0)) return owner(radar_towers());
-	if (t.has_outpost(0)) return owner(outposts());
-	return has_colony(t) ? owner(colonies()) : -1;
+	if (t.has_airfield(0)) return owner(the_airbase_list());
+	if (t.has_radar(0)) return owner(the_radar_tower_list());
+	if (t.has_outpost(0)) return owner(the_outpost_list());
+	return has_colony(t) ? owner(the_colony_list()) : -1;
 }
 
 // The tiles around (x, y) are those of neighbor_offset, wrapped once where
@@ -595,7 +595,7 @@ void set_terrain_at(Tile t, int32_t type, int32_t x, int32_t y) {
 			t.set_water_base(type);
 		}
 	}
-	const Map map = *tile_rules_map();
+	const Map map = *tile_map();
 	if (map && (x != -1 || y != -1)) map.tile_changed(x, y);
 }
 

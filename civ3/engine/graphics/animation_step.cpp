@@ -4,6 +4,7 @@
 // and starts the kind that comes next; its frame's decode and its draw; and
 // its art's sounds of a kind.
 #include "civ3/engine/image_strings.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/sprites.h"
@@ -21,11 +22,14 @@ CIV3_STRING(str_draw_init_failed, "Call to drawInit (...) FAILED!!!\n");
 } // namespace
 
 #include "civ3/engine/audio.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "platform/process.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cmath>
 
@@ -38,7 +42,6 @@ using civ3::UnitTypeArt;
 CIV3_GLOBAL_INIT(sound_pan, unit_art_sound_pan, int32_t, 500);
 CIV3_GLOBAL_INIT(sound_pitch, unit_art_sound_pitch, int32_t, 120);
 CIV3_GLOBAL(sound_flip, unit_art_sound_flip, uint8_t);
-
 
 int32_t frame_count(const Animation& a, int32_t kind) {
 	return civ3::animations::art_frame_count(a.info().get().as<UnitTypeArt>(), kind);
@@ -356,7 +359,7 @@ civ3::Sprite civ3::engine::animation_decode_frame(Animation a, uint32_t requeste
 		flc_player_attach(player, *a.art().flcs().items<civ3::gaddr<civ3::Flc>>()[1], 0);
 		platform::process::debug_output(civ3::host_text(::source_literals::str_draw_init_failed.ptr()));
 	}
-	return flc_player_decode(player, unit_art_mirror()[direction - 1], frame, Sprite(0));
+	return flc_player_decode(player, civ3::unit_art_mirror()[direction - 1], frame, Sprite(0));
 }
 // animation_draw_extra(surface, x, y, half) (0x00403120): an animation that
 // holds its art drawn on `surface` at its place less (x, y), halved where
@@ -383,7 +386,7 @@ void civ3::engine::animation_draw_extra(Animation a, Surface surface, int32_t le
 	if (a.art().version() == 0) {
 		const int32_t h2 = sprite(second).height(), w2 = sprite(second).width();
 		const Sprite shadow = sprite(second);
-		sprite_draw_shaded(shadow, surface, static_cast<uint32_t>(x - (w2 >> 1)), static_cast<uint32_t>(y - (h2 >> 1)), resource_shades().get(), no_palette);
+		sprite_draw_shaded(shadow, surface, static_cast<uint32_t>(x - (w2 >> 1)), static_cast<uint32_t>(y - (h2 >> 1)), resource_shade().get(), no_palette);
 		const int32_t h = sprite(first).height(), w = sprite(first).width();
 		sprite_draw(sprite(first), surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), no_palette);
 		return;

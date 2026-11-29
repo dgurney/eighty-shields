@@ -13,6 +13,7 @@
 // template's.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/frame.h"
@@ -35,6 +36,9 @@ using civ3::Surface;
 namespace jgl_object = civ3::jgl_object;
 namespace jgl_surface = civ3::jgl_surface;
 
+CIV3_GLOBAL_INIT(surface_markup, surface_markup, uint32_t, 1);
+CIV3_GLOBAL(pcx_list_palette, pcx_list_palette, civ3::gaddr<Palette>);
+
 // What the constructor and release write to the fields after `jgl_flags`,
 // but for the first font and those that only the constructor clears, which
 // the code writes itself.
@@ -52,7 +56,7 @@ void reset_fields(const Surface& s) {
 	s.wrap_style() = 0;
 	s.measure_style() = 0;
 	s.tag() = 0;
-	s.markup() = civ3::surface_markup().get();
+	s.markup() = surface_markup().get();
 	s.dropdown() = -1;
 	s.wrap_dropdown() = 0;
 	s.measure_dropdown() = 0;
@@ -120,7 +124,7 @@ civ3::Surface civ3::engine::surface_construct(const civ3::Surface s) {
 	civ3::ui::table_construct(s.link_spots());
 	civ3::ui::table_construct(s.dropdown_spots());
 	construct_fields(s);
-	s.fonts()[0] = civ3::default_font_ptr().get();
+	s.fonts()[0] = civ3::default_font().get();
 	return s;
 }
 // The scalar deleting destructor: the destructor, and the block freed with
@@ -144,7 +148,7 @@ void civ3::engine::surface_destruct(const civ3::Surface s) {
 // constructor clears. The palette's deleting destructor and the heap's free
 // are inlined. Returns the -1 that the original's fields take.
 uint32_t civ3::engine::surface_release(const civ3::Surface s) {
-	if (const civ3::JglSurface jgl = *s.jgl_surface()) jgl_object_ptr()->destroy_surface(jgl);
+	if (const civ3::JglSurface jgl = *s.jgl_surface()) the_jgl()->destroy_surface(jgl);
 	if (!civ3::surface_creating().get()) {
 		if (const civ3::Palette palette = *s.own_palette()) {
 			delete_palette(palette);
@@ -159,7 +163,7 @@ uint32_t civ3::engine::surface_release(const civ3::Surface s) {
 		s.link_targets()[i] = -2;
 	}
 	reset_fields(s);
-	s.fonts()[0] = civ3::default_font_ptr().get();
+	s.fonts()[0] = civ3::default_font().get();
 	return 0xFFFFFFFFu;
 }
 // init(width, height, bits, flags, kind, unused): the surface released, and
@@ -169,14 +173,14 @@ uint32_t civ3::engine::surface_release(const civ3::Surface s) {
 // error, the surface released again.
 uint32_t civ3::engine::surface_init(civ3::Surface s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t) {
 	civ3::engine::surface_release(s);
-	s.jgl_surface() = jgl_object_ptr()->make_surface(s, jgl_flags(s, flags));
+	s.jgl_surface() = the_jgl()->make_surface(s, jgl_flags(s, flags));
 	if (const uint32_t r = drawing_surface(s).create(width, height, bits, s.jgl_flags())) {
 		civ3::engine::surface_release(s);
 		return r;
 	}
 	civ3::engine::surface_reset_links(s);
 	civ3::engine::surface_reset_dropdowns(s);
-	civ3::engine::surface_set_font(s, civ3::DrawingFont(civ3::default_font_ptr().get()), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
+	civ3::engine::surface_set_font(s, civ3::DrawingFont(civ3::default_font().get()), civ3::DrawingFont(0), civ3::DrawingFont(0), civ3::DrawingFont(0));
 	s.kind() = kind;
 	return Surface::ok;
 }
@@ -238,7 +242,7 @@ uint32_t civ3::engine::pcx_read(civ3::Surface s, gaddr<const char> path, Palette
 			civ3::engine::palette_list_add(list, 0);
 			palette = *list.made();
 			palette.make_palette();
-			civ3::pcx_list_palette_ptr().set(palette);
+			pcx_list_palette().set(palette);
 		}
 		// strcat(name, path) of an empty name, and ".pcx" after it without a
 		// dot.

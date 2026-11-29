@@ -1,6 +1,7 @@
 // The network game's animation and move queues.
 
 #include "civ3/game/animation_queue.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/override.h"
 
 namespace civ3::mp {
@@ -41,7 +42,7 @@ void shift_move(const Queues& q, uint32_t i) {
 } // namespace
 
 void queue_entry(int32_t unit, int32_t kind, int32_t player, uint8_t flag_b_value, uint32_t apart, uint32_t by, uint32_t facing, uint8_t flag_c, uint32_t now, uint32_t last) {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < queue_entries; ++i)
 		if (q.time()[i]) count = i + 1;
@@ -68,7 +69,7 @@ void queue_animation(int32_t unit, int32_t kind, int32_t player, uint32_t now, u
 // The original looks for the next free entry from the one after, as far as
 // it takes, past the array's end into the next.
 void queue_move(int32_t unit, int32_t x, int32_t y, int32_t step, uint8_t direction, uint32_t now) {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < queue_entries; ++i)
 		if (q.move_time()[i]) count = i + 1;
@@ -94,14 +95,14 @@ void queue_move(int32_t unit, int32_t x, int32_t y, int32_t step, uint8_t direct
 }
 
 bool move_queued(int32_t unit) {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	for (uint32_t i = 0; i < queue_entries; ++i)
 		if (q.move_unit()[i] == unit) return true;
 	return false;
 }
 
 void reset_queues() {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	q.moves_changed() = 0;
 	for (uint32_t i = 0; i < queue_entries; ++i) {
 		q.unit()[i] = -1;
@@ -128,7 +129,7 @@ void reset_queues() {
 }
 
 void forget_unit(int32_t unit) {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	for (uint32_t i = 0; i < queue_entries; ++i) {
 		if (q.unit()[i] == unit) {
 			q.unit()[i] = -1;
@@ -155,7 +156,7 @@ void forget_unit(int32_t unit) {
 }
 
 bool animation_queued(int32_t unit) {
-	const Queues q = animation_queues();
+	const Queues q = civ3::the_mp_object().animation_queues();
 	for (uint32_t i = 0; i < queue_entries; ++i)
 		if (q.unit()[i] == unit) return true;
 	return false;

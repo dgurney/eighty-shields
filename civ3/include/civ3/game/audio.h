@@ -8,8 +8,6 @@
 // Music, interface sounds, and the sound settings.
 namespace civ3 {
 
-CIV3_GLOBAL(map_music, map_music, gaddr<SoundProxy>);
-
 struct MusicTrackLayout {
 	char name[24];
 	int32_t introduction_count;
@@ -32,12 +30,6 @@ struct AudioEvent : View<AudioEvent, AudioEventLayout> {
 	using View::View;
 	CIV3_FIELDS(sound, enabled)
 };
-// The settings the preferences screen shows and keeps (conquests.ini's):
-// the volumes, 0 to 127, and the animation speed.
-CIV3_GLOBAL(main_volume_setting, main_volume, int32_t);
-CIV3_GLOBAL(music_volume_setting, music_volume, int32_t);
-CIV3_GLOBAL(sound_volume_setting, sound_volume, int32_t);
-CIV3_GLOBAL(scroll_speed_setting, scroll_speed, int32_t);
 
 namespace game {
 uint32_t play_sound_effect(uint32_t effect);
@@ -59,7 +51,6 @@ void play_city_sound(uint32_t index);
 uint32_t unit_sound_event(AudioEvent event);
 uint32_t ok_click_sound_play();
 uint32_t button_hover_sound_play();
-CIV3_GLOBAL(sound_system, sound_system, uint16_t);
 uint32_t sound_set_up(gaddr<uint16_t> system);
 
 } // namespace civ3::game

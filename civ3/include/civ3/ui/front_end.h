@@ -16,30 +16,6 @@ namespace civ3 {
 
 struct CampaignScreen;
 
-CIV3_GLOBAL_INIT(main_menu_choice, main_menu_choice, int32_t, -1);
-CIV3_GLOBAL(main_menu_shown, main_menu_shown, uint8_t);
-CIV3_GLOBAL(version_text, version_text, char[0x20]);
-CIV3_GLOBAL(version_remark, version_remark, char[0x100]);
-CIV3_GLOBAL(version_line, version_line, char[0x100]);
-CIV3_GLOBAL(title_background_sprite, title_background_sprite, Sprite);
-CIV3_GLOBAL(title_button_sprites, title_button_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(ok_button_sprites, ok_button_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(close_button_sprites, close_button_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(check_box_sprites, check_box_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(round_button_sprites, round_button_sprites, embed<Sprite>[9]);
-CIV3_GLOBAL_ELEMENT(radio_button_sprites, round_button_sprites, round_button_sprites, 6);
-CIV3_GLOBAL(radio_button_sprites, radio_button_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(advisor_close_sprites, advisor_close_sprites, embed<Sprite>[3]);
-CIV3_GLOBAL(font_table, font_table, DrawingFontTable);
-CIV3_GLOBAL_INIT(the_popup_frame, popup_frame, SurfaceFrame,
-                 {{global_ptr<&art_assets::popup_border_top_left>(), global_ptr<&art_assets::popup_border_top_right>(),
-                   global_ptr<&art_assets::popup_border_bottom_left>(),
-                   global_ptr<&art_assets::popup_border_bottom_right>()},
-                  {global_ptr<&art_assets::popup_border_top>(), global_ptr<&art_assets::popup_border_bottom>()},
-                  {global_ptr<&art_assets::popup_border_left>(), global_ptr<&art_assets::popup_border_right>()},
-                  global_ptr<&art_assets::popup_background_surface>(),
-                  7});
-
 // The world setup screen (constructor world_setup_construct, vtables
 // world_setup_vtable and, of its surface, world_setup_surface_vtable),
 // which main_menu_new_game makes on its stack: its art, its controls and
@@ -104,7 +80,6 @@ struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	enum ButtonState : uint32_t { plain = 0, under_mouse = 1, chosen = 2 };
 };
 
-CIV3_GLOBAL(quit_game, quit_game, int32_t);
 struct PlayerSetup;
 
 namespace ui {

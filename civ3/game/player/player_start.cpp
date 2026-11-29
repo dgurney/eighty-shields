@@ -30,6 +30,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/bytes.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -128,7 +129,7 @@ void remove_holdings(Player p) {
 		const City city{cities.object(i).as<City>()};
 		if (city && int32_t{city.owner()} == p.id()) civ3::cities::raze(city, 0, false);
 	}
-	const IdList colonies = civ3::colonies();
+	const IdList colonies = civ3::the_colony_list();
 	for (int32_t i = 0; i <= colonies.last(); ++i) {
 		const MapBuilding colony{colonies.object(i).as<MapBuilding>()};
 		if (colony && int32_t{colony.owner()} == p.id()) civ3::buildings::remove_colony(colony, true);

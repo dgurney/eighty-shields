@@ -1,4 +1,5 @@
 #include "civ3/engine/window_state.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
@@ -6,6 +7,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

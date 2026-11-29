@@ -17,6 +17,7 @@
 // is empty.
 
 #include "civ3/net/layer_globals.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -50,6 +51,7 @@ CIV3_STRING(str_mp_time_alive, "TimeAlive = %u");
 #include "platform/heap.h"
 #include "platform/net.h"
 #include "platform/timer.h"
+#include "civ3/ui/state.h"
 
 #include <algorithm>
 #include <cstring>
@@ -64,8 +66,13 @@ namespace {
 
 namespace pn = platform::net;
 
-int32_t state() { return static_cast<int32_t>(net_globals::multiplayer_state().get()); }
-void set_state(LayerState s) { net_globals::multiplayer_state() = s; }
+CIV3_GLOBAL(mp_join_result, mp_join_result, uint32_t);
+CIV3_GLOBAL(voice_players, voice_players, uint32_t[8]);
+CIV3_GLOBAL(voice_player_count, voice_player_count, uint32_t);
+CIV3_GLOBAL(voice_ready, voice_ready, uint8_t);
+
+int32_t state() { return static_cast<int32_t>(multiplayer_state().get()); }
+void set_state(LayerState s) { multiplayer_state() = s; }
 
 // The HRESULT that DirectPlay's Connect gives for what the platform's join
 // gives: the game keeps it (globals::mp_join_result and the joining screen's
@@ -201,9 +208,9 @@ void description_read() {
 // test (0x0049bf80) fails at its CoCreateInstance as the class is not
 // registered. Every caller ignores the result.
 uint32_t voice_start() {
-	for (uint32_t k = 0; k < 8; ++k) net_globals::voice_players()[k] = 0;
-	net_globals::voice_ready() = 0;
-	net_globals::voice_player_count() = 0;
+	for (uint32_t k = 0; k < 8; ++k) voice_players()[k] = 0;
+	voice_ready() = 0;
+	voice_player_count() = 0;
 	const int32_t quality = prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr().as<const char>(), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
@@ -231,7 +238,7 @@ uint32_t join(gaddr<const char> name, uint8_t wait) {
 	const pn::Result r = pn::join(*s.host_address, s.local, data, wait != 0);
 	const bool joined = r == pn::Result::ok || r == pn::Result::pending;
 	const uint32_t result = join_hresult(r);
-	net_globals::mp_join_result() = result;
+	mp_join_result() = result;
 	set_state(joined ? layer_joined : layer_started);
 	if (joined && wait) session_begun();
 	return result;
@@ -260,14 +267,14 @@ void Session::event(const pn::Event& e) {
 		// DPNMSG_CONNECT_COMPLETE's result: a host's refusal is
 		// DPNERR_HOSTREJECTEDCONNECTION.
 		const uint32_t result = e.result == pn::Result::not_allowed ? hr::host_rejected : join_hresult(e.result);
-		net_globals::mp_join_result() = result;
+		mp_join_result() = result;
 		trace_value(result);
 		break;
 	}
 	case pn::Event::Kind::host_migrated:
 		trace_value(e.player);
-		net_globals::mp_host_id() = e.player;
-		if (e.player == net_globals::mp_local_id().get()) set_state(layer_host);
+		mp_host_id() = e.player;
+		if (e.player == mp_local_id().get()) set_state(layer_host);
 		break;
 	case pn::Event::Kind::session_ended:
 		// DPNMSG_TERMINATE_SESSION, which the original's handler ignores: the
@@ -284,8 +291,8 @@ void Session::created(pn::Player p) {
 		contexts[p] = 0;
 		return;
 	}
-	if (info->host) net_globals::mp_host_id() = p;
-	if (info->local) net_globals::mp_local_id() = p;
+	if (info->host) mp_host_id() = p;
+	if (info->local) mp_local_id() = p;
 	std::string name = text(info->name);
 	const gaddr<char> at = pointer_from_host<char>(name.data());
 	net_globals::players_lock().lock();
@@ -362,7 +369,7 @@ void Session::host_found(const pn::Event& e) {
 		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
 	};
 	net_globals::hosts_lock().lock();
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		const HostEntry entry = *n.entry();
 		bool same = true;
@@ -410,8 +417,8 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 // machines' players.
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	if (!the_mp_object().unknown_1c()) return {};
-	const gaddr<uint8_t> reply = net_globals::mp_search_reply().get();
-	return {true, reply ? guest_bytes(reply, net_globals::mp_search_reply_size().get()) : std::vector<uint8_t>{}};
+	const gaddr<uint8_t> reply = mp_search_reply().get();
+	return {true, reply ? guest_bytes(reply, mp_search_reply_size().get()) : std::vector<uint8_t>{}};
 }
 
 } // namespace
@@ -443,7 +450,7 @@ void host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
-	net_globals::mp_enum_interval() = enum_interval_ms;
+	mp_enum_interval() = enum_interval_ms;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
 	net_globals::hosts_lock().lock();
@@ -458,12 +465,12 @@ uint32_t close() {
 	Session& s = session();
 	if (state() == layer_none) return hr::not_started;
 	if (!s.started) return hr::no_interface;
-	const uint32_t alive = platform::timer::milliseconds() - net_globals::mp_layer_started().get();
+	const uint32_t alive = platform::timer::milliseconds() - mp_layer_started().get();
 	remark(1, ::source_literals::str_mp_time_alive.ptr(), {alive});
-	remark(1, ::source_literals::str_mp_receive_calls.ptr(), {net_globals::mp_messages_received().get()});
-	remark(1, ::source_literals::str_mp_receive_bytes.ptr(), {net_globals::mp_bytes_received().get()});
-	remark(1, ::source_literals::str_mp_send_calls.ptr(), {net_globals::mp_messages_sent().get()});
-	remark(1, ::source_literals::str_mp_send_bytes.ptr(), {net_globals::mp_bytes_sent().get()});
+	remark(1, ::source_literals::str_mp_receive_calls.ptr(), {mp_messages_received().get()});
+	remark(1, ::source_literals::str_mp_receive_bytes.ptr(), {mp_bytes_received().get()});
+	remark(1, ::source_literals::str_mp_send_calls.ptr(), {mp_messages_sent().get()});
+	remark(1, ::source_literals::str_mp_send_bytes.ptr(), {mp_bytes_sent().get()});
 	set_state(layer_closing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
@@ -478,23 +485,23 @@ uint32_t close() {
 	s.found.clear();
 	net_globals::hosts_lock().unlock();
 	net_globals::received_lock().lock();
-	while (the_received().size()) received_drop_front();
+	while (the_received_messages().size()) received_drop_front();
 	net_globals::received_lock().unlock();
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
 	for (const auto& [handle, block] : s.buffers) platform::heap::release(civ3::host_buffer(block));
 	s.buffers.clear();
 	set_state(layer_none);
-	net_globals::mp_host_id() = 0;
-	net_globals::mp_local_id() = 0;
+	mp_host_id() = 0;
+	mp_local_id() = 0;
 	s.description = {};
-	net_globals::mp_messages_received() = 0;
-	net_globals::mp_bytes_received() = 0;
-	net_globals::mp_messages_sent() = 0;
-	net_globals::mp_bytes_sent() = 0;
-	net_globals::mp_layer_started() = platform::timer::milliseconds();
-	net_globals::mp_search_reply().set(0);
-	net_globals::mp_search_reply_size() = 0;
+	mp_messages_received() = 0;
+	mp_bytes_received() = 0;
+	mp_messages_sent() = 0;
+	mp_bytes_sent() = 0;
+	mp_layer_started() = platform::timer::milliseconds();
+	mp_search_reply().set(0);
+	mp_search_reply_size() = 0;
 	return 0;
 }
 
@@ -525,7 +532,7 @@ uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
 	Session& s = session();
 	const HostEntry entry = host_at(index);
 	if (!entry) return hr::invalid_address;
-	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval().get());
+	const int32_t kept = static_cast<int32_t>(host_kept_intervals * mp_enum_interval().get());
 	if (static_cast<int32_t>(platform::timer::milliseconds() - entry.found_at()) > kept) return hr::invalid_address;
 	const auto it = s.found.find(entry.ptr());
 	if (it == s.found.end()) return hr::invalid_address;
@@ -548,8 +555,8 @@ uint32_t connect_ip(gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t a
 }
 
 uint32_t join_complete() {
-	if (net_globals::mp_join_result().get() == 0) session_begun();
-	return net_globals::mp_join_result().get();
+	if (mp_join_result().get() == 0) session_begun();
+	return mp_join_result().get();
 }
 
 uint32_t cancel_connect() {
@@ -562,11 +569,11 @@ uint32_t cancel_connect() {
 
 void layer_send(MessageHead message) {
 	const uint32_t size = message.size();
-	const uint32_t sent = net_globals::mp_messages_sent().get() + 1;
-	net_globals::mp_messages_sent() = sent;
-	net_globals::mp_bytes_sent() = net_globals::mp_bytes_sent().get() + message.size();
+	const uint32_t sent = mp_messages_sent().get() + 1;
+	mp_messages_sent() = sent;
+	mp_bytes_sent() = mp_bytes_sent().get() + message.size();
 	message.sequence() = sent;
-	message.sent_at() = platform::timer::milliseconds() - net_globals::mp_layer_started().get();
+	message.sent_at() = platform::timer::milliseconds() - mp_layer_started().get();
 	// DPNSEND_NOLOOPBACK of the head's flags. Its DPNSEND_SYNC (0x80000000)
 	// changed only the HRESULT, which no caller reads.
 	constexpr uint32_t no_loopback = 0x20;

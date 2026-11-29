@@ -4,6 +4,7 @@
 // continue), activation, timer messages and the old network layer's message.
 
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/guest/frame.h"
@@ -21,14 +22,12 @@ namespace {
 constexpr platform::input::Key shift_key = platform::input::Key::shift, control_key = platform::input::Key::control,
                               alt_key = platform::input::Key::alt;
 constexpr uint32_t shift_bit = 0x10000, control_bit = 0x20000, alt_bit = 0x40000;
-CIV3_GLOBAL(after_key_hook, engine_after_key_hook, Code<uint32_t()>);
-CIV3_GLOBAL(key_hook, engine_key_hook, Code<void(uint32_t)>);
 CIV3_GLOBAL(selected_timer, timer_selected, gaddr<EngineTimer>);
 CIV3_GLOBAL(legacy_network_manager, legacy_network_manager, gaddr<void>);
 
 uint32_t press_hooks(Code<uint32_t(int32_t, int32_t)> callback, int32_t x, int32_t y) {
 	if (callback) callback(x, y);
-	const Code<uint32_t()> after = after_key_hook();
+	const Code<uint32_t()> after = window_system().after_key();
 	return after ? after() : 0;
 }
 
@@ -210,7 +209,7 @@ uint32_t engine_sink_hit_test(WindowEventSink, int32_t screen_x, int32_t screen_
 	if (!w || window_system().drag_window() || !(w.style() & Window::child)) return 1;
 	civ3::storage_t<UiRect> bounds_storage{};
 	const UiRect bounds = civ3::local_view<UiRect>(bounds_storage);
-	window_graphics()->window_rect(bounds);
+	window_graphics().window_rect(bounds);
 	const int32_t x = screen_x - bounds.left().get(), y = screen_y - bounds.top().get();
 	const int32_t edge = w.frame_top() / 2;
 	const int32_t caption = w.flags() & 0x10 ? w.frame_width().get() : w.frame_top().get();
@@ -324,8 +323,8 @@ uint32_t engine_sink_key(WindowEventSink, uint32_t key, uint32_t down) {
 	if (platform::input::was_key_down(control_key)) key |= control_bit;
 	if (platform::input::was_key_down(alt_key)) key |= alt_bit;
 	if (const Window window = engine_input_target(); window) window.input_key(key, down);
-	if (const Code<void(uint32_t)> hook = key_hook(); hook && down) hook(key);
-	const Code<uint32_t()> after = after_key_hook();
+	if (const Code<void(uint32_t)> hook = window_system().key_hook(); hook && down) hook(key);
+	const Code<uint32_t()> after = window_system().after_key();
 	return after ? after() : 0;
 }
 

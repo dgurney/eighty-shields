@@ -18,6 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -33,7 +34,6 @@ constexpr int32_t gold_turns = 20;
 constexpr int32_t no_value = 9999;
 // The greetings' kinds.
 enum Greeting : int32_t { greet_meeting = 0, greet_threat = 1, greet_warning = 2 };
-
 
 // A list emptied as the original inlines it: each node deleted (its slot 0
 // with 1), the next read first, then its head, tail and count cleared.

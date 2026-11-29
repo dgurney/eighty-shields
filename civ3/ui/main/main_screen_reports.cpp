@@ -3,6 +3,8 @@
 // city needs to grow.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -36,6 +38,8 @@ CIV3_STRING(str_unit_produced_leader, "UNIT_PRODUCED_LEADER");
 #include "civ3/source_literals.h"
 #include "civ3/game/prefs.h"
 #include "civ3/net/mp_object.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string_view>
 
@@ -49,8 +53,6 @@ constexpr uint32_t none = 0xffffffffu;
 constexpr uint32_t no_growth_reports = 0x400000;
 // The multiplayer request of that popup (mp_deferred_popup's kind).
 constexpr uint32_t mp_request_population_limit = 0x100;
-
-CIV3_GLOBAL(zoom_after_disorder, zoom_to_city, uint8_t);
 
 void append(std::string_view text) {
 	const Bytes buffer = civ3::bytes_of(temp_str());
@@ -96,7 +98,7 @@ void main_screen_disorder_report(MainScreen self, City city, uint8_t deferred) {
 	case 1: civ3::cities::restore_order(city); return;
 	case 2:
 		if (deferred)
-			zoom_after_disorder() = 1;
+			zoom_to_city() = 1;
 		else
 			cities::zoom_to(city, 0);
 		return;
@@ -129,7 +131,7 @@ void main_screen_other_unit(MainScreen self, Unit u, uint8_t no_ask) {
 		}
 		destroy_game_popup(popup.as<GamePopup>());
 	}
-	diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), -1, 0, u.owner(), uint8_t{1}, uint8_t{0}, uint8_t{0}, civ3::TripleList::none(), civ3::TripleList::none());
+	diplomacy_form_do_diplomacy(the_diplomacy_form(), -1, 0, u.owner(), uint8_t{1}, uint8_t{0}, uint8_t{0}, civ3::TripleList::none(), civ3::TripleList::none());
 }
 
 void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
@@ -152,9 +154,9 @@ void main_screen_name_unit(MainScreen, Unit u, uint8_t leader) {
 	popup.popup().set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
 	if (!static_cast<uint32_t>(civ3::ui::popup_show(popup.popup(), 0, 0))) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_unit_name(the_mp_object(), u.id(), civ3::entered_text().ptr().as<const char>());
+			net::send_unit_name(the_mp_object(), u.id(), snippet_state::entered_text()[0].ptr().as<const char>());
 		} else {
-			civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(entered_text()));
+			civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(snippet_state::entered_text()));
 		}
 	}
 	game_popup_destruct(popup);
@@ -186,7 +188,7 @@ void main_screen_needs_improvement(MainScreen self, City city, int32_t building)
 	const int32_t screen = self.screen_player();
 	const int32_t government = civ3::player(screen).government();
 	const int32_t gender = civ3::players::leader_gender(player(screen));
-	text(0, civ3::biq::government::leader_title(civ3::biq::government::leader_title_receiver().ptr(), government, static_cast<int32_t>(gender)));
+	text(0, civ3::biq::government::leader_title(leader_titles().ptr(), government, static_cast<int32_t>(gender)));
 	text(1, city.name().ptr());
 	const Ptr<biq::Building> buildings = civ3::the_scenario().buildings();
 	text(2, buildings[building].name().ptr());

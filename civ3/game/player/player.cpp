@@ -11,6 +11,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

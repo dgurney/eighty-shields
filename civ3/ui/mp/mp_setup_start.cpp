@@ -4,6 +4,7 @@
 // the other machines.
 
 #include "civ3/net/layer_globals.h"
+#include "civ3/net/state.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/guest/bytes.h"
@@ -48,6 +49,8 @@ CIV3_STRING(str_waiting_for_session, "WAITINGFORSESSION");
 #include <bit>
 #include <cstring>
 
+#include "civ3/ui/front_end.h"
+#include "civ3/ui/state.h"
 #include "platform/input.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
@@ -64,21 +67,15 @@ CIV3_STRING(str_waiting_for_session, "WAITINGFORSESSION");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(the_turn_window, turn_window, Window);
-CIV3_GLOBAL(the_input_timer, input_timer, EngineTimer);
-CIV3_GLOBAL(the_advisor_map_view, advisor_map_view, MapView);
-
-
 // The start's frame: its depth after it saves four registers, and below
 // the entry esp its waiting popup (a game popup of its own vtables), the
 // go message, the scenario's civilizations and a neighbour's offsets.
-
-
 
 // The local machine's record, as mp_local_player_slot finds it, inlined.
 int32_t local_slot() {
@@ -104,8 +101,8 @@ void open_main_screen() {
 	civ3::ui::window_open(the_turn_window(), 0);
 	civ3::engine::form_clear(civ3::the_main_screen().as<civ3::Form>(), 0x80000000);
 	civ3::ui::main_gui_start(civ3::the_main_gui());
-	civ3::ui::map_view_lay_out(civ3::net::screens::map_view(), -1, -1, 1);
-	civ3::ui::map_view_update(civ3::net::screens::map_view());
+	civ3::ui::map_view_lay_out(map_view(), -1, -1, 1);
+	civ3::ui::map_view_update(map_view());
 }
 
 // A new game's settings from the setup: the game's limits and victory
@@ -404,10 +401,10 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 		object.step_began() = now();
 	}
 	civ3::the_main_screen().turn_waiting() = 1;
-	civ3::engine::timer_set(the_input_timer(), civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
+	civ3::engine::timer_set(input_timer(), civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
 	civ3::ui::animator_collect_units(civ3::the_animator());
 	civ3::ui::popup_reset(popup.as<civ3::Popup>());
-	const uint32_t result = civ3::net::net_globals::quit_game() == 0;
+	const uint32_t result = civ3::quit_game() == 0;
 	game_popup_destruct(popup);
 	return result;
 }

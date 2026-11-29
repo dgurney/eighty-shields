@@ -13,6 +13,8 @@
 // their streams in their frames, as the originals' do (civ3/game/save.cpp).
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/picker.h"
 #include "civ3/net/multiplayer.h"
@@ -39,26 +41,30 @@ CIV3_STRING(str_mp_save_tmp, "MPSave.tmp");
 #include "civ3/game/save.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/session.h"
+#include "civ3/game/state.h"
 
 #include <cstdlib>
 #include <cstring>
+
+namespace civ3::image_strings {
+namespace {
+
+// The temporary files' names: the pointers to them that the originals read
+// at each use, and the saved game's own.
+CIV3_GLOBAL_INIT(mp_rules_temp_name, mp_rules_temp_name, gaddr<const char>, str_mp_rules_temp_name_text.ptr());
+CIV3_GLOBAL_INIT(mp_save_temp_name, mp_save_temp_name, gaddr<const char>, str_mp_save_temp_name_text.ptr());
+CIV3_GLOBAL_INIT(mp_scenario_temp_name, mp_scenario_temp_name, gaddr<const char>, str_mp_scenario_tmp.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::net {
 
 namespace {
 
-
-// The temporary files' names: the pointers to them that the originals read
-// at each use, and the saved game's own.
-CIV3_GLOBAL(save_temp_name, mp_save_temp_name, gaddr<const char>);
-CIV3_GLOBAL(rules_temp_name, mp_rules_temp_name, gaddr<const char>);
-CIV3_GLOBAL(scenario_temp_name, mp_scenario_temp_name, gaddr<const char>);
-CIV3_GLOBAL(biq_out_name, bic_out_tmp_name, gaddr<const char>);
-CIV3_GLOBAL(biq_in_name, bic_in_tmp_name, gaddr<const char>);
-
-gaddr<const char> save_temp() { return save_temp_name().get(); }
-gaddr<const char> rules_temp() { return rules_temp_name().get(); }
-gaddr<const char> scenario_temp() { return scenario_temp_name().get(); }
+gaddr<const char> save_temp() { return image_strings::mp_save_temp_name().get(); }
+gaddr<const char> rules_temp() { return image_strings::mp_rules_temp_name().get(); }
+gaddr<const char> scenario_temp() { return image_strings::mp_scenario_temp_name().get(); }
 
 // The senders' temporary file of the compressor, where each original's frame
 // has it, and the depths each calls decompress and compress from.
@@ -116,7 +122,6 @@ int32_t load_scenario(gaddr<const char> path, gaddr<const char> folder, std::ini
 	for (const uint32_t word : mask) words[k++] = word;
 	return scenario::load(the_scenario(), path, folder, words.ptr().as<const uint32_t>(), 0u);
 }
-
 
 } // namespace
 
@@ -304,7 +309,7 @@ void scenario_write_temp(Scenario self, gaddr<const char> path) {
 	const bool own_rules = self.loaded() && self.rules_kind() && self.default_rules_kind() == self.rules_kind();
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> to = path && Bytes(path).at<uint8_t>(0) ? path : gaddr<const char>(biq_out_name().get());
+	const gaddr<const char> to = path && Bytes(path).at<uint8_t>(0) ? path : image_strings::bic_out_tmp_name().get();
 	biq::write_file(self, to, mask.ptr().as<uint32_t>());
 }
 
@@ -313,7 +318,7 @@ void scenario_load_temp(Scenario self, gaddr<const char> path) {
 	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
-	const gaddr<const char> from = path && Bytes(path).at<uint8_t>(0) ? path : gaddr<const char>(biq_in_name().get());
+	const gaddr<const char> from = path && Bytes(path).at<uint8_t>(0) ? path : image_strings::bic_in_tmp_name().get();
 	scenario::load(self, from, gaddr<const char>(nullptr), mask.ptr().as<const uint32_t>(), 0u);
 }
 

@@ -18,6 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -39,7 +40,6 @@ using civ3::biq::Building;
 // pause.
 constexpr int32_t area_tiles = 20, percent = 100;
 constexpr uint32_t message_pause = 1;
-
 
 // The city's largest size (RULE city_level_max_size[1]), above which its
 // citizens pollute.

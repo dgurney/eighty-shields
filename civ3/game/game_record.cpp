@@ -30,6 +30,7 @@
 #include "civ3/game/save.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
@@ -52,9 +53,7 @@ constexpr int32_t version_with_date_read = 2, version_with_plague = 3, version_w
                   version_with_aggression = 5;
 // The bits of the x87 status word's condition C0, which fcom sets for less.
 
-
 int32_t unit_type_count() { return civ3::the_scenario().unit_type_count(); }
-
 
 // The block's fields: the whole block, and the block of the records before
 // major 21.

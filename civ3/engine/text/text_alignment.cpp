@@ -1,5 +1,6 @@
 // Text boundaries, metrics and alignment on the engine's surfaces.
 #include "civ3/engine/text.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
@@ -30,7 +31,7 @@ gaddr<const char> scan(gaddr<const char> text, gaddr<uint32_t> count_at, std::st
 }
 
 DrawingFont primary_font(Surface surface) {
-	if (!surface.fonts()[0]) surface.fonts()[0] = civ3::default_font_ptr().get();
+	if (!surface.fonts()[0]) surface.fonts()[0] = civ3::default_font().get();
 	return {surface.fonts()[0]};
 }
 

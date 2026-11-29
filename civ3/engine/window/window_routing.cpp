@@ -2,6 +2,7 @@
 // window's key and pointer methods, which keep which window holds the
 // pressed button, and the window that takes the input.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/window.h"
@@ -17,6 +18,7 @@ CIV3_STRING(str_mdebug, "mdebug");
 } // namespace
 
 #include "civ3/ui/controls.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::engine {
 namespace {
@@ -24,8 +26,6 @@ namespace {
 CIV3_GLOBAL(typed_keys, typed_keys, uint8_t[10]);
 CIV3_GLOBAL_INIT(typed_key_cursor, typed_keys_cursor, gaddr<uint8_t>, civ3::global_ptr<&typed_keys>());
 CIV3_GLOBAL(window_last_key, window_last_key, uint32_t);
-CIV3_GLOBAL(debug_window, debug_window, Window);
-CIV3_GLOBAL(running_popup, popup_running, gaddr<Window>);
 
 // A window of flag 0x200 takes no double clicks.
 constexpr uint32_t no_double_click = 0x200;
@@ -89,7 +89,7 @@ uint32_t key_sequence_differs(gaddr<const char> text, int32_t n) {
 void window_character(Window window, uint8_t ch) {
 	*typed_key_cursor() = ch;
 	if (!key_sequence_differs(::source_literals::str_mdebug.ptr(), 6)) {
-		const Window debug = debug_window();
+		const Window debug = debug_window().as<Window>();
 		if (window_shown(debug)) ui::window_close(debug);
 		else ui::window_open(debug, 0);
 	}
@@ -197,7 +197,7 @@ Window engine_input_target() {
 	const WindowSystemState state = window_system();
 	Window target = *state.modal_window();
 	if (target) {
-		if (const Window popup = *running_popup()) target = popup;
+		if (popup_running()) target = (*popup_running()).form().window();
 	} else {
 		target = *state.keyboard_focus();
 		if (!target) target = *state.fallback_input();

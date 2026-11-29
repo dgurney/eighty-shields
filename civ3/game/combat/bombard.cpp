@@ -2,6 +2,8 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
@@ -25,6 +27,7 @@
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
 #include "civ3/guest/frame.h"
+#include "civ3/game/state.h"
 
 #include <cstdint>
 
@@ -59,9 +62,6 @@ constexpr int32_t kept_state = 0x0f;
 // The animation of a unit's death, and the pauses of a battle's start and
 // of a round's hit, in milliseconds.
 constexpr uint32_t death_animation = 6, start_pause = 0x96, hit_pause = 0x12c;
-
-
-
 
 // The defence percentage of a tile against a bombard: its river's, for no
 // attacker's place, and its buildings', for no owner.

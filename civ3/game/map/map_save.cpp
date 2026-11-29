@@ -16,6 +16,7 @@
 #include "civ3/game/map_save.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 

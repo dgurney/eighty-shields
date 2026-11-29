@@ -49,13 +49,6 @@ struct SaveHeader : View<SaveHeader, SaveHeaderLayout> {
 	static constexpr uint8_t end_of_text_mark = 0x1a;
 };
 
-// Where the loader keeps the header's fields: the format of the saved game
-// last loaded (the writer sets the current one), and the game's GUID.
-CIV3_GLOBAL(save_major, save_major, int32_t);
-CIV3_GLOBAL(save_minor, save_minor, int32_t);
-CIV3_GLOBAL(save_guid, save_guid, uint8_t[16]);
-CIV3_GLOBAL(faxx_record, faxx, DataIO);
-
 // The compressor's temporary file (0x005f7800 constructs one, 0x400
 // bytes of zeros), which compress and decompress write through: its name,
 // "save<N>.tmp", once one of them has made it, and empty before. Its

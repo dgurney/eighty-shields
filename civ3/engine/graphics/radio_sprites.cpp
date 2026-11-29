@@ -3,6 +3,7 @@
 // the first, the third and the second. The start's step that would cut them
 // from jackal.pcx (0x0061f230) never runs.
 #include "civ3/engine/sprites.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/override.h"
 

@@ -3,6 +3,8 @@
 // here where the original's switch does it inline.
 
 #include "civ3/net/screen_views.h"
+#include "civ3/net/state.h"
+#include "civ3/net/senders.h"
 #include "civ3/engine/audio.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/layer_globals.h"
@@ -33,12 +35,16 @@ CIV3_STRING(str_saves_folder, "\\Saves\\");
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/ui/city_citizens.h"
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/governor.h"
 #include "civ3/ui/main_screen.h"
 #include "platform/file.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
@@ -47,14 +53,12 @@ namespace {
 // lstrcpynA takes them (its count, 0x0046fa9e).
 constexpr uint32_t city_name_copied = 0x18;
 
-
-
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
 
 // The city screen redrawn where it is shown.
 void refresh_city_form() {
-	if (civ3::engine::is_window_shown(screens::city_form())) ui::window_refresh(screens::city_form().as<Form>());
+	if (civ3::engine::is_window_shown(the_city_form())) ui::window_refresh(the_city_form().as<Form>());
 }
 
 // The unit moved to (x, y), where it is elsewhere.
@@ -84,8 +88,8 @@ void save_path(gaddr<char> path, gaddr<char> name) {
 // The end of a meeting (0x22, end_audience): the diplomacy screen left
 // where it is open, and the marks of a deal's acceptance set.
 void end_audience(MpObject self) {
-	if (net_globals::diplomacy_form_is_open())
-		ui::diplomacy_form_leave(screens::diplomacy_form(), uint8_t{0});
+	if (diplomacy_form_is_open())
+		ui::diplomacy_form_leave(the_diplomacy_form(), uint8_t{0});
 	self.in_audience() = 0;
 	the_mp_object().we_have_not_accepted() = 1;
 	the_mp_object().they_have_not_accepted() = 1;
@@ -211,7 +215,7 @@ void handle_message(MpObject self, MessageHead m) {
 		const Array<Field<int32_t>, 30> production = civ3::local_view<int32_t[30]>(production_storage);
 		for (uint32_t k = 0; k < 30; ++k) production[k] = g.production()[k].get();
 		for (uint32_t k = 0; k < 14; ++k) general[k] = g.general()[k].get();
-		ui::governor_apply(screens::governor(), g.city().get(), g.player().get(), general.ptr().as<int32_t>(), production.ptr().as<int32_t>());
+		ui::governor_apply(the_governor(), g.city().get(), g.player().get(), general.ptr().as<int32_t>(), production.ptr().as<int32_t>());
 		return;
 	}
 	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(self, m); return;
@@ -237,7 +241,7 @@ void handle_message(MpObject self, MessageHead m) {
 		const MainScreen screen = the_main_screen();
 		ui::main_screen_set_debug_unit(screen, u.player().get(), u.type().get(), u.experience().get());
 		ui::main_screen_create_unit(screen, u.x().get(), u.y().get());
-		net_globals::keep_cursor() = 1;
+		keep_cursor() = 1;
 		return;
 	}
 	case MessageKind::unit_action: {

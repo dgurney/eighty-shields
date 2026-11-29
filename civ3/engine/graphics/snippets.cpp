@@ -1,5 +1,6 @@
 // The engine's script parameters and substitutions.
 #include "civ3/engine/snippets.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/picker.h"
@@ -12,6 +13,21 @@ namespace {
 
 using civ3::Bytes;
 namespace parameters = civ3::snippet_state;
+
+CIV3_GLOBAL(text_param_numbers, text_param_numbers, int32_t[parameters::number_count]);
+CIV3_GLOBAL(text_param_genders, text_param_colors, uint32_t[parameters::text_count]);
+CIV3_GLOBAL(text_param_plurals, text_param_plurals, uint32_t[parameters::text_count]);
+CIV3_GLOBAL(text_param_choices, text_param_choices, civ3::embed<civ3::SnippetChoice>[parameters::text_count]);
+CIV3_GLOBAL(saved_strings, text_param_saved_strings, char[parameters::text_count][parameters::text_size]);
+CIV3_GLOBAL(saved_genders, text_param_saved_genders, uint32_t[parameters::text_count]);
+// Save and restore copy all 20 numbers starting here (0x0061bb80 and 0x0061bc10).
+// The last ten overlap the start of saved_links, which each routine copies later.
+CIV3_GLOBAL(saved_numbers, text_param_saved_numbers, int32_t[parameters::number_count]);
+CIV3_GLOBAL(saved_plurals, text_param_saved_plurals, uint32_t[parameters::text_count]);
+CIV3_GLOBAL(saved_choices, text_param_saved_choices, civ3::embed<civ3::SnippetChoice>[parameters::text_count]);
+CIV3_GLOBAL(saved_links, text_param_saved_links, civ3::embed<civ3::SnippetLink>[parameters::text_count]);
+CIV3_GLOBAL(saved_gender, text_param_saved_gender, int32_t);
+CIV3_GLOBAL(saved_plural, text_param_saved_plural, int32_t);
 
 char byte(Bytes text) { return static_cast<char>(text.at<uint8_t>(0).get()); }
 
@@ -28,7 +44,7 @@ Bytes first_digit(Bytes text) {
 }
 
 Bytes text_parameter(int32_t index) {
-	return {parameters::strings()[index].ptr()};
+	return {civ3::snippet_state::entered_text()[index].ptr()};
 }
 
 void copy_text(Bytes dest, Bytes source) {
@@ -99,14 +115,14 @@ uint32_t civ3::engine::append_newline(gaddr<char> text) {
 
 uint32_t civ3::engine::text_param_int(uint32_t index, int32_t value) {
 	if (index >= parameters::number_count) return 3;
-	parameters::numbers()[index] = value;
+	text_param_numbers()[index] = value;
 	return 0;
 }
 
 uint32_t civ3::engine::text_param_string(uint32_t index, gaddr<const char> source, int32_t gender, int32_t plural) {
 	if (index >= parameters::text_count || !source) return 3;
-	parameters::genders()[index] = static_cast<uint32_t>(gender < 0 ? parameters::default_gender().get() : gender);
-	parameters::plurals()[index] = static_cast<uint32_t>(plural < 0 ? parameters::default_plural().get() : plural);
+	text_param_genders()[index] = static_cast<uint32_t>(gender < 0 ? civ3::text_param_default_gender().get() : gender);
+	text_param_plurals()[index] = static_cast<uint32_t>(plural < 0 ? civ3::text_param_default_plural().get() : plural);
 	const Bytes dest = text_parameter(static_cast<int32_t>(index));
 	dest.at<uint8_t>(0) = 0;
 	copy_text(dest, Bytes(source));
@@ -115,7 +131,7 @@ uint32_t civ3::engine::text_param_string(uint32_t index, gaddr<const char> sourc
 
 uint32_t civ3::engine::text_param_link(uint32_t index, gaddr<const char> source, int32_t target) {
 	if (index >= parameters::text_count || !source) return 3;
-	const SnippetLink link = parameters::links()[index];
+	const SnippetLink link = civ3::text_param_links()[index];
 	const Bytes dest = civ3::bytes_of(link.text());
 	dest.at<uint8_t>(0) = 0;
 	copy_text(dest, Bytes(source));
@@ -125,35 +141,35 @@ uint32_t civ3::engine::text_param_link(uint32_t index, gaddr<const char> source,
 
 uint32_t civ3::engine::text_param_list(uint32_t index, gaddr<SnippetPicker> picker, int32_t target) {
 	if (index >= parameters::text_count || !picker) return 3;
-	const SnippetList list = parameters::lists()[index];
+	const SnippetList list = civ3::text_param_lists()[index];
 	list.picker().set(picker);
 	list.target() = target;
 	return 0;
 }
 
 int32_t civ3::engine::text_params_save() {
-	const int32_t gender = parameters::default_gender();
-	parameters::saved_gender() = gender;
-	save_range(parameters::saved_strings(), parameters::strings(), parameters::text_count * parameters::text_size);
-	parameters::saved_plural() = parameters::default_plural().get();
-	save_range(parameters::saved_genders(), parameters::genders(), parameters::text_count * sizeof(uint32_t));
-	save_range(parameters::saved_numbers(), parameters::numbers(), parameters::number_count * sizeof(int32_t));
-	save_range(parameters::saved_plurals(), parameters::plurals(), parameters::text_count * sizeof(uint32_t));
-	save_range(parameters::saved_choices(), parameters::choices(), parameters::text_count * sizeof(SnippetChoice::Layout));
-	save_range(parameters::saved_links(), parameters::links(), parameters::text_count * sizeof(SnippetLink::Layout));
+	const int32_t gender = civ3::text_param_default_gender();
+	saved_gender() = gender;
+	save_range(saved_strings(), parameters::entered_text(), parameters::text_count * parameters::text_size);
+	saved_plural() = civ3::text_param_default_plural().get();
+	save_range(saved_genders(), text_param_genders(), parameters::text_count * sizeof(uint32_t));
+	save_range(saved_numbers(), text_param_numbers(), parameters::number_count * sizeof(int32_t));
+	save_range(saved_plurals(), text_param_plurals(), parameters::text_count * sizeof(uint32_t));
+	save_range(saved_choices(), text_param_choices(), parameters::text_count * sizeof(SnippetChoice::Layout));
+	save_range(saved_links(), civ3::text_param_links(), parameters::text_count * sizeof(SnippetLink::Layout));
 	return gender;
 }
 
 int32_t civ3::engine::text_params_restore() {
-	const int32_t gender = parameters::saved_gender();
-	save_range(parameters::strings(), parameters::saved_strings(), parameters::text_count * parameters::text_size);
-	parameters::default_plural() = parameters::saved_plural().get();
-	parameters::default_gender() = gender;
-	save_range(parameters::genders(), parameters::saved_genders(), parameters::text_count * sizeof(uint32_t));
-	save_range(parameters::numbers(), parameters::saved_numbers(), parameters::number_count * sizeof(int32_t));
-	save_range(parameters::plurals(), parameters::saved_plurals(), parameters::text_count * sizeof(uint32_t));
-	save_range(parameters::choices(), parameters::saved_choices(), parameters::text_count * sizeof(SnippetChoice::Layout));
-	save_range(parameters::links(), parameters::saved_links(), parameters::text_count * sizeof(SnippetLink::Layout));
+	const int32_t gender = saved_gender();
+	save_range(parameters::entered_text(), saved_strings(), parameters::text_count * parameters::text_size);
+	civ3::text_param_default_plural() = saved_plural().get();
+	civ3::text_param_default_gender() = gender;
+	save_range(text_param_genders(), saved_genders(), parameters::text_count * sizeof(uint32_t));
+	save_range(text_param_numbers(), saved_numbers(), parameters::number_count * sizeof(int32_t));
+	save_range(text_param_plurals(), saved_plurals(), parameters::text_count * sizeof(uint32_t));
+	save_range(text_param_choices(), saved_choices(), parameters::text_count * sizeof(SnippetChoice::Layout));
+	save_range(civ3::text_param_links(), saved_links(), parameters::text_count * sizeof(SnippetLink::Layout));
 	return gender;
 }
 
@@ -200,12 +216,12 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 			else if (selector == '#') {
 				choice = choice + 1;
 				index = static_cast<int8_t>(byte(choice)) - '0';
-				plural = parameters::numbers()[index].get() != 1;
+				plural = text_param_numbers()[index].get() != 1;
 			} else {
 				index = static_cast<int8_t>(selector) - '0';
 				if (index >= static_cast<int32_t>(parameters::text_count)) continue;
-				gender = parameters::genders()[index];
-				plural = parameters::plurals()[index];
+				gender = text_param_genders()[index];
+				plural = text_param_plurals()[index];
 			}
 			choice = choice + 1;
 			if (index < 0 && byte(choice) >= '0' && byte(choice) <= '9') {
@@ -253,7 +269,7 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 			prefix(token);
 			advance(token + offset + 1);
 			// $HEX passes radix 10 too; this is the original's spelling.
-			append_number(output, parameters::numbers()[index]);
+			append_number(output, text_param_numbers()[index]);
 			finish_append();
 			continue;
 		}
@@ -262,7 +278,7 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 			if (index >= static_cast<int32_t>(parameters::text_count)) return 14;
 			prefix(token + 5);
 			advance(token + 6);
-			const SnippetLink link = parameters::links()[index];
+			const SnippetLink link = civ3::text_param_links()[index];
 			append_host(output, "<");
 			append(output, civ3::bytes_of(link.text()));
 			append_host(output, "=");
@@ -282,12 +298,12 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 			output = output + 10;
 			output.at<uint8_t>(0) = 0;
 			gaddr<const char> chosen = 0;
-			const SnippetList list = parameters::lists()[index];
+			const SnippetList list = civ3::text_param_lists()[index];
 			if (list.picker()) {
 				const Picker picker(list.picker().get());
 				chosen = ui::snippet_picker_text(picker, picker.chosen());
 			} else {
-				const SnippetChoice choice = parameters::choices()[index];
+				const SnippetChoice choice = text_param_choices()[index];
 				const ContextMenu popup(choice.menu().get());
 				const int32_t row = ui::context_menu_find(popup, choice.id());
 				if (row < ContextMenu::capacity) chosen = popup.items()[row].text().get().as<const char>();
@@ -308,7 +324,7 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 		finish_append();
 	}
 	append(output, input);
-	if (parameters::language() == 1) elide_french_articles(result);
+	if (civ3::language() == 1) elide_french_articles(result);
 	return 0;
 }
 

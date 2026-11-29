@@ -13,6 +13,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -20,11 +21,6 @@ using civ3::City;
 using civ3::IdList;
 using civ3::Player;
 using civ3::Unit;
-CIV3_GLOBAL(the_colony_list, colony_list, IdList);
-CIV3_GLOBAL(the_airbase_list, airbase_list, IdList);
-CIV3_GLOBAL(the_radar_tower_list, radar_tower_list, IdList);
-
-CIV3_GLOBAL(interface_sounds, interface_sounds, civ3::embed<civ3::SoundProxy>[63]);
 
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
 

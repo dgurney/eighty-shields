@@ -23,6 +23,7 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 namespace {
 

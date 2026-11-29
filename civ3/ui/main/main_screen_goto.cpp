@@ -3,6 +3,7 @@
 // the turns the go-to takes.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/ui_styles.h"
@@ -27,6 +28,8 @@ CIV3_STRING(str_plus, "+");
 #include "civ3/game/unit.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

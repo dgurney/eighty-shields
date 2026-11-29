@@ -1,6 +1,7 @@
 // Scenario interface art and text loaders (called from 0x0059a760).
 
 #include "civ3/image_strings.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/image_strings.h"
 #include "civ3/engine/files.h"
 #include "civ3/source_literals.h"
@@ -60,8 +61,19 @@ CIV3_STRING(str_unit_palettes, "Art\\Units\\Palettes\\ntp");
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/art_loader.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(citizen_heads_file, citizen_heads_file, gaddr<const char>, str_citizen_heads_file_text.ptr());
+CIV3_GLOBAL_INIT(citizen_labels_file, citizen_labels_file, gaddr<const char>, ::civ3::source_literals::str_main_gui_labels.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 

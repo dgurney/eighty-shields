@@ -2,6 +2,7 @@
 
 #include "civ3/guest/frame.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/scenario.h"
@@ -21,6 +22,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <cstdint>
 
@@ -41,7 +43,6 @@ constexpr uint32_t unseen_wait = 500;
 constexpr int32_t neighbours = 8;
 
 int32_t class_of(const Unit& u) { return civ3::scenario::unit_type(u.type()).unit_class(); }
-
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 

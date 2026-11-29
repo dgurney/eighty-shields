@@ -21,6 +21,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

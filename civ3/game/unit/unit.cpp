@@ -9,6 +9,7 @@
 #include "civ3/guest/view.h"
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -48,7 +49,6 @@ constexpr Range oldest_goto_and_short_path = CIV3_SAVED_TO(Unit, goto_x, path, 0
 constexpr Range oldest_goto[2] = {CIV3_SAVED(Unit, goto_x, unknown_1dc), CIV3_SAVED(Unit, goto_x, captive_race)};
 constexpr Range oldest_path_length[2] = {CIV3_SAVED(Unit, path_length, unknown_1dc),
                                          CIV3_SAVED(Unit, path_length, captive_race)};
-
 
 // Which of the oldest records' ends a save has.
 uint32_t oldest_end() { return civ3::save_minor() ? 1 : 0; }

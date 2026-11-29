@@ -1,6 +1,7 @@
 // The Civilopedia's entries of the unit types (civ3/include/civ3/ui/civilopedia_records.h).
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/scenario.h"
@@ -10,20 +11,19 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/interface_art.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(unit_icons, unit_icons, gaddr<Sprite>);
-
 using namespace civilopedia_page;
-
 
 // The units' icon of the type, which stands for a picture it has no file
 // of.
 Sprite unit_icon(CivilopediaEntry self) {
-	return unit_icons()[civ3::scenario::unit_type(self.record()).icon()];
+	return the_unit_icons()[civ3::scenario::unit_type(self.record()).icon()];
 }
 
 } // namespace

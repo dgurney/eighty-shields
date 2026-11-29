@@ -3,6 +3,8 @@
 // its reply, a pause, and a player's upgrade of all its units of a type.
 
 #include "civ3/game/unit_state.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -46,6 +48,8 @@ CIV3_STRING(str_mp_diploreject_twenty_turns, "MP_DIPLOREJECT_TWENTY_TURNS");
 #include "civ3/guest/hand_written.h"
 #include "civ3/net/mp_screens.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <charconv>
 
@@ -55,12 +59,12 @@ namespace {
 
 constexpr uint32_t none = 0xffffffffu;
 
-bool diplomacy_open() { return net_globals::diplomacy_form_is_open() != 0; }
+bool diplomacy_open() { return diplomacy_form_is_open() != 0; }
 
 // The text's parameters of an audience's popups: the screen player's leader's
 // title, and the other's civilization's formal name.
 void audience_params(int32_t other) {
-	const Player screen = player(civ3::ui::screen_player().get());
+	const Player screen = player(civ3::screen_player().get());
 	const int32_t government = screen.government();
 	const int32_t gender = players::leader_gender(screen);
 	const gaddr<char> title = biq::government::leader_title(civ3::leader_titles().ptr(), government, gender);
@@ -72,7 +76,7 @@ void audience_params(int32_t other) {
 // The diplomacy screen opened with `civ` for an audience.
 void open_audience(MpObject self, int32_t civ) {
 	self.in_audience() = 1;
-	ui::diplomacy_form_do_diplomacy(screens::diplomacy_form(), -1, 0, civ, uint8_t{0}, uint8_t{0}, uint8_t{0}, TripleList::none(), TripleList::none());
+	ui::diplomacy_form_do_diplomacy(the_diplomacy_form(), -1, 0, civ, uint8_t{0}, uint8_t{0}, uint8_t{0}, TripleList::none(), TripleList::none());
 }
 
 // A label of the text (Text\labels.txt's, by its offset in the table).
@@ -220,7 +224,7 @@ void player_upgrade_all(Player self, int32_t type) {
 		const Unit u = find_unit(units, i);
 		if (!u || u.owner() != self.id() || u.type() != type) continue;
 		if (!units::can_perform_command(u, upgrade_command)) continue;
-		if (u == civ3::the_main_screen().current_unit().get() && self.id() == civ3::ui::screen_player().get() &&
+		if (u == civ3::the_main_screen().current_unit().get() && self.id() == civ3::screen_player().get() &&
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
 			const Unit upgraded = units::upgrade(u, false);
 			ui::main_screen_select_unit(the_main_screen(), upgraded, 0u);

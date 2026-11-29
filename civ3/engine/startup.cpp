@@ -1,6 +1,7 @@
 // jgl's object, which the engine loads before creating its windows.
 #include "civ3/engine/startup.h"
 #include "civ3/ui/controls.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/drawing.h"
@@ -9,9 +10,10 @@
 #include "jgl/graphsy.h"
 
 namespace civ3::engine {
+
 uint32_t engine_release_jgl() {
-	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->release();
-	window_graphics() = nullptr;
+	if (const WindowGraphics graphics = window_graphics()) graphics.release();
+	the_jgl() = nullptr;
 	return 0;
 }
 
@@ -20,7 +22,7 @@ WindowGraphics engine_load_jgl(gaddr<const char> path) {
 	if (!path) return WindowGraphics::none();
 	const WindowGraphics graphics = jgl::open_graphics().as<WindowGraphics>();
 	if (!graphics) engine_release_jgl();
-	window_graphics() = graphics;
+	the_jgl() = graphics.ptr().as<JglObject>();
 	return graphics;
 }
 
@@ -37,11 +39,11 @@ uint32_t engine_ui_init() {
 }
 
 uint32_t engine_ui_shutdown() {
-	if (const Ptr<WindowGraphics> graphics = window_graphics()) graphics->shutdown();
+	if (const WindowGraphics graphics = window_graphics()) graphics.shutdown();
 	return 0;
 }
 
-void window_show(Window window) { input_root() = window; }
+void window_show(Window window) { window_system().fallback_input() = window; }
 
 } // namespace civ3::engine
 

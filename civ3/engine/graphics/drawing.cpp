@@ -1,5 +1,6 @@
 // Drawing state and the engine's adapters on jgl.
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/bytes.h"
@@ -46,8 +47,8 @@ void civ3::engine::palette_destruct(Palette p) {
 // Assignment is empty in the original, including between two live palettes.
 void civ3::engine::palette_assign(Palette, Palette) { return; }
 void civ3::engine::palette_release(const civ3::Palette p) {
-	if (p.jgl_palette() && jgl_object_ptr()) {
-		jgl_object_ptr()->destroy_palette(p.jgl_palette());
+	if (p.jgl_palette() && the_jgl()) {
+		the_jgl()->destroy_palette(p.jgl_palette());
 		p.jgl_palette() = 0;
 	}
 	for (uint32_t k = 0; k < 5; ++k) {
@@ -68,7 +69,7 @@ void civ3::engine::palette_release(const civ3::Palette p) {
 }
 uint32_t civ3::engine::palette_make(const civ3::Palette p) {
 	palette_release(p);
-	p.jgl_palette() = jgl_object_ptr()->make_palette(p);
+	p.jgl_palette() = the_jgl()->make_palette(p);
 	drawing_palette(p).initialize();
 	return 0;
 }

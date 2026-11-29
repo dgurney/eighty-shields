@@ -125,10 +125,6 @@ struct Graphsy : civ3::View<Graphsy, GraphsyLayout> {
 	CIV3_VIRTUAL(pump_message, graphsy_slot::pump_message, uint32_t())
 };
 
-JGL_GLOBAL(graphsy_object, graphsy, civ3::gaddr<Graphsy>);
-JGL_GLOBAL(owned_graphsy, graphsy_owned, civ3::gaddr<Graphsy>);
-JGL_GLOBAL(the_display_modes, display_modes, GrowingArray);
-
 // The display's modes (jgl::globals::display_modes), which slot 0x68 lists
 // and returns, an array of Modes, and slot 0x64 changes the display to. The
 // original also keeps their DEVMODEA records, as EnumDisplaySettingsA gave
@@ -177,8 +173,6 @@ struct EventSink : civ3::View<EventSink, EventSinkLayout> {
 	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(civ3::gaddr<void>))
 	CIV3_VIRTUAL(network, sink_slot::network, uint32_t())
 };
-
-JGL_GLOBAL(event_sink, event_sink, civ3::gaddr<EventSink>);
 
 namespace window {
 // The window's handler: jgl.dll's window procedure (0x1003c730).

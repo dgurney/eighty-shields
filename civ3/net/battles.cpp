@@ -5,6 +5,8 @@
 // original's `sub esp` puts them, and their calls go below them.
 
 #include "civ3/engine/window_state.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/layer_globals.h"
@@ -27,14 +29,17 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/senders.h"
+#include "civ3/ui/advisors_form.h"
 #include "civ3/ui/animator.h"
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // The most hit points and move points that the checks count (clamp_int's
 // bound).
@@ -48,7 +53,6 @@ bool human(int32_t owner) {
 	const int32_t id = player(owner).id();
 	return (the_game().human_players() >> (static_cast<uint32_t>(id) & 31) & 1) != 0;
 }
-
 
 // The unit's hit points left, unclamped.
 int32_t hit_points(Unit u) {
@@ -83,7 +87,7 @@ uint32_t battle_tile(int32_t x, int32_t y) {
 void send_death(int32_t id, bool inlined) {
 	const Unit v = find_unit(the_unit_list(), id);
 	if (!v) return;
-	if (v.owner() != civ3::ui::screen_player().get() && (!civ3::net::is_multiplayer_host() || human(v.owner()))) return;
+	if (v.owner() != civ3::screen_player().get() && (!civ3::net::is_multiplayer_host() || human(v.owner()))) return;
 	civ3::storage_t<DespawnMessage> m_storage{};
 	const DespawnMessage m = civ3::local_view<DespawnMessage>(m_storage);
 	message_make(m.head(), m.kind, static_cast<uint32_t>(sizeof(DespawnMessage::Layout)), 0u, int32_t{to_all});
@@ -147,7 +151,7 @@ bool fight_one(MpObject self, Unit u) {
 					if (go) {
 						civ3::storage_t<CaptureMessage> m_storage{};
 						const CaptureMessage m = civ3::local_view<CaptureMessage>(m_storage);
-						const int32_t player = civ3::ui::screen_player().get();
+						const int32_t player = civ3::screen_player().get();
 						message_make(m.head(), m.kind, static_cast<uint32_t>(sizeof(CaptureMessage::Layout)), 0u, int32_t{to_all});
 						m.player() = player;
 						m.unit() = u.id();
@@ -342,7 +346,7 @@ int32_t direction_of(int32_t dx, int32_t dy) {
 // Whether this machine plays the unit's owner: it is the screen player, or on
 // the host an AI's (the human bit first, as the original tests it).
 bool plays(Unit u) {
-	return u.owner() == civ3::ui::screen_player().get() || (!human(u.owner()) && civ3::net::is_multiplayer_host());
+	return u.owner() == civ3::screen_player().get() || (!human(u.owner()) && civ3::net::is_multiplayer_host());
 }
 
 // The state of the two queues' walk that its entries share: the other unit
@@ -405,7 +409,7 @@ void Walk::play(uint32_t a) {
 	if (u) {
 		const int32_t kind = q.kind()[a];
 		if (kind == kind_12 || kind == Animation::fortify) {
-			net_globals::animating() = 1;
+			animating() = 1;
 			u.unknown_1dc() = 1;
 		}
 		q.played()[a] = 1;
@@ -413,7 +417,7 @@ void Walk::play(uint32_t a) {
 		const bool attack_like = action == 1 || action == 3 || action == 4 || action == 5 || action == 9 ||
 		                         action == 6 || action == 7 || action == 8;
 		if (attack_like) {
-			if (!window_open(screens::city_form().as<Window>()) && !window_open(screens::advisors().as<Window>()) &&
+			if (!window_open(the_city_form().as<Window>()) && !window_open(the_advisors().as<Window>()) &&
 			    !units::has_ability(u, int32_t{biq::UnitType::nuclear}) &&
 			    !units::has_ability(u, int32_t{biq::UnitType::cruise_missile})) {
 				u.unknown_1dc() = 1;
@@ -440,7 +444,7 @@ void Walk::play(uint32_t a) {
 					break;
 				case 5:
 				case 9:
-					if (u.owner() == civ3::ui::screen_player().get())
+					if (u.owner() == civ3::screen_player().get())
 						ui::main_screen_map_message(the_main_screen(), q.by()[a].get(), q.facing()[a].get(), gaddr<const char>(q.action()[a] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
 						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()), 0);
 					break;
@@ -448,7 +452,7 @@ void Walk::play(uint32_t a) {
 				default: break;
 				}
 			}
-		} else if (!window_open(screens::city_form().as<Window>()) && !window_open(screens::advisors().as<Window>())) {
+		} else if (!window_open(the_city_form().as<Window>()) && !window_open(the_advisors().as<Window>())) {
 			ui::animator_play_unit(the_animator(), u, q.kind()[a].get(), uint8_t{0});
 		}
 		after(a, u);
@@ -463,17 +467,17 @@ void Walk::after(uint32_t a, Unit u) {
 	const int32_t kind = q.kind()[a];
 	if (kind == kind_12 || kind == Animation::fortify || q.action()[a] == 1) {
 		u.unknown_1dc() = 0;
-		net_globals::animating() = 0;
+		animating() = 0;
 	}
 	if (q.flag_b()[a] && q.kind()[a] != kind_12 && q.action()[a] != 6) {
 		set_kind(u, battle_over);
 		ui::animator_run(the_animator());
-		net_globals::animating() = 0;
+		animating() = 0;
 	}
 	if (q.player()[a] != -1 && plays(u)) {
 		const int32_t player = q.player()[a], id = u.id();
 		const Unit v = unit(id);
-		if (v && (v.owner() == civ3::ui::screen_player().get() ||
+		if (v && (v.owner() == civ3::screen_player().get() ||
 		          (civ3::net::is_multiplayer_host() &&
 		           !(civ3::players::is_human(civ3::player(v.owner())) & 0xff))))
 			send_despawn(self, id, player, 0);
@@ -510,7 +514,7 @@ void Walk::after(uint32_t a, Unit u) {
 			units::holders_toward(o, direction, there.ptr().as<TileHolders>());
 			if (!units::confirm_war(o, there.holder().get(), true)) break;
 		}
-		const int32_t player = civ3::ui::screen_player().get();
+		const int32_t player = civ3::screen_player().get();
 		CaptureMessage::Layout storage{};
 		const CaptureMessage m = make_message<CaptureMessage>(storage);
 		m.player() = player;
@@ -533,7 +537,7 @@ void Walk::after(uint32_t a, Unit u) {
 		break;
 	}
 	case 4: {
-		const int32_t player = civ3::ui::screen_player().get();
+		const int32_t player = civ3::screen_player().get();
 		CommandMessage::Layout storage{};
 		const CommandMessage m = make_message<CommandMessage>(storage);
 		m.player() = player;
@@ -547,7 +551,7 @@ void Walk::after(uint32_t a, Unit u) {
 	case 5:
 	case 9: {
 		const Unit v = unit(u.id());
-		if (v && (v.owner() == civ3::ui::screen_player().get() || (civ3::net::is_multiplayer_host() && !human(v.owner()))))
+		if (v && (v.owner() == civ3::screen_player().get() || (civ3::net::is_multiplayer_host() && !human(v.owner()))))
 			send_despawn(self, u.id(), 0, 1);
 		break;
 	}

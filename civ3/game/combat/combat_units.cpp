@@ -19,6 +19,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/clamp.h"
+#include "civ3/game/state.h"
 
 #include <cstdint>
 
@@ -36,9 +37,6 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 // The path finder's flags of the retreat's check, and the neighbour index's
 // ring (map_neighbor_index's last argument) [guess: what they mean].
 constexpr uint32_t retreat_search = 0x101, neighbours = 9;
-
-
-
 
 // A unit's hit points left, from 0 to 9999, and without the clamp.
 int32_t hit_points_left(const Unit& u) {

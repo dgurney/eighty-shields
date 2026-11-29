@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/front_end.h"
@@ -39,11 +40,12 @@ CIV3_STRING(str_gamespy_connect_failed, "***Error: Connect Failed\n");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
 

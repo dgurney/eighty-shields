@@ -1,6 +1,7 @@
 // Continents (CONT records), landmass lists, and sorting.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
@@ -33,7 +34,6 @@ CIV3_GLOBAL(landmass_sort_map, landmass_sort_map, civ3::gaddr<Map>);
 
 constexpr int32_t first_capacity = 100;
 constexpr uint32_t delete_array = 3;
-
 
 void clear_slots(const IdList& list) {
 	for (int32_t i = 0; i < list.capacity(); ++i) {

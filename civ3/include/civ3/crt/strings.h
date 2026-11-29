@@ -42,7 +42,6 @@ CIV3_LITERAL(_ctype, uint16_t[257], {
 	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
 	0x0000
 });
-CIV3_GLOBAL_INIT(character_types, _pctype, gaddr<const uint16_t>, _ctype.ptr().plus(1));
 // For signed text bytes -128 through -1, bit i is the predicate on the
 // little-endian word at 0x0073a85a + 2*i (the reaching reads above).
 constexpr bool negative_byte_class(int8_t ch, uint64_t first, uint64_t second) {

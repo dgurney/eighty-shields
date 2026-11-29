@@ -17,11 +17,11 @@
 #include "civ3/game/map.h"
 #include "platform/input.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 namespace civ3::units {
 
 namespace {
-
 
 // The map's pixels of a tile's x and y, before the animation's setters
 // add half a tile: the original's signed division of the shifted value.

@@ -12,6 +12,7 @@
 // original's frame has them, and the calls are below them.
 
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -39,6 +40,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -118,7 +120,6 @@ template <class F> void walk(gaddr<int32_t> next, int32_t x, int32_t y, F&& each
 	     id = units.after())
 		each(id);
 }
-
 
 void text_param(gaddr<char> text) {
 	civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -257,7 +258,7 @@ void work_simple_job(Unit u, int32_t job) {
 	    static_cast<uint8_t>(t.has_building())) {
 		if (t.has_airfield(0)) {
 			const auto id = static_cast<int16_t>(t.get_building());
-			if (const MapBuilding b = civ3::airbases().at_address<MapBuilding>(civ3::airbases().object(id)))
+			if (const MapBuilding b = civ3::the_airbase_list().at_address<MapBuilding>(civ3::the_airbase_list().object(id)))
 				civ3::buildings::remove_airbase(b, true);
 		}
 		if (t.has_radar(0))

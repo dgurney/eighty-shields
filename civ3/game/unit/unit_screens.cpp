@@ -3,6 +3,7 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
@@ -24,6 +25,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -46,7 +48,6 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // The flag of unit_icon_index's third argument that asks for a scientific
 // leader's icon.
 constexpr uint32_t scientific_icon = 2;
-
 
 } // namespace
 

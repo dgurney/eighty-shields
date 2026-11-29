@@ -6,6 +6,8 @@
 
 #include "civ3/ui/tutorial_popup.h"
 #include "civ3/ui/interface_art.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/popup.h"
@@ -56,6 +58,8 @@ CIV3_STRING(str_bar, "|");
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/map_renderer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <charconv>
 #include <cstring>
@@ -65,8 +69,6 @@ namespace civ3::ui {
 namespace {
 
 CIV3_LITERAL(turns_never, int32_t, 9999);
-
-
 
 // The surface of a form, or none for none, as the casts compile to.
 Surface surface_of(Form form) { return form ? Surface(form.surface()) : Surface::none(); }
@@ -196,8 +198,8 @@ void city_form_button(CityForm self, int32_t id) {
 			civ3::cities::draft(civ3::City(self.city()));
 		return;
 	case CityForm::governor_id:
-		net::screens::governor().city() = city().id();
-		civ3::ui::governor_open(net::screens::governor());
+		the_governor().city() = city().id();
+		civ3::ui::governor_open(the_governor());
 		redraw();
 		return;
 	case CityForm::resources_id: {
@@ -236,20 +238,20 @@ void city_form_draw_production_row(Form form, int32_t id, int32_t, int32_t x, in
 	// owner's colours, a local whose address the original passes on.
 	civ3::storage_t<uint8_t[0x300]> colours_storage{};
 	const Array<Field<uint8_t>, 0x300> colours = civ3::local_view<uint8_t[0x300]>(colours_storage);
-	const CityForm screen = civ3::the_city_form();
+	const CityForm screen = the_city_form();
 	// The row the list draws is its rows' cursor's, whose item's tag is the
 	// order's type.
 	const NameList rows = list_part(screen.production_list()).rows();
 	const uint32_t type = rows.first() ? rows.current().unknown_8().get() : 0;
 	Sprite sprite(0);
 	if (type == City::unit) {
-		const auto owner = [&] { return City(civ3::the_city_form().city().get()).owner().get(); };
+		const auto owner = [&] { return City(the_city_form().city().get()).owner().get(); };
 		const uint32_t icon = static_cast<uint32_t>(civ3::units::icon_index(id, static_cast<int32_t>(owner()), 0));
 		sprite = the_unit_icons()[icon];
 		recolour_icon(player_palette(player(owner()).colour()), sprite, colours.ptr());
 		if (!sprite) return;
 	} else if (type == City::improvement) {
-		city_form_load_improvement_art(civ3::the_city_form());
+		city_form_load_improvement_art(the_city_form());
 		sprite = building_icons()[id];
 	} else {
 		return;
@@ -505,7 +507,7 @@ void city_list_relabel(TaggedListBox self, uint32_t alternate) {
 	for (int32_t k = 0; k < list_part(self).rows().count(); ++k) {
 		const uint32_t type = rows.first() ? rows.current().unknown_8().get() : 0;
 		const int32_t id = rows.first() ? rows.at_cursor().id().get() : 0;
-		const gaddr<char> text = city_form_order_text(civ3::the_city_form(), id, static_cast<int32_t>(alternate), static_cast<int32_t>(type));
+		const gaddr<char> text = city_form_order_text(the_city_form(), id, static_cast<int32_t>(alternate), static_cast<int32_t>(type));
 		if (const gaddr<int8_t> old = item.name().get()) crt::free(gaddr<void>(old));
 		item.name().set(text.as<int8_t>());
 		if (!rows.first()) {

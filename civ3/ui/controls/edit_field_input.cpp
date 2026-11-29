@@ -1,4 +1,5 @@
 #include "civ3/engine/window_state.h"
+#include "civ3/engine/state.h"
 // The edit field's input: its characters, with the clipboard's copy, cut and
 // paste; its keys, which move the caret and delete; the mouse's press,
 // release and moves; and the two helpers they share, whether the caret fits
@@ -22,7 +23,6 @@ namespace {
 using civ3::TextField;
 using civ3::gaddr;
 namespace ef = civ3::edit_field;
-
 
 int32_t length_at(gaddr<int8_t> text) { return static_cast<int32_t>(civ3::Bytes(text).str().size()); }
 // The C runtime's memmove of `from`'s string and its NUL to `to`.

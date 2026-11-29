@@ -21,6 +21,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
 
 #include <utility>
 
@@ -37,9 +38,7 @@ using civ3::Map;
 constexpr int32_t yield_kinds = 3, first_capacity = 100;
 constexpr uint32_t citizen_size = sizeof(Citizen::Layout);
 
-
 int32_t default_citizen() { return civ3::the_scenario().default_citizen(); }
-
 
 // The n-th tile around the city, through neighbor_offset into `dx` and
 // `dy`, wrapped by the map's wrap_x and wrap_y.

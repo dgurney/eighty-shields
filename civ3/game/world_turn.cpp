@@ -5,6 +5,7 @@
 // The calls keep the original depths below any locals whose addresses are passed.
 
 #include "civ3/engine/unit_art.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -34,6 +35,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -92,8 +94,6 @@ struct LavaFlows : civ3::View<LavaFlows, LavaFlowsLayout> {
 	civ3::biq::IntVector vector() const { return as<civ3::biq::IntVector>(); }
 };
 
-CIV3_GLOBAL(lava_flows, lava, LavaFlows);
-
 constexpr uint32_t none = 0xFFFFFFFFu;
 
 // The plague's draws: of its start around the earliest, of a city's
@@ -133,7 +133,6 @@ constexpr uint32_t warming_flags = 0xc;
 // tribe of none, and the units it starts with.
 constexpr uint32_t camp_tiles_around = 0x19, camp_overlay = 0x80, tribes_per_group = 15;
 constexpr int32_t no_tribe = 0x4b, camp_units = 2;
-
 
 int32_t draw(uint32_t limit) {
 	return civ3::random::draw(civ3::the_game().random(), limit) & 0xFFFF;
@@ -300,7 +299,7 @@ void catch_plague(City city) {
 	const Player p = civ3::player(owner);
 	const int32_t gender = static_cast<int32_t>(players::leader_gender(p));
 	// Below the text's parameters' two -1s, which the original pushes first.
-	text_param(1, biq::government::leader_title(biq::government::leader_title_receiver().ptr(), p.government(), gender));
+	text_param(1, biq::government::leader_title(leader_titles().ptr(), p.government(), gender));
 	text_param(2, setup.plague_name().ptr());
 	civ3::temp_str().bytes()[0] = 0;
 	civ3::bytes_of(temp_str()).strcpy(::source_literals::str_verbose_plague.get());
@@ -426,7 +425,7 @@ void volcano_lava(int32_t x, int32_t y) {
 		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
 	if (tile().has_airfield(0)) {
 		const int16_t id = static_cast<int16_t>(tile().get_building());
-		if (const MapBuilding b = airbases().at_address<MapBuilding>(airbases().object(id)))
+		if (const MapBuilding b = the_airbase_list().at_address<MapBuilding>(the_airbase_list().object(id)))
 			buildings::remove_airbase(b, true);
 	}
 	if (tile().has_outpost(0)) map::remove_outpost(map, x, y);
@@ -543,7 +542,7 @@ void climate() {
 						tile::start_effect(tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					tile.set_unknown_34(stage + 1);
 				} else {
-					const LavaFlows lava = lava_flows();
+					const LavaFlows lava = civ3::the_lava().as<LavaFlows>();
 					int_vector::lava_resize(lava.vector(), lava_tiles, fill.ptr());
 					for (uint32_t i = 0; i < lava_tiles; ++i) {
 						if (int_vector::lava_size(lava.vector()) <= i)
@@ -672,7 +671,7 @@ void resource_runs_out(Map map, int32_t x, int32_t y, bool tell) {
 	count(-1);
 	if (tile::has_colony(here())) {
 		const int32_t id = static_cast<int16_t>(here().get_building());
-		if (const MapBuilding colony = colonies().at_address<MapBuilding>(colonies().object(id)))
+		if (const MapBuilding colony = the_colony_list().at_address<MapBuilding>(the_colony_list().object(id)))
 			civ3::buildings::remove_colony(colony, true);
 	}
 	if (tell) {

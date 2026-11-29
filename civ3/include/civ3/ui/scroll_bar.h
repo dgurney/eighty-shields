@@ -60,10 +60,6 @@ struct ScrollBarImageDefaults : View<ScrollBarImageDefaults, ScrollBarImageDefau
 	using View::View;
 	CIV3_FIELDS(page, arrow_repeats_per_second, arrow_repeat_interval, border, maximum, initial_delay, repeat_delay, settings)
 };
-CIV3_GLOBAL_INIT(the_scroll_bar_image_defaults, scroll_bar_image_defaults, ScrollBarImageDefaults,
-                 {2, 0xffffffffu, 250, -1, 100, 247, 247, {7, 2, 255, 248}});
-CIV3_GLOBAL(scroll_bar_child, scroll_bar_child, uint32_t);
-CIV3_GLOBAL(scroll_bar_keyed, scroll_bar_keyed, uint32_t);
 
 struct ScrollBarLiveDefaultsLayout {
 	uint32_t background;
@@ -77,15 +73,6 @@ struct ScrollBarLiveDefaults : View<ScrollBarLiveDefaults, ScrollBarLiveDefaults
 	using View::View;
 	CIV3_FIELDS(background, minimum, arrows, thumb, track)
 };
-
-CIV3_GLOBAL(the_scroll_bar_live_defaults, scroll_bar_live_defaults, ScrollBarLiveDefaults);
-CIV3_GLOBAL(scroll_bar_width, scroll_bar_width, int32_t);
-CIV3_GLOBAL(scroll_arrow_sprites, scroll_arrow_sprites, embed<Sprite>[12]);
-CIV3_GLOBAL(small_scroll_arrow_sprites, small_scroll_arrow_sprites, embed<Sprite>[12]);
-CIV3_GLOBAL(scroll_thumb_sprite, scroll_thumb_sprite, Sprite);
-CIV3_GLOBAL(small_scroll_thumb_sprite, small_scroll_thumb_sprite, Sprite);
-CIV3_GLOBAL(scroll_track_sprite, scroll_track_sprite, Sprite);
-CIV3_GLOBAL(small_scroll_track_sprite, small_scroll_track_sprite, Sprite);
 
 namespace ui {
 int32_t scroll_bar_defaults_large();

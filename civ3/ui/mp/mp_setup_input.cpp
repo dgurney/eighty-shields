@@ -3,6 +3,8 @@
 // the keys.
 
 #include "civ3/engine/biq_record_destruct.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/text_field_group.h"
@@ -53,18 +55,19 @@ CIV3_STRING(str_mp_no_kick_while_loading, "MP_NO_KICK_WHILE_LOADING");
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 #include "civ3/net/mp_object.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 bool inside(const UiRect& r, int32_t x, int32_t y) {
 	return x >= r.left() && x <= r.right() && y <= r.bottom() && y >= r.top();
 }
 
 // The hover's sound, where the interface's sounds are on.
-void hover_sound() {
+void button_hover_sound() {
 	if (civ3::engine::feedback_on())
 		civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 }
@@ -106,7 +109,7 @@ void mp_session_mouse_move(MpSession self, int32_t x, int32_t y) {
 	const auto hover = [&](Field<uint8_t> flag, bool over, bool sound) {
 		if (over) {
 			if (flag) return;
-			if (sound) hover_sound();
+			if (sound) button_hover_sound();
 			flag = 1;
 		} else {
 			if (!flag) return;
@@ -169,7 +172,7 @@ void mp_session_rules_hit(MpSession self, int32_t x, int32_t y, int32_t hovering
 		if (x < left || x > right || y > bottom || y < top) continue;
 		if (static_cast<uint8_t>(hovering)) {
 			if (k == old_rule) return;
-			hover_sound();
+			button_hover_sound();
 			self.unknown_73f44() = k;
 			self.redraw() = 1;
 			return;
@@ -202,7 +205,7 @@ void mp_session_rules_hit(MpSession self, int32_t x, int32_t y, int32_t hovering
 		else game.game_rules() = count == 1 ? mode : 9;
 	}
 	if (self.unknown_73f44() != old_rule) {
-		if (self.unknown_73f44() != -1) hover_sound();
+		if (self.unknown_73f44() != -1) button_hover_sound();
 		self.redraw() = 1;
 	}
 }
@@ -348,12 +351,12 @@ void mp_session_left_up(MpSession self, int32_t x, int32_t y) {
 				entered = false;
 				break;
 			}
-			if (civ3::entered_text().get().size() != 0) break;
+			if (snippet_state::entered_text()[0].get().size() != 0) break;
 		}
 		if (entered) {
-			for (uint32_t k = 0; k < civ3::entered_text().get().size(); ++k)
-				if (civ3::entered_text().bytes()[k] == ' ') civ3::entered_text().bytes()[k] = '_';
-			civ3::bytes_of(game.session_address()).strcpy(civ3::bytes_of(civ3::entered_text()));
+			for (uint32_t k = 0; k < snippet_state::entered_text()[0].get().size(); ++k)
+				if (snippet_state::entered_text()[0].bytes()[k] == ' ') snippet_state::entered_text()[0].bytes()[k] = '_';
+			civ3::bytes_of(game.session_address()).strcpy(civ3::bytes_of(snippet_state::entered_text()));
 			self.hosting() = 1;
 		}
 	}
@@ -585,8 +588,8 @@ void command_limits(MpSession self) {
 	};
 	// An entered number, where it is one: 0 only as "0", none below 0.
 	const auto entered = [&](int32_t& n) {
-		n = crt::read_decimal(civ3::entered_text().ptr());
-		return n == 0 ? civ3::entered_text().get() == Bytes(::civ3::source_literals::str_zero.ptr()).str() : n > 0;
+		n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
+		return n == 0 ? snippet_state::entered_text()[0].get() == Bytes(::civ3::source_literals::str_zero.ptr()).str() : n > 0;
 	};
 	// The victory conditions, the popup's choices 3 to 14.
 	Field<int32_t> victory[] = {game.victory()[0],  game.victory()[1],

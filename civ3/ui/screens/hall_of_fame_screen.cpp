@@ -1,4 +1,5 @@
 #include "civ3/ui/front_end.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/drawing.h"
@@ -50,18 +51,16 @@ CIV3_STRING(str_hall_of_fame_win, "HALL_OF_FAME_WIN");
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
+#include "civ3/ui/state.h"
 #include "platform/cp1252.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
 namespace civ3::hall_of_fame {
 
-CIV3_GLOBAL(the_hall_of_fame, hall_of_fame, HallOfFame);
-CIV3_GLOBAL(score_lines, opengl_renderer, LineRenderer);
-
 namespace {
-
 
 // The form's size and the places of its background's picture and button.
 constexpr int32_t width = 0x400, height = 0x300, button_x = 0x3de, button_y = 0x2da;
@@ -268,7 +267,7 @@ void hall_show(HallOfFame self) {
 
 void hall_draw(HallOfFame self) {
 	const Surface surface = self ? Surface(self.form().surface()) : Surface::none();
-	civ3::engine::opengl_init(score_lines(), surface);
+	civ3::engine::opengl_init(the_line_renderer(), surface);
 	civ3::engine::form_clear(self.as<civ3::Form>(), white);
 	civ3::engine::sprite_draw(self.background(), surface, 0, 0, civ3::Palette(0));
 	hall_draw_title(self);
@@ -318,7 +317,7 @@ void hall_draw_civilizations(HallOfFame self) {
 
 void hall_draw_table(HallOfFame self) {
 	const Surface surface = self.form().surface();
-	const LineRenderer gl = score_lines();
+	const LineRenderer gl = the_line_renderer();
 	hall_draw_heads(self);
 	const DrawingFont rows_font = font(0xc);
 	hall_fill_shown(self);

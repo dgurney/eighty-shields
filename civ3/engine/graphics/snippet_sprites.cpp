@@ -1,22 +1,22 @@
 // The three sprites used by text controls have independent atexit guards.
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/override.h"
 
 namespace {
-CIV3_GLOBAL(text_sprites, text_sprites, civ3::embed<civ3::Sprite>[3]);
 CIV3_GLOBAL(destructed_sprites, text_sprite_destructed, uint8_t);
 
 civ3::Sprite construct(uint32_t index) {
-	return civ3::engine::sprite_construct(text_sprites()[index]);
+	return civ3::engine::sprite_construct(civ3::engine::text_sprites()[index]);
 }
 
 void destroy(uint32_t index, uint8_t bit) {
 	const uint8_t old = destructed_sprites();
 	if (old & bit) return;
 	destructed_sprites() = old | bit;
-	const civ3::Sprite sprite = text_sprites()[index];
+	const civ3::Sprite sprite = civ3::engine::text_sprites()[index];
 	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 }

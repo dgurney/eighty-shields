@@ -7,6 +7,8 @@
 // timer: its destructor, deleting destructors and timer's slots.
 
 #include "civ3/ui/game_popup.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/drawing.h"
@@ -32,6 +34,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <string>
@@ -40,10 +44,6 @@ namespace civ3 {
 namespace {
 
 constexpr int32_t hand_cursor = 0x7f89, arrow_cursor = 0x7f00;
-CIV3_GLOBAL(current_modal_window, modal_window, gaddr<Window>);
-CIV3_GLOBAL(notice, notice_popup, NoticePopup);
-CIV3_GLOBAL(advice_value, advice_value, int32_t);
-CIV3_GLOBAL(portrait_sprites, advisor_sprites, embed<Sprite>[96]);
 
 // The advisor's head put away: its window closed (its slot 8), the cursor
 // redrawn, the popup's focus and its advisor gone.
@@ -53,7 +53,7 @@ void hide_head(GamePopup self) {
 	engine::form_reset(head);
 	self.popup().form().window().companion() = 0;
 	self.with_advisor() = 0;
-	net::net_globals::keep_cursor() = 1;
+	keep_cursor() = 1;
 }
 
 // A link of the popup's text to the Civilopedia: the head put away and the
@@ -61,9 +61,9 @@ void hide_head(GamePopup self) {
 template <auto show, class Key>
 uint32_t open_civilopedia(GamePopup self, Key key) {
 	if (self.with_advisor()) hide_head(self);
-	net::net_globals::popup_running().set(0);
+	popup_running().set(0);
 	show(the_civilopedia(), key, 1);
-	net::net_globals::popup_running().set(self.popup().ptr());
+	popup_running().set(self.popup().ptr());
 	return 0;
 }
 
@@ -119,7 +119,7 @@ using namespace civ3::ui;
 // The script read, with the right-click menu put away first unless the
 // flags have Popup::not_now.
 uint32_t civ3::ui::game_popup_read_script(GamePopup self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, gaddr<Window> frame) {
-	const Window menu = net::screens::right_click_menu().window();
+	const Window menu = civ3::the_right_click_menu().menu().form().window();
 	if (!(flags & Popup::not_now) && engine::window_shown(menu)) window_dismiss(menu);
 	return popup_read_script(self.popup(), path, key, choice, text, flags, frame);
 }
@@ -210,13 +210,13 @@ uint32_t civ3::ui::game_popup_reset_style(const civ3::GamePopup self) {
 // session, GameSpy and lobby screens polled, else the network's messages;
 // then whether no popup is shown (its result).
 uint32_t civ3::ui::game_popup_poll(GamePopup self) {
-	const Window modal(current_modal_window().get());
+	const Window modal(civ3::engine::window_system().modal_window().get());
 	if (civ3::same_place(modal, self.popup().form().window()) && engine::window_shown(modal))
 		engine::window_register(modal);
 	if (the_mp_object().running()) {
 		net::poll();
 	} else {
-		const net::MpSession session = net::the_mp_session();
+		const net::MpSession session = civ3::the_mp_session();
 		const MpLobby lobby = the_mp_lobby();
 		if (engine::window_shown(session.as<Window>())) {
 			net::session_poll(session);
@@ -286,8 +286,8 @@ uint32_t civ3::ui::script_line_skip(gaddr<char> text) {
 	const Local<int32_t> selected = civ3::local_view<int32_t>(selected_storage);
 	civ3::storage_t<int32_t> mood_storage{};
 	const Local<int32_t> mood = civ3::local_view<int32_t>(mood_storage);
-	advisors_evaluate(the_advisors(), line.get().as<char>(), selected.ptr(), mood.ptr());
-	advice_value() = mood.get();
+	advisors_evaluate(civ3::the_advisors(), line.get().as<char>(), selected.ptr(), mood.ptr());
+	civ3::advice_value() = mood.get();
 	return 1;
 }
 // A directive at the start of the script's line: "advisor", its advisor and
@@ -308,12 +308,12 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 
 	civ3::storage_t<UiRect> rect_storage{};
 	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
-	const AdvisorsForm advisors = the_advisors();
+	const AdvisorsForm advisors = civ3::the_advisors();
 	advisors_evaluate(advisors, text, self.advisor().ptr(), self.mood().ptr());
 	const int32_t who = self.advisor();
 	const auto name = [&](int32_t k) { return std::string(civ3::bytes_of(advisors.tab_names()[k]).str()); };
 	std::string title;
-	if (snippet_state::language() == 4) {
+	if (language() == 4) {
 		if (who < GamePopup::no_advisor) title += " " + name(GamePopup::no_advisor) + ":  ";
 		title += name(who);
 	} else {
@@ -334,7 +334,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 	if (who != GamePopup::no_advisor) {
 		const MainScreen screen = the_main_screen();
 		const int32_t era = the_players()[screen.screen_player()].era();
-		const Sprite sprite = portrait_sprites()[(era + who * 4) * 4 + self.mood()];
+		const Sprite sprite = civ3::advisor_sprites()[(era + who * 4) * 4 + self.mood()];
 		const Form head = self.head();
 		constexpr int32_t head_left = 0x352;
 		rect.left() = head_left;
@@ -352,10 +352,6 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup self, gaddr<char> text) {
 	return 1;
 }
 
-// The notice popup (notice_popup): the address of the one there is.
-NoticePopup civ3::ui::the_notice_popup() {
-	return notice();
-}
 void civ3::ui::notice_popup_destruct(NoticePopup self) {
 	engine::timer_destruct(self.timer());
 	game_popup_destruct(self.popup());

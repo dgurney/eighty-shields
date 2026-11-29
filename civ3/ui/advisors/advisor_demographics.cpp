@@ -4,6 +4,7 @@
 // reckoned and stored as a float, each comparison with the double unrounded.
 
 #include "civ3/engine/window_graphics.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/engine/text.h"
@@ -53,6 +54,8 @@ CIV3_STRING(str_demo_win, "DEMO_WIN");
 #include "civ3/game/paths.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
@@ -65,8 +68,6 @@ using PerPlayerI = std::array<int32_t, 32>;
 constexpr uint32_t label_exit = 0x6f0;  // "Exit"
 // A jgl surface's fill of a rectangle at an alpha.
 
-
-
 // Each city of the game, in the list's order.
 template <class Fn> void each_city(Fn fn) {
 	const IdList cities = the_city_list();
@@ -78,7 +79,7 @@ template <class Fn> void each_city(Fn fn) {
 // barbarians.
 bool ranked(int32_t p) {
 	const uint32_t id = static_cast<uint32_t>(player(p).id());
-	return (the_game().player_bits() & (1u << (id & 31))) && p != civ3::ui::screen_player().get() && id != 0;
+	return (the_game().player_bits() & (1u << (id & 31))) && p != civ3::screen_player().get() && id != 0;
 }
 
 // The rank: one more for each other for whom `better(p)` holds.
@@ -99,7 +100,6 @@ template <class Fn> void each_held_tile(Fn fn) {
 	}
 }
 
-
 // Plain double compares: false for NaN, matching the original's fcom checks.
 double at_most_99(float v) { return v < 99.0 ? static_cast<double>(v) : 99.0; }
 
@@ -119,7 +119,7 @@ double demographics_approval(D, gaddr<int32_t> rank) {
 		float& r = rate[city.owner()];
 		r = static_cast<float>(static_cast<double>(size - idle + content) + r);
 	});
-	const int32_t mine = civ3::ui::screen_player().get();
+	const int32_t mine = civ3::screen_player().get();
 	const float own = static_cast<float>(static_cast<double>(rate[mine]) * 50.0 /
 	                                     static_cast<double>(std::max(citizens[mine], 1)));
 	deref(rank) = rank_where([&](int32_t p) {
@@ -139,7 +139,7 @@ double demographics_population(D, gaddr<int32_t> rank) {
 		float& v = people[city.owner()];
 		v = static_cast<float>(static_cast<double>(stored) + (size + 1.0) * size * 0.5 * 10000.0 + v);
 	});
-	const float own = people[civ3::ui::screen_player().get()];
+	const float own = people[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return (people[p] > own); });
 	return own;
 }
@@ -149,7 +149,7 @@ double demographics_gnp(D, gaddr<int32_t> rank) {
 	for (int32_t p = 0; p < 32; ++p)
 		if (the_game().player_bits() & (1u << (static_cast<uint32_t>(player(p).id()) & 31)))
 			gnp[p] = static_cast<float>(civ3::players::gnp(player(p)));
-	const float own = gnp[civ3::ui::screen_player().get()];
+	const float own = gnp[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return (gnp[p] > own); });
 	return own;
 }
@@ -160,7 +160,7 @@ double demographics_goods(D, gaddr<int32_t> rank) {
 		float& v = goods[city.owner()];
 		v = static_cast<float>(static_cast<double>(city.yields()[City::shields_net].get()) + v);
 	});
-	const float own = goods[civ3::ui::screen_player().get()];
+	const float own = goods[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return (goods[p] > own); });
 	return own;
 }
@@ -168,7 +168,7 @@ double demographics_goods(D, gaddr<int32_t> rank) {
 double demographics_land(D, gaddr<int32_t> rank) {
 	PerPlayerI tiles{};
 	each_held_tile([&](auto tile) { ++tiles[static_cast<int32_t>(tile().get_territory())]; });
-	const int32_t own = tiles[civ3::ui::screen_player().get()];
+	const int32_t own = tiles[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return tiles[p] > own; });
 	return static_cast<double>(static_cast<int32_t>(static_cast<uint32_t>(own) * 100u));
 }
@@ -199,7 +199,7 @@ double demographics_literacy(D, gaddr<int32_t> rank) {
 	for (uint32_t p = 0; p < 32; ++p)
 		if (has_university[p])
 			literate[p] = static_cast<float>(static_cast<double>(people[p]) * 3.0 * 0.01 + literate[p]);
-	const uint32_t mine = static_cast<uint32_t>(civ3::ui::screen_player().get());
+	const uint32_t mine = static_cast<uint32_t>(civ3::screen_player().get());
 	const float rate = static_cast<float>(literate[mine] / static_cast<double>(std::max(people[mine], 1)));
 	const float own = static_cast<float>(static_cast<double>(rate) * 100.0);
 	deref(rank) = rank_where([&](int32_t p) {
@@ -222,7 +222,7 @@ double demographics_disease(D, gaddr<int32_t> rank) {
 	const auto share = [&](uint32_t p) {
 		return static_cast<double>(sick[p]) * 100.0 / static_cast<double>(std::max(tiles[p], 1));
 	};
-	const float own = static_cast<float>(share(static_cast<uint32_t>(civ3::ui::screen_player().get())));
+	const float own = static_cast<float>(share(static_cast<uint32_t>(civ3::screen_player().get())));
 	deref(rank) = rank_where([&](int32_t p) { return (share(static_cast<uint32_t>(p)) < own); });
 	return own;
 }
@@ -234,7 +234,7 @@ double demographics_pollution(D, gaddr<int32_t> rank) {
 		float& v = dirty[static_cast<int32_t>(tile().get_territory())];
 		v = static_cast<float>(static_cast<double>(v) + 1.0);
 	});
-	const float own = dirty[civ3::ui::screen_player().get()];
+	const float own = dirty[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return (dirty[p] < own); });
 	return own;
 }
@@ -259,7 +259,7 @@ double demographics_life_expectancy(D, gaddr<int32_t> rank) {
 		}
 	});
 	const auto people_of = [&](uint32_t p) { return (people[p] < 1.0) ? 1.0 : static_cast<double>(people[p]); };
-	const uint32_t mine = static_cast<uint32_t>(civ3::ui::screen_player().get());
+	const uint32_t mine = static_cast<uint32_t>(civ3::screen_player().get());
 	const float own = static_cast<float>(helped[mine] / people_of(mine) * 80.0 + 20.0);
 	deref(rank) = rank_where([&](int32_t p) {
 		return (80.0 / people_of(static_cast<uint32_t>(p)) * helped[p] + 20.0 > own);
@@ -277,7 +277,7 @@ double demographics_family_size(D, gaddr<int32_t> rank) {
 		v = static_cast<float>(v + ((half > 1.0) ? half : 1.0));
 	});
 	const auto mean = [&](uint32_t p) { return static_cast<double>(children[p]) / static_cast<double>(cities[p]); };
-	const float own = static_cast<float>(mean(static_cast<uint32_t>(civ3::ui::screen_player().get())));
+	const float own = static_cast<float>(mean(static_cast<uint32_t>(civ3::screen_player().get())));
 	deref(rank) = rank_where([&](int32_t p) { return (mean(static_cast<uint32_t>(p)) > own); });
 	return own;
 }
@@ -292,7 +292,7 @@ double demographics_military(D, gaddr<int32_t> rank) {
 	const auto per_person = [&](uint32_t p) {
 		return static_cast<double>(units[p]) * 10.0 / static_cast<double>(std::max(people[p], 1));
 	};
-	const float own = static_cast<float>(per_person(static_cast<uint32_t>(civ3::ui::screen_player().get())));
+	const float own = static_cast<float>(per_person(static_cast<uint32_t>(civ3::screen_player().get())));
 	deref(rank) = rank_where([&](int32_t p) { return (per_person(static_cast<uint32_t>(p)) > own); });
 	return own;
 }
@@ -314,7 +314,7 @@ double demographics_income(D, gaddr<int32_t> rank) {
 		people[owner] += size;
 	});
 	const auto per_person = [&](uint32_t p) { return static_cast<double>(income[p]) / static_cast<double>(people[p]); };
-	const float own = static_cast<float>(per_person(static_cast<uint32_t>(civ3::ui::screen_player().get())));
+	const float own = static_cast<float>(per_person(static_cast<uint32_t>(civ3::screen_player().get())));
 	deref(rank) = rank_where([&](int32_t p) { return (per_person(static_cast<uint32_t>(p)) > own); });
 	return own;
 }
@@ -325,7 +325,7 @@ double demographics_productivity(D, gaddr<int32_t> rank) {
 		output[city.owner()] += city.yields()[City::commerce_net].get() + city.yields()[City::shields_net].get() +
 		                        city.yields()[City::food_surplus].get();
 	});
-	const int32_t own = output[civ3::ui::screen_player().get()];
+	const int32_t own = output[civ3::screen_player().get()];
 	deref(rank) = rank_where([&](int32_t p) { return output[p] > own; });
 	return static_cast<double>(own);
 }
@@ -511,7 +511,7 @@ void demographics_draw_cities(D self) {
 		for (int32_t b = 0; b < civ3::the_scenario().building_count().get(); ++b) {
 			if (!(buildings[b].characteristics() & 4) || !cities::has_improvement(city, b, true))
 				continue;
-			const Civilopedia pedia = civ3::the_civilopedia();
+			const Civilopedia pedia = the_civilopedia();
 			const int32_t entry = civilopedia_link(pedia, b, CivilopediaEntry::great_wonder);
 			pedia.entry(entry).draw_icon(wonders % 8 * 0x21 + 0xe6, y - 0xbc + wonders / 8 * 0x21 + 0x64, self.form());
 			++wonders;
@@ -585,8 +585,8 @@ void demographics_show(Demographics self) {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	if (civ3::net::is_multiplayer() &&
-	    civ3::engine::window_shown(civ3::the_right_click_menu().form().window()))
-		civ3::ui::window_dismiss(civ3::the_right_click_menu().form().window());
+	    civ3::engine::window_shown(the_right_click_menu().menu().form().window()))
+		civ3::ui::window_dismiss(the_right_click_menu().menu().form().window());
 	civ3::engine::text_reader_init(reader, 0x104);
 	const auto resolve = [&](gaddr<const char> name) {
 		return paths::scenario_resolve(civ3::the_scenario(), gaddr<const char>(name), true);

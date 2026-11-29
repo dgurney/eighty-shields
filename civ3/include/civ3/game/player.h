@@ -453,10 +453,6 @@ struct Player : View<Player, PlayerLayout> {
 	CIV3_VIRTUAL(would_trade_tech, would_trade_tech_slot, uint8_t(int32_t, int32_t))
 };
 
-// The 32 players, constructed in place by a static initialiser.
-CIV3_GLOBAL(the_players, players, embed<Player>[Player::count]);
-inline Player player(uint32_t i) { return the_players()[i]; }
-
 // The player's queries (civ3/game/player_queries.cpp).
 
 namespace culture {
@@ -1060,8 +1056,6 @@ int32_t building_points(Culture self, int32_t b, City city);
 // The CULT record of one culture over another's (stdcall,
 // civ3/game/city_culture.cpp): the record whose ratio_percent the ratio
 // in a hundred reaches.
-// Citizens and espionage call 0x004f8c50 with this static receiver.
-CIV3_GLOBAL(opinion_receiver, unknown_00a2a7e8, uint8_t);
 int32_t opinion(gaddr<void> unused, int32_t mine, int32_t theirs);
 // The turn's culture of its owner (civ3/game/city_culture.cpp): none under
 // a government of catastrophic corruption; else its cities' income of the

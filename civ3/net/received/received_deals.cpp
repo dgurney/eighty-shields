@@ -2,6 +2,9 @@
 // techs, deals and espionage (civ3/include/civ3/net/received.h).
 
 #include "civ3/net/screen_views.h"
+#include "civ3/net/senders.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/controls.h"
 #include "civ3/net/layer_globals.h"
@@ -23,15 +26,14 @@
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::net {
 
 namespace {
 
-
-bool diplomacy_open() { return net_globals::diplomacy_form_is_open() != 0; }
-
-DiplomacyForm the_diplomacy_form() { return screens::diplomacy_form(); }
+bool diplomacy_open() { return diplomacy_form_is_open() != 0; }
 
 // The marks of a network game's deal on the table: while we, and while
 // they, have not accepted it.
@@ -130,7 +132,7 @@ void receive_goals(MpObject, GoalsMessage message) {
 
 void receive_unlock_technology(MpObject, UnlockTechnologyMessage message) {
 	const int32_t tech = message.tech();
-	if (message.player() == civ3::the_main_screen().screen_player()) net_globals::tech_flags()[tech] = 0;
+	if (message.player() == civ3::the_main_screen().screen_player()) mp_tech_flags()[tech] = 0;
 	players::unlock_technology(player(message.player()), tech, message.flags()[0].get(), message.flags()[1].get(), message.flags()[2].get());
 }
 
@@ -146,7 +148,7 @@ void receive_end_deals(MpObject self, EndDealsMessage message) {
 	const int32_t a = message.player(), b = message.other();
 	players::end_deal_item(player(a), b, 0, 0, 0);
 	players::end_deal_item(player(b), a, 0, 0, 0);
-	if (!civ3::engine::window_shown(screens::diplomacy_form().as<civ3::Window>())) return;
+	if (!civ3::engine::window_shown(the_diplomacy_form().as<civ3::Window>())) return;
 	const int32_t screen = civ3::the_main_screen().screen_player();
 	if (message.player() != screen && message.other() != screen) return;
 	end_meeting(self);
@@ -154,7 +156,7 @@ void receive_end_deals(MpObject self, EndDealsMessage message) {
 
 void receive_espionage(MpObject self, EspionageMessage message) {
 	player_carry_out_espionage(player(message.player()), message.chance().get(), message.city().get(), message.unknown_3c().get(), message.cost().get(), message.mission().get(), message.spy_kind().get());
-	const ui::EspionageState screen = screens::espionage_screen();
+	const ui::EspionageState screen = the_espionage_screen();
 	if (screen.restart()) {
 		screen.restart() = 0;
 		if (screens_free(self, false, true)) {

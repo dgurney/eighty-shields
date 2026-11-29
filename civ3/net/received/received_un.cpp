@@ -2,6 +2,8 @@
 // (civ3/include/civ3/net/received.h): the ballot and the votes.
 
 #include "civ3/game/clamp.h"
+#include "civ3/net/senders.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
@@ -16,14 +18,15 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/game/victory.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
-
 
 constexpr uint32_t none = 0xffffffffu;
 // The players of the election: all but the barbarians.
@@ -31,7 +34,6 @@ constexpr uint32_t first_player = 1, players = 32;
 
 bool in_game(const Player& p) { return (the_game().player_bits() >> (static_cast<uint32_t>(p.id()) & 31) & 1) != 0; }
 bool human(const Player& p) { return (the_game().human_players() >> (static_cast<uint32_t>(p.id()) & 31) & 1) != 0; }
-
 
 // The popup's text (its slot 0x170): the script's section `key`.
 void set_text(Popup popup, gaddr<const char> key, uint32_t flags = 0) {
@@ -142,7 +144,7 @@ void receive_un_vote(MpObject self, UnVoteMessage message) {
 			victory::end(game.end_kind().get(), game.winner().get());
 			if (civ3::net::is_multiplayer()) {
 				net_globals::back_to_menu() = 1;
-				net_globals::quit_game() = 1;
+				quit_game() = 1;
 			} else {
 				civ3::storage_t<GamePopup> over_storage{};
 				const GamePopup over = civ3::local_view<GamePopup>(over_storage);
@@ -150,7 +152,7 @@ void receive_un_vote(MpObject self, UnVoteMessage message) {
 				set_text(over.as<Popup>(), ::civ3::source_literals::str_game_over_man.ptr());
 				if (show(over.as<Popup>()) == 0) {
 					net_globals::back_to_menu() = 1;
-					net_globals::quit_game() = 1;
+					quit_game() = 1;
 				}
 				destroy(over);
 			}

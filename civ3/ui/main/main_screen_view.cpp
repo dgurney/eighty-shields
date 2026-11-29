@@ -3,6 +3,7 @@
 // zoom, its centring on a tile; and its small helpers of the turn.
 
 #include "civ3/ui/city_form.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/guest/bytes.h"
@@ -17,6 +18,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
+#include "civ3/ui/state.h"
 #include "platform/timer.h"
 #include "platform/window.h"
 #include "civ3/game/biq/leader.h"
@@ -28,19 +30,15 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/animator.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(screen_map_rect, map_screen_rect, UiRect);
 CIV3_GLOBAL(input_clock_now, input_tick_now, int64_t);
 CIV3_GLOBAL(input_last_blink, input_blink_since, int64_t);
-CIV3_GLOBAL(input_timer, input_timer, EngineTimer);
-CIV3_GLOBAL(no_game_running, no_game_running, uint32_t);
-CIV3_GLOBAL(the_audio_preferences, preferences_screen, AudioPreferences);
-
-
 
 // The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
 // out.
@@ -113,7 +111,7 @@ uint8_t main_screen_show_tile(MainScreen self, int32_t x, int32_t y) {
 
 void main_screen_center_on(MainScreen self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always) {
 	// Not under the city screen of a network game, unless asked.
-	if (civ3::engine::window_shown(civ3::the_city_form().as<civ3::Window>()) && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
+	if (civ3::engine::window_shown(the_city_form().as<civ3::Window>()) && static_cast<uint8_t>(civ3::net::is_multiplayer()) &&
 	    !always)
 		return;
 	// A tile off the diagonal grid is taken for the one beside it.
@@ -142,7 +140,7 @@ void main_screen_scroll_to(MainScreen self, int32_t px, int32_t py, int32_t, uin
 	// Kept on the map, but under the city screen: round it where it wraps,
 	// else within half a tile of its edges (or, with the flag 4 [guess: no
 	// poles], from 0 to its edge).
-	if (!civ3::the_city_form().open()) {
+	if (!the_city_form().open()) {
 		if (!(map.wrap_flags() & Map::wraps_x)) {
 			const int32_t last = left - right + map_width;
 			const int32_t edge = tile_width() / 2;
@@ -298,11 +296,11 @@ bool modal_open() { return engine::window_system().modal_count() != 0; }
 } // namespace
 
 void input_tick() {
-	if (no_game_running() || civ3::quit_game().get()) return;
+	if (no_game_running() || quit_game().get()) return;
 	if (civ3::net::is_multiplayer()) return;
 	const int64_t frequency = platform::timer::frequency();
 	input_clock_now() = platform::timer::counter();
-	const auto waiting = [&] { return net::net_globals::turn_waiting() && !modal_open(); };
+	const auto waiting = [&] { return turn_waiting() && !modal_open(); };
 	if (waiting() && !civ3::the_main_screen().current_unit().get()) blink_tick(frequency, civ3::the_main_gui().as<Window>());
 	civ3::game::map_music_poll();
 	civ3::ui::animator_run(civ3::the_animator());
@@ -330,7 +328,7 @@ void input_resume() {
 // quit's flag.
 uint32_t main_screen_leave(MainScreen self) {
 	main_screen_cancel(self);
-	const uint32_t quitting = civ3::quit_game().get();
+	const uint32_t quitting = quit_game().get();
 	if (quitting) net::net_globals::back_to_menu() = 1;
 	return quitting;
 }

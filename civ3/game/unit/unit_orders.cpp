@@ -2,6 +2,7 @@
 
 #include "civ3/game/ai.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
@@ -19,6 +20,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 namespace {
 
@@ -39,7 +41,6 @@ constexpr uint32_t terraform = 12;
 constexpr int32_t most_steps = 0x100, most_terraform = 4;
 constexpr int32_t most_points = 9999;
 constexpr int32_t moved_id_mark = 0x7a120;
-
 
 bool by_hand(const Unit& u) { return civ3::game::player_is_human(civ3::player(u.owner()).id()) && !u.automated(); }
 

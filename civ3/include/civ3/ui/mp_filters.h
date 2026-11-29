@@ -52,8 +52,6 @@ struct MpFilters : View<MpFilters, MpFiltersLayout> {
 	static constexpr uint32_t players_first = 0, types_first = 2, states_first = 5, rules_first = 8;
 };
 
-CIV3_GLOBAL(the_mp_filters, mp_filters, MpFilters);
-
 namespace ui {
 
 // The constructor (0x0047b5c0): its form's, its background's, its buttons'

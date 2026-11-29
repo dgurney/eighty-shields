@@ -2,6 +2,8 @@
 // the screens' state (civ3/include/civ3/net/received.h).
 
 #include "civ3/net/received.h"
+#include "civ3/net/state.h"
+#include "civ3/net/senders.h"
 
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -12,11 +14,12 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // Whether the player is in the game: its id's bit of Game::player_bits, the
 // test the handlers make with the player's id, not its index.

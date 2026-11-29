@@ -1,4 +1,6 @@
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/front_end.h"
@@ -30,11 +32,12 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/setup_resets.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 void append(gaddr<char> to, gaddr<const char> text) { ::civ3::Bytes(to + static_cast<uint32_t>(::civ3::Bytes(to).str().size())).strcpy(::civ3::Bytes(text)); }
 
@@ -120,7 +123,7 @@ void mp_joining_setup(MpJoining self) {
 }
 
 uint8_t mp_joining_run_listed(MpJoining self, gaddr<const char> player, int32_t game) {
-	net::player_records_clear(net::the_mp_session());
+	net::player_records_clear(the_mp_session());
 	self.connect() = static_cast<int32_t>(civ3::net::join_found_host(player, game, uint8_t{0}));
 	mp_joining_setup(self);
 	open_and_run(self);
@@ -128,7 +131,7 @@ uint8_t mp_joining_run_listed(MpJoining self, gaddr<const char> player, int32_t 
 }
 
 uint8_t mp_joining_run_address(MpJoining self, gaddr<const char> player, uint32_t ip) {
-	net::player_records_clear(net::the_mp_session());
+	net::player_records_clear(the_mp_session());
 	self.connect() = static_cast<int32_t>(civ3::net::connect_ip(player, ip, uint8_t{0}, self.attempts().get()));
 	++self.attempts();
 	mp_joining_setup(self);

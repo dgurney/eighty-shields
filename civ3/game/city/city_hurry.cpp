@@ -8,6 +8,7 @@
 
 #include "civ3/guest/frame.h"
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
@@ -21,6 +22,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -56,7 +58,6 @@ constexpr uint32_t price_gold = 0, price_citizens = 1;
 constexpr int32_t declined = 1;
 // The status bit that a rush paid sets [what reads it: not known].
 constexpr uint32_t hurried = 0x10;
-
 
 int32_t race_of(const City& city) { return civ3::player(city.owner()).race(); }
 Government government(const City& city) {

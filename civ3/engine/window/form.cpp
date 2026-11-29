@@ -1,15 +1,14 @@
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/flc.h"
 
 #include <algorithm>
 #include "civ3/crt/runtime.h"
+#include "civ3/ui/state.h"
 
 namespace {
-
-using BackgroundHook = civ3::Code<void(civ3::gaddr<civ3::Form>, civ3::gaddr<const char>, civ3::Surface)>;
-CIV3_GLOBAL(default_background_hook, popup_background_hook, BackgroundHook);
 
 void vtables(civ3::Form form) {
 	form.window().vtable() = CIV3_VTABLE(form_vtable);
@@ -21,7 +20,7 @@ void clear_frame(civ3::Form form) {
 	form.window().minimum_frame_width() = 0;
 	form.window().minimum_frame_height() = 0;
 	for (uint32_t i = 0; i < 15; ++i) form.frame_sprites()[i] = nullptr;
-	form.background_hook() = default_background_hook().get();
+	form.background_hook() = civ3::popup_background_hook().get();
 }
 
 } // namespace

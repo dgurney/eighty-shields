@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/drawing.h"
@@ -24,11 +25,6 @@
 
 namespace {
 
-CIV3_GLOBAL(mp_filter_players, mp_filter_players, uint32_t);
-CIV3_GLOBAL(mp_filter_types, mp_filter_types, uint32_t);
-CIV3_GLOBAL(mp_filter_rules, mp_filter_rules, uint32_t);
-CIV3_GLOBAL(mp_filter_states, mp_filter_states, uint32_t);
-CIV3_GLOBAL(mp_filter_ping, mp_filter_ping, int32_t);
 namespace source_literals {
 
 CIV3_STRING(str_filters_background, "art\\Multiplayer\\x_filters background.pcx");
@@ -50,13 +46,12 @@ CIV3_STRING(str_filters_background, "art\\Multiplayer\\x_filters background.pcx"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-
-
 
 gaddr<char> set_temp(uint32_t offset) {
 	civ3::temp_str().bytes()[0] = 0;

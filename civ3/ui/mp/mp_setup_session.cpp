@@ -3,6 +3,7 @@
 // players' records.
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
@@ -29,6 +30,8 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -272,12 +275,12 @@ void mp_sort_player_records() {
 // The static constructor of the global mp_session (in the C runtime's
 // table of initialisers), and its destructor registered.
 uint32_t civ3::ui::mp_session_static_initialize() {
-	mp_session_construct(the_mp_session());
+	mp_session_construct(civ3::the_mp_session());
 	return platform::lifetime::on_exit(&civ3::ui::mp_session_static_destroy);
 }
 
 // That destructor, which exit calls.
-void civ3::ui::mp_session_static_destroy() { mp_session_destruct(the_mp_session()); }
+void civ3::ui::mp_session_static_destroy() { mp_session_destruct(civ3::the_mp_session()); }
 
 // A static object of no constructor and an empty destructor after the
 // screen's [what: which global], whose destructor it registers.

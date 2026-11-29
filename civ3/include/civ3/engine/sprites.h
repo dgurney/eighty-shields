@@ -8,8 +8,6 @@
 
 namespace civ3::engine {
 
-CIV3_GLOBAL(engine_check_box_sprites, engine_check_box_sprites, embed<Sprite>[3]);
-
 uint32_t engine_check_box_sprite_first_initialize();
 Sprite engine_check_box_sprite_first_construct();
 uint32_t engine_check_box_sprite_first_register();

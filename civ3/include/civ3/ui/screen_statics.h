@@ -44,12 +44,12 @@ struct UnusedForm : View<UnusedForm, UnusedFormLayout> {
 
 struct TileInfoLayout {
 	embed<Form> form;
-	embed<Sprite> sprite;
-	embed<Button> button;
+	embed<Sprite> background;
+	embed<Button> close_button;
 };
 struct TileInfo : View<TileInfo, TileInfoLayout> {
 	using View::View;
-	CIV3_FIELDS(form, sprite, button)
+	CIV3_FIELDS(form, background, close_button)
 };
 
 using WonderMovie = civ3::WonderSplash;

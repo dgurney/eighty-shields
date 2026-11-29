@@ -2,20 +2,17 @@
 // list boxes' borders.
 
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/override.h"
-
-namespace {
-
-} // namespace
 
 // draw_sprite_frame(rect, frame): the corners drawn at the rectangle's corners, the
 // edges tiled between them, and the pattern over the inside; each part's
 // area also tiled from the pattern, masked, where the frame has one.
 uint32_t civ3::engine::surface_draw_sprite_frame(Surface surface, Clip rect, SurfaceFrame frame) {
 	if (!rect || !frame) return 0u;
-	if (const JglObject jgl = *jgl_object_ptr(); jgl) jgl.set_sprite_scale(1, 1, 1);
+	if (const JglObject jgl = *the_jgl(); jgl) jgl.set_sprite_scale(1, 1, 1);
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (const Surface pattern = *frame.background(); pattern)

@@ -1,4 +1,5 @@
 #include "civ3/test/rules/harness.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_state.h"
@@ -19,6 +20,9 @@
 #include "civ3/ui/picker.h"
 #include "civ3/ui/replay_screen.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
+#include "civ3/ui/state.h"
 
 #include <string>
 #include <utility>
@@ -128,7 +132,7 @@ const auto run = [&](const char* name, const char* steps) {
 		city.order().type() = City::unit;
 		city.order().id() = settler;
 		city.shields() = cities::order_cost(city);
-		zoom_to_city() = 0;
+		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x1234);
 		h.set_crt_rng(0x1234);
 		const IdList units = the_unit_list();
@@ -148,7 +152,7 @@ const auto run = [&](const char* name, const char* steps) {
 		h.check("main_screen_confirm_population_unit", "0x004da120", name,
 		        Record().add("settler", settler).add("cost", scenario.unit_types()[static_cast<uint32_t>(settler)].population_cost().get())
 		        .add("city_kept", static_cast<bool>(after)).add("size", after ? after.population().size().get() : -1)
-		        .add("shields", after ? after.shields().get() : -1).add("zoom", zoom_to_city().get())
+		        .add("shields", after ? after.shields().get() : -1).add("zoom", civ3::zoom_to_city().get())
 		        .add("settlers_made", settlers() - before).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	run("delay", "key RETURN");
@@ -238,7 +242,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// otherwise show around the layer.
 	const auto drawn = [&] {
 		engine::surface_fill(surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
-		ui::map_renderer_draw_tile(the_map_renderer(), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
+		ui::map_renderer_draw_tile(civ3::the_map_renderer(), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
 		return pixels(surface, sx - 64, sy - 32, sx + 64, sy + 32);
 	};
 	const uint32_t before = drawn();
@@ -266,9 +270,9 @@ CIV3_RULE_TEST("ui_misc", "map_renderer_draw_craters", "0x004c4500", test_crater
 // tells the picker's slot 8.
 void test_replay_picker(Harness& h) {
 h.load_save("saves/middle_ages_histograph.SAV");
-	const ReplayScreen replay = the_replay_screen();
+	const ReplayScreen replay = civ3::the_replay_screen();
 	const Picker picker = replay.the_picker();
-	const VictoryStatus status = net::screens::victory_status();
+	const VictoryStatus status = civ3::the_victory_status();
 	h.queue_input("click 436 446; wait idle; click 420 491; wait idle; key ESCAPE");
 	ui::replay_screen_show(replay);
 	h.check("score_clicked", Record().add("chosen", picker.chosen().get()).add("page", status.page().get()));
@@ -315,7 +319,7 @@ CIV3_RULE_TEST("ui_misc", "tile_info_click", "0x005ab2a0", test_tile_info);
 // pressed again (the arrow button's repeat, the scroll bar's slot 0xc8).
 void test_pedia_list(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const Civilopedia pedia = the_civilopedia();
+	const Civilopedia pedia = civ3::the_civilopedia();
 	const int32_t at = pedia.section(Civilopedia::units);
 	const CivilopediaSection head = pedia.entry(at).as<CivilopediaSection>();
 	h.queue_input("click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; "

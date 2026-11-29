@@ -12,6 +12,7 @@
 #include "civ3/source_literals.h"
 #include "civ3/net/mp_screens.h"
 
+#include "civ3/engine/snippets.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
@@ -20,19 +21,28 @@
 #include "civ3/net/messages.h"
 #include "civ3/net/senders.h"
 #include "civ3/ui/advisors_form.h"
+#include "civ3/ui/aerial_view.h"
+#include "civ3/ui/city_form.h"
+#include "civ3/ui/civilopedia.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_window.h"
+#include "civ3/ui/era_splash.h"
+#include "civ3/ui/front_end.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_fit.h"
 #include "civ3/net/poll.h"
+#include "civ3/ui/state.h"
+#include "civ3/ui/wonder_splash.h"
+#include "civ3/engine/state.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace civ3::net {
 
 namespace {
-
 
 // Whether the screen's window is shown: a view of a class that begins with
 // its window, or a pointer to one.
@@ -41,9 +51,9 @@ namespace {
 // (0x004698d9..0x004699ac), between the advisors' and the tile's menu.
 const std::array<Window, 9> closed_screens() {
 	return {
-	screens::city_form().as<Window>(),        screens::civilopedia().as<Window>(), screens::demographics().as<Window>(),
-	screens::era_splash().as<Window>(),       screens::governor().as<Window>(),    screens::aerial_view().as<Window>(),
-	screens::spaceship_screen().as<Window>(), screens::wonder_movie().as<Window>(), screens::wonders_screen().as<Window>(),
+	the_city_form().as<Window>(),        the_civilopedia().as<Window>(), the_demographics().as<Window>(),
+	the_era_splash().as<Window>(),       the_governor().as<Window>(),    the_aerial_view().as<Window>(),
+	the_spaceship_screen().as<Window>(), the_wonder_splash().as<Window>(), the_wonders_screen().as<Window>(),
 	};
 }
 
@@ -83,29 +93,29 @@ void refresh_main_gui() { ui::window_refresh(civ3::the_main_gui().as<Form>()); }
 } // namespace
 
 void pump(MpObject) {
-	if (net_globals::diplomacy_form_is_open())
-		ui::diplomacy_form_leave(screens::diplomacy_form(), uint8_t{0});
-	if (civ3::engine::is_window_shown(screens::advisors().as<Window>()) && civ3::engine::is_window_shown(screens::advisors().as<Window>()) &&
-	    ui::advisors_can_close(screens::advisors())) {
-		screens::advisors().as<::civ3::Window>().end_modal();
-		ui::window_close(screens::advisors().as<Window>());
+	if (diplomacy_form_is_open())
+		ui::diplomacy_form_leave(the_diplomacy_form(), uint8_t{0});
+	if (civ3::engine::is_window_shown(the_advisors().as<Window>()) && civ3::engine::is_window_shown(the_advisors().as<Window>()) &&
+	    ui::advisors_can_close(the_advisors())) {
+		the_advisors().as<::civ3::Window>().end_modal();
+		ui::window_close(the_advisors().as<Window>());
 	}
 	for (const Window screen : closed_screens())
 		if (civ3::engine::is_window_shown(screen)) ui::window_close(screen);
-	if (civ3::engine::is_window_shown(screens::right_click_menu().as<Window>())) ui::window_dismiss(screens::right_click_menu().as<Window>());
+	if (civ3::engine::is_window_shown(the_right_click_menu().menu().as<Window>())) ui::window_dismiss(the_right_click_menu().menu().as<Window>());
 }
 
 bool screens_free(MpObject, bool espionage_too, bool advisors_too) {
-	if (net_globals::diplomacy_form_is_open()) return false;
-	if (advisors_too && civ3::engine::is_window_shown(screens::advisors().as<Window>())) return false;
+	if (diplomacy_form_is_open()) return false;
+	if (advisors_too && civ3::engine::is_window_shown(the_advisors().as<Window>())) return false;
 	for (const Window screen : closed_screens())
 		if (civ3::engine::is_window_shown(screen)) return false;
-	if (civ3::engine::is_window_shown(screens::right_click_menu().as<Window>()) || civ3::engine::is_window_shown(screens::espionage_screen().as<Window>())) return false;
-	if (espionage_too && net_globals::mp_espionage_pending()) return false;
-	for (const Window screen : {screens::palace_view().as<Window>(), screens::victory_status().as<Window>(),
-	                            screens::preferences_screen().as<Window>()})
+	if (civ3::engine::is_window_shown(the_right_click_menu().menu().as<Window>()) || civ3::engine::is_window_shown(the_espionage_screen().as<Window>())) return false;
+	if (espionage_too && mp_espionage_pending()) return false;
+	for (const Window screen : {the_palace_view().as<Window>(), the_victory_status().as<Window>(),
+	                            the_audio_preferences().as<Window>()})
 		if (civ3::engine::is_window_shown(screen)) return false;
-	const Popup popup(net_globals::popup_running().get().as<Popup>());
+	const Popup popup(popup_running().get().as<Popup>());
 	if (popup && civ3::engine::is_window_shown(popup.as<Window>()) && !(popup.flags() & Popup::not_now)) return false;
 	return true;
 }
@@ -113,7 +123,7 @@ bool screens_free(MpObject, bool espionage_too, bool advisors_too) {
 void unit_wait(MpObject self) {
 	const Unit before = current_unit();
 	const MainScreen screen = the_main_screen();
-	if (ui::main_screen_player_sits_out(screen, civ3::ui::screen_player()) || !may_act(self)) {
+	if (ui::main_screen_player_sits_out(screen, civ3::screen_player()) || !may_act(self)) {
 		select(Unit::none());
 		return;
 	}
@@ -147,7 +157,7 @@ void unit_wait(MpObject self) {
 
 void run_game(MpObject self) {
 	do {
-		if (net_globals::quit_game()) break;
+		if (quit_game()) break;
 		// A new resolution taken while the game runs.
 		ui::screen_fit_on_map();
 		poll();
@@ -158,16 +168,16 @@ void run_game(MpObject self) {
 			else
 				unit_wait(self);
 		}
-		const int32_t player = civ3::ui::screen_player();
-		if (!current_unit() && !self.run_sent()[player] && !net_globals::quit_game() &&
+		const int32_t player = civ3::screen_player();
+		if (!current_unit() && !self.run_sent()[player] && !quit_game() &&
 		    (game_type() == 0 || game_type() == game_type_1)) {
 			RunGameMessage::Layout message_storage{};
 			const RunGameMessage message = make_message<RunGameMessage>(message_storage);
 			message.player() = player;
 			// The head's time overwritten with the player's mark (0x004696b1).
-			message.head().time() = static_cast<uint32_t>(civ3::ui::screen_player() * 5 + 0x20d) * 2;
+			message.head().time() = static_cast<uint32_t>(civ3::screen_player() * 5 + 0x20d) * 2;
 			send(self, message);
-			self.run_sent()[civ3::ui::screen_player()] = 1;
+			self.run_sent()[civ3::screen_player()] = 1;
 		}
 	} while (!victory::check(false));
 	civ3::game::deferred_deletions_flush();
@@ -210,8 +220,8 @@ bool ask_city_name(MainScreen self) {
 	if (civ3::net::is_multiplayer()) {
 		// strcat onto the emptied text: the name, as the network game takes
 		// it without asking.
-		civ3::entered_text().bytes()[0] = 0;
-		Bytes entered = civ3::bytes_of(civ3::entered_text());
+		snippet_state::entered_text()[0].bytes()[0] = 0;
+		Bytes entered = civ3::bytes_of(snippet_state::entered_text());
 		const Bytes proposed(name);
 		for (uint32_t k = 0;; ++k) {
 			const uint8_t byte = proposed.at<uint8_t>(k);

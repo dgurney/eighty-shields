@@ -8,6 +8,7 @@
 // the small methods, strlen, memcpy and memset.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/pcx.h"
@@ -24,14 +25,12 @@ CIV3_STRING(pcx_magic8, "monkey sweats on a tuesday");
 } // namespace source_literals
 } // namespace
 
-
 #include <cstring>
 #include <utility>
 
 namespace {
 
 using civ3::gaddr;
-
 
 // The dotted lines' loop: every other pixel of the n from `p` set, `step`
 // bytes apart, n / 2 of them, which for n of 1 is none and wraps the count
@@ -293,7 +292,7 @@ void dotted_line(Surface surface, uint32_t across, uint32_t a, uint32_t b, uint3
 	if (a == b) return;
 	if (words) {
 		if (static_cast<int32_t>(colour) >= 0) {
-			if (const civ3::Palette palette = *civ3::default_palette_ptr()) {
+			if (const civ3::Palette palette = *civ3::default_palette()) {
 				// The surface's format (slot 0xe4) is RGB555, never RGB565 or
 				// another, whose tables the original also picks from
 				// (jgl/include/jgl/surface.h, SurfaceFormat).

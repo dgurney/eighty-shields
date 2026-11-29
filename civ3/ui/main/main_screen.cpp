@@ -1,4 +1,6 @@
 #include "civ3/guest/native.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
@@ -95,22 +97,16 @@ CIV3_STRING(str_verbose_prefix, "VERBOSE_");
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/palace_view.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/victory_status.h"
 #include "civ3/ui/screen_fit.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 CIV3_GLOBAL(turns_ended_unmoved, turns_ended_unmoved, int32_t);
-CIV3_GLOBAL(tutorial_on, tutorial_on, uint8_t);
-
-CIV3_GLOBAL(start_pending, start_pending, int32_t);
-CIV3_GLOBAL(clean_map_bits, clean_map_bits, uint32_t);
-CIV3_GLOBAL(clean_map, clean_map, uint32_t);
-
-CIV3_GLOBAL(the_audio_preferences, preferences_screen, AudioPreferences);
-
 
 // The debug bit that main_screen_end_human_turn holds while the person's
 // turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
@@ -375,7 +371,7 @@ void main_screen_select_unit(MainScreen self, Unit unit, uint32_t regroup) {
 void main_screen_end_human_turn(MainScreen self) {
 	const Game game = the_game();
 	const Animator animator = the_animator();
-	const auto quitting = [&] { return civ3::quit_game() != 0; };
+	const auto quitting = [&] { return quit_game() != 0; };
 	const auto select_next = [&] { main_screen_select_unit(self, main_screen_next_unit(self), 0u); };
 	const auto run_orders = [&](bool first) { players::run_unit_orders(player(self.screen_player()), first); };
 	Field<int32_t> turns_ended = turns_ended_unmoved();
@@ -494,7 +490,7 @@ const Game game = the_game();
 	civ3::ui::get_popup_form();
 	civ3::engine::tooltip_hide();
 	civ3::engine::timer_reset(civ3::cast<MainGui>(self.main_gui()).timer());
-	if (civ3::quit_game().get()) return 1;
+	if (quit_game().get()) return 1;
 	if (main_menu_shown().get()) {
 		switch (key) {
 		case 0x0d: civ3::ui::main_menu_pick(self.main_menu_line()); break;
@@ -527,7 +523,7 @@ const Game game = the_game();
 	ch = static_cast<int32_t>(crt::to_upper(static_cast<uint32_t>(key >= 'A' && key <= 'Z' ? key : ch)));
 	if (!shift) {
 		ch = static_cast<int32_t>(crt::to_lower(static_cast<uint32_t>(ch)));
-		civ3::ui::context_menu_reset(civ3::the_right_click_menu());
+		civ3::ui::context_menu_reset(the_right_click_menu().menu());
 	}
 	if (key_swallowed().get()) {
 		key_swallowed() = 0;
@@ -541,10 +537,10 @@ const Game game = the_game();
 		// item (-2).
 		const int32_t dir = right_click_scroll().direction() >= 0 ? -1 : 1;
 		right_click_scroll().direction() = dir;
-		const Sprite state = menu_scroll_icons()[dir > 0 ? 1 : 0];
-		civ3::ui::context_menu_set_state(civ3::the_right_click_menu(), static_cast<int32_t>(0xfffffffe), state);
-		const uint32_t item = static_cast<uint32_t>(civ3::ui::context_menu_find(civ3::the_right_click_menu(), static_cast<int32_t>(0xfffffffe)));
-		context_menu_draw_item(the_right_click_menu(), static_cast<int32_t>(item), 0);
+		const Sprite state = menu_scroll_arrows()[dir > 0 ? 1 : 0];
+		civ3::ui::context_menu_set_state(the_right_click_menu().menu(), static_cast<int32_t>(0xfffffffe), state);
+		const uint32_t item = static_cast<uint32_t>(civ3::ui::context_menu_find(the_right_click_menu().menu(), static_cast<int32_t>(0xfffffffe)));
+		context_menu_draw_item(the_right_click_menu().menu(), static_cast<int32_t>(item), 0);
 	}
 	if (!key || key == 0x12) return 1;
 	if (key == 0x1b) {
@@ -564,7 +560,7 @@ const Game game = the_game();
 		return 1;
 	};
 	if (key == 0x0d) {
-		const NoticePopup notice = net::screens::notice_popup();
+		const NoticePopup notice = the_notice_popup();
 		const Window notice_window = notice.as<Window>();
 		if (engine::window_shown(notice_window)) {
 			engine::timer_stop(notice.timer());
@@ -600,19 +596,19 @@ const Game game = the_game();
 				if (debug(4)) main_screen_debug_key(self);
 				return 1;
 			}
-			civ3::ui::advisors_open(civ3::the_advisors(), 0);
+			civ3::ui::advisors_open(the_advisors(), 0);
 			return 1;
 		case 0x71: case 0x72: case 0x73: case 0x74: case 0x75:
-			civ3::ui::advisors_open(civ3::the_advisors(), key - 0x70);
+			civ3::ui::advisors_open(the_advisors(), key - 0x70);
 			return 1;
-		case 0x76: civ3::ui::wonders_screen_show(net::screens::wonders_screen()); return 1;
-		case 0x77: victory_status_show(net::screens::victory_status()); return 1;
+		case 0x76: civ3::ui::wonders_screen_show(the_wonders_screen().form()); return 1;
+		case 0x77: victory_status_show(the_victory_status()); return 1;
 		case 0x78:
 			if (civ3::the_scenario().game_setup().unknown_1a72().get()) return 1;
-			palace_view_show(net::screens::palace_view(), the_palaces()[self.screen_player()]);
+			palace_view_show(the_palace_view(), the_palaces()[self.screen_player()]);
 			return 1;
-		case 0x79: civ3::ui::spaceship_screen_update(net::screens::spaceship_screen(), false); return 1;
-		default: civ3::ui::demographics_show(net::screens::demographics()); return 1;
+		case 0x79: civ3::ui::spaceship_screen_update(the_spaceship_screen().form(), false); return 1;
+		default: civ3::ui::demographics_show(the_demographics()); return 1;
 		}
 	}
 	if (key == 0x2e) {
@@ -664,8 +660,8 @@ const Game game = the_game();
 		return 1;
 	const Unit cur = *self.current_unit();
 	const auto civilopedia = [&] {
-		const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), 0, 0xd));
-		civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
+		const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), 0, 0xd));
+		civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 		return 1;
 	};
 	const auto capital = [&] { return city_of(player(self.screen_player()).capital()); };
@@ -732,13 +728,13 @@ const Game game = the_game();
 			issue(0x40000200);
 			return 1;
 		}
-		civ3::ui::diplomacy_form_do_diplomacy(civ3::the_diplomacy_form(), static_cast<int32_t>(none), 0, static_cast<int32_t>(none), 1, 0, 0, civ3::TripleList::none(), civ3::TripleList::none());
+		civ3::ui::diplomacy_form_do_diplomacy(the_diplomacy_form(), static_cast<int32_t>(none), 0, static_cast<int32_t>(none), 1, 0, 0, civ3::TripleList::none(), civ3::TripleList::none());
 		return 1;
 	case 'e':
 		if (cur) issue(0x20);
 		return 1;
 	case 'E':
-		if (capital()) civ3::ui::espionage_screen_open(net::screens::espionage_screen(), static_cast<int32_t>(none));
+		if (capital()) civ3::ui::espionage_screen_open(the_espionage_screen(), static_cast<int32_t>(none));
 		return 1;
 	case 'f':
 		if (!cur) return 1;
@@ -805,7 +801,7 @@ const Game game = the_game();
 	}
 	case 'L': civ3::ui::main_screen_cities_popup(self); return 1;
 	case 'm':
-		if (ctrl) civ3::ui::game_menu_show(civ3::ui::the_game_menu());
+		if (ctrl) civ3::ui::game_menu_show(the_game_menu());
 		else if (cur) issue(0x20000020);
 		return 1;
 	case 'M':
@@ -854,7 +850,7 @@ const Game game = the_game();
 	case 'Q':
 		if (!ctrl) return 1;
 		civ3::ui::main_screen_cancel(self);
-		if (civ3::quit_game().get()) net::net_globals::back_to_menu() = 1;
+		if (quit_game().get()) net::net_globals::back_to_menu() = 1;
 		return 1;
 	case 'r':
 		if (!cur) return 1;
@@ -1015,7 +1011,7 @@ void main_screen_civ_destroyed(MainScreen self, int32_t dead, int32_t killer) {
 			civ3::ui::popup_show(form, 0, 0);
 		} else {
 			popup.as<Popup>().set_script_text(civ3::script_path().ptr(), ::source_literals::str_civ_destroyed_by_player.ptr(), none, 0, 0, 0);
-			if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::ui::advisors_open(civ3::the_advisors(), 3);
+			if (static_cast<uint32_t>(civ3::ui::popup_show(popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::ui::advisors_open(the_advisors(), 3);
 		}
 		ui::destroy_game_popup(popup);
 	} else {
@@ -1131,8 +1127,8 @@ void main_screen_cities_popup(MainScreen self) {
 	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	list.vbtable() = CIV3_VTABLE(name_list_vbtable);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	list.base_arena() = civ3::object_arena().get();
-	civ3::object_arena().set(0);
+	list.base_arena() = object_arena().get();
+	object_arena().set(0);
 	civ3::ui::name_list_base_construct(list, 0);
 	list.vtable() = CIV3_VTABLE(name_list_vtable);
 	deref(list.vbtable().ptr().as<vptr>()).virtual_base<VptrField>(1).set(CIV3_VTABLE(name_list_vbase_vtable));
@@ -1196,7 +1192,7 @@ void main_screen_cities_popup(MainScreen self) {
 	civ3::ui::name_list_clear(list);
 	list.index() = 0;
 	name_list_virtual_base_destruct(list.base_entry());
-	civ3::object_arena().set(list.base_arena());
+	object_arena().set(list.base_arena());
 }
 
 void main_screen_go_to_city_popup(MainScreen self, Unit u) {
@@ -1222,15 +1218,15 @@ void main_screen_go_to_city_popup(MainScreen self, Unit u) {
 	const Local<int32_t> offset_x = civ3::local_view<int32_t>(offset_x_storage), offset_y = civ3::local_view<int32_t>(offset_y_storage);
 	list.vbtable() = CIV3_VTABLE(name_list_vbtable);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	list.base_arena() = civ3::object_arena().get();
-	civ3::object_arena().set(0);
+	list.base_arena() = object_arena().get();
+	object_arena().set(0);
 	civ3::ui::name_list_base_construct(list, 0);
 	list.vtable() = CIV3_VTABLE(name_list_vtable);
 	const auto vbase = [&] { return deref(list.vbtable().ptr().as<vptr>()).virtual_base<VptrField>(1); };
 	vbase().set(CIV3_VTABLE(name_list_vbase_vtable));
 	if (!u) {
 		arena_list_destruct(list.base_vtable().ptr());
-		civ3::object_arena().set(list.base_arena());
+		object_arena().set(list.base_arena());
 		return;
 	}
 	const Map map = the_map();
@@ -1360,7 +1356,7 @@ const int32_t cx = city.x(), cy = city.y();
 	list.vtable() = CIV3_VTABLE(name_list_base_vtable);
 	vbase().set(CIV3_VTABLE(name_list_base_vbase_vtable));
 	civ3::ui::name_list_clear(list);
-	civ3::object_arena().set(list.base_arena());
+	object_arena().set(list.base_arena());
 }
 
 // (0x0056b040) The screen player's password changed (Ctrl+P), in a
@@ -1385,8 +1381,8 @@ void player_change_password(Player self) {
 		civ3::engine::text_param_string(1, name(), -1, -1);
 		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::civ3::source_literals::str_mp_retrieve_password.ptr(), 0xe4, ::civ3::source_literals::str_none.ptr(), 0x44, nullptr);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) return;
-		if (text(entered_text().ptr()) != text(me().password().ptr()) &&
-		    text(entered_text().ptr()) != text(game.password().ptr())) {
+		if (text(snippet_state::entered_text()[0].ptr()) != text(me().password().ptr()) &&
+		    text(snippet_state::entered_text()[0].ptr()) != text(game.password().ptr())) {
 			popup.set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_invalid_password.ptr(), ~0u, 0, 0, 0);
 			civ3::ui::popup_show(popup, 0, 0);
 			return;
@@ -1397,7 +1393,7 @@ void player_change_password(Player self) {
 	const bool cancelled = static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) != 0;
 	const Bytes destination = civ3::bytes_of(me().password());
 	if (cancelled) destination.strcpy(::civ3::source_literals::str_none.get());
-	else destination.strcpy(civ3::bytes_of(entered_text()));
+	else destination.strcpy(civ3::bytes_of(snippet_state::entered_text()));
 }
 
 } // namespace civ3::ui

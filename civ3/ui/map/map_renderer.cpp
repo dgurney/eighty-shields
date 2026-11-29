@@ -3,6 +3,7 @@
 
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/city_draw.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -65,9 +66,12 @@ CIV3_LITERAL(art_terrain_files, char[9][260], {
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/tutorial.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -168,11 +172,6 @@ CIV3_GLOBAL_INIT(art_names, art_names, MapArtNames, {
 	"Art\\Terrain\\xhills.pcx",
 	"Art\\Terrain\\polarICEcaps-final.pcx",
 });
-CIV3_GLOBAL(resource_shade, resource_shade, gaddr<const uint16_t>);
-CIV3_GLOBAL(outposts, outpost_list, IdList);
-CIV3_GLOBAL(radar_towers, radar_tower_list, IdList);
-CIV3_GLOBAL(destroyed_city_sprites, destroyed_city_sprites, embed<Sprite>[3]);
-
 
 // A sprite's bytes, in the arrays of the resources' sprites.
 constexpr uint32_t sprite_size = Sprite::size;
@@ -188,7 +187,6 @@ int32_t tile_height(Map map) { return map.zoomed() ? 0x20 : 0x40; }
 // A coordinate wrapped where the map wraps that way, once.
 int32_t wrap_x(const Map& map, int32_t x) { return civ3::map::wrap_coord(x, map.width(), map.wrap_flags() & Map::wraps_x); }
 int32_t wrap_y(const Map& map, int32_t y) { return civ3::map::wrap_coord(y, map.height(), map.wrap_flags() & Map::wraps_y); }
-
 
 // Whether `player` has seen the tile at (x, y) of the game's map, by its
 // index as the original inlines tile_at's: the bit of the player's id (its
@@ -998,7 +996,7 @@ void draw(Sprite sprite, Surface surface, int32_t px, int32_t py) {
 	engine::sprite_draw_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), 1, 1, scale(), Palette::none());
 }
 void draw_shaded(Sprite sprite, Surface surface, int32_t px, int32_t py) {
-	engine::sprite_draw_shaded_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), resource_shade().get(), 1, 1, scale(), Palette::none());
+	engine::sprite_draw_shaded_scaled(sprite, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::resource_shade().get(), 1, 1, scale(), Palette::none());
 }
 
 // The debug bits, which a network game clears its 4 and 8 of first; 8
@@ -1188,12 +1186,12 @@ void map_renderer_draw_mine(MapRenderer self, Surface surface, int32_t px, int32
 }
 
 void map_renderer_draw_outpost(MapRenderer self, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
-	const int32_t owner = building_owner(outposts(), player, x, y);
+	const int32_t owner = building_owner(the_outpost_list(), player, x, y);
 	const uint32_t index = static_cast<uint32_t>(std::min(era(owner), 2));
 	draw_raised(self.outpost_shadows()[index], self.outpost_sprites()[index], surface, px, py);
 }
 void map_renderer_draw_radar(MapRenderer self, int32_t player, int32_t x, int32_t y, Surface surface, int32_t px, int32_t py) {
-	const int32_t owner = building_owner(radar_towers(), player, x, y);
+	const int32_t owner = building_owner(the_radar_tower_list(), player, x, y);
 	const int32_t owner_era = era(owner);
 	const uint32_t index = static_cast<uint32_t>(owner_era > 0 ? 0 : owner_era);
 	draw_raised(self.radar_shadows()[index], self.radar_sprites()[index], surface, px, py);
@@ -1205,7 +1203,7 @@ void map_renderer_draw_rivers_picture(MapRenderer self, int32_t sides, int32_t p
 
 void map_renderer_draw_ruins(MapRenderer self, int32_t index, Surface surface, int32_t px, int32_t py) {
 	const Map map = self.map();
-	const Sprite sprite = destroyed_city_sprites()[index];
+	const Sprite sprite = art_assets::destroyed_city_sprites()[index];
 	const int32_t h = tile_height(map) / 2, w = tile_width(map) / 2;
 	const int32_t div = civ3::the_scenario().map_zoomed().get() ? 4 : 2;
 	draw(sprite, surface, px + w - sprite.width() / div, py + h - sprite.height() / div);
@@ -1286,7 +1284,7 @@ void map_renderer_draw_screen(MapRenderer self, int32_t player, Surface surface,
 	const Clip area = self.area();
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
-	if (civ3::the_city_form().open().get()) engine::surface_fill_rect(self.surface(), area, 0x80000000);
+	if (the_city_form().open().get()) engine::surface_fill_rect(self.surface(), area, 0x80000000);
 	civ3::ui::map_renderer_base_forward(self, player, self.surface(), a2);
 	if (!static_cast<uint8_t>(self.clean_map())) {
 		civ3::ui::main_screen_draw_city_hud(civ3::the_main_screen(), self.surface());

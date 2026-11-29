@@ -10,23 +10,18 @@
 #include "civ3/net/mp_player.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/multiplayer.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/override.h"
 
-namespace {
-
-CIV3_GLOBAL(session_state, multiplayer_state, civ3::net::LayerState);
-
-} // namespace
-
 bool civ3::net::is_multiplayer() {
-	const civ3::net::LayerState state = session_state();
+	const civ3::net::LayerState state = civ3::net::multiplayer_state();
 	return state == civ3::net::layer_host || state == civ3::net::layer_joined;
 }
 
 // The host counts from the call to Host on, while is_multiplayer counts a
 // session only once Host or Connect has returned.
 bool civ3::net::is_multiplayer_host() {
-	const civ3::net::LayerState state = session_state();
+	const civ3::net::LayerState state = civ3::net::multiplayer_state();
 	return state == civ3::net::layer_host || state == civ3::net::layer_hosting;
 }
 

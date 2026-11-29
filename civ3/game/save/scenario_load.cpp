@@ -8,6 +8,7 @@
 // the originals have them, the calls below the frame.
 
 #include "civ3/game/audio.h"
+#include "civ3/engine/state.h"
 #include "civ3/image_strings.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/window.h"
@@ -30,6 +31,7 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -43,7 +45,6 @@ namespace {
 
 using civ3::gaddr;
 using civ3::Scenario;
-CIV3_GLOBAL(calendar_format, date_calendar, int32_t);
 
 constexpr uint32_t none = 0xffffffffu;
 // The cursor while the scenario loads.
@@ -271,7 +272,7 @@ void read_calendar() {
 	else if (v == 0x1daa) calendar = 2;
 	else if (v == 3) calendar = 3;
 	else if (v == 0x24f5) calendar = 4;
-	calendar_format() = calendar;
+	date_calendar() = calendar;
 }
 
 // The two players' LEAD records swapped through a copy of the frame

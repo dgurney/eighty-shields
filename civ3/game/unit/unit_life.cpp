@@ -2,6 +2,8 @@
 
 #include "civ3/guest/bytes.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
@@ -30,6 +32,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
 #include "civ3/net/mp_queries.h"
+#include "civ3/game/state.h"
 #include <algorithm>
 
 namespace {
@@ -626,7 +629,7 @@ uint32_t int_vector_destruct(IntVector v) {
 
 // try_flying_over_tile clears and uses four candidates (0x005c68a0).
 void flak_units_construct() {
-	for (uint32_t i = 0; i < flak_slots; ++i) flak_candidates()[i] = nullptr;
+	for (uint32_t i = 0; i < flak_slots; ++i) flak_units()[i] = nullptr;
 }
 
 } // namespace civ3::units

@@ -1,6 +1,7 @@
 // The Civilopedia's entries of the buildings (civ3/include/civ3/ui/civilopedia_records.h).
 
 #include "civ3/ui/interface_art.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
@@ -24,15 +25,13 @@ CIV3_STRING(str_label_per_number, "%s %s: %d");
 #include "civ3/game/biq/building.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(improvement_art, improvement_art, gaddr<ImprovementArt>);
-
 using namespace civilopedia_page;
-
 
 // A building's kind, as its entry's.
 int32_t building_kind(biq::Building b) {
@@ -43,14 +42,14 @@ int32_t building_kind(biq::Building b) {
 // The file of the building's picture among the improvements' art, large
 // or small, as the screen's player's civilization has it: empty for none.
 gaddr<const char> art_path(CivilopediaEntry self, bool large) {
-	const ImprovementArt art = improvement_art()[self.record()];
+	const ImprovementArt art = the_improvement_art()[self.record()];
 	return improvement_art_path(art, the_main_screen().screen_player().get(), large);
 }
 
 // The city screen's icon of the building, which stands for a picture it
 // has no file of.
 Sprite city_icon(CivilopediaEntry self) {
-	return city_form_building_icon(civ3::the_city_form(), self.record().get(), false);
+	return city_form_building_icon(the_city_form(), self.record().get(), false);
 }
 
 } // namespace

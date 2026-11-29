@@ -1,4 +1,5 @@
 #include "civ3/guest/frame.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/check_box.h"
@@ -247,7 +248,7 @@ void play(gaddr<const char> sound) {
 }
 
 void dispatch_to_parent(const Choices& l) {
-	ui::window_handling() = l.parent();
+	engine::window_handling() = l.parent();
 }
 
 } // namespace
@@ -290,7 +291,7 @@ uint32_t civ3::ui::check_box_measure(CheckBox self) {
 void civ3::ui::radio_list_draw_row(RadioList r, int32_t row, uint32_t chosen) {
 	const Choices l = of(r);
 	if (!l.parent()) return;
-	if (const JglObject jgl = *jgl_object_ptr()) jgl.set_sprite_scale(1, 1, 1);
+	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	set_styles(l);
 	RowPlace at{};
 	if (!place_row(l, row, at)) return;
@@ -319,7 +320,7 @@ void civ3::ui::radio_list_draw_row(RadioList r, int32_t row, uint32_t chosen) {
 uint32_t civ3::ui::check_box_draw_row(CheckBox b, int32_t row, uint32_t checked, uint32_t) {
 	const Choices l = of(b);
 	if (!l.parent()) return 0;
-	if (const JglObject jgl = *jgl_object_ptr()) jgl.set_sprite_scale(1, 1, 1);
+	if (const JglObject jgl = *the_jgl()) jgl.set_sprite_scale(1, 1, 1);
 	RowPlace at{};
 	if (!place_row(l, row, at)) return 0;
 	civ3::storage_t<UiRect> rect_storage{};

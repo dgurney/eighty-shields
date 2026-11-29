@@ -81,8 +81,6 @@ struct Button : View<Button, ButtonLayout> {
 
 namespace ui {
 
-CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
-
 void window_open(Window self, uint32_t how);
 void window_close(Window self);
 void window_end_modal(Window self);
@@ -101,14 +99,9 @@ inline int32_t form_height(const Form& f) {
 	const JglSurface surface(f.surface().jgl_surface());
 	return surface ? surface.height() : 0;
 }
-inline int32_t screen_width() {
-	const engine::WindowGraphics graphics = *engine::window_graphics();
-	return graphics ? static_cast<int32_t>(graphics.width()) : 0;
-}
-inline int32_t screen_height() {
-	const engine::WindowGraphics graphics = *engine::window_graphics();
-	return graphics ? static_cast<int32_t>(graphics.height()) : 0;
-}
+// The screen's size as jgl's graphics object has it, 0 without one.
+int32_t screen_width();
+int32_t screen_height();
 
 Button button_construct(Button self);
 void button_destruct(Button self);
@@ -119,15 +112,6 @@ int32_t button_set_tooltip(Button self, gaddr<const char> text);
 } // namespace civ3
 
 namespace civ3::ui {
-
-CIV3_GLOBAL(button_palette, window_palette, gaddr<Palette>);
-// Default button art: row 0 = state_fills, rows 1..9 = piece_sprites by state.
-CIV3_GLOBAL(button_art, button_art, gaddr<void>[10][3]);
-CIV3_GLOBAL_INIT(button_text_colors, button_text_colors, int32_t[3], {0, -1, -1});
-CIV3_GLOBAL_INIT(button_shadow_colors, button_shadow_colors, int32_t[3], {-1, -1, -1});
-CIV3_GLOBAL_INIT(button_shadow_dx, button_shadow_dx, int32_t[3], {1, 1, 1});
-CIV3_GLOBAL_INIT(button_shadow_dy, button_shadow_dy, int32_t[3], {1, 1, 1});
-CIV3_GLOBAL(button_fonts, button_fonts, gaddr<DrawingFont>[3]);
 
 Button button_delete(Button self, uint32_t flags);
 Button button_surface_delete(Surface surface, uint32_t flags);

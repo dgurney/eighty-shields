@@ -2,6 +2,7 @@
 // at a load.
 
 #include "civ3/engine/window_graphics.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/window.h"
@@ -26,6 +27,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/map_view.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <bit>
 #include <cstring>
@@ -61,7 +64,6 @@ void end_message(Animator self, MapMessage m) {
 	m.shown() = 0;
 	self.message_count() = self.message_count() - 1;
 }
-
 
 // The animator's vectors are int vectors of pointers: to the animations it
 // plays (units', cities' and effects' own), and to a battle's units.
@@ -449,13 +451,13 @@ TileEffect animator_remove_animation(Animator self, TileEffect effect, uint8_t f
 			break;
 		}
 	}
-	TileEffect at = *first_tile_effect();
+	TileEffect at = *tile_effects();
 	while (at && at != effect) at = *at.next();
 	if (!at) return TileEffect::none();
 	const TileEffect next = *e.next();
 	if (next) next.prev() = e.prev().get();
 	if (const TileEffect prev = *e.prev()) prev.next() = next;
-	if (first_tile_effect() == effect) first_tile_effect() = next;
+	if (tile_effects() == effect) tile_effects() = next;
 	civ3::engine::unit_animation_release(civ3::the_unit_art(), e.animation());
 	engine::tile_effect_destruct(e);
 	civ3::crt::operator_delete(effect.ptr());
@@ -673,7 +675,7 @@ void animator_queue_animations(Animator self, PointerVector v) {
 	const int32_t top_at = wrapped(screen.screen_tile_top(), map.height(), wy), bottom_at = wrapped(screen.screen_tile_bottom(), map.height(), wy);
 	// Within [from, to], or outside (to, from) where the view wraps.
 	const auto within = [](int32_t v, int32_t from, int32_t to) { return from < to ? v >= from && v <= to : v >= from || v <= to; };
-	for (TileEffect at = *first_tile_effect(); at;) {
+	for (TileEffect at = *tile_effects(); at;) {
 		const TileEffect e = at;
 		if (e.unknown_194() && static_cast<uint32_t>(e.unknown_194()) < platform::timer::milliseconds()) {
 			at = civ3::ui::animator_remove_animation(self, at, 0);

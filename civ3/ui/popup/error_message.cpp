@@ -1,4 +1,6 @@
 #include "civ3/net/mp_player.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/startup.h"
 #include "civ3/guest/code.h"
@@ -15,14 +17,15 @@
 #include "civ3/game/labels.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/error_message.h"
+#include "civ3/ui/state.h"
 #include "platform/process.h"
 #include "civ3/net/layer.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
 
 namespace {
-CIV3_GLOBAL(instance_mutex, instance_mutex, uint32_t);
 
 // The label of the fatal error's last line ("^[The game will now exit.]"),
 // by its offset in the labels' table, and the network game's slots of the
@@ -37,7 +40,7 @@ uint32_t civ3::ui::game_shutdown() {
 	civ3::engine::feedback_shutdown();
 	civ3::engine::sound_shutdown();
 	civ3::engine::engine_shutdown();
-	if (instance_mutex().get()) {
+	if (civ3::instance_mutex().get()) {
 		platform::process::release_instance_lock();
 		return 1;
 	}
@@ -54,9 +57,9 @@ uint32_t civ3::ui::error_message(gaddr<const char> key, int32_t code) {
 	civ3::ui::construct_game_popup(popup);
 	if (civ3::net::is_multiplayer()) {
 		const int32_t word_slot = net::local_player_slot();
-		const uint32_t word = mp_player::player_records()[word_slot].id();
+		const uint32_t word = civ3::mp_player::player_records()[word_slot].id();
 		const int32_t name_slot = net::local_player_slot();
-		const auto name = mp_player::player_records()[name_slot].name();
+		const auto name = civ3::mp_player::player_records()[name_slot].name();
 		for (uint32_t k = 0; k < mp_setup::slots; ++k) {
 			if (mp_setup::slot_words()[0][k]) continue;
 			civ3::bytes_of(mp_setup::slot_names()[k]).strcpy(civ3::bytes_of(name));

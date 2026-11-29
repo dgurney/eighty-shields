@@ -3,6 +3,7 @@
 // menu.
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
@@ -24,14 +25,12 @@
 #include "civ3/engine/text.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/bytes.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(menu_items, menu_unit_items, MenuUnitItems);
-
-
 
 // The unit's army or transport, by the unit list's look-up, or none.
 Unit container_of(Unit u) { return Unit(the_unit_list().object(u.container()).as<Unit>()); }
@@ -62,7 +61,6 @@ void append(gaddr<const char> text) {
 		if (!b) break;
 	}
 }
-
 
 } // namespace
 
@@ -218,7 +216,7 @@ MenuUnitItems menu_unit_items_construct(MenuUnitItems self) {
 }
 
 uint32_t menu_unit_items_destroy() {
-	const MenuUnitItems self = menu_items();
+	const MenuUnitItems self = the_menu_unit_items();
 	crt::operator_delete(self.first().get());
 	self.first().set(nullptr);
 	self.last() = nullptr;

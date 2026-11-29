@@ -106,7 +106,6 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 inline constexpr SavedRange<CampaignRecord> campaign_record_first = CIV3_SAVED(CampaignRecord, unknown_1c, unknown_1c);
 inline constexpr SavedRange<CampaignRecord> campaign_record_count = CIV3_SAVED(CampaignRecord, count, count);
 
-CIV3_GLOBAL(the_campaign_record, campaign_record, CampaignRecord);
 
 namespace hall_of_fame {
 

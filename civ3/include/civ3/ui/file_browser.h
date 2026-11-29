@@ -23,8 +23,6 @@ struct FileBrowserSettings : View<FileBrowserSettings, FileBrowserSettingsLayout
 	CIV3_FIELDS(flags, list, field, ok, cancel)
 };
 
-CIV3_GLOBAL(the_file_browser_settings, file_browser_settings, FileBrowserSettings);
-
 // File browser state (0x34bc bytes).
 struct FileBrowserLayout {
 	vptr vtable;                       // 0x000

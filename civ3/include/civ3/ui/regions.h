@@ -8,7 +8,6 @@ namespace civ3 {
 
 struct Window;
 struct DrawingFont;
-CIV3_GLOBAL(region_tip_font, region_tip_font, gaddr<DrawingFont>);
 
 namespace ui {
 bool rect_contains(int32_t x, int32_t y, UiRect rect);

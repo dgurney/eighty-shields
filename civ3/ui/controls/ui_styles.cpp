@@ -7,7 +7,9 @@
 // them. The original asks jgl's IsRGB565 (slot 0xb4) before most of them,
 // also where it does not use the answer, and picks RGB565's where it answers
 // 1; it answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+#include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
@@ -25,13 +27,8 @@
 
 namespace {
 
-CIV3_GLOBAL(ui_font_slots, fonts, civ3::gaddr<civ3::DrawingFont>[25]);
-CIV3_GLOBAL_ELEMENT(default_tooltip_font, fonts, ui_font_slots, 3);
-CIV3_GLOBAL_ELEMENT(file_field_font, fonts, ui_font_slots, 24);
 CIV3_GLOBAL_INIT(menu_bar_defaults, menu_bar_defaults, uint32_t[7], {0xf7, 0xff, 7, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu});
 CIV3_GLOBAL(menu_bar_colors, menu_bar_colors, uint32_t[2]);
-
-CIV3_GLOBAL(popup_player_list, popup_player_list, uint32_t);
 
 uint32_t rgb(uint32_t r, uint32_t g, uint32_t b) { return civ3::engine::color_from_rgb(r, g, b); }
 
@@ -42,7 +39,7 @@ civ3::DrawingFont font(uint32_t size, uint32_t style) {
 // The fonts' slots (globals::fonts) that the popups and lists take: the 16
 // pixel ones that fonts_init makes, plain (24 and 22), bold (19 and 15),
 // italic (20 and 16) and underlined (12).
-civ3::gaddr<civ3::DrawingFont> slot(uint32_t k) { return ui_font_slots()[k].get(); }
+civ3::gaddr<civ3::DrawingFont> slot(uint32_t k) { return civ3::the_fonts()[k].get(); }
 
 constexpr uint32_t none = 0xffffffff;
 constexpr uint32_t key = 0x80000000;  // the colour key's flag alone: black
@@ -57,13 +54,13 @@ civ3::DrawingFont civ3::ui::font_get(int32_t size, int32_t style) {
 	return font(static_cast<uint32_t>(size), static_cast<uint32_t>(style));
 }
 void civ3::ui::ui_styles_init() {
-	popup_player_list() = 0;
+	civ3::popup_player_list() = 0;
 	popup_style() = 0;
 	for (uint32_t k = 0; k < 4; ++k) popup_text_margins()[k] = 3;
 
 	// The windows' frame and title.
-	const WindowFrameDefaults frame = the_window_frame_defaults();
-	const WindowResourceDefaults resources = the_window_resources();
+	const WindowFrameDefaults frame = window_frame_settings();
+	const WindowResourceDefaults resources = window_resources();
 	frame.background_color() = key;
 	resources.title_color() = key;
 	frame.title_colors()[0] = -1;
@@ -90,8 +87,8 @@ void civ3::ui::ui_styles_init() {
 	civ3::ui::popup_set_text_style2(key, none, 0, 1);
 
 	// The list parts'.
-	const ListPartImageDefaults image = list_image_defaults();
-	const ListPartLiveDefaults live = list_live_defaults();
+	const ListPartImageDefaults image = civ3::list_image_defaults();
+	const ListPartLiveDefaults live = civ3::list_live_defaults();
 	image.background() = 0x80007fdb;
 	civ3::ui::list_set_default_text_style(static_cast<int32_t>(key), static_cast<int32_t>(none), 0, 1, 0);
 	live.frame_colors()[0] = 0x80006e31;
@@ -121,14 +118,14 @@ void civ3::ui::ui_styles_init() {
 	menu_bar_defaults()[4] = light;
 
 	// The windows' title height and borders.
-	frame.title_height() = the_window_metrics().title_height().get();
+	frame.title_height() = civ3::the_window_metrics().title_height().get();
 	frame.bottom_border() = 3;
 	frame.border() = 3;
 	engine::window_system().tooltip_font().set(font(0xc, 0).ptr());
 
 	// The controls' and buttons'.
-	const ControlSettings settings = the_control_settings();
-	const ControlSettingDefaults defaults = the_control_setting_defaults();
+	const ControlSettings settings = civ3::the_control_settings();
+	const ControlSettingDefaults defaults = civ3::the_control_setting_defaults();
 	settings.setting_608() = 2;
 	settings.setting_600() = static_cast<int32_t>(rgb(0xd9, 0x8d, 0x8d));
 	settings.setting_604() = static_cast<int32_t>(rgb(0xd9, 0x8d, 0x8d));
@@ -170,8 +167,8 @@ void civ3::ui::ui_styles_init() {
 	list_settings.hover_sound().set(civ3::source_literals::str_mouseoverleft.ptr());
 
 	// The text fields'.
-	const edit_field::EditFieldStyle field_style = edit_field::the_edit_field_style();
-	const edit_field::EditFieldColors field_colors = edit_field::the_edit_field_colors();
+	const edit_field::EditFieldStyle field_style = civ3::edit_field::the_edit_field_style();
+	const edit_field::EditFieldColors field_colors = civ3::edit_field::the_edit_field_colors();
 	field_style.background() = static_cast<int32_t>(rgb(0xff, 0xf7, 0xde));
 	field_style.selected_background() = static_cast<int32_t>(rgb(0xb5, 0xcf, 0xb5));
 	field_style.selected_text() = static_cast<int32_t>(rgb(0, 0, 0));

@@ -1,4 +1,5 @@
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
@@ -20,7 +21,6 @@ namespace {
 
 constexpr uint32_t default_limit = 10;
 CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
-
 
 void caret_to_end(TextField self) {
 	self.selection() = 0;
@@ -60,7 +60,6 @@ gaddr<const char> next_name(NameList list) {
 	if (!list.cursor()) return nullptr;
 	return (first ? list.current().name().get() : NameItem::none().name().get()).as<const char>();
 }
-
 
 } // namespace
 
@@ -263,7 +262,7 @@ void text_field_group_paint(Form entry) {
 	const ListBoxBase part = self.part();
 	const Form parent = *form.window().parent();
 	if (!parent) return;
-	window_handling() = parent.as<Window>().ptr();
+	engine::window_handling() = parent.as<Window>().ptr();
 	const Surface surface = form.surface();
 	const JglSurface jgl = drawing_surface(form.surface());
 	const uint32_t h = jgl ? static_cast<uint32_t>(jgl.height()) : 0;

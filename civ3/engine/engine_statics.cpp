@@ -3,6 +3,7 @@
 // release and the file window's title.
 
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/debug_trace.h"
@@ -68,7 +69,6 @@ struct DirectDrawSurface : civ3::View<DirectDrawSurface, DirectDrawSurfaceLayout
 	CIV3_FIELDS(methods)
 };
 
-CIV3_GLOBAL(temporary_surface, sprite_temporary_surface, civ3::Surface);
 CIV3_GLOBAL(temporary_destructed, sprite_temporary_destructed, uint8_t);
 CIV3_GLOBAL(unread_dword, unread_dword, uint32_t);
 CIV3_GLOBAL(screen_bits, screen_bits, uint32_t);
@@ -87,7 +87,7 @@ uint32_t civ3::engine::sprite_temporary_initialize() {
 	return civ3::engine::sprite_temporary_register();
 }
 civ3::Surface civ3::engine::sprite_temporary_construct() {
-	return surface_construct(temporary_surface());
+	return surface_construct(civ3::sprite_temporary_surface());
 }
 uint32_t civ3::engine::sprite_temporary_register() {
 	return platform::lifetime::on_exit(&sprite_temporary_destroy);
@@ -97,7 +97,7 @@ void civ3::engine::sprite_temporary_destroy() {
 	const uint8_t old = guard.get();
 	if (old & 1) return;
 	guard.set(old | 1);
-	surface_destruct(temporary_surface());
+	surface_destruct(civ3::sprite_temporary_surface());
 }
 // A static constructor's: a dword that nothing else writes or reads.
 void civ3::engine::unread_dword_initialize() {
@@ -162,6 +162,6 @@ void civ3::engine::file_window_title_free() {
 // The game's language (0x00cc3e20), which version.txt and conquests.ini give
 // (install.cpp): the value set, and left in eax.
 uint32_t civ3::engine::language_set(uint32_t language_id) {
-	snippet_state::language() = language_id;
+	language() = language_id;
 	return language_id;
 }

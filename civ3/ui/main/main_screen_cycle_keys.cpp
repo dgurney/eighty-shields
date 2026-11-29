@@ -1,4 +1,5 @@
 #include "civ3/guest/code.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/audio.h"
 #include "civ3/ui/front_end.h"
@@ -15,6 +16,7 @@ CIV3_STRING(str_reallyquit, "REALLYQUIT");
 } // namespace source_literals
 } // namespace
 
+#include "civ3/game/audio.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
@@ -28,14 +30,14 @@ CIV3_STRING(str_reallyquit, "REALLYQUIT");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
 constexpr int32_t none = -1;
-CIV3_GLOBAL(map_music_proxy, map_music, gaddr<SoundProxy>);
-
 
 int32_t next_index(int32_t i, int32_t last, bool back) {
 	if (!back) return i == last ? 0 : i + 1;
@@ -59,7 +61,7 @@ void main_screen_zoom_key(MainScreen self, uint32_t back, int32_t filter) {
 	bool from_nearest = false;
 	City found(0);
 	const City last_city = start != -1 ? find_city(cities, start) : City::none();
-	if (last_city && last_city.owner() == civ3::ui::screen_player().get()) {
+	if (last_city && last_city.owner() == civ3::screen_player().get()) {
 		i = next_index(start, cities.last(), back);
 	} else {
 		int32_t x = (self.screen_tile_left() + self.screen_tile_right()) / 2;
@@ -68,7 +70,7 @@ void main_screen_zoom_key(MainScreen self, uint32_t back, int32_t filter) {
 			if (x & 1) --x;
 			if (y & 1) ++x;
 		}
-		found = map::nearest_city(x, y, civ3::ui::screen_player().get(), -1, -1, -1, City::none());
+		found = map::nearest_city(x, y, civ3::screen_player().get(), -1, -1, -1, City::none());
 		if (!found) return;
 		start = found.id();
 		zoom = start;
@@ -86,7 +88,7 @@ void main_screen_zoom_key(MainScreen self, uint32_t back, int32_t filter) {
 		} else {
 			city = find_city(cities, i);
 		}
-		if (city && city.owner() == civ3::ui::screen_player().get() && (filter == 0 || (filter == 1 && (city.status() & 1)))) {
+		if (city && city.owner() == civ3::screen_player().get() && (filter == 0 || (filter == 1 && (city.status() & 1)))) {
 			main_screen_center_on(self, int32_t{city.x()}, int32_t{city.y()}, 0, 0, uint8_t{0});
 			zoom = i;
 			civ3::cast<Animator>(self.animator()).map_redraw() = 1;
@@ -104,7 +106,7 @@ void main_screen_bracket_key(MainScreen self, uint32_t back, int32_t filter) {
 	// Filter 0: any movable owned unit; filter 1: same type as selected.
 	for (int32_t i = next_index(start, units.last(), back); i != start; i = next_index(i, units.last(), back)) {
 		const Unit u = find_unit(units, i);
-		if (!u || u.owner() != civ3::ui::screen_player().get() || !units::can_move(u)) continue;
+		if (!u || u.owner() != civ3::screen_player().get() || !units::can_move(u)) continue;
 		if (filter == 0 || (filter == 1 && u.type() == Unit(self.current_unit()).type())) {
 			main_screen_select_unit(self, u, 0u);
 			return;
@@ -128,9 +130,9 @@ void main_screen_cancel(MainScreen self) {
 	set_text(popup, ::source_literals::str_reallyquit.ptr(), none);
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		close_popups(false);
-		civ3::quit_game() = 1;
+		quit_game() = 1;
 		civ3::engine::timer_stop(self.turn_timer());
-		if (const SoundProxy music = *map_music_proxy()) music.stop();
+		if (const SoundProxy music = *map_music()) music.stop();
 	}
 	game_popup_destruct(popup.as<GamePopup>());
 }

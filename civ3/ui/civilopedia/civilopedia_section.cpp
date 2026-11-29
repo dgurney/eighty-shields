@@ -72,6 +72,7 @@ CIV3_STRING(str_civilopedia_worker_small, "art\\Civilopedia\\Icons\\workeraction
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_form.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 

@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/diplomacy_click.h).
 
 #include "civ3/guest/frame.h"
+#include "civ3/net/state.h"
 #include "civ3/ui/diplomacy_click.h"
 #include "civ3/net/layer.h"
 
@@ -14,7 +15,6 @@
 namespace civ3::ui {
 
 namespace {
-
 
 // A message of `kind` made in the original's frame, `depth` deep, with its
 // fields after its head.

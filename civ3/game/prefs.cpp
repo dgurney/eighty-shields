@@ -1,6 +1,7 @@
 // The game's preferences (civ3/include/civ3/game/prefs.h).
 
 #include "civ3/game/image_strings.h"
+#include "civ3/engine/state.h"
 #include "civ3/image_strings.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/text.h"
@@ -12,11 +13,20 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "platform/ini.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <string>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(prefs_section, prefs_section, gaddr<const char>, str_prefs_section_text.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {
@@ -45,8 +55,7 @@ void put(gaddr<char> to, std::string_view s) {
 std::string_view file() { return text(::civ3::image_strings::prefs_file().get()); }
 std::string_view section() { return text(::civ3::image_strings::prefs_section().get()); }
 std::string_view format_key() { return text(::source_literals::prefs_format_key.ptr()); }
-CIV3_GLOBAL(prefs_value, prefs_value, gaddr<char>);
-gaddr<char> value_buffer() { return prefs_value().get(); }
+gaddr<char> value_buffer() { return civ3::prefs_value().get(); }
 
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff

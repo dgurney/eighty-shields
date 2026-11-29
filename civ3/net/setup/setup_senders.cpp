@@ -3,6 +3,8 @@
 // (net/setup_messages.h) and sent to the machines of the records.
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/ui/mp_setup_screen.h"
@@ -36,6 +38,7 @@ CIV3_STRING(str_chat_prompt, ":>  ");
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 #include <string>
@@ -44,7 +47,7 @@ namespace civ3::net {
 
 namespace {
 
-
+CIV3_GLOBAL(mp_records_pending, mp_records_pending, uint8_t);
 
 gaddr<char> label(uint32_t offset) {
 	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)].get();
@@ -113,7 +116,7 @@ void send_player(MpSession, int32_t slot, int32_t) {
 }
 
 void send_records(MpSession self, int32_t mode) {
-	const auto pending = [&] { return net_globals::records_pending(); };
+	const auto pending = [&] { return mp_records_pending(); };
 	if (mode == 2) {
 		pending() = 1;
 		return;
@@ -135,7 +138,7 @@ void send_records(MpSession self, int32_t mode) {
 		send(static_cast<int32_t>(k), message);
 		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
 		if (!self.owes_files()[k] || !civ3::net::is_multiplayer_host()) continue;
-		if (mp_player::record(k).id() != net_globals::mp_local_id().get()) {
+		if (mp_player::record(k).id() != mp_local_id().get()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind();
 			if (kind == mp_setup::new_map) {
 				send_rules_file(static_cast<int32_t>(k));
@@ -157,7 +160,7 @@ void session_add_player(MpSession self, gaddr<const char> name, uint32_t id) {
 		const mp_player::Record r = mp_player::record(slot);
 		if (r.kind() == mp_player::open && r.id() == 0) break;
 	}
-	if (net_globals::mp_local_id().get() == id) slot = 1;
+	if (mp_local_id().get() == id) slot = 1;
 	if (slot > mp_player::machines || self.counting_down()) {
 		// The session full: a head alone of kind 8, from slot 1, to the
 		// machine itself through the layer, past mp_message_send.

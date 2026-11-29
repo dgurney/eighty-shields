@@ -15,6 +15,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -49,7 +50,6 @@ int32_t race_of(int32_t player) {
 uint32_t contact_of(int32_t player, int32_t other) {
 	return civ3::player(static_cast<uint32_t>(player)).contact()[static_cast<uint32_t>(other)];
 }
-
 
 bool type_has(int32_t type, uint32_t ability) {
 	return civ3::biq::unit_type::has_ability(civ3::scenario::unit_type(type), static_cast<int32_t>(ability));

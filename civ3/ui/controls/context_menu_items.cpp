@@ -1,4 +1,5 @@
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/state.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
@@ -15,6 +16,7 @@ CIV3_STRING(str_menu_gap, "  ");
 #include "civ3/crt/runtime.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/check_box.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -22,11 +24,10 @@ namespace civ3::ui {
 
 namespace {
 
-
 int32_t scale(int32_t size, int32_t by, int32_t over) { return static_cast<int32_t>(static_cast<uint32_t>(size) * static_cast<uint32_t>(by)) / over; }
 
 gaddr<DrawingFont> menu_font() {
-	if (!context_menu_font()) context_menu_font().set(default_font_ptr().get());
+	if (!context_menu_font()) context_menu_font().set(default_font().get());
 	return context_menu_font().get();
 }
 

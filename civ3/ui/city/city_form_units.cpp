@@ -5,6 +5,8 @@
 // right click, and the network's messages they send.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/files.h"
@@ -54,14 +56,14 @@ CIV3_STRING(str_s_colon_s, "%s: %s");
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/regions.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
 namespace civ3::ui {
 
 namespace {
-
-
 
 // The player's city, or another's for anyone outside a network game with
 // the debug bits' 4, which a network game clears.
@@ -77,7 +79,7 @@ Form list_form(TaggedListBox list) { return list.box().window(); }
 
 void open_pedia(gaddr<const char> key) {
 	civ3::engine::tooltip_hide();
-	civilopedia_open(civ3::the_civilopedia(), key, uint8_t{1});
+	civilopedia_open(the_civilopedia(), key, uint8_t{1});
 }
 
 template <size_t N> bool in_rect(uint32_t, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
@@ -433,7 +435,7 @@ void city_form_improvement_popup(CityForm self, int32_t building) {
 	const auto add = [&](int32_t id, gaddr<char> text) {
 		context_menu_add_item(menu, id, text.as<int8_t>(), false, Sprite::none());
 	};
-	const Civilopedia pedia = civ3::the_civilopedia();
+	const Civilopedia pedia = the_civilopedia();
 	// A choice of "Civilopedia: <name>", the name the improvement's or the
 	// Civilopedia entry's of a key.
 	const auto pedia_choice = [&](int32_t id, gaddr<const char> name) {
@@ -442,7 +444,7 @@ void city_form_improvement_popup(CityForm self, int32_t building) {
 	};
 	const auto entry_name = [&](gaddr<const char> key) {
 		civ3::temp_str().bytes()[0] = 0;
-		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(civ3::the_civilopedia(), key)));
+		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(the_civilopedia(), key)));
 		// The entries' array of pointers.
 		const CivilopediaEntry e = pedia.entry(entry);
 		return civilopedia_entry_name(e);

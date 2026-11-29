@@ -10,6 +10,7 @@
 #include "version.h"
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {

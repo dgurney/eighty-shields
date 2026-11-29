@@ -3,6 +3,7 @@
 // new game's civilizations, map and players.
 
 #include "civ3/game/audio.h"
+#include "civ3/net/state.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/clamp.h"
 #include "civ3/guest/bytes.h"
@@ -21,13 +22,12 @@
 #include "civ3/game/player.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::net {
 
 namespace {
-
-
-
 
 // The setup's limits, rules and victory conditions into the game, the
 // game's own where the setup's are 0.

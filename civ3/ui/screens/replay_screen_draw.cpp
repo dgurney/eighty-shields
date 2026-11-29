@@ -3,6 +3,7 @@
 // their popup; the date of the turn shown.
 
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/drawing.h"
@@ -37,6 +38,9 @@ CIV3_STRING(str_replay_win, "REPLAY_WIN");
 #include "civ3/game/player.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -135,7 +139,7 @@ void find_turn(B self) {
 void draw_progress(B self, UiRect rest) {
 	const Surface surface = self.form().surface();
 	find_turn(self);
-	const VictoryStatus status = net::screens::victory_status();
+	const VictoryStatus status = the_victory_status();
 	if (self.the_picker().chosen() != -1) status.page() = self.the_picker().chosen().get();
 	const int32_t turn = ReplayTurn(self.turn().get().as<ReplayTurn>()).turn();
 	histograph_draw_graph(status, 0, turn > 0 ? turn : 0, surface.ptr().as<Surface>(), graph_x, graph_y, graph_width, graph_height, true);

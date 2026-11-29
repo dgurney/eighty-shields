@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "civ3/engine/files.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/multiplayer.h"
@@ -38,13 +39,10 @@ CIV3_STRING(str_advice_deal_weak_reject, "DIPLOADVICETRADE_DEAL_WEAKREJECT");
 #include "civ3/game/prefs.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/ui/advisors.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
-
-namespace {
-
-
-} // namespace
 
 void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section) {
 
@@ -107,7 +105,7 @@ void diplomacy_form_print_section(DiplomacyForm self, const Text<0x100>& section
 	skip += static_cast<uint32_t>(self.messages_said()) % count;
 	for (auto n = static_cast<int32_t>(skip); n >= 1; --n) civ3::engine::text_read_line();
 	civ3::temp_str().bytes()[0] = 0;
-	civ3::engine::process_text_snippet(prefs::value().get(), civ3::temp_str().ptr());
+	civ3::engine::process_text_snippet(prefs_value().get(), civ3::temp_str().ptr());
 	if (civ3::net::is_multiplayer()) return;
 	// The debugging flag that shows the section's name [guess], which a
 	// network game clears.

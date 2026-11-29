@@ -6,6 +6,7 @@
 // players go through them too where the person asks the advisors.
 //
 #include "civ3/game/source_literals.h"
+#include "civ3/net/state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/biq/flavor.h"
@@ -28,6 +29,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/state.h"
 
 #include <climits>
 
@@ -47,7 +49,6 @@ using civ3::Player;
 using civ3::Ptr;
 using civ3::Tile;
 namespace biq = civ3::biq;
-CIV3_GLOBAL(tech_base_portion, flavor_tech_base_portion, float);
 // The government's kinds of war weariness: none, and high.
 constexpr int32_t weariness_none = 0, weariness_high = 2;
 // The war weariness above which a government of high weariness is out.
@@ -375,7 +376,7 @@ int32_t tech_value(Player p, int32_t tech, bool ai, bool noise) {
 	if (a >= affinity_whole) factor = static_cast<double>(::civ3::source_literals::float_1_5.get());
 	else if (techs[tech].flavours() == 0) factor = static_cast<double>(::civ3::source_literals::float_1.get());
 	else factor = static_cast<double>(a * a) * static_cast<double>(::source_literals::float_0_0001.get());
-	result = civ3::ftol((static_cast<double>(tech_base_portion().get()) + factor) *
+	result = civ3::ftol((static_cast<double>(flavor_tech_base_portion().get()) + factor) *
 	                    static_cast<double>(result));
 	if (a >= affinity_high) no_era = false;
 	if (result > 0 && (techs[tech].flags() & tech_flag_untradeable))

@@ -14,6 +14,7 @@
 // store there as floats, which only their scaled paths read.
 
 #include "civ3/engine/rectangle.h"
+#include "jgl/state.h"
 #include "jgl/blit.h"
 #include "jgl/keyed.h"
 #include "jgl/sprite.h"

@@ -20,6 +20,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
+#include "civ3/game/state.h"
 
 namespace {
 

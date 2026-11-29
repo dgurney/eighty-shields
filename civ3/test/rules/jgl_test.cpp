@@ -1,4 +1,6 @@
 #include "civ3/test/rules/harness.h"
+#include "jgl/state.h"
+#include "civ3/engine/state.h"
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/drawing.h"
@@ -474,7 +476,7 @@ CIV3_RULE_TEST("jgl", "flc_delta_fli", "0x005f9870", test_fli_and_black_chunks);
 // the ascent less the internal leading.
 void test_font_metrics(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const DrawingFont font = *default_font_ptr();
+	const DrawingFont font = *default_font();
 	h.require(font != 0, "The start-up made the default font");
 	h.check("default_font", Record().add("line", font.line_height().get()).add("baseline", font.baseline_height().get())
 	        .add("internal", font.internal_leading().get()).add("ascent", font.ascent().get())

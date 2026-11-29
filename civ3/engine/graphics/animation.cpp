@@ -2,6 +2,7 @@
 // those of a unit type's art that they ask.
 
 #include "civ3/engine/animation.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/pcx.h"
@@ -32,13 +33,9 @@ CIV3_STRING(str_animation_water_miss, "Art\\Animations\\Trajectory\\water Miss.i
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
+#include "civ3/game/state.h"
 
 namespace civ3::animations {
-
-namespace {
-
-
-} // namespace
 
 void set_target(Animation self, int32_t x, int32_t y) {
 	self.to_x() = static_cast<int32_t>(static_cast<uint32_t>(x) + 0x40);
@@ -209,15 +206,12 @@ void civ3::engine::animation_sounds_release(Animation animation) {
 // buffer of RGB entries of the frame; returns that palette. A scheme's
 // palette always has its jgl palette, which palette_construct (0x005fbfa0)
 // gives it, so the buffer is always filled before it is used.
-namespace {
-CIV3_GLOBAL(player_palettes, player_palettes, civ3::gaddr<civ3::Palette>[32]);
-}
 
 civ3::Palette civ3::engine::animation_player_palette(Animation animation, int32_t player_id) {
 	civ3::storage_t<uint8_t[0x300]> buffer_storage{};
 	const Array<Field<uint8_t>, 0x300> buffer = civ3::local_view<uint8_t[0x300]>(buffer_storage);
 	const int32_t scheme = player(player_id).colour();
-	if (const JglPalette colours = drawing_palette(*player_palettes()[scheme]))
+	if (const JglPalette colours = drawing_palette(*civ3::player_palettes()[scheme]))
 		colours.get_entries(buffer.ptr(), 0, 0x40);
 	const auto art_palette = [&] {
 		const Flc flc = *animation.art().flcs().items<civ3::gaddr<civ3::Flc>>()[animation.kind()];

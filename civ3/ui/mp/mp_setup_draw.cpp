@@ -1,4 +1,6 @@
 #include "civ3/ui/front_end.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -32,11 +34,12 @@
 #include "civ3/game/player.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
 
 // RGB555 colors.
 constexpr uint32_t black = 0x80000000, plain = 0x80007ff9, lit = 0x80005960, mark = 0x80007c00, checked = 0x8000039e,
@@ -284,8 +287,6 @@ bool in_game(Player p) {
 biq::Leader scenario_leader(int32_t k) {
 	return {civ3::the_scenario().leaders().get().plus(k)};
 }
-
-
 
 void add_civilization(const Draw& d, int32_t civ) {
 	if (human_leader()) {

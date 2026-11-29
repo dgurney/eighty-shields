@@ -69,8 +69,6 @@ struct ObjectList : civ3::View<ObjectList, ObjectListLayout> {
 	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)
 };
 
-JGL_GLOBAL(the_object_list, object_list, ObjectList);
-
 namespace object {
 
 // The base constructor (0x10001310): the base's vtable, and the object added

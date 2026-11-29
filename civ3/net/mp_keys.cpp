@@ -1,6 +1,7 @@
 // The main screen's keys in a network game (civ3/include/civ3/net/mp_keys.h).
 
 #include "civ3/engine/timer.h"
+#include "civ3/net/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/game_menu.h"
 #include "civ3/ui/context_menu.h"
@@ -54,16 +55,18 @@ CIV3_STRING(str_mp_dialog, "MP_DIALOG");
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/palace_view.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/victory_status.h"
 #include "platform/input.h"
 #include "platform/timer.h"
+#include "civ3/engine/state.h"
+#include "civ3/game/state.h"
 
 #include <string>
 
 namespace civ3::net {
 
 namespace {
-
 
 // The keys' bits of Shift and Ctrl, which mp_key_down's callers or in.
 constexpr uint32_t shift_bit = 0x10000, ctrl_bit = 0x20000;
@@ -90,7 +93,6 @@ bool shift_down() {
 	return platform::input::is_key_down(platform::input::Key::shift);
 }
 
-
 Unit current_unit() { return {civ3::the_main_screen().current_unit().get()}; }
 
 // The tile of the unit, by map_tile's index.
@@ -113,8 +115,8 @@ void key_down(MpObject self, int32_t ch, int32_t key) {
 	const bool ctrl = static_cast<uint32_t>(key) & ctrl_bit, shift = static_cast<uint32_t>(key) & shift_bit;
 	int32_t character = static_cast<int32_t>(crt::to_upper(static_cast<uint32_t>(vk >= 'A' && vk <= 'Z' ? vk : ch)));
 	if (!shift) character = static_cast<int32_t>(crt::to_lower(static_cast<uint32_t>(character)));
-	if (shift_down() && screens::menu_scroll().paged())
-		ui::right_click_menu_flip_scroll(screens::right_click_menu().as<ContextMenu>());
+	if (shift_down() && right_click_scroll().split())
+		ui::right_click_menu_flip_scroll(the_right_click_menu().menu());
 	const MainScreen screen = the_main_screen();
 	const Form screen_form = civ3::the_main_screen().as<Form>();
 	const MainGui gui = civ3::the_main_gui();
@@ -152,7 +154,7 @@ if (vk == 0x1b) {
 		self.turn_begun() = 0;
 		EndTurnMessage::Layout message_storage{};
 		const EndTurnMessage message = make_message<EndTurnMessage>(message_storage);
-		message.player() = civ3::ui::screen_player();
+		message.player() = civ3::screen_player();
 		civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.end_turn_step() = self.step().get();
 		if (game_type() == game_type_1) ui::main_screen_select_unit(screen, Unit::none(), 0u);
@@ -163,7 +165,7 @@ if (vk == 0x1b) {
 		ui::units_control_toggle(gui, screen.main_gui_units_control() ^ 1);
 		break;
 	case 0x0d: {
-		const screens::NoticePopupView notice = screens::notice_popup();
+		const screens::NoticePopupView notice = the_notice_popup();
 		const Window window = notice.popup().popup().form().window();
 		if (engine::window_shown(window)) {
 			engine::timer_stop(notice.timer());
@@ -179,7 +181,7 @@ if (vk == 0x1b) {
 		}
 		break;
 	}
-	case 0x13: send_pause(self, civ3::ui::screen_player()); break;
+	case 0x13: send_pause(self, civ3::screen_player()); break;
 	case 0x21: case 0x69: direction = 1; break;
 	case 0x22: case 0x63: direction = 3; break;
 	case 0x23: case 0x61: direction = 5; break;
@@ -192,7 +194,7 @@ if (vk == 0x1b) {
 		if (screen.main_gui_open()) {
 			ui::main_gui_close(gui, uint8_t{0});
 		} else {
-			for (const Form panel : {screens::turn_panel_1(), screens::turn_panel_2(), screens::turn_panel_3()})
+			for (const Form panel : {turn_panel_1(), turn_panel_2(), turn_panel_3()})
 				panel.as<Window>().open(0);
 			if (!screen.main_gui_open()) {
 				screen.main_gui_open() = 1;
@@ -203,28 +205,28 @@ if (vk == 0x1b) {
 		}
 		break;
 	case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75:
-		ui::advisors_open(screens::advisors(), vk - 0x70);
+		ui::advisors_open(the_advisors(), vk - 0x70);
 		break;
-	case 0x76: ui::wonders_screen_show(screens::wonders_screen()); break;
-	case 0x77: ui::victory_status_show(screens::victory_status()); break;
+	case 0x76: ui::wonders_screen_show(the_wonders_screen().form()); break;
+	case 0x77: ui::victory_status_show(the_victory_status()); break;
 	case 0x78:
-		ui::palace_view_show(screens::palace_view(), the_palaces()[civ3::ui::screen_player()]);
+		ui::palace_view_show(the_palace_view(), the_palaces()[civ3::screen_player()]);
 		break;
-	case 0x79: ui::spaceship_screen_update(screens::spaceship_screen(), false); break;
-	case 0x7a: ui::demographics_show(screens::demographics()); break;
+	case 0x79: ui::spaceship_screen_update(the_spaceship_screen().form(), false); break;
+	case 0x7a: ui::demographics_show(the_demographics()); break;
 	}
 	const auto strategy = [&](uint32_t bit) { return (civ3::scenario::unit_type(current_unit().type()).ai_strategies() >> bit) & 1; };
 	const auto unit_class = [&] { return civ3::scenario::unit_type(current_unit().type()).unit_class().get(); };
-	const auto capital = [&] { return find_city(the_city_list(), civ3::player(civ3::ui::screen_player()).capital()); };
+	const auto capital = [&] { return find_city(the_city_list(), civ3::player(civ3::screen_player()).capital()); };
 	const auto civilopedia = [&] {
-		const Civilopedia pedia = screens::civilopedia();
+		const Civilopedia pedia = the_civilopedia();
 		ui::civilopedia_show_entry(pedia, ui::civilopedia_link(pedia, 0, 0xd), uint8_t{1});
 	};
 	switch (character) {
 	case ' ':
 		if (ui::main_screen_end_mode(screen)) {
 			ui::main_screen_set_mode(screen, 0, -1);
-			net_globals::map_redraw() = 1;
+			map_redraw() = 1;
 		}
 		if (current_unit()) send_command(1);
 		else end_turn(false);
@@ -288,12 +290,12 @@ if (vk == 0x1b) {
 	}
 	case 'D':
 		if (ctrl || !current_unit() || !strategy(settler_strategy))
-			ui::diplomacy_form_do_diplomacy(screens::diplomacy_form(), -1, 0, -1, uint8_t{1}, uint8_t{0}, uint8_t{0}, TripleList::none(), TripleList::none());
+			ui::diplomacy_form_do_diplomacy(the_diplomacy_form(), -1, 0, -1, uint8_t{1}, uint8_t{0}, uint8_t{0}, TripleList::none(), TripleList::none());
 		else
 			send_command(0x40000200);
 		break;
 	case 'E':
-		if (capital()) ui::espionage_screen_open(screens::espionage_screen(), -1);
+		if (capital()) ui::espionage_screen_open(the_espionage_screen(), -1);
 		break;
 	case 'F':
 		if (current_unit() && strategy(settler_strategy)) send_command(0x40000080);
@@ -346,7 +348,7 @@ if (vk == 0x1b) {
 		break;
 	case 'U':
 		if (current_unit())
-			player_upgrade_all_units(civ3::player(civ3::ui::screen_player()), current_unit().type().get());
+			player_upgrade_all_units(civ3::player(civ3::screen_player()), current_unit().type().get());
 		break;
 	case 'W':
 		if (current_unit() && strategy(settler_strategy)) send_command(0x40000100);
@@ -385,7 +387,7 @@ if (vk == 0x1b) {
 		break;
 	case 'g':
 		if (ctrl) {
-			screens::map_renderer().toggle_grid();
+			the_map_renderer().toggle_grid();
 			ui::window_refresh(screen_form);
 		} else if (current_unit()) {
 			issue(0x10);
@@ -411,7 +413,7 @@ if (vk == 0x1b) {
 		break;
 	}
 	case 'm':
-		if (ctrl) civ3::ui::game_menu_show(civ3::ui::the_game_menu());
+		if (ctrl) civ3::ui::game_menu_show(ui::the_game_menu());
 		else if (current_unit()) send_command(0x20000020);
 		break;
 	case 'n':
@@ -462,15 +464,15 @@ if (vk == 0x1b) {
 		}
 		// The run of the player's orders asked of the others, once a turn,
 		// as mp_run_game asks it.
-		if ((game_type() == 0 || game_type() == game_type_1) && !self.run_sent()[civ3::ui::screen_player()]) {
-			const int32_t player = civ3::ui::screen_player();
+		if ((game_type() == 0 || game_type() == game_type_1) && !self.run_sent()[civ3::screen_player()]) {
+			const int32_t player = civ3::screen_player();
 			RunGameMessage::Layout message_storage{};
 			const RunGameMessage message = make_message<RunGameMessage>(message_storage);
 			message.player() = player;
 			// The head's time overwritten with the player's mark (0x0046b466).
-			message.head().time() = static_cast<uint32_t>(civ3::ui::screen_player() * 5 + 0x20d) * 2;
+			message.head().time() = static_cast<uint32_t>(civ3::screen_player() * 5 + 0x20d) * 2;
 			send(self, message);
-			self.run_sent()[civ3::ui::screen_player()] = 1;
+			self.run_sent()[civ3::screen_player()] = 1;
 		}
 		break;
 	case 'w': unit_wait(self); break;
@@ -488,11 +490,11 @@ void chat(MpObject self) {
 	if (self.game_end_running()) return;
 	const GamePopup popup = GamePopup(crt::operator_new(uint32_t{sizeof(GamePopupLayout)}).as<GamePopup>());
 	if (popup) ui::construct_game_popup(popup);
-	net_globals::mp_popup().set(popup.ptr());
-	civ3::entered_text().bytes()[0] = 0;
+	mp_popup().set(popup.as<Popup>().ptr());
+	snippet_state::entered_text()[0].bytes()[0] = 0;
 	ui::popup_form_set_text(popup.as<Popup>(), civ3::script_path().ptr().as<const char>(), ::source_literals::str_mp_dialog.ptr().as<const char>(), int32_t{line_limit}, nullptr, 0x44u, nullptr);
-	if (!ui::popup_show(popup.as<Popup>(), 0, 0) && civ3::entered_text().bytes()[0]) {
-		const std::string line(civ3::bytes_of(civ3::entered_text()).str().data());
+	if (!ui::popup_show(popup.as<Popup>(), 0, 0) && snippet_state::entered_text()[0].bytes()[0]) {
+		const std::string line(civ3::bytes_of(snippet_state::entered_text()).str().data());
 		uint32_t in_game = the_game().player_bits();
 		for (int32_t slot = 1; slot <= static_cast<int32_t>(mp_player::machines); ++slot) {
 			// The slot's place among players 1 to 8 in the game, from 1, and
@@ -510,7 +512,7 @@ void chat(MpObject self) {
 			if (!listed || !self.player_marks()[place]) continue;
 			if (mp_player::machine_of(slot) > static_cast<int32_t>(mp_player::machines)) continue;
 			if (!mp_player::record(static_cast<uint32_t>(mp_player::machine_of(slot))).id()) continue;
-			const int32_t player = civ3::ui::screen_player();
+			const int32_t player = civ3::screen_player();
 			civ3::storage_t<ChatMessage> message_storage{};
 			const ChatMessage message = civ3::local_view<ChatMessage>(message_storage);
 			message_make(message.head(), ChatMessage::kind, uint32_t{sizeof(ChatMessageLayout)}, 0u, int32_t{to_all});
@@ -521,7 +523,7 @@ void chat(MpObject self) {
 		}
 	}
 	if (popup) popup.popup().delete_popup(1);
-	net_globals::mp_popup().set(0);
+	mp_popup().set(0);
 }
 
 namespace {

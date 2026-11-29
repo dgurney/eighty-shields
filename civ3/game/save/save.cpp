@@ -41,6 +41,8 @@
 // callees.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/game/palace.h"
@@ -81,10 +83,22 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 #include <string>
 #include <string_view>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(autosave_folder, autosave_folder, gaddr<const char>, str_autosave_folder_text.ptr());
+CIV3_GLOBAL_INIT(autosave_prefix, autosave_prefix, gaddr<const char>, str_autosave_prefix_text.ptr());
+CIV3_GLOBAL_INIT(temp_name_prefix, temp_name_prefix, gaddr<const char>, str_temp_name_prefix_text.ptr());
+CIV3_GLOBAL_INIT(temp_name_suffix, temp_name_suffix, gaddr<const char>, str_temp_name_suffix_text.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {
@@ -115,10 +129,6 @@ void put(gaddr<char> to, std::string_view s) {
 	Bytes(to).copy(terminated.c_str(), terminated.size() + 1);
 }
 
-CIV3_GLOBAL(load_menu_music, menu_music, civ3::SoundProxy);
-// The main screen's saved record (CNSL), whose first word is the screen
-// player.
-CIV3_GLOBAL(console_record, cnsl, civ3::DataIO);
 
 constexpr uint32_t guid_size = 16;
 // The cursor while a game is written or read.
@@ -181,7 +191,6 @@ constexpr uint32_t cannot_compress = 6;
 // The locals of compress's and decompress's frames, where the original's
 // are: the name they try, the streams the callbacks get, and implode's mode
 // and dictionary size; the calls go below them.
-
 
 // The temporary file made, the first of save0.tmp to save4.tmp that fopen
 // can open for writing, its name kept in `temp`; the stream, or null with
@@ -298,24 +307,24 @@ uint32_t civ3::save::save_size() {
 	uint32_t n = header_size;
 	n += civ3::scenario::record_size(the_scenario());
 	n += static_cast<uint32_t>(civ3::game::record_size(the_game()));
-	n += record_size(console_record());
+	n += record_size(civ3::game::the_interface().console_record());
 	for (uint32_t i = 0; i < Player::count; ++i) n += civ3::game::player_record_size(player(i));
 	n += civ3::map::world_record_size(the_map().world_record());
 	n += list_records(the_unit_list());
 	n += list_records(the_city_list());
-	n += list_records(colonies());
+	n += list_records(civ3::the_colony_list());
 	n += slack;
-	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(the_palaces()[i].io());
-	n += static_cast<uint32_t>(civ3::history::record_size(the_history()));
+	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(civ3::the_palaces()[i].io());
+	n += static_cast<uint32_t>(civ3::history::record_size(civ3::the_history()));
 	n += record_size(the_tutorial().io());
-	n += record_size(faxx_record());
+	n += record_size(civ3::game::the_interface().foreign_advisor_record());
 	n += static_cast<uint32_t>(civ3::replay::size(civ3::the_replay()));
 	n += civ3::the_mp_object().queue().as<::civ3::DataIO>().record_size();
 	n += record_size(the_mp_object().io());
-	n += list_records(airbases());
-	n += list_records(victory_locations());
-	n += list_records(radar_towers());
-	n += list_records(outposts());
+	n += list_records(civ3::the_airbase_list());
+	n += list_records(the_victory_location_list());
+	n += list_records(civ3::the_radar_tower_list());
+	n += list_records(civ3::the_outpost_list());
 	return n;
 }
 
@@ -435,8 +444,8 @@ int32_t civ3::save::load_game(gaddr<const char> path) {
 	const civ3::gaddr<uint8_t> view = engine::mapped_file_open(mapped, file, MappedFile::sequential);
 	Load r = cannot_open;
 	if (view) {
-		if (civ3::engine::sound_is_playing(load_menu_music()))
-			civ3::engine::sound_fade_out(load_menu_music(), fade_ms);
+		if (civ3::engine::sound_is_playing(civ3::menu_music()))
+			civ3::engine::sound_fade_out(civ3::menu_music(), fade_ms);
 		civ3::game::map_music_stop();
 		civ3::gaddr<uint8_t> records = nullptr;
 		r = read_header(view, records);
@@ -444,7 +453,7 @@ int32_t civ3::save::load_game(gaddr<const char> path) {
 			civ3::game::Interface& ui = civ3::game::the_interface();
 			ui.select_unit(civ3::Unit::none(), 0u);
 			ui.set_turn_waiting(false);
-			loading_game() = 1;
+			civ3::game::the_interface().set_loading(true);
 			ui.progress(1, nullptr);
 			if (!serialize_game_data(records, false)) {
 				r = bad_records;

@@ -1,4 +1,5 @@
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/credits.h"
 #include "civ3/game/prefs.h"
 #include "civ3/ui/front_end.h"
@@ -36,7 +37,6 @@ CIV3_STRING(str_credits_xcredit, "XCREDIT");
 } // namespace source_literals
 } // namespace
 
-
 #include "platform/input.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
@@ -44,6 +44,8 @@ CIV3_STRING(str_credits_xcredit, "XCREDIT");
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <cstring>
 
@@ -52,7 +54,6 @@ namespace civ3::ui {
 namespace {
 
 constexpr int32_t first_scrolled = 0x54;
-
 
 // The stages (Credits::stage).
 enum Stage : int32_t {
@@ -251,13 +252,13 @@ void credits_load(Credits self) {
 		self.max_line_width() = 0;
 		for (gaddr<char> line = civ3::engine::text_read_line(); Bytes(line).at<uint8_t>(0).get() != '#';
 		     line = civ3::engine::text_read_line()) {
-			const gaddr<const char> raw = civ3::prefs::value().get();
+			const gaddr<const char> raw = civ3::prefs_value().get();
 			const gaddr<void> block = civ3::crt::malloc(static_cast<uint32_t>(Bytes(raw).str().size()) + 1);
 			self.stack()[self.count().get()] = block.as<char>();
 			const gaddr<char> stored = self.stack()[self.count().get()].get();
 			if (stored) {
 				self.count() = self.count() + 1;
-				Bytes(stored).strcpy(Bytes(civ3::prefs::value().get()));
+				Bytes(stored).strcpy(Bytes(civ3::prefs_value().get()));
 				// Original uses a max() macro (0x004f7d00..0x004f7d3a) that evaluates
 				// font_text_width a second time when max_line_width <= width.
 				const gaddr<char> saved = self.stack()[self.count() - 1].get();

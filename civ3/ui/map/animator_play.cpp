@@ -17,6 +17,8 @@
 #include "civ3/ui/main_screen.h"
 #include "platform/process.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace {
 namespace source_literals {

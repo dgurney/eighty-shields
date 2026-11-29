@@ -529,12 +529,6 @@ struct Map : View<Map, MapLayout> {
 	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<gaddr<void>>))
 };
 
-// The game's map, and the tile that the lookups return for an index outside
-// the map.
-CIV3_GLOBAL(the_map, map, Map);
-CIV3_GLOBAL(dummy_tile, dummy_tile, Tile);
-CIV3_GLOBAL(tile_rules_map, tile_map, gaddr<Map>);
-
 // The count of the map's landmasses, compared signed by the original's callers.
 inline int32_t continent_count(const Map& map) {
 	if (const uint16_t n = map.stored_continent_count()) return n;
@@ -547,16 +541,6 @@ inline int32_t continent_count(const Map& map) {
 // (civ3/guest/native.h).
 namespace map {
 
-// The tile at an index of the map's tiles, or the dummy tile for an index
-// outside them, or for a map without its tiles. It and the helpers below
-// (map_tile 0x005d16a0, map_wrap_x 0x00426c00, map_in_bounds 0x00426bd0)
-// are inline because the path search's enemy scans call them for every tile
-// they inspect.
-inline Tile tile(const Map& map, int32_t index) {
-	if (!map.tiles() || index < 0) return dummy_tile();
-	if (index >= map.tile_count()) return dummy_tile();
-	return *map.tiles()[static_cast<uint32_t>(index)];
-}
 // A row holds width / 2 tiles, so the index is (width / 2) * y + x / 2; the
 // original halves the width with an arithmetic shift and x's low word, and
 // keeps the index's low word, whatever that makes of coordinates outside the
@@ -568,9 +552,6 @@ inline int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 		 ((static_cast<uint32_t>(x) & 0xFFFFu) >> 1)) &
 		0xFFFFu);
 }
-// The tile at (x, y) on a specific map, or on the game's.
-inline Tile tile_at(const Map& map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
-inline Tile tile_at(int32_t x, int32_t y) { return tile_at(the_map(), x, y); }
 // Inverse of tile_index for a 16-bit tile index.
 struct TileCoords {
 	int32_t x, y;

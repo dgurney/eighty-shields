@@ -22,6 +22,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "platform/vfs.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 #include <string>

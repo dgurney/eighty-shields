@@ -1,6 +1,8 @@
 // Victory condition evaluation and United Nations elections.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
@@ -29,6 +31,7 @@
 #include "civ3/source_literals.h"
 #include "civ3/game/interface.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 #include <bit>
 
@@ -110,7 +113,7 @@ bool ask_game_over() {
 	const bool over = popup.show() == 0;
 	if (over) {
 		civ3::net::net_globals::back_to_menu() = 1;
-		civ3::net::net_globals::quit_game() = 1;
+		civ3::quit_game() = 1;
 	}
 	popup.end(PopupEnd::destruct);
 	return over;
@@ -607,7 +610,7 @@ bool check(bool from_network) {
 	const bool network_game = civ3::net::is_multiplayer();
 	if (civ3::net::is_multiplayer() && civ3::the_mp_object().unknown_213f() && !from_network) return false;
 	Popup form(PopupKind::shared);
-	if (civ3::net::net_globals::quit_game() != 0) return true;
+	if (quit_game() != 0) return true;
 	if (game.end_kind() != Game::end_none) return false;
 
 	// Oversized buffer matches original layout where territory byte indexes land[0..255].
@@ -659,7 +662,7 @@ bool check(bool from_network) {
 	turn_limit_warned() = 0;
 	if (civ3::net::is_multiplayer() || network_game) {
 		civ3::net::net_globals::back_to_menu() = 1;
-		civ3::net::net_globals::quit_game() = 1;
+		quit_game() = 1;
 		return true;
 	}
 	return ask_game_over();

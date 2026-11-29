@@ -2,6 +2,7 @@
 // object factories, font measuring context, and global palette.
 
 #include "jgl/crt.h"
+#include "jgl/state.h"
 #include "jgl/object.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/font.h"
@@ -59,6 +60,9 @@ uint32_t release_global_palette();
 namespace {
 
 using jgl::Rect;
+
+JGL_GLOBAL(owned_graphsy, graphsy_owned, civ3::gaddr<jgl::Graphsy>);
+JGL_GLOBAL(global_palette_second_holder, global_palette_second_holder, civ3::gaddr<jgl::PaletteHolder>);
 
 using CopyDataCallback = civ3::Code<void(uint32_t, civ3::gaddr<const void>)>;
 JGL_GLOBAL(copy_data_callback, copy_data_callback, CopyDataCallback);

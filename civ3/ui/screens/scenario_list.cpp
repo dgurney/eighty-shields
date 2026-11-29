@@ -17,6 +17,7 @@
 // that only it and _stricmp read.
 
 #include "platform/lifetime.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/ui/list_box.h"
@@ -31,10 +32,12 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/crt/host.h"
+#include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/scenario.h"
 #include "platform/file.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <array>
@@ -55,6 +58,19 @@ CIV3_STRING(str_scenarios, "Scenarios\\");
 #define strcasecmp _stricmp
 #else
 #include <strings.h>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(scenario_extensions, scenario_extensions, gaddr<const char>[3], {
+	str_scenario_extensions_0.ptr(),
+	str_scenario_extensions_1.ptr(),
+	str_scenario_extensions_2.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
+
 #endif
 
 namespace {
@@ -69,19 +85,7 @@ using civ3::NameItem;
 using civ3::NameList;
 using civ3::NameNode;
 using civ3::ScenarioScreen;
-CIV3_GLOBAL(conquests_list, conquests_scenario_list, NameList);
 CIV3_GLOBAL(conquests_list_made, conquests_scenario_list_made, uint8_t);
-CIV3_GLOBAL(pane_top_left, scenario_pane_top_left, civ3::Sprite);
-CIV3_GLOBAL(pane_top_right, scenario_pane_top_right, civ3::Sprite);
-CIV3_GLOBAL(pane_bottom_left, scenario_pane_bottom_left, civ3::Sprite);
-CIV3_GLOBAL(pane_bottom_right, scenario_pane_bottom_right, civ3::Sprite);
-CIV3_GLOBAL(pane_top, scenario_pane_top, civ3::Sprite);
-CIV3_GLOBAL(pane_bottom, scenario_pane_bottom, civ3::Sprite);
-CIV3_GLOBAL(pane_left, scenario_pane_left, civ3::Sprite);
-CIV3_GLOBAL(pane_right, scenario_pane_right, civ3::Sprite);
-CIV3_GLOBAL(pane_middle, scenario_pane_middle, civ3::Sprite);
-CIV3_GLOBAL(icon_bic, scenario_icon_bic, civ3::Sprite);
-CIV3_GLOBAL(icon_bix, scenario_icon_bix, civ3::Sprite);
 std::string text(civ3::gaddr<const char> a) { return std::string(civ3::Bytes(a).str()); }
 // A list item's name, as its layout types it.
 std::string text(civ3::gaddr<const int8_t> a) { return text(a.as<const char>()); }
@@ -181,7 +185,7 @@ void civ3::scenario_list::fill(ScenarioScreen screen) {
 
 bool civ3::scenario_list::find(ScenarioScreen screen, gaddr<const char> name) {
 	constexpr uint32_t name_at = 0x114, path_size = 0x104;
-	const NameList list = conquests_list();
+	const NameList list = civ3::the_conquests_scenario_list();
 	// The list is a static of the original's, made at its first call.
 	const uint8_t made = conquests_list_made().get();
 	if (!(made & 1)) {
@@ -227,9 +231,9 @@ void civ3::scenario_list::show(ScenarioScreen screen) {
 	const ListBox box = screen.list();
 	screen.path().bytes()[0] = 0;
 	const civ3::Sprite frame[] = {
-		pane_top_left(), pane_top_right(), pane_bottom_left(),
-		pane_bottom_right(), pane_top(), pane_bottom(),
-		pane_left(), pane_right(), pane_middle()};
+		civ3::scenario_pane_top_left(), civ3::scenario_pane_top_right(), civ3::scenario_pane_bottom_left(),
+		civ3::scenario_pane_bottom_right(), civ3::scenario_pane_top(), civ3::scenario_pane_bottom(),
+		civ3::scenario_pane_left(), civ3::scenario_pane_right(), civ3::scenario_pane_middle().as<civ3::Sprite>()};
 	for (uint32_t k = 0; k < 9; ++k) screen.frame()[k] = frame[k];
 	screen.unknown_598() = 7;
 	civ3::ui::list_box_clear(box);
@@ -238,8 +242,8 @@ void civ3::scenario_list::show(ScenarioScreen screen) {
 	box.row_draw() = code_of<&ui::scenario_row_draw>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 	// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 	// wide, truncated.
-	const int32_t icon = std::max(icon_bic().width().get(),
-	                              icon_bix().width().get());
+	const int32_t icon = std::max(civ3::scenario_icon_bic().width().get(),
+	                              civ3::scenario_icon_bix().width().get());
 	base.text_indent() = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base.unknown_4c() = 0x1e;
 	box.unknown_40() = 0;

@@ -61,8 +61,6 @@ struct Queues : View<Queues, QueuesLayout> {
 	static constexpr uint32_t at = 0x2268;
 };
 
-CIV3_GLOBAL(animation_queues, mp_animation_queues, Queues);
-
 // Queues an animation of a kind of the unit of an id, for a player, at a
 // time: before the first entry not yet started that is later, else after the
 // last of those queued (one with a time). The arrays but one move up past it,

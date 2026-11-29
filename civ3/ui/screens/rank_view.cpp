@@ -8,7 +8,9 @@
 // of the result with its argument, which its callers' later compares
 // overwrite or leave, and _ftol.
 
+#include "civ3/ui/state.h"
 #include "civ3/ui/ui_styles.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/image_strings.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
@@ -36,15 +38,44 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/end_screens.h"
+#include "civ3/game/state.h"
 
 #include <cmath>
 #include <bit>
 #include <optional>
 
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(rank_view_art, rank_view_art, gaddr<const char>[20], {
+	str_rank_view_art_0.ptr(),
+	str_rank_view_art_1.ptr(),
+	str_rank_view_art_2.ptr(),
+	str_rank_view_art_3.ptr(),
+	str_rank_view_art_4.ptr(),
+	str_rank_view_art_5.ptr(),
+	str_rank_view_art_6.ptr(),
+	str_rank_view_art_7.ptr(),
+	str_rank_view_art_8.ptr(),
+	str_rank_view_art_9.ptr(),
+	str_rank_view_art_10.ptr(),
+	str_rank_view_art_11.ptr(),
+	str_rank_view_art_12.ptr(),
+	str_rank_view_art_13.ptr(),
+	str_rank_view_art_14.ptr(),
+	str_rank_view_art_15.ptr(),
+	str_rank_view_art_16.ptr(),
+	str_rank_view_art_17.ptr(),
+	str_rank_view_art_18.ptr(),
+	str_rank_view_art_19.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
+
 namespace civ3::ui {
 
 namespace {
-
 
 // The art's names, in the order of their table (rank_view_art): the
 // background, the banner, the 14 bulbs and the four FLCs.
@@ -79,8 +110,6 @@ constexpr float bulbs_a_point = 0x1.0624dep-8f, wait_bulbs_a_ms = 0x1.155556p-6f
                 fourteenth = 0x1.24924ap-4f, half_tint = 0.5f, fade_a_ms = 0x1p-8f;
 constexpr double quarter_turn = 0x1.921fb54411744p+0, half = 0.5, one = 1.0;
 
-CIV3_GLOBAL(ranking_sounds, interface_sounds, embed<SoundProxy>[63]);
-
 // The background and the bulbs pass a null drawing surface for a null form.
 Surface surface_or_null(RankView self) { return self ? self.form().surface() : Surface::none(); }
 
@@ -110,7 +139,7 @@ uint32_t divide(uint32_t a, uint32_t b, const char* fn) {
 // A bulb's sound, pitched by its count of cents.
 void sound_bulb(int32_t pitch_n, float per) {
 	const int32_t pitch = civ3::ftol(static_cast<double>(pitch_n) * static_cast<double>(per));
-	engine::sound_set_pitch(ranking_sounds()[bulb_sound], static_cast<uint32_t>(pitch));
+	engine::sound_set_pitch(interface_sounds()[bulb_sound], static_cast<uint32_t>(pitch));
 	game::play_sound_effect(bulb_sound);
 }
 

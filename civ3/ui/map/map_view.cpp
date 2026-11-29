@@ -4,6 +4,7 @@
 
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/city_draw.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
@@ -32,6 +33,9 @@
 #include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
+#include "civ3/ui/art_assets.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui {
 
@@ -41,12 +45,6 @@ CIV3_GLOBAL(shake_x, shake_x, int32_t);
 CIV3_GLOBAL(shake_y, shake_y, int32_t);
 CIV3_GLOBAL(shake_x_back, shake_x_back, uint8_t);
 CIV3_GLOBAL(shake_y_back, shake_y_back, uint8_t);
-CIV3_GLOBAL(line_renderer, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(harbour_icon, harbour_icon, Sprite);
-CIV3_GLOBAL(airport_icon, airport_icon, Sprite);
-CIV3_GLOBAL(barracks_icon, barracks_icon, Sprite);
-
-
 
 } // namespace
 
@@ -213,7 +211,7 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 	if (engine::window_shown(the_advisors().form().window())) return;
 	if (const JglSurface jgl = drawing_surface(target)) jgl.get_clip(clip);
 	if (const JglSurface jgl = drawing_surface(target)) jgl.reset_clip();
-	const LineRenderer gl = line_renderer();
+	const LineRenderer gl = the_line_renderer();
 	engine::opengl_init(gl, target);
 	engine::opengl_set_opacity(gl, 0xff);
 	engine::opengl_set_color(gl, 0x80000000);
@@ -415,20 +413,20 @@ void main_screen_draw_city_hud(MainScreen self, Surface surface) {
 		};
 		sy = sy.get() - 10;
 		if (cities::can_trade_via_water(city)) {
-			const int32_t off = offset(harbour_icon());
-			icon_at(harbour_icon(), sx.get() - off, h() + sy.get() - 0x11);
+			const int32_t off = offset(art_assets::harbour_icon());
+			icon_at(art_assets::harbour_icon(), sx.get() - off, h() + sy.get() - 0x11);
 		}
 		if (cities::can_trade_via_air(city)) {
-			const int32_t off = offset(airport_icon());
+			const int32_t off = offset(art_assets::airport_icon());
 			const int32_t y = h() + sy.get() - 0x11;
-			icon_at(airport_icon(), off + w() + sx.get() - 0x19, y);
+			icon_at(art_assets::airport_icon(), off + w() + sx.get() - 0x19, y);
 		}
 		sy = sy.get() - 0x12;
 		if (static_cast<uint8_t>(civ3::cities::has_barracks(city)) &&
 		    city.owner() == static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())) {
-			const int32_t off = offset(barracks_icon());
+			const int32_t off = offset(art_assets::barracks_icon());
 			const int32_t y = h() + sy.get() - 0x11;
-			icon_at(barracks_icon(), off + w() + sx.get() - 0x19, y);
+			icon_at(art_assets::barracks_icon(), off + w() + sx.get() - 0x19, y);
 		}
 	}
 	engine::surface_set_style0(target, white, 0x80000000, 1, 1);

@@ -11,6 +11,7 @@
 // object's already, they are left out.
 
 #include "jgl/crt.h"
+#include "jgl/state.h"
 #include "platform/surface.h"
 #include "platform/text.h"
 #include "platform/dialog.h"
@@ -43,7 +44,6 @@ constexpr uint32_t no_serial = 0xffffffff;
 constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
 // The original's int arithmetic, which wraps.
-
 
 } // namespace
 

@@ -9,6 +9,7 @@
 // player's address where it has one.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/net/state.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/multiplayer.h"
@@ -31,6 +32,7 @@
 #include "civ3/net/mp_queries.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/frame.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 #include <climits>
@@ -68,7 +70,6 @@ constexpr uint32_t foreign_draw = 15;
 // The passes of the standing orders' second run, and the unit state after
 // the workers' jobs that it leaves to a person's units [what: not known].
 constexpr int32_t order_passes = 15, state_0f = 0x0f;
-
 
 // A wonder of the city as p sees it: one that works for it (of its
 // government or none, and not made obsolete by a tech it has), one that no

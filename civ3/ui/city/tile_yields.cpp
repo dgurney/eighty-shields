@@ -9,6 +9,8 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/city_draw.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <utility>
 
@@ -18,7 +20,6 @@ namespace civ3::ui {
 // and food, and the three highlighted.
 namespace {
 constexpr uint32_t no_yield_icon = 4, shield_icon = 12, commerce_icon = 13, food_icon = 14, highlighted = 7;
-CIV3_GLOBAL(domestic_icons, domestic_icons, civ3::embed<Sprite>[21]);
 
 Sprite yield_icon(uint32_t k) { return domestic_icons()[k]; }
 } // namespace

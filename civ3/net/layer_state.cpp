@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
 #include "civ3/game/remarks.h"
 // The network layer's own state that the game reads (civ3/include/civ3/net/
 // layer.h): the queue of received messages that the poll takes from, the
@@ -31,6 +32,7 @@ CIV3_STRING(str_remark_too_many_groups, "Remark Group List *** FULL ***");
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_player.h"
 #include "platform/timer.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
 
@@ -38,6 +40,8 @@ namespace civ3::net {
 
 namespace {
 
+CIV3_GLOBAL(mp_received_most, mp_received_most, uint32_t);
+CIV3_GLOBAL(mp_remark_return_address, mp_remark_return_address, uint32_t);
 
 gaddr<void> new_block(uint32_t size) { return crt::operator_new(size); }
 
@@ -57,14 +61,14 @@ constexpr uint32_t slots = 8;
 // printer runs, which nothing else reads.
 bool remark_on(uint32_t level) {
 	if (!game::remarks_on().get()) return false;
-	if (level && !game::remark_levels().get()) return false;
-	return game::print_remark(net_globals::mp_remark_group().get(), static_cast<int32_t>(level), nullptr) != 0;
+	if (level && !game::remark_groups_enabled().get()) return false;
+	return game::print_remark(image_strings::mp_remark_group().get(), static_cast<int32_t>(level), nullptr) != 0;
 }
 
 void remark(uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args) {
 	if (!game::remarks_on().get()) return;
-	if (level && !game::remark_levels().get()) return;
-	const gaddr<const char> group = net_globals::mp_remark_group().get();
+	if (level && !game::remark_groups_enabled().get()) return;
+	const gaddr<const char> group = image_strings::mp_remark_group().get();
 	game::print_group(group, static_cast<int32_t>(level), format, crt::FormatArguments(args));
 }
 
@@ -80,7 +84,7 @@ uint32_t remark_group_add(gaddr<const char> name) {
 		game::remark_group_names()[count].set(name);
 		game::remark_group_count() = count + 1;
 	}
-	game::remark_levels() = 0;
+	game::remark_groups_enabled() = 0;
 	game::remark_parse_command_line(game::command_line());
 	game::print_main_remark(1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
@@ -102,7 +106,7 @@ void slot_add(gaddr<const char> name, PlayerId id, uint32_t word) {
 // record (0x00495ad1), which only reads it.
 int32_t local_player_slot() { return mp_player::local_slot(); }
 
-PlayerId layer_local_id() { return net_globals::mp_local_id().get(); }
+PlayerId layer_local_id() { return mp_local_id().get(); }
 
 uint8_t layer_is_multiplayer() { return static_cast<uint8_t>(civ3::net::is_multiplayer()); }
 uint8_t layer_is_host() { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()); }
@@ -115,8 +119,8 @@ void message_send(int32_t to, MessageHead message, uint32_t flags) {
 	message.send_flags() = flags;
 	switch (to) {
 	case to_all: message.to_id() = 0; break;
-	case to_host: message.to_id() = net_globals::mp_host_id().get(); break;
-	case to_self: message.to_id() = net_globals::mp_local_id().get(); break;
+	case to_host: message.to_id() = mp_host_id().get(); break;
+	case to_self: message.to_id() = mp_local_id().get(); break;
 	default: message.to_id() = mp_player::id_of(to);
 	}
 	layer_send(message);
@@ -129,7 +133,7 @@ void message_send(int32_t to, MessageHead message, uint32_t flags) {
 // the blocks it holds where the last block's place is its last
 // (0x0049c990).
 void received_push(MessageHead message) {
-	const MessageDeque q = the_received();
+	const MessageDeque q = the_received_messages();
 	const DequeIterator begin = q.begin(), end = q.end();
 	// The map grown to `count` places, the old blocks' places from a quarter
 	// of it on; where the first of them is.
@@ -198,7 +202,7 @@ void received_push(MessageHead message) {
 // the map once the queue is empty, the iterators then cleared. The map's
 // pointer and size stay as they were.
 void received_drop_front() {
-	const MessageDeque q = the_received();
+	const MessageDeque q = the_received_messages();
 	const DequeIterator begin = q.begin(), end = q.end();
 	begin.next() = begin.next().get().plus(1);
 	q.size() -= 1;
@@ -216,18 +220,18 @@ void received_drop_front() {
 }
 
 gaddr<MessageHead> message_next(uint8_t peek) {
-	const MessageDeque q = the_received();
+	const MessageDeque q = the_received_messages();
 	if (!q.size()) return 0;
-	if (static_cast<int32_t>(q.size()) > static_cast<int32_t>(net_globals::mp_received_most().get())) {
-		net_globals::mp_received_most() = q.size();
+	if (static_cast<int32_t>(q.size()) > static_cast<int32_t>(mp_received_most().get())) {
+		mp_received_most() = q.size();
 		remark(1, ::source_literals::str_mp_queue_size.ptr(), {q.size()});
 	}
 	net_globals::received_lock().lock();
 	const MessageHead m = *deref(q.begin().next().get());
 	if (!peek) received_drop_front();
 	net_globals::received_lock().unlock();
-	net_globals::mp_messages_received() = net_globals::mp_messages_received().get() + 1;
-	net_globals::mp_bytes_received() = net_globals::mp_bytes_received().get() + m.size();
+	mp_messages_received() = mp_messages_received().get() + 1;
+	mp_bytes_received() = mp_bytes_received().get() + m.size();
 	remark(3, ::source_literals::str_mp_received.ptr(), {static_cast<uint32_t>(static_cast<int32_t>(m.kind().get())), static_cast<uint32_t>(m.from()), crt::format_argument(m.label().ptr()),
 	                                        m.size()});
 	return m.ptr();
@@ -237,7 +241,7 @@ gaddr<MessageHead> message_next(uint8_t peek) {
 // allocator from its `push ecx` (0x0049b031), an empty class's byte that
 // nothing reads, which the rewrite makes 0; its destructor registered.
 uint32_t received_initialize() {
-	const MessageDeque q = the_received();
+	const MessageDeque q = the_received_messages();
 	q.allocator() = 0;
 
 	q.begin().clear();
@@ -251,7 +255,7 @@ uint32_t received_initialize() {
 // The deque's destructor (0x0049b060): every element dropped as the take
 // drops one, the blocks and the map freed with the last.
 void received_destroy() {
-	while (the_received().size()) received_drop_front();
+	while (the_received_messages().size()) received_drop_front();
 }
 
 // ---------------------------------------------------------------- the hosts found
@@ -261,7 +265,7 @@ void received_destroy() {
 // list's lock, and the layer's remark of it.
 HostEntry host_at(int32_t index) {
 	net_globals::hosts_lock().lock();
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	gaddr<HostEntry> entry = nullptr;
 	int32_t left = index;
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
@@ -276,7 +280,7 @@ HostEntry host_at(int32_t index) {
 }
 
 void hosts_clear() {
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	const HostNode head = *hosts.head();
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		if (const HostEntry e = *n.entry(); e) civ3::crt::operator_delete(e.ptr());
@@ -292,9 +296,9 @@ void hosts_clear() {
 }
 
 void hosts_expire() {
-	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval().get());
+	const int32_t kept = static_cast<int32_t>(host_kept_intervals * mp_enum_interval().get());
 	net_globals::hosts_lock().lock();
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	gaddr<HostNode> n = hosts.head()->next().get();
 	while (n != hosts.head().get()) {
 		const HostNode node(n);
@@ -327,8 +331,8 @@ uint32_t host_round_trip(int32_t index) {
 }
 
 void set_search_reply(gaddr<const void> reply, uint32_t size) {
-	net_globals::mp_search_reply().set(reply.as<uint8_t>());
-	net_globals::mp_search_reply_size() = size;
+	mp_search_reply().set(reply.as<uint8_t>());
+	mp_search_reply_size() = size;
 }
 
 // The static initialiser (0x0049b440): the list's sentinel, a node of its
@@ -336,7 +340,7 @@ void set_search_reply(gaddr<const void> reply, uint32_t size) {
 // that nothing set (0x0049b441), which the rewrite makes 0; its destructor
 // registered.
 uint32_t hosts_initialize() {
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	hosts.allocator() = 0;
 
 	const HostNode head(new_block(sizeof(HostNodeLayout)).as<HostNode>());
@@ -350,7 +354,7 @@ uint32_t hosts_initialize() {
 // The list's destructor (0x0049b480): its nodes freed, not their entries,
 // then its sentinel.
 void hosts_destroy() {
-	const HostList hosts = the_hosts();
+	const HostList hosts = the_host_list();
 	const HostNode head = *hosts.head();
 	for (gaddr<HostNode> n = head.next().get(); n != head;) {
 		const HostNode node(n);
@@ -372,24 +376,24 @@ void hosts_destroy() {
 // and no answer to searches. The original also clears its statics of
 // DirectPlay's objects and buffers, which the rewrite has none of.
 void layer_initialize() {
-	net_globals::multiplayer_state() = layer_none;
-	net_globals::mp_host_id() = 0;
-	net_globals::mp_local_id() = 0;
-	net_globals::mp_messages_received() = 0;
-	net_globals::mp_bytes_received() = 0;
-	net_globals::mp_messages_sent() = 0;
-	net_globals::mp_bytes_sent() = 0;
+	multiplayer_state() = layer_none;
+	mp_host_id() = 0;
+	mp_local_id() = 0;
+	mp_messages_received() = 0;
+	mp_bytes_received() = 0;
+	mp_messages_sent() = 0;
+	mp_bytes_sent() = 0;
 	const uint32_t now = platform::timer::milliseconds();
-	net_globals::mp_search_reply().set(0);
-	net_globals::mp_search_reply_size() = 0;
-	net_globals::mp_layer_started() = now;
+	mp_search_reply().set(0);
+	mp_search_reply_size() = 0;
+	mp_layer_started() = now;
 }
 
 // The layer's group of debug remarks, NetWork (0x00499810), added; its
 // result lands where the layer's remark keeps its return address.
 uint32_t layer_log_initialize() {
-	const uint32_t r = remark_group_add(gaddr<const char>(net_globals::mp_remark_group().get()));
-	net_globals::mp_remark_return_address() = r;
+	const uint32_t r = remark_group_add(gaddr<const char>(image_strings::mp_remark_group().get()));
+	mp_remark_return_address() = r;
 	return r;
 }
 

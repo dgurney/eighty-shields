@@ -6,6 +6,7 @@
 // before it ends the process.
 
 #include "platform/log.h"
+#include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
@@ -132,11 +133,11 @@ civ3::gaddr<void> civ3::new_in_arena(uint32_t size, civ3::Arena arena) {
 	if (arena) {
 		const civ3::gaddr<uint8_t> block = civ3::engine::arena_alloc(arena, static_cast<int32_t>(size));
 		if (!block) new_failed();
-		object_arena().set(arena);
+		civ3::object_arena().set(arena);
 		return block;
 	}
 	const civ3::gaddr<void> block = civ3::crt::malloc(size);
-	if (block) object_arena() = nullptr;
+	if (block) civ3::object_arena() = nullptr;
 	return block;
 }
 

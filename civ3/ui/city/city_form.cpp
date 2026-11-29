@@ -1,4 +1,6 @@
 #include "civ3/ui/civilopedia.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window.h"
@@ -78,6 +80,8 @@ CIV3_STRING(str_editorbldg, "EDITORBLDG");
 #include <utility>
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/ui/advisor_military.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/advisors_form.h"
@@ -86,16 +90,12 @@ CIV3_STRING(str_editorbldg, "EDITORBLDG");
 #include "civ3/ui/regions.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
-
-CIV3_GLOBAL(military_advisor_screen, military_advisor, Form);
-CIV3_GLOBAL(maintenance_icon, maintenance_icon, Sprite);
-CIV3_GLOBAL(tourism_icon, tourism_icon, Sprite);
-CIV3_GLOBAL(happy_icon, happy_icon, Sprite);
-
 
 // The surface the screen draws on, its window's.
 Surface surface_of(CityForm self) { return self ? self.form().surface() : Surface::none(); }
@@ -171,7 +171,7 @@ void city_form_draw_yields(CityForm self) {
 		} else {
 			// Worked by another city.
 			const int32_t th = h(), tw = w();
-			civ3::engine::sprite_draw(worked_elsewhere_marker(), surface_of(self), static_cast<uint32_t>(px - tw / 2), static_cast<uint32_t>(py - th / 2), civ3::Palette::none());
+			civ3::engine::sprite_draw(art_assets::worked_elsewhere_sprite(), surface_of(self), static_cast<uint32_t>(px - tw / 2), static_cast<uint32_t>(py - th / 2), civ3::Palette::none());
 		}
 	}
 }
@@ -257,7 +257,7 @@ void city_form_draw_food(CityForm self) {
 }
 
 void city_form_draw_improvement_icons(Form list, int32_t building, uint32_t, int32_t x, int32_t y) {
-	const CityForm form = civ3::the_city_form();
+	const CityForm form = the_city_form();
 	city_form_load_improvement_art(form);
 	const Sprite icon = building_icons()[building];
 	if (!civ3::engine::window_shown(form.as<civ3::Window>())) return;
@@ -271,7 +271,7 @@ void city_form_draw_improvement_icons(Form list, int32_t building, uint32_t, int
 	const auto room = static_cast<int32_t>(civ3::engine::surface_width(list_surface));
 	const int32_t quarter = (room - 10 - icon_width) / 4;
 	const auto middle = [&] { return icon.height() / 2 + y; };
-	const City city(civ3::the_city_form().city().get());
+	const City city(the_city_form().city().get());
 	const Player owner = player(city.owner());
 	// A group of n small icons from `at` to `end`, each its width apart or
 	// squeezed together to fit (by its trimmed width, its origin above the
@@ -366,8 +366,8 @@ void city_form_show(CityForm self, City city_addr, int32_t opener) {
 	city_form_kept_zoom() = civ3::the_scenario().map_zoomed();
 	the_animator().battle_shown() |= 1;
 	const auto shown = [&](Form f) { return civ3::engine::window_shown(f.window()) != 0; };
-	city_form_kept_domestic_advisor() = shown(net::screens::domestic_advisor());
-	const bool b = shown(military_advisor_screen());
+	city_form_kept_domestic_advisor() = shown(the_domestic_advisor().form());
+	const bool b = shown(the_military_advisor().form());
 	civ3::city_form_shift_held() = 0;
 	city_form_kept_military_advisor() = b;
 	self.opener() = opener;
@@ -376,9 +376,9 @@ void city_form_show(CityForm self, City city_addr, int32_t opener) {
 	if (City(self.city()).order().type() == City::unit) load_unit_animation(self);
 	const engine::WindowSurface jgl = civ3::cast<engine::WindowSurface>(self.form().surface().jgl_surface().get());
 	civ3::engine::form_clear(self.as<civ3::Form>(), jgl ? jgl.clear_colour() : 0xff);
-	if (shown(civ3::the_advisors().form()) && advisors_can_close(civ3::the_advisors())) {
-		::civ3::the_advisors().form().window().end_modal();
-		window_close(civ3::the_advisors().form().window());
+	if (shown(the_advisors().form()) && advisors_can_close(the_advisors())) {
+		the_advisors().form().window().end_modal();
+		window_close(the_advisors().form().window());
 	}
 	civ3::ui::main_gui_close(civ3::the_main_gui(), 0);
 	const City city(self.city());
@@ -492,8 +492,8 @@ uint32_t city_form_key_down(CityForm self, uint32_t, uint32_t key) {
 			civ3::ui::animator_run(civ3::the_animator());
 			city_draw_citizens(City(self.city()), surface_of(self), civ3::cast<UiRect>(self.citizens_box()), uint8_t{0});
 		} else {
-			net::screens::governor().city() = city().id();
-			civ3::ui::governor_open(net::screens::governor());
+			the_governor().city() = city().id();
+			civ3::ui::governor_open(the_governor());
 		}
 		redraw();
 		break;

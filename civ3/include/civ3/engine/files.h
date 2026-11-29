@@ -34,8 +34,6 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 	static constexpr uint32_t line_max = 0x1ff;
 };
 
-CIV3_GLOBAL(the_text_reader, text_reader, TextReader);
-
 // One of the text files' key indexes (text_indexes, four of them), 0x124
 // bytes: a file's name and the offsets of its keys, each an offset and the
 // key after it in the arena's buffer. Nothing in the game fills them, so
@@ -54,8 +52,6 @@ struct TextIndex : View<TextIndex, TextIndexLayout> {
 	static constexpr uint32_t count_of = 4;
 };
 
-CIV3_GLOBAL(the_text_indexes, text_indexes, embed<TextIndex>[TextIndex::count_of]);
-
 // The string pool, an arena that keeps copies of strings, 0x1c bytes; the
 // game's one is text_buffer, which holds the labels.
 struct StringPoolLayout {
@@ -67,11 +63,6 @@ struct StringPool : View<StringPool, StringPoolLayout> {
 	using View::View;
 	CIV3_FIELDS(arena, filled)
 };
-
-CIV3_GLOBAL(the_text_buffer, text_buffer, StringPool);
-CIV3_GLOBAL(temp_str, temp_str, char[0x1000]);
-inline void temp_append(gaddr<const char> text) { bytes_of(temp_str()).strcat(Bytes(text)); }
-inline void temp_append(const char* text) { bytes_of(temp_str()).strcat(text); }
 
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.

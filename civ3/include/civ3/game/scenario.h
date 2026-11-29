@@ -200,26 +200,6 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 // The "BIC " record's block: from biq_size to the file's last byte.
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
-CIV3_GLOBAL(the_scenario, scenario, Scenario);
-
-namespace scenario {
-inline biq::Building building(int32_t i) { return the_scenario().buildings()[static_cast<uint32_t>(i)]; }
-inline biq::Civilization civilization(int32_t i) { return the_scenario().civilizations()[static_cast<uint32_t>(i)]; }
-inline biq::Government government(int32_t i) { return the_scenario().governments()[static_cast<uint32_t>(i)]; }
-inline biq::Resource resource(int32_t i) { return the_scenario().resources()[static_cast<uint32_t>(i)]; }
-inline biq::Tech tech(int32_t i) { return the_scenario().techs()[static_cast<uint32_t>(i)]; }
-inline biq::Terrain terrain(int32_t i) { return the_scenario().terrains()[static_cast<uint32_t>(i)]; }
-inline biq::UnitType unit_type(int32_t i) { return the_scenario().unit_types()[static_cast<uint32_t>(i)]; }
-} // namespace scenario
-CIV3_GLOBAL_ALIAS(scenario_city_level_max_size, scenario, the_scenario().native().rules.value.city_level_max_size);
-CIV3_GLOBAL_ALIAS(scenario_map_sections_loaded, scenario, the_scenario().native().sections_loaded[1]);
-CIV3_GLOBAL_ALIAS(explosion_shade_tables, scenario, the_scenario().native().explosion_palette);
-CIV3_GLOBAL_ALIAS(fighter, scenario, the_scenario().native().fighter);
-CIV3_GLOBAL_ALIAS(map_renderer, scenario, the_scenario().native().map.value.renderer.value);
-CIV3_GLOBAL_ALIAS(map, scenario, the_scenario().native().map);
-CIV3_GLOBAL_ALIAS(scenario_file, scenario, the_scenario().native().file);
-CIV3_GLOBAL_ALIAS(scenario_rules_choice, scenario, the_scenario().native().rules_kind);
-
 namespace biq {
 gaddr<char> researcher_name(Scenario s, uint32_t index);
 void resources_resize(Scenario s, int32_t count);

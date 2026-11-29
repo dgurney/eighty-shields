@@ -23,8 +23,22 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/state.h"
 
 #include <cstring>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(holiday_unit_folders, holiday_unit_folders, gaddr<const char>[4], {
+	str_holiday_unit_folders_0.ptr(),
+	str_holiday_unit_folders_1.ptr(),
+	str_holiday_unit_folders_2.ptr(),
+	str_holiday_unit_folders_3.ptr()
+});
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace {
 namespace source_literals {

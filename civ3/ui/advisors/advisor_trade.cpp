@@ -1,6 +1,7 @@
 // The trade advisor (civ3/include/civ3/ui/advisor_trade.h).
 
 #include "civ3/engine/startup.h"
+#include "civ3/engine/state.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/art_assets.h"
@@ -52,6 +53,8 @@ CIV3_STRING(str_two_texts_exclaimed, "%s %s!");
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 #include <string>
 
 #include <cstring>
@@ -89,7 +92,6 @@ Text<0x104> trade_label(TradeAdvisor trade, TradeLabel label) {
 bool inside(UiRect box, int32_t x, int32_t y) {
 	return x >= box.left() && x <= box.right() && y <= box.bottom() && y >= box.top();
 }
-
 
 Player me() { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player().get())); }
 
@@ -294,7 +296,7 @@ void trade_paint(TradeAdvisor self) {
 	const Form form = self.advisor().form();
 	const engine::WindowSurface own = civ3::cast<engine::WindowSurface>(form.surface().jgl_surface().get());
 	engine::form_clear(form, own ? own.clear_colour() : 0xff);
-	const Surface back = civ3::the_advisors().form().surface();
+	const Surface back = the_advisors().form().surface();
 	const engine::WindowSurface picture = civ3::cast<engine::WindowSurface>(back.jgl_surface().get());
 	const uint32_t h = picture ? picture.height() : 0;
 	const uint32_t w = picture ? picture.width() : 0;
@@ -322,7 +324,7 @@ void trade_draw_heading(TradeAdvisor self) {
 	rect.right() = 0x309;
 	rect.bottom() = 0x2f;
 	civ3::engine::text_spread(civ3::temp_str().ptr(), 0x104, 0x20, 2);
-	const Surface back = civ3::the_advisors().form().surface();
+	const Surface back = the_advisors().form().surface();
 	const engine::WindowSurface picture = civ3::cast<engine::WindowSurface>(back.jgl_surface().get());
 	const uint32_t w = picture ? picture.width() : 0;
 	civ3::engine::surface_copy_same_area(back, self.advisor().form().surface(), 0, 0x15, w, 0x1a);
@@ -484,8 +486,8 @@ namespace {
 void open_resource(int32_t good) {
 	civ3::engine::tooltip_hide();
 	const int32_t section = resource_pedia_section(good);
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), good, section));
-	civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), good, section));
+	civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 }
 
 // The tip of the item under the pointer at (x, y), its rectangle
@@ -513,7 +515,7 @@ void show_tip(TradeAdvisor self, Field<int32_t> kept, int32_t row, int32_t x, in
 // goes below the caller's frame.
 void city_cursor(TradeAdvisor self) {
 	if (!(the_game().preferences() & 0x80000) || self.cursor_set().get()) return;
-	civ3::engine::window_set_cursor_image(self.as<civ3::Window>(), art_assets::the_city_cursor().ptr().as<Sprite>(), art_assets::city_cursor_x().get(), art_assets::city_cursor_y().get());
+	civ3::engine::window_set_cursor_image(self.as<civ3::Window>(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 	self.cursor_set() = 1;
 }
 
@@ -762,7 +764,7 @@ bool trade_explain_city(TradeAdvisor self, int32_t x, int32_t y, bool pressed) {
 		const bool shared = landmass(capital) == its;
 		if (pressed) {
 			civ3::engine::tooltip_hide();
-			civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_trade.ptr(), 1);
+			civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_trade.ptr(), 1);
 			return true;
 		}
 		// Where the original's frame has it, below which the calls go.
@@ -832,7 +834,7 @@ bool trade_explain_civ(TradeAdvisor self, int32_t x, int32_t y, bool pressed) {
 			const bool shared = our_landmass == landmass(there);
 			if (pressed) {
 				civ3::engine::tooltip_hide();
-				civ3::ui::civilopedia_open(civ3::the_civilopedia(), ::civ3::source_literals::str_gcon_trade.ptr(), 1);
+				civ3::ui::civilopedia_open(the_civilopedia(), ::civ3::source_literals::str_gcon_trade.ptr(), 1);
 				return true;
 			}
 			civ3::crt::format(text, ::civ3::source_literals::str_four_texts.ptr(), civ3::crt::string_arg(trade_label(self, TradeLabel::no_route_tip).ptr()), civ3::crt::string_arg(trade_label(self, shared ? TradeLabel::same_landmass : TradeLabel::different_landmass).ptr()), civ3::crt::string_arg(trade_label(self, TradeLabel::location_separator).ptr()), civ3::crt::string_arg(theirs.name().ptr()));
@@ -1015,7 +1017,7 @@ void trade_move(TradeAdvisor self, int32_t x, int32_t y) {
 	const bool said = explain(self, x, y, 0);
 	if (!said)
 		for (uint32_t k = 0; k < 7; ++k) self.hover()[k] = -1;
-	const bool taken = static_cast<uint8_t>(civ3::ui::advisors_hover_tabs(civ3::the_advisors(), x, y)) != 0;
+	const bool taken = static_cast<uint8_t>(civ3::ui::advisors_hover_tabs(the_advisors(), x, y)) != 0;
 	if (taken || said) return;
 	civ3::engine::tooltip_hide();
 	if (!self.cursor_set().get()) return;
@@ -1042,7 +1044,7 @@ void trade_double_click(TradeAdvisor self, int32_t x, int32_t y) {
 	};
 	for (uint32_t k = 0; k < 8; ++k) {
 		if (!over(k)) continue;
-		if (first() == -1 || civ3::net::net_globals::diplomacy_form_is_open().get()) continue;
+		if (first() == -1 || diplomacy_form_is_open().get()) continue;
 		self.busy() = 1;
 		::civ3::Window(self.as<Window>().parent().get().as<::civ3::Window>()).close();
 		civ3::ui::diplomacy_form_do_diplomacy(the_diplomacy_form(), -1, 0, first(), uint8_t{1}, uint8_t{0}, uint8_t{0}, civ3::TripleList::none(), civ3::TripleList::none());

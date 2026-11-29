@@ -28,7 +28,6 @@ struct Palace : View<Palace, PalaceLayout> {
 
 inline constexpr SavedRange<Palace> palace_block = CIV3_SAVED(Palace, achievements, levels_to_build);
 
-CIV3_GLOBAL(the_palaces, palaces, embed<Palace>[Palace::count]);
 
 namespace palaces {
 

@@ -182,8 +182,6 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	CIV3_VIRTUAL(draw_resource_icon, resource_icon, void(int32_t, int32_t, int32_t, int32_t, Surface, int32_t, int32_t))
 };
 
-CIV3_GLOBAL(the_map_renderer, map_renderer, MapRenderer);
-
 namespace ui {
 
 // The sprite of a resource's icon, or of its shadow where `shadow` is set;

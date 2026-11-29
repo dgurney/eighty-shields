@@ -33,17 +33,6 @@ struct UnitArt : View<UnitArt, UnitArtLayout> {
 	Field<uint32_t> default_step_bits() const { return civ3::cast<Field<uint32_t>>(default_step()); }
 };
 
-struct DwordList;
-
-CIV3_GLOBAL(the_unit_art, unit_art, UnitArt);
-CIV3_GLOBAL_ALIAS(player_palettes, unit_art, the_unit_art().native().palettes);
-CIV3_GLOBAL(unit_art_actions, unit_art_actions, int32_t[19 * 9]);
-CIV3_GLOBAL(unit_art_directions, unit_art_directions, int32_t[19 * 9]);
-CIV3_GLOBAL(unit_art_mirror, unit_art_mirror, uint32_t[8]);
-CIV3_GLOBAL(resource_shades, resource_shade, gaddr<uint16_t>);
-CIV3_GLOBAL(unit_art_palette_list, unit_art_palettes, gaddr<DwordList>);
-CIV3_GLOBAL(unit_art_sheet_list, unit_art_sheets, gaddr<DwordList>);
-
 struct Animation;
 struct Unit;
 

@@ -1,6 +1,7 @@
 // Nuclear strikes, their diplomatic consequences and SDI.
 
 #include "civ3/game/interface.h"
+#include "civ3/net/state.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/multiplayer.h"
@@ -16,6 +17,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
+#include "civ3/game/state.h"
 
 #include <algorithm>
 
@@ -203,7 +205,7 @@ void nuke_blast(Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 			civ3::cities::remove_population(city, nx == x && ny == y ? city.population().size() / 2 : 1, -1, false);
 		const Tile t = map::tile_at(nx, ny);
 		if (tile::has_colony(t)) {
-			const MapBuilding colony = colonies().at_address<MapBuilding>(colonies().object(building(t)));
+			const MapBuilding colony = the_colony_list().at_address<MapBuilding>(the_colony_list().object(building(t)));
 			if (colony) civ3::buildings::remove_colony(colony, true);
 		}
 		if (t.has_airfield(0)) {
@@ -212,7 +214,7 @@ void nuke_blast(Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 				if (aircraft && aircraft.x() == nx && aircraft.y() == ny && civ3::scenario::unit_type(aircraft.type()).unit_class() == UnitType::air)
 					remove_unit(aircraft);
 			}
-			const MapBuilding base = airbases().at_address<MapBuilding>(airbases().object(building(t)));
+			const MapBuilding base = the_airbase_list().at_address<MapBuilding>(the_airbase_list().object(building(t)));
 			if (base) civ3::buildings::remove_airbase(base, true);
 		}
 		if (t.has_radar(0)) civ3::map::remove_radar_tower(the_map(), nx, ny);

@@ -1,6 +1,8 @@
 // The tech tree (civ3/include/civ3/ui/advisor_tree.h).
 
 #include "platform/lifetime.h"
+#include "civ3/net/state.h"
+#include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/ui/choice_grid.h"
@@ -80,9 +82,19 @@ CIV3_STRING(str_tech_theft_confirmation, "TECH_THEFT_CONFIRMATION");
 #include "civ3/game/player.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 #include <charconv>
 #include <cstring>
+
+namespace civ3::image_strings {
+namespace {
+
+CIV3_GLOBAL_INIT(tech_labels_file, tech_labels_file, gaddr<const char>, ::civ3::source_literals::str_main_gui_labels.ptr());
+
+} // namespace
+} // namespace civ3::image_strings
 
 namespace civ3::ui {
 
@@ -90,16 +102,12 @@ namespace {
 
 enum TreeFont : uint32_t { title_font, era_font, research_font, flagged_research_font, flagged_font, tech_font, heading_font };
 
-CIV3_GLOBAL(explosion_filter, explosion_shade_tables, gaddr<uint8_t>);
-
-
 // A game's slots of the form that says which advisor it is, and its
 // surface's jgl surface, whose slots give its sizes and colours.
 // The global advisors' window's surface and two strings of its own: the
 // leader's name and the country's, set when it opens [guess].
 
 Player shown(TechTree self) { return player(self.player().get()); }
-
 
 // The debug bit, which a network game ignores (and clears, where it asks
 // again).
@@ -123,7 +131,6 @@ void copy_string(gaddr<char> to, gaddr<char> from) {
 		if (!b) return;
 	}
 }
-
 
 // _stricmp's in the C locale, which the game never leaves: whether they differ.
 bool differ_ignoring_case(gaddr<char> a, gaddr<char> b) {
@@ -193,7 +200,7 @@ void clear_goals(TechTree self) {
 // What its era's buttons need after the era changed.
 void era_changed(TechTree self) {
 	civ3::ui::tech_tree_sync_rows(self);
-	civ3::ui::window_refresh(civ3::the_advisors().form());
+	civ3::ui::window_refresh(the_advisors().form());
 }
 
 void step_labels(TechTree self) {
@@ -433,7 +440,7 @@ bool tech_tree_show(TechTree tree) {
 		civ3::game::play_sound_effect(0x15);
 		tree.advisor().said_at() = platform::timer::milliseconds();
 		tree.advisor().fading() = 0;
-		civ3::ui::advisor_advice(civ3::the_advisor_words(), static_cast<int32_t>(self.kind()));
+		civ3::ui::advisor_advice(the_advisor_words(), static_cast<int32_t>(self.kind()));
 	}
 	return static_cast<int32_t>(self.kind()) != 6;
 }
@@ -469,7 +476,7 @@ void tech_tree_paint(TechTree tree) {
 	// spread out.
 	text.bytes()[0] = 0;
 	const gaddr<char> name = civ3::the_advisors().tab_names()[5].ptr(), country = civ3::the_advisors().tab_names()[6].ptr();
-	if (snippet_state::language().get() == 4) {
+	if (language().get() == 4) {
 		append(text.ptr(), " ");
 		append_guest(text.ptr(), country);
 		append(text.ptr(), ":  ");
@@ -611,7 +618,7 @@ void tech_tree_click(TechTree tree, int32_t x, int32_t y) {
 		if (static_cast<int32_t>(tree.era().get()) > shown(tree).era()) return;
 		if (!platform::input::is_key_down(platform::input::Key::shift)) clear_goals(tree);
 		tech_row_queue(tree.rows()[tech], tree.queued().ptr().as<uint32_t>(), *tree.ring());
-		civ3::ui::window_refresh(civ3::the_advisors().form());
+		civ3::ui::window_refresh(the_advisors().form());
 		return;
 	}
 	const auto can = [&] { return static_cast<uint32_t>(civ3::players::can_research(player(thief_at()), static_cast<int32_t>(tech))) != 0; };
@@ -632,7 +639,7 @@ void tech_tree_click(TechTree tree, int32_t x, int32_t y) {
 	civ3::storage_t<GamePopup> ask_storage{};
 	const GamePopup ask = civ3::local_view<GamePopup>(ask_storage);
 	construct_game_popup(ask);
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), static_cast<int32_t>(tech), 6));
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), static_cast<int32_t>(tech), 6));
 	civ3::engine::text_param_link(0, the_scenario().techs()[tech].name().ptr(), static_cast<int32_t>(link));
 	title(player(thief_at()));
 	ask.as<Popup>().set_script_text(civ3::script_path().ptr(), ::source_literals::str_tech_theft_confirmation.ptr(), -1, 0, 0x40, 0);
@@ -640,10 +647,10 @@ void tech_tree_click(TechTree tree, int32_t x, int32_t y) {
 	if (civ3::ui::popup_show(ask.as<civ3::Popup>(), 0, 0) >= 0) {
 		const uint32_t index = thief_at();
 		tree.stole() = 1;
-		if (civ3::engine::window_shown(civ3::the_advisors().form().window()) &&
-		    static_cast<uint8_t>(civ3::ui::advisors_can_close(civ3::the_advisors()))) {
-			::civ3::the_advisors().form().window().end_modal();
-			civ3::ui::window_close(civ3::the_advisors().form().window());
+		if (civ3::engine::window_shown(the_advisors().form().window()) &&
+		    static_cast<uint8_t>(civ3::ui::advisors_can_close(the_advisors()))) {
+			the_advisors().form().window().end_modal();
+			civ3::ui::window_close(the_advisors().form().window());
 		}
 		const Player thief = player(index);
 		if (static_cast<uint32_t>(thief.research()) == tech) {
@@ -672,11 +679,11 @@ void tech_tree_right_click(TechTree tree, int32_t x, int32_t y) {
 		const Player me = shown(tree);
 		if (civ3::players::has_tech(me, static_cast<int32_t>(tech))) return;
 		civ3::players::unlock_technology(me, static_cast<int32_t>(tech), 0, 1, 1);
-		civ3::ui::window_refresh(civ3::the_advisors().form());
+		civ3::ui::window_refresh(the_advisors().form());
 		return;
 	}
-	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), static_cast<int32_t>(tech), 6));
-	civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(link), 1);
+	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), static_cast<int32_t>(tech), 6));
+	civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(link), 1);
 }
 
 void tech_tree_describe(TechTree tree, int32_t tech) {
@@ -744,7 +751,7 @@ void tech_tree_move(TechTree tree, int32_t x, int32_t y) {
 				append(civ3::temp_str().ptr(), digits);
 				tree.advisor().said_at() = platform::timer::milliseconds();
 				tree.advisor().fading() = 0;
-				civ3::ui::advisor_say_key(civ3::the_advisor_words(), static_cast<int32_t>(self.as<Advisor>().kind()), civ3::temp_str().ptr());
+				civ3::ui::advisor_say_key(the_advisor_words(), static_cast<int32_t>(self.as<Advisor>().kind()), civ3::temp_str().ptr());
 				civ3::ui::window_refresh(self);
 			}
 			tech_tree_describe(tree, hit);
@@ -754,7 +761,7 @@ void tech_tree_move(TechTree tree, int32_t x, int32_t y) {
 		}
 		tree.hovered() = hit;
 	}
-	civ3::ui::advisors_hover_tabs(civ3::the_advisors(), x, y);
+	civ3::ui::advisors_hover_tabs(the_advisors(), x, y);
 }
 
 void ring_remove_at(Ring ring, int32_t index) {
@@ -1031,7 +1038,7 @@ void tech_tree_draw_icons(TechTree tree, int32_t tech, UiRect place) {
 		if (!static_cast<uint8_t>(civ3::players::may_build_unit_type(shown(tree), u, 0))) continue;
 		if (types[u].required_tech() != tech) continue;
 		const auto picture = [&] {
-			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), u, 9));
+			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), u, 9));
 			const CivilopediaEntry entry = the_civilopedia().entry(static_cast<int32_t>(link));
 			return civ3::ui::civilopedia_entry_small_picture(entry);
 		};
@@ -1131,7 +1138,7 @@ void tech_tree_draw_box(TechTree tree, int32_t tech) {
 		static constexpr int32_t marker_x[4] = {0x58, 0x91, 0x91, 0xac}, marker_y[4] = {0, -4, -4, -4};
 		const uint32_t mx = static_cast<uint32_t>(left + marker_x[style]), my = static_cast<uint32_t>(top + marker_y[style]);
 		civ3::engine::sprite_draw(tree.nav_sprites()[5], surface, mx, my, civ3::Palette::none());
-		civ3::engine::sprite_draw_filtered(tree.nav_sprites()[6], surface, mx, my, explosion_filter().get(), civ3::Palette::none());
+		civ3::engine::sprite_draw_filtered(tree.nav_sprites()[6], surface, mx, my, explosion_shade_tables().get(), civ3::Palette::none());
 	}
 	// Its text: its goal's number, its name, in debug mode the players in
 	// the game that know it, and where the player may research it, its turns.
@@ -1193,16 +1200,8 @@ void tech_tree_draw_box(TechTree tree, int32_t tech) {
 } // namespace civ3::ui
 
 // The static form's constructor, and its destructor registered.
-namespace civ3 {
-CIV3_GLOBAL(tech_tree_object, tech_tree, ui::TechTree);
-CIV3_GLOBAL_ALIAS(science_advisor_page, tech_tree, tech_tree_object().native().era);
-CIV3_GLOBAL_ALIAS(tech_icons, tech_tree, tech_tree_object().native().icons);
-CIV3_GLOBAL_ALIAS(advisor_spy, tech_tree, tech_tree_object().native().thief);
-CIV3_GLOBAL_ALIAS(advisor_victim, tech_tree, tech_tree_object().native().shown_player);
-Form the_tech_tree() { return tech_tree_object().as<Form>(); }
-}
 
 uint32_t civ3::ui::tech_tree_static_init() {
-	civ3::ui::tech_tree_construct(civ3::tech_tree_object());
+	civ3::ui::tech_tree_construct(civ3::the_tech_tree());
 	return platform::lifetime::on_exit(&civ3::ui::tech_tree_static_destruct);
 }

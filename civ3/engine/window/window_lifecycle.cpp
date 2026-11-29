@@ -1,7 +1,9 @@
 #include "civ3/engine/window.h"
+#include "civ3/engine/state.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/controls.h"
-#include "civ3/ui/window_defaults.h"
+#include "civ3/ui/state.h"
+#include "civ3/engine/window_defaults.h"
 #include "civ3/ui/control_list.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/window_hooks.h"
@@ -9,14 +11,9 @@
 
 namespace {
 
-CIV3_GLOBAL(window_resources, window_resource_defaults, civ3::WindowResourceDefaults);
-CIV3_GLOBAL(window_frame, window_frame_settings, civ3::WindowFrameDefaults);
-CIV3_GLOBAL_ALIAS(unknown_0074cedc, window_frame_settings, window_frame().native().title_height);
-CIV3_GLOBAL(tooltip_owner, tooltip_owner, civ3::gaddr<civ3::Window>);
-
 void defaults(civ3::Window window) {
-	const civ3::WindowResourceDefaults resources = window_resources();
-	const civ3::WindowFrameDefaults frame = window_frame();
+	const civ3::WindowResourceDefaults resources = civ3::window_resources();
+	const civ3::WindowFrameDefaults frame = civ3::window_frame_settings();
 	window.title_font() = resources.title_font();
 	window.background_sprite() = resources.background_sprite();
 	window.background_color() = frame.background_color();
@@ -132,7 +129,7 @@ uint32_t civ3::engine::window_reset(const civ3::Window window) {
 		window.released();
 	}
 	if (*state.secondary_input_holder() == window) state.secondary_input_holder() = nullptr;
-	if (*tooltip_owner() == window) tooltip_hide();
+	if (*civ3::tooltip_owner() == window) tooltip_hide();
 	if (*state.moved_over() == window) state.moved_over() = nullptr;
 	window.close();
 	for (const civ3::Ptr<civ3::Window> &bar : {window.scroll_v(), window.scroll_h()}) {

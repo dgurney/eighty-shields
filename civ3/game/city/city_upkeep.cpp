@@ -7,6 +7,7 @@
 
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/interface.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/city.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/snippets.h"
@@ -21,6 +22,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/game/state.h"
 
 namespace {
 namespace source_literals {
@@ -48,7 +50,6 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // The experience levels of a new unit: regular and veteran, of the EXPR
 // records 0 to 3.
 constexpr int32_t regular = 1, veteran = 2, most_experienced = 3;
-
 
 bool on_screen(const City& city) {
 	return int32_t{city.owner()} == civ3::game::the_interface().screen_player();
@@ -205,7 +206,7 @@ void do_upkeep(City city) {
 	// plague's animation.
 	constexpr uint32_t status_4 = 4;
 	constexpr int32_t plague_animation = 0xb;
-	civ3::zoom_to_city() = 0;
+	zoom_to_city() = 0;
 	city.assign_citizens(0);
 	if (culture_flip(city)) return;
 	city.status() &= ~status_4;

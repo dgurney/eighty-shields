@@ -1,4 +1,5 @@
 #include "civ3/ui/wonder_splash.h"
+#include "civ3/engine/state.h"
 // The wonders screen and the wonder splash (civ3/include/civ3/ui/advisor_wonders.h).
 
 #include "civ3/engine/window_graphics.h"
@@ -47,53 +48,20 @@ CIV3_STRING(str_wonder_win, "WONDER_WIN");
 #include "civ3/game/game.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/state.h"
+#include "civ3/game/state.h"
 
 namespace civ3::ui {
 
 namespace {
 
-struct WondersScreenLayout {
-	embed<Form> form;
-	embed<Sprite> background, row_back, row_front;
-	embed<ScrollBar> scroll;
-	embed<UiRect> boxes[6];
-	char labels[5][0x104];
-	int32_t top, count, shown[6];
-	uint32_t kept_key;
-	uint8_t hand;
-	uint8_t pad[3];
-	embed<Button> close_button;
-};
-// Original WondersScreenLayout.background = 0x574.
-// Original WondersScreenLayout.row_back = 0x5a0.
-// Original WondersScreenLayout.row_front = 0x5cc.
-// Original WondersScreenLayout.scroll = 0x5f8.
-// Original WondersScreenLayout.boxes = 0x19b8.
-// Original WondersScreenLayout.labels = 0x1a18.
-// Original WondersScreenLayout.top = 0x1f2c.
-// Original WondersScreenLayout.count = 0x1f30.
-// Original WondersScreenLayout.shown = 0x1f34.
-// Original WondersScreenLayout.kept_key = 0x1f4c.
-// Original WondersScreenLayout.hand = 0x1f50.
-// Original WondersScreenLayout.close_button = 0x1f54.
-
-struct WondersScreen : View<WondersScreen, WondersScreenLayout> {
-	using View::View;
-	CIV3_FIELDS(form, background, row_back, row_front, scroll, boxes, labels, top, count, shown, kept_key, hand, close_button)
-};
-
 enum WonderLabel : uint32_t { title, owner_label, year_label, city_label, builder_label };
-
-CIV3_GLOBAL(wonders_line_renderer, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(wonders_leader_sprites, leader_pictures, embed<Sprite>[0x180]);
-CIV3_GLOBAL(wonders_city_cursor, city_cursor, Sprite);
-CIV3_GLOBAL(wonders_city_cursor_x, city_cursor_x, int32_t);
-CIV3_GLOBAL(wonders_city_cursor_y, city_cursor_y, int32_t);
 
 // The game's preference for the hand cursor over what the Civilopedia has a
 // page of [guess], and the arrow.
@@ -102,13 +70,9 @@ constexpr uint32_t arrow_cursor = 0x7f00;
 
 constexpr uint32_t black = 0x80000000;
 
-
 // The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
 // each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
-
-
-
 
 // The last first page: two rows across, six to a page.
 int32_t last_page(int32_t count) { return (count - 7) / 2 + 1; }
@@ -138,9 +102,6 @@ void set_style(Surface surface, uint32_t color) {
 }
 
 } // namespace
-
-CIV3_GLOBAL(wonders_screen_object, wonders_screen, WondersScreen);
-Form the_wonders_screen() { return wonders_screen_object().form(); }
 
 bool player_building_wonder(Player p, int32_t building) {
 	const IdList cities = the_city_list();
@@ -194,7 +155,7 @@ void wonders_screen_draw(Form self) {
 	const Surface surface = self.surface();
 	civ3::storage_t<Clip> box_storage{};
 	const Clip box = civ3::local_view<Clip>(box_storage);
-	civ3::engine::opengl_init(wonders_line_renderer(), surface);
+	civ3::engine::opengl_init(the_line_renderer(), surface);
 	civ3::engine::sprite_draw(screen.background(), surface, 0, 0, civ3::Palette::none());
 	const DrawingFont font = civ3::ui::font_get(0x18, 0);
 	civ3::engine::surface_set_font(surface, font, civ3::DrawingFont::none(), civ3::DrawingFont::none(), civ3::DrawingFont::none());
@@ -265,7 +226,7 @@ void wonders_screen_draw_row(Form self, int32_t player_id, int32_t building, uin
 		civ3::engine::sprite_draw(what, surface, static_cast<uint32_t>(at_x), static_cast<uint32_t>(at_y), civ3::Palette::none());
 	};
 	const auto draw_line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
-		civ3::engine::opengl_draw_line(wonders_line_renderer(), x0, y0, x1, y1);
+		civ3::engine::opengl_draw_line(the_line_renderer(), x0, y0, x1, y1);
 	};
 	const auto font_of = [&](uint32_t size, uint32_t bold) { return civ3::ui::font_get(size, bold); };
 	civ3::engine::surface_construct(picture);
@@ -281,7 +242,7 @@ void wonders_screen_draw_row(Form self, int32_t player_id, int32_t building, uin
 		jgl_surface.tint(box, static_cast<int32_t>(color), 0x32);
 	draw(screen.row_front(), x + 0x68, y + 0x64);
 	// The player's civilization's head, by its era.
-	civ3::engine::sprite_draw_scaled(wonders_leader_sprites()[3 * (static_cast<uint32_t>(who.era()) + 4 * static_cast<uint32_t>(who.race()))], surface, static_cast<uint32_t>(x + 0x18a), static_cast<uint32_t>(y + 0x75), 1, 1, 2, civ3::Palette::none());
+	civ3::engine::sprite_draw_scaled(art_assets::leader_pictures()[3 * (static_cast<uint32_t>(who.era()) + 4 * static_cast<uint32_t>(who.race()))], surface, static_cast<uint32_t>(x + 0x18a), static_cast<uint32_t>(y + 0x75), 1, 1, 2, civ3::Palette::none());
 	const gaddr<const char> art_name = improvement_art_path(the_improvement_art()[building], player_id, true);
 	const gaddr<char> path =
 	    paths::scenario_resolve(civ3::the_scenario(), art_name, true);
@@ -291,9 +252,9 @@ void wonders_screen_draw_row(Form self, int32_t player_id, int32_t building, uin
 		draw(sprite, art_x, art_y);
 		civ3::engine::surface_release(picture);
 	}
-	civ3::engine::opengl_set_opacity(wonders_line_renderer(), 0xff);
-	civ3::engine::opengl_set_color(wonders_line_renderer(), black);
-	civ3::engine::opengl_set_line_width(wonders_line_renderer(), 1);
+	civ3::engine::opengl_set_opacity(the_line_renderer(), 0xff);
+	civ3::engine::opengl_set_color(the_line_renderer(), black);
+	civ3::engine::opengl_set_line_width(the_line_renderer(), 1);
 	draw_line(art_x - 1, art_y, art_x + 0x81, art_y);
 	draw_line(art_x, art_y, art_x, art_y + 0x80);
 	draw_line(art_x - 1, art_y + 0x80, art_x + 0x7f, art_y + 0x80);
@@ -376,8 +337,8 @@ void wonders_screen_click(Form self, int32_t x, int32_t y) {
 	const int32_t b = screen.shown()[k].get();
 	if (b <= 0) return;
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
-	const uint32_t entry = static_cast<uint32_t>(civ3::ui::civilopedia_link(civ3::the_civilopedia(), b, static_cast<int32_t>(kind)));
-	civ3::ui::civilopedia_show_entry(civ3::the_civilopedia(), static_cast<int32_t>(entry), 1);
+	const uint32_t entry = static_cast<uint32_t>(civ3::ui::civilopedia_link(the_civilopedia(), b, static_cast<int32_t>(kind)));
+	civ3::ui::civilopedia_show_entry(the_civilopedia(), static_cast<int32_t>(entry), 1);
 }
 
 void wonders_screen_scrolled(Form self, uint32_t, int32_t position) {
@@ -409,7 +370,7 @@ void wonders_screen_mouse_move(Form self, int32_t x, int32_t y) {
 	const int32_t k = row_at(screen, x, y);
 	if (k >= 0 && screen.shown()[k].get() > 0) {
 		if (!(the_game().preferences() & hand_preference) || screen.hand()) return;
-		engine::window_set_cursor_image(self.window(), wonders_city_cursor().ptr().as<Sprite>(), wonders_city_cursor_x().get(), wonders_city_cursor_y().get());
+		engine::window_set_cursor_image(self.window(), the_city_cursor().ptr().as<Sprite>(), city_cursor_x().get(), city_cursor_y().get());
 		screen.hand() = 1;
 	} else if (screen.hand()) {
 		civ3::engine::window_set_cursor(self.window(), static_cast<int32_t>(arrow_cursor));
@@ -491,8 +452,8 @@ uint32_t wonders_screen_set_up(Form self) {
 void wonders_screen_show(Form self) {
 	const WondersScreen screen = self.as<WondersScreen>();
 	const Window a = self.window();
-	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(civ3::the_right_click_menu().form().window()))
-		civ3::ui::window_dismiss(civ3::the_right_click_menu().form().window());
+	if (civ3::net::is_multiplayer() && civ3::engine::window_shown(the_right_click_menu().menu().form().window()))
+		civ3::ui::window_dismiss(the_right_click_menu().menu().form().window());
 	screen.kept_key() = 0;
 	wonders_screen_set_up(self);
 	window_open(a, 0u);

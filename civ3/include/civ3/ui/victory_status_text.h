@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/game/biq/game_rules.h"
+#include "civ3/engine/state.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/engine/text.h"
@@ -13,6 +14,8 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/victory_status.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 namespace civ3::ui::victory_text {
 
@@ -89,8 +92,6 @@ inline constexpr uint32_t alliance_base = 32, entry_count = 37;
 // The debug bit that shows every civilization outside a network game.
 inline constexpr uint32_t debug_see_all = 4;
 
-
-
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
 inline bool alliances_win() {
@@ -111,7 +112,7 @@ inline gaddr<char> alliance_name(int32_t alliance) {
 // the game is over, else the screen's player and those it has met.
 inline bool shown(VictoryStatus self, int32_t p) {
 	if (!civ3::net::is_multiplayer() && game::has_debug_bit(the_game(), debug_see_all)) return true;
-	const int32_t sp = civ3::ui::screen_player().get();
+	const int32_t sp = civ3::screen_player().get();
 	return self.game_over() || p == sp || (civ3::player(sp).contact()[p] & 1);
 }
 

@@ -15,6 +15,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/game/state.h"
+#include "civ3/ui/state.h"
 
 #include <bit>
 #include <string>
@@ -369,7 +371,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 	                     Case{"less", 20, 100}, Case{"more", 200, 100},
 	                     Case{"fraction", 199, 200}}) {
 		h.set_game_rng(seed);
-		const int32_t result = culture::opinion(culture::opinion_receiver().ptr(), c.mine, c.theirs);
+		const int32_t result = culture::opinion(civ3::culture::opinion_receiver().ptr(), c.mine, c.theirs);
 		h.check(c.name, Record().add("opinion", result).hex("rng", h.game_rng()));
 	}
 }

@@ -29,6 +29,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/state.h"
+#include "civ3/net/state.h"
 
 namespace {
 
@@ -44,7 +46,6 @@ using civ3::WorldCharacteristics;
 using civ3::by_value;
 using civ3::gaddr;
 
-CIV3_GLOBAL(scenario_sections_loaded, scenario_map_sections_loaded, uint32_t);
 
 // The last byte of Game::barbarian_tribes_in_use is outside the original clear.
 constexpr uint32_t cleared_game_bytes = 0x4b;
@@ -330,11 +331,11 @@ void reset() {
 	civ3::game::the_interface().reset_palace_view();
 	civ3::game::history_clear(civ3::the_history());
 	empty(civ3::the_city_list());
-	empty(colonies());
-	empty(airbases());
-	civ3::id_list::clear(victory_locations(), true);
-	civ3::id_list::clear(radar_towers(), true);
-	civ3::id_list::clear(outposts(), true);
+	empty(the_colony_list());
+	empty(the_airbase_list());
+	civ3::id_list::clear(the_victory_location_list(), true);
+	civ3::id_list::clear(the_radar_tower_list(), true);
+	civ3::id_list::clear(the_outpost_list(), true);
 	civ3::game::the_interface().select_unit(civ3::Unit::none(), 0);
 	civ3::game::the_interface().reset_main_screen();
 	const Game g = the_game();

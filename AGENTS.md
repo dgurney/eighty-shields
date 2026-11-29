@@ -80,6 +80,12 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 - **Typed views:** game structs live in `civ3/include/civ3/` (`Layout` + `CIV3_FIELDS(...)`
   via `guest/view.h`). Never deduce `auto` from a field proxy; write the value type or
   call `.get()`.
+- **Globals:** each original writable global has one declaration. One file's global sits
+  in that file's unnamed namespace (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`); a global several
+  files use is a member of its layer's owner struct (`civ3/include/civ3/{game,ui,engine,net}/state.h`,
+  `jgl/include/jgl/state.h`) with `CIV3_SHARED`; a part of another global that has an
+  address of its own is a `CIV3_GLOBAL_PART` beside its owner. Enforced by ctest's
+  `globals_check`. New state with no original address is an ordinary static.
 
 ## Testing
 
