@@ -15,14 +15,14 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 #include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include <cstring>
 

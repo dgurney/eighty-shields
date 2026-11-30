@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 

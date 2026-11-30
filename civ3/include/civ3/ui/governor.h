@@ -2,12 +2,12 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // The city governor's dialog (GOVERNOR_WIN, the global `governor`): the
 // city screen's governor button, its key and the main screen's menu of a

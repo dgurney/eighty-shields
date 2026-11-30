@@ -5,13 +5,13 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/ui/game_menu.h"
 #include "civ3/ui/context_menu.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -168,7 +168,7 @@ if (vk == 0x1b) {
 		gui->toggle_units_control(screen->main_gui_units_control() ^ 1);
 		break;
 	case 0x0d: {
-		net::screens::NoticePopupView* notice = &the_notice_popup();
+		NoticePopup* notice = &the_notice_popup();
 		Window* window = notice;
 		if (window->Window::shown()) {
 			notice->timer.stop();

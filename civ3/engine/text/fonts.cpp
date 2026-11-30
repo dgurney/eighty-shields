@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -15,7 +15,7 @@ CIV3_STRING(font_default_name, "Times New Roman");
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/text_layout.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include <cstring>
 

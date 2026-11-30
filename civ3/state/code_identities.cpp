@@ -1,5 +1,5 @@
 // Original entry addresses of functions stored in callback fields, for value hashing.
-#include "civ3/guest/hand_written.h"
+#include "civ3/x86.h"
 #include "jgl/graphsy.h"
 
 #include "civ3/engine/biq_record_destruct.h"

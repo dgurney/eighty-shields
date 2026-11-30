@@ -3,7 +3,7 @@
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 uint32_t civ3::engine::engine_noop_argument(Word) { return 0; }
 uint32_t civ3::engine::engine_zero_argument(uint32_t) { return 0; }

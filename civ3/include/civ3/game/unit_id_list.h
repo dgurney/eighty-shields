@@ -3,9 +3,9 @@
 // and a network game's attacks.
 #pragma once
 
-#include "civ3/guest/native.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

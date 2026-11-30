@@ -1,7 +1,7 @@
 // Spaceship screen (F10): ten ship parts plus a hotspot surface at +0x574 (part index, or 0xfc..0xfe for buttons).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 { struct MpObject; }

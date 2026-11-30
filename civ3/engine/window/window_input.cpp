@@ -5,7 +5,7 @@
 #include "civ3/ui/control_node.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "platform/input.h"
 
 namespace civ3::engine {

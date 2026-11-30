@@ -2,7 +2,7 @@
 // advance, the defender's fortifying, the attacker's return and the attack
 // of a bombarder, and a network game's queued fortifying.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/unit.h"
 #include "civ3/engine/animation.h"
@@ -12,7 +12,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/timer.h"
 #include "civ3/game/state.h"
 

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The scenario's LEAD records, its players as the scenario sets them up. The
 // game's players are another structure (civ3::Player), which the scenario's

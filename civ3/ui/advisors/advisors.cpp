@@ -5,7 +5,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/image_strings.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
@@ -28,7 +28,7 @@
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/map_view.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

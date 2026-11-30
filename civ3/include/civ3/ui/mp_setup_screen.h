@@ -7,7 +7,7 @@
 // network game's start runs (mp_setup_screen).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/controls.h"
@@ -16,7 +16,7 @@
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

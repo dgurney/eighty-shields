@@ -16,8 +16,8 @@
 #include "civ3/game/start_up.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/win_main.h"
-#include "civ3/guest/override.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/exe_names.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/map_view.h"
 #include "jgl/crt.h"
 #include "platform/host/autotest.h"
@@ -149,12 +149,12 @@ void init_engine_and_scenario() {
 	civ3::color_key() = 0x80007c1fu;
 	civ3::engine::window_graphics()->start();
 
-	civ3::ScratchView<civ3::UiRect> rect;
+	civ3::ScratchObject<civ3::UiRect> rect;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = 1024;
 	rect->bottom = 768;
-	civ3::unit_art::set_up(&civ3::the_unit_art(), rect.view());
+	civ3::unit_art::set_up(&civ3::the_unit_art(), rect.get());
 	civ3::game::save_version_reset();
 
 	civ3::Scenario* s = &civ3::the_scenario();

@@ -6,13 +6,13 @@
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include <cstring>
 
 #include "civ3/game/biq/era.h"

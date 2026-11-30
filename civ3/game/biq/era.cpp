@@ -7,7 +7,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // researcher_name(era), thiscall on the scenario: one of the era's
 // researchers' names, by rand() over those used, or the first where none

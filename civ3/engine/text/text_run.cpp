@@ -9,7 +9,7 @@
 #include "civ3/text.h"
 #include "civ3/ui/picker.h"
 #include "civ3/engine/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

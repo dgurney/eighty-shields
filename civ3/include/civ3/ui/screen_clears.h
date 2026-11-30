@@ -3,7 +3,7 @@
 // choices none (-1) and its counts and scrolls 0.
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_domestic.h"
 #include "civ3/ui/advisor_foreign.h"

@@ -7,12 +7,12 @@
 // do [guess], so the results are constants; they still make the calls.
 
 #include "civ3/game/biq/game_rules.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/clamp.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "version.h"
 

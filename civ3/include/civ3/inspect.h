@@ -1,7 +1,7 @@
 // Named source objects and live allocations visible to the value-hash walk.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/heap.h"
 
 #include <algorithm>
@@ -13,9 +13,9 @@ namespace civ3::inspect {
 
 using Address = const uint8_t*;
 template<class V> V object(Address address) {
-	return detail::Backing::at_storage<V>(const_cast<uint8_t*>(address));
+	return reinterpret_cast<V>(const_cast<uint8_t*>(address));
 }
-template<class T> Address address(const T& value) { return detail::Backing::pointer(value); }
+template<class T> Address address(T* value) { return reinterpret_cast<Address>(value); }
 
 struct ImageRange {
 	uint32_t symbol;

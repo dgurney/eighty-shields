@@ -4,7 +4,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/scenario.h"
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace civ3::ui {

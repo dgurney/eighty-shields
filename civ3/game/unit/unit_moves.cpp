@@ -13,10 +13,10 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
@@ -338,7 +338,7 @@ int32_t civ3::Unit::can_teleport_to(int32_t x, int32_t y) {
 	Unit* u = this;
 	int32_t y_slot = y;
 	civ3::TileHolders holders{};
-	TileHolders* h = civ3::native_view<TileHolders>(holders);
+	TileHolders* h = &holders;
 	Map* map = &the_map();
 	const int32_t owner = u->owner;
 	if (u->holders_at(h, x, y) == 1) return 0x10;

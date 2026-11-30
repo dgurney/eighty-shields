@@ -2,9 +2,9 @@
 
 #include "civ3/engine/arena_list.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/word.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
+#include "civ3/word.h"
 
 // The name list: the list template's instance that the interface's controls
 // keep their rows and lines in, 0x30 bytes with a cursor, its nodes and its

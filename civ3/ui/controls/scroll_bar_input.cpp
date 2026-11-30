@@ -13,7 +13,7 @@
 // its value (the position, or the reverse for bounds given descending), and
 // the bar's callbacks (+0x13b8, +0x13bc) the same; its event hooks 28 and
 // 29 through their slot 0x1c.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/controls.h"

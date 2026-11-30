@@ -4,7 +4,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/biq/world_size.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // The cities and the tech rate as one group, the unknown bytes and the name
 // alone, then the map's numbers as one group. Returns fseek's result.

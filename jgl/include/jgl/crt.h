@@ -1,7 +1,7 @@
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/native.h"
+#include "civ3/jgl_names.h"
+#include "civ3/by_value.h"
 
 namespace jgl::crt {
 void* malloc(uint32_t size);

@@ -5,9 +5,9 @@
 #include "civ3/game/animation_queue.h"
 #include "civ3/net/net_queue.h"
 #include "civ3/net/meetings.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/unit_id_list.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3::net {
 struct AbandonCityMessage;

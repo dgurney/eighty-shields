@@ -14,9 +14,9 @@
 #include "civ3/ui/mp_filters.h"
 #include "civ3/ui/replay_screen.h"
 #include "platform/host/autotest.h"
-#include "civ3/guest/inspect.h"
+#include "civ3/inspect.h"
 #include "platform/hash.h"
-#include "civ3/guest/word.h"
+#include "civ3/word.h"
 
 #include <algorithm>
 #include <cinttypes>

@@ -1,10 +1,9 @@
 // The game's classes' support: their field listings (CIV3_FIELDS) for the
-// value hash and the save checks, their vtable words, and the conversions
-// between an object and the places in it the original's code computes.
+// value hash and the save checks, and their original vtables (Vtable).
 #pragma once
 
 #include "civ3/float.h"
-#include "civ3/guest/hand_written.h"
+#include "civ3/x86.h"
 #include "platform/log.h"
 
 #include <array>
@@ -54,23 +53,6 @@ template <class C, class M> decltype(auto) field_value(const C& c, M m) {
 
 // A game structure that is an ordinary class, listed by CIV3_FIELDS.
 template <class X> concept plain_class = requires { typename X::civ3_fields; };
-
-struct Backing {
-	template <class X> static uint8_t* pointer(const X& x) {
-		if constexpr (std::is_pointer_v<X>) return reinterpret_cast<uint8_t*>(const_cast<std::remove_cv_t<std::remove_pointer_t<X>>*>(x));
-		else if constexpr (requires { x.storage; }) return reinterpret_cast<uint8_t*>(x.storage);
-		else if constexpr (requires { x.pointer_; }) return x.pointer_;
-		else return reinterpret_cast<uint8_t*>(const_cast<X*>(&x));
-	}
-	template <class P> static P pointer_to(const void* p) {
-		return P(static_cast<uint8_t*>(const_cast<void*>(p)));
-	}
-	template <class P> static P at_storage(void* pointer) {
-		if constexpr (std::is_reference_v<P>) return *static_cast<std::remove_reference_t<P>*>(pointer);
-		else if constexpr (std::is_pointer_v<P>) return static_cast<P>(pointer);
-		else return P(pointer);
-	}
-};
 
 } // namespace detail
 

@@ -2,7 +2,7 @@
 // (civ3/ui/art/scenario_art_free.cpp).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/main_screen.h"
 

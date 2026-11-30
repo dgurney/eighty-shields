@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/game/map.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // Tile queries for player 0 read the map directly. Other players may see remembered overlays.
 // Changing flags or resources also updates yields for the local city.

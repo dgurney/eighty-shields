@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/ui/scenario_list.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // The scenario screen's own methods (civ3/ui/scenario_screen.cpp).
 namespace civ3::ui {

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "platform/audio.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/word.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/word.h"
 
 // Sound proxy and mixer structures.
 namespace civ3 {

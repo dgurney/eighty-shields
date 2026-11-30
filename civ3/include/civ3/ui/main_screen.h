@@ -6,14 +6,14 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_id_list.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/animator_state.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // The main screen: the form (C3X's Main_Screen_Form, the global main_screen)
 // that shows the map, takes the player's keys and clicks and turns them into

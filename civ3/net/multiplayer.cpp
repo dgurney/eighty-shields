@@ -11,7 +11,7 @@
 #include "civ3/net/layer.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 bool civ3::net::is_multiplayer() {
 	const civ3::net::LayerState state = civ3::net::multiplayer_state();

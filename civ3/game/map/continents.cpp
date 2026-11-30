@@ -8,9 +8,9 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 namespace {
 namespace source_literals {

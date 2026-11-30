@@ -2,7 +2,7 @@
 // turn tail-jumps to the turn's addition.
 
 #include "civ3/game/replay.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
@@ -14,7 +14,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/score.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

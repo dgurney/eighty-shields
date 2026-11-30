@@ -9,8 +9,8 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/victory.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/game_popup.h"
@@ -45,7 +45,7 @@ void civ3::MainScreen::retire() {
 void civ3::MainScreen::victory_movie(uint8_t race) {
 	MainScreen* screen = this;
 	MoviePlayer playback{};
-	MoviePlayer* player = civ3::native_view<MoviePlayer>(playback);
+	MoviePlayer* player = &playback;
 	civ3::FixedString<0x104> path{};
 	civ3::game::game_cleanup();
 	civ3::engine::movie_player_construct(player);

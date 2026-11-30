@@ -1,6 +1,6 @@
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/radio_list.h"

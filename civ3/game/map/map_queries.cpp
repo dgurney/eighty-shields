@@ -10,7 +10,7 @@
 // the offsets' dwords in guest memory, whose addresses neighbor_offset
 // takes: they are below the calls' esp here, the original's in its frame.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/resource.h"
@@ -22,7 +22,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

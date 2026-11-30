@@ -16,7 +16,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/install.h"
 
 #include "civ3/crt/runtime.h"

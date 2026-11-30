@@ -286,19 +286,19 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string packed_path = R"(Saves\RuleTest\rule-dcl.bin)", unpacked_path = R"(Saves\RuleTest\rule-dcl.txt)";
 	const ScratchString from(source), packed(packed_path), unpacked(unpacked_path);
 	{
-		const ScratchView<TempFile> temp{};
-		save::temp_file_construct(temp.view());
-		const uint32_t r = temp.view()->TempFile::compress_file(from.ptr(), packed.ptr());
-		temp.view()->TempFile::destruct();
+		const ScratchObject<TempFile> temp{};
+		save::temp_file_construct(temp.get());
+		const uint32_t r = temp.get()->TempFile::compress_file(from.ptr(), packed.ptr());
+		temp.get()->TempFile::destruct();
 		const GameFile out = read_file(packed_path);
 		h.check("compress_file", "0x005f7540", "pedia_icons", Record().add("result", r)
 		        .add("size", static_cast<uint32_t>(out.bytes.size())).hex("hash", fnv1a(out.bytes)));
 	}
 	{
-		const ScratchView<TempFile> temp{};
-		save::temp_file_construct(temp.view());
-		const char* const r = temp.view()->TempFile::decompress_file(packed.ptr(), unpacked.ptr());
-		temp.view()->TempFile::destruct();
+		const ScratchObject<TempFile> temp{};
+		save::temp_file_construct(temp.get());
+		const char* const r = temp.get()->TempFile::decompress_file(packed.ptr(), unpacked.ptr());
+		temp.get()->TempFile::destruct();
 		const GameFile out = read_file(unpacked_path);
 		h.check("decompress_file", "0x005f76c0", "pedia_icons", Record()
 		        .add("to_out", r == unpacked.ptr()).add("same", out.bytes == plain.bytes));
@@ -328,17 +328,17 @@ h.load_save("saves/rome_multiplayer.SAV");
 		          "The saved file matches the original compressor on zero-padded units");
 		const std::string comparison = R"(Saves\RuleTest\rule-dcl-comparison.SAV)";
 		const ScratchString copy(comparison);
-		const ScratchView<TempFile> temp{};
-		save::temp_file_construct(temp.view());
-		h.require(temp.view()->TempFile::decompress_file(out.ptr(), copy.ptr()) == copy.ptr(),
+		const ScratchObject<TempFile> temp{};
+		save::temp_file_construct(temp.get());
+		h.require(temp.get()->TempFile::decompress_file(out.ptr(), copy.ptr()) == copy.ptr(),
 		          "The compressed game can be decompressed");
 		const GameFile fixture = read_file(R"(Saves\RuleTest\test.SAV)");
 		GameFile comparison_game = read_file(comparison);
 		restore_fixture_unit_padding(h, fixture.bytes, comparison_game.bytes);
 		h.require(write_file(comparison, comparison_game.bytes), "The comparison copy was written");
-		h.require(temp.view()->TempFile::compress_file(copy.ptr(), nullptr) == 0,
+		h.require(temp.get()->TempFile::compress_file(copy.ptr(), nullptr) == 0,
 		          "The comparison copy was compressed");
-		temp.view()->TempFile::destruct();
+		temp.get()->TempFile::destruct();
 		const GameFile packed_game = read_file(comparison);
 		remove_file(comparison);
 		remove_file(game_packed);
@@ -355,12 +355,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 		h.require(write_file(cut_path, whole.bytes.substr(0, 0xa40)), "The cut file can be written");
 		remove_file(cut_out);
 		const ScratchString cut(cut_path), out(cut_out);
-		const ScratchView<TempFile> temp{};
-		save::temp_file_construct(temp.view());
-		const char* const r = temp.view()->TempFile::decompress_file(cut.ptr(), out.ptr());
+		const ScratchObject<TempFile> temp{};
+		save::temp_file_construct(temp.get());
+		const char* const r = temp.get()->TempFile::decompress_file(cut.ptr(), out.ptr());
 		const std::string temp_name(temp->name.view());
 		const GameFile left = read_file(temp_name);
-		temp.view()->TempFile::destruct();
+		temp.get()->TempFile::destruct();
 		h.check("explode", "0x00649400", "cut_short", Record().add("to_path", r == cut.ptr())
 		        .add("out_made", exists(cut_out)).add("temp_size", static_cast<uint32_t>(left.bytes.size()))
 		        .hex("temp_hash", fnv1a(left.bytes)).add("temp_removed", !exists(temp_name)));
@@ -394,8 +394,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const std::string path = R"(Saves\RuleTest\rule-mapped.bin)";
 	h.require(write_file(path, std::string(0x123, 'M')), "The file can be written");
 	const ScratchString name(path);
-	const ScratchView<MappedFile> storage{};
-	MappedFile* file = engine::mapped_file_construct(storage.view());
+	const ScratchObject<MappedFile> storage{};
+	MappedFile* file = engine::mapped_file_construct(storage.get());
 	uint8_t* const view = file->open(name.ptr(), 1u);
 	h.require(view != 0, "The file maps");
 	const uint32_t first_handle = file->handle;
@@ -431,10 +431,10 @@ void test_temp_file(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const std::string path = "save3.tmp";
 	h.require(write_file(path, "temporary"), "The temporary file can be written");
-	const ScratchView<TempFile> temp{};
-	save::temp_file_construct(temp.view());
+	const ScratchObject<TempFile> temp{};
+	save::temp_file_construct(temp.get());
 	temp->name.assign_padded(path);
-	temp.view()->TempFile::destruct();
+	temp.get()->TempFile::destruct();
 	const bool removed = !exists(path);
 	remove_file(path);
 	h.check("temp_file_destruct", "0x005f7820", "existing", Record().add("removed", removed));
@@ -467,10 +467,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// minor 2 read (0x005920e0's test of the minor, then of a GUID's).
 	{
 		const ScratchString saved(R"(Saves\RuleTest\test.SAV)"), plain(R"(Saves\RuleTest\rule-plain.SAV)");
-		const ScratchView<TempFile> temp{};
-		save::temp_file_construct(temp.view());
-		temp.view()->TempFile::decompress_file(saved.ptr(), plain.ptr());
-		temp.view()->TempFile::destruct();
+		const ScratchObject<TempFile> temp{};
+		save::temp_file_construct(temp.get());
+		temp.get()->TempFile::decompress_file(saved.ptr(), plain.ptr());
+		temp.get()->TempFile::destruct();
 	}
 	// A saved game written uncompressed is not exploded.
 	GameFile plain = read_file(R"(Saves\RuleTest\rule-plain.SAV)");
@@ -539,10 +539,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	Player* p = player(static_cast<uint32_t>(the_main_screen().screen_player));
 	// A custom leader's name of the new game's screen.
 	p->custom_leader_name.assign_padded("Gaius Julius");
-	const ScratchView<HallOfFame> hall{};
-	hall_of_fame::scores_write(hall.view(), 3, 1);
+	const ScratchObject<HallOfFame> hall{};
+	hall_of_fame::scores_write(hall.get(), 3, 1);
 	const GameFile written = read_file(path);
-	hall.view()->read_scores();
+	hall.get()->read_scores();
 	std::string names;
 	int32_t n = 0;
 	for (HighScore* e = hall->scores.first; e; e = e->next) {
@@ -576,8 +576,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// asked for the chosen file's name (the argument 1): a new file to save
 	// to, and a scenario of the install to open.
 	const auto choose = [&](const char* function, const char* address, bool save, std::string_view guest) {
-		const ScratchView<FileDialog> storage{};
-		FileDialog* dialog = file_dialog::construct(storage.view());
+		const ScratchObject<FileDialog> storage{};
+		FileDialog* dialog = file_dialog::construct(storage.get());
 		dialog->set_title(title.ptr());
 		dialog->set_extension(extension.ptr());
 		dialog->add_filter(pattern.ptr(), description.ptr());
@@ -720,9 +720,9 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchString name(path), mode("rb");
 		CrtFile* const f = crt::fopen(name.ptr(), mode.ptr());
 		h.require(f != 0, "The record can be read");
-		const ScratchView<BiqVersion> v{};
-		v.view()->BiqVersion::reset();
-		v.view()->BiqVersion::read(f);
+		const ScratchObject<BiqVersion> v{};
+		v.get()->BiqVersion::reset();
+		v.get()->BiqVersion::read(f);
 		crt::fclose(f);
 		h.check("biq_version_read", "0x005e8180", "length_" + std::to_string(length), Record()
 		        .add("unknown_4", v->unknown_4).add("unknown_8", v->unknown_8)
@@ -862,8 +862,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString folder(R"(Scenarios\Rule Folder.biq)");
 	crt::_mkdir(folder.ptr());
 	{
-		const ScratchView<ScenarioScreen> storage{};
-		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 1);
+		const ScratchObject<ScenarioScreen> storage{};
+		ScenarioScreen* screen = ui::scenario_screen_construct(storage.get(), 1);
 		screen->load_labels();
 		screen->load_art();
 		screen->fill_list();
@@ -888,8 +888,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// The screen shown with the lists the destructor emptied, as a folder
 	// without scenario files leaves them: no row to select.
 	{
-		const ScratchView<ScenarioScreen> storage{};
-		ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
+		const ScratchObject<ScenarioScreen> storage{};
+		ScenarioScreen* screen = ui::scenario_screen_construct(storage.get(), 0);
 		screen->load_labels();
 		screen->load_art();
 		Scenario* s = &the_scenario();
@@ -914,8 +914,8 @@ CIV3_RULE_TEST("files", "scenario_lists_fill", "0x0059dd50", test_scenario_lists
 // listed after the kept ones; a find without a file empties it.
 void test_conquests_find(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const ScratchView<ScenarioScreen> storage{};
-	ScenarioScreen* screen = ui::scenario_screen_construct(storage.view(), 0);
+	const ScratchObject<ScenarioScreen> storage{};
+	ScenarioScreen* screen = ui::scenario_screen_construct(storage.get(), 0);
 	const auto find = [&](const char* case_name, std::string_view name) {
 		const ScratchString text(name);
 		const bool found = screen->find_scenario(text.ptr());
@@ -1011,8 +1011,8 @@ CIV3_RULE_TEST("files", "scenario_load_sequence", "0x0059ab50", test_load_sequen
 // become the surface's, or, with none, its own or 1.
 void test_surface_init(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const ScratchView<Surface> storage{};
-	Surface* s = engine::surface_construct(storage.view());
+	const ScratchObject<Surface> storage{};
+	Surface* s = engine::surface_construct(storage.get());
 	const uint32_t first = s->Surface::init(0x80u, 0x80u, 0u, 1u, 0u, 0u);
 	const uint32_t given = s->jgl_flags;
 	const uint32_t second = s->Surface::init(0x20u, 0x20u, 0u, 0u, 0u, 0u);

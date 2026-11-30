@@ -22,7 +22,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 #include "civ3/game/state.h"

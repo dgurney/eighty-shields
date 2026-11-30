@@ -1,13 +1,13 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // Foreign advisor screen (F4).
 namespace civ3 {

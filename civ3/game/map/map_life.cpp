@@ -7,8 +7,8 @@
 #include "civ3/game/map_life.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 #include "civ3/game/interface.h"
 
 namespace {

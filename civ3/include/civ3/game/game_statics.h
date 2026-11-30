@@ -4,7 +4,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/palace.h"
 #include "civ3/game/score.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/game/id_list.h"
 
 namespace civ3::game {

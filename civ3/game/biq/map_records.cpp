@@ -8,11 +8,11 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/raw.h"
 
 #include <cstring>

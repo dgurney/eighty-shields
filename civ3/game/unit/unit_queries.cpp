@@ -1,8 +1,8 @@
 // Unit* attribute, visibility, army, and escorter queries.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"

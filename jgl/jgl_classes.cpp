@@ -7,8 +7,8 @@
 #include "jgl/sprite.h"
 #include "jgl/surface.h"
 #include "jgl/vtable_methods.h"
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/jgl_names.h"
+#include "civ3/vtable_traps.h"
 
 // jgl::object_vtable
 civ3::Vtable jgl::Object::class_vtable() const { return JGL_VTABLE(object_vtable); }

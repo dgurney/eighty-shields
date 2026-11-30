@@ -8,7 +8,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/game/labels.h"
 #include "civ3/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/file_browser.h"

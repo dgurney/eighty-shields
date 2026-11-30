@@ -10,17 +10,14 @@
 // its own is registered by CIV3_GLOBAL_PART beside its owner.
 #pragma once
 
-#include "civ3/guest/literal.h"
-#include "civ3/guest/view.h"
+#include "civ3/literals.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
 
 namespace civ3 {
-
-// A global is the variable itself.
-template <class T> using global_t = T&;
 
 // The address of a global: its text's first character, an array's first
 // element, or the object.
@@ -30,6 +27,13 @@ template <auto Accessor> auto global_ptr() {
 	else if constexpr (std::is_array_v<std::remove_reference_t<decltype(g)>>) return &g[0];
 	else return &g;
 }
+
+namespace detail {
+
+// A global's variable at its place.
+template <class T> T& global_at(void* place) { return *static_cast<T*>(place); }
+
+} // namespace detail
 
 } // namespace civ3
 
@@ -43,8 +47,8 @@ template <auto Accessor> auto global_ptr() {
 
 #define CIV3_GLOBAL_STORAGE(ns, name, ...) (&::civ3::detail::variable<::ns::globals::name, std::type_identity_t<__VA_ARGS__>>.value)
 #define CIV3_GLOBAL_ACCESS(accessor, place, ...) \
-	inline ::civ3::global_t<__VA_ARGS__> accessor() { \
-		return ::civ3::detail::Backing::at_storage<::civ3::global_t<__VA_ARGS__>>(place); \
+	inline std::type_identity_t<__VA_ARGS__>& accessor() { \
+		return ::civ3::detail::global_at<std::type_identity_t<__VA_ARGS__>>(place); \
 	}
 
 #define CIV3_GLOBAL_IN(ns, accessor, name, ...) \

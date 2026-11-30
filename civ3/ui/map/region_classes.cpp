@@ -3,8 +3,8 @@
 // slot holds.
 #include "civ3/engine/regions.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // region_entry_vtable, 0x006716f0
 civ3::Vtable civ3::RegionEntry::class_vtable() const { return CIV3_VTABLE(region_entry_vtable); }

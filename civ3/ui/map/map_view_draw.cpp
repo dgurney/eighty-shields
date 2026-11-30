@@ -9,7 +9,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
 
@@ -17,7 +17,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/raw.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"

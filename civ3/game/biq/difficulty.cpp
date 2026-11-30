@@ -5,7 +5,7 @@
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // The name, then the rest as one group. Returns fseek's result.
 int32_t civ3::biq::Difficulty::read(CrtFile* file) {

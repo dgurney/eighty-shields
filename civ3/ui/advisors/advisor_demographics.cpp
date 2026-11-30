@@ -19,7 +19,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/context_menu.h"
 
 namespace {
@@ -36,7 +36,7 @@ CIV3_STRING(str_demo_win, "DEMO_WIN");
 #include "platform/cp1252.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 
 #include <algorithm>

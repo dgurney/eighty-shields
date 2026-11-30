@@ -1,7 +1,7 @@
 // Owned temporary values for rule cases and host callers of game functions.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <algorithm>
 #include <memory>
@@ -22,20 +22,20 @@ public:
 	operator T() const { return get(); }
 	void set(T v) const { storage_ = v; }
 	Scratch& operator=(T v) { set(v); return *this; }
-	T* ptr() const { return detail::Backing::pointer_to<T*>(&storage_); }
+	T* ptr() const { return &storage_; }
 
 private:
 	mutable T storage_;
 };
 
 // A few screen layouts exceed the Windows thread stack limit.
-template <class V> class ScratchView {
+template <class V> class ScratchObject {
 public:
-	ScratchView() : object_(new V()) {}
-	V* view() const { return object_.get(); }
-	operator V*() const { return view(); }
-	V* operator->() const { return view(); }
-	V* ptr() const { return view(); }
+	ScratchObject() : object_(new V()) {}
+	V* get() const { return object_.get(); }
+	operator V*() const { return get(); }
+	V* operator->() const { return get(); }
+	V* ptr() const { return get(); }
 
 private:
 	// The game's classes have no virtual destructors: the object is ended as
@@ -55,8 +55,8 @@ public:
 	// latter's memcpy against the length whose + 1 wraps to 0, and warns.
 	explicit ScratchString(std::string_view text) : buffer_(text.size() + 1) { std::copy(text.begin(), text.end(), buffer_.begin()); }
 	explicit ScratchString(uint32_t capacity) : buffer_(capacity ? capacity : 1u) {}
-	const char* ptr() const { return detail::Backing::pointer_to<const char*>(buffer_.data()); }
-	char* mut_ptr() const { return detail::Backing::pointer_to<char*>(buffer_.data()); }
+	const char* ptr() const { return buffer_.data(); }
+	char* mut_ptr() const { return buffer_.data(); }
 	std::string_view str() const { return buffer_.data(); }
 
 private:

@@ -2,7 +2,7 @@
 #include "platform/lifetime.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/host.h"
 
 civ3::SoundDevice* civ3::engine::sound_wave_static_construct() {

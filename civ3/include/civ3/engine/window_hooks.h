@@ -1,7 +1,7 @@
 // The notification hooks inherited by engine windows.
 #pragma once
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 namespace civ3 {
 // The sounds played on a window's events (Window::event_hooks).
 struct SoundProxy;

@@ -1,7 +1,7 @@
 // The handlers of the network game's received messages of units
 // (civ3/include/civ3/net/received.h).
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/state.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/mp_setup.h"

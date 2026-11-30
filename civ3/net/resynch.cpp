@@ -4,17 +4,17 @@
 
 #include "civ3/game/animation_queue.h"
 #include "civ3/net/state.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/raw.h"
 #include "civ3/net/meetings.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

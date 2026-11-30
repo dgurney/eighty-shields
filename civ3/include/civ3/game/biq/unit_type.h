@@ -1,9 +1,9 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/word.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
+#include "civ3/word.h"
 
 // The scenario's unit types, its PRTO section: one record per unit type,
 // whose fields are the file's from the record's length on. A unit's type is

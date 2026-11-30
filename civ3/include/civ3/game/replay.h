@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The replay log, which the end-of-game replay shows (civ3/game/replay.cpp):
 // a static object (0x00c88588), the saved game's RPLS record, holding a

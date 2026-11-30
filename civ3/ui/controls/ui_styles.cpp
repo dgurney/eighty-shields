@@ -19,7 +19,7 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/window_defaults.h"
 #include "civ3/ui/front_end.h"

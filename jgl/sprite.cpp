@@ -4,10 +4,10 @@
 #include "jgl/crt.h"
 #include "jgl/state.h"
 #include "jgl/object.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/sprite.h"
 #include "jgl/graphsy.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 
 namespace jgl::sprite {

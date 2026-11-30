@@ -2,8 +2,8 @@
 // Owns the window, display modes, message pumps, screen presentation, and JGL object factories.
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/global.h"
+#include "civ3/jgl_names.h"
+#include "civ3/globals.h"
 #include "jgl/surface.h"
 
 #include <cstddef>

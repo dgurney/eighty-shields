@@ -9,7 +9,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/raw.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 using civ3::JglPalette;

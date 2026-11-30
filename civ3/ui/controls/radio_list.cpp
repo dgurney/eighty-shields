@@ -10,7 +10,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/raw.h"

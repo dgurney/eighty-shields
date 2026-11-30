@@ -4,8 +4,8 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/game/folded_methods.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // sound_base_vtable, 0x00670fd0
 civ3::Vtable civ3::SoundBase::class_vtable() const { return CIV3_VTABLE(sound_base_vtable); }

@@ -1,7 +1,7 @@
 // The handlers of the network game's received messages of cities'
 // production, queues and citizens (civ3/include/civ3/net/received.h).
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/senders.h"
 #include "civ3/engine/startup.h"
 #include "civ3/net/layer_globals.h"

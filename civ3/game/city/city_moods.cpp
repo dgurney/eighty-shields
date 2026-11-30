@@ -7,7 +7,7 @@
 // The original reads the players' fields at their players_ globals,
 // indexed by the player, as the tester keeps them.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
@@ -17,7 +17,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 #include <algorithm>
 

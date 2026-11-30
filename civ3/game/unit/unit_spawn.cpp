@@ -11,7 +11,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "platform/input.h"
@@ -25,7 +25,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include "civ3/game/state.h"
 

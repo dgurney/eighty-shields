@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/game/image_strings.h"
-#include "civ3/guest/format_arguments.h"
-#include "civ3/guest/override.h"
+#include "civ3/crt/format_arguments.h"
+#include "civ3/exe_names.h"
 
 // The game's debug remark groups and their original variadic call sites.
 namespace civ3::game {

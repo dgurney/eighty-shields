@@ -5,7 +5,7 @@
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "jgl/graphsy.h"
 
 namespace civ3::engine {

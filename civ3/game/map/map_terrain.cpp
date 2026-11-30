@@ -9,8 +9,8 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "platform/file.h"
 #include "platform/process.h"
 #include "platform/timer.h"

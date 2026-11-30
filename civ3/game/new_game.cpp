@@ -6,7 +6,7 @@
 // The setup draws the random civilizations on the C runtime's rand, whose
 // state is the game's, in the original's order.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/biq/game_rules.h"
@@ -31,7 +31,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 #include "civ3/net/state.h"
 

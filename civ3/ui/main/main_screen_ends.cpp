@@ -18,11 +18,11 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include <cstring>
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/map_view.h"

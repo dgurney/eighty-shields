@@ -11,7 +11,7 @@
 #include "civ3/game/map_queries.h"
 #include "civ3/text.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/building.h"
@@ -26,7 +26,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/state.h"
 
 #include <cstdint>

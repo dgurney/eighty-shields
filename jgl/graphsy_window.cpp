@@ -1,7 +1,7 @@
 // jgl.dll's window procedure (0x1003c730) and its handlers (0x1003cc10..0x1003cec0):
 // the window's events to the event sink's slots, and painting.
 
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/state.h"
 #include "jgl/graphsy.h"
 #include "jgl/palette.h"

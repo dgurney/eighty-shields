@@ -4,7 +4,7 @@
 #include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/crt/format.h"

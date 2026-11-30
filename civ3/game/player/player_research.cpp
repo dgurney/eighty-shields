@@ -21,8 +21,8 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/net/layer_globals.h"
 #include <bit>

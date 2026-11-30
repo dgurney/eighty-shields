@@ -17,9 +17,9 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/platform.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
+#include "civ3/host_pointers.h"
 #include "civ3/game/state.h"
 #include "civ3/raw.h"
 

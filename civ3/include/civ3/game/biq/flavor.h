@@ -6,8 +6,8 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 namespace civ3::biq {
 

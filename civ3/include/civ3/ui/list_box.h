@@ -2,10 +2,10 @@
 
 #include "civ3/engine/arena.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // The list box: a control of rows of text, each with an id, that the player
 // picks one of, scrolled when they do not all fit; the scenario list's box

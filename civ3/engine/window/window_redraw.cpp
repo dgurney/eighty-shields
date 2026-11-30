@@ -1,7 +1,7 @@
 // A form's area drawn again and shown: the windows over it redrawn into the
 // screen, back to front, the software cursor's background saved under it,
 // and the rectangle presented.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"

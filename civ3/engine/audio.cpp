@@ -2,7 +2,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 #include "platform/audio.h"
 

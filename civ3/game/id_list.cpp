@@ -4,7 +4,7 @@
 
 #include "civ3/game/id_list.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace civ3::id_list {

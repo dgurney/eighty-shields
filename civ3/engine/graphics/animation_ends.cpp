@@ -10,7 +10,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include <bit>
 

@@ -4,5 +4,5 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/frame_sprites.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 

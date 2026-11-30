@@ -3,5 +3,5 @@
 #pragma once
 
 #include "civ3/engine/pcx.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/native.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
+#include "civ3/by_value.h"
 
 // Text substitution records that the popups and the drawing code share.
 namespace civ3 {

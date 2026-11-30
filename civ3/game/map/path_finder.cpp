@@ -7,7 +7,7 @@
 // the searching player's sight and treaties through `players`, its wars
 // through players_at_war.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -18,7 +18,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 #include <algorithm>

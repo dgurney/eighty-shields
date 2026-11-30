@@ -7,7 +7,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/picker.h"
 
 namespace {

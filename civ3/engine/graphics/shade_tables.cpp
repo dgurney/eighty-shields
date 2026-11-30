@@ -5,7 +5,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 
 namespace {

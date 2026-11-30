@@ -5,7 +5,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/net/multiplayer.h"
@@ -13,7 +13,7 @@
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/civilopedia.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

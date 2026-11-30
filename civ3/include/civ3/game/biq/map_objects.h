@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The scenario's map sections that put things on the map: CITY, CLNY, SLOC
 // and UNIT. Their readers keep what is left of a record's length in a local,

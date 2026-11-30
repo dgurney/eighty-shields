@@ -6,5 +6,5 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 

@@ -1,6 +1,6 @@
 // Strike orders and the advance after a battle.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/game/map_queries.h"
@@ -15,7 +15,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 #include <algorithm>

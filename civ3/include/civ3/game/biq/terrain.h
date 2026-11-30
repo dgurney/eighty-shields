@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The scenario's terrains, its TERR section: always 14 records, by the
 // terrain types of the tiles (Tile's desert to ocean), whose fields are the

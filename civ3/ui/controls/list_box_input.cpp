@@ -5,14 +5,14 @@
 // A rectangle whose address the paint passes on stays where the original's
 // frame has it, 0x10 bytes below the entry esp.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "platform/input.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/regions.h"

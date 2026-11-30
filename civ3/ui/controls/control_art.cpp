@@ -3,7 +3,7 @@
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/animator.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

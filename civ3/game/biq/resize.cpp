@@ -13,7 +13,7 @@
 #include "records.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 

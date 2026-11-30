@@ -13,8 +13,8 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_id_list.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // list_item_vtable, 0x00669058
 civ3::Vtable civ3::IdItem::item_class() const { return CIV3_VTABLE(list_item_vtable); }

@@ -1,7 +1,7 @@
 // The popup's setters: its buttons' texts and tooltips, the default OK and
 // Cancel labels, its title, a line of its list, the choices' row size and
 // selection, and its place.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
 #include "civ3/engine/window_graphics.h"
@@ -12,7 +12,7 @@
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/state.h"
 

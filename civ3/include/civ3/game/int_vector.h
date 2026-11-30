@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // The int vector's methods that hand-written code inlines as the original
 // does (civ3/game/int_vector.cpp).

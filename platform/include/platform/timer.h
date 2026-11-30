@@ -5,7 +5,7 @@
 #include "platform/clock.h"
 
 // The holder of the proofs that a spin of the original may be waited out
-// (Spin), civ3/include/civ3/guest/symbols.h. jgl.dll's code has none.
+// (Spin), civ3/include/civ3/symbols.h. jgl.dll's code has none.
 namespace civ3::spins {
 struct Proven;
 }

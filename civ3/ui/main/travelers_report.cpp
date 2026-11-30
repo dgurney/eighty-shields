@@ -3,10 +3,10 @@
 // that open an advisor.
 
 #include "civ3/engine/snippets.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/engine/text.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/game.h"

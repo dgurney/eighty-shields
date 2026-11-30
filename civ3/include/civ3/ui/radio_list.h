@@ -1,8 +1,8 @@
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/list_box.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/ui/check_box.h"
 
 // The radio list (constructor 0x0061c7e0): a control of rows of which the

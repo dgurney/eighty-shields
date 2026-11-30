@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 CIV3_GLOBAL(destructed_sprites, text_sprite_destructed, uint8_t);

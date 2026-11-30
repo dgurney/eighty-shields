@@ -10,7 +10,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/received.h"
 

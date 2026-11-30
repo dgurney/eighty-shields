@@ -11,8 +11,8 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // text_reader_vtable, 0x00666218
 civ3::Vtable civ3::TextReader::class_vtable() const { return CIV3_VTABLE(text_reader_vtable); }

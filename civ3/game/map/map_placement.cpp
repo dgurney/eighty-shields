@@ -12,14 +12,14 @@
 
 #include "civ3/game/biq/terrain.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include <algorithm>
 

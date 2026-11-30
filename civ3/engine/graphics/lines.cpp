@@ -2,7 +2,7 @@
 // and draws with the platform's line pens.
 #include "civ3/engine/drawing.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/lines.h"
 
 namespace {

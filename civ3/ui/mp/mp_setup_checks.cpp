@@ -2,7 +2,7 @@
 #include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/layer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

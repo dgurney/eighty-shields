@@ -4,7 +4,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/crt/format.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
@@ -29,7 +29,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 #include <cstdint>

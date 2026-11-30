@@ -10,7 +10,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/word.h"
+#include "civ3/word.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/ui/controls.h"

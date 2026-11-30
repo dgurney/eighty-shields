@@ -17,12 +17,12 @@
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

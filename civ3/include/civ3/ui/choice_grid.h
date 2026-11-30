@@ -2,8 +2,8 @@
 
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/word.h"
+#include "civ3/by_value.h"
+#include "civ3/word.h"
 #include "civ3/ui/controls.h"
 
 // Picture grid control with virtual bases Form and ListBoxBase.

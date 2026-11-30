@@ -1,7 +1,7 @@
 // Hit testing and tooltips over the engine's hit regions.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/regions.h"
 
 namespace civ3 {

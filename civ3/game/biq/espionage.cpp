@@ -4,7 +4,7 @@
 #include "civ3/game/biq/espionage.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // The texts alone, then the numbers as one group. Returns fseek's result.
 int32_t civ3::biq::Espionage::read(CrtFile* file) {

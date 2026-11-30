@@ -5,8 +5,8 @@
 #include "civ3/game/game.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/word.h"
+#include "civ3/by_value.h"
+#include "civ3/word.h"
 
 namespace civ3::game {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/window_graphics.h"
 

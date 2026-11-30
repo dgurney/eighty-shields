@@ -18,7 +18,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
 #include "civ3/game/state.h"

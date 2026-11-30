@@ -5,8 +5,8 @@
 #include "game_start.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"

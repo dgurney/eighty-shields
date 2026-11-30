@@ -3,7 +3,7 @@
 // The form's drawing: a rectangle of it shown, its surface made again at a
 // new size, its frame's four surfaces drawn from its sprites, and its
 // surface copied into the screen as the drawing order reaches it.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"

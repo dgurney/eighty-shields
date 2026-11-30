@@ -3,7 +3,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 namespace civ3 {
 

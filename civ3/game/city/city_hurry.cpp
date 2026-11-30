@@ -6,14 +6,14 @@
 // The original reads the players' fields at their players_ globals,
 // indexed by the player, as the tester keeps them.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"

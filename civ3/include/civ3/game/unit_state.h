@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3 {
 

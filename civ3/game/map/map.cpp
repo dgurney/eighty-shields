@@ -4,10 +4,10 @@
 // inline in civ3/include/civ3/game/map.h. Coordinates are signed, and their
 // arithmetic wraps, as the original's does.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

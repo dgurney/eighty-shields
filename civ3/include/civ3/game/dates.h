@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/game/game.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 namespace civ3::game {
 

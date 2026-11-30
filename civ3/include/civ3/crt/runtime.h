@@ -2,8 +2,8 @@
 #pragma once
 
 #include "civ3/crt/host.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/word.h"
+#include "civ3/classes.h"
+#include "civ3/word.h"
 
 #include <string_view>
 

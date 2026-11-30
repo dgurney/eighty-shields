@@ -2,7 +2,7 @@
 // Literals have no padding; non-ASCII text uses code-page byte escapes.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <bit>
 #include <cstdint>
@@ -88,7 +88,7 @@ public:
 
 	const T& get() const { return value_.v; }
 	operator const T&() const { return get(); }
-	const Element* ptr() const { return detail::Backing::pointer_to<const Element*>(&value_.v); }
+	const Element* ptr() const { return reinterpret_cast<const Element*>(&value_.v); }
 
 private:
 	Value value_;

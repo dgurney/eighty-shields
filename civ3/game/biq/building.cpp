@@ -1,7 +1,7 @@
 // The scenario's buildings, its BLDG section: a record's init, reader and
 // write, the array's resize and the section's reader.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/building.h"
 #include "platform/process.h"
 #include "civ3/crt/runtime.h"

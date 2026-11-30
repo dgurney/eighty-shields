@@ -1,11 +1,11 @@
 #pragma once
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include "civ3/text.h"
 
 // How the engine finds and reads its files: the reader of the `#KEY`

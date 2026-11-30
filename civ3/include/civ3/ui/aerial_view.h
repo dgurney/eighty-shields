@@ -4,9 +4,9 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/city.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // The City View (the global aerial_view, the window of class 0x00665538): a
 // city drawn from above, which the city screen's button, the tile's menu, the

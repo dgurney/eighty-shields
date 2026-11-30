@@ -3,7 +3,7 @@
 
 #include "civ3/dcl/dcl.h"
 #include "civ3/raw.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include <cstring>
 

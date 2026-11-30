@@ -18,7 +18,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"

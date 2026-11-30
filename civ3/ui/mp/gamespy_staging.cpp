@@ -10,7 +10,7 @@
 #include "civ3/ui/gamespy_staging.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/state.h"
 

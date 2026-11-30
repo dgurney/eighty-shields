@@ -12,7 +12,7 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 
 namespace civ3::biq {
 

@@ -4,7 +4,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3::engine {

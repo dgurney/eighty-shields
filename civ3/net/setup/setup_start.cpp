@@ -7,7 +7,7 @@
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/clamp.h"
 #include "civ3/raw.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/ui/mp_setup_screen.h"

@@ -4,9 +4,9 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The players: 32 of them in a static array, which the
 // community calls Leader. Not to be confused with the scenario's LEAD

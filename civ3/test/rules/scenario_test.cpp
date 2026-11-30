@@ -18,7 +18,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
@@ -64,8 +64,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	h.require(file != 0, "The test overlay accepts a scenario version file");
 	const int32_t written = scenario->version.BiqVersion::write(file);
 	const int32_t rewound = crt::fseek(file, 0, 0);
-	const ScratchView<BiqVersion> saved{};
-	saved.view()->BiqVersion::read(file);
+	const ScratchObject<BiqVersion> saved{};
+	saved.get()->BiqVersion::read(file);
 	const int32_t closed = crt::fclose(file);
 	h.require(written == 0 && rewound == 0 && closed == 0, "The version record was written and read");
 	h.check("writes-cleared-title-and-description", Record()
@@ -292,8 +292,8 @@ h.load_save("saves/xerxes_espionage.SAV");
 	// setting the name, extension and filter (0x005923a9, 0x00592dba).
 	// Both callers leave their output unchanged on cancellation.
 	const auto check = [&](const char* function, const char* address, auto choose) {
-		const ScratchView<FileDialog> storage{};
-		FileDialog* dialog = file_dialog::construct(storage.view());
+		const ScratchObject<FileDialog> storage{};
+		FileDialog* dialog = file_dialog::construct(storage.get());
 		h.require(dialog->set_title(path.ptr()) == 0 &&
 		          dialog->set_extension(extension.ptr()) == 0 &&
 		          dialog->add_filter(pattern.ptr(), description.ptr()) == 0,
@@ -374,8 +374,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 		// bonus. The original shield-grassland Civilopedia entry
 		// clamps it to -100..1000 at 0x004d2b31.
 		rules.set(grassland->defence_bonus, sample.defence);
-		const ScratchView<CivilopediaMadeEntry> storage{};
-		CivilopediaMadeEntry* entry = ui::civilopedia_terrain_construct(storage.view(), scenario->terrain_count + 1, 1);
+		const ScratchObject<CivilopediaMadeEntry> storage{};
+		CivilopediaMadeEntry* entry = ui::civilopedia_terrain_construct(storage.get(), scenario->terrain_count + 1, 1);
 		biq::Terrain* shown = static_cast<biq::Terrain*>(entry->record_at);
 		h.require(shown && entry->key.view() == "TERR_Grassland_with_Shield",
 		          "The original constructed the shield-grassland description");
@@ -395,9 +395,9 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// (0x005f2095) and draws against the tile count on the first shuffle
 	// step (0x005f20e8). The map seed 0x7fadadd5 gives a product just
 	// below 4431, which a float would round up before truncation.
-	const ScratchView<Random> map_rng{};
+	const ScratchObject<Random> map_rng{};
 	map_rng->state = 0x7fadadd5u + 0x8cf78;
-	const int32_t shuffle = map_rng.view()->draw(tiles);
+	const int32_t shuffle = map_rng.get()->draw(tiles);
 	h.check("map_shuffle_precision", Record().add("limit", tiles).add("draw", shuffle)
 	        .hex("rng", map_rng->state));
 

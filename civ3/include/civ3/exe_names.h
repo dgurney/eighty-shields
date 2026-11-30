@@ -1,12 +1,12 @@
 // Names, native class tables and global definitions for Civ3Conquests.exe.
 #pragma once
 
-#include "civ3/guest/global.h"
-#include "civ3/guest/hand_written.h"
-#include "civ3/guest/literal.h"
-#include "civ3/guest/platform.h"
-#include "civ3/guest/symbols.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/globals.h"
+#include "civ3/x86.h"
+#include "civ3/literals.h"
+#include "civ3/host_pointers.h"
+#include "civ3/symbols.h"
+#include "civ3/vtable_traps.h"
 
 // One of the exe's vtables, by name (civ3::Vtable).
 #define CIV3_VTABLE(name) (::civ3::Vtable(&::civ3::native_table<::civ3::globals::name>))

@@ -5,7 +5,7 @@
 #include "civ3/game/unit_state.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/net/layer_globals.h"
@@ -14,10 +14,10 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -45,7 +45,7 @@ CIV3_STRING(str_mp_diploreject_twenty_turns, "MP_DIPLOREJECT_TWENTY_TURNS");
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/hand_written.h"
+#include "civ3/x86.h"
 #include "civ3/net/mp_screens.h"
 #include "platform/timer.h"
 #include "civ3/game/state.h"

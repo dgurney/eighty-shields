@@ -21,13 +21,13 @@ uint32_t start(civ3::EngineTimer* timer, bool periodic) {
 	if (periodic) timer->flags &= ~uint32_t{1};
 	if (timer->interval < 50) {
 		const auto tick = [](uint32_t timer_id, void* user) {
-			timer_callback_tick(timer_id, 0, view_from_host<EngineTimer>(user), 0, 0);
+			timer_callback_tick(timer_id, 0, pointer_from_host<EngineTimer>(user), 0, 0);
 		};
 		id = platform::timer::start(platform::timer::Firing::threaded, timer->interval, periodic, {tick, raw_bytes(timer)});
 	} else {
 		if (!periodic) timer->flags = (timer->flags & ~uint32_t{2}) | 1;
 		const auto tick = [](uint32_t, void* user) {
-			timer_message_tick(0, 0, view_from_host<EngineTimer>(user), 0);
+			timer_message_tick(0, 0, pointer_from_host<EngineTimer>(user), 0);
 		};
 		id = platform::timer::start(platform::timer::Firing::queued, timer->interval, true, {tick, raw_bytes(timer)});
 	}

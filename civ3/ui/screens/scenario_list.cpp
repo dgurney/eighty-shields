@@ -27,7 +27,7 @@
 #include "civ3/ui/scenario_screen.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/scenario_list.h"
 
 #include "civ3/game/paths.h"

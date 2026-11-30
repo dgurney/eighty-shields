@@ -9,7 +9,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/interface_statics.h"

@@ -6,11 +6,11 @@
 // tiles' index as tile_at's; neighbor_offset's offsets are locals whose
 // addresses it passes, which stay where its frame has them.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"

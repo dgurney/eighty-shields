@@ -15,7 +15,7 @@
 #include "civ3/game/score.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/received.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/context_menu.h"
@@ -79,8 +79,8 @@ CIV3_RULE_TEST("ui_lists", "player_capitals_share_landmass", "0x00501390", test_
 // leads to CampaignScreen::chosen (0x00550479), which opens that file.
 void test_campaign_chosen(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const ScratchView<CampaignScreen> storage{};
-	CampaignScreen* screen = hall_of_fame::screen_construct(storage.view());
+	const ScratchObject<CampaignScreen> storage{};
+	CampaignScreen* screen = hall_of_fame::screen_construct(storage.get());
 	for (const auto& [case_name, campaign] : {std::pair{"mesopotamia", "1 Mesopotamia"},
 	                                          std::pair{"wwii_in_the_pacific", "9 WWII in the Pacific"}}) {
 		const ScratchString name(campaign);
@@ -136,13 +136,13 @@ CIV3_RULE_TEST("ui_lists", "gamespy_connecting_on_key", "0x0053a730", test_games
 // size.
 struct ScenarioList {
 	Harness& h;
-		ScratchView<ScenarioScreen> storage;
+		ScratchObject<ScenarioScreen> storage;
 	ScenarioScreen* screen;
 	ListBox* list;
 
 	explicit ScenarioList(Harness& harness)
 	    : h(harness), storage(),
-	      screen(ui::scenario_screen_construct(storage.view(), 1)), list(&screen->list) {
+	      screen(ui::scenario_screen_construct(storage.get(), 1)), list(&screen->list) {
 		screen->load_labels();
 		screen->load_art();
 		screen->fill_list();
@@ -475,10 +475,10 @@ CIV3_RULE_TEST("ui_lists", "diplomacy_form_clear_deal", "0x0051c6b0", test_netwo
 // and its rows of the menu font's line height (or the menu's row height
 // where that is more), then moved to the click.
 struct CitizenMenu {
-		ScratchView<ContextMenu> storage;
+		ScratchObject<ContextMenu> storage;
 	ContextMenu* menu;
 
-	explicit CitizenMenu() : storage(), menu(storage.view()) {
+	explicit CitizenMenu() : storage(), menu(storage.get()) {
 		ui::context_menu_construct(menu);
 		menu->create_menu(nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {

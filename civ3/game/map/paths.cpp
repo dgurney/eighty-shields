@@ -14,12 +14,12 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/paths.h"
 
 #include "civ3/crt/runtime.h"

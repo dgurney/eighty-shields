@@ -4,7 +4,7 @@
 
 #include "civ3/net/message.h"
 #include "civ3/net/mp_player.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3::net {
 

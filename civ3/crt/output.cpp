@@ -4,8 +4,8 @@
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/format_arguments.h"
+#include "civ3/exe_names.h"
+#include "civ3/crt/format_arguments.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 

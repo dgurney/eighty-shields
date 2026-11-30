@@ -7,12 +7,12 @@
 #pragma once
 
 #include "civ3/game/scenario.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_session.h"
 #include "civ3/net/senders.h"
 #include "civ3/net/setup_messages.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3::net {
 

@@ -1,7 +1,7 @@
 // The network game's messages of the diplomacy screen's clicks
 // (civ3/include/civ3/ui/diplomacy_click.h).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/state.h"
 #include "civ3/raw.h"
 #include "civ3/ui/diplomacy_click.h"
@@ -11,7 +11,7 @@
 
 #include "civ3/net/mp_player.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::ui {
 

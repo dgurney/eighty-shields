@@ -1,18 +1,18 @@
 // The handlers of the network game's received messages of players' research,
 // techs, deals and espionage (civ3/include/civ3/net/received.h).
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/senders.h"
 #include "civ3/engine/state.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/controls.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/word.h"
+#include "civ3/word.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/received.h"
 #include "civ3/crt/runtime.h"
 

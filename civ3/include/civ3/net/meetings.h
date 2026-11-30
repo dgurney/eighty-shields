@@ -5,9 +5,9 @@
 // the deal one offers (globals::mp_pending_deal, MpObject::pending_deal_at).
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 

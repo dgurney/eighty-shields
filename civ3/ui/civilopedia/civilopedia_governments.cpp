@@ -1,6 +1,6 @@
 // The Civilopedia's entries of the governments (civ3/include/civ3/ui/civilopedia_records.h).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/scenario.h"

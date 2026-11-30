@@ -2,11 +2,11 @@
 // its roads and its lots, and the buildings' art by building.
 
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/platform.h"
+#include "civ3/exe_names.h"
+#include "civ3/host_pointers.h"
 
 namespace {
 namespace source_literals {

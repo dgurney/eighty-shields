@@ -1,9 +1,9 @@
 #pragma once
 
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/engine/pcx.h"
 
 namespace civ3::engine {

@@ -5,11 +5,11 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

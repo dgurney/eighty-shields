@@ -1,7 +1,7 @@
 // The shared cursor used while measuring and drawing paragraphs.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3 {
 struct TextFlow {

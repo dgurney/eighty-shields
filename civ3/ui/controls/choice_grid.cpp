@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/text.h"
@@ -13,7 +13,7 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/regions.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/state.h"
 

@@ -1,14 +1,14 @@
 // A city's growth each turn (civ3/include/civ3/game/city.h): the food it
 // stores, its starvation, and the citizens it gains.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"

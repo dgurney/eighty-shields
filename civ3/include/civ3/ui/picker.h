@@ -4,8 +4,8 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/drop_list.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The picker (constructor `picker_construct`, 0x006208a0): a drop-down
 // choice, its current choice shown in a field with a button beside it, which

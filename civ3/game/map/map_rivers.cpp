@@ -12,7 +12,7 @@
 // allocates are allocated too: a landmass's index that the tiles hold reads
 // them as the original's does, past their ends where it is out of range.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include <array>
 #include <cstdlib>
 #include <utility>
@@ -20,7 +20,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 

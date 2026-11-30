@@ -3,7 +3,7 @@
 // delivery and the virtual clock's advance.
 
 #include "platform/host/autotest.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/graphsy.h"
 #include "platform/window.h"
 

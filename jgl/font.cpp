@@ -3,7 +3,7 @@
 #include "jgl/crt.h"
 #include "jgl/state.h"
 #include "jgl/object.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/font.h"
 #include "civ3/text.h"
 #include "platform/file.h"

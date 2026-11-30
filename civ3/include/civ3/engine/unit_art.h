@@ -4,8 +4,8 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/game/replay.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/unit.h"
 

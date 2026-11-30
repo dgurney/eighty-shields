@@ -1,6 +1,6 @@
 // Air interception combat and AI tile vulnerability estimation.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/net/multiplayer.h"

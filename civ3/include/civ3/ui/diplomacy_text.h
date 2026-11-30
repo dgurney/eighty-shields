@@ -16,7 +16,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/game/state.h"

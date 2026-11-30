@@ -12,12 +12,12 @@
 
 #include "civ3/game/interface.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_life.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -26,7 +26,7 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

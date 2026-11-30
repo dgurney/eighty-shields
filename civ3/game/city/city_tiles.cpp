@@ -8,9 +8,9 @@
 // its frame has them.
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/city.h"
@@ -19,7 +19,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 #include <utility>

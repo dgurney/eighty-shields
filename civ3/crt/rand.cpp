@@ -1,7 +1,7 @@
 // MSVC 6 thread-local LCG (rand 0x0064a20e, srand 0x0064a201), seeded with 1.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 

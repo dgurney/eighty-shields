@@ -3,8 +3,8 @@
 // slot holds.
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_records.h"

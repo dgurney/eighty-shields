@@ -3,9 +3,9 @@
 #include <bit>
 
 #include "civ3/engine/flc.h"
-#include "civ3/guest/word.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/word.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include "civ3/engine/pcx.h"
 
 // Map animation for a unit or city (0x188 bytes, embedded in Unit at 0x27c and City at 0x3bc).

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include <functional>
 
 // The game's lists of objects by id: a growable array of slots, each free

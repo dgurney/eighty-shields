@@ -3,11 +3,11 @@
 // art's folder (art\city view\) into the view's sprites.
 
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

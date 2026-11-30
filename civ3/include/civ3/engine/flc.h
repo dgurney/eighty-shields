@@ -1,10 +1,10 @@
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/arena_list.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/native.h"
+#include "civ3/classes.h"
+#include "civ3/by_value.h"
 
 // The engine's FLC animations: the files, the object that holds one in
 // memory, and the player base class that decodes its frames into a sprite.

@@ -17,7 +17,7 @@
 
 // The holder of the proofs that a round of the original's code keeps nothing
 // of its own from one round to the next (Round),
-// civ3/include/civ3/guest/symbols.h. jgl.dll's code has none.
+// civ3/include/civ3/symbols.h. jgl.dll's code has none.
 namespace civ3::rounds {
 struct Proven;
 }

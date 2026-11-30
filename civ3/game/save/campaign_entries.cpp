@@ -11,10 +11,10 @@
 #include "civ3/game/campaign_entries.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/raw.h"
 
 #include <array>

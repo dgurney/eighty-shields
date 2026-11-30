@@ -2,7 +2,7 @@
 
 #include "civ3/game/animation_queue.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::mp {
 

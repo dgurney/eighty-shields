@@ -1,7 +1,7 @@
 // Shared Civ3Conquests.exe string and numeric literals.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::source_literals {
 

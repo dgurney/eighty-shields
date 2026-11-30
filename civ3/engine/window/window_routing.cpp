@@ -2,12 +2,12 @@
 // window's key and pointer methods, which keep which window holds the
 // pressed button, and the window that takes the input.
 #include "civ3/engine/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

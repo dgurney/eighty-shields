@@ -12,8 +12,8 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/score.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 #include "civ3/raw.h"
 

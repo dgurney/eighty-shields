@@ -19,9 +19,9 @@
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 
 namespace {

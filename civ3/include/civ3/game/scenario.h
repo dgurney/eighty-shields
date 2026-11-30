@@ -4,7 +4,7 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/word.h"
+#include "civ3/word.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/biq/civilization.h"
@@ -26,8 +26,8 @@
 #include "civ3/game/biq/world_size.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

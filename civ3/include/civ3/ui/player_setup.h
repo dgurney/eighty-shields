@@ -11,11 +11,11 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/map.h"
 #include "civ3/game/new_game.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/picker.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

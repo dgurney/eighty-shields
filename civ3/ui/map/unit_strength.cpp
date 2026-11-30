@@ -1,7 +1,7 @@
 // The marks drawn beside a unit on the map: its strength bar, its moves'
 // light and the lines of the units stacked with it.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/flc.h"
@@ -11,7 +11,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/unit_draw.h"

@@ -16,7 +16,7 @@ check details live in `docs/testing.md`. Track bugs and review findings as GitHu
 - **Loop pacing (strict):**
   - **Clock-spin loops:** only replace original clock busy-waits via
     `platform::timer::wait_until` with a proven `civ3::spins::Proven` token
-    (`civ3/include/civ3/guest/symbols.h`; `docs/ARCHITECTURE.md`, "Spins waited out").
+    (`civ3/include/civ3/symbols.h`; `docs/ARCHITECTURE.md`, "Spins waited out").
     Never use it on loops that do work each iteration.
   - **Idle redraw loops:** only skip repeated identical frames via one
     `platform::window::frame_wait` at loop end with a proven `civ3::rounds::Proven` token
@@ -36,8 +36,8 @@ check details live in `docs/testing.md`. Track bugs and review findings as GitHu
 - **Never commit** anything copied from the game install, build dirs, or `re/`
   (`re/thirdparty/`'s C3X has no licence: read, don't copy), nor binary install assets or
   exe art (`fog_pixels`). Original strings, numeric constants, small constant tables,
-  initial values of writable globals, and vtable/vbtable metadata in source
-  (`civ3/include/civ3/guest/{literal,global,vtable,symbols}.h`) are permitted.
+  initial values of writable globals, and vtable names and addresses in source
+  (`civ3/include/civ3/{literals,globals,exe_names,symbols}.h`) are permitted.
 - **Use existing libraries** (SDL3, miniaudio, FFmpeg, FreeType, ENet, Dear ImGui, TLSF)
   rather than reimplementing them.
 - **No JSON in the tooling:** no JSON files, `json` imports, JSON crates, or JSON libraries
@@ -77,9 +77,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 - **Rules and interface:** `civ3/game/` reaches the interface only through
   `civ3::game::the_interface()` (`civ3/include/civ3/game/interface.h`; `docs/ARCHITECTURE.md`,
   "The rules' interface"), never a `civ3/ui/` header; enforced by ctest's `ui_ban`.
-- **Typed views:** game structs live in `civ3/include/civ3/` (`Layout` + `CIV3_FIELDS(...)`
-  via `guest/view.h`). Never deduce `auto` from a field proxy; write the value type or
-  call `.get()`.
+- **Game classes:** game structs are ordinary classes in `civ3/include/civ3/` that list
+  their data members with `CIV3_FIELDS(...)` (`civ3/classes.h`) and name their original
+  vtable in `class_vtable()`; functions that take the object first are its methods.
 - **Globals:** each original writable global has one declaration. One file's global sits
   in that file's unnamed namespace (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`); a global several
   files use is a member of its layer's owner struct (`civ3/include/civ3/{game,ui,engine,net}/state.h`,
@@ -87,7 +87,7 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   address of its own is a `CIV3_GLOBAL_PART` beside its owner. Enforced by ctest's
   `globals_check`. New state with no original address is an ordinary static.
 - **Typed buffers:** text is `FixedString<N>` (`civ3/text.h`; copies never overrun, a real
-  original overrun is written out at its site), records read at offsets are layouts, raw data
+  original overrun is written out at its site), records read at offsets are classes, raw data
   is `std::span`/`uint8_t*` with `load`/`store` (`civ3/raw.h`). No offset reads into untyped
   memory (`docs/ARCHITECTURE.md`, "Text, records, and raw data").
 

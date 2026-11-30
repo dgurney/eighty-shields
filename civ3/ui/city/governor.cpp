@@ -12,7 +12,7 @@
 #include "civ3/ui/governor.h"
 #include "civ3/ui/picker.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -43,9 +43,9 @@ CIV3_STRING(str_governor_win, "GOVERNOR_WIN");
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"

@@ -1,8 +1,8 @@
 // Native OS file dialog used by Save/Load screens when conquests.ini sets WindowsFileBox.
 #pragma once
 
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

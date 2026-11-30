@@ -3,7 +3,7 @@
 #include "civ3/net/state.h"
 #include "civ3/raw.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

@@ -5,15 +5,15 @@
 
 #include "civ3/net/state.h"
 #include "civ3/net/mp_setup.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/native.h"
+#include "civ3/globals.h"
+#include "civ3/by_value.h"
 #include "civ3/net/layer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/message.h"
 #include "civ3/net/messages.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3::net {
 

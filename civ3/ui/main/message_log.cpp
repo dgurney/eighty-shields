@@ -1,6 +1,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window.h"
 // The interface's message log (civ3/include/civ3/ui/main_screen.h's
 // MainGui): its messages and their places, the jump to them and its
@@ -9,7 +9,7 @@
 #include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/state.h"

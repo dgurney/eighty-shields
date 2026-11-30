@@ -6,7 +6,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"

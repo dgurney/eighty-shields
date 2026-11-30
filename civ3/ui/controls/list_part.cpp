@@ -12,7 +12,7 @@
 #include "platform/input.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"

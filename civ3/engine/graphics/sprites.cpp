@@ -5,8 +5,8 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 
 #include <cstring>
 

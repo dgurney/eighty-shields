@@ -5,8 +5,8 @@
 // saves against committed expected outputs.
 #pragma once
 
-#include "civ3/guest/override.h"
-#include "civ3/guest/scratch.h"
+#include "civ3/exe_names.h"
+#include "civ3/scratch.h"
 
 #include <cstdint>
 #include <cstdio>

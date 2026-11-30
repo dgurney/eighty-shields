@@ -19,7 +19,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/advisor_foreign.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/advisors_form.h"
@@ -29,7 +29,7 @@
 #include "civ3/ui/source_literals.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -51,7 +51,7 @@ CIV3_STRING(str_more_civs, "MORE_CIVS_FA_1");
 } // namespace
 
 #include "civ3/net/poll.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "platform/input.h"
 #include "platform/timer.h"
 

@@ -3,7 +3,7 @@
 // (civ3/game/tile.cpp), and the methods outside the vtable that the road
 // methods and the path search call.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
@@ -15,7 +15,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

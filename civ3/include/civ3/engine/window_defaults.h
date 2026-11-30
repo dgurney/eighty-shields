@@ -1,8 +1,8 @@
 // The drawing defaults copied when a Window is constructed or reset.
 #pragma once
 
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

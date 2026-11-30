@@ -9,7 +9,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"

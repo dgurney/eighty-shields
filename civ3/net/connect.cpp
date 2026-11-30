@@ -5,7 +5,7 @@
 #include "civ3/crt/format.h"
 #include "civ3/net/state.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/literal.h"
+#include "civ3/literals.h"
 #include "civ3/text.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_connect.h"
@@ -14,7 +14,7 @@
 
 #include <algorithm>
 #include <string>
-#include "civ3/guest/platform.h"
+#include "civ3/host_pointers.h"
 #include "civ3/ui/state.h"
 
 namespace civ3::net {

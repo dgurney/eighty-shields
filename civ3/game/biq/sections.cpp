@@ -22,7 +22,7 @@
 // compare that after their first comparison. The readers are native
 // (section_readers.h): what they leave in eax nothing reads.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/map_objects.h"
 #include "platform/process.h"
@@ -32,7 +32,7 @@
 #include "civ3/game/clamp.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/state.h"
 
 namespace {

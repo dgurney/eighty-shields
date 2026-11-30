@@ -3,8 +3,8 @@
 // 256 entries, and the tables that turn an entry's index into the pixel of
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/native.h"
+#include "civ3/jgl_names.h"
+#include "civ3/by_value.h"
 #include "jgl/object.h"
 
 #include <cstddef>

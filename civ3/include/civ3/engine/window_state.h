@@ -2,7 +2,7 @@
 #pragma once
 
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3 {
 struct Window;

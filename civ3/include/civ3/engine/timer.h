@@ -1,7 +1,7 @@
 #pragma once
 
-#include "civ3/guest/word.h"
-#include "civ3/guest/native.h"
+#include "civ3/word.h"
+#include "civ3/by_value.h"
 
 // The engine timer, shared by windows, buttons and hover regions.
 namespace civ3 {

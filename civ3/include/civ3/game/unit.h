@@ -5,10 +5,10 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The units of a game in progress: the objects of the
 // UNIT records of a saved game, made with `new 0x404`, and the list that

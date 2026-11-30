@@ -5,11 +5,11 @@
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_foreign.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/inspect.h"
+#include "civ3/inspect.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -30,7 +30,7 @@
 #include "platform/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/ui/advisor_trade.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 
 #include <cstring>
@@ -39,7 +39,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/state.h"
 #include "civ3/game/state.h"

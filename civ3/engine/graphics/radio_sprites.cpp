@@ -5,7 +5,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 uint32_t civ3::engine::engine_radio_sprites_shutdown() {
 	auto& sprites = engine_check_box_sprites();

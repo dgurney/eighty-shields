@@ -27,9 +27,9 @@
 // list box's clear and set-up, the surface's lock and unlock and the control
 // list's search.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

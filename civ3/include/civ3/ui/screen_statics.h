@@ -4,7 +4,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/ui/hall_of_fame_screen.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/credits.h"
 #include "civ3/ui/history_book.h"
 #include "civ3/ui/popup.h"

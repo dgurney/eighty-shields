@@ -5,14 +5,14 @@
 
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/movies.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/net/multiplayer.h"
 
 namespace {
@@ -50,7 +50,7 @@ void civ3::MainScreen::new_game() {
 	// original has them, which the callees take.
 
 	MoviePlayer playback{};
-	MoviePlayer* movie = civ3::native_view<MoviePlayer>(playback);
+	MoviePlayer* movie = &playback;
 	civ3::FixedString<0x110> path{};
 	engine::WindowGraphics* graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);

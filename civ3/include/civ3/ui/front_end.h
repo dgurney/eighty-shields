@@ -9,8 +9,8 @@
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

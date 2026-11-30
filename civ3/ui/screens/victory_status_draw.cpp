@@ -3,7 +3,7 @@
 
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -22,7 +22,7 @@ CIV3_STRING(str_city_of_civ, "%s(%s)");
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
@@ -30,7 +30,7 @@ CIV3_STRING(str_city_of_civ, "%s(%s)");
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/victory_status_text.h"
 #include "civ3/game/state.h"

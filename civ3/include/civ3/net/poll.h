@@ -3,15 +3,15 @@
 // work on the network object that the messages' kinds and the steps start.
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
 #include "civ3/net/session_messages.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 

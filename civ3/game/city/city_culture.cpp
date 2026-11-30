@@ -6,7 +6,7 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/culture.h"

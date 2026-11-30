@@ -4,8 +4,8 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/native.h"
+#include "civ3/classes.h"
+#include "civ3/by_value.h"
 
 // Credits screen (0x004f8a00): stages 0 (idle), 1 (portraits), 2-3 (scroll), 4 (fade out).
 namespace civ3 {

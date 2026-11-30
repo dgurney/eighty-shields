@@ -1,7 +1,7 @@
 // Whole-buffer ownership for the interface's short-lived allocation arenas.
 #include "civ3/engine/arena.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::engine {
 

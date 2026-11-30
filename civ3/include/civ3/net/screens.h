@@ -2,7 +2,7 @@
 #pragma once
 
 #include "civ3/engine/timer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/palace_view.h"
@@ -20,8 +20,6 @@
 #include "civ3/ui/mp_waiting.h"
 
 namespace civ3::net::screens {
-
-using NoticePopupView = NoticePopup;
 
 // Parts of the larger UI objects touched by the network screen transitions.
 struct MenuScroll {

@@ -38,7 +38,7 @@ CPU-level differential tester (`civ3-tester`). Once every function of both
 binaries was rewritten and verified natively, that scaffolding was removed
 (#440–#445). The last commit containing the guest machine, recompiler, HLE,
 and differential tester is tagged **`recompiler-final`**. Original hex
-addresses remain in source comments, `civ3/include/civ3/guest/symbols.h`,
+addresses remain in source comments, `civ3/include/civ3/symbols.h`,
 `jgl/include/jgl/symbols.h`, `civ3/state/code_identities.cpp`, and
 `docs/re/` so any function or departure can still be cross-referenced
 against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
@@ -47,15 +47,15 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 
 | Path | What |
 |---|---|
-| `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), typed views and native backing (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
-| `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, and PNG/PCX library (`include/jgl/`, `vtables.cpp`, `crt.cpp`, `start.cpp`). |
+| `civ3/` | Rewritten game code (`game/`, `ui/`, `engine/`, `net/`, `crt/`, `dcl/`, `libs/`, `state/`), the game's classes and their support (`include/civ3/`), and headless C++ rule tests (`test/rules/`). |
+| `jgl/` | Rewritten `jgl.dll` graphics, window, font, sprite, and PNG/PCX library (`include/jgl/`, `crt.cpp`, `start.cpp`). |
 | `platform/` | Host services on SDL3, SDL_GPU, FreeType, miniaudio, FFmpeg, ENet, Dear ImGui, and TLSF: windows, presentation, input, audio, movies, virtual file system, streams, timers, heaps, locks, networking, autotest, and debug overlay. |
 | `src/` | Launcher (`main.cpp`), native startup (`game_start.cpp` — initializes heaps, constructs static game objects in their original order, and enters WinMain), and platform entry manifests. |
 | `tools/tester/crates/golden/` | `civ3-golden` (invoked via `tools/tests/tool.sh`): golden-master replay, committed hash verification (`golden verify`/`record`), save round-tripping (`golden roundtrip`), two-build comparison (`golden check`/`mp check`/`seeds`), the gate (`golden gate`), receipts, `savediff`, `savedebug`, `control`, and the heavy-work lock. |
 | `tools/tests/` | Session scripts (`golden-sessions.txt`, `mp-sessions.txt`), committed expected hashes (`golden-hashes.txt`), unreached-function inventory (`unreached.txt`), coverage (`coverage.sh`), benchmarks (`bench.sh`), `json_ban`, `ui_ban`, `globals_check`, hooks/lock tests, containers (`container.sh`), and Boat (`boat.sh`). |
 | `tools/hooks/` | Git hooks (`pre-commit`, `pre-merge-commit`, `pre-push`, `inputs-tree.sh`, `install.sh`) and agent harness hooks (`agent-bash.sh`). |
 | `tools/ghidra/` | Headless Ghidra export scripts for reverse engineering. |
-| `tools/gdb/` | gdb pretty-printers for typed views. |
+| `tools/gdb/` | gdb pretty-printers for the game's text, float, vtable, and word types. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (`innoextract`) into `game_gog/`. |
 | `saves/` | Committed real saves used by golden sessions, `golden roundtrip`, and `rule_tests`. |
 | `docs/` | Architecture, roadmap, testing guide, subsystem docs (`presentation.md`, `audio.md`, `movies.md`, `opengl.md`), historical lifter verification (`recomp-verification.md`), and `docs/re/` (`departures.md`, `stack.md`, `heap.md`, `install.md`). |
@@ -137,38 +137,48 @@ Machine-independent verification (#457) confirmed that value hashes,
 `CampaignRecord.hof`) match identically across x86-64 GCC, x86-64 Clang,
 ARM64 Linux, and macOS Apple silicon.
 
-## Typed views and the native backing
+## Game classes
 
-Game structures are represented by typed views (`civ3/include/civ3/guest/view.h`)
-backed directly by host memory (`civ3/include/civ3/guest/`). Each structure
-declares a `Layout` struct (with explicit padding and field types) and a view
-class listing its fields with `CIV3_FIELDS(...)`:
+Game structures are ordinary C++ classes in `civ3/include/civ3/` and
+`jgl/include/jgl/`: the original's data members in the original's order,
+its inheritance (virtual bases included), and `virtual` methods. Functions
+that took the object first are member functions, pointers are C++ pointers,
+and callbacks are function pointers of their slot's exact type. Integer
+arithmetic wraps (`-fwrapv`). The classes keep what the original's object
+mechanics decide:
 
-- **Views** (`the_map()`, `*city.tile()`, `City(p)`) are lightweight handles
-  referencing host storage for their `Layout`. They copy, compare (`==`), and
-  test (`if (city)`) like pointers, and support typed casts (`form.as<Window>()`,
-  `civ3::cast<U>(x)`, `civ3::containing<Outer>(part, offsetof(...))`,
-  `view.member_at<U>(offset)`).
-- **Fields** are member functions returning proxies (`Field<T>`, `Ptr<V>`,
-  `Array<P, N>`, embedded views), or a real reference for a text field. Integer arithmetic wraps cleanly
-  (`-fwrapv`). Assigning one proxy to another copies the value and never
-  rebinds.
-- **Two rules for view callers:**
-  1. Never deduce `auto` from a field (`auto h = map.height();` holds a proxy
-     reference rather than a value). Write the value type (`const int32_t h =
-     map.height();`) or call `.get()`.
-  2. Call `.get()` when passing a proxy to varargs, template deduction
-     (`std::min`, mixed `?:`), or a `T&` parameter. Use ADL `swap(a, b)`
-     instead of `std::swap` on proxies.
-- **C++ class layouts and vtables:** Original C++ classes use explicit
-  `vptr` and `vbptr` fields. Each subsystem defines its virtual tables and
-  virtual-base tables in its own `vtables.cpp`. Named virtual methods
-  (`CIV3_VIRTUAL`, `virtual.h`) dispatch through host function pointers.
-- **Function pointers and symbol identities:** `Code<Sig, Convention>` holds
-  a native callable pointer (`code_of<&fn>()`). `civ3/include/civ3/guest/symbols.h`,
+- **Field listings:** each class lists its data members in declared order
+  with `CIV3_FIELDS(...)` (`civ3/include/civ3/classes.h`), which the value
+  hash (`civ3/state/value_hash.cpp`) and the saved-range checks walk. A
+  listed member function stands for a field the compiler keeps (`vtable`)
+  or a base that the original's layout has as a field.
+- **Class identity:** a class with a vtable names its original vtable in
+  `class_vtable()` (`CIV3_VTABLE(name)`, `JGL_VTABLE(name)`), and
+  `vtable()` returns it as a `Vtable`, which hashes as the original
+  vtable's address (`symbols.h`). The construct functions write an
+  object's fields and give it its class with a placement `new` of the
+  class, and the hand-written destructors (`destruct`) set the class back
+  the same way.
+- **Slots with no function:** a pure virtual call ends the process
+  (`vtable_purecall_trap`, `civ3/include/civ3/vtable_traps.h`), and so does
+  a call of a slot whose function the port left out (`vtable_dropped_trap`).
+  Where the original loads a slot before calls that change the object, a
+  method chooses the function first and calls it later
+  (`MapBase::capture_scenario_record`).
+- **Construction:** constructors write what the original's write and leave
+  the rest unwritten on the zeroed heap.
+- **Floats:** `Float<T>` (`civ3/include/civ3/float.h`) keeps a NaN with the
+  sign the original's x87 code stores, so records hold the original's bits
+  on ARM64 too.
+- **Symbol identities:** `civ3/include/civ3/symbols.h`,
   `jgl/include/jgl/symbols.h`, and `civ3/state/code_identities.cpp` keep the
-  original 32-bit addresses of globals, vtables, and `Code<>`-stored functions
-  so value hashing produces stable, platform-independent identities.
+  original 32-bit addresses of globals, vtables, and the functions stored in
+  callback fields, so value hashing produces stable, platform-independent
+  identities. `Word` (`civ3/include/civ3/word.h`) remains only where a slot
+  holds either an integer or a pointer.
+- **Containers:** the MSVC 6 container copies (`IntVector`) remain where
+  their layout or growth reaches a save or a hash; elsewhere the game uses
+  standard library types.
 - **Globals:** every writable global of the original is registered under
   its original address (`symbols.h`), which value hashing and pointer
   identities read, and has one declaration. A global one file uses is
@@ -213,21 +223,27 @@ class listing its fields with `CIV3_FIELDS(...)`:
   mode run when the host's events are taken in). Their ticks come at
   different points of a pump, so they stay apart.
 
-| Header (`civ3/include/civ3/guest/`) | Purpose |
+| Header (`civ3/include/civ3/`) | Purpose |
 |---|---|
-| `view.h` | Typed views, field proxies, `gaddr<V>`, `Vtable`, casts, `containing`, `member_at`, `same_place`. |
-| `virtual.h` | `CIV3_VIRTUAL` named virtual method declarations and dispatch. |
-| `code.h` | Native `Code<Sig, Convention>` function pointers and `code_of<&fn>()`. |
-| `frame.h` | Stack-local wrappers (`Local<T>`, `Frame`) whose addresses are passed to callees; `deref` and `elements` of a typed pointer. |
-| `global.h` | Mutable global declarations: private (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`, `JGL_GLOBAL`, `JGL_GLOBAL_INIT`), owner-struct members (`CIV3_SHARED`, `CIV3_SHARED_INIT`, `JGL_SHARED`, `JGL_SHARED_INIT`), and parts of another global (`CIV3_GLOBAL_PART`). |
-| `literal.h` | Original strings and numeric/table constants (`CIV3_STRING`, `CIV3_LITERAL`, `JGL_STRING`, `JGL_LITERAL`). |
-| `vtable.h` | Native vtable and vbtable definitions (`CIV3_VTABLE_DEF`, `CIV3_VBTABLE_DEF`, `JGL_VTABLE_DEF`). |
+| `classes.h` | Field listings (`CIV3_FIELDS`) and `Vtable`. |
+| `globals.h` | Mutable global declarations: private (`CIV3_GLOBAL`, `CIV3_GLOBAL_INIT`, `JGL_GLOBAL`, `JGL_GLOBAL_INIT`), owner-struct members (`CIV3_SHARED`, `CIV3_SHARED_INIT`, `JGL_SHARED`, `JGL_SHARED_INIT`), and parts of another global (`CIV3_GLOBAL_PART`). |
+| `literals.h` | Original strings and numeric/table constants (`CIV3_STRING`, `CIV3_LITERAL`, `JGL_STRING`, `JGL_LITERAL`). |
+| `exe_names.h`, `jgl_names.h` | Each binary's vtables by name (`CIV3_VTABLE`, `JGL_VTABLE`) and its global and literal macros. |
 | `symbols.h` | Original addresses of globals, literals, vtables, and proven wait/round tokens. |
+| `vtable_traps.h` | The traps of pure virtual calls and of slots with no function. |
+| `x86.h` | The original's x86 arithmetic (`ftol`, `checked_div`, `checked_rem`, `alldiv`, `bit`, `wrapping_abs`) and callback identities. |
+| `float.h` | `Float<T>`, a float or double as the game keeps it in memory. |
 | `word.h` | `Word` (a slot holding either an integer or a pointer) and `pointer_bits` / `above_signed`. |
-| `platform.h` | Conversions between typed game pointers and platform handles/addresses. |
+| `by_value.h` | `by_value<V>`, the callee's copy of an aggregate passed by value. |
+| `host_pointers.h` | Conversions between game pointers and platform handles. |
+| `inspect.h` | Named source objects and live allocations for the value-hash walk. |
+| `scratch.h` | Owned temporary values for rule tests and host callers of game functions. |
+| `diagnostic_sites.h` | Original instruction sites that the platform's diagnostics report. |
+| `crt/format_arguments.h` | MSVC 6 runtime format arguments as 32-bit words. |
 
-In gdb, `source tools/gdb/civ3_views.py` pretty-prints views, field proxies, and
-text fields.
+In gdb, `source tools/gdb/civ3_printers.py` prints text fields as text,
+floats as stored, `Vtable`s as their original addresses, and `Word`s as
+their bits.
 
 ### Text, records, and raw data
 
@@ -235,7 +251,7 @@ Every buffer has the type of what it holds:
 
 - **Text** in the game's fixed `char[N]` fields, globals, and locals is
   `FixedString<N>` (`civ3/include/civ3/text.h`), a plain struct of `char[N]`
-  that layouts hold as the member type. Its copies are the C calls the
+  that classes hold as the member type. Its copies are the C calls the
   original makes: `assign` (strcpy), `append` (strcat), `assign_n`
   (strncpy), `assign_padded` (strncpy of N - 1 and a last NUL), and
   `assign_capped` (lstrcpynA); `view()` stops at the first NUL or the
@@ -246,7 +262,7 @@ Every buffer has the type of what it holds:
   layout; overruns of a frame are departures (`docs/re/departures.md`).
   Strings in buffers whose size the callee is not told use `civ3::cstr`
   (`view`, `copy`, `append`) on plain pointers.
-- **Records** read at offsets are layouts with `CIV3_FIELDS` (for example
+- **Records** read at offsets are classes with `CIV3_FIELDS` (for example
   `RecordHeader` of a saved block, `civ3/include/civ3/engine/dataio.h`).
 - **Raw data** (file contents, pixels, packets) is `std::span` of bytes or a
   `uint8_t*` walked as the original walks it, read and written a value at a
@@ -254,7 +270,7 @@ Every buffer has the type of what it holds:
   `copy_forward` and `copy_dwords_forward` keep the file writers' order,
   in which a destination overlapping a later source word sees the earlier
   write.
-- Untyped pointers (`gaddr<void>`) remain only where the original is
+- Untyped pointers (`void*`) remain only where the original is
   generic: the heap, `qsort`, the MSVC array iterators, deleting
   destructors, record readers and writers, and opaque callback contexts.
 
@@ -489,7 +505,7 @@ Multiplayer runs over `platform/include/platform/net.h` and
   `CIV3R_NET_LAN`, `CIV3R_NET_TIMEOUT_MS`, `CIV3R_NET_BUILD_KEY`), and
   reproducible `hash` output.
 - **Value hash (`civ3/state/value_hash.cpp`):** hashes the game's semantic
-  state by walking typed views (game, scenario, map, tiles, players, units,
+  state by walking the game's classes (game, scenario, map, tiles, players, units,
   cities, trade network, replay log, CRT `rand`), skipping layout padding
   and known unset fields (`docs/re/heap.md`), and hashing pointers by
   walk-object identity or original symbol/function address (`symbols.h`,

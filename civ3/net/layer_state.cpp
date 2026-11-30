@@ -8,14 +8,14 @@
 // exit destructors, the layer's debug remarks and voice, which is never
 // ready.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/diagnostics.h"
-#include "civ3/guest/override.h"
+#include "civ3/diagnostic_sites.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

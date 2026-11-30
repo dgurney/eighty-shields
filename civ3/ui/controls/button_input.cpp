@@ -1,4 +1,4 @@
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/source_literals.h"

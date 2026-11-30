@@ -4,8 +4,8 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/game/palace.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // The palace's view (the global palace_view, PalaceView): the screen on which a player builds a level of its palace, a
 // part of one of five styles at a place of the picture (civ3/ui/palace_view.cpp).

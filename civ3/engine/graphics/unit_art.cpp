@@ -12,7 +12,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -45,7 +45,7 @@ CIV3_STRING(str_ini_version_section, "Version");
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "platform/process.h"
 #include "civ3/ui/animator.h"
 #include "civ3/game/state.h"

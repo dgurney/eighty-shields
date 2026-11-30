@@ -1,6 +1,6 @@
 // The circular list nodes owned by Window::controls.
 #pragma once
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 struct ControlNode {

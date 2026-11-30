@@ -4,7 +4,7 @@
 #include "civ3/raw.h"
 
 #include <algorithm>
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 using civ3::crt::SortCompare;

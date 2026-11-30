@@ -8,7 +8,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/map.h"
 

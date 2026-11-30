@@ -1,10 +1,10 @@
 // AI attitude, mood, race affinity, demand responses, and war-target selection.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/attitude.h"
 
 #include "civ3/crt/runtime.h"

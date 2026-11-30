@@ -12,8 +12,8 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/global.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/globals.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/game/replay.h"
 #include "civ3/ui/check_box.h"
@@ -21,7 +21,7 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/picker.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 
 namespace {

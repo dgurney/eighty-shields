@@ -25,9 +25,9 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/popup.h"
 
 namespace {

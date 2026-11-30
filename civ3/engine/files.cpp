@@ -19,7 +19,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/source_literals.h"
-#include "civ3/guest/platform.h"
+#include "civ3/host_pointers.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "platform/file.h"

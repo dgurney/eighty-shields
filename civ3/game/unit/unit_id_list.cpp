@@ -3,7 +3,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/unit_id_list.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 using civ3::UnitIdList;
 using civ3::UnitIdNode;

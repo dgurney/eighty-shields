@@ -35,8 +35,8 @@ const std::set<std::string> owner_headers = {
 };
 // The headers that define the declaration macros and the registry.
 const std::set<std::string> machinery = {
-	"civ3/include/civ3/guest/global.h", "civ3/include/civ3/guest/literal.h", "civ3/include/civ3/guest/override.h",
-	"civ3/include/civ3/guest/jgl_override.h",
+	"civ3/include/civ3/globals.h", "civ3/include/civ3/literals.h", "civ3/include/civ3/exe_names.h",
+	"civ3/include/civ3/jgl_names.h",
 };
 
 // The text with comments, string and character literals blanked, so that

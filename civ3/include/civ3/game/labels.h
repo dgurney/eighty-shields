@@ -5,8 +5,8 @@
 #pragma once
 
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 

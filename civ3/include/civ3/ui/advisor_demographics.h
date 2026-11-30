@@ -1,7 +1,7 @@
 // Demographics screen (F11).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 {

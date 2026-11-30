@@ -12,7 +12,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/state.h"
 #include "civ3/net/state.h"

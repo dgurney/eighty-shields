@@ -1,8 +1,8 @@
 // Forward declarations of jgl.dll vtable methods.
 #pragma once
 
-#include "civ3/guest/view.h"
-#include "civ3/guest/word.h"
+#include "civ3/classes.h"
+#include "civ3/word.h"
 #include "jgl/font.h"
 #include "jgl/graphsy.h"
 #include "jgl/object.h"

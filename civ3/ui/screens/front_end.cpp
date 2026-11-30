@@ -16,7 +16,7 @@
 #include "civ3/ui/picker.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/ui/hall_of_fame_screen.h"
@@ -29,7 +29,7 @@
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/main_menu.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 #include "platform/version.h"
 

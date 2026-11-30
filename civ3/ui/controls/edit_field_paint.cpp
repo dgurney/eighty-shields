@@ -4,8 +4,8 @@
 // addresses they pass on (the asterisks' buffer, the starts of the lines,
 // the rectangle and the count of lines) stay where the original's frames
 // have them, and they call from below them.
-#include "civ3/guest/override.h"
-#include "civ3/guest/word.h"
+#include "civ3/exe_names.h"
+#include "civ3/word.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"

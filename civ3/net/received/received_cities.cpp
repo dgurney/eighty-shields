@@ -2,7 +2,7 @@
 // player's rates and of the diplomacy screen
 // (civ3/include/civ3/net/received.h).
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/senders.h"
 #include "civ3/game/city.h"
 #include "civ3/game/audio.h"

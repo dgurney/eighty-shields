@@ -6,7 +6,7 @@
 //
 // Its calls keep the original depths below the locals whose addresses it passes.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/replay.h"
@@ -16,7 +16,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/game_rules.h"

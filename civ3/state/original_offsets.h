@@ -18,7 +18,7 @@ template <class T> constexpr size_t size() {
 	if constexpr (std::is_array_v<T>) return std::extent_v<T> * size<std::remove_extent_t<T>>();
 	else if constexpr (!std::is_same_v<T, E>) return size<E>();
 	else if constexpr (requires { Layout<T>::size; }) return Layout<T>::size;
-	else if constexpr (std::is_pointer_v<T> || std::is_same_v<T, Vtable> || requires { T::guest_word; }) return 4;
+	else if constexpr (std::is_pointer_v<T> || std::is_same_v<T, Vtable> || requires { T::is_word; }) return 4;
 	else return sizeof(T);
 }
 template <class T> uint32_t offset(size_t native);

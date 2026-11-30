@@ -6,7 +6,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include "civ3/net/mp_object_life.h"
 

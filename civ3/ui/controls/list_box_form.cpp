@@ -4,7 +4,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/state.h"

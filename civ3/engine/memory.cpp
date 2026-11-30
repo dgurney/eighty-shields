@@ -13,7 +13,7 @@
 #include "civ3/text.h"
 
 #include <cstring>
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

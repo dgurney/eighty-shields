@@ -2,10 +2,10 @@
 // the list of tiles to redraw with its insert (an MSVC 6 vector of the
 // places' x and y words).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/main_screen.h"
 
 namespace {
@@ -54,7 +54,7 @@ void civ3::MainScreen::extend_dirty(int32_t x, int32_t y) {
 void civ3::MainScreen::redraw_tile(int32_t x, int32_t y) {
 	MainScreen* self = this;
 	Point16 coordinates{};
-	Point16* value = native_view<Point16>(coordinates);
+	Point16* value = &coordinates;
 	value->x = static_cast<uint16_t>(x);
 	value->y = static_cast<uint16_t>(y);
 	MapRedrawList* list = &self->map_list;

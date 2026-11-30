@@ -2,9 +2,9 @@
 // the modes of the commands that take a tile and their cursors, and what
 // MainScreen::issue_command hands each of the other commands to.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
@@ -17,7 +17,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"

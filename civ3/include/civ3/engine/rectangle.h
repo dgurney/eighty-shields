@@ -1,6 +1,6 @@
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "platform/rect.h"
 
 #include <cstring>

@@ -15,7 +15,7 @@
 #include "civ3/engine/source_literals.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/source_literals.h"

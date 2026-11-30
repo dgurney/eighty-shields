@@ -3,8 +3,8 @@
 // function its vtable's slot holds.
 #include "civ3/engine/flc.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // sprite_vtable, 0x0066544c
 civ3::Vtable civ3::Sprite::class_vtable() const { return CIV3_VTABLE(sprite_vtable); }

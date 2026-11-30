@@ -2,9 +2,9 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/random.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include "civ3/game/biq/flavor.h"
 
 // The game object: the state of the game in progress that is not the map's,

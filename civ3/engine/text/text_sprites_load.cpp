@@ -7,10 +7,10 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 // The surface local: 0x2c4 bytes below the entry esp, below the

@@ -15,7 +15,7 @@
 #include "civ3/source_literals.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

@@ -3,7 +3,7 @@
 // write. The loader reads the GOOD section itself, with this reader for each
 // record, and the writer writes it with the write.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/biq/writer.h"
 #include "records.h"
 #include "civ3/crt/runtime.h"

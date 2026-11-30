@@ -4,8 +4,8 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/folded_methods.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/ui/name_list.h"
 

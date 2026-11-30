@@ -17,7 +17,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/arena.h"
@@ -35,7 +35,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/net/mp_screens.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/game/state.h"
 

@@ -6,5 +6,5 @@
 
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 

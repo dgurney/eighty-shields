@@ -3,7 +3,7 @@
 #pragma once
 
 #include "civ3/ui/hall_of_fame_screen.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/scenario_art.h"
 

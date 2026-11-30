@@ -9,7 +9,7 @@
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/biq/terrain.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/process.h"
 #include "records.h"
 #include "version.h"

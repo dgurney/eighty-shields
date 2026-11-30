@@ -1,9 +1,9 @@
 // Pattern tiling with the original's clipping and phase.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/rect.h"
 
 namespace {

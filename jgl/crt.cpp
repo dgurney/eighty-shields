@@ -3,8 +3,8 @@
 #include "platform/dialog.h"
 #include "platform/vfs.h"
 #include "civ3/text.h"
-#include "civ3/guest/diagnostics.h"
-#include "civ3/guest/platform.h"
+#include "civ3/diagnostic_sites.h"
+#include "civ3/host_pointers.h"
 #include "jgl/crt.h"
 #include "platform/heap.h"
 

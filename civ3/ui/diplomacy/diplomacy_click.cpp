@@ -14,7 +14,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/advisors.h"
@@ -22,7 +22,7 @@
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

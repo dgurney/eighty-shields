@@ -9,7 +9,7 @@
 #include "civ3/net/battles.h"
 #include "civ3/net/message.h"
 #include "civ3/net/session_messages.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 

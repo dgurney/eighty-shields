@@ -2,7 +2,7 @@
 // check verifies their bytes at the named image addresses.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::source_literals {
 

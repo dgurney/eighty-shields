@@ -2,7 +2,7 @@
 // byte, into the named fields that follow it in the original's layout.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/text.h"
 #include "platform/log.h"
 

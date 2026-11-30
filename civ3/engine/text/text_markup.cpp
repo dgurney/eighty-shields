@@ -3,9 +3,9 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text_layout.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include <cstring>
 

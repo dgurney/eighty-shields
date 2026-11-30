@@ -14,7 +14,7 @@
 #include "civ3/game/save.h"
 #include "civ3/game/victory.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

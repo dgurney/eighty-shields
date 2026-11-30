@@ -4,7 +4,7 @@
 
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/drawing.h"
@@ -12,7 +12,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

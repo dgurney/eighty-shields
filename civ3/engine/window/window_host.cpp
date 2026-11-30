@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 
 // 0x00604500 converts through jgl and removes the host window's corner.
 // Shutdown leaves no jgl, so the corner remains zero here.

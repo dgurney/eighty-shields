@@ -11,7 +11,7 @@
 // and the tile walk's next slot stay at their places in the original's
 // frames, below which the calls go.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/biq/government.h"
@@ -22,7 +22,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

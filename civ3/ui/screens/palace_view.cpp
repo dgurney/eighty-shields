@@ -16,9 +16,9 @@
 #include "civ3/game/labels.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 
@@ -35,7 +35,7 @@ CIV3_STRING(str_pv_sprite_ylocs, "PV_SPRITE_YLOCS");
 #include "civ3/net/layer.h"
 #include "civ3/net/popup_text.h"
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/state.h"
 #include "platform/timer.h"

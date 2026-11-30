@@ -6,12 +6,12 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/platform.h"
+#include "civ3/by_value.h"
+#include "civ3/host_pointers.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/text.h"
 
 namespace civ3 {

@@ -29,10 +29,10 @@ public:
 	}
 	~TestSurface() { view()->Surface::destruct(); }
 
-	jgl::Surface* view() const { return storage_.view(); }
+	jgl::Surface* view() const { return storage_.get(); }
 
 private:
-	ScratchView<jgl::Surface> storage_;
+	ScratchObject<jgl::Surface> storage_;
 };
 
 class TestSprite {
@@ -42,10 +42,10 @@ public:
 	}
 	~TestSprite() { view()->Sprite::destruct(); }
 
-	jgl::Sprite* view() const { return storage_.view(); }
+	jgl::Sprite* view() const { return storage_.get(); }
 
 private:
-	ScratchView<jgl::Sprite> storage_;
+	ScratchObject<jgl::Sprite> storage_;
 };
 
 void test_file_icon_fallback(Harness& h) {
@@ -53,8 +53,8 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// The file browser asks for blank 16-by-16 icons if jackal.pcx
 	// cannot be read (0x00629126, 0x0062913e, 0x00629152). The original
 	// passes the screen format's zero to JGL (0x005f8c1d).
-	const ScratchView<Sprite> storage{};
-	Sprite* icon = engine::sprite_construct(storage.view());
+	const ScratchObject<Sprite> storage{};
+	Sprite* icon = engine::sprite_construct(storage.get());
 	const uint32_t status = icon->create_screen(16u, 16u);
 	JglSprite* drawable = drawing_sprite(icon);
 	h.require(static_cast<bool>(drawable), "The fallback creates a JGL sprite");
@@ -99,12 +99,12 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	// sends it back through the rectangular fill (0x10006440).
 	dst->fill(nullptr, 2);
 	snapshot("jgl_surface_fill_all_8", "0x10006440", "whole_surface");
-	const ScratchView<jgl::Rect> clip{};
+	const ScratchObject<jgl::Rect> clip{};
 	clip->left = 1;
 	clip->top = 1;
 	clip->right = 6;
 	clip->bottom = 4;
-	h.require(dst->set_clip(clip.view()) == 0, "The interior clip is valid");
+	h.require(dst->set_clip(clip.get()) == 0, "The interior clip is valid");
 	dst->fill(nullptr, 4);
 	snapshot("jgl_surface_fill_all_8", "0x10006440", "clipped_fill");
 
@@ -153,7 +153,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		dst->fill(nullptr, 3);
 		clip->left = 0;
 		clip->right = columns;
-		h.require(dst->set_clip(clip.view()) == 0, "The row-tail clip is valid");
+		h.require(dst->set_clip(clip.get()) == 0, "The row-tail clip is valid");
 		dst->fill(nullptr, 5);
 		snapshot("jgl_surface_fill_8", "0x10006510", columns == 6 ? "two_tail_pixels" : "three_tail_pixels");
 	}
@@ -305,10 +305,10 @@ public:
 	}
 	~TestDrawingSurface() { engine::surface_destruct(view()); }
 
-	Surface* view() const { return storage_.view(); }
+	Surface* view() const { return storage_.get(); }
 
 private:
-		ScratchView<Surface> storage_;
+		ScratchObject<Surface> storage_;
 };
 
 std::string drawing_pixels(Surface* surface, uint32_t bits) {
@@ -326,7 +326,7 @@ std::string drawing_pixels(Surface* surface, uint32_t bits) {
 
 void test_dotted_frames(Harness& h) {
 h.load_save("saves/benchmark_civ3complete.SAV");
-	const ScratchView<Clip> rectangle{};
+	const ScratchObject<Clip> rectangle{};
 	rectangle->left = 1;
 	rectangle->top = 1;
 	rectangle->right = 6;
@@ -339,7 +339,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		surface->Surface::fill(0u, 0u, width, height, 0u);
 		// A radio-list row calls the rectangle wrapper at 0x00600b00,
 		// whose frame dispatches dotted horizontal and vertical lines.
-		const uint32_t status = surface->Surface::draw_dotted_frame_rect(rectangle.view(), 0x2au);
+		const uint32_t status = surface->Surface::draw_dotted_frame_rect(rectangle.get(), 0x2au);
 		h.check("bits_" + std::to_string(bits), Record().add("status", status)
 		        .add("pixels", drawing_pixels(surface, bits)));
 	}
@@ -418,8 +418,8 @@ static_assert(sizeof(FliLine) == 14);
 
 void test_fli_and_black_chunks(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
-	const ScratchView<Flc> storage{};
-	Flc* flc = engine::flc_construct(storage.view());
+	const ScratchObject<Flc> storage{};
+	Flc* flc = engine::flc_construct(storage.get());
 	FlcPlayer* player = static_cast<FlcPlayer*>(flc);
 	Sprite* sprite = &player->sprite;
 	constexpr uint32_t width = 4, height = 2;
@@ -440,7 +440,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		}
 		return result;
 	};
-	const ScratchView<FliLine> line{};
+	const ScratchObject<FliLine> line{};
 	FlcChunk* chunk = &line->header;
 	chunk->size = sizeof(FliLine);
 	chunk->type = FlcChunk::delta_fli;

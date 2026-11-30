@@ -2,7 +2,7 @@
 
 #include "civ3/ui/main_screen.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/layer.h"
 

@@ -2,8 +2,8 @@
 // tracking live instances (object_list, vtable 0x10068218).
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/native.h"
+#include "civ3/jgl_names.h"
+#include "civ3/by_value.h"
 
 #include <cstddef>
 #include <cstdint>

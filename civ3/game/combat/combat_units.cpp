@@ -1,7 +1,7 @@
 // Defensive bombardment, army fighter selection, and unit retreat.
 
 #include "civ3/game/interface.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/path_finder.h"
@@ -16,7 +16,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/state.h"
 
@@ -130,7 +130,7 @@ Unit* civ3::Unit::army_fighter(int32_t damage, uint32_t attacking) {
 	}
 	int32_t left = damage - civ3::clamp_int(civ3::units::hit_points_left(u), 0, most_hit_points);
 	// The original's result here is the flag it was given, left in eax.
-	if (members <= 0) return civ3::Word(attacking).view<Unit*>();
+	if (members <= 0) return civ3::Word(attacking).pointer<Unit>();
 
 	const bool attack = static_cast<uint8_t>(attacking) != 0;
 	Unit* last = nullptr, *best = nullptr;

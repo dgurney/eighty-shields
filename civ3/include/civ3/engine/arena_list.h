@@ -5,7 +5,7 @@
 #pragma once
 
 #include "civ3/engine/arena.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

@@ -13,7 +13,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/advisor_domestic.h"

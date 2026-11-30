@@ -6,7 +6,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/main_screen.h"
 

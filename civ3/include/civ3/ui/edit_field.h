@@ -2,12 +2,12 @@
 
 #include "civ3/text.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/text_field.h"
 #include <climits>
 #include <cstring>
-#include "civ3/guest/native.h"
-#include "civ3/guest/word.h"
+#include "civ3/by_value.h"
+#include "civ3/word.h"
 
 namespace civ3::edit_field {
 

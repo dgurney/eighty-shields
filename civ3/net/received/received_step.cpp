@@ -10,7 +10,7 @@
 #include "civ3/raw.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/poll.h"

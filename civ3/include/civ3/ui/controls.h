@@ -5,9 +5,9 @@
 #include "civ3/engine/timer.h"
 #include "civ3/engine/form.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 #include "civ3/engine/drawing.h"
 
 // The interface's controls on the engine's windows (civ3/include/civ3/engine/form.h):

@@ -6,7 +6,7 @@
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/text.h"
@@ -27,7 +27,7 @@
 #include "civ3/ui/regions.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 

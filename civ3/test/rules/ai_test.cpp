@@ -252,12 +252,12 @@ struct Fixture {
 class OfferList {
 public:
 	OfferList() : storage_{} {
-		triple_list::construct(storage_.view());
+		triple_list::construct(storage_.get());
 	}
-	~OfferList() { triple_list::destruct(storage_.view()); }
+	~OfferList() { triple_list::destruct(storage_.get()); }
 
-	TripleList* view() const { return storage_.view(); }
-	std::string terms() const { return terms(view()); }
+	TripleList* list() const { return storage_.get(); }
+	std::string terms() const { return terms(list()); }
 
 	static std::string terms(TripleList* offer) {
 		std::string result;
@@ -272,7 +272,7 @@ public:
 	}
 
 private:
-		ScratchView<TripleList> storage_;
+		ScratchObject<TripleList> storage_;
 };
 
 void test_pact_offer(Harness& h) {
@@ -281,7 +281,7 @@ const auto attempt = [&](const char* name, Player* from, int32_t to) {
 		h.set_game_rng(seed);
 		// 0x0043d8c0 adds pact terms to both lists after the eligibility
 		// and price checks, then may add passage or gold per turn.
-		const bool offered = from->ai_offer_pact(theirs.view(), ours.view(), to, 1u, 0u);
+		const bool offered = from->ai_offer_pact(theirs.list(), ours.list(), to, 1u, 0u);
 		h.check(name, Record().add("offered", offered).add("ours", ours.terms())
 		        .add("theirs", theirs.terms()).hex("rng", h.game_rng()));
 	};
@@ -312,7 +312,7 @@ struct Offer {
 		h.set_crt_rng(seed);
 		const int32_t withholding = human->third_of_relation_3(sample.rival);
 		// The original diplomacy choice asks the rival with these flags at 0x00508357.
-		const bool offered = rival->propose_passage(ours.view(), theirs.view(), 1, false, true);
+		const bool offered = rival->propose_passage(ours.list(), theirs.list(), 1, false, true);
 		h.check(sample.name, Record().add("withholding", withholding).add("offered", offered)
 		        .add("ours", ours.terms()).add("theirs", theirs.terms()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
@@ -325,7 +325,7 @@ const auto offer = [&](const char* name, Player* from) {
 		h.set_crt_rng(seed);
 		// The single-player AI turn (0x00446840) asks the wartime offer
 		// to insist, so compensation can be added to the peace treaty.
-		const bool offered = from->ai_offer_peace(ask.view(), give.view(), 1, true);
+		const bool offered = from->ai_offer_peace(ask.list(), give.list(), 1, true);
 		h.check(name, Record().add("proposer", from->id).add("war", from->at_war[1] != 0)
 		        .add("offered", offered).add("ask", ask.terms()).add("give", give.terms())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -371,7 +371,7 @@ constexpr uint32_t human_id = 1;
 		const OfferList ask{}, give{};
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		const bool made = ruler->demand_tribute(ask.view(), give.view(), human_id);
+		const bool made = ruler->demand_tribute(ask.list(), give.list(), human_id);
 		h.check(sample.name, Record().add("ruler", sample.ruler).add("partner_gold", human->gold_key + human->gold_rest)
 		        .add("made", made).add("ask", ask.terms()).add("give", give.terms())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -401,7 +401,7 @@ struct Fixture {
 					const OfferList ask{}, give{};
 					h.set_game_rng(seed);
 					h.set_crt_rng(seed);
-					const bool made = (ai->*Propose)(ask.view(), give.view(), 1, haggle, true);
+					const bool made = (ai->*Propose)(ask.list(), give.list(), 1, haggle, true);
 					const std::string name = std::string(fixture.name) + "_" + std::to_string(id)
 					                       + (haggle ? "_unprompted" : "_prompted");
 					h.check(function, entry, name, Record().add("made", made).add("ask", ask.terms())
@@ -438,7 +438,7 @@ constexpr const char* fixture = "saves/iroquois_growth_limit.SAV";
 		const OfferList ask{}, give{};
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		const bool made = lender->propose_loan(ask.view(), give.view(), partner->id, false, true);
+		const bool made = lender->propose_loan(ask.list(), give.list(), partner->id, false, true);
 		h.check(sample.name, Record().add("fixture", fixture).add("lender", lender->id).add("lender_cities", lender->city_count)
 		        .add("made", made).add("ask", ask.terms()).add("give", give.terms())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -473,7 +473,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 		h.set_crt_rng(seed);
 		// Negotiation calls this proposal at 0x0043a215. The same deal
 		// lists carry either traded contact and any additional gold.
-		const bool made = proposer->propose_communications(ask.view(), give.view(), partner->id, false, true, third.ptr());
+		const bool made = proposer->propose_communications(ask.list(), give.list(), partner->id, false, true, third.ptr());
 		h.check(name, Record().add("made", made).add("third", third.get())
 		        .add("ask", ask.terms()).add("give", give.terms())
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -835,7 +835,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 		// and buildable types (ai_production.cpp, city_ai_choose_production).
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		ScratchView<CityOrder> order;
+		ScratchObject<CityOrder> order;
 		city->choose_production(order.ptr());
 		const int32_t type = order->type;
 		const int32_t choice = type == City::nothing ? -1 : order->id;
@@ -953,8 +953,8 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	City* city = find_city(&the_city_list(), 2);
 	h.require(static_cast<bool>(city), "Saved rival city present");
 	Player* owner = player(city->owner);
-	ScratchView<CityOrder> order;
-	city->cheapest_defender_order(order.view());
+	ScratchObject<CityOrder> order;
+	city->cheapest_defender_order(order.get());
 	h.require(order->type == City::unit, "Saved city can build a defender");
 	const int32_t choice = order->id;
 	biq::UnitType* type = &the_scenario().unit_types[static_cast<uint32_t>(choice)];
@@ -1155,7 +1155,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 		if (type->name.view() != "Settler") continue;
 		// The tutorial asks for the score and details at the settler's
 		// own position using a zeroed eleven-word buffer (0x005b1050).
-		const ScratchView<SiteDetails> details{};
+		const ScratchObject<SiteDetails> details{};
 		h.set_game_rng(seed);
 		const int32_t value = the_game().city_site_value(settler->x, settler->y, settler->owner, false, reinterpret_cast<int32_t*>(details.ptr()));
 		h.require(value > 0, "The settler's starting tile is a valid city site");
@@ -2656,7 +2656,7 @@ struct Fixture {
 				        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 			}
 			const std::string before = order_text(city);
-			ScratchView<CityOrder> choice;
+			ScratchObject<CityOrder> choice;
 			h.set_game_rng(seed);
 			h.set_crt_rng(seed);
 			city->choose_production(choice.ptr());
@@ -2850,18 +2850,18 @@ for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_
 			{
 				const OfferList theirs{}, ours{};
 				Scratch<int32_t> third(-1);
-				const bool made = ai->ai_offer_alliance(theirs.view(), ours.view(), 1, 1u, 1u, third.ptr());
+				const bool made = ai->ai_offer_alliance(theirs.list(), ours.list(), 1, 1u, 1u, third.ptr());
 				result.add("alliance", made).add("alliance_against", third.get()).add("alliance_terms", theirs.terms() + "|" + ours.terms());
 			}
 			{
 				const OfferList theirs{}, ours{};
 				Scratch<int32_t> third(-1);
-				const bool made = ai->ai_offer_embargo(theirs.view(), ours.view(), 1, 1u, 1u, third.ptr());
+				const bool made = ai->ai_offer_embargo(theirs.list(), ours.list(), 1, 1u, 1u, third.ptr());
 				result.add("embargo", made).add("embargo_against", third.get()).add("embargo_terms", theirs.terms() + "|" + ours.terms());
 			}
 			{
 				const OfferList first{}, second{};
-				const bool made = ai->peace_terms(first.view(), second.view(), 1);
+				const bool made = ai->peace_terms(first.list(), second.list(), 1);
 				result.add("peace_terms", made).add("peace_asks", first.terms()).add("peace_gives", second.terms());
 			}
 			result.add("crowded", ai->crowded_by(1));
@@ -2881,16 +2881,16 @@ for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_
 				// The human asks for the AI's tech and asks what it wants
 				// for it (diplomacy_click.cpp, say_ask_for_counter).
 				const OfferList offered{}, asked{};
-				asked.view()->append(item_tech, theirs_tech, 0);
-				const bool made = ai->make_up_deal(offered.view(), asked.view(), 1, 0u, 1u, true);
+				asked.list()->append(item_tech, theirs_tech, 0);
+				const bool made = ai->make_up_deal(offered.list(), asked.list(), 1, 0u, 1u, true);
 				counter.add("wants", made).add("wanted", offered.terms());
 			}
 			if (ours_tech >= 0) {
 				// The human offers its tech and asks what the AI gives for it
 				// (say_ask_for_exchange).
 				const OfferList given{}, offered{};
-				offered.view()->append(item_tech, ours_tech, 0);
-				const bool made = human->make_up_deal(given.view(), offered.view(), static_cast<int32_t>(id), 0u, 1u, false);
+				offered.list()->append(item_tech, ours_tech, 0);
+				const bool made = human->make_up_deal(given.list(), offered.list(), static_cast<int32_t>(id), 0u, 1u, false);
 				counter.add("gives", made).add("given", given.terms());
 			}
 			h.check("player_ai_make_up_deal", "0x0043bcd0", name, counter.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -2903,14 +2903,14 @@ for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_
 bool has_forced_proposal(Player* ai, int32_t q) {
 	const auto made = [&]<auto Propose>() {
 		const OfferList first{}, second{};
-		return (ai->*Propose)(first.view(), second.view(), q, false, true);
+		return (ai->*Propose)(first.list(), second.list(), q, false, true);
 	};
 	if (made.operator()<&Player::propose_luxury>() || made.operator()<&Player::propose_tech>() ||
 	    made.operator()<&Player::propose_map_1>() || made.operator()<&Player::propose_map_0>())
 		return true;
 	const OfferList first{}, second{};
 	Scratch<int32_t> third(-1);
-	return ai->propose_communications(first.view(), second.view(), q, false, true, third.ptr());
+	return ai->propose_communications(first.list(), second.list(), q, false, true, third.ptr());
 }
 
 // The human's units the AI sees in its territory, which its warning names

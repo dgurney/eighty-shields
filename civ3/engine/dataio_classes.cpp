@@ -1,7 +1,7 @@
 // The game's records' classes (their DataIO bases): each class's identity,
 // its original vtable, and its methods, each the function its vtable's slot
 // held.
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/biq_record_destruct.h"
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/file_dialog.h"
@@ -96,8 +96,8 @@
 #include "civ3/ui/replay_screen.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/screen_statics.h"
-#include "civ3/guest/vtable.h"
-#include "civ3/guest/native.h"
+#include "civ3/vtable_traps.h"
+#include "civ3/by_value.h"
 
 // bitmap_vtable, 0x00669018
 civ3::Vtable civ3::Bitmap::dataio_class() const { return CIV3_VTABLE(bitmap_vtable); }

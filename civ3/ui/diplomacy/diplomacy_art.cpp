@@ -1,12 +1,12 @@
 // The diplomacy screen's pictures and names (civ3/include/civ3/ui/diplomacy_window.h).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 
 namespace {

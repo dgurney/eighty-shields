@@ -2,7 +2,7 @@
 
 #include "jgl/graphsy.h"
 #include "jgl/state.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 
 #include <mutex>
 

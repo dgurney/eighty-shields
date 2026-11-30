@@ -27,7 +27,7 @@
 #include "civ3/game/biq/section_writers.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

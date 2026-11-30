@@ -2,7 +2,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/control_node.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window.h"
 // The window's methods that the controls and the forms that hold them run
 // through their vtables (civ3/include/civ3/ui/controls.h): its open and close,
@@ -11,7 +11,7 @@
 // bit and the control list's count, the copies and offsets of its rectangles
 // and the telling of the hooks.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/state.h"
 #include "civ3/ui/text_field.h"

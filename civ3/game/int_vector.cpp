@@ -6,12 +6,12 @@
 // and goes back to operator delete; a failed allocation leaves a vector
 // without storage, whose elements' constructions skip the null places.
 #include "civ3/game/int_vector.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/guest/diagnostics.h"
+#include "civ3/diagnostic_sites.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
 

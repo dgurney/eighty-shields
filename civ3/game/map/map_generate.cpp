@@ -13,7 +13,7 @@
 // holds addresses of that frame.
 
 #include "civ3/engine/window.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "platform/timer.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/continents.h"
@@ -25,7 +25,7 @@
 #include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/new_game.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

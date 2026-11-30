@@ -1,7 +1,7 @@
 #pragma once
 
 #include "civ3/game/interface.h"
-#include "civ3/guest/word.h"
+#include "civ3/word.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/check_box.h"
@@ -10,7 +10,7 @@
 #include "civ3/ui/radio_list.h"
 #include "civ3/ui/text_field_group.h"
 #include "civ3/raw.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // The popup: the form that every message,
 // question and list of choices of the game shows, with its text, its

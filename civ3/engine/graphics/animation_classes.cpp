@@ -4,8 +4,8 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/folded_methods.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // animation_list_vtable, 0x00665484
 civ3::Vtable civ3::AnimationList::class_vtable() const { return CIV3_VTABLE(animation_list_vtable); }

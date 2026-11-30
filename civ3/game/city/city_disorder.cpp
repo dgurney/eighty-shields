@@ -7,7 +7,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/window.h"
 #include "civ3/crt/runtime.h"

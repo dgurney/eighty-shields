@@ -8,11 +8,11 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/paths.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

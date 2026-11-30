@@ -4,7 +4,7 @@
 // pictures, scrolled to the letter chosen on the form's alphabet.
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/list_box.h"
 

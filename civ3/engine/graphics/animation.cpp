@@ -6,11 +6,11 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 
 #include <bit>
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

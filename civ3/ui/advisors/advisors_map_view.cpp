@@ -4,9 +4,9 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/map_view.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

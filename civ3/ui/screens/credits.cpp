@@ -3,7 +3,7 @@
 #include "civ3/ui/credits.h"
 #include "civ3/game/prefs.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -18,7 +18,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 
 namespace {

@@ -8,10 +8,10 @@
 // neighbor_offset's offsets), it stays where the original has it, and the
 // calls are below it.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/attitude.h"

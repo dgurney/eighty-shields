@@ -2,7 +2,7 @@
 // message handed to its kind's handler once its step has come, or handled
 // here where the original's switch does it inline.
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/net/state.h"
 #include "civ3/net/senders.h"
 #include "civ3/engine/audio.h"
@@ -10,8 +10,8 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "civ3/net/poll.h"
 
 namespace {

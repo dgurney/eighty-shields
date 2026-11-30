@@ -2,7 +2,7 @@
 // slots that write and read it, part by part, through the DataIO's block.
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/save.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
@@ -10,13 +10,13 @@
 #include "civ3/game/interface.h"
 #include "civ3/raw.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_save.h"
 #include "civ3/game/map_slots.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

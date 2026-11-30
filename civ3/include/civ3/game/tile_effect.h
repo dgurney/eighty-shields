@@ -1,10 +1,10 @@
 #pragma once
 
 #include "civ3/engine/animation.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // Animated effect on a tile (volcano smoke/lava), linked in globals::tile_effects.
 namespace civ3 {

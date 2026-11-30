@@ -17,7 +17,7 @@
 #include "platform/surface.h"
 #include "platform/text.h"
 #include "platform/dialog.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/object.h"

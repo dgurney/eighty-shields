@@ -11,8 +11,8 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/diplomacy_form.h"
 
 namespace {

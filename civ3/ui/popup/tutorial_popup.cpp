@@ -6,7 +6,7 @@
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"

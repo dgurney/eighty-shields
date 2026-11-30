@@ -1,7 +1,7 @@
 // MSVC 6 _purecall.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/process.h"
 
 // _purecall (0x0064a3e7)

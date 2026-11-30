@@ -17,7 +17,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/input.h"
 
 namespace {

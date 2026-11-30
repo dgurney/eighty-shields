@@ -9,7 +9,7 @@
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/int_vector.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/process.h"
 #include "records.h"
 #include "version.h"

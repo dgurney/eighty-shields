@@ -2,7 +2,7 @@
 // that windows_update makes of the shown windows, back to front, and each
 // window's clipping rectangle, its frame's on the screen cut by its
 // parents'.
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"

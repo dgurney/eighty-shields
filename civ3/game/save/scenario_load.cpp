@@ -9,7 +9,7 @@
 
 #include "civ3/game/audio.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/image_strings.h"
 #include "civ3/engine/dataio.h"
@@ -21,7 +21,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/input.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/engine/files.h"

@@ -1,7 +1,7 @@
 // Civ3Conquests.exe string pointer slots and their initial string literals.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3::image_strings {
 

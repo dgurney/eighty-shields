@@ -1,6 +1,6 @@
 // Zone of control (C3X's Fighter_apply_zone_of_control): free attack on moving units.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/animation.h"
@@ -21,7 +21,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 #include <cstdint>

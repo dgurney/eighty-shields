@@ -44,7 +44,7 @@
 #include "civ3/game/replay.h"
 #include "civ3/game/map_life.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/process.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"

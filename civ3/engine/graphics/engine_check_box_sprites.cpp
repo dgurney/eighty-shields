@@ -8,7 +8,7 @@
 #include "civ3/crt/host.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/flc.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 CIV3_GLOBAL(destructed_sprites, engine_check_box_sprite_destructed, uint8_t);

@@ -10,7 +10,7 @@
 // else the originals keep in their frames and argument slots, which their
 // `ret`s pop, nothing reads.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
@@ -21,7 +21,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 #include "civ3/raw.h"
 

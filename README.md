@@ -175,7 +175,7 @@ package's data folder).
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): native C++20 game code, typed views, and platform layer (with the archived static recompiler and differential tester at git tag `recompiler-final`)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): native C++20 game code, its classes, and platform layer (with the archived static recompiler and differential tester at git tag `recompiler-final`)
 - [docs/ROADMAP.md](docs/ROADMAP.md): goals, completed rewrite history, and next steps
 - [docs/testing.md](docs/testing.md): the gate (`golden gate`), receipts, unit/rule tests, golden sessions, sanitizers, coverage, Boat, and containers
 - [docs/re/](docs/re/): documented departures from the original, historical stack/heap audits, and install details

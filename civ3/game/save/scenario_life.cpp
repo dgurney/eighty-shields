@@ -34,8 +34,8 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/clamp.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/classes.h"
 #include "civ3/game/scenario_life.h"
 
 #include "civ3/crt/runtime.h"

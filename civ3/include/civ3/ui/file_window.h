@@ -1,11 +1,11 @@
 // Save/Load dialog form hosting FileBrowser (constructor 0x004a0110).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/file_browser.h"
 #include "civ3/ui/scroll_bar.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 namespace civ3 {
 

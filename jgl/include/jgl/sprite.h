@@ -3,10 +3,10 @@
 // or 16-bit pixels, drawn onto surfaces but where it has its key colour.
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/palette.h"
 #include "jgl/surface.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 #include <cstddef>
 #include <cstdint>

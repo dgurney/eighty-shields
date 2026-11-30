@@ -3,7 +3,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // Modal right-click / dropdown context menu.
 namespace civ3 {

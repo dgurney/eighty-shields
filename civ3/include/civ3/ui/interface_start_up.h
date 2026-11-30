@@ -1,7 +1,7 @@
 // The interface's start-up (civ3/ui/controls/interface_start_up.cpp).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 namespace civ3::ui {
 

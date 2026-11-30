@@ -4,7 +4,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/biq/worker_job.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // The constructor: no names, one turn, nothing required. Returns the record.
 civ3::biq::WorkerJob* civ3::biq::worker_job::construct(WorkerJob* r) {

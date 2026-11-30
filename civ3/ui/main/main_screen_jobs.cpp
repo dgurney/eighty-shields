@@ -1,7 +1,7 @@
 // The main screen's mode of a worker's job to a tile and its production menu
 // of a city (civ3/include/civ3/ui/main_screen.h).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -11,7 +11,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/context_menu.h"

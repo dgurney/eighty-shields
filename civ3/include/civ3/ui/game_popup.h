@@ -3,7 +3,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/popup.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 namespace civ3 {
 

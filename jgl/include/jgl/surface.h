@@ -1,10 +1,10 @@
 // jgl.dll surface object (vtable 0x10068238, 0x4d4 bytes).
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/palette.h"
 #include "jgl/rect.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 #include <cstddef>
 #include <cstdint>

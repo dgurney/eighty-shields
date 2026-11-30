@@ -16,7 +16,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/map.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/list_part.h"
@@ -25,7 +25,7 @@
 #include "civ3/ui/radio_list.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
 
 namespace {

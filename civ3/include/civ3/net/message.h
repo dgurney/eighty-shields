@@ -14,8 +14,8 @@
 // (mp_session_handle, 0x00490400); their layouts are net/setup_messages.h's.
 #pragma once
 
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 

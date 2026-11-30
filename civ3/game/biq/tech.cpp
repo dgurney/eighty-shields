@@ -2,7 +2,7 @@
 // and the array's resize. The section's reader is inline in the scenario's
 // loader.
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/writer.h"
 #include "records.h"

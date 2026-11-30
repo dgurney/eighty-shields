@@ -2,7 +2,7 @@
 // or mixed return values).
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <cstdint>
 #include <type_traits>
@@ -11,39 +11,36 @@ namespace civ3 {
 
 class Word {
 public:
-	static constexpr bool guest_word = true;
+	static constexpr bool is_word = true;
 	Word() = default;
 	template <class T> requires(std::is_integral_v<T> || std::is_enum_v<T>)
 	constexpr Word(T v) : addr(static_cast<uint32_t>(v)) {}
 	template <class X>
-		requires(std::is_pointer_v<X> || requires { typename X::Layout; } ||
-	             requires { X::guest_word; } || std::is_same_v<X, Vtable>)
+		requires(std::is_pointer_v<X> || std::is_same_v<X, Vtable>)
 	Word(const X& p) {
 		if constexpr (std::is_same_v<X, Vtable>) addr = reinterpret_cast<uintptr_t>(p.table());
-		else addr = reinterpret_cast<uintptr_t>(detail::Backing::pointer(p));
+		else addr = reinterpret_cast<uintptr_t>(p);
 	}
-	template <class T> T* pointer() const { return detail::Backing::pointer_to<T*>(reinterpret_cast<void*>(addr)); }
+	template <class T> T* pointer() const { return reinterpret_cast<T*>(addr); }
 	uintptr_t bits() const { return addr; }
 	static Word from_bits(uintptr_t value) {
 		Word result(0);
 		result.addr = value;
 		return result;
 	}
-	template <class V> V view() const { return detail::Backing::at_storage<V>(reinterpret_cast<void*>(addr)); }
 	uint32_t integer() const { return addr; }
 	friend bool operator==(Word, Word) = default;
 
 private:
-	friend struct detail::Backing;
 	uintptr_t addr;
 };
 
 // High bits of a pointer left in a register after overwriting its low byte/half.
-template <class X> uint32_t pointer_bits(const X& p, uint32_t mask) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(detail::Backing::pointer(p)) & mask); }
+template <class X> uint32_t pointer_bits(const X& p, uint32_t mask) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p) & mask); }
 
 // Pointer address comparison (replaces original signed jg).
 template <class A, class B> bool above_signed(const A& a, const B& b) {
-	return std::less<>{}(detail::Backing::pointer(b), detail::Backing::pointer(a));
+	return std::less<>{}(reinterpret_cast<const void*>(b), reinterpret_cast<const void*>(a));
 }
 
 } // namespace civ3

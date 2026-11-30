@@ -5,7 +5,7 @@
 #include "civ3/engine/window_hooks.h"
 #include "civ3/text.h"
 #include "civ3/raw.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"

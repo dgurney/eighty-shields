@@ -6,7 +6,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 
 namespace civ3::ui {

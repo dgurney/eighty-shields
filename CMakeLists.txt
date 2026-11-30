@@ -438,7 +438,7 @@ set(CIV3_WARNINGS -Wall -Wextra $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>
 if(CIV3_WERROR)
 	list(APPEND CIV3_WARNINGS -Werror)
 endif()
-# Native symbols and proven wait tokens live in civ3/include/civ3/guest/symbols.h
+# Native symbols and proven wait tokens live in civ3/include/civ3/symbols.h
 # and jgl/include/jgl/symbols.h. No game binaries or codegen are needed to configure.
 
 # The original's constructors leave fields as they were: GCC must not drop
@@ -666,7 +666,7 @@ set(CIV3_RULE_TEST_SOURCES
 	civ3/test/rules/remaining_test.cpp
 )
 add_executable(rule_tests
-	civ3/test/rules/guest_runner.cpp
+	civ3/test/rules/runner.cpp
 	src/game_start.cpp
 	${CIV3_RULE_TEST_SOURCES}
 )

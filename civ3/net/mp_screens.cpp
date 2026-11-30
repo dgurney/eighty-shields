@@ -1,14 +1,14 @@
 // The network game's waits for the screens and units, and its run of the
 // game's loop (civ3/include/civ3/net/mp_screens.h).
 
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/mp_screens.h"
 

@@ -5,8 +5,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/global.h"
-#include "civ3/guest/override.h"
+#include "civ3/globals.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -44,7 +44,7 @@ CIV3_STRING(str_tradeadvicewehavenothing, "TRADEADVICEWEHAVENOTHING");
 } // namespace
 
 #include "civ3/ui/advisors.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 
 #include "civ3/game/game.h"
 #include "civ3/game/scenario.h"

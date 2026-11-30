@@ -2,7 +2,7 @@
 
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 // The fields and labels of a group of edit controls. Its virtual bases
 // provide the group's window and the list of text drawn before the fields.

@@ -21,9 +21,9 @@
 #include "civ3/engine/debug_trace.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -125,11 +125,11 @@ std::string text(const char* at) {
 // The same of another machine's string, which may hold anything.
 std::string text(const std::string& s) { return s.substr(0, std::min(s.find('\0'), max_text)); }
 
-std::vector<uint8_t> guest_bytes(const void* at, uint32_t n) {
+std::vector<uint8_t> copy_bytes(const void* at, uint32_t n) {
 	const uint8_t* const bytes = civ3::raw_bytes(at);
 	return std::vector<uint8_t>(bytes, bytes + n);
 }
-std::vector<uint8_t> guest_text(const char* text) {
+std::vector<uint8_t> copy_text(const char* text) {
 	const char* const from = text;
 	std::vector<uint8_t> v;
 	for (size_t k = 0;; ++k) {
@@ -229,7 +229,7 @@ uint32_t join(const char* name, uint8_t wait) {
 	s.local.name = text(name);
 	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return join_hresult(r);
 	set_state(layer_joining);
-	const std::vector<uint8_t> data = guest_bytes(::source_literals::str_mp_join_data.ptr(), 8);
+	const std::vector<uint8_t> data = copy_bytes(::source_literals::str_mp_join_data.ptr(), 8);
 	const pn::Result r = pn::join(*s.host_address, s.local, data, wait != 0);
 	const bool joined = r == pn::Result::ok || r == pn::Result::pending;
 	const uint32_t result = join_hresult(r);
@@ -320,7 +320,7 @@ void Session::destroyed(pn::Player p, pn::Reason reason) {
 // block holds a whole head at least, which the handler writes into.
 void Session::received(pn::Player p, const std::vector<uint8_t>& data) {
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
-	MessageHead* block = civ3::view_from_host<MessageHead>(platform::heap::allocate(size));
+	MessageHead* block = civ3::pointer_from_host<MessageHead>(platform::heap::allocate(size));
 	if (!data.empty()) std::memmove(civ3::raw_bytes(block), data.data(), data.size());
 	const uint32_t handle = next_buffer++;
 	buffers[handle] = block;
@@ -399,9 +399,9 @@ void Session::host_found(const pn::Event& e) {
 // past the buffer.
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	if (!the_mp_object().unknown_1c) return {};
-	const std::vector<uint8_t> ours = guest_bytes(::source_literals::str_mp_join_data.ptr(), 8);
+	const std::vector<uint8_t> ours = copy_bytes(::source_literals::str_mp_join_data.ptr(), 8);
 	const bool game = data.size() >= ours.size() && std::equal(ours.begin(), ours.end(), data.begin());
-	return {game, guest_text(game ? ::source_literals::str_mp_join_welcome.ptr() : ::source_literals::str_mp_join_refusal.ptr())};
+	return {game, copy_text(game ? ::source_literals::str_mp_join_welcome.ptr() : ::source_literals::str_mp_join_refusal.ptr())};
 }
 
 // DPNMSG_ENUM_HOSTS_QUERY (0x0049b9e1): a search answered with the session's
@@ -410,7 +410,7 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	if (!the_mp_object().unknown_1c) return {};
 	uint8_t* const reply = mp_search_reply();
-	return {true, reply ? guest_bytes(reply, mp_search_reply_size()) : std::vector<uint8_t>{}};
+	return {true, reply ? copy_bytes(reply, mp_search_reply_size()) : std::vector<uint8_t>{}};
 }
 
 } // namespace
@@ -580,7 +580,7 @@ void civ3::net::MessageHead::send() {
 	// changed only the HRESULT, which no caller reads.
 	constexpr uint32_t no_loopback = 0x20;
 	const bool loopback = !(message->send_flags & no_loopback);
-	const pn::Result r = session().started ? pn::send(message->to_id, guest_bytes(message, size), loopback) : pn::Result::not_started;
+	const pn::Result r = session().started ? pn::send(message->to_id, copy_bytes(message, size), loopback) : pn::Result::not_started;
 	if (r == pn::Result::ok || r == pn::Result::pending) {
 		// The original's statistics of the session's players every ten
 		// seconds, where the remarks of level 3 print, were DirectPlay's

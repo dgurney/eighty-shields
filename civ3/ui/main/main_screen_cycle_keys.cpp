@@ -1,9 +1,9 @@
 #include "civ3/net/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/audio.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/timer.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/net/multiplayer.h"
 
 namespace {

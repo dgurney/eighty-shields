@@ -21,7 +21,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/interface_art.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -51,7 +51,7 @@ CIV3_STRING(str_wonder_win, "WONDER_WIN");
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/state.h"

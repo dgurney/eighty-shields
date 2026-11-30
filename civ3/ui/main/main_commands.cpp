@@ -15,14 +15,14 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_screens.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 

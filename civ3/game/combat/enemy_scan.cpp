@@ -4,11 +4,11 @@
 
 #include "civ3/game/enemy_scan.h"
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/clock.h"
 #include "platform/log.h"
 #include "civ3/game/state.h"

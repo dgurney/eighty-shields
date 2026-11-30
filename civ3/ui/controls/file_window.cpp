@@ -24,9 +24,9 @@
 #include "civ3/ui/file_browser.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/text.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 
 namespace {
 namespace source_literals {

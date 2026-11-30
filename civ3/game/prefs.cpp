@@ -5,8 +5,8 @@
 #include "civ3/image_strings.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/global.h"
+#include "civ3/exe_names.h"
+#include "civ3/globals.h"
 #include "civ3/game/prefs.h"
 
 #include "civ3/engine/files.h"

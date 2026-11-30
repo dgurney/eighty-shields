@@ -5,12 +5,12 @@
 
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/map_view.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 #include <span>
 #include <vector>
 

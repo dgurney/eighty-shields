@@ -7,7 +7,7 @@
 // Each reads the tag and the count with `fread(&x, 4, 1, file)` into the
 // original's frame or its argument's slot, and calls below them.
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/game/continents.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/map_slots.h"
@@ -15,7 +15,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/game/state.h"
 
 namespace {

@@ -7,8 +7,8 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/path_finder.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 
 // civilization_base_vtable, 0x0066545c
 civ3::Vtable civ3::biq::CivilizationBase::class_vtable() const { return CIV3_VTABLE(civilization_base_vtable); }

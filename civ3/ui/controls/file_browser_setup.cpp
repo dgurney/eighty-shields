@@ -2,7 +2,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/raw.h"
 #include "civ3/crt/host.h"
@@ -21,7 +21,7 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"

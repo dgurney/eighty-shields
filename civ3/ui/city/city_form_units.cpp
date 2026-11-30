@@ -14,13 +14,13 @@
 #include "civ3/game/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/game/city.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {
@@ -337,7 +337,7 @@ void civ3::CityForm::unit_menu(int32_t x, int32_t y, int32_t row) {
 			}
 		}
 	}
-	if (!found) unit = civ3::Word(slot).view<Unit*>();
+	if (!found) unit = civ3::Word(slot).pointer<Unit>();
 	menu->create_menu(nullptr);
 	if (!unit->containing_army()) {
 		bool any = false;

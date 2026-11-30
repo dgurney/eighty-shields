@@ -22,7 +22,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/net/poll.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"

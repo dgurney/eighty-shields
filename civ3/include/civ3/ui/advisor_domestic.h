@@ -6,7 +6,7 @@
 
 #include "civ3/engine/drawing.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"

@@ -3,7 +3,7 @@
 #include "civ3/game/game.h"
 #include "platform/host/autotest.h"
 #include "platform/host/overlay.h"
-#include "civ3/guest/inspect.h"
+#include "civ3/inspect.h"
 #include "civ3/game/state.h"
 
 namespace civ3::state {

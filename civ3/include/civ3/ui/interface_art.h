@@ -1,9 +1,9 @@
 #pragma once
 
 #include "civ3/engine/flc.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // The art and texts the interface loads at the start, and again after a
 // scenario loads (0x0059a760 calls interface_load_art and MainGui::load_art

@@ -2,7 +2,7 @@
 // code names, read and written a value at a time.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -8,7 +8,7 @@
 #include "civ3/ui/interface_art.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/ui_styles.h"
@@ -23,7 +23,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/game/city.h"
 #include "civ3/game/tutorial.h"
@@ -33,7 +33,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

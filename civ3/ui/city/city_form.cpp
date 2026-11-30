@@ -1,7 +1,7 @@
 #include "civ3/ui/civilopedia.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/net/screen_views.h"
+#include "civ3/net/screens.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
@@ -10,7 +10,7 @@
 #include "civ3/engine/unit_art.h"
 // The city screen (civ3/include/civ3/ui/city_form.h).
 
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/text.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
@@ -25,7 +25,7 @@
 #include "civ3/ui/animator.h"
 #include "civ3/ui/governor.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

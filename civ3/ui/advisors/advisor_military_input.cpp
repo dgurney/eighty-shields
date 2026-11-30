@@ -6,7 +6,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
@@ -25,7 +25,7 @@
 #include "civ3/ui/regions.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

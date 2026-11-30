@@ -9,12 +9,12 @@
 // are passed on, and the calls go below them.
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "platform/timer.h"
 #include "civ3/game/continents.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 

@@ -3,7 +3,7 @@
 #pragma once
 
 #include "civ3/engine/files.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/civilopedia.h"
 
 namespace civ3::ui {

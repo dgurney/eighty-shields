@@ -4,7 +4,7 @@
 // sprite of its own drawn by the engine over the hidden system cursor, a
 // system cursor, or a resize cursor over its frame's edges.
 #include "civ3/engine/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"

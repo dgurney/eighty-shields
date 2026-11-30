@@ -1,9 +1,9 @@
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/guest/view.h"
+#include "civ3/classes.h"
 
 // In-game file browser (used unless conquests.ini sets WindowsFileBox).
 // Navigates by changing the working directory and restores it on close.

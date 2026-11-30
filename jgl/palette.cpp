@@ -5,9 +5,9 @@
 #include "jgl/state.h"
 #include "jgl/object.h"
 #include "platform/timer.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/palette.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/raw.h"
 
 namespace jgl::palette {

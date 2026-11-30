@@ -6,7 +6,7 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/object_lifetimes.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/vtable_traps.h"
 #include "platform/log.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/saved_fields.h"
@@ -19,7 +19,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/ui/advisor_foreign.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

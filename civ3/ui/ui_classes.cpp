@@ -1,8 +1,8 @@
 // The interface's classes that stand on their own: each class's identity,
 // its original vtable, and the methods called through it, each the function
 // its vtable's slot holds.
-#include "civ3/guest/override.h"
-#include "civ3/guest/vtable.h"
+#include "civ3/exe_names.h"
+#include "civ3/vtable_traps.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/file_window.h"
 #include "civ3/ui/hall_of_fame_screen.h"

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "civ3/guest/hand_written.h"
-#include "civ3/guest/platform.h"
-#include "civ3/guest/view.h"
+#include "civ3/x86.h"
+#include "civ3/host_pointers.h"
+#include "civ3/classes.h"
 #include "platform/process.h"
 
 namespace civ3 {

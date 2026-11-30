@@ -21,11 +21,11 @@
 #include "civ3/engine/rectangle.h"
 #include "jgl/state.h"
 #include "jgl/blit.h"
-#include "civ3/guest/jgl_override.h"
+#include "civ3/jgl_names.h"
 #include "jgl/palette.h"
 #include "jgl/sprite.h"
 #include "jgl/surface.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 
 #include <utility>
 

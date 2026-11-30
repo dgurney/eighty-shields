@@ -1,9 +1,9 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/exe_names.h"
+#include "civ3/by_value.h"
+#include "civ3/classes.h"
 
 // A scenario's GOVT record, a government: a class with a vtable, laid out
 // flat, whose fields from 0x08 on are the BIQ record's, not all in the

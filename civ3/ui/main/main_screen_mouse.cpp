@@ -4,11 +4,11 @@
 // on a tile or start the go-to that a held button drags.
 
 #include "civ3/engine/state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/city_draw.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/main_menu.h"
@@ -16,7 +16,7 @@
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/civilopedia.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace {
 namespace source_literals {

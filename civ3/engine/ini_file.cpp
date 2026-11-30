@@ -25,7 +25,7 @@ CIV3_STRING(str_cini_error, "CINIError");
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/scan.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "platform/vfs.h"
 
 #include <bit>

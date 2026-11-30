@@ -5,7 +5,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 // draw_sprite_frame(rect, frame): the corners drawn at the rectangle's corners, the
 // edges tiled between them, and the pattern over the inside; each part's

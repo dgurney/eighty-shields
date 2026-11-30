@@ -2,8 +2,8 @@
 
 #include "civ3/engine/sprites.h"
 #include "civ3/ui/list_box.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/word.h"
+#include "civ3/classes.h"
+#include "civ3/word.h"
 
 // Check box control (constructor 0x0061de30): virtual bases Form and ListBoxBase;
 // base().selected() stores the checked rows as a bitmask.

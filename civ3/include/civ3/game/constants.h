@@ -1,8 +1,8 @@
 // The exe's float constants that more than one file of the game reads
-// (civ3/guest/literal.h). A constant that one file reads is defined there.
+// (civ3/literals.h). A constant that one file reads is defined there.
 #pragma once
 
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 
 namespace civ3 {
 

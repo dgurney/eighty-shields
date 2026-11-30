@@ -3,13 +3,13 @@
 // field's limit, its line under an offset, its redraws and
 // its caret's blink; the group's fields' texts, limits and labels.
 #include "civ3/ui/edit_field.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/ui/state.h"

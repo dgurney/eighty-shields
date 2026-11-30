@@ -10,7 +10,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_part.h"

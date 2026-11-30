@@ -4,7 +4,7 @@
 #include "civ3/ui/advisor_base.h"
 
 #include "civ3/game/game.h"
-#include "civ3/guest/native.h"
+#include "civ3/by_value.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/controls.h"
 

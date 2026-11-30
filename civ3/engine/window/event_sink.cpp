@@ -7,13 +7,13 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/timer.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/global.h"
+#include "civ3/globals.h"
 
 #include <array>
 #include "civ3/ui/regions.h"
 #include "civ3/engine/rectangle.h"
 #include "platform/input.h"
-#include "civ3/guest/override.h"
+#include "civ3/exe_names.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3::engine {
