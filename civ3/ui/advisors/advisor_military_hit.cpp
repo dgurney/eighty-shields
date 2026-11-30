@@ -30,7 +30,7 @@ bool contact(int32_t q) { return (player(civ3::screen_player())->contact[q] & Pl
 bool spy(int32_t q) { return player(civ3::screen_player())->spy[q] != 0; }
 int32_t race_of(int32_t q) { return player(q)->race; }
 bool debug_called() {
-	return static_cast<uint8_t>(civ3::game::has_debug_bit(&the_game(), 8)) != 0;
+	return static_cast<uint8_t>(the_game().has_debug_bit(8)) != 0;
 }
 // The inline test of the other's military map or the debug bit.
 bool sees_inline(int32_t q) { return debug_bit(8) || contact(q); }
@@ -178,7 +178,7 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	City* city = at;
 	const int32_t x = city->x, y = city->y;
 	int32_t k = 0;
-	if (civ3::map::in_bounds(&the_map(), x, y)) {
+	if (the_map().in_bounds(x, y)) {
 		// The tile's units: each the player may see, the shown player's of
 		// them where the player is not the screen's; a leader only in the
 		// shown player's list. `next` is the row's argument slot, as the
@@ -186,13 +186,13 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		int32_t& next = row_slot_storage;
 		const int32_t half = the_map().width >> 1;
 		const uint32_t index = (static_cast<uint32_t>(half) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
-		civ3::Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(index));
+		civ3::Tile* tile = the_map().tile(static_cast<int32_t>(index));
 		TileUnits* list = &the_tile_units();
 		IdList* units = &the_unit_list();
 		const int32_t first = static_cast<int32_t>(static_cast<uint32_t>(tile->get_unit()));
-		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(civ3::tile_units::get(list, first, &next))); id != -1;) {
+		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(list->get(first, &next))); id != -1;) {
 			if (Unit* u = static_cast<Unit*>(units->object(id))) {
-				const bool leader = static_cast<uint8_t>(civ3::units::is_leader(u)) != 0;
+				const bool leader = static_cast<uint8_t>(u->is_leader()) != 0;
 				if ((!leader || p == shown(self)) &&
 				    (p == civ3::screen_player() || (u->owner == shown(self) && sees_shown(self)))) {
 					if (k == column) {
@@ -268,7 +268,7 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		// The owner as the player sees it: none for another's unit of hidden
 		// nationality.
 		const int32_t mine = civ3::screen_player();
-		const bool hidden = static_cast<uint8_t>(civ3::units::has_ability(at, civ3::biq::UnitType::hidden_nationality)) != 0;
+		const bool hidden = static_cast<uint8_t>(at->has_ability(civ3::biq::UnitType::hidden_nationality)) != 0;
 		const int32_t seen = hidden && mine != -1 && mine != 0 && mine != u->owner ? 0 : u->owner;
 		if (seen != p || !kin(u->type)) continue;
 		if (p != civ3::screen_player() && (u->owner != shown(self) || !sees_shown(self))) continue;
@@ -337,7 +337,7 @@ void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** ou
 		for (int32_t id = 0; id <= units->last; ++id) {
 			Unit* at = static_cast<Unit*>(units->object(id));
 			if (!at) continue;
-			if (civ3::units::is_leader(at) && at->owner == civ3::screen_player()) return put(out_unit, at);
+			if (at->is_leader() && at->owner == civ3::screen_player()) return put(out_unit, at);
 		}
 	}
 	civ3::ui::military_advisor_panels_hit(self, x, y, out_unit);

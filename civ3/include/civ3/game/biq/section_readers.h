@@ -10,37 +10,3 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/native.h"
 
-namespace civ3::biq {
-
-// The rules' sections (civ3/game/biq/building.cpp, government.cpp,
-// civilization.cpp, unit_type.cpp, terrain.cpp and sections.cpp): the tag
-// and count, the array resized to the count (TERR's to 14 and TFRM's to 13
-// whatever it is), each record read, and what files before some version
-// lack set up.
-void read_buildings(Scenario* s, CrtFile* file);
-void read_difficulties(Scenario* s, CrtFile* file);
-void read_espionage(Scenario* s, CrtFile* file);
-void read_governments(Scenario* s, CrtFile* file);
-void read_unit_types(Scenario* s, CrtFile* file);
-void read_civilizations(Scenario* s, CrtFile* file);
-void read_rules(Scenario* s, CrtFile* file);
-void read_terrains(Scenario* s, CrtFile* file);
-void read_worker_jobs(Scenario* s, CrtFile* file);
-void read_world_sizes(Scenario* s, CrtFile* file);
-
-// The players' and the units' (civ3/game/biq/sections.cpp).
-void read_leaders(Scenario* s, CrtFile* file);
-void read_units(Scenario* s, CrtFile* file);
-
-// The map's (civ3/game/biq/map_sections.cpp), into the game's map, which the
-// records' readers read into: WCHR's world settings, WMAP's
-// size and wrapping after the map's defaults, TILE's tiles after the map
-// allocates them, CONT's landmasses one at a time through a local record.
-// WCHR's and WMAP's read a count that nothing uses: their record is one.
-void read_world_characteristics(Scenario* s, CrtFile* file);
-void read_world_map(Scenario* s, CrtFile* file);
-void read_tiles(Scenario* s, CrtFile* file);
-void read_continents(Scenario* s, CrtFile* file);
-
-} // namespace civ3::biq
-

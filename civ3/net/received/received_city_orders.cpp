@@ -31,9 +31,9 @@ void receive_production(MpObject*, ProductionMessage* message) {
 	City* city = civ3::find_city(message->city);
 	if (!city) return;
 	const int32_t type = message->type, id = message->id;
-	if ((type == City::unit && cities::can_build_unit(city, id, true, 1, 0u)) ||
-	    (type == City::improvement && cities::can_build_improvement(city, id, 1u)))
-		cities::set_production(city, type, id, 1u);
+	if ((type == City::unit && city->can_build_unit(id, true, 1, 0u)) ||
+	    (type == City::improvement && city->can_build_improvement(id, 1u)))
+		city->set_production(type, id, 1u);
 	CityForm* form = &the_city_form();
 	if (!civ3::engine::is_window_shown(form)) {
 		map_redraw() = 1;
@@ -48,7 +48,7 @@ void receive_production(MpObject*, ProductionMessage* message) {
 void receive_queue_set(MpObject*, QueueSetMessage* message) {
 	City* city = civ3::find_city(message->city);
 	if (city)
-		cities::queue_set(city, message->type, message->id, message->row, message->add);
+		city->queue_set(message->type, message->id, message->row, message->add);
 	if (city->owner != civ3::the_main_screen().screen_player) return;
 	CityForm* form = &the_city_form();
 	if (civ3::engine::is_window_shown(form))
@@ -60,30 +60,30 @@ void receive_city_citizens(MpObject*, CityCitizensMessage* message) {
 	if (!city) return;
 	const int32_t kind = message->specialist;
 	if (message->citizen == -1) {
-		if (message->worker == -1) cities::draft(city);
-		else cities::make_specialist(city, citizen_of(city, message->worker), kind);
+		if (message->worker == -1) city->draft();
+		else city->make_specialist(citizen_of(city, message->worker), kind);
 		return;
 	}
 	if (message->worker == -1) {
 		Citizen* z = citizen_of(city, message->citizen);
 		z->worker_type = kind;
 		if (kind != civ3::the_scenario().default_citizen) z->mood = 4;
-		cities::recompute_food_and_yields(city);
+		city->recompute_food_and_yields();
 		return;
 	}
 	Citizen* z = citizen_of(city, message->citizen);
 	Citizen* other = citizen_of(city, message->worker);
 	const int32_t tile = z->tile;
-	cities::stop_working_tile(city, tile);
-	cities::make_specialist(city, z, message->specialist);
-	cities::stop_working_tile(city, int32_t{other->tile});
-	cities::start_working_tile(city, tile);
+	city->stop_working_tile(tile);
+	city->make_specialist(z, message->specialist);
+	city->stop_working_tile(int32_t{other->tile});
+	city->start_working_tile(tile);
 }
 
 void receive_clear_queue(MpObject*, ClearQueueMessage* message) {
 	City* city = civ3::find_city(message->city);
 	if (!city) return;
-	while (city->queue_count > 0) cities::queue_set(city, 0, -1, 0, 0);
+	while (city->queue_count > 0) city->queue_set(0, -1, 0, 0);
 }
 
 void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
@@ -94,7 +94,7 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 		if (message->player != civ3::the_main_screen().screen_player) return;
 		ui::spaceship_screen_close(&the_spaceship_screen());
 		engine::window_show(static_cast<Window*>(&the_main_screen()));
-		cities::zoom_to(city, 0);
+		city->zoom_to(0);
 		return;
 	}
 	if (choice != SpaceshipChoiceMessage::build_now && choice != SpaceshipChoiceMessage::build_next &&
@@ -103,9 +103,9 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 	const int32_t part = message->part;
 	// The part built in this city, by the choice.
 	const auto build = [&] {
-		if (choice == SpaceshipChoiceMessage::build_now) cities::set_production(city, City::improvement, part, 1u);
+		if (choice == SpaceshipChoiceMessage::build_now) city->set_production(City::improvement, part, 1u);
 		else
-			cities::queue_add(city, City::improvement, part, choice == SpaceshipChoiceMessage::build_next ? 0 : -1, true);
+			city->queue_add(City::improvement, part, choice == SpaceshipChoiceMessage::build_next ? 0 : -1, true);
 	};
 	// The part taken from the other city: out of its queue's entry, or for
 	// entry 0 from its production, which the next of its queue takes over,
@@ -115,8 +115,8 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 	if (other) {
 		const int32_t entry = message->entry;
 		if (entry != 0) {
-			cities::queue_set(other, City::improvement, part, entry - 1, 0);
-		} else if (!cities::next_in_queue(other)) {
+			other->queue_set(City::improvement, part, entry - 1, 0);
+		} else if (!other->next_in_queue()) {
 			other->ai_set_production(0);
 			if (choice != SpaceshipChoiceMessage::build_last) {
 				build();
@@ -129,7 +129,7 @@ void receive_spaceship_choice(MpObject*, SpaceshipChoiceMessage* message) {
 
 void receive_capture_city(MpObject*, CaptureCityMessage* message) {
 	City* city = civ3::find_city(message->city);
-	if (city) players::do_capture_city(player(message->player), city, false, true);
+	if (city) player(message->player)->do_capture_city(city, false, true);
 }
 
 } // namespace civ3::net

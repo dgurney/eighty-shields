@@ -134,7 +134,8 @@ void civ3::map::construct_job(MapJob* job, int32_t index) {
 	}
 }
 
-civ3::Map* civ3::map::set_tile_map(Map* map) {
+civ3::Map* civ3::Map::set_tile_map() {
+	Map* map = this;
 	tile_map() = map;
 	return map;
 }
@@ -182,9 +183,8 @@ civ3::MapBase::MapBase() {
 	map->seed = 0;
 	for (uint32_t i = 0; i < 32; ++i) map->start_locations[i] = -1;
 	for (int32_t i = 0; i < 13; ++i) construct_job(&map->jobs[i], i);
-	set_tile_map(reinterpret_cast<Map*>(map));
+	reinterpret_cast<Map*>(map)->set_tile_map();
 }
-
 
 // The map built (0x005d8990): its base, its DataIO ("WRLD"), its list of
 // landmasses empty, its renderer and no landmasses.
@@ -224,7 +224,7 @@ civ3::ScenarioBase::ScenarioBase() {
 	biq::Rules* rules = &s->rules;
 	rules->spaceship_parts = nullptr;
 	rules->culture_level_names = nullptr;
-	civ3::game::biq_rules_reset(rules);
+	rules->reset();
 	biq::remove_temp_files();
 	s->fourcc = civ3::fourcc("BIC ");
 	s->path_changed = 0;
@@ -256,7 +256,7 @@ civ3::ScenarioBase::ScenarioBase() {
 	s->file[0] = 0;
 	s->load_path[0] = 0;
 	s->rules_file[0] = 0;
-	set_up(s);
+	s->set_up();
 }
 
 // The global object built (0x004c92d0): the BIQ data, the battle and the
@@ -268,7 +268,8 @@ civ3::Fighter::Fighter() { civ3::fighter::construct(this); }
 
 civ3::Scenario* civ3::scenario::construct(Scenario* s) { return new (s) Scenario; }
 
-void civ3::scenario::destruct(Scenario* s) {
+void civ3::Scenario::destruct() {
+	Scenario* s = this;
 	Map* map = &s->map;
 	civ3::game::the_interface().destruct_map_renderer(map);
 	// The landmasses' list's destructor: each landmass deleted through its
@@ -288,37 +289,41 @@ void civ3::scenario::destruct(Scenario* s) {
 		landmasses->slots = nullptr;
 	}
 	civ3::engine::dataio_destruct(static_cast<WorldRecord*>(map));
-	civ3::map::base_destruct(map);
+	map->base_destruct();
 	// The base's destructor, which the original inlines.
-	base_destruct(s);
+	s->base_destruct();
 }
 
-void civ3::scenario::base_destruct(Scenario* s) {
-	set_up(s);
+void civ3::Scenario::base_destruct() {
+	Scenario* s = this;
+	s->set_up();
 	biq::remove_temp_files();
-	civ3::game::biq_rules_destruct(&s->rules);
-	civ3::biq::game_setup::destruct(&s->game_setup);
+	s->rules.destruct();
+	s->game_setup.destruct();
 	civ3::engine::dataio_destruct(s);
 }
 
-civ3::Scenario* civ3::scenario::base_delete(Scenario* s, uint32_t flags) {
-	civ3::scenario::base_destruct(s);
+civ3::DataIO* civ3::ScenarioBase::delete_this(uint32_t flags) {
+	Scenario* s = static_cast<civ3::Scenario*>(this);
+	s->base_destruct();
 	if (flags & 1) crt::operator_delete(s);
 	return s;
 }
 
-civ3::Scenario* civ3::scenario::scalar_deleting_destructor(Scenario* s, uint32_t flags) {
-	civ3::scenario::destruct(s);
+civ3::DataIO* civ3::Scenario::delete_this(uint32_t flags) {
+	Scenario* s = this;
+	s->destruct();
 	if (flags & 1) crt::operator_delete(s);
 	return s;
 }
 
-void civ3::scenario::run(Scenario* s, int32_t width, int32_t height, int32_t quick_start) {
+void civ3::Scenario::run(int32_t width, int32_t height, int32_t quick_start) {
+	Scenario* s = this;
 	s->screen_height = height;
 	s->screen_width = width;
-	if (!game::scenario_start_up(s)) world::game_loop(quick_start);
+	if (!s->start_up()) world::game_loop(quick_start);
 	civ3::game::the_interface().free_scenario_art();
-	civ3::map::free_all(&s->map);
+	s->map.free_all();
 	if (uint8_t* const palette = s->explosion_palette)
 		crt::operator_delete(static_cast<void*>(palette));
 }
@@ -328,5 +333,5 @@ int32_t civ3::scenario::static_init() {
 	return platform::lifetime::on_exit(&static_destroy);
 }
 void civ3::scenario::static_destroy() {
-	destruct(&the_scenario());
+	the_scenario().destruct();
 }

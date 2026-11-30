@@ -149,7 +149,7 @@ struct Records {
 			Object* block = static_cast<Object*>(civ3::crt::operator_new(sizeof(Object)));
 			Object* object = block ? make(block) : nullptr;
 			if (!add(object->read(here()))) return false;
-			civ3::id_list::put(list, object->id, object);
+			list->put(object->id, object);
 			each(object);
 		}
 		progress();
@@ -190,10 +190,10 @@ void place_unit(Unit* u, Unit*& selected) {
 	// map_tile for it twice, once for get_unit and once for the field.
 	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff;
-	civ3::Tile* tile = civ3::map::tile(map, static_cast<int32_t>(index));
-	civ3::tile_units::enter(u, tile);
+	civ3::Tile* tile = map->tile(static_cast<int32_t>(index));
+	u->enter(tile);
 	const int32_t owner = u->owner;
-	civ3::units::animation_path(&civ3::the_scenario(), u, civ3::player(owner)->era, civ3::temp_str().ptr(), owner);
+	civ3::the_scenario().animation_path(u, civ3::player(owner)->era, civ3::temp_str().ptr(), owner);
 	civ3::Animation* a = &u->animation;
 	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), civ3::temp_str().ptr(), a, u->owner, 0xffffffff, 1, true);
 	if (a->holds_art) {
@@ -290,26 +290,26 @@ uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	}
 	for (uint32_t i = 0; i < Palace::count; ++i) {
 		Palace* p = &civ3::the_palaces()[i];
-		if (!write) civ3::palaces::reset(p);
+		if (!write) p->reset();
 		DataIO* record = static_cast<DataIO*>(p);
 		if (!r.add(write ? engine::dataio_write(record, r.here())
 		                 : engine::dataio_read(record, r.here()))) return 0;
 	}
 	Tutorial* tutorial = &the_tutorial();
 	if (write) {
-		if (!r.add(static_cast<uint32_t>(history::write(&civ3::the_history(), r.here())))) return 0;
+		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().write(r.here()))))) return 0;
 		if (!r.add(civ3::engine::dataio_write(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
 	} else {
 		civ3::game::the_interface().reset_palace_view();
 		r.progress();
-		civ3::game::history_clear(&civ3::the_history());
-		if (!r.add(static_cast<uint32_t>(history::read(&civ3::the_history(), r.here())))) return 0;
+		civ3::the_history().clear();
+		if (!r.add(static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().read(r.here()))))) return 0;
 		r.progress();
-		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial::unload(tutorial);
+		if (!civ3::net::is_multiplayer() && tutorial->on) tutorial->unload();
 		if (!r.add(civ3::engine::dataio_read(static_cast<civ3::DataIO*>(tutorial), r.here()))) return 0;
 		if (!civ3::net::is_multiplayer() && tutorial->on) {
-			tutorial::set_on(tutorial, false);
-			tutorial::load(tutorial);
+			tutorial->set_on(false);
+			tutorial->load();
 		}
 		r.progress();
 	}
@@ -361,14 +361,15 @@ void civ3::save::rebuild_trade_network() {
 	const auto in_game = [&](Player* p) { return (game->player_bits & (1u << (static_cast<uint32_t>(p->id) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.
 	for (uint32_t i = 1; i < Player::count; ++i)
-		if (Player* p = player(i); in_game(p)) civ3::players::recompute_auto_improvements(p);
+		if (Player* p = player(i); in_game(p)) p->recompute_auto_improvements();
 	for (uint32_t i = 1; i < Player::count; ++i)
 		if (in_game(player(i)))
-			civ3::trade_net::recompute_player_connections(&civ3::the_trade_net(), static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
-	civ3::trade_net::recompute_resources(&civ3::the_trade_net(), true);
+			civ3::the_trade_net().recompute_player_connections(static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
+	civ3::the_trade_net().recompute_resources(true);
 }
 
-void civ3::tutorial::unload(Tutorial* self) {
+void civ3::Tutorial::unload() {
+	Tutorial* self = this;
 	if (!self->on) return;
 	for (uint32_t k = 0; k < 4; ++k) {
 		crt::operator_delete(self->texts[k]);
@@ -377,13 +378,15 @@ void civ3::tutorial::unload(Tutorial* self) {
 	self->on = 0;
 }
 
-uint32_t civ3::tutorial::set_on(Tutorial* self, bool on) {
-	if (on) return self->on ? 0 : load(self);
-	unload(self);
+uint32_t civ3::Tutorial::set_on(bool on) {
+	Tutorial* self = this;
+	if (on) return self->on ? 0 : self->load();
+	self->unload();
 	return 0;
 }
 
-uint32_t civ3::tutorial::load(Tutorial* self) {
+uint32_t civ3::Tutorial::load() {
+	Tutorial* self = this;
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
 	TextReader reader_storage{};
@@ -397,7 +400,7 @@ uint32_t civ3::tutorial::load(Tutorial* self) {
 		return 0;
 	}
 	civ3::engine::text_reader_init(reader, 0x104);
-	char* const path = paths::scenario_resolve(&the_scenario(), ::civ3::image_strings::tutorial_file(), true);
+	char* const path = the_scenario().resolve(::civ3::image_strings::tutorial_file(), true);
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, path, ::source_literals::str_variables.ptr())) != 0) {
 		destruct();
 		return 1;

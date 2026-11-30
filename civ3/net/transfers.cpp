@@ -112,7 +112,7 @@ int32_t load_scenario(const char* path, const char* folder, std::initializer_lis
 	auto&& words = words_storage;
 	uint32_t k = 0;
 	for (const uint32_t word : mask) words[static_cast<int32_t>(k++)] = word;
-	return scenario::load(&the_scenario(), path, folder, static_cast<const uint32_t*>(words), 0u);
+	return the_scenario().load(path, folder, static_cast<const uint32_t*>(words), 0u);
 }
 
 } // namespace
@@ -159,7 +159,7 @@ void send_rules_file(int32_t to) {
 		// so message_send never transmits uninitialised heap bytes over UDP.
 		std::memset(civ3::raw_bytes(message), 0, RulesFileMessage::extra);
 		civ3::raw_bytes(&message->data)[size] = 0;
-		message->defaults = game::has_setup_kind(&the_game(), uint8_t{2}) ? 0 : 1;
+		message->defaults = the_game().has_setup_kind(uint8_t{2}) ? 0 : 1;
 		message->head.size = size + RulesFileMessage::extra;
 		message->head.kind = MessageKind::rules_file;
 		message->size = size;
@@ -211,9 +211,9 @@ void receive_rules_file(MpSession* self, const uint8_t* data, uint32_t size, int
 		self->custom_rules = 1;
 		return;
 	}
-	if (!game::has_setup_kind(&the_game(), uint8_t{2})) return;
+	if (!the_game().has_setup_kind(uint8_t{2})) return;
 	log_label(self, labels::receiving_default_rules);
-	scenario::load_default(&the_scenario(), false);
+	the_scenario().load_default(false);
 	self->custom_rules = 0;
 }
 
@@ -240,7 +240,7 @@ void receive_scenario_file(MpSession* self, const uint8_t* data, uint32_t size, 
 }
 
 void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
-	const bool had_no_setup = !game::has_setup_kind(&the_game(), uint8_t{2});
+	const bool had_no_setup = !the_game().has_setup_kind(uint8_t{2});
 	const uint32_t preferences = the_game().preferences;
 	const char* const name(::source_literals::str_mp_save_tmp.ptr());
 	crt::remove(name);
@@ -252,8 +252,8 @@ void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size) {
 	close_setup_pickers(self);
 	save::load_game_dialog(const_cast<char*>(name));
 	self->redraw = 1;
-	const bool has_no_setup = !game::has_setup_kind(&the_game(), uint8_t{2});
-	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) scenario::load_default(&the_scenario(), false);
+	const bool has_no_setup = !the_game().has_setup_kind(uint8_t{2});
+	if (had_no_setup && has_no_setup && !civ3::net::is_multiplayer_host()) the_scenario().load_default(false);
 	the_game().preferences = preferences;
 	self->sends_scenario = 0;
 	self->from_save = 1;
@@ -301,7 +301,7 @@ void scenario_write_temp(Scenario* self, const char* path) {
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
 	const char* const to = path && path[0] ? path : image_strings::bic_out_tmp_name();
-	biq::write_file(self, to, static_cast<uint32_t*>(mask));
+	self->write_file(to, static_cast<uint32_t*>(mask));
 }
 
 void scenario_load_temp(Scenario* self, const char* path) {
@@ -310,7 +310,7 @@ void scenario_load_temp(Scenario* self, const char* path) {
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
 	const char* const from = path && path[0] ? path : image_strings::bic_in_tmp_name();
-	scenario::load(self, from, static_cast<const char*>(nullptr), static_cast<const uint32_t*>(mask), 0u);
+	self->load(from, static_cast<const char*>(nullptr), static_cast<const uint32_t*>(mask), 0u);
 }
 
 } // namespace civ3::net

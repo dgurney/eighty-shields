@@ -162,7 +162,7 @@ void world_setup_load_art(WorldSetup* self, WorldCharacteristics*, uint8_t new_g
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -319,7 +319,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -371,7 +371,7 @@ void player_setup_load_art(PlayerSetup* self, uint8_t new_game) {
 	self->aggression = settings->aggression;
 	const int32_t civs = civ3::the_scenario().civilization_count;
 	if (self->civilization <= 0 || self->civilization > civs ||
-	    !biq::game_setup::is_playable(&civ3::the_scenario().game_setup, self->civilization))
+	    !civ3::the_scenario().game_setup.is_playable(self->civilization))
 		self->civilization = civ3::the_scenario().civilization_count;
 	settings->rules = settings->rules & ~0x20000u;
 	self->rules = settings->rules;
@@ -593,7 +593,7 @@ void title_load_art() {
 	// one kept at `loaded` (kept there anew), else none.
 	const auto changed = [&](const char* name, civ3::FixedString<0x104>& loaded) -> char* {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		if (crt::same_ignoring_case(path, loaded.ptr())) return nullptr;
 		loaded.assign(cstr::view(path));
 		return path;
@@ -817,16 +817,16 @@ int32_t game_start(uint8_t quick) {
 	civ3::engine::form_clear(screen, 0x80000000);
 	civ3::prefs::read_setup(0);
 	volumes();
-	civ3::replay::clear(&civ3::the_replay());
+	civ3::the_replay().clear();
 	unknown_0074cf90() = unknown_0074cf90() & ~4u;
 	civ3::ui::ui_styles_init();
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
 	civ3::crt::format(version_text().ptr(), ::source_literals::str_version_number.ptr(), ::civ3::source_literals::version_major.get(), ::civ3::source_literals::version_minor.get(), int32_t{static_cast<int8_t>(::civ3::source_literals::version_letter.get())});
 	char* const version_file =
-	    paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
+	    civ3::the_scenario().resolve(::civ3::source_literals::str_version_txt.ptr(), true);
 	if (!static_cast<uint32_t>(civ3::engine::text_open(version_file, ::source_literals::str_remark.ptr())) && civ3::engine::text_read_line())
 		platform::cp1252::copy_bounded(civ3::host_buffer(version_remark().ptr()), civ3::host_text(civ3::engine::text_read_field()), 0x100);
-	civ3::scenario::set_up(&civ3::the_scenario());
+	civ3::the_scenario().set_up();
 	civ3::engine::labels_load();
 	NewGame* settings = &the_new_game();
 	Surface* surface = screen;
@@ -897,13 +897,13 @@ int32_t game_start(uint8_t quick) {
 		military_advisor_reset_for_game(&the_military_advisor());
 		foreign_advisor_reset_for_game(&the_foreign_advisor());
 		culture_advisor_reset_for_game(&the_culture_advisor());
-		tutorial::set_on(&the_tutorial(), false);
-		const auto load_default = [&](bool with_third) { return scenario::load_default(&civ3::the_scenario(), with_third) != 0; };
+		the_tutorial().set_on(false);
+		const auto load_default = [&](bool with_third) { return civ3::the_scenario().load_default(with_third) != 0; };
 		const auto new_game = [&](int32_t mode) { return main_menu_new_game(mode); };
 		// A scenario's choices (five words of -1) and its load.
 		const auto load_scenario = [&](int32_t (&choices)[5], char* path, uint32_t flag) {
 			for (uint32_t k = 0; k < std::size(choices); ++k) choices[k] = -1;
-			return static_cast<uint32_t>(civ3::scenario::load(&civ3::the_scenario(), path, nullptr, reinterpret_cast<const uint32_t*>(&choices), flag)) != 0;
+			return static_cast<uint32_t>(civ3::the_scenario().load(path, nullptr, reinterpret_cast<const uint32_t*>(&choices), flag)) != 0;
 		};
 		const auto mp_end = [&] { civ3::net::host_end(); };
 		const auto clear_player_records = [&] { net::player_records_clear(&the_mp_session()); };

@@ -76,9 +76,9 @@ void delete_sprite(Sprite*& picture) {
 void take(bool advisor) {
 	if (advisor) {
 		Player* p = player(the_main_screen().screen_player);
-		const int32_t tech = players::era_free_tech(p, true);
+		const int32_t tech = p->era_free_tech(true);
 		Player* again = player(the_main_screen().screen_player);
-		players::set_research(again, tech);
+		again->set_research(tech);
 		civ3::ui::advisors_open(&the_advisors(), static_cast<int32_t>(science_advisor));
 	}
 	EraSplash* g = &the_era_splash();
@@ -99,7 +99,7 @@ bool advisor_chosen(EraSplash* self) {
 // A picture read into the surface and copied into a new sprite, put at
 // `at`; whether it was read.
 bool picture(Surface* surface, const char* name, Sprite*& at) {
-	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
+	char* const path = the_scenario().resolve(name, true);
 	if (engine::pcx_read(surface, path, nullptr, 0, 0x100, 1)) return false;
 	Sprite* sprite = static_cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
 	at = sprite ? engine::sprite_construct(sprite) : sprite;
@@ -143,7 +143,7 @@ void era_splash_show(EraSplash* self, int32_t era) {
 		name.append(scenario->eras[k].civilopedia_entry.view());
 	};
 	const auto icons = [&] {
-		return static_cast<const char*>(paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true));
+		return static_cast<const char*>(scenario->resolve(civ3::source_literals::str_pedia_icons.ptr(), true));
 	};
 	const auto read_name = [&] {
 		name[0] = 0;
@@ -182,18 +182,18 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	const int32_t s = civ3::the_main_screen().screen_player;
 	Player* p = player(s);
 	const int32_t gov = p->government;
-	const int32_t gender = players::leader_gender(p);
+	const int32_t gender = p->leader_gender();
 	char* const title = biq::government::leader_title(&leader_titles(), gov, gender);
 	engine::text_param_string(0u, static_cast<const char*>(title), -1, -1);
 	const int32_t own_era = player(the_main_screen().screen_player)->era;
-	char* const era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
+	char* const era_name = scenario->researcher_name(static_cast<uint32_t>(own_era));
 	engine::text_param_string(1u, static_cast<const char*>(era_name), -1, -1);
 	temp_str()[0] = 0;
 	temp_str().assign(::source_literals::str_tech_new_era.get());
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
 	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
 	temp_str().append(number.view());
-	const char* const script = static_cast<const char*>(paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true));
+	const char* const script = static_cast<const char*>(scenario->resolve(civ3::image_strings::script_file(), true));
 	if (!engine::text_reader_open(reader, script, temp_str().ptr())) {
 		read_name();
 		temp_str()[0] = 0;

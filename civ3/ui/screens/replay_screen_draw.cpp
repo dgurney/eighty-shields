@@ -124,7 +124,7 @@ void draw_map(B* self) {
 // name list's clear), and their selection, top row and lines none.
 void find_turn(B* self) {
 	if (self->turn) return;
-	self->turn = replay::first_turn_caught_up(the_replay(), &self->view);
+	self->turn = the_replay()->first_turn_caught_up(&self->view);
 	name_list_clear(&self->events.base()->rows);
 	self->events.base()->selected = 0;
 	self->events.top = 0;
@@ -146,8 +146,8 @@ void draw_progress(B* self, UiRect* rest) {
 	static_cast<::civ3::Window*>(self->events.window())->refresh();
 	Replay* log = the_replay();
 	int32_t last = 1;
-	if (replay::last_turn_number(log) >= 1) last = replay::last_turn_number(log);
-	const int32_t shown = replay::cursor_turn_number(log);
+	if (log->last_turn_number() >= 1) last = log->last_turn_number();
+	const int32_t shown = log->cursor_turn_number();
 	rest->left = static_cast<int32_t>(static_cast<uint32_t>(shown) * static_cast<uint32_t>(progress_span)) / last + progress_x;
 	rest->top = progress_y;
 	rest->right = progress_right;
@@ -201,7 +201,7 @@ void replay_screen_add_date(B* self) {
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	if (!self->turn) {
-		self->turn = replay::first_turn_caught_up(the_replay(), &self->view);
+		self->turn = the_replay()->first_turn_caught_up(&self->view);
 		// The events' rows emptied, the name list's clear inlined: its body,
 		// called as C++ rather than through the guest (replay_screen.cpp's
 		// clear_rows_inline).
@@ -213,7 +213,7 @@ void replay_screen_add_date(B* self) {
 	const int32_t turn = static_cast<ReplayTurn*>(self->turn)->turn;
 	Date date_storage;
 	Date* date = &date_storage;
-	date::set_turn(date, turn);
+	date->set_turn(turn);
 	game::date_format(temp_str().ptr(), date);
 	engine::dataio_destruct(date);
 }
@@ -294,14 +294,14 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 	};
 	const auto who = [&](bool formal) {
 		Player* p = player(entry->player);
-		return (formal ? players::civ_formal_name(p) : players::civ_noun(p));
+		return (formal ? p->civ_formal_name() : p->civ_noun());
 	};
 	// The text of `offset` with the parameters set, into the text buffer.
 	const auto text = [&](uint32_t offset) {
 		engine::process_text_snippet(civ3::labels::get(offset), temp_str().ptr());
 	};
 	const auto dated = [&] {
-		date::set_turn(date, turn);
+		date->set_turn(turn);
 		game::date_format(temp_str().ptr(), date);
 	};
 	bool listed = true;

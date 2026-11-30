@@ -96,8 +96,8 @@ void empty(TripleList* l) {
 
 void diplomacy_form_offer_mutual(DiplomacyForm* self, int32_t category, int32_t sub, int32_t amount, TradableItem* items) {
 	if (holds(their_offers(self), category, sub, amount) || holds(our_offers(self), category, sub, amount)) return;
-	triple_list::prepend(their_offers(self), category, sub, amount);
-	triple_list::prepend(our_offers(self), category, sub, amount);
+	their_offers(self)->prepend(category, sub, amount);
+	our_offers(self)->prepend(category, sub, amount);
 	offered(items, sub) |= DiplomacyForm::by_them | DiplomacyForm::by_us;
 	--self->our_counts[category];
 	--self->their_counts[category];
@@ -107,12 +107,12 @@ void diplomacy_form_offer_mutual(DiplomacyForm* self, int32_t category, int32_t 
 void diplomacy_form_offer_one(DiplomacyForm* self, int32_t category, int32_t sub, int32_t amount, TradableItem* items, int32_t from) {
 	if (from != civ3::screen_player()) {
 		if (holds(their_offers(self), category, sub, amount)) return;
-		triple_list::append(their_offers(self), category, sub, amount);
+		their_offers(self)->append(category, sub, amount);
 		offered(items, sub) |= DiplomacyForm::by_them;
 		--self->their_counts[category];
 	} else {
 		if (holds(our_offers(self), category, sub, amount)) return;
-		triple_list::append(our_offers(self), category, sub, amount);
+		our_offers(self)->append(category, sub, amount);
 		offered(items, sub) |= DiplomacyForm::by_us;
 		--self->our_counts[category];
 	}
@@ -253,8 +253,8 @@ void diplomacy_form_clear_deal(DiplomacyForm* self) {
 		if (civ3::net::is_multiplayer()) {
 			net::send_end_deals(&the_mp_object(), screen, other);
 		} else {
-			players::end_deal_item(player(screen), other, 0, 0, 0);
-			players::end_deal_item(player(self->other), civ3::screen_player(), 0, 0, 0);
+			player(screen)->end_deal_item(other, 0, 0, 0);
+			player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);
 		}
 	}
 	self->first_their_offer = 0;

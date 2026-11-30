@@ -20,25 +20,16 @@ namespace {
 CIV3_GLOBAL_INIT(tutorial_key_shields, tutorial_key_shields, const char*, str_tutorial_keys_20.ptr());
 
 } // namespace
-} // namespace civ3::image_strings
-
-namespace civ3::image_strings {
 namespace {
 
 CIV3_GLOBAL_INIT(tutorial_key_production_button, tutorial_key_production_button, const char*, str_tutorial_keys_19.ptr());
 
 } // namespace
-} // namespace civ3::image_strings
-
-namespace civ3::image_strings {
 namespace {
 
 CIV3_GLOBAL_INIT(tutorial_key_first_city_management, tutorial_key_first_city_management, const char*, str_tutorial_keys_18.ptr());
 
 } // namespace
-} // namespace civ3::image_strings
-
-namespace civ3::image_strings {
 namespace {
 
 CIV3_GLOBAL_INIT(tutorial_key_citizens, tutorial_key_citizens, const char*, str_tutorial_keys_21.ptr());
@@ -60,7 +51,7 @@ bool city_screen_lessons(Tutorial* self) {
 	const auto lesson = [&](auto before) {
 		if (!self->on) return;
 		const char* const file = civ3::image_strings::tutorial_file();
-		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(file), true);
+		char* const path = the_scenario().resolve(static_cast<const char*>(file), true);
 		before(path);
 		ui::popup_show(popup, 0, 0);
 	};

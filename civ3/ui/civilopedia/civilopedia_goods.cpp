@@ -181,8 +181,8 @@ void civilopedia_good_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* w
 
 int32_t resource_pedia_section(int32_t good) {
 	biq::Resource* r = &civ3::the_scenario().resources[static_cast<uint32_t>(good)];
-	if (biq::resource::is_luxury(r)) return 2;
-	return biq::resource::is_strategic(r) ? 3 : 1;
+	if (r->is_luxury()) return 2;
+	return r->is_strategic() ? 3 : 1;
 }
 
 } // namespace civ3::ui

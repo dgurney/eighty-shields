@@ -26,29 +26,23 @@ struct Palace : DataIO {
 	                 (built, 0xa8, 0x4), (levels_to_build, 0xac, 0x4))
 
 	static constexpr uint32_t count = 32;
+
+	// 0x0057d6c0
+	int32_t stage();
+	// 0x0057ccd0
+	void earn_upgrade(uint32_t a);
+	// 0x0057cda0
+	void add_levels(int32_t player);
+	// (0x0057cd10) All the levels earned taken as offered.
+	void upgrade();
+	// (0x0057cd30) Whether a level earned is still to be offered: fewer offered
+	// than earned, and than the places of the view's styles (at least 17).
+	bool can_upgrade();
+	// (0x0057cd70) As a new game finds it: no achievements, no parts built and
+	// no levels; the levels offered are left.
+	void reset();
 };
 
-
 inline constexpr SavedRange<Palace> palace_block = CIV3_SAVED(Palace, achievements, levels_to_build);
-
-
-namespace palaces {
-
-// 0x0057d6c0
-int32_t stage(Palace* self);
-// 0x0057ccd0
-void earn_upgrade(Palace* self, uint32_t a);
-// 0x0057cda0
-void add_levels(Palace* self, int32_t player);
-// (0x0057cd10) All the levels earned taken as offered.
-void upgrade(Palace* self);
-// (0x0057cd30) Whether a level earned is still to be offered: fewer offered
-// than earned, and than the places of the view's styles (at least 17).
-bool can_upgrade(Palace* self);
-// (0x0057cd70) As a new game finds it: no achievements, no parts built and
-// no levels; the levels offered are left.
-void reset(Palace* self);
-
-} // namespace palaces
 
 } // namespace civ3

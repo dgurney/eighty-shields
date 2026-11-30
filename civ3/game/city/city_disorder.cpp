@@ -66,22 +66,21 @@ constexpr uint32_t disorder_reports = 0x40000;
 constexpr int32_t extra_draws = 20;
 
 int32_t draw(int32_t range) {
-	return civ3::random::draw(&civ3::the_game().random, static_cast<uint32_t>(range)) & 0xffff;
+	return civ3::the_game().random.draw(static_cast<uint32_t>(range)) & 0xffff;
 }
 
 } // namespace
 
-namespace civ3::tutorial {
-
 // The tutorial's lesson of a city in disorder (TUT_CIVIL_DISORDER of
 // text\tutorial.txt) the first time: with the city's name, its popup shown
 // where it runs; whether it was the first time.
-bool disorder_lesson(Tutorial* self, City* city) {
+bool civ3::Tutorial::disorder_lesson(City* city) {
+	Tutorial* self = this;
 	if (self->given[Tutorial::civil_disorder]) return false;
 	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	if (self->on) {
 		const char* const file = civ3::image_strings::tutorial_file();
-		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(file), true);
+		char* const path = the_scenario().resolve(static_cast<const char*>(file), true);
 		civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
 		popup.text(static_cast<const char*>(path), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
 		popup.show();
@@ -89,10 +88,6 @@ bool disorder_lesson(Tutorial* self, City* city) {
 	self->given[Tutorial::civil_disorder] += 1;
 	return true;
 }
-
-} // namespace civ3::tutorial
-
-namespace civ3::cities {
 
 // Its disorder's turn, by whether fewer of its citizens are happy than
 // unhappy (the tutorial's lesson the first time, where it runs and the game
@@ -107,7 +102,8 @@ namespace civ3::cities {
 // - it starts: its animation of disorder set up, with the report or the map's
 //   message where the screen's player owns it (CIVIL_DISORDER).
 // The screen's player's messages come with one of three riot sounds.
-void disorder(City* city) {
+void civ3::City::disorder() {
+	City* city = this;
 	int32_t happy = 0, unhappy = 0;
 	IdList* citizens = &city->citizens;
 	for (int32_t i = 0; i <= citizens->last; ++i) {
@@ -120,7 +116,7 @@ void disorder(City* city) {
 	}
 	const bool rioting = happy < unhappy;
 	if (rioting && !static_cast<uint8_t>(civ3::net::is_multiplayer()) && the_tutorial().on)
-		tutorial::disorder_lesson(&the_tutorial(), city);
+		the_tutorial().disorder_lesson(city);
 	const bool screens = int32_t{city->owner} == civ3::game::the_interface().screen_player();
 	const auto x = static_cast<uint32_t>(int32_t{city->x}), y = static_cast<uint32_t>(int32_t{city->y});
 	const auto message = [&](const char* key) {
@@ -148,11 +144,11 @@ void disorder(City* city) {
 				const int32_t draws = size + extra_draws;
 				for (int32_t k = 0; k <= draws; ++k) {
 					const int32_t b = draw(the_scenario().building_count);
-					if (!has_improvement(city, b, false)) continue;
+					if (!city->has_improvement(b, false)) continue;
 					biq::Building* building = &buildings[b];
 					if (building->characteristics & (biq::Building::wonder | biq::Building::small_wonder)) continue;
 					if (building->flags & spared_flags) continue;
-					add_or_remove_improvement(city, b, 0u, 0u);
+					city->add_or_remove_improvement(b, 0u, 0u);
 					if (!screens) return;
 					civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 					civ3::engine::text_param_string(1, building->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -178,7 +174,7 @@ void disorder(City* city) {
 	}
 	if (!rioting) return;
 	if (city->animation_id) release();
-	animation_setup(city, disorder_animation, true, 5u);
+	city->animation_setup(disorder_animation, true, 5u);
 	city->status |= City::civil_disorder;
 	if (screens) {
 		civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -197,7 +193,8 @@ void disorder(City* city) {
 // the screen's player has explored its tile (WELOVEKING, with a sound), and
 // as it ends (WELOVEKINGOVER), told the screen's player in a game that is
 // not a network game's.
-void celebration(City* city) {
+void civ3::City::celebration() {
+	City* city = this;
 	IdList* citizens = &city->citizens;
 	const auto count = [&](auto pick) {
 		int32_t n = 0;
@@ -219,7 +216,7 @@ void celebration(City* city) {
 	const auto tell = [&](const char* key) {
 		if (int32_t{city->owner} != civ3::game::the_interface().screen_player() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
 			return false;
-		char* const title = players::leader_title(player(city->owner));
+		char* const title = player(city->owner)->leader_title();
 		civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().map_message(int32_t{city->x}, int32_t{city->y}, key, 1);
 		return true;
@@ -234,8 +231,8 @@ void celebration(City* city) {
 		Map* map = &the_map();
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + (static_cast<uint32_t>(city->x & 0xffff) >> 1)) & 0xffff);
 		const uint32_t seen = 1u << (civ3::player(civ3::game::the_interface().screen_player())->id & 31);
-		if (map::tile(map, index)->explored & seen)
-			animation_setup(city, celebration_animation, true, 5u);
+		if (map->tile(index)->explored & seen)
+			city->animation_setup(celebration_animation, true, 5u);
 		city->status |= City::celebrating;
 		if (tell(::source_literals::str_we_love_king.ptr())) civ3::game::play_sound_effect(celebration_sound);
 		return;
@@ -245,6 +242,4 @@ void celebration(City* city) {
 	city->status &= ~City::celebrating;
 	tell(::source_literals::str_we_love_king_over.ptr());
 }
-
-} // namespace civ3::cities
 

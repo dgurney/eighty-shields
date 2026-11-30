@@ -107,7 +107,7 @@ void civilopedia_unit_page(CivilopediaEntry* self) {
 	// civilization may build, or the barbarians', where it may not build
 	// this one.
 	const auto may_build = [&](Player* player, int32_t type) {
-		return static_cast<uint8_t>(civ3::players::may_build_unit_type(player, type, 0)) != 0;
+		return static_cast<uint8_t>(player->may_build_unit_type(type, 0)) != 0;
 	};
 	const auto screen_player = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	int32_t upgrade = t->upgrade_to;

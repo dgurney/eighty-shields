@@ -54,9 +54,13 @@ struct CampaignEntry : DataIO {
 	static const uint32_t size;
 	// The score of an entry not won yet.
 	static constexpr int32_t no_score = -1;
+
+	uint32_t clear();
+	CampaignEntry* assign(CampaignEntry* from);
+	uint32_t set_fourcc(const char* text);
+	void destruct();
 };
 inline constexpr uint32_t CampaignEntry::size = sizeof(CampaignEntry);
-
 
 // An entry's three blocks: its version, its fields from its name to its
 // race, and its two names.
@@ -76,8 +80,14 @@ struct CampaignEntries {
 
 	// The entries a record keeps at least.
 	static constexpr uint32_t least = 10;
-};
 
+	void destroy(CampaignEntry* first, CampaignEntry* last);
+	int32_t size();
+	void insert(CampaignEntry* pos, uint32_t n, CampaignEntry* value);
+	CampaignEntry* erase(CampaignEntry* first, CampaignEntry* last);
+	void resize(uint32_t n, CampaignEntry* value);
+	void reset();
+};
 
 // The record, 0x34 bytes: a DataIO of two blocks, "CMRC" each, +0x1c and
 // +0x20, then its entries' records.
@@ -106,13 +116,33 @@ struct CampaignRecord : DataIO {
 	CampaignEntry* entry(int32_t i) const {
 		return &entries.first[i];
 	}
-};
 
+	uint32_t clear();
+
+	// Its destructor at the exit: each entry destroyed through its slot 0 (with
+	// 0), the entries' storage freed, then the record's DataIO.
+	void destruct();
+	// The file made from what the folder of Conquests!' scenarios holds: an
+	// entry for each BIQ file whose name starts with a campaign's, not won
+	// yet, and the file written after each. Whether it added any.
+	bool create();
+	// The entries cleared and read again from the file, or the file made. 1.
+	bool reload();
+	// A win of the campaign `name` (the scenario's file name without its folder
+	// and extension): the record read again (or made), and the campaign's
+	// entry, if it has one, takes the win where its score weighed by its
+	// difficulty is not above the new one's; the file is then written. Whether
+	// the entry took it.
+	bool add(int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
+	// The record cleared and read again through `mapped`, its caller's local,
+	// or the file made, as the Campaigns screen's set-up reads it.
+	void read_file(MappedFile* mapped);
+	bool all_won();
+};
 
 // The record's two blocks, of a dword each.
 inline constexpr SavedRange<CampaignRecord> campaign_record_first = CIV3_SAVED(CampaignRecord, unknown_1c, unknown_1c);
 inline constexpr SavedRange<CampaignRecord> campaign_record_count = CIV3_SAVED(CampaignRecord, count, count);
-
 
 namespace hall_of_fame {
 
@@ -120,28 +150,9 @@ namespace hall_of_fame {
 // the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
 // and the file made where it cannot be opened (create), but not read.
 CampaignRecord* record_construct(CampaignRecord* record);
-// Its destructor at the exit: each entry destroyed through its slot 0 (with
-// 0), the entries' storage freed, then the record's DataIO.
-void record_destruct(CampaignRecord* record);
-// The file made from what the folder of Conquests!' scenarios holds: an
-// entry for each BIQ file whose name starts with a campaign's, not won
-// yet, and the file written after each. Whether it added any.
-bool record_create(CampaignRecord* record);
-// The entries cleared and read again from the file, or the file made. 1.
-bool record_reload(CampaignRecord* record);
-// A win of the campaign `name` (the scenario's file name without its folder
-// and extension): the record read again (or made), and the campaign's
-// entry, if it has one, takes the win where its score weighed by its
-// difficulty is not above the new one's; the file is then written. Whether
-// the entry took it.
-bool record_add(CampaignRecord* record, int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
-// The record cleared and read again through `mapped`, its caller's local,
-// or the file made, as the Campaigns screen's set-up reads it.
-void record_read(CampaignRecord* record, MappedFile* mapped);
 // A campaign's score weighed by its difficulty (cdecl), and whether every
 // campaign of the record is won.
 int32_t score(int32_t score, int32_t difficulty);
-bool record_all_won(CampaignRecord* record);
 
 // The game's end appends a line to HighScores.cv3: the screen player's
 // leader's name (its spaces '_'), race, score, difficulty, the end's kind
@@ -153,9 +164,3 @@ void scores_write(void* hall, int32_t victory, int32_t won);
 
 } // namespace civ3
 
-namespace civ3::game {
-
-CampaignEntry* campaign_entry_delete(CampaignEntry* entry, uint32_t flags);
-uint32_t campaign_entry_read(civ3::CampaignEntry* e, uint8_t* bytes);
-
-} // namespace civ3::game

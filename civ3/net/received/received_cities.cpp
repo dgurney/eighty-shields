@@ -41,22 +41,22 @@ void receive_rate_change(MpObject*, RateChangeMessage* message) {
 		int32_t taken = -change;
 		if (-have != change && have <= -change) taken = have;
 		rate(moved) = have - taken;
-		players::recompute_economy(pl);
+		pl->recompute_economy();
 		pl->tax_rate += taken;
-		players::recompute_economy(pl);
+		pl->recompute_economy();
 		sound = 0x1f;
 	} else {
 		const int32_t have = rate(moved);
 		if (cap < have + change) change = cap - have;
 		rate(moved) = have + change;
-		players::recompute_economy(pl);
+		pl->recompute_economy();
 		if (10 < rate(other) + rate(moved)) {
 			rate(other) = 10 - rate(moved);
-			players::recompute_economy(pl);
+			pl->recompute_economy();
 		}
 		if (10 < pl->tax_rate + rate(other) + rate(moved)) {
 			pl->tax_rate = 10 - rate(other) - rate(moved);
-			players::recompute_economy(pl);
+			pl->recompute_economy();
 		}
 		sound = 0x20;
 	}
@@ -69,9 +69,9 @@ void receive_rate_change(MpObject*, RateChangeMessage* message) {
 void receive_city_owner(MpObject*, CityOwnerMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (!city || city->owner != message->owner) return;
-	game::city_set_governor(city, message->governor);
-	game::city_set_build_never(city, message->build_never);
-	game::city_set_build_often(city, message->build_often);
+	city->set_governor(message->governor);
+	city->set_build_never(message->build_never);
+	city->set_build_often(message->build_often);
 }
 
 void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
@@ -83,7 +83,7 @@ void receive_specialist_type(MpObject*, SpecialistTypeMessage* message) {
 	const int32_t type = message->worker_type;
 	citizen->worker_type = type;
 	if (type != civ3::the_scenario().default_citizen) citizen->mood = 4;
-	cities::recompute_food_and_yields(city);
+	city->recompute_food_and_yields();
 	City* home = find_city(cities, citizen->city_id);
 	if (!home || home->owner != civ3::the_main_screen().screen_player) return;
 	Form* form = static_cast<Form*>(&the_city_form());

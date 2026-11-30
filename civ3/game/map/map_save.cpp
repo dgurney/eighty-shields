@@ -44,9 +44,8 @@ uint32_t good_count() { return static_cast<uint32_t>(civ3::the_scenario().resour
 
 } // namespace
 
-namespace civ3::map {
-
-uint32_t world_write(DataIO* io, void* bytes) {
+uint32_t civ3::WorldRecord::write(void* bytes) {
+	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = civ3::write_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
 	if (!n) return 0;
@@ -75,7 +74,8 @@ uint32_t world_write(DataIO* io, void* bytes) {
 	return n;
 }
 
-uint32_t world_read(DataIO* io, void* bytes) {
+uint32_t civ3::WorldRecord::read(void* bytes) {
+	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = civ3::read_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
 	if (!n) return 0;
@@ -96,7 +96,7 @@ uint32_t world_read(DataIO* io, void* bytes) {
 		if (!r) return 0;
 		n += r;
 	}
-	make_continents(m, static_cast<int32_t>(m->continent_count()));
+	m->make_continents(static_cast<int32_t>(m->continent_count()));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m->continent_count()); k2 = (k2 + 1) & 0xffff) {
 		Continent* landmass = m->continent(k2);
 		const uint32_t r = landmass->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
@@ -108,7 +108,7 @@ uint32_t world_read(DataIO* io, void* bytes) {
 		const uint32_t size = good_count() * 4;
 		for (uint32_t b = 0; b < size; b += 4) resource_counts[static_cast<int32_t>(b / 4)] = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n + b);
 		n += size;
-		alloc_resource_counts(m);
+		m->alloc_resource_counts();
 	}
 	return n;
 }
@@ -119,7 +119,8 @@ uint32_t world_read(DataIO* io, void* bytes) {
 // effect it copied, the last tile's, which that tile still holds. Its size
 // does not depend on what the tile holds (its blocks' extents are fixed),
 // and nothing reads the rest of the copy.
-uint32_t world_record_size(DataIO* io) {
+uint32_t civ3::WorldRecord::record_size() {
+	DataIO* io = static_cast<civ3::DataIO*>(this);
 	Map* m = map_of(io);
 	uint32_t n = 0;
 	for (const civ3::SavedRange<Map>& part : {count_part, wmap_part, own_part}) {
@@ -142,9 +143,7 @@ uint32_t world_record_size(DataIO* io) {
 		civ3::game::the_interface().remove_tile_effect(static_cast<civ3::TileEffect*>(effect));
 	copy->effect = 0;
 	civ3::engine::dataio_destruct(static_cast<civ3::TileIO*>(copy));
-	civ3::tile::base::destruct(copy);
+	copy->TileBase::destruct();
 	return n;
 }
-
-} // namespace civ3::map
 

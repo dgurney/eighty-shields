@@ -37,7 +37,7 @@ constexpr int32_t most_moves = 9999;
 constexpr uint32_t rests = 1;
 // Center tile plus first two rings checked for line of sight and detecting invisible units.
 constexpr int32_t sight_tiles = 25;
-constexpr int32_t fortified = Unit::fortified, state_0f = 0x0f;
+constexpr int32_t state_0f = 0x0f;
 constexpr uint32_t teleport_action = 1u << 15;
 constexpr uint32_t precision_strike_tech = 0x80;
 
@@ -51,19 +51,19 @@ uint32_t contact_of(int32_t player, int32_t other) {
 }
 
 bool type_has(int32_t type, uint32_t ability) {
-	return civ3::biq::unit_type::has_ability(civ3::scenario::unit_type(type), static_cast<int32_t>(ability));
+	return civ3::scenario::unit_type(type)->has_ability(static_cast<int32_t>(ability));
 }
 
 bool unit_has(Unit* u, uint32_t ability) {
-	return civ3::units::has_ability(u, static_cast<int32_t>(ability));
+	return u->has_ability(static_cast<int32_t>(ability));
 }
 
 template <class F> void each_in_army(Unit* u, const Stack& s, bool tile_at, F&& f) {
 	Map* map = &civ3::the_map();
 	const int32_t x = u->x, y = u->y;
-	if (!civ3::map::in_bounds(map, x, y)) return;
+	if (!map->in_bounds(x, y)) return;
 	Tile* t = tile_at ? civ3::map::tile_at(x, y)
-	                       : civ3::map::tile_at(map, x, y);
+	                       : map->tile_at(x, y);
 	for (int32_t slot = s.first(t); slot != -1; slot = s.after()) {
 		Unit* other = civ3::find_unit(slot);
 		if (other && other->container == u->id) f(other);
@@ -83,7 +83,7 @@ template <auto strength> int32_t army_strength(Unit* u) {
 	const Stack s{&s_storage};
 	each_in_army(u, s, false, [&](Unit* other) {
 		++count;
-		const int32_t v = strength(other);
+		const int32_t v = (other->*strength)();
 		sum = sum == -1 ? v : static_cast<int32_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(v));
 	});
 	return mean(sum, count);
@@ -96,27 +96,28 @@ int32_t escorter_at(Unit* u, uint32_t k) { return u->escorters.first()[static_ca
 
 } // namespace
 
-namespace civ3::units {
-
-bool has_ability(Unit* u, int32_t ability) {
-	const int32_t of_army = static_cast<uint32_t>(ability) != UnitType::army ? army_type(u) : no_type;
+bool civ3::Unit::has_ability(int32_t ability) {
+	Unit* u = this;
+	const int32_t of_army = static_cast<uint32_t>(ability) != UnitType::army ? u->army_type() : no_type;
 	if (type_has(u->type, static_cast<uint32_t>(ability))) return true;
 	return of_army != no_type && type_has(of_army, static_cast<uint32_t>(ability));
 }
 
-uint8_t ignores_movement_cost(Unit* u, int32_t terrain) {
-	const int32_t of_army = army_type(u);
+uint8_t civ3::Unit::ignores_movement_cost(int32_t terrain) {
+	Unit* u = this;
+	const int32_t of_army = u->army_type();
 	const uint8_t own = civ3::scenario::unit_type(u->type)->ignore_movement_cost[static_cast<uint32_t>(terrain)];
 	if (of_army == no_type) return own;
 	return own || civ3::scenario::unit_type(of_army)->ignore_movement_cost[static_cast<uint32_t>(terrain)];
 }
 
-int32_t army_type(Unit* u) {
+int32_t civ3::Unit::army_type() {
+	Unit* u = this;
 	if (!unit_has(u, UnitType::army)) return no_type;
 	Map* map = &the_map();
 	const int32_t x = u->x, y = u->y;
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return no_type;
-	Tile* t = civ3::map::tile_at(map, x, y);
+	Tile* t = map->tile_at(x, y);
 	int32_t s_storage{};
 	const Stack s{&s_storage};
 	int32_t type = no_type;
@@ -131,15 +132,20 @@ int32_t army_type(Unit* u) {
 	return type;
 }
 
-Unit* containing_army(Unit* u) {
+Unit* civ3::Unit::containing_army() {
+	Unit* u = this;
 	Unit* container = civ3::find_unit(u->container);
 	if (container && type_has(container->type, UnitType::army)) return container;
 	return nullptr;
 }
 
-int32_t escortee(Unit* u) { return u->escortee; }
+int32_t civ3::Unit::escorted_unit() {
+	Unit* u = this;
+	return u->escortee;
+}
 
-int32_t escorter_count(Unit* u, bool here) {
+int32_t civ3::Unit::escorter_count(bool here) {
+	Unit* u = this;
 	int32_t n = 0;
 	if (!u->escorters.first()) return 0;
 	for (uint32_t k = 0; k < escorter_slots(u); ++k) {
@@ -152,7 +158,8 @@ int32_t escorter_count(Unit* u, bool here) {
 	return n;
 }
 
-int32_t next_escorter(Unit* u, int32_t* walk, bool first) {
+int32_t civ3::Unit::next_escorter(int32_t* walk, bool first) {
+	Unit* u = this;
 	int32_t& slot = (*walk);
 	if (first) slot = -1;
 	if (u->escorters.first()) {
@@ -166,27 +173,32 @@ int32_t next_escorter(Unit* u, int32_t* walk, bool first) {
 	return -1;
 }
 
-bool has_escorter(Unit* u, int32_t id) {
+bool civ3::Unit::has_escorter(int32_t id) {
+	Unit* u = this;
 	if (!u->escorters.first()) return false;
 	for (uint32_t k = 0; k < escorter_slots(u); ++k)
 		if (escorter_at(u, k) == id) return true;
 	return false;
 }
 
-int32_t shield_cost(Unit* u, bool tenth) {
+int32_t civ3::Unit::shield_cost(bool tenth) {
+	Unit* u = this;
 	const int32_t cost = civ3::scenario::unit_type(u->type)->shield_cost;
 	return tenth ? cost / 10 : cost;
 }
 
-bool may_teleport(Unit* u) {
+bool civ3::Unit::may_teleport() {
+	Unit* u = this;
 	return u->container == -1 && (civ3::scenario::unit_type(u->type)->actions[UnitType::special_actions] & teleport_action) != 0;
 }
 
-bool can_precision_strike(Unit* u) {
-	return players::knows_tech_with_flags(player(static_cast<uint32_t>(u->owner)), precision_strike_tech);
+bool civ3::Unit::can_precision_strike() {
+	Unit* u = this;
+	return player(static_cast<uint32_t>(u->owner))->knows_tech_with_flags(precision_strike_tech);
 }
 
-int32_t max_move_points(Unit* u) {
+int32_t civ3::Unit::max_move_points() {
+	Unit* u = this;
 	int32_t s_storage{};
 	const Stack s{&s_storage};
 	const auto by_type = [&] {
@@ -195,7 +207,7 @@ int32_t max_move_points(Unit* u) {
 	if (!unit_has(u, UnitType::army)) return by_type();
 	int32_t fewest = -1;
 	each_in_army(u, s, false, [&](Unit* other) {
-		const auto moves = [&] { return max_move_points(other); };
+		const auto moves = [&] { return other->max_move_points(); };
 		if (fewest == -1) {
 			fewest = moves();
 		} else if (fewest >= moves()) {
@@ -206,13 +218,14 @@ int32_t max_move_points(Unit* u) {
 	return moves == -1 ? by_type() : moves;
 }
 
-int32_t max_hit_points(Unit* u) {
+int32_t civ3::Unit::max_hit_points() {
+	Unit* u = this;
 	int32_t hp = -1;
 	if (unit_has(u, UnitType::army)) {
 		int32_t s_storage{};
 		const Stack s{&s_storage};
 		each_in_army(u, s, true, [&](Unit* other) {
-			const int32_t v = max_hit_points(other);
+			const int32_t v = other->max_hit_points();
 			hp = hp == -1 ? v : static_cast<int32_t>(static_cast<uint32_t>(hp) + static_cast<uint32_t>(v));
 		});
 	}
@@ -225,61 +238,65 @@ int32_t max_hit_points(Unit* u) {
 	return full > 1 ? full : 1;
 }
 
-int32_t attack_strength(Unit* u) {
-	const int32_t mean = army_strength<attack_strength>(u);
+int32_t civ3::Unit::attack_strength() {
+	Unit* u = this;
+	const int32_t mean = army_strength<&Unit::attack_strength>(u);
 	return mean != -1 ? mean : civ3::scenario::unit_type(u->type)->attack;
 }
 
 // Halving applies only to a unit's own defence, not an army's mean.
-int32_t defence_strength(Unit* u) {
-	const int32_t mean = army_strength<defence_strength>(u);
+int32_t civ3::Unit::defence_strength() {
+	Unit* u = this;
+	const int32_t mean = army_strength<&Unit::defence_strength>(u);
 	if (mean != -1) return mean;
 	const int32_t d = civ3::scenario::unit_type(u->type)->defence;
 	return u->unknown_1ed && d > 1 ? d >> 1 : d;
 }
 
-bool can_see_tile(Unit* u, int32_t x, int32_t y) {
+bool civ3::Unit::can_see_tile(int32_t x, int32_t y) {
+	Unit* u = this;
 	Map* map = &the_map();
 	const int32_t ux = u->x, uy = u->y;
-	const auto d = civ3::map::distance_sum(map, ux, uy, x, y);
+	const auto d = map->distance_sum(ux, uy, x, y);
 	UnitType* type = civ3::scenario::unit_type(u->type);
 	if (type->unit_class == UnitType::sea && (u->state == fortified || u->state == state_0f) && d <= 3) {
-		const auto tile = [&](int32_t tx, int32_t ty) { return civ3::map::tile_at(map, tx, ty); };
+		const auto tile = [&](int32_t tx, int32_t ty) { return map->tile_at(tx, ty); };
 		const auto landmass = [&](Tile* t) { return static_cast<int16_t>(t->get_landmass()); };
 		if (static_cast<uint8_t>(tile(x, y)->is_water())) {
 			if (landmass(tile(x, y)) == landmass(tile(ux, uy))) return true;
 		}
 	}
 	if (d > 2) return false;
-	const int32_t of_army = army_type(u);
+	const int32_t of_army = u->army_type();
 	if (type_has(u->type, UnitType::radar)) return true;
 	if (of_army != no_type && type_has(of_army, UnitType::radar)) return true;
-	const uint32_t sight = civ3::map::tile_at(map, ux, uy)->sight_mask;
-	const uint32_t n = static_cast<uint32_t>(civ3::map::neighbor_index(map, ux, uy, x, y, sight_tiles));
+	const uint32_t sight = map->tile_at(ux, uy)->sight_mask;
+	const uint32_t n = static_cast<uint32_t>(map->neighbor_index(ux, uy, x, y, sight_tiles));
 	return (sight & 1u << (n & 31)) != 0;
 }
 
-bool is_visible_to(Unit* u, int32_t player, uint32_t unused) {
+bool civ3::Unit::is_visible_to(int32_t player, uint32_t unused) {
+	Unit* u = this;
 	int32_t s_storage = static_cast<int32_t>(unused);
 	if (u->owner == player) return true;
 	IdList* units = &the_unit_list();
 	if (u->container != -1) {
 		Unit* container = find_unit(units, u->container);
 		if (!container) return true;
-		return is_visible_to(container, player, unused);
+		return container->is_visible_to(player, unused);
 	}
 	const auto detects = [&](Unit* v, uint32_t ability, int32_t of_army) {
 		if (of_army == no_type) return type_has(v->type, ability);
 		return type_has(v->type, ability) || type_has(of_army, ability);
 	};
-	const int32_t of_army = army_type(u);
+	const int32_t of_army = u->army_type();
 	if (!detects(u, UnitType::invisible, of_army)) return true;
 	if (player == -1) return false;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const int32_t owner = u->owner;
-	if (biq::game_setup::civ_alliance(setup, race_of(owner))) {
-		const int32_t ours = biq::game_setup::civ_alliance(setup, race_of(owner));
-		if (biq::game_setup::civ_alliance(setup, race_of(player)) == ours) return true;
+	if (setup->civ_alliance(race_of(owner))) {
+		const int32_t ours = setup->civ_alliance(race_of(owner));
+		if (setup->civ_alliance(race_of(player)) == ours) return true;
 	}
 	if (contact_of(player, owner) & Player::military_map) return true;
 	Map* map = &the_map();
@@ -293,69 +310,80 @@ bool is_visible_to(Unit* u, int32_t player, uint32_t unused) {
 		const int32_t w = map->width, h = map->height;
 		if (map->wrap_flags & Map::wraps_x) x = civ3::map::wrap_coord(x, w, true);
 		if (map->wrap_flags & Map::wraps_y) y = civ3::map::wrap_coord(y, h, true);
-		if (x < 0 || x >= w || y < 0 || y >= h || !map::in_bounds(map, x, y)) continue;
-		Tile* t = civ3::map::tile_at(map, x, y);
+		if (x < 0 || x >= w || y < 0 || y >= h || !map->in_bounds(x, y)) continue;
+		Tile* t = map->tile_at(x, y);
 		for (int32_t slot = s.first(t); slot != -1; slot = s.after()) {
 			Unit* other = find_unit(units, slot);
 			if (!other || other->owner != player) continue;
-			const int32_t its_army = army_type(other);
+			const int32_t its_army = other->army_type();
 			if (!detects(other, UnitType::detects_invisible, its_army)) continue;
-			if (can_see_tile(other, ux, uy)) return true;
+			if (other->can_see_tile(ux, uy)) return true;
 		}
 	}
 	return false;
 }
 
-int32_t fortification_bonus(Unit* u) {
+int32_t civ3::Unit::fortification_bonus() {
+	Unit* u = this;
 	Unit* outer = u;
-	for (Unit* a = containing_army(outer); a; a = containing_army(outer)) outer = a;
+	for (Unit* a = outer->containing_army(); a; a = outer->containing_army()) outer = a;
 	if (civ3::scenario::unit_type(outer->type)->unit_class != UnitType::land) return 0;
 	Map* map = &the_map();
-	Tile* t = civ3::map::tile_at(map, outer->x, outer->y);
+	Tile* t = map->tile_at(outer->x, outer->y);
 	if (static_cast<uint8_t>(t->is_water())) return 0;
 	if (outer->state != Unit::fortified) return 0;
-	if (moves_left(outer) <= 0) return 0;
+	if (outer->moves_left() <= 0) return 0;
 	return civ3::the_scenario().rules.fortification_defence_bonus;
 }
 
-int32_t moves_left(Unit* u) {
+int32_t civ3::Unit::moves_left() {
+	Unit* u = this;
 	const int32_t used = u->moves_used;
-	const auto v = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(used));
+	const auto v = static_cast<int32_t>(static_cast<uint32_t>(u->max_move_points()) - static_cast<uint32_t>(used));
 	return v < 0 ? 0 : v > most_moves ? most_moves : v;
 }
 
-bool is_leader(Unit* u) {
-	const int32_t of_army = army_type(u);
+bool civ3::Unit::is_leader() {
+	Unit* u = this;
+	const int32_t of_army = u->army_type();
 	if (type_has(u->type, UnitType::great_leader)) return true;
 	return of_army != no_type && type_has(of_army, UnitType::great_leader);
 }
 
-bool is_at(Unit* u, int32_t x, int32_t y) { return u->x == x && u->y == y; }
+bool civ3::Unit::is_at(int32_t x, int32_t y) {
+	Unit* u = this;
+	return u->x == x && u->y == y;
+}
 
-bool owner_on_military_map_of(Unit* u, int32_t player) {
+bool civ3::Unit::owner_on_military_map_of(int32_t player) {
+	Unit* u = this;
 	return (contact_of(player, u->owner) & Player::military_map) != 0;
 }
 
-bool can_move(Unit* u) {
+bool civ3::Unit::can_move() {
+	Unit* u = this;
 	if (!(the_game().human_players & 1u << (player(static_cast<uint32_t>(u->owner))->id & 31))) return false;
 	if (u->automated || u->state != Unit::no_orders) return false;
-	if (moves_left(u) == 0) return false;
+	if (u->moves_left() == 0) return false;
 	return !u->group_move;
 }
 
-void skip_turn(Unit* u) {
+void civ3::Unit::skip_turn() {
+	Unit* u = this;
 	if (u->damage > 0 && u->moves_used == 0) u->status |= rests;
-	u->moves_used = max_move_points(u);
+	u->moves_used = u->max_move_points();
 }
 
-int32_t upgrade_type(Unit* u) {
+int32_t civ3::Unit::upgrade_type() {
+	Unit* u = this;
 	City* city = map::city_at(u->x, u->y);
 	if (!city) return no_type;
-	return civ3::cities::upgrade_type(city, u->type);
+	return city->upgrade_type(u->type);
 }
 
 // Army attack/defence bonus: one-sixth of member strengths, accumulated as float.
-int32_t army_bonus(Unit* u, bool defending) {
+int32_t civ3::Unit::army_bonus(bool defending) {
+	Unit* u = this;
 	Unit* a = u;
 	if (!unit_has(u, UnitType::army)) {
 		Unit* container = civ3::find_unit(u->container);
@@ -365,10 +393,10 @@ int32_t army_bonus(Unit* u, bool defending) {
 	if (!a) return 0;
 	Map* map = &the_map();
 	const int32_t x = u->x, y = u->y;
-	if (!map::in_bounds(map, x, y)) return 0;
+	if (!map->in_bounds(x, y)) return 0;
 	int32_t s_storage{};
 	const Stack s{&s_storage};
-	Tile* t = civ3::map::tile_at(map, x, y);
+	Tile* t = map->tile_at(x, y);
 	float sum = 0;
 	int32_t count = 0;
 	for (int32_t slot = s.first(t); slot != -1; slot = s.after()) {
@@ -376,7 +404,7 @@ int32_t army_bonus(Unit* u, bool defending) {
 		if (!v || v->container != a->id) continue;
 		++count;
 		const int32_t strength =
-			defending ? defence_strength(v) : attack_strength(v);
+			defending ? v->defence_strength() : v->attack_strength();
 		sum = static_cast<float>(static_cast<double>(strength) + static_cast<double>(sum));
 	}
 	if (count == 0) return 0;
@@ -384,17 +412,17 @@ int32_t army_bonus(Unit* u, bool defending) {
 }
 
 // Network battle opponent reference (0x005b2820, 0x005b2800).
-int32_t set_opponent(UnitBattle* battle, Unit* other) {
+int32_t civ3::UnitBattle::set_opponent(Unit* other) {
+	UnitBattle* battle = this;
 	const int32_t id = other ? other->id : 0;
 	battle->opponent = other ? id : -1;
 	return id;
 }
 
-Unit* opponent(UnitBattle* battle) {
+Unit* civ3::UnitBattle::get_opponent() {
+	UnitBattle* battle = this;
 	return find_unit(&the_unit_list(), battle->opponent);
 }
-
-} // namespace civ3::units
 
 namespace civ3::biq::unit_type {
 
@@ -403,9 +431,9 @@ int32_t max_move_points(UnitType* t, int32_t owner) {
 	if (owner > 0 && t->unit_class == UnitType::sea) {
 		Player* p = civ3::player(static_cast<uint32_t>(owner));
 		civ3::City* any(0);
-		if (players::count_wonders_with_flag(p, uint32_t{Building::plus_one_ship_movement}, any) > 0)
+		if (p->count_wonders_with_flag(uint32_t{Building::plus_one_ship_movement}, any) > 0)
 			moves += static_cast<uint32_t>(road_rate());
-		if (players::count_wonders_with_flag(p, uint32_t{Building::plus_two_ship_movement}, any) > 0)
+		if (p->count_wonders_with_flag(uint32_t{Building::plus_two_ship_movement}, any) > 0)
 			moves += 2 * static_cast<uint32_t>(road_rate());
 		Civilization* civ =
 			&civ3::the_scenario().civilizations[static_cast<uint32_t>(race_of(owner))];

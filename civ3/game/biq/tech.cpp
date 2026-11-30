@@ -26,7 +26,8 @@ using civ3::biq::Tech;
 // "Tech Name", no key, no era and no prerequisites. The icon, flavours and
 // format are left as they are. Returns the address of the prerequisites,
 // which the original's stores leave in eax.
-int32_t* civ3::biq::tech::init(Tech* t) {
+int32_t* civ3::biq::Tech::init() {
+	biq::Tech* t = this;
 	t->unread = 0;
 	t->name.assign_padded(::source_literals::str_tech_name.get());
 	t->civilopedia.assign_padded("");
@@ -42,7 +43,8 @@ int32_t* civ3::biq::tech::init(Tech* t) {
 // read(file): the record, a format of 0 converted (its flavours were in bits
 // 10 to 16), and the rest skipped. Flavours that are not read are 0, and so
 // is a format. Returns fseek's result.
-int32_t civ3::biq::tech::read(Tech* t, CrtFile* file) {
+int32_t civ3::biq::Tech::read(CrtFile* file) {
+	biq::Tech* t = this;
 	[[maybe_unused]] uint32_t result_storage{};
 	civ3::biq::RecordReader r(file, &t->unread);
 	r.read_length();
@@ -56,12 +58,12 @@ int32_t civ3::biq::tech::read(Tech* t, CrtFile* file) {
 		const uint32_t old = t->flavours;
 		// The original keeps them in its argument's slot.
 		result_storage = old;
-		if (old & Tech::old_flavours) {
+		if (old & biq::Tech::old_flavours) {
 			t->flavours = 0;
 			for (uint32_t bit = 10; bit <= 16; ++bit)
 				if (old & 1u << bit) t->flavours |= 1u << (bit - 10);
 		}
-		t->format = Tech::current_format;
+		t->format = biq::Tech::current_format;
 	}
 	return r.finish();
 }
@@ -70,14 +72,16 @@ int32_t civ3::biq::tech::read(Tech* t, CrtFile* file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-void civ3::biq::resize_techs(ScenarioBase* s, int32_t count) {
-	civ3::biq::resize_records<tech::init>(s->techs, s->tech_count, count);
+void civ3::ScenarioBase::resize_techs(int32_t count) {
+	ScenarioBase* s = this;
+	civ3::biq::resize_records<&biq::Tech::init>(s->techs, s->tech_count, count);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
-int32_t civ3::biq::tech::write(Tech* t, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Tech::write(CrtFile* file) {
+	biq::Tech* t = this;
+	biq::RecordWriter w(file);
 	w.fields(t->name, t->civilopedia, t->cost, t->era, t->icon, t->x, t->y, t->prerequisites, t->flags,
 	         t->flavours, t->format);
 	return w.finish();

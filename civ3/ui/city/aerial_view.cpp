@@ -284,7 +284,7 @@ uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
 	for (int32_t n = 0; n < 9; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (civ3::map::in_bounds(&civ3::the_map(), x, y) && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->terrain_type())) >= Tile::coast) ++water_tiles;
+		if (civ3::the_map().in_bounds(x, y) && static_cast<int32_t>(static_cast<uint32_t>(civ3::map::tile_at(x, y)->terrain_type())) >= Tile::coast) ++water_tiles;
 	}
 	// A river in the city's 21 tiles, one through a flood plain where the
 	// city's own tile is desert or flood plain, and the sea within them
@@ -293,7 +293,7 @@ uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
 	for (int32_t n = 0; n < 21; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
+		if (!civ3::the_map().in_bounds(x, y)) continue;
 		if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_river())) {
 			river = true;
 			self->near_river = 1;
@@ -331,7 +331,7 @@ uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
 	} else {
 		water = AerialView::inland;
 	}
-	if (cities::can_trade_via_water(target)) water += AerialView::water_trade;
+	if (target->can_trade_via_water()) water += AerialView::water_trade;
 	self->water = water;
 	return changed;
 }

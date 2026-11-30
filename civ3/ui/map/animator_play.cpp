@@ -47,7 +47,7 @@ void animator_end_moves(Animator* self) {
 			if (Unit* shown = main_screen_unit_at(screen, u->x, u->y, nullptr))
 				shown->animation.unknown_12c |= 1;
 		} else if (!u->unknown_24d && (!u->unknown_24e || civ3::net::is_multiplayer())) {
-			Unit* army = units::containing_army(u);
+			Unit* army = u->containing_army();
 			if (!army || !army->unknown_24d) {
 				civ3::engine::animation_arrive(a->summary());
 				platform::process::debug_output(civ3::host_text(::source_literals::str_draw_focus_lost.ptr()));

@@ -108,6 +108,12 @@ struct CivilizationBase {
 	virtual const char* get_name();
 	virtual const char* get_noun();
 	virtual uint32_t has_trait(int32_t);
+
+	uint32_t set_city_names(uint32_t count, uint32_t allocate);
+	uint32_t set_military_leaders(uint32_t count, uint32_t allocate);
+	uint32_t set_scientific_leaders(uint32_t count, uint32_t allocate);
+
+	int32_t read(CrtFile* file);
 };
 
 struct Civilization : CivilizationBase {
@@ -120,28 +126,24 @@ struct Civilization : CivilizationBase {
 	const char* get_noun() override;
 	uint32_t has_trait(int32_t) override;
 	virtual int32_t effective_aggression();
+
+	civ3::biq::Civilization* assign(civ3::biq::CivilizationBase* src);
+
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
+	// A colour scheme's colour, dark [guess: by its place between the
+	// civilization's 0x42 and the bright 0x44], bright and text colours as
+	// pixels of the screen's format, methods whose record is unread; the player
+	// that plays the civilization, or -1; and its bit of the game's races in
+	// play, not 0 where one does (civ3/game/player_names.cpp).
+	uint32_t civ_color(int32_t scheme);
+	uint32_t dark_color(int32_t scheme);
+	uint32_t color(int32_t scheme);
+	uint32_t text_color(int32_t scheme);
+	int32_t player();
+	uint32_t in_play();
 };
-
-namespace civilization {
-
-int32_t read(CivilizationBase* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Civilization* r, CrtFile* file);
-// A colour scheme's colour, dark [guess: by its place between the
-// civilization's 0x42 and the bright 0x44], bright and text colours as
-// pixels of the screen's format, methods whose record is unread; the player
-// that plays the civilization, or -1; and its bit of the game's races in
-// play, not 0 where one does (civ3/game/player_names.cpp).
-uint32_t civ_color(Civilization* unread, int32_t scheme);
-uint32_t dark_color(Civilization* unread, int32_t scheme);
-uint32_t color(Civilization* unread, int32_t scheme);
-uint32_t text_color(Civilization* unread, int32_t scheme);
-int32_t player(Civilization* r);
-uint32_t in_play(Civilization* r);
-
-} // namespace civilization
 
 } // namespace civ3::biq
 
@@ -149,29 +151,6 @@ namespace civ3::game {
 
 civ3::biq::Civilization* biq_civilization_construct(civ3::biq::Civilization* r);
 uint32_t biq_civilization_destruct(civ3::biq::Civilization* r);
-uint32_t biq_civilization_set_city_names(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
-uint32_t biq_civilization_set_military_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
-uint32_t biq_civilization_set_scientific_leaders(civ3::biq::CivilizationBase* r, uint32_t count, uint32_t allocate);
-char* civilization_get_name(civ3::biq::Civilization* r);
-char* civilization_get_leader_name(civ3::biq::Civilization* r);
-char* civilization_get_leader_title(civ3::biq::Civilization* r);
-char* civilization_get_noun(civ3::biq::Civilization* r);
 uint32_t civilization_get_traits(civ3::biq::Civilization* self);
-char* civilization_base_get_name(civ3::biq::Civilization* self);
-char* civilization_base_get_leader_name(civ3::biq::Civilization* self);
-char* civilization_base_get_leader_title(civ3::biq::Civilization* self);
-char* civilization_base_get_noun(civ3::biq::Civilization* self);
-
-civ3::biq::Civilization* biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::CivilizationBase* src);
-
-uint32_t civilization_has_trait(civ3::biq::Civilization* r, uint32_t trait);
-
-uint32_t civilization_base_has_trait(civ3::biq::Civilization* r, uint32_t trait);
-
-uint32_t civilization_effective_aggression(civ3::biq::Civilization* r);
-
-uint32_t civilization_get_free_tech(civ3::biq::Civilization* r, uint32_t index);
-
-uint32_t civilization_base_get_free_tech(civ3::biq::Civilization* r, uint32_t index);
 
 } // namespace civ3::game

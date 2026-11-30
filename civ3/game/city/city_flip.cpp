@@ -56,18 +56,17 @@ constexpr uint32_t quelling_units = 4;
 // of the axes' distances less half the rest, rounded up, which is about the
 // diagonal moves' count.
 int32_t distance(Map* map, City* a, City* b) {
-	const int32_t dx = civ3::wrapping_abs(civ3::map::distance_x(map, a->x, b->x));
-	const int32_t dy = civ3::wrapping_abs(civ3::map::distance_y(map, a->y, b->y));
+	const int32_t dx = civ3::wrapping_abs(map->distance_x(a->x, b->x));
+	const int32_t dy = civ3::wrapping_abs(map->distance_y(a->y, b->y));
 	const int32_t most = dx > dy ? dx : dy, least = dx < dy ? dx : dy;
 	return most - ((dy + dx) / 2 - least + 1) / 2;
 }
 
 } // namespace
 
-namespace civ3::cities {
-
 // neighbor_offset's offsets are at -0xc and -8.
-bool culture_flip(City* city) {
+bool civ3::City::culture_flip() {
+	City* city = this;
 
 	int32_t dy_storage{};
 	int32_t dx_storage{};
@@ -104,11 +103,11 @@ bool culture_flip(City* city) {
 		int32_t territory = 0;
 		for (int32_t n = 1; n < area_tiles; ++n) {
 			map::neighbor_offset(n, &dx, &dy);
-			const int32_t x = map::wrap_x(map, city->x + dx);
-			const int32_t y = map::wrap_y(map, city->y + dy);
-			if (!map::in_bounds(map, x, y)) continue;
+			const int32_t x = map->wrap_x(city->x + dx);
+			const int32_t y = map->wrap_y(city->y + dy);
+			if (!map->in_bounds(x, y)) continue;
 			const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
-			Tile* t = map::tile(map, index);
+			Tile* t = map->tile(index);
 			if (t->get_territory() == static_cast<uint32_t>(k)) ++territory;
 		}
 		const int32_t beyond = territory - free_tiles;
@@ -155,22 +154,17 @@ bool culture_flip(City* city) {
 			else if (limit > most_limit)
 				limit = most_limit;
 		}
-		if (players::capital_loss_turns(player(int32_t{city->owner}), k))
+		if (player(int32_t{city->owner})->capital_loss_turns_toward(k))
 			claim = civ3::ftol(static_cast<double>(claim) * static_cast<double>(civ3::source_literals::float_1_4.get()));
-		if ((random::draw(&game->random, static_cast<uint32_t>(limit)) & 0xffff) >= claim) continue;
-		players::capture_city(p, city, nullptr, true, true);
+		if ((game->random.draw(static_cast<uint32_t>(limit)) & 0xffff) >= claim) continue;
+		p->capture_city(city, nullptr, true, true);
 		if (int32_t{city->owner} == k) return true;
 	}
 	return false;
 }
 
-} // namespace civ3::cities
-
-namespace civ3::players {
-
-int32_t capital_loss_turns(Player* p, int32_t other) {
+int32_t civ3::Player::capital_loss_turns_toward(int32_t other) {
+	Player* p = this;
 	return other == p->id ? 0 : p->capital_loss_turns;
 }
-
-} // namespace civ3::players
 

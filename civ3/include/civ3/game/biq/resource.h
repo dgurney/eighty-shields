@@ -27,6 +27,16 @@ struct Resource {
 	            required_tech, food, shields, commerce)
 
 	enum Type : int32_t { bonus = 0, luxury = 1, strategic = 2 };
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
+	// Its type: a luxury or a strategic resource is one that trades, a bonus
+	// one does not.
+	bool is_tradable();
+	bool is_luxury();
+	bool is_strategic();
 };
 static_assert(offsetof(Resource, name) == 0x04);
 static_assert(offsetof(Resource, civilopedia_entry) == 0x1c);
@@ -43,16 +53,6 @@ static_assert(sizeof(Resource) == 0x5c);
 namespace resource {
 
 int32_t* construct(Resource* r);
-int32_t read(Resource* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Resource* r, CrtFile* file);
-// Its type: a luxury or a strategic resource is one that trades, a bonus
-// one does not.
-bool is_tradable(Resource* r);
-bool is_luxury(Resource* r);
-bool is_strategic(Resource* r);
 
 } // namespace resource
 

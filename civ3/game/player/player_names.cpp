@@ -61,48 +61,61 @@ uint32_t scheme_pixel(int32_t scheme, uint32_t entry) {
 
 } // namespace
 
-namespace civ3::players {
-
-char* civ_adjective(Player* p) {
+char* civ3::Player::civ_adjective() {
+	Player* p = this;
 	if (set(p->custom_adjective)) return p->custom_adjective.ptr();
 	return const_cast<char*>(race_of(p)->get_adjective());
 }
 
-char* civ_noun(Player* p) {
+char* civ3::Player::civ_noun() {
+	Player* p = this;
 	if (set(p->custom_noun)) return p->custom_noun.ptr();
 	return const_cast<char*>(race_of(p)->get_noun());
 }
 
-char* civ_formal_name(Player* p) {
+char* civ3::Player::civ_formal_name() {
+	Player* p = this;
 	if (set(p->custom_formal_name)) return p->custom_formal_name.ptr();
 	return const_cast<char*>(race_of(p)->get_name());
 }
 
-char* leader_name_text(Player* p) {
+char* civ3::Player::leader_name_text() {
+	Player* p = this;
 	if (!set(p->custom_leader_name)) return const_cast<char*>(race_of(p)->get_leader_name_text());
 	set_gender(p->custom_gender);
 	return p->custom_leader_name.ptr();
 }
-char* leader_name(Player* p) { return leader_name_text(p); }
+
+char* civ3::Player::leader_name() {
+	Player* p = this;
+	return p->leader_name_text();
+}
 
 // A custom title takes the gender of the custom leader, or of the
 // civilization's where only the title is set.
-char* leader_title_text(Player* p) {
+char* civ3::Player::leader_title_text() {
+	Player* p = this;
 	if (!set(p->custom_leader_title)) return const_cast<char*>(race_of(p)->get_leader_title_text());
 	set_gender(set(p->custom_leader_name) ? p->custom_gender : race_of(p)->leader_gender);
 	return p->custom_leader_title.ptr();
 }
-char* leader_title(Player* p) { return leader_title_text(p); }
 
-int32_t leader_gender(Player* p) {
+char* civ3::Player::leader_title() {
+	Player* p = this;
+	return p->leader_title_text();
+}
+
+int32_t civ3::Player::leader_gender() {
+	Player* p = this;
 	if (set(p->custom_leader_name)) return p->custom_gender;
 	return race_of(p)->leader_gender;
 }
 
 // "he" or "she" (the labels 0xe9 and 0xea), at most `size` bytes with its
 // NUL, into `out`, with the default parameter's text replaced.
-void leader_pronoun(Player* p, char* out, int32_t size) {
-	const uint32_t key = leader_gender(p) == 1 ? 0xea : 0xe9;
+void civ3::Player::leader_pronoun(char* out, int32_t size) {
+	Player* p = this;
+	const uint32_t key = p->leader_gender() == 1 ? 0xea : 0xe9;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
 	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
@@ -110,8 +123,9 @@ void leader_pronoun(Player* p, char* out, int32_t size) {
 }
 
 // "his" or "her" (the labels 0xe7 and 0xe8), as leader_pronoun.
-void leader_possessive(Player* p, char* out, int32_t size) {
-	const uint32_t key = leader_gender(p) == 1 ? 0xe8 : 0xe7;
+void civ3::Player::leader_possessive(char* out, int32_t size) {
+	Player* p = this;
+	const uint32_t key = p->leader_gender() == 1 ? 0xe8 : 0xe7;
 	const char* const label = civ3::text_labels()[static_cast<int32_t>(key)];
 	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 	platform::cp1252::copy_bounded(civ3::host_buffer(out), civ3::host_text(text), static_cast<uint32_t>(size));
@@ -120,13 +134,25 @@ void leader_possessive(Player* p, char* out, int32_t size) {
 
 // Its colours: the civilization's (the scheme's entry 0x42), the dark one
 // (0x43), the bright one (0x44) and the text's (0x45).
-uint32_t civ_color(Player* p) { return biq::civilization::civ_color(race_of(p), p->colour); }
+uint32_t civ3::Player::civ_color() {
+	Player* p = this;
+	return race_of(p)->civ_color(p->colour);
+}
 
-uint32_t dark_color(Player* p) { return biq::civilization::dark_color(race_of(p), p->colour); }
+uint32_t civ3::Player::dark_color() {
+	Player* p = this;
+	return race_of(p)->dark_color(p->colour);
+}
 
-uint32_t color(Player* p) { return biq::civilization::color(race_of(p), p->colour); }
+uint32_t civ3::Player::color() {
+	Player* p = this;
+	return race_of(p)->color(p->colour);
+}
 
-uint32_t text_color(Player* p) { return biq::civilization::text_color(race_of(p), p->colour); }
+uint32_t civ3::Player::text_color() {
+	Player* p = this;
+	return race_of(p)->text_color(p->colour);
+}
 
 // The hotseat setup copies its records' texts (0x104 bytes each) with strcpy
 // into the custom leader's fields of 0x18 to 0x28 bytes. A longer text runs
@@ -134,7 +160,8 @@ uint32_t text_color(Player* p) { return biq::civilization::text_color(race_of(p)
 // hotseat_accepted: 0x104 bytes from custom_leader_name end at 0x1200,
 // before password. Those fields are saved, so the spill is written into each
 // in turn.
-void copy_custom_text(Player* p, CustomText field, std::string_view text) {
+void civ3::Player::copy_custom_text(CustomText field, std::string_view text) {
+	Player* p = this;
 	text = text.substr(0, text.find('\0'));
 	const auto bytes = [](auto&& f) { return std::pair{civ3::raw_bytes(f.ptr()), uint32_t{sizeof(f)}}; };
 	// pad1 (0x11b6, 2 bytes) comes after destroyed_by; nothing reads it, so
@@ -161,19 +188,27 @@ void copy_custom_text(Player* p, CustomText field, std::string_view text) {
 	if (at < total) platform::fatal("a custom leader's text past Player::hotseat_accepted");
 }
 
-} // namespace civ3::players
-
-namespace civ3::biq::civilization {
-
 // The record's `this` is unread: the colours are the scheme's.
-uint32_t civ_color(Civilization*, int32_t scheme) { return scheme_pixel(scheme, 0x42); }
-uint32_t dark_color(Civilization*, int32_t scheme) { return scheme_pixel(scheme, 0x43); }
-uint32_t color(Civilization*, int32_t scheme) { return scheme_pixel(scheme, 0x44); }
-uint32_t text_color(Civilization*, int32_t scheme) { return scheme_pixel(scheme, 0x45); }
+uint32_t civ3::biq::Civilization::civ_color(int32_t scheme) {
+	return scheme_pixel(scheme, 0x42);
+}
+
+uint32_t civ3::biq::Civilization::dark_color(int32_t scheme) {
+	return scheme_pixel(scheme, 0x43);
+}
+
+uint32_t civ3::biq::Civilization::color(int32_t scheme) {
+	return scheme_pixel(scheme, 0x44);
+}
+
+uint32_t civ3::biq::Civilization::text_color(int32_t scheme) {
+	return scheme_pixel(scheme, 0x45);
+}
 
 // The player that plays the civilization, of those up to the game's last, or
 // -1; the original runs over all 32 and compares those alone.
-int32_t player(Civilization* r) {
+int32_t civ3::biq::Civilization::player() {
+	biq::Civilization* r = this;
 	const int32_t last = the_game().last_player;
 	for (int32_t i = 0; i < static_cast<int32_t>(Player::count); ++i)
 		if (i <= last && civ3::player(i)->race == r->id) return i;
@@ -181,9 +216,10 @@ int32_t player(Civilization* r) {
 }
 
 // Its bit of the game's races in play: not 0 when a player plays it.
-uint32_t in_play(Civilization* r) { return (1u << (static_cast<uint32_t>(r->id) & 31)) & the_game().races; }
-
-} // namespace civ3::biq::civilization
+uint32_t civ3::biq::Civilization::in_play() {
+	biq::Civilization* r = this;
+	return (1u << (static_cast<uint32_t>(r->id) & 31)) & the_game().races;
+}
 
 namespace civ3::biq::government {
 

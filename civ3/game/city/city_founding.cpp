@@ -140,8 +140,8 @@ Civilization* civ_of(int32_t race) {
 std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, int32_t x, int32_t y) {
 	Map* map = &civ3::the_map();
 	civ3::map::neighbor_offset(n, &dx, &dy);
-	const int32_t nx = civ3::map::wrap_x(map, x + dx);
-	const int32_t ny = civ3::map::wrap_y(map, y + dy);
+	const int32_t nx = map->wrap_x(x + dx);
+	const int32_t ny = map->wrap_y(y + dy);
 	return {nx, ny};
 }
 // Whether (x, y) is on the main screen, and whether the screen player
@@ -172,19 +172,18 @@ bool same_name(char* a, const char* b) { return strcasecmp(civ3::cstr::view(a).d
 // idiv's: a divide error for none and for the one quotient that does not fit.
 
 void spawn(Player* p, uint32_t type, int32_t x, int32_t y) {
-	civ3::players::spawn_unit(p, static_cast<int32_t>(type), x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	p->spawn_unit(static_cast<int32_t>(type), x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 }
 
 } // namespace
 
-namespace civ3::units {
-
-City* found_city(Unit* u, const char* name, int32_t id) {
+City* civ3::Unit::found_city(const char* name, int32_t id) {
+	Unit* u = this;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t viewer = civ3::game::the_interface().screen_player();
-	if (civ3::game::has_debug_bit(&civ3::the_game(), see_everything) ||
-	    players::sees_tile(civ3::player(viewer), u->x, u->y) ||
-	    static_cast<uint8_t>(civ3::units::owner_on_military_map_of(u, viewer))) {
+	if (civ3::the_game().has_debug_bit(see_everything) ||
+	    civ3::player(viewer)->sees_tile(u->x, u->y) ||
+	    static_cast<uint8_t>(u->owner_on_military_map_of(viewer))) {
 		civ3::game::the_interface().show_tile(u->x, u->y);
 		if (u->animation.holds_art && !civ3::net::is_multiplayer()) {
 			civ3::game::the_interface().set_animating(true);
@@ -195,8 +194,8 @@ City* found_city(Unit* u, const char* name, int32_t id) {
 		}
 	}
 	const auto territory = static_cast<uint8_t>(civ3::map::tile_at(u->x, u->y)->get_territory());
-	may_declare_war(u, int32_t{territory}, true);
-	City* city = players::create_city(civ3::player(u->owner), u->x, u->y, u->race, id, name, true);
+	u->may_declare_war(int32_t{territory}, true);
+	City* city = civ3::player(u->owner)->create_city(u->x, u->y, u->race, id, name, true);
 	if (!city) {
 		if (u->owner != civ3::game::the_interface().screen_player()) return city;
 		const uint32_t network = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
@@ -207,30 +206,27 @@ City* found_city(Unit* u, const char* name, int32_t id) {
 	// Where the screen player sees the place or has the unit's owner's
 	// military map, the unit's byte at 0x400 is cleared.
 	const int32_t now = civ3::game::the_interface().screen_player();
-	if (sees_everything() || players::sees_tile(civ3::player(now), u->x, u->y) ||
+	if (sees_everything() || civ3::player(now)->sees_tile(u->x, u->y) ||
 	    (civ3::player(now)->contact[u->owner] & Player::military_map))
 		u->animation.unknown_184 = 0;
-	despawn(u, 0, true, false, false, false, false, false);
+	u->despawn(0, true, false, false, false, false, false);
 	if (!civ3::net::is_multiplayer()) city->ai_set_production(1);
 	return city;
 }
 
-} // namespace civ3::units
-
-namespace civ3::players {
-
-City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, const char* name, bool recompute_borders) {
+City* civ3::Player::create_city(int32_t x, int32_t y, int32_t race, int32_t id, const char* name, bool recompute_borders) {
+	Player* p = this;
 	IdList* cities = &the_city_list();
 	if (cities->last - cities->free_count + 1 >= most_cities) return nullptr;
 	Map* map = &the_map();
-	const int32_t index = civ3::map::tile_index(map, x, y);
-	const auto here = [&] { return map::tile(map, index); };
-	if (tile::has_city(here())) return nullptr;
+	const int32_t index = map->tile_index(x, y);
+	const auto here = [&] { return map->tile(index); };
+	if (here()->has_city()) return nullptr;
 	const auto landmass =
 		static_cast<int16_t>(map::tile_at(x, y)->get_landmass());
 
 	// At an id the original inlines the city's constructor.
-	City* city = static_cast<City*>(id_list::insert(cities, id, [&]() -> void* {
+	City* city = static_cast<City*>(cities->insert(id, [&]() -> void* {
 		City* mem(static_cast<City*>(crt::operator_new(city_size)));
 		if (!mem) return nullptr;
 		return civ3::game::city_construct(mem);
@@ -249,7 +245,7 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 		if (civ3::net::is_multiplayer())
 			net::despawn(&the_mp_object(), u->id, p->id, 0, 0, 0, 1);
 		else
-			units::despawn(u, p->id, false, false, false, true, false, false);
+			u->despawn(p->id, false, false, false, true, false, false);
 	}
 
 	// The terrain that a worker's job would clear goes but for a landmark's,
@@ -257,7 +253,7 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 	if (!static_cast<uint8_t>(here()->is_landmark()) &&
 	    static_cast<int32_t>(here()->terrain_rule_70()) != -1) {
 		const auto base = static_cast<int32_t>(here()->base_terrain());
-		map::change_tile_terrain(map, base, x, y);
+		map->change_tile_terrain(base, x, y);
 	}
 	here()->clear_flags(overlays, cleared_overlays, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	Game* game = &the_game();
@@ -270,14 +266,14 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 	// the new city's.
 	City* area = find_city(cities, here()->city_area);
 	if (area) {
-		const uint32_t n = static_cast<uint32_t>(civ3::map::neighbor_index(&civ3::the_map(), int32_t{area->x}, int32_t{area->y}, x, y, static_cast<int32_t>(area_tiles)));
-		civ3::cities::stop_working_tile(area, static_cast<int32_t>(n));
+		const uint32_t n = static_cast<uint32_t>(civ3::the_map().neighbor_index(int32_t{area->x}, int32_t{area->y}, x, y, static_cast<int32_t>(area_tiles)));
+		area->stop_working_tile(static_cast<int32_t>(n));
 	}
 	here()->set_city(static_cast<uint32_t>(id));
 	here()->city_area = static_cast<int16_t>(id);
 	if (area) area->assign_citizens(0);
 
-	cities::set_up(city, id, x, y, p->id, race, name, recompute_borders);
+	city->set_up(id, x, y, p->id, race, name, recompute_borders);
 	const int32_t viewer = civ3::game::the_interface().screen_player();
 	if ((sees_everything() || (map::tile_at(city->x, city->y)->explored &
 	                                   civ3::bit(civ3::player(viewer & 0xff)->id))) &&
@@ -288,7 +284,8 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, con
 
 // The original formats its numbers into buffers of its frame and adds them
 // from there.
-void next_city_name(Player* p, char* name, City* city) {
+void civ3::Player::name_next_city(char* name, City* city) {
+	Player* p = this;
 	char* const temp = civ3::temp_str().ptr();
 	const auto language = [&] { return civ3::language(); };
 	const auto label = [&] {
@@ -347,16 +344,13 @@ void next_city_name(Player* p, char* name, City* city) {
 	p->next_city_name = civ3::checked_rem(n, civ_of(p->race)->city_name_count, "player_next_city_name");
 }
 
-} // namespace civ3::players
-
-namespace civ3::cities {
-
 // neighbor_offset's offsets are in the name's argument slot and in the slot
 // of the original's push ecx, for both rings of tiles (the original's second
 // ring has them in other argument slots, which nothing reads after it); the
 // new citizen's index, and before it the timers'
 // zero, in the argument slot of recompute_borders.
-void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders) {
+void civ3::City::set_up(int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders) {
+	City* city = this;
 	int32_t dx_storage = static_cast<int32_t>(race);
 	int32_t local{};
 
@@ -372,16 +366,16 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	if (name && name[0])
 		lstrcpyn(city->name.ptr(), name, name_size);
 	else
-		players::next_city_name(civ3::player(owner), city->name.ptr(), city);
+		civ3::player(owner)->name_next_city(city->name.ptr(), city);
 
 	city->resources = 0;
-	renew_citizens(city);
+	city->renew_citizens();
 	city->culture_income = 0;
 	for (uint32_t k = 0; k < 32; ++k) city->culture[k] = 0;
 	city->propaganda_unhappy = 0;
 	city->rush_unhappy_turns = 0;
 	city->status = 0;
-	set_default_governor(city);
+	city->set_default_governor();
 	city->upkeep = 0;
 	city->food = 0;
 	city->shields = 0;
@@ -395,8 +389,8 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	city->order.id = -2;
 	city->queue_count = civ3::clamp_int(0, 0, static_cast<int32_t>(queue_most));
 	for (uint32_t k = 0; k < queue_most; ++k) city->queue[k].type = City::nothing;
-	date::set_turn(&city->founded, the_game().turn);
-	set_flip_grace(city, new_city_grace);
+	city->founded.set_turn(the_game().turn);
+	city->set_flip_grace(new_city_grace);
 	city->culture_level = new_city_culture_level;
 	city->diseased = 0;
 	city->disease_kind = 0;
@@ -404,7 +398,7 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	city->draft_unhappy_turns = 0;
 	// The original leaves teleports unset on the heap until the first upkeep.
 	city->teleports = 0;
-	civ3::cities::reset_specialists(city, city->population.specialists, static_cast<int32_t>(none));
+	city->reset_specialists(city->population.specialists, static_cast<int32_t>(none));
 	for (uint32_t k = 0; k < 32; ++k) city->improvements.bits[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city->improvements_too.bits[k] = 0;
 	for (uint32_t k = 0; k < 12; ++k) city->yields[k] = 0;
@@ -416,7 +410,7 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	Map* map = &the_map();
 	for (int32_t k = 0; k < area_tiles; ++k) {
 		const auto [nx, ny] = around(dx, dy, k, city->x, city->y);
-		if (!map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		civ3::map::tile_at(nx, ny)->set_flags(features, area_feature, none, none);
 	}
 
@@ -424,29 +418,29 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	// the centre of an empire, and in a flag game a flag unit owed.
 	Player* p = civ3::player(owner);
 	if (civ3::player(owner)->city_count == 1) {
-		civ3::players::set_capital(p, city);
+		p->set_capital(city);
 		const auto buildings = civ3::the_scenario().buildings;
 		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 			if (!(buildings[b].flags & Building::center_of_empire)) continue;
-			add_or_remove_improvement(city, b, 1u, 0u);
+			city->add_or_remove_improvement(b, 1u, 0u);
 			break;
 		}
 		if ((the_game().flags & flag_games) && civ3::player(owner)->victory_points[1] != 0)
 			spawn(p, civ3::the_scenario().rules.flag_unit, x, y);
 	}
-	if (recompute_borders) territory::recompute_borders(map);
+	if (recompute_borders) map->recompute_borders();
 	civ3::game::the_interface().refresh_map(x, y, city->culture_level);
 	// The pushes at 0x004ae618–0x004ae61a use the full incoming coordinates and player ID.
-	replay::add(&the_replay(), map->unknown_210 ? replay_city_0 : replay_city, owner, x, y, city->name.ptr(), 0);
+	the_replay().add(map->unknown_210 ? replay_city_0 : replay_city, owner, x, y, city->name.ptr(), 0);
 
 	// Its tile's roads, with the railroad where the owner knows its tech.
-	if (static_cast<uint32_t>(civ3::tile::road_bonus(civ3::map::tile_at(x, y)))) {
+	if (static_cast<uint32_t>(civ3::map::tile_at(x, y)->road_bonus())) {
 		const int32_t own = city->owner;
 		const auto jobs = civ3::the_scenario().worker_jobs;
-		const bool railroad = players::has_tech(civ3::player(own), jobs[railroad_job].required_tech);
+		const bool railroad = civ3::player(own)->has_tech(jobs[railroad_job].required_tech);
 		civ3::map::tile_at(x, y)->set_flags(overlays, railroad ? road_and_railroad : road, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	}
-	civ3::trade_net::add_city(&civ3::the_trade_net(), city);
+	civ3::the_trade_net().add_city(city);
 
 	// The timers, one per improvement, 0: the vector grown by inserts of the
 	// local's 0 at its end, or cut by an erase.
@@ -461,31 +455,31 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	// The vector is its allocator byte and the three pointers after it.
 	biq::IntVector* timers = &city->timer_vector;
 	if (size() < count)
-		int_vector::insert(timers, city->timers_last(), count - size(), &local);
-	else if (count < int_vector::size(timers))
-		int_vector::erase(timers, &city->timers()[static_cast<int32_t>(count)], city->timers_last());
+		timers->insert(city->timers_last(), count - size(), &local);
+	else if (count < timers->size())
+		timers->erase(&city->timers()[static_cast<int32_t>(count)], city->timers_last());
 	for (int32_t k = 0; k < civ3::the_scenario().building_count; ++k) city->timers()[k] = 0;
 
 	// The yields of its tile and of those of its area that are its.
 	for (uint32_t k = 0; k < 3; ++k) city->tile_yields[k] = 0;
-	civ3::cities::add_or_remove_tile_yield(city, 0, true);
+	city->add_or_remove_tile_yield(0, true);
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		const auto [nx, ny] = around(dx, dy, k, city->x, city->y);
-		if (!map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		if (map::tile_at(nx, ny)->city_area == city->id)
-			civ3::cities::add_or_remove_tile_yield(city, k, true);
+			city->add_or_remove_tile_yield(k, true);
 	}
-	civ3::cities::recompute_food_and_yields(city);
+	city->recompute_food_and_yields();
 
 	// Its citizen.
 	if (city->population.size < citizens_most) {
-		Citizen* z = civ3::citizens::add_to(&city->citizens, &local);
+		Citizen* z = city->citizens.add(&local);
 		if (z) {
 			const int32_t nationality = race == -1 ? civ3::player(city->owner)->race : race;
-			civ3::citizens::init(z, local, city->id, nationality);
+			z->init(local, city->id, nationality);
 			const int32_t more = city->population.size + 1;
 			city->population.size = more >= INT32_MAX ? INT32_MAX : more;
-			recompute_yields_and_happiness(city);
+			city->recompute_yields_and_happiness();
 			city->assign_citizens(0);
 		}
 	}
@@ -512,20 +506,20 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	city->assign_citizens(1);
 
 	// The colony, airbase, radar tower or outpost that was there goes.
-	if (tile::has_colony(civ3::map::tile_at(x, y))) {
+	if (civ3::map::tile_at(x, y)->has_colony()) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_building());
 		MapBuilding* colony{static_cast<MapBuilding*>(the_colony_list().object(at))};
-		if (colony) buildings::remove_colony(colony, true);
+		if (colony) colony->remove_colony(true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_airfield(0))) {
 		const auto at = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_building());
 		MapBuilding* airbase{static_cast<MapBuilding*>(the_airbase_list().object(at))};
-		if (airbase) buildings::remove_airbase(airbase, true);
+		if (airbase) airbase->remove_airbase(true);
 	}
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_radar(0)))
-		map::remove_radar_tower(map, x, y);
+		map->remove_radar_tower(x, y);
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_outpost(0)))
-		map::remove_outpost(map, x, y);
+		map->remove_outpost(x, y);
 	civ3::game::the_interface().refresh_map_view(map_view_refresh_bit);
 
 	// Its variants, distinct draws of the C runtime's rand.
@@ -547,7 +541,8 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 
 // dx is in the argument's slot and dy in that of the original's push ecx;
 // the original inlines the wraps.
-void set_flip_grace(City* city, int32_t turns) {
+void civ3::City::set_flip_grace(int32_t turns) {
+	City* city = this;
 	int32_t turns_slot_storage = turns;
 
 	int32_t dy_storage{};
@@ -558,14 +553,15 @@ void set_flip_grace(City* city, int32_t turns) {
 		Map* map = &the_map();
 		const int32_t x = civ3::map::wrap_coord(city->x + dx, map->width, map->wrap_flags & Map::wraps_x);
 		const int32_t y = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);
-		if (!civ3::map::in_bounds(map, x, y)) continue;
+		if (!map->in_bounds(x, y)) continue;
 		City* other = map::city_at(x, y);
 		if (!other || other->owner == city->owner) continue;
 		if (turns > other->flip_grace) other->flip_grace = turns;
 	}
 }
 
-void set_default_governor(City* city) {
+void civ3::City::set_default_governor() {
+	City* city = this;
 	const int32_t owner = city->owner;
 	if (civ3::game::player_is_human(civ3::player(owner)->id) && !civ3::net::is_multiplayer()) {
 		if (the_game().preferences & Game::capital_governor) {
@@ -588,6 +584,4 @@ void set_default_governor(City* city) {
 	city->build_never = civ_of(race())->build_never;
 	city->build_often = civ_of(race())->build_often;
 }
-
-} // namespace civ3::cities
 

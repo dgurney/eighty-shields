@@ -29,7 +29,7 @@ public:
 	Surface* surface() { return surface_; }
 	Surface* surface_view() { return surface_; }
 	char* resolve(const char* name) const {
-		return paths::scenario_resolve(&the_scenario(), name, true);
+		return the_scenario().resolve(name, true);
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.

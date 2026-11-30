@@ -83,13 +83,13 @@ Unit* unit_at(int32_t i) { return find_unit(&civ3::the_unit_list(), i); }
 // The territory of a unit's tile.
 int32_t territory_of(Unit* u) {
 	Map* map = &civ3::the_map();
-	Tile* t = civ3::map::tile_at(map, u->x, u->y);
+	Tile* t = map->tile_at(u->x, u->y);
 	return static_cast<int32_t>(static_cast<uint32_t>(t->get_territory()) & 0xFF);
 }
 // A unit's owner as `viewer` sees it: none (0) for one of hidden nationality
 // of another (the war's own test leaves out the barbarians' check).
 int32_t seen_owner(Unit* u, int32_t viewer, bool check_barbarians) {
-	if (civ3::units::has_ability(u, civ3::biq::UnitType::hidden_nationality) && viewer != -1 &&
+	if (u->has_ability(civ3::biq::UnitType::hidden_nationality) && viewer != -1 &&
 	    (!check_barbarians || viewer != 0) && viewer != u->owner)
 		return 0;
 	return u->owner;
@@ -103,25 +103,25 @@ bool screen_knows(int32_t screen, int32_t q) {
 void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
-const char* formal_name(Player* p) { return static_cast<const char*>(civ3::players::civ_formal_name(p)); }
-const char* noun(Player* p) { return static_cast<const char*>(civ3::players::civ_noun(p)); }
+const char* formal_name(Player* p) { return static_cast<const char*>(p->civ_formal_name()); }
+const char* noun(Player* p) { return static_cast<const char*>(p->civ_noun()); }
 void summary(const char* text) {
 	civ3::game::the_interface().notice(text, civ3::game::NoticeAction::none);
 }
 void recompute_trade(int32_t a, int32_t b) {
-	civ3::trade_net::recompute_player_connections(&civ3::the_trade_net(), a, true, false, static_cast<int32_t>(none));
-	civ3::trade_net::recompute_player_connections(&civ3::the_trade_net(), b, true, false, static_cast<int32_t>(none));
-	civ3::trade_net::recompute_resources(&civ3::the_trade_net(), false);
+	civ3::the_trade_net().recompute_player_connections(a, true, false, static_cast<int32_t>(none));
+	civ3::the_trade_net().recompute_player_connections(b, true, false, static_cast<int32_t>(none));
+	civ3::the_trade_net().recompute_resources(false);
 }
 
 // A unit that its owner's war may bring a pact's war over, as the peace
 // tests it: of attack or defence, or of bombard, or of the military ability.
 bool military(Unit* u) {
 	using namespace civ3;
-	if (units::attack_strength(u) > 0 || units::defence_strength(u) > 0) return true;
-	if (civ3::scenario::unit_type(u->type)->bombard_strength > 0 && !units::has_ability(u, civ3::biq::UnitType::cruise_missile)) return true;
-	if (units::has_ability(u, civ3::biq::UnitType::nuclear)) return true;
-	return civ3::scenario::unit_type(u->type)->bombard_strength > 0 && units::has_ability(u, civ3::biq::UnitType::cruise_missile);
+	if (u->attack_strength() > 0 || u->defence_strength() > 0) return true;
+	if (civ3::scenario::unit_type(u->type)->bombard_strength > 0 && !u->has_ability(civ3::biq::UnitType::cruise_missile)) return true;
+	if (u->has_ability(civ3::biq::UnitType::nuclear)) return true;
+	return civ3::scenario::unit_type(u->type)->bombard_strength > 0 && u->has_ability(civ3::biq::UnitType::cruise_missile);
 }
 
 // Removes a node from a list in place, as the end of the deals inlines it:
@@ -151,15 +151,14 @@ TripleNode* unlink(TripleList* list, TripleNode* node) {
 
 } // namespace
 
-namespace civ3::players {
-
 // Establish contact with q if p sees one of q's units or has a unit adjacent to q's territory.
-void check_contact(Player* p, int32_t q) {
+void civ3::Player::check_contact(int32_t q) {
+	Player* p = this;
 	int32_t dy_storage{};
 	int32_t dx_storage{};
 	int32_t& dx = dx_storage, &dy = dy_storage;
 	if (!civ3::game::player_is_human(p->id) && civ3::game::player_is_human(civ3::player(q)->id)) {
-		check_contact(civ3::player(q), p->id);
+		civ3::player(q)->check_contact(p->id);
 		return;
 	}
 	bool met = false;
@@ -167,10 +166,10 @@ void check_contact(Player* p, int32_t q) {
 		Unit* u = unit_at(i);
 		if (!u) continue;
 		if (seen_owner(u, p->id, true) == q) {
-			if (!units::is_visible_to(u, p->id, 0)) continue;
+			if (!u->is_visible_to(p->id, 0)) continue;
 			const int32_t x = u->x, y = u->y;
 			Map* map = &the_map();
-			uint32_t seen = civ3::map::tile_at(map, x, y)->visible[0];
+			uint32_t seen = map->tile_at(x, y)->visible[0];
 			seen |= map::tile_at(x, y)->visible[1];
 			seen |= map::tile_at(x, y)->visible[2];
 			seen |= map::tile_at(x, y)->visible_by_recon;
@@ -181,7 +180,7 @@ void check_contact(Player* p, int32_t q) {
 		for (int32_t k = 0; k < 9; ++k) {
 			map::neighbor_offset(k, &dx, &dy);
 			Map* map = &the_map();
-			const int32_t x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(u->x) + static_cast<uint32_t>(dx)));
+			const int32_t x = map->wrap_x(static_cast<int32_t>(static_cast<uint32_t>(u->x) + static_cast<uint32_t>(dx)));
 			int32_t y = static_cast<int32_t>(static_cast<uint32_t>(u->y) + static_cast<uint32_t>(dy));
 			const int32_t height = map->height;
 			if (map->wrap_flags & Map::wraps_y) {
@@ -189,17 +188,18 @@ void check_contact(Player* p, int32_t q) {
 				else if (y >= height) y = static_cast<int32_t>(static_cast<uint32_t>(y) - static_cast<uint32_t>(height));
 			}
 			if (x < 0 || x >= map->width || y < 0 || y >= height) continue;
-			Tile* t = civ3::map::tile_at(map, x, y);
+			Tile* t = map->tile_at(x, y);
 			if (static_cast<int32_t>(static_cast<uint32_t>(t->get_territory()) & 0xFF) == q) met = true;
 		}
 	}
-	if (met) make_contact(p, q, false);
+	if (met) p->make_contact(q, false);
 }
 
 // Contact with q, both ways, and the AI's wish to meet on each AI's side;
 // in a network game with a person in it, unless `local`, through the
 // network. Between a person and an AI, the AI waits before meeting it.
-void make_contact(Player* p, int32_t q, bool local) {
+void civ3::Player::make_contact(int32_t q, bool local) {
+	Player* p = this;
 	if (p->id == civ3::game::the_interface().screen_player()) civ3::game::map_music_next_track();
 	if (q <= 0 || q == p->id || (p->contact[q] & Player::has_contact)) return;
 	const auto networked = [&] {
@@ -233,15 +233,16 @@ void make_contact(Player* p, int32_t q, bool local) {
 }
 
 // Declare war on q (reason: 0/1 own, 2..0x21 MPP with reason-2, >=0x22 alliance with reason-0x22).
-void declare_war(Player* p, int32_t q, int32_t reason) {
+void civ3::Player::declare_war(int32_t q, int32_t reason) {
+	Player* p = this;
 	if (q <= 0 || q == p->id || p->at_war[q]) return;
-	make_contact(p, q, false);
+	p->make_contact(q, false);
 	if ((p->treaties[q] & treaty_passage) ||
 	    civ3::player(q)->unknown_db0[p->id] >= threat_large) {
 		for (int32_t i = 0; i <= the_unit_list().last; ++i) {
 			Unit* u = unit_at(i);
 			if (!u || seen_owner(u, q, false) != p->id) continue;
-			if (!units::is_visible_to(u, q, 0) || territory_of(u) != q) continue;
+			if (!u->is_visible_to(q, 0) || territory_of(u) != q) continue;
 			relation(3, q, p->id) += 1;
 			break;
 		}
@@ -273,7 +274,7 @@ void declare_war(Player* p, int32_t q, int32_t reason) {
 		civ3::player(q)->unknown_bb0[p->id] = static_cast<int32_t>(static_cast<uint32_t>(mean) * 8);
 	}
 	if (!civ3::game::player_is_human(p->id)) p->unknown_bb0[q] = static_cast<int32_t>(p->relation_score(q));
-	cancel_deals(p, q, true);
+	p->cancel_deals(q, true);
 	recompute_trade(q, p->id);
 
 	const int32_t screen = civ3::game::the_interface().screen_player();
@@ -318,14 +319,14 @@ void declare_war(Player* p, int32_t q, int32_t reason) {
 		Player* other = civ3::player(k);
 		if (k == p->id || k == q || !in_game_id(other->id)) continue;
 		if (p->alliances[q] & civ3::bit(k))
-			declare_war(other, q, p->id + reason_alliance);
+			other->declare_war(q, p->id + reason_alliance);
 		else if (civ3::player(q)->alliances[p->id] & civ3::bit(k))
-			declare_war(other, p->id, q + reason_alliance);
+			other->declare_war(p->id, q + reason_alliance);
 	}
 	Player* victim = civ3::player(q);
-	civ3::players::recompute_landmasses(victim, true);
+	victim->recompute_landmasses(true);
 	p->recompute_landmasses(true);
-	if (!civ3::game::player_is_human(civ3::player(q)->id)) civ3::players::cities_rush_unit(victim);
+	if (!civ3::game::player_is_human(civ3::player(q)->id)) victim->cities_rush_unit();
 	if (!civ3::game::player_is_human(p->id)) p->cities_rush_unit();
 }
 
@@ -333,7 +334,8 @@ void declare_war(Player* p, int32_t q, int32_t reason) {
 // with q, from their headers on, item by item (end_deal_item), while both
 // lists have a deal. With `count`, a deal of its that still runs counts
 // in q's deals_broken.
-void cancel_deals(Player* p, int32_t q, bool count) {
+void civ3::Player::cancel_deals(int32_t q, bool count) {
+	Player* p = this;
 	TripleList* theirs = &civ3::player(q)->lists[p->id], *ours = &p->lists[q];
 	TripleNode* a = theirs->head, *b = ours->head;
 	while (a && b) {
@@ -341,25 +343,26 @@ void cancel_deals(Player* p, int32_t q, bool count) {
 		const int32_t n_b = b->item[1];
 		if (count && n_b > 0 && b->item[2] > the_game().turn)
 			relation(1, q, p->id) += 1;
-		a = triple_list::remove(theirs, a);
-		b = triple_list::remove(ours, b);
+		a = theirs->remove(a);
+		b = ours->remove(b);
 		for (; n_a > 0; --n_a) {
 			if (!a) continue;
 			TripleNode* n = a;
-			end_deal_item(p, q, int32_t{n->item[0]}, int32_t{n->item[1]}, int32_t{n->item[2]});
+			p->end_deal_item(q, int32_t{n->item[0]}, int32_t{n->item[1]}, int32_t{n->item[2]});
 			a = unlink(theirs, a);
 		}
 		for (int32_t n = n_b; n > 0; --n) {
 			if (!b) continue;
 			TripleNode* node = b;
-			end_deal_item(civ3::player(q), p->id, int32_t{node->item[0]}, int32_t{node->item[1]}, int32_t{node->item[2]});
+			civ3::player(q)->end_deal_item(p->id, int32_t{node->item[0]}, int32_t{node->item[1]}, int32_t{node->item[2]});
 			b = unlink(ours, b);
 		}
 	}
 }
 
 // Make peace with q, clearing war state, breaking conflicting alliances/MPPs, and expiring AI deals.
-void make_peace(Player* p, int32_t q) {
+void civ3::Player::make_peace(int32_t q) {
+	Player* p = this;
 	if (q <= 0 || q == p->id || !p->at_war[q]) return;
 	{
 		int32_t& theirs = relation(13, q, p->id);
@@ -373,11 +376,11 @@ void make_peace(Player* p, int32_t q) {
 	if (civ3::player(q)->mobilized == 1) {
 		Player* other = civ3::player(q);
 		other->mobilized = 0;
-		recompute_gains(other);
+		other->recompute_gains();
 	}
 	if (p->mobilized == 1) {
 		p->mobilized = 0;
-		recompute_gains(p);
+		p->recompute_gains();
 	}
 	const uint32_t humans = the_game().human_players;
 	if (!(humans & civ3::bit(civ3::player(q)->id))) civ3::player(q)->unknown_bb0[p->id] = peace_grudge;
@@ -396,10 +399,10 @@ void make_peace(Player* p, int32_t q) {
 		for (int32_t i = 0; i <= the_unit_list().last; ++i) {
 			Unit* u = unit_at(i);
 			if (!u || seen_owner(u, k, true) != enemy) continue;
-			if (!units::is_visible_to(u, k, 1) || !military(u) || territory_of(u) != k) continue;
-			if (deal_holds(holder, k, item_treaty, item_pact))
+			if (!u->is_visible_to(k, 1) || !military(u) || territory_of(u) != k) continue;
+			if (holder->deal_holds(k, item_treaty, item_pact))
 				broken += 1;
-			cancel_pact(holder, k, item_treaty, item_pact, true);
+			holder->cancel_pact(k, item_treaty, item_pact, true);
 			return;
 		}
 	};
@@ -408,13 +411,13 @@ void make_peace(Player* p, int32_t q) {
 		if (k == p->id || k == q || !in_game_id(civ3::player(k)->id)) continue;
 		Player* other = civ3::player(q);
 		if (p->alliances[q] & civ3::bit(k)) {
-			if (deal_holds(p, k, item_alliance, q))
+			if (p->deal_holds(k, item_alliance, q))
 				relation(2, k, p->id) += 1;
-			cancel_pact(p, k, item_alliance, q, true);
+			p->cancel_pact(k, item_alliance, q, true);
 		} else if (civ3::player(q)->alliances[p->id] & civ3::bit(k)) {
-			if (deal_holds(other, k, item_alliance, p->id))
+			if (other->deal_holds(k, item_alliance, p->id))
 				civ3::player(k)->relations[q][static_cast<int32_t>(relation_peace_broken)] += 1;
-			cancel_pact(other, k, item_alliance, p->id, true);
+			other->cancel_pact(k, item_alliance, p->id, true);
 		}
 		Player* third = civ3::player(k);
 		if (pact(p->treaties[k]) && third->at_war[q])
@@ -423,11 +426,9 @@ void make_peace(Player* p, int32_t q) {
 			break_pact(k, p->id, other, third->relations[q][static_cast<int32_t>(relation_peace_broken)]);
 	}
 	Player* other = civ3::player(q);
-	civ3::players::recompute_landmasses(other, true);
+	other->recompute_landmasses(true);
 	p->recompute_landmasses(true);
-	if (!civ3::game::player_is_human(civ3::player(q)->id)) expire_deals(other);
+	if (!civ3::game::player_is_human(civ3::player(q)->id)) other->expire_deals();
 	if (!civ3::game::player_is_human(p->id)) p->expire_deals();
 }
-
-} // namespace civ3::players
 

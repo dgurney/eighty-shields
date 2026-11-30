@@ -83,7 +83,6 @@ constexpr int32_t war_reason_offset = 2;
 constexpr int32_t science_age_turns = 20;
 constexpr uint32_t replay_golden_age = 0xe;
 
-
 uint32_t popup_flag() { return civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u; }
 
 civ3::biq::Civilization* civ_of(int32_t race) {
@@ -112,11 +111,11 @@ int32_t territory(int32_t x, int32_t y) {
 // defence, a bombard without ability 3, or else unit_has_military_ability's
 // (ability 0x10, or a bombard with ability 3), as the original tests them.
 bool military(Unit* u) {
-	if (civ3::units::attack_strength(u) > 0) return true;
-	if (civ3::units::defence_strength(u) > 0) return true;
+	if (u->attack_strength() > 0) return true;
+	if (u->defence_strength() > 0) return true;
 	auto& type = civ3::the_scenario().unit_types[u->type];
-	if (type.bombard_strength > 0 && !civ3::units::has_ability(u, civ3::biq::UnitType::cruise_missile)) return true;
-	return static_cast<uint8_t>(civ3::units::has_military_ability(u)) != 0;
+	if (type.bombard_strength > 0 && !u->has_ability(civ3::biq::UnitType::cruise_missile)) return true;
+	return static_cast<uint8_t>(u->has_military_ability()) != 0;
 }
 
 } // namespace
@@ -129,12 +128,12 @@ int32_t anarchy_length(int32_t id) {
 	if (static_cast<uint8_t>(civ_of(player(id)->race)->has_trait(trait_short_anarchy)))
 		return least_anarchy;
 	Game* game = &the_game();
-	int32_t turns = (random::draw(&game->random, anarchy_draw) & 0xFFFF) + least_anarchy;
-	turns = turns + (random::draw(&game->random, anarchy_draw) & 0xFFFF);
+	int32_t turns = (game->random.draw(anarchy_draw) & 0xFFFF) + least_anarchy;
+	turns = turns + (game->random.draw(anarchy_draw) & 0xFFFF);
 	Player* p = player(id);
 	const auto for_cities = [&] {
 		const int32_t count = player(id)->city_count;
-		return civ3::checked_div(count * 3, optimal_city_count(p), "player_anarchy_length");
+		return civ3::checked_div(count * 3, p->optimal_city_count(), "player_anarchy_length");
 	};
 	int32_t extra = for_cities();
 	if (extra > most_for_cities) extra = most_for_cities;
@@ -146,27 +145,31 @@ int32_t anarchy_length(int32_t id) {
 	return most != 0 && most < turns ? most : turns;
 }
 
+} // namespace civ3::players
+
 // The old government is read before the new one is set, as the
 // resettlement asks whether they differ.
-void set_government(Player* p, int32_t g) {
+void civ3::Player::set_government(int32_t g) {
+	Player* p = this;
 	const int32_t old = p->government;
 	p->government = g;
 	if (old != g && civ3::scenario::government(g)->force_resettlement)
-		each_city(p, [&](City* city) { cities::force_resettlement(city); });
-	civ3::players::recompute_auto_improvements(p);
-	recompute_maintenance(p);
-	each_city(p, [&](City* city) { cities::recompute_yields_and_happiness(city); });
+		each_city(p, [&](City* city) { city->force_resettlement(); });
+	p->recompute_auto_improvements();
+	p->recompute_maintenance();
+	each_city(p, [&](City* city) { city->recompute_yields_and_happiness(); });
 }
 
 // The AI's choice is its vtable's; the person's, on the game's popup, of
 // the governments but anarchy whose tech it knows or that need none (a tech
 // of the count's index, which no one knows, rules one out). In a network
 // game the network asks instead.
-void choose_government(Player* p) {
+void civ3::Player::choose_government() {
+	Player* p = this;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (!civ3::game::player_is_human(p->id)) {
 		const int32_t g = p->best_government();
-		if (g != -1) set_government(p, g);
+		if (g != -1) p->set_government(g);
 		return;
 	}
 	if (p->id != civ3::game::the_interface().screen_player()) return;
@@ -191,20 +194,21 @@ void choose_government(Player* p) {
 	}
 	if (choices == 0) return;
 	const int32_t answer = popup.show();
-	if (answer >= 0) set_government(p, answer);
+	if (answer >= 0) p->set_government(answer);
 }
 
 // The choice is called from the entry esp, as the original's tail jump to
 // it is.
-void start_revolution(Player* p) {
+void civ3::Player::start_revolution() {
+	Player* p = this;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t old = p->government;
 	const int32_t anarchy = the_scenario().transition_government;
 	if (anarchy == -1 || old == anarchy) return;
-	set_government(p, anarchy);
-	const int32_t turns = anarchy_length(p->id);
+	p->set_government(anarchy);
+	const int32_t turns = players::anarchy_length(p->id);
 	if (turns <= 1) {
-		choose_government(p);
+		p->choose_government();
 		return;
 	}
 	p->anarchy_turns = turns;
@@ -218,7 +222,8 @@ void start_revolution(Player* p) {
 // The weariness of its wars: the mean over the players in the game it has
 // contact with (0 for none) of its weariness toward those it is at war
 // with.
-int32_t war_weariness(Player* p) {
+int32_t civ3::Player::war_weariness() {
+	Player* p = this;
 	int32_t sum = 0, count = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!civ3::game::player_in_game(player(q)->id) || !(p->contact[q] & 1)) continue;
@@ -235,12 +240,13 @@ int32_t war_weariness(Player* p) {
 // peace, unless mobilized, it falls by a twentieth. Then each military
 // unit it sees of a player at war with it in its territory has the players
 // of its alliances [guess] at peace with that player declare war.
-void update_war_weariness(Player* p) {
+void civ3::Player::update_war_weariness() {
+	Player* p = this;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!civ3::game::player_in_game(player(q)->id)) continue;
 		int32_t& weariness = p->unknown_cb0[q];
 		if (!p->at_war[q]) {
-			if (p->mobilized != mobilized && weariness > 0) weariness = (weariness * 19) / 20;
+			if (p->mobilized != ::mobilized && weariness > 0) weariness = (weariness * 19) / 20;
 			continue;
 		}
 		bool theirs_entered = false, ours_seen = false;
@@ -254,16 +260,16 @@ void update_war_weariness(Player* p) {
 			if (u->owner == p->id && territory(u->x, u->y) == q) theirs_entered = true;
 			const int32_t id = p->id;
 			const int32_t seen =
-				units::has_ability(u, civ3::biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u->owner
+				u->has_ability(civ3::biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u->owner
 					? 0
 					: u->owner;
-			if (seen == q && units::is_visible_to(u, p->id, 1) &&
+			if (seen == q && u->is_visible_to(p->id, 1) &&
 			    territory(u->x, u->y) == p->id)
 				ours_seen = true;
 		}
 		if (theirs_entered) weariness = weariness + 1;
 		else if (!ours_seen && weariness > weariness_floor) weariness = weariness - 1;
-		if (p->mobilized == mobilized) weariness = weariness + 1;
+		if (p->mobilized == ::mobilized) weariness = weariness + 1;
 	}
 	Map* map = &the_map();
 	for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
@@ -280,27 +286,29 @@ void update_war_weariness(Player* p) {
 			const uint32_t treaty = p->treaties[r];
 			if (!(treaty & treaty_4) && !(treaty & treaty_1)) continue;
 			if (ally->at_war[invader]) continue;
-			declare_war(ally, invader, p->id + war_reason_offset);
+			ally->declare_war(invader, p->id + war_reason_offset);
 		}
 	}
 }
 
 // A golden age of the RULE's turns, none for 0, from this turn: its cities
 // anew, the person's summary, and the replay's event at its capital.
-void start_golden_age(Player* p) {
+void civ3::Player::start_golden_age() {
+	Player* p = this;
 	const int32_t turns = the_scenario().rules.golden_age_turns;
 	if (turns == 0) return;
 	p->golden_age_end = turns + the_game().turn;
-	each_city(p, [&](City* city) { cities::recompute_yields_and_happiness(city); });
+	each_city(p, [&](City* city) { city->recompute_yields_and_happiness(); });
 	if (p->id == civ3::game::the_interface().screen_player()) summary(::civ3::source_literals::str_summary_golden_age.ptr());
 	City* capital = civ3::find_city(p->capital);
 	if (capital)
-		replay::add(&the_replay(), replay_golden_age, static_cast<uint8_t>(p->id), capital->x, capital->y, static_cast<const char*>(nullptr), 0);
+		the_replay().add(replay_golden_age, static_cast<uint8_t>(p->id), capital->x, capital->y, static_cast<const char*>(nullptr), 0);
 }
 
 // A scientific age of 20 turns from this one, with the person's summary,
 // or its end.
-void set_science_age(Player* p, bool start) {
+void civ3::Player::set_science_age(bool start) {
+	Player* p = this;
 	if (!start) {
 		p->age_flags = p->age_flags & ~1u;
 		return;
@@ -313,8 +321,9 @@ void set_science_age(Player* p, bool start) {
 // Each of its cities' upkeep, a turn off the loss of its capital, the end
 // of a scientific age past its turn (the flag cleared whether or not it was
 // set), and its airbases' airlifts of the turn cleared.
-void update_cities_and_units(Player* p) {
-	each_city(p, [&](City* city) { civ3::cities::do_upkeep(city); });
+void civ3::Player::update_cities_and_units() {
+	Player* p = this;
+	each_city(p, [&](City* city) { city->do_upkeep(); });
 	if (p->capital_loss_turns > 0) p->capital_loss_turns = p->capital_loss_turns - 1;
 	const bool age = (p->age_flags & 1) != 0;
 	if (!age || the_game().turn > p->science_age_end) {
@@ -324,18 +333,15 @@ void update_cities_and_units(Player* p) {
 	IdList* bases = &the_airbase_list();
 	for (int32_t i = 0; i <= bases->last; ++i) {
 		MapBuilding* b{static_cast<MapBuilding*>(bases->object(i))};
-		if (b && int32_t{b->owner} == p->id) civ3::buildings::reset_airlift(b);
+		if (b && int32_t{b->owner} == p->id) b->reset_airlift();
 	}
 }
-
-} // namespace civ3::players
-
-namespace civ3::cities {
 
 // A city of a government that forces resettlement loses citizens by its
 // size: 3 above the second level's largest size, 2 above the first's, else
 // 1, and none that would leave it with none.
-void force_resettlement(City* city) {
+void civ3::City::force_resettlement() {
+	City* city = this;
 	const int32_t size = city->population.size;
 	const auto level_max = [&](uint32_t k) {
 		return int32_t{the_scenario().rules.city_level_max_size[k]};
@@ -343,10 +349,8 @@ void force_resettlement(City* city) {
 	const int32_t most = size > level_max(1) ? resettle_large : size > level_max(0) ? resettle_medium : resettle_small;
 	for (int32_t lose = most; lose >= resettle_small; --lose)
 		if (size > lose) {
-			remove_population(city, lose, -1, false);
+			city->remove_population(lose, -1, false);
 			return;
 		}
 }
-
-} // namespace civ3::cities
 

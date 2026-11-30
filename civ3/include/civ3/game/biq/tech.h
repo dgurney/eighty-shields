@@ -28,6 +28,12 @@ struct Tech {
 	// to 0 to 6 and sets this one.
 	static constexpr int32_t current_format = 1;
 	static constexpr uint32_t old_flavours = 0x1fc00;
+
+	int32_t* init();
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(Tech, name) == 0x04);
 static_assert(offsetof(Tech, civilopedia) == 0x24);
@@ -41,17 +47,6 @@ static_assert(offsetof(Tech, flags) == 0x68);
 static_assert(offsetof(Tech, flavours) == 0x6c);
 static_assert(offsetof(Tech, format) == 0x70);
 static_assert(sizeof(Tech) == 0x74);
-
-namespace tech {
-
-int32_t* init(Tech* t);
-int32_t read(Tech* t, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Tech* t, CrtFile* file);
-
-} // namespace tech
 
 } // namespace civ3::biq
 

@@ -206,7 +206,6 @@ PickerField* civ3::ui::picker_field_surface_delete(Surface* surface, uint32_t fl
 }
 namespace {
 
-
 } // namespace
 
 civ3::Picker* civ3::ui::picker_construct(civ3::Picker* p) {

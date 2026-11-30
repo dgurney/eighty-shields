@@ -483,7 +483,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		h.require(write_file(path, save_header(0x18, minor, "") + plain.bytes.substr(header_bytes)),
 		          "The saved game can be written");
 		const int32_t r = save::load_game(name.ptr());
-		save::scenario_clear_loaded(&the_scenario());
+		the_scenario().clear_loaded();
 		h.check("load_game", "0x005920e0", "minor_" + std::to_string(minor), Record().add("result", r)
 		        .add("turn", the_game().turn));
 	}
@@ -646,12 +646,12 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const char* copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
 	remove_file(file);
 	CampaignRecord* record = &civ3::the_campaign_record();
-	hall_of_fame::record_reload(record);
+	record->reload();
 	const GameFile made = read_file(file);
 	h.check("campaign_record_create", "0x004a9050", "eleven_campaign_files", Record()
 	        .add("entries", campaign_entries(record)).add("file_size", static_cast<uint32_t>(made.bytes.size()))
 	        .hex("file_hash", fnv1a(made.bytes)));
-	hall_of_fame::record_reload(record);
+	record->reload();
 	h.check("campaign_record_reload", "0x004a9560", "from_its_file", Record()
 	        .add("entries", campaign_entries(record)));
 	for (const char* copy : copies) remove_file(copy);
@@ -671,7 +671,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const uint8_t changed = s->path_changed;
 	const ScratchString moved(R"(C:\Civ3\Conquests\Moved\Cheaper Upgrades.biq)");
 	h.require(exists(R"(Scenarios\Cheaper Upgrades.biq)"), "The install has the scenario");
-	paths::scenario_find_folder(s, moved.ptr());
+	s->find_folder(moved.ptr());
 	h.check("scenario_find_folder", "0x00597fe0", "other_file_of_its_name", Record()
 	        .add("path", s->path.view()).add("file", s->file.view()).add("changed", s->path_changed));
 	s->path.assign_padded(path);
@@ -801,7 +801,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		const ScratchString mask(std::string(20, '\0'));
 		store(raw_bytes(mask.mut_ptr()), word0);
 		store(raw_bytes(mask.mut_ptr()) + 4, word1);
-		return biq::load_file(s, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
+		return s->load_file(name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	};
 	for (const uint32_t major : {12u, 13u}) {
 		const int32_t r = load("BICQ" + version_section(major, 8, "Rule Version"), 0, 0);
@@ -954,7 +954,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// load_sequence passes this five-word mask when it reloads just the rules.
 	const decltype(Scenario::sections_loaded) sections = {UINT32_MAX};
 	const ScratchString rules(R"(C:\Civ3\civ3mod.bic)");
-	h.require(scenario::reload(s, rules.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
+	h.require(s->reload(rules.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
 	          "The installed Civ3 rules load");
 	const auto unknowns = [&] {
 		std::string v;
@@ -966,7 +966,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\0'));
 	store(raw_bytes(mask.mut_ptr()), UINT32_MAX);
-	const int32_t r = biq::write_file(s, name.ptr(), reinterpret_cast<uint32_t*>(mask.mut_ptr()));
+	const int32_t r = s->write_file(name.ptr(), reinterpret_cast<uint32_t*>(mask.mut_ptr()));
 	const GameFile written = read_file(path);
 	remove_file(path);
 	h.check("terrain_write", "0x005e8ef0", "civ3_rules", Record().add("result", r).add("before", before)
@@ -992,7 +992,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	for (const std::string& temp : temps) remove_file(temp);
 	const ScratchString name(path);
 	const ScratchString mask(std::string(20, '\xff'));
-	const int32_t r = biq::load_sequence(s, name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
+	const int32_t r = s->load_sequence(name.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr()));
 	std::string left;
 	for (const std::string& temp : temps)
 		if (exists(temp)) left += temp + ";";
@@ -1033,11 +1033,11 @@ void test_start_embassy(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
 	const int32_t me = the_main_screen().screen_player;
 	Player* persia = player(static_cast<uint32_t>(me));
-	Espionage* diplomat = &persia->espionage[0];
+	Espionage* diplomat = persia->espionage_record(0);
 	h.set_game_rng(0x2468ace0);
 	h.set_crt_rng(0x2468ace0);
 	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	const bool started = espionage::start_embassy(diplomat, me, nullptr);
+	const bool started = diplomat->start_embassy(me, nullptr);
 	std::string embassies;
 	for (uint32_t j = 1; j < Player::count; ++j)
 		embassies += std::to_string(persia->contact[j]) + ",";

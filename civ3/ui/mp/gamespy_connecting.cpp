@@ -87,7 +87,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	rect->bottom = top + height;
 	civ3::engine::window_set_rect(self, rect, nullptr, 0x1000020, static_cast<civ3::Window*>(&civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
-	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
+	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->cancel_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);

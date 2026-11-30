@@ -71,7 +71,7 @@ void blend_tile(MapView* self, int32_t tx, int32_t ty, uint32_t colour, bool thr
 		uint16_t* const to = pixel_at(&self->territory, x, y);
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * t->y + (t->x >> 1u)) & 0xffff;
-		Tile* tile = map::tile(map, static_cast<int32_t>(index));
+		Tile* tile = map->tile(static_cast<int32_t>(index));
 		if (tile->is_water()) continue;
 		blend(from, to, colour, three_to_one);
 	}
@@ -95,8 +95,8 @@ void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
 	if (!tile) return;
 	const int32_t width = self->width, height = self->height;
 	Map* map = &the_map();
-	const int32_t x = map::wrap_x(map, int32_t{tile->x});
-	const int32_t y = map::wrap_y(map, int32_t{tile->y});
+	const int32_t x = map->wrap_x(int32_t{tile->x});
+	const int32_t y = map->wrap_y(int32_t{tile->y});
 	// The record's place is on the map, which its wrap keeps, so the
 	// original's test of it (map_in_bounds, 0x00579af7) always passes and
 	// its path past the scaling, which would leave the place unset, is left

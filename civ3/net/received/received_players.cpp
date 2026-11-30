@@ -96,7 +96,7 @@ void receive_request_end(MpObject* self, MessageHead*) {
 }
 
 void receive_run_game(MpObject*, RunGameMessage* message) {
-	players::run_unit_orders(player(message->player), false);
+	player(message->player)->run_unit_orders(false);
 }
 
 void receive_wake_transported(MpObject*, WakeTransportedMessage* message) {
@@ -107,18 +107,18 @@ void receive_wake_transported(MpObject*, WakeTransportedMessage* message) {
 void receive_check_elimination(MpObject* self, CheckEliminationMessage* message) {
 	if (!in_game(player(message->player))) return;
 	self->elimination_step = self->step;
-	players::check_elimination(player(message->player), -1, 0, true);
+	player(message->player)->check_elimination(-1, 0, true);
 }
 
 void receive_queue_add(MpObject*, QueueAddMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
-	if (city) cities::queue_add(city, message->type, message->id, message->index, true);
+	if (city) city->queue_add(message->type, message->id, message->index, true);
 }
 
 void receive_landmass_rally(MpObject*, LandmassRallyMessage* message) {
 	City* city = find_city(&the_city_list(), message->city);
 	if (!city) return;
-	cities::set_landmass_rally(city, message->x, message->y);
+	city->set_landmass_rally(message->x, message->y);
 }
 
 } // namespace civ3::net

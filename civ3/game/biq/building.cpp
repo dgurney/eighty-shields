@@ -49,7 +49,8 @@ constexpr float added_in = 2.08f, removed_in = 11.18f;
 // editor's least values, which its limits give through clamp_int, and the
 // current format's defaults. The description and flavours are left as they
 // are. Returns the last limit's value, 0.
-uint32_t civ3::biq::building::init(Building* b) {
+uint32_t civ3::biq::Building::init() {
+	biq::Building* b = this;
 	b->unread = 0;
 	b->name.assign_padded(::source_literals::str_new_building.get());
 	b->civilopedia.assign_padded("");
@@ -92,7 +93,8 @@ uint32_t civ3::biq::building::init(Building* b) {
 // of 0 kept the flavours in the characteristics; one below 3 a flag in the
 // wonders', below 4 one in the small wonders'), and the rest skipped.
 // Returns fseek's result.
-int32_t civ3::biq::building::read(Building* b, CrtFile* file) {
+int32_t civ3::biq::Building::read(CrtFile* file) {
+	biq::Building* b = this;
 	civ3::biq::RecordReader r(file, &b->unread);
 	r.read_length();
 	r.field(b->description.ptr(), 0x40);
@@ -105,24 +107,24 @@ int32_t civ3::biq::building::read(Building* b, CrtFile* file) {
 	if (!all) b->format = 0;
 	if (!r.field(&b->unit_produced, 4)) b->unit_produced = -1;
 	if (!r.field(&b->unit_frequency, 4)) b->unit_frequency = 1;
-	if (b->format == 0 && b->characteristics & Building::old_flavours) {
+	if (b->format == 0 && b->characteristics & biq::Building::old_flavours) {
 		const uint32_t old = b->characteristics;
 		for (uint32_t bit = 10; bit <= 16; ++bit)
 			if (old & 1u << bit) b->flavours |= 1u << (bit - 10);
-		b->characteristics = old & ~Building::old_flavours;
+		b->characteristics = old & ~biq::Building::old_flavours;
 	}
 	const int32_t format = b->format;
 	if (format < 3) {
 		const uint32_t wonders = b->wonder_flags;
-		if (wonders & 0x8000) b->flags |= Building::produces_unit;
+		if (wonders & 0x8000) b->flags |= biq::Building::produces_unit;
 		b->wonder_flags = wonders & ~0x8000u;
 	}
 	if (format < 4) {
 		const uint32_t small = b->small_wonder_flags;
-		if (small & 0x200) b->flags |= Building::required_resources_in_radius;
+		if (small & 0x200) b->flags |= biq::Building::required_resources_in_radius;
 		b->small_wonder_flags = small & ~0x200u;
 	}
-	b->format = Building::current_format;
+	b->format = biq::Building::current_format;
 	return r.finish();
 }
 
@@ -130,8 +132,9 @@ int32_t civ3::biq::building::read(Building* b, CrtFile* file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-void civ3::biq::resize_buildings(ScenarioBase* s, int32_t count) {
-	civ3::biq::resize_records<building::init>(s->buildings, s->building_count, count);
+void civ3::ScenarioBase::resize_buildings(int32_t count) {
+	ScenarioBase* s = this;
+	civ3::biq::resize_records<&biq::Building::init>(s->buildings, s->building_count, count);
 }
 
 // The section's reader: the tag and count, the array resized, each record
@@ -140,7 +143,8 @@ void civ3::biq::resize_buildings(ScenarioBase* s, int32_t count) {
 // has, with the debugger told. The version is a float the x87 makes,
 // compared as the original's (unrounded with 2.08, rounded to a float with
 // 11.18).
-void civ3::biq::read_buildings(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_buildings(CrtFile* file) {
+	Scenario* s = this;
 	// The tag and the count are read into the frame, and the calls are below
 	// them; the version's float goes to the argument's slot.
 
@@ -148,39 +152,40 @@ void civ3::biq::read_buildings(Scenario* s, CrtFile* file) {
 	int32_t count{};
 	crt::fread(&tag, 4u, 1u, file);
 	crt::fread(&count, 4u, 1u, file);
-	civ3::biq::resize_buildings(s, count);
+	s->resize_buildings(count);
 	bool center_kept = false;
 	for (int32_t k = 0; k < s->building_count; ++k) {
-		Building* b = &s->buildings[static_cast<uint32_t>(k)];
-		civ3::biq::building::read(b, file);
-		if (b->flags & Building::center_of_empire) {
-			if (center_kept) b->flags &= ~Building::center_of_empire;
+		biq::Building* b = &s->buildings[static_cast<uint32_t>(k)];
+		b->read(file);
+		if (b->flags & biq::Building::center_of_empire) {
+			if (center_kept) b->flags &= ~biq::Building::center_of_empire;
 			center_kept = true;
 		}
 		if (b->spaceship_part < -1) b->spaceship_part = -1;
 	}
-	const Version version(s);
+	const biq::Version version(s);
 	if (version.unrounded_below(added_in)) {
 		platform::process::debug_output(civ3::host_text(::source_literals::str_buildings_added_2_08.ptr()));
 		for (int32_t k = 0; k < s->building_count; ++k) {
-			Building* b = &s->buildings[static_cast<uint32_t>(k)];
-			if (b->small_wonder_flags & 1) b->small_wonder_flags |= Building::requires_victorious_army;
-			if (b->small_wonder_flags & 2) b->small_wonder_flags |= Building::requires_victorious_army;
-			if (b->small_wonder_flags & Building::builds_larger_armies) b->armies_required = 3;
+			biq::Building* b = &s->buildings[static_cast<uint32_t>(k)];
+			if (b->small_wonder_flags & 1) b->small_wonder_flags |= biq::Building::requires_victorious_army;
+			if (b->small_wonder_flags & 2) b->small_wonder_flags |= biq::Building::requires_victorious_army;
+			if (b->small_wonder_flags & biq::Building::builds_larger_armies) b->armies_required = 3;
 		}
 	}
 	if (version.below(removed_in)) {
 		platform::process::debug_output(civ3::host_text(::source_literals::str_buildings_removed_11_18.ptr()));
 		for (int32_t k = 0; k < s->building_count; ++k)
-			s->buildings[static_cast<uint32_t>(k)].flags &= ~Building::takes_special_bombard;
+			s->buildings[static_cast<uint32_t>(k)].flags &= ~biq::Building::takes_special_bombard;
 	}
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the resources as one as it reads them. Returns
 // fseek's result.
-int32_t civ3::biq::building::write(Building* b, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Building::write(CrtFile* file) {
+	biq::Building* b = this;
+	biq::RecordWriter w(file);
 	w.fields(b->description, b->name, b->civilopedia, b->doubles_happiness_of, b->gain_in_every_city,
 	         b->gain_on_continent, b->required_building, b->cost, b->culture, b->bombard_defence,
 	         b->naval_bombard_defence, b->defence_bonus, b->naval_defence_bonus, b->maintenance,

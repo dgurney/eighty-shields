@@ -8,9 +8,8 @@
 using civ3::UnitIdList;
 using civ3::UnitIdNode;
 
-namespace civ3::game {
-
-int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
+int32_t civ3::UnitIdList::insert(int32_t id, UnitIdNode* before) {
+	UnitIdList* list = this;
 	// A node of `id` before `before`, or at the front where `before` is none
 	// or the first.
 	const auto node = [&] {
@@ -45,7 +44,8 @@ int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
 	return list->count += 1;
 }
 
-int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* after) {
+int32_t civ3::UnitIdList::insert_after(int32_t id, UnitIdNode* after) {
+	UnitIdList* list = this;
 	const auto node = [&] {
 		UnitIdNode* at(static_cast<UnitIdNode*>(civ3::crt::operator_new(uint32_t{sizeof(UnitIdNode)})));
 		if (!at) return at;
@@ -78,9 +78,8 @@ int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* afte
 	return list->count += 1;
 }
 
-} // namespace civ3::game
-
-int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
+int32_t civ3::UnitIdList::append(int32_t id) {
+	UnitIdList* list = this;
 	UnitIdNode* at(static_cast<UnitIdNode*>(civ3::crt::operator_new(sizeof(UnitIdNode))));
 	if (at) {
 		UnitIdNode* n = at;
@@ -100,12 +99,14 @@ int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
 	return list->count += 1;
 }
 
-civ3::UnitIdNode* civ3::game::unit_id_node_delete(UnitIdNode* node, uint32_t flags) {
+civ3::UnitIdNode* civ3::UnitIdNode::delete_with(uint32_t flags) {
+	UnitIdNode* node = this;
 	if (flags & 1) civ3::crt::operator_delete(node);
 	return node;
 }
 
-civ3::UnitIdList* civ3::game::unit_id_list_delete(UnitIdList* list, uint32_t flags) {
+civ3::UnitIdList* civ3::UnitIdList::delete_with(uint32_t flags) {
+	UnitIdList* list = this;
 	for (UnitIdNode* cur = list->first; cur;) {
 		UnitIdNode* next = cur->next;
 		cur->delete_with(1);

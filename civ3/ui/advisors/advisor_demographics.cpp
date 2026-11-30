@@ -95,7 +95,7 @@ template <class Fn> int32_t rank_where(Fn better) {
 template <class Fn> void each_held_tile(Fn fn) {
 	Map* map = &the_map();
 	for (int32_t i = 0; i < map->tile_count; ++i) {
-		const auto tile = [&] { return map::tile(map, i); };
+		const auto tile = [&] { return map->tile(i); };
 		if (tile()->get_territory()) fn(tile);
 	}
 }
@@ -114,8 +114,8 @@ double demographics_approval(D*, int32_t* rank) {
 	each_city([&](City* city) {
 		const int32_t size = city->population.size;
 		citizens[city->owner] += size;
-		const int32_t idle = civ3::cities::citizens_in_mood(city, 2);
-		const int32_t content = civ3::cities::citizens_in_mood(city, 0);
+		const int32_t idle = city->citizens_in_mood(2);
+		const int32_t content = city->citizens_in_mood(0);
 		float& r = rate[city->owner];
 		r = static_cast<float>(static_cast<double>(size - idle + content) + r);
 	});
@@ -133,7 +133,7 @@ double demographics_population(D*, int32_t* rank) {
 	each_city([&](City* city) {
 		const double size = static_cast<float>(city->population.size);
 		const int32_t factor = static_cast<int32_t>(
-		    static_cast<uint32_t>(civ3::players::food_cost_factor(player(city->owner), false)));
+		    static_cast<uint32_t>(player(city->owner)->food_cost_factor(false)));
 		if (!factor) divide_error("demographics_population");
 		const int32_t stored = static_cast<int32_t>(static_cast<uint32_t>(city->food) * 10000u) / factor;
 		float& v = people[city->owner];
@@ -148,7 +148,7 @@ double demographics_gnp(D*, int32_t* rank) {
 	PerPlayerF gnp{};
 	for (int32_t p = 0; p < 32; ++p)
 		if (the_game().player_bits & (1u << (static_cast<uint32_t>(player(p)->id) & 31)))
-			gnp[p] = static_cast<float>(civ3::players::gnp(player(p)));
+			gnp[p] = static_cast<float>(player(p)->gnp());
 	const float own = gnp[civ3::screen_player()];
 	(*rank) = rank_where([&](int32_t p) { return (gnp[p] > own); });
 	return own;
@@ -185,12 +185,12 @@ double demographics_literacy(D*, int32_t* rank) {
 		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 			biq::Building* rec = &buildings[b];
 			if (!(rec->characteristics & 0x20)) continue;
-			if (cities::has_improvement(city, b, true) && !cities::improvement_obsolete(city, b)) {
+			if (city->has_improvement(b, true) && !city->improvement_obsolete(b)) {
 				const double part = rec->characteristics & 4 ? 1.0 : rec->characteristics & 8 ? 0.5 : a_third;
 				literate[owner] = static_cast<float>(static_cast<double>(size) * part + literate[owner]);
 			}
 			if (!checked[owner] && (rec->characteristics & 4) &&
-			    players::has_tech(player(owner), rec->required_tech)) {
+			    player(owner)->has_tech(rec->required_tech)) {
 				has_university[owner] = 1;
 				checked[owner] = 1;
 			}
@@ -249,7 +249,7 @@ double demographics_life_expectancy(D*, int32_t* rank) {
 		add(people[owner], 1.0);
 		const auto buildings = civ3::the_scenario().buildings;
 		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-			if (!cities::has_improvement(city, b, true) || cities::improvement_obsolete(city, b))
+			if (!city->has_improvement(b, true) || city->improvement_obsolete(b))
 				continue;
 			biq::Building* rec = &buildings[b];
 			if (rec->flags & 0x200) add(helped[owner], a_third);
@@ -458,7 +458,7 @@ void demographics_draw_cities(D* self) {
 	const auto line = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
 		civ3::engine::opengl_draw_line(gl, x0, y0, x1, y1);
 	};
-	const auto owner_color = [&](City* city) { return civ3::players::color(player(city->owner)); };
+	const auto owner_color = [&](City* city) { return player(city->owner)->color(); };
 	civ3::engine::opengl_set_opacity(gl, 0xff);
 	civ3::engine::opengl_set_color(gl, 0x80000000u);
 	civ3::engine::opengl_set_line_width(gl, 1);
@@ -472,7 +472,7 @@ void demographics_draw_cities(D* self) {
 		font(0xa);
 		civ3::temp_str().assign(city->name.view());
 		const int32_t half = static_cast<int32_t>(civ3::engine::surface_text_width(surface, temp)) / 2;
-		const bool icon = static_cast<uint8_t>(civ3::cities::has_hud_icon(city));
+		const bool icon = static_cast<uint8_t>(city->has_hud_icon());
 		const int32_t left = 0x6d - half, right = (icon ? 0x1c : 5) + half + 0x89, bottom = y + 0x15;
 		line(left, y, right, y);
 		line(left, y, left, bottom);
@@ -508,7 +508,7 @@ void demographics_draw_cities(D* self) {
 		const auto buildings = civ3::the_scenario().buildings;
 		int32_t wonders = 0;
 		for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-			if (!(buildings[b].characteristics & 4) || !cities::has_improvement(city, b, true))
+			if (!(buildings[b].characteristics & 4) || !city->has_improvement(b, true))
 				continue;
 			Civilopedia* pedia = &the_civilopedia();
 			const int32_t entry = civilopedia_link(pedia, b, CivilopediaEntry::great_wonder);
@@ -588,7 +588,7 @@ void demographics_show(Demographics* self) {
 		civ3::ui::window_dismiss(&the_right_click_menu());
 	civ3::engine::text_reader_init(reader, 0x104);
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		return civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 	};
 	if (!civ3::engine::text_reader_open(reader, resolve(::civ3::image_strings::labels_file()), ::source_literals::str_demo_win.ptr())) {
 		for (uint32_t k = 0; k < 25; ++k) {

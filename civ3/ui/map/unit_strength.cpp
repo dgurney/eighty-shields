@@ -68,14 +68,14 @@ void unit_draw_moves_led(Unit* self, Surface* surface, int32_t x, int32_t y) {
 	};
 	if (mine()) {
 		const int32_t used = self->moves_used;
-		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(units::max_move_points(self)) - static_cast<uint32_t>(used));
+		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(self->max_move_points()) - static_cast<uint32_t>(used));
 		if ((left < 0 || left == 0) && !self->moving) return led(2);
 	}
 	if (mine()) {
 		const int32_t used = self->moves_used;
-		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(units::max_move_points(self)) - static_cast<uint32_t>(used));
+		const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(self->max_move_points()) - static_cast<uint32_t>(used));
 		const int32_t clamped = left < 0 ? 0 : left > 9999 ? 9999 : left;
-		if (clamped != units::max_move_points(self)) return led(1);
+		if (clamped != self->max_move_points()) return led(1);
 	}
 	if (mine()) led(0);
 }
@@ -99,13 +99,13 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	IdList* units = &the_unit_list();
 	const auto army = [&] {
 		Unit* a(static_cast<Unit*>(units->object(self->container)));
-		return a && units::has_ability(a, biq::UnitType::army) ? a : nullptr;
+		return a && a->has_ability(biq::UnitType::army) ? a : nullptr;
 	};
 	if (army()) return;
 	biq::UnitType* type = &civ3::the_scenario().unit_types[self->type];
-	if (!game::has_setup_kind(&the_game(), 2) && type->civilopedia_entry.view() == shifted_type) x -= 4;
-	const int32_t most = units::max_hit_points(self);
-	const int32_t hp_left = clamp_int(static_cast<int32_t>(static_cast<uint32_t>(units::max_hit_points(self)) - static_cast<uint32_t>(self->damage)), 0, 9999);
+	if (!the_game().has_setup_kind(2) && type->civilopedia_entry.view() == shifted_type) x -= 4;
+	const int32_t most = self->max_hit_points();
+	const int32_t hp_left = clamp_int(static_cast<int32_t>(static_cast<uint32_t>(self->max_hit_points()) - static_cast<uint32_t>(self->damage)), 0, 9999);
 	int32_t per = 5;
 	if (5 * most - 1 > 0x28) {
 		per = 0x29 / most;
@@ -119,7 +119,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	}
 	// The bar's sides are read back from guest memory after the fills it is
 	// passed to, as the original reads them.
-	if (units::attack_strength(self) > 0 || units::defence_strength(self) > 0) {
+	if (self->attack_strength() > 0 || self->defence_strength() > 0) {
 		the_jgl()->is_rgb565();
 		engine::surface_fill_rect(dest, static_cast<Clip*>(bar), black);
 		put_rect(step, bar->left, bar->top, bar->right, bar->bottom);
@@ -135,11 +135,11 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 		}
 		int32_t bonus = 0;
 		if (Unit* a = army()) {
-			bonus = units::fortification_bonus(a);
+			bonus = a->fortification_bonus();
 		} else if (type->unit_class == biq::UnitType::land) {
 			Tile* t = map::tile_at(self->x, self->y);
 			if (!static_cast<uint8_t>(t->is_water()) && self->state == Unit::fortified &&
-			    units::moves_left(self) > 0)
+			    self->moves_left() > 0)
 				bonus = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().rules.fortification_defence_bonus));
 		}
 		if (bonus > 0) {
@@ -153,10 +153,10 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	Map* map = &the_map();
 	const int32_t ux = self->x, uy = self->y;
 	int32_t id = -1;
-	if (map::in_bounds(map, ux, uy)) {
+	if (map->in_bounds(ux, uy)) {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(uy) + ((static_cast<uint32_t>(ux) & 0xffff) >> 1)) & 0xffff;
-		Tile* t = map::tile(map, index);
-		id = tile_units::get(&the_tile_units(), static_cast<int32_t>(t->get_unit()), &next);
+		Tile* t = map->tile(index);
+		id = the_tile_units().get(static_cast<int32_t>(t->get_unit()), &next);
 	}
 	if (id == -1) return;
 	int32_t count = 1;

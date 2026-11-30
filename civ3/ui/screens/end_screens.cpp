@@ -42,7 +42,6 @@ constexpr uint32_t prefs_fade_music = 0x1;
 constexpr uint32_t setup_own_rules = 2;
 constexpr uint32_t fade_ms = 2000;
 
-
 template <auto Construct, auto Destroy, class Item, size_t N>
 void construct_array(Item (&items)[N]) {
 	civ3::crt::eh_vector_constructor_iterator(&items, sizeof(Item), N, Construct, Destroy);
@@ -104,9 +103,9 @@ void add_campaign_win(Game* game) {
 	}
 	const int32_t race = civ3::player(screen)->race;
 	civ3::CampaignRecord* record = &civ3::the_campaign_record();
-	if (!civ3::hall_of_fame::record_add(record, campaign, name.ptr(), race, score, int32_t{civ3::player(screen)->difficulty}, int32_t{game->end_kind}, race))
+	if (!record->add(campaign, name.ptr(), race, score, int32_t{civ3::player(screen)->difficulty}, int32_t{game->end_kind}, race))
 		return;
-	if (civ3::hall_of_fame::record_all_won(record))
+	if (record->all_won())
 		civ3::ui::main_screen_victory_movie(&civ3::the_main_screen(), 0);
 	civ3::hall_of_fame::screen_show(&civ3::the_campaign_screen(), 0);
 }
@@ -141,7 +140,7 @@ void end_screens_show(int32_t kind, int32_t winner) {
 	civ3::ui::victory_status_show(&the_victory_status());
 	if (!civ3::the_scenario().game_setup.unknown_1a72) show_rank_view();
 
-	if (!civ3::game::has_setup_kind(&civ3::the_game(), setup_own_rules)) {
+	if (!civ3::the_game().has_setup_kind(setup_own_rules)) {
 		const bool won = game->winner == screen_player() && game->end_kind != Game::end_retirement;
 		civ3::HallOfFame* hall = &the_hall_of_fame();
 		civ3::hall_of_fame::scores_write(hall, int32_t{game->end_kind}, int32_t{won});
@@ -155,7 +154,6 @@ void end_screens_show(int32_t kind, int32_t winner) {
 
 	destruct_victory_screen(screen);
 }
-
 
 void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
 	UiRect ui_rect_storage{};

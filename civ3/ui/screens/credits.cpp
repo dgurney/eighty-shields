@@ -160,7 +160,7 @@ void credits_load(Credits* self) {
 	Surface surf_storage{};
 	Surface* surf = &surf_storage;
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&the_scenario(), static_cast<const char*>(name), true);
+		return the_scenario().resolve(static_cast<const char*>(name), true);
 	};
 	const auto read_pcx = [&](const char* name) {
 		char* const path = resolve(name);

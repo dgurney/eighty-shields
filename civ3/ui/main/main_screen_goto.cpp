@@ -93,7 +93,7 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 	cost = -1;
 	if (to_x == self->drag[0] && to_y == self->drag[1]) return -1;
 	if (!self->current_unit_holder.current_unit) return -1;
-	const uint32_t first = static_cast<uint32_t>(civ3::trade_net::set_unit_path(&the_trade_net(), self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, path_flags, &cost));
+	const uint32_t first = static_cast<uint32_t>(the_trade_net().set_unit_path(self->drag[0], self->drag[1], to_x, to_y, static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), self->screen_player, path_flags, &cost));
 	if (static_cast<int32_t>(first) <= 0) return cost;
 	// Back from the drag's tile, a step's line where either tile is on the
 	// screen, until the unit's tile. At a tile without a step back, which a
@@ -102,7 +102,7 @@ int32_t main_screen_draw_goto_path(MainScreen* self, int32_t to_x, int32_t to_y)
 	Map* map = &the_map();
 	int32_t x = to_x, y = to_y;
 	for (;;) {
-		const int32_t step = civ3::trade_net::back_direction(&the_trade_net(), x, y, 1);
+		const int32_t step = the_trade_net().back_direction(x, y, 1);
 		if (step <= 0) {
 			// Only the second point's x is kept in its slot.
 			civ3::ui::main_screen_tile_to_point(self, self->drag[0], self->drag[1], &px2, &prev_x);
@@ -176,7 +176,7 @@ void main_screen_goto_path(MainScreen* self) {
 	if (cost < 0) return;
 	// The map drawn anew where the drag reached another tile.
 	if ((last_goto_x() != self->drag[2] || last_goto_y() != self->drag[3]) &&
-	    static_cast<uint8_t>(civ3::units::can_perform_command(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))) {
+	    static_cast<uint8_t>(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(can_redraw))) {
 		last_goto_x() = self->drag[2];
 		last_goto_y() = self->drag[3];
 		self->animator.map_redraw = 1;
@@ -188,10 +188,10 @@ void main_screen_goto_path(MainScreen* self) {
 	int32_t turns = 0;
 	if (cost > 0) {
 		const int32_t used = u->moves_used;
-		const int32_t left = civ3::units::max_move_points(u) - used;
+		const int32_t left = u->max_move_points() - used;
 		const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
-		cost = civ3::units::max_move_points(u) + (cost - now) - 1;
-		const auto moves = civ3::units::max_move_points(u);
+		cost = u->max_move_points() + (cost - now) - 1;
+		const auto moves = u->max_move_points();
 		// An army without units under a road rate of 1 has none
 		// (units::max_move_points), which the original divides by.
 		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error("main_screen_goto_path");

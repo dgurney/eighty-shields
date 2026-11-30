@@ -137,13 +137,12 @@ void set_entry_block(ReplayEntry* e) {
 
 } // namespace
 
-namespace civ3::replay {
-
 // A first turn, turn 0, at the end of the log's list (0x0058b000, which the
 // clear jumps to). The turn's empty allocator is copied from an unset
 // byte of the original's frame (0x0058b041). The replay writer does not
 // save it (0x0058ade0), so use 0. Allocation failure writes at address 0.
-void add_first_turn(Replay* r) {
+void civ3::Replay::add_first_turn() {
+	Replay* r = this;
 	ReplayTurn* t = new_turn();
 
 	t->unknown_20 = 1;
@@ -155,7 +154,8 @@ void add_first_turn(Replay* r) {
 // The log emptied: each turn's entries deleted (slot 0 with 1), the nodes
 // of its list freed, the turn deleted; then the turns' nodes freed; and a
 // first turn added.
-void clear(Replay* r) {
+void civ3::Replay::clear() {
+	Replay* r = this;
 	for (ListNode* node = r->turns->next; node != r->turns; node = node->next) {
 		ReplayTurn* t = turn_of(node);
 		for (ListNode* e = t->entries->next; e != t->entries; e = e->next) {
@@ -166,27 +166,28 @@ void clear(Replay* r) {
 		t->delete_this(1);
 	}
 	free_nodes(r->turns, r->turn_count);
-	add_first_turn(r);
+	r->add_first_turn();
 }
 
 // A turn's and an entry's destructors (the turn's leaves its entries to
 // the clear) and the deleting destructors of the three.
-void destruct_turn(ReplayTurn* t) {
+void civ3::ReplayTurn::destruct() {
+	ReplayTurn* t = this;
 	free_nodes(t->entries, t->entry_count);
 	crt::operator_delete(t->entries);
 	t->entries = nullptr;
 	t->entry_count = 0;
 	civ3::engine::dataio_destruct(t);
 }
-uint32_t destruct_entry(ReplayEntry* e) {
+
+uint32_t civ3::ReplayEntry::destruct() {
+	ReplayEntry* e = this;
 	if (e->text) crt::operator_delete(e->text);
 	e->x = -1;
 	e->y = -1;
 	civ3::engine::dataio_destruct(e);
 	return 0xffff;
 }
-
-} // namespace civ3::replay
 
 namespace civ3::replay {
 
@@ -230,12 +231,11 @@ civ3::Replay::Replay() {
 	r->fourcc = make_fourcc(::source_literals::str_rpls.get());
 }
 
-namespace civ3::replay {
-
 // The clear deletes the turns and their entries and adds a first turn,
 // which the nodes' deletion here leaves allocated.
-void destruct(Replay* r) {
-	clear(r);
+void civ3::Replay::destruct() {
+	Replay* r = this;
+	r->clear();
 	free_nodes(r->turns, r->turn_count);
 	crt::operator_delete(r->turns);
 	r->turns = nullptr;
@@ -247,7 +247,8 @@ void destruct(Replay* r) {
 // bytes at 0x24 are a byte of the original's frame that nothing set, which
 // nothing reads; their turn is the last's plus one, and so on, and a turn
 // the heap had no memory for is written at 0.
-void catch_up(Replay* r) {
+void civ3::Replay::catch_up() {
+	Replay* r = this;
 	ReplayTurn* last = last_turn(r);
 	const int32_t behind = static_cast<int32_t>(static_cast<uint32_t>(the_game().turn) - static_cast<uint32_t>(last->turn));
 	for (int32_t k = 1; k <= behind; ++k) {
@@ -262,8 +263,9 @@ void catch_up(Replay* r) {
 
 // The turns caught up, then the cursor at the first turn's node: that
 // turn (0x0058b8e0). Its argument is not read.
-ReplayTurn* first_turn_caught_up(Replay* r, const void*) {
-	catch_up(r);
+ReplayTurn* civ3::Replay::first_turn_caught_up(const void*) {
+	Replay* r = this;
+	r->catch_up();
 	ListNode* node = r->turns->next;
 	r->cursor = node;
 	return turn_of(node);
@@ -271,7 +273,8 @@ ReplayTurn* first_turn_caught_up(Replay* r, const void*) {
 
 // The cursor on to the next turn (0x0058be30): that turn, or none past the
 // last, where the cursor is then the list's head.
-ReplayTurn* next_turn(Replay* r) {
+ReplayTurn* civ3::Replay::next_turn() {
+	Replay* r = this;
 	ListNode* node = r->cursor->next;
 	r->cursor = node;
 	if (node == r->turns) return nullptr;
@@ -280,7 +283,8 @@ ReplayTurn* next_turn(Replay* r) {
 
 // The cursor back to the previous turn (0x0058be50): that turn, or none at
 // the first, where the cursor stays.
-ReplayTurn* previous_turn(Replay* r) {
+ReplayTurn* civ3::Replay::previous_turn() {
+	Replay* r = this;
 	if (r->cursor == r->turns->next) return nullptr;
 	ListNode* node = r->cursor->prev;
 	r->cursor = node;
@@ -288,16 +292,21 @@ ReplayTurn* previous_turn(Replay* r) {
 }
 
 // The number of the cursor's turn (0x0058be70).
-int32_t cursor_turn_number(Replay* r) { return turn_of(r->cursor)->turn; }
+int32_t civ3::Replay::cursor_turn_number() {
+	Replay* r = this;
+	return turn_of(r->cursor)->turn;
+}
 
 // The turns caught up to the game's, then the last turn's number (0x0058be80).
-int32_t last_turn_number(Replay* r) {
-	catch_up(r);
+int32_t civ3::Replay::last_turn_number() {
+	Replay* r = this;
+	r->catch_up();
 	return last_turn(r)->turn;
 }
 
-void add(Replay* r, uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other) {
-	catch_up(r);
+void civ3::Replay::add(uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other) {
+	Replay* r = this;
+	r->catch_up();
 	ReplayTurn* now = last_turn(r);
 	ReplayEntry* e = new_entry();
 	// The entry takes the byte and words of the arguments at 0x0058b70c,
@@ -318,6 +327,8 @@ void add(Replay* r, uint8_t kind, int32_t player, int32_t x, int32_t y, const ch
 	now->unknown_20 = 0;
 }
 
+namespace civ3::replay {
+
 // The log's header: its FOURCC and its count of turns.
 struct LogHeader {
 	uint32_t fourcc;
@@ -325,9 +336,13 @@ struct LogHeader {
 };
 static_assert(sizeof(LogHeader) == 8);
 
+} // namespace civ3::replay
+
 // The FOURCC and the count of turns, then the turns.
-int32_t write(Replay* r, uint8_t* bytes) {
-	civ3::store(civ3::raw_bytes(bytes), LogHeader{r->fourcc, r->turn_count});
+uint32_t civ3::Replay::write(void* a0) {
+	Replay* r = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
+	civ3::store(civ3::raw_bytes(bytes), replay::LogHeader{r->fourcc, r->turn_count});
 	return each<true>(r->cursor, r->turns, bytes + 8, 8);
 }
 
@@ -335,13 +350,15 @@ int32_t write(Replay* r, uint8_t* bytes) {
 // turn), then each turn is added and read; the count goes up before its
 // read's result is tested. A turn's byte at 0x24 is the low byte of where it
 // is read from, the original's argument slot.
-int32_t read(Replay* r, uint8_t* bytes) {
-	const LogHeader header = civ3::load<LogHeader>(civ3::raw_bytes(bytes));
+uint32_t civ3::Replay::read(void* a0) {
+	Replay* r = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
+	const replay::LogHeader header = civ3::load<replay::LogHeader>(civ3::raw_bytes(bytes));
 	if (r->fourcc != header.fourcc) return 0;
 	const int32_t count = header.turn_count;
 	uint8_t* at = bytes + 8;
 	int32_t total = 8;
-	clear(r);
+	r->clear();
 	for (int32_t i = 0; i < count; ++i) {
 		ReplayTurn* t = new_turn();
 		const int32_t n = static_cast<int32_t>(t->read(at));
@@ -355,11 +372,16 @@ int32_t read(Replay* r, uint8_t* bytes) {
 	return total;
 }
 
-int32_t size(Replay* r) { return each<false>(r->cursor, r->turns, nullptr, 8); }
+uint32_t civ3::Replay::record_size() {
+	Replay* r = this;
+	return each<false>(r->cursor, r->turns, nullptr, 8);
+}
 
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
-int32_t write_turn(ReplayTurn* t, uint8_t* bytes) {
+uint32_t civ3::ReplayTurn::write(void* a0) {
+	ReplayTurn* t = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const int32_t n = static_cast<int32_t>(write_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
 	civ3::store(civ3::raw_bytes(bytes) + n, static_cast<int32_t>(t->entry_count));
 	return each<true>(t->cursor, t->entries, bytes + n + 4, n + 4);
@@ -367,7 +389,9 @@ int32_t write_turn(ReplayTurn* t, uint8_t* bytes) {
 
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
-int32_t read_turn(ReplayTurn* t, uint8_t* bytes) {
+uint32_t civ3::ReplayTurn::read(void* a0) {
+	ReplayTurn* t = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const int32_t n = static_cast<int32_t>(read_saved_record(t, t, turn_block, civ3::raw_bytes(bytes)));
 	const int32_t count = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n);
 	uint8_t* at = bytes + n + 4;
@@ -385,14 +409,17 @@ int32_t read_turn(ReplayTurn* t, uint8_t* bytes) {
 	return total;
 }
 
-int32_t turn_size(ReplayTurn* t) {
+uint32_t civ3::ReplayTurn::record_size() {
+	ReplayTurn* t = this;
 	t->set_block(t, turn_block);
 	const int32_t n = static_cast<int32_t>(civ3::engine::dataio_record_size(t));
 	if (n <= 0) return 0;
 	return each<false>(t->cursor, t->entries, nullptr, n + 4);
 }
 
-int32_t write_entry(ReplayEntry* e, uint8_t* bytes) {
+uint32_t civ3::ReplayEntry::write(void* a0) {
+	ReplayEntry* e = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	set_entry_block(e);
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	civ3::store(record, civ3::RecordHeader{e->fourcc, e->size});
@@ -407,7 +434,9 @@ int32_t write_entry(ReplayEntry* e, uint8_t* bytes) {
 	return static_cast<int32_t>(n + 1);
 }
 
-int32_t read_entry(ReplayEntry* e, uint8_t* bytes) {
+uint32_t civ3::ReplayEntry::read(void* a0) {
+	ReplayEntry* e = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	set_entry_block(e);
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	const auto size = engine::dataio_payload_size(e, record);
@@ -426,7 +455,8 @@ int32_t read_entry(ReplayEntry* e, uint8_t* bytes) {
 	return static_cast<int32_t>(n + m);
 }
 
-int32_t entry_size(ReplayEntry* e) {
+uint32_t civ3::ReplayEntry::record_size() {
+	ReplayEntry* e = this;
 	set_entry_block(e);
 	const uint32_t n = civ3::engine::dataio_record_size(e);
 	if (!n) return 0;
@@ -434,30 +464,33 @@ int32_t entry_size(ReplayEntry* e) {
 	return static_cast<int32_t>(n + (text ? text_size(text) : 1));
 }
 
-} // namespace civ3::replay
-
-civ3::Replay* civ3::game::replay_delete(Replay* self, uint32_t flags) {
-	civ3::replay::destruct(self);
+civ3::DataIO* civ3::Replay::delete_this(uint32_t flags) {
+	Replay* self = this;
+	self->destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
-civ3::ReplayTurn* civ3::game::replay_turn_delete(ReplayTurn* self, uint32_t flags) {
-	civ3::replay::destruct_turn(self);
+civ3::DataIO* civ3::ReplayTurn::delete_this(uint32_t flags) {
+	ReplayTurn* self = this;
+	self->destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
-civ3::ReplayEntry* civ3::game::replay_entry_delete(ReplayEntry* self, uint32_t flags) {
-	civ3::replay::destruct_entry(self);
+civ3::DataIO* civ3::ReplayEntry::delete_this(uint32_t flags) {
+	ReplayEntry* self = this;
+	self->destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 // The first node is the sentinel's successor.
-civ3::PtrListIterator* civ3::game::ptr_list_begin(PtrList* list, PtrListIterator* out) {
+civ3::PtrListIterator* civ3::PtrList::begin(PtrListIterator* out) {
+	PtrList* list = this;
 	out->node = list->head->next;
 	return out;
 }
 // Advance out past the erased node.
-civ3::PtrListIterator* civ3::game::ptr_list_erase(PtrList* list, PtrListIterator* out, ListNode* node) {
+civ3::PtrListIterator* civ3::PtrList::erase(PtrListIterator* out, ListNode* node) {
+	PtrList* list = this;
 	ListNode* next = node->next;
 	node->prev->next = next;
 	next->prev = node->prev;
@@ -469,13 +502,15 @@ civ3::PtrListIterator* civ3::game::ptr_list_erase(PtrList* list, PtrListIterator
 // Postfix increment writes the old node after moving the iterator. The
 // callers at 0x00405ef8, 0x00405f45, 0x00406186 and 0x004063f3 read
 // the returned iterator and overwrite EDX before reading it.
-civ3::PtrListIterator* civ3::game::ptr_list_next(PtrListIterator* iterator, PtrListIterator* out, int32_t) {
+civ3::PtrListIterator* civ3::PtrListIterator::next(PtrListIterator* out, int32_t) {
+	PtrListIterator* iterator = this;
 	ListNode* node = iterator->node;
 	iterator->node = node->next;
 	out->node = node;
 	return out;
 }
-civ3::PtrListIterator* civ3::game::ptr_list_insert(PtrList* list, PtrListIterator* out, ListNode* where, const uint32_t* value) {
+civ3::PtrListIterator* civ3::PtrList::insert(PtrListIterator* out, ListNode* where, const uint32_t* value) {
+	PtrList* list = this;
 	ListNode* prev = where->prev;
 	ListNode* node(static_cast<ListNode*>(civ3::crt::operator_new(sizeof(ListNode))));
 	node->next = where;

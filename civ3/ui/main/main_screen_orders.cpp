@@ -51,11 +51,11 @@ void target_under_mouse(MainScreen* self) {
 // The workers' jobs that these commands start where the unit's owner can do
 // them (players::can_do_worker_job with `ask`), and the order each gives.
 bool can_job(Unit* u, int32_t job) {
-	return players::can_do_worker_job(player(u->owner), job, u->x, u->y, true);
+	return player(u->owner)->can_do_worker_job(job, u->x, u->y, true);
 }
 
 void job_order(Unit* u, uint32_t command, int32_t job, int32_t state) {
-	if (units::can_perform_command(u, command) && can_job(u, job)) units::set_state(u, state);
+	if (u->can_perform_command(command) && can_job(u, job)) u->set_state(state);
 }
 
 // The automatic orders of a worker that works its nearest city's tiles
@@ -173,8 +173,8 @@ uint8_t main_screen_mode_target(MainScreen* self, int32_t x, int32_t y) {
 	// A tile beyond the mode's range of the unit is no target.
 	if (self->unknown_4ed4 >= 0) {
 		Map* map = &the_map();
-		const int32_t dx = map::distance_x(map, x, u->x);
-		const int32_t dy = map::distance_y(map, y, u->y);
+		const int32_t dx = map->distance_x(x, u->x);
+		const int32_t dy = map->distance_y(y, u->y);
 		if ((dy + dx) / 2 > self->unknown_4ed4) {
 			self->goto_shown = 0;
 			return 1;
@@ -182,12 +182,12 @@ uint8_t main_screen_mode_target(MainScreen* self, int32_t x, int32_t y) {
 	}
 	uint8_t valid = 1;
 	switch (mode) {
-	case 4: valid = units::check_airdrop_target(u, x, y); break;
-	case 6: case 7: case 0xf: case 0x10: valid = units::check_bombard_target(u, x, y); break;
-	case 8: valid = units::check_airlift_target(u, x, y); break;
-	case 0xa: case 0x13: valid = units::check_rebase_target(u, x, y); break;
-	case 0xb: case 0x11: valid = units::check_precision_strike_target(u, x, y); break;
-	case 0x16: valid = static_cast<uint8_t>(civ3::units::check_teleport_target(u, x, y)); break;
+	case 4: valid = u->check_airdrop_target(x, y); break;
+	case 6: case 7: case 0xf: case 0x10: valid = u->check_bombard_target(x, y); break;
+	case 8: valid = u->check_airlift_target(x, y); break;
+	case 0xa: case 0x13: valid = u->check_rebase_target(x, y); break;
+	case 0xb: case 0x11: valid = u->check_precision_strike_target(x, y); break;
+	case 0x16: valid = static_cast<uint8_t>(u->check_teleport_target(x, y)); break;
 	default: break;
 	}
 	self->goto_shown = valid;
@@ -231,11 +231,11 @@ void main_screen_mode_path(MainScreen* self) {
 }
 
 void main_screen_load(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x10000001)) return;
-	Unit* transport = units::select_transport(u, u->x, u->y, true);
+	if (!u->can_perform_command(0x10000001)) return;
+	Unit* transport = u->select_transport(u->x, u->y, true);
 	if (!transport) return;
 	if (!civ3::net::is_multiplayer()) {
-		units::load(u, transport);
+		u->load(transport);
 		return;
 	}
 	// In a network game the host loads it: a person's unit asks for it, the
@@ -254,7 +254,7 @@ void main_screen_build_outpost(MainScreen*, Unit* u) { job_order(u, 0x20008000, 
 void main_screen_build_radar_tower(MainScreen*, Unit* u) { job_order(u, 0x20004000, 0xa, 0xc); }
 
 void main_screen_irrigate(MainScreen* self, Unit* u) {
-	if (!units::can_perform_command(u, 0x20000040) || !can_job(u, 1)) return;
+	if (!u->can_perform_command(0x20000040) || !can_job(u, 1)) return;
 	// Where the screen shows the tile and the unit is animated, the
 	// irrigation's animation, facing as it did [guess: unknown_20].
 	if (civ3::ui::main_screen_tile_on_screen(self, u->x, u->y, 0, 0) &&
@@ -262,56 +262,56 @@ void main_screen_irrigate(MainScreen* self, Unit* u) {
 		u->animation.queued_kind = 0xf;
 		u->animation.direction = u->animation.playing_direction;
 	}
-	units::set_state(u, 3);
+	u->set_state(3);
 	if (u->owner == self->screen_player) civ3::game::map_music_next_track();
 }
 
 // Automated: by the status bit 0x10, kept clear here, its job its own.
 void main_screen_automate(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x20000800)) return;
+	if (!u->can_perform_command(0x20000800)) return;
 	u->automated = 1;
 	u->ai_city = -1;
 	u->status &= ~0x10u;
 }
 
 void main_screen_join_city(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x20001000)) return;
-	if (City* city = map::city_at(u->x, u->y)) units::join_city(u, city);
+	if (!u->can_perform_command(0x20001000)) return;
+	if (City* city = map::city_at(u->x, u->y)) u->join_city(city);
 }
 
 // The air missions that take a tile within the type's operational range of
 // the unit: the bombing's mode 7, the recon's 9 and the precision strike's 0xb.
 void main_screen_bombing(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x30000001))
+	if (u->can_perform_command(0x30000001))
 		enter_mode_range(self, 7, civ3::scenario::unit_type(u->type)->operational_range, u->x, u->y);
 }
 
 void main_screen_recon(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x30000002))
+	if (u->can_perform_command(0x30000002))
 		enter_mode_range(self, 9, civ3::scenario::unit_type(u->type)->operational_range, u->x, u->y);
 }
 
 void main_screen_precision_strike(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x30000010))
+	if (u->can_perform_command(0x30000010))
 		enter_mode_range(self, 0xb, civ3::scenario::unit_type(u->type)->operational_range, u->x, u->y);
 }
 
 // An interception: the order 0xf, its moves all used.
 void main_screen_intercept(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x30000004)) return;
-	units::set_state(u, 0xf);
-	u->moves_used = units::max_move_points(u);
+	if (!u->can_perform_command(0x30000004)) return;
+	u->set_state(0xf);
+	u->moves_used = u->max_move_points();
 }
 
 // A rebase takes a city in mode 0xa, or 0x13 while J or X issues it.
 void main_screen_rebase(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x30000008))
+	if (u->can_perform_command(0x30000008))
 		enter_mode(self, self->joining ? 0x13 : 0xa, -1);
 }
 
 // A sentry that wakes [guess: status bit 0x100], then fortified.
 void main_screen_sentry_wait(MainScreen* self, Unit* u) {
-	if (!units::can_perform_command(u, 0x40000001)) return;
+	if (!u->can_perform_command(0x40000001)) return;
 	u->status |= 0x100;
 	main_screen_issue_command(self, 4u, u);
 }
@@ -319,8 +319,8 @@ void main_screen_sentry_wait(MainScreen* self, Unit* u) {
 // The bombardment's mode 0xf: for a unit of ability 0x14 [guess: it
 // bombards from afar] any tile, else one within its type's bombard range.
 void main_screen_auto_bombard(MainScreen* self, Unit* u) {
-	if (!units::can_perform_command(u, 0x40000002)) return;
-	if (units::has_ability(u, 0x14))
+	if (!u->can_perform_command(0x40000002)) return;
+	if (u->has_ability(0x14))
 		enter_mode(self, 0xf, -1, true);
 	else
 		enter_mode_range(self, 0xf, civ3::scenario::unit_type(u->type)->bombard_range, u->x, u->y);
@@ -328,37 +328,37 @@ void main_screen_auto_bombard(MainScreen* self, Unit* u) {
 
 // A road (mode 0x11) or railroad (0x12) to a tile.
 void main_screen_road_to_tile(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40000008))
+	if (u->can_perform_command(0x40000008))
 		civ3::ui::main_screen_job_to_tile(self, u, 0x11);
 }
 
 void main_screen_railroad_to_tile(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40000010))
+	if (u->can_perform_command(0x40000010))
 		civ3::ui::main_screen_job_to_tile(self, u, 0x12);
 }
 
 void main_screen_auto_trade_routes(MainScreen*, Unit* u) {
-	if (units::can_perform_command(u, 0x40000020)) units::set_state(u, 0x15);
+	if (u->can_perform_command(0x40000020)) u->set_state(0x15);
 }
 
 void main_screen_auto_irrigate(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x40000040)) return;
+	if (!u->can_perform_command(0x40000040)) return;
 	if (City* city = nearest_own_city(u)) {
-		units::set_state(u, 0x14);
+		u->set_state(0x14);
 		u->ai_city = city->id;
 	}
 }
 
 void main_screen_auto_clear_forest(MainScreen*, Unit* u) {
-	if (units::can_perform_command(u, 0x40000080)) units::set_state(u, 0x16);
+	if (u->can_perform_command(0x40000080)) u->set_state(0x16);
 }
 
 void main_screen_auto_clear_swamp(MainScreen*, Unit* u) {
-	if (units::can_perform_command(u, 0x40000100)) units::set_state(u, 0x17);
+	if (u->can_perform_command(0x40000100)) u->set_state(0x17);
 }
 
 void main_screen_auto_clear_pollution(MainScreen*, Unit* u) {
-	if (units::can_perform_command(u, 0x40000200)) units::set_state(u, 0x18);
+	if (u->can_perform_command(0x40000200)) u->set_state(0x18);
 }
 
 // The nearest city's jobs, automated with the status bit 0x10 where they
@@ -366,7 +366,7 @@ void main_screen_auto_clear_pollution(MainScreen*, Unit* u) {
 void main_screen_auto_city_jobs(MainScreen*, Unit* u, uint8_t save_tiles) {
 	City* city = nearest_own_city(u);
 	if (!city) return;
-	units::set_state(u, 0x19);
+	u->set_state(0x19);
 	u->ai_city = city->id;
 	if (save_tiles)
 		u->status |= 0x10;
@@ -375,15 +375,15 @@ void main_screen_auto_city_jobs(MainScreen*, Unit* u, uint8_t save_tiles) {
 }
 
 void main_screen_auto_city_actions(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40000400)) main_screen_auto_city_jobs(self, u, uint8_t{0});
+	if (u->can_perform_command(0x40000400)) main_screen_auto_city_jobs(self, u, uint8_t{0});
 }
 
 void main_screen_auto_save_city_tiles(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40004000)) main_screen_auto_city_jobs(self, u, uint8_t{1});
+	if (u->can_perform_command(0x40004000)) main_screen_auto_city_jobs(self, u, uint8_t{1});
 }
 
 void main_screen_auto_save_tiles(MainScreen*, Unit* u) {
-	if (!units::can_perform_command(u, 0x40000800)) return;
+	if (!u->can_perform_command(0x40000800)) return;
 	u->automated = 1;
 	u->ai_city = -1;
 	u->status |= 0x10;
@@ -394,22 +394,22 @@ void main_screen_auto_save_tiles(MainScreen*, Unit* u) {
 // which units::can_perform_command allows as it does the strike's
 // 0x30000010).
 void main_screen_auto_air_bombard(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40001000))
+	if (u->can_perform_command(0x40001000))
 		enter_mode_range(self, 0x10, civ3::scenario::unit_type(u->type)->operational_range, u->x, u->y);
 }
 
 void main_screen_auto_precision_strike(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40002000))
+	if (u->can_perform_command(0x40002000))
 		enter_mode_range(self, 0x11, civ3::scenario::unit_type(u->type)->operational_range, u->x, u->y);
 }
 
 void main_screen_go_to_city(MainScreen* self, Unit* u) {
-	if (units::can_perform_command(u, 0x40008000))
+	if (u->can_perform_command(0x40008000))
 		civ3::ui::main_screen_go_to_city_popup(self, u);
 }
 
 void main_screen_rename_unit(MainScreen* self, Unit* u) {
-	if (!units::can_perform_command(u, 0x40010000)) return;
+	if (!u->can_perform_command(0x40010000)) return;
 	civ3::ui::main_screen_name_unit(self, u, 0);
 	static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 }

@@ -111,7 +111,7 @@ void tell(civ3::game::Popup& popup, const char* text) {
 // its capital's name and its adjective.
 void tell_immune(civ3::game::Popup& popup, int32_t target, const char* text) {
 	text_param(0, city_at(capital(target))->name.ptr());
-	text_param(1, players::civ_adjective(civ3::player(target)));
+	text_param(1, civ3::player(target)->civ_adjective());
 	tell(popup, text);
 }
 // The game's temporary string, appended to as the original inlines strcat.
@@ -121,7 +121,7 @@ void choice_text(Espionage* e, char* name, int32_t m, int32_t city) {
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
 	civ3::FixedString<16> digits{};
-	civ3::crt::write_decimal(digits.ptr(), civ3::espionage::cost(e, m, city));
+	civ3::crt::write_decimal(digits.ptr(), e->mission_cost(m, city));
 	civ3::temp_append(digits.ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::gold / sizeof(uint32_t)]));
@@ -135,8 +135,8 @@ bool go(Espionage* e, int32_t chance, int32_t city, int32_t cost, int32_t m) {
 		civ3::net::send_espionage(&civ3::the_mp_object(), chance, city, none, cost, m, e->kind);
 		return true;
 	}
-	civ3::espionage::set_up(e, chance, city, -1, cost, m);
-	civ3::espionage::carry_out(e);
+	e->set_up(chance, city, -1, cost, m);
+	e->carry_out();
 	return true;
 }
 
@@ -158,7 +158,7 @@ bool start_on_player(Espionage* e, int32_t target, int32_t m, int32_t chance, co
 			if (civ3::scenario::government(q->government)->immune_to == m) continue;
 			++count;
 			civ3::temp_str()[0] = 0;
-			choice_text(e, players::civ_formal_name(q), m, q->capital);
+			choice_text(e, q->civ_formal_name(), m, q->capital);
 			popup.add_choice(civ3::temp_str().ptr(), j);
 		}
 		if (count == 0) {
@@ -172,7 +172,7 @@ bool start_on_player(Espionage* e, int32_t target, int32_t m, int32_t chance, co
 	}
 	if (target < 0) return false;
 	const int32_t city = capital(target);
-	const int32_t cost = civ3::espionage::cost(e, m, city);
+	const int32_t cost = e->mission_cost(m, city);
 	return go(e, chance, city, cost, m);
 }
 
@@ -186,7 +186,7 @@ bool start_theft(Espionage* e, int32_t target, EspionageChoice* choice, int32_t 
 	int32_t chance_storage{};
 	int32_t cost_storage{};
 	int32_t& cost = cost_storage, &chance = chance_storage;
-	if (civ3::espionage::choose_level(e, m, capital(target), &cost, &chance, choice) < 0)
+	if (e->choose_level(m, capital(target), &cost, &chance, choice) < 0)
 		return false;
 	return go(e, chance, capital(target), cost, m);
 }
@@ -210,7 +210,7 @@ int32_t choose_city(Espionage* e, int32_t target, int32_t m, bool costs, bool by
 		civ3::Map* map = &civ3::the_map();
 		const int32_t index = static_cast<int32_t>(
 			(static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + ((static_cast<uint32_t>(city->x) & 0xFFFF) >> 1)) & 0xFFFF);
-		civ3::Tile* tile = civ3::map::tile(map, index);
+		civ3::Tile* tile = map->tile(index);
 		if (!(tile->explored & civ3::bit(civ3::player(e->owner)->id))) continue;
 		if (immune(city->owner, m)) continue;
 		++count;
@@ -236,30 +236,29 @@ int32_t choose_city(Espionage* e, int32_t target, int32_t m, bool costs, bool by
 
 } // namespace
 
-namespace civ3::espionage {
-
-int32_t cost(Espionage* e, int32_t m, int32_t id) {
+int32_t civ3::Espionage::mission_cost(int32_t m, int32_t id) {
+	Espionage* e = this;
 	City* city = city_at(id);
 	if (!city) return 0;
 	const int32_t size = city->population.size;
 	int32_t base = 0;
 	switch (m) {
-	case mission::establish_embassy: base = record(m)->base_cost + size; break;
-	case mission::investigate_city: base = record(m)->base_cost * size; break;
-	case mission::steal_tech: {
+	case espionage::mission::establish_embassy: base = record(m)->base_cost + size; break;
+	case espionage::mission::investigate_city: base = record(m)->base_cost * size; break;
+	case espionage::mission::steal_tech: {
 		const auto sizes = civ3::the_scenario().world_sizes;
 		const int32_t rate = sizes[the_map().world.world_size].tech_rate;
 		base = (civ3::player(city->owner)->tech_count * rate * record(m)->base_cost) / 100;
 		break;
 	}
-	case mission::steal_world_map: {
+	case espionage::mission::steal_world_map: {
 		Map* map = &the_map();
 		base = (map->width + map->height) / 2 * record(m)->base_cost;
 		break;
 	}
-	case mission::plant_spy: base = record(m)->base_cost; break;
-	case mission::steal_plans: base = civ3::player(city->owner)->unit_count * record(m)->base_cost; break;
-	case mission::propaganda: {
+	case espionage::mission::plant_spy: base = record(m)->base_cost; break;
+	case espionage::mission::steal_plans: base = civ3::player(city->owner)->unit_count * record(m)->base_cost; break;
+	case espionage::mission::propaganda: {
 		const int32_t v = record(m)->base_cost * size;
 		const auto culture = [&](int32_t q) { return int32_t{civ3::player(q)->culture.total}; };
 		const int32_t treasuries =
@@ -268,8 +267,8 @@ int32_t cost(Espionage* e, int32_t m, int32_t id) {
 		base = cultures + v + treasuries;
 		break;
 	}
-	case mission::sabotage_production: base = record(m)->base_cost * city->shields; break;
-	case mission::expose_spy: base = record(m)->base_cost; break;
+	case espionage::mission::sabotage_production: base = record(m)->base_cost * city->shields; break;
+	case espionage::mission::expose_spy: base = record(m)->base_cost; break;
 	default: break;
 	}
 	civ3::map::nearest_city(int32_t{city->x}, int32_t{city->y}, e->owner, static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
@@ -277,12 +276,13 @@ int32_t cost(Espionage* e, int32_t m, int32_t id) {
 	const int32_t level = size > most[1] ? 2 : size > most[0] ? 1 : 0;
 	base = base + (level + 1) * map::nearest_city_distance();
 	const int32_t natives = static_cast<int32_t>(
-		static_cast<uint32_t>(civ3::cities::count_citizens_of_race(city, civ3::player(e->owner)->race)));
+		static_cast<uint32_t>(city->count_citizens_of_race(civ3::player(e->owner)->race)));
 	return civ3::checked_div((size * 2 - natives + 1) * base, city->population.size * 2 + 1, "espionage_cost");
 }
 
-int32_t choose_level(Espionage* e, int32_t m, int32_t city, int32_t* cost, int32_t* chance, EspionageChoice* choice) {
-	const int32_t full = espionage::cost(e, m, city);
+int32_t civ3::Espionage::choose_level(int32_t m, int32_t city, int32_t* cost, int32_t* chance, EspionageChoice* choice) {
+	Espionage* e = this;
+	const int32_t full = e->mission_cost(m, city);
 	const int32_t base = e->kind == kind_diplomat ? diplomat_chance : spy_chance;
 	int32_t level = ai_level;
 	if (civ3::game::player_is_human(civ3::player(e->owner)->id)) {
@@ -308,7 +308,8 @@ int32_t choose_level(Espionage* e, int32_t m, int32_t city, int32_t* cost, int32
 	return level;
 }
 
-void set_up(Espionage* e, int32_t chance, int32_t id, int32_t unknown_34, int32_t cost, int32_t m) {
+void civ3::Espionage::set_up(int32_t chance, int32_t id, int32_t unknown_34, int32_t cost, int32_t m) {
+	Espionage* e = this;
 	int32_t extra = chance;
 	if (e->kind == kind_diplomat || e->kind == kind_spy) {
 		biq::Government* g = civ3::scenario::government(civ3::player(e->owner)->government);
@@ -323,7 +324,8 @@ void set_up(Espionage* e, int32_t chance, int32_t id, int32_t unknown_34, int32_
 	e->mission = m;
 }
 
-void carry_out(Espionage* e) {
+void civ3::Espionage::carry_out() {
+	Espionage* e = this;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (!city_at(e->city)) return;
 	const int32_t owner = e->owner;
@@ -340,38 +342,40 @@ void carry_out(Espionage* e) {
 	civ3::player(owner)->gold_key = key;
 	civ3::player(owner)->gold_rest = total - key;
 	switch (e->mission) {
-	case mission::establish_embassy: espionage::establish_embassy(e); break;
-	case mission::investigate_city: espionage::investigate_city(e); break;
-	case mission::steal_tech: espionage::steal_tech(e); break;
-	case mission::steal_world_map: espionage::steal_world_map(e); break;
-	case mission::plant_spy: espionage::plant_spy(e); break;
-	case mission::steal_plans: espionage::steal_plans(e); break;
-	case mission::propaganda: espionage::spread_propaganda(e); break;
-	case mission::sabotage_production: espionage::sabotage_production(e); break;
-	case mission::expose_spy: espionage::expose_spy(e); break;
+	case espionage::mission::establish_embassy: e->establish_embassy(); break;
+	case espionage::mission::investigate_city: e->investigate_city(); break;
+	case espionage::mission::steal_tech: e->steal_tech(); break;
+	case espionage::mission::steal_world_map: e->steal_world_map(); break;
+	case espionage::mission::plant_spy: e->plant_spy(); break;
+	case espionage::mission::steal_plans: e->steal_plans(); break;
+	case espionage::mission::propaganda: e->spread_propaganda(); break;
+	case espionage::mission::sabotage_production: e->sabotage_production(); break;
+	case espionage::mission::expose_spy: e->expose_spy(); break;
 	default: break;
 	}
 	civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
 }
 
-bool start(Espionage* e, int32_t m, int32_t target, EspionageChoice* choice) {
+bool civ3::Espionage::start(int32_t m, int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
 	switch (m) {
-	case mission::establish_embassy: return start_embassy(e, target, choice);
-	case mission::investigate_city: return start_investigation(e, target, choice);
-	case mission::steal_tech: return start_tech_theft(e, target, choice);
-	case mission::steal_world_map: return start_map_theft(e, target, choice);
-	case mission::plant_spy: return start_planting(e, target, choice);
-	case mission::steal_plans: return start_plans_theft(e, target, choice);
-	case mission::propaganda: return start_propaganda(e, target, choice);
-	case mission::sabotage_production: return start_sabotage(e, target, choice);
-	case mission::expose_spy: return start_exposure(e, target, choice);
+	case espionage::mission::establish_embassy: return e->start_embassy(target, choice);
+	case espionage::mission::investigate_city: return e->start_investigation(target, choice);
+	case espionage::mission::steal_tech: return e->start_tech_theft(target, choice);
+	case espionage::mission::steal_world_map: return e->start_map_theft(target, choice);
+	case espionage::mission::plant_spy: return e->start_planting(target, choice);
+	case espionage::mission::steal_plans: return e->start_plans_theft(target, choice);
+	case espionage::mission::propaganda: return e->start_propaganda(target, choice);
+	case espionage::mission::sabotage_production: return e->start_sabotage(target, choice);
+	case espionage::mission::expose_spy: return e->start_exposure(target, choice);
 	default: return false;
 	}
 }
 
 // Against a player at peace without an embassy.
-bool start_embassy(Espionage* e, int32_t target, EspionageChoice*) {
-	return start_on_player(e, target, mission::establish_embassy, sure, ::source_literals::str_espionage_start_embassy.ptr(), ::source_literals::str_espionage_no_embassies.ptr(), [&](int32_t j) {
+bool civ3::Espionage::start_embassy(int32_t target, EspionageChoice*) {
+	Espionage* e = this;
+	return start_on_player(e, target, espionage::mission::establish_embassy, sure, ::source_literals::str_espionage_start_embassy.ptr(), ::source_literals::str_espionage_no_embassies.ptr(), [&](int32_t j) {
 		                       return !civ3::player(e->owner)->at_war[j] &&
 		                              !civ3::player(e->owner)->embassy[j];
 	                       });
@@ -379,89 +383,97 @@ bool start_embassy(Espionage* e, int32_t target, EspionageChoice*) {
 
 // Only a person on the screen investigates; with the screen's choice, its
 // city.
-bool start_investigation(Espionage* e, int32_t target, EspionageChoice* choice) {
+bool civ3::Espionage::start_investigation(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
 	int32_t id = -1;
 	bool chose = true;
 	if (e->owner == civ3::game::the_interface().screen_player()) {
 		if (choice) {
 			id = static_cast<EspionageChoice*>(choice)->city;
 		} else {
-			id = choose_city(e, target, mission::investigate_city, true, false, ::source_literals::str_espionage_start_investigation.ptr(), ::source_literals::str_espionage_investigation_immune.ptr(), chose);
+			id = choose_city(e, target, espionage::mission::investigate_city, true, false, ::source_literals::str_espionage_start_investigation.ptr(), ::source_literals::str_espionage_investigation_immune.ptr(), chose);
 		}
 	}
 	if (!chose || !civ3::game::player_is_human(civ3::player(e->owner)->id) || e->owner != civ3::game::the_interface().screen_player() || id < 0) return false;
-	const int32_t cost = espionage::cost(e, mission::investigate_city, id);
-	return go(e, sure, id, cost, mission::investigate_city);
+	const int32_t cost = e->mission_cost(espionage::mission::investigate_city, id);
+	return go(e, sure, id, cost, espionage::mission::investigate_city);
 }
 
-bool start_tech_theft(Espionage* e, int32_t target, EspionageChoice* choice) {
-	return start_theft(e, target, choice, mission::steal_tech, ::source_literals::str_espionage_steal_tech_immune.ptr());
+bool civ3::Espionage::start_tech_theft(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
+	return start_theft(e, target, choice, espionage::mission::steal_tech, ::source_literals::str_espionage_steal_tech_immune.ptr());
 }
 
-bool start_map_theft(Espionage* e, int32_t target, EspionageChoice* choice) {
-	return start_theft(e, target, choice, mission::steal_world_map, ::source_literals::str_espionage_steal_map_immune.ptr());
+bool civ3::Espionage::start_map_theft(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
+	return start_theft(e, target, choice, espionage::mission::steal_world_map, ::source_literals::str_espionage_steal_map_immune.ptr());
 }
 
 // Against a player it has no spy in.
-bool start_planting(Espionage* e, int32_t target, EspionageChoice*) {
-	return start_on_player(e, target, mission::plant_spy, planting_chance, ::source_literals::str_espionage_start_planting.ptr(), ::source_literals::str_espionage_no_civs_without_spies.ptr(), [&](int32_t j) { return !civ3::player(e->owner)->spy[j]; });
+bool civ3::Espionage::start_planting(int32_t target, EspionageChoice*) {
+	Espionage* e = this;
+	return start_on_player(e, target, espionage::mission::plant_spy, planting_chance, ::source_literals::str_espionage_start_planting.ptr(), ::source_literals::str_espionage_no_civs_without_spies.ptr(), [&](int32_t j) { return !civ3::player(e->owner)->spy[j]; });
 }
 
-bool start_plans_theft(Espionage* e, int32_t target, EspionageChoice* choice) {
-	return start_theft(e, target, choice, mission::steal_plans, ::source_literals::str_espionage_steal_plans_immune.ptr());
+bool civ3::Espionage::start_plans_theft(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
+	return start_theft(e, target, choice, espionage::mission::steal_plans, ::source_literals::str_espionage_steal_plans_immune.ptr());
 }
 
 // An AI's city is its own choice (player_ai_propaganda_target); a person on
 // the screen's, the screen's or the popup's. The chance is the scenario's
 // culture opinion of the target's culture against its own, at no level.
-bool start_propaganda(Espionage* e, int32_t target, EspionageChoice* choice) {
+bool civ3::Espionage::start_propaganda(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
 	int32_t id;
 	if (!civ3::game::player_is_human(civ3::player(e->owner)->id)) {
-		id = civ3::players::ai_propaganda_target(civ3::player(e->owner), target);
+		id = civ3::player(e->owner)->ai_propaganda_target(target);
 	} else {
 		if (e->owner != civ3::game::the_interface().screen_player()) return false;
 		if (choice) {
 			id = static_cast<EspionageChoice*>(choice)->city;
 		} else {
 			bool found;
-			id = choose_city(e, target, mission::propaganda, true, true, ::source_literals::str_espionage_start_propaganda.ptr(), ::source_literals::str_espionage_propaganda_immune.ptr(), found);
+			id = choose_city(e, target, espionage::mission::propaganda, true, true, ::source_literals::str_espionage_start_propaganda.ptr(), ::source_literals::str_espionage_propaganda_immune.ptr(), found);
 		}
 	}
 	if (id < 0) return false;
 	const int32_t owner = city_at(id)->owner;
-	const int32_t cost = espionage::cost(e, mission::propaganda, id);
+	const int32_t cost = e->mission_cost(espionage::mission::propaganda, id);
 	const auto culture_total = [&](int32_t q) { return civ3::player(q)->culture.total; };
 	const int32_t opinion = culture::opinion(&culture::opinion_receiver(), culture_total(e->owner), culture_total(owner));
 	const int32_t chance = the_scenario().cultures[opinion].propaganda_chance;
-	return go(e, chance, id, cost, mission::propaganda);
+	return go(e, chance, id, cost, espionage::mission::propaganda);
 }
 
-bool start_sabotage(Espionage* e, int32_t target, EspionageChoice* choice) {
+bool civ3::Espionage::start_sabotage(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
 	int32_t id = -1;
 	bool chose = true;
 	if (e->owner == civ3::game::the_interface().screen_player()) {
 		if (choice)
 			id = static_cast<EspionageChoice*>(choice)->city;
 		else
-			id = choose_city(e, target, mission::sabotage_production, false, false, ::source_literals::str_espionage_start_sabotage.ptr(), ::source_literals::str_espionage_sabotage_immune.ptr(), chose);
+			id = choose_city(e, target, espionage::mission::sabotage_production, false, false, ::source_literals::str_espionage_start_sabotage.ptr(), ::source_literals::str_espionage_sabotage_immune.ptr(), chose);
 		if (!chose) return false;
 	}
 	if (!civ3::game::player_is_human(civ3::player(e->owner)->id))
-		id = civ3::players::ai_sabotage_target(civ3::player(e->owner), target);
+		id = civ3::player(e->owner)->ai_sabotage_target(target);
 	else if (e->owner != civ3::game::the_interface().screen_player())
 		return false;
 	if (id < 0) return false;
 	int32_t chance_storage{};
 	int32_t cost_storage{};
 	int32_t& cost = cost_storage, &chance = chance_storage;
-	if (choose_level(e, mission::sabotage_production, id, &cost, &chance, choice) < 0) return false;
-	return go(e, chance, id, cost, mission::sabotage_production);
+	if (e->choose_level(espionage::mission::sabotage_production, id, &cost, &chance, choice) < 0) return false;
+	return go(e, chance, id, cost, espionage::mission::sabotage_production);
 }
 
 // A person on the screen whose target is itself chooses among the players
 // in the game it has contact with whose government is not immune, by name.
 // Against the capital, at a level.
-bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
+bool civ3::Espionage::start_exposure(int32_t target, EspionageChoice* choice) {
+	Espionage* e = this;
 	if (e->owner == civ3::game::the_interface().screen_player() && target == e->owner) {
 		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		popup.text(::source_literals::str_espionage_start_exposure.ptr(), static_cast<int32_t>(none), nullptr, civ3::game::Popup::cancel);
@@ -470,9 +482,9 @@ bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
 			Player* q = civ3::player(j);
 			if (j == e->owner || !(the_game().player_bits & civ3::bit(q->id))) continue;
 			if (!(civ3::player(e->owner)->contact[j] & 1)) continue;
-			if (civ3::scenario::government(q->government)->immune_to == mission::expose_spy) continue;
+			if (civ3::scenario::government(q->government)->immune_to == espionage::mission::expose_spy) continue;
 			++count;
-			popup.add_choice(static_cast<const char*>(players::civ_formal_name(q)), j);
+			popup.add_choice(static_cast<const char*>(q->civ_formal_name()), j);
 		}
 		if (count == 0) {
 			civ3::game::Popup form(civ3::game::PopupKind::shared);
@@ -487,22 +499,25 @@ bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
 	int32_t chance_storage{};
 	int32_t cost_storage{};
 	int32_t& cost = cost_storage, &chance = chance_storage;
-	if (choose_level(e, mission::expose_spy, capital(target), &cost, &chance, choice) < 0) return false;
-	return go(e, chance, capital(target), cost, mission::expose_spy);
+	if (e->choose_level(espionage::mission::expose_spy, capital(target), &cost, &chance, choice) < 0) return false;
+	return go(e, chance, capital(target), cost, espionage::mission::expose_spy);
 }
 
-// The diplomat's and the spy's slot 0x14 (Espionage::can_act): the diplomat
+// The diplomat's and the spy's can_run_mission (slot 0x14): the diplomat
 // acts for an owner with a capital and a tech of flag 1 [guess: Writing],
 // the spy for one with a small wonder of flag 0x80 (the intelligence
 // agency); neither under the scenario's transition government (anarchy).
-int32_t diplomat_can_act(Espionage* e) {
+uint8_t civ3::DiplomatEspionage::can_run_mission() {
+	Espionage* e = static_cast<civ3::Espionage*>(this);
 	const int32_t owner = e->owner;
 	if (civ3::player(owner)->capital == -1) return 0;
-	if (!players::knows_tech_with_flags(civ3::player(owner), 1u)) return 0;
+	if (!civ3::player(owner)->knows_tech_with_flags(1u)) return 0;
 	return civ3::player(e->owner)->government != the_scenario().transition_government ? 1 : 0;
 }
-int32_t spy_can_act(Espionage* e) {
-	if (players::count_wonders_with_small_flag(civ3::player(e->owner), 0x80u, nullptr) <= 0) return 0;
+
+uint8_t civ3::SpyEspionage::can_run_mission() {
+	Espionage* e = static_cast<civ3::Espionage*>(this);
+	if (civ3::player(e->owner)->count_wonders_with_small_flag(0x80u, nullptr) <= 0) return 0;
 	return civ3::player(e->owner)->government != the_scenario().transition_government ? 1 : 0;
 }
 
@@ -511,11 +526,12 @@ int32_t spy_can_act(Espionage* e) {
 // own player (which the screen gives where there is none yet); else another,
 // for a diplomat one it has an embassy with and isn't at war with, for a spy
 // one it has a spy planted with.
-bool can_run(Espionage* e, int32_t m, int32_t q) {
+bool civ3::Espionage::can_run(int32_t m, int32_t q) {
+	Espionage* e = this;
 	const uint32_t kind = record(m)->performed_by & e->kind;
 	if (!kind) return false;
 	const int32_t owner = e->owner;
-	if (m == mission::establish_embassy || m == mission::plant_spy) return q == owner;
+	if (m == espionage::mission::establish_embassy || m == espionage::mission::plant_spy) return q == owner;
 	if (q == owner) return false;
 	Player* actor = civ3::player(owner);
 	const uint32_t other = static_cast<uint32_t>(q);
@@ -523,46 +539,41 @@ bool can_run(Espionage* e, int32_t m, int32_t q) {
 	return kind == 2 && actor->spy[static_cast<int32_t>(other)];
 }
 
-} // namespace civ3::espionage
-
-namespace civ3::players {
-
-void choose_espionage(Player* p, Espionage* e, int32_t q) {
+void civ3::Player::choose_espionage(Espionage* e, int32_t q) {
+	Player* p = this;
 	const int32_t mood = static_cast<int32_t>(p->mood_toward(q, 0));
 	uint32_t n = static_cast<uint32_t>(mood) < 5 ? mood_draws[mood] : 0;
 	if (p->at_war[q] || p->relations[q][static_cast<int32_t>(relation_spies_caught)] > 0) n = static_cast<uint32_t>(static_cast<int32_t>(n) / 2);
-	const int32_t draw = random::draw(&the_game().random, n) & 0xFFFF;
+	const int32_t draw = the_game().random.draw(n) & 0xFFFF;
 	const auto may = [&](int32_t m) { return (e->kind & record(m)->performed_by) != 0 && !immune(q, m); };
 	using namespace espionage;
 	switch (draw) {
 	case 0:
 	case 1:
-		if (may(mission::steal_tech) && p->tech_count < civ3::player(q)->tech_count)
-			espionage::start(e, mission::steal_tech, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::steal_tech) && p->tech_count < civ3::player(q)->tech_count)
+			e->start(espionage::mission::steal_tech, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	case 2:
-		if (may(mission::steal_world_map) && static_cast<int32_t>(p->map_value(q, false)) > 0)
-			espionage::start(e, mission::steal_world_map, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::steal_world_map) && static_cast<int32_t>(p->map_value(q, false)) > 0)
+			e->start(espionage::mission::steal_world_map, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	case 3:
-		if (may(mission::steal_plans)) espionage::start(e, mission::steal_plans, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::steal_plans)) e->start(espionage::mission::steal_plans, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	case 4:
 	case 5:
-		if (may(mission::propaganda)) espionage::start(e, mission::propaganda, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::propaganda)) e->start(espionage::mission::propaganda, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	case 6:
 	case 7:
-		if (may(mission::sabotage_production)) espionage::start(e, mission::sabotage_production, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::sabotage_production)) e->start(espionage::mission::sabotage_production, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	case 8:
 	case 9:
-		if (may(mission::expose_spy) && civ3::player(q)->spy[p->id])
-			espionage::start(e, mission::expose_spy, q, static_cast<EspionageChoice*>(nullptr));
+		if (may(espionage::mission::expose_spy) && civ3::player(q)->spy[p->id])
+			e->start(espionage::mission::expose_spy, q, static_cast<EspionageChoice*>(nullptr));
 		break;
 	default: break;
 	}
 }
-
-} // namespace civ3::players
 

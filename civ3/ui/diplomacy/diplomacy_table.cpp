@@ -162,10 +162,10 @@ void draw_offer_heads(DiplomacyForm* self) {
 	};
 	const auto other = [&] { return player(self->other); };
 	const auto we = [&] { return civ3::labels::get(labels::we); };
-	const auto leader = [&] { return civ3::players::leader_name(other()); };
+	const auto leader = [&] { return other()->leader_name(); };
 	if (self->outcome == 3) {
 		const auto they = [&] {
-			return with_person(self) ? civ3::players::civ_formal_name(other()) : civ3::labels::get(labels::they);
+			return with_person(self) ? other()->civ_formal_name() : civ3::labels::get(labels::they);
 		};
 		if (has(false)) draw_head(surface, false, they, labels::gave);
 		if (has(true)) draw_head(surface, true, we, labels::gave);
@@ -270,7 +270,7 @@ void diplomacy_form_draw_table(DiplomacyForm* self) {
 	} else if (self->trade_state == 2) {
 		if (self->mode == 2) draw_view_tabs(self, true);
 		draw_deals(self);
-		const auto leader = [&] { return civ3::players::leader_name(player(self->other)); };
+		const auto leader = [&] { return player(self->other)->leader_name(); };
 		if (deals(self->other, civ3::screen_player())) draw_head(surface, false, leader, labels::gives);
 		if (deals(civ3::screen_player(), self->other)) draw_head(surface, true, [&] { return civ3::labels::get(labels::we); }, labels::give);
 	}

@@ -64,7 +64,7 @@ void main_screen_wonder_started(MainScreen* self, int32_t player, int32_t buildi
 	const int32_t screen = self->screen_player;
 	if (player == screen || self->turn_waiting) return;
 	if (!(civ3::player(screen)->contact[player] & 1)) return;
-	char* const noun = civ3::players::civ_noun(civ3::player(player));
+	char* const noun = civ3::player(player)->civ_noun();
 	civ3::engine::text_param_string(0, noun, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	char* const name = civ3::scenario::building(b)->name.ptr();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));

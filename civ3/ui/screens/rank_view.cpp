@@ -149,7 +149,7 @@ void draw_title(RankView* self, uint32_t title_at, int32_t y) {
 	civ3::temp_str()[0] = 0;
 	const char* const title = label_text(title_at);
 	Player* p = player(civ3::the_main_screen().screen_player);
-	char* const name = players::leader_name(p);
+	char* const name = p->leader_name();
 	crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_two_texts.ptr(), crt::string_arg(name), crt::string_arg(title));
 	const int32_t length = static_cast<int32_t>(civ3::temp_str().size());
 	engine::surface_draw_text_centered(self, civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
@@ -219,7 +219,7 @@ void rank_view_set_up(RankView* self) {
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto read = [&](const char* name) {
-		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
+		char* const path = the_scenario().resolve(name, true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	// The read picture's size, its height asked first.
@@ -256,7 +256,7 @@ void rank_view_set_up(RankView* self) {
 		for (uint32_t k = 0; k < 4; ++k) {
 			Flc* flc = &self->flcs[k];
 			char* const path =
-			    paths::scenario_resolve(&the_scenario(), art[static_cast<int32_t>(flc_art + k)], true);
+			    the_scenario().resolve(art[static_cast<int32_t>(flc_art + k)], true);
 			engine::flc_open(flc, path, flc->load_flags, nullptr, 1);
 			engine::flc_player_attach(&self->players[k], flc, 0);
 		}

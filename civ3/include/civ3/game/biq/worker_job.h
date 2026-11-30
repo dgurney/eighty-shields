@@ -28,6 +28,11 @@ struct WorkerJob {
 		mine, irrigation, fortress, road, railroad, plant_forest, clear_forest, clear_wetlands, clear_damage,
 		airfield, radar_tower, outpost, barricade,
 	};
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(WorkerJob, name) == 0x04);
 static_assert(offsetof(WorkerJob, civilopedia_entry) == 0x24);
@@ -40,11 +45,6 @@ static_assert(sizeof(WorkerJob) == 0x74);
 namespace worker_job {
 
 WorkerJob* construct(WorkerJob* r);
-int32_t read(WorkerJob* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(WorkerJob* r, CrtFile* file);
 
 } // namespace worker_job
 

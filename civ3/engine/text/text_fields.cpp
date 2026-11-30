@@ -298,7 +298,7 @@ void civ3::engine::text_labels_free() {
 // allocates a pointer table for the file's pooled lines.
 bool civ3::engine::labels_load() {
 	constexpr uint32_t count = 0x362;
-	char* const path = civ3::paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_labels_txt.ptr(), true);
+	char* const path = the_scenario().resolve(::civ3::source_literals::str_labels_txt.ptr(), true);
 	FixedString<0x104>& loaded_path = loaded_labels_path();
 	if (crt::same_ignoring_case(path, loaded_path.ptr())) return false;
 	loaded_path.assign(path);

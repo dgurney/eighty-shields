@@ -119,7 +119,7 @@ Player* screen_owner() { return player(the_main_screen().screen_player); }
 Player* the_player() { return screen_owner(); }
 
 bool may_mobilize() {
-	return static_cast<uint8_t>(civ3::players::knows_tech_with_flags(the_player(), 0x20));
+	return static_cast<uint8_t>(the_player()->knows_tech_with_flags(0x20));
 }
 
 // The citizen a city's list holds at `index`, or 0.
@@ -326,7 +326,7 @@ void domestic_advisor_left_up(Form* self, int32_t x, int32_t y) {
 		if (held != -1) {
 			if (City* city = city_at(held)) {
 				self->close();
-				civ3::cities::zoom_to(city, 0x70);
+				city->zoom_to(0x70);
 			}
 		}
 	} else {
@@ -455,7 +455,7 @@ void domestic_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
 		civ3::ui::citizen_set_tip(citizen);
 		civ3::engine::window_show_tip(static_cast<civ3::Window*>(self), citizen->tip.ptr(), rect);
 		static_cast<DomesticAdvisor*>(self)->tip_citizen = index;
-		if (civ3::engine::feedback_on() && static_cast<uint8_t>(civ3::cities::can_draft(city, citizen_at(city, index))))
+		if (civ3::engine::feedback_on() && static_cast<uint8_t>(city->can_draft(citizen_at(city, index))))
 			civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverright.ptr());
 	}
 	// A slider dragged.
@@ -701,7 +701,7 @@ void param_text(uint32_t index, const char* text) { civ3::engine::text_param_str
 char* ruler_title() {
 	Player* me = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	const int32_t gov = me->government;
-	const int32_t gender = players::leader_gender(me);
+	const int32_t gender = me->leader_gender();
 	return biq::government::leader_title(&leader_titles(), gov, gender);
 }
 } // namespace
@@ -743,9 +743,9 @@ bool domestic_advisor_city_advice(Form* self) {
 	int32_t level = 2;
 	if (size <= most[1]) level = size > most[0] ? 1 : 0;
 	const int32_t food = city->food;
-	const int32_t factor = players::food_cost_factor(player(city->owner), false);
+	const int32_t factor = player(city->owner)->food_cost_factor(false);
 	if (food >= factor * (level + 1) * 2) {
-		const int32_t needed = cities::requires_improvement_to_grow(city);
+		const int32_t needed = city->requires_improvement_to_grow();
 		if (needed != -1) {
 			const auto buildings = civ3::the_scenario().buildings;
 			param_text(4, labels[buildings[static_cast<uint32_t>(needed)].flags & biq::Building::allows_city_level_2 ? 53 : 54].ptr());
@@ -773,7 +773,7 @@ bool domestic_advisor_happiness_advice(Form* self) {
 	City* city = advice_city(self);
 	if (!city) return true;
 	param_text(1, city->name.ptr());
-	const auto mood = [&](int32_t m) { return cities::citizens_in_mood(city, m); };
+	const auto mood = [&](int32_t m) { return city->citizens_in_mood(m); };
 	int32_t& value = the_advisors().mood;
 	uint32_t line;
 	const int32_t unhappy = mood(2);
@@ -976,16 +976,16 @@ void domestic_advisor_draw_cities(Form* self) {
 		x += 0x32;
 		style_black(surface);
 		line_at(divider, f, x, y);
-		const int32_t content = static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 0)));
+		const int32_t content = static_cast<int32_t>(static_cast<uint32_t>(city->citizens_in_mood(0)));
 		style(surface, 0x80002239);
 		line_right(number(content), x, y);
-		line_at(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::citizens_in_mood(city, 1)))), static_cast<DomesticAdvisor*>(self)->row_font, x + 4, y);
+		line_at(number(static_cast<int32_t>(static_cast<uint32_t>(city->citizens_in_mood(1)))), static_cast<DomesticAdvisor*>(self)->row_font, x + 4, y);
 		x += 0x2a;
 		style(surface, 0x80004891);
-		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::net_commerce(city, 1, true)))), x, y);
+		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(city->net_commerce(1, true)))), x, y);
 		x += 0x2c;
 		style(surface, 0x800041e0);
-		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::net_commerce(city, 2, false)))), x, y);
+		line_centered(number(static_cast<int32_t>(static_cast<uint32_t>(city->net_commerce(2, false)))), x, y);
 		city_draw_citizens(city, surface, &static_cast<DomesticAdvisor*>(self)->order_boxes[static_cast<int32_t>(row)], uint8_t{1});
 		x += 5 + 0x13b;
 		city_draw_order_icon(city, surface, x, row_box->top);
@@ -1004,7 +1004,7 @@ void domestic_advisor_draw_cities(Form* self) {
 		draw_temp_at(surface, build_font, x, top);
 		order->id = which;
 		order->type = kind;
-		const auto turns = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::order_turns(city, static_cast<CityOrder*>(order), true))); };
+		const auto turns = [&] { return static_cast<int32_t>(static_cast<uint32_t>(city->order_turns(static_cast<CityOrder*>(order), true))); };
 		temp_clear();
 		std::string text = label(21) + number(turns());
 		temp_append(" ");
@@ -1035,9 +1035,9 @@ void domestic_advisor_draw_income(Form* self) {
 	DrawingFont* f = font(0xc);
 	style_black(surface);
 	temp_clear();
-	gold_line(1, f, 0x64, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::gnp(player))));
+	gold_line(1, f, 0x64, static_cast<int32_t>(static_cast<uint32_t>(player->gnp())));
 	int32_t y = height(f) * 2 + 0x62;
-	gold_line(3, f, y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_gold(player))));
+	gold_line(3, f, y, static_cast<int32_t>(static_cast<uint32_t>(player->cities_gold())));
 	y += height(f) * 2 - 2;
 	gold_line(2, f, y, game::player_tribute_income(player));
 	const int32_t line_step = height(f) * 2 - 2;
@@ -1047,7 +1047,7 @@ void domestic_advisor_draw_income(Form* self) {
 	temp_clear();
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[0].ptr());
 	temp_append(" ");
-	temp_append_int(static_cast<int32_t>(static_cast<uint32_t>(civ3::players::total_income(player))));
+	temp_append_int(static_cast<int32_t>(static_cast<uint32_t>(player->total_income())));
 	draw_temp_at(surface, title, 0xfa, 0x6a);
 	// What goes out.
 	f = font(0xc);
@@ -1059,21 +1059,21 @@ void domestic_advisor_draw_income(Form* self) {
 		temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[static_cast<int32_t>(label)].ptr());
 		draw_temp_at(surface, f, 0x181, at_y);
 	};
-	cost_line(0x5b, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_science(player))), 24);
+	cost_line(0x5b, static_cast<int32_t>(static_cast<uint32_t>(player->cities_science())), 24);
 	y = height(f) * 2 + 0x59;
 	f = font(0xc);
 	style_black(surface);
 	cost_line(y, game::player_cities_luxury_upkeep(player), 29);
 	y += height(f) * 2 - 2;
-	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::cities_corruption(player))), 6);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(player->cities_corruption())), 6);
 	y += height(f) * 2 - 2;
 	const uint32_t government = screen_owner()->government;
-	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::improvements_maintenance(player, static_cast<int32_t>(government)))), 7);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(player->improvements_maintenance(static_cast<int32_t>(government)))), 7);
 	y += height(f) * 2 - 2;
-	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::units_maintenance(player, static_cast<int32_t>(screen_owner()->government)))), 8);
+	cost_line(y, static_cast<int32_t>(static_cast<uint32_t>(player->units_maintenance(static_cast<int32_t>(screen_owner()->government)))), 8);
 	const int32_t last_step = height(f) * 2 - 2;
 	temp_clear();
-	cost_line(y + last_step, static_cast<int32_t>(static_cast<uint32_t>(civ3::players::gold_paid(player))), 9);
+	cost_line(y + last_step, static_cast<int32_t>(static_cast<uint32_t>(player->gold_paid())), 9);
 	style(surface, 0x80007464);
 	DrawingFont* expenses = font(0xe);
 	temp_clear();
@@ -1085,7 +1085,7 @@ void domestic_advisor_draw_income(Form* self) {
 	font(0xc);
 	DrawingFont* big = font(0xe);
 	temp_clear();
-	const auto income = static_cast<int32_t>(static_cast<uint32_t>(civ3::players::compute_income(player)));
+	const auto income = static_cast<int32_t>(static_cast<uint32_t>(player->compute_income()));
 	uint32_t word;
 	if (income < 0) {
 		style(surface, 0x80007464);
@@ -1125,10 +1125,10 @@ void domestic_advisor_draw_income(Form* self) {
 	DrawingFont* science = font(0xc);
 	const int32_t research = screen_owner()->research;
 	if (research == -1) return;
-	civ3::players::research_name(player, civ3::temp_str().ptr());
+	player->research_name(civ3::temp_str().ptr());
 	temp_append(" ");
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[21].ptr());
-	civ3::players::research_turns_text(player, civ3::temp_str().ptr(), research, true);
+	player->research_turns_text(civ3::temp_str().ptr(), research, true);
 	temp_append_at(static_cast<DomesticAdvisor*>(self)->labels[22].ptr());
 	set_font(surface, science);
 	fit_by_surface(surface, 0xda);
@@ -1188,9 +1188,9 @@ void domestic_advisor_sort(Form* self) {
 			case 2: by_field(candidate->yields[4]); break;
 			case 3: by_field(candidate->yields[5]); break;
 			case 4: by_field(candidate->upkeep); break;
-			case 5: by_call([&] { return cities::citizens_in_mood(candidate, 0); }); break;
-			case 6: by_call([&] { return cities::net_commerce(candidate, 1, 1); }); break;
-			case 7: by_call([&] { return cities::net_commerce(candidate, 2, 0); }); break;
+			case 5: by_call([&] { return candidate->citizens_in_mood(0); }); break;
+			case 6: by_call([&] { return candidate->net_commerce(1, 1); }); break;
+			case 7: by_call([&] { return candidate->net_commerce(2, 0); }); break;
 			case 8: by_field(candidate->population.size); break;
 			case 9:
 				if (best == -1) {
@@ -1216,7 +1216,7 @@ void domestic_advisor_sort(Form* self) {
 			case 0xb: by_field(candidate->yields[0]); break;
 			case 0xc: by_field(candidate->yields[1]); break;
 			case 0xd: by_field(candidate->yields[2]); break;
-			case 0xe: by_call([&] { return cities::citizens_in_mood(candidate, 1); }); break;
+			case 0xe: by_call([&] { return candidate->citizens_in_mood(1); }); break;
 			default: break;
 			}
 		}
@@ -1267,7 +1267,7 @@ void set_rate(Form* self, int32_t delta, bool science) {
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	const auto rate = [&]() -> int32_t& { return science ? me()->science_rate : me()->luxury_rate; };
 	const auto other = [&]() -> int32_t& { return science ? me()->luxury_rate : me()->science_rate; };
-	const auto economy = [&] { players::recompute_economy(me()); };
+	const auto economy = [&] { me()->recompute_economy(); };
 	const int32_t now = rate();
 	const int32_t cap = civ3::the_scenario().governments[me()->government].rate_cap;
 	const bool network = static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0;
@@ -1362,7 +1362,7 @@ void domestic_advisor_draw_government(Form* self) {
 	temp_clear();
 	// The mobilization, with a tech of its flag 0x20: its label, its button
 	// and its state, of the two.
-	if (players::knows_tech_with_flags(me, 0x20)) {
+	if (me->knows_tech_with_flags(0x20)) {
 		label(advisor->labels[50].ptr(), &advisor->mobilize_box);
 		button(&advisor->mobilize_box, 1);
 		const int32_t mobilized = me->mobilized;
@@ -1404,7 +1404,7 @@ uint32_t cities_sum(Player* owner, City::Yield yield) {
 
 int32_t player_small_wonder_income(Player* player_address) {
 	Player* owner = player_address;
-	const uint32_t count = static_cast<uint32_t>(players::count_wonders_with_small_flag(owner, 8, nullptr));
+	const uint32_t count = static_cast<uint32_t>(owner->count_wonders_with_small_flag(8, nullptr));
 	const uint32_t treasury = static_cast<uint32_t>(owner->gold_rest) + static_cast<uint32_t>(owner->gold_key);
 	const int32_t income = static_cast<int32_t>(count * treasury) / 20;
 	return income > 0x32 ? 0x32 : income;
@@ -1439,12 +1439,12 @@ int32_t player_total_costs(Player* player_address) {
 		const uint32_t each = static_cast<uint32_t>(support);
 		const auto over = [&] {
 			const uint32_t units_there = static_cast<uint32_t>(owner->unit_count) -
-			                             static_cast<uint32_t>(players::maintenance_free_units(owner));
-			return (units_there - static_cast<uint32_t>(players::free_unit_count(owner, government))) * each;
+			                             static_cast<uint32_t>(owner->maintenance_free_units());
+			return (units_there - static_cast<uint32_t>(owner->free_unit_count(government))) * each;
 		};
 		if (static_cast<int32_t>(over()) > 0) units = over();
 	}
-	total += static_cast<uint32_t>(players::improvements_maintenance(owner, government)) + units;
+	total += static_cast<uint32_t>(owner->improvements_maintenance(government)) + units;
 	const uint32_t mask = the_game().player_bits;
 	uint32_t tribute = 0;
 	for (uint32_t k = 1; k < player_slots; ++k)

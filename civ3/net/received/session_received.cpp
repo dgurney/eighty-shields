@@ -66,10 +66,10 @@ bool diplomacy_open() { return diplomacy_form_is_open() != 0; }
 void audience_params(int32_t other) {
 	Player* screen = player(civ3::screen_player());
 	const int32_t government = screen->government;
-	const int32_t gender = players::leader_gender(screen);
+	const int32_t gender = screen->leader_gender();
 	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, gender);
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	char* const name = players::civ_formal_name(player(other));
+	char* const name = player(other)->civ_formal_name();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
@@ -191,7 +191,7 @@ void pause_received(MpObject* self, PauseMessage* message) {
 		log();
 		return;
 	}
-	text.append((players::leader_name(player(message->player))));
+	text.append((player(message->player)->leader_name()));
 	text.append((::civ3::source_literals::str_space.ptr()));
 	if (paused) {
 		text.append((civ3::labels::get(label_resumed)));
@@ -223,13 +223,13 @@ void player_upgrade_all(Player* self, int32_t type) {
 	for (int32_t i = 0; i <= units->last; ++i) {
 		Unit* u = find_unit(units, i);
 		if (!u || u->owner != self->id || u->type != type) continue;
-		if (!units::can_perform_command(u, upgrade_command)) continue;
+		if (!u->can_perform_command(upgrade_command)) continue;
 		if (u == civ3::the_main_screen().current_unit_holder.current_unit && self->id == civ3::screen_player() &&
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
-			Unit* upgraded = units::upgrade(u, false);
+			Unit* upgraded = u->upgrade(false);
 			ui::main_screen_select_unit(&the_main_screen(), upgraded, 0u);
 		} else {
-			units::upgrade(u, false);
+			u->upgrade(false);
 		}
 	}
 }

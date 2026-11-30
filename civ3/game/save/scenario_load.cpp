@@ -60,28 +60,28 @@ constexpr uint32_t leader_size = static_cast<uint32_t>(sizeof(civ3::biq::Leader)
 // resize to 0.
 namespace biq = civ3::biq;
 void empty_rules_sections(ScenarioBase* s) {
-	biq::resize_buildings(s, 0);
-	biq::resize_citizens(s, 0);
-	biq::resize_cultures(s, 0);
-	biq::resize_difficulties(s, 0);
-	biq::resize_eras(s, 0);
-	biq::resize_espionage(s, 0);
-	biq::resize_experience(s, 0);
-	biq::resources_resize(s, 0);
-	biq::resize_governments(s, 0);
-	biq::unit_types_resize(s, 0);
-	biq::resize_civilizations(s, 0);
-	biq::resize_techs(s, 0);
-	biq::resize_worker_jobs(s, 0);
-	biq::terrains_resize(s, 0);
-	biq::resize_world_sizes(s, 0);
+	s->resize_buildings(0);
+	s->resize_citizens(0);
+	s->resize_cultures(0);
+	s->resize_difficulties(0);
+	s->resize_eras(0);
+	s->resize_espionage(0);
+	s->resize_experience(0);
+	s->resources_resize(0);
+	s->resize_governments(0);
+	s->unit_types_resize(0);
+	s->resize_civilizations(0);
+	s->resize_techs(0);
+	s->resize_worker_jobs(0);
+	s->terrains_resize(0);
+	s->resize_world_sizes(0);
 }
 
 void empty_map_sections(ScenarioBase* s) {
-	biq::resize_start_locations(s, 0);
-	biq::resize_cities(s, 0);
-	biq::resize_units(s, 0);
-	biq::resize_colonies(s, 0);
+	s->resize_start_locations(0);
+	s->resize_cities(0);
+	s->resize_units(0);
+	s->resize_colonies(0);
 }
 
 // The default rules that the scenario has are those it loaded last.
@@ -96,7 +96,7 @@ void write_mask(Scenario* s, uint32_t* mask) {
 }
 
 void write_biq(Scenario* s, uint32_t* mask) {
-	civ3::biq::write_file(s, ::civ3::image_strings::bic_out_tmp_name(), static_cast<uint32_t*>(mask));
+	s->write_file(::civ3::image_strings::bic_out_tmp_name(), static_cast<uint32_t*>(mask));
 }
 
 void progress(uint32_t step, const char* text) { civ3::game::the_interface().progress(step, text); }
@@ -104,9 +104,9 @@ void progress(uint32_t step, const char* text) { civ3::game::the_interface().pro
 // The leaders, the setup and the map's sections emptied, as both the set-up
 // and the default rules' load do.
 void empty_players(Scenario* s) {
-	civ3::biq::resize_leaders(s, 0);
+	s->resize_leaders(0);
 	s->first_human_player = -1;
-	civ3::biq::game_setup::reset(&s->game_setup);
+	s->game_setup.reset();
 	empty_map_sections(s);
 }
 
@@ -121,28 +121,27 @@ void after_load(Scenario* s, bool current, uint32_t* mask) {
 		write_biq(s, mask);
 		return;
 	}
-	civ3::scenario::load_art(s, current);
+	s->load_art(current);
 }
 
 } // namespace
 
-namespace civ3::scenario {
-
-void set_up(ScenarioBase* s) {
+void civ3::ScenarioBase::set_up() {
+	ScenarioBase* s = this;
 	s->old_format = 0;
-	paths::scenario_set_folder(s, ::civ3::image_strings::ansi_empty.ptr());
+	s->set_folder(::civ3::image_strings::ansi_empty.ptr());
 	s->biq_size = 0;
 	empty_rules_sections(s);
-	renew_flavors(s);
+	s->renew_flavors();
 	s->dated_tech_count = 0;
 	s->base_unit_type_count = 0;
 	s->default_citizen = 0;
 	s->lowest_culture_ratio = 0;
 	s->lowest_culture_ratio_index = -1;
-	civ3::biq::game_setup::reset(&s->game_setup);
+	s->game_setup.reset();
 	s->default_government = 0;
 	s->transition_government = -1;
-	civ3::game::biq_rules_reset(&s->rules);
+	s->rules.reset();
 	BiqVersion* version = &s->version;
 	version->unread = 0;
 	version->unknown_8 = 0;
@@ -153,31 +152,35 @@ void set_up(ScenarioBase* s) {
 	crt::strncpy_msvc(version->title.ptr(), ::civ3::image_strings::ansi_empty.ptr(), uint32_t{sizeof(BiqVersion::title) - 1});
 	version->title[sizeof(BiqVersion::title) - 1] = 0;
 	for (uint32_t k = 0; k < mask_words; ++k) s->sections_loaded[k] = 0;
-	civ3::biq::resize_leaders(s, 0);
+	s->resize_leaders(0);
 	s->first_human_player = -1;
-	civ3::biq::game_setup::reset(&s->game_setup);
+	s->game_setup.reset();
 	empty_map_sections(s);
 	s->rules_kind = 0;
 }
 
-void renew_flavors(ScenarioBase* s) {
+void civ3::ScenarioBase::renew_flavors() {
+	ScenarioBase* s = this;
 	if (biq::Flavors* old = s->flavors) (void)old->delete_with(1);
 	biq::Flavors* made = static_cast<biq::Flavors*>(crt::operator_new(sizeof(biq::Flavors)));
 	if (made) made = biq::flavors::construct(made);
 	s->flavors = made;
 }
 
-uint32_t record_size(Scenario* s) {
+uint32_t civ3::ScenarioBase::record_size() {
+	Scenario* s = static_cast<civ3::Scenario*>(this);
 	s->set_block(s, scenario_block);
 	return civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(s)) + s->biq_size;
 }
 
-int32_t reload(Scenario* s, const char* path, const uint32_t* mask) {
-	set_up(s);
-	return biq::load_sequence(s, path, mask);
+int32_t civ3::Scenario::reload(const char* path, const uint32_t* mask) {
+	Scenario* s = this;
+	s->set_up();
+	return s->load_sequence(path, mask);
 }
 
-void load_art(Scenario* s, bool keep) {
+void civ3::Scenario::load_art(bool keep) {
+	Scenario* s = this;
 	uint32_t mask_storage[5]{};
 	const auto mask = mask_storage;
 	const platform::input::SystemCursor old_cursor = platform::input::cursor();
@@ -189,7 +192,7 @@ void load_art(Scenario* s, bool keep) {
 	write_biq(s, mask);
 	civ3::engine::labels_load();
 	progress(1, 0);
-	set_script_path();
+	scenario::set_script_path();
 	progress(1, 0);
 	game::interface_sound_load(reinterpret_cast<uint16_t*>(&game::sound_system()));
 	progress(1, 0);
@@ -201,10 +204,11 @@ void load_art(Scenario* s, bool keep) {
 // The default rules' file: the scenario's rules file where it names one,
 // else its rules kind's (scenario_rules_file_name, 0x0059b650, with its
 // argument set).
-int32_t load_default(Scenario* s, bool with_third) {
+int32_t civ3::Scenario::load_default(bool with_third) {
+	Scenario* s = this;
 	uint32_t mask_storage[5]{};
 	const auto mask = mask_storage;
-	paths::scenario_set_folder(s, ::civ3::image_strings::ansi_empty.ptr());
+	s->set_folder(::civ3::image_strings::ansi_empty.ptr());
 	empty_players(s);
 	// The original's loop skips the first word.
 	for (uint32_t k = 1; k < mask_words; ++k) s->sections_loaded[k] = 0;
@@ -218,7 +222,7 @@ int32_t load_default(Scenario* s, bool with_third) {
 		const char* const file = s->rules_file[0] ? s->rules_file.ptr()
 		                      : s->rules_kind == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
 		                                           : ::civ3::source_literals::str_conquests_biq.ptr();
-		r = biq::load_sequence(s, static_cast<const char*>(file), static_cast<const uint32_t*>(mask));
+		r = s->load_sequence(static_cast<const char*>(file), static_cast<const uint32_t*>(mask));
 		s->default_rules_kind = s->rules_kind;
 	}
 	// Whatever the load did, by the rules before it.
@@ -226,7 +230,8 @@ int32_t load_default(Scenario* s, bool with_third) {
 	return r;
 }
 
-int32_t load(Scenario* s, const char* path, const char* folder, const uint32_t* mask, uint32_t screen_arg) {
+int32_t civ3::Scenario::load(const char* path, const char* folder, const uint32_t* mask, uint32_t screen_arg) {
+	Scenario* s = this;
 	uint32_t write_storage[5]{};
 	const auto write = write_storage;
 	civ3::game::Interface& ui = civ3::game::the_interface();
@@ -243,23 +248,25 @@ int32_t load(Scenario* s, const char* path, const char* folder, const uint32_t* 
 	}
 	if (chosen) {
 		if (!s->from_saved_game) {
-			if (folder) paths::scenario_find_folder(s, folder);
-			else paths::scenario_set_folder(s, file);
+			if (folder) s->find_folder(folder);
+			else s->set_folder(file);
 		}
 		const bool was_current = rules_current(s);
-		r = biq::load_sequence(s, file, mask);
+		r = s->load_sequence(file, mask);
 		if (s->loaded) after_load(s, was_current && rules_current(s), write);
 	}
 	ui.scenario_screen_close();
 	return r;
 }
 
+namespace civ3::scenario {
+
 // Its folder's script file as the scripts' path (0x0054d380): Script.txt
 // through the scenario's folders, by way of the game's temporary string.
 void set_script_path() {
 	temp_str()[0] = 0;
 	temp_str().assign((image_strings::script_file()));
-	char* const path = paths::scenario_resolve(&the_scenario(), temp_str().ptr(), true);
+	char* const path = the_scenario().resolve(temp_str().ptr(), true);
 	civ3::game::the_interface().set_popup_script(static_cast<const char*>(path));
 }
 
@@ -275,21 +282,24 @@ void read_calendar() {
 	date_calendar() = calendar;
 }
 
+} // namespace civ3::scenario
+
 // The two players' LEAD records swapped through a copy of the frame
 // (0x00599cf0's, 0x78 below the entry), where the scenario has leaders and
 // a human one; then every start location, city, unit and colony of either
 // player's (owner type 3) the other's.
-void swap_players(Scenario* s, int32_t a, int32_t b) {
+void civ3::Scenario::swap_players(int32_t a, int32_t b) {
+	Scenario* s = this;
 	biq::Leader temp_storage{};
 	biq::Leader* temp = &temp_storage;
 	temp->start_units = nullptr;
 	temp->start_techs = nullptr;
-	civ3::game::biq_leader_reset(temp, 0);
+	temp->reset(0);
 	if (s->leader_count > 0 && s->first_human_player > -1) {
 		const auto leader = [&](int32_t i) -> biq::Leader* { return (s->leaders + static_cast<uint32_t>(i)); };
-		civ3::game::biq_leader_assign(temp, leader(a));
-		civ3::game::biq_leader_assign(leader(a), leader(b));
-		civ3::game::biq_leader_assign(leader(b), temp);
+		temp->assign(leader(a));
+		leader(a)->assign(leader(b));
+		leader(b)->assign(temp);
 	}
 	constexpr int32_t player_owner = 3;
 	const auto swap = [&](auto owner_type, auto& owner) {
@@ -313,15 +323,16 @@ void swap_players(Scenario* s, int32_t a, int32_t b) {
 		biq::Colony* col = &s->colonies[static_cast<uint32_t>(i)];
 		swap(col->owner_type, col->owner);
 	}
-	civ3::game::biq_leader_set_start_tech_count(temp, 0);
-	civ3::game::biq_leader_set_start_unit_count(temp, 0);
+	temp->set_start_tech_count(0);
+	temp->set_start_unit_count(0);
 }
 
 // The LEAD records cut to the playable civilizations' count (GAME's, else
 // the RACE records'), where the scenario has more of them and a human one:
 // the first ones copied into a new array, the old one destroyed, and the BIQ
 // file written; then the map's count of civilizations kept to it, 1 to 31.
-void set_up_leaders(Scenario* s) {
+void civ3::Scenario::set_up_leaders() {
+	Scenario* s = this;
 	constexpr int32_t header = crt::array_header_size<biq::Leader>;
 	uint32_t mask_storage[5]{};
 	const auto mask = mask_storage;
@@ -330,10 +341,10 @@ void set_up_leaders(Scenario* s) {
 	if (s->leader_count > 0 && s->first_human_player > -1 && s->leader_count > civs) {
 		biq::Leader* old = s->leaders;
 		s->leaders = nullptr;
-		civ3::biq::resize_leaders(s, civs);
+		s->resize_leaders(civs);
 		for (int32_t i = 0; i < s->leader_count; ++i) {
 			const uint32_t at = static_cast<uint32_t>(i);
-			civ3::game::biq_leader_assign((s->leaders + at), (old + at));
+			((s->leaders + at))->assign((old + at));
 		}
 		if (old) {
 			crt::eh_vector_destructor_iterator(static_cast<void*>(old), leader_size, crt::array_header<biq::Leader>(old)->count, &game::biq_leader_destruct);
@@ -345,8 +356,6 @@ void set_up_leaders(Scenario* s) {
 	Map* map = &the_map();
 	if (map->civ_count > civs) map->civ_count = civs < 1 ? 1 : civs > 31 ? 31 : civs;
 }
-
-} // namespace civ3::scenario
 
 // The rules part of a scenario (its 0x1c on: rules_kind, then rules_file at
 // 3 into it). A loader's request mask of its five words, every section

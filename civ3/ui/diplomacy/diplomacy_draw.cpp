@@ -107,7 +107,7 @@ void deal_item_text(DiplomacyForm* self, char* out, int32_t kind, int32_t id, in
 	case DiplomacyForm::contacts:
 		// The third player's civilization.
 		add(::civ3::source_literals::str_space.ptr());
-		add(civ3::players::civ_noun(player(id)));
+		add(player(id)->civ_noun());
 		break;
 	case DiplomacyForm::gold:
 		add(::civ3::source_literals::str_close_paren.ptr());
@@ -164,10 +164,10 @@ void diplomacy_form_draw_their_message(DiplomacyForm* self) {
 		style_grey(surface);
 	else
 		style(surface, player_dim_color(other()));
-	set_text(civ3::players::civ_formal_name(other()));
+	set_text(other()->civ_formal_name());
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
-	const int32_t mood = players::mood_toward(other(), civ3::screen_player(), 0);
+	const int32_t mood = other()->mood_toward(civ3::screen_player(), 0);
 	civ3::temp_str().append(cstr::view((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), reinterpret_cast<const char*>(self->moods[mood])))));
 	// The attitude's number, with the debug bits' 4 outside a network game.
 	if (!civ3::net::is_multiplayer()) {
@@ -175,7 +175,7 @@ void diplomacy_form_draw_their_message(DiplomacyForm* self) {
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
 		if ((game->debug_bits & 4) == 4) {
 			civ3::temp_str().append(::civ3::source_literals::str_space.get());
-			append_number(civ3::temp_str().ptr(), players::attitude_toward(other(), civ3::screen_player(), false));
+			append_number(civ3::temp_str().ptr(), other()->attitude_toward(civ3::screen_player(), false));
 		}
 	}
 	civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());

@@ -139,16 +139,17 @@ constexpr Clamped clamped_2_06[] = {
 // DIFF: the records, then the fix-ups of files before 2.06, 2.07 and 3.06,
 // which set the old levels' unit and support numbers, barbarian bonus and
 // cost factor, their optimal cities and their AI's trade rate.
-void civ3::biq::read_difficulties(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_difficulties(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_value{};
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_value);
-	civ3::biq::resize_difficulties(s, static_cast<int32_t>(count));
+	s->resize_difficulties(static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s->difficulty_count; ++i)
-		difficulty::read(&s->difficulties[static_cast<uint32_t>(i)], file);
+		s->difficulties[static_cast<uint32_t>(i)].read(file);
 	const auto level = [&](uint32_t k) -> Difficulty& { return s->difficulties[old_levels[k]]; };
-	const Version version(s);
+	const biq::Version version(s);
 	if (version.unrounded_below(2.06f)) {
 		debug_message(::source_literals::str_diff_2_06.ptr());
 		for (const Clamped& k : clamped_2_06)
@@ -176,17 +177,18 @@ void civ3::biq::read_difficulties(Scenario* s, CrtFile* file) {
 
 // ESPN: the records, then for a file before 2.10 the base costs of the nine
 // missions.
-void civ3::biq::read_espionage(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_espionage(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_value{};
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_value);
-	if (count != static_cast<uint32_t>(Espionage::expected_count))
-		count_error(s, Espionage::expected_count, ::source_literals::str_bic_error_espn.ptr());
-	civ3::biq::resize_espionage(s, static_cast<int32_t>(count));
+	if (count != static_cast<uint32_t>(biq::Espionage::expected_count))
+		count_error(s, biq::Espionage::expected_count, ::source_literals::str_bic_error_espn.ptr());
+	s->resize_espionage(static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s->espionage_count; ++i)
-		espionage::read(&s->espionage[static_cast<uint32_t>(i)], file);
-	if (Version(s).unrounded_below(2.10f)) {
+		s->espionage[static_cast<uint32_t>(i)].read(file);
+	if (biq::Version(s).unrounded_below(2.10f)) {
 		debug_message(::source_literals::str_espn_2_10.ptr());
 		constexpr int32_t costs[9] = {20, 10, 10, 1, 60, 10, 100, 10, 80};
 		for (uint32_t k = 0; k < 9; ++k)
@@ -197,17 +199,18 @@ void civ3::biq::read_espionage(Scenario* s, CrtFile* file) {
 // LEAD: the records, the first human one noted, and if there are records
 // but none is human the first made human (through the array, as the
 // original does for a negative count too: a count other than 0).
-void civ3::biq::read_leaders(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_leaders(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_value{};
 	CrtFile* const f = file;
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_value);
-	civ3::biq::resize_leaders(s, static_cast<int32_t>(count));
+	s->resize_leaders(static_cast<int32_t>(count));
 	s->first_human_player = -1;
 	for (int32_t i = 0; i < s->leader_count; ++i) {
-		Leader* r = &s->leaders[static_cast<uint32_t>(i)];
-		civ3::biq::leader::read(r, f);
+		biq::Leader* r = &s->leaders[static_cast<uint32_t>(i)];
+		r->read(f);
 		if (r->human && s->first_human_player == -1) s->first_human_player = i;
 	}
 	if (s->leader_count != 0 && s->first_human_player == -1) {
@@ -219,16 +222,17 @@ void civ3::biq::read_leaders(Scenario* s, CrtFile* file) {
 // RULE: the object reset and its record read, then the fix-ups of files
 // before 2.09 (the culture and research numbers) and before 12.05 (the
 // upgrade cost).
-void civ3::biq::read_rules(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_rules(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t result_storage{};
 	uint32_t result_value{};
 	CrtFile* const f = file;
 
 	read_header(file, result_storage, result_value);
-	Rules* r = &s->rules;
-	civ3::game::biq_rules_reset(r);
-	civ3::biq::rules::read(r, f);
-	const Version version(s);
+	biq::Rules* r = &s->rules;
+	r->reset();
+	r->read(f);
+	const biq::Version version(s);
 	if (version.unrounded_below(2.09f)) {
 		debug_message(::source_literals::str_rule_2_09.ptr());
 		r->future_tech_cost = 400;
@@ -275,41 +279,43 @@ void add_job(Scenario* s, uint32_t index, const char* entry, int32_t tech) {
 // shows an error, then the file's count of records (past the array if it
 // has more), and for a file before 11.15 of ten jobs, the airfield, radar
 // tower and outpost added at 9 to 11.
-void civ3::biq::read_worker_jobs(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_worker_jobs(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_value{};
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_value);
-	if (static_cast<int32_t>(count) > WorkerJob::count)
-		count_error(s, WorkerJob::count, ::source_literals::str_bic_error_tfrm.ptr());
+	if (static_cast<int32_t>(count) > biq::WorkerJob::count)
+		count_error(s, biq::WorkerJob::count, ::source_literals::str_bic_error_tfrm.ptr());
 	else
-		civ3::biq::resize_worker_jobs(s, static_cast<int32_t>(WorkerJob::count));
+		s->resize_worker_jobs(static_cast<int32_t>(biq::WorkerJob::count));
 	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i)
-		worker_job::read(&s->worker_jobs[static_cast<uint32_t>(i)], file);
-	if (Version(s).unrounded_below(11.15f)) {
+		s->worker_jobs[static_cast<uint32_t>(i)].read(file);
+	if (biq::Version(s).unrounded_below(11.15f)) {
 		debug_message(::source_literals::str_tfrm_11_15.ptr());
-		if (count == static_cast<uint32_t>(WorkerJob::count_before_11_15)) {
-			add_job(s, WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr(), 58);
-			add_job(s, WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr(), 64);
-			add_job(s, WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr(), 1);
+		if (count == static_cast<uint32_t>(biq::WorkerJob::count_before_11_15)) {
+			add_job(s, biq::WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr(), 58);
+			add_job(s, biq::WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr(), 64);
+			add_job(s, biq::WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr(), 1);
 		}
 	}
 }
 
 // UNIT: the records, then for a file before 11.07 each unit's name moved to
 // its custom name.
-void civ3::biq::read_units(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_units(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_value{};
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_value);
-	civ3::biq::resize_units(s, static_cast<int32_t>(count));
+	s->resize_units(static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s->unit_count; ++i)
-		unit::read(&s->units[static_cast<uint32_t>(i)], file);
-	if (Version(s).unrounded_below(11.07f)) {
+		s->units[static_cast<uint32_t>(i)].read(file);
+	if (biq::Version(s).unrounded_below(11.07f)) {
 		debug_message(::source_literals::str_unit_11_07.ptr());
 		for (int32_t i = 0; i < s->unit_count; ++i) {
-			Unit* u = &s->units[static_cast<uint32_t>(i)];
+			biq::Unit* u = &s->units[static_cast<uint32_t>(i)];
 			u->custom_name.assign_padded(u->name.view());
 			s->units[static_cast<uint32_t>(i)].name.assign_padded("");
 		}
@@ -317,15 +323,16 @@ void civ3::biq::read_units(Scenario* s, CrtFile* file) {
 }
 
 // WSIZ: the records, after an error for a count other than 5.
-void civ3::biq::read_world_sizes(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_world_sizes(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_slot{};
 
 	uint32_t count_storage{};
 	const uint32_t count = read_header(file, count_storage, count_slot);
-	if (count != static_cast<uint32_t>(WorldSize::expected_count))
-		count_error(s, WorldSize::expected_count, ::source_literals::str_bic_error_wsiz.ptr());
-	civ3::biq::resize_world_sizes(s, static_cast<int32_t>(count_slot));
+	if (count != static_cast<uint32_t>(biq::WorldSize::expected_count))
+		count_error(s, biq::WorldSize::expected_count, ::source_literals::str_bic_error_wsiz.ptr());
+	s->resize_world_sizes(static_cast<int32_t>(count_slot));
 	for (int32_t i = 0; i < s->world_size_count; ++i)
-		world_size::read(&s->world_sizes[static_cast<uint32_t>(i)], file);
+		s->world_sizes[static_cast<uint32_t>(i)].read(file);
 }
 

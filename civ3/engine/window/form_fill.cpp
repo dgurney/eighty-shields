@@ -12,7 +12,6 @@ namespace {
 constexpr uint32_t through_parent = 0x80000;
 CIV3_GLOBAL(window_debug_outline, window_debug_outline, uint32_t);
 
-
 // A plain window answers false to the drawing surface check (slot 0x120).
 Form* drawing_parent(Form* form) {
 	if (form->flags & through_parent) {

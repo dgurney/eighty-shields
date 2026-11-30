@@ -24,16 +24,16 @@ struct Citizen {
 	static constexpr uint32_t tag = fourcc("CTZN");
 	CIV3_FIELDS(unread, is_default, name, civilopedia, plural, required_tech, luxury, research, tax, corruption,
 	            construction)
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 
 namespace citizen {
 
 Citizen* construct(Citizen* z);
-int32_t read(Citizen* z, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Citizen* z, CrtFile* file);
 
 } // namespace citizen
 

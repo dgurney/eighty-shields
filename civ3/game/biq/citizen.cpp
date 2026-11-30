@@ -30,7 +30,8 @@ civ3::biq::Citizen* civ3::biq::citizen::construct(Citizen* z) {
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
-int32_t civ3::biq::citizen::read(Citizen* z, CrtFile* file) {
+int32_t civ3::biq::Citizen::read(CrtFile* file) {
+	biq::Citizen* z = this;
 	civ3::biq::RecordReader r(file, &z->unread);
 	r.read_length();
 	r.field(&z->is_default, 4);
@@ -45,15 +46,17 @@ int32_t civ3::biq::citizen::read(Citizen* z, CrtFile* file) {
 // constructed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last record, or what the original's
 // path leaves in eax.
-void civ3::biq::resize_citizens(ScenarioBase* s, int32_t count) {
-	civ3::biq::resize_records<citizen::construct>(s->citizens, s->citizen_count, count);
+void civ3::ScenarioBase::resize_citizens(int32_t count) {
+	ScenarioBase* s = this;
+	civ3::biq::resize_records<biq::citizen::construct>(s->citizens, s->citizen_count, count);
 }
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the rates as one as it reads them. Returns fseek's
 // result.
-int32_t civ3::biq::citizen::write(Citizen* z, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Citizen::write(CrtFile* file) {
+	biq::Citizen* z = this;
+	biq::RecordWriter w(file);
 	w.fields(z->is_default, z->name, z->civilopedia, z->plural, z->required_tech);
 	w.field(&z->luxury, 0xc);
 	w.fields(z->corruption, z->construction);

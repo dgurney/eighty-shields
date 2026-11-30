@@ -94,7 +94,7 @@ void temp(const std::string& s) {
 }
 
 char* resolve(const char* name) {
-	return civ3::paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true)
+	return civ3::the_scenario().resolve(static_cast<const char*>(name), true)
 	    ;
 }
 
@@ -316,7 +316,7 @@ void scenario_screen_draw_description(civ3::ScenarioScreen* self) {
 	font(s, 0xe, 0, black);
 	engine::surface_draw_text_fit(s, sc->version.description.ptr(), 0x1f6, 0xaa, 0x1c5);
 	font(s, 0x12, 2, black);
-	const bool kind = static_cast<uint8_t>(civ3::game::has_setup_kind(&civ3::the_game(), 2)) != 0;
+	const bool kind = static_cast<uint8_t>(civ3::the_game().has_setup_kind(2)) != 0;
 	centered(s, label(self, kind ? 6 : 7), 0x1f6, 0x140, 0x1c5);
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	if (setup->default_victory_conditions) {
@@ -405,7 +405,7 @@ void scenario_screen_button(civ3::ScenarioScreen* self, int32_t id) {
 		self->path[0] = 0;
 		civ3::game::play_sound_effect(1);
 	} else if (id == -1) {
-		scenario::set_up(&civ3::the_scenario());
+		civ3::the_scenario().set_up();
 		civ3::game::play_sound_effect(0);
 	} else {
 		return;

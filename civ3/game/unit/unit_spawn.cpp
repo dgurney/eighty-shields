@@ -62,10 +62,9 @@ constexpr int32_t barbarian_tribe = 0x4b;
 
 } // namespace
 
-namespace civ3::units {
-
-void init(Unit* u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
-	if (owner == 0 && tribe == -1) tribe = barbarian_tribe;
+void civ3::Unit::init(int32_t id, int32_t type, int32_t owner, int32_t tribe) {
+	Unit* u = this;
+	if (owner == 0 && tribe == -1) tribe = ::barbarian_tribe;
 	u->id = id;
 	u->x = -1;
 	u->y = -1;
@@ -119,9 +118,9 @@ void init(Unit* u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 	for (; e->first() && i < size(); ++i) {
 		const int32_t escorter = e->first()[static_cast<int32_t>(i)];
 		if (escorter == -1) continue;
-		if (Unit* v = find_unit(units, escorter)) set_escortee(v, -1);
+		if (Unit* v = find_unit(units, escorter)) v->set_escortee(-1);
 	}
-	escorters_reset(e);
+	e->reset();
 	u->name[0] = 0;
 	u->record_version = Unit::current_record_version;
 	u->unknown_26c[0] = civ3::the_scenario().screen_width;
@@ -135,26 +134,27 @@ void init(Unit* u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 	// set_state(0) neither returns early nor takes the go-to branch on unset
 	// heap bytes.
 	u->state = -1;
-	set_state(u, 0);
+	u->set_state(0);
 	civ3::game::the_interface().new_selectable_unit(owner, id);
 }
 
-void set_leader_kind(Unit* u, int32_t kind) { u->leader_kind = kind; }
+void civ3::Unit::set_leader_kind(int32_t kind) {
+	Unit* u = this;
+	u->leader_kind = kind;
+}
 
 // Whether it is a scientific leader: its type of ability 0x13 (or its
 // army's units' type, asked after its own's), and its leader kind's bit.
-bool is_scientific_leader(Unit* u) {
-	const int32_t army = army_type(u);
-	const auto has = [&](int32_t type) { return biq::unit_type::has_ability(civ3::scenario::unit_type(type), UnitType::great_leader); };
+bool civ3::Unit::is_scientific_leader() {
+	Unit* u = this;
+	const int32_t army = u->army_type();
+	const auto has = [&](int32_t type) { return civ3::scenario::unit_type(type)->has_ability(UnitType::great_leader); };
 	const bool kind = has(u->type) || (army != -1 && has(army));
 	return kind && (u->leader_kind & Unit::scientific_leader) != 0;
 }
 
-} // namespace civ3::units
-
-namespace civ3::players {
-
-void name_leader(Player* p, Unit* u) {
+void civ3::Player::name_leader(Unit* u) {
+	Player* p = this;
 	if (!u) return;
 	civ3::temp_str()[0] = 0;
 	Civilization* race = race_of(p);
@@ -163,14 +163,15 @@ void name_leader(Player* p, Unit* u) {
 		if (count == 0) divide_error("player_name_leader");
 		next = (next + 1) % count;
 	};
-	if (civ3::units::is_scientific_leader(u) && race->scientific_leader_count > 0)
+	if (u->is_scientific_leader() && race->scientific_leader_count > 0)
 		pick(p->next_scientific_leader, race->scientific_leaders, race->scientific_leader_count);
 	else
 		pick(p->next_military_leader, race->military_leaders, race->military_leader_count);
 	u->name.assign(civ3::temp_str());
 }
 
-Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok, int32_t leader_kind, int32_t race) {
+Unit* civ3::Player::spawn_unit(int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok, int32_t leader_kind, int32_t race) {
+	Player* p = this;
 	int32_t other_slot_storage = static_cast<int32_t>(occupied_ok);
 	int32_t type_slot_storage = type;
 	int32_t& type_slot = type_slot_storage, &other_slot = other_slot_storage;
@@ -182,7 +183,7 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 	// The unit list's insert, inlined: at `id`, the new unit constructed
 	// with unit_construct inlined; for -1, by unit_construct.
 	const bool given = id >= 0;
-	Unit* obj = static_cast<Unit*>(id_list::insert(units, id, [&]() -> void* {
+	Unit* obj = static_cast<Unit*>(units->insert(id, [&]() -> void* {
 		Unit* at(static_cast<Unit*>(civ3::crt::operator_new(unit_size)));
 		// The original keeps it in the argument's slot, which holds the
 		// owner's id later.
@@ -190,7 +191,7 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 		if (given) {
 			new (at) Unit;
 		} else {
-			units::construct(at);
+			at->construct();
 		}
 		return at;
 	}));
@@ -212,29 +213,29 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 		}
 		type_slot = type;
 	}
-	units::init(u, id, type, owner, tribe);
-	units::set_leader_kind(u, leader_kind);
+	u->init(id, type, owner, tribe);
+	u->set_leader_kind(leader_kind);
 	the_game().unit_count += 1;
 	p->unit_count += 1;
 	// A military unit: of attack or defence, a bombard's without ability 3,
 	// ability 0x10, or a bombard's with ability 3, asked in this order.
-	bool military = units::attack_strength(u) > 0 || units::defence_strength(u) > 0;
+	bool military = u->attack_strength() > 0 || u->defence_strength() > 0;
 	if (!military) {
 		const auto bombard = [&] { return civ3::scenario::unit_type(u->type)->bombard_strength > 0; };
-		if (bombard() && !units::has_ability(u, UnitType::cruise_missile)) military = true;
-		else if (units::has_ability(u, UnitType::nuclear)) military = true;
-		else military = bombard() && units::has_ability(u, UnitType::cruise_missile);
+		if (bombard() && !u->has_ability(UnitType::cruise_missile)) military = true;
+		else if (u->has_ability(UnitType::nuclear)) military = true;
+		else military = bombard() && u->has_ability(UnitType::cruise_missile);
 	}
 	if (military) p->military_unit_count += 1;
 	for (int32_t s = 0; s < counted_strategies; ++s)
 		if (civ3::scenario::unit_type(type)->ai_strategies & (1u << s)) p->units_by_strategy[s] += 1;
 	p->unit_type_counts[type] += 1;
-	if (biq::unit_type::has_ability(civ3::scenario::unit_type(type), UnitType::army)) p->army_count += 1;
+	if (civ3::scenario::unit_type(type)->has_ability(UnitType::army)) p->army_count += 1;
 	const platform::input::SystemCursor cursor = platform::input::cursor();
 	other_slot = static_cast<int32_t>(cursor);
 	platform::input::set_cursor(idc_wait);
 	if (race != -1) u->race = race;
-	civ3::units::animation_path(&civ3::the_scenario(), u, p->era, civ3::temp_str().ptr(), owner);
+	civ3::the_scenario().animation_path(u, p->era, civ3::temp_str().ptr(), owner);
 	Animation* a = &u->animation;
 	civ3::engine::unit_art_load_animation(&civ3::the_unit_art(), civ3::temp_str().ptr(), a, u->owner, ~0u, 1, true);
 	if (a->holds_art) {
@@ -248,22 +249,21 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 		civ3::engine::animation_hold_position(a);
 		a->object = u;
 	}
-	if (units::has_ability(u, UnitType::king)) {
+	if (u->has_ability(UnitType::king)) {
 		// The leader's title, a space and the leader's name, as
 		// player_leader_title and player_leader_name give them (inlined).
 		civ3::temp_str()[0] = 0;
-		civ3::temp_append(leader_title_text(p));
+		civ3::temp_append(p->leader_title_text());
 		civ3::temp_str().append(::civ3::source_literals::str_space.get());
-		civ3::temp_append(leader_name_text(p));
+		civ3::temp_append(p->leader_name_text());
 		u->name.assign(civ3::temp_str());
-	} else if (units::is_leader(u)) {
-		name_leader(p, u);
+	} else if (u->is_leader()) {
+		p->name_leader(u);
 	}
-	units::move(u, x, y);
+	u->move(x, y);
 	if (civ3::net::is_multiplayer())
 		net::forget_unit(&the_mp_object(), u->id);
 	platform::input::set_cursor(cursor);
 	return u;
 }
 
-} // namespace civ3::players

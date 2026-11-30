@@ -26,7 +26,6 @@ constexpr int32_t none = -1;
 // A new table's buckets, and the least the shrinking leaves.
 constexpr int32_t first_buckets = 0x20, least_shrunk = 0x40;
 
-
 // Every bucket emptied: its value 0 and its key -1.
 void empty(PlayerHash* h) {
 	h->count = 0;
@@ -74,10 +73,9 @@ void rehash(PlayerHash* h, int32_t size) {
 
 } // namespace
 
-namespace civ3::player_hash {
-
 // Its first 32 buckets, empty, the old ones freed.
-void allocate(PlayerHash* h) {
+void civ3::PlayerHash::allocate_buckets() {
+	PlayerHash* h = this;
 	h->bucket_count = first_buckets;
 	h->mask = static_cast<uint32_t>(first_buckets - 1);
 	if (h->buckets) crt::operator_delete(h->buckets);
@@ -85,24 +83,25 @@ void allocate(PlayerHash* h) {
 	if (h->buckets) empty(h);
 }
 
-void grow(PlayerHash* h) { rehash(h, static_cast<int32_t>(static_cast<uint32_t>(h->bucket_count) * 2)); }
+void civ3::PlayerHash::grow_buckets() {
+	PlayerHash* h = this;
+	rehash(h, static_cast<int32_t>(static_cast<uint32_t>(h->bucket_count) * 2));
+}
 
 // Halved where it has 64 buckets or more, of which its keys fill half or
 // less.
-void shrink(PlayerHash* h) {
+void civ3::PlayerHash::shrink() {
+	PlayerHash* h = this;
 	if (h->bucket_count < least_shrunk) return;
 	if (static_cast<int32_t>(static_cast<uint32_t>(h->count) * 2) > h->bucket_count) return;
 	rehash(h, h->bucket_count / 2);
 }
 
-} // namespace civ3::player_hash
-
-namespace civ3::players {
-
 // The table anew: for each great wonder of its government that it has and
 // whose obsolete_by tech it does not know, the improvement it gives every
 // city, and the one it gives its continent's, keyed by the landmass.
-void recompute_auto_improvements(Player* p) {
+void civ3::Player::recompute_auto_improvements() {
+	Player* p = this;
 	PlayerHash* h = &p->hash;
 	if (h->buckets) empty(h);
 	biq::Building* buildings = the_scenario().buildings;
@@ -110,20 +109,18 @@ void recompute_auto_improvements(Player* p) {
 		if (!(buildings[b].characteristics & Building::wonder)) continue;
 		if (buildings[b].gain_in_every_city == -1 && buildings[b].gain_on_continent == -1) continue;
 		if (const int32_t gov = buildings[b].required_government; gov != -1 && gov != p->government) continue;
-		if (const int32_t obsolete = buildings[b].obsolete_by; obsolete != -1 && has_tech(p, obsolete))
+		if (const int32_t obsolete = buildings[b].obsolete_by; obsolete != -1 && p->has_tech(obsolete))
 			continue;
-		City* city = find_city(&the_city_list(), game::wonder_city(&the_game(), b));
+		City* city = find_city(&the_city_list(), the_game().wonder_city(b));
 		if (!city || int32_t{city->owner} != p->id) continue;
 		if (const int32_t gain = buildings[b].gain_in_every_city; gain != -1) insert(h, gain, 0);
 		if (buildings[b].gain_on_continent == -1) continue;
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + ((static_cast<uint32_t>(int32_t{city->x}) & 0xFFFF) >> 1)) & 0xFFFF;
-		Tile* tile = map::tile(map, static_cast<int32_t>(index));
+		Tile* tile = map->tile(static_cast<int32_t>(index));
 		const int32_t gain = buildings[b].gain_on_continent;
 		const int32_t landmass = tile->get_landmass();
 		insert(h, static_cast<int32_t>(static_cast<uint32_t>(landmass + 1) * static_cast<uint32_t>(civ3::the_scenario().building_count) + static_cast<uint32_t>(gain)), 0);
 	}
 }
-
-} // namespace civ3::players
 

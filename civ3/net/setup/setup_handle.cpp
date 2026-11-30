@@ -123,7 +123,7 @@ void take_game(MpSession* self, SetupGameMessage* m) {
 			self->from_save = 0;
 			self->sends_scenario = 0;
 			self->setup_changed = 0;
-			scenario::load_default(&the_scenario(), false);
+			the_scenario().load_default(false);
 			game::reset();
 			reset_mp();
 			civ3::the_map().civ_count = civ3::clamp_int(8, 1, 0x1f);

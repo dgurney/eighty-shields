@@ -177,7 +177,7 @@ void send_go_reply(MpObject* self) {
 	message_make(&m->head, m->kind, poll_frame, 0u, int32_t{to_all});
 	m->player = player;
 	m->step = step;
-	m->draw = random::draw(&the_game().random, 0x400u) & 0xffff;
+	m->draw = the_game().random.draw(0x400u) & 0xffff;
 	send_to_all(self, &m->head);
 }
 
@@ -399,7 +399,7 @@ void wait_dialog_build(MpWaitDialog* self) {
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	char* const path =
-	    paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
+	    the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true)
 	        ;
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
@@ -549,9 +549,9 @@ void hold_meetings(MpObject* self) {
 		meetings->asked[k] = 0;
 		Player* ai = player(k);
 		switch (static_cast<MeetingKind>(int32_t{meetings->kinds[k]})) {
-		case MeetingKind::meeting: players::hold_meeting(ai, civ3::screen_player(), true); break;
-		case MeetingKind::threat: players::threaten_intruder(ai, civ3::screen_player()); break;
-		case MeetingKind::warning: players::warn_intruder(ai, civ3::screen_player()); break;
+		case MeetingKind::meeting: ai->hold_meeting(civ3::screen_player(), true); break;
+		case MeetingKind::threat: ai->threaten_intruder(civ3::screen_player()); break;
+		case MeetingKind::warning: ai->warn_intruder(civ3::screen_player()); break;
 		}
 		return;
 	}
@@ -693,7 +693,7 @@ void host_go(MpPlayers* self) {
 		message_make(&m->head, m->kind, frame, 0u, int32_t{to_all});
 		m->player = player;
 		m->step = step;
-		m->draw = random::draw(&the_game().random, 0x400u) & 0xffff;
+		m->draw = the_game().random.draw(0x400u) & 0xffff;
 		send_message_to_all(mp, &m->head);
 		mp->clock_started = platform::timer::milliseconds();
 		if (mp->step < 2) send_step(&the_mp_object(), 0);

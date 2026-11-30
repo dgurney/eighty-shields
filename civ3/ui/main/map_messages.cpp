@@ -48,7 +48,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, u
 	self->x = x;
 	self->y = y;
 	self->text[0] = 0;
-	char* const path = paths::scenario_resolve(&the_scenario(), image_strings::script_file(), true);
+	char* const path = the_scenario().resolve(image_strings::script_file(), true);
 	if (!engine::text_open(static_cast<const char*>(path), key)) {
 		for (char* line; (line = engine::text_read_line());) {
 			cursor = line;

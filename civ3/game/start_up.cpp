@@ -34,7 +34,7 @@ constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 // the start-up, which runs once, so the old ones are never there.
 void make_anew(IdList* list) {
 	if (list->slots) {
-		id_list::clear(list, true);
+		list->clear(true);
 		crt::operator_delete(static_cast<void*>(list->slots));
 		list->slots = 0;
 	}
@@ -51,33 +51,37 @@ void make_anew(IdList* list) {
 
 } // namespace
 
-bool scenario_start_up(Scenario* self) {
+} // namespace civ3::game
+
+bool civ3::Scenario::start_up() {
+	Scenario* self = this;
 	if (install::startup_init()) return true;
 	prefs::read_setup(0);
 	self->map_zoomed = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr(), 0, 0) != 0;
-	if (!platform::input::is_key_down(vk_shift) &&
+	if (!platform::input::is_key_down(game::vk_shift) &&
 	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr(), 0, 0) == 0)
-		sound_set_up(reinterpret_cast<uint16_t*>(&sound_system()));
+		game::sound_set_up(reinterpret_cast<uint16_t*>(&game::sound_system()));
 	game::the_interface().start_up_screens(self);
-	make_anew(&the_unit_list());
+	game::make_anew(&the_unit_list());
 	// The tiles' units, whose slots hold values rather than objects.
 	TileUnits* tile_units = &the_tile_units();
 	if (tile_units->slots) crt::operator_delete(static_cast<void*>(tile_units->slots));
-	tile_units->capacity = list_capacity;
+	tile_units->capacity = game::list_capacity;
 	tile_units->no_unit = -1;
-	tile_units->slots = static_cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
-	tile_units_reset(tile_units);
+	tile_units->slots = static_cast<civ3::TileUnitSlot*>(crt::operator_new(game::list_capacity * sizeof(TileUnitSlot)));
+	tile_units->reset();
 	for (IdList* list : std::initializer_list<IdList*>{&the_city_list(), &the_colony_list(), &the_airbase_list(), &the_radar_tower_list()})
-		make_anew(list);
-	civ3::id_list::reset(&the_outpost_list(), list_capacity);
-	civ3::id_list::reset(&the_victory_location_list(), list_capacity);
+		game::make_anew(list);
+	the_outpost_list().reset(game::list_capacity);
+	the_victory_location_list().reset(game::list_capacity);
 	game::the_interface().start_up_advisor_words();
 	for (uint32_t p = 0; p < Player::count; ++p) player(p)->id = static_cast<int32_t>(p);
-	biq::flavors::reset(self->flavors);
+	self->flavors->reset();
 	return false;
 }
 
-void tile_units_reset(TileUnits* self) {
+void civ3::TileUnits::reset() {
+	TileUnits* self = this;
 	self->free_head = -1;
 	self->free_count = 0;
 	self->last = -1;
@@ -86,6 +90,4 @@ void tile_units_reset(TileUnits* self) {
 		self->slots[k].unit = 0;
 	}
 }
-
-} // namespace civ3::game
 

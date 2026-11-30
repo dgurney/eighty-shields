@@ -129,10 +129,6 @@ void list_box_wheel(Form* form, int32_t delta, uint32_t, uint32_t) {
 	box->window()->refresh();
 }
 
-} // namespace civ3::ui
-
-namespace civ3::ui {
-
 // The form and list-part thunks undo the construction displacement of their virtual base.
 ListBox* list_box_delete_thunk(Form* form, uint32_t flags) {
 	return list_box_delete(form, flags);

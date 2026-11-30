@@ -38,24 +38,24 @@ int32_t culture_total(int32_t player) {
 }
 int32_t nation(Citizen* z) {
 	auto& civ = civ3::the_scenario().civilizations[z->race];
-	return civ3::biq::civilization::player(&civ);
+	return civ.player();
 }
 int32_t owner_of(Citizen* z) {
 	return static_cast<City*>(civ3::the_city_list().object(z->city_id))->owner;
 }
 int32_t draw(int32_t n) {
-	return static_cast<int32_t>(civ3::random::draw(&civ3::the_game().random, n) & 0xFFFF);
+	return static_cast<int32_t>(civ3::the_game().random.draw(n) & 0xFFFF);
 }
 
 } // namespace
 
-namespace civ3::citizens {
-
-bool is_specialist(Citizen* z) {
+bool civ3::Citizen::is_specialist() {
+	Citizen* z = this;
 	return z->worker_type != the_scenario().default_citizen;
 }
 
-uint8_t update_resistance(Citizen* z, bool first) {
+uint8_t civ3::Citizen::update_resistance(bool first) {
+	Citizen* z = this;
 	bool resists = false;
 	if (z->owner_turn != -1 && z->owner_race >= 0) {
 		const int32_t p = nation(z), owner = owner_of(z);
@@ -68,11 +68,12 @@ uint8_t update_resistance(Citizen* z, bool first) {
 			resists = draw(percent) < modifier + chance;
 		}
 	}
-	set_resisting(z, resists);
+	z->set_resisting(resists);
 	return z->status;
 }
 
-bool assimilate(Citizen* z) {
+bool civ3::Citizen::assimilate() {
+	Citizen* z = this;
 	if (z->owner_turn == -1 || z->owner_race < 0) return false;
 	const int32_t p = nation(z), owner = owner_of(z);
 	if (z->status) return false;
@@ -87,50 +88,52 @@ bool assimilate(Citizen* z) {
 	return true;
 }
 
-} // namespace civ3::citizens
-
-namespace civ3::cities {
-
-int32_t resisting_citizens(City* city, int32_t race) {
+int32_t civ3::City::resisting_citizens(int32_t race) {
+	City* city = this;
 	return count_if(city, [&](Citizen* z) { return z->status != 0 && (race == -1 || z->race == race); });
 }
 
-int32_t citizen_count(City* city) {
+int32_t civ3::City::citizen_count() {
+	City* city = this;
 	return count_if(city, [](Citizen*) { return true; });
 }
 
-int32_t count_citizens_of_race(City* city, int32_t race) {
+int32_t civ3::City::count_citizens_of_race(int32_t race) {
+	City* city = this;
 	return count_if(city, [&](Citizen* z) { return z->race == race; });
 }
 
-int32_t specialists_of(City* city, int32_t worker_type) {
+int32_t civ3::City::specialists_of(int32_t worker_type) {
+	City* city = this;
 	return count_if(city, [&](Citizen* z) {
-		return citizens::is_specialist(z) && z->worker_type == worker_type;
+		return z->is_specialist() && z->worker_type == worker_type;
 	});
 }
 
-int32_t citizens_in_mood(City* city, int32_t mood) {
+int32_t civ3::City::citizens_in_mood(int32_t mood) {
+	City* city = this;
 	return count_if(city, [&](Citizen* z) { return z->mood == mood; });
 }
 
-int32_t idle_workers(City* city) {
+int32_t civ3::City::idle_workers() {
+	City* city = this;
 	return count_if(city, [&](Citizen* z) {
-		return z->status == 0 && !citizens::is_specialist(z) && z->tile == 0;
+		return z->status == 0 && !z->is_specialist() && z->tile == 0;
 	});
 }
 
-Citizen* worker_of_tile(City* city, uint32_t tile) {
+Citizen* civ3::City::worker_of_tile(uint32_t tile) {
+	City* city = this;
 	IdList* zs = &city->citizens;
 	for (int32_t i = 0; i <= zs->last; ++i) {
 		Citizen* z(static_cast<Citizen*>(zs->object(i)));
-		if (z && !z->status && !citizens::is_specialist(z) && uint32_t{z->tile} == tile) return z;
+		if (z && !z->status && !z->is_specialist() && uint32_t{z->tile} == tile) return z;
 	}
 	return nullptr;
 }
 
-} // namespace civ3::cities
-
-double civ3::cities::nationals_share(City* city) {
+double civ3::City::nationals_share() {
+	City* city = this;
 	const int32_t race = civ3::player(city->owner)->race;
 	const int32_t nationals = count_if(city, [&](Citizen* z) { return z->race == race; });
 	const int32_t all = count_if(city, [](Citizen*) { return true; });

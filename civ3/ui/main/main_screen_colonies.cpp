@@ -54,7 +54,7 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 	civ3::engine::opengl_set_line_width(gl, 1);
 	Map* map = &the_map();
 	// Zoom getter is pure; query once per label instead of per coordinate term.
-	const auto tile = [&](int32_t i) { return civ3::map::tile(map, i); };
+	const auto tile = [&](int32_t i) { return map->tile(i); };
 	const auto fill = [&](Clip* rect, uint32_t color, int32_t percent) {
 		JglSurface* jgl(dest->jgl_surface);
 		if (jgl) jgl->tint(rect, static_cast<int32_t>(color), percent);
@@ -64,16 +64,16 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 	};
 	const auto has_tech = [&](int32_t owner, int32_t good) {
 		biq::Resource* g = &civ3::the_scenario().resources[good];
-		return static_cast<uint8_t>(civ3::players::has_tech(player(owner), g->required_tech)) != 0;
+		return static_cast<uint8_t>(player(owner)->has_tech(g->required_tech)) != 0;
 	};
 	IdList* buildings = &the_colony_list();
 	for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint16_t>(map->tile_count)); ++i) {
-		if (!civ3::tile::has_colony(tile(i))) continue;
+		if (!tile(i)->has_colony()) continue;
 		bool has_good = false;
 		good_text[0] = 0;
 		owner_text[0] = 0;
 		civ3::engine::surface_set_font(dest, static_cast<civ3::DrawingFont*>(self->city_font), nullptr, nullptr, nullptr);
-		if (!civ3::tile::has_colony(tile(i))) continue;
+		if (!tile(i)->has_colony()) continue;
 		Tile* here = tile(i);
 		const int32_t id = static_cast<int16_t>(here->get_building());
 		MapBuilding* colony(static_cast<MapBuilding*>(buildings->object(id)));
@@ -82,7 +82,7 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 		owner_text.append(cstr::view((engine::text_buffer_check_ptr(&the_text_buffer(), label))));
 		owner_text.append(cstr::view((::civ3::source_literals::str_comma_space.ptr())));
 		const int32_t owner = colony->owner;
-		owner_text.append(cstr::view((players::civ_formal_name(player(owner)))));
+		owner_text.append(cstr::view((player(owner)->civ_formal_name())));
 		// Resource at colony tile (16-bit coordinate indexing matches original).
 		int32_t good = 0;
 		const auto resource = [&] {
@@ -133,16 +133,16 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 		fill(name_box, name_back, 0x32);
 		engine::surface_draw_text_in_rect(dest, owner_text.ptr(), name_box, static_cast<int32_t>(owner_text.size()));
 		box(owner_band, -half - 4, half + 4, 0xa, 0xb);
-		fill(owner_band, civ3::players::color(player(owner)), 0x19);
+		fill(owner_band, player(owner)->color(), 0x19);
 		box(good_band, -half - 4, half + 4, 0xb, 0x15);
 		fill(good_band, 0x800024a5u, 0x19);
 		style();
 		if (has_good && has_tech(owner, good))
 			engine::surface_draw_text_in_rect(dest, good_text.ptr(), good_band, static_cast<int32_t>(good_text.size()));
 		box(flag_box, -half - 0x1c, -half - 4, 0, 0x15);
-		fill(flag_box, civ3::players::color(player(owner)), 0x19);
+		fill(flag_box, player(owner)->color(), 0x19);
 		if (!has_good || !has_tech(owner, good)) continue;
-		civ3::map::scenario_record_of(map, good_record, good, &record_slot);
+		map->scenario_record(good_record, good, &record_slot);
 		biq::Resource* const record = static_cast<biq::Resource*>(record_slot);
 		if (!record) continue;
 		const int32_t fx = flag_box->left, fy = flag_box->top;

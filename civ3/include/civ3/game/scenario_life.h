@@ -26,9 +26,6 @@ namespace map {
 // clearing a forest or a jungle's), as biq::WorkerJob::Job numbers the jobs.
 // Its callers read nothing of eax, which the original leaves at the index.
 void construct_job(MapJob* job, int32_t index);
-// The map the tiles' methods ask (globals::tile_map, 0x005ea600). It gives
-// the map back.
-Map* set_tile_map(Map* map);
 } // namespace map
 
 namespace scenario {
@@ -41,31 +38,6 @@ void set_title(BiqVersion* version, const char* title);
 // map, the whole object's vtable and no explosions' palette. It gives it
 // back.
 Scenario* construct(Scenario* s);
-// Its destructor (0x004c9500), which only the game's own exit reaches
-// (static_destroy, through atexit): the map's renderer, landmasses, DataIO
-// and base, then the BIQ data's reset, its temporary files removed, RULE's
-// and GAME's ends and its DataIO's.
-void destruct(Scenario* s);
-// The BIQ data's destructor (0x004c9340), which the destructor inlines: the
-// BIQ data's reset, its temporary files removed, RULE's and GAME's ends and
-// its DataIO's; and the deleting destructors of the BIQ data (0x004c94c0)
-// and of the whole object (0x004c94e0), slot 0 of their vtables.
-void base_destruct(Scenario* s);
-Scenario* base_delete(Scenario* s, uint32_t flags);
-Scenario* scalar_deleting_destructor(Scenario* s, uint32_t flags);
-// The game's run (0x004c9170), WinMain's once the engine is up: the screen's
-// size kept, the start-up (scenario_start_up) and, unless it failed, the
-// game's loop from `quick_start`; then the interface's art and texts freed,
-// the main screen's scroll speed saved, the map emptied and the explosions'
-// palette freed.
-void run(Scenario* s, int32_t width, int32_t height, int32_t quick_start);
-// A section's record by its tag and index (civ3/game/scenario_records.cpp):
-// its address to `out` (none past the count or for an index below 0), and
-// the section's count (1 for a section of one record, -1 for an unknown
-// tag).
-int32_t record(Scenario* s, uint32_t tag, int32_t index, void** out);
-// A start location added at the end of the scenario's, a copy of `from`.
-void add_start_location(Scenario* s, biq::StartLocation* from);
 } // namespace scenario
 
 } // namespace civ3

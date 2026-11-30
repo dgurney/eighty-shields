@@ -34,8 +34,8 @@ struct TurnHeader {
 	int32_t year;
 	int32_t count;
 };
-constexpr uint32_t header = sizeof(Header), turn_header = sizeof(TurnHeader);
-static_assert(header == 0xc && turn_header == 0xc);
+constexpr uint32_t history_header = sizeof(Header), turn_header = sizeof(TurnHeader);
+static_assert(history_header == 0xc && turn_header == 0xc);
 
 bool point_game() { return (civ3::the_game().flags & point_games) != 0; }
 
@@ -79,13 +79,13 @@ void read_array(History* h, ArrayField array, const uint8_t* bytes, uint32_t& at
 
 } // namespace
 
-namespace civ3::history {
-
-int32_t write(History* h, uint8_t* record) {
+uint32_t civ3::History::write(void* a0) {
+	History* h = this;
+	uint8_t* record = static_cast<uint8_t*>(a0);
 	uint8_t* const bytes = civ3::raw_bytes(record);
 	HistoryTurn* t = h->first;
 	civ3::store(bytes, Header{h->fourcc, h->turn_count, h->players});
-	uint32_t at = header;
+	uint32_t at = history_header;
 	for (int32_t i = 0; i < h->turn_count; ++i) {
 		civ3::store(bytes + at, TurnHeader{t->turn, t->year, t->count});
 		at += turn_header;
@@ -99,12 +99,14 @@ int32_t write(History* h, uint8_t* record) {
 // Each turn goes after the list's last, or starts the list where it has
 // none; where its allocation fails the last turn's next and the last are
 // cleared, and the reads of the turn crash.
-int32_t read(History* h, const uint8_t* record) {
+uint32_t civ3::History::read(void* a0) {
+	History* h = this;
+	const uint8_t* record = static_cast<const uint8_t*>(a0);
 	const uint8_t* const bytes = civ3::raw_bytes(record);
 	const Header saved = civ3::load<Header>(bytes);
 	h->turn_count = saved.turn_count;
 	h->players = saved.players;
-	uint32_t at = header;
+	uint32_t at = history_header;
 	for (int32_t i = 0; i < h->turn_count; ++i) {
 		if (h->last) {
 			HistoryTurn* t = new_turn();
@@ -128,8 +130,9 @@ int32_t read(History* h, const uint8_t* record) {
 }
 
 // The turns of the list, whatever the count of turns says.
-int32_t record_size(History* h) {
-	uint32_t n = header;
+uint32_t civ3::History::record_size() {
+	History* h = this;
+	uint32_t n = history_header;
 	const bool points = h->first && point_game();
 	for (HistoryTurn* t = h->first; t; t = t->next) {
 		const uint32_t count = static_cast<uint32_t>(t->count);
@@ -138,6 +141,4 @@ int32_t record_size(History* h) {
 	}
 	return static_cast<int32_t>(n);
 }
-
-} // namespace civ3::history
 

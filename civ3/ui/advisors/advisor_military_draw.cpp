@@ -43,7 +43,7 @@ char* government_name(int32_t p) {
 void text_of_player(MilitaryAdvisor* self, int32_t p) {
 	text_add(self->labels()[0].ptr());
 	text_add(::civ3::source_literals::str_space.ptr());
-	text_add(civ3::players::civ_formal_name(player(p)));
+	text_add(player(p)->civ_formal_name());
 	text_add(::civ3::source_literals::str_space.ptr());
 	text_add(::civ3::source_literals::str_hyphen.ptr());
 	text_add(::civ3::source_literals::str_space.ptr());
@@ -66,21 +66,21 @@ void military_advisor_draw_maintenance(MilitaryAdvisor* self) {
 	at(0x1ab, 0x60);
 	text_clear();
 	const int32_t units = you()->unit_count;
-	text_add_number(units - civ3::players::maintenance_free_units(you()));
+	text_add_number(units - you()->maintenance_free_units());
 	centered(0x1ab, 0x73, 0x44);
 	text_clear();
 	text_add(self->labels()[22].ptr());
 	style_green(surface);
 	at(0x1a0, 0x92);
 	text_clear();
-	text_add_number(civ3::players::free_unit_count(you(), you()->government));
+	text_add_number(you()->free_unit_count(you()->government));
 	centered(0x191, 0xa6, 0x78);
 	text_clear();
 	style_red(surface);
 	text_add(self->labels()[23].ptr());
 	at(0x190, 0xc4);
 	text_clear();
-	text_add_number(civ3::players::units_maintenance(you(), you()->government));
+	text_add_number(you()->units_maintenance(you()->government));
 	text_add(::civ3::source_literals::str_space.ptr());
 	text_add(self->labels()[14].ptr());
 	centered(0x18c, 0xd7, 0x82);
@@ -191,7 +191,7 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	text_add(self->labels()[25].ptr());
 	draw_text_at(surface, font, 0x268, 0x72);
 	const auto leading = [&](Unit* u) {
-		return static_cast<uint8_t>(civ3::units::is_leader(u)) && u->owner == civ3::screen_player();
+		return static_cast<uint8_t>(u->is_leader()) && u->owner == civ3::screen_player();
 	};
 	int32_t n = 0;
 	if (self->first_leader && leading(self->first_leader)) {
@@ -345,7 +345,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	if (seen())
 		more = city_draw_units(city, surface, rest, scroll, &drawn_width, 1, &more_count);
 	const auto sees_orders = [&] {
-		return mine() || static_cast<uint8_t>(civ3::game::has_debug_bit(&the_game(), 8)) ||
+		return mine() || static_cast<uint8_t>(the_game().has_debug_bit(8)) ||
 		       (player(civ3::screen_player())->contact[owner()] & Player::military_map);
 	};
 	bool over = false;
@@ -366,7 +366,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 			give_owner_palette(owner(), icon, palette);
 			if (icon) civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(right - 0x20), static_cast<uint32_t>(y), nullptr);
 			text_clear();
-			text_add_number(civ3::cities::order_turns(city, static_cast<CityOrder*>(order), true));
+			text_add_number(city->order_turns(static_cast<CityOrder*>(order), true));
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(self->labels()[12].ptr());
 			style_gold(surface);

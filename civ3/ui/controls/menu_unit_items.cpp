@@ -69,13 +69,13 @@ void append(const char* text) {
 uint32_t unit_is_military_leader(Unit* u) {
 	// A leader's type (ability 0x13), of the unit or its army's type, and the
 	// leader's kind.
-	const int32_t army = units::army_type(u);
+	const int32_t army = u->army_type();
 	bool leader;
 	if (army != -1)
-		leader = biq::unit_type::has_ability(civ3::scenario::unit_type(u->type), 0x13) ||
-		         biq::unit_type::has_ability(civ3::scenario::unit_type(army), 0x13);
+		leader = civ3::scenario::unit_type(u->type)->has_ability(0x13) ||
+		         civ3::scenario::unit_type(army)->has_ability(0x13);
 	else
-		leader = biq::unit_type::has_ability(civ3::scenario::unit_type(u->type), 0x13);
+		leader = civ3::scenario::unit_type(u->type)->has_ability(0x13);
 	return leader && (u->leader_kind & Unit::military_leader) ? 1 : 0;
 }
 
@@ -86,12 +86,12 @@ void menu_unit_item_construct(MenuUnitItem* self, Unit* u) {
 	self->colored = 0;
 	self->idle = 1;
 	if (!u) return;
-	if (units::has_ability(u, 0xd)) self->colored = 1;
+	if (u->has_ability(0xd)) self->colored = 1;
 	self->idle = u->state == 0;
 	// The containers it is in, one in another, and whether one is an army
 	// (ability 0x12).
 	for (Unit* in = container_of(u); in; in = container_of(in)) {
-		if (units::has_ability(in, 0x12)) self->in_army = 1;
+		if (in->has_ability(0x12)) self->in_army = 1;
 		self->depth += 1;
 	}
 }
@@ -115,10 +115,10 @@ uint8_t menu_units_before(Unit* first, Unit* second) {
 	for (;;) {
 		if (unit_is_military_leader(b)) return 1;
 		if (unit_is_military_leader(a)) return 0;
-		if (civ3::units::is_scientific_leader(b)) return 1;
-		if (civ3::units::is_scientific_leader(a)) return 0;
-		if (units::has_ability(b, 0xd)) return 1;
-		if (units::has_ability(a, 0xd)) return 0;
+		if (b->is_scientific_leader()) return 1;
+		if (a->is_scientific_leader()) return 0;
+		if (b->has_ability(0xd)) return 1;
+		if (a->has_ability(0xd)) return 0;
 		Unit* outer_a = container_of(a), *outer_b = container_of(b);
 		if (outer_b) {
 			if (outer_a) {
@@ -152,11 +152,11 @@ uint8_t menu_units_before(Unit* first, Unit* second) {
 	if (by_name < 0) return 1;
 	if (b->experience > a->experience) return 1;
 	{
-		const int32_t carried_a = units::carried_count(a);
-		if (units::carried_count(b) > carried_a) return 1;
+		const int32_t carried_a = a->carried_count();
+		if (b->carried_count() > carried_a) return 1;
 	}
-	const int32_t carried_a = units::carried_count(a);
-	if (units::carried_count(b) < carried_a) return 0;
+	const int32_t carried_a = a->carried_count();
+	if (b->carried_count() < carried_a) return 0;
 	return b->id > a->id;
 }
 
@@ -281,16 +281,16 @@ void menu_unit_item_write_text(MenuUnitItem* self) {
 	for (int32_t k = 0; k < self->depth; ++k) append(::civ3::source_literals::str_indent.ptr());
 	Unit* u(self->unit);
 	const int32_t screen = civ3::the_main_screen().screen_player;
-	const auto army = [&]() { return civ3::units::containing_army(u) != 0; };
+	const auto army = [&]() { return u->containing_army() != 0; };
 Game* game = &the_game();
 	if (u->owner == screen) {
 		if (!army()) append(civ3::labels::get(u->state == Unit::fortified ? 0x400 : 0x3fc));
 		if (u->race != player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->race) {
 			biq::Civilization* civ = &civ3::the_scenario().civilizations[u->race];
-			const uint32_t of = static_cast<uint32_t>(civ3::biq::civilization::player(civ));
+			const uint32_t of = static_cast<uint32_t>(civ->player());
 			append(::civ3::source_literals::str_space.ptr());
 			append(::civ3::source_literals::str_open_paren.ptr());
-			append(civ3::players::civ_adjective(player(of)));
+			append(player(of)->civ_adjective());
 			append(::civ3::source_literals::str_close_paren.ptr());
 		}
 	} else if (u->owner == 0) {
@@ -301,7 +301,7 @@ Game* game = &the_game();
 		// owner only where the debug bits reveal all, which a network game
 		// clears.
 		bool shown = true;
-		if (civ3::units::has_ability(u, 0x11) && screen != -1 && screen != 0) {
+		if (u->has_ability(0x11) && screen != -1 && screen != 0) {
 			if (civ3::net::is_multiplayer()) game->debug_bits = game->debug_bits & ~network_cleared;
 			shown = (game->debug_bits & reveal_all) == reveal_all;
 		}
@@ -324,24 +324,24 @@ Game* game = &the_game();
 				append(civ3::labels::get(0x404));
 				append(::civ3::source_literals::str_space.ptr());
 			}
-			append(civ3::players::civ_formal_name(player(u->owner)));
+			append(player(u->owner)->civ_formal_name());
 			append(::civ3::source_literals::str_comma.ptr());
 		}
 	}
 	append(::civ3::source_literals::str_space.ptr());
-	if (civ3::units::attack_strength(u) > 0 ||
-	    civ3::units::defence_strength(u) > 0) {
+	if (u->attack_strength() > 0 ||
+	    u->defence_strength() > 0) {
 		append(civ3::the_scenario().experience[u->experience].name.ptr());
 		if (u->status & Unit::made_leader) append(::civ3::source_literals::str_star.ptr());
 		append(::civ3::source_literals::str_space.ptr());
 		if (!army()) {
 			append(::civ3::source_literals::str_open_paren.ptr());
 			// The clamp's bounds are pushed before the hit points are asked.
-			const int32_t most = civ3::units::max_hit_points(u);
+			const int32_t most = u->max_hit_points();
 			const int32_t left = clamp_int(most - u->damage, 0, 9999);
 			number(left);
 			append(::civ3::source_literals::str_slash.ptr());
-			number(civ3::units::max_hit_points(u));
+			number(u->max_hit_points());
 			append(::civ3::source_literals::str_close_paren.ptr());
 			append(::civ3::source_literals::str_space.ptr());
 		}
@@ -355,7 +355,7 @@ Game* game = &the_game();
 		append(::civ3::source_literals::str_space.ptr());
 	}
 	append(::civ3::source_literals::str_open_paren.ptr());
-	number(civ3::units::attack_strength(u));
+	number(u->attack_strength());
 	biq::UnitType* type = civ3::scenario::unit_type(u->type);
 	if (type->bombard_strength > 0) {
 		append(::civ3::source_literals::str_open_paren.ptr());
@@ -363,21 +363,21 @@ Game* game = &the_game();
 		append(::civ3::source_literals::str_close_paren.ptr());
 	}
 	append(::civ3::source_literals::str_dot.ptr());
-	number(civ3::units::defence_strength(u));
+	number(u->defence_strength());
 	// Its moves, but for an immobile unit or one in an army: those left of
 	// the screen player's, and its most, in whole moves.
-	if (!civ3::units::has_ability(u, static_cast<int32_t>(biq::UnitType::immobile)) && !army()) {
+	if (!u->has_ability(static_cast<int32_t>(biq::UnitType::immobile)) && !army()) {
 		append(::civ3::source_literals::str_dot.ptr());
 		if (u->owner == civ3::the_main_screen().screen_player) {
 			const int32_t used = u->moves_used;
-			const int32_t left = civ3::units::max_move_points(u) - used;
+			const int32_t left = u->max_move_points() - used;
 			const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
 			const int32_t rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().rules.road_movement_rate));
 			number((rate + now - 1) / rate);
 			append(::civ3::source_literals::str_slash.ptr());
 		}
 		const int32_t rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().rules.road_movement_rate));
-		number(civ3::units::max_move_points(u) / rate);
+		number(u->max_move_points() / rate);
 	}
 	append(::civ3::source_literals::str_close_paren.ptr());
 	// The debug bits cleared again where the game turned out to be a network

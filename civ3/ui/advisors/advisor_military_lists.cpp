@@ -51,7 +51,7 @@ bool see_units(int32_t other, bool (*debug)()) {
 	return (you->contact[other] & Player::military_map) || you->spy[other];
 }
 bool debug_inline() { return debug_bit(8); }
-bool debug_called() { return static_cast<uint8_t>(civ3::game::has_debug_bit(&the_game(), 8)) != 0; }
+bool debug_called() { return static_cast<uint8_t>(the_game().has_debug_bit(8)) != 0; }
 
 // The two lines of a bar's being shown with `range` or hidden, and its count.
 void show_bar(MilitaryAdvisor* self, bool mine, uint32_t k, bool more, int32_t range, int32_t scroll) {
@@ -141,7 +141,7 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 		for (int32_t t = 0; t < type_count(); ++t) {
 			if (family(t) != -1) continue;
 			if (n < screen->first_type_row[0]) more = true;
-			if (civ3::biq::unit_type::has_ability(&records[t], civ3::biq::UnitType::great_leader))
+			if (records[t].has_ability(civ3::biq::UnitType::great_leader))
 				continue;
 			const int32_t mine = civ3::screen_player();
 			for (int32_t k = 0; k < type_count(); ++k) {
@@ -224,7 +224,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 		for (int32_t t = 0; listed && t < type_count(); ++t) {
 			biq::UnitType* record = &types()[t];
 			if (record->base_type != -1) continue;
-			if (p != shown_player(self) && static_cast<uint8_t>(civ3::biq::unit_type::has_ability(record, civ3::biq::UnitType::great_leader))) continue;
+			if (p != shown_player(self) && static_cast<uint8_t>(record->has_ability(civ3::biq::UnitType::great_leader))) continue;
 			// Any of its family, of the player's own, not taken from another.
 			bool any = false;
 			for (int32_t j = 0; !any && j < type_count(); ++j) {

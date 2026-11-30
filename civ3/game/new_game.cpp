@@ -48,7 +48,6 @@ using civ3::Scenario;
 using civ3::WorldCharacteristics;
 using civ3::by_value;
 
-
 // The last byte of Game::barbarian_tribes_in_use is outside the original clear.
 constexpr uint32_t cleared_game_bytes = 0x4b;
 using SetupCivilizations = int32_t*;
@@ -63,7 +62,7 @@ void empty(IdList* list) {
 	if (!list->slots) return;
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
-		if (civ3::IdItem* item = list->slots[i].item) civ3::id_list::deferred_delete(item);
+		if (civ3::IdItem* item = list->slots[i].item) item->deferred_delete();
 		list->slots[i].item = 0;
 	}
 }
@@ -101,7 +100,7 @@ bool seafaring_civ(int32_t civ) {
 	return static_cast<uint8_t>(record->has_trait(static_cast<int32_t>(civ3::biq::Civilization::seafaring))) != 0;
 }
 bool playable(int32_t civ) {
-	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(&the_scenario().game_setup, civ)) != 0;
+	return static_cast<uint32_t>(the_scenario().game_setup.is_playable(civ)) != 0;
 }
 // A draw where the civilizations start: rand() of the count but the
 // barbarians' (its low word), 0 for a word of 0; its low word.
@@ -173,7 +172,7 @@ int32_t set_up(int32_t mode) {
 		                                                                             : world_size().civ_count;
 		map->civ_count = clamp(players, 1, players_max);
 	}
-	civ3::scenario::set_up_leaders(s);
+	s->set_up_leaders();
 	int32_t screen_civ = 0, count = 1;
 	if (mode == mode_automatic) {
 		g->flags = ng->rules;
@@ -197,7 +196,7 @@ int32_t set_up(int32_t mode) {
 		for (int32_t i = 1; i < map->civ_count; ++i) {
 			int32_t f = ng->factions[i];
 			if (f < 0 || f > s->civilization_count) {
-				const bool kind = static_cast<uint8_t>(civ3::game::has_setup_kind(g, 2)) != 0;
+				const bool kind = static_cast<uint8_t>(g->has_setup_kind(2)) != 0;
 				f = !kind && i >= 7 ? 0 : s->civilization_count;
 			}
 			civ_at(i - 1) = f;
@@ -267,8 +266,8 @@ int32_t set_up(int32_t mode) {
 	}
 	ng->seafaring = seafaring;
 	if (generated) {
-		civ3::map::prepare_generation(map);
-		map::generate_world(map, ng->seed, seafaring);
+		map->prepare_generation();
+		map->generate_world(ng->seed, seafaring);
 		WorldCharacteristics* w = &map->world;
 		ng->seed = map->seed;
 		ng->final_aridity = w->final_aridity;
@@ -289,7 +288,7 @@ int32_t set_up(int32_t mode) {
 			const int32_t v = civ_at(k - 1);
 			scenario_civs[k] = v == s->civilization_count ? any_civilization : v;
 		}
-		map::set_up_scenario(map, count, static_cast<int32_t*>(scenario_civs));
+		map->set_up_scenario(count, static_cast<int32_t*>(scenario_civs));
 		screen_civ = scenario_civs[0];
 		for (int32_t k = 1; k < count; ++k) {
 			const int32_t v = scenario_civs[k];
@@ -328,15 +327,15 @@ void reset() {
 		tile_units->slots[i].next = -1;
 		tile_units->slots[i].unit = 0;
 	}
-	for (uint32_t p = 0; p < Palace::count; ++p) palaces::reset(&the_palaces()[p]);
+	for (uint32_t p = 0; p < Palace::count; ++p) the_palaces()[p].reset();
 	civ3::game::the_interface().reset_palace_view();
-	civ3::game::history_clear(&civ3::the_history());
+	civ3::the_history().clear();
 	empty(&civ3::the_city_list());
 	empty(&the_colony_list());
 	empty(&the_airbase_list());
-	civ3::id_list::clear(&the_victory_location_list(), true);
-	civ3::id_list::clear(&the_radar_tower_list(), true);
-	civ3::id_list::clear(&the_outpost_list(), true);
+	the_victory_location_list().clear(true);
+	the_radar_tower_list().clear(true);
+	the_outpost_list().clear(true);
 	civ3::game::the_interface().select_unit(nullptr, 0);
 	civ3::game::the_interface().reset_main_screen();
 	Game* g = &the_game();
@@ -359,11 +358,11 @@ void reset() {
 	g->victory_location_count = 0;
 	g->nuclear_events = 0;
 	g->warming_level = 0;
-	civ3::game::reset_wonder_arrays(g);
-	civ3::game::reset_tech_array(g);
+	g->reset_wonder_arrays();
+	g->reset_tech_array();
 	for (uint32_t k = 0; k < cleared_game_bytes; ++k) g->barbarian_tribes_in_use[k] = 0;
 	std::memset(civ3::raw_bytes(&g->unknown_13c), 0, sizeof(Game::unknown_13c));
-	civ3::game::reset_building_arrays(g);
+	g->reset_building_arrays();
 }
 
 } // namespace civ3::game

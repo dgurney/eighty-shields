@@ -54,7 +54,8 @@ uint32_t vector_size(IntVector* v) {
 
 // The list's reset: its own field 1, no ints. Returns what the original
 // leaves in eax: the vector's old end if it had ints, else 0.
-int32_t* civ3::game::int_list_reset(civ3::biq::IntList* list) {
+int32_t* civ3::biq::IntList::reset() {
+	civ3::biq::IntList* list = this;
 	list->unknown_0 = 1;
 	list->count = 0;
 	IntVector* v = &list->items;
@@ -68,9 +69,10 @@ int32_t* civ3::game::int_list_reset(civ3::biq::IntList* list) {
 // to the count first, new ints 0, and keeps those it does not read. A
 // record with less than a dword left resets the list. Returns what the
 // original leaves in eax.
-civ3::Word civ3::biq::int_list::read(IntList* list, CrtFile* stream, uint32_t* record) {
+civ3::Word civ3::biq::IntList::read(CrtFile* stream, uint32_t* record) {
+	biq::IntList* list = this;
 	int32_t slot_storage{};
-	IntVector* v = &list->items;
+	biq::IntVector* v = &list->items;
 	// The record's argument slot, which the original keeps the 0 in whose
 	// address the insert takes for new ints, and reads each int into.
 	int32_t& slot = slot_storage;
@@ -96,7 +98,7 @@ civ3::Word civ3::biq::int_list::read(IntList* list, CrtFile* stream, uint32_t* r
 	slot = 0;
 	const uint32_t count = list->count;
 	if (vector_size(v) < count) {
-		civ3::int_vector::insert(v, v->last, count - vector_size(v), &slot);
+		v->insert(v->last, count - vector_size(v), &slot);
 	} else if (v->first && count < vector_size(v)) {
 		int32_t* const end = (v->first + static_cast<int32_t>(count));
 		civ3::game::method_noop_2(end, v->last);
@@ -115,7 +117,8 @@ civ3::Word civ3::biq::int_list::read(IntList* list, CrtFile* stream, uint32_t* r
 // current cost format, a worker strength of 1, the first two lists empty
 // and the rest 0. The third list and the old actions it leaves alone.
 // Returns what its last call leaves in eax.
-civ3::Word civ3::game::unit_type_reset(civ3::biq::UnitType* t) {
+civ3::Word civ3::biq::UnitType::reset() {
+	civ3::biq::UnitType* t = this;
 	t->unread = 0;
 	t->zone_of_control = 0;
 	t->name.assign_padded(::source_literals::str_new_proto.get());
@@ -153,16 +156,16 @@ civ3::Word civ3::game::unit_type_reset(civ3::biq::UnitType* t) {
 	// `push ecx` reserved; the call is below it.
 	uint32_t zero{};
 	zero = 0;
-	civ3::int_vector::resize_entry(&t->unit_telepads.items, 0, &zero);
+	t->unit_telepads.items.resize_entry(0, &zero);
 	t->enslave_results_in = -1;
 	IntVector* targets = &t->stealth_targets.items;
 	t->stealth_targets.unknown_0 = 1;
 	t->stealth_targets.count = 0;
-	civ3::int_vector::size(targets);
-	const uint32_t size = civ3::int_vector::size(targets);
+	targets->size();
+	const uint32_t size = targets->size();
 	civ3::Word result = size;
 	if (size)
-		result = civ3::int_vector::erase(targets, targets->first, targets->last);
+		result = targets->erase(targets->first, targets->last);
 	t->creates_craters = 0;
 	t->cost_format = UnitType::current_cost_format;
 	t->worker_strength = 1.0f;
@@ -181,9 +184,9 @@ civ3::biq::UnitType* civ3::game::unit_type_construct(civ3::biq::UnitType* t) {
 		v->first = 0;
 		v->last = 0;
 		v->end = 0;
-		int_list_reset(list);
+		list->reset();
 	}
-	civ3::game::unit_type_reset(t);
+	t->reset();
 	return t;
 }
 // The destructor: the lists' blocks freed, last first.
@@ -200,20 +203,19 @@ uint32_t civ3::game::unit_type_destruct(civ3::biq::UnitType* t) {
 	}
 	return result;
 }
-namespace civ3::biq::unit_type {
 
 // The original leaves the record's address in the rest of eax, which its
 // callers only merge with what they replace.
-bool has_ability(UnitType* t, int32_t ability) {
+bool civ3::biq::UnitType::has_ability(int32_t ability) {
+	biq::UnitType* t = this;
 	const uint32_t bits = ability < 32 ? t->abilities : t->more_abilities;
 	return bits & 1u << ((ability < 32 ? ability : ability - 32) & 31);
 }
 
-} // namespace civ3::biq::unit_type
-
 // The translation of a file's actions before 10.0: the old orders' and
 // air missions' bits become the actions' five words, and the old fields 0.
-uint32_t civ3::game::unit_type_upgrade_actions(civ3::biq::UnitType* t) {
+uint32_t civ3::biq::UnitType::upgrade_actions() {
+	civ3::biq::UnitType* t = this;
 	for (uint32_t k = 0; k < 5; ++k) t->actions[k] = 0;
 	const uint32_t orders = t->old_orders, missions = t->old_air_missions;
 	t->actions[UnitType::orders] |= orders & 0x1f;
@@ -228,12 +230,13 @@ uint32_t civ3::game::unit_type_upgrade_actions(civ3::biq::UnitType* t) {
 // read(stream, version): the record from its length on, with the defaults of
 // the fields a short record lacks; the cost of an older cost format in tens.
 // The version is not used. Returns fseek's result.
-int32_t civ3::biq::unit_type::read(UnitType* t, CrtFile* stream, uint32_t) {
+int32_t civ3::biq::UnitType::read(CrtFile* stream, uint32_t) {
+	biq::UnitType* t = this;
 	civ3::biq::RecordReader in(stream, &t->unread);
 	in.read_length();
 	in.field(&t->zone_of_control, 4);
-	if (in.field(t->name.ptr(), sizeof(UnitType::name)))
-		in.field(t->civilopedia_entry.ptr(), sizeof(UnitType::civilopedia_entry));
+	if (in.field(t->name.ptr(), sizeof(biq::UnitType::name)))
+		in.field(t->civilopedia_entry.ptr(), sizeof(biq::UnitType::civilopedia_entry));
 	in.group({{&t->bombard_strength, 4},
 	        {&t->bombard_range, 4},
 	        {&t->capacity, 4},
@@ -262,20 +265,20 @@ int32_t civ3::biq::unit_type::read(UnitType* t, CrtFile* stream, uint32_t) {
 	in.field(&t->requires_support, 4);
 	if (!in.field(&t->cost_format, 4)) t->cost_format = 0;
 	if (!in.field(&t->telepad_range, 4)) t->telepad_range = 0;
-	int_list::read(&t->unit_telepads, stream, &t->unread);
+	t->unit_telepads.read(stream, &t->unread);
 	if (!in.field(&t->enslave_results_in, 4)) t->enslave_results_in = -1;
-	int_list::read(&t->stealth_targets, stream, &t->unread);
-	int_list::read(&t->building_telepads, stream, &t->unread);
+	t->stealth_targets.read(stream, &t->unread);
+	t->building_telepads.read(stream, &t->unread);
 	if (!in.field(&t->creates_craters, 1)) t->creates_craters = 0;
 	if (!in.field(&t->worker_strength, 4)) {
-		const bool worker = t->ai_strategies >> UnitType::terraform & 1 ||
-		                    t->actions[UnitType::worker_actions] & terraforming_actions;
+		const bool worker = t->ai_strategies >> biq::UnitType::terraform & 1 ||
+		                    t->actions[biq::UnitType::worker_actions] & terraforming_actions;
 		t->worker_strength = worker ? 1.0f : 0.0f;
 	}
 	if (!in.field(&t->more_abilities, 4)) t->more_abilities = 0;
 	if (!in.field(&t->air_defence, 4)) t->air_defence = 0;
-	if (t->cost_format < UnitType::current_cost_format) t->shield_cost *= 10;
-	t->cost_format = UnitType::current_cost_format;
+	if (t->cost_format < biq::UnitType::current_cost_format) t->shield_cost *= 10;
+	t->cost_format = biq::UnitType::current_cost_format;
 	return in.finish();
 }
 
@@ -285,12 +288,13 @@ int32_t civ3::biq::unit_type::read(UnitType* t, CrtFile* stream, uint32_t) {
 // local and written from there, but only while the length so far is at
 // least 4, as if it were the reader's test of what is left. Returns fseek's
 // result.
-int32_t civ3::biq::unit_type::write(UnitType* t, CrtFile* file) {
+int32_t civ3::biq::UnitType::write(CrtFile* file) {
+	biq::UnitType* t = this;
 	// The local, below the length in the file's slot; the calls are below it.
 
 	int32_t item{};
-	RecordWriter w(file);
-	const auto list = [&](IntList* l) {
+	biq::RecordWriter w(file);
+	const auto list = [&](biq::IntList* l) {
 		w.fields(l->unknown_0, l->count);
 		for (int32_t i = 0; i < l->count; ++i) {
 			if (w.written() < 4) continue;
@@ -313,7 +317,8 @@ int32_t civ3::biq::unit_type::write(UnitType* t, CrtFile* file) {
 }
 
 // resize(count), the scenario's (records.h).
-uint32_t civ3::biq::unit_types_resize(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::unit_types_resize(int32_t count) {
+	ScenarioBase* s = this;
 	return civ3::biq::resize_array(s->unit_types, s->unit_type_count, count, &civ3::game::unit_type_construct, &civ3::game::unit_type_destruct);
 }
 
@@ -321,7 +326,8 @@ uint32_t civ3::biq::unit_types_resize(ScenarioBase* s, int32_t count) {
 // them and each record read, counting the types of their own; then what
 // files of older versions lack, version by version, as the original's notes
 // say.
-void civ3::biq::read_unit_types(Scenario* s, CrtFile* stream) {
+void civ3::Scenario::read_unit_types(CrtFile* stream) {
+	Scenario* s = this;
 	// The tag and the count, which fread fills, are in the frame, and the
 	// calls below them.
 
@@ -329,12 +335,12 @@ void civ3::biq::read_unit_types(Scenario* s, CrtFile* stream) {
 	int32_t count{};
 	crt::fread(&tag, 4u, 1u, stream);
 	crt::fread(&count, 4u, 1u, stream);
-	civ3::biq::unit_types_resize(s, count);
-	const Version version(s);
+	s->unit_types_resize(count);
+	const biq::Version version(s);
 	s->base_unit_type_count = 0;
 	for (int32_t i = 0; i < s->unit_type_count; ++i) {
-		UnitType* t = &s->unit_types[static_cast<uint32_t>(i)];
-		civ3::biq::unit_type::read(t, stream, version.bits());
+		biq::UnitType* t = &s->unit_types[static_cast<uint32_t>(i)];
+		t->read(stream, version.bits());
 		if (s->unit_types[static_cast<uint32_t>(i)].base_type == -1) ++s->base_unit_type_count;
 	}
 	const auto each = [&](auto&& fn) {
@@ -345,16 +351,16 @@ void civ3::biq::read_unit_types(Scenario* s, CrtFile* stream) {
 	};
 	if (version.below(10.0f)) {
 		note(::source_literals::str_prto_translating.ptr());
-		each([&](UnitType* t) { game::unit_type_upgrade_actions(t); });
+		each([&](biq::UnitType* t) { t->upgrade_actions(); });
 	}
 	if (version.below(2.11f)) {
 		note(::source_literals::str_prto_v2_11.ptr());
-		each([&](UnitType* t) {
+		each([&](biq::UnitType* t) {
 			uint32_t (&a)[5] = t->actions;
-			const uint32_t special = a[UnitType::special_actions], worker = a[UnitType::worker_actions],
-						   air = a[UnitType::air_missions];
+			const uint32_t special = a[biq::UnitType::special_actions], worker = a[biq::UnitType::worker_actions],
+						   air = a[biq::UnitType::air_missions];
 			const auto add = [&](bool on, uint32_t bit) {
-				if (on) a[UnitType::actions_mix] |= bit;
+				if (on) a[biq::UnitType::actions_mix] |= bit;
 			};
 			add(special >> 4 & 1, 0x2);
 			add(worker & 5, 0x4);
@@ -371,38 +377,38 @@ void civ3::biq::read_unit_types(Scenario* s, CrtFile* stream) {
 			add(air >> 4 & 1, 0x2000);
 		});
 	}
-	const auto immobile = [&](UnitType* t) {
-		return unit_type::has_ability(t, int32_t{UnitType::immobile});
+	const auto immobile = [&](biq::UnitType* t) {
+		return t->has_ability(int32_t{biq::UnitType::immobile});
 	};
 	if (version.below(11.0f)) {
 		note(::source_literals::str_prto_v11_00.ptr());
-		each([&](UnitType* t) {
+		each([&](biq::UnitType* t) {
 			uint32_t (&a)[5] = t->actions;
-			if (a[UnitType::orders] >> 2 & 1) a[UnitType::orders] |= 0x40;
-			if (t->ai_strategies >> 3 & 1) a[UnitType::orders] |= 0x20;
-			if (!immobile(t) && t->attack > 0 && t->unit_class == UnitType::land)
-				a[UnitType::special_actions] |= 0x200;
+			if (a[biq::UnitType::orders] >> 2 & 1) a[biq::UnitType::orders] |= 0x40;
+			if (t->ai_strategies >> 3 & 1) a[biq::UnitType::orders] |= 0x20;
+			if (!immobile(t) && t->attack > 0 && t->unit_class == biq::UnitType::land)
+				a[biq::UnitType::special_actions] |= 0x200;
 			for (const uint32_t bit : {0x2000u, 0x4000u, 0x8000u})
-				if (t->ai_strategies >> UnitType::terraform & 1) a[UnitType::worker_actions] |= bit;
-			if (a[UnitType::orders] >> 6 & 1) a[UnitType::actions_mix] |= 0x1;
-			if (a[UnitType::worker_actions] >> 11 & 1) a[UnitType::actions_mix] |= 0x4000;
-			if (a[UnitType::orders] >> 4 & 1 || a[UnitType::air_missions] >> 3 & 1)
-				a[UnitType::actions_mix] |= 0x8000;
+				if (t->ai_strategies >> biq::UnitType::terraform & 1) a[biq::UnitType::worker_actions] |= bit;
+			if (a[biq::UnitType::orders] >> 6 & 1) a[biq::UnitType::actions_mix] |= 0x1;
+			if (a[biq::UnitType::worker_actions] >> 11 & 1) a[biq::UnitType::actions_mix] |= 0x4000;
+			if (a[biq::UnitType::orders] >> 4 & 1 || a[biq::UnitType::air_missions] >> 3 & 1)
+				a[biq::UnitType::actions_mix] |= 0x8000;
 		});
 	}
 	if (version.below(11.01f)) {
 		note(::source_literals::str_prto_v11_01.ptr());
-		each([&](UnitType* t) {
-			if (!immobile(t)) t->actions[UnitType::orders] |= 0x20;
+		each([&](biq::UnitType* t) {
+			if (!immobile(t)) t->actions[biq::UnitType::orders] |= 0x20;
 		});
 	}
 	if (version.below(11.03f)) {
 		note(::source_literals::str_prto_v11_03.ptr());
-		each([&](UnitType* t) { t->actions[UnitType::actions_mix] |= 0x10000; });
+		each([&](biq::UnitType* t) { t->actions[biq::UnitType::actions_mix] |= 0x10000; });
 	}
 	if (version.below(11.05f)) {
 		note(::source_literals::str_prto_v11_05.ptr());
-		each([&](UnitType* t) {
+		each([&](biq::UnitType* t) {
 			if (t->bombard_strength > 0) t->bombard_effects = 1;
 		});
 	}

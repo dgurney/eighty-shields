@@ -48,12 +48,12 @@ void text(uint32_t index, char* value) {
 void message(int32_t x, int32_t y, const char* key, bool hidden) {
 	civ3::game::the_interface().map_message(x, y, key, static_cast<int32_t>(hidden));
 }
-int32_t draw(uint32_t n) { return civ3::random::draw(&civ3::the_game().random, n); }
+int32_t draw(uint32_t n) { return civ3::the_game().random.draw(n); }
 // A winner that will advance uses the loser's place only when that place
 // has at most one defender left; otherwise its own place is shown.
 bool at_loser(Unit* loser, bool advancing) {
 	if (!advancing) return false;
-	const bool water = civ3::tile::is_water(civ3::map::tile_at(loser->x, loser->y));
+	const bool water = static_cast<bool>(civ3::map::tile_at(loser->x, loser->y)->is_water());
 	return civ3::map::count_units_at(loser->x, loser->y, 6, -1, water, -1) <= 1;
 }
 void status(Unit* u, uint32_t flag) {
@@ -61,23 +61,22 @@ void status(Unit* u, uint32_t flag) {
 	else if (civ3::net::is_multiplayer_host()) civ3::net::send_unit_status(&civ3::the_mp_object(), u->id, flag);
 }
 Unit* spawn(Unit* u, int32_t type, int32_t x, int32_t y, bool leader, int32_t race) {
-	return civ3::players::spawn_unit(civ3::player(u->owner), type, x, y, -1, -1, 1, static_cast<int32_t>(leader), race);
+	return civ3::player(u->owner)->spawn_unit(type, x, y, -1, -1, 1, static_cast<int32_t>(leader), race);
 }
 
 } // namespace
 
-namespace civ3::units {
-
-void score_kill(Unit* u, Unit* loser, bool advancing) {
+void civ3::Unit::score_kill(Unit* loser, bool advancing) {
+	Unit* u = this;
 	if (!loser || civ3::player(u->owner)->id == 0) return;
 	const int32_t race = loser->race;
-	civ3::players::count_aggression(player(u->owner), loser->owner, 2);
+	player(u->owner)->count_aggression(loser->owner, 2);
 	Unit* container = find_unit(&the_unit_list(), u->container);
-	if (container && has_ability(container, 0x12))
+	if (container && container->has_ability(0x12))
 		civ3::player(u->owner)->flags |= 1;
-	if (has_ability(u, 0xf) && loser->owner != 0 &&
+	if (u->has_ability(0xf) && loser->owner != 0 &&
 	    civ3::player(u->owner)->golden_age_end == -1)
-		players::start_golden_age(player(u->owner));
+		player(u->owner)->start_golden_age();
 	const int32_t experience = u->experience;
 	if (experience < 3) {
 		int32_t chance = experience == 0 ? 2 : experience == 1 ? 4 : 8;
@@ -96,7 +95,7 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 					const bool there = at_loser(loser, advancing);
 					message(there ? loser->x : u->x, there ? loser->y : u->y, civ3::temp_str().ptr(), false);
 					if (u->animation.holds_art &&
-					    (civ3::game::preferences_for(&civ3::the_game(), civ3::scenario::unit_type(u->type)->unit_class) & 0x400) &&
+					    (civ3::the_game().preferences_for(civ3::scenario::unit_type(u->type)->unit_class) & 0x400) &&
 					    civ3::scenario::unit_type(u->type)->unit_class != UnitType::air) {
 						civ3::game::the_interface().play_unit(u, 9, 0);
 					}
@@ -105,13 +104,13 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 				net::send_unit_experience(&the_mp_object(), u->id, experience + 1);
 			}
 		} else {
-			status(u, 2);
+			::status(u, 2);
 		}
 	} else if (civ3::scenario::unit_type(u->type)->unit_class == UnitType::land && loser->owner != 0 && !(u->status & Unit::made_leader) &&
-	           (!container || !has_ability(container, 0x12))) {
+	           (!container || !container->has_ability(0x12))) {
 		const int32_t leader_type = civ3::the_scenario().rules.battle_created_unit;
 		if (civ3::player(u->owner)->unit_type_counts[leader_type] == 0) {
-			const bool wonder = players::count_wonders_with_small_flag(player(u->owner), 1, nullptr) > 0;
+			const bool wonder = player(u->owner)->count_wonders_with_small_flag(1, nullptr) > 0;
 			const uint32_t chance = (wonder ? 12u : 16u) * (advancing ? 1u : 2u);
 			if (draw(chance) == 0) {
 				const bool there = at_loser(loser, advancing);
@@ -123,16 +122,16 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 						if (!civ3::net::is_multiplayer()) civ3::game::the_interface().name_unit(u, 1);
 					}
 					// 0x005bf780 pushes all three of the leader's fields as dwords.
-					civ3::replay::add(&civ3::the_replay(), 0xd, leader->owner, leader->x, leader->y, name_of(leader), 0);
+					civ3::the_replay().add(0xd, leader->owner, leader->x, leader->y, name_of(leader), 0);
 				}
-				status(u, Unit::made_leader);
+				::status(u, Unit::made_leader);
 			}
 		}
 	}
 	UnitType* type = civ3::scenario::unit_type(u->type);
 	if ((type->actions[1] & 0x10040000) && type->enslave_results_in != -1) {
 		Unit* captured = nullptr;
-		const bool water = tile::is_water(map::tile_at(u->x, u->y));
+		const bool water = static_cast<bool>(map::tile_at(u->x, u->y)->is_water());
 		if (water && (the_game().flags & 0x24000) && civ3::the_scenario().game_setup.capture_any_flag &&
 		    civ3::scenario::unit_type(loser->type)->unit_class == UnitType::sea) {
 			for (int32_t id = 0; id <= the_unit_list().last; ++id) {
@@ -142,8 +141,8 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 				Unit* made = spawn(u, flag->type, u->x, u->y, false, -1);
 				made->captive_race = flag->captive_race;
 				made->container = captured->id;
-				set_state(made, 1);
-				if (has_ability(captured, 0x12)) load_into_army(captured, made);
+				made->set_state(1);
+				if (captured->has_ability(0x12)) captured->load_into_army(made);
 				if (u->owner == civ3::game::the_interface().screen_player()) {
 					text(0, civ3::scenario::unit_type(u->type)->name.ptr());
 					text(1, civ3::scenario::unit_type(flag->type)->name.ptr());
@@ -166,6 +165,4 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 	if (u->experience == 3 && civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea)
 		civ3::player(u->owner)->flags |= 0x100;
 }
-
-} // namespace civ3::units
 

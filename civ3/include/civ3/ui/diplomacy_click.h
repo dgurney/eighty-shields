@@ -70,32 +70,5 @@ void mp_send_bounce_trespassers(MpObject* self, int32_t whose, int32_t from);
 
 } // namespace ui
 
-namespace players {
-
-// A hotseat game's deal between two people: what each offers the other,
-// kept from one's turn to the other's, and whether each has accepted it.
-// Its acceptance of `other`'s turned over (0x0051c940), and asked
-// (0x0051c960).
-void toggle_hotseat_accepted(Player* p, int32_t other);
-uint8_t hotseat_accepted(Player* p, int32_t other);
-// Its offers to `other` (0x0051c970).
-TripleList* hotseat_offers(Player* p, int32_t other);
-// An offer to `other` put first (0x0056b2b0) or last (0x0056b320) of them,
-// or the first like it taken off (0x0056b390); each takes back the
-// acceptance of the screen's player and of `other`.
-void hotseat_offer_first(Player* p, int32_t kind, int32_t id, int32_t amount, int32_t other);
-void hotseat_offer(Player* p, int32_t kind, int32_t id, int32_t amount, int32_t other);
-void hotseat_withdraw(Player* p, int32_t kind, int32_t id, int32_t amount, int32_t other);
-
-// The deals in force with `other` (Player::lists), each a head node (its
-// count of items, the turn it ends) and its items: the first node
-// (0x0051c9e0), the one after `node` or none after none (0x0051ca00, which
-// reads neither the player nor `other`), and `node` taken off the list and
-// deleted, what followed it or none (0x0051ca20).
-TripleNode* first_deal_node(Player* p, int32_t other);
-TripleNode* next_deal_node(Player* p, int32_t other, TripleNode* node);
-TripleNode* remove_deal_node(Player* p, int32_t other, TripleNode* node);
-
-} // namespace players
 } // namespace civ3
 

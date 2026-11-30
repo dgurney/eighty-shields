@@ -37,22 +37,14 @@ struct PathFinder {
 		at_war = 2,
 		at_peace = 4,
 	};
+
+	int32_t find(uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
+	bool in_range(int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
+	int32_t find_unit();
+	int32_t find_city();
+	int32_t find_tile(uint32_t overlays, bool known_only);
+
+	PathFinder* scalar_deleting_destructor(uint32_t flags);
 };
-
-namespace path_finder {
-
-int32_t find(PathFinder* f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only);
-bool in_range(PathFinder* f, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range);
-int32_t find_unit(PathFinder* f);
-int32_t find_city(PathFinder* f);
-int32_t find_tile(PathFinder* f, uint32_t overlays, bool known_only);
-
-} // namespace path_finder
-
-namespace units {
-
-bool bombard_may_hit(Unit* u, bool lethal_land, bool lethal_sea);
-
-} // namespace units
 
 } // namespace civ3

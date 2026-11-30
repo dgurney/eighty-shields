@@ -134,21 +134,24 @@ bool civ3::paths::ptw_folder(char* buffer, uint32_t size) {
 	return install_path(buffer, size, std::string(platform::vfs::kInstallRoot) + "\\civ3PTW");
 }
 
-char* civ3::paths::scenario_civ3_folder(Scenario* scenario) {
+char* civ3::Scenario::get_civ3_folder() {
+	Scenario* scenario = this;
 	// The byte before civ3_folder is from_saved_game.
 	const uint8_t before = scenario->from_saved_game;
-	return folder<civ3_folder>(scenario->civ3_folder, before);
+	return folder<paths::civ3_folder>(scenario->civ3_folder, before);
 }
 
-char* civ3::paths::scenario_ptw_folder(Scenario* scenario) {
+char* civ3::Scenario::get_ptw_folder() {
+	Scenario* scenario = this;
 	// The byte before ptw_folder is civ3_folder's last.
 	const uint8_t before = static_cast<uint8_t>(scenario->civ3_folder[max_path - 1]);
-	return folder<ptw_folder>(scenario->ptw_folder, before);
+	return folder<paths::ptw_folder>(scenario->ptw_folder, before);
 }
 
 // ------------------------------------------------------------ the scenario's folder
 
-void civ3::paths::scenario_set_folder(ScenarioBase* scenario, const char* path) {
+void civ3::ScenarioBase::set_folder(const char* path) {
+	ScenarioBase* scenario = this;
 	std::string dir = text(path).substr(0, max_path - 1);
 	if (!dir.empty() && dir.back() != '\\') {
 		if (const size_t dot = dir.rfind('.'); dot != std::string::npos) dir.resize(dot);
@@ -187,28 +190,30 @@ uint32_t civ3::paths::file_adler32(const char* path) {
 	return sum;
 }
 
-void civ3::paths::scenario_find_folder(Scenario* scenario, const char* path) {
+void civ3::Scenario::find_folder(const char* path) {
+	Scenario* scenario = this;
 	// The original's buffer is MAX_PATH bytes, which a folder, "Scenarios\\"
 	// and a long file name overrun; this one holds the longest of them.
 	civ3::FixedString<finder_size> local{};
-	const uint32_t sum = file_adler32(path);
+	const uint32_t sum = paths::file_adler32(path);
 	const std::string name = text(path);
 	const std::string base = name.substr(name.rfind('\\') + 1);
 	const auto same_file = [&](std::string_view candidate) {
 		local.assign(candidate);
-		return exists(local.ptr()) && file_adler32(local.ptr()) == sum;
+		return exists(local.ptr()) && paths::file_adler32(local.ptr()) == sum;
 	};
 	const auto in = [&](char* folder) { return text(folder) + std::string(scenarios) + base; };
 	const bool found = same_file(name) || same_file(std::string(scenarios) + base) ||
-	                   same_file(in(scenario_ptw_folder(scenario))) ||
-	                   same_file(in(scenario_civ3_folder(scenario)));
+	                   same_file(in(scenario->get_ptw_folder())) ||
+	                   same_file(in(scenario->get_civ3_folder()));
 	if (!found) local[0] = 0;
-	scenario_set_folder(scenario, local.ptr());
+	scenario->set_folder(local.ptr());
 }
 
 // ------------------------------------------------------------ the resolver
 
-char* civ3::paths::scenario_resolve(Scenario* scenario, const char* name, bool fatal) {
+char* civ3::Scenario::resolve(const char* name, bool fatal) {
+	Scenario* scenario = this;
 	civ3::FixedString<max_path>& found = scenario->found;
 	const std::string file = text(name);
 	const auto try_at = [&](std::string candidate) {
@@ -253,8 +258,8 @@ char* civ3::paths::scenario_resolve(Scenario* scenario, const char* name, bool f
 		if (in("Fantasy")) return found.ptr();
 	}
 	if (try_at("")) return found.ptr();
-	if (try_at(text(scenario_ptw_folder(scenario)))) return found.ptr();
-	if (try_at(text(scenario_civ3_folder(scenario)))) return found.ptr();
+	if (try_at(text(scenario->get_ptw_folder()))) return found.ptr();
+	if (try_at(text(scenario->get_civ3_folder()))) return found.ptr();
 	put_found(scenario, file);
 	if (fatal) {
 		engine::text_param_string(0, name, -1, -1);

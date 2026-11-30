@@ -30,7 +30,7 @@ constexpr uint32_t barbarians = 0;
 // The tile at (x, y), as tile_at computes its index: the original inlines it.
 Tile* tile(civ3::Map* map, uint32_t x, uint32_t y) {
 	const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * y + ((x & 0xFFFF) >> 1)) & 0xFFFF;
-	return civ3::map::tile(map, static_cast<int32_t>(index));
+	return map->tile(static_cast<int32_t>(index));
 }
 
 int16_t landmass(Tile* t) { return static_cast<int16_t>(t->get_landmass()); }
@@ -117,9 +117,9 @@ uint32_t scan_in_full(const Scan& s, uint32_t x, uint32_t y, int32_t neighbours,
 	for (; i < neighbours; ++i) {
 		civ3::map::neighbor_offset(i, &dx, &dy);
 		const auto nx = static_cast<uint32_t>(
-			civ3::map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx))));
+			map->wrap_x(static_cast<int32_t>(x + static_cast<uint32_t>(dx))));
 		const auto ny = static_cast<uint32_t>(
-			civ3::map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy))));
+			map->wrap_y(static_cast<int32_t>(y + static_cast<uint32_t>(dy))));
 		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map->width || static_cast<int32_t>(ny) < 0 ||
 		    static_cast<int32_t>(ny) >= map->height)
 			continue;
@@ -177,7 +177,7 @@ uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int3
 	// stand for.
 	const auto place = [&](uint32_t px, uint32_t py) { return py * static_cast<uint32_t>(s.width) + px; };
 	const auto index = [&](uint32_t px, uint32_t py) {
-		return static_cast<uint32_t>(civ3::map::tile_index(s.map, static_cast<int32_t>(px), static_cast<int32_t>(py)));
+		return static_cast<uint32_t>(s.map->tile_index(static_cast<int32_t>(px), static_cast<int32_t>(py)));
 	};
 	const uint32_t generation = m.generation;
 	EnemyScanMemo::Entry& centre = m.entries[index(x, y)];
@@ -188,7 +188,7 @@ uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int3
 	const auto landmass_of = [&](uint32_t i) {
 		EnemyScanMemo::Entry& e = m.entries[i];
 		if (e.landmass_generation != generation) {
-			e.landmass = landmass(civ3::map::tile(s.map, static_cast<int32_t>(i)));
+			e.landmass = landmass(s.map->tile(static_cast<int32_t>(i)));
 			e.landmass_generation = generation;
 		}
 		return e.landmass;
@@ -299,7 +299,10 @@ EnemyScanMemo::Scope::~Scope() {
 	installed = previous;
 }
 
-uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
+} // namespace civ3::players
+
+uint32_t civ3::Player::find_enemy_near_memo(uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
+	Player* p = this;
 	Scan s = scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units);
 	if (!installed) return scan_in_full(s, x, y, neighbours, found);
 	int32_t remembered_found;
@@ -320,8 +323,8 @@ uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, 
 // Scan the first `neighbours` tiles around (x, y) on the same landmass for a qualifying enemy
 // (0x00449810). Returns 1 if found (writing its index to `found`), else 0 in the low byte (high
 // bytes preserve loop counter).
-uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
+uint32_t civ3::Player::find_enemy_near(uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
+	Player* p = this;
 	return scan_in_full(scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units), x, y, neighbours, found);
 }
 
-} // namespace civ3::players

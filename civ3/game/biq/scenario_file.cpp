@@ -36,6 +36,7 @@
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.
 
+#include <functional>
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/global.h"
@@ -161,7 +162,7 @@ void civ3::biq::read_version(BiqVersion* version, CrtFile* file) {
 
 // ------------------------------------------------------------ the sum
 
-uint32_t civ3::biq::file_adler32(Scenario*, const char* path) {
+uint32_t civ3::Scenario::file_adler32(const char* path) {
 	return paths::file_adler32(path);
 }
 
@@ -230,7 +231,7 @@ private:
 	// A section's reader (section_readers.h), where the mask has its bits.
 	template <auto Read> void reader(uint32_t word, uint32_t bits) {
 		if (!wanted(word, bits)) return;
-		Read(s_, f_);
+		(s_->*Read)(f_);
 		done(word, bits);
 	}
 
@@ -251,7 +252,7 @@ private:
 	template <auto read, class V, class Each>
 	void records(int32_t& count, V* const& array, Each each) const {
 		for (int32_t i = 0; i < count; ++i) {
-			read(&array[i], f_);
+			std::invoke(read, &array[i], f_);
 			each(i);
 		}
 	}
@@ -297,9 +298,9 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 		if (!wanted(2, 1)) return;
 		header(game_header);
 		biq::GameSetup* g = &s->game_setup;
-		civ3::biq::game_setup::reset(g);
+		g->reset();
 		const biq::Version version(s);
-		civ3::biq::game_setup::read(g, f_, version.bits());
+		g->read(f_, version.bits());
 		if (version.below(game_rules_below)) {
 			debug_message(::source_literals::str_game_12_08.ptr());
 			g->rules |= biq::GameSetup::added_in_12_08;
@@ -307,49 +308,49 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 		done(2, 1);
 		return;
 	}
-	case biq::Leader::tag: return reader<biq::read_leaders>(2, 2);
-	case biq::Building::tag: return reader<biq::read_buildings>(0, 1);
-	case biq::Difficulty::tag: return reader<biq::read_difficulties>(0, 8);
-	case biq::Espionage::tag: return reader<biq::read_espionage>(0, 0x20);
-	case biq::Government::tag: return reader<biq::read_governments>(0, 0x100);
-	case biq::Rules::tag: return reader<biq::read_rules>(0, 0x200);
-	case biq::UnitType::tag: return reader<biq::read_unit_types>(0, 0x400);
-	case biq::Civilization::tag: return reader<biq::read_civilizations>(0, 0x800);
-	case biq::Terrain::tag: return reader<biq::read_terrains>(0, 0x2000);
-	case biq::WorkerJob::tag: return reader<biq::read_worker_jobs>(0, 0x4000);
-	case biq::WorldSize::tag: return reader<biq::read_world_sizes>(0, 0x8000);
-	case biq::Unit::tag: return reader<biq::read_units>(1, 8);
-	case world_map_tag: return reader<biq::read_world_map>(1, 0x10);
-	case continents_tag: return reader<biq::read_continents>(1, 0x20);
-	case tiles_tag: return reader<biq::read_tiles>(1, 0x40);
-	case world_characteristics_tag: return reader<biq::read_world_characteristics>(1, 0x80);
+	case biq::Leader::tag: return reader<&Scenario::read_leaders>(2, 2);
+	case biq::Building::tag: return reader<&Scenario::read_buildings>(0, 1);
+	case biq::Difficulty::tag: return reader<&Scenario::read_difficulties>(0, 8);
+	case biq::Espionage::tag: return reader<&Scenario::read_espionage>(0, 0x20);
+	case biq::Government::tag: return reader<&Scenario::read_governments>(0, 0x100);
+	case biq::Rules::tag: return reader<&Scenario::read_rules>(0, 0x200);
+	case biq::UnitType::tag: return reader<&Scenario::read_unit_types>(0, 0x400);
+	case biq::Civilization::tag: return reader<&Scenario::read_civilizations>(0, 0x800);
+	case biq::Terrain::tag: return reader<&Scenario::read_terrains>(0, 0x2000);
+	case biq::WorkerJob::tag: return reader<&Scenario::read_worker_jobs>(0, 0x4000);
+	case biq::WorldSize::tag: return reader<&Scenario::read_world_sizes>(0, 0x8000);
+	case biq::Unit::tag: return reader<&Scenario::read_units>(1, 8);
+	case world_map_tag: return reader<&Scenario::read_world_map>(1, 0x10);
+	case continents_tag: return reader<&Scenario::read_continents>(1, 0x20);
+	case tiles_tag: return reader<&Scenario::read_tiles>(1, 0x40);
+	case world_characteristics_tag: return reader<&Scenario::read_world_characteristics>(1, 0x80);
 	case flavors_tag:
 		// FLAV's reader takes the section after its tag, which the loader reads.
 		if (!wanted(0, 0x10000)) return;
 		crt::fread(&flavors_tag_storage, 4u, 1u, f_);
-		civ3::biq::flavors::read(s->flavors, f_);
+		s->flavors->read(f_);
 		done(0, 0x10000);
 		return;
 	case biq::Resource::tag:
 		if (!wanted(0, 0x80)) return;
-		civ3::biq::resources_resize(s, static_cast<int32_t>(header(resources_header)));
-		records<biq::resource::read>(s->resource_count, s->resources);
+		s->resources_resize(static_cast<int32_t>(header(resources_header)));
+		records<&biq::Resource::read>(s->resource_count, s->resources);
 		done(0, 0x80);
 		return;
 	case biq::Tech::tag:
 		if (!wanted(0, 0x1000)) return;
-		civ3::biq::resize_techs(s, static_cast<int32_t>(header(techs_header)));
+		s->resize_techs(static_cast<int32_t>(header(techs_header)));
 		s->dated_tech_count = 0;
-		records<biq::tech::read>(s->tech_count, s->techs, [&](int32_t i) {
+		records<&biq::Tech::read>(s->tech_count, s->techs, [&](int32_t i) {
 			if (s->techs[static_cast<uint32_t>(i)].era != -1) ++s->dated_tech_count;
 		});
 		done(0, 0x1000);
 		return;
 	case biq::Citizen::tag:
 		if (!wanted(0, 2)) return;
-		civ3::biq::resize_citizens(s, static_cast<int32_t>(header(citizens_header)));
+		s->resize_citizens(static_cast<int32_t>(header(citizens_header)));
 		s->default_citizen = 0;
-		records<biq::citizen::read>(s->citizen_count, s->citizens,
+		records<&biq::Citizen::read>(s->citizen_count, s->citizens,
 		        [&](int32_t i) {
 			        if (s->citizens[static_cast<uint32_t>(i)].is_default) s->default_citizen = i;
 		        });
@@ -359,9 +360,9 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 		if (!wanted(0, 0x40)) return;
 		const uint32_t count = header(experience_header);
 		if (count != expected_count) count_error(::source_literals::str_bic_error_expr.ptr());
-		civ3::biq::resize_experience(s, static_cast<int32_t>(count));
+		s->resize_experience(static_cast<int32_t>(count));
 		for (int32_t i = 0; i < s->experience_count; ++i)
-			biq::experience::read(&s->experience[static_cast<uint32_t>(i)], f_);
+			s->experience[static_cast<uint32_t>(i)].read(f_);
 		done(0, 0x40);
 		return;
 	}
@@ -369,9 +370,9 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 		if (!wanted(0, 0x10)) return;
 		const uint32_t count = header(eras_header);
 		if (count != expected_count) count_error(::source_literals::str_bic_error_eras.ptr());
-		civ3::biq::resize_eras(s, static_cast<int32_t>(count));
+		s->resize_eras(static_cast<int32_t>(count));
 		for (int32_t i = 0; i < s->era_count; ++i)
-			biq::era::read(&s->eras[static_cast<uint32_t>(i)], f_);
+			s->eras[static_cast<uint32_t>(i)].read(f_);
 		done(0, 0x10);
 		return;
 	}
@@ -385,31 +386,31 @@ void Loader::dispatch(uint32_t tag, Load& r) {
 		uint32_t read_count{};
 		crt::fread(&read_count, 4u, 1u, f_);
 		const uint32_t count = read_count;
-		civ3::biq::resize_cultures(s, static_cast<int32_t>(count));
+		s->resize_cultures(static_cast<int32_t>(count));
 		s->lowest_culture_ratio = 0;
 		s->lowest_culture_ratio_index = -1;
 		for (int32_t i = 0; i < s->culture_count; ++i)
-			biq::culture::read(&s->cultures[static_cast<uint32_t>(i)], f_);
-		biq::find_lowest_culture_ratio(s);
+			s->cultures[static_cast<uint32_t>(i)].read(f_);
+		s->find_lowest_culture_ratio();
 		done(0, 4);
 		return;
 	}
 	case biq::StartLocation::tag:
 		if (!wanted(1, 4)) return;
-		civ3::biq::resize_start_locations(s, static_cast<int32_t>(header(start_locations_header)));
-		records<biq::start_location::read>(s->start_location_count, s->start_locations);
+		s->resize_start_locations(static_cast<int32_t>(header(start_locations_header)));
+		records<&biq::StartLocation::read>(s->start_location_count, s->start_locations);
 		done(1, 4);
 		return;
 	case biq::Colony::tag:
 		if (!wanted(1, 2)) return;
-		civ3::biq::resize_colonies(s, static_cast<int32_t>(header(colonies_header)));
-		records<biq::colony::read>(s->colony_count, s->colonies);
+		s->resize_colonies(static_cast<int32_t>(header(colonies_header)));
+		records<&biq::Colony::read>(s->colony_count, s->colonies);
 		done(1, 2);
 		return;
 	case biq::City::tag:
 		if (!wanted(1, 1)) return;
-		civ3::biq::resize_cities(s, static_cast<int32_t>(header(cities_header)));
-		records<biq::city::read>(s->city_count, s->cities);
+		s->resize_cities(static_cast<int32_t>(header(cities_header)));
+		records<&biq::City::read>(s->city_count, s->cities);
 		done(1, 1);
 		return;
 	default: return;
@@ -435,7 +436,8 @@ void Loader::skip(uint32_t tag) const {
 
 } // namespace
 
-int32_t civ3::biq::load_file(Scenario* s, const char* path, const uint32_t* mask) {
+int32_t civ3::Scenario::load_file(const char* path, const uint32_t* mask) {
+	Scenario* s = this;
 	s->old_format = 0;
 	lstrcpyn(s->load_path.ptr(), path, max_path);
 	civ3::CrtFile* const f = crt::fopen(path, ::civ3::source_literals::str_rb.ptr());
@@ -444,7 +446,7 @@ int32_t civ3::biq::load_file(Scenario* s, const char* path, const uint32_t* mask
 	s->biq_size = static_cast<uint32_t>(crt::ftell(f));
 	crt::fseek(f, 0, seek_set);
 	uint32_t tag{};
-	Load r = loaded;
+	Load r = Load::loaded;
 	if (s->biq_size > largest_file) {
 		r = too_large;
 	} else if (crt::fread(&tag, 1u, 4u, f) != 4) {
@@ -459,7 +461,7 @@ int32_t civ3::biq::load_file(Scenario* s, const char* path, const uint32_t* mask
 			if (crt::fread(&tag, 1u, 4u, f) != 4) break;
 			crt::fseek(f, start, seek_set);
 			r = loader.section(tag, start);
-		} while (r == loaded);
+		} while (r == Load::loaded);
 	}
 	crt::fclose(f);
 	return r;
@@ -521,22 +523,23 @@ void set_text(civ3::game::Popup& popup, const char* key, uint32_t flags = 0) {
 
 } // namespace
 
-int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* mask) {
+int32_t civ3::Scenario::load_sequence(const char* path, const uint32_t* mask) {
+	Scenario* s = this;
 	const platform::input::SystemCursor old_cursor = platform::input::cursor();
 	platform::input::set_cursor(idc_wait);
 	const auto word = [&](uint32_t k) -> decltype(auto) { return mask[static_cast<int32_t>(k)]; };
 	for (uint32_t k = 0; k < mask_words; ++k)
 		if (word(k)) s->sections_loaded[k] = 0;
 	if (word(2)) {
-		civ3::biq::resize_leaders(s, 0);
+		s->resize_leaders(0);
 		s->first_human_player = -1;
-		civ3::biq::game_setup::reset(&s->game_setup);
+		s->game_setup.reset();
 	}
 	if (word(1)) {
-		civ3::biq::resize_start_locations(s, 0);
-		civ3::biq::resize_cities(s, 0);
-		civ3::biq::resize_units(s, 0);
-		civ3::biq::resize_colonies(s, 0);
+		s->resize_start_locations(0);
+		s->resize_cities(0);
+		s->resize_units(0);
+		s->resize_colonies(0);
 	}
 
 	ScenarioLoadText copies{};
@@ -546,7 +549,7 @@ int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* 
 	TempFile* temp = &copies.temporary;
 	temp->name[0] = 0;
 	const char* const file = save::decompress_file(temp, path, nullptr);
-	int32_t r = load_file(s, file, mask);
+	int32_t r = s->load_file(file, mask);
 	s->loaded = r == 0;
 	if (r == 0) {
 		if (!s->sections_loaded[0]) {
@@ -574,7 +577,7 @@ int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* 
 					const auto rules_mask = rules_mask_storage;
 					rules_mask[0] = none;
 					for (uint32_t k = 1; k < mask_words; ++k) rules_mask[k] = 0;
-					r = load_sequence(s, default_rules(s), rules_mask);
+					r = s->load_sequence(default_rules(s), rules_mask);
 					s->default_rules_kind = s->rules_kind;
 				}
 				s->unknown_331 = 0;
@@ -589,7 +592,7 @@ int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* 
 				crt::fread(&expected, 4u, 1u, mb);
 				crt::fclose(mb);
 			}
-			if (file_adler32(s, file) != expected)
+			if (s->file_adler32(file) != expected)
 				s->rules_kind = 0;
 			else if (!s->rules_kind)
 				s->rules_kind = 1;
@@ -600,7 +603,7 @@ int32_t civ3::biq::load_sequence(Scenario* s, const char* path, const uint32_t* 
 		    !static_cast<uint8_t>(civ3::net::is_multiplayer()) && s->leader_count != 0 &&
 		    s->first_human_player != 0) {
 			for (int32_t i = s->first_human_player; i > 0; --i)
-				civ3::scenario::swap_players(s, i, i - 1);
+				s->swap_players(i, i - 1);
 			s->first_human_player = 0;
 		}
 	}

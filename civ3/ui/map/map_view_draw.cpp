@@ -76,7 +76,7 @@ void copy_pixels(MapViewTile* t, const From& from, const To& to) {
 // Whether the screen's player has explored the tile (x, y).
 bool explored(int32_t x, int32_t y) {
 	const int32_t viewer = civ3::the_main_screen().screen_player;
-	Tile* t = civ3::map::tile_at(&the_map(), x, y);
+	Tile* t = the_map().tile_at(x, y);
 	return (t->explored & (1u << (civ3::player(viewer)->id & 31))) != 0;
 }
 
@@ -186,11 +186,11 @@ void map_view_refresh(MapView* self, int32_t x, int32_t y, int32_t level) {
 			int32_t tx = col;
 			if (map->wrap_flags & Map::wraps_x) tx = col < 0 ? w + col : col >= w ? col - w : col;
 			if (tx < 0 || tx >= w) continue;
-			Tile* tile = civ3::map::tile_at(map, tx, row);
+			Tile* tile = map->tile_at(tx, row);
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
 			MapViewTile* t = record(self, tx, row);
 			if (owner > 0 && owner < 0x20) {
-				const uint32_t colour = civ3::players::civ_color(civ3::player(owner));
+				const uint32_t colour = civ3::player(owner)->civ_color();
 				map_view_tint_land(self, &self->territory, t, static_cast<int32_t>(colour));
 			} else {
 				copy_pixels(t, [&] { return jgl_of(&self->shaded); }, [&] { return jgl_of(&self->territory); });
@@ -387,8 +387,8 @@ void map_view_draw_city(MapView* self, MapViewTile* tile) {
 	else if (r > 4) r = 4;
 	if (!tile) return;
 	Map* map = &the_map();
-	const int32_t x = map::wrap_x(map, int32_t{tile->x});
-	const int32_t y = map::wrap_y(map, int32_t{tile->y});
+	const int32_t x = map->wrap_x(int32_t{tile->x});
+	const int32_t y = map->wrap_y(int32_t{tile->y});
 	// A record's place is on the map, which its wrap keeps, so the
 	// original's path for one off it (0x00579191 on) is left out: its four
 	// callers (0x00578b46, 0x00578bef, 0x005790d5, 0x0057aed0) call it only
@@ -435,8 +435,8 @@ void replay_mark_city(MapView* self, int32_t tx, int32_t ty) {
 	MapViewTile* tile = record(self, tx, ty);
 	if (!tile) return;
 	Map* map = &the_map();
-	const int32_t x = map::wrap_x(map, int32_t{tile->x});
-	const int32_t y = map::wrap_y(map, int32_t{tile->y});
+	const int32_t x = map->wrap_x(int32_t{tile->x});
+	const int32_t y = map->wrap_y(int32_t{tile->y});
 	// A record's place is on the map, which its wrap keeps, so the
 	// original's path for one off it (0x005798c7 to 0x005798df, which leaves
 	// tx and ty as the pixel) is left out: the lay-out gives every record
@@ -474,10 +474,10 @@ void map_view_draw_territory(MapView* self) {
 	for (int32_t y = 0; y < map->height; ++y)
 		for (int32_t x = 0; x < map->width; ++x) {
 			if ((x + y) & 1) continue;
-			Tile* tile = civ3::map::tile_at(map, x, y);
+			Tile* tile = map->tile_at(x, y);
 			const uint8_t owner = static_cast<uint8_t>(tile->get_territory());
 			if (owner == 0 || owner >= 0x20) continue;
-			const uint32_t colour = civ3::players::civ_color(civ3::player(owner));
+			const uint32_t colour = civ3::player(owner)->civ_color();
 			map_view_tint_land(self, &self->territory, record(self, x, y), static_cast<int32_t>(colour));
 		}
 }
@@ -540,11 +540,11 @@ void map_view_draw_view_box(MapView* self) {
 		int32_t x, y;
 	};
 	const auto pixel = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
-		const int32_t wy = map::wrap_y(map, y);
-		const int32_t wx = map::wrap_x(map, x);
-		const int32_t tx = map::wrap_x(map, wx);
-		const int32_t ty = map::wrap_y(map, wy);
-		if (!map::in_bounds(map, tx, ty)) return Pixel{false, 0, 0};
+		const int32_t wy = map->wrap_y(y);
+		const int32_t wx = map->wrap_x(x);
+		const int32_t tx = map->wrap_x(wx);
+		const int32_t ty = map->wrap_y(wy);
+		if (!map->in_bounds(tx, ty)) return Pixel{false, 0, 0};
 		const int32_t px = static_cast<int32_t>(static_cast<uint32_t>(tx) * static_cast<uint32_t>(w)) / map->width;
 		return Pixel{true, px, static_cast<int32_t>(static_cast<uint32_t>(ty) * static_cast<uint32_t>(h)) / (map->height - 1)};
 	};

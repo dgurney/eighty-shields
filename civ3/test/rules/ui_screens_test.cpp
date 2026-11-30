@@ -274,7 +274,7 @@ void test_trade_advisor(Harness& h) {
 			total = 0;
 			int32_t first = -1;
 			for (int32_t g = 0; g < the_scenario().resource_count; ++g)
-				if (players::can_export(player(static_cast<uint32_t>(civ)), me, g, true, 1, true)) {
+				if (player(static_cast<uint32_t>(civ))->can_export(me, g, true, 1, true)) {
 					if (first == -1) first = g;
 					++total;
 				}
@@ -390,7 +390,7 @@ void test_tech_goals(Harness& h) {
 	// queue them (0x005a74e7 drops the known ones only as it closes).
 	int32_t known = -1, unknown[2] = {mine->research, -1};
 	for (int32_t tech = 0; tech < the_scenario().tech_count; ++tech) {
-		if (players::has_tech(mine, tech)) {
+		if (mine->has_tech(tech)) {
 			if (known == -1) known = tech;
 		} else if (tech != unknown[0] && unknown[1] == -1) {
 			unknown[1] = tech;
@@ -726,8 +726,8 @@ load(h, "saves/benchmark_civ3complete.SAV");
 	const auto strategic = [&](City* at) {
 		int32_t n = 0;
 		for (int32_t g = 0; g < scenario->resource_count; ++g)
-			if (cities::has_resource(at, g) &&
-			    biq::resource::is_strategic(&scenario->resources[static_cast<uint32_t>(g)]))
+			if (at->has_resource(g) &&
+			    scenario->resources[static_cast<uint32_t>(g)].is_strategic())
 				++n;
 		return n;
 	};
@@ -754,7 +754,7 @@ load(h, "saves/benchmark_civ3complete.SAV");
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];
-			if (!cities::has_resource(city, g) || !biq::resource::is_strategic(good)) continue;
+			if (!city->has_resource(g) || !good->is_strategic()) continue;
 			const std::string caption = std::string(good->name.view()) + ": " +
 			                            std::to_string(player(static_cast<uint32_t>(me))->spare_resources[g] + 1);
 			const ScratchString text(caption);

@@ -94,11 +94,11 @@ inline constexpr uint32_t debug_see_all = 4;
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
 inline bool alliances_win() {
-	return biq::game_setup::has_alliances(&civ3::the_scenario().game_setup) &&
+	return civ3::the_scenario().game_setup.has_alliances() &&
 	       civ3::the_scenario().game_setup.alliance_victory_type != 0;
 }
 inline int32_t alliance_of(int32_t race) {
-	return biq::game_setup::civ_alliance(&civ3::the_scenario().game_setup, race);
+	return civ3::the_scenario().game_setup.civ_alliance(race);
 }
 // An alliance's name (the scenario's GAME record's).
 inline char* alliance_name(int32_t alliance) {
@@ -110,7 +110,7 @@ inline char* alliance_name(int32_t alliance) {
 // which asks is_multiplayer again and clears the network's bits), or once
 // the game is over, else the screen's player and those it has met.
 inline bool shown(VictoryStatus* self, int32_t p) {
-	if (!civ3::net::is_multiplayer() && game::has_debug_bit(&the_game(), debug_see_all)) return true;
+	if (!civ3::net::is_multiplayer() && the_game().has_debug_bit(debug_see_all)) return true;
 	const int32_t sp = civ3::screen_player();
 	return self->game_over || p == sp || (civ3::player(sp)->contact[p] & 1);
 }

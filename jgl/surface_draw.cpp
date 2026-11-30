@@ -74,10 +74,6 @@ uint32_t remap(Surface* s, Rect* rect, const uint8_t* table);
 uint32_t remap_8(Surface* s, int32_t left, int32_t top, int32_t right, int32_t bottom, const uint8_t* table);
 uint32_t draw(Surface* s, Surface* onto, int32_t x, int32_t y);
 
-} // namespace jgl::surface
-
-namespace jgl::surface {
-
 namespace {
 
 constexpr uint32_t no_pixels = 3;    // shade_16's: the rectangle outside the bounds

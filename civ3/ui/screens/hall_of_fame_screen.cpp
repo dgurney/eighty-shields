@@ -195,7 +195,7 @@ bool hall_set_up(HallOfFame* self) {
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	char* const art =
-	    paths::scenario_resolve(scenario, ::source_literals::str_hall_of_fame_background.ptr(), true);
+	    scenario->resolve(::source_literals::str_hall_of_fame_background.ptr(), true);
 	civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
 	civ3::engine::sprite_from_surface(&self->background, surface, 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 1, 1);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
@@ -207,7 +207,7 @@ bool hall_set_up(HallOfFame* self) {
 	for (uint32_t k = 0; k < HallOfFame::label_count; ++k) (*reinterpret_cast<uint8_t*>(label(self, k))) = 0;
 	civ3::engine::text_reader_init(reader, HallOfFame::label_size);
 	const char* const labels_file(::civ3::image_strings::labels_file());
-	char* const labels = paths::scenario_resolve(scenario, labels_file, true);
+	char* const labels = scenario->resolve(labels_file, true);
 	if (civ3::engine::text_reader_open(reader, labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
 		for (uint32_t k = 0; k < HallOfFame::label_count; ++k) {
 			char* const line = civ3::engine::text_reader_read_line(reader);
@@ -335,7 +335,7 @@ void hall_draw_table(HallOfFame* self) {
 		civ3::engine::opengl_set_opacity(gl, 0x80);
 		civ3::engine::opengl_set_line_width(gl, 6);
 		biq::Civilization* civ = civ3::scenario::civilization(s->race);
-		civ3::engine::opengl_set_color(gl, biq::civilization::civ_color(civ, int32_t{civ->unique_colour}));
+		civ3::engine::opengl_set_color(gl, civ->civ_color(int32_t{civ->unique_colour}));
 		for (const int32_t below : {-6, 0, 6, 0xc})
 			civ3::engine::opengl_draw_line(gl, 0xb2, static_cast<uint32_t>(y + below), 0x34a, static_cast<uint32_t>(y + below));
 		const int32_t text_y = y - 3;
@@ -611,7 +611,6 @@ char* spell_out_umlauts(char* to, const char* from) {
 
 } // namespace civ3::ui
 
-
 // ------------------------------------------------------------ the high scores' read
 //
 // HighScores.cv3's lines read as fscanf reads them (civ3/crt/scan.h), byte
@@ -662,7 +661,6 @@ void read_score(uint32_t depth, civ3::CrtFile* f, civ3::FixedString<0x104>& name
 	}
 	scan::white_at_end(in);
 }
-
 
 } // namespace
 

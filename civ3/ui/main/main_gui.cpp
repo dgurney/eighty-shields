@@ -328,7 +328,7 @@ char* main_gui_command_tooltip(MainGui* self, int32_t slot) {
 	const uint32_t command = cb->command;
 	if (command == 0x10000100) {
 		s += " " + label(0xf7) + " ";
-		const int32_t type = units::upgrade_type(screen_unit());
+		const int32_t type = screen_unit()->upgrade_type();
 		s += the_scenario().unit_types[type].name.view();
 		return done();
 	}
@@ -339,7 +339,7 @@ char* main_gui_command_tooltip(MainGui* self, int32_t slot) {
 	const auto job = std::find_if(std::begin(jobs), std::end(jobs), [&](const auto& j) { return j.first == command; });
 	if (job == std::end(jobs)) return done();
 	s += " (";
-	const auto turns = civ3::units::job_turns_left(screen_unit(), job->second);
+	const auto turns = screen_unit()->job_turns_left(job->second);
 	s += std::to_string(turns);
 	s += label(turns != 1 ? 0xdc : 0xdb);
 	s += ")";
@@ -355,7 +355,7 @@ void main_gui_set_up_command_buttons(MainGui* self) {
 	// The unit's type has the command and the unit can carry it out now.
 	const auto offered = [&](uint32_t command) {
 		const uint32_t w = type->actions[(command >> 28)];
-		return (w & command & biq::UnitType::action_bits) && units::can_perform_command(unit, command);
+		return (w & command & biq::UnitType::action_bits) && unit->can_perform_command(command);
 	};
 	const auto command_at = [&](uint32_t w, int32_t k) {
 		return main_gui_command_at(self, w, k);
@@ -389,12 +389,12 @@ void main_gui_set_up_command_buttons(MainGui* self) {
 	if (word(biq::UnitType::orders))
 		for (int32_t k = 0; k < 7; ++k)
 			if (offered(1u << k)) ++n;
-	if (mix(1) && units::can_perform_command(unit, 0x40000001)) ++n;
+	if (mix(1) && unit->can_perform_command(0x40000001)) ++n;
 	int32_t slot = start(n, 0x1c);
 	if (word(biq::UnitType::orders))
 		for (uint32_t k = 0; k < 7; ++k)
 			if (offered(1u << k)) place(slot++, 1u << k, k);
-	if (mix(1) && units::can_perform_command(unit, 0x40000001)) place(slot, 0x40000001, 42);
+	if (mix(1) && unit->can_perform_command(0x40000001)) place(slot, 0x40000001, 42);
 	// The middle row: the special actions with the mix's automatic bombard,
 	// the workers' actions, the air missions, and the mix's automatic air
 	// bombing and its 0x2000.
@@ -423,21 +423,21 @@ void main_gui_set_up_command_buttons(MainGui* self) {
 	};
 	const auto none = [](uint32_t) { return false; };
 	n = count(special, none);
-	if (mix(2) && units::can_perform_command(unit, 0x40000002)) ++n;
+	if (mix(2) && unit->can_perform_command(0x40000002)) ++n;
 	n += count(workers, none);
 	n += count(air, none);
 	if (all_orders) {
-		if (mix(0x1000) && units::can_perform_command(unit, 0x40001000)) ++n;
-		if (mix(0x2000) && units::can_perform_command(unit, 0x40002000)) ++n;
+		if (mix(0x1000) && unit->can_perform_command(0x40001000)) ++n;
+		if (mix(0x2000) && unit->can_perform_command(0x40002000)) ++n;
 	}
 	slot = start(n, 0xe);
 	place_group(special, none);
-	if (mix(2) && units::can_perform_command(unit, 0x40000002)) place(slot++, 0x40000002, 43);
+	if (mix(2) && unit->can_perform_command(0x40000002)) place(slot++, 0x40000002, 43);
 	place_group(workers, none);
 	place_group(air, none);
 	if (!all_orders) return;
-	if (mix(0x1000) && units::can_perform_command(unit, 0x40001000)) place(slot++, 0x40001000, 54);
-	if (mix(0x2000) && units::can_perform_command(unit, 0x40002000)) place(slot, 0x40002000, 55);
+	if (mix(0x1000) && unit->can_perform_command(0x40001000)) place(slot++, 0x40001000, 54);
+	if (mix(0x2000) && unit->can_perform_command(0x40002000)) place(slot, 0x40002000, 55);
 	// The top row: the rest of the mix.
 	const auto placed = [](uint32_t command) {
 		return command == 0x40000001 || command == 0x40000002 || command == 0x40001000 || command == 0x40002000;
@@ -504,7 +504,7 @@ void main_gui_click_status_panel(MainGui* self, int32_t x, int32_t y) {
 	const int32_t right = self->status_right - 0x1b;
 	if (x < left || x > right || y > height + top - 0xb || y < top) return;
 	const auto width = sprite->width;
-	const auto carried = [&] { return civ3::units::carried_count(unit); };
+	const auto carried = [&] { return unit->carried_count(); };
 	const int32_t shown = carried() + 1, span = right - left;
 	int32_t step = width;
 	if (shown > 1 && shown * width > span) {
@@ -514,17 +514,17 @@ void main_gui_click_status_panel(MainGui* self, int32_t x, int32_t y) {
 	int32_t k = civ3::checked_div(x - left, step, "main_gui_click_status_panel");
 	if (k == carried() + 1) --k;
 	Map* map = &the_map();
-	if (!map::in_bounds(map, unit->x, unit->y)) return;
+	if (!map->in_bounds(unit->x, unit->y)) return;
 	const int32_t index =
 	    static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(unit->y) + ((static_cast<uint32_t>(unit->x) & 0xffff) >> 1)) & 0xffff);
 	const units::Stack stack{next};
-	for (int32_t id = stack.first(map::tile(map, index)); id != -1; id = stack.after()) {
+	for (int32_t id = stack.first(map->tile(index)); id != -1; id = stack.after()) {
 		Unit* v = find_unit(&the_unit_list(), id);
 		if (!v || (v->id != unit->id && v->container != unit->id)) continue;
 		if (k-- != 0) continue;
-		const int32_t left_moves = units::max_move_points(v) - v->moves_used;
-		if (left_moves >= 0 && left_moves != 0 && !units::containing_army(v)) {
-			units::wake(v);
+		const int32_t left_moves = v->max_move_points() - v->moves_used;
+		if (left_moves >= 0 && left_moves != 0 && !v->containing_army()) {
+			v->wake();
 			main_screen_select_unit(screen, v, 0u);
 		}
 		static_cast<::civ3::Window*>(self)->refresh();
@@ -564,16 +564,16 @@ void main_gui_draw_passengers(MainGui* self) {
 	civ3::engine::sprite_draw_for_hud(self->image(58), self->image(59), civ3::the_main_screen().surface(), surface, static_cast<uint32_t>(civ3::the_scenario().screen_width) - 0x126, static_cast<uint32_t>(civ3::the_scenario().screen_height) - 0x11f, nullptr);
 	const int32_t span = right - x;
 	const int32_t w = width((the_unit_icons() + own));
-	const int32_t shown = civ3::units::carried_count(unit) + 1;
+	const int32_t shown = unit->carried_count() + 1;
 	int32_t step = w;
 	if (shown > 1 && shown * w > span)
 		step = civ3::clamp_int((span - w) / (shown - 1), 1, w);
 	Map* map = &the_map();
-	if (!map::in_bounds(map, unit->x, unit->y)) return;
+	if (!map->in_bounds(unit->x, unit->y)) return;
 	const int32_t index =
 	    static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(unit->y) + ((static_cast<uint32_t>(unit->x) & 0xffff) >> 1)) & 0xffff);
 	const units::Stack stack{next};
-	for (int32_t id = stack.first(map::tile(map, index)); id != -1; id = stack.after()) {
+	for (int32_t id = stack.first(map->tile(index)); id != -1; id = stack.after()) {
 		Unit* v = find_unit(&the_unit_list(), id);
 		if (!v || (v->id != unit->id && v->container != unit->id)) continue;
 		Sprite* sprite = icon_of(v, v->owner);
@@ -605,7 +605,7 @@ void main_gui_draw_unit_picture(MainGui* self, Unit* unit) {
 	// on.
 	UiRect box_storage{};
 	UiRect* box = &box_storage;
-	if (static_cast<uint32_t>(civ3::units::carried_count(screen_unit())))
+	if (static_cast<uint32_t>(screen_unit()->carried_count()))
 		civ3::ui::main_gui_draw_passengers(self);
 	const int32_t left = self->status_left, top = self->status_top;
 	const int32_t right = self->status_right - 0x1b;
@@ -635,16 +635,16 @@ void main_gui_draw_unit_picture(MainGui* self, Unit* unit) {
 // dot and its defence; and but for an immobile unit a dot, its moves left
 // (0 to 9999 points, rounded up to whole moves) and its whole moves.
 void main_gui_unit_strengths(MainGui*, char* text, Unit* unit) {
-	const int32_t attack = units::attack_strength(unit);
+	const int32_t attack = unit->attack_strength();
 	biq::UnitType* type = &civ3::the_scenario().unit_types[unit->type];
 	const int32_t bombard = type->bombard_strength;
-	const int32_t defence = units::defence_strength(unit);
+	const int32_t defence = unit->defence_strength();
 	std::string s = std::to_string(attack);
 	if (bombard > 0) s += "(" + std::to_string(bombard) + ")";
 	s += "." + std::to_string(defence);
-	if (!units::has_ability(unit, biq::UnitType::immobile)) {
+	if (!unit->has_ability(biq::UnitType::immobile)) {
 		const int32_t used = unit->moves_used;
-		const int32_t left = std::clamp(units::max_move_points(unit) - used, 0, 9999);
+		const int32_t left = std::clamp(unit->max_move_points() - used, 0, 9999);
 		// A move's points (the rules' road movement rate), by which the
 		// original's idiv traps.
 		const int32_t rate = civ3::the_scenario().rules.road_movement_rate;
@@ -653,7 +653,7 @@ void main_gui_unit_strengths(MainGui*, char* text, Unit* unit) {
 			return points / rate;
 		};
 		s += "." + std::to_string(whole(rate - 1 + left));
-		s += "/" + std::to_string(whole(units::max_move_points(unit)));
+		s += "/" + std::to_string(whole(unit->max_move_points()));
 	}
 	cstr::copy(text, s);
 }
@@ -738,9 +738,9 @@ void main_gui_draw_players_panel(MainGui* self) {
 		civ3::temp_str()[0] = 0;
 		append_number(k);
 		append(::source_literals::str_dot_space.ptr());
-		append(civ3::players::leader_name(p));
+		append(p->leader_name());
 		append(::source_literals::str_space_open_paren.ptr());
-		append(civ3::players::civ_noun(p));
+		append(p->civ_noun());
 		append(::civ3::source_literals::str_close_paren.ptr());
 		const int32_t room = name_end - x - 0x2e;
 		if (width() <= room) return;
@@ -776,7 +776,7 @@ void main_gui_draw_players_panel(MainGui* self) {
 				civ3::engine::surface_copy_same_area(screen_surface, surface, static_cast<uint32_t>(x + 8), static_cast<uint32_t>(row_y - 5), 0x111, 0x18);
 				draw(self->image(MainGui::player_list_images + 11), x + 8, row_y - 5);
 			}
-			civ3::engine::form_fill_area(self, row_box, civ3::players::civ_color(p));
+			civ3::engine::form_fill_area(self, row_box, p->civ_color());
 			const auto plain = [&]() {
 				civ3::temp_str()[0] = 0;
 				score(p, row_y, false, 0);
@@ -813,7 +813,7 @@ void main_gui_draw_players_panel(MainGui* self) {
 		civ3::engine::sprite_draw_masked(sprite, (self->image(MainGui::player_list_images + 9)), surface, static_cast<uint32_t>(x + 0x11e), static_cast<uint32_t>(y), nullptr);
 	} else {
 		Player* me = player(civ3::screen_player());
-		civ3::engine::form_fill_area(self, reinterpret_cast<civ3::UiRect*>(self->players_rows[0]), civ3::players::civ_color(me));
+		civ3::engine::form_fill_area(self, reinterpret_cast<civ3::UiRect*>(self->players_rows[0]), me->civ_color());
 		const int32_t row_y = y + 5;
 		const auto plain = [&] {
 			civ3::temp_str()[0] = 0;
@@ -954,13 +954,13 @@ void main_gui_draw_unit_box(MainGui* self) {
 				append(::civ3::source_literals::str_space.ptr());
 				append(::civ3::source_literals::str_open_paren.ptr());
 				biq::Civilization* civ = &civ3::the_scenario().civilizations[unit->race];
-				const uint32_t p = static_cast<uint32_t>(civ3::biq::civilization::player(civ));
-				append(civ3::players::civ_formal_name(player(p)));
+				const uint32_t p = static_cast<uint32_t>(civ->player());
+				append(player(p)->civ_formal_name());
 				append(::civ3::source_literals::str_close_paren.ptr());
 			}
 			right_in(y - 7);
-			if (civ3::units::attack_strength(screen_unit()) > 0 ||
-			    civ3::units::defence_strength(screen_unit()) > 0) {
+			if (screen_unit()->attack_strength() > 0 ||
+			    screen_unit()->defence_strength() > 0) {
 				civ3::temp_str()[0] = 0;
 				lines = 1;
 				append(civ3::the_scenario().experience[unit->experience].name.ptr());
@@ -972,7 +972,7 @@ void main_gui_draw_unit_box(MainGui* self) {
 			height += 6;
 			right_in(height * (lines + 1) + y - 7);
 			Unit* cur = screen_unit();
-			if (static_cast<uint32_t>(civ3::map::in_bounds(&the_map(), cur->x, cur->y)) & 0xff) {
+			if (static_cast<uint32_t>(the_map().in_bounds(cur->x, cur->y)) & 0xff) {
 				civ3::temp_str()[0] = 0;
 				lines += 2;
 				City* city = civ3::map::city_at(cur->x, cur->y);
@@ -980,11 +980,11 @@ void main_gui_draw_unit_box(MainGui* self) {
 					append(city->name.ptr());
 				} else {
 					const uint32_t index = (static_cast<uint32_t>((the_map().width >> 1) * cur->y) + ((static_cast<uint32_t>(cur->x) & 0xffff) >> 1)) & 0xffff;
-					civ3::Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(index));
+					civ3::Tile* tile = the_map().tile(static_cast<int32_t>(index));
 					const bool landmark = static_cast<uint32_t>(tile->is_landmark()) & 0xff;
 					biq::Terrain* terrain = &the_scenario().terrains[static_cast<uint32_t>(tile->terrain_type())];
-					append((landmark ? biq::terrain::landmark_name(terrain)
-					                 : biq::terrain::name(terrain)));
+					append((landmark ? terrain->get_landmark_name()
+					                 : terrain->get_name()));
 				}
 				right_in(height * lines + y - 0xa);
 			}
@@ -1037,7 +1037,7 @@ void main_gui_draw_unit_box(MainGui* self) {
 		} else {
 			int32_t h = font(self->fonts_12[0]);
 			civ3::temp_str()[0] = 0;
-			append(civ3::players::civ_formal_name(me));
+			append(me->civ_formal_name());
 			append(::civ3::source_literals::str_space.ptr());
 			append(::civ3::source_literals::str_hyphen.ptr());
 			append(::civ3::source_literals::str_space.ptr());
@@ -1060,7 +1060,7 @@ void main_gui_draw_unit_box(MainGui* self) {
 			append(label(0x360));
 			append(::civ3::source_literals::str_space.ptr());
 			append(::civ3::source_literals::str_open_paren.ptr());
-			const auto income = civ3::players::compute_income(me);
+			const auto income = me->compute_income();
 			if (income >= 0) append(label(0x7b8));
 			append_s(std::to_string(income));
 			append(::civ3::source_literals::str_space.ptr());
@@ -1074,10 +1074,10 @@ void main_gui_draw_unit_box(MainGui* self) {
 			else if (me->mobilized == 1) append(label(0x30c));
 			if (me->research != -1) {
 				if (game->turn < me->golden_age_end || me->mobilized == 1) append(::source_literals::str_dashes.ptr());
-				civ3::players::research_name(me, civ3::temp_str().ptr());
+				me->research_name(civ3::temp_str().ptr());
 				append(::civ3::source_literals::str_space.ptr());
 				append(::civ3::source_literals::str_open_paren.ptr());
-				civ3::players::research_turns_text(me, civ3::temp_str().ptr(), me->research, true);
+				me->research_turns_text(civ3::temp_str().ptr(), me->research, true);
 				append(::civ3::source_literals::str_close_paren.ptr());
 			}
 			const uint32_t n = length();
@@ -1134,8 +1134,8 @@ void main_gui_open_buttons(MainGui* self) {
 			Player* other = player(k);
 			if (k == civ3::screen_player() || !in_game(other) || !other->id) continue;
 			Player* mine = player(civ3::the_main_screen().screen_player);
-			if (players::knows_tech_with_flags(mine, 1u) ||
-			    players::embassy_or_spy(player(civ3::the_main_screen().screen_player), k) ||
+			if (mine->knows_tech_with_flags(1u) ||
+			    player(civ3::the_main_screen().screen_player)->embassy_or_spy(k) ||
 			    player(civ3::the_main_screen().screen_player)->spy[k])
 				open(espionage);
 		}
@@ -1151,7 +1151,7 @@ void main_gui_open_buttons(MainGui* self) {
 		for (int32_t k = 0; k < civ3::the_scenario().building_count; ++k) {
 			biq::Building* b = &civ3::the_scenario().buildings[k];
 			if (b->spaceship_part == -1) continue;
-			if (players::has_tech(player(civ3::the_main_screen().screen_player), int32_t{b->required_tech})) {
+			if (player(civ3::the_main_screen().screen_player)->has_tech(int32_t{b->required_tech})) {
 				open(spaceship);
 				break;
 			}
@@ -1481,10 +1481,10 @@ void civ3::ui::main_gui_draw_messages(MainGui* gui) {
 			civ3::temp_str()[0] = 0;
 			if (const int32_t from = gui->message_from[k]; from > -1) {
 				civ3::Player* p = civ3::player(from);
-				const uint32_t text_colour = civ3::players::text_color(p);
-				const uint32_t dark = civ3::players::dark_color(p);
+				const uint32_t text_colour = p->text_color();
+				const uint32_t dark = p->dark_color();
 				civ3::engine::surface_set_style0(surface, dark, text_colour, 2, 2);
-				std::string s = std::string(cstr::view((civ3::players::leader_name(p)))) + ": ";
+				std::string s = std::string(cstr::view((p->leader_name()))) + ": ";
 				civ3::temp_str().assign(s);
 				if (width(civ3::temp_str().ptr()) > 0x5a) {
 					// The width of "...: " is asked before the text's each time.

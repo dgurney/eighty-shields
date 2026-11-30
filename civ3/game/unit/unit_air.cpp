@@ -95,27 +95,26 @@ constexpr int32_t choose_none = 0, choose_all = 1, choice_ids = 2;
 // The labels' numbers: hit points up to 9999.
 constexpr int32_t most_hp = 9999;
 
-
 int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player())->id; }
 int32_t road_rate() { return civ3::the_scenario().rules.road_movement_rate; }
 
 bool type_has(int32_t type, int32_t ability) {
-	return civ3::biq::unit_type::has_ability(civ3::scenario::unit_type(type), ability);
+	return civ3::scenario::unit_type(type)->has_ability(ability);
 }
 // What the original inlines of has_ability: the unit's army's type's
 // ability looked up first, then its own type's, then the army's.
 bool type_or_army_has(Unit* u, int32_t ability) {
-	const int32_t of_army = civ3::units::army_type(u);
+	const int32_t of_army = u->army_type();
 	if (type_has(u->type, ability)) return true;
 	return of_army != -1 && type_has(of_army, ability);
 }
 int32_t draw(uint32_t limit) {
-	return civ3::random::draw(&civ3::the_game().random, limit) & 0xffff;
+	return civ3::the_game().random.draw(limit) & 0xffff;
 }
 // Whether it has moves left: its moves less those used, above 0.
 bool inlined_moves_left(Unit* u) {
 	const int32_t used = u->moves_used;
-	return civ3::units::max_move_points(u) - used > 0;
+	return u->max_move_points() - used > 0;
 }
 // Whether the screen player sees (x, y) now: the first of the tile's bits by
 // its index, the others by tile_at.
@@ -160,44 +159,45 @@ void append(const char* s) {
 
 } // namespace
 
-namespace civ3::units {
-
-void load(Unit* u, Unit* transport) {
+void civ3::Unit::load(Unit* transport) {
+	Unit* u = this;
 	u->container = transport->id;
-	civ3::units::set_state(u, loaded);
-	if (type_has(transport->type, UnitType::army)) civ3::units::load_into_army(transport, u);
+	u->set_state(loaded);
+	if (type_has(transport->type, UnitType::army)) transport->load_into_army(u);
 }
 
 // The checks of the destination are can_disembark_anything's, but the
 // terrain's, the moves' and the attack's as calls.
-void disembark(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::disembark(int32_t x, int32_t y) {
+	Unit* u = this;
 	const auto moves_on = [&] {
-		if (!map::in_bounds(&the_map(), x, y)) return true;
+		if (!the_map().in_bounds(x, y)) return true;
 		if (u->x == x && u->y == y) return true;
 		const uint32_t terrain = civ3::map::tile_at(x, y)->terrain_type();
-		if (civ3::units::terrain_impassable(u, static_cast<int32_t>(terrain))) return false;
-		if (civ3::units::moves_left(u) <= 0) return false;
+		if (u->terrain_impassable(static_cast<int32_t>(terrain))) return false;
+		if (u->moves_left() <= 0) return false;
 		const int32_t holder = map::holder_at(x, y, -1, true);
 		if (holder == -1 || holder == u->owner) return true;
-		return static_cast<uint8_t>(civ3::units::can_attack_ashore(u, false)) != 0;
+		return static_cast<uint8_t>(u->can_attack_ashore(false)) != 0;
 	};
 	if (moves_on()) {
 		Map* map = &the_map();
-		if (civ3::map::in_bounds(map, x, y) && !(u->x == x && u->y == y)) {
-			const uint32_t direction = static_cast<uint32_t>(civ3::map::neighbor_index(&civ3::the_map(), u->x, u->y, x, y, 9));
+		if (map->in_bounds(x, y) && !(u->x == x && u->y == y)) {
+			const uint32_t direction = static_cast<uint32_t>(civ3::the_map().neighbor_index(u->x, u->y, x, y, 9));
 			u->step(static_cast<int32_t>(direction), false);
 		} else {
 			u->container = -1;
-			civ3::units::set_state(u, 0);
+			u->set_state(0);
 			u->set_target(u->x, u->y);
 		}
 	}
-	if (max_hit_points(u) - u->damage > 0) u->animation.queued_kind = 1;
+	if (u->max_hit_points() - u->damage > 0) u->animation.queued_kind = 1;
 }
 
 // The frame: the walk's next slot at 0xac below the entry esp, the labels'
 // numbers at 0xa0 and 0x50 below it.
-int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
+int32_t civ3::Unit::disembark_passengers(int32_t x, int32_t y) {
+	Unit* t = this;
 	int32_t next{};
 	int32_t hp_storage[20]{};
 	auto&& hp = hp_storage;
@@ -207,9 +207,9 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 	IdList* units = &the_unit_list();
 	const auto all = [&] {
 		bool stop = false;
-		while (can_disembark_anything(t, x, y)) {
+		while (t->can_disembark_anything(x, y)) {
 			if (stop) return;
-			if (!map::in_bounds(&the_map(), t->x, t->y)) continue;
+			if (!the_map().in_bounds(t->x, t->y)) continue;
 			const Stack s{&next};
 			for (int32_t id = s.first(map::tile_at(t->x, t->y)); id != -1; id = s.after()) {
 				Unit* v = find_unit(units, id);
@@ -218,7 +218,7 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 				    static_cast<uint8_t>(net::unit_busy(&the_mp_object(), v->id)))
 					stop = true;
 				else
-					civ3::units::disembark(v, x, y);
+					v->disembark(x, y);
 				if (civ3::net::is_multiplayer()) net::send_unit_moved(&the_mp_object(), v, 0);
 			}
 		}
@@ -235,32 +235,32 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 	     id != -1;) {
 		Unit* v = find_unit(units, id);
 		if (v && v->container == t->id) [&] {
-			if (map::in_bounds(&the_map(), x, y) &&
-			    !static_cast<uint8_t>(civ3::units::is_at(v, x, y))) {
+			if (the_map().in_bounds(x, y) &&
+			    !static_cast<uint8_t>(v->is_at(x, y))) {
 				const uint32_t terrain = map::tile_at(x, y)->terrain_type();
-				if (civ3::units::terrain_impassable(v, static_cast<int32_t>(terrain))) return;
-				if (civ3::units::moves_left(v) <= 0) return;
+				if (v->terrain_impassable(static_cast<int32_t>(terrain))) return;
+				if (v->moves_left() <= 0) return;
 				const int32_t holder = map::holder_at(x, y, -1, true);
 				if (holder != -1 && holder != v->owner &&
-				    !static_cast<uint8_t>(civ3::units::can_attack_ashore(v, false)))
+				    !static_cast<uint8_t>(v->can_attack_ashore(false)))
 					return;
 			}
 			found = true;
 			civ3::temp_str()[0] = 0;
 			// A fighting unit's experience and, outside an army, its hit
 			// points: "Veteran (3/4) ".
-			if (attack_strength(v) > 0 || defence_strength(v) > 0) [&] {
+			if (v->attack_strength() > 0 || v->defence_strength() > 0) [&] {
 				append(civ3::the_scenario().experience[v->experience].name.ptr());
 				append(::civ3::source_literals::str_space.ptr());
 				Unit* army{static_cast<Unit*>((id_list::object(units, v->container)))};
-				if (army && has_ability(army, UnitType::army)) return;
+				if (army && army->has_ability(UnitType::army)) return;
 				append(::civ3::source_literals::str_open_paren.ptr());
-				const int32_t left = max_hit_points(v) - v->damage;
+				const int32_t left = v->max_hit_points() - v->damage;
 				const uint32_t clamped = static_cast<uint32_t>(civ3::clamp_int(left, 0, most_hp));
 				civ3::crt::write_decimal(reinterpret_cast<char*>(hp), static_cast<int32_t>(clamped));
 				append(reinterpret_cast<const char*>(hp));
 				append(::civ3::source_literals::str_slash.ptr());
-				civ3::crt::write_decimal(reinterpret_cast<char*>(max_hp), max_hit_points(v));
+				civ3::crt::write_decimal(reinterpret_cast<char*>(max_hp), v->max_hit_points());
 				append(reinterpret_cast<const char*>(max_hp));
 				append(::civ3::source_literals::str_close_paren.ptr());
 				append(::civ3::source_literals::str_space.ptr());
@@ -279,17 +279,18 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 		return 0;
 	}
 	if (Unit* v = find_unit(units, choice - choice_ids))
-		civ3::units::disembark(v, x, y);
+		v->disembark(x, y);
 	return 0;
 }
 
 // The units it carries dropped at (x, y), each by its own airdrop, then
 // the aircraft's pause where the screen shows it, and its moves.
-void airdrop_passengers(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::airdrop_passengers(int32_t x, int32_t y) {
+	Unit* u = this;
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
 		Unit* v{static_cast<Unit*>(units->object(i))};
-		if (v && v->container == u->id) airdrop(v, x, y);
+		if (v && v->container == u->id) v->airdrop(x, y);
 	}
 	if (civ3::game::the_interface().watches(x, y, u) &&
 	    !civ3::net::is_multiplayer())
@@ -300,21 +301,22 @@ void airdrop_passengers(Unit* u, int32_t x, int32_t y) {
 // An aircraft drops its passengers after its flight over the tile; a unit
 // that shows its drop lands with its animation; a network game sends the
 // drop instead, where it is this machine's.
-void airdrop(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::airdrop(int32_t x, int32_t y) {
+	Unit* u = this;
 	const auto watched = [&] {
 		return civ3::game::the_interface().watches(x, y, u) ||
 		       civ3::net::is_multiplayer();
 	};
 	if (civ3::scenario::unit_type(u->type)->unit_class == air) {
-		if (try_flying_over_tile(u, x, y)) return;
+		if (u->try_flying_over_tile(x, y)) return;
 		if (watched()) {
 			if (civ3::net::is_multiplayer()) {
 				if (sends_for(u)) unit_action(u, action_air_drop, x, y);
 				return;
 			}
-			civ3::units::animate_air_drop(u, x, y);
+			u->animate_air_drop(x, y);
 		}
-		airdrop_passengers(u, x, y);
+		u->airdrop_passengers(x, y);
 		return;
 	}
 	if (watched() && (civ3::scenario::unit_type(u->type)->actions[1] & airdrop_action) && u->container == -1) {
@@ -322,16 +324,17 @@ void airdrop(Unit* u, int32_t x, int32_t y) {
 			if (sends_for(u)) unit_action(u, action_paradrop, x, y);
 			return;
 		}
-		civ3::units::animate_paradrop(u, x, y);
+		u->animate_paradrop(x, y);
 	}
-	land_airdrop(u, x, y);
+	u->land_airdrop(x, y);
 }
 
 // A drop onto water or another's held tile fails (AIRDROPFAILED to its
 // owner at the screen) and the unit is gone; else it moves there, told
 // (MADEAIRDROP) to the screen player where it sees the tile, or every drop
 // with the game's debug bit, and spends its moves.
-void land_airdrop(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::land_airdrop(int32_t x, int32_t y) {
+	Unit* u = this;
 	const auto message = [&](const char* key) {
 		civ3::game::the_interface().map_message(x, y, key, 1);
 	};
@@ -340,7 +343,7 @@ void land_airdrop(Unit* u, int32_t x, int32_t y) {
 		if (civ3::net::is_multiplayer())
 			net::despawn(&the_mp_object(), u->id, 0, 1, 0, 0, 0);
 		else
-			civ3::units::despawn(u, 0, true, false, false, false, false, false);
+			u->despawn(0, true, false, false, false, false, false);
 	};
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->is_water())) {
 		fail();
@@ -352,39 +355,41 @@ void land_airdrop(Unit* u, int32_t x, int32_t y) {
 		return;
 	}
 	if (u->owner != civ3::game::the_interface().screen_player() && (screen_sees(x, y) || shows_all())) {
-		char* const adjective = civ3::players::civ_adjective(civ3::player(u->owner));
+		char* const adjective = civ3::player(u->owner)->civ_adjective();
 		civ3::engine::text_param_string(0, adjective, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		message(::source_literals::str_made_airdrop.ptr());
 	}
-	civ3::units::move(u, x, y);
-	u->moves_used = max_move_points(u);
+	u->move(x, y);
+	u->moves_used = u->max_move_points();
 }
 
 // The city or airbase it leaves marked as airlifted from this turn, then
 // the move, which spends its moves.
-void airlift(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::airlift(int32_t x, int32_t y) {
+	Unit* u = this;
 	if (City* city = map::city_at(u->x, u->y)) {
 		city->status |= airlifted;
 	} else if (static_cast<uint8_t>(civ3::map::tile_at(u->x, u->y)->has_airfield(0))) {
 		const auto id = static_cast<int16_t>(civ3::map::tile_at(u->x, u->y)->get_building());
 		if (MapBuilding* base = static_cast<MapBuilding*>(civ3::the_airbase_list().object(id))) base->airlifted = 1;
 	}
-	civ3::units::move(u, x, y);
-	u->moves_used = max_move_points(u);
+	u->move(x, y);
+	u->moves_used = u->max_move_points();
 }
 
 // The move, a road move's cost, and outside a city or its owner's airbase
 // the carrier it lands on (a network game sends it, where it is this
 // machine's), as a passenger, or a unit of an army.
-void rebase(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::rebase(int32_t x, int32_t y) {
+	Unit* u = this;
 	// At each original's depth, as confirm_war's callers (ai_units.cpp).
-	civ3::units::move(u, x, y);
+	u->move(x, y);
 	u->moves_used = u->moves_used + road_rate();
-	if (tile::has_city(civ3::map::tile_at(x, y))) return;
+	if (civ3::map::tile_at(x, y)->has_city()) return;
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_airfield(0)) &&
 	    static_cast<int32_t>(civ3::map::tile_at(x, y)->building_owner()) == u->owner)
 		return;
-	Unit* carrier = select_transport(u, x, y, true);
+	Unit* carrier = u->select_transport(x, y, true);
 	if (!carrier) return;
 	if (civ3::net::is_multiplayer()) {
 		if (u->owner != civ3::game::the_interface().screen_player() && (civ3::game::player_is_human(civ3::player(u->owner)->id) || !civ3::net::is_multiplayer_host())) return;
@@ -392,13 +397,14 @@ void rebase(Unit* u, int32_t x, int32_t y) {
 		return;
 	}
 	u->container = carrier->id;
-	civ3::units::set_state(u, loaded);
-	if (type_has(carrier->type, UnitType::army)) civ3::units::load_into_army(carrier, u);
+	u->set_state(loaded);
+	if (type_has(carrier->type, UnitType::army)) carrier->load_into_army(u);
 }
 
 // The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
 // owner; its dx is y's argument slot and its dy a local.
-void air_recon(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::air_recon(int32_t x, int32_t y) {
+	Unit* u = this;
 	int32_t dx = y;
 	int32_t dy{};
 	u->status |= recon_out;
@@ -409,14 +415,15 @@ void air_recon(Unit* u, int32_t x, int32_t y) {
 		map::neighbor_offset(k, &dx, &dy);
 		const int32_t nx = civ3::map::wrap_coord(dx + x, map->width, map->wrap_flags & Map::wraps_x);
 		const int32_t ny = civ3::map::wrap_coord(dy + y, map->height, map->wrap_flags & Map::wraps_y);
-		if (civ3::map::in_bounds(map, nx, ny)) players::see_by_air_recon(civ3::player(u->owner), nx, ny);
+		if (map->in_bounds(nx, ny)) civ3::player(u->owner)->see_by_air_recon(nx, ny);
 	}
-	u->moves_used = max_move_points(u);
+	u->moves_used = u->max_move_points();
 }
 
 // The recon's tiles unseen by the owner but where another of its units with
 // a recon out stands. The frame's locals are at the original's places.
-void clear_air_recon(Unit* u) {
+void civ3::Unit::clear_air_recon() {
+	Unit* u = this;
 	int32_t next{};
 	int32_t dx{};
 	int32_t dy{};
@@ -425,11 +432,11 @@ void clear_air_recon(Unit* u) {
 	IdList* units = &the_unit_list();
 	for (int32_t k = 0; k < recon_tiles; ++k) {
 		map::neighbor_offset(k, &dx, &dy);
-		const int32_t nx = map::wrap_x(map, u->recon_x + dx);
-		const int32_t ny = map::wrap_y(map, u->recon_y + dy);
-		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		const int32_t nx = map->wrap_x(u->recon_x + dx);
+		const int32_t ny = map->wrap_y(u->recon_y + dy);
+		if (!map->in_bounds(nx, ny)) continue;
 		bool other = false;
-		if (map::in_bounds(map, nx, ny)) {
+		if (map->in_bounds(nx, ny)) {
 			const Stack s{&next};
 			for (int32_t id = s.first(civ3::map::tile_at(nx, ny)); id != -1; id = s.after()) {
 				Unit* v = find_unit(units, id);
@@ -439,7 +446,7 @@ void clear_air_recon(Unit* u) {
 				}
 			}
 		}
-		if (!other) players::unsee_by_air_recon(civ3::player(u->owner), nx, ny);
+		if (!other) civ3::player(u->owner)->unsee_by_air_recon(nx, ny);
 	}
 	u->recon_x = -1;
 	u->recon_y = -1;
@@ -450,20 +457,21 @@ void clear_air_recon(Unit* u) {
 // animation where the screen shows it, a bombard of its buildings where it
 // has any, else of its people, a second one on a draw of 0 in 32, and the
 // unit's attack and a road move's cost.
-void precision_strike(Unit* u, int32_t x, int32_t y) {
+void civ3::Unit::precision_strike(int32_t x, int32_t y) {
+	Unit* u = this;
 	City* city = map::city_at(x, y);
 	if (!city) return;
 	const int32_t owner = city->owner;
-	if (!civ3::net::is_multiplayer() && !confirm_war(u, owner, true)) return;
+	if (!civ3::net::is_multiplayer() && !u->confirm_war(owner, true)) return;
 	if (civ3::net::is_multiplayer() && !civ3::game::player_is_human(civ3::player(u->owner)->id))
-		players::declare_war(civ3::player(u->owner), int32_t{city->owner}, 0);
-	may_declare_war(u, int32_t{city->owner}, true);
-	if (try_flying_over_tile(u, x, y)) return;
+		civ3::player(u->owner)->declare_war(int32_t{city->owner}, 0);
+	u->may_declare_war(int32_t{city->owner}, true);
+	if (u->try_flying_over_tile(x, y)) return;
 	if (civ3::game::the_interface().watches(x, y, u))
-		animate_strike(u, x, y);
+		u->animate_strike(x, y);
 	const auto bombard = [&] {
-		const bool buildings = static_cast<uint8_t>(civ3::cities::has_improvements(city)) != 0;
-		fighter::bombard_city(&the_fighter(), u, city, buildings ? 1 : 0, 0);
+		const bool buildings = static_cast<uint8_t>(city->has_improvements()) != 0;
+		the_fighter().bombard_city(u, city, buildings ? 1 : 0, 0);
 	};
 	bombard();
 	if (draw(second_strike) == 0) bombard();
@@ -473,11 +481,12 @@ void precision_strike(Unit* u, int32_t x, int32_t y) {
 
 // The frame: the walk's next slot, 8 below the entry esp,
 // and the fill value of the flak's vector 4 below it.
-bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
+bool civ3::Unit::try_flying_over_tile(int32_t x, int32_t y) {
+	Unit* u = this;
 	int32_t next{};
 	IdList* units = &the_unit_list();
 	const auto enemy_of = [&](Unit* v) {
-		return civ3::players::is_enemy_unit(civ3::player(v->owner), u) != 0;
+		return civ3::player(v->owner)->is_enemy_unit(u) != 0;
 	};
 	// The RULE's chance of an interception, of a stealth aircraft's apart.
 	const auto intercepted = [&] {
@@ -494,26 +503,26 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 			return true;
 		}
 		const bool seen = screen_sees(x, y) &&
-		                  is_visible_to(u, civ3::game::the_interface().screen_player(), 1);
-		if (seen || shows_all()) animate_interception(u, x, y);
+		                  u->is_visible_to(civ3::game::the_interface().screen_player(), 1);
+		if (seen || shows_all()) u->animate_interception(x, y);
 		if (u->owner == civ3::game::the_interface().screen_player())
 			civ3::game::the_interface().map_message(x, y, key, 0);
 		if (civ3::net::is_multiplayer())
 			net::despawn(&the_mp_object(), u->id, 0, 0, 1, 0, 0);
 		else
-			civ3::units::despawn(u, 0, false, true, false, false, false, false);
+			u->despawn(0, false, true, false, false, false, false);
 		return true;
 	};
 
 	// The city's SAMs: a chance, a road move's cost, then a draw against the
 	// aircraft's defence.
 	if (City* city = map::city_at(x, y);
-	    city && civ3::players::is_enemy_unit(civ3::player(int32_t{city->owner}), u)) {
-		const auto sam = civ3::cities::air_defence(city);
+	    city && civ3::player(int32_t{city->owner})->is_enemy_unit(u)) {
+		const auto sam = city->air_defence();
 		if (sam > 0 && intercepted()) {
 			u->moves_used = u->moves_used + road_rate();
-			const int32_t roll = draw(static_cast<uint32_t>(defence_strength(u) + sam));
-			if (roll < defence_strength(u)) return true;
+			const int32_t roll = draw(static_cast<uint32_t>(u->defence_strength() + sam));
+			if (roll < u->defence_strength()) return true;
 			return shot_down(action_sam, ::civ3::source_literals::str_air_sam_intercepted.ptr());
 		}
 	}
@@ -523,7 +532,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 	// its experience and defence.
 	const auto flak = civ3::flak_units();
 	for (uint32_t i = 0; i < flak_slots; ++i) flak[i] = nullptr;
-	if (map::in_bounds(&the_map(), x, y)) {
+	if (the_map().in_bounds(x, y)) {
 		const Stack s{&next};
 		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 			Unit* v = find_unit(units, id);
@@ -544,7 +553,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 		Unit* gun = flak[i];
 		if (!gun) continue;
 		const int32_t experience = u->experience + 1;
-		const int32_t odds = defence_strength(u) * experience * 5;
+		const int32_t odds = u->defence_strength() * experience * 5;
 		if (draw(static_cast<uint32_t>(civ3::scenario::unit_type(gun->type)->air_defence + odds)) >= odds)
 			return shot_down(action_flak, ::civ3::source_literals::str_air_flak_intercepted.ptr());
 	}
@@ -559,22 +568,20 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 		if (vt->unit_class != air || v->state != air_superiority || !inlined_moves_left(v)) continue;
 		const int32_t range = civ3::scenario::unit_type(v->type)->operational_range;
 		const int32_t reach = range ? (range / 2 > 1 ? range / 2 : 1) : 0;
-		if (!civ3::path_finder::in_range(&civ3::the_path_finder(), v->x, v->y, x, y, reach))
+		if (!civ3::the_path_finder().in_range(v->x, v->y, x, y, reach))
 			continue;
 		if (!intercepted()) continue;
 		u->moves_used = u->moves_used + road_rate();
-		v->moves_used = max_move_points(v);
-		civ3::units::set_state(v, 0);
+		v->moves_used = v->max_move_points();
+		v->set_state(0);
 		if (civ3::net::is_multiplayer()) {
 			if (sends_for(u))
 				net::send_interception(&the_mp_object(), v->id, u->id, x, y);
 			return true;
 		}
-		fighter::air_combat(&the_fighter(), v, u, x, y);
+		the_fighter().air_combat(v, u, x, y);
 		return true;
 	}
 	return false;
 }
-
-} // namespace civ3::units
 

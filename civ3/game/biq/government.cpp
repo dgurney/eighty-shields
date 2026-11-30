@@ -51,7 +51,7 @@ civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Governmen
 	g->war_weariness = 0;
 	g->assimilation = 0;
 	g->draft_limit = 0;
-	civ3::game::biq_government_set_relations(g, 0, 1);
+	g->set_relations(0, 1);
 	g->military_police_limit = 0;
 	g->required_tech = -1;
 	g->rate_cap = 5;
@@ -65,19 +65,20 @@ civ3::biq::Government* civ3::game::biq_government_construct(civ3::biq::Governmen
 }
 // The destructor: the vtable, and the relations freed.
 uint32_t civ3::game::biq_government_destruct(civ3::biq::Government* g) {
-	return civ3::game::biq_government_set_relations(g, 0, 1);
+	return g->set_relations(0, 1);
 }
 // The deleting destructor (0x00403460, the vtable's slot 0): with flag 2 the
 // array whose count is before `this`, each record destructed, last first;
 // else this record's destructor, inlined. With flag 1 the block freed too.
 // Returns the block.
-void* civ3::game::biq_government_delete(civ3::biq::Government* g, uint32_t flags) {
+void* civ3::biq::Government::delete_records(uint32_t flags) {
+	civ3::biq::Government* g = this;
 	uint8_t* block = reinterpret_cast<uint8_t*>(g);
 	if (flags & 2) {
 		block = block - static_cast<int32_t>(array_header);
 		civ3::crt::eh_vector_destructor_iterator(g, government_record_size, civ3::crt::array_header<civ3::biq::Government>(g)->count, &civ3::game::biq_government_destruct);
 	} else {
-		civ3::game::biq_government_set_relations(g, 0, 1);
+		g->set_relations(0, 1);
 	}
 	if (flags & 1) civ3::crt::operator_delete(block);
 	return block;
@@ -86,7 +87,8 @@ void* civ3::game::biq_government_delete(civ3::biq::Government* g, uint32_t flags
 // `count` of them, allocated with their modifiers 0; without `allocate`
 // none, and the record borrows them. Returns the count, or for allocated
 // ones (a positive count) their bytes, which the original's loop leaves.
-uint32_t civ3::game::biq_government_set_relations(civ3::biq::Government* g, uint32_t count, uint32_t allocate_flag) {
+uint32_t civ3::biq::Government::set_relations(uint32_t count, uint32_t allocate_flag) {
+	civ3::biq::Government* g = this;
 	const bool allocate = static_cast<uint8_t>(allocate_flag) != 0;
 	g->relation_count = static_cast<int32_t>(count);
 	if (civ3::biq::GovernmentRelation* old = g->relations; old && !g->relations_borrowed)
@@ -116,7 +118,8 @@ uint32_t civ3::game::biq_government_set_relations(civ3::biq::Government* g, uint
 // when it reads their count. They are read only if all of them fit; what is
 // left otherwise is read as the fields after them, as in the original.
 // Returns fseek's result.
-int32_t civ3::biq::government::read(Government* g, CrtFile* file) {
+int32_t civ3::biq::Government::read(CrtFile* file) {
+	biq::Government* g = this;
 	civ3::biq::RecordReader r(file, &g->unread);
 	r.read_length();
 	r.field(&g->is_default, 4) && r.field(&g->is_transition, 4) &&
@@ -128,7 +131,7 @@ int32_t civ3::biq::government::read(Government* g, CrtFile* file) {
 	if (r.field(&g->corruption, 4) && r.field(&g->immune_to, 4) && r.field(&g->diplomat_level, 4) &&
 	    r.field(&g->spy_level, 4) && r.left() >= 4) {
 		r.read(&g->relation_count, 4);
-		civ3::game::biq_government_set_relations(g, static_cast<uint32_t>(g->relation_count), 1);
+		g->set_relations(static_cast<uint32_t>(g->relation_count), 1);
 	}
 	const uint32_t bytes = static_cast<uint32_t>(g->relation_count) * relation_size;
 	if (g->relation_count && g->relations && r.left() >= bytes) r.read(g->relations, bytes);
@@ -146,11 +149,12 @@ int32_t civ3::biq::government::read(Government* g, CrtFile* file) {
 // `count` constructed records, after their count; none for a count of 0 or
 // less, or if the allocation fails. The count is stored anyway. Returns what
 // the original's path leaves in eax.
-civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_governments(int32_t count) {
+	ScenarioBase* s = this;
 	// The original's eax from its first instruction, fs:[0].
 	civ3::Word result = 0xffffffffu;
 	if (s->governments)
-		result = (*s->governments).delete_records(Government::delete_array);
+		result = (*s->governments).delete_records(biq::Government::delete_array);
 	s->governments = nullptr;
 	if (count > 0) {
 		const uint32_t n = static_cast<uint32_t>(count);
@@ -164,7 +168,7 @@ civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
 			array = block + static_cast<int32_t>(array_header);
 			result = civ3::crt::eh_vector_constructor_iterator(array, government_record_size, static_cast<int32_t>(n), &civ3::game::biq_government_construct, &civ3::game::biq_government_destruct);
 		}
-		s->governments = reinterpret_cast<Government*>(array);
+		s->governments = reinterpret_cast<biq::Government*>(array);
 	}
 	s->government_count = count;
 	return result;
@@ -173,7 +177,8 @@ civ3::Word civ3::biq::resize_governments(ScenarioBase* s, int32_t count) {
 // The section's reader: the tag and count, the array resized, each record
 // read, and the last default and transition governments noted (-1 for no
 // transition one).
-void civ3::biq::read_governments(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_governments(CrtFile* file) {
+	Scenario* s = this;
 	int32_t count_storage{};
 	// The tag is read into the frame, and the calls are below it; the count
 	// goes to the argument's slot.
@@ -182,12 +187,12 @@ void civ3::biq::read_governments(Scenario* s, CrtFile* file) {
 	int32_t& count = count_storage;
 	crt::fread(&tag, 4u, 1u, file);
 	crt::fread(&count, 4u, 1u, file);
-	civ3::biq::resize_governments(s, count);
+	s->resize_governments(count);
 	s->default_government = 0;
 	s->transition_government = -1;
 	for (int32_t k = 0; k < s->government_count; ++k) {
-		Government* g = &s->governments[static_cast<uint32_t>(k)];
-		civ3::biq::government::read(g, file);
+		biq::Government* g = &s->governments[static_cast<uint32_t>(k)];
+		g->read(file);
 		if (g->is_default) s->default_government = k;
 		if (g->is_transition) s->transition_government = k;
 	}
@@ -198,8 +203,9 @@ void civ3::biq::read_governments(Scenario* s, CrtFile* file) {
 // where the record has both a count and an array, whatever their count. A
 // count without an array is written without relations, which the reader
 // would then read from the fields after it. Returns fseek's result.
-int32_t civ3::biq::government::write(Government* g, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Government::write(CrtFile* file) {
+	biq::Government* g = this;
+	biq::RecordWriter w(file);
 	w.fields(g->is_default, g->is_transition, g->requires_maintenance, g->unknown_18, g->tile_penalty,
 	         g->trade_bonus, g->name, g->civilopedia, g->ruler_titles, g->corruption, g->immune_to,
 	         g->diplomat_level, g->spy_level, g->relation_count);

@@ -399,7 +399,7 @@ void player_setup_picker_open(PlayerSetupPicker* self) {
 		++rows;
 		if (k == 0 && own() != 0) add(civ3::labels::get(0x354), 0);
 		else if (k == civ3::the_scenario().civilization_count && own() != civ3::the_scenario().civilization_count) add(civ3::labels::get(0x884), k);
-		else if ((~taken & civ3::bit(k)) && static_cast<uint32_t>(civ3::biq::game_setup::is_playable(&civ3::the_scenario().game_setup, k)))
+		else if ((~taken & civ3::bit(k)) && static_cast<uint32_t>(civ3::the_scenario().game_setup.is_playable(k)))
 			add(civ_name(k), k);
 		else --rows;
 	}

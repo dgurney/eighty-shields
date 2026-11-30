@@ -198,7 +198,7 @@ void wonders_screen_fill(Form* self) {
 		for (int32_t p = 0; p < 32; ++p) {
 			Player* who = player(p);
 			if (!(the_game().player_bits & (1u << (who->id & 31)))) continue;
-			if (civ3::players::has_wonder(who, b)) row(p, b, 0);
+			if (who->has_wonder(b)) row(p, b, 0);
 			if (!player_building_wonder(who, b)) continue;
 			const int32_t me = civ3::the_main_screen().screen_player;
 			if (me == p || (player(me)->contact[p] & 1)) row(p, b, 1);
@@ -237,7 +237,7 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	box->bottom = y + 0x6f + 0xa9;
 	draw(&screen->row_back, x + 0x68, y + 0x64);
 	Player* who = player(player_id);
-	const uint32_t color = civ3::players::civ_color(who);
+	const uint32_t color = who->civ_color();
 	if (JglSurface* jgl_surface = surface->jgl_surface)
 		jgl_surface->tint(box, static_cast<int32_t>(color), 0x32);
 	draw(&screen->row_front, x + 0x68, y + 0x64);
@@ -245,7 +245,7 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	civ3::engine::sprite_draw_scaled(&art_assets::leader_pictures()[static_cast<int32_t>(3 * (static_cast<uint32_t>(who->era) + 4 * static_cast<uint32_t>(who->race)))], surface, static_cast<uint32_t>(x + 0x18a), static_cast<uint32_t>(y + 0x75), 1, 1, 2, nullptr);
 	const char* const art_name = improvement_art_path(&the_improvement_art()[building], player_id, true);
 	char* const path =
-	    paths::scenario_resolve(&civ3::the_scenario(), art_name, true);
+	    civ3::the_scenario().resolve(art_name, true);
 	const int32_t art_x = x + 0x83, art_y = y + 0x94;
 	if (!civ3::engine::pcx_read(picture, path, nullptr, 0, 0x100, 2)) {
 		civ3::engine::sprite_from_surface(sprite, picture, 0, 0, 0x80, 0x80, 1, 1);
@@ -279,14 +279,14 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 		City* city = at;
 		if (city->owner != static_cast<uint32_t>(player_id)) continue;
 		if (city->order.type == 1 && city->order.id == building) break;
-		if (cities::has_improvement(city, building, true)) break;
+		if (city->has_improvement(building, true)) break;
 	}
 	City* city = at;
 	DrawingFont* small = font_of(0xc, 0);
-	if (cities::has_improvement(city, building, true)) {
+	if (city->has_improvement(building, true)) {
 		civ3::temp_append(screen->labels[owner_label].ptr());
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
-		civ3::temp_append(civ3::players::civ_noun(who));
+		civ3::temp_append(who->civ_noun());
 		engine::surface_draw_text_at(surface, small, static_cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	text_y += 0x19;
@@ -304,7 +304,7 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	} else {
 		civ3::temp_append(screen->labels[builder_label].ptr());
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
-		civ3::temp_append(civ3::players::civ_noun(player(city->owner)));
+		civ3::temp_append(player(city->owner)->civ_noun());
 		civ3::engine::surface_set_font(surface, small, nullptr, nullptr, nullptr);
 		engine::surface_draw_wrapped_at(surface, static_cast<const char*>(temp_str().ptr()), text_x, text_y - 0x19, 0xae);
 	}
@@ -398,7 +398,7 @@ uint32_t wonders_screen_set_up(Form* self) {
 	Form* a = self;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	const auto resolve = [&](const char* name) { return civ3::paths::scenario_resolve(&the_scenario(), name, true); };
+	const auto resolve = [&](const char* name) { return the_scenario().resolve(name, true); };
 	const auto art = [&](const char* name, Sprite* sprite, uint32_t w, uint32_t h) {
 		civ3::engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 2);
 		civ3::engine::sprite_from_surface(sprite, surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);

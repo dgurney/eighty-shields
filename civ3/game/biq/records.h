@@ -2,6 +2,7 @@
 // readers' text copies and clamps, and the resizes of the sections' arrays.
 #pragma once
 
+#include <functional>
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/clamp.h"
@@ -59,7 +60,7 @@ void resize_records(V*& array, Count&& count_field, int32_t count) {
 		V* const block = static_cast<V*>(crt::operator_new(static_cast<uint32_t>(count) * sizeof(V)));
 		// The original keeps the block in its argument's slot, for its unwind.
 		if (block)
-			for (int32_t k = 0; k < count; ++k) init(block + k);
+			for (int32_t k = 0; k < count; ++k) std::invoke(init, block + k);
 		array = block;
 	}
 	count_field = count;

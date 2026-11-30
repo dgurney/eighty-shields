@@ -80,7 +80,7 @@ namespace {
 using namespace civ3;
 
 char* resolve(const char* name) {
-	return paths::scenario_resolve(&the_scenario(), name, true);
+	return the_scenario().resolve(name, true);
 }
 
 bool changed(char* path, civ3::FixedString<0x104>& kept) {

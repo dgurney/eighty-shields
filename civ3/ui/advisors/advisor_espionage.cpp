@@ -74,7 +74,7 @@ int32_t top_of(EspionageState* self) { return (screen_h() - self->background.hei
 bool city_known(City* city) {
 	const int32_t half = the_map().width >> 1;
 	const uint32_t index = (static_cast<uint32_t>(half) * static_cast<uint16_t>(city->y) + (static_cast<uint16_t>(city->x) >> 1)) & 0xffff;
-	Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(index));
+	Tile* tile = the_map().tile(static_cast<int32_t>(index));
 	return (tile->explored & (1u << (player(civ3::screen_player())->id & 31))) != 0;
 }
 
@@ -82,8 +82,8 @@ bool city_known(City* city) {
 // allows one, else the spy, or none.
 int32_t first_agent() {
 	Player* p = player(civ3::screen_player());
-	if (p->espionage[0].can_run_mission()) return 0;
-	return p->espionage[1].can_run_mission() ? 1 : -1;
+	if (p->espionage_record(0)->can_run_mission()) return 0;
+	return p->espionage_record(1)->can_run_mission() ? 1 : -1;
 }
 
 // The cities of the civilization selected that the player knows.
@@ -159,7 +159,7 @@ void espionage_screen_setup(EspionageState* self, int32_t row) {
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
 	const auto read_art = [&](const char* name) {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	const auto copy = [&](Sprite* sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
@@ -325,7 +325,7 @@ void espionage_screen_draw(EspionageState* self) {
 	label_text(0xbac, x0 + 0x2c7, y0 + 0x55);
 	label_text(0xbb0, x0 + 0x2c7, y0 + 0x1f4);
 	temp_str()[0] = 0;
-	append(civ3::players::civ_formal_name(player_me));
+	append(player_me->civ_formal_name());
 	append(::civ3::source_literals::str_space.ptr());
 	append(::civ3::source_literals::str_hyphen.ptr());
 	append(::civ3::source_literals::str_space.ptr());
@@ -347,7 +347,7 @@ void espionage_screen_draw(EspionageState* self) {
 	yellow();
 	const int32_t after = label_text(0xbb8, lines_x, y0 + 0x249);
 	white();
-	label_text(yes_no(players::knows_tech_with_flags(player_me, 1u)), after + 6, y0 + 0x249);
+	label_text(yes_no(player_me->knows_tech_with_flags(1u)), after + 6, y0 + 0x249);
 	yellow();
 	label_text(0xbbc, lines_x, y0 + 0x262);
 	white();
@@ -355,7 +355,7 @@ void espionage_screen_draw(EspionageState* self) {
 	yellow();
 	const int32_t after_2 = label_text(0xbc0, lines_x, y0 + 0x27b);
 	white();
-	label_text(yes_no(players::count_wonders_with_small_flag(player_me, 0x80u, nullptr) != 0), after_2 + 6, y0 + 0x27b);
+	label_text(yes_no(player_me->count_wonders_with_small_flag(0x80u, nullptr) != 0), after_2 + 6, y0 + 0x27b);
 	yellow();
 	const int32_t after_3 = label_text(0xbc4, lines_x, y0 + 0x294);
 	white();
@@ -394,7 +394,7 @@ void espionage_screen_draw(EspionageState* self) {
 	const auto plain_width = [&] { return screen->plain_button()->width; };
 	const auto agent_button = [&](int32_t k, uint32_t name, int32_t text_x) {
 		const int32_t x = agent_x + (k ? 0x7d : 0);
-		if (screen->selected != -1 && player_me->espionage[k].can_run_mission()) {
+		if (screen->selected != -1 && player_me->espionage_record(k)->can_run_mission()) {
 			yellow();
 			draw_sprite(&screen->button_sprites[static_cast<int32_t>(state_of(screen->hover - 0x36 == k, screen->agent == k))], x, buttons_y);
 			draw_keyed(screen->plain_button(), x, buttons_y, 0x36 + k);
@@ -414,14 +414,14 @@ void espionage_screen_draw(EspionageState* self) {
 	biq::Espionage* records = the_scenario().espionage;
 	const auto civ_selected = [&] { return static_cast<uint32_t>(screen->civs[screen->selected]); };
 	const auto can_run = [&](uint32_t k, int32_t m) {
-		civ3::Espionage* e = &player_me->espionage[static_cast<int32_t>(k)];
+		civ3::Espionage* e = player_me->espionage_record(static_cast<int32_t>(k));
 		if (!(records[m].performed_by & e->kind)) return false;
 		// Where the player has no embassy or spy there yet, these two ask
 		// about the player itself.
 		const uint32_t civ = civ_selected();
 		uint32_t target = civ;
 		if ((m == 0 && !player_me->embassy[static_cast<int32_t>(civ)]) || (m == 4 && !player_me->spy[static_cast<int32_t>(civ)])) target = static_cast<uint32_t>(mine);
-		return static_cast<uint8_t>(civ3::espionage::can_run(e, m, static_cast<int32_t>(target))) != 0;
+		return static_cast<uint8_t>(e->can_run(m, static_cast<int32_t>(target))) != 0;
 	};
 	for (int32_t m = 0; m < 9; ++m) {
 		const int32_t y = y0 + 0xa1 + m * (screen->plain_button()->height + 8);
@@ -479,8 +479,8 @@ void espionage_screen_draw(EspionageState* self) {
 		const int32_t y = y0 + 0x20e + 0x20 * k;
 		int32_t cost = -1;
 		if (screen->target != -1) {
-			civ3::Espionage* e = &player_me->espionage[screen->agent == 1 ? 1 : 0];
-			const int32_t base = espionage::cost(e, mission, screen->target);
+			civ3::Espionage* e = player_me->espionage_record(screen->agent == 1 ? 1 : 0);
+			const int32_t base = e->mission_cost(mission, screen->target);
 			cost = static_cast<int32_t>(static_cast<uint32_t>(base) * (leveled ? percents[k] : 100)) / 100;
 		}
 		if (screen->target != -1 && cost > 0 && cost <= gold() && (k == 2 || leveled)) {
@@ -671,8 +671,8 @@ void espionage_screen_on_left(EspionageState* self, int32_t x, int32_t y) {
 		if (civ_selected() == chosen && civ3::game::player_in_game(civ3::player(chosen)->id) && city && city->owner == chosen) {
 			choice->city = target;
 			choice->level = self->level;
-			civ3::Espionage* agent = &player(civ3::screen_player())->espionage[self->agent == 0 ? 0 : 1];
-			espionage::start(agent, self->mission, chosen, static_cast<EspionageChoice*>(choice));
+			civ3::Espionage* agent = player(civ3::screen_player())->espionage_record(self->agent == 0 ? 0 : 1);
+			agent->start(self->mission, chosen, static_cast<EspionageChoice*>(choice));
 		}
 	}
 	if (civ3::net::is_multiplayer() && hit == 0x3b) {

@@ -56,7 +56,7 @@ void main_screen_new_game(MainScreen* self) {
 	engine::WindowGraphics* graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);
 	movie->window = graphics->window_handle();
-	char* const source = paths::scenario_resolve(&the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
+	char* const source = the_scenario().resolve(::source_literals::str_intro_movie.ptr(), false);
 	path.assign(cstr::view(source));
 	civ3::engine::pump_messages_idle();
 	engine::form_clear(static_cast<Form*>(self), 0x80000000u);
@@ -143,14 +143,14 @@ uint8_t main_screen_hides_unit(MainScreen* self, Unit* u) {
 	const int32_t screen = self->screen_player;
 	if (u->owner == screen) return 0;
 	if (player(screen)->contact[u->owner] >> 6 & 1) return 0;
-	if (!units::is_visible_to(u, screen, true)) return 1;
+	if (!u->is_visible_to(screen, true)) return 1;
 	Map* map = &the_map();
 	if (u->x < 0 || u->x >= map->width || u->y < 0 || u->y >= map->height) return 1;
-	if (tile::has_city(map::tile_at(u->x, u->y))) return 1;
+	if (map::tile_at(u->x, u->y)->has_city()) return 1;
 	// One in no transport or army shows, and one in an army that is in none;
 	// one in a transport, or in an army in one, does not.
 	if (u->container == -1) return 0;
-	Unit* army = units::containing_army(u);
+	Unit* army = u->containing_army();
 	if (army && army->container == -1) return 0;
 	return 1;
 }

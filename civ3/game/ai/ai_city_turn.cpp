@@ -46,28 +46,27 @@ bool beats(int32_t production, biq::Building* r, int32_t best_production, int32_
 
 } // namespace
 
-namespace civ3::cities {
-
 // Its slot 0x14: of the improvements of flag 0x2000 (production), the best
 // it has only from elsewhere (a wonder's), and those it has itself and may
 // lose that do no better sold.
-void sell_replaced(City* city) {
+void civ3::City::sell_replaced() {
+	City* city = this;
 	const int32_t count = civ3::the_scenario().building_count;
 	int32_t production = 0, maintenance = 0, pollution = 0;
 	for (int32_t b = 0; b < count; ++b) {
 		biq::Building* r = civ3::scenario::building(b);
-		if (!(r->flags & 0x2000) || !has_improvement(city, b, true) || has_improvement(city, b, false))
+		if (!(r->flags & 0x2000) || !city->has_improvement(b, true) || city->has_improvement(b, false))
 			continue;
-		const int32_t p = improvement_obsolete(city, b) ? 0 : r->production;
+		const int32_t p = city->improvement_obsolete(b) ? 0 : r->production;
 		if (!beats(p, r, production, maintenance, pollution)) continue;
 		production = r->production, maintenance = r->maintenance, pollution = r->pollution;
 	}
 	for (int32_t b = 0; b < count; ++b) {
 		biq::Building* r = civ3::scenario::building(b);
-		if (!(r->flags & 0x2000) || !static_cast<uint8_t>(civ3::cities::has_unprotected_improvement(city, b)))
+		if (!(r->flags & 0x2000) || !static_cast<uint8_t>(city->has_unprotected_improvement(b)))
 			continue;
-		const int32_t p = improvement_obsolete(city, b) ? 0 : r->production;
-		if (!beats(p, r, production, maintenance, pollution)) sell_improvement(city, b, 1u);
+		const int32_t p = city->improvement_obsolete(b) ? 0 : r->production;
+		if (!beats(p, r, production, maintenance, pollution)) city->sell_improvement(b, 1u);
 	}
 }
 
@@ -80,7 +79,8 @@ void sell_replaced(City* city) {
 // attackers upgrade. Then it rushes a unit that slot 0x68 asks for and
 // builds the type its unit order upgrades to, and rushes an order that
 // pays to rush, by the reason (city_hurry's argument) that it pays for.
-void ai_manage(City* city) {
+void civ3::City::ai_manage() {
+	City* city = this;
 	uint8_t ask_a_storage{};
 	uint8_t ask_b_storage{};
 	int32_t walk_storage{};
@@ -95,16 +95,16 @@ void ai_manage(City* city) {
 	uint8_t* const ask_a = &ask_a_storage, *ask_b = &ask_b_storage;
 	Map* map = &the_map();
 	const int32_t own = city->owner;
-	const int16_t land = civ3::map::tile_at(map, city->x, city->y)->get_landmass();
-	const int32_t sea = civ3::cities::largest_adjacent_sea(city);
+	const int16_t land = map->tile_at(city->x, city->y)->get_landmass();
+	const int32_t sea = city->largest_adjacent_sea();
 	const auto at = [&](uint32_t filter, int32_t a, int32_t b, int32_t d) {
 		return map::count_units_at(int32_t{city->x}, int32_t{city->y}, filter, a, b, d);
 	};
 	const auto wanted = [&] { return static_cast<int32_t>(city->defenders_wanted()); };
 	const auto turns = [&] {
-		return civ3::cities::order_turns(city, order, true);
+		return city->order_turns(order, true);
 	};
-	const auto hurry = [&](uint32_t reason) { civ3::cities::hurry(city, static_cast<int32_t>(reason)); };
+	const auto hurry = [&](uint32_t reason) { city->hurry(static_cast<int32_t>(reason)); };
 	const auto read_order = [&] {
 		order->type = city->order.type;
 		order->id = city->order.id;
@@ -116,17 +116,17 @@ void ai_manage(City* city) {
 		if (government_of(own)->hurrying != 1) return false;
 		const int32_t turns_left = city->rush_unhappy_turns;
 		const int32_t penalty = civ3::the_scenario().rules.hurry_turn_penalty;
-		const int32_t entertainer = civ3::cities::best_specialist(city, 0);
-		const bool has = static_cast<uint32_t>(civ3::cities::specialists_of(city, entertainer)) != 0;
+		const int32_t entertainer = city->best_specialist(0);
+		const bool has = static_cast<uint32_t>(city->specialists_of(entertainer)) != 0;
 		return turns_left >= (has ? with : per) * penalty;
 	};
 	// The units on its tile of a strategy, each told by its slot 0x44 that
 	// it may upgrade.
 	const auto upgrade = [&](int32_t s) {
-		if (!map::in_bounds(map, int32_t{city->x}, int32_t{city->y})) return;
+		if (!map->in_bounds(int32_t{city->x}, int32_t{city->y})) return;
 		IdList* units = &the_unit_list();
 		const units::Stack walk{&walk_storage};
-		for (int32_t id = walk.first(civ3::map::tile_at(map, city->x, city->y)); id != -1;
+		for (int32_t id = walk.first(map->tile_at(city->x, city->y)); id != -1;
 		     id = walk.after()) {
 			Unit* u = find_unit(units, id);
 			if (u && u->x == city->x && u->y == city->y && strategy(u->type, s)) u->ai_upgrade();
@@ -138,10 +138,10 @@ void ai_manage(City* city) {
 		const int32_t tiles = at(3, 1, -1, -1) != 0 ? 49 : 81;
 		for (int32_t k = 1; k < tiles; ++k) {
 			map::neighbor_offset(k, dx, dy);
-			const int32_t x = map::wrap_x(map, int32_t{city->x} + (*dx));
-			const int32_t y = map::wrap_y(map, int32_t{city->y} + (*dy));
+			const int32_t x = map->wrap_x(int32_t{city->x} + (*dx));
+			const int32_t y = map->wrap_y(int32_t{city->y} + (*dy));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
-			if (civ3::map::tile_at(map, x, y)->get_landmass() != land) continue;
+			if (map->tile_at(x, y)->get_landmass() != land) continue;
 			const int32_t holder = map::combat_occupier_at(x, y, own, true);
 			if (holder == -1) continue;
 			const bool hostile = (the_game().flags & 0x400) ? holder != own
@@ -152,8 +152,8 @@ void ai_manage(City* city) {
 	upgrade(19);
 	if (threat) {
 		while (at(3, 1, -1, -1) < wanted()) {
-			if (!civ3::cities::can_draft(city, nullptr)) break;
-			if (!civ3::cities::draft(city)) break;
+			if (!city->can_draft(nullptr)) break;
+			if (!city->draft()) break;
 		}
 		int32_t best = static_cast<int32_t>(city->best_defender(0, 1));
 		if (best != -1) {
@@ -162,7 +162,7 @@ void ai_manage(City* city) {
 			if (!build) {
 				const int32_t cities = civ3::player(own)->cities_on_landmass[int32_t{land}];
 				const int32_t attackers = static_cast<int32_t>(
-				    static_cast<uint32_t>(civ3::players::strategy_units_on(civ3::player(own), 0, int32_t{land})));
+				    static_cast<uint32_t>(civ3::player(own)->strategy_units_on(0, int32_t{land})));
 				if (attackers < cities * 2 + 1) {
 					best = static_cast<int32_t>(city->best_attacker());
 					build = true;
@@ -172,8 +172,8 @@ void ai_manage(City* city) {
 			}
 			if (build && best != -1) {
 				const int32_t shields = city->shields;
-				const int32_t cost = civ3::players::unit_cost(civ3::player(own), best, false);
-				if (shields < cost * 2 || at(6, -1, 0, -1) == 0) set_production(city, int32_t{City::unit}, best, 0u);
+				const int32_t cost = civ3::player(own)->unit_cost(best, false);
+				if (shields < cost * 2 || at(6, -1, 0, -1) == 0) city->set_production(int32_t{City::unit}, best, 0u);
 			}
 			bool rush = true;
 			if (defenders >= wanted()) {
@@ -199,32 +199,32 @@ void ai_manage(City* city) {
 		    city->counts_unit(nullptr, order->id) != 0)
 			hurry(2);
 		const int32_t id = order->id;
-		if (!biq::unit_type::has_ability(civ3::scenario::unit_type(id), 0xf) ||
+		if (!civ3::scenario::unit_type(id)->has_ability(0xf) ||
 		    civ3::player(own)->golden_age_end != -1)
 			for (int32_t u = civ3::scenario::unit_type(id)->upgrade_to; u != -1; u = civ3::scenario::unit_type(u)->upgrade_to)
-				if (can_build_unit(city, u, true, 0, false)) {
-					set_production(city, int32_t{City::unit}, u, 0u);
+				if (city->can_build_unit(u, true, 0, false)) {
+					city->set_production(int32_t{City::unit}, u, 0u);
 					break;
 				}
 	}
 
-	if (civ3::cities::shields_toward_order(city) <= 0) return;
+	if (city->shields_toward_order() <= 0) return;
 	if (unrest(1, 4)) return;
 	read_order();
 	const int32_t id = order->id;
 	const int32_t type = order->type;
 	if (type == City::improvement) {
 		const auto r = [&] { return civ3::scenario::building(order->id); };
-		if ((r()->flags & 2) && players::war_count(civ3::player(own), true) > 0 && turns() > 2) return hurry(8);
+		if ((r()->flags & 2) && civ3::player(own)->war_count(true) > 0 && turns() > 2) return hurry(8);
 		if (r()->culture > 0 && city->culture_income == 0 && turns() > 2) return hurry(4);
-		if (requires_improvement_to_grow(city) == order->id && turns() > 3) return hurry(3);
+		if (city->requires_improvement_to_grow() == order->id && turns() > 3) return hurry(3);
 		if ((r()->flags & 0x300000) &&
-		    (!static_cast<uint8_t>(civ3::cities::reaches_capital(city)) ||
+		    (!static_cast<uint8_t>(city->reaches_capital()) ||
 		     city->id == civ3::player(own)->capital) &&
 		    turns() > 3)
 			return hurry(5);
 		if (r()->culture > 0 && city->culture_income <= r()->culture * 2 && turns() > 4) return hurry(4);
-		if (r()->happy > 0 && civ3::cities::citizens_in_mood(city, 2) > 0 && turns() > 4)
+		if (r()->happy > 0 && city->citizens_in_mood(2) > 0 && turns() > 4)
 			return hurry(6);
 		biq::Building* b = r();
 		if (!(b->flags & 0x16) && !(b->flags & 0x3800500) && b->culture <= 0 && b->production <= 0 && b->happy <= 0) return;
@@ -232,7 +232,7 @@ void ai_manage(City* city) {
 		if (government_of(own)->hurrying == 2) {
 			Player* p = civ3::player(own);
 			int32_t reserve = civ3::player(own)->city_count * 16;
-			const int32_t wonders = players::count_wonders_with_small_flag(p, 8, nullptr);
+			const int32_t wonders = p->count_wonders_with_small_flag(8, nullptr);
 			if (wonders > 0) reserve = reserve + 1000 / wonders;
 			if (p->gold_rest + p->gold_key <= reserve) return;
 		}
@@ -265,9 +265,7 @@ void ai_manage(City* city) {
 	}
 	if (!strategy(id, 8) || sea != map->largest_sea) return;
 	Player* p = civ3::player(own);
-	const int32_t ships = players::units_of_strategy_on(p, 0xb, sea) + players::units_of_strategy_on(p, 10, sea);
+	const int32_t ships = p->units_of_strategy_on(0xb, sea) + p->units_of_strategy_on(10, sea);
 	if (ships > 0 && turns() > 1) hurry(0);
 }
-
-} // namespace civ3::cities
 

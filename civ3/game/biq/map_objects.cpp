@@ -23,7 +23,8 @@ constexpr uint32_t max_city_size = 0xff;
 
 // reset(): no walls, palace, name or buildings, the owner and the
 // coordinates cleared, size 1. Returns -1, what the original leaves.
-uint32_t civ3::game::biq_city_reset(civ3::biq::City* r) {
+uint32_t civ3::biq::City::reset() {
+	civ3::biq::City* r = this;
 	r->has_palace = 0;
 	r->has_walls = 0;
 	r->name.assign_padded("");
@@ -56,7 +57,8 @@ void allocate_buildings(civ3::biq::City* r, uint32_t n) {
 
 // set_building_count(n): the buildings freed, and n of them allocated.
 // Returns what the original leaves: -1 if it allocates, else 0.
-uint32_t civ3::game::biq_city_set_building_count(civ3::biq::City* r, const uint32_t n) {
+uint32_t civ3::biq::City::set_building_count(const uint32_t n) {
+	civ3::biq::City* r = this;
 	if (int32_t* const buildings = r->buildings) civ3::crt::operator_delete(buildings);
 	r->buildings = nullptr;
 	r->building_count = static_cast<int32_t>(n);
@@ -66,17 +68,18 @@ uint32_t civ3::game::biq_city_set_building_count(civ3::biq::City* r, const uint3
 }
 civ3::biq::City* civ3::game::biq_city_construct(civ3::biq::City* r) {
 	r->buildings = nullptr;
-	civ3::game::biq_city_reset(r);
+	r->reset();
 	return r;
 }
 // The destructor, which the arrays' destructor iterator calls: the buildings
 // freed. Returns what that leaves.
 uint32_t civ3::game::biq_city_destruct(civ3::biq::City* r) {
-	return biq_city_set_building_count(r, 0u);
+	return r->set_building_count(0u);
 }
 // reset(): a civilization's (owner_type 2) without coordinates. Returns -1,
 // what the original leaves.
-uint32_t civ3::game::biq_colony_reset(civ3::biq::Colony* r) {
+uint32_t civ3::biq::Colony::reset() {
+	civ3::biq::Colony* r = this;
 	r->owner_type = 2;
 	r->owner = 0;
 	r->x = -1;
@@ -85,11 +88,12 @@ uint32_t civ3::game::biq_colony_reset(civ3::biq::Colony* r) {
 	return 0xFFFFFFFFu;
 }
 civ3::biq::Colony* civ3::game::biq_colony_construct(civ3::biq::Colony* r) {
-	biq_colony_reset(r);
+	r->reset();
 	return r;
 }
 // reset(): no owner and no coordinates. Returns -1, what the original leaves.
-uint32_t civ3::game::biq_start_location_reset(civ3::biq::StartLocation* r) {
+uint32_t civ3::biq::StartLocation::reset() {
+	civ3::biq::StartLocation* r = this;
 	r->owner_type = 0;
 	r->owner = 0;
 	r->x = -1;
@@ -97,13 +101,14 @@ uint32_t civ3::game::biq_start_location_reset(civ3::biq::StartLocation* r) {
 	return 0xFFFFFFFFu;
 }
 civ3::biq::StartLocation* civ3::game::biq_start_location_construct(civ3::biq::StartLocation* r) {
-	biq_start_location_reset(r);
+	r->reset();
 	return r;
 }
 // reset(): no names, a barbarian (owner_type 1) of the default owner, regular
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
-char* civ3::game::biq_unit_reset(civ3::biq::Unit* r) {
+char* civ3::biq::Unit::reset() {
+	civ3::biq::Unit* r = this;
 	r->name.assign_padded("");
 	r->owner_type = 1;
 	r->experience = 1;
@@ -117,13 +122,14 @@ char* civ3::game::biq_unit_reset(civ3::biq::Unit* r) {
 	return r->custom_name.ptr();
 }
 civ3::biq::Unit* civ3::game::biq_unit_construct(civ3::biq::Unit* r) {
-	biq_unit_reset(r);
+	r->reset();
 	return r;
 }
 // The readers. Return fseek's result.
 
-int32_t civ3::biq::city::read(City* r, CrtFile* file) {
-	RecordReader in(file);
+int32_t civ3::biq::City::read(CrtFile* file) {
+	biq::City* r = this;
+	biq::RecordReader in(file);
 	in.read_length();
 	in.group({{&r->has_walls, 1}, {&r->has_palace, 1}});
 	in.field(r->name.ptr(), 0x18);
@@ -142,8 +148,9 @@ int32_t civ3::biq::city::read(City* r, CrtFile* file) {
 	return in.finish();
 }
 
-int32_t civ3::biq::colony::read(Colony* r, CrtFile* file) {
-	RecordReader in(file);
+int32_t civ3::biq::Colony::read(CrtFile* file) {
+	biq::Colony* r = this;
+	biq::RecordReader in(file);
 	in.read_length();
 	in.group({{&r->owner_type, 4}, {&r->owner, 4}});
 	in.field(&r->x, 8);
@@ -151,16 +158,18 @@ int32_t civ3::biq::colony::read(Colony* r, CrtFile* file) {
 	return in.finish();
 }
 
-int32_t civ3::biq::start_location::read(StartLocation* r, CrtFile* file) {
-	RecordReader in(file);
+int32_t civ3::biq::StartLocation::read(CrtFile* file) {
+	biq::StartLocation* r = this;
+	biq::RecordReader in(file);
 	in.read_length();
 	in.group({{&r->owner_type, 4}, {&r->owner, 4}});
 	if (in.left() >= 8) in.field(&r->x, 8);
 	return in.finish();
 }
 
-int32_t civ3::biq::unit::read(Unit* r, CrtFile* file) {
-	RecordReader in(file);
+int32_t civ3::biq::Unit::read(CrtFile* file) {
+	biq::Unit* r = this;
+	biq::RecordReader in(file);
 	in.read_length();
 	in.field(r->name.ptr(), 0x20);
 	in.group({{&r->owner_type, 4}, {&r->experience, 4}, {&r->owner, 4}, {&r->unit_type, 4},
@@ -171,7 +180,8 @@ int32_t civ3::biq::unit::read(Unit* r, CrtFile* file) {
 	return in.finish();
 }
 
-bool civ3::biq::city::has_building(City* r, int32_t building) {
+bool civ3::biq::City::has_building(int32_t building) {
+	biq::City* r = this;
 	for (int32_t i = 0; i < r->building_count; ++i)
 		if (r->buildings[i] == building) return true;
 	return false;
@@ -182,8 +192,9 @@ bool civ3::biq::city::has_building(City* r, int32_t building) {
 // The building count is read after it is written; the buildings are
 // written where it is not 0 and the city has them, whatever the reader
 // would allocate for it.
-int32_t civ3::biq::city::write(City* r, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::City::write(CrtFile* file) {
+	biq::City* r = this;
+	biq::RecordWriter w(file);
 	w.fields(r->has_walls, r->has_palace, r->name, r->owner_type, r->building_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->building_count); n && r->buildings)
 		w.field(r->buildings, n * 4);
@@ -193,23 +204,26 @@ int32_t civ3::biq::city::write(City* r, CrtFile* file) {
 	return w.finish();
 }
 
-int32_t civ3::biq::colony::write(Colony* r, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Colony::write(CrtFile* file) {
+	biq::Colony* r = this;
+	biq::RecordWriter w(file);
 	w.fields(r->owner_type, r->owner);
 	w.field(&r->x, 8);
 	w.fields(r->improvement);
 	return w.finish();
 }
 
-int32_t civ3::biq::start_location::write(StartLocation* r, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::StartLocation::write(CrtFile* file) {
+	biq::StartLocation* r = this;
+	biq::RecordWriter w(file);
 	w.fields(r->owner_type, r->owner);
 	w.field(&r->x, 8);
 	return w.finish();
 }
 
-int32_t civ3::biq::unit::write(Unit* r, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Unit::write(CrtFile* file) {
+	biq::Unit* r = this;
+	biq::RecordWriter w(file);
 	w.fields(r->name, r->owner_type, r->experience, r->owner, r->unit_type, r->ai_strategy);
 	w.field(&r->x, 8);
 	w.fields(r->custom_name, r->use_civ_king);

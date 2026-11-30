@@ -47,7 +47,6 @@ constexpr int32_t city_tiles = 21;
 // A city's status (City::Status): in civil disorder its tiles' food is all it
 // eats, and its yields have no corruption where the caller asks; celebrating,
 // such a caller's corruption is less.
-constexpr uint32_t civil_disorder = City::civil_disorder, celebrating = City::celebrating;
 // The corruption a government of each kind has (GOVT corruption, C3X's
 // names): all of a yield is corrupted with catastrophic, and the distance to
 // the capital counts for nothing with communal.
@@ -93,7 +92,7 @@ int32_t optimal_cities() {
 // none below 0 does.
 bool obsolete(City* city, int32_t b) {
 	const int32_t tech = civ3::scenario::building(b)->obsolete_by;
-	return tech >= 0 && civ3::players::has_tech(civ3::player(city->owner), tech);
+	return tech >= 0 && civ3::player(city->owner)->has_tech(tech);
 }
 
 // The city of an id of the city list, inlined: none for -1 too.
@@ -109,15 +108,15 @@ Citizen* citizen_at(City* city, int32_t i) { return static_cast<Citizen*>(city->
 // or with a lower id.
 bool nearer_capital(City* other, City* city, City* capital, int32_t distance) {
 	Map* map = &civ3::the_map();
-	const int32_t dx = civ3::map::distance_x(map, capital->x, other->x);
+	const int32_t dx = map->distance_x(capital->x, other->x);
 	const int32_t ax = dx < 0 ? -dx : dx;
-	const int32_t dy = civ3::map::distance_y(map, capital->y, other->y);
+	const int32_t dy = map->distance_y(capital->y, other->y);
 	const int32_t ay = dy < 0 ? -dy : dy;
 	const int32_t larger = ax > ay ? ax : ay, smaller = ax < ay ? ax : ay;
 	const int32_t d = larger - ((ay + ax) / 2 - smaller + 1) / 2;
 	if (d < distance) return true;
 	if (d != distance) return false;
-	switch (civ3::game::compare_founding(&other->founded, &city->founded)) {
+	switch (other->founded.compare_founding(&city->founded)) {
 	case civ3::game::Order::earlier: return true;
 	case civ3::game::Order::same: return other->id < city->id;
 	default: return false;
@@ -126,18 +125,17 @@ bool nearer_capital(City* other, City* city, City* capital, int32_t distance) {
 
 } // namespace
 
-namespace civ3::cities {
-
 // The kind's slot holds the owner's byte meanwhile, which nothing reads.
-int32_t tile_yield_at(City* city, int32_t kind, int32_t x, int32_t y) {
-	if (kind < food || kind > commerce) return 0;
+int32_t civ3::City::tile_yield_at(int32_t kind, int32_t x, int32_t y) {
+	City* city = this;
+	if (kind < ::food || kind > commerce) return 0;
 	Map* map = &the_map();
 	const int32_t player = city->owner;
 	const int32_t terrain = civ3::map::tile_at(x, y)->terrain_type();
 	switch (kind) {
-	case food: return map::food_yield_at(map, x, y, terrain, player, 0, city);
-	case shields: return map::shield_yield_at(map, x, y, terrain, player, 0, city);
-	case commerce: return map::commerce_yield_at(map, x, y, terrain, player, 0, city);
+	case ::food: return map->food_yield_at(x, y, terrain, player, 0, city);
+	case ::shields: return map->shield_yield_at(x, y, terrain, player, 0, city);
+	case commerce: return map->commerce_yield_at(x, y, terrain, player, 0, city);
 	default: return 0;
 	}
 }
@@ -145,7 +143,8 @@ int32_t tile_yield_at(City* city, int32_t kind, int32_t x, int32_t y) {
 // neighbor_offset's offsets are locals: for the city's own tile 0x18 and 0x14
 // below the entry esp, for each tile around it 0x10 and 0x14, and again 0xc
 // and 8 for one in its area.
-void recompute_yields_and_happiness(City* city) {
+void civ3::City::recompute_yields_and_happiness() {
+	City* city = this;
 	int32_t dx_storage{};
 	int32_t dy_storage{};
 
@@ -153,13 +152,13 @@ void recompute_yields_and_happiness(City* city) {
 	const auto place = [&](int32_t n, uint32_t , uint32_t , int32_t& x, int32_t& y) {
 		map::neighbor_offset(n, &dx_storage, &dy_storage);
 		Map* map = &the_map();
-		x = map::wrap_x(map, city->x + (dx_storage));
-		y = map::wrap_y(map, city->y + (dy_storage));
-		return civ3::map::in_bounds(&civ3::the_map(), x, y);
+		x = map->wrap_x(city->x + (dx_storage));
+		y = map->wrap_y(city->y + (dy_storage));
+		return civ3::the_map().in_bounds(x, y);
 	};
 	const auto add_yields = [&](int32_t x, int32_t y) {
-		for (int32_t k = food; k <= commerce; ++k)
-			city->tile_yields[k] += tile_yield_at(city, k, x, y);
+		for (int32_t k = ::food; k <= commerce; ++k)
+			city->tile_yields[k] += city->tile_yield_at(k, x, y);
 	};
 	int32_t x, y;
 	if (place(0, 0x18, 0x14, x, y)) add_yields(x, y);
@@ -169,7 +168,7 @@ void recompute_yields_and_happiness(City* city) {
 	}
 
 	if ((city->status & civil_disorder) == civil_disorder) {
-		city->yields[City::food_eaten] = city->tile_yields[food];
+		city->yields[City::food_eaten] = city->tile_yields[::food];
 	} else {
 		const int32_t size = city->population.size;
 		int32_t resisting = 0;
@@ -179,25 +178,26 @@ void recompute_yields_and_happiness(City* city) {
 		}
 		city->yields[City::food_eaten] = (size - resisting) * civ3::the_scenario().rules.food_per_citizen;
 	}
-	city->yields[City::food_surplus] = city->tile_yields[food] - city->yields[City::food_eaten];
-	recompute_production(city);
-	recompute_commerce(city);
-	recompute_happiness(city);
+	city->yields[City::food_surplus] = city->tile_yields[::food] - city->yields[City::food_eaten];
+	city->recompute_production();
+	city->recompute_commerce();
+	city->recompute_happiness();
 }
 
 // The production bonus is in quarters: 4 is the shields as they are. Of the
 // buildings that replace others, only the one of the largest bonus counts,
 // where the city has the one it replaces.
-void recompute_production(City* city) {
-	const int32_t waste = corrupted_yield(city, city->tile_yields[shields], true);
+void civ3::City::recompute_production() {
+	City* city = this;
+	const int32_t waste = city->corrupted_yield(city->tile_yields[::shields], true);
 	city->yields[City::shield_waste] = waste;
-	city->yields[City::shields_net] = city->tile_yields[shields] - waste;
+	city->yields[City::shields_net] = city->tile_yields[::shields] - waste;
 	int32_t quarters = 4, replacing = 0;
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-		if (!has_improvement(city, b, true) || obsolete(city, b)) continue;
+		if (!city->has_improvement(b, true) || obsolete(city, b)) continue;
 		Building* bldg = civ3::scenario::building(b);
 		if (bldg->flags & Building::replaces_other_buildings) {
-			if (has_improvement(city, bldg->required_building, true)) {
+			if (city->has_improvement(bldg->required_building, true)) {
 				const int32_t production = civ3::scenario::building(b)->production;
 				if (replacing <= production) replacing = production;
 			}
@@ -212,14 +212,15 @@ void recompute_production(City* city) {
 // science's where the two would take more than there is; a building of a 50%
 // bonus adds one half to its kind, and a wonder that doubles science in the
 // city two.
-void recompute_commerce(City* city) {
+void civ3::City::recompute_commerce() {
+	City* city = this;
 	int32_t tourism = 0;
 	const int32_t tiles = city->tile_yields[commerce];
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b)
-		if (has_improvement(city, b, true))
-			tourism = tourism + civ3::cities::tourism(city, b);
+		if (city->has_improvement(b, true))
+			tourism = tourism + city->tourism(b);
 	const int32_t total = tourism + tiles;
-	const int32_t corruption = corrupted_yield(city, total, false);
+	const int32_t corruption = city->corrupted_yield(total, false);
 	city->yields[City::corruption] = corruption;
 	const int32_t net = total - corruption;
 	city->yields[City::commerce_net] = net;
@@ -232,7 +233,7 @@ void recompute_commerce(City* city) {
 
 	int32_t luxury_factor = base_factor, science_factor = base_factor, tax_factor = base_factor;
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-		if (!has_improvement(city, b, true) || obsolete(city, b)) continue;
+		if (!city->has_improvement(b, true) || obsolete(city, b)) continue;
 		const uint32_t flags = civ3::scenario::building(b)->flags;
 		if (flags & Building::luxury_50) ++luxury_factor;
 		if (flags & Building::research_50) ++science_factor;
@@ -240,12 +241,12 @@ void recompute_commerce(City* city) {
 	}
 	city->yields[City::tax] =
 		city->yields[City::commerce_net] - city->yields[City::science] - city->yields[City::luxury];
-	const int32_t wonders = players::count_wonders_with_flag(civ3::player(city->owner), doubles_research, city);
+	const int32_t wonders = civ3::player(city->owner)->count_wonders_with_flag(doubles_research, city);
 	science_factor = science_factor + wonders * 2;
 	city->yields[City::luxury] = (luxury_factor * city->yields[City::luxury]) / 2;
 	city->yields[City::science] = (science_factor * city->yields[City::science]) / 2;
 	city->yields[City::tax] = (tax_factor * city->yields[City::tax]) / 2;
-	city->yields[City::tax] += civ3::cities::wealth_income(city);
+	city->yields[City::tax] += city->wealth_income();
 	for (uint32_t k = City::luxury; k <= City::tax; ++k)
 		if (city->yields[k] < 0) city->yields[k] = 0;
 	city->yields[City::commerce_net] =
@@ -267,7 +268,8 @@ void recompute_commerce(City* city) {
 // faces that make citizens happy (content ones, then unhappy ones) or, below
 // 0, unhappy, `content` those that make unhappy citizens content or, below
 // 0, happy ones content.
-void recompute_happiness(City* city) {
+void civ3::City::recompute_happiness() {
+	City* city = this;
 	int32_t content_at_storage{};
 	int32_t happy_at_storage{};
 	int32_t* const happy_at = &happy_at_storage, *content_at = &content_at_storage;
@@ -275,14 +277,14 @@ void recompute_happiness(City* city) {
 	using Mood = Citizen::Mood;
 	happy = 0;
 	content = 0;
-	set_base_moods(city);
-	add_happiness_from_buildings(city, content_at, happy_at);
+	city->set_base_moods();
+	city->add_happiness_from_buildings(content_at, happy_at);
 	if (city->draft_unhappy_turns > 0) {
 		const int32_t faces = civ3::checked_div(city->draft_unhappy_turns - 1, civ3::the_scenario().rules.draft_turn_penalty, "city_recompute_happiness") + 1;
 		happy -= faces;
 		city->unhappiness[City::unhappy_draft] += static_cast<uint8_t>(faces);
 	}
-	if (civ3::cities::resisting_citizens(city, static_cast<int32_t>(any)) <= 0) {
+	if (city->resisting_citizens(static_cast<int32_t>(any)) <= 0) {
 		const int32_t police = static_cast<int32_t>(
 			static_cast<uint32_t>(civ3::map::count_units_at(city->x, city->y, police_filter, static_cast<int32_t>(any), 0, static_cast<int32_t>(any))));
 		const int32_t limit =
@@ -290,19 +292,19 @@ void recompute_happiness(City* city) {
 		content += limit < 0 || police < 0 ? 0 : police > limit ? limit : police;
 	}
 	const int32_t specialists =
-		civ3::cities::specialist_commerce(city, 0, false);
+		city->specialist_commerce(0, false);
 	const int32_t luxury =
-		specialists + civ3::cities::rate_commerce(city, 0, false);
+		specialists + city->rate_commerce(0, false);
 	happy += civ3::checked_div(luxury, civ3::the_scenario().rules.citizens_per_happy_face, "city_recompute_happiness");
 	int32_t luxuries = 0;
 	for (int32_t g = 0; g < civ3::the_scenario().resource_count; ++g) {
-		if (!has_resource(city, g)) continue;
+		if (!city->has_resource(g)) continue;
 		biq::Resource* good = &civ3::the_scenario().resources[g];
-		if (civ3::biq::resource::is_luxury(good) && luxuries < max_luxuries)
+		if (good->is_luxury() && luxuries < max_luxuries)
 			++luxuries;
 	}
 	int32_t faces = luxuries;
-	if (civ3::cities::count_improvements_with_flag(city, Building::increases_luxury_trade) > 0)
+	if (city->count_improvements_with_flag(Building::increases_luxury_trade) > 0)
 		faces = ::civ3::source_literals::marketplace_luxury_faces.get()[luxuries];
 	const int32_t propaganda = city->propaganda_unhappy;
 	city->unhappiness[City::unhappy_propaganda] += static_cast<uint8_t>(propaganda);
@@ -312,12 +314,12 @@ void recompute_happiness(City* city) {
 		happy -= rushed;
 		city->unhappiness[City::unhappy_oppression] += static_cast<uint8_t>(rushed);
 	}
-	add_war_happiness(city, content_at, happy_at);
-	add_war_weariness(city, content_at, happy_at);
-	add_nationality_unhappiness(city, content_at, happy_at);
+	city->add_war_happiness(content_at, happy_at);
+	city->add_war_weariness(content_at, happy_at);
+	city->add_nationality_unhappiness(content_at, happy_at);
 
 	const auto moods = [&](int32_t n, Mood from, Mood to) {
-		return change_moods(city, n, int32_t{from}, int32_t{to});
+		return city->change_moods(n, int32_t{from}, int32_t{to});
 	};
 	// The faces that make citizens happier go to the content first, half as
 	// many again to the unhappy, and one unhappy citizen is made content where
@@ -387,7 +389,8 @@ void recompute_happiness(City* city) {
 // than this one (half the owner's cities for communal), beyond the optimal
 // number. The citizens' corruption takes from it, the difficulty scales it,
 // and it is at most the share of nine tenths the reducers leave.
-int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
+int32_t civ3::City::corrupted_yield(int32_t yield, bool reduced) {
+	City* city = this;
 	const char* fn = "city_compute_corrupted_yield";
 	if (yield <= 0) return 0;
 	if (reduced && (city->status & civil_disorder) == civil_disorder) return yield;
@@ -399,17 +402,17 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 
 	int32_t reducers = 0;
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-		if (!has_improvement(city, b, true) || improvement_obsolete(city, b)) continue;
+		if (!city->has_improvement(b, true) || city->improvement_obsolete(b)) continue;
 		if (civ3::scenario::building(b)->flags & Building::reduces_city_corruption) ++reducers;
 	}
 	if (city->id == civ3::player(city->owner)->capital) reducers = reducers + capital_reducers;
 	const int32_t world = optimal_cities();
-	int32_t optimal = players::optimal_city_count(civ3::player(city->owner));
+	int32_t optimal = civ3::player(city->owner)->optimal_city_count();
 	optimal = optimal + (world * reducers) / 4;
 	if (reduced && (city->status & celebrating)) optimal = optimal + world / 4;
 
 	Map* map = &the_map();
-	const int32_t capital_distance = map::distance(map, capital->x, capital->y, city->x, city->y);
+	const int32_t capital_distance = map->distance(capital->x, capital->y, city->x, city->y);
 	int32_t distance = capital_distance;
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		Building* bldg = civ3::scenario::building(b);
@@ -420,12 +423,12 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 		if (kinds & Building::small_wonder) {
 			wonder = civ3::find_city(civ3::player(city->owner)->small_wonder_cities[b]);
 		} else if (kinds & Building::wonder) {
-			wonder = civ3::find_city(game::wonder_city(&the_game(), b));
+			wonder = civ3::find_city(the_game().wonder_city(b));
 			if (wonder && wonder->owner != city->owner) wonder = nullptr;
 		}
 		if (!wonder) continue;
 		if (wonder == city) reducers = reducers + wonder_reducers;
-		const int32_t d = map::distance(map, wonder->x, wonder->y, city->x, city->y);
+		const int32_t d = map->distance(wonder->x, wonder->y, city->x, city->y);
 		if (d < distance) distance = d;
 	}
 
@@ -441,7 +444,7 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 	}
 	const int32_t capital_id = civ3::player(city->owner)->capital;
 	if (capital_id == -1 ||
-	    !trade_net::connected(&civ3::the_trade_net(), city, static_cast<City*>(id_list::object(&the_city_list(), capital_id)), static_cast<int32_t>(city->owner)))
+	    !civ3::the_trade_net().connected(city, static_cast<City*>(id_list::object(&the_city_list(), capital_id)), static_cast<int32_t>(city->owner)))
 		share = (share * 5) / 4;
 	const int32_t most = (map->height + map->width) / 4;
 	if (most < 2 || share < 2) share = 2;
@@ -488,21 +491,22 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 // once per other city (or per city of the continent, for a building of
 // continental effects). A wonder that doubles a building's happiness
 // doubles each.
-void add_happiness_from_buildings(City* city, int32_t* content_at, int32_t*) {
+void civ3::City::add_happiness_from_buildings(int32_t* content_at, int32_t*) {
+	City* city = this;
 	int32_t& content = (*content_at);
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		Player* p = civ3::player(city->owner);
 		const auto doubled = [&](int32_t v) {
-			return players::has_wonder_doubling_happiness_of(civ3::player(city->owner), b) ? v * 2 : v;
+			return civ3::player(city->owner)->has_wonder_doubling_happiness_of(b) ? v * 2 : v;
 		};
 		if (civ3::scenario::building(b)->characteristics & Building::wonder) {
 			const int32_t required = civ3::scenario::building(b)->required_government;
 			if (required != -1 && required != p->government) continue;
 			const int32_t tech = civ3::scenario::building(b)->obsolete_by;
-			if (tech != -1 && players::has_tech(p, tech)) continue;
+			if (tech != -1 && p->has_tech(tech)) continue;
 		}
 		int32_t others = civ3::player(city->owner)->building_counts[b];
-		if (has_improvement(city, b, true) && !obsolete(city, b)) {
+		if (city->has_improvement(b, true) && !obsolete(city, b)) {
 			--others;
 			if (const int32_t h = civ3::scenario::building(b)->happy; h > 0) content += doubled(h);
 			if (const int32_t u = civ3::scenario::building(b)->unhappy; u > 0) {
@@ -513,7 +517,7 @@ void add_happiness_from_buildings(City* city, int32_t* content_at, int32_t*) {
 		}
 		if (others == 0) continue;
 		if (civ3::scenario::building(b)->characteristics & Building::continental_mood_effects)
-			others = count_on_continent(city, b);
+			others = city->count_on_continent(b);
 		if (const int32_t h = civ3::scenario::building(b)->happy_all_cities * others; h > 0) content += doubled(h);
 		if (const int32_t u = civ3::scenario::building(b)->unhappy_all_cities * others; u > 0) {
 			const int32_t v = doubled(u);
@@ -523,19 +527,16 @@ void add_happiness_from_buildings(City* city, int32_t* content_at, int32_t*) {
 	}
 }
 
-} // namespace civ3::cities
-
-namespace civ3::players {
-
 // Of the world size's optimal number: an eighth more for each small wonder
 // that reduces corruption (all of it under communal corruption), a quarter
 // more for a civilization of the trait, more for the government's kind of
 // corruption and for an AI at the higher difficulties, scaled by the
 // player's difficulty, and at least 1.
-int32_t optimal_city_count(Player* p) {
+int32_t civ3::Player::optimal_city_count() {
+	Player* p = this;
 	const int32_t world = optimal_cities();
 	const int32_t kind = civ3::scenario::government(p->government)->corruption;
-	const int32_t wonders = count_wonders_with_small_flag(p, reduces_corruption, nullptr);
+	const int32_t wonders = p->count_wonders_with_small_flag(reduces_corruption, nullptr);
 	int32_t n = world + (wonders * world * 3) / (kind != communal ? 8 : 1);
 	biq::Civilization* civ = &civ3::the_scenario().civilizations[p->race];
 	if (static_cast<uint8_t>(civ->has_trait(optimal_cities_trait)))
@@ -554,9 +555,7 @@ int32_t optimal_city_count(Player* p) {
 		else if (level > 3) n = n + world / 4;
 		else if (level > 2) n = n + world / 8;
 	}
-	n = (difficulty(p->difficulty)->optimal_cities_percent * n) / 100;
+	n = (::difficulty(p->difficulty)->optimal_cities_percent * n) / 100;
 	return n < 1 ? 1 : n;
 }
-
-} // namespace civ3::players
 

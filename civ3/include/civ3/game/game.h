@@ -12,6 +12,11 @@
 // is the second of a saved game.
 namespace civ3 {
 
+namespace game {
+// How one date compares with another (Date::compare_founding).
+enum class Order { earlier, same, later };
+} // namespace game
+
 // A date of the game's calendar, a record of its own (DATE).
 struct Date : DataIO {
 	// The DataIO base: 0x00, "DATE": its record is 0x1c to 0x6f
@@ -44,6 +49,18 @@ struct Date : DataIO {
 	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	static constexpr uint32_t read_version_1 = 0x14;
 
+	// How a city's founding date compares with another's, as the original's
+	// comparisons of them go (corruption's distance to the capital, the
+	// claims of territory): by this date's unit, then the year (0 counting
+	// as 1), month or week as that unit has them. For weeks the original
+	// tests the years for equality where it means less, so a date of the
+	// same year is earlier there, and any unit but the three is later.
+	game::Order compare_founding(Date* b);
+
+	void set_turn(int32_t turn);
+	int32_t units_at_turn(uint32_t turn);
+	// The date at `turn` of a scale of weeks: its week and year; the week from 1.
+	uint32_t set_turn_weeks(uint32_t turn);
 };
 
 // A date's record's block: all of its fields after the DataIO.
@@ -69,6 +86,8 @@ struct Plague : DataIO {
 	Date checked;               // 0x098, the date of the last turn that looked for it
 	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (occurrences, 0x20, 0x4), (unknown_24, 0x24, 0x4))
+
+	void destruct();
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
@@ -81,6 +100,9 @@ struct GameBase : DataIO {
 	GameBase();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
+	// The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
+	// (vtable 0x0066cb04), its write, read and size, which return the
+	// record's bytes.
 	uint32_t write(void*) override;
 	uint32_t read(void*) override;
 	uint32_t record_size() override;
@@ -227,6 +249,64 @@ struct GameBase : DataIO {
 struct Game : GameBase {
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
+
+	civ3::Word base_destruct();
+	civ3::Word destruct();
+	void resize_continents(int32_t count);
+	// The id of the city that has a wonder, by its BLDG record's index; the
+	// callers look it up in the city list.
+	int32_t wonder_city(int32_t building);
+	// Their setters: the city's id, and the byte of whether it is built.
+	void set_wonder_city(int32_t building, int32_t city);
+	void set_wonder_built(int32_t building, uint8_t built);
+	// Whether a wonder is built, by its BLDG record's index (the original reads
+	// the byte without checking the index).
+	uint8_t wonder_built(int32_t building);
+	// The kinds of game set-up (thiscall on the game, which it does not read):
+	// bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
+	// its own (not the default rules that it loaded).
+	bool has_setup_kind(uint8_t kinds);
+	// Whether the debug bits hold all of `bits`; in a network game the cheats'
+	// bits 4 and 8 are cleared first (0x00427310).
+	bool has_debug_bit(uint32_t bits);
+	// The game's preferences for a unit of a class: without the battles'
+	// animations and the like for an air unit (class 2) in a network game.
+	uint32_t preferences_for(int32_t unit_class);
+	// The AI players' negotiations of a turn (thiscall on the game, which it
+	// does not read): each AI player in the game, from one that the turn moves
+	// on, negotiates with all.
+	void ai_diplomacy();
+	// The AI's trade rate of the game's difficulty.
+	int32_t ai_trade_margin();
+	// The allocations of the record's arrays that its read makes after
+	// freeing them, of `count` continents (which it sets) and of the TECH and
+	// BLDG records' counts, unfilled.
+	void allocate_continents(int32_t count);
+	void allocate_tech_array();
+	void allocate_wonder_arrays();
+	// The arrays freed and made anew for the scenario's counts: by tech, the
+	// wonders' (as none), the kinds of builds' (with their kinds filled), and
+	// the allocation and the free of those.
+	void reset_tech_array();
+	void reset_wonder_arrays();
+	void reset_building_arrays();
+	void allocate_kind_arrays();
+	void free_kind_arrays();
+	// The kinds of builds that a BLDG, a PRTO or a TECH record is
+	// (civ3/game/build_kinds.cpp), those its often counts for with `often`.
+	int32_t kinds_of_building(int32_t building, bool often);
+	int32_t kinds_of_unit_type(int32_t type, bool often);
+	int32_t kinds_of_tech(int32_t tech);
+
+	void update_averages();
+	int32_t culture_to_win();
+
+	// The players' power ranking [guess: its use] (thiscall on the game).
+	void power_ranking();
+
+	// Value of (x, y) as a city site for `player` (-1 if invalid, >0 if valid).
+	// `details`, when non-null, receives the 11 dwords of last-tile yields and counts.
+	int32_t city_site_value(int32_t x, int32_t y, int32_t player, bool fussy, int32_t* details);
 };
 
 // The new-game setup: the choices of the setup's screens, which the game
@@ -358,84 +438,20 @@ static_assert(sizeof(NewGame) == 0x264);
 
 namespace game {
 
-// The id of the city that has a wonder, by its BLDG record's index; the
-// callers look it up in the city list.
-int32_t wonder_city(Game* g, int32_t building);
 // The turn of a year, of a game of years: -1 for one before the start or a
 // game of months or weeks; within a part of the time scale its years over
 // that part's per turn, without the turns of the parts before, as the
 // original has it (cdecl).
 int32_t year_to_turn(int32_t year);
-// Their setters: the city's id, and the byte of whether it is built.
-void set_wonder_city(Game* g, int32_t building, int32_t city);
-void set_wonder_built(Game* g, int32_t building, uint8_t built);
-// Whether a wonder is built, by its BLDG record's index (the original reads
-// the byte without checking the index).
-uint8_t wonder_built(Game* g, int32_t building);
-// The kinds of game set-up (thiscall on the game, which it does not read):
-// bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
-// its own (not the default rules that it loaded).
-bool has_setup_kind(Game* unread, uint8_t kinds);
-
-// Whether the debug bits hold all of `bits`; in a network game the cheats'
-// bits 4 and 8 are cleared first (0x00427310).
-bool has_debug_bit(Game* self, uint32_t bits);
-// The game's preferences for a unit of a class: without the battles'
-// animations and the like for an air unit (class 2) in a network game.
-uint32_t preferences_for(Game* g, int32_t unit_class);
-// The AI players' negotiations of a turn (thiscall on the game, which it
-// does not read): each AI player in the game, from one that the turn moves
-// on, negotiates with all.
-void ai_diplomacy(Game* unread);
-// The AI's trade rate of the game's difficulty.
-int32_t ai_trade_margin(Game* g);
-
-// The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
-// (vtable 0x0066cb04), its write, read and size, which return the record's
-// bytes; and the allocations of its arrays that the read makes after
-// freeing them, of `count` continents (which it sets) and of the TECH and
-// BLDG records' counts, unfilled.
-int32_t write(Game* g, uint8_t* bytes);
-int32_t read(Game* g, const uint8_t* bytes);
-int32_t record_size(Game* g);
-void allocate_continents(Game* g, int32_t count);
-void allocate_tech_array(Game* g);
-void allocate_wonder_arrays(Game* g);
-// The arrays freed and made anew for the scenario's counts: by tech, the
-// wonders' (as none), the kinds of builds' (with their kinds filled), and
-// the allocation and the free of those.
-void reset_tech_array(Game* g);
-void reset_wonder_arrays(Game* g);
-void reset_building_arrays(Game* g);
-void allocate_kind_arrays(Game* g);
-void free_kind_arrays(Game* g);
-// The kinds of builds that a BLDG, a PRTO or a TECH record is
-// (civ3/game/build_kinds.cpp), those its often counts for with `often`.
-int32_t building_kinds(Game* g, int32_t building, bool often);
-int32_t unit_type_kinds(Game* g, int32_t type, bool often);
-int32_t tech_kinds(Game* g, int32_t tech);
-
-// How a city's founding date compares with another's, as the original's
-// comparisons of them go (corruption's distance to the capital, the claims of
-// territory): by a's unit, then the year (0 counting as 1), month or week as
-// that unit has them. For weeks the original tests the years for equality
-// where it means less, so a date of the same year is earlier there, and any
-// unit but the three is later.
-enum class Order { earlier, same, later };
-Order compare_founding(Date* a, Date* b);
 
 } // namespace game
 
 // A turn's date: its year, and its month or week, by the GAME section's
 // time scale (civ3/game/turn_loop.cpp).
 namespace date {
-void set_turn(Date* d, int32_t turn);
 // A date reset to the time scale's start (its year in eax), and the time
 // units `turn` turns come to (civ3/game/dates.cpp).
 uint32_t construct(Date* d);
-int32_t units_at_turn(Date* unread, uint32_t turn);
-// The date at `turn` of a scale of weeks: its week and year; the week from 1.
-uint32_t set_turn_weeks(Date* d, uint32_t turn);
 } // namespace date
 
 // The world's turn (civ3/game/world_turn.cpp), cdecl: the plague, the
@@ -451,8 +467,6 @@ void volcano_lava(int32_t x, int32_t y);
 // (perform_interturn), and the two most cultured cities marked.
 void interturn();
 void mark_culture_leaders();
-// The players' power ranking [guess: its use] (thiscall on the game).
-void power_ranking(Game* game);
 // The people's turns (hotseat and play by email's too), and the game's loop
 // of starts and turns (`mode` 0 a new game, else a loaded one's, 0x521 for
 // none [guess]).
@@ -464,24 +478,9 @@ void game_loop(int32_t mode);
 
 namespace civ3::game {
 
-uint32_t plague_record_size(civ3::Plague* p);
-void plague_destruct(civ3::Plague* p);
-
-uint32_t plague_read(Plague* p, void* bytes);
-uint32_t plague_write(Plague* p, void* bytes);
-Plague* plague_delete(Plague* p, uint32_t flags);
-
-} // namespace civ3::game
-
-namespace civ3::game {
-
 void save_version_reset();
 void game_start_single();
 void append_trait_name(biq::Flavors* flavors, int32_t trait);
-
-} // namespace civ3::game
-
-namespace civ3::game {
 
 uint32_t game_prepare_start();
 

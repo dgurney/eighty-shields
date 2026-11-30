@@ -73,7 +73,7 @@ bool knows(Player* p, int32_t tech) {
 }
 
 bool wonder_built(int32_t b) {
-	return civ3::game::wonder_built(&civ3::the_game(), b) != 0;
+	return civ3::the_game().wonder_built(b) != 0;
 }
 
 template <class F> void each_city(Player* p, F f) {
@@ -117,13 +117,14 @@ int32_t factor(Player* p, bool full) {
 
 } // namespace
 
-namespace civ3::players {
-
-int32_t food_cost_factor(Player* p, bool full) { return factor(p, full); }
+int32_t civ3::Player::food_cost_factor(bool full) {
+	Player* p = this;
+	return factor(p, full);
+}
 
 // Neither the palace, a wonder, a small wonder, an improvement not built nor
 // a spaceship part. Its `this` is unread.
-bool improvement_is_plain(Player*, int32_t b) {
+bool civ3::Player::improvement_is_plain(int32_t b) {
 	Building* r = civ3::scenario::building(b);
 	if (r->flags & Building::center_of_empire) return false;
 	if (r->characteristics & (Building::wonder | Building::small_wonder)) return false;
@@ -133,7 +134,8 @@ bool improvement_is_plain(Player*, int32_t b) {
 // Its cost by the factor, halved where one of the civilization's traits
 // favours an improvement's characteristic, and the palace's by its cities;
 // at least 1.
-int32_t improvement_cost(Player* p, int32_t b, bool full) {
+int32_t civ3::Player::improvement_cost(int32_t b, bool full) {
+	Player* p = this;
 	int32_t cost = factor(p, full) * civ3::scenario::building(b)->cost;
 	if (!(civ3::scenario::building(b)->characteristics & (Building::wonder | Building::small_wonder))) {
 		for (const Halving h : halvings) {
@@ -155,14 +157,16 @@ int32_t improvement_cost(Player* p, int32_t b, bool full) {
 }
 
 // Its shields by the factor, in tenths; at least 1.
-int32_t unit_cost(Player* p, int32_t type, bool full) {
+int32_t civ3::Player::unit_cost(int32_t type, bool full) {
+	Player* p = this;
 	const int32_t cost = (factor(p, full) * civ3::scenario::unit_type(type)->shield_cost) / 10;
 	return cost < 1 ? 1 : cost;
 }
 
 // Whether its civilization may build the type; the second argument is
 // unread.
-int32_t may_build_unit_type(Player* p, int32_t type, int32_t) {
+int32_t civ3::Player::may_build_unit_type(int32_t type, int32_t) {
+	Player* p = this;
 	return (civ3::bit(p->race) & civ3::scenario::unit_type(type)->available_to) != 0;
 }
 
@@ -173,7 +177,8 @@ int32_t may_build_unit_type(Player* p, int32_t type, int32_t) {
 // wonder flag 0x2000; a small wonder it has not; its own flags, armies and
 // cities for small wonder flags; under mobilization only buildings of
 // characteristic 2 or not plain; and none its cities have without building.
-bool can_build_improvement(Player* p, int32_t b, bool strict) {
+bool civ3::Player::can_build_improvement(int32_t b, bool strict) {
+	Player* p = this;
 	if (!knows(p, civ3::scenario::building(b)->required_tech)) return false;
 	if (const int32_t req = civ3::scenario::building(b)->required_building; req != -1) {
 		const int32_t count = civ3::scenario::building(b)->required_building_count;
@@ -191,7 +196,7 @@ bool can_build_improvement(Player* p, int32_t b, bool strict) {
 			int32_t id{};
 			bool building_it = false;
 			each_city(p, [&](City* city) {
-				civ3::cities::get_order(city, &type, &id);
+				city->get_order(&type, &id);
 				building_it = (type == order_improvement && id == b) ||
 				              queued(city, b);
 				return !building_it;
@@ -214,7 +219,7 @@ bool can_build_improvement(Player* p, int32_t b, bool strict) {
 	}
 	if (const int32_t part = civ3::scenario::building(b)->spaceship_part; part != -1) {
 		if (!(game->flags & space_race)) return false;
-		if (count_wonders_with_small_flag(p, spaceship_wonder, nullptr) == 0) return false;
+		if (p->count_wonders_with_small_flag(spaceship_wonder, nullptr) == 0) return false;
 		if (p->spaceship_parts[part] == civ3::the_scenario().rules.spaceship_parts[part]) return false;
 	}
 	if ((civ3::scenario::building(b)->characteristics & Building::wonder) && wonder_built(b)) return false;
@@ -237,16 +242,17 @@ bool can_build_improvement(Player* p, int32_t b, bool strict) {
 // battle; an army within the cities per army; and for a unit that needs a
 // wonder of flag 0x100, that wonder built, or the small wonder in one of its
 // cities. `passed_on` is unread.
-bool can_build_unit(Player* p, int32_t type, int32_t, bool allow_kings) {
+bool civ3::Player::can_build_unit(int32_t type, int32_t, bool allow_kings) {
+	Player* p = this;
 	if ((the_game().human_players & civ3::bit(p->id)) && civ3::scenario::unit_type(type)->base_type != -1) return false;
-	if (!allow_kings && biq::unit_type::has_ability(civ3::scenario::unit_type(type), UnitType::king)) return false;
+	if (!allow_kings && civ3::scenario::unit_type(type)->has_ability(UnitType::king)) return false;
 	if (!(civ3::scenario::unit_type(type)->available_to & civ3::bit(p->race))) return false;
 	if (!knows(p, civ3::scenario::unit_type(type)->required_tech)) return false;
 	if (type == civ3::the_scenario().rules.battle_created_unit) return false;
-	if (biq::unit_type::has_ability(civ3::scenario::unit_type(type), int32_t{UnitType::army}) &&
+	if (civ3::scenario::unit_type(type)->has_ability(int32_t{UnitType::army}) &&
 	    (int32_t{p->army_count} + 1) * civ3::the_scenario().rules.cities_per_army > p->city_count)
 		return false;
-	if (!biq::unit_type::has_ability(civ3::scenario::unit_type(type), UnitType::nuclear)) return true;
+	if (!civ3::scenario::unit_type(type)->has_ability(UnitType::nuclear)) return true;
 	bool found = false;
 	for (int32_t j = 0; j < civ3::the_scenario().building_count; ++j) {
 		Building* r = civ3::scenario::building(j);
@@ -255,7 +261,7 @@ bool can_build_unit(Player* p, int32_t type, int32_t, bool allow_kings) {
 			if (wonder_built(j)) return true;
 		} else if (r->characteristics & Building::small_wonder) {
 			each_city(p, [&](City* city) {
-				if (!cities::has_improvement(city, j, true)) return true;
+				if (!city->has_improvement(j, true)) return true;
 				found = true;
 				return false;
 			});
@@ -263,6 +269,4 @@ bool can_build_unit(Player* p, int32_t type, int32_t, bool allow_kings) {
 	}
 	return found;
 }
-
-} // namespace civ3::players
 

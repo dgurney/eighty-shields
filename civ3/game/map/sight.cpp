@@ -41,7 +41,7 @@ void remember(Player* p, int32_t x, int32_t y) {
 
 template <class Word> void see(Player* p, int32_t x, int32_t y, Word word) {
 	word(civ3::map::tile_at(x, y)) |= civ3::bit(p->id);
-	civ3::players::reveal_tile(p, x, y);
+	p->reveal_tile(x, y);
 }
 template <class Word> void unsee(Player* p, int32_t x, int32_t y, Word word) {
 	if (on_screen(p)) redraw(x, y);
@@ -90,10 +90,9 @@ int32_t between(int32_t n, uint32_t k) { return ring2_between.get()[(static_cast
 
 } // namespace
 
-namespace civ3::map {
-
 // Computes the 25-tile line-of-sight mask around (x, y).
-void refresh_tile(Map* map, int32_t x, int32_t y) {
+void civ3::Map::refresh_tile(int32_t x, int32_t y) {
+	Map* map = this;
 	using T = Tile::Terrain;
 	civ3::map::tile_at(x, y)->sight_mask = 0;
 	const Place centre{x, y};
@@ -149,14 +148,11 @@ void refresh_tile(Map* map, int32_t x, int32_t y) {
 	}
 }
 
-} // namespace civ3::map
-
-namespace civ3::players {
-
-void reveal_tile(Player* p, int32_t x, int32_t y) {
+void civ3::Player::reveal_tile(int32_t x, int32_t y) {
+	Player* p = this;
 	if (on_screen(p)) {
 		const auto marks = [&] {
-			if (tile::has_city(civ3::map::tile_at(x, y))) return true;
+			if (civ3::map::tile_at(x, y)->has_city()) return true;
 			return civ3::map::tile_at(x, y)->has_goody_hut(0) || civ3::map::tile_at(x, y)->has_camp(0) ||
 			       civ3::map::tile_at(x, y)->has_road(0) || civ3::map::tile_at(x, y)->has_railroad(0);
 		};
@@ -176,19 +172,58 @@ void reveal_tile(Player* p, int32_t x, int32_t y) {
 	remember(p, x, y);
 }
 
-void see_by_units(Player* p, int32_t x, int32_t y) { see(p, x, y, by_units); }
-void unsee_by_units(Player* p, int32_t x, int32_t y) { unsee(p, x, y, by_units); }
-void see_by_buildings(Player* p, int32_t x, int32_t y) { see(p, x, y, by_buildings); }
-void unsee_by_buildings(Player* p, int32_t x, int32_t y) { unsee(p, x, y, by_buildings); }
-void see_by_territory(Player* p, int32_t x, int32_t y) { see(p, x, y, by_territory); }
-void unsee_by_territory(Player* p, int32_t x, int32_t y) { unsee(p, x, y, by_territory); }
-void see_by_air_recon(Player* p, int32_t x, int32_t y) { see(p, x, y, by_air_recon); }
-void unsee_by_air_recon(Player* p, int32_t x, int32_t y) { unsee(p, x, y, by_air_recon); }
+void civ3::Player::see_by_units(int32_t x, int32_t y) {
+	Player* p = this;
+	see(p, x, y, by_units);
+}
 
-void set_radar_cover(Player* p, int32_t x, int32_t y) { civ3::map::tile_at(x, y)->radar_cover |= civ3::bit(p->id); }
-void clear_radar_cover(Player* p, int32_t x, int32_t y) { civ3::map::tile_at(x, y)->radar_cover &= ~civ3::bit(p->id); }
+void civ3::Player::unsee_by_units(int32_t x, int32_t y) {
+	Player* p = this;
+	unsee(p, x, y, by_units);
+}
 
-bool building_sees_tile(Player* p, int32_t x, int32_t y, bool radar_only) {
+void civ3::Player::see_by_buildings(int32_t x, int32_t y) {
+	Player* p = this;
+	see(p, x, y, by_buildings);
+}
+
+void civ3::Player::unsee_by_buildings(int32_t x, int32_t y) {
+	Player* p = this;
+	unsee(p, x, y, by_buildings);
+}
+
+void civ3::Player::see_by_territory(int32_t x, int32_t y) {
+	Player* p = this;
+	see(p, x, y, by_territory);
+}
+
+void civ3::Player::unsee_by_territory(int32_t x, int32_t y) {
+	Player* p = this;
+	unsee(p, x, y, by_territory);
+}
+
+void civ3::Player::see_by_air_recon(int32_t x, int32_t y) {
+	Player* p = this;
+	see(p, x, y, by_air_recon);
+}
+
+void civ3::Player::unsee_by_air_recon(int32_t x, int32_t y) {
+	Player* p = this;
+	unsee(p, x, y, by_air_recon);
+}
+
+void civ3::Player::set_radar_cover(int32_t x, int32_t y) {
+	Player* p = this;
+	civ3::map::tile_at(x, y)->radar_cover |= civ3::bit(p->id);
+}
+
+void civ3::Player::clear_radar_cover(int32_t x, int32_t y) {
+	Player* p = this;
+	civ3::map::tile_at(x, y)->radar_cover &= ~civ3::bit(p->id);
+}
+
+bool civ3::Player::building_sees_tile(int32_t x, int32_t y, bool radar_only) {
+	Player* p = this;
 	int32_t dy_storage{};
 	int32_t dx_storage{};
 	int32_t* const dx = &dx_storage, *dy = &dy_storage;
@@ -202,7 +237,7 @@ bool building_sees_tile(Player* p, int32_t x, int32_t y, bool radar_only) {
 		Tile* t = civ3::map::tile_at(nx, ny);
 		if (n < within_2 && t->has_radar(0) && owns_building(p, t)) return true;
 		if (radar_only) continue;
-		if (n < within_1 && (tile::has_colony(t) || t->has_airfield(0)) &&
+		if (n < within_1 && (t->has_colony() || t->has_airfield(0)) &&
 		    owns_building(p, t))
 			return true;
 		if (t->has_outpost(0) && owns_building(p, t)) {
@@ -217,14 +252,14 @@ bool building_sees_tile(Player* p, int32_t x, int32_t y, bool radar_only) {
 }
 
 // Re-read units.last() each iteration since update_sight can modify the list.
-void refresh_unit_sight(Player* p) {
+void civ3::Player::refresh_unit_sight() {
+	Player* p = this;
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
 		Unit* u = find_unit(units, i);
-		if (u && u->owner == p->id) civ3::units::update_sight(u, false, false, false);
+		if (u && u->owner == p->id) u->update_sight(false, false, false);
 	}
 	if (!on_screen(p)) return;
 	if (the_game().player_bits & civ3::bit(p->id)) civ3::game::the_interface().refresh(civ3::game::Screen::main_gui);
 }
 
-} // namespace civ3::players

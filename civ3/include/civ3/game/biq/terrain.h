@@ -78,44 +78,36 @@ struct Terrain {
 	};
 	// The disease strength of a record that has none in the file.
 	static constexpr int32_t default_disease_strength = 50;
+
+	uint8_t* share_resource_count(civ3::biq::Terrain* other);
+	uint32_t default_landmark(uint32_t index);
+	uint32_t set_resource_count(int32_t count, uint32_t allocate_flag);
+	uint32_t set_causes_disease(uint32_t enabled);
+	uint32_t set_disease_cured(uint32_t enabled);
+	uint32_t set_disease_strength(uint32_t strength);
+
+	int32_t read(CrtFile* stream);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
+	// Whether it has its bits of the resources that can appear on it.
+	bool has_resource_bits();
+	// Its disease (0x005e8d10, 0x005e8d50 and 0x005e8d70): whether it causes
+	// it (1 or 0), its strength, and whether the cure spares its cities.
+	int32_t get_causes_disease();
+	int32_t get_disease_strength();
+	int32_t get_disease_cured();
+	// Its name and its landmark's name, in place.
+	const char* get_name();
+	const char* get_landmark_name();
 };
-
-namespace terrain {
-
-int32_t read(Terrain* t, CrtFile* stream);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Terrain* t, CrtFile* file);
-// Whether it has its bits of the resources that can appear on it.
-bool has_resource_bits(Terrain* t);
-// Its disease (0x005e8d10, 0x005e8d50 and 0x005e8d70): whether it causes
-// it (1 or 0), its strength, and whether the cure spares its cities.
-int32_t causes_disease(Terrain* t);
-int32_t disease_strength(Terrain* t);
-int32_t disease_cured(Terrain* t);
-// Its name and its landmark's name, in place.
-const char* name(Terrain* t);
-const char* landmark_name(Terrain* t);
-
-} // namespace terrain
 
 } // namespace civ3::biq
 
 namespace civ3::game {
 
 civ3::biq::Terrain* terrain_construct(civ3::biq::Terrain* t);
-uint8_t* terrain_share_resource_count(civ3::biq::Terrain* t, civ3::biq::Terrain* other);
-uint32_t terrain_default_landmark(civ3::biq::Terrain* t, uint32_t index);
-
-uint32_t terrain_set_resource_count(civ3::biq::Terrain* t, int32_t count, uint32_t allocate_flag);
 
 uint32_t terrain_destruct(civ3::biq::Terrain* t);
-
-uint32_t terrain_set_causes_disease(civ3::biq::Terrain* t, uint32_t enabled);
-
-uint32_t terrain_set_disease_cured(civ3::biq::Terrain* t, uint32_t enabled);
-
-uint32_t terrain_set_disease_strength(civ3::biq::Terrain* t, uint32_t strength);
 
 } // namespace civ3::game

@@ -71,12 +71,11 @@ civ3::Tile::Tile() {
 civ3::TileBase::TileBase() {
 	// Reset checks for flood plain before clearing flags.
 	flags[Tile::terrain] = 0;
-	civ3::tile::base::reset(this, ocean);
+	TileBase::reset(ocean);
 }
 
-namespace civ3::tile {
-
-void base::reset(TileBase* t, int32_t type) {
+void civ3::TileBase::reset(int32_t type) {
+	TileBase* t = this;
 	// set_stage stores 0 for any value outside 2..4.
 	t->set_stage(6);
 	t->rivers = 0;
@@ -96,12 +95,13 @@ void base::reset(TileBase* t, int32_t type) {
 	t->victory_location = -1;
 	t->unknown_24 = 0;
 	t->version = Tile::current_version;
-	base::set_terrain_at(t, type, -1, -1);
+	t->TileBase::set_terrain_at(type, -1, -1);
 	t->set_unknown_34(0);
 	t->shake = 0;
 }
 
-void reset(Tile* t, int32_t type) {
+void civ3::Tile::reset(int32_t type) {
+	Tile* t = this;
 	t->explored = 0;
 	for (uint32_t k = 0; k < 3; ++k) t->visible[k] = 0;
 	t->sight_mask = 0;
@@ -111,16 +111,18 @@ void reset(Tile* t, int32_t type) {
 	t->city_area = -1;
 	for (uint32_t k = 0; k < 32; ++k) t->connected_city[k] = -1;
 	remove_effect(t);
-	base::reset(t, type);
+	t->TileBase::reset(type);
 }
 
-void destruct(Tile* t) {
+void civ3::Tile::destruct() {
+	Tile* t = this;
 	remove_effect(t);
 	civ3::engine::dataio_destruct(static_cast<TileIO*>(t));
-	civ3::tile::base::destruct(t);
+	t->TileBase::destruct();
 }
 
-void start_effect(Tile* t, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t) {
+void civ3::Tile::start_effect(int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t) {
+	Tile* t = this;
 	remove_effect(t);
 	TileEffect* at(static_cast<TileEffect*>(civ3::crt::operator_new(uint32_t{sizeof(TileEffect)})));
 	TileEffect* e = at;
@@ -160,11 +162,18 @@ void start_effect(Tile* t, int32_t kind, int32_t x, int32_t y, uint8_t random_st
 	e->prev = last;
 }
 
-void stop_effect(Tile* t) { remove_effect(t); }
+void civ3::Tile::stop_effect() {
+	Tile* t = this;
+	remove_effect(t);
+}
 
-bool is_volcano(Tile* t) { return static_cast<uint32_t>(t->terrain_type()) == Tile::volcano; }
+bool civ3::Tile::is_volcano() {
+	Tile* t = this;
+	return static_cast<uint32_t>(t->terrain_type()) == Tile::volcano;
+}
 
-void volcano_offset(Tile* t, int32_t* x, int32_t*) {
+void civ3::Tile::volcano_offset(int32_t* x, int32_t*) {
+	Tile* t = this;
 	constexpr int32_t smoke = 9, lava = 10;
 	TileEffect* effect = t->effect;
 	if (!effect) return;
@@ -174,8 +183,6 @@ void volcano_offset(Tile* t, int32_t* x, int32_t*) {
 	const int32_t shake = (volcano_shake.ptr())[t->shake];
 	(*x) = (*x) + static_cast<uint32_t>(shake);
 }
-
-} // namespace civ3::tile
 
 uint32_t civ3::game::tile_record_size(DataIO* io) {
 	Tile* t = tile_of(io);
@@ -227,7 +234,7 @@ uint32_t civ3::game::tile_read(DataIO* io, void* bytes) {
 	remove_effect(t);
 	if (t->version >= Tile::current_version && civ3::save_minor() < first_minor_without_gap)
 		offset += gap_before_view;
-	civ3::tile::upgrade(t, civ3::the_scenario().old_format != 0);
+	t->upgrade(civ3::the_scenario().old_format != 0);
 	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset)));
 	if (!r) return 0;
 	t->unit = -1;

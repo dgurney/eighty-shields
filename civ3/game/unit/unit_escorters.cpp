@@ -59,7 +59,7 @@ void resize(UnitEscorters* e, uint32_t n, bool by_calls) {
 	const uint32_t size = size_of(e);
 	if (size < n) {
 		zero = 0;
-		civ3::int_vector::insert(ids, e->last(), n - size, &zero);
+		ids->insert(e->last(), n - size, &zero);
 		return;
 	}
 	if (!e->first() || n >= size) return;
@@ -85,11 +85,10 @@ constexpr auto escorter_block = CIV3_SAVED(UnitEscorters, unknown_1c, count);
 
 } // namespace
 
-namespace civ3::units {
-
 // The id is not added twice; it takes the first free slot, else one more.
 // The zero to grow by is a local 4 below the entry esp.
-bool escorters_add(UnitEscorters* e, int32_t id) {
+bool civ3::UnitEscorters::add(int32_t id) {
+	UnitEscorters* e = this;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i)
 		if (id_at(e, i) == id) return false;
 	uint32_t k = 0;
@@ -107,9 +106,13 @@ bool escorters_add(UnitEscorters* e, int32_t id) {
 }
 
 // The zero to grow by is a local 4 below the entry esp.
-void escorters_reset(UnitEscorters* e) { reset(e, false); }
+void civ3::UnitEscorters::reset() {
+	UnitEscorters* e = this;
+	::reset(e, false);
+}
 
-int32_t escorters_next(UnitEscorters* e, int32_t* cursor, bool restart) {
+int32_t civ3::UnitEscorters::next(int32_t* cursor, bool restart) {
+	UnitEscorters* e = this;
 	int32_t& at = (*cursor);
 	if (restart) at = -1;
 	for (uint32_t i = static_cast<uint32_t>(at) + 1; e->first() && i < size_of(e); ++i) {
@@ -123,13 +126,15 @@ int32_t escorters_next(UnitEscorters* e, int32_t* cursor, bool restart) {
 }
 
 // Whether a slot holds an id: the unit escorts any (0x005b21b0).
-bool escorters_any(UnitEscorters* e) {
+bool civ3::UnitEscorters::any() {
+	UnitEscorters* e = this;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i)
 		if (id_at(e, i) != free_slot) return true;
 	return false;
 }
 
-void escorters_destruct(UnitEscorters* e) {
+void civ3::UnitEscorters::destruct() {
+	UnitEscorters* e = this;
 	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
@@ -137,14 +142,17 @@ void escorters_destruct(UnitEscorters* e) {
 	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(e));
 }
 
-UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags) {
-	escorters_destruct(e);
+civ3::DataIO* civ3::UnitEscorters::delete_this(uint32_t a0) {
+	UnitEscorters* e = this;
+	int32_t flags = static_cast<int32_t>(a0);
+	e->destruct();
 	if (flags & 1) crt::operator_delete(e);
 	return e;
 }
 
 // The IDLS record: unknown_1c and the count, then that many ids.
-uint32_t escorters_record_size(UnitEscorters* e) {
+uint32_t civ3::UnitEscorters::record_size() {
+	UnitEscorters* e = this;
 	e->set_block(e, escorter_block);
 	const uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	const int32_t count = e->count;
@@ -153,20 +161,25 @@ uint32_t escorters_record_size(UnitEscorters* e) {
 
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
-uint32_t escorters_read(UnitEscorters* e, uint8_t* bytes) {
+uint32_t civ3::UnitEscorters::read(void* a0) {
+	UnitEscorters* e = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	uint32_t n = read_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
 	resize(e, static_cast<uint32_t>(e->count), false);
 	for (int32_t i = 0; i < e->count; ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::load<int32_t>(civ3::raw_bytes(bytes) + n));
 	return n;
 }
 
-uint32_t escorters_write(UnitEscorters* e, uint8_t* bytes) {
+uint32_t civ3::UnitEscorters::write(void* a0) {
+	UnitEscorters* e = this;
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	uint32_t n = write_saved_record(e, e, escorter_block, civ3::raw_bytes(bytes));
 	for (int32_t i = 0; i < e->count; ++i, n += 4) civ3::store(civ3::raw_bytes(bytes) + n, id_at(e, static_cast<uint32_t>(i)));
 	return n;
 }
 
-bool has_escorters(Unit* u) {
+bool civ3::Unit::has_escorters() {
+	Unit* u = this;
 	UnitEscorters* e = &u->escorters;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i)
 		if (e->first()[static_cast<int32_t>(i)] != free_slot) return true;
@@ -177,11 +190,12 @@ bool has_escorters(Unit* u) {
 // new one takes the place of the farthest that is farther than the new one
 // (50000 for an id of no unit), which is let go and fortified; none such,
 // no place. The distances to its escorters are map_distance's, inlined.
-bool add_escorter(Unit* u, int32_t id) {
+bool civ3::Unit::add_escorter(int32_t id) {
+	Unit* u = this;
 	if (id == -1) return false;
 	Map* map = &the_map();
 	Unit* added = civ3::find_unit(id);
-	const int32_t new_distance = added ? map::distance(map, added->x, added->y, u->x, u->y) : no_distance;
+	const int32_t new_distance = added ? map->distance(added->x, added->y, u->x, u->y) : no_distance;
 	UnitEscorters* e = &u->escorters;
 	int32_t farthest = -1, farthest_distance = 0, escorters = 0;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i) {
@@ -193,7 +207,7 @@ bool add_escorter(Unit* u, int32_t id) {
 		int32_t dx = civ3::wrapping_abs(static_cast<int32_t>(static_cast<uint32_t>(v->x) - static_cast<uint32_t>(u->x)));
 		if ((map->wrap_flags & Map::wraps_x) && dx > map->width / 2) dx = static_cast<int32_t>(static_cast<uint32_t>(map->width) - static_cast<uint32_t>(dx));
 		dx = civ3::wrapping_abs(dx);
-		const int32_t dy = civ3::wrapping_abs(map::distance_y(map, v->y, u->y));
+		const int32_t dy = civ3::wrapping_abs(map->distance_y(v->y, u->y));
 		const int32_t longer = dx > dy ? dx : dy, shorter = dx < dy ? dx : dy;
 		const int32_t half = static_cast<int32_t>(static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(dy) + static_cast<uint32_t>(dx)) / 2) - static_cast<uint32_t>(shorter) + 1) / 2;
 		const auto d = static_cast<int32_t>(static_cast<uint32_t>(longer) - static_cast<uint32_t>(half));
@@ -205,15 +219,16 @@ bool add_escorter(Unit* u, int32_t id) {
 	if (escorters >= static_cast<int32_t>(u->escorts_needed())) {
 		if (farthest == -1) return false;
 		Unit* dropped = civ3::find_unit(id_at(e, static_cast<uint32_t>(farthest)));
-		set_escortee(dropped, -1);
-		set_state(dropped, Unit::fortified);
+		dropped->set_escortee(-1);
+		dropped->set_state(Unit::fortified);
 	}
-	return escorters_add(e, id);
+	return e->add(id);
 }
 
 // It leaves its escortee's escorters (its slot freed, where it is in them
 // at all) and escorts the new one where that takes it.
-void set_escortee(Unit* u, int32_t id) {
+void civ3::Unit::set_escortee(int32_t id) {
+	Unit* u = this;
 	if (u->escortee == id) return;
 	if (Unit* old = civ3::find_unit(u->escortee)) {
 		UnitEscorters* e = &old->escorters;
@@ -227,24 +242,26 @@ void set_escortee(Unit* u, int32_t id) {
 	}
 	u->escortee = -1;
 	if (Unit* escortee = civ3::find_unit(id))
-		if (add_escorter(escortee, u->id)) u->escortee = id;
+		if (escortee->add_escorter(u->id)) u->escortee = id;
 }
 
 // Each escorter is let go, then the slots reset as the vector's calls cut
 // them. The zero to grow by is a local 4 below the entry esp.
-void release_escorters(Unit* u) {
+void civ3::Unit::release_escorters() {
+	Unit* u = this;
 	UnitEscorters* e = &u->escorters;
 	for (uint32_t i = 0; e->first() && i < size_of(e); ++i) {
 		const int32_t other = id_at(e, i);
 		if (other == free_slot) continue;
-		if (Unit* v = civ3::find_unit(other)) set_escortee(v, -1);
+		if (Unit* v = civ3::find_unit(other)) v->set_escortee(-1);
 	}
 	reset(e, true);
 }
 
 // The base's destructor: the animator forgets it, its animation goes, then
 // its escorters' record and the DataIO's.
-void base_destruct(Unit* u) {
+void civ3::Unit::base_destruct() {
+	Unit* u = this;
 	civ3::game::the_interface().forget_unit(u);
 	civ3::engine::unit_animation_release(&civ3::the_unit_art(), &u->animation);
 	u->unknown_1dc = 0;
@@ -258,26 +275,31 @@ void base_destruct(Unit* u) {
 	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(u));
 }
 
-Unit* base_delete(Unit* u, int32_t flags) {
-	base_destruct(u);
+civ3::DataIO* civ3::UnitBase::delete_this(uint32_t a0) {
+	Unit* u = static_cast<civ3::Unit*>(this);
+	int32_t flags = static_cast<int32_t>(a0);
+	u->base_destruct();
 	if (flags & 1) crt::operator_delete(u);
 	return u;
 }
 
 // The base item vtable's slot 0, for the list item's place in the unit.
-Unit* base_delete_from_item(civ3::IdItem* item, int32_t flags) {
-	return base_delete(static_cast<Unit*>(item), flags);
+void civ3::UnitBase::delete_with(uint32_t a0) {
+	civ3::IdItem* item = this;
+	int32_t flags = static_cast<int32_t>(a0);
+	static_cast<Unit*>(item)->UnitBase::delete_this(flags);
 }
 
-void destruct(Unit* u) {
-	base_destruct(u);
+void civ3::Unit::destruct() {
+	Unit* u = this;
+	u->base_destruct();
 }
 
-Unit* delete_unit(Unit* u, int32_t flags) {
-	destruct(u);
+civ3::DataIO* civ3::Unit::delete_this(uint32_t a0) {
+	Unit* u = this;
+	int32_t flags = static_cast<int32_t>(a0);
+	u->destruct();
 	if (flags & 1) crt::operator_delete(u);
 	return u;
 }
-
-} // namespace civ3::units
 

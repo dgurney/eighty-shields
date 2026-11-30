@@ -34,22 +34,23 @@ int32_t civ3::clamp_int(int32_t value, int32_t low, int32_t high) {
 	return value;
 }
 
-namespace civ3::random {
-
-double step(Random* rng) { return rng_advance(rng) * 0x1p-15; }
-
-int32_t draw(Random* rng, uint32_t limit) {
-	limit &= 0xFFFF;
-	return civ3::ftol(step(rng) * static_cast<double>(limit));
+double civ3::Random::step() {
+	Random* rng = this;
+	return rng_advance(rng) * 0x1p-15;
 }
 
-} // namespace civ3::random
+int32_t civ3::Random::draw(uint32_t limit) {
+	Random* rng = this;
+	limit &= 0xFFFF;
+	return civ3::ftol(rng->step() * static_cast<double>(limit));
+}
 
-namespace civ3::game {
-
-int32_t wonder_city(Game* g, int32_t building) {
+int32_t civ3::Game::wonder_city(int32_t building) {
+	Game* g = this;
 	return g->wonder_cities[building];
 }
+
+namespace civ3::game {
 
 int32_t year_to_turn(int32_t year) {
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
@@ -70,20 +71,25 @@ int32_t year_to_turn(int32_t year) {
 	return static_cast<int32_t>(static_cast<uint32_t>(left) + turns);
 }
 
-void set_wonder_city(Game* g, int32_t building, int32_t city) {
+} // namespace civ3::game
+
+void civ3::Game::set_wonder_city(int32_t building, int32_t city) {
+	Game* g = this;
 	g->wonder_cities[building] = city;
 }
 
-void set_wonder_built(Game* g, int32_t building, uint8_t built) {
+void civ3::Game::set_wonder_built(int32_t building, uint8_t built) {
+	Game* g = this;
 	g->wonders_built[building] = built;
 }
 
-uint8_t wonder_built(Game* g, int32_t building) {
+uint8_t civ3::Game::wonder_built(int32_t building) {
+	Game* g = this;
 	return g->wonders_built[building];
 }
 
 // Checks bit 0 (>8 civs) and bit 1 (custom scenario rules, inlined 0x0059b680).
-bool has_setup_kind(Game*, uint8_t kinds) {
+bool civ3::Game::has_setup_kind(uint8_t kinds) {
 	bool has = false;
 	if ((kinds & 1) && the_map().civ_count > 8) has = true;
 	Scenario* s = &the_scenario();
@@ -91,18 +97,20 @@ bool has_setup_kind(Game*, uint8_t kinds) {
 	return has;
 }
 
-bool has_debug_bit(Game* self, uint32_t bits) {
+bool civ3::Game::has_debug_bit(uint32_t bits) {
+	Game* self = this;
 	if (net::is_multiplayer()) self->debug_bits &= ~0xcu;
 	return (self->debug_bits & bits) == bits;
 }
 
-uint32_t preferences_for(Game* g, int32_t unit_class) {
+uint32_t civ3::Game::preferences_for(int32_t unit_class) {
+	Game* g = this;
 	uint32_t prefs = g->preferences;
 	if (!net::is_single_player() && unit_class == 2) prefs &= 0xfe7ff80fu;
 	return prefs;
 }
 
-void ai_diplomacy(Game*) {
+void civ3::Game::ai_diplomacy() {
 	Game* g = &the_game();
 	int32_t last = g->last_player;
 	const int32_t turn = g->turn;
@@ -114,30 +122,31 @@ void ai_diplomacy(Game*) {
 		Player* p = &the_players()[sum % last + 1];
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p->id) & 31);
 		if ((g->player_bits & bit) && !(g->human_players & bit)) {
-			players::negotiate_all(p);
+			p->negotiate_all();
 			last = g->last_player;
 		}
 	}
 }
 
-int32_t ai_trade_margin(Game* g) {
+int32_t civ3::Game::ai_trade_margin() {
+	Game* g = this;
 	return civ3::the_scenario().difficulties[static_cast<uint32_t>(g->difficulty)].ai_trade_rate;
 }
 
-Order compare_founding(Date* a, Date* b) {
+civ3::game::Order civ3::Date::compare_founding(Date* b) {
+	Date* a = this;
 	const auto year = [](Date* date) { return date->year ? date->year : 1; };
 	const auto next = [](int32_t v) { return static_cast<int32_t>(static_cast<uint32_t>(v) + 1); };
 	const bool same_year = year(a) == year(b);
 	switch (a->unit) {
 	case Date::years:
-		if (year(a) < year(b)) return Order::earlier;
-		return same_year ? Order::same : Order::later;
+		if (year(a) < year(b)) return game::Order::earlier;
+		return same_year ? game::Order::same : game::Order::later;
 	case Date::months:
-		if (year(a) < year(b) || (same_year && next(a->month) < next(b->month))) return Order::earlier;
-		return same_year && next(a->month) == next(b->month) ? Order::same : Order::later;
-	case Date::weeks: return same_year ? Order::earlier : Order::later;
-	default: return Order::later;
+		if (year(a) < year(b) || (same_year && next(a->month) < next(b->month))) return game::Order::earlier;
+		return same_year && next(a->month) == next(b->month) ? game::Order::same : game::Order::later;
+	case Date::weeks: return same_year ? game::Order::earlier : game::Order::later;
+	default: return game::Order::later;
 	}
 }
 
-} // namespace civ3::game

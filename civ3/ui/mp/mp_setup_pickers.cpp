@@ -254,7 +254,7 @@ void mp_setup_slot_open(MpSetupSlot* self) {
 			continue;
 		}
 		if (!(~taken & (1u << (static_cast<uint32_t>(civ) & 31)))) continue;
-		if (!civ3::biq::game_setup::is_playable(&civ3::the_scenario().game_setup, civ)) continue;
+		if (!civ3::the_scenario().game_setup.is_playable(civ)) continue;
 		text[0] = 0;
 		if (human_leader()) {
 			for (int32_t k = 0; k < civ3::the_scenario().leader_count; ++k)
@@ -306,7 +306,7 @@ uint8_t mp_session_load_scenario(MpSession* self, const char* path) {
 	int32_t choices_storage[5]{};
 	auto&& choices = choices_storage;
 	for (uint32_t k = 0; k < std::size(choices); ++k) choices[k] = -1;
-	const uint32_t failed = static_cast<uint32_t>(civ3::scenario::load(&civ3::the_scenario(), path, nullptr, reinterpret_cast<const uint32_t*>(choices), 1));
+	const uint32_t failed = static_cast<uint32_t>(civ3::the_scenario().load(path, nullptr, reinterpret_cast<const uint32_t*>(choices), 1));
 	if (failed) return 0;
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		if (mp_player::record(k)->kind != mp_player::remote) continue;
@@ -532,7 +532,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 		civ3::net::setup_take_rules_flags(static_cast<civ3::net::MpSession*>(screen));
 	};
 	const auto reset_game = [&] {
-		scenario::load_default(&civ3::the_scenario(), false);
+		civ3::the_scenario().load_default(false);
 		game::reset();
 		civ3::net::reset(&civ3::the_mp_object());
 	};

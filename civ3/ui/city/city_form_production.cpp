@@ -149,7 +149,7 @@ constexpr uint32_t shift_key = 0x10000;
 void city_form_button(CityForm* self, int32_t id) {
 	const auto city = [&] { return static_cast<City*>(self->city); };
 	if (city()->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player) &&
-	    (civ3::net::is_multiplayer() || !(static_cast<uint8_t>(static_cast<uint32_t>(civ3::game::has_debug_bit(&the_game(), 4))) != 0)) &&
+	    (civ3::net::is_multiplayer() || !(static_cast<uint8_t>(static_cast<uint32_t>(the_game().has_debug_bit(4))) != 0)) &&
 	    id != CityForm::close_id && id != CityForm::city_view_id)
 		return;
 	const auto redraw = [&] { static_cast<::civ3::Window*>(self)->refresh(); };
@@ -187,15 +187,15 @@ void city_form_button(CityForm* self, int32_t id) {
 		city_form_previous_city(self);
 		return;
 	case CityForm::hurry_id:
-		civ3::cities::hurry(static_cast<civ3::City*>(self->city), 0);
+		static_cast<civ3::City*>(self->city)->hurry(0);
 		redraw();
 		return;
 	case CityForm::draft_id:
-		if (!(static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::can_draft(static_cast<civ3::City*>(self->city), nullptr))) != 0)) return;
+		if (!(static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->can_draft(nullptr))) != 0)) return;
 		if (civ3::net::is_multiplayer())
 			net::send_city_citizens(&the_mp_object(), city()->id, ~0u, ~0u, ~0u, 0);
 		else
-			civ3::cities::draft(static_cast<civ3::City*>(self->city));
+			static_cast<civ3::City*>(self->city)->draft();
 		return;
 	case CityForm::governor_id:
 		the_governor().city = city()->id;
@@ -212,9 +212,9 @@ void city_form_button(CityForm* self, int32_t id) {
 		civ3::ui::popup_set_title(popup, self->section_labels[CityForm::resources_label]);
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().resource_count)) - 1; g >= 0; --g) {
-			if (!cities::has_resource(city(), g)) continue;
+			if (!city()->has_resource(g)) continue;
 			biq::Resource* good = &civ3::the_scenario().resources[g];
-			if (!(static_cast<uint8_t>(static_cast<uint32_t>(civ3::biq::resource::is_strategic(good))) != 0)) continue;
+			if (!(static_cast<uint8_t>(static_cast<uint32_t>(good->is_strategic())) != 0)) continue;
 			civ3::temp_str()[0] = 0;
 			civ3::temp_str().append(cstr::view((good->name.ptr())));
 			civ3::temp_str().append(::civ3::source_literals::str_colon.get());
@@ -312,9 +312,9 @@ void city_form_production_open(CityForm* self, uint32_t) {
 	const auto city = [&] { return static_cast<City*>(self->city); };
 	const auto unit_count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().unit_type_count)); };
 	const auto building_count = [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().building_count)); };
-	const auto can_build_unit = [&](int32_t t) { return cities::can_build_unit(city(), t, true, 0, 0u); };
+	const auto can_build_unit = [&](int32_t t) { return city()->can_build_unit(t, true, 0, 0u); };
 	const auto can_build = [&](int32_t b, uint32_t strict) {
-		return cities::can_build_improvement(city(), b, strict);
+		return city()->can_build_improvement(b, strict);
 	};
 	int32_t rows = 0;
 	for (int32_t t = 0; t < unit_count(); ++t)
@@ -589,7 +589,7 @@ char* city_form_order_text(CityForm* self, int32_t id, int32_t use_stored, int32
 	} else {
 		civ3::temp_str().append(cstr::view((civ3::the_scenario().buildings[id].name.ptr())));
 	}
-	const int32_t turns = cities::turns_to_build(city, type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
+	const int32_t turns = city->turns_to_build(type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
 	if (turns < turns_never.get()) {
 		civ3::temp_str().append(::source_literals::str_bar.get());
 		append_decimal(turns);

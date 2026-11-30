@@ -56,10 +56,6 @@ void drop_list_chosen(Form* form, int32_t x, int32_t y) {
 	list_box_chosen(list_box_form(form), x, y);
 }
 
-} // namespace civ3::ui
-
-namespace civ3::ui {
-
 // The form and list-part thunks undo the construction displacement of their virtual base.
 DropList* drop_list_delete(Form* form, uint32_t flags) {
 	return delete_drop_list(form, flags);

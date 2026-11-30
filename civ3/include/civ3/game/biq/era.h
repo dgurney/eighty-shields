@@ -17,6 +17,12 @@ struct Era {
 	int32_t unknown_108;               // 0x108, 1 from the constructor, and in conquests.biq
 	static constexpr uint32_t tag = fourcc("ERAS");
 	CIV3_FIELDS(unread, name, civilopedia_entry, researcher_names, researcher_name_count, unknown_108)
+
+	char* clear_researchers();
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(Era, name) == 0x004);
 static_assert(offsetof(Era, civilopedia_entry) == 0x044);
@@ -24,17 +30,6 @@ static_assert(offsetof(Era, researcher_names) == 0x064);
 static_assert(offsetof(Era, researcher_name_count) == 0x104);
 static_assert(offsetof(Era, unknown_108) == 0x108);
 static_assert(sizeof(Era) == 0x10c);
-
-namespace era {
-
-char* clear_researchers(Era* r);
-int32_t read(Era* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Era* r, CrtFile* file);
-
-} // namespace era
 
 } // namespace civ3::biq
 

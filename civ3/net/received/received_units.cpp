@@ -29,7 +29,7 @@ namespace {
 // The unit moved to (x, y), where it is elsewhere: the move that each of the
 // sender's commands made first.
 void move_to(Unit* u, int32_t x, int32_t y) {
-	if (u->x != x || u->y != y) units::move(u, x, y);
+	if (u->x != x || u->y != y) u->move(x, y);
 }
 
 // In a network game of the game type whose machines send their units' states
@@ -46,13 +46,13 @@ void send_moved(MpObject* self, Unit* u) { net::send_unit_moved(self, u, 0); }
 // Whether a battle of the network game holds the unit: its opponent one the
 // unit list holds (unit_opponent).
 bool in_battle(Unit* u) {
-	return civ3::units::opponent(u->battle()) != 0;
+	return u->battle()->get_opponent() != 0;
 }
 
 // The hit points the unit has left, its type's and experience's less its
 // damage, from none up to 9999 (clamp_int's).
 int32_t hit_points_left(Unit* u) {
-	const int32_t left = units::max_hit_points(u) - u->damage;
+	const int32_t left = u->max_hit_points() - u->damage;
 	return civ3::clamp_int(left, 0, 9999);
 }
 
@@ -71,7 +71,7 @@ void after_command(MpObject* self, Unit* u) {
 void receive_unit_set_state(MpObject* self, UnitSetStateMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (u) {
-		units::set_state(u, message->state);
+		u->set_state(message->state);
 		u->take_turn();
 		if (sends_units()) send_unit(self, u);
 	}
@@ -82,7 +82,7 @@ void receive_go_to(MpObject* self, GoToMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (u) {
 		move_to(u, message->x, message->y);
-		units::set_state(u, int32_t{Unit::go_to});
+		u->set_state(int32_t{Unit::go_to});
 		u->goto_x = message->goto_x;
 		u->goto_y = message->goto_y;
 		u->take_turn();
@@ -126,24 +126,24 @@ void receive_nuke(MpObject*, NukeMessage* message) {
 	if (!u) return;
 	uint8_t* const victims = message->victims;
 	if (message->sdi != -1 && message->intercepted)
-		units::nuke_intercepted(u, message->x, message->y, message->sdi, victims);
+		u->nuke_intercepted(message->x, message->y, message->sdi, victims);
 	else
-		units::nuke_blast(u, message->x, message->y, victims);
+		u->nuke_blast(message->x, message->y, victims);
 }
 
 void receive_air_bombard(MpObject*, AirBombardMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
-	fighter::bombard_tile(&the_fighter(), u, message->direction, message->x, message->y);
+	the_fighter().bombard_tile(u, message->direction, message->x, message->y);
 	u->status |= 4u;
 	u->moves_used += civ3::the_scenario().rules.road_movement_rate;
-	units::set_network_ready(u, true);
+	u->set_network_ready(true);
 }
 
 void receive_unit(MpObject* self, UnitMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (u && !in_battle(u)) {
-		units::start_turn(u);
+		u->start_turn();
 		u->take_turn();
 		const bool person = (the_game().human_players >> (static_cast<uint32_t>(player(u->owner)->id) & 31) & 1) != 0;
 		if (u->state == Unit::no_orders && person && !u->automated) send_moved(self, u);
@@ -181,13 +181,13 @@ void receive_unit_wake(MpObject*, UnitWakeMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	// Its hit points left, unclamped: none or fewer leaves it.
-	if (units::max_hit_points(u) - u->damage <= 0) return;
+	if (u->max_hit_points() - u->damage <= 0) return;
 	if (ui::main_screen_player_sits_out(&the_main_screen(), u->owner)) {
 		ui::main_screen_select_unit(&the_main_screen(), nullptr, 0u);
 		return;
 	}
 	move_to(u, message->x, message->y);
-	units::activate(u);
+	u->activate();
 	if (civ3::the_main_screen().main_gui_open()) ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 }
 
@@ -196,7 +196,7 @@ void receive_unit_order(MpObject* self, BombardTileMessage* message) {
 	if (u && hit_points_left(u) != 0) {
 		move_to(u, message->x, message->y);
 		if (!(u->status & 4u)) {
-			units::bombard(u, message->target_x, message->target_y);
+			u->bombard(message->target_x, message->target_y);
 			if (message->by_command) {
 				ui::main_screen_unit_action(&the_main_screen(), u, message->target_x, message->target_y, 0x1f);
 				send_unit(self, u);
@@ -211,7 +211,7 @@ void receive_unit_order(MpObject* self, BombardTileMessage* message) {
 void receive_rebase(MpObject* self, RebaseMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	Unit* carrier = civ3::find_unit(message->carrier);
-	if (u && carrier) units::load(u, carrier);
+	if (u && carrier) u->load(carrier);
 	// The unit's owner, read whether the list holds it or not, as the
 	// original's 0x0047a6d1 does: at address 0x34 for none, where the
 	// original faults (a bug kept; a unit lost before the message's step
@@ -225,14 +225,14 @@ void receive_attack(MpObject*, AttackMessage* message) {
 	if (!u) return;
 	move_to(u, message->x, message->y);
 	u->attack_direction = message->attack_direction;
-	units::set_network_ready(u, false);
-	game::unit_id_list_append(&mp_attacks(), u->id);
+	u->set_network_ready(false);
+	mp_attacks().append(u->id);
 }
 
 void receive_pillage(MpObject*, PillageMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
-	units::destroy_tile_improvements(u, message->bombard != 0, message->x, message->y, message->player);
+	u->destroy_tile_improvements(message->bombard != 0, message->x, message->y, message->player);
 }
 
 } // namespace civ3::net

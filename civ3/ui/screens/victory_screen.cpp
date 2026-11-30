@@ -210,7 +210,7 @@ Remarks remarks_of(VictoryScreen* self, int32_t p) {
 	Player* who = player(p);
 	if (self->winner == sp && kind != VictoryScreen::retirement) {
 		// To the screen player's victory.
-		if (biq::game_setup::has_alliances(&civ3::the_scenario().game_setup)) {
+		if (civ3::the_scenario().game_setup.has_alliances()) {
 			if (who->treaties[self->winner] & treaty_alliance) r.add(labels::remarks_winning_alliance, 5);
 			else r.add(labels::remarks_losing_alliance, 5);
 			return r;
@@ -301,8 +301,8 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 	self->winner = winner;
 	self->done = 0;
 	rng->state = static_cast<uint32_t>(the_map().seed) * 31u;
-	random::step(rng);
-	random::step(rng);
+	rng->step();
+	rng->step();
 	if (winner == civ3::screen_player()) {
 		// The screen player's victory, by the end's kind (Game::EndKind).
 		static constexpr int32_t kinds[] = {VictoryScreen::domination, VictoryScreen::conquest, VictoryScreen::culture,
@@ -313,7 +313,7 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 		self->kind = kind == Game::end_retirement ? VictoryScreen::retirement : VictoryScreen::defeat;
 	}
 	victory_screen_set_up(self);
-	const uint32_t delay = static_cast<uint32_t>(random::draw(rng, 0x200u)) & 0xffff;
+	const uint32_t delay = static_cast<uint32_t>(rng->draw(0x200u)) & 0xffff;
 	const uint32_t first = delay + platform::timer::milliseconds() + first_after;
 	self->next_change = first;
 	self->last_change = first;
@@ -346,7 +346,7 @@ void victory_screen_set_up(VictoryScreen* self) {
 	UiRect* rect = &rect_storage;
 	engine::surface_construct(surface);
 	engine::text_reader_construct(reader);
-	const bool alliances = biq::game_setup::has_alliances(&civ3::the_scenario().game_setup);
+	const bool alliances = civ3::the_scenario().game_setup.has_alliances();
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	rect->left = 0;
 	rect->top = 0;
@@ -364,7 +364,7 @@ void victory_screen_set_up(VictoryScreen* self) {
 	engine::text_reader_init(reader, 0x400);
 	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
 	const auto resolve = [&](const char* name) {
-		return static_cast<const char*>(paths::scenario_resolve(&the_scenario(), name, true));
+		return static_cast<const char*>(the_scenario().resolve(name, true));
 	};
 	// A picture read, and its size, its height asked first.
 	const auto read = [&](const char* name, uint32_t& w, uint32_t& h) {

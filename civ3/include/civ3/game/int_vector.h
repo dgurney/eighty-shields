@@ -14,24 +14,7 @@ namespace civ3::int_vector {
 // The element pointers are the vector's, and `value` the bytes of the
 // element to copy (an int, or a pair of them).
 
-// resize(n, value): elements of the int at `value` added up to `n`, or the
-// vector cut to `n` (int_vector_resize). Its calls go `depth` below c.esp,
-// under a caller's frame that holds `value`.
-void resize(biq::IntVector* v, uint32_t n, const void* value);
-
-uint32_t size(biq::IntVector* v);
-
 int32_t* copy(int32_t* first, int32_t* last, int32_t* to);
-
-int32_t* erase(biq::IntVector* v, int32_t* from, int32_t* to);
-
-void resize_entry(biq::IntVector* v, uint32_t n, const void* value);
-
-void insert(biq::IntVector* v, int32_t* at, uint32_t n, const void* value);
-
-biq::IntVector* assign(biq::IntVector* v, biq::IntVector* other);
-
-uint32_t push_dword(DwordList* list, Word value);
 
 } // namespace civ3::int_vector
 

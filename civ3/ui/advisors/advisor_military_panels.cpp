@@ -72,7 +72,7 @@ void military_advisor_draw_panel_headings(MilitaryAdvisor* self) {
 		text_clear();
 		text_add(self->capture_text()[2].ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
-		text_add(civ3::players::civ_noun(player(self->shown_player)));
+		text_add(player(self->shown_player)->civ_noun());
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(self->capture_text()[label].ptr());
 	};
@@ -90,7 +90,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 	DrawingFont* font = get_font(0xa);
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 	const auto race_owner = [&](Unit* u) {
-		return civ3::biq::civilization::player(&the_scenario().civilizations[u->race]);
+		return the_scenario().civilizations[u->race].player();
 	};
 	// A panel's four rows or two, each a unit's picture under what it says,
 	// from the panel's page, and whether more than fit (with the count).
@@ -123,8 +123,8 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 			return;
 		}
 		text_clear();
-		char* const said = adjective ? civ3::players::civ_adjective(player(race_owner(u)))
-		                                : civ3::players::civ_noun(player(u->owner));
+		char* const said = adjective ? player(race_owner(u))->civ_adjective()
+		                                : player(u->owner)->civ_noun();
 		text_add(said);
 		if (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a) {
 			do {

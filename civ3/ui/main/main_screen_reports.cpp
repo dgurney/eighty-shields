@@ -75,29 +75,29 @@ void main_screen_disorder_report(MainScreen* self, City* city, uint8_t deferred)
 	}
 	Player* p = player(self->screen_player);
 	const int32_t government = p->government;
-	const int32_t gender = players::leader_gender(p);
+	const int32_t gender = p->leader_gender();
 	char* const title = biq::government::leader_title(&leader_titles(), government, gender);
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	// The script's key: the report with entertainers to restore order or
 	// not, and of war weariness where the war's and the aggression's unhappy
 	// are at least half the city's unhappy citizens.
-	const bool entertainers = static_cast<uint8_t>(civ3::cities::can_add_specialist(city, false));
+	const bool entertainers = static_cast<uint8_t>(city->can_add_specialist(false));
 	civ3::temp_str()[0] = 0;
 	append(entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war = int32_t{city->unhappiness[City::unhappy_aggression]} + int32_t{city->unhappiness[City::unhappy_war_weariness]};
 	if (war > 0) {
-		const int32_t unhappy = cities::citizens_in_mood(city, 2) / 2;
+		const int32_t unhappy = city->citizens_in_mood(2) / 2;
 		if (war >= unhappy) append("_WAR");
 	}
 	form->set_script_text(civ3::script_path().ptr(), civ3::temp_str().ptr(), none, 0, 0, 0);
 	switch (civ3::ui::popup_show(form, 0, 0)) {
-	case 1: civ3::cities::restore_order(city); return;
+	case 1: city->restore_order(); return;
 	case 2:
 		if (deferred)
 			zoom_to_city() = 1;
 		else
-			cities::zoom_to(city, 0);
+			city->zoom_to(0);
 		return;
 	default: return;
 	}
@@ -108,7 +108,7 @@ void main_screen_other_unit(MainScreen* self, Unit* u, uint8_t no_ask) {
 	// hides its owner] but to its own player; on a tile the screen player
 	// sees.
 	const int32_t screen = self->screen_player;
-	if (units::has_ability(u, 0x11) && screen != -1 && screen != 0 && screen != u->owner) return;
+	if (u->has_ability(0x11) && screen != -1 && screen != 0 && screen != u->owner) return;
 	if (u->owner == 0) return;
 	Tile* t = map::tile_at(u->x, u->y);
 	const uint32_t seen = t->visible[0] | t->visible[1] | t->visible[2] | t->visible_by_recon;
@@ -118,7 +118,7 @@ void main_screen_other_unit(MainScreen* self, Unit* u, uint8_t no_ask) {
 		civ3::GamePopup popup_storage{};
 		Popup* popup = &popup_storage;
 		construct_game_popup(static_cast<GamePopup*>(popup));
-		engine::text_param_string(0, static_cast<const char*>(players::civ_adjective(player(u->owner))), -1, -1);
+		engine::text_param_string(0, static_cast<const char*>(player(u->owner)->civ_adjective()), -1, -1);
 		char* const type = civ3::the_scenario().unit_types[u->type].name.ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), none, 0, 0, 0);
@@ -176,15 +176,15 @@ void main_screen_needs_improvement(MainScreen* self, City* city, int32_t buildin
 		return;
 	}
 	Popup* popup(civ3::ui::get_popup_form());
-	if (!cities::can_build_improvement(city, building, 1u)) return;
+	if (!city->can_build_improvement(building, 1u)) return;
 	const int32_t order = city->order.id, order_type = city->order.type;
-	if (cities::queue_has(city, int32_t{City::improvement}, building)) return;
+	if (city->queue_has(int32_t{City::improvement}, building)) return;
 	if (order_type == City::improvement && order == building) return;
 	// Its texts go below one push more.
 	const auto text = [&](uint32_t i, char* s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t screen = self->screen_player;
 	const int32_t government = civ3::player(screen)->government;
-	const int32_t gender = civ3::players::leader_gender(player(screen));
+	const int32_t gender = player(screen)->leader_gender();
 	text(0, civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender)));
 	text(1, city->name.ptr());
 	biq::Building* buildings = civ3::the_scenario().buildings;
@@ -193,8 +193,8 @@ void main_screen_needs_improvement(MainScreen* self, City* city, int32_t buildin
 	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types[order].name.ptr());
 	popup->set_script_text(static_cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
 	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
-	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;
-	case 1: cities::queue_add(city, int32_t{City::improvement}, building, 0, true); break;
+	case 0: city->set_production(int32_t{City::improvement}, building, 1u); break;
+	case 1: city->queue_add(int32_t{City::improvement}, building, 0, true); break;
 	case 3:
 		the_game().preferences |= no_growth_reports;
 		prefs::write_setup();

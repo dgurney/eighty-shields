@@ -29,7 +29,7 @@ bool complete(Animation* a) {
 	return static_cast<uint8_t>(civ3::engine::animation_complete(a->summary())) != 0;
 }
 bool type_has(Unit* u, uint32_t ability) {
-	return biq::unit_type::has_ability(civ3::scenario::unit_type(u->type), static_cast<int32_t>(ability));
+	return civ3::scenario::unit_type(u->type)->has_ability(static_cast<int32_t>(ability));
 }
 // A unit's art has the animation of a kind.
 bool art_has(Unit* u, int32_t kind) {
@@ -53,10 +53,8 @@ void queue_fortify(Unit* u, uint8_t flag_b) {
 
 } // namespace civ3
 
-namespace civ3::fighter {
-
 // 0x004a51e0: Rotate units step-by-step toward combat facing.
-void animate_turn(Fighter*, Unit* first, Unit* second, int32_t direction) {
+void civ3::Fighter::animate_turn(Unit* first, Unit* second, int32_t direction) {
 	const auto ship = [&](Unit* u) { return civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea; };
 	const auto wrapped = [](int32_t d, int32_t by, int32_t back) { return d + by <= 8 ? d + by : d + back; };
 	const int32_t first_to = ship(first) ? wrapped(direction, 6, -2) : wrapped(direction, 7, -1);
@@ -92,18 +90,19 @@ void animate_turn(Fighter*, Unit* first, Unit* second, int32_t direction) {
 }
 
 // 0x004a4ee0: Face attacker and defender toward each other and fortify defender if applicable.
-void animate_face(Fighter* f, Unit* attacker, Unit* defender, int32_t) {
+void civ3::Fighter::animate_face(Unit* attacker, Unit* defender, int32_t) {
+	Fighter* f = this;
 	if (type_has(attacker, UnitType::rotate_before_attack)) {
 		if (type_has(defender, UnitType::rotate_before_attack)) {
-			animate_turn(f, attacker, defender, f->attack_direction);
+			f->animate_turn(attacker, defender, f->attack_direction);
 		} else {
 			defender->animation.direction = f->defence_direction;
-			animate_turn(f, attacker, nullptr, f->attack_direction);
+			f->animate_turn(attacker, nullptr, f->attack_direction);
 		}
 	} else {
 		attacker->animation.direction = f->attack_direction;
 		if (type_has(defender, UnitType::rotate_before_attack))
-			animate_turn(f, defender, nullptr, f->defence_direction);
+			f->animate_turn(defender, nullptr, f->defence_direction);
 		else
 			defender->animation.direction = f->defence_direction;
 	}
@@ -115,7 +114,8 @@ void animate_face(Fighter* f, Unit* attacker, Unit* defender, int32_t) {
 }
 
 // 0x004a4be0: Advance attacker halfway toward defender's tile.
-void animate_advance(Fighter* f, Unit* attacker, Unit* defender) {
+void civ3::Fighter::animate_advance(Unit* attacker, Unit* defender) {
+	Fighter* f = this;
 	int32_t dx{};
 	int32_t dy{};
 	map::neighbor_offset(f->attack_direction, &dx, &dy);
@@ -126,7 +126,7 @@ void animate_advance(Fighter* f, Unit* attacker, Unit* defender) {
 	animations::set_target(a, x, y);
 	a->queued_kind = walk;
 	a->direction = f->attack_direction;
-	if (!shows_battle(f, attacker, defender, true)) {
+	if (!f->shows_battle(attacker, defender, true)) {
 		civ3::engine::animation_set_position(a, x, y);
 		civ3::game::the_interface().run_animations();
 		return;
@@ -147,18 +147,19 @@ void animate_advance(Fighter* f, Unit* attacker, Unit* defender) {
 }
 
 // 0x004a8240: Begin combat animation (ranged facing or melee advance).
-void animate_start(Fighter* f, Unit* attacker, Unit* defender) {
-	if (units::has_ability(attacker, UnitType::ranged_attack_animations) &&
-	    units::has_ability(defender, UnitType::ranged_attack_animations) && !f->attacker_may_retreat) {
-		animate_face(f, attacker, defender, f->attack_direction);
+void civ3::Fighter::animate_start(Unit* attacker, Unit* defender) {
+	Fighter* f = this;
+	if (attacker->has_ability(UnitType::ranged_attack_animations) &&
+	    defender->has_ability(UnitType::ranged_attack_animations) && !f->attacker_may_retreat) {
+		f->animate_face(attacker, defender, f->attack_direction);
 		f->unknown_0b = 0;
 	} else {
 		attacker->animation.direction = f->attack_direction;
 		defender->animation.direction = f->defence_direction;
-		animate_advance(f, attacker, defender);
+		f->animate_advance(attacker, defender);
 		f->unknown_0b = 1;
 	}
-	if (!shows_battle(f, attacker, defender, true)) return;
+	if (!f->shows_battle(attacker, defender, true)) return;
 	const auto fighting = [](Unit* u) {
 		const int32_t kind = u->animation.kind;
 		return kind == 3 || kind == 4 || kind == 5;
@@ -170,12 +171,13 @@ void animate_start(Fighter* f, Unit* attacker, Unit* defender) {
 }
 
 // 0x004a4b30: Walk attacker back to its own tile.
-void animate_end(Fighter* f, Unit* u) {
+void civ3::Fighter::animate_end(Unit* u) {
+	Fighter* f = this;
 	const int32_t x = pixel_x(f->attacker_x), y = pixel_y(f->attacker_y);
 	Animation* a = &u->animation;
 	animations::set_target(a, x, y);
 	a->direction = f->defence_direction;
-	if (!shows_battle(f, u, static_cast<Unit*>(f->defender), true)) {
+	if (!f->shows_battle(u, static_cast<Unit*>(f->defender), true)) {
 		civ3::engine::animation_set_position(a, x, y);
 		civ3::game::the_interface().run_animations();
 		return;
@@ -188,21 +190,18 @@ void animate_end(Fighter* f, Unit* u) {
 	}
 }
 
-} // namespace civ3::fighter
-
-namespace civ3::units {
-
 // 0x005c8180: Play a bombarder's attack animation facing `direction`.
-void play_attack_animation(Unit* u, int32_t direction) {
+void civ3::Unit::play_attack_animation(int32_t direction) {
+	Unit* u = this;
 	Animation* a = &u->animation;
 	if (static_cast<uint8_t>(civ3::engine::animation_show_attack_once(a))) return;
 	civ3::game::the_interface().set_animating(true);
-	const int32_t army = army_type(u);
+	const int32_t army = u->army_type();
 	const auto rotates = [&](int32_t type) {
-		return biq::unit_type::has_ability(&civ3::the_scenario().unit_types[type], static_cast<int32_t>(biq::UnitType::rotate_before_attack));
+		return civ3::the_scenario().unit_types[type].has_ability(static_cast<int32_t>(biq::UnitType::rotate_before_attack));
 	};
 	if (army != -1 ? rotates(u->type) || rotates(army) : rotates(u->type))
-		fighter::animate_turn(&the_fighter(), u, nullptr, direction);
+		the_fighter().animate_turn(u, nullptr, direction);
 	else
 		a->direction = direction;
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
@@ -215,13 +214,12 @@ void play_attack_animation(Unit* u, int32_t direction) {
 }
 
 // 0x005cd490: Update multiplayer readiness and queue fortify animation if needed.
-void set_network_ready(Unit* u, bool ready) {
+void civ3::Unit::set_network_ready(bool ready) {
+	Unit* u = this;
 	u->network_ready = ready;
 	if (!ready || u->state != Unit::fortified || !static_cast<uint8_t>(civ3::net::is_multiplayer())) return;
 	if (mp::animation_queued(u->id) || mp::move_queued(u->id)) return;
 	const uint32_t now = platform::timer::milliseconds();
 	mp::queue_animation(u->id, Animation::fortify, -1, now);
 }
-
-} // namespace civ3::units
 

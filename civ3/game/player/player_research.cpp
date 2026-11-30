@@ -101,10 +101,10 @@ int32_t science(Player* p, bool ask_age) {
 	for (int32_t i = 0; i <= civ3::the_city_list().last; ++i) {
 		City* city = civ3::find_city(i);
 		if (owns(p, city))
-			sum = sum + civ3::cities::specialist_commerce(city, static_cast<int32_t>(science_kind), false);
+			sum = sum + city->specialist_commerce(static_cast<int32_t>(science_kind), false);
 	}
-	sum = sum + civ3::players::cities_science(p);
-	const bool age = ask_age ? civ3::players::in_science_age(p)
+	sum = sum + p->cities_science();
+	const bool age = ask_age ? p->in_science_age()
 	                         : (p->age_flags & 1) && civ3::the_game().turn <= p->science_age_end;
 	if (age) sum = civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::float_1_25.get()));
 	return sum;
@@ -155,11 +155,11 @@ void set_goal(Player* p, int32_t t) {
 // -1). Asked from `depth` below the entry esp, below choose_research's
 // frame objects.
 bool researchable(Player* p, int32_t t) {
-	if (civ3::players::has_tech(p, t) || t >= civ3::the_scenario().tech_count) return false;
+	if (p->has_tech(t) || t >= civ3::the_scenario().tech_count) return false;
 	const int32_t era = civ3::scenario::tech(t)->era;
 	if (era > p->era || era == -1) return false;
 	for (uint32_t k = 0; k < 4; ++k)
-		if (!civ3::players::has_tech(p, civ3::scenario::tech(t)->prerequisites[k])) return false;
+		if (!p->has_tech(civ3::scenario::tech(t)->prerequisites[k])) return false;
 	return true;
 }
 // The goals that it can no longer research, dropped from the front.
@@ -172,8 +172,6 @@ void drop_spent_goals(Player* p) {
 
 } // namespace
 
-namespace civ3::players {
-
 // The writers (0x00562380, 0x00502d90, 0x005a9390) strcpy a civilization
 // noun, of up to 39 characters from custom_noun or Civilization::noun (both
 // char[40]), into a field of 32. A longer noun runs on, its NUL included,
@@ -181,7 +179,8 @@ namespace civ3::players {
 // the second source, a noun of 39 characters ends on era's low byte and
 // clears it. Both sources and those fields are saved, so the spill is
 // written here into each in turn.
-void copy_tech_source(Player* p, bool second, const char* noun) {
+void civ3::Player::copy_tech_source(bool second, const char* noun) {
+	Player* p = this;
 	const std::string_view text = civ3::cstr::view(noun);
 	size_t at = 0;
 	const auto next = [&]() -> std::optional<uint8_t> {
@@ -211,14 +210,16 @@ void copy_tech_source(Player* p, bool second, const char* noun) {
 }
 
 // The original leaves the player in ecx, which a caller reads.
-int32_t cities_science(Player* p) {
+int32_t civ3::Player::cities_science() {
+	Player* p = this;
 	int32_t sum = 0;
 	for (int32_t i = 0; i <= the_city_list().last; ++i)
 		if (City* city = civ3::find_city(i); owns(p, city)) sum = sum + int32_t{city->yields[City::science]};
 	return sum;
 }
 
-bool in_science_age(Player* p) {
+bool civ3::Player::in_science_age() {
+	Player* p = this;
 	return (p->age_flags & 1) && the_game().turn <= p->science_age_end;
 }
 
@@ -226,7 +227,8 @@ bool in_science_age(Player* p) {
 // share of the players in the game it has contact with that do not know it
 // ((7n - 7) / 4 of n players). Then the world size's tech rate over ten
 // times the difficulty's factor (at most 10), at least 1.
-int32_t tech_cost(Player* p, int32_t t, bool full) {
+int32_t civ3::Player::tech_cost(int32_t t, bool full) {
+	Player* p = this;
 	const int32_t count = civ3::the_scenario().tech_count;
 	int32_t base;
 	if (t == count) {
@@ -254,9 +256,10 @@ int32_t tech_cost(Player* p, int32_t t, bool full) {
 // The cost held between the RULE's least and most turns of research times
 // the science of a turn; for the tech it researches, the bulbs it has plus
 // what is left, between the turns left to the least and to the most.
-int32_t research_cost(Player* p, int32_t t, bool full) {
+int32_t civ3::Player::research_cost(int32_t t, bool full) {
+	Player* p = this;
 	if (t == -1) return 0;
-	const int32_t base = tech_cost(p, t, full);
+	const int32_t base = p->tech_cost(t, full);
 	const int32_t sci = science(p, true);
 	const int32_t most = civ3::the_scenario().rules.max_research_turns, least = civ3::the_scenario().rules.min_research_turns;
 	if (t == p->research) {
@@ -273,14 +276,15 @@ int32_t research_cost(Player* p, int32_t t, bool full) {
 	return base > hi ? hi : base;
 }
 
-int32_t research_income(Player* p) {
+int32_t civ3::Player::research_income() {
+	Player* p = this;
 	int32_t sci = 0;
 	for (int32_t i = 0; i <= the_city_list().last; ++i) {
 		City* city = civ3::find_city(i);
 		if (owns(p, city))
-			sci = sci + civ3::cities::specialist_commerce(city, static_cast<int32_t>(science_kind), false);
+			sci = sci + city->specialist_commerce(static_cast<int32_t>(science_kind), false);
 	}
-	sci = sci + cities_science(p);
+	sci = sci + p->cities_science();
 	if ((p->age_flags & 1) && the_game().turn <= p->science_age_end)
 		sci = civ3::ftol(static_cast<double>(sci) * static_cast<double>(civ3::float_1_25.get()));
 	return sci;
@@ -288,11 +292,12 @@ int32_t research_income(Player* p) {
 
 // The turns of research to a tech at its science (`left`: less the bulbs
 // it has, for the tech it researches), at least 1; 9999 without science.
-int32_t research_turns(Player* p, int32_t t, bool left) {
+int32_t civ3::Player::turns_to_research(int32_t t, bool left) {
+	Player* p = this;
 	if (t == -1) return 0;
-	const int32_t sci = research_income(p);
+	const int32_t sci = p->research_income();
 	if (sci == 0) return never;
-	int32_t cost = research_cost(p, t, false);
+	int32_t cost = p->research_cost(t, false);
 	if (left && p->research == t) cost = cost - p->research_bulbs;
 	if (cost <= 0) return 1;
 	int32_t turns = civ3::checked_div(cost, sci, "player_research_turns");
@@ -302,7 +307,8 @@ int32_t research_turns(Player* p, int32_t t, bool left) {
 
 // A tech it lacks, below the tech count, of its era or before, whose
 // prerequisites it knows (or that have none).
-bool can_research(Player* p, int32_t t) {
+bool civ3::Player::can_research(int32_t t) {
+	Player* p = this;
 	const int32_t count = civ3::the_scenario().tech_count;
 	if (t == -1 || (t != count && known_by(t, civ3::bit(p->id))) || t >= count) return false;
 	biq::Tech* record = civ3::scenario::tech(t);
@@ -317,25 +323,26 @@ bool can_research(Player* p, int32_t t) {
 // With science, a turn more of research, and the tech once its bulbs reach
 // the cost (an AI without research chooses one first). Then the Great
 // Library's techs, and a new research where it has bulbs and none.
-void advance_research(Player* p) {
+void civ3::Player::advance_research() {
+	Player* p = this;
 	if (p->city_count == 0) return;
 	if (p->research != -1 && science(p, false) > 0) {
 		const int32_t bulbs = p->research_bulbs;
 		p->research_turns = p->research_turns + 1;
-		if (bulbs >= research_cost(p, p->research, false)) {
+		if (bulbs >= p->research_cost(p->research, false)) {
 			int32_t t = p->research;
 			if (t == -1) t = static_cast<int32_t>(p->choose_research(1));
 			if (t != -1) {
 				if (civ3::net::is_multiplayer())
 					net::unlock_technology(&the_mp_object(), p->id, t, 1, 1, 1);
 				else
-					unlock_technology(p, t, 1, 1, 1);
+					p->unlock_technology(t, 1, 1, 1);
 			}
 		}
 	}
-	update_great_library(p);
+	p->update_great_library();
 	if (p->research_bulbs < 0 || p->research != -1) return;
-	const int32_t next = choose_research(p, 0);
+	const int32_t next = p->choose_next_research(0);
 	if (next != p->research) {
 		p->research = next;
 		p->research_bulbs = 0;
@@ -349,15 +356,16 @@ void advance_research(Player* p) {
 // could research, which two players in the game that have contact with it
 // know, is given to it; for the tech it researches, it notes the first and
 // last of them.
-void update_great_library(Player* p) {
-	if (count_wonders_with_flag(p, great_library, nullptr) <= 0) return;
+void civ3::Player::update_great_library() {
+	Player* p = this;
+	if (p->count_wonders_with_flag(great_library, nullptr) <= 0) return;
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count; ++t) {
-		if (has_tech(p, t) || t >= civ3::the_scenario().tech_count) continue;
+		if (p->has_tech(t) || t >= civ3::the_scenario().tech_count) continue;
 		biq::Tech* record = civ3::scenario::tech(t);
 		if (record->era > p->era || record->era == -1) continue;
 		bool ready = true;
 		for (uint32_t k = 0; k < 4 && ready; ++k)
-			ready = has_tech(p, civ3::scenario::tech(t)->prerequisites[k]);
+			ready = p->has_tech(civ3::scenario::tech(t)->prerequisites[k]);
 		if (!ready) continue;
 		int32_t first = -1, last = -1, knowers = 0;
 		for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
@@ -373,16 +381,18 @@ void update_great_library(Player* p) {
 		if (knowers < library_knowers) continue;
 		if (p->research == t) {
 			p->tech_acquired_pending = 1;
-			copy_tech_source(p, false, noun(first));
-			copy_tech_source(p, true, noun(last));
+			p->copy_tech_source(false, noun(first));
+			p->copy_tech_source(true, noun(last));
 			p->acquired_tech = t;
 		}
 		if (civ3::net::is_multiplayer())
 			net::unlock_technology(&the_mp_object(), p->id, t, 0, p->research == t ? 1u : 0u, 1);
 		else
-			unlock_technology(p, t, 0, p->research == t ? 1u : 0u, 1);
+			p->unlock_technology(t, 0, p->research == t ? 1u : 0u, 1);
 	}
 }
+
+namespace civ3::players {
 
 // The objects of its frame whose addresses it passes, below the entry esp:
 // a popup's (constructed by context_menu_construct), a picture popup's
@@ -395,6 +405,8 @@ void update_great_library(Player* p) {
 // Its civilopedia link's kind of a tech, and the Science Advisor.
 constexpr uint32_t link_tech = 6, science_advisor = 5;
 
+} // namespace civ3::players
+
 // The next research. An AI, a player of a network game, or any while
 // 0x00a588a7 is set takes the first goal it can still research, or the
 // one its slot 0x58 chooses, made the goal. A person chooses on the
@@ -404,7 +416,8 @@ constexpr uint32_t link_tech = 6, science_advisor = 5;
 // Library's gift; none to choose among makes the future tech the goal.
 // The objects of the frame are constructed and destroyed whatever the
 // branch.
-int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
+int32_t civ3::Player::choose_next_research(uint32_t goal_reached_arg) {
+	Player* p = this;
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 
 	Sprite picture_storage{};
@@ -432,15 +445,15 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 		                           ? p->custom_gender
 		                           : int32_t{civ3::the_scenario().civilizations[p->race].leader_gender};
 		text_param(0, civ3::biq::government::leader_title(&leader_titles(), p->government, gender));
-		text_param(1, civ3::biq::researcher_name(&the_scenario(), static_cast<uint32_t>(p->era)));
+		text_param(1, the_scenario().researcher_name(static_cast<uint32_t>(p->era)));
 		ui.research_menu_create();
 		drop_spent_goals(p);
-		const auto link = [&](int32_t t) { return static_cast<uint32_t>(ui.civilopedia_link(t, static_cast<int32_t>(link_tech))); };
+		const auto link = [&](int32_t t) { return static_cast<uint32_t>(ui.civilopedia_link(t, static_cast<int32_t>(players::link_tech))); };
 		const auto text_param = [&](uint32_t i, char* text) { civ3::engine::text_param_string(i, text, -1, -1); };
 		const auto multiplayer_at = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 		const int32_t chosen = p->research_goals.count != 0
 		                           ? front(p)
-		                           : civ3::players::suggest_research(player(p->id), 0);
+		                           : player(p->id)->choose_research(0);
 		if (chosen == civ3::the_scenario().tech_count || chosen == -1) {
 			push_back(p, civ3::the_scenario().tech_count);
 			// The first text parameter's list, which the choice's popup may name, dropped.
@@ -452,7 +465,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 				civ3::temp_append(civ3::scenario::tech(t)->name.ptr());
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
 				civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
-				const int32_t turns = research_turns(p, t, true);
+				const int32_t turns = p->turns_to_research(t, true);
 				if (turns == never) {
 					civ3::temp_append(::civ3::source_literals::str_dash_dash.ptr());
 				} else {
@@ -519,7 +532,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 					t = selected();
 				} else {
 					set_goal(p, selected());
-					ui.open_advisor(static_cast<int32_t>(science_advisor));
+					ui.open_advisor(static_cast<int32_t>(players::science_advisor));
 					t = front(p);
 				}
 			} while (t == -1);
@@ -540,20 +553,25 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 	return next;
 }
 
+namespace civ3::players {
+
 // The C runtime's strcat onto `to`, which the original inlines.
 void append_to(char* to, const char* from) {
 	civ3::cstr::append(to, from);
 }
 
-void research_turns_text(Player* p, char* text, int32_t t, bool left) {
+} // namespace civ3::players
+
+void civ3::Player::research_turns_text(char* text, int32_t t, bool left) {
+	Player* p = this;
 	// The turns, as research_turns gives them, which the original inlines
 	// with plain arithmetic: the bulbs past the cost and the quotient's
 	// product wrap.
 	const auto turns_to = [&] {
 		if (t == -1) return 0;
-		const int32_t sci = research_income(p);
+		const int32_t sci = p->research_income();
 		if (sci == 0) return never;
-		int32_t cost = research_cost(p, t, false);
+		int32_t cost = p->research_cost(t, false);
 		if (left && p->research == t) cost = static_cast<int32_t>(static_cast<uint32_t>(cost) - static_cast<uint32_t>(p->research_bulbs));
 		if (cost <= 0) return 1;
 		int32_t turns = cost / sci;
@@ -562,25 +580,24 @@ void research_turns_text(Player* p, char* text, int32_t t, bool left) {
 	};
 	const int32_t turns = turns_to();
 	if (turns == never) {
-		append_to(text, ::civ3::source_literals::str_dash_dash.ptr());
+		players::append_to(text, ::civ3::source_literals::str_dash_dash.ptr());
 	} else {
 		char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
 		civ3::crt::write_decimal(static_cast<char*>(end), turns);
 	}
-	append_to(text, ::civ3::source_literals::str_space.ptr());
-	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
+	players::append_to(text, ::civ3::source_literals::str_space.ptr());
+	players::append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
 }
 
-void research_name(Player* p, char* text) {
+void civ3::Player::research_name(char* text) {
+	Player* p = this;
 	if (p->research != civ3::the_scenario().tech_count) {
-		append_to(text, civ3::scenario::tech(p->research)->name.ptr());
+		players::append_to(text, civ3::scenario::tech(p->research)->name.ptr());
 		return;
 	}
-	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
-	append_to(text, ::civ3::source_literals::str_space.ptr());
+	players::append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
+	players::append_to(text, ::civ3::source_literals::str_space.ptr());
 	char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
 	civ3::crt::write_decimal(static_cast<char*>(end), p->future_techs + 1);
 }
-
-} // namespace civ3::players
 

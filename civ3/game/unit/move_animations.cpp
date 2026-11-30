@@ -28,7 +28,6 @@ namespace {
 int32_t pixel_x(int32_t x) { return static_cast<int32_t>(static_cast<uint32_t>(x) << 7) / 2; }
 int32_t pixel_y(int32_t y) { return static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2; }
 
-
 void position(Animation* a, int32_t x, int32_t y) {
 	civ3::engine::animation_set_position(a, x, y);
 }
@@ -39,7 +38,7 @@ int32_t facing(int32_t dx, int32_t dy) {
 
 bool is_army(Unit* u) {
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
-	return biq::unit_type::has_ability(type, biq::UnitType::army);
+	return type->has_ability(biq::UnitType::army);
 }
 
 // Its animator's list of the units whose moves it animates: in it, the
@@ -62,6 +61,8 @@ constexpr platform::input::Key vk_capital = platform::input::Key::capital, vk_sh
 
 } // namespace
 
+} // namespace civ3::units
+
 // A battle's slide (0x005babb0) to the tile (x, y) in `steps` steps of the
 // map's pixels over `ms` milliseconds (a tenth of that where Shift is held
 // against Caps Lock): the unit among the animator's moving units, facing
@@ -70,18 +71,19 @@ constexpr platform::input::Key vk_capital = platform::input::Key::capital, vk_sh
 // its share of `ms`; so the slide never waits, and lasts as
 // long as its shown steps take to present. Then the unit is put at (x, y)
 // and the animator run once.
-void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t ms) {
-	const int32_t from_x = pixel_x(u->x), from_y = pixel_y(u->y);
-	const int32_t to_x = pixel_x(x), to_y = pixel_y(y);
+void civ3::Unit::animate_battle_move(int32_t x, int32_t y, int32_t steps, int32_t ms) {
+	Unit* u = this;
+	const int32_t from_x = units::pixel_x(u->x), from_y = units::pixel_y(u->y);
+	const int32_t to_x = units::pixel_x(x), to_y = units::pixel_y(y);
 	const int32_t dx = to_x - from_x, dy = to_y - from_y;
-	const bool caps = platform::input::is_key_toggled(vk_capital);
-	const bool shift = platform::input::is_key_down(vk_shift);
+	const bool caps = platform::input::is_key_toggled(units::vk_capital);
+	const bool shift = platform::input::is_key_down(units::vk_shift);
 	if (shift != caps) ms /= 10;
 	const int64_t frequency = platform::timer::frequency();
-	start_moving(u);
+	units::start_moving(u);
 	Animation* a = &u->animation;
-	a->queued_kind = walk;
-	a->direction = facing(x - u->x, y - u->y);
+	a->queued_kind = units::walk;
+	a->direction = units::facing(x - u->x, y - u->y);
 	const int64_t start = platform::timer::counter();
 	if (steps > 1) {
 		IdList* units = &the_unit_list();
@@ -89,12 +91,12 @@ void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t m
 		int32_t px = step_x + from_x, py = step_y + from_y, due = ms;
 		for (int32_t left = steps - 1; left != 0; --left) {
 			const int64_t now = platform::timer::counter();
-			position(a, px, py);
+			units::position(a, px, py);
 			animations::set_target(a, px, py);
-			if (is_army(u) && u->army_top_defender != -1) {
+			if (units::is_army(u) && u->army_top_defender != -1) {
 				// The original takes the defender's animation at 0x27c of
 				// whatever the list gives, a null defender's too.
-				position(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
+				units::position(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
 				animations::set_target(&static_cast<Unit*>(units->object(u->army_top_defender))->animation, px, py);
 			}
 
@@ -106,8 +108,8 @@ void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t m
 			due += ms;
 		}
 	}
-	stop_moving(u);
-	position(a, to_x, to_y);
+	units::stop_moving(u);
+	units::position(a, to_x, to_y);
 	animations::set_target(a, to_x, to_y);
 	civ3::game::the_interface().set_animating(true);
 	civ3::game::the_interface().run_animations();
@@ -123,17 +125,18 @@ void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t m
 // tile, an army's top defender with it. Across the map's seam, where the
 // step is more than two tiles the other way, the unit goes to the tile
 // beyond the edge and is put at the real one after.
-void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast) {
+void civ3::Unit::animate_move(int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast) {
+	Unit* u = this;
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
 	int32_t offset_x{};
 	int32_t offset_y{};
-	if (u->group_move && escorters_any(&u->escorters)) return;
+	if (u->group_move && u->escorters.any()) return;
 	if (direction >= 9) direction = map::neighbor_direction(direction);
 	map::neighbor_offset(direction, &offset_x, &offset_y);
 	Map* map = &the_map();
-	int32_t to_x = map::wrap_x(map, offset_x + x);
-	int32_t to_y = map::wrap_y(map, offset_y + y);
+	int32_t to_x = map->wrap_x(offset_x + x);
+	int32_t to_y = map->wrap_y(offset_y + y);
 	// Where it would land across the seam, and that it would.
 	int32_t real_x = 0, real_y = 0;
 	bool x_wrap = false, y_wrap = false;
@@ -152,18 +155,18 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 	IdList* units = &the_unit_list();
 	Animation* a = &u->animation;
 	if (!follow) {
-		animate_battle_move(u, to_x, to_y, 9, fast ? 50 : 100);
+		u->animate_battle_move(to_x, to_y, 9, fast ? 50 : 100);
 	} else {
-		start_moving(u);
-		const int32_t px = pixel_x(to_x), py = pixel_y(to_y);
+		units::start_moving(u);
+		const int32_t px = units::pixel_x(to_x), py = units::pixel_y(to_y);
 		animations::set_target(a, px, py);
 		const int32_t dx = to_x - x, dy = to_y - y;
-		a->direction = facing(dx, dy);
-		if (is_army(u)) {
+		a->direction = units::facing(dx, dy);
+		if (units::is_army(u)) {
 			if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
 				animations::set_target(&top->animation, px, py);
-				top->animation.direction = facing(dx, dy);
-				top->animation.queued_kind = army_walk;
+				top->animation.direction = units::facing(dx, dy);
+				top->animation.queued_kind = units::army_walk;
 			}
 		}
 		for (int32_t turns = 0; civ3::game::the_interface().moving_count() > 0;) {
@@ -172,7 +175,7 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 			civ3::game::the_interface().collect_units();
 			Unit* holder(static_cast<Unit*>(a->object));
 			if (!holder->unknown_24d && civ3::net::is_multiplayer()) {
-				stop_moving(holder);
+				units::stop_moving(holder);
 				civ3::engine::animation_arrive(a->summary());
 			}
 			civ3::game::the_interface().end_moves();
@@ -187,12 +190,12 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 		}
 	}
 	if (!x_wrap && !y_wrap) return;
-	const int32_t px = pixel_x(x_wrap ? real_x : to_x), py = pixel_y(y_wrap ? real_y : to_y);
+	const int32_t px = units::pixel_x(x_wrap ? real_x : to_x), py = units::pixel_y(y_wrap ? real_y : to_y);
 	animations::set_target(a, px, py);
-	position(a, px, py);
-	if (is_army(u)) {
+	units::position(a, px, py);
+	if (units::is_army(u)) {
 		if (Unit* top = static_cast<Unit*>(units->object(u->army_top_defender))) {
-			position(&top->animation, px, py);
+			units::position(&top->animation, px, py);
 			animations::set_target(&top->animation, px, py);
 		}
 	}
@@ -205,19 +208,20 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 // pumps the input and ends the move of the unit's animation's holder unless
 // it is in a battle of its own still alive); nothing for a unit that moves
 // with escorters that has some.
-void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t other_x, int32_t other_y, int32_t direction, int32_t other_direction, bool follow, bool other_follow) {
+void civ3::Unit::animate_moves_together(Unit* other, int32_t x, int32_t y, int32_t other_x, int32_t other_y, int32_t direction, int32_t other_direction, bool follow, bool other_follow) {
+	Unit* u = this;
 	int32_t offset_x = direction;
 	// The neighbour's offsets, where the original has them, as their
 	// addresses are passed on: x in the slot of the unit's direction.
 	int32_t offset_y{};
-	if (u->group_move && escorters_any(&u->escorters)) return;
+	if (u->group_move && u->escorters.any()) return;
 	Map* map = &the_map();
 	map::neighbor_offset(direction, &offset_x, &offset_y);
-	int32_t to_x = map::wrap_x(map, x + offset_x);
-	int32_t to_y = map::wrap_y(map, offset_y + y);
+	int32_t to_x = map->wrap_x(x + offset_x);
+	int32_t to_y = map->wrap_y(offset_y + y);
 	map::neighbor_offset(other_direction, &offset_x, &offset_y);
-	int32_t other_to_x = map::wrap_x(map, offset_x + other_x);
-	int32_t other_to_y = map::wrap_y(map, other_y + offset_y);
+	int32_t other_to_x = map->wrap_x(offset_x + other_x);
+	int32_t other_to_y = map->wrap_y(other_y + offset_y);
 	// A step across the seam: where it lands beyond the edge, and that it does.
 	struct Wrap {
 		int32_t real = 0;
@@ -233,17 +237,17 @@ void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t 
 	};
 	Wrap wrap_x, wrap_y, other_wrap_x, other_wrap_y;
 	if (follow) {
-		start_moving(u);
+		units::start_moving(u);
 		across(to_x, x, map->width, wrap_x);
 		across(to_y, y, map->height, wrap_y);
-		animations::set_target(&u->animation, pixel_x(to_x), pixel_y(to_y));
+		animations::set_target(&u->animation, units::pixel_x(to_x), units::pixel_y(to_y));
 		u->animation.direction = direction;
 	}
 	if (other_follow) {
-		start_moving(other);
+		units::start_moving(other);
 		across(other_to_x, other_x, map->width, other_wrap_x);
 		across(other_to_y, other_y, map->height, other_wrap_y);
-		animations::set_target(&other->animation, pixel_x(other_to_x), pixel_y(other_to_y));
+		animations::set_target(&other->animation, units::pixel_x(other_to_x), units::pixel_y(other_to_y));
 		other->animation.direction = other_direction;
 	}
 	for (int32_t turns = 0; civ3::game::the_interface().moving_count() > 0; ++turns) {
@@ -254,22 +258,21 @@ void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t 
 		civ3::engine::pump_mouse();
 		Unit* holder(static_cast<Unit*>(u->animation.object));
 		const auto dead = [&] {
-			return static_cast<int32_t>(static_cast<uint32_t>(max_hit_points(holder)) - static_cast<uint32_t>(holder->damage)) <= 0;
+			return static_cast<int32_t>(static_cast<uint32_t>(holder->max_hit_points()) - static_cast<uint32_t>(holder->damage)) <= 0;
 		};
 		if (!holder->unknown_24d || (holder->unknown_24e && dead())) {
-			stop_moving(holder);
+			units::stop_moving(holder);
 			civ3::engine::animation_arrive(u->animation.summary());
 		}
 	}
 	// Each one put at the real tile after a step across the seam.
 	const auto settle = [&](Unit* w, const Wrap& wx, const Wrap& wy, int32_t tx, int32_t ty) {
 		if (!wx.wrapped && !wy.wrapped) return;
-		const int32_t px = pixel_x(wx.wrapped ? wx.real : tx), py = pixel_y(wy.wrapped ? wy.real : ty);
+		const int32_t px = units::pixel_x(wx.wrapped ? wx.real : tx), py = units::pixel_y(wy.wrapped ? wy.real : ty);
 		animations::set_target(&w->animation, px, py);
-		position(&w->animation, px, py);
+		units::position(&w->animation, px, py);
 	};
 	settle(u, wrap_x, wrap_y, to_x, to_y);
 	settle(other, other_wrap_x, other_wrap_y, other_to_x, other_to_y);
 }
 
-} // namespace civ3::units

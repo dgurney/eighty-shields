@@ -194,7 +194,7 @@ bool seen(int32_t player, int32_t x, int32_t y) {
 	if (player <= 0) return true;
 	Map* map = &the_map();
 	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
-	Tile* t = map::tile(map, index);
+	Tile* t = map->tile(index);
 	return (t->explored & (1u << (civ3::player(player)->id & 31))) != 0;
 }
 
@@ -270,7 +270,7 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 	int32_t& x1 = x1_storage, &y1 = y1_storage;
 	if (JglSurface* jgl = surface->jgl_surface) jgl->reset_clip();
 	MainScreen* screen = &civ3::the_main_screen();
-	const bool around = civ3::map::in_bounds(self->map(), x, y);
+	const bool around = self->map()->in_bounds(x, y);
 	if (around) {
 		y1 = y + 1;
 		y0 = y - 1;
@@ -290,7 +290,7 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 	for (int32_t ty = y0; ty <= y1; ++ty) {
 		for (int32_t tx = x0; tx <= x1; ++tx) {
 			Map* map = self->map();
-			if (!civ3::map::in_bounds(map, wrap_x(map, tx), wrap_y(map, ty))) continue;
+			if (!map->in_bounds(wrap_x(map, tx), wrap_y(map, ty))) continue;
 			uint32_t neighbours;
 			int32_t sx, sy;
 			if (around) {
@@ -313,7 +313,7 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 					for (int32_t k = 0; k < 4; ++k) {
 						Map* m = self->map();
 						const int32_t nx = wrap_x(m, tx + k / 2 - (k & 1)), ny = wrap_y(m, ty + (k + 1) / 2 - 1);
-						if (civ3::map::in_bounds(m, nx, ny)) neighbours |= static_cast<uint32_t>(seen(player, nx, ny)) << k;
+						if (m->in_bounds(nx, ny)) neighbours |= static_cast<uint32_t>(seen(player, nx, ny)) << k;
 					}
 				} else {
 					neighbours = seen(player, wx, wy);
@@ -351,7 +351,7 @@ void map_renderer_draw_terrain(MapRenderer* self, int32_t x, int32_t y, Surface*
 	if (flags & Map::wraps_y || !(flags & 4)) return;
 	const uint32_t index = (static_cast<uint32_t>(map()->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 	rng->state = index * 21031 + static_cast<uint32_t>(map()->seed);
-	const int32_t r = random::draw(rng, 8u) & 0xffff;
+	const int32_t r = rng->draw(8u) & 0xffff;
 	if (y >= 0 && y < 2) {
 		const int32_t h = tile_height(map()), w = tile_width(map());
 		self->draw_polar_icecaps(r + (y == 1 ? 8 : 0), surface, px - w / 2, py - h / 2);
@@ -380,14 +380,14 @@ void map_renderer_draw_forests(MapRenderer* self, int32_t x, int32_t y, Surface*
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 1313 + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 4; ++k) random::step(rng);
+	for (int k = 0; k < 4; ++k) rng->step();
 	// The small pictures where a diagonal neighbour is coast, or one of the
 	// two to the east and the north is hills, a volcano or mountains.
 	bool small = false;
 	for (int32_t k = 0; k < 4; ++k) {
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
-		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		if (terrain(at(nx, ny)) == Tile::coast) small = true;
 		if ((k == 0 || k == 3) && (terrain(at(nx, ny)) == Tile::hills || terrain(at(nx, ny)) == Tile::volcano ||
 		                           terrain(at(nx, ny)) == Tile::mountains))
@@ -406,11 +406,11 @@ void map_renderer_draw_forests(MapRenderer* self, int32_t x, int32_t y, Surface*
 	}
 	const auto draw_forest = [&](auto paint, uint32_t pictures) {
 		const uint32_t landmark = static_cast<uint8_t>(t->is_landmark());
-		const auto picture = static_cast<uint32_t>(random::draw(rng, pictures) & 0xffff);
+		const auto picture = static_cast<uint32_t>(rng->draw(pictures) & 0xffff);
 		paint(kind, picture, surface, px, py - 12, landmark);
 	};
 	const auto draw_other = [&](auto paint, uint32_t pictures) {
-		const int32_t picture = random::draw(rng, pictures) & 0xffff;
+		const int32_t picture = rng->draw(pictures) & 0xffff;
 		paint(kind, picture, surface, px, py - 12);
 	};
 	if (terrain(t) == Tile::forest) {
@@ -463,7 +463,7 @@ void map_renderer_draw_mountains(MapRenderer* self, int32_t x, int32_t y, Surfac
 	for (int32_t k = 0; k < 4; ++k) {
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
-		if (!civ3::map::in_bounds(map, nx, ny) || !high(nx, ny) || unjoined(k, (x + nx) / 2, (ny + y) / 2)) continue;
+		if (!map->in_bounds(nx, ny) || !high(nx, ny) || unjoined(k, (x + nx) / 2, (ny + y) / 2)) continue;
 		corners |= 1u << k;
 	}
 	// The pictures' kind: snow-capped mountains 3; else by the diagonal
@@ -480,13 +480,13 @@ void map_renderer_draw_mountains(MapRenderer* self, int32_t x, int32_t y, Surfac
 			const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 			rng->state = index * 121472 + static_cast<uint32_t>(map->seed);
 		}
-		for (int k = 0; k < 4; ++k) random::step(rng);
+		for (int k = 0; k < 4; ++k) rng->step();
 		bool other = false;
 		int32_t forests = 0, jungles = 0;
 		for (int32_t k = 0; k < 4; ++k) {
 			Map* map = self->map();
 			const int32_t nx = wrap_x(map, x + 1 - 2 * (k / 2)), ny = wrap_y(map, y - 1 + ((k + 1) & 2));
-			if (!civ3::map::in_bounds(map, nx, ny)) continue;
+			if (!map->in_bounds(nx, ny)) continue;
 			Tile* t = at(nx, ny);
 			if (terrain(t) == Tile::forest)
 				++forests;
@@ -502,7 +502,7 @@ void map_renderer_draw_mountains(MapRenderer* self, int32_t x, int32_t y, Surfac
 		else if (forests < jungles)
 			kind = 2;
 		else
-			kind = (random::draw(rng, 2u) & 0xffff) ? 2 : 1;
+			kind = (rng->draw(2u) & 0xffff) ? 2 : 1;
 	}
 	Tile* t = at(x, y);
 	// The picture raised by a part of a tile's height, less where zoomed out.
@@ -536,8 +536,8 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * (static_cast<uint32_t>(y) - 1) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 0x845fed + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 4; ++k) random::step(rng);
-	int32_t variant = random::draw(rng, 2u) & 0xffff;
+	for (int k = 0; k < 4; ++k) rng->step();
+	int32_t variant = rng->draw(2u) & 0xffff;
 	// The rivers of the four neighbours on its sides that run into the
 	// tile, and of those the flood plains'; whether one has what a river
 	// runs under (`blocked` [guess]: a city, a building, an improvement of
@@ -559,8 +559,8 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		return b;
 	};
 	const auto city_or_colony = [&](int32_t tx, int32_t ty) {
-		const bool city = tile::has_city(at(tx, ty));
-		return tile::has_colony(at(tx, ty)) || city;
+		const bool city = at(tx, ty)->has_city();
+		return at(tx, ty)->has_colony() || city;
 	};
 	const auto high = [&](int32_t tx, int32_t ty) {
 		const auto t = static_cast<int32_t>(at(tx, ty)->terrain_type());
@@ -572,7 +572,7 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 	const auto feature = [&](int32_t tx, int32_t ty, uint32_t bit) { return (at(tx, ty)->get_features() >> bit & 1) != 0; };
 	Map* map = self->map();
 	// North (x, y - 1).
-	if (int32_t tx = wrap_x(map, x), ty = wrap_y(map, y - 1); civ3::map::in_bounds(map, tx, ty)) {
+	if (int32_t tx = wrap_x(map, x), ty = wrap_y(map, y - 1); map->in_bounds(tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x08) {
 			rivers = 2;
@@ -588,7 +588,7 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 	}
 	// West (x - 1, y): its flood plain's bit 1 lost [the original sets its
 	// flag instead of the mask's bit].
-	if (int32_t tx = wrap_x(self->map(), x - 1), ty = wrap_y(self->map(), y); civ3::map::in_bounds(self->map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self->map(), x - 1), ty = wrap_y(self->map(), y); self->map()->in_bounds(tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x02) {
 			rivers |= 1;
@@ -604,7 +604,7 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		features |= feature(tx, ty, 26);
 	}
 	// East (x + 1, y).
-	if (int32_t tx = wrap_x(self->map(), x + 1), ty = wrap_y(self->map(), y); civ3::map::in_bounds(self->map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self->map(), x + 1), ty = wrap_y(self->map(), y); self->map()->in_bounds(tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x20) {
 			rivers |= 8;
@@ -621,7 +621,7 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		features |= feature(tx, ty, 25);
 	}
 	// South (x, y + 1).
-	if (int32_t tx = wrap_x(self->map(), x), ty = wrap_y(self->map(), y + 1); civ3::map::in_bounds(self->map(), tx, ty)) {
+	if (int32_t tx = wrap_x(self->map(), x), ty = wrap_y(self->map(), y + 1); self->map()->in_bounds(tx, ty)) {
 		const bool f = flood(tx, ty);
 		if (river_bits(tx, ty) & 0x02) {
 			rivers |= 8;
@@ -634,8 +634,8 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		// Mountains, a volcano (asked apart) or a city.
 		const bool here = at(tx, ty)->terrain_type() == Tile::mountains ||
 		                  at(tx, ty)->terrain_type() == Tile::volcano ||
-		                  tile::has_city(at(tx, ty));
-		blocked |= tile::has_colony(at(tx, ty)) || here;
+		                  at(tx, ty)->has_city();
+		blocked |= at(tx, ty)->has_colony() || here;
 		blocked |= under(tx, ty, false);
 		coast |= coastal(tx, ty);
 		features |= feature(tx, ty, 24);
@@ -836,7 +836,7 @@ void map_renderer_load_images(MapRenderer* self) {
 	engine::surface_construct(surface);
 	const auto read = [&](char* path) { return engine::pcx_read(surface, path, nullptr, 0, 0x100, 2); };
 	const auto resolve = [&](const char* file) {
-		return paths::scenario_resolve(&civ3::the_scenario(), file, true);
+		return civ3::the_scenario().resolve(file, true);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		engine::sprite_from_surface(sprite, surface, x, y, w, h, 1, 1);
@@ -923,7 +923,7 @@ void map_renderer_draw_irrigation(MapRenderer* self, int32_t player, int32_t x, 
 	for (int32_t k = 0; k < 4; ++k) {
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, x + 2 * (k & 1) - 1), ny = wrap_y(map, y + 2 * (k / 2) - 1);
-		if (!civ3::map::in_bounds(map, nx, ny) || !irrigated(nx, ny)) continue;
+		if (!map->in_bounds(nx, ny) || !irrigated(nx, ny)) continue;
 		if (unjoined(k, (nx + x) / 2, (ny + y) / 2)) continue;
 		corners |= 1u << k;
 	}
@@ -940,7 +940,7 @@ void map_renderer_draw_grid(MapRenderer* self, Surface* surface, int32_t, int32_
 void map_renderer_draw_range(MapRenderer* self, Surface* surface, int32_t x, int32_t y, int32_t px, int32_t py) {
 	if (!self->range_shown) return;
 	const int32_t range = self->range;
-	if (civ3::map::distance_sum(&the_map(), self->range_x, self->range_y, x, y) > range)
+	if (the_map().distance_sum(self->range_x, self->range_y, x, y) > range)
 		return;
 	outline(self, surface, px, py, self->range_color);
 }
@@ -1017,7 +1017,7 @@ uint32_t tile_index(int32_t x, int32_t y) {
 	return (static_cast<uint32_t>(the_map().width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile* tile_of(int32_t x, int32_t y) {
-	return map::tile(&the_map(), static_cast<int32_t>(tile_index(x, y)));
+	return the_map().tile(static_cast<int32_t>(tile_index(x, y)));
 }
 
 bool yields_shown() { return (the_game().preferences & Game::yields_shown) != 0; }
@@ -1143,7 +1143,7 @@ void map_renderer_draw_forests_small(MapRenderer* self, int32_t kind, int32_t pi
 void map_renderer_draw_resource(MapRenderer* self, int32_t icon, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py) {
 	// The original keeps `self` in a slot of its frame.
 	if ((debug_bits() & reveal_all) != reveal_all &&
-	    tile::resource_visible_to(tile_of(x, y), player) == -1)
+	    tile_of(x, y)->resource_visible_to(player) == -1)
 		return;
 	const auto at = [&](Sprite* sprite, bool shaded) {
 		const int32_t h = tile_height(&the_map()) / 2, w = tile_width(&the_map()) / 2;
@@ -1392,22 +1392,22 @@ void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, 
 	};
 	for (int32_t y = y0; y <= y1; ++y)
 		for (int32_t x = x0; x <= x1; ++x) {
-			const int32_t wx = map::wrap_x(game_map, x);
-			if (!((wx + map::wrap_y(game_map, y)) & 1)) continue;
+			const int32_t wx = game_map->wrap_x(x);
+			if (!((wx + game_map->wrap_y(y)) & 1)) continue;
 			uint32_t explored = 0, lit = 0;
 			// The neighbours on the tile's corners: above, left, right and
 			// below.
 			for (int32_t k = 0; k < 4; ++k) {
-				const int32_t nx = map::wrap_x(game_map, x + (k >> 1) - (k & 1));
-				const int32_t ny = map::wrap_y(game_map, (k + 1) / 2 + y - 1);
+				const int32_t nx = game_map->wrap_x(x + (k >> 1) - (k & 1));
+				const int32_t ny = game_map->wrap_y((k + 1) / 2 + y - 1);
 				Map* map = self->map();
 				if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 				const uint32_t corner = 1u << k;
 				if (player <= 0) explored |= corner;
-				else if (map::tile(game_map, index(nx, ny))->explored & bit()) explored |= corner;
+				else if (game_map->tile(index(nx, ny))->explored & bit()) explored |= corner;
 				if (City* city{self->city}) {
 					const auto n = map->neighbor_index(city->x, city->y, nx, ny, 0x15);
-					if (n != -1 && cities::controls_tile(city, n, false)) {
+					if (n != -1 && city->controls_tile(n, false)) {
 						lit |= corner;
 						explored |= corner;
 					}
@@ -1416,13 +1416,13 @@ void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, 
 				} else {
 					// Seen now by any of the tile's ways, or explored under the
 					// clean map.
-					uint32_t seen = map::tile(game_map, index(nx, ny))->visible[0];
+					uint32_t seen = game_map->tile(index(nx, ny))->visible[0];
 					seen |= map::tile_at(nx, ny)->visible[1];
 					seen |= map::tile_at(nx, ny)->visible[2];
 					seen |= map::tile_at(nx, ny)->visible_by_recon;
 					bool on = (seen & bit()) != 0;
 					if (!on && (debug_bits() & 1) == 1)
-						on = (map::tile(game_map, index(nx, ny))->explored & bit()) != 0;
+						on = (game_map->tile(index(nx, ny))->explored & bit()) != 0;
 					if (on) lit |= corner;
 				}
 			}
@@ -1503,7 +1503,7 @@ void map_renderer_draw_resources(MapRenderer* self, int32_t player, int32_t x, i
 
 void map_renderer_draw_city_and_victory(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py) {
 	const auto tile = [&] { return self->map()->tile_xy(x, y); };
-	if (!tile::has_city(tile())) return;
+	if (!tile()->has_city()) return;
 	self->draw_city_image(player, x, y, surface, px, py);
 	if (static_cast<uint8_t>(tile()->has_victory_location()))
 		self->draw_victory_point(player, x, y, surface, px, py);
@@ -1519,7 +1519,7 @@ void map_renderer_draw_pollution(MapRenderer* self, int32_t player, int32_t x, i
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 21030 + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 4; ++k) random::step(rng);
+	for (int k = 0; k < 4; ++k) rng->step();
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
@@ -1531,10 +1531,10 @@ void map_renderer_draw_pollution(MapRenderer* self, int32_t player, int32_t x, i
 		for (int32_t k = 0; k < 4; ++k) {
 			Map* map = self->map();
 			const int32_t nx = wrap_x(map, x + ((k + 1) & 2) - 1), ny = wrap_y(map, y + (k / 2) * 2 - 1);
-			if (!civ3::map::in_bounds(map, nx, ny)) continue;
+			if (!map->in_bounds(nx, ny)) continue;
 			if (static_cast<uint8_t>(has(at(nx, ny)))) joined |= 1u << k;
 		}
-		const uint32_t picture = joined ? joined + 9 : static_cast<uint32_t>(random::draw(rng, 10u) & 0xffff);
+		const uint32_t picture = joined ? joined + 9 : static_cast<uint32_t>(rng->draw(10u) & 0xffff);
 		paint(picture, surface, px, py);
 	};
 	layer([&](Tile* tile) { return tile->has_craters(player); }, [&](auto... args) { self->draw_craters(args...); });
@@ -1551,10 +1551,10 @@ void map_renderer_draw_buildings(MapRenderer* self, int32_t player, int32_t x, i
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 0x20c7d + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 4; ++k) random::step(rng);
+	for (int k = 0; k < 4; ++k) rng->step();
 	const auto tile = [&] { return self->map()->tile_xy(x, y); };
 	// A picture drawn of `n`, drawn below the picture's own three arguments.
-	const auto drawn = [&](uint32_t n) { return static_cast<uint32_t>(random::draw(rng, n) & 0xffff); };
+	const auto drawn = [&](uint32_t n) { return static_cast<uint32_t>(rng->draw(n) & 0xffff); };
 	if (static_cast<uint32_t>(tile()->get_unknown_24()))
 		self->draw_ruins(static_cast<int32_t>(drawn(3)), surface, px, py);
 	if (static_cast<uint8_t>(tile()->has_airfield(0))) self->draw_airfield(player, x, y, surface, px, py);
@@ -1568,11 +1568,11 @@ void map_renderer_draw_buildings(MapRenderer* self, int32_t player, int32_t x, i
 		const uint32_t tribe = t->get_barbarian_tribe();
 		self->camp(static_cast<int32_t>(tribe), surface, px, py);
 	}
-	if (tile::has_colony(tile())) self->draw_colony(player, x, y, surface, px, py);
+	if (tile()->has_colony()) self->draw_colony(player, x, y, surface, px, py);
 	if (static_cast<uint8_t>(tile()->has_radar(0))) self->draw_radar(player, x, y, surface, px, py);
 	if (static_cast<uint8_t>(tile()->has_outpost(0))) self->draw_outpost(player, x, y, surface, px, py);
 	if (static_cast<uint8_t>(tile()->has_victory_location()) &&
-	    !tile::has_city(tile()))
+	    !tile()->has_city())
 		self->draw_victory_point(player, x, y, surface, px, py);
 }
 
@@ -1593,13 +1593,13 @@ void map_renderer_draw_roads(MapRenderer* self, int32_t player, int32_t x, int32
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, dx + x);
 		const int32_t ny = wrap_y(map, dy + y);
-		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		if (!static_cast<uint8_t>(at(nx, ny)->has_road(player))) continue;
 		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(player)) && static_cast<uint8_t>(at(x, y)->has_railroad(player))) continue;
 		joined |= 1u << (k - 1);
 	}
 	// A lone road shows but on a city's tile or under a railroad.
-	if (!joined && (tile::has_city(at(x, y)) || at(x, y)->has_railroad(0)))
+	if (!joined && (at(x, y)->has_city() || at(x, y)->has_railroad(0)))
 		return;
 	self->roads_picture(static_cast<int32_t>(joined), surface, px, py);
 }
@@ -1622,21 +1622,21 @@ void map_renderer_draw_railroads(MapRenderer* self, int32_t player, int32_t x, i
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, dx + x);
 		const int32_t ny = wrap_y(map, dy + y);
-		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(static_cast<uint32_t>(player))))
 			joined |= 1u << (k - 1);
 	}
 	// A lone railroad shows but on a city's tile.
-	if (!joined && tile::has_city(at(x, y))) return;
+	if (!joined && at(x, y)->has_city()) return;
 	{
 		Map* map = self->map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 15221 + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 3; ++k) random::step(rng);
+	for (int k = 0; k < 3; ++k) rng->step();
 	// All eight joined: one of 17 pictures from there.
 	uint32_t picture = joined;
-	if (joined == 0xff) picture += static_cast<uint32_t>(random::draw(rng, 0x11u) & 0xffff);
+	if (joined == 0xff) picture += static_cast<uint32_t>(rng->draw(0x11u) & 0xffff);
 	self->railroads_picture(static_cast<int32_t>(picture), surface, px, py);
 }
 
@@ -1650,7 +1650,7 @@ void map_renderer_draw_yields(MapRenderer* self, int32_t x, int32_t y, Surface* 
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		rng->state = index * 64536 + static_cast<uint32_t>(map->seed);
 	}
-	for (int k = 0; k < 4; ++k) random::step(rng);
+	for (int k = 0; k < 4; ++k) rng->step();
 	const auto at = [&] { return self->map()->tile_xy(x, y); };
 	Tile* t = at();
 	// One of three pictures of the terrain's, drawn below the picture's
@@ -1658,11 +1658,11 @@ void map_renderer_draw_yields(MapRenderer* self, int32_t x, int32_t y, Surface* 
 	// flood plains'.
 	const auto with_landmark = [&](auto paint) {
 		const uint32_t landmark = t->is_landmark();
-		const uint32_t picture = static_cast<uint32_t>(random::draw(rng, 3u) & 0xffff);
+		const uint32_t picture = static_cast<uint32_t>(rng->draw(3u) & 0xffff);
 		paint(picture, surface, px, py, landmark);
 	};
 	const auto plain = [&](auto paint) {
-		const uint32_t picture = static_cast<uint32_t>(random::draw(rng, 3u) & 0xffff);
+		const uint32_t picture = static_cast<uint32_t>(rng->draw(3u) & 0xffff);
 		paint(picture, surface, px, py);
 	};
 	switch (static_cast<uint32_t>(t->terrain_type())) {
@@ -1696,7 +1696,7 @@ void map_renderer_draw_territory(MapRenderer* self, int32_t x, int32_t y, Surfac
 	for (int32_t k = 0; k < 4; ++k) {
 		Map* map = self->map();
 		const int32_t nx = wrap_x(map, x + (k & 1) * 2 - 1), ny = wrap_y(map, y + (k / 2) * 2 - 1);
-		if (!civ3::map::in_bounds(map, nx, ny)) continue;
+		if (!map->in_bounds(nx, ny)) continue;
 		if (owner_of(nx, ny) == owner) continue;
 		bool outer = false;
 		if (high && (terrain(nx, ny) == Tile::mountains || terrain(nx, ny) == Tile::volcano || terrain(nx, ny) == Tile::hills)) {

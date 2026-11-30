@@ -30,6 +30,11 @@ struct Difficulty {
 	            ai_offensive_start_units, extra_start_unit_1, extra_start_unit_2, additional_free_support,
 	            bonus_per_city, barbarian_attack_bonus, cost_factor, optimal_cities_percent, ai_trade_rate,
 	            corruption_percent, quelled_citizens)
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(Difficulty, name) == 0x04);
 static_assert(offsetof(Difficulty, content_citizens) == 0x44);
@@ -47,16 +52,6 @@ static_assert(offsetof(Difficulty, ai_trade_rate) == 0x70);
 static_assert(offsetof(Difficulty, corruption_percent) == 0x74);
 static_assert(offsetof(Difficulty, quelled_citizens) == 0x78);
 static_assert(sizeof(Difficulty) == 0x7c);
-
-namespace difficulty {
-
-int32_t read(Difficulty* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Difficulty* r, CrtFile* file);
-
-} // namespace difficulty
 
 } // namespace civ3::biq
 

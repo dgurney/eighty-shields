@@ -53,7 +53,7 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 	player->window = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
 	const char* const movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
-	char* const file = paths::scenario_resolve(&the_scenario(), movie, false);
+	char* const file = the_scenario().resolve(movie, false);
 	path.assign(file);
 	civ3::JglObject* graphics = civ3::the_jgl();
 	const auto clear = [&](civ3::Form* form) {

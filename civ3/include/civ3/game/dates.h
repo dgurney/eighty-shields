@@ -16,12 +16,4 @@ char* date_tzolkin(int32_t day, int32_t month, int32_t year);
 
 uint32_t date_format_current(char* out);
 
-uint32_t date_record_size(Date* d);
-
-uint32_t date_write(Date* d, void* bytes);
-
-uint32_t date_read(Date* d, void* bytes);
-
-uint32_t date_copy_record(Date* d, const void* record);
-
 } // namespace civ3::game

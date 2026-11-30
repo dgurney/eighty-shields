@@ -15,7 +15,6 @@ namespace civ3::ui {
 
 namespace {
 
-
 } // namespace
 
 TaggedListBox* tagged_list_box_construct(TaggedListBox* self, uint32_t most_derived) {

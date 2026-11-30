@@ -32,23 +32,17 @@ struct UnitIdList {
 	UnitIdNode* first;           // 0x08
 	UnitIdNode* last;            // 0x0c
 	CIV3_FIELDS(vtable, count, first, last)
+
+	// A node of `id` at the list's end (0x0047a780); gives the count.
+	int32_t append(int32_t id);
+	// A node of `id` before the node `before`, or at the front where it is none
+	// or the first (0x004edd40); gives the count.
+	int32_t insert(int32_t id, UnitIdNode* before);
+	// A node of `id` after `after`, where that has a next node, else at the
+	// end; gives the count.
+	int32_t insert_after(int32_t id, UnitIdNode* after);
+	UnitIdList* delete_with(uint32_t flags);
 };
 
 } // namespace civ3
 
-namespace civ3::game {
-
-// A node of `id` at the list's end (0x0047a780); gives the count.
-int32_t unit_id_list_append(UnitIdList* list, int32_t id);
-// A node of `id` before the node `before`, or at the front where it is none
-// or the first (0x004edd40); gives the count.
-int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before);
-// A node of `id` after `after`, where that has a next node, else at the
-// end; gives the count.
-int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* after);
-// The scalar deleting destructors of a node (0x0047a7e0) and of a list,
-// each of its nodes deleted (0x0047a800).
-UnitIdNode* unit_id_node_delete(UnitIdNode* node, uint32_t flags);
-UnitIdList* unit_id_list_delete(UnitIdList* list, uint32_t flags);
-
-} // namespace civ3::game

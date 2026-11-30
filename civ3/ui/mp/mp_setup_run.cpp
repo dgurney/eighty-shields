@@ -108,7 +108,7 @@ void mp_session_load_art(MpSession* self) {
 	Surface* surface = &surface_storage;
 	Scenario* scenario = &civ3::the_scenario();
 	const auto read = [&](const char* name, uint32_t flags) {
-		char* const path = paths::scenario_resolve(scenario, static_cast<const char*>(name), true);
+		char* const path = scenario->resolve(static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, flags);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -536,7 +536,7 @@ int32_t mp_session_run(MpSession* self) {
 	const int32_t result = self->result;
 	self->session_joining = 0;
 	if (result != 1) {
-		scenario::load_default(&civ3::the_scenario(), false);
+		civ3::the_scenario().load_default(false);
 		game::reset();
 		civ3::net::reset(&civ3::the_mp_object());
 		civ3::the_main_screen().loading = 0;

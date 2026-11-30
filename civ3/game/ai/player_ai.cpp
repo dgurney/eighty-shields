@@ -88,7 +88,7 @@ bool has_trait(Player* p, uint32_t trait) {
 	return static_cast<uint8_t>(civ3::scenario::civilization(p->race)->has_trait(static_cast<int32_t>(trait))) != 0;
 }
 int32_t affinity(uint32_t ours, uint32_t theirs) {
-	return civ3::biq::flavors::affinity(civ3::the_scenario().flavors, ours, theirs);
+	return civ3::the_scenario().flavors->affinity(ours, theirs);
 }
 // The war weariness toward one player's divisor of a change of
 // government's chance, or the factor of the government's value, by the
@@ -102,15 +102,14 @@ int32_t weariness_step(int32_t weariness, int32_t low, int32_t medium, int32_t h
 
 } // namespace
 
-namespace civ3::players {
-
 // The value of a government for the AI: its tile penalty and trade bonus,
 // corruption and police by its cities, less its upkeep of units and
 // improvements and the war weariness it would suffer, scaled by the
 // civilization's favourite and shunned governments.
-int32_t government_value(Player* p, int32_t gov) {
+int32_t civ3::Player::government_value(int32_t gov) {
+	Player* p = this;
 	biq::Government* g = civ3::scenario::government(gov);
-	if (g->war_weariness == weariness_high && war_weariness(p) >= weariness_too_high) return INT32_MIN;
+	if (g->war_weariness == weariness_high && p->war_weariness() >= weariness_too_high) return INT32_MIN;
 	const auto cities = [&](int32_t k) { return p->city_count * k; };
 	int32_t v = 0;
 	if (g->tile_penalty == 0) v = cities(8);
@@ -125,8 +124,8 @@ int32_t government_value(Player* p, int32_t gov) {
 	}
 	const int32_t count = p->city_count;
 	const int32_t police = g->military_police_limit;
-	const int32_t units = units_maintenance(p, gov);
-	const int32_t improvements = improvements_maintenance(p, gov);
+	const int32_t units = p->units_maintenance(gov);
+	const int32_t improvements = p->improvements_maintenance(gov);
 	v = v + police * count - units - improvements;
 	if (const int32_t kind = g->war_weariness; kind != weariness_none) {
 		const bool high = kind == weariness_high;
@@ -144,12 +143,13 @@ int32_t government_value(Player* p, int32_t gov) {
 
 // The original keeps the best government in the slot that `push ecx`
 // reserves.
-int32_t best_government(Player* p) {
+int32_t civ3::Player::best_government() {
+	Player* p = this;
 	int32_t best = -1, value = INT32_MIN;
 	for (int32_t gov = 0; gov < the_scenario().government_count; ++gov) {
 		if (gov == the_scenario().transition_government) continue;
-		if (!has_tech(p, civ3::scenario::government(gov)->required_tech)) continue;
-		const int32_t v = government_value(p, gov);
+		if (!p->has_tech(civ3::scenario::government(gov)->required_tech)) continue;
+		const int32_t v = p->government_value(gov);
 		if (v > value) value = v, best = gov;
 	}
 	return best;
@@ -158,11 +158,12 @@ int32_t best_government(Player* p) {
 // A new government where the timer has run out, then the timer again: the
 // civilization's trait is asked twice, the second time only where the first
 // said no, so its 8 turns never apply.
-void update_government(Player* p) {
+void civ3::Player::update_government() {
+	Player* p = this;
 	if (p->government_timer >= 1 || p->government == the_scenario().transition_government) return;
 	const int32_t best = static_cast<int32_t>(p->best_government());
 	if (best == -1 || best == p->government) return;
-	start_revolution(p);
+	p->start_revolution();
 	if (has_trait(p, trait_short_anarchy)) return;
 	const int32_t wait = p->anarchy_turns;
 	p->government_timer = (has_trait(p, trait_short_anarchy) ? government_wait / 2 : government_wait) + wait;
@@ -171,14 +172,15 @@ void update_government(Player* p) {
 // At a turn's start: the timer counts down, or a draw of 1 in a chance
 // that a golden age doubles, peace and the trait halve and war weariness
 // divides, calls update_government.
-void consider_revolution(Player* p) {
+void civ3::Player::consider_revolution() {
+	Player* p = this;
 	if (p->government_timer > 0) {
 		--p->government_timer;
 		return;
 	}
 	biq::Government* g = civ3::scenario::government(p->government);
 	int32_t chance = the_game().turn < p->golden_age_end ? revolution_chance * 2 : revolution_chance;
-	if (war_count(p, true) == 0) chance /= 2;
+	if (p->war_count(true) == 0) chance /= 2;
 	if (has_trait(p, trait_short_anarchy)) chance /= 2;
 	if (const int32_t kind = g->war_weariness; kind != weariness_none) {
 		const bool high = kind == weariness_high;
@@ -188,25 +190,26 @@ void consider_revolution(Player* p) {
 			if (step) chance /= step;
 		}
 	} else {
-		chance = chance * (war_count(p, false) + 1);
+		chance = chance * (p->war_count(false) + 1);
 	}
 	if (chance < 1) chance = 1;
-	if ((random::draw(&the_game().random, static_cast<uint32_t>(chance)) & 0xFFFF) == 0)
+	if ((the_game().random.draw(static_cast<uint32_t>(chance)) & 0xFFFF) == 0)
 		p->update_government();
 }
 
 // Mobilizes where it knows the tech for it, outside anarchy, and the
 // aggression it suffered from the players at war with it that have cities
 // on its capital's landmass exceeds theirs from it by more than 32.
-void consider_mobilization(Player* p) {
+void civ3::Player::consider_mobilization() {
+	Player* p = this;
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
-	if (!knows_tech_with_flags(p, tech_flag_mobilize)) return;
+	if (!p->knows_tech_with_flags(tech_flag_mobilize)) return;
 	City* capital = find_city(&the_city_list(), p->capital);
 	if (!capital) return;
 	Map* map = &the_map();
 	const int32_t index = static_cast<int32_t>(
 		(static_cast<uint32_t>((map->width >> 1) * int32_t{capital->y}) + (static_cast<uint32_t>(static_cast<uint16_t>(capital->x)) >> 1)) & 0xFFFF);
-	const int32_t landmass = static_cast<int16_t>(map::tile(map, index)->get_landmass());
+	const int32_t landmass = static_cast<int16_t>(map->tile(index)->get_landmass());
 	int32_t lead = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!civ3::game::player_in_game(civ3::player(q)->id) || !p->at_war[q]) continue;
@@ -217,7 +220,7 @@ void consider_mobilization(Player* p) {
 	}
 	if (lead <= mobilize_above) return;
 	p->mobilized = 1;
-	recompute_gains(p);
+	p->recompute_gains();
 }
 
 // A tech's value for the AI: by its flags, what it leads to and makes
@@ -226,7 +229,8 @@ void consider_mobilization(Player* p) {
 // `ai` is the AI's own value (its research), else the trade's; `noise`
 // adds a draw to an AI's own value outside a network game. The original
 // keeps the value in a local of its frame and three flags in its bytes.
-int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
+int32_t civ3::Player::tech_value(int32_t tech, bool ai, bool noise) {
+	Player* p = this;
 	biq::Tech* techs = the_scenario().techs;
 	const uint32_t flags = techs[tech].flags;
 	const auto either = [&](int32_t big, int32_t small) { return ai ? big : small; };
@@ -261,7 +265,7 @@ int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
 	biq::Building* buildings = the_scenario().buildings;
 	Game* game = &the_game();
 	const auto wonder_built = [&](int32_t b) {
-		return civ3::game::wonder_built(game, b) != 0;
+		return game->wonder_built(b) != 0;
 	};
 	const auto counts = [&](int32_t b) {
 		return !(buildings[b].characteristics & building_wonder) || !wonder_built(b);
@@ -319,9 +323,9 @@ int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
 		if (citizens[k].required_tech == tech) v = v + 2;
 	if (v > 0) {
 		if (!ai) {
-			v = v + tech_cost(p, tech, true);
+			v = v + p->tech_cost(tech, true);
 		} else {
-			v = v + civ3::checked_div(0x100, research_turns(p, tech, true), "player_ai_tech_value");
+			v = v + civ3::checked_div(0x100, p->turns_to_research(tech, true), "player_ai_tech_value");
 			// A network game draws no noise; the second test is never false
 			// after the first.
 			if (noise && !static_cast<uint8_t>(civ3::net::is_multiplayer())) {
@@ -330,8 +334,8 @@ int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
 					const int32_t b = static_cast<int32_t>(civ3::crt::rand()) % 32;
 					v = v + (a & 0xFFFF) + (b & 0xFFFF);
 				} else {
-					v = v + (random::draw(&game->random, 0x20) & 0xFFFF);
-					v = v + (random::draw(&game->random, 0x20) & 0xFFFF);
+					v = v + (game->random.draw(0x20) & 0xFFFF);
+					v = v + (game->random.draw(0x20) & 0xFFFF);
 				}
 			}
 		}
@@ -354,17 +358,17 @@ int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
 	} else {
 		int32_t knowers = 0;
 		for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-			if (civ3::game::player_in_game(player(q)->id) && (p->contact[q] & 1) && has_tech(player(q), tech))
+			if (civ3::game::player_in_game(player(q)->id) && (p->contact[q] & 1) && player(q)->has_tech(tech))
 				++knowers;
 		if (knowers < 2) v = v + v;
 		if (p->research == tech) {
 			const int32_t bulbs = p->research_bulbs;
 			int32_t left = 0;
-			if (tech_cost(p, tech, true) - bulbs >= 0) {
+			if (p->tech_cost(tech, true) - bulbs >= 0) {
 				const int32_t now = p->research_bulbs;
-				left = tech_cost(p, tech, true) - now;
+				left = p->tech_cost(tech, true) - now;
 			}
-			v = civ3::checked_div(left * v, tech_cost(p, tech, true), "player_ai_tech_value");
+			v = civ3::checked_div(left * v, p->tech_cost(tech, true), "player_ai_tech_value");
 		}
 		result = (v * 2) / 3;
 	}
@@ -386,13 +390,14 @@ int32_t tech_value(Player* p, int32_t tech, bool ai, bool noise) {
 
 // Of the techs it can research, the first of the best value above 0
 // (tech_value(tech, true, noise)), else the tech count.
-int32_t suggest_research(Player* p, uint32_t noise) {
+int32_t civ3::Player::choose_research(uint32_t noise) {
+	Player* p = this;
 	int32_t best = 0, choice = -1;
 	const int32_t count = the_scenario().tech_count;
 	if (count <= 0) return count;
 	for (int32_t t = 0; t < the_scenario().tech_count; ++t) {
 		// The original tests all of eax, which the real function leaves 0 or 1.
-		if (!can_research(p, t)) continue;
+		if (!p->can_research(t)) continue;
 		const int32_t v = p->tech_value(t, true, static_cast<uint8_t>(noise) != 0);
 		if (v > best) best = v, choice = t;
 	}
@@ -405,7 +410,8 @@ int32_t suggest_research(Player* p, uint32_t noise) {
 // 8 more for a person where at most one player in the game has, 1 for
 // water, and 2 where other's view of the tile is up to date and its own
 // is not.
-int32_t map_value(Player* p, int32_t other, bool own_territory) {
+int32_t civ3::Player::map_value(int32_t other, bool own_territory) {
+	Player* p = this;
 	Map* map = &the_map();
 	const int32_t count = static_cast<uint16_t>(map->tile_count);
 	int32_t v = 0;
@@ -416,15 +422,15 @@ int32_t map_value(Player* p, int32_t other, bool own_territory) {
 		const int32_t y = static_cast<int32_t>(static_cast<int64_t>(i) / half);
 		const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 		const auto at = [&] {
-			return map::tile(map, static_cast<int32_t>((static_cast<uint32_t>((map->width >> 1) * y) + ((static_cast<uint32_t>(x) >> 1) & 0x7FFF)) & 0xFFFF));
+			return map->tile(static_cast<int32_t>((static_cast<uint32_t>((map->width >> 1) * y) + ((static_cast<uint32_t>(x) >> 1) & 0x7FFF)) & 0xFFFF));
 		};
 		if (own_territory) {
-			Tile* t = map::tile(map, static_cast<int32_t>((static_cast<uint32_t>(half * y) + ((static_cast<uint32_t>(x) >> 1) & 0x7FFF)) & 0xFFFF));
+			Tile* t = map->tile(static_cast<int32_t>((static_cast<uint32_t>(half * y) + ((static_cast<uint32_t>(x) >> 1) & 0x7FFF)) & 0xFFFF));
 			if (static_cast<uint8_t>(t->get_territory()) != static_cast<uint32_t>(other)) continue;
 		}
 		if (!(at()->explored & civ3::bit(civ3::player(other)->id))) continue;
 		if (!(at()->explored & civ3::bit(p->id))) {
-			if (static_cast<uint8_t>(map::tile(map, i)->is_water())) {
+			if (static_cast<uint8_t>(map->tile(i)->is_water())) {
 				v = v + 1;
 				continue;
 			}
@@ -445,6 +451,4 @@ int32_t map_value(Player* p, int32_t other, bool own_territory) {
 	v /= 16;
 	return v < 1 ? 1 : v;
 }
-
-} // namespace civ3::players
 

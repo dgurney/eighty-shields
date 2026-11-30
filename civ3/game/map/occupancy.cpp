@@ -39,9 +39,9 @@ int32_t step(TileUnits* list, int32_t slot, int32_t& next) {
 }
 
 bool ability_of(Unit* u, uint32_t ability) {
-	return civ3::units::has_ability(u, static_cast<int32_t>(ability));
+	return u->has_ability(static_cast<int32_t>(ability));
 }
-bool visible_to(Unit* u, int32_t player) { return civ3::units::is_visible_to(u, player, 1u); }
+bool visible_to(Unit* u, int32_t player) { return u->is_visible_to(player, 1u); }
 
 // Whether the search of the occupiers stops at a unit that `counts` lets
 // through: at the first owner but the barbarians, who are what it finds, as
@@ -72,15 +72,15 @@ int32_t counted(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d, Seen&
 		const uint32_t word = t->actions[static_cast<uint32_t>(a) >> 28];
 		return (word & static_cast<uint32_t>(a) & UnitType::action_bits) != 0;
 	};
-	const auto attack = [&] { return civ3::units::attack_strength(u) > 0; };
-	const auto defence = [&] { return civ3::units::defence_strength(u) > 0; };
+	const auto attack = [&] { return u->attack_strength() > 0; };
+	const auto defence = [&] { return u->defence_strength() > 0; };
 	const auto ability = [&](uint32_t which) { return ability_of(u, which); };
 	switch (filter) {
 	case 0x00: return seen(a);
 	case 0x01: return seen(b) && u->type == a;
 	case 0x02: return seen(b) && strategy();
 	case 0x03:
-		return seen(b) && strategy() && civ3::units::escortee(u) == -1 && u->container == -1;
+		return seen(b) && strategy() && u->escorted_unit() == -1 && u->container == -1;
 	case 0x04: return of_class() && seen(a) && (attack() || defence());
 	case 0x05: return of_class() && seen(a) && attack();
 	case 0x06: return of_class() && seen(a) && defence();
@@ -93,7 +93,7 @@ int32_t counted(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d, Seen&
 		if (u->container != -1) return -1;
 		const auto more = [&] {
 			civ3::Player* p = civ3::player(static_cast<uint32_t>(u->owner));
-			return civ3::players::count_wonders_with_small_flag(p, carries_one_more, nullptr) > 0;
+			return p->count_wonders_with_small_flag(carries_one_more, nullptr) > 0;
 		};
 		const int32_t capacity = t->capacity;
 		if (ability(UnitType::army) && more()) return static_cast<int32_t>(static_cast<uint32_t>(capacity) + 1);
@@ -125,12 +125,12 @@ namespace civ3::map {
 // Both tail-jump to the tile's method.
 int32_t city_owner_at(int32_t x, int32_t y) {
 	Map* map = &the_map();
-	return civ3::map::tile_at(map, x, y)->city_owner();
+	return map->tile_at(x, y)->city_owner();
 }
 
 int32_t building_owner_at(int32_t x, int32_t y) {
 	Map* map = &the_map();
-	return civ3::map::tile_at(map, x, y)->building_owner();
+	return map->tile_at(x, y)->building_owner();
 }
 
 // The walk's next slot is in x's argument slot.
@@ -138,14 +138,14 @@ int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) 
 	int32_t x_slot_storage = x;
 	int32_t found = none;
 	Map* map = &the_map();
-	if (!civ3::map::in_bounds(map, x, y)) return found;
+	if (!map->in_bounds(x, y)) return found;
 	const Stack s{&x_slot_storage};
 	IdList* units = &the_unit_list();
-	for (int32_t slot = s.first(civ3::map::tile_at(map, x, y)); slot != -1; slot = s.after()) {
+	for (int32_t slot = s.first(map->tile_at(x, y)); slot != -1; slot = s.after()) {
 		Unit* u = find_unit(units, slot);
 		if (!u) continue;
 		if (occupies(u, player, found, [&] {
-			    if (units::attack_strength(u) <= 0 && units::defence_strength(u) <= 0) return false;
+			    if (u->attack_strength() <= 0 && u->defence_strength() <= 0) return false;
 			    return !by_sight || player == -1 || visible_to(u, player);
 		    }))
 			return found;
@@ -156,11 +156,11 @@ int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) 
 int32_t occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 	int32_t found = none;
 	Map* map = &the_map();
-	if (!civ3::map::in_bounds(map, x, y)) return found;
+	if (!map->in_bounds(x, y)) return found;
 	TileUnits* list = &the_tile_units();
 	IdList* units = &the_unit_list();
 	int32_t next;
-	Tile* t = civ3::map::tile_at(map, x, y);
+	Tile* t = map->tile_at(x, y);
 	for (int32_t slot = step(list, t->get_unit(), next); slot != -1;
 	     slot = step(list, next, next)) {
 		Unit* u = find_unit(units, slot);
@@ -178,7 +178,7 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 	TileUnits* list = &the_tile_units();
 	// Whether the player sees the unit, and its owner as the player sees it.
 	const auto seen = [&](Unit* u) { return !by_sight || player == -1 || visible_to(u, player); };
-	const auto owner = [&](Unit* u) { return units::owner_seen_by(u, player); };
+	const auto owner = [&](Unit* u) { return u->owner_seen_by(player); };
 	// The walk of the tile's units, as tile_units_get gives them.
 	const auto walk = [&](const auto& visit) {
 		Tile* t = tile_at(x, y);
@@ -188,26 +188,26 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 			if (!visit(slot)) return;
 	};
 	int32_t result;
-	if (civ3::tile::has_city(civ3::map::tile_at(map, x, y))) {
-		result = civ3::map::tile_at(map, x, y)->city_owner();
-	} else if (civ3::map::tile_at(map, x, y)->has_building()) {
-		result = civ3::map::tile_at(map, x, y)->building_owner();
+	if (map->tile_at(x, y)->has_city()) {
+		result = map->tile_at(x, y)->city_owner();
+	} else if (map->tile_at(x, y)->has_building()) {
+		result = map->tile_at(x, y)->building_owner();
 		int32_t found = none;
-		if (in_bounds(map, x, y)) walk([&](int32_t slot) {
+		if (map->in_bounds(x, y)) walk([&](int32_t slot) {
 			Unit* u{static_cast<Unit*>((id_list::object(units, slot)))};
 			return !u || !seen(u) || (found = owner(u)) == barbarians;
 		});
 		if (found != none) result = found;
 	} else {
 		int32_t found = none;
-		if (in_bounds(map, x, y)) walk([&](int32_t slot) {
+		if (map->in_bounds(x, y)) walk([&](int32_t slot) {
 			Unit* u = find_unit(units, slot);
 			return !u || !seen(u) || (found = owner(u)) == barbarians;
 		});
 		result = found;
 	}
 	if (result == none) {
-		Tile* t = civ3::map::tile_at(map, x, y);
+		Tile* t = map->tile_at(x, y);
 		if (t->has_camp(player == -1 ? 0u : static_cast<uint32_t>(player)))
 			return barbarians;
 	}
@@ -218,9 +218,9 @@ int32_t holder_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d) {
 	int32_t y_slot_storage = y;
 	Map* map = &the_map();
-	if (!in_bounds(map, x, y)) return 0;
+	if (!map->in_bounds(x, y)) return 0;
 	const Stack s{&y_slot_storage};
-	int32_t slot = s.first(civ3::map::tile_at(map, x, y));
+	int32_t slot = s.first(map->tile_at(x, y));
 	if (slot == -1) return 0;
 	IdList* units = &the_unit_list();
 	uint32_t count = 0;
@@ -236,18 +236,16 @@ int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t
 
 } // namespace civ3::map
 
-namespace civ3::units {
-
-int32_t owner_seen_by(Unit* u, int32_t player) {
+int32_t civ3::Unit::owner_seen_by(int32_t player) {
+	Unit* u = this;
 	if (ability_of(u, UnitType::hidden_nationality) && player != -1 && player != barbarians && player != u->owner)
 		return barbarians;
 	return u->owner;
 }
 
-int32_t count_at(Unit* u, uint32_t filter, int32_t a, int32_t b, int32_t d) {
+int32_t civ3::Unit::count_at(uint32_t filter, int32_t a, int32_t b, int32_t d) {
+	Unit* u = this;
 	if (!u) return 0;
 	return map::count_units_at(u->x, u->y, filter, a, b, d);
 }
-
-} // namespace civ3::units
 

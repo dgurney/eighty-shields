@@ -50,30 +50,24 @@ struct Leader {
 	static constexpr int32_t default_difficulty = -2;
 	static constexpr int32_t default_civ = -3;
 	static constexpr int32_t old_default_difficulty = 6;
+
+	uint32_t reset(uint32_t human);
+	uint32_t set_start_tech_count(uint32_t n);
+	uint32_t set_start_unit_count(uint32_t n);
+	civ3::biq::StartUnit* set_start_unit(uint32_t index, int32_t type, int32_t count);
+	civ3::biq::Leader* assign(civ3::biq::Leader* o);
+
+	int32_t read(CrtFile* f);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
-
-namespace leader {
-
-int32_t read(Leader* r, CrtFile* f);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Leader* r, CrtFile* file);
-
-} // namespace leader
 
 } // namespace civ3::biq
 
 namespace civ3::game {
 
-uint32_t biq_leader_reset(civ3::biq::Leader* r, uint32_t human);
-uint32_t biq_leader_set_start_tech_count(civ3::biq::Leader* r, uint32_t n);
-uint32_t biq_leader_set_start_unit_count(civ3::biq::Leader* r, uint32_t n);
 civ3::biq::Leader* biq_leader_construct(civ3::biq::Leader* r);
 uint32_t biq_leader_destruct(civ3::biq::Leader* r);
-
-civ3::biq::StartUnit* biq_leader_set_start_unit(civ3::biq::Leader* r, uint32_t index, int32_t type, int32_t count);
-
-civ3::biq::Leader* biq_leader_assign(civ3::biq::Leader* r, civ3::biq::Leader* o);
 
 } // namespace civ3::game

@@ -131,9 +131,9 @@ std::string extension(Extension e) {
 // current folder's.
 std::string root(uint32_t tag) {
 	if (tag == civ3::tag_civ3)
-		return text(paths::scenario_civ3_folder(&civ3::the_scenario()));
+		return text(civ3::the_scenario().get_civ3_folder());
 	if (tag == civ3::tag_ptw)
-		return text(paths::scenario_ptw_folder(&civ3::the_scenario()));
+		return text(civ3::the_scenario().get_ptw_folder());
 	return {};
 }
 
@@ -334,7 +334,7 @@ void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
 	const auto mask = mask_storage;
 	for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0xffffffff;
 	screen->previewed = 0;
-	if (static_cast<uint32_t>(civ3::scenario::reload(&civ3::the_scenario(), screen->path.ptr(), mask))) return;
+	if (static_cast<uint32_t>(civ3::the_scenario().reload(screen->path.ptr(), mask))) return;
 	screen->previewed = 1;
 	(void)static_cast<Window*>(screen)->refresh();
 	static_cast<Window*>(screen)->present();

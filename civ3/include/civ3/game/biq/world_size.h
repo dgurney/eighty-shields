@@ -22,6 +22,11 @@ struct WorldSize {
 
 	// The count the loader expects, which it only reports an error for.
 	static constexpr int32_t expected_count = 5;
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(WorldSize, optimal_cities) == 0x04);
 static_assert(offsetof(WorldSize, tech_rate) == 0x08);
@@ -32,16 +37,6 @@ static_assert(offsetof(WorldSize, civ_distance) == 0x48);
 static_assert(offsetof(WorldSize, civ_count) == 0x4c);
 static_assert(offsetof(WorldSize, width) == 0x50);
 static_assert(sizeof(WorldSize) == 0x54);
-
-namespace world_size {
-
-int32_t read(WorldSize* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(WorldSize* r, CrtFile* file);
-
-} // namespace world_size
 
 } // namespace civ3::biq
 

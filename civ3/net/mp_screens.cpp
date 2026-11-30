@@ -62,13 +62,13 @@ bool any_left(uint32_t full, uint32_t used) {
 	return left > 0;
 }
 
-bool alive(Unit* u) { return any_left(static_cast<uint32_t>(units::max_hit_points(u)), static_cast<uint32_t>(u->damage)); }
-bool can_move(Unit* u) { return any_left(static_cast<uint32_t>(units::max_move_points(u)), static_cast<uint32_t>(u->moves_used)); }
+bool alive(Unit* u) { return any_left(static_cast<uint32_t>(u->max_hit_points()), static_cast<uint32_t>(u->damage)); }
+bool can_move(Unit* u) { return any_left(static_cast<uint32_t>(u->max_move_points()), static_cast<uint32_t>(u->moves_used)); }
 
 // The unit's hit points left, by clamp_int as the original calls it
 // (0x0046893d..0x0046894f).
 int32_t hit_points_left(Unit* u) {
-	const int32_t full = units::max_hit_points(u);
+	const int32_t full = u->max_hit_points();
 	return civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(full) - static_cast<uint32_t>(u->damage)), 0, 9999);
 }
 
@@ -141,7 +141,7 @@ void unit_wait(MpObject* self) {
 	}
 	ui::main_screen_assemble_units(screen);
 	Unit* u = ui::main_screen_next_unit(screen);
-	if (u && alive(u) && can_move(u) && !units::has_escorters(u) && units::escortee(u) <= 0 &&
+	if (u && alive(u) && can_move(u) && !u->has_escorters() && u->escorted_unit() <= 0 &&
 	    !u->state) {
 		Unit* cur = current_unit();
 		if (!(cur && can_move(cur) && !check_current_combat(self, cur->x, cur->y))) {
@@ -189,15 +189,15 @@ bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
 		if (!u) continue;
 		TileHolders holders_storage{};
 		TileHolders* holders = &holders_storage;
-		units::holders_toward(u, u->attack_direction, static_cast<TileHolders*>(holders));
+		u->holders_toward(u->attack_direction, static_cast<TileHolders*>(holders));
 		if (u->x == x && u->y == y) {
 			shown_here = true;
 			continue;
 		}
 		UnitBattle* part = u->battle();
-		if (part && civ3::units::opponent(part)) {
-			Unit* opponent = civ3::units::opponent(part);
-			if (opponent->x == x && civ3::units::opponent(part)->y == y) {
+		if (part && part->get_opponent()) {
+			Unit* opponent = part->get_opponent();
+			if (opponent->x == x && part->get_opponent()->y == y) {
 				shown_here = true;
 				continue;
 			}
@@ -212,7 +212,7 @@ bool ask_city_name(MainScreen* self) {
 	// the name's maker and the popup's field are given.
 	civ3::FixedString<0x104> name{};
 	Popup* popup = static_cast<Popup*>(ui::get_popup_form());
-	players::next_city_name(civ3::player(self->screen_player), name.ptr(), nullptr);
+	civ3::player(self->screen_player)->name_next_city(name.ptr(), nullptr);
 	if (civ3::net::is_multiplayer()) {
 		// strcat onto the emptied text: the name, as the network game takes
 		// it without asking.

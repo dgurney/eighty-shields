@@ -166,7 +166,7 @@ bool city_form_click_tile(CityForm* self, int32_t x, int32_t y) {
 	Map* map = &the_map();
 	const int32_t tx = tile_x, ty = tile_y;
 	if (tx < 0 || tx >= map->width || ty < 0 || ty >= map->height) return false;
-	const int32_t k = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::neighbor_index(&the_map(), int32_t{city()->x}, int32_t{city()->y}, tx, ty, 0x15)));
+	const int32_t k = static_cast<int32_t>(static_cast<uint32_t>(the_map().neighbor_index(int32_t{city()->x}, int32_t{city()->y}, tx, ty, 0x15)));
 	if (k >= 0x15 || k < 0) return false;
 	if (civ3::net::is_multiplayer()) {
 		mp_send_work_tile(&the_mp_object(), self->city, k);
@@ -302,11 +302,11 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 	const int32_t cx = city()->x, cy = city()->y;
 	Unit* unit(0);
 	bool found = false;
-	if (map::in_bounds(map, cx, cy)) {
+	if (map->in_bounds(cx, cy)) {
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
-		Tile* tile = map::tile(map, index);
+		Tile* tile = map->tile(index);
 		const uint32_t first = static_cast<uint32_t>(tile->get_unit());
-		int32_t id = tile_units::get(&the_tile_units(), static_cast<int32_t>(first), &slot);
+		int32_t id = the_tile_units().get(static_cast<int32_t>(first), &slot);
 		int32_t k = 0;
 		while (id != -1) {
 			Unit* object = static_cast<Unit*>(the_unit_list().object(id));
@@ -331,13 +331,13 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 	}
 	if (!found) unit = civ3::Word(slot).view<Unit*>();
 	context_menu_create(menu, nullptr);
-	if (!units::containing_army(unit)) {
+	if (!unit->containing_army()) {
 		bool any = false;
 		int32_t items = 0;
 		const auto add = [&](int32_t id, char* text) {
 			context_menu_add_item(menu, id, reinterpret_cast<int8_t*>(text), false, nullptr);
 		};
-		const auto can = [&](uint32_t command) { return units::can_perform_command(unit, command); };
+		const auto can = [&](uint32_t command) { return unit->can_perform_command(command); };
 		// Woken where it sleeps or fortifies or is not the unit chosen;
 		// fortified; disbanded; upgraded, named with its new type.
 		if (unit->state != 0 || civ3::the_main_screen().current_unit_holder.current_unit != unit) {
@@ -363,7 +363,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 			civ3::temp_str()[0] = 0;
 			append(self->garrison_texts[4]);
 			append(::civ3::source_literals::str_space.ptr());
-			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(civ3::units::upgrade_type(unit)));
+			const int32_t type = static_cast<int32_t>(static_cast<uint32_t>(unit->upgrade_type()));
 			append(civ3::the_scenario().unit_types[type].name.ptr());
 			add(upgrade, civ3::temp_str().ptr());
 			++items;
@@ -380,7 +380,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 					if (civ3::net::is_multiplayer())
 						net::unit_wake(&the_mp_object(), unit);
 					else
-						civ3::units::select(unit);
+						unit->select();
 					break;
 				case fortify:
 					if (civ3::net::is_multiplayer())
@@ -451,7 +451,7 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 	context_menu_construct(menu);
 	context_menu_create(menu, nullptr);
 	const uint32_t b = static_cast<uint32_t>(building);
-	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::has_unprotected_improvement(static_cast<civ3::City*>(self->city), static_cast<int32_t>(b)))) != 0)) add(sell, label(labels::sell));
+	if ((static_cast<uint8_t>(static_cast<uint32_t>(static_cast<civ3::City*>(self->city)->has_unprotected_improvement(static_cast<int32_t>(b)))) != 0)) add(sell, label(labels::sell));
 	const auto record = [&]() -> auto& { return civ3::the_scenario().buildings[b]; };
 	civ3::temp_str()[0] = 0;
 	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(record().name.ptr()));
@@ -468,16 +468,16 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 		case sell: {
 			// Its sale, when the player answers the question's first choice.
 			construct_game_popup(popup);
-			const int32_t gold = cities::improvement_gold(static_cast<City*>(self->city), b);
+			const int32_t gold = static_cast<City*>(self->city)->improvement_gold(b);
 			engine::text_param_int(0, gold);
-			const int32_t shields = cities::improvement_shields(static_cast<City*>(self->city), b);
+			const int32_t shields = static_cast<City*>(self->city)->improvement_shields(b);
 			engine::text_param_int(1, shields);
 			static_cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_improvement_scrap.ptr(), -1, 0, 0, 0);
 			if (popup_show(popup, 0, 0) == 0) {
 				if (civ3::net::is_multiplayer())
 					mp_send_sell_improvement(&the_mp_object(), static_cast<City*>(self->city)->id, building, 1u);
 				else
-					cities::sell_improvement(static_cast<City*>(self->city), building, 1u);
+					static_cast<City*>(self->city)->sell_improvement(building, 1u);
 				static_cast<::civ3::Window*>(self)->refresh();
 			}
 			game_popup_destruct(popup);

@@ -63,16 +63,20 @@ bool default_rules_loaded(Scenario* s) {
 
 } // namespace
 
-uint32_t civ3::biq::write_bic_record(Scenario* s, uint8_t* bytes) {
+uint32_t civ3::ScenarioBase::write(void* a0) {
+	Scenario* s = static_cast<civ3::Scenario*>(this);
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	const uint32_t n = write_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(static_cast<void*>(bytes)));
 	if (!n) return 0;
-	const uint32_t data = save_to_stream(s, static_cast<uint8_t*>(bytes + static_cast<int32_t>(n)));
+	const uint32_t data = s->save_to_stream(static_cast<uint8_t*>(bytes + static_cast<int32_t>(n)));
 	// Again, with the data's biq_size.
 	write_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(static_cast<void*>(bytes)));
 	return data + n;
 }
 
-uint32_t civ3::biq::read_bic_record(Scenario* s, const uint8_t* bytes) {
+uint32_t civ3::ScenarioBase::read(void* a0) {
+	Scenario* s = static_cast<civ3::Scenario*>(this);
+	const uint8_t* bytes = static_cast<const uint8_t*>(a0);
 	const std::string folder(s->path.view());
 	const uint32_t n = read_saved_record(s, s, civ3::scenario_block, civ3::raw_bytes(reinterpret_cast<void*>(const_cast<uint8_t*>(bytes))));
 	// The kind stays only for a whole record.
@@ -85,7 +89,7 @@ uint32_t civ3::biq::read_bic_record(Scenario* s, const uint8_t* bytes) {
 	s->rules_kind = kind;
 	s->path_changed = strcasecmp(s->path.data(), folder.c_str()) != 0;
 	s->from_saved_game = 1;
-	const uint32_t data = load_from_stream(s, static_cast<const uint8_t*>(bytes + static_cast<int32_t>(n)));
+	const uint32_t data = s->load_from_stream(static_cast<const uint8_t*>(bytes + static_cast<int32_t>(n)));
 	s->from_saved_game = 0;
 	if (!keep && default_rules_loaded(s)) {
 		keep = true;
@@ -95,11 +99,12 @@ uint32_t civ3::biq::read_bic_record(Scenario* s, const uint8_t* bytes) {
 	return data + n;
 }
 
-uint32_t civ3::biq::save_to_stream(Scenario* s, uint8_t* to) {
+uint32_t civ3::Scenario::save_to_stream(uint8_t* to) {
+	Scenario* s = this;
 	uint32_t words[5] = {default_rules_loaded(s) ? 0 : none, 0, none, none, none};
 	uint32_t* const mask = words;
 	const char* const path = civ3::image_strings::bic_out_tmp_name();
-	if (write_file(s, path, mask) != 0) return 0;
+	if (s->write_file(path, mask) != 0) return 0;
 	const file::Opened f = file::open(civ3::cstr::view(path), file::reading, file::Disposition::open_existing);
 	if (f.error != file::Error::none) return 0;
 	uint32_t r = 0;
@@ -112,7 +117,8 @@ uint32_t civ3::biq::save_to_stream(Scenario* s, uint8_t* to) {
 	return r;
 }
 
-uint32_t civ3::biq::load_from_stream(Scenario* s, const uint8_t* from) {
+uint32_t civ3::Scenario::load_from_stream(const uint8_t* from) {
+	Scenario* s = this;
 	const char* const path = civ3::image_strings::bic_in_tmp_name();
 	const file::Opened f =
 		file::open(civ3::cstr::view(path), file::reading | file::writing, file::Disposition::create_empty);
@@ -135,7 +141,7 @@ uint32_t civ3::biq::load_from_stream(Scenario* s, const uint8_t* from) {
 	s->unknown_331 = 1;
 	uint32_t words[5] = {none, 0, none, none, none};
 	uint32_t* const mask = words;
-	if (scenario::load(s, civ3::image_strings::bic_in_tmp_name(), static_cast<const char*>(nullptr), static_cast<const uint32_t*>(mask), 0u))
+	if (s->load(civ3::image_strings::bic_in_tmp_name(), static_cast<const char*>(nullptr), static_cast<const uint32_t*>(mask), 0u))
 		return 0;
 	return size;
 }

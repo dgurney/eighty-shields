@@ -69,7 +69,7 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 	};
 	if (!made) {
 		self->record_at = (terrains + index);
-		set_name(e, civ3::biq::terrain::name(static_cast<civ3::biq::Terrain*>(self->record_at)));
+		set_name(e, static_cast<civ3::biq::Terrain*>(self->record_at)->get_name());
 		e->key.assign(static_cast<biq::Terrain*>(self->record_at)->civilopedia_entry.view());
 		e->key[0x3f] = 0;
 	} else {
@@ -134,7 +134,7 @@ void civilopedia_terrain_destruct(CivilopediaMadeEntry* self) {
 	if (self->made) {
 		// Its own record, as a terrain's destructor frees one.
 		if (biq::Terrain* record = static_cast<biq::Terrain*>(self->record_at)) {
-			civ3::game::terrain_set_resource_count(record, 0, 1);
+			record->set_resource_count(0, 1);
 			crt::operator_delete(record);
 		}
 		self->record_at = nullptr;

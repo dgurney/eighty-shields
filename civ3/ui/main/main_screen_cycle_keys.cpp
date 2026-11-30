@@ -103,7 +103,7 @@ void main_screen_bracket_key(MainScreen* self, uint32_t back, int32_t filter) {
 	// Filter 0: any movable owned unit; filter 1: same type as selected.
 	for (int32_t i = next_index(start, units->last, back); i != start; i = next_index(i, units->last, back)) {
 		Unit* u = find_unit(units, i);
-		if (!u || u->owner != civ3::screen_player() || !units::can_move(u)) continue;
+		if (!u || u->owner != civ3::screen_player() || !u->can_move()) continue;
 		if (filter == 0 || (filter == 1 && u->type == static_cast<Unit*>(self->current_unit_holder.current_unit)->type)) {
 			main_screen_select_unit(self, u, 0u);
 			return;
@@ -138,7 +138,7 @@ void main_screen_m_key(MainScreen* self) {
 	// Mobilization requires a tech with flag 0x20 and is disallowed in anarchy or when already mobilized.
 	Player* p = player(self->screen_player);
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
-	if (!players::knows_tech_with_flags(p, 0x20u)) return;
+	if (!p->knows_tech_with_flags(0x20u)) return;
 	civ3::GamePopup popup_storage{};
 	Popup* popup = &popup_storage;
 	construct_game_popup(static_cast<GamePopup*>(popup));
@@ -150,7 +150,7 @@ void main_screen_m_key(MainScreen* self) {
 	} else if (chosen) {
 		Player* q = player(self->screen_player);
 		q->mobilized = chosen;
-		players::recompute_gains(q);
+		q->recompute_gains();
 	}
 	game_popup_destruct(static_cast<GamePopup*>(popup));
 }

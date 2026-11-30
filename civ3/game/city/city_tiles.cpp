@@ -44,15 +44,15 @@ int32_t default_citizen() { return civ3::the_scenario().default_citizen; }
 std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, City* city) {
 	civ3::map::neighbor_offset(n, &dx, &dy);
 	Map* map = &civ3::the_map();
-	const int32_t x = civ3::map::wrap_x(map, city->x + dx);
-	const int32_t y = civ3::map::wrap_y(map, city->y + dy);
+	const int32_t x = map->wrap_x(city->x + dx);
+	const int32_t y = map->wrap_y(city->y + dy);
 	return {x, y};
 }
 
 // Its tiles' yields with those of (x, y) added or taken.
 void add_yields(City* city, int32_t x, int32_t y, bool add) {
 	for (int32_t k = 0; k < yield_kinds; ++k) {
-		const int32_t v = civ3::cities::tile_yield_at(city, k, x, y);
+		const int32_t v = city->tile_yield_at(k, x, y);
 		const int32_t had = city->tile_yields[k];
 		city->tile_yields[k] = add ? had + v : had - v;
 	}
@@ -89,17 +89,16 @@ void eat(City* city) {
 // The food it eats and its yields anew.
 void food_and_yields(City* city) {
 	eat(city);
-	civ3::cities::recompute_production(city);
-	civ3::cities::recompute_commerce(city);
-	civ3::cities::recompute_happiness(city);
+	city->recompute_production();
+	city->recompute_commerce();
+	city->recompute_happiness();
 }
 
 } // namespace
 
-namespace civ3::cities {
-
 // The offsets are locals 0xc and 8 below the entry esp.
-void add_or_remove_tile_yield(City* city, int32_t n, bool add) {
+void civ3::City::add_or_remove_tile_yield(int32_t n, bool add) {
+	City* city = this;
 	int32_t x_storage{};
 	int32_t y_storage{};
 	map::neighbor_offset(n, &x_storage, &y_storage);
@@ -114,18 +113,25 @@ void add_or_remove_tile_yield(City* city, int32_t n, bool add) {
 	add_yields(city, x, y, add);
 }
 
-void update_food_consumption(City* city) { eat(city); }
+void civ3::City::update_food_consumption() {
+	City* city = this;
+	eat(city);
+}
 
-void recompute_food_and_yields(City* city) { food_and_yields(city); }
+void civ3::City::recompute_food_and_yields() {
+	City* city = this;
+	food_and_yields(city);
+}
 
 // The citizen of `first` first, where `count` is above 0, then the others
 // from the list's end, while its count of specialists is not below 0.
-int32_t reset_specialists(City* city, int32_t count, int32_t first) {
+int32_t civ3::City::reset_specialists(int32_t count, int32_t first) {
+	City* city = this;
 	IdList* zs = &city->citizens;
 	int32_t reset = 0;
 	if (count > 0 && first != -1) {
 		Citizen* z(static_cast<Citizen*>(zs->object(first)));
-		if (z && citizens::is_specialist(z)) {
+		if (z && z->is_specialist()) {
 			unspecialize(city, z);
 			reset = 1;
 		}
@@ -133,7 +139,7 @@ int32_t reset_specialists(City* city, int32_t count, int32_t first) {
 	for (int32_t i = zs->last; i >= 0; --i) {
 		if (reset >= count || city->population.specialists < 0) break;
 		Citizen* z(static_cast<Citizen*>(zs->object(i)));
-		if (!z || !citizens::is_specialist(z)) continue;
+		if (!z || !z->is_specialist()) continue;
 		unspecialize(city, z);
 		reset = reset + 1;
 	}
@@ -144,7 +150,8 @@ int32_t reset_specialists(City* city, int32_t count, int32_t first) {
 // The kind of specialist whose yield `k` (0 luxury, 1 research, 2 tax:
 // every caller's is 0) is the highest of those the owner has the tech of,
 // the default citizen's to begin with, which wins ties and needs no tech.
-int32_t best_specialist(City* city, int32_t k) {
+int32_t civ3::City::best_specialist(int32_t k) {
+	City* city = this;
 	const auto kinds = [&] { return civ3::the_scenario().citizens; };
 	const auto yield = [&](int32_t kind) {
 		static constexpr auto yields = {&biq::Citizen::luxury, &biq::Citizen::research, &biq::Citizen::tax};
@@ -155,7 +162,7 @@ int32_t best_specialist(City* city, int32_t k) {
 	int32_t best = first, most = yield(first);
 	for (int32_t kind = 0; kind < the_scenario().citizen_count; ++kind) {
 		if (kind == default_citizen()) continue;
-		if (!players::has_tech(player(city->owner), kinds()[kind].required_tech)) continue;
+		if (!player(city->owner)->has_tech(kinds()[kind].required_tech)) continue;
 		if (yield(kind) > most) {
 			most = yield(kind);
 			best = kind;
@@ -169,11 +176,12 @@ int32_t best_specialist(City* city, int32_t k) {
 // tile, or the food of the tile the city gives up first (its slot
 // worst_worked_tile) no more than its surplus, at least 0. The offsets are
 // locals 4 and 8 below the entry esp.
-bool can_add_specialist(City* city, bool any) {
+bool civ3::City::can_add_specialist(bool any) {
+	City* city = this;
 	IdList* zs = &city->citizens;
 	const auto worker = [&](int32_t i) {
 		Citizen* z(static_cast<Citizen*>(zs->object(i)));
-		return z && !z->status && !citizens::is_specialist(z) ? z : nullptr;
+		return z && !z->status && !z->is_specialist() ? z : nullptr;
 	};
 	bool found = false;
 	for (int32_t i = 0; i <= zs->last && !found; ++i) found = static_cast<bool>(worker(i));
@@ -200,7 +208,7 @@ bool can_add_specialist(City* city, bool any) {
 	int32_t x = city->x + dx;
 	if (wraps & Map::wraps_x) x = x < 0 ? x + map->width : x >= map->width ? x - map->width : x;
 	const int32_t surplus = city->yields[City::food_surplus];
-	return tile_yield_at(city, 0, x, y) <= (surplus > 0 ? surplus : 0);
+	return city->tile_yield_at(0, x, y) <= (surplus > 0 ? surplus : 0);
 }
 
 // Up to `count` workers that do not resist made specialists of `kind` (the
@@ -209,13 +217,14 @@ bool can_add_specialist(City* city, bool any) {
 // gives up first (its slot worst_worked_tile, asked anew for each), whose
 // tile is let go of. The food and yields anew if any was. The offsets are
 // locals 0xc and 8 below the entry esp. Returns those made.
-int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
+int32_t civ3::City::add_specialists(int32_t count, bool any, int32_t kind) {
+	City* city = this;
 	int32_t result_storage{};
 	int32_t result_value{};
 	IdList* zs = &city->citizens;
 	const auto worker = [&](int32_t i) {
 		Citizen* z(static_cast<Citizen*>(zs->object(i)));
-		return z && !z->status && !citizens::is_specialist(z) ? z : nullptr;
+		return z && !z->status && !z->is_specialist() ? z : nullptr;
 	};
 	int32_t made = 0;
 	if (count <= 0) return 0;
@@ -230,16 +239,16 @@ int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
 				if (Citizen* w = worker(i); w && w->tile == worst) z = w;
 			if (!z) break;
 		}
-		if (kind == -1) kind = best_specialist(city, 0);
+		if (kind == -1) kind = city->best_specialist(0);
 		if (kind == default_citizen()) break;
 		z->worker_type = kind;
 		if (kind != default_citizen()) z->mood = Citizen::specialist;
 		const int32_t worked = z->tile;
 		if (worked) {
 			const auto [x, y] = around(result_storage, result_value, worked, city);
-			if (civ3::map::in_bounds(&civ3::the_map(), x, y)) {
+			if (civ3::the_map().in_bounds(x, y)) {
 				civ3::map::tile_at(x, y)->city_area = -1;
-				add_or_remove_tile_yield(city, worked, false);
+				city->add_or_remove_tile_yield(worked, false);
 			}
 		}
 		z->tile = 0;
@@ -253,7 +262,8 @@ int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
 // While a worker can be made a specialist and the city's unhappy citizens
 // outnumber its happy ones, one is made an entertainer, the best specialist
 // of luxury, until none can be.
-void restore_order(City* city) {
+void civ3::City::restore_order() {
+	City* city = this;
 	IdList* zs = &city->citizens;
 	const auto in_mood = [&](int32_t mood) {
 		int32_t n = 0;
@@ -261,30 +271,31 @@ void restore_order(City* city) {
 			if (Citizen* z(static_cast<Citizen*>(zs->object(i))); z && z->mood == mood) ++n;
 		return n;
 	};
-	while (can_add_specialist(city, false)) {
+	while (city->can_add_specialist(false)) {
 		const int32_t happy = in_mood(Citizen::happy);
 		if (in_mood(Citizen::unhappy) <= happy) return;
-		if (!add_specialists(city, 1, false, best_specialist(city, 0))) return;
+		if (!city->add_specialists(1, false, city->best_specialist(0))) return;
 	}
 }
 
 // A worker that does not resist made a specialist of a kind (the best for
 // -1) other than the default citizen, its tile let go of. The offsets are
 // the kind's argument slot and a local 8 below the entry esp.
-bool make_specialist(City* city, Citizen* z, int32_t kind) {
+bool civ3::City::make_specialist(Citizen* z, int32_t kind) {
+	City* city = this;
 	int32_t result_storage{};
 	int32_t kind_slot_storage = kind;
-	if (!z || z->status || citizens::is_specialist(z)) return false;
-	if (kind == -1) kind = static_cast<int32_t>(best_specialist(city, 0));
+	if (!z || z->status || z->is_specialist()) return false;
+	if (kind == -1) kind = static_cast<int32_t>(city->best_specialist(0));
 	if (kind == default_citizen()) return false;
 	z->worker_type = kind;
 	z->mood = Citizen::specialist;
 	const int32_t worked = z->tile;
 	if (worked) {
 		const auto [x, y] = around(kind_slot_storage, result_storage, worked, city);
-		if (civ3::map::in_bounds(&civ3::the_map(), x, y)) {
+		if (civ3::the_map().in_bounds(x, y)) {
 			civ3::map::tile_at(x, y)->city_area = -1;
-			add_or_remove_tile_yield(city, worked, false);
+			city->add_or_remove_tile_yield(worked, false);
 		}
 	}
 	z->tile = 0;
@@ -296,7 +307,8 @@ bool make_specialist(City* city, Citizen* z, int32_t kind) {
 // The first worker that works no tile, resists not and is no specialist
 // put to work the n-th tile (none for 0), which joins its area. The offsets
 // are locals 0x14 and 0x10, then 0xc and 8, below the entry esp.
-bool start_working_tile(City* city, int32_t n) {
+bool civ3::City::start_working_tile(int32_t n) {
+	City* city = this;
 	int32_t result_storage{};
 	int32_t result_value{};
 	int32_t result_value_2{};
@@ -305,15 +317,15 @@ bool start_working_tile(City* city, int32_t n) {
 	bool found = false;
 	for (int32_t i = 0; i <= zs->last && !found; ++i) {
 		Citizen* z(static_cast<Citizen*>(zs->object(i)));
-		if (!z || z->status || citizens::is_specialist(z) || z->tile) continue;
+		if (!z || z->status || z->is_specialist() || z->tile) continue;
 		found = true;
 		z->tile = static_cast<uint8_t>(n);
 		if (n == 0) continue;
 		const auto [x, y] = around(result_storage, result_value, n, city);
-		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
+		if (!civ3::the_map().in_bounds(x, y)) continue;
 		civ3::map::tile_at(x, y)->city_area = static_cast<int16_t>(city->id);
 		const auto [x2, y2] = around(result_value_2, result_value_3, n, city);
-		if (civ3::map::in_bounds(&civ3::the_map(), x2, y2)) add_yields(city, x2, y2, true);
+		if (civ3::the_map().in_bounds(x2, y2)) add_yields(city, x2, y2, true);
 	}
 	if (found) food_and_yields(city);
 	return found;
@@ -324,7 +336,8 @@ bool start_working_tile(City* city, int32_t n) {
 // or give them up. The first offsets go to the argument n's slot and the
 // local 0xc below the entry esp, the original's wrap_y inlined; the second
 // to `worked`'s slot and the local 8 (worked) or 4.
-void set_tile_worked(City* city, int32_t n, bool worked) {
+void civ3::City::set_tile_worked(int32_t n, bool worked) {
+	City* city = this;
 	int32_t result_storage = static_cast<int32_t>(worked);
 	int32_t result_value{};
 	int32_t n_slot_storage = n;
@@ -333,7 +346,7 @@ void set_tile_worked(City* city, int32_t n, bool worked) {
 	int32_t dy_storage{};
 	int32_t& dx = n_slot_storage, &dy = dy_storage;
 	map::neighbor_offset(n, &dx, &dy);
-	const int32_t x = map::wrap_x(map, city->x + dx);
+	const int32_t x = map->wrap_x(city->x + dx);
 	int32_t y = city->y + dy;
 	const int32_t height = map->height;
 	if (map->wrap_flags & Map::wraps_y) {
@@ -341,7 +354,7 @@ void set_tile_worked(City* city, int32_t n, bool worked) {
 		else if (y >= height) y = y - height;
 	}
 	if (x < 0 || x >= map->width || y < 0 || y >= height) return;
-	civ3::map::tile_at(map, x, y)->city_area =
+	map->tile_at(x, y)->city_area =
 	    worked ? static_cast<int16_t>(city->id) : int16_t{-1};
 	const auto [x2, y2] = around(result_storage, result_value, n, city);
 	if (x2 >= 0 && x2 < map->width && y2 >= 0 && y2 < map->height) add_yields(city, x2, y2, worked);
@@ -349,7 +362,8 @@ void set_tile_worked(City* city, int32_t n, bool worked) {
 
 // The worker of the n-th tile let go of it, which leaves its area; true
 // for none. The offsets are locals 8 and 4 below the entry esp.
-bool stop_working_tile(City* city, int32_t n) {
+bool civ3::City::stop_working_tile(int32_t n) {
+	City* city = this;
 	int32_t result_storage{};
 	int32_t result_value{};
 	if (n == 0) return true;
@@ -361,25 +375,22 @@ bool stop_working_tile(City* city, int32_t n) {
 		z->tile = 0;
 		found = true;
 		const auto [x, y] = around(result_storage, result_value, n, city);
-		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
+		if (!civ3::the_map().in_bounds(x, y)) continue;
 		civ3::map::tile_at(x, y)->city_area = -1;
-		add_or_remove_tile_yield(city, n, false);
+		city->add_or_remove_tile_yield(n, false);
 	}
 	if (found) food_and_yields(city);
 	return found;
 }
 
-} // namespace civ3::cities
-
-namespace civ3::citizens {
-
 // Its two-way draw, of the game's random numbers, is kept in unknown_12c.
-void init(Citizen* z, int32_t index, int32_t city_id, int32_t race) {
+void civ3::Citizen::init(int32_t index, int32_t city_id, int32_t race) {
+	Citizen* z = this;
 	z->race_turn = the_game().turn;
 	z->index = index;
 	z->city_id = city_id;
 	z->race = race;
-	z->unknown_12c = static_cast<int32_t>(random::draw(&the_game().random, 2) & 0xFFFF);
+	z->unknown_12c = static_cast<int32_t>(the_game().random.draw(2) & 0xFFFF);
 	z->worker_type = default_citizen();
 	z->status = 0;
 	z->tile = 0;
@@ -392,7 +403,8 @@ void init(Citizen* z, int32_t index, int32_t city_id, int32_t race) {
 // where all are taken, and a new citizen, constructed as the CITY record's
 // read constructs one, put in its first free slot or after its last; none
 // where the allocation fails, which leaves the slot empty.
-Citizen* add_to(IdList* list, int32_t* id) {
+Citizen* civ3::CitizensList::add(int32_t* id) {
+	CitizensList* list = this;
 	if (!list->slots) {
 		list->capacity = first_capacity;
 		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
@@ -442,6 +454,4 @@ Citizen* add_to(IdList* list, int32_t* id) {
 	if (id) (*id) = at;
 	return static_cast<Citizen*>(list->slots[at].object_address());
 }
-
-} // namespace civ3::citizens
 

@@ -37,6 +37,8 @@ struct DwordList {
 		static_assert(sizeof(T) == sizeof(Word));
 		return reinterpret_cast<T*>(array);
 	}
+
+	uint32_t push_dword(Word value);
 };
 // The kinds of list: an animation's own, a unit type's art's FLCs, its sounds, its frames' lengths, its frames' counts, the units' art's names, its sheets and its palettes.
 struct AnimationList : DwordList {
@@ -230,7 +232,6 @@ struct UnitTypeArt : AnimationInfo {
 	AnimationInfo* info() const { return const_cast<UnitTypeArt*>(this); }
 };
 
-
 namespace engine {
 
 void animation_set_position(Animation* animation, int32_t x, int32_t y);
@@ -281,10 +282,6 @@ uint32_t unit_type_art_centre_y(civ3::UnitTypeArt* info, uint32_t animation_kind
 uint32_t animation_load_sounds(civ3::Animation* a);
 void animation_sounds_release(Animation* animation);
 
-} // namespace civ3::engine
-
-namespace civ3::engine {
-
 civ3::Animation* animation_construct(civ3::Animation* a);
 void animation_destruct(civ3::Animation* a);
 civ3::AnimationBase* animation_base_construct(civ3::AnimationBase* a);
@@ -305,10 +302,6 @@ AnimationSummary* animation_summary_construct(AnimationSummary*);
 AnimationInfoBase* animation_info_base_construct(AnimationInfoBase*);
 void animation_summary_destruct(AnimationSummary*);
 void animation_info_base_destruct(AnimationInfoBase*);
-
-} // namespace civ3::engine
-
-namespace civ3::engine {
 
 uint32_t animation_play(civ3::Animation* a, int32_t kind, uint32_t direction);
 uint32_t animation_step_move(civ3::Animation* a);

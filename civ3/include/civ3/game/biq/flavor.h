@@ -19,6 +19,13 @@ struct Flavor {
 	int32_t relation_count;            // 0x104, the group's count from the reset
 	IntVector relations;               // 0x108, by flavour: the reset's 100 for itself, 50 for the others
 	CIV3_FIELDS(version, name, relation_count, relations)
+
+	uint32_t set_defaults();
+	uint32_t destruct();
+	// A flavour's record read from `file` (FLAV's reader's, for each flavour):
+	// the defaults first (version 1, no name, seven relations of 0), then the
+	// version, which must be 1, the name, the count, and as many relations.
+	void read(CrtFile* file);
 };
 
 // MSVC 6's std::vector<Flavor>, as IntVector is std::vector<int>.
@@ -29,6 +36,11 @@ struct FlavorVector {
 	Flavor* last;                      // 0x08
 	Flavor* end;                       // 0x0c
 	CIV3_FIELDS(allocator, first, last, end)
+
+	uint32_t size();
+	// std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
+	void vector_insert(Flavor* pos, uint32_t n, Flavor* value);
+	Flavor* vector_erase(Flavor* first, Flavor* last);
 };
 
 // The FLAV section's object: a class with a vtable (0x0066c900,
@@ -45,40 +57,25 @@ struct Flavors {
 
 	// What a new flavour is (the reset's and the flavour reader's defaults).
 	static constexpr int32_t current_version = 1, default_relation_count = 7;
+
+	// write(file): the version, the count and each flavour, after the vector is
+	// made as many as the count.
+	void write(CrtFile* file);
+	void destruct();
+	// The seven default flavours, and FLAV's section read from `file`.
+	void reset();
+	void read(CrtFile* file);
+	// The affinity of two sets of flavours, a bit each: the mean of their
+	// relations, 50 for none.
+	int32_t affinity(uint32_t ours, uint32_t theirs);
 };
 
-namespace flavor {
-uint32_t set_defaults(Flavor* f);
-uint32_t destruct(Flavor* f);
-
-// A flavour's record read from `file` (FLAV's reader's, for each flavour):
-// the defaults first (version 1, no name, seven relations of 0), then the
-// version, which must be 1, the name, the count, and as many relations.
-void read(Flavor* f, CrtFile* file);
-
-} // namespace flavor
-
 namespace flavors {
-uint32_t size(FlavorVector* v);
 
-// write(file): the version, the count and each flavour, after the vector is
-// made as many as the count.
-void write(Flavors* f, CrtFile* file);
 // The constructor (the scenario's, which makes the object on the heap),
 // its vector empty and then reset; the destructor and the scalar deleting
 // destructor, slot 0 of the vtable.
 Flavors* construct(Flavors* f);
-void destruct(Flavors* f);
-Flavors* scalar_deleting_destructor(Flavors* f, uint32_t flags);
-// The seven default flavours, and FLAV's section read from `file`.
-void reset(Flavors* f);
-void read(Flavors* f, CrtFile* file);
-// The affinity of two sets of flavours, a bit each: the mean of their
-// relations, 50 for none.
-int32_t affinity(Flavors* f, uint32_t ours, uint32_t theirs);
-// std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
-void vector_insert(FlavorVector* v, Flavor* pos, uint32_t n, Flavor* value);
-Flavor* vector_erase(FlavorVector* v, Flavor* first, Flavor* last);
 
 } // namespace flavors
 

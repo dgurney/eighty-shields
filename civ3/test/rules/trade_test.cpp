@@ -35,16 +35,16 @@ h.load_save("saves/iroquois_growth_limit.SAV");
 		if (!(the_game().player_bits & (1u << other))) continue;
 		const std::string name = "player_" + std::to_string(other);
 		h.set_game_rng(seed);
-		const bool peace_route = players::trade_route_to(p, other, true);
-		const bool route = players::trade_route_to(p, other, false);
+		const bool peace_route = p->trade_route_to(other, true);
+		const bool route = p->trade_route_to(other, false);
 		h.check(name, Record().add("peace_route", peace_route).add("route", route).hex("rng", h.game_rng()));
 		if (!peace_route) continue;
 		for (int32_t good = 0; good < s->resource_count; ++good) {
 			biq::Resource* resource = &s->resources[static_cast<uint32_t>(good)];
-			if (!biq::resource::is_strategic(resource) &&
-			    !biq::resource::is_luxury(resource)) continue;
-			const bool available = players::can_import_from(p, other, good, false, 1, true);
-			const bool spare = players::can_import_from(p, other, good, true, 1, true);
+			if (!resource->is_strategic() &&
+			    !resource->is_luxury()) continue;
+			const bool available = p->can_import_from(other, good, false, 1, true);
+			const bool spare = p->can_import_from(other, good, true, 1, true);
 			h.check("player_can_import_from", "0x0055ec40", name + "_resource_" + std::to_string(good),
 			        Record().add("available", available).add("spare", spare).hex("rng", h.game_rng()));
 		}
@@ -56,13 +56,13 @@ h.load_save("saves/iroquois_democracy_war_weary.SAV");
 	Player* p = player(1);
 	h.set_game_rng(seed);
 	h.check("player_war_weariness", "0x005007b0", "democracy_at_war",
-	        Record().add("weariness", players::war_weariness(p)).hex("rng", h.game_rng()));
+	        Record().add("weariness", p->war_weariness()).hex("rng", h.game_rng()));
 	for (int32_t other = 2; other < static_cast<int32_t>(Player::count); ++other) {
 		if (!(the_game().player_bits & (1u << other)) ||
 		    !(p->contact[other] & Player::has_contact)) continue;
 		h.set_game_rng(seed);
-		const int32_t attitude = players::attitude_toward(p, other, false);
-		const int32_t alone = players::attitude_toward(p, other, true);
+		const int32_t attitude = p->attitude_toward(other, false);
+		const int32_t alone = p->attitude_toward(other, true);
 		h.check("player_" + std::to_string(other), Record().add("attitude", attitude)
 		        .add("relative_attitude", alone).hex("rng", h.game_rng()));
 	}
@@ -77,14 +77,14 @@ h.load_save("saves/iroquois_democracy_research.SAV");
 	// The tech tree supplies real prerequisites and eras for can_research.
 	for (int32_t tech = 0; tech < the_scenario().tech_count; ++tech) {
 		h.set_game_rng(seed);
-		const bool allowed = players::can_research(p, tech);
-		const int32_t cost = players::tech_cost(p, tech, false);
-		const int32_t full = players::tech_cost(p, tech, true);
+		const bool allowed = p->can_research(tech);
+		const int32_t cost = p->tech_cost(tech, false);
+		const int32_t full = p->tech_cost(tech, true);
 		h.check("tech_" + std::to_string(tech), Record().add("allowed", allowed)
 		        .add("cost", cost).add("full_cost", full).hex("rng", h.game_rng()));
 	}
-	const int32_t remaining = players::research_turns(p, research, true);
-	const int32_t total = players::research_turns(p, research, false);
+	const int32_t remaining = p->turns_to_research(research, true);
+	const int32_t total = p->turns_to_research(research, false);
 	h.check("player_research_turns", "0x00566140", "current_technology",
 	        Record().add("remaining", remaining).add("total", total).hex("rng", h.game_rng()));
 }
@@ -96,28 +96,28 @@ h.load_save("saves/xerxes_rich_rivals_tribute.SAV");
 	for (int32_t i = 2; i < static_cast<int32_t>(Player::count); ++i) {
 		if (!(the_game().player_bits & (1u << i)) ||
 		    !(p->contact[i] & Player::has_contact) ||
-		    p->at_war[i] || civ3::players::treasury(player(i)) < 10) continue;
+		    p->at_war[i] || player(i)->treasury() < 10) continue;
 		giver = i;
 		break;
 	}
 	h.require(giver >= 0, "A known, solvent rival is at peace");
 	Player* rival = player(giver);
-	const int32_t mine = civ3::players::treasury(p), theirs = civ3::players::treasury(rival);
-	const int32_t tribute = players::gold_paid(rival);
+	const int32_t mine = p->treasury(), theirs = rival->treasury();
+	const int32_t tribute = rival->gold_paid();
 	h.set_game_rng(seed);
 	// Trade's item_gold value is 7, with 1 for a lump sum and 0 for
 	// gold per turn (diplomacy_deals.cpp, player_apply_deal_item).
-	players::apply_deal_item(p, giver, 7, 1, 10);
-	h.check("lump_sum", Record().add("received", civ3::players::treasury(p) - mine)
-	        .add("paid", theirs - civ3::players::treasury(rival)).hex("rng", h.game_rng()));
+	p->apply_deal_item(giver, 7, 1, 10);
+	h.check("lump_sum", Record().add("received", p->treasury() - mine)
+	        .add("paid", theirs - rival->treasury()).hex("rng", h.game_rng()));
 	h.set_game_rng(seed);
-	players::apply_deal_item(p, giver, 7, 0, 2);
-	h.check("gold_per_turn", Record().add("treasury", civ3::players::treasury(p) - mine)
-	        .add("scheduled", players::gold_paid(rival) - tribute).hex("rng", h.game_rng()));
-	players::end_deal_item(p, giver, 7, 0, 2);
+	p->apply_deal_item(giver, 7, 0, 2);
+	h.check("gold_per_turn", Record().add("treasury", p->treasury() - mine)
+	        .add("scheduled", rival->gold_paid() - tribute).hex("rng", h.game_rng()));
+	p->end_deal_item(giver, 7, 0, 2);
 	h.check("player_end_deal_item", "0x005035b0", "gold_per_turn_expired",
-	        Record().add("treasury", civ3::players::treasury(p) - mine)
-	        .add("scheduled", players::gold_paid(rival) - tribute).hex("rng", h.game_rng()));
+	        Record().add("treasury", p->treasury() - mine)
+	        .add("scheduled", rival->gold_paid() - tribute).hex("rng", h.game_rng()));
 }
 
 void test_trade_embargo(Harness& h) {
@@ -129,10 +129,10 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	h.require((game->player_bits & players) == players && !(game->human_players & players),
 	          "The three saved civilizations are AI players");
 	h.require(!importer->at_war[partner] && (ally->contact[enemy] & Player::has_contact) &&
-	          !ally->embargoes[enemy] && players::can_sign_embargo(importer, partner, enemy, false),
+	          !ally->embargoes[enemy] && importer->can_sign_embargo(partner, enemy, false),
 	          "The original permits the two partners to agree an embargo");
-	h.require(players::trade_route_to(importer, enemy, true) &&
-	          players::trade_route_to(target, first, true), "The saved route is open in both directions");
+	h.require(importer->trade_route_to(enemy, true) &&
+	          target->trade_route_to(first, true), "The saved route is open in both directions");
 	// The original applies one Trade Embargo item for each partner
 	// (0x00502d90) and clears it at expiry (0x005035b0).
 	constexpr int32_t embargo = 2;
@@ -140,18 +140,18 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		h.check(name, Record().add("importer", first).add("partner", partner).add("target", enemy)
 		        .add("importer_signed", (importer->embargoes[enemy] & (1u << partner)) != 0)
 		        .add("partner_signed", (ally->embargoes[enemy] & (1u << first)) != 0)
-		        .add("route_out", players::trade_route_to(importer, enemy, true))
-		        .add("route_in", players::trade_route_to(target, first, true))
+		        .add("route_out", importer->trade_route_to(enemy, true))
+		        .add("route_in", target->trade_route_to(first, true))
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	};
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
 	record("open_trade_route");
-	players::apply_deal_item(importer, partner, embargo, enemy, 0);
-	players::apply_deal_item(ally, first, embargo, enemy, 0);
+	importer->apply_deal_item(partner, embargo, enemy, 0);
+	ally->apply_deal_item(first, embargo, enemy, 0);
 	record("embargo_closes_both_routes");
-	players::end_deal_item(importer, partner, embargo, enemy, 0);
-	players::end_deal_item(ally, first, embargo, enemy, 0);
+	importer->end_deal_item(partner, embargo, enemy, 0);
+	ally->end_deal_item(first, embargo, enemy, 0);
 	record("expiry_restores_both_routes");
 }
 
@@ -165,7 +165,7 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 	Player* mine = player(me), *theirs = player(other);
 	h.require((mine->contact[other] & Player::has_contact) && mine->gold_key + mine->gold_rest > 0,
 	          "The current player knows the other and can offer a gold piece");
-	if (mine->at_war[other]) players::make_peace(mine, other);
+	if (mine->at_war[other]) mine->make_peace(other);
 	// The science advisor's debug command can grant the advance
 	// (0x00561860). The embassy operation establishes both sides (0x00526870).
 	Scenario* scenario = &the_scenario();
@@ -173,13 +173,13 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 	int32_t technology = 0;
 	while (technology < scenario->tech_count && !(scenario->techs[technology].flags & passage_flag)) ++technology;
 	h.require(technology < scenario->tech_count, "The stock rules include a technology for passage");
-	if (!players::has_tech(mine, technology))
-		players::unlock_technology(mine, technology, 0u, 1u, 1u);
+	if (!mine->has_tech(technology))
+		mine->unlock_technology(technology, 0u, 1u, 1u);
 	if (!mine->embassy[other])
-		h.require(players::establish_embassy(mine, other), "The rival capital exists");
+		h.require(mine->establish_embassy(other), "The rival capital exists");
 	if (!theirs->embassy[me])
-		h.require(players::establish_embassy(theirs, me), "The active capital exists");
-	h.require(players::can_sign_passage(mine, other, 0), "Right of passage is available at the table");
+		h.require(theirs->establish_embassy(me), "The active capital exists");
+	h.require(mine->can_sign_passage(other, 0), "Right of passage is available at the table");
 
 	TripleList* ours = &mine->hotseat_offers[other], *opponent = &theirs->hotseat_offers[me];
 	h.require(ours->count == 0 && opponent->count == 0 && !mine->hotseat_accepted[other] &&
@@ -187,11 +187,11 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 	constexpr int32_t gold = 7, lump_sum = 1, treaty = 0, passage = 2;
 	// 0x005098ff appends the gold. At 0x0050901a and 0x0050904f
 	// the right of passage goes first on both sides and clears acceptance.
-	players::hotseat_offer(mine, gold, lump_sum, 1, other);
-	players::toggle_hotseat_accepted(mine, other);
+	mine->hotseat_offer(gold, lump_sum, 1, other);
+	mine->toggle_hotseat_accepted(other);
 	h.require(mine->hotseat_accepted[other] && !theirs->hotseat_accepted[me], "Only the active player has accepted");
-	players::hotseat_offer_first(mine, treaty, passage, 0, other);
-	players::hotseat_offer_first(theirs, treaty, passage, 0, me);
+	mine->hotseat_offer_first(treaty, passage, 0, other);
+	theirs->hotseat_offer_first(treaty, passage, 0, me);
 	const auto item_is = [](TripleNode* node, int32_t kind, int32_t sub, int32_t amount) {
 		return node && node->item[0] == kind && node->item[1] == sub && node->item[2] == amount;
 	};
@@ -203,9 +203,9 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 
 	// The original click withdraws both treaty items at 0x0050a95c
 	// and 0x0050a999. The gold stays in the offer.
-	players::toggle_hotseat_accepted(mine, other);
-	players::hotseat_withdraw(mine, treaty, passage, 0, other);
-	players::hotseat_withdraw(theirs, treaty, passage, 0, me);
+	mine->toggle_hotseat_accepted(other);
+	mine->hotseat_withdraw(treaty, passage, 0, other);
+	theirs->hotseat_withdraw(treaty, passage, 0, me);
 	TripleNode* remaining = ours->head;
 	h.check("player_hotseat_withdraw", "0x0056b390", "withdrawing_passage_keeps_cash", Record()
 	        .add("mine", ours->count).add("theirs", opponent->count)
@@ -220,8 +220,8 @@ h.load_save("saves/iroquois_democracy_war_weary.SAV");
 	Player* p = player(1), *egypt = player(4);
 	h.require(p->at_war[4] && egypt->at_war[1], "Egypt and the Iroquois are at war");
 	h.set_game_rng(seed);
-	const int32_t price = players::peace_value(p, 4);
-	players::make_peace(p, 4);
+	const int32_t price = p->peace_value(4);
+	p->make_peace(4);
 	// Peace clears the war in both directions and adjusts aggression
 	// (diplomacy_war.cpp, player_make_peace).
 	h.check("war_to_peace", Record().add("price", price)
@@ -241,7 +241,7 @@ h.load_save("saves/xerxes_espionage.SAV");
 		if (!capital) continue;
 		Tile* tile = map::tile_at(capital->x, capital->y);
 		h.set_game_rng(seed);
-		const bool established = players::establish_embassy(p, i);
+		const bool established = p->establish_embassy(i);
 		// The embassy reveals the rival capital (espionage_outcomes.cpp).
 		h.check("known_rival", Record().add("rival", i).add("established", established)
 		        .add("embassy", p->embassy[i])
@@ -263,10 +263,10 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		// regard for a human and attitude toward the partner for an AI
 		// (diplomacy_value.cpp, player_pact_value and player_passage_value).
 		h.set_game_rng(seed);
-		const int32_t human_pact = players::pact_value(persia, rival->id);
-		const int32_t ai_pact = players::pact_value(rival, persia->id);
-		const int32_t human_passage = players::passage_value(persia, rival->id);
-		const int32_t ai_passage = players::passage_value(rival, persia->id);
+		const int32_t human_pact = persia->pact_value(rival->id);
+		const int32_t ai_pact = rival->pact_value(persia->id);
+		const int32_t human_passage = persia->passage_value(rival->id);
+		const int32_t ai_passage = rival->passage_value(persia->id);
 		h.check("rival_" + std::to_string(id), Record()
 		        .add("human_pact", human_pact).add("ai_pact", ai_pact)
 		        .add("human_passage", human_passage).add("ai_passage", ai_passage)
@@ -280,17 +280,17 @@ void test_espionage_prices(Harness& h) {
 h.load_save("saves/xerxes_espionage.SAV");
 	Player* persia = player(1), *japan = player(8);
 	City* target = find_city(&the_city_list(), japan->capital);
-	h.require(target && persia->city_count > 0 && persia->culture.total > 0 && civ3::players::treasury(persia) > 0,
+	h.require(target && persia->city_count > 0 && persia->culture.total > 0 && persia->treasury() > 0,
 	          "Both countries can take part in espionage");
-	Espionage* diplomat = &persia->espionage[0], *spy = &persia->espionage[1];
+	Espionage* diplomat = persia->espionage_record(0), *spy = persia->espionage_record(1);
 	// Each ESPN mission has a separate base price and uses the target
 	// city's distance, size, and nationality discounts (00523e40).
 	for (int32_t mission = espionage::mission::establish_embassy;
 	     mission <= espionage::mission::expose_spy; ++mission) {
 		h.set_game_rng(seed);
-		const int32_t cost = espionage::cost(diplomat, mission, target->id);
-		const bool diplomat_can = espionage::can_run(diplomat, mission, japan->id);
-		const bool spy_can = espionage::can_run(spy, mission, japan->id);
+		const int32_t cost = diplomat->mission_cost(mission, target->id);
+		const bool diplomat_can = diplomat->can_run(mission, japan->id);
+		const bool spy_can = spy->can_run(mission, japan->id);
 		h.check("japan_mission_" + std::to_string(mission), Record().add("cost", cost)
 		        .add("diplomat_can", diplomat_can).add("spy_can", spy_can).hex("rng", h.game_rng()));
 	}
@@ -311,7 +311,7 @@ struct Case {
 		for (uint32_t i = 2; i < Player::count && !actor; ++i) {
 			if (!(game->player_bits & (1u << i)) || (game->human_players & (1u << i))) continue;
 			Player* candidate = player(i);
-			if (!espionage::spy_can_act(&candidate->espionage[1])) continue;
+			if (!candidate->espionage_record(1)->can_run_mission()) continue;
 			for (uint32_t j = 2; j < Player::count; ++j) {
 				if (j == i || !(game->player_bits & (1u << j)) || (game->human_players & (1u << j))) continue;
 				if (!(candidate->contact[j] & Player::has_contact) || candidate->spy[j] || candidate->unknown_d90[j]) continue;
@@ -324,21 +324,21 @@ struct Case {
 			}
 		}
 		h.require(actor && victim, "An AI spy can plant in a known rival's capital");
-		Espionage* spy = &actor->espionage[1];
-		const int32_t cost = espionage::cost(spy, espionage::mission::plant_spy, victim->capital);
+		Espionage* spy = actor->espionage_record(1);
+		const int32_t cost = spy->mission_cost(espionage::mission::plant_spy, victim->capital);
 		h.require(cost > 0, "The mission has a positive price");
 		const uint32_t actor_id = actor->id, victim_id = victim->id;
 		constexpr uint32_t spies_caught = 4;
 		// start_planting (0x005252f0) prepares the capital's mission;
 		// carry_out pays its cost before the chance roll (0x005266a0).
 		const auto attempt = [&](const char* name, uint32_t state, int32_t gold) {
-			players::set_treasury(actor, gold);
+			actor->set_treasury(gold);
 			const int32_t caught_before = victim->relations[static_cast<int32_t>(actor_id)][static_cast<int32_t>(spies_caught)];
 			h.set_game_rng(state);
 			h.set_crt_rng(state);
-			const bool started = espionage::start_planting(spy, victim_id, nullptr);
+			const bool started = spy->start_planting(victim_id, nullptr);
 			h.check(name, Record().add("actor", actor_id).add("victim", victim_id).add("chance", spy->chance)
-			        .add("started", started).add("spent", gold - civ3::players::treasury(actor)).add("spy", actor->spy[static_cast<int32_t>(victim_id)])
+			        .add("started", started).add("spent", gold - actor->treasury()).add("spy", actor->spy[static_cast<int32_t>(victim_id)])
 			        .add("caught", victim->relations[static_cast<int32_t>(actor_id)][static_cast<int32_t>(spies_caught)] - caught_before)
 			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 		};
@@ -364,28 +364,28 @@ constexpr int32_t mission = espionage::mission::sabotage_production;
 		Game* game = &the_game();
 		h.require(!(game->human_players & ((1u << actor_id) | (1u << victim_id))) &&
 		          (actor->contact[static_cast<int32_t>(victim_id)] & Player::has_contact), "Greece knows the AI rival");
-		Espionage* spy = &actor->espionage[1];
-		h.require(espionage::spy_can_act(spy), "Greece has an Intelligence Agency");
+		Espionage* spy = actor->espionage_record(1);
+		h.require(spy->can_run_mission() != 0, "Greece has an Intelligence Agency");
 		const int32_t immunity = the_scenario().governments[victim->government].immune_to;
 		h.require(immunity != mission, "The rival is susceptible to sabotage");
 		if (!actor->spy[static_cast<int32_t>(victim_id)]) {
 			h.require(!actor->unknown_d90[static_cast<int32_t>(victim_id)] && immunity != espionage::mission::plant_spy,
 			          "Greece can plant a spy in the rival's capital");
 			h.set_game_rng(0);
-			espionage::start_planting(spy, victim_id, nullptr);
+			spy->start_planting(victim_id, nullptr);
 		}
-		h.require(espionage::can_run(spy, mission, victim_id), "The planted spy can sabotage production");
+		h.require(spy->can_run(mission, victim_id), "The planted spy can sabotage production");
 		// The normal AI mission selects the city itself (0x0044a800).
-		City* city = find_city(&the_city_list(), players::ai_sabotage_target(actor, victim_id));
+		City* city = find_city(&the_city_list(), actor->ai_sabotage_target(victim_id));
 		h.require(city && city->shields > 1, "The chosen city has stored production");
-		const int32_t gold = civ3::players::treasury(actor), shields = city->shields;
+		const int32_t gold = actor->treasury(), shields = city->shields;
 		const int32_t caught = victim->relations[static_cast<int32_t>(actor_id)][static_cast<int32_t>(spies_caught)];
 		h.set_game_rng(scenario.random_state);
 		h.set_crt_rng(scenario.random_state);
-		const bool started = espionage::start_sabotage(spy, victim_id, nullptr);
-		h.require(started && civ3::players::treasury(actor) < gold, "The AI spy starts and pays for sabotage");
+		const bool started = spy->start_sabotage(victim_id, nullptr);
+		h.require(started && actor->treasury() < gold, "The AI spy starts and pays for sabotage");
 		h.check(scenario.name, Record().add("actor", actor_id).add("victim", victim_id).add("city", city->id)
-		        .add("chance", spy->chance).add("spent", gold - civ3::players::treasury(actor)).add("lost_shields", shields - city->shields)
+		        .add("chance", spy->chance).add("spent", gold - actor->treasury()).add("lost_shields", shields - city->shields)
 		        .add("caught", victim->relations[static_cast<int32_t>(actor_id)][static_cast<int32_t>(spies_caught)] - caught).add("spy", actor->spy[static_cast<int32_t>(victim_id)])
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
@@ -399,23 +399,23 @@ constexpr int32_t mission = espionage::mission::propaganda;
 		Player* actor = player(greece), *victim = player(rival);
 		Game* game = &the_game();
 		Scenario* scenario = &the_scenario();
-		Espionage* spy = &actor->espionage[1];
+		Espionage* spy = actor->espionage_record(1);
 		// This variant leaves the rival's government vulnerable to spies.
 		// GOVT reads the selected immune mission at 0x005e3e80, including
 		// the default -1 that disables immunity.
 		RuleEdits<int32_t> rules;
 		rules.set(scenario->governments[victim->government].immune_to, -1);
 		h.require(!(game->human_players & ((1u << greece) | (1u << rival))) &&
-		          espionage::spy_can_act(spy),
+		          spy->can_run_mission() != 0,
 		          "The AI spy can use propaganda against this rival");
 		if (!actor->spy[static_cast<int32_t>(rival)]) {
 			h.require(!actor->unknown_d90[static_cast<int32_t>(rival)],
 			          "Greece can plant a spy in the rival's capital");
 			h.set_game_rng(0);
-			espionage::start_planting(spy, rival, nullptr);
+			spy->start_planting(rival, nullptr);
 		}
-		h.require(espionage::can_run(spy, mission, rival), "Greece has planted its spy");
-		const int32_t selected = players::ai_propaganda_target(actor, rival);
+		h.require(spy->can_run(mission, rival), "Greece has planted its spy");
+		const int32_t selected = actor->ai_propaganda_target(rival);
 		City* city = find_city(&the_city_list(), selected);
 		h.require(city && city->owner == rival, "The original target scorer chooses a rival city");
 		// BIQ CULT loads a propaganda percentage for each culture opinion
@@ -430,7 +430,7 @@ constexpr int32_t mission = espionage::mission::propaganda;
 		const int32_t unhappiness = city->propaganda_unhappy;
 		h.set_game_rng(0);
 		h.set_crt_rng(0x7fedcba9);
-		const bool started = espionage::start_propaganda(spy, rival, nullptr);
+		const bool started = spy->start_propaganda(rival, nullptr);
 		h.require(started && gold() < before, "The original mission started and charged the treasury");
 		City* result = map::city_at(x, y);
 		h.require(static_cast<bool>(result), "The mission leaves a city at the chosen site");

@@ -47,7 +47,7 @@ bool has_human_leader() { return civ3::the_scenario().leader_count > 0 && civ3::
 int32_t players() { return std::min(map_civs(), civ3::the_scenario().civilization_count - 1) - 1; }
 
 bool playable(int32_t civ) {
-	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(&civ3::the_scenario().game_setup, civ)) != 0;
+	return static_cast<uint32_t>(civ3::the_scenario().game_setup.is_playable(civ)) != 0;
 }
 
 int32_t& civ_of(PlayerSetup* self, int32_t k) { return self->civs[k]; }
@@ -186,7 +186,7 @@ void player_setup_place_players(PlayerSetup* self) {
 				if (first < civ3::the_scenario().first_human_player) a = first;
 				if (last < civ3::the_scenario().first_human_player) b = last;
 			}
-			civ3::scenario::swap_players(&civ3::the_scenario(), a, b);
+			civ3::the_scenario().swap_players(a, b);
 		}
 	}
 	if (!has_human_leader()) return;
@@ -213,7 +213,7 @@ void player_setup_place_players(PlayerSetup* self) {
 	if (leader_at(0)->civ == civ) return;
 	for (int32_t k = 1; k < civ3::the_scenario().leader_count; ++k)
 		if (leader_at(k)->civ == civ) {
-			civ3::scenario::swap_players(&civ3::the_scenario(), 0, k);
+			civ3::the_scenario().swap_players(0, k);
 			break;
 		}
 	for (int32_t k = 1; k < civ3::the_scenario().leader_count; ++k) civ_of(self, k - 1) = leader_at(k)->civ;
@@ -231,7 +231,7 @@ void player_setup_list_civs(PlayerSetup* self, uint8_t new_game) {
 		} else if (v >= 0 && v <= count && playable(v) && !(taken & civ3::bit(v))) {
 			civ_of(self, k) = v;
 			if (civ_of(self, k) != civ3::the_scenario().civilization_count && civ_of(self, k) != 0) taken |= civ3::bit(civ_of(self, k));
-		} else if (k >= 7 && !game::has_setup_kind(&the_game(), uint8_t{2})) {
+		} else if (k >= 7 && !the_game().has_setup_kind(uint8_t{2})) {
 			civ_of(self, k) = 0;
 		} else {
 			civ_of(self, k) = civ3::the_scenario().civilization_count;

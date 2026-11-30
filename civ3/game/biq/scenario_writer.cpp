@@ -19,6 +19,7 @@
 // saved, a file it cannot open) is to the empty logger (0x005f9920),
 // which is not called.
 
+#include <functional>
 #include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/map_objects.h"
@@ -49,7 +50,7 @@ void put(CrtFile* file, uint32_t value) {
 template <auto write, class V>
 void records(CrtFile* f, const int32_t& count, V* const& array) {
 	for (int32_t i = 0; i < count; ++i)
-		write(&array[i], static_cast<civ3::CrtFile*>(f));
+		std::invoke(write, &array[i], static_cast<civ3::CrtFile*>(f));
 }
 
 template <auto write, class V>
@@ -63,83 +64,94 @@ template <auto write, class V>
 void single(CrtFile* f, uint32_t tag, V* object) {
 	put(f, tag);
 	put(f, 1);
-	write(object, static_cast<civ3::CrtFile*>(f));
+	std::invoke(write, object, static_cast<civ3::CrtFile*>(f));
 }
 
 } // namespace
 
 // ------------------------------------------------------------ the section writers
 
-void civ3::biq::write_cities(Scenario* s, CrtFile* file) {
-	section<city::write>(file, City::tag, s->city_count, s->cities);
+void civ3::Scenario::write_cities(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::City::write>(file, biq::City::tag, s->city_count, s->cities);
 }
 
-void civ3::biq::write_colonies(Scenario* s, CrtFile* file) {
-	section<colony::write>(file, Colony::tag, s->colony_count, s->colonies);
+void civ3::Scenario::write_colonies(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Colony::write>(file, biq::Colony::tag, s->colony_count, s->colonies);
 }
 
-void civ3::biq::write_leaders(Scenario* s, CrtFile* file) {
-	section<leader::write>(file, Leader::tag, s->leader_count, s->leaders);
+void civ3::Scenario::write_leaders(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Leader::write>(file, biq::Leader::tag, s->leader_count, s->leaders);
 }
 
-void civ3::biq::write_civilizations(Scenario* s, CrtFile* file) {
-	section<civilization::write>(file, Civilization::tag, s->civilization_count, s->civilizations);
+void civ3::Scenario::write_civilizations(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Civilization::write>(file, biq::Civilization::tag, s->civilization_count, s->civilizations);
 }
 
-void civ3::biq::write_start_locations(Scenario* s, CrtFile* file) {
-	section<start_location::write>(file, StartLocation::tag, s->start_location_count, s->start_locations);
+void civ3::Scenario::write_start_locations(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::StartLocation::write>(file, biq::StartLocation::tag, s->start_location_count, s->start_locations);
 }
 
-void civ3::biq::write_techs(Scenario* s, CrtFile* file) {
-	section<tech::write>(file, Tech::tag, s->tech_count, s->techs);
+void civ3::Scenario::write_techs(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Tech::write>(file, biq::Tech::tag, s->tech_count, s->techs);
 }
 
-void civ3::biq::write_terrains(Scenario* s, CrtFile* file) {
-	section<terrain::write>(file, Terrain::tag, s->terrain_count, s->terrains);
+void civ3::Scenario::write_terrains(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Terrain::write>(file, biq::Terrain::tag, s->terrain_count, s->terrains);
 }
 
-void civ3::biq::write_worker_jobs(Scenario* s, CrtFile* file) {
-	section<worker_job::write>(file, WorkerJob::tag, s->worker_job_count, s->worker_jobs);
+void civ3::Scenario::write_worker_jobs(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::WorkerJob::write>(file, biq::WorkerJob::tag, s->worker_job_count, s->worker_jobs);
 }
 
-void civ3::biq::write_units(Scenario* s, CrtFile* file) {
-	section<unit::write>(file, Unit::tag, s->unit_count, s->units);
+void civ3::Scenario::write_units(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::Unit::write>(file, biq::Unit::tag, s->unit_count, s->units);
 }
 
-void civ3::biq::write_world_sizes(Scenario* s, CrtFile* file) {
-	section<world_size::write>(file, WorldSize::tag, s->world_size_count, s->world_sizes);
+void civ3::Scenario::write_world_sizes(CrtFile* file) {
+	Scenario* s = this;
+	section<&biq::WorldSize::write>(file, biq::WorldSize::tag, s->world_size_count, s->world_sizes);
 }
 
-void civ3::biq::write_game_setup(Scenario* s, CrtFile* file) {
-	single<game_setup::write>(file, GameSetup::tag, &s->game_setup);
+void civ3::Scenario::write_game_setup(CrtFile* file) {
+	Scenario* s = this;
+	single<&biq::GameSetup::write>(file, biq::GameSetup::tag, &s->game_setup);
 }
 
-void civ3::biq::write_world_characteristics(Scenario*, CrtFile* file) {
-	single<world_characteristics::write>(file, world_characteristics_tag, &the_map().world);
+void civ3::Scenario::write_world_characteristics(CrtFile* file) {
+	single<&WorldCharacteristics::write_biq>(file, world_characteristics_tag, &the_map().world);
 }
 
-void civ3::biq::write_world_map(Scenario*, CrtFile* file) {
-	single<world_map::write>(file, world_map_tag, &the_map());
+void civ3::Scenario::write_world_map(CrtFile* file) {
+	single<&Map::write_biq>(file, world_map_tag, &the_map());
 }
 
 // The tiles by their index, as the map gives them (map::tile), as many as
 // its tile_count, unsigned.
-void civ3::biq::write_tiles(Scenario*, CrtFile* file) {
+void civ3::Scenario::write_tiles(CrtFile* file) {
 	CrtFile* const f = file;
 	Map* map = &the_map();
 	put(f, tiles_tag);
 	put(f, map->tile_count);
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i)
-		tile::write(map::tile(map, i), file);
+		map->tile(i)->write_biq(file);
 }
 
-void civ3::biq::write_continents(Scenario*, CrtFile* file) {
+void civ3::Scenario::write_continents(CrtFile* file) {
 	CrtFile* const f = file;
 	Map* map = &the_map();
 	put(f, continents_tag);
-	put(f, static_cast<uint32_t>(continent_count(map)));
-	for (int32_t i = 0; i < continent_count(map); ++i)
-		continent::write(&map->continents[i], file);
+	put(f, static_cast<uint32_t>(map->continent_count()));
+	for (int32_t i = 0; i < map->continent_count(); ++i)
+		map->continents[i].write_biq(file);
 }
 
 // ------------------------------------------------------------ VER#
@@ -154,7 +166,8 @@ int32_t civ3::biq::write_version(BiqVersion* version, CrtFile* file) {
 
 // ------------------------------------------------------------ the writer
 
-int32_t civ3::biq::write_file(Scenario* s, const char* path, uint32_t* mask) {
+int32_t civ3::Scenario::write_file(const char* path, uint32_t* mask) {
+	Scenario* s = this;
 	constexpr int32_t cannot_open = 6;
 	auto&& request = mask;
 	const auto wanted = [&](uint32_t word, uint32_t bits) {
@@ -171,7 +184,7 @@ int32_t civ3::biq::write_file(Scenario* s, const char* path, uint32_t* mask) {
 	BiqVersion* version = &s->version;
 	version->major = 12;
 	version->minor = 8;
-	write_version(version, static_cast<CrtFile*>(f));
+	biq::write_version(version, static_cast<CrtFile*>(f));
 	// The sections the writer writes itself: the tag, the count and each
 	// record.
 	const auto inline_section = [&]<auto write, class V>(uint32_t word, uint32_t bits, uint32_t tag,
@@ -181,43 +194,43 @@ int32_t civ3::biq::write_file(Scenario* s, const char* path, uint32_t* mask) {
 		put(f, static_cast<uint32_t>(count));
 		records<write>(f, count, array);
 	};
-	inline_section.operator()<building::write>(0, 1, Building::tag, s->building_count, s->buildings);
-	inline_section.operator()<citizen::write>(0, 2, Citizen::tag, s->citizen_count, s->citizens);
-	inline_section.operator()<culture::write>(0, 4, Culture::tag, s->culture_count, s->cultures);
-	inline_section.operator()<difficulty::write>(0, 8, Difficulty::tag, s->difficulty_count, s->difficulties);
-	inline_section.operator()<era::write>(0, 0x10, Era::tag, s->era_count, s->eras);
-	inline_section.operator()<espionage::write>(0, 0x20, Espionage::tag, s->espionage_count, s->espionage);
-	inline_section.operator()<experience::write>(0, 0x40, Experience::tag, s->experience_count, s->experience);
+	inline_section.operator()<&biq::Building::write>(0, 1, biq::Building::tag, s->building_count, s->buildings);
+	inline_section.operator()<&biq::Citizen::write>(0, 2, biq::Citizen::tag, s->citizen_count, s->citizens);
+	inline_section.operator()<&biq::Culture::write>(0, 4, biq::Culture::tag, s->culture_count, s->cultures);
+	inline_section.operator()<&biq::Difficulty::write>(0, 8, biq::Difficulty::tag, s->difficulty_count, s->difficulties);
+	inline_section.operator()<&biq::Era::write>(0, 0x10, biq::Era::tag, s->era_count, s->eras);
+	inline_section.operator()<&biq::Espionage::write>(0, 0x20, biq::Espionage::tag, s->espionage_count, s->espionage);
+	inline_section.operator()<&biq::Experience::write>(0, 0x40, biq::Experience::tag, s->experience_count, s->experience);
 	if (wanted(0, 0x10000)) {
 		// FLAV's object writes its count and records itself.
 		put(f, flavors_tag);
-		flavors::write(s->flavors, static_cast<CrtFile*>(f));
+		s->flavors->write(static_cast<CrtFile*>(f));
 	}
-	inline_section.operator()<resource::write>(0, 0x80, Resource::tag, s->resource_count, s->resources);
-	inline_section.operator()<government::write>(0, 0x100, Government::tag, s->government_count, s->governments);
+	inline_section.operator()<&biq::Resource::write>(0, 0x80, biq::Resource::tag, s->resource_count, s->resources);
+	inline_section.operator()<&biq::Government::write>(0, 0x100, biq::Government::tag, s->government_count, s->governments);
 	if (wanted(0, 0x200)) {
-		put(f, Rules::tag);
+		put(f, biq::Rules::tag);
 		put(f, 1);
-		rules::write(&s->rules, static_cast<CrtFile*>(f));
+		s->rules.write(static_cast<CrtFile*>(f));
 	}
-	inline_section.operator()<unit_type::write>(0, 0x400, UnitType::tag, s->unit_type_count, s->unit_types);
+	inline_section.operator()<&biq::UnitType::write>(0, 0x400, biq::UnitType::tag, s->unit_type_count, s->unit_types);
 	// The others by their writers, in this order.
 	CrtFile* const file(f);
-	if (wanted(0, 0x800)) write_civilizations(s, file);
-	if (wanted(0, 0x1000)) write_techs(s, file);
-	if (wanted(0, 0x4000)) write_worker_jobs(s, file);
-	if (wanted(0, 0x2000)) write_terrains(s, file);
-	if (wanted(0, 0x8000)) write_world_sizes(s, file);
-	if (wanted(1, 0x80)) write_world_characteristics(s, file);
-	if (wanted(1, 0x10)) write_world_map(s, file);
-	if (wanted(1, 0x40)) write_tiles(s, file);
-	if (wanted(1, 0x20)) write_continents(s, file);
-	if (wanted(1, 4)) write_start_locations(s, file);
-	if (wanted(1, 1)) write_cities(s, file);
-	if (wanted(1, 8)) write_units(s, file);
-	if (wanted(1, 2)) write_colonies(s, file);
-	if (wanted(2, 1)) write_game_setup(s, file);
-	if (wanted(2, 2)) write_leaders(s, file);
+	if (wanted(0, 0x800)) s->write_civilizations(file);
+	if (wanted(0, 0x1000)) s->write_techs(file);
+	if (wanted(0, 0x4000)) s->write_worker_jobs(file);
+	if (wanted(0, 0x2000)) s->write_terrains(file);
+	if (wanted(0, 0x8000)) s->write_world_sizes(file);
+	if (wanted(1, 0x80)) s->write_world_characteristics(file);
+	if (wanted(1, 0x10)) s->write_world_map(file);
+	if (wanted(1, 0x40)) s->write_tiles(file);
+	if (wanted(1, 0x20)) s->write_continents(file);
+	if (wanted(1, 4)) s->write_start_locations(file);
+	if (wanted(1, 1)) s->write_cities(file);
+	if (wanted(1, 8)) s->write_units(file);
+	if (wanted(1, 2)) s->write_colonies(file);
+	if (wanted(2, 1)) s->write_game_setup(file);
+	if (wanted(2, 2)) s->write_leaders(file);
 	crt::fflush(file);
 	s->biq_size = static_cast<uint32_t>(crt::ftell(file));
 	crt::fclose(file);

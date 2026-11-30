@@ -66,7 +66,7 @@ ReplayCityTile* find(int32_t x, int32_t y) {
 }
 
 uint32_t colour_of(uint8_t player) {
-	return civ3::players::civ_color(civ3::player(player));
+	return civ3::player(player)->civ_color();
 }
 
 // A node of the replay's list of turns, its turn.

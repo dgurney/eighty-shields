@@ -47,7 +47,7 @@ void main_screen_job_to_tile(MainScreen* self, Unit* u, int32_t mode) {
 	Player* owner = player(u->owner);
 	const int32_t x = u->x, y = u->y;
 	const auto can = [&](int32_t job) {
-		return players::has_tech(owner, job_tech(job)) && players::has_resources_for_job(owner, job, x, y);
+		return owner->has_tech(job_tech(job)) && owner->has_resources_for_job(job, x, y);
 	};
 	// The mode for a road (mode 0x11, cursor 2), a railroad (0x12, cursor 3)
 	// or a colony that either leads to (0x13, cursor 0xe).
@@ -106,7 +106,7 @@ void main_screen_production_menu(MainScreen* self, City* city, int32_t sx, int32
 		net::send_production(&the_mp_object(), city, kind, record);
 		return;
 	}
-	cities::set_production(city, kind, record, 1u);
+	city->set_production(kind, record, 1u);
 	self->animator.map_redraw = 1;
 }
 

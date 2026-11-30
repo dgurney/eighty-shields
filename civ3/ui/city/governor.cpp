@@ -142,7 +142,7 @@ int16_t landmass_of(City* city) {
 	const int32_t half = the_map().width >> 1;
 	const uint32_t index =
 	    (static_cast<uint32_t>(half) * static_cast<uint16_t>(city->y) + (static_cast<uint16_t>(city->x) >> 1)) & 0xffff;
-	return civ3::map::tile(&the_map(), static_cast<int32_t>(index))->get_landmass();
+	return the_map().tile(static_cast<int32_t>(index))->get_landmass();
 }
 
 // One of the person's cities' settings changed by `change`: every city of
@@ -221,7 +221,7 @@ void governor_setup(Governor* self) {
 	engine::text_reader_construct(reader);
 	self->open_picker = -1;
 	// The background, read and let go at once: nothing draws it.
-	char* const background = paths::scenario_resolve(&the_scenario(), ::source_literals::str_governor_background.ptr(), true);
+	char* const background = the_scenario().resolve(::source_literals::str_governor_background.ptr(), true);
 	engine::pcx_read(surface, background, nullptr, 0, 0x100, 2);
 	engine::surface_release(surface);
 	engine::window_create(self, 0xac, 0x53, 0x2a5, 0x26c, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr);
@@ -230,7 +230,7 @@ void governor_setup(Governor* self) {
 	self->hover_tab_shown = Governor::no_tab;
 	for (uint32_t line = 0; line < Governor::text_count; ++line) self->texts[line][0] = 0;
 	engine::text_reader_init(reader, 0x104);
-	char* const labels = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(::civ3::image_strings::labels_file()), true);
+	char* const labels = the_scenario().resolve(static_cast<const char*>(::civ3::image_strings::labels_file()), true);
 	if (!engine::text_reader_open(reader, static_cast<const char*>(labels), ::source_literals::str_governor_win.ptr())) {
 		// read_line is called below lstrcpynA's count, which the original
 		// pushes first.

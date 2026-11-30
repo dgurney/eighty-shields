@@ -21,6 +21,16 @@ struct IntVector {
 	int32_t* last;               // 0x08
 	int32_t* end;                // 0x0c
 	CIV3_FIELDS(allocator, first, last, end)
+
+	// resize(n, value): elements of the int at `value` added up to `n`, or the
+	// vector cut to `n` (int_vector_resize). Its calls go `depth` below c.esp,
+	// under a caller's frame that holds `value`.
+	void resize(uint32_t n, const void* value);
+	uint32_t size();
+	int32_t* erase(int32_t* from, int32_t* to);
+	void resize_entry(uint32_t n, const void* value);
+	void insert(int32_t* at, uint32_t n, const void* value);
+	biq::IntVector* assign(biq::IntVector* other);
 };
 
 // A list of a unit type's record, as the file has it: a field of its own,
@@ -30,6 +40,12 @@ struct IntList {
 	int32_t count;                     // 0x04
 	IntVector items;                   // 0x08
 	CIV3_FIELDS(unknown_0, count, items)
+
+	int32_t* reset();
+
+	Word read(CrtFile* stream, uint32_t* unread);
+	// Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
+	bool contains(int32_t v);
 };
 
 // A unit type. What the movement cost and the path search read of it:
@@ -135,43 +151,27 @@ struct UnitType {
 	// The cost_format a record has after it is read; the reader multiplies the
 	// cost of a record of an older one by 10.
 	static constexpr int32_t current_cost_format = 7;
+
+	uint32_t upgrade_actions();
+	Word reset();
+
+	int32_t read(CrtFile* stream, uint32_t version_bits);
+	// Whether it has an ability: bit `ability` of `abilities`, from 32 on of
+	// `more_abilities`, the shift's count taken modulo 32.
+	bool has_ability(int32_t ability);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
+	// Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
+	// word of `actions` that the top 4 bits give, read at that index unchecked.
+	bool has_action(uint32_t action);
 };
-
-namespace unit_type {
-
-int32_t read(UnitType* t, CrtFile* stream, uint32_t version_bits);
-
-// Whether it has an ability: bit `ability` of `abilities`, from 32 on of
-// `more_abilities`, the shift's count taken modulo 32.
-bool has_ability(UnitType* t, int32_t ability);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(UnitType* t, CrtFile* file);
-// Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
-// word of `actions` that the top 4 bits give, read at that index unchecked.
-bool has_action(UnitType* t, uint32_t action);
-
-} // namespace unit_type
-
-namespace int_list {
-
-Word read(IntList* list, CrtFile* stream, uint32_t* unread);
-
-// Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
-bool contains(IntList* l, int32_t v);
-
-} // namespace int_list
 
 } // namespace civ3::biq
 
 namespace civ3::game {
 
-int32_t* int_list_reset(civ3::biq::IntList* list);
 civ3::biq::UnitType* unit_type_construct(civ3::biq::UnitType* t);
 uint32_t unit_type_destruct(civ3::biq::UnitType* t);
-uint32_t unit_type_upgrade_actions(civ3::biq::UnitType* t);
-
-Word unit_type_reset(civ3::biq::UnitType* t);
 
 } // namespace civ3::game

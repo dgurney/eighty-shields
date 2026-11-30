@@ -12,6 +12,8 @@
 // it is at `item_base` in each of them.
 namespace civ3 {
 struct Unit;
+struct Citizen;
+struct Continent;
 }
 
 namespace civ3 {
@@ -24,6 +26,11 @@ struct IdItem {
 	CIV3_FIELDS(vtable)
 	// Slot 0, the scalar deleting destructor of the object it is in.
 	virtual void delete_with(uint32_t flags);
+
+	// An object's list-item base put in the list that deferred_deletions_flush deletes
+	// later (deferred_deletions): in a free slot, else after the last, the list
+	// made at its first use and grown where it is full. None for null.
+	void deferred_delete();
 };
 
 // A slot: in use with next_free -1, else the next free slot or -1.
@@ -63,6 +70,32 @@ struct IdList {
 		if (!slots || id < 0 || id > last) return nullptr;
 		return slots[id].object_address();
 	}
+
+	// The list made of `capacity` free slots, its objects handed to the
+	// deferred deletion and its old slots given back first.
+	void reset(int32_t capacity);
+	// Its capacity doubled: the slots copied into new ones, the rest free and
+	// empty, the old given back.
+	void grow();
+	// Every slot emptied, its object deleted (its vtable's slot 0, with 1) or,
+	// where `deferred`, handed to the deferred deletion; no free list.
+	void clear(bool deferred);
+	// An object put in the list as the game's makers inline the list's insert
+	// (the airbases', radar towers' and outposts' and a player's new city): at
+	// `id`, or for -1 in the first free slot or a new one, which `id` then is.
+	// None where `id` names an object already or where `make`, which
+	// allocates and constructs it, gives none (no memory). A slot at or below
+	// `last` that holds the base's address alone (an object at 0) has it
+	// handed to the deferred deletion. The list's calls are `depth` below
+	// c.esp.
+	void* insert(int32_t& id, const std::function<void*()>& make);
+	// An object put in the list at `id`, as insert does for an id and the
+	// save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
+	// the list's slots made where it has none; where the slot is at or below
+	// `last` and holds an item, that item handed to the deferred deletion and
+	// the object put in its place; else the list grown to hold `id`, the slots
+	// between its last and `id` made free, and the slot taken off the free list.
+	void put(int32_t id, void* obj);
 };
 
 // The lists of each kind: a city's citizens, the map's landmasses, the
@@ -71,10 +104,18 @@ struct IdList {
 struct CitizensList : IdList {
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
+	// The list ended, as the deleting destructor does first.
+	void destruct();
+
+	Citizen* add(int32_t* id);
 };
 struct LandmassList : IdList {
 	Vtable list_class() const override;
 	void delete_with(uint32_t flags) override;
+
+	void destruct();
+
+	Continent* add(int32_t* id_out);
 };
 struct CityIdList : IdList {
 	Vtable list_class() const override;
@@ -113,40 +154,6 @@ namespace id_list {
 
 // The game's lookup (0x00437870): IdList::object.
 void* object(IdList* list, int32_t id);
-
-// The list made of `capacity` free slots, its objects handed to the
-// deferred deletion and its old slots given back first.
-void reset(IdList* list, int32_t capacity);
-
-// Its capacity doubled: the slots copied into new ones, the rest free and
-// empty, the old given back.
-void grow(IdList* list);
-
-// Every slot emptied, its object deleted (its vtable's slot 0, with 1) or,
-// where `deferred`, handed to the deferred deletion; no free list.
-void clear(IdList* list, bool deferred);
-
-// An object's list-item base put in the list that deferred_deletions_flush deletes
-// later (deferred_deletions): in a free slot, else after the last, the list
-// made at its first use and grown where it is full. None for null.
-void deferred_delete(IdItem* item);
-
-// An object put in the list as the game's makers inline the list's insert
-// (the airbases', radar towers' and outposts' and a player's new city): at
-// `id`, or for -1 in the first free slot or a new one, which `id` then is.
-// None where `id` names an object already or where `make`, which
-// allocates and constructs it, gives none (no memory). A slot at or below
-// `last` that holds the base's address alone (an object at 0) has it
-// handed to the deferred deletion. The list's calls are `depth` below
-// c.esp.
-void* insert(IdList* list, int32_t& id, const std::function<void*()>& make);
-// An object put in the list at `id`, as insert does for an id and the
-// save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
-// the list's slots made where it has none; where the slot is at or below
-// `last` and holds an item, that item handed to the deferred deletion and
-// the object put in its place; else the list grown to hold `id`, the slots
-// between its last and `id` made free, and the slot taken off the free list.
-void put(IdList* list, int32_t id, void* obj);
 
 } // namespace id_list
 

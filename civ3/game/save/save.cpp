@@ -124,7 +124,6 @@ std::string text(const char* a) { return std::string(civ3::cstr::view(a)); }
 
 void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 
-
 constexpr uint32_t guid_size = 16;
 // The cursor while a game is written or read.
 constexpr platform::input::SystemCursor idc_wait = platform::input::SystemCursor::wait;
@@ -296,20 +295,20 @@ constexpr uint32_t slack = 0x100;
 
 uint32_t civ3::save::save_size() {
 	uint32_t n = header_size;
-	n += civ3::scenario::record_size(&the_scenario());
-	n += static_cast<uint32_t>(civ3::game::record_size(&the_game()));
+	n += the_scenario().record_size();
+	n += the_game().record_size();
 	n += record_size(civ3::game::the_interface().console_record());
-	for (uint32_t i = 0; i < Player::count; ++i) n += civ3::game::player_record_size(player(i));
-	n += civ3::map::world_record_size(static_cast<WorldRecord*>(&the_map()));
+	for (uint32_t i = 0; i < Player::count; ++i) n += player(i)->record_size();
+	n += static_cast<WorldRecord*>(&the_map())->record_size();
 	n += list_records(&the_unit_list());
 	n += list_records(&the_city_list());
 	n += list_records(&civ3::the_colony_list());
 	n += slack;
 	for (uint32_t i = 0; i < Palace::count; ++i) n += record_size(&civ3::the_palaces()[i]);
-	n += static_cast<uint32_t>(civ3::history::record_size(&civ3::the_history()));
+	n += static_cast<uint32_t>(static_cast<int32_t>(civ3::the_history().record_size()));
 	n += record_size(&the_tutorial());
 	n += record_size(civ3::game::the_interface().foreign_advisor_record());
-	n += static_cast<uint32_t>(civ3::replay::size(&civ3::the_replay()));
+	n += static_cast<uint32_t>(static_cast<int32_t>(civ3::the_replay().record_size()));
 	n += static_cast<::civ3::DataIO*>(&civ3::the_mp_object().queue)->record_size();
 	n += record_size(&the_mp_object());
 	n += list_records(&civ3::the_airbase_list());
@@ -572,7 +571,7 @@ void civ3::save::autosave() {
 		autosave_prefix();
 		Date date_storage;
 		Date* date = &date_storage;
-		date::set_turn(date, oldest);
+		date->set_turn(oldest);
 		civ3::game::date_format(civ3::temp_str().ptr(), date);
 		add_extension();
 		crt::remove(civ3::temp_str().ptr());

@@ -41,7 +41,7 @@ void queue_build_city(MpObject* self) {
 	constexpr uint32_t build_city_command = 0x20000002;
 	if (!may_act(self) || self->paused || self->steps_since_reset <= 3) return;
 	if (mp::animation_queued(current_unit()->id)) return;
-	if (!units::can_perform_command(current_unit(), build_city_command)) return;
+	if (!current_unit()->can_perform_command(build_city_command)) return;
 	const uint32_t now = platform::timer::milliseconds();
 	Unit* unit = current_unit();
 	if (!unit) return;

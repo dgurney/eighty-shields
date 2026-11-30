@@ -118,7 +118,7 @@ void records_take_save_players(MpSession* self) {
 		Player* pl = player(p);
 		const int32_t id = pl->id;
 		if (!(bits & (1u << (static_cast<uint32_t>(id) & 31))) || id == 0) continue;
-		char* const name = players::leader_name(pl);
+		char* const name = pl->leader_name();
 		if (std::strcmp(name, mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.data()) != 0)
 			continue;
 		any = true;

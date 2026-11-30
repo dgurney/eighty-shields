@@ -333,8 +333,8 @@ struct NetworkMeeting {
 		phase = net::layer_joined;
 		form->other = other;
 		form->mode = 2;
-		triple_list::clear(&form->their_offers[other]);
-		triple_list::clear(&form->our_offers[other]);
+		form->their_offers[other].clear();
+		form->our_offers[other].clear();
 		ui::diplomacy_form_assemble_tradable_items(form);
 	}
 	~NetworkMeeting() { phase = previous; }
@@ -402,7 +402,7 @@ void test_network_offers(Harness& h) {
 	// for each message.
 	const auto at_peace = [&](auto&& act) {
 		const int32_t other = meeting_other(h);
-players::make_peace(player(the_main_screen().screen_player), other);
+player(the_main_screen().screen_player)->make_peace(other);
 		NetworkMeeting m(h, other);
 		Scenario* s = &the_scenario();
 		int32_t tech = -1;
@@ -452,7 +452,7 @@ void test_network_clear_deal(Harness& h) {
 	using C = DiplomacyForm::Category;
 	for (const auto& [name, meeting] : {std::pair{"without_meeting", 0}, std::pair{"in_meeting", 1}}) {
 		const int32_t other = meeting_other(h);
-players::make_peace(player(the_main_screen().screen_player), other);
+player(the_main_screen().screen_player)->make_peace(other);
 		NetworkMeeting m(h, other);
 		m.put(m.me, C::gold, 0, 10);
 		m.put(other, C::gold, 0, 5);

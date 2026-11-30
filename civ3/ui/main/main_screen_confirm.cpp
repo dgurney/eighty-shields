@@ -70,7 +70,7 @@ void main_screen_fortify(MainScreen* self, Unit* u) {
 			mp::queue_animation(u->id, fortify_kind, -1, platform::timer::milliseconds());
 		}
 	}
-	units::set_state(u, Unit::fortified);
+	u->set_state(Unit::fortified);
 }
 
 uint8_t main_screen_confirm_disband(MainScreen* self, Unit* u) {
@@ -81,8 +81,8 @@ uint8_t main_screen_confirm_disband(MainScreen* self, Unit* u) {
 	civ3::engine::text_param_string(0, name_of(u), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	// Combat, bombard, and ability-0x10 units use DISBAND; others use DISBAND_NONCOM.
 	const auto key = [&] {
-		const auto has = [&](int32_t ability) { return units::has_ability(u, ability); };
-		if (units::attack_strength(u) > 0 || units::defence_strength(u) > 0)
+		const auto has = [&](int32_t ability) { return u->has_ability(ability); };
+		if (u->attack_strength() > 0 || u->defence_strength() > 0)
 			return ::source_literals::str_disband.ptr();
 		if (civ3::scenario::unit_type(u->type)->bombard_strength > 0 && !has(3)) return ::source_literals::str_disband.ptr();
 		if (has(0x10)) return ::source_literals::str_disband.ptr();
@@ -102,7 +102,7 @@ uint8_t main_screen_confirm_sacrifice(MainScreen* self, Unit* u) {
 	construct_game_popup(popup);
 	civ3::game::play_sound_effect(0x31);
 	civ3::engine::text_param_string(0, name_of(u), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	engine::text_param_int(1, units::sacrifice_culture(u));
+	engine::text_param_int(1, u->sacrifice_culture());
 	set_text(static_cast<Popup*>(popup), ::source_literals::str_sacrifice.ptr());
 	const bool chosen = static_cast<uint32_t>(civ3::ui::popup_show(static_cast<civ3::Popup*>(popup), 0, 0)) == 0;
 	civ3::game::play_sound_effect(chosen ? 0x33u : 0x32u);
@@ -115,9 +115,9 @@ uint8_t main_screen_confirm_upgrade(MainScreen*, Unit* u) {
 	Popup* popup = &popup_storage;
 	construct_game_popup(static_cast<GamePopup*>(popup));
 	civ3::engine::text_param_string(0, civ3::scenario::unit_type(u->type)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const int32_t to = units::upgrade_type(u);
+	const int32_t to = u->upgrade_type();
 	civ3::engine::text_param_string(1, civ3::scenario::unit_type(to)->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	engine::text_param_int(0, units::upgrade_cost(u));
+	engine::text_param_int(0, u->upgrade_cost());
 	set_text(popup, ::source_literals::str_upgrade.ptr());
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) == 1) {
 		game_popup_destruct(static_cast<GamePopup*>(popup));
@@ -138,7 +138,7 @@ void main_screen_found_city(MainScreen* self) {
 		construct_game_popup(popup);
 		for (;;) {
 			Popup* form = static_cast<Popup*>(get_popup_form());
-			players::next_city_name(player(self->screen_player), offered.ptr(), nullptr);
+			player(self->screen_player)->name_next_city(offered.ptr(), nullptr);
 			if (civ3::net::is_multiplayer()) {
 				// Multiplayer automatically uses the suggested city name.
 				snippet_state::entered_text()[0].assign(offered.view());
@@ -164,7 +164,7 @@ void main_screen_found_city(MainScreen* self) {
 		}
 		destroy_game_popup(popup);
 	}
-	City* city = units::found_city(u, static_cast<const char*>(name.ptr()), -1);
+	City* city = u->found_city(static_cast<const char*>(name.ptr()), -1);
 	if (!city) return;
 	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
@@ -172,7 +172,7 @@ void main_screen_found_city(MainScreen* self) {
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	MainScreen* screen = &the_main_screen();
 	main_screen_map_message(screen, int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr(), 1);
-	cities::zoom_to(city, 0);
+	city->zoom_to(0);
 	if (!civ3::ui::main_screen_tile_on_screen(screen, city->x, city->y, 0, 0))
 		return;
 	Tile* tile = map::tile_at(city->x, city->y);

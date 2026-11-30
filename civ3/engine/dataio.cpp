@@ -112,7 +112,7 @@ civ3::DataIO::DataIO() {
 	fourcc = civ3::fourcc("XXXX");
 }
 civ3::Vtable civ3::DataIO::dataio_class() const { return CIV3_VTABLE(dataio_vtable); }
-civ3::DataIO* civ3::DataIO::delete_this(uint32_t flags) { return civ3::game::dataio_delete(this, flags); }
+civ3::DataIO* civ3::DataIO::delete_this(uint32_t a0) { return civ3::game::dataio_delete(this, a0); }
 uint32_t civ3::DataIO::serialize_record(bool to_bytes, void* bytes) { return engine::dataio_serialize(this, to_bytes, bytes); }
 uint32_t civ3::DataIO::write(void* bytes) { return engine::dataio_write(this, bytes); }
 uint32_t civ3::DataIO::read(void* bytes) { return engine::dataio_read(this, bytes); }

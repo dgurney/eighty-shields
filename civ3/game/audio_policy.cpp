@@ -162,7 +162,7 @@ CIV3_GLOBAL(current_unit_sound, current_unit_sound, uint32_t);
 CIV3_GLOBAL(ok_click_pitch, ok_click_pitch, int32_t);
 
 char* resolve_sound(const char* name, bool fatal) {
-	return civ3::paths::scenario_resolve(&civ3::the_scenario(), name, fatal);
+	return civ3::the_scenario().resolve(name, fatal);
 }
 
 void stop_map_music() {

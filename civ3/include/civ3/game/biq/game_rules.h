@@ -93,32 +93,24 @@ struct GameSetup {
 	// The bit of `rules` that the loader sets for a scenario before 12.08
 	// [what it enables: not known].
 	static constexpr uint32_t added_in_12_08 = 0x40000;
+
+	uint32_t set_playable_civ_count(uint32_t count);
+	uint32_t destruct();
+	uint32_t reset();
+	int32_t read(CrtFile* file, uint32_t version_bits);
+	// The alliance of a playable civilization (a RACE record's index): its
+	// entry in civ_alliances, 0 for one that is not playable.
+	int32_t civ_alliance(int32_t civ);
+	// Whether any playable civilization is in an alliance (an entry of
+	// civ_alliances not 0).
+	bool has_alliances();
+	// Whether a civilization (a RACE record's index) may be played: one of the
+	// playable civilizations, or any where the list is empty.
+	bool is_playable(int32_t civ);
+	// write(file): the record's length and fields (writer.h), as the reader
+	// reads the newer format. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
-
-namespace game_setup {
-
-uint32_t set_playable_civ_count(GameSetup* g, uint32_t count);
-uint32_t destruct(GameSetup* g);
-uint32_t reset(GameSetup* g);
-int32_t read(GameSetup* g, CrtFile* file, uint32_t version_bits);
-
-// The alliance of a playable civilization (a RACE record's index): its
-// entry in civ_alliances, 0 for one that is not playable.
-int32_t civ_alliance(GameSetup* g, int32_t civ);
-
-// Whether any playable civilization is in an alliance (an entry of
-// civ_alliances not 0).
-bool has_alliances(GameSetup* g);
-
-// Whether a civilization (a RACE record's index) may be played: one of the
-// playable civilizations, or any where the list is empty.
-bool is_playable(GameSetup* g, int32_t civ);
-
-// write(file): the record's length and fields (writer.h), as the reader
-// reads the newer format. Returns fseek's result.
-int32_t write(GameSetup* g, CrtFile* file);
-
-} // namespace game_setup
 
 // A culture level's name in the RULE record, 64 bytes each.
 struct CultureLevelName {
@@ -205,29 +197,25 @@ struct Rules {
 	};
 	// The most spaceship parts the reader allocates for.
 	static constexpr int32_t max_spaceship_part_count = 100;
+
+	uint32_t reset();
+	uint32_t destruct();
+	civ3::biq::Rules* delete_with(uint32_t flags);
+
+	int32_t read(CrtFile* f);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
+	// The culture level of a total of culture points: the first level i whose
+	// border_expansion_multiplier << i is not below it, else the last
+	// (culture_level_count - 1, 0 for none).
+	int32_t culture_level(int32_t points);
 };
-
-namespace rules {
-
-int32_t read(Rules* r, CrtFile* f);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Rules* r, CrtFile* file);
-// The culture level of a total of culture points: the first level i whose
-// border_expansion_multiplier << i is not below it, else the last
-// (culture_level_count - 1, 0 for none).
-int32_t culture_level(Rules* r, int32_t points);
-
-} // namespace rules
 
 } // namespace civ3::biq
 
 namespace civ3::game {
 
 civ3::biq::GameSetup* biq_game_setup_construct(civ3::biq::GameSetup* g);
-uint32_t biq_rules_reset(civ3::biq::Rules* r);
-uint32_t biq_rules_destruct(civ3::biq::Rules* r);
-civ3::biq::Rules* biq_rules_scalar_deleting_destructor(civ3::biq::Rules* r, uint32_t flags);
 
 } // namespace civ3::game

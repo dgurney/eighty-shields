@@ -129,9 +129,6 @@ int32_t save_file_dialog(char* out, uint32_t);
 // start_pending (none in a network game). A Load, or 1 where the player
 // cancels.
 int32_t load_game_dialog(char* path);
-// The scenario's last load marked as failed (0x0059a260), as a load that
-// fails leaves it.
-void scenario_clear_loaded(Scenario* self);
 // A string copied, the original load_game's of the magic (0x005cdc50): the
 // bytes the file gives it, its own, its NUL and the end-of-text mark after
 // it. The hand-written load_game compares the magic in place.

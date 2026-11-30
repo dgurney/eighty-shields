@@ -45,45 +45,38 @@ struct Tutorial : DataIO {
 		one_city = 14, civil_disorder = 15, ship = 16, air_unit = 17, first_city_management = 18,
 		production_button = 19, shields = 20, citizens = 21,
 	};
+
+	// Where it runs: its texts freed (null after) and it stopped, as
+	// set_on(false) does; nothing where it does not.
+	void unload();
+	// (0x005b0b50) Its texts loaded where it does not run yet: the four lines
+	// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
+	// the name), each in a block of its own, and it running; 1 where the file
+	// or the key is missing, which leaves it as it was, else 0.
+	uint32_t load();
+	// It started (its texts loaded, load's result) where it does not
+	// run yet, or stopped (unload), as the preferences' check box and the
+	// game's start and load ask (0x005b0b00); 0 but for the load.
+	uint32_t set_on(bool on);
+	// Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
+	bool disorder_lesson(City* city);
+	// The lessons of the selected unit and their helpers
+	// (civ3/game/tutorial_lessons.cpp).
+	void show_lesson(const char* lesson_key, uint32_t flags);
+	void unit_lessons();
+	bool city_site_lesson(Unit* u);
+	bool irrigate_lesson(Unit* u);
+	bool mine_lesson(Unit* u);
+	bool road_lesson(Unit* u);
+	bool luxury_lesson(Unit* u);
+	bool one_city_lesson(Unit* u);
+	int32_t unit_type_needing(int32_t resource);
+	int32_t city_site_kind(int32_t* site, int32_t* other);
+	int32_t strategic_resource_near(Unit* u);
+	int32_t luxury_near(Unit* u);
 };
 
 inline constexpr SavedRange<Tutorial> tutorial_block = CIV3_SAVED(Tutorial, on, given);
 
-namespace tutorial {
-
-// Where it runs: its texts freed (null after) and it stopped, as
-// set_on(false) does; nothing where it does not.
-void unload(Tutorial* self);
-
-// (0x005b0b50) Its texts loaded where it does not run yet: the four lines
-// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
-// the name), each in a block of its own, and it running; 1 where the file
-// or the key is missing, which leaves it as it was, else 0.
-uint32_t load(Tutorial* self);
-
-// It started (its texts loaded, load's result) where it does not
-// run yet, or stopped (unload), as the preferences' check box and the
-// game's start and load ask (0x005b0b00); 0 but for the load.
-uint32_t set_on(Tutorial* self, bool on);
-
-// Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
-bool disorder_lesson(Tutorial* self, City* city);
-
-// The lessons of the selected unit and their helpers
-// (civ3/game/tutorial_lessons.cpp).
-void show_lesson(Tutorial* self, const char* lesson_key, uint32_t flags);
-void unit_lessons(Tutorial* self);
-bool city_site_lesson(Tutorial* self, Unit* u);
-bool irrigate_lesson(Tutorial* self, Unit* u);
-bool mine_lesson(Tutorial* self, Unit* u);
-bool road_lesson(Tutorial* self, Unit* u);
-bool luxury_lesson(Tutorial* self, Unit* u);
-bool one_city_lesson(Tutorial* self, Unit* u);
-int32_t unit_type_needing(Tutorial* unread, int32_t resource);
-int32_t city_site_kind(Tutorial* self, int32_t* site, int32_t* other);
-int32_t strategic_resource_near(Tutorial* unread, Unit* u);
-int32_t luxury_near(Tutorial* unread, Unit* u);
-
-} // namespace tutorial
 } // namespace civ3
 

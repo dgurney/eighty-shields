@@ -172,7 +172,7 @@ uint32_t civ3::ui::preferences_close(civ3::AudioPreferences* prefs) {
 				    civ3::mp_running())
 					civ3::net::send_preferences(&civ3::the_mp_object(), static_cast<uint32_t>(civ3::the_main_screen().screen_player), checked);
 			} else if (flag == 0xfffffffeu)
-				tutorial::set_on(&civ3::the_tutorial(), prefs->box(i)->any_checked());
+				civ3::the_tutorial().set_on(prefs->box(i)->any_checked());
 		}
 		civ3::scroll_speed() = static_cast<uint32_t>(prefs->animation_speed);
 		const int32_t main = civ3::ftol(prefs->main_volume);
@@ -243,7 +243,7 @@ void civ3::ui::preferences_run(civ3::AudioPreferences* prefs) {
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::surface_init(surface, civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
-	char* const file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_preferences_background.ptr(), true);
+	char* const file = civ3::the_scenario().resolve(::source_literals::str_preferences_background.ptr(), true);
 	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
 	engine::WindowSurface* canvas = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t height = canvas ? canvas->get_height() : 0;

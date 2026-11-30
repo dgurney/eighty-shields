@@ -223,7 +223,7 @@ void animator_update(Animator* self) {
 		// On a volcano (0x005da570, inlined), moved with its
 		// eruption.
 		if (static_cast<uint32_t>(t->terrain_type()) == Tile::volcano)
-			civ3::tile::volcano_offset(t, &at_x, &at_y);
+			t->volcano_offset(&at_x, &at_y);
 		civ3::ui::animator_draw_animation(self, a, reinterpret_cast<int32_t*>(one), at_x, at_y);
 		if (a->kind != 1 && a->unknown_184)
 			engine::animation_draw_extra(a, map_canvas, at_x, at_y, 1);
@@ -411,13 +411,13 @@ void animator_draw_deaths(Animator* self, int32_t* changed, uint8_t x_wrap, uint
 		if (!a->info || (a->kind == Animation::death) != (deaths != 0)) continue;
 		// Its tile by its x and y's words, as the original indexes it.
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(a->tile_y) + (static_cast<uint16_t>(a->tile_x) >> 1)) & 0xffff;
-		Tile* tile = civ3::map::tile(&civ3::the_map(), static_cast<int32_t>(index));
+		Tile* tile = civ3::the_map().tile(static_cast<int32_t>(index));
 		engine::animation_decode_frame(a, 0, -1);
 		animator_place(self, &view_x, &view_y, a->tile_x, a->tile_y, x_wrap, y_wrap);
 		at_x = view_x;
 		at_y = view_y;
-		if (civ3::tile::is_volcano(tile))
-			civ3::tile::volcano_offset(tile, &at_x, &at_y);
+		if (tile->is_volcano())
+			tile->volcano_offset(&at_x, &at_y);
 		civ3::ui::animator_draw_animation(self, a, drawn, at_x, at_y);
 		if (a->kind != Animation::idle && a->unknown_184)
 			engine::animation_draw_extra(a, &the_main_screen().turn_window, at_x, at_y, 1);
@@ -509,7 +509,7 @@ void animator_draw_units(Animator* self, int32_t* changed, uint8_t x_wrap, uint8
 	IdList* units = &the_unit_list();
 	TileUnits* chains = &the_tile_units();
 	const auto has = [&](Unit* u, uint32_t ability) {
-		return static_cast<uint8_t>(civ3::units::has_ability(u, static_cast<int32_t>(ability))) != 0;
+		return static_cast<uint8_t>(u->has_ability(static_cast<int32_t>(ability))) != 0;
 	};
 	// An attack's animation (kinds 3 to 5) of a unit that is network_ready.
 	const auto attacking = [](Unit* u) {
@@ -527,10 +527,10 @@ void animator_draw_units(Animator* self, int32_t* changed, uint8_t x_wrap, uint8
 			// The army's units on its tile, by the tile's chain.
 			const int32_t x = u->x, y = u->y;
 			int32_t id = -1;
-			if (civ3::map::in_bounds(&civ3::the_map(), x, y)) {
+			if (civ3::the_map().in_bounds(x, y)) {
 				civ3::Tile* tile = civ3::map::tile_at(x, y);
 				const uint32_t first = static_cast<uint32_t>(tile->get_unit());
-				id = civ3::tile_units::get(&civ3::the_tile_units(), static_cast<int32_t>(first), &cursor);
+				id = civ3::the_tile_units().get(static_cast<int32_t>(first), &cursor);
 			}
 			while (id != -1) {
 				Unit* member(static_cast<Unit*>(units->object(id)));
@@ -583,8 +583,8 @@ void animator_collect_units(Animator* self) {
 	Game* game = &the_game();
 	for (int32_t y = screen->screen_tile_top; y <= screen->screen_tile_bottom; ++y) {
 		for (int32_t x = screen->screen_tile_right - 1; x >= screen->screen_tile_left; --x) {
-			const int32_t wx = civ3::map::wrap_x(&civ3::the_map(), x);
-			const int32_t wy = civ3::map::wrap_y(&civ3::the_map(), y);
+			const int32_t wx = civ3::the_map().wrap_x(x);
+			const int32_t wy = civ3::the_map().wrap_y(y);
 			if (wx < 0 || wx >= map->width || wy < 0 || wy >= map->height || ((wx ^ wy) & 1)) continue;
 			Unit* u = civ3::ui::main_screen_unit_at(screen, wx, wy, nullptr);
 			if (!u || u->spent) continue;
@@ -604,7 +604,7 @@ void animator_collect_units(Animator* self) {
 					bool shown = (game->debug_bits & reveal_all) == reveal_all;
 					if (!shown) {
 						const int32_t ty = wy == -1 ? under->y : wy, tx = wx == -1 ? under->x : wx;
-						shown = static_cast<uint8_t>(civ3::players::sees_tile(player(p), tx, ty)) ||
+						shown = static_cast<uint8_t>(player(p)->sees_tile(tx, ty)) ||
 						        (player(p)->contact[under->owner] &
 						         Player::military_map);
 					}
@@ -637,10 +637,10 @@ void animator_queue_animations(Animator* self, PointerVector* v) {
 	const auto seen = [&](int32_t x, int32_t y, bool two_by_index) {
 		const uint32_t index = (static_cast<uint32_t>(static_cast<int32_t>(map->width) >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		const uint32_t bit = 1u << (player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->id & 0x1f);
-		const uint32_t v0 = civ3::map::tile(&civ3::the_map(), static_cast<int32_t>(index))->visible[0];
+		const uint32_t v0 = civ3::the_map().tile(static_cast<int32_t>(index))->visible[0];
 		uint32_t v1, v2, recon;
 		if (two_by_index) {
-			v1 = civ3::map::tile(&civ3::the_map(), static_cast<int32_t>(index))->visible[1];
+			v1 = civ3::the_map().tile(static_cast<int32_t>(index))->visible[1];
 			v2 = civ3::map::tile_at(x, y)->visible[2];
 			recon = civ3::map::tile_at(x, y)->visible_by_recon;
 		} else {
@@ -657,8 +657,8 @@ void animator_queue_animations(Animator* self, PointerVector* v) {
 	if (screen->screen_tile_bottom < screen->screen_tile_top) bottom += map->height;
 	for (int32_t y = screen->screen_tile_top; y <= bottom; ++y) {
 		for (int32_t x = right - 1; x >= screen->screen_tile_left; --x) {
-			const int32_t wx = civ3::map::wrap_x(&civ3::the_map(), x);
-			const int32_t wy = civ3::map::wrap_y(&civ3::the_map(), y);
+			const int32_t wx = civ3::the_map().wrap_x(x);
+			const int32_t wy = civ3::the_map().wrap_y(y);
 			if (wx < 0 || wx >= map->width || wy < 0 || wy >= map->height || ((wx ^ wy) & 1)) continue;
 			City* city = civ3::map::city_at(wx, wy);
 			if (!city || !seen(wx, wy, false) || city->animation_id <= 0) continue;
@@ -744,7 +744,7 @@ uint8_t unit_seen_by(Unit* u, int32_t player, int32_t x, int32_t y) {
 	Map* map = &the_map();
 	const auto tile = [&] {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
-		return map::tile(map, static_cast<int32_t>(index));
+		return map->tile(static_cast<int32_t>(index));
 	};
 	uint32_t seen = tile()->visible[0];
 	seen |= tile()->visible[1];

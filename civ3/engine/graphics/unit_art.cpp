@@ -383,7 +383,7 @@ void civ3::engine::unit_art_refresh(civ3::UnitArt* units) {
 // where asked, its kinds' sounds.
 void civ3::engine::unit_art_load_animation(UnitArt* units, const char* path, Animation* a, int32_t player, uint32_t flags, uint32_t, bool sounds) {
 	let_go(units, a);
-	const char* const resolved = (paths::scenario_resolve(&the_scenario(), path, true));
+	const char* const resolved = (the_scenario().resolve(path, true));
 	UnitTypeArt* art(0);
 	bool found = false;
 	civ3::ListNode* loaded = static_cast<ListNode*>(units->loaded);
@@ -469,10 +469,10 @@ void civ3::engine::unit_clear_worker_animation(UnitArt*, Unit* u) {
 void civ3::engine::unit_refresh_art(UnitArt* units, Unit* u) {
 	const int32_t owner = u->owner;
 	char* const path = temp_str().ptr();
-	if (!civ3::units::animation_path(&the_scenario(), u, player(owner)->era, path, owner)) return;
+	if (!the_scenario().animation_path(u, player(owner)->era, path, owner)) return;
 	Animation* a = &u->animation;
 	UnitTypeArt* art = a->art();
-	const char* const resolved = (paths::scenario_resolve(&the_scenario(), static_cast<const char*>(path), true));
+	const char* const resolved = (the_scenario().resolve(static_cast<const char*>(path), true));
 	const char* const name = art->ini_path();
 	if (std::string_view(name) == resolved) return;
 	let_go(units, a);
@@ -498,9 +498,9 @@ void civ3::engine::animations_step(UnitArt* units, uint32_t seconds_bits, Unit**
 		Unit* u = drawing_units[i];
 		if (u->id < 0) continue;
 		if (u->animation.holds_art) u->animation.update(units->step_bits());
-		if (!civ3::units::has_ability(u, int32_t{civ3::biq::UnitType::army})) continue;
+		if (!u->has_ability(int32_t{civ3::biq::UnitType::army})) continue;
 		Unit* again = drawing_units[i];
-		const int32_t left = civ3::units::max_hit_points(again) - again->damage;
+		const int32_t left = again->max_hit_points() - again->damage;
 		if (left <= 0) continue;
 		Unit* army = drawing_units[i];
 		const int32_t top = army->army_top_defender;
@@ -589,7 +589,7 @@ void civ3::engine::units_set_animations() {
 		civ3::Animation* a = &u->animation;
 		if (u->state == civ3::Unit::fortified &&
 		    static_cast<uint8_t>(unit_type_art_has(a->art(), Animation::fortify)) &&
-		    !civ3::units::containing_army(u)) {
+		    !u->containing_army()) {
 			a->kind = civ3::Animation::fortify;
 			a->frame = civ3::animations::art_frame_count(static_cast<civ3::UnitTypeArt*>(a->info), int32_t{civ3::Animation::fortify}) - 1;
 			a->queued_kind = 0;
@@ -605,11 +605,11 @@ void civ3::engine::units_set_animations() {
 namespace {
 
 void append_dword(DwordList* list, civ3::Word value) {
-	civ3::int_vector::push_dword(list, value);
+	list->push_dword(value);
 }
 
 char* resolve(const char* name) {
-	return civ3::paths::scenario_resolve(&civ3::the_scenario(), name, true);
+	return civ3::the_scenario().resolve(name, true);
 }
 
 // Free a block below the frame the caller keeps.

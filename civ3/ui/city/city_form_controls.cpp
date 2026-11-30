@@ -276,7 +276,7 @@ uint32_t civ3::ui::city_list_right_press(Form* form_base, int32_t x, int32_t y) 
 	civ3::City* city(civ3::the_city_form().city);
 	if (city->owner != static_cast<uint32_t>(civ3::the_main_screen().screen_player)) {
 		if (civ3::net::is_multiplayer()) return 0u;
-		if (!civ3::game::has_debug_bit(&the_game(), 4)) return 0u;
+		if (!the_game().has_debug_bit(4)) return 0u;
 	}
 	if (!rows->count) return 0u;
 	int32_t dy = y - p->top_margin;

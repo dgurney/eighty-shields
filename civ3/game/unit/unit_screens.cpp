@@ -50,8 +50,6 @@ constexpr uint32_t scientific_icon = 2;
 
 } // namespace
 
-namespace civ3::units {
-
 // The frame: its question's game popup 0x26c0 below the entry esp. Its
 // selection by the screen's player: none of a unit in an army (its
 // container's ability 0x12). A worker at a job is first asked whether to
@@ -60,14 +58,15 @@ namespace civ3::units {
 // its group and its orders, a ship fortified or on sentry updates its
 // sight, a unit leaves its transport where it stands on its own element,
 // and it is selected, or told it has already moved.
-void select(Unit* u) {
-	if (Unit* army = find_unit(&the_unit_list(), u->container); army && has_ability(army, UnitType::army))
+void civ3::Unit::select() {
+	Unit* u = this;
+	if (Unit* army = find_unit(&the_unit_list(), u->container); army && army->has_ability(UnitType::army))
 		return;
 	if (const int32_t job = u->job; job != -1) {
 		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		auto& record = civ3::the_scenario().worker_jobs[job];
 		civ3::engine::text_param_string(0, record.order.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		const int32_t turns = job_turns_left(u, job);
+		const int32_t turns = u->job_turns_left(job);
 		engine::text_param_int(0, turns);
 		popup.text(::source_literals::str_confirm_cancel_terraform.ptr(), none, nullptr, 0);
 		const auto choice = static_cast<uint32_t>(popup.show());
@@ -78,20 +77,20 @@ void select(Unit* u) {
 		net::unit_wake(&the_mp_object(), u);
 		return;
 	}
-	if (u->group_move) leave_group(u);
+	if (u->group_move) u->leave_group();
 	const bool ship = civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea;
 	const bool watching = ship && (u->state == Unit::fortified || u->state == Unit::sentry);
 	u->clear_orders();
-	if (watching) update_sight(u, false, false, true);
+	if (watching) u->update_sight(false, false, true);
 	if (u->container != -1) {
 		Map* map = &the_map();
 		const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xFFFF) >> 1)) & 0xFFFF);
-		Tile* here = map::tile(map, index);
+		Tile* here = map->tile(index);
 		const bool sea = civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea;
 		if (static_cast<uint8_t>(here->is_water()) == (sea ? 1 : 0))
-			disembark(u, -1, -1);
+			u->disembark(-1, -1);
 	}
-	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(u->moves_used));
+	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(u->max_move_points()) - static_cast<uint32_t>(u->moves_used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
 		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr(), 0);
@@ -105,26 +104,27 @@ void select(Unit* u) {
 // its sight, a unit leaves its transport where it stands on its own
 // element, and the screen's player's is selected, or told it has already
 // moved.
-void activate(Unit* u) {
+void civ3::Unit::activate() {
+	Unit* u = this;
 	if (u->unknown_22c != 0) return;
-	if (Unit* army = find_unit(&the_unit_list(), u->container); army && has_ability(army, UnitType::army))
+	if (Unit* army = find_unit(&the_unit_list(), u->container); army && army->has_ability(UnitType::army))
 		return;
-	if (u->group_move) leave_group(u);
+	if (u->group_move) u->leave_group();
 	const bool ship = civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea;
 	const bool watching = ship && (u->state == Unit::fortified || u->state == Unit::sentry);
 	u->clear_orders();
-	if (watching) update_sight(u, false, false, true);
+	if (watching) u->update_sight(false, false, true);
 	if (u->container != -1) {
 		Map* map = &the_map();
 		const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xFFFF) >> 1)) & 0xFFFF);
-		Tile* here = map::tile(map, index);
+		Tile* here = map->tile(index);
 		const bool sea = civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea;
 		if (static_cast<uint8_t>(here->is_water()) == (sea ? 1 : 0))
-			disembark(u, -1, -1);
+			u->disembark(-1, -1);
 	}
 	if (u->owner != civ3::game::the_interface().screen_player()) return;
 	const int32_t used = u->moves_used;
-	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(used));
+	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(u->max_move_points()) - static_cast<uint32_t>(used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
 		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr(), 0);
@@ -133,6 +133,8 @@ void activate(Unit* u) {
 	civ3::game::the_interface().select_unit(u, 0);
 }
 
+namespace civ3::units {
+
 // The frame: the entry's name 0x104 below the entry esp. The icon of a
 // type for a player (cdecl): the number of its PediaIcons entry
 // UNITICON_<the type's Civilopedia entry>, with _SCI for a scientific
@@ -140,7 +142,7 @@ void activate(Unit* u) {
 // without the era, else the type's own icon.
 int32_t icon_index(int32_t type, int32_t player, uint32_t flags) {
 	civ3::FixedString<260> name{};
-	char* const file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_pedia_icons.ptr(), true);
+	char* const file = civ3::the_scenario().resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
 	UnitType* t = civ3::scenario::unit_type(type);
 	const auto start = [&] {
 		name.assign((::source_literals::str_unit_icon.ptr()));

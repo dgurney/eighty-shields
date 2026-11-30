@@ -90,23 +90,23 @@ Civilization* civ_of(int32_t race) {
 bool knows(Player* p, int32_t t) {
 	return t != civ3::the_scenario().tech_count && (static_cast<uint32_t>(civ3::the_game().per_tech_1[t]) & civ3::bit(p->id)) != 0;
 }
-void give(Player* p, int32_t t) { civ3::players::unlock_technology(p, t, 0u, 1u, 0u); }
+void give(Player* p, int32_t t) { p->unlock_technology(t, 0u, 1u, 0u); }
 
 // The unit type it starts with for `type`: the last of the types that
 // `type` upgrades to in turn that it can build, or `type` itself.
 int32_t best_upgrade(Player* p, int32_t type) {
 	int32_t best = type;
 	for (int32_t next = civ3::scenario::unit_type(type)->upgrade_to; next != -1; next = civ3::scenario::unit_type(next)->upgrade_to) {
-		if (civ3::players::can_build_unit(p, next, 0, false))
+		if (p->can_build_unit(next, 0, false))
 			best = next;
 	}
 	return best;
 }
 void spawn(Player* p, int32_t type, uint32_t x, uint32_t y) {
-	civ3::players::spawn_unit(p, type, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	p->spawn_unit(type, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 }
 void enter_eras(Player* p) {
-	while (civ3::players::advance_era(p)) civ3::players::enter_new_era(p, 1u, 1u);
+	while (p->advance_era()) p->enter_new_era(1u, 1u);
 }
 
 // Its difficulty: a person's the game's, an AI's the RULE's default.
@@ -122,17 +122,17 @@ void remove_holdings(Player* p) {
 	for (int32_t i = 0; i <= units->last; ++i) {
 		Unit* u{static_cast<Unit*>(units->object(i))};
 		if (u && u->owner == p->id)
-			civ3::units::despawn(u, 0, false, false, false, false, false, false);
+			u->despawn(0, false, false, false, false, false, false);
 	}
 	IdList* cities = &civ3::the_city_list();
 	for (int32_t i = 0; i <= cities->last; ++i) {
 		City* city{static_cast<City*>(cities->object(i))};
-		if (city && int32_t{city->owner} == p->id) civ3::cities::raze(city, 0, false);
+		if (city && int32_t{city->owner} == p->id) city->raze(0, false);
 	}
 	IdList* colonies = &civ3::the_colony_list();
 	for (int32_t i = 0; i <= colonies->last; ++i) {
 		MapBuilding* colony{static_cast<MapBuilding*>(colonies->object(i))};
-		if (colony && int32_t{colony->owner} == p->id) civ3::buildings::remove_colony(colony, true);
+		if (colony && int32_t{colony->owner} == p->id) colony->remove_colony(true);
 	}
 }
 
@@ -158,7 +158,7 @@ void reset_relations(Player* p, int32_t k) {
 	p->treaties[static_cast<int32_t>(q)] = 0;
 	p->alliances[static_cast<int32_t>(q)] = 0;
 	p->embargoes[static_cast<int32_t>(q)] = 0;
-	civ3::triple_list::clear(&p->lists[static_cast<int32_t>(q)]);
+	p->lists[static_cast<int32_t>(q)].clear();
 	p->contact_waiting[static_cast<int32_t>(q)] = 0;
 	p->contact_kind[static_cast<int32_t>(q)] = -1;
 	p->deal_waiting[static_cast<int32_t>(q)] = 0;
@@ -168,27 +168,26 @@ void reset_relations(Player* p, int32_t k) {
 	p->deal_no_audience[static_cast<int32_t>(q)] = 0;
 	p->deal_meeting[static_cast<int32_t>(q)] = 0;
 	p->deal_their_proposal[static_cast<int32_t>(q)] = 0;
-	civ3::triple_list::clear(&p->hotseat_offers[static_cast<int32_t>(q)]);
-	civ3::triple_list::clear(&p->lists_1ed0[static_cast<int32_t>(q)]);
+	p->hotseat_offers[static_cast<int32_t>(q)].clear();
+	p->lists_1ed0[static_cast<int32_t>(q)].clear();
 	p->hotseat_accepted[static_cast<int32_t>(q)] = 0;
 	if (p->id != 0 && k != 0 && k != p->id) {
 		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting
 		// its one item.
-		civ3::triple_list::append(&p->lists[static_cast<int32_t>(q)], deal_header_kind, 0, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_game().turn) + static_cast<uint32_t>(deal_header_turns)));
+		p->lists[static_cast<int32_t>(q)].append(deal_header_kind, 0, static_cast<int32_t>(static_cast<uint32_t>(civ3::the_game().turn) + static_cast<uint32_t>(deal_header_turns)));
 		static_cast<civ3::TripleNode*>(p->lists[static_cast<int32_t>(q)].tail)->item[1] = 1;
-		civ3::triple_list::append(&p->lists[static_cast<int32_t>(q)], 0, 0, 0);
+		p->lists[static_cast<int32_t>(q)].append(0, 0, 0);
 	}
 }
 
 } // namespace
 
-namespace civ3::players {
-
-void start(Player* p, int32_t race) {
-	civ3::players::free_arrays(p);
-	civ3::players::free_landmass_arrays(p);
-	civ3::players::allocate_landmass_arrays(p, 0);
+void civ3::Player::start(int32_t race) {
+	Player* p = this;
+	p->free_arrays();
+	p->free_landmass_arrays();
+	p->allocate_landmass_arrays(0);
 	p->race = race;
 	p->unknown_24 = 0;
 	p->unknown_28 = 0;
@@ -198,13 +197,13 @@ void start(Player* p, int32_t race) {
 	p->capital_taker = -1;
 	// Only the low word, as the original writes it.
 	p->army_count = 0;
-	civ3::players::set_capital(p, nullptr);
+	p->set_capital(nullptr);
 	p->culture.level = 0;
 	p->culture.total = 0;
 	p->culture.per_turn = 0;
 	p->culture.owner = p->id;
-	p->espionage[0].owner = p->id;
-	p->espionage[1].owner = p->id;
+	p->espionage_record(0)->owner = p->id;
+	p->espionage_record(1)->owner = p->id;
 	p->mobilized = 0;
 	p->tiles_discovered = 0;
 	p->tech_acquired_pending = 0;
@@ -221,13 +220,13 @@ void start(Player* p, int32_t race) {
 	const int32_t id = p->id;
 	const int32_t lead = id >= 0 ? id - 1 : id;
 	if (id != 0 && has_leaders() && lead < civ3::the_scenario().leader_count) {
-		split_treasury(p->gold_key, p->gold_rest, leader(lead)->start_cash);
-		set_government(p, leader(lead)->government);
+		players::split_treasury(p->gold_key, p->gold_rest, leader(lead)->start_cash);
+		p->set_government(leader(lead)->government);
 		const int32_t difficulty = leader(lead)->difficulty;
 		p->difficulty = difficulty == game_difficulty ? default_difficulty(p) : difficulty;
 	} else {
-		split_treasury(p->gold_key, p->gold_rest, civ3::the_scenario().rules.starting_treasury);
-		set_government(p, civ3::the_scenario().default_government);
+		players::split_treasury(p->gold_key, p->gold_rest, civ3::the_scenario().rules.starting_treasury);
+		p->set_government(civ3::the_scenario().default_government);
 		p->difficulty = default_difficulty(p);
 	}
 
@@ -240,11 +239,11 @@ void start(Player* p, int32_t race) {
 	p->research_turns = 0;
 	p->future_techs = 0;
 	p->luxury_rate = 0;
-	recompute_economy(p);
+	p->recompute_economy();
 	p->science_rate = start_rate;
-	recompute_economy(p);
+	p->recompute_economy();
 	p->tax_rate = start_rate;
-	recompute_economy(p);
+	p->recompute_economy();
 
 	remove_holdings(p);
 
@@ -260,7 +259,7 @@ void start(Player* p, int32_t race) {
 		p->units_by_strategy[k] = 0;
 		p->units_in_production[k] = 0;
 	}
-	p->record_version = record_version;
+	p->record_version = ::record_version;
 	p->unit_count = 0;
 	p->military_unit_count = 0;
 	p->city_count = 0;
@@ -297,13 +296,13 @@ void start(Player* p, int32_t race) {
 
 	// The rest is for a player in the game.
 	if (!(the_game().player_bits & civ3::bit(p->id))) return;
-	civ3::players::free_arrays(p);
-	civ3::players::allocate_arrays(p);
-	civ3::players::clear_arrays(p);
-	civ3::players::clear_arrays(p);
-	const int32_t landmasses = continent_count(&the_map());
-	civ3::players::free_landmass_arrays(p);
-	civ3::players::allocate_landmass_arrays(p, landmasses);
+	p->free_arrays();
+	p->allocate_arrays();
+	p->clear_arrays();
+	p->clear_arrays();
+	const int32_t landmasses = the_map().continent_count();
+	p->free_landmass_arrays();
+	p->allocate_landmass_arrays(landmasses);
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t k = static_cast<uint32_t>(i);
 		p->unknown_1600[static_cast<int32_t>(k)] = 0;
@@ -365,7 +364,7 @@ void start(Player* p, int32_t race) {
 	if ((game->flags & flag_games) && civ3::the_scenario().game_setup.place_captured_units)
 		spawn(p, civ3::the_scenario().rules.flag_unit, x, y);
 	if ((game->flags & victory_point_games) && civ3::the_scenario().game_setup.auto_place_victory_locations)
-		civ3::map::add_victory_location(&civ3::the_map(), static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(none));
+		civ3::the_map().add_victory_location(static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(none));
 	if (static_cast<uint8_t>(civ_of(p->race)->has_trait(static_cast<int32_t>(expansionist)))) {
 		const int32_t scout = civ3::the_scenario().rules.scout_unit;
 		if (scout >= 0) spawn(p, best_upgrade(p, scout), x, y);
@@ -386,9 +385,7 @@ void start(Player* p, int32_t race) {
 	}
 	if (p->id != 0 && has_leaders() && li < civ3::the_scenario().leader_count) {
 		p->anarchy_turns = 0;
-		set_government(p, leader(li)->government);
+		p->set_government(leader(li)->government);
 	}
 }
-
-} // namespace civ3::players
 

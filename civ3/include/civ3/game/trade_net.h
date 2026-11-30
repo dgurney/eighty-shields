@@ -55,11 +55,28 @@ struct TradeNet {
 	int32_t connections[512][512];     // 0x38, [city_a][city_b] player bitmask
 	CIV3_FIELDS(vtable, map_width, key_x, key_y, key_unit, key_player, key_flags, per_tile, kept_steps,
 	            kept_frontier, kept_count, steps, frontier, count, connections)
+
+	bool connected(City* a, City* b, int32_t player);
+	int32_t movement_cost(int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t direction, PathStep* steps);
+	// Returns first step direction (1..8, or 0 if unreachable) and writes cost to length.
+	int32_t set_unit_path(int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length);
+	void free_arrays();
+	TradeNet* scalar_deleting_destructor(uint32_t flags);
+	// 0x00581330
+	int32_t back_direction(int32_t x, int32_t y, uint8_t kept);
+	void set_up();
+	bool tile_connected(City* city, int32_t x, int32_t y);
+	void recompute_city_connections(int32_t avoid_enemy_units);
+	void recompute_player_connections(int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
+	void join_connections(int32_t player, int32_t a, int32_t b);
+	void road_changed(int32_t x, int32_t y);
+	void recompute_resources(bool quiet);
+	void connect_resource(int32_t good, int32_t player, int32_t city);
+	void remove_city(int32_t city, int32_t player);
+	void add_city(City* city);
 };
 
 namespace trade_net {
-
-bool connected(TradeNet* net, City* a, City* b, int32_t player);
 
 enum PathFlag : uint32_t {
 	keep_arrays = 0x1,         // reuse cached search arrays when key matches
@@ -78,28 +95,6 @@ enum PathFlag : uint32_t {
 	unknown_capped = 0x2000,   // cap cost on unexplored tiles
 	terrain_only = 0x80000000, // terrain cost only, ignoring unit/player rules
 };
-
-int32_t movement_cost(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t direction, PathStep* steps);
-// Returns first step direction (1..8, or 0 if unreachable) and writes cost to length.
-int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length);
-
-void free_arrays(TradeNet* net);
-TradeNet* scalar_deleting_destructor(TradeNet* net, uint32_t flags);
-PathFinder* path_finder_scalar_deleting_destructor(PathFinder* finder, uint32_t flags);
-// 0x00581330
-int32_t back_direction(TradeNet* net, int32_t x, int32_t y, uint8_t kept);
-
-void set_up(TradeNet* net);
-bool tile_connected(TradeNet* net, City* city, int32_t x, int32_t y);
-void recompute_city_connections(TradeNet* net, int32_t avoid_enemy_units);
-void recompute_player_connections(TradeNet* net, int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
-void join_connections(TradeNet* net, int32_t player, int32_t a, int32_t b);
-void road_changed(TradeNet* net, int32_t x, int32_t y);
-void recompute_resources(TradeNet* net, bool quiet);
-void connect_resource(TradeNet* net, int32_t good, int32_t player, int32_t city);
-
-void remove_city(TradeNet* net, int32_t city, int32_t player);
-void add_city(TradeNet* net, City* city);
 
 } // namespace trade_net
 

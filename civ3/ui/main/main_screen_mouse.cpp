@@ -75,7 +75,7 @@ uint32_t tile_index(int32_t x, int32_t y) {
 	return (static_cast<uint32_t>((the_map().width >> 1) * y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 }
 Tile* tile_at_index(int32_t x, int32_t y) {
-	return civ3::map::tile(&the_map(), static_cast<int32_t>(tile_index(x, y)));
+	return the_map().tile(static_cast<int32_t>(tile_index(x, y)));
 }
 
 // A packed tile of a timer's context, and back: y half rows and x's half.
@@ -96,17 +96,17 @@ void select_tile(MainScreen* self, int32_t x, int32_t y) {
 	self->clicked_city = 0;
 	civ3::ui::main_screen_center_on(self, x, y, 1, 0, 0);
 	int32_t id = -1;
-	if (civ3::map::in_bounds(&the_map(), x, y)) {
+	if (the_map().in_bounds(x, y)) {
 		Tile* tile = tile_at_index(x, y);
 		// The list's second argument, none, pushed before the tile is asked.
 		const uint32_t first = static_cast<uint32_t>(tile->get_unit());
-		id = civ3::tile_units::get(&the_tile_units(), static_cast<int32_t>(first), nullptr);
+		id = the_tile_units().get(static_cast<int32_t>(first), nullptr);
 	}
 	Unit* top = find_unit(&the_unit_list(), id);
 	if (!top || top->owner != self->screen_player) return;
 	if (Unit* current{self->current_unit_holder.current_unit}; current && current->x == x && current->y == y) return;
 	Unit* unit = civ3::ui::main_screen_unit_at(self, x, y, nullptr);
-	if (unit) civ3::units::select(unit);
+	if (unit) unit->select();
 }
 
 void clear_drag(MainScreen* self) {
@@ -168,7 +168,7 @@ void main_screen_left_released(MainScreen* self, int32_t sx, int32_t sy) {
 	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, sx, sy, &tx, &ty))) return;
 	if (!self->current_unit_holder.current_unit) return;
 	civ3::the_animator().keep_cursor = 1;
-	if (civ3::units::can_perform_command(static_cast<civ3::Unit*>(self->current_unit_holder.current_unit), can_redraw))
+	if (static_cast<civ3::Unit*>(self->current_unit_holder.current_unit)->can_perform_command(can_redraw))
 		civ3::the_animator().map_redraw = 1;
 	civ3::ui::main_screen_perform_action(self, m, tx, ty);
 }
@@ -387,7 +387,7 @@ void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
 					       reveals_all();
 				}
 			}
-			if (open) civ3::cities::zoom_to(city, 0);
+			if (open) city->zoom_to(0);
 		}
 		// Another player's unit there: its report, where the screen player
 		// sees its tile.
@@ -409,7 +409,7 @@ void main_screen_left_double_click(MainScreen* self, int32_t sx, int32_t sy) {
 }
 
 uint32_t player_has_explored_tile(Player* self, uint32_t x, int32_t y) {
-	Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
+	Tile* tile = the_map().tile(static_cast<int32_t>(tile_index(int32_t(x & 0xffff), y)));
 	return (1u << (static_cast<uint32_t>(self->id) & 31) & tile->explored) != 0;
 }
 
@@ -442,11 +442,11 @@ int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City**
 		const auto city_x = [&] { return int32_t{(*(*city)).x}; };
 		const auto city_y = [&] { return int32_t{(*(*city)).y}; };
 		bool across = false;
-		for (int32_t d = 3; d >= -3 && !across; --d) across = city_x() == map::wrap_x(map, x + d);
+		for (int32_t d = 3; d >= -3 && !across; --d) across = city_x() == map->wrap_x(x + d);
 		if (!across) continue;
 		const int32_t y = (*ty);
 		bool down = false;
-		for (int32_t d = 3; d >= 1 && !down; --d) down = city_y() == map::wrap_y(map, y + d);
+		for (int32_t d = 3; d >= 1 && !down; --d) down = city_y() == map->wrap_y(y + d);
 		if (!down) {
 			const int32_t cy = city_y();
 			const bool wraps = (map->wrap_flags & Map::wraps_y) != 0;

@@ -154,7 +154,7 @@ int32_t palace_view_load(PalaceView* self) {
 	UiRect* rect = &rect_storage;
 	Scenario* scenario = &civ3::the_scenario();
 	const auto resolve = [&](const char* path) {
-		return paths::scenario_resolve(scenario, static_cast<const char*>(path), true);
+		return scenario->resolve(static_cast<const char*>(path), true);
 	};
 	// A section of Text\PalaceView.txt opened: whether it was.
 	const auto open = [&](const char* key) {

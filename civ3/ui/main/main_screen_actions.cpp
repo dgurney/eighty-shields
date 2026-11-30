@@ -23,7 +23,7 @@ namespace {
 
 int32_t moves_left(Unit* u) {
 	const int32_t used = u->moves_used;
-	return clamp_int(units::max_move_points(u) - used, 0, 9999);
+	return clamp_int(u->max_move_points() - used, 0, 9999);
 }
 
 // Script message keys for units::step failure codes 3..8.
@@ -49,21 +49,21 @@ Unit* listed_unit(int32_t id) {
 
 uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint32_t no_ask) {
 	if (direction <= 0) return 0;
-	if (!u || !units::max_move_points(u)) return 1;
+	if (!u || !u->max_move_points()) return 1;
 	TileHolders holders_storage{};
 	TileHolders* holders = &holders_storage;
-	civ3::units::holders_toward(u, direction, holders);
-	int32_t result = units::can_move_to_adjacent_tile(u, direction, false);
+	u->holders_toward(direction, holders);
+	int32_t result = u->can_move_to_adjacent_tile(direction, false);
 	// Result 9: entering another player's territory or units; confirm war in SP.
 	bool step;
 	if (!civ3::net::is_multiplayer() && result == 9)
-		step = units::confirm_war(u, holders->holder, true) ||
+		step = u->confirm_war(holders->holder, true) ||
 		       (civ3::net::is_multiplayer() && result == 9);
 	else
 		step = result == 0 || (civ3::net::is_multiplayer() && result == 9);
 	if (step) {
 		const int32_t x = u->x, y = u->y;
-		result = units::step(u, direction, false, 0, no_ask != 0);
+		result = u->step_toward(direction, false, 0, no_ask != 0);
 		if (u->x == x && u->y == y && moves_left(u) > 0)
 			static_cast<::civ3::Window*>(&self->main_gui)->refresh();
 	}
@@ -78,22 +78,22 @@ void main_screen_unit_action(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t
 	const int32_t holder = map::holder_at(x, y, -1, true);
 	const bool strike = mode == 0x21;
 	if (strike)
-		units::precision_strike(u, x, y);
+		u->precision_strike(x, y);
 	else
-		units::bombard(u, x, y);
-	if (!(strike ? units::check_precision_strike_target(u, x, y) : units::check_bombard_target(u, x, y)))
+		u->bombard(x, y);
+	if (!(strike ? u->check_precision_strike_target(x, y) : u->check_bombard_target(x, y)))
 		return;
 	if (holder != -1 && !player(u->owner)->is_at_war_with(static_cast<uint32_t>(holder))) return;
 	u->bombard_y = y;
 	u->bombard_x = x;
-	units::set_state(u, strike ? 0x21 : mode);
+	u->set_state(strike ? 0x21 : mode);
 }
 
 void main_screen_unit_target(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t mode) {
 	Map* map = &the_map();
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return;
-	const int32_t dx = map::distance_x(map, x, u->x);
-	const int32_t dy = map::distance_y(map, y, u->y);
+	const int32_t dx = map->distance_x(x, u->x);
+	const int32_t dy = map->distance_y(y, u->y);
 	if ((dy + dx) / 2 == 0) return;
 	// Road, railroad, or colony-to-tile (modes 0x11..0x13) on the same landmass.
 	Tile* there = map::tile_at(x, y);
@@ -101,14 +101,14 @@ void main_screen_unit_target(MainScreen*, Unit* u, int32_t x, int32_t y, int32_t
 	const int32_t landmass = static_cast<int16_t>(here->get_landmass());
 	if (static_cast<int16_t>(there->get_landmass()) != landmass) return;
 	if (mode != 0x11 && mode != 0x12 && mode != 0x13) return;
-	units::set_state(u, mode);
+	u->set_state(mode);
 	u->goto_x = x;
 	u->goto_y = y;
 }
 
 uint8_t main_screen_create_unit(MainScreen* self, int32_t x, int32_t y) {
 	Player* p = player(self->debug_player);
-	Unit* u = players::spawn_unit(p, self->debug_type, x, y, -1, -1, uint8_t{0}, 0, -1);
+	Unit* u = p->spawn_unit(self->debug_type, x, y, -1, -1, uint8_t{0}, 0, -1);
 	if (!u) return 0;
 	u->experience = self->debug_experience;
 	main_screen_draw_tile(self, x, y, 1, 0);
@@ -127,18 +127,18 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 	int32_t next{};
 	const int32_t ox = u->x, oy = u->y;
 	const int32_t unit_class = civ3::scenario::unit_type(u->type)->unit_class;
-	units::set_escortee(u, -1);
+	u->set_escortee(-1);
 	int32_t previous = u->id;
 	next = 0;
-	const int32_t direction = map::neighbor_index(&the_map(), ox, oy, x, y, 9);
+	const int32_t direction = the_map().neighbor_index(ox, oy, x, y, 9);
 	if (direction == -1) {
-		units::set_state(u, 0x10);
+		u->set_state(0x10);
 		u->goto_x = x;
 		u->goto_y = y;
 	} else {
 		main_screen_move_unit(&the_main_screen(), u, direction, 1u);
 	}
-	if (map::in_bounds(&the_map(), ox, oy)) {
+	if (the_map().in_bounds(ox, oy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ox, oy)); id != -1; id = stack.after()) {
 			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
@@ -147,9 +147,9 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 				continue;
 			if (direction == -1) {
 				v->group_move = 1;
-				units::release_escorters(v);
-				units::release_escorters(static_cast<Unit*>(the_unit_list().object(previous)));
-				units::set_escortee(listed_unit(id), previous);
+				v->release_escorters();
+				static_cast<Unit*>(the_unit_list().object(previous))->release_escorters();
+				listed_unit(id)->set_escortee(previous);
 				engine::debug_trace();
 			} else {
 				main_screen_move_unit(&the_main_screen(), v, direction, 1u);
@@ -167,14 +167,14 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
 	int32_t next{};
 	const int32_t ux = u->x, uy = u->y;
-	if (map::in_bounds(&the_map(), ux, uy)) {
+	if (the_map().in_bounds(ux, uy)) {
 		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ux, uy)); id != -1; id = stack.after()) {
 			Unit* v(static_cast<Unit*>(the_unit_list().object(id)));
-			if (!units::check_rebase_target(v, x, y) || !v || moves_left(v) <= 0) continue;
+			if (!v->check_rebase_target(x, y) || !v || moves_left(v) <= 0) continue;
 			if (civ3::scenario::unit_type(v->type)->unit_class != civ3::scenario::unit_type(u->type)->unit_class) continue;
-			if (units::containing_army(v) || (like && v->type != u->type) || v->state != 0) continue;
-			units::rebase(v, x, y);
+			if (v->containing_army() || (like && v->type != u->type) || v->state != 0) continue;
+			v->rebase(x, y);
 		}
 	}
 	civ3::ui::main_gui_reset_group_buttons(static_cast<civ3::MainGui*>(&self->main_gui));

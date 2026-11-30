@@ -371,7 +371,7 @@ void mp_session_draw_host_settings(MpSession* self) {
 						d.style(mark);
 						d.append(waiting(d));
 					} else {
-						d.append(civ3::players::leader_name(row));
+						d.append(row->leader_name());
 					}
 					d.in(0x17e, y, 0x125, 0xc);
 					d.style(black);
@@ -401,7 +401,7 @@ void mp_session_draw_host_settings(MpSession* self) {
 						d.style(mark);
 						d.append(waiting(d));
 					} else {
-						d.append(civ3::players::leader_name(player(r->player)));
+						d.append(player(r->player)->leader_name());
 						d.fit(0xfb);
 					}
 					d.in(0x17e, y, 0x125, 0xc);
@@ -548,7 +548,7 @@ void mp_session_draw_settings(MpSession* self) {
 			const bool loaded = self->from_save;
 			if (loaded && in_game(row)) {
 				if (!self->ready[k + 1] && r->kind == mp_player::remote && k != 0) {
-					d.append(civ3::players::leader_name(row));
+					d.append(row->leader_name());
 				} else {
 					d.style(mark);
 					d.append(waiting(d));
@@ -601,7 +601,7 @@ void mp_session_draw_settings(MpSession* self) {
 				d.style(mark);
 				d.append(waiting(d));
 			} else {
-				d.append(civ3::players::leader_name(player(r->player)));
+				d.append(player(r->player)->leader_name());
 			}
 			d.in(0x17e, y, 0x125, 0xc);
 			d.style(black);

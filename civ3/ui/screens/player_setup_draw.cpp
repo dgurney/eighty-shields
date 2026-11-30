@@ -47,7 +47,7 @@ bool has_human_leader() { return civ3::the_scenario().leader_count > 0 && civ3::
 int32_t players() { return std::min(map_civs(), civ3::the_scenario().civilization_count - 1) - 1; }
 
 bool playable(int32_t civ) {
-	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(&civ3::the_scenario().game_setup, civ)) != 0;
+	return static_cast<uint32_t>(civ3::the_scenario().game_setup.is_playable(civ)) != 0;
 }
 
 // A civilization a player may take: the random one or a playable one, and

@@ -356,7 +356,7 @@ void mp_lobby_load_art(MpLobby* self) {
 	civ3::engine::surface_construct(surface);
 	const auto read = [&](const char* path) {
 		char* const file =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(path), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(path), true);
 		civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
 	};
 	// A picture whole: its jgl surface's height and width (slots 0xdc and
@@ -483,7 +483,7 @@ void mp_lobby_setup(MpLobby* self) {
 	// The Direct IP button (0), its images from the Civilopedia's
 	// description box.
 	civ3::engine::surface_construct(surface);
-	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
+	char* const boxes = civ3::the_scenario().resolve(::civ3::source_literals::str_civilopedia_description_box.ptr(), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->direct_ip_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);

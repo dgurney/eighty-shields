@@ -150,11 +150,13 @@ Place value_place(const void* value) { return const_cast<uint8_t*>(static_cast<c
 
 } // namespace
 
-void civ3::int_vector::resize(IntVector* v, uint32_t n, const void* value) {
+void civ3::biq::IntVector::resize(uint32_t n, const void* value) {
+	IntVector* v = this;
 	Ints::resize(v, n, value_place(value));
 }
 
-uint32_t civ3::int_vector::size(biq::IntVector* v) {
+uint32_t civ3::biq::IntVector::size() {
+	biq::IntVector* v = this;
 	return Ints::count(v);
 }
 
@@ -167,12 +169,14 @@ int32_t* civ3::int_vector::copy(int32_t* first, int32_t* last, int32_t* to) {
 
 // erase(from, to): [to, last) moved down to `from`, the end with it.
 // `from`.
-int32_t* civ3::int_vector::erase(biq::IntVector* v, int32_t* from, int32_t* to) {
+int32_t* civ3::biq::IntVector::erase(int32_t* from, int32_t* to) {
+	biq::IntVector* v = this;
 	Ints::erase(v, place(from), place(to));
 	return from;
 }
 
-void civ3::int_vector::resize_entry(biq::IntVector* v, uint32_t n, const void* value) {
+void civ3::biq::IntVector::resize_entry(uint32_t n, const void* value) {
+	biq::IntVector* v = this;
 	Ints::resize(v, n, value_place(value));
 }
 
@@ -185,13 +189,15 @@ int32_t* civ3::game::int_vector_at(biq::IntVector* v, uint32_t i) {
 // insert(at, n, value): `n` copies of `*value` at `at`, the elements after
 // it moved up, in new storage where it has no room (twice its size, or
 // what it needs if that is more).
-void civ3::int_vector::insert(biq::IntVector* v, int32_t* at, uint32_t n, const void* value) {
+void civ3::biq::IntVector::insert(int32_t* at, uint32_t n, const void* value) {
+	biq::IntVector* v = this;
 	Ints::insert(v, place(at), n, value_place(value));
 }
 
 // operator=: the other vector's elements, over this one's where it has as
 // many or room for them, else in new storage of their count. `this`.
-civ3::biq::IntVector* civ3::int_vector::assign(biq::IntVector* v, biq::IntVector* other) {
+civ3::biq::IntVector* civ3::biq::IntVector::assign(biq::IntVector* other) {
+	biq::IntVector* v = this;
 	if (v == other) return v;
 	const Place from = place(other->first);
 	const uint32_t want = Ints::count(other);
@@ -225,7 +231,8 @@ civ3::biq::IntVector* civ3::int_vector::assign(biq::IntVector* v, biq::IntVector
 // civ3/game/win_main.cpp): a dword at the end of the array at +4, of +8's
 // room and +0xc's count, grown first where it is full (to 20, else twice
 // its room), the old array copied and given back. 0.
-uint32_t civ3::int_vector::push_dword(DwordList* list, Word value) {
+uint32_t civ3::DwordList::push_dword(Word value) {
+	DwordList* list = this;
 	const uint32_t room = list->capacity, count = list->count;
 	if (room <= count) {
 		const uint32_t capacity = room ? room * 2 : 20;

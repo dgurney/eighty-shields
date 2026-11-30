@@ -60,8 +60,8 @@ inline Sprite* food_icon() { return &domestic_icons()[5]; }
 
 // A resource's kind, as its entry's: asked of its record, a luxury first.
 inline int32_t resource_kind(biq::Resource* r) {
-	if (civ3::biq::resource::is_luxury(r)) return CivilopediaEntry::luxury_resource;
-	return static_cast<uint8_t>(civ3::biq::resource::is_strategic(r)) ? CivilopediaEntry::strategic_resource
+	if (r->is_luxury()) return CivilopediaEntry::luxury_resource;
+	return static_cast<uint8_t>(r->is_strategic()) ? CivilopediaEntry::strategic_resource
 	                                                                                      : CivilopediaEntry::bonus_resource;
 }
 
@@ -311,7 +311,7 @@ constexpr uint32_t icon_depth = 0x300;
 // A picture file read whole into `sprite` through `surface`: its height
 // asked first, none without the surface's jgl surface.
 inline void cut_whole(Surface* surface, Sprite* sprite, const char* name) {
-	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
+	char* const path = the_scenario().resolve(name, true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	const auto jgl = [&] { return static_cast<engine::WindowSurface*>(surface->jgl_surface); };
 	const uint32_t height = jgl() ? jgl()->get_height() : 0;

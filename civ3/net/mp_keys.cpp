@@ -99,7 +99,7 @@ Unit* current_unit() { return civ3::the_main_screen().current_unit_holder.curren
 Tile* tile_of(Unit* u) {
 	Map* map = &the_map();
 	const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(u->y) + ((static_cast<uint32_t>(u->x) & 0xffff) >> 1)) & 0xffff;
-	return map::tile(map, static_cast<int32_t>(index));
+	return map->tile(static_cast<int32_t>(index));
 }
 
 } // namespace
@@ -251,17 +251,17 @@ if (vk == 0x1b) {
 		if (!current_unit()) break;
 		const uint32_t strategies = civ3::scenario::unit_type(current_unit()->type)->ai_strategies;
 		if ((strategies >> founder_strategy) & 1) {
-			if (tile::has_city(tile_of(current_unit()))) {
+			if (tile_of(current_unit())->has_city()) {
 				send_command(0x20001000);
 			} else if (may_act(self) && !self->paused && self->steps_since_reset > 3 &&
 			           !holds_unit(self, current_unit()) &&
-			           units::can_perform_command(current_unit(), 0x20000002u)) {
+			           current_unit()->can_perform_command(0x20000002u)) {
 				Unit* u = current_unit();
 				const uint32_t now = platform::timer::milliseconds();
 				queue_animation(&the_mp_object(), u, build_city_animation, -1, uint8_t{0}, 0, -1, -1, uint8_t{0}, now, -1);
 			}
 		} else if ((strategies >> settler_strategy) & 1) {
-			send_command(tile::has_city(tile_of(current_unit())) ? 0x20001000 : 0x20000001);
+			send_command(tile_of(current_unit())->has_city() ? 0x20001000 : 0x20000001);
 		} else if ((strategies >> worker_strategy) & 1) {
 			send_command(0x10000040);
 		} else if (civ3::scenario::unit_type(current_unit()->type)->unit_class == air_class) {
@@ -403,10 +403,10 @@ if (vk == 0x1b) {
 		Unit* u = current_unit();
 		if (!u) break;
 		int32_t capacity = civ3::scenario::unit_type(u->type)->capacity;
-		if (units::has_ability(u, extra_capacity_ability) &&
-		    players::count_wonders_with_small_flag(civ3::player(u->owner), 4u, nullptr) > 0)
+		if (u->has_ability(extra_capacity_ability) &&
+		    civ3::player(u->owner)->count_wonders_with_small_flag(4u, nullptr) > 0)
 			capacity = static_cast<int32_t>(static_cast<uint32_t>(civ3::scenario::unit_type(u->type)->capacity) + 1);
-		if (capacity < 1 || units::has_ability(current_unit(), extra_capacity_ability))
+		if (capacity < 1 || current_unit()->has_ability(extra_capacity_ability))
 			issue(0x10000001, current_unit());
 		else
 			send_command(0x10000002);
@@ -545,7 +545,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		for (int32_t id = 0; id <= the_unit_list().last; ++id) {
 			Unit* u = find_unit(&the_unit_list(), id);
 			if (u && u->owner == self->id && u->type == type &&
-			    units::can_perform_command(u, upgrade_command))
+			    u->can_perform_command(upgrade_command))
 				fn(u);
 		}
 	};
@@ -553,7 +553,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 	uint32_t cost = 0;
 	each([&](Unit* u) {
 		++count;
-		cost += static_cast<uint32_t>(units::upgrade_cost(u));
+		cost += static_cast<uint32_t>(u->upgrade_cost());
 	});
 	char* const name = civ3::the_scenario().unit_types[type].name.ptr();
 	const auto not_now = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) ? Popup::not_now : 0u; };

@@ -217,7 +217,7 @@ void civ3::unit_art::init_lists() {
 		civ3::unit_art_sheets() = list;
 	}
 	// Six empty sheets: the first three pushes inlined, the others the list's push.
-	for (int i = 0; i < 6; ++i) int_vector::push_dword(civ3::unit_art_sheets(), 0);
+	for (int i = 0; i < 6; ++i) civ3::unit_art_sheets()->push_dword(0);
 }
 
 void civ3::unit_art::build_dim_tables() {
@@ -331,7 +331,7 @@ int32_t civ3::win_main() {
 			rect->bottom = size.height;
 			unit_art::set_up(&the_unit_art(), rect);
 			civ3::game::save_version_reset();
-			civ3::scenario::run(&civ3::the_scenario(), size.width, size.height, quick_start);
+			civ3::the_scenario().run(size.width, size.height, quick_start);
 			engine::feedback_shutdown();
 			civ3::engine::sound_shutdown();
 			civ3::engine::engine_shutdown();

@@ -44,25 +44,24 @@ struct History : DataIO {
 	HistoryTurn* last;           // 0x28
 	int32_t top_cities[5];             // 0x2c, top 5 city ids by culture, -1 for none
 	CIV3_FIELDS(io, turn_count, players, first, last, top_cities)
+
+	void clear();
+	void destruct();
+
+	void record_turn();
+	void rank_cities();
+	void add_turn();
 };
 
 namespace score {
 
 int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs);
-void update_averages(Game* game);
-int32_t culture_to_win(Game* game);
 
 } // namespace score
 
 namespace history {
 
-void record_turn(History* h);
-void rank_cities(History* h);
-void add_turn(History* h);
 HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t count);
-int32_t write(History* h, uint8_t* bytes);
-int32_t read(History* h, const uint8_t* bytes);
-int32_t record_size(History* h);
 
 } // namespace history
 

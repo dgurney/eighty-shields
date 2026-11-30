@@ -58,34 +58,5 @@ void reset();
 
 } // namespace game
 
-namespace players {
-
-// A player's start (0x00567c80): its arrays freed, its fields
-// reset, its units, cities and colonies removed, then, for a civilization
-// (`race` not -1), its government, techs, treasury and first units.
-void start(Player* p, int32_t race);
-
-} // namespace players
-
-namespace map {
-
-// The map's slot 0x74 (0x005eb580, C3X's Map_impl_generate):
-// the generation's steps in order, each
-// followed by a step of the progress dialog. `several_people`: a
-// multiplayer or hotseat game, whose start locations are spread out;
-// `seafaring`: the players whose civilization is seafaring, whose start
-// locations are on the coast.
-void generate(Map* map, int32_t seed, bool several_people, int32_t seafaring);
-// A generated map (0x005d16f0): under the busy cursor, the map
-// generated from `seed` (timeGetTime() for 0), its chokepoints marked, the
-// tiles refreshed and the game's array per landmass sized.
-void generate_world(Map* map, int32_t seed, int32_t seafaring);
-// The chokepoints (0x005d3100): bit 23 of the features
-// (Tile::chokepoint) of each tile without which its landmass would fall
-// apart into parts of more than 25 tiles.
-void mark_chokepoints(Map* map);
-
-} // namespace map
-
 } // namespace civ3
 

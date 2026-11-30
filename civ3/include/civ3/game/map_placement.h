@@ -24,16 +24,4 @@ enum SiteBlocked : int32_t {
 	site_next_to_city = 5 // adjacent to an existing city
 };
 
-int32_t city_site_blocked(Map* map, int32_t x, int32_t y, int32_t player, bool check_city);
-bool camp_site_ok(Map* map, int32_t x, int32_t y);
-bool hut_site_ok(Map* map, int32_t x, int32_t y);
-bool resource_site_ok(Map* map, int32_t x, int32_t y, int32_t good, uint8_t early);
-
-// 0x005f22a0
-void place_resources(Map* map, int32_t multiplier);
-// 0x005f21b0
-void place_huts(Map* map, int32_t multiplier);
-// 0x005eeee0
-void place_start_locations(Map* map, bool reset, int32_t seed_offset, int32_t middle_slot, bool group_landmasses, int32_t coastal);
-
 } // namespace civ3::map

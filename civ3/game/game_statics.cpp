@@ -142,13 +142,13 @@ void civ3::game::deferred_deletions_destroy() {
 }
 // The deferred deletions' list's scalar deleting destructor, slot 0 of its
 // vtable: its vtable, its slots freed, and itself where the flags say.
-civ3::IdList* civ3::game::deferred_deletions_delete(IdList* l, uint32_t flags) {
+void civ3::DeferredDeletions::delete_with(uint32_t flags) {
+	DeferredDeletions* l = this;
 	if (civ3::IdSlot* slots = l->slots) {
 		civ3::crt::operator_delete(static_cast<void*>(slots));
 		l->slots = 0;
 	}
 	if (flags & 1) civ3::crt::operator_delete(l);
-	return l;
 }
 // The tiles' chains of units: a list by id too, with the id that a lookup
 // outside its slots gives, 0 until the game's start sets it to -1.
@@ -406,7 +406,8 @@ civ3::History::History() {
 	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_hist.get()), true);
 }
 civ3::History* civ3::game::history_construct(History* h) { return new (h) History; }
-void civ3::game::history_clear(History* h) {
+void civ3::History::clear() {
+	History* h = this;
 	h->turn_count = 0;
 	h->players = 0;
 	while (HistoryTurn* first = h->first) {
@@ -418,23 +419,25 @@ void civ3::game::history_clear(History* h) {
 }
 // Its destructor at the exit (history_destroy's): its vtable, the clear
 // inlined, then its DataIO's; and its scalar deleting destructor (slot 0).
-void civ3::game::history_destruct(civ3::History* h) {
-	history_clear(h);
+void civ3::History::destruct() {
+	civ3::History* h = this;
+	h->clear();
 	engine::dataio_destruct(h);
 }
-civ3::History* civ3::game::history_delete(History* self, uint32_t flags) {
-	civ3::game::history_destruct(self);
+civ3::DataIO* civ3::History::delete_this(uint32_t flags) {
+	History* self = this;
+	self->destruct();
 	if (flags & 1) civ3::crt::operator_delete(self);
 	return self;
 }
 // Scalar deleting destructor of a HistoryTurn (0x00541d10).
-civ3::HistoryTurn* civ3::game::history_turn_delete(HistoryTurn* t, uint32_t flags) {
+void civ3::HistoryTurn::delete_with(uint32_t flags) {
+	HistoryTurn* t = this;
 	for (int32_t* const p : {t->players, t->power, t->scores, t->cultures,
 	                         t->victory_points}) {
 		if (p) civ3::crt::operator_delete(p);
 	}
 	if (flags & 1) civ3::crt::operator_delete(t);
-	return t;
 }
 // A palace (palace.h's Palace), an element of the players' array: its
 // DataIO, no levels to build, "PalV", its block from its achievements to
@@ -497,23 +500,23 @@ uint32_t civ3::game::lava_destroy() {
 	std::destroy_at(&civ3::the_lava());
 	return 0;
 }
-void civ3::game::campaign_record_destroy() { hall_of_fame::record_destruct(&civ3::the_campaign_record()); }
-void civ3::game::history_destroy() { history_destruct(&the_history()); }
+void civ3::game::campaign_record_destroy() { civ3::the_campaign_record().destruct(); }
+void civ3::game::history_destroy() { the_history().destruct(); }
 void civ3::game::static_palette_destroy() { engine::palette_destruct(&civ3::the_static_palette()); }
 uint32_t civ3::game::replay_city_tiles_destroy() {
 	std::destroy_at(&civ3::the_replay_city_tiles());
 	return 0;
 }
 void civ3::game::replay_destroy() {
-	civ3::replay::destruct(&civ3::the_replay());
+	civ3::the_replay().destruct();
 	return;
 }
 void civ3::game::dummy_tile_destroy() {
-	civ3::tile::destruct(&dummy_tile());
+	dummy_tile().destruct();
 	return;
 }
 // The trade network's destructor, inlined: its own vtable, then its arrays
 // freed.
 void civ3::game::trade_net_destroy() {
-	trade_net::free_arrays(&the_trade_net());
+	the_trade_net().free_arrays();
 }

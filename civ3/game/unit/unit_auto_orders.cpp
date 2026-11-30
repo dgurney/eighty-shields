@@ -31,7 +31,7 @@ using civ3::TradeNet;
 using civ3::Unit;
 using civ3::biq::UnitType;
 constexpr uint32_t M32 = 0xFFFFFFFFu;
-constexpr int32_t no_orders = Unit::no_orders, fortified = Unit::fortified;
+constexpr int32_t no_orders = Unit::no_orders;
 constexpr int32_t irrigation_job = civ3::biq::WorkerJob::irrigation,
                   road_job = civ3::biq::WorkerJob::road, railroad_job = civ3::biq::WorkerJob::railroad,
                   clear_forest_job = civ3::biq::WorkerJob::clear_forest,
@@ -51,24 +51,24 @@ constexpr uint32_t irrigates_anywhere = 2;
 constexpr int32_t most_points = 9999;
 
 int32_t moves_left_now(Unit* u) {
-	const int32_t v = civ3::units::max_move_points(u) - u->moves_used;
+	const int32_t v = u->max_move_points() - u->moves_used;
 	return v < 0 ? 0 : v > most_points ? most_points : v;
 }
 bool alive_now(Unit* u) {
-	return civ3::units::max_hit_points(u) - u->damage > 0;
+	return u->max_hit_points() - u->damage > 0;
 }
 void give_orders(Unit* u, int32_t state) {
-	civ3::units::set_state(u, state);
+	u->set_state(state);
 }
 
 Tile* tile_there_unchecked(int32_t x, int32_t y) {
 	Map* map = &civ3::the_map();
 	const auto index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-	return civ3::map::tile(map, index);
+	return map->tile(index);
 }
 
 bool can_do_job(Unit* u, int32_t job, int32_t x, int32_t y) {
-	return civ3::players::can_do_worker_job(civ3::player(u->owner), job, x, y, false);
+	return civ3::player(u->owner)->can_do_worker_job(job, x, y, false);
 }
 
 void step_on(Unit* u, int32_t step) {
@@ -82,23 +82,23 @@ void step_on(Unit* u, int32_t step) {
 int32_t turns_for(Unit* u, int32_t length) {
 	if (length <= 0) return 0;
 	const int32_t left = moves_left_now(u);
-	const int32_t past = length - left + civ3::units::max_move_points(u) - 1;
-	return past / civ3::units::max_move_points(u) + 1;
+	const int32_t past = length - left + u->max_move_points() - 1;
+	return past / u->max_move_points() + 1;
 }
 
 bool holding_place(Unit* u, bool places) {
 	using namespace civ3;
-	if (!tile::has_city(tile_there_unchecked(u->x, u->y)) &&
+	if (!tile_there_unchecked(u->x, u->y)->has_city() &&
 	    !(places && static_cast<uint8_t>(tile_there_unchecked(u->x, u->y)->has_victory_location())))
 		return false;
-	if (civ3::scenario::unit_type(u->type)->ai_strategies & (1u << defence_strategy)) return units::count_at(u, 3, 1, -1, -1) <= 1;
-	const int32_t defenders = units::count_at(u, 3, 1, -1, -1);
-	const int32_t artillery = units::count_at(u, 3, 4, -1, -1);
-	return static_cast<int32_t>(static_cast<uint32_t>(artillery) + static_cast<uint32_t>(defenders) * 2 + static_cast<uint32_t>(units::count_at(u, 3, 0, -1, -1))) <= 2;
+	if (civ3::scenario::unit_type(u->type)->ai_strategies & (1u << defence_strategy)) return u->count_at(3, 1, -1, -1) <= 1;
+	const int32_t defenders = u->count_at(3, 1, -1, -1);
+	const int32_t artillery = u->count_at(3, 4, -1, -1);
+	return static_cast<int32_t>(static_cast<uint32_t>(artillery) + static_cast<uint32_t>(defenders) * 2 + static_cast<uint32_t>(u->count_at(3, 0, -1, -1))) <= 2;
 }
 
 int32_t path_to(Unit* u, int32_t x, int32_t y, uint32_t flags) {
-	return civ3::trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(nullptr));
+	return civ3::the_trade_net().set_unit_path(u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(nullptr));
 }
 
 template <class Kind>
@@ -113,9 +113,9 @@ void auto_clear(Unit* u, Kind kind, int32_t job) {
 	if (kind(tile_of(u->x, u->y)) && owned(u->x, u->y)) {
 		u->goto_x = -1;
 		u->goto_y = -1;
-		return civ3::units::work_simple_job(u, job);
+		return u->work_simple_job(job);
 	}
-	if (const int32_t step = static_cast<int8_t>(civ3::units::pop_next_move(u))) return step_on(u, step);
+	if (const int32_t step = static_cast<int8_t>(u->pop_next_move())) return step_on(u, step);
 	TradeNet* net = &civ3::the_trade_net();
 	for (const bool few_workers : {true, false}) {
 		int32_t best = most_points, bx = -1, by = -1;
@@ -126,10 +126,10 @@ void auto_clear(Unit* u, Kind kind, int32_t job) {
 			if (int32_t{static_cast<int16_t>(tile_of(x, y)->get_landmass())} != landmass) continue;
 			if (!owned(x, y)) continue;
 			if (few_workers && !(u->x == x && u->y == y) && !(u->goto_x == x && u->goto_y == y) &&
-			    civ3::players::workers_at(civ3::player(u->owner), x, y) > 1)
+			    civ3::player(u->owner)->workers_at(x, y) > 1)
 				continue;
 			if (!kind(tile_of(x, y))) continue;
-			if (civ3::trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, clear_flags, &length) <= 0)
+			if (net->set_unit_path(u->x, u->y, x, y, u, u->owner, clear_flags, &length) <= 0)
 				continue;
 			const int32_t got = length + 1;
 			const int32_t units = civ3::map::count_units_at(x, y, 2, 0xc, -1, -1);
@@ -151,19 +151,18 @@ void auto_clear(Unit* u, Kind kind, int32_t job) {
 
 } // namespace
 
-namespace civ3::units {
-
-void auto_irrigate(Unit* u) {
+void civ3::Unit::auto_irrigate() {
+	Unit* u = this;
 	int32_t length{};
 	const auto landmass = int32_t{static_cast<int16_t>(map::tile_at(u->x, u->y)->get_landmass())};
 	City* city = find_city(&the_city_list(), u->ai_city);
-	if (!city || cities::requires_improvement_to_grow(city) != -1) return give_orders(u, no_orders);
+	if (!city || city->requires_improvement_to_grow() != -1) return give_orders(u, no_orders);
 	const int32_t cx = city->x, cy = city->y;
-	if (!players::knows_tech_with_flags(civ3::player(u->owner), irrigates_anywhere) &&
-	    !static_cast<uint8_t>(civ3::map::near_fresh_water(&civ3::the_map(), cx, cy, true)))
+	if (!civ3::player(u->owner)->knows_tech_with_flags(irrigates_anywhere) &&
+	    !static_cast<uint8_t>(civ3::the_map().near_fresh_water(cx, cy, true)))
 		return give_orders(u, no_orders);
 	Map* map = &the_map();
-	if (!map::in_bounds(map, u->goto_x, u->goto_y)) {
+	if (!map->in_bounds(u->goto_x, u->goto_y)) {
 		int32_t best = most_points, bx = -1, by = -1;
 		for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
 			const int32_t half = map->width >> 1;
@@ -172,7 +171,7 @@ void auto_irrigate(Unit* u) {
 			if (int32_t{static_cast<int16_t>(map::tile_at(x, y)->get_landmass())} != landmass)
 				continue;
 			if (!can_do_job(u, irrigation_job, x, y)) continue;
-			if (trade_net::set_unit_path(&civ3::the_trade_net(), cx, cy, x, y, u, u->owner, site_flags, &length) <= 0)
+			if (civ3::the_trade_net().set_unit_path(cx, cy, x, y, u, u->owner, site_flags, &length) <= 0)
 				continue;
 			const int32_t got = length;
 			if (got >= best) continue;
@@ -185,15 +184,15 @@ void auto_irrigate(Unit* u) {
 		u->goto_y = by;
 	}
 	if (can_do_job(u, irrigation_job, u->x, u->y) || u->job == irrigation_job)
-		return work_simple_job(u, irrigation_job);
-	auto step = static_cast<int32_t>(static_cast<int8_t>(pop_next_move(u)));
+		return u->work_simple_job(irrigation_job);
+	auto step = static_cast<int32_t>(static_cast<int8_t>(u->pop_next_move()));
 	if (step == 0) {
 		bool to_city = false;
 		if (u->x != cx || u->y != cy) {
 			Tile* here = tile_there_unchecked(u->x, u->y);
 			to_city = static_cast<uint8_t>(here->has_irrigation(0)) ||
-			          (tile::has_city(tile_there_unchecked(u->x, u->y)) &&
-			           static_cast<uint8_t>(civ3::map::near_fresh_water(&civ3::the_map(), u->x, u->y, true)));
+			          (tile_there_unchecked(u->x, u->y)->has_city() &&
+			           static_cast<uint8_t>(civ3::the_map().near_fresh_water(u->x, u->y, true)));
 		}
 		step = to_city ? path_to(u, cx, cy, to_city_flags) : path_to(u, u->goto_x, u->goto_y, to_site_flags);
 	}
@@ -202,25 +201,26 @@ void auto_irrigate(Unit* u) {
 
 // First passes skip targets another worker is routing to (0x0046298f, 0x00462bec);
 // fallback passes repeat without that filter (0x00462e2b, 0x0046306b).
-void auto_trade_routes(Unit* u) {
+void civ3::Unit::auto_trade_routes() {
+	Unit* u = this;
 	int32_t length{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	const auto landmass = int32_t{static_cast<int16_t>(map::tile_at(u->x, u->y)->get_landmass())};
-	if (map::in_bounds(map, u->goto_x, u->goto_y)) {
+	if (map->in_bounds(u->goto_x, u->goto_y)) {
 		if (can_do_job(u, road_job, u->x, u->y) || u->job == road_job)
-			return work_simple_job(u, road_job);
+			return u->work_simple_job(road_job);
 		if (can_do_job(u, railroad_job, u->x, u->y) || u->job == railroad_job)
-			return work_simple_job(u, railroad_job);
+			return u->work_simple_job(railroad_job);
 	}
 	City* city = civ3::map::nearest_city(u->x, u->y, u->owner, landmass, static_cast<int32_t>(M32), static_cast<int32_t>(M32), nullptr);
 	if (!city) return give_orders(u, no_orders);
 	const int32_t cx = city->x, cy = city->y;
 	const auto connected = [&](int32_t x, int32_t y) {
-		return static_cast<uint8_t>(civ3::trade_net::tile_connected(net, city, x, y)) != 0;
+		return static_cast<uint8_t>(net->tile_connected(city, x, y)) != 0;
 	};
 	const auto search = [&](int32_t x, int32_t y, int32_t tx, int32_t ty, uint32_t flags, int32_t* out) {
-		return trade_net::set_unit_path(net, x, y, tx, ty, u, u->owner, flags, static_cast<int32_t*>(out));
+		return net->set_unit_path(x, y, tx, ty, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto go = [&](int32_t tx, int32_t ty) {
 		if (connected(u->x, u->y)) {
@@ -233,7 +233,7 @@ void auto_trade_routes(Unit* u) {
 		return search(u->x, u->y, cx, cy, to_nearest_flags, 0);
 	};
 	const auto no_worker_goes = [&](int32_t x, int32_t y) {
-		return players::route_workers_to(civ3::player(u->owner), x, y) == 0;
+		return civ3::player(u->owner)->route_workers_to(x, y) == 0;
 	};
 	const auto resource_target = [&](bool unrouted) -> int32_t {
 		int32_t best = most_points, bx = -1, by = -1;
@@ -246,14 +246,14 @@ void auto_trade_routes(Unit* u) {
 			if (static_cast<uint8_t>(tile_there_unchecked(x, y)->get_territory()) != u->owner)
 				continue;
 			if (connected(x, y)) continue;
-			const auto resource = civ3::tile::resource_visible_to(tile_there_unchecked(x, y), u->owner);
+			const auto resource = tile_there_unchecked(x, y)->resource_visible_to(u->owner);
 			if (resource == -1) continue;
 			biq::Resource* good = &civ3::the_scenario().resources[resource];
-			if (!civ3::biq::resource::is_tradable(good)) continue;
+			if (!good->is_tradable()) continue;
 			if (unrouted && !no_worker_goes(x, y)) continue;
 			if (search(cx, cy, x, y, route_flags, &length) <= 0) continue;
 			int32_t got = length;
-			if (!cities::has_resource(city, resource)) {
+			if (!city->has_resource(resource)) {
 				got /= 2;
 				length = got;
 			}
@@ -262,7 +262,7 @@ void auto_trade_routes(Unit* u) {
 			bx = x;
 			by = y;
 		}
-		if (!map::in_bounds(map, bx, by)) return 0;
+		if (!map->in_bounds(bx, by)) return 0;
 		return go(bx, by);
 	};
 	const auto city_target = [&](bool unrouted) -> int32_t {
@@ -287,8 +287,8 @@ void auto_trade_routes(Unit* u) {
 		if (!found) return 0;
 		return go(found->x, found->y);
 	};
-	int32_t step = static_cast<int8_t>(pop_next_move(u));
-	if (step == 0 && map::in_bounds(map, u->goto_x, u->goto_y)) {
+	int32_t step = static_cast<int8_t>(u->pop_next_move());
+	if (step == 0 && map->in_bounds(u->goto_x, u->goto_y)) {
 		const bool home = static_cast<uint8_t>(tile_there_unchecked(u->goto_x, u->goto_y)->get_territory()) == u->owner;
 		step = search(u->x, u->y, u->goto_x, u->goto_y, home ? home_flags : abroad_flags, 0);
 	}
@@ -299,19 +299,25 @@ void auto_trade_routes(Unit* u) {
 	step_on(u, step);
 }
 
-void auto_clear_forest(Unit* u) {
+void civ3::Unit::auto_clear_forest() {
+	Unit* u = this;
 	auto_clear(u, [](Tile* t) { return t->terrain_type() == forest; }, clear_forest_job);
 }
-void auto_clear_swamp(Unit* u) {
+
+void civ3::Unit::auto_clear_swamp() {
+	Unit* u = this;
 	auto_clear(u, [](Tile* t) { return t->terrain_type() == jungle || t->terrain_type() == marsh; }, clear_swamp_job);
 }
-void auto_clear_pollution(Unit* u) {
+
+void civ3::Unit::auto_clear_pollution() {
+	Unit* u = this;
 	auto_clear(u, [](Tile* t) {
 		           return static_cast<uint8_t>(t->has_pollution_or_craters(0)) != 0;
 	           }, clear_pollution_job);
 }
 
-void auto_city_tiles(Unit* u) {
+void civ3::Unit::auto_city_tiles() {
+	Unit* u = this;
 	int32_t dx{};
 	int32_t dy{};
 	City* city = find_city(&the_city_list(), u->ai_city);
@@ -324,16 +330,16 @@ void auto_city_tiles(Unit* u) {
 	if (slot == 0) return give_orders(u, no_orders);
 	map::neighbor_offset(slot, &dx, &dy);
 	Map* map = &the_map();
-	const int32_t x = map::wrap_x(map, int32_t{city->x} + dx);
-	const int32_t y = map::wrap_y(map, int32_t{city->y} + dy);
+	const int32_t x = map->wrap_x(int32_t{city->x} + dx);
+	const int32_t y = map->wrap_y(int32_t{city->y} + dy);
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return give_orders(u, no_orders);
 	if (u->x == x && u->y == y) {
 		u->goto_x = -1;
 		u->goto_y = -1;
 		const auto state = city->instruct_worker(u->x, u->y, exact(), nullptr);
-		return work_simple_job(u, state - 2);
+		return u->work_simple_job(state - 2);
 	}
-	int32_t step = static_cast<int8_t>(pop_next_move(u));
+	int32_t step = static_cast<int8_t>(u->pop_next_move());
 	if (step == 0) {
 		u->goto_x = x;
 		u->goto_y = y;
@@ -342,22 +348,23 @@ void auto_city_tiles(Unit* u) {
 	step_on(u, step);
 }
 
-void go_heal(Unit* u) {
+void civ3::Unit::go_heal() {
+	Unit* u = this;
 	int32_t length{};
 	int32_t dx{};
 	int32_t dy{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	tile_there_unchecked(u->x, u->y)->get_landmass();
-	const auto heals = [&](int32_t x, int32_t y) { return can_heal_at(u, x, y); };
-	if (heals(u->x, u->y) && tile::has_city(tile_there_unchecked(u->x, u->y)))
+	const auto heals = [&](int32_t x, int32_t y) { return u->can_heal_at(x, y); };
+	if (heals(u->x, u->y) && tile_there_unchecked(u->x, u->y)->has_city())
 		return give_orders(u, fortified);
-	if (const int32_t step = static_cast<int8_t>(pop_next_move(u))) return step_on(u, step);
+	if (const int32_t step = static_cast<int8_t>(u->pop_next_move())) return step_on(u, step);
 	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
+		return net->set_unit_path(u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const bool urgent = u->damage > 1 ||
-	                    static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(u->owner), static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), true, true, false, true, true, static_cast<int32_t>(enemy_near_flags), nullptr));
+	                    static_cast<uint8_t>(civ3::player(u->owner)->find_enemy_near(static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), true, true, false, true, true, static_cast<int32_t>(enemy_near_flags), nullptr));
 	{
 		IdList* cities = &the_city_list();
 		int32_t best = most_points;
@@ -409,16 +416,17 @@ void go_heal(Unit* u) {
 	step_on(u, step);
 }
 
-void flee(Unit* u) {
+void civ3::Unit::flee() {
+	Unit* u = this;
 	int32_t length{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
-	const auto in_city = [&] { return tile::has_city(tile_there_unchecked(u->x, u->y)); };
-	if (in_city() && (defence_strength(u) > 0 || count_at(u, 6, -1, 0, -1) > 0))
+	const auto in_city = [&] { return tile_there_unchecked(u->x, u->y)->has_city(); };
+	if (in_city() && (u->defence_strength() > 0 || u->count_at(6, -1, 0, -1) > 0))
 		return give_orders(u, fortified);
-	if (const int32_t step = static_cast<int8_t>(pop_next_move(u))) return step_on(u, step);
+	if (const int32_t step = static_cast<int8_t>(u->pop_next_move())) return step_on(u, step);
 	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
+		return net->set_unit_path(u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto go_city = [&](bool defended, uint32_t flags, bool within_turn) -> int32_t {
 		IdList* cities = &the_city_list();
@@ -426,7 +434,7 @@ void flee(Unit* u) {
 		for (int32_t id = 0; id <= cities->last; ++id) {
 			City* city = find_city(cities, id);
 			if (!city || int32_t{city->owner} != u->owner) continue;
-			if (defended && defence_strength(u) == 0 &&
+			if (defended && u->defence_strength() == 0 &&
 			    map::count_units_at(city->x, city->y, 6, -1, 0, -1) == 0)
 				continue;
 			if (search(city->x, city->y, flags, &length) <= 0) continue;
@@ -437,7 +445,7 @@ void flee(Unit* u) {
 			bx = city->x;
 			by = city->y;
 		}
-		if (within_turn ? !map::in_bounds(map, bx, by)
+		if (within_turn ? !map->in_bounds(bx, by)
 		                : bx < 0 || bx >= map->width || by < 0 || by >= map->height)
 			return 0;
 		return search(bx, by, flags | 0x100, 0);
@@ -453,7 +461,8 @@ void flee(Unit* u) {
 	step_on(u, step);
 }
 
-void raid(Unit* u) {
+void civ3::Unit::raid() {
+	Unit* u = this;
 	int32_t length{};
 	int32_t dx{};
 	int32_t dy{};
@@ -463,29 +472,29 @@ void raid(Unit* u) {
 		return int32_t{static_cast<int16_t>(tile_there_unchecked(x, y)->get_landmass())};
 	};
 	const int32_t landmass = landmass_of(u->x, u->y);
-	if (const int32_t step = static_cast<int8_t>(pop_next_move(u))) return step_on(u, step);
+	if (const int32_t step = static_cast<int8_t>(u->pop_next_move())) return step_on(u, step);
 	const bool places = (the_game().flags & victory_location_victory) != 0;
 	if (holding_place(u, places)) return give_orders(u, no_orders);
-	if (const int32_t step = ai_seek_city(u, 0u, 1)) return step_on(u, step);
+	if (const int32_t step = u->ai_seek_city(0u, 1)) return step_on(u, step);
 	if (places) {
-		if (const int32_t step = ai_seek_victory_location(u, 0u, 1)) return step_on(u, step);
+		if (const int32_t step = u->ai_seek_victory_location(0u, 1)) return step_on(u, step);
 	}
-	if (const int32_t step = seek_colony(u, 0u, 1)) return step_on(u, step);
+	if (const int32_t step = u->seek_colony(0u, 1)) return step_on(u, step);
 	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
+		return net->set_unit_path(u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto enemy = [&](int32_t player, bool by_contact) {
 		return u->is_enemy_of_player(player, by_contact) != 0;
 	};
 	for (int32_t k = 1; k < 0x51; ++k) {
 		map::neighbor_offset(k, &dx, &dy);
-		const int32_t x = map::wrap_x(map, u->x + dx) & 0xFFFF;
-		const int32_t y = map::wrap_y(map, u->y + dy) & 0xFFFF;
+		const int32_t x = map->wrap_x(u->x + dx) & 0xFFFF;
+		const int32_t y = map->wrap_y(u->y + dy) & 0xFFFF;
 		if (x >= map->width || y >= map->height) continue;
 		if (landmass_of(x, y) != landmass) continue;
 		const int32_t holder = map::holder_at(x, y, u->owner, true);
 		if (holder == -1 || !enemy(holder, false)) continue;
-		if (fighter::eval_tile_vulnerability(&the_fighter(), u, x, y) != 0x400) continue;
+		if (the_fighter().eval_tile_vulnerability(u, x, y) != 0x400) continue;
 		if (search(x, y, raid_flags, &length) <= 0) continue;
 		if (turns_for(u, length) > 1) continue;
 		if (const int32_t step = search(x, y, raid_flags | 0x100, 0)) return step_on(u, step);
@@ -500,16 +509,16 @@ void raid(Unit* u) {
 		Tile* tile = tile_there_unchecked(x, y);
 		int32_t holder = static_cast<uint8_t>(tile->get_territory());
 		if (holder == 0) {
-			if (!tile::has_colony(tile_there_unchecked(x, y))) continue;
+			if (!tile_there_unchecked(x, y)->has_colony()) continue;
 			holder = map::building_owner_at(x, y);
 		}
 		if (holder == -1 || !enemy(holder, true)) continue;
-		const auto resource = civ3::tile::resource_visible_to(tile_there_unchecked(x, y), holder);
+		const auto resource = tile_there_unchecked(x, y)->resource_visible_to(holder);
 		if (resource == -1) continue;
-		if (resource != civ3::tile::resource_visible_to(tile_there_unchecked(x, y), u->owner))
+		if (resource != tile_there_unchecked(x, y)->resource_visible_to(u->owner))
 			continue;
 		biq::Resource* good = &civ3::the_scenario().resources[resource];
-		if (!civ3::biq::resource::is_tradable(good)) continue;
+		if (!good->is_tradable()) continue;
 		if (tile_there_unchecked(x, y)->connected_city[holder] == -1) continue;
 		const int32_t occupier = map::combat_occupier_at(x, y, u->owner, true);
 		if (occupier != -1 && occupier != u->owner) continue;
@@ -520,7 +529,7 @@ void raid(Unit* u) {
 		}
 		if (search(x, y, raid_flags, &length) <= 0) continue;
 		int32_t got = length;
-		if (civ3::biq::resource::is_luxury(&civ3::the_scenario().resources[resource])) {
+		if (civ3::the_scenario().resources[resource].is_luxury()) {
 			got = static_cast<int32_t>(static_cast<uint32_t>(got) * 4);
 			length = got;
 		}
@@ -532,18 +541,19 @@ void raid(Unit* u) {
 	if (bx < 0 || bx >= map->width || by < 0 || by >= map->height) return give_orders(u, no_orders);
 	if (u->x == bx && u->y == by) {
 		if ((civ3::scenario::unit_type(u->type)->actions[UnitType::special_actions] & pillage_action) &&
-		    can_pillage(u, u->x, u->y) && ai_pillage_value(u, u->x, u->y) > 0) {
-			set_escortee(u, -1);
-			return attack_tile(u, u->x, u->y, false);
+		    u->can_pillage(u->x, u->y) && u->ai_pillage_value(u->x, u->y) > 0) {
+			u->set_escortee(-1);
+			return u->attack_tile(u->x, u->y, false);
 		}
 		return give_orders(u, no_orders);
 	}
-	const int32_t hp = max_hit_points(u) - u->damage;
+	const int32_t hp = u->max_hit_points() - u->damage;
 	if (hp <= 1) return give_orders(u, no_orders);
 	step_on(u, search(bx, by, raid_flags | 0x100, 0));
 }
 
-void explore(Unit* u) {
+void civ3::Unit::explore_turn() {
+	Unit* u = this;
 	int32_t dx{};
 	int32_t dy{};
 	int32_t length{};
@@ -556,39 +566,39 @@ void explore(Unit* u) {
 	};
 	int32_t landmass;
 	City* port = type->unit_class == UnitType::sea ? map::city_at(u->x, u->y) : nullptr;
-	if (port) landmass = cities::largest_adjacent_sea(port);
+	if (port) landmass = port->largest_adjacent_sea();
 	else landmass = landmass_of(u->x, u->y);
 	const bool person = civ3::game::player_is_human(civ3::player(u->owner)->id);
 	const uint32_t s = type->ai_strategies;
 	if (!person && (s & (1u << offence_strategy | 1u << defence_strategy)) && (owner->unknown_1600[landmass] & 3))
 		return give_orders(u, no_orders);
-	const bool fearless = has_ability(u, 0x11);
-	if (static_cast<uint8_t>(civ3::players::find_enemy_near(owner, static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), false, (static_cast<uint8_t>(fearless ? 0u : 1u) != 0), false, false, static_cast<bool>(person), 9, nullptr)))
+	const bool fearless = u->has_ability(0x11);
+	if (static_cast<uint8_t>(owner->find_enemy_near(static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), false, (static_cast<uint8_t>(fearless ? 0u : 1u) != 0), false, false, static_cast<bool>(person), 9, nullptr)))
 		return give_orders(u, no_orders);
 	if (u->damage > 0) {
-		if (can_heal_at(u, u->x, u->y)) return skip_turn(u);
+		if (u->can_heal_at(u->x, u->y)) return u->skip_turn();
 		if (!person) return give_orders(u, no_orders);
 	}
-	int32_t step = static_cast<int8_t>(pop_next_move(u));
-	const bool attacker = !person && attack_strength(u) > 0 && type->unit_class == UnitType::land;
+	int32_t step = static_cast<int8_t>(u->pop_next_move());
+	const bool attacker = !person && u->attack_strength() > 0 && type->unit_class == UnitType::land;
 	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
+		return net->set_unit_path(u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto explored = [&](int32_t x, int32_t y) {
 		return (tile_there_unchecked(x, y)->explored & civ3::bit(owner->id)) != 0;
 	};
 	const auto around = [&](int32_t k, int32_t from_x, int32_t from_y, int32_t& x, int32_t& y) {
 		map::neighbor_offset(k, &dx, &dy);
-		x = map::wrap_x(map, from_x + dx);
-		y = map::wrap_y(map, from_y + dy);
+		x = map->wrap_x(from_x + dx);
+		y = map->wrap_y(from_y + dy);
 	};
 	if (attacker && step == 0) {
 		const bool places = (the_game().flags & victory_location_victory) != 0;
-		if (defence_strength(u) > 0 && holding_place(u, places)) return give_orders(u, no_orders);
-		if (places) step = ai_seek_victory_location(u, 0u, 0x12);
-		if (step == 0) step = ai_seek_city(u, 0u, 0xc);
-		if (step == 0) step = seek_colony(u, 0u, 6);
-		if (step == 0 && (s & (1u << offence_strategy | 1u << defence_strategy)) && seek_escortee(u, 0xd, 0u, 0u, 0u))
+		if (u->defence_strength() > 0 && holding_place(u, places)) return give_orders(u, no_orders);
+		if (places) step = u->ai_seek_victory_location(0u, 0x12);
+		if (step == 0) step = u->ai_seek_city(0u, 0xc);
+		if (step == 0) step = u->seek_colony(0u, 6);
+		if (step == 0 && (s & (1u << offence_strategy | 1u << defence_strategy)) && u->seek_escortee(0xd, 0u, 0u, 0u))
 			return;
 		for (int32_t k = 1; step == 0 && k < 0x51; ++k) {
 			int32_t x, y;
@@ -599,7 +609,7 @@ void explore(Unit* u) {
 			const int32_t holder = map::holder_at(x, y, u->owner, true);
 			if (holder == -1 || !static_cast<uint8_t>(u->is_enemy_of_player(holder, false)))
 				continue;
-			if (fighter::eval_tile_vulnerability(&the_fighter(), u, x, y) != 0x400) continue;
+			if (the_fighter().eval_tile_vulnerability(u, x, y) != 0x400) continue;
 			if (search(x, y, raid_flags, &length) <= 0) continue;
 			if (turns_for(u, length) > 1) continue;
 			step = search(x, y, raid_flags | 0x100, 0);
@@ -614,7 +624,7 @@ void explore(Unit* u) {
 				y &= 0xFFFF;
 				if (x >= map->width || y >= map->height || landmass_of(x, y) != landmass) continue;
 				if (!static_cast<uint8_t>(tile_there_unchecked(x, y)->has_camp(0))) continue;
-				const int32_t value = fighter::eval_tile_vulnerability(&the_fighter(), u, x, y);
+				const int32_t value = the_fighter().eval_tile_vulnerability(u, x, y);
 				biq::Civilization* civ =
 				    &civ3::the_scenario().civilizations[owner->race];
 				const auto aggression = civ->effective_aggression();
@@ -636,11 +646,11 @@ void explore(Unit* u) {
 		const auto terrain = [&] {
 			return static_cast<int32_t>(tile_there_unchecked(x, y)->terrain_type());
 		};
-		if (has_ability(u, UnitType::sinks_at_sea) && !players::knows_tech_with_flags(owner, sea_tech) &&
-		    players::count_wonders_with_flag(owner, sea_wonder, nullptr) == 0 && terrain() == sea_terrain)
+		if (u->has_ability(UnitType::sinks_at_sea) && !owner->knows_tech_with_flags(sea_tech) &&
+		    owner->count_wonders_with_flag(sea_wonder, nullptr) == 0 && terrain() == sea_terrain)
 			return false;
-		if (has_ability(u, UnitType::sinks_in_ocean) &&
-		    !players::knows_tech_with_flags(owner, ocean_tech) && terrain() == ocean_terrain)
+		if (u->has_ability(UnitType::sinks_in_ocean) &&
+		    !owner->knows_tech_with_flags(ocean_tech) && terrain() == ocean_terrain)
 			return false;
 		const int32_t territory = static_cast<uint8_t>(tile_there_unchecked(x, y)->get_territory());
 		return territory <= 0 || territory == u->owner;
@@ -665,13 +675,13 @@ void explore(Unit* u) {
 				if (!explored(nx, ny)) ++score;
 			}
 			if (score > 0) {
-				score += random::draw(&the_game().random, 4) & 0xFFFF;
+				score += the_game().random.draw(4) & 0xFFFF;
 				const auto terrain = [&] {
 					return static_cast<int32_t>(tile_there_unchecked(x, y)->terrain_type());
 				};
 				if (terrain() == hills) score += 1;
 				if (terrain() == mountains) score += 2;
-				if (civ3::map::sea_direction(&civ3::the_map(), x, y, static_cast<int32_t>(M32), nullptr, nullptr)) score += 4;
+				if (civ3::the_map().sea_direction(x, y, static_cast<int32_t>(M32), nullptr, nullptr)) score += 4;
 				if (k < 9) score += 0x10;
 				else if (k < 0x19) score += 8;
 			}
@@ -711,14 +721,13 @@ void explore(Unit* u) {
 	if (bx >= 0 && bx < map->width && by >= 0 && by < map->height) return step_on(u, search(bx, by, flags | 0x100, 0));
 	owner->unknown_1604[landmass] |= 1;
 	if (!land) {
-		if (!has_ability(u, UnitType::sinks_at_sea) || players::knows_tech_with_flags(owner, sea_tech) ||
-		    players::count_wonders_with_flag(owner, sea_wonder, nullptr) != 0)
+		if (!u->has_ability(UnitType::sinks_at_sea) || owner->knows_tech_with_flags(sea_tech) ||
+		    owner->count_wonders_with_flag(sea_wonder, nullptr) != 0)
 			owner->unknown_1604[landmass] |= 2;
-		if (has_ability(u, UnitType::sinks_in_ocean) && !players::knows_tech_with_flags(owner, ocean_tech))
+		if (u->has_ability(UnitType::sinks_in_ocean) && !owner->knows_tech_with_flags(ocean_tech))
 			return give_orders(u, no_orders);
 		owner->unknown_1604[landmass] |= 4;
 	}
 	give_orders(u, no_orders);
 }
 
-} // namespace civ3::units

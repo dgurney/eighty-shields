@@ -325,7 +325,7 @@ void civilopedia_show(Civilopedia* self) {
 	civ3::engine::surface_set_style1(self->surface(), 0x8000001f, ~0u, 2, 2);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -418,7 +418,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 	};
 	const auto read_line = [&] { return civ3::engine::text_reader_read_line(reader); };
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&civ3::the_scenario(), name, true);
+		return civ3::the_scenario().resolve(name, true);
 	};
 	civ3::engine::text_reader_construct(reader);
 	self->current = -1;
@@ -636,7 +636,7 @@ void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, u
 		biq::Terrain* ground = &scenario->terrains[i];
 		if (!ground->civilopedia_entry[0]) {
 			CivilopediaEntry* e(static_cast<CivilopediaEntry*>(alloc(sizeof(CivilopediaEntry))));
-			if (e) invalid(e, biq::terrain::name(ground));
+			if (e) invalid(e, ground->get_name());
 			add(e);
 		} else {
 			add(terrain(i, 0));

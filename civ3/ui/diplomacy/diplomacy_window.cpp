@@ -152,7 +152,7 @@ void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
 		const auto names = image_strings::diplomacy_music_names();
 		const uint32_t theme = (late ? 2u : 0u) + (war ? 0u : 1u);
 		const char* const name = names[static_cast<int32_t>(5 * theme + static_cast<uint32_t>(group))];
-		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(name), true);
+		char* const path = the_scenario().resolve(static_cast<const char*>(name), true);
 		civ3::engine::sound_wave_open(tune, path, 0x102);
 		if (SoundProxy* inner = tune->inner) {
 			if (civ3::engine::library_sound(inner).is_loaded()) civ3::engine::sound_mixer_add(&the_sound_wave_manager(), 0, tune);
@@ -223,7 +223,7 @@ int32_t diplomacy_form_choose_player(DiplomacyForm*, int32_t me) {
 		if (!(the_game().player_bits & (1u << (static_cast<uint32_t>(other->id) & 31)))) continue;
 		if (!(player(me)->contact[p] & Player::has_contact)) continue;
 		civ3::temp_str()[0] = 0;
-		append(civ3::players::civ_formal_name(other));
+		append(other->civ_formal_name());
 		const bool war = player(me)->at_war[p] != 0;
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
@@ -427,8 +427,8 @@ void diplomacy_form_end_meeting(DiplomacyForm* self) {
 		net::send_end_deals(&the_mp_object(), civ3::screen_player(), self->other);
 		return;
 	}
-	players::end_deal_item(player(civ3::screen_player()), self->other, 0, 0, 0);
-	players::end_deal_item(player(self->other), civ3::screen_player(), 0, 0, 0);
+	player(civ3::screen_player())->end_deal_item(self->other, 0, 0, 0);
+	player(self->other)->end_deal_item(civ3::screen_player(), 0, 0, 0);
 }
 
 void message_list_append(TripleList* self, int32_t message, int32_t arg, int32_t lines) {

@@ -52,6 +52,10 @@ struct CityBuildings : DataIO {
 	int32_t count;                     // 0x20, the scenario's building count
 	CIV3_FIELDS(io, entries, count)
 	CIV3_SAVE_FIELDS((count, 0x20, 0x4))
+
+	civ3::Word destruct();
+	void resize(int32_t count);
+	int32_t age(uint32_t improvement);
 };
 
 inline constexpr SavedRange<CityBuildings> city_buildings_block = CIV3_SAVED(CityBuildings, count, count);
@@ -71,6 +75,8 @@ struct CityPopulation : DataIO {
 	int32_t size;                      // 0x20, the number of citizens
 	CIV3_FIELDS(io, specialists, size)
 	CIV3_SAVE_FIELDS((specialists, 0x1c, 0x4), (size, 0x20, 0x4))
+
+	uint32_t destruct();
 };
 
 // Its record's block, both counts as dwords (city_population_read reads
@@ -91,6 +97,11 @@ struct Bitmap : DataIO {
 	int32_t byte_count;                // 0x40, (bit_count + 7) / 8
 	CIV3_FIELDS(io, bits, bit_count, byte_count)
 	CIV3_SAVE_FIELDS((bits, 0x1c, 0x20), (bit_count, 0x3c, 0x4), (byte_count, 0x40, 0x4))
+
+	bool contains(int32_t i);
+	// Its counts for `count` bits, and with `clear` its bits cleared.
+	void init(int32_t count, bool clear);
+	void set(int32_t i, bool on);
 };
 
 inline constexpr SavedRange<Bitmap> bitmap_block = CIV3_SAVED(Bitmap, bits, byte_count);
@@ -116,6 +127,8 @@ struct CityCtpg : DataIO {
 	CIV3_FIELDS(io, unknown_1c, unknown_20, year, infected, losses)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (unknown_20, 0x20, 0x4), (year, 0x24, 0x4), (infected, 0x28, 0x1),
 	                 (losses, 0x2c, 0x4))
+
+	void init();
 };
 
 // One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
@@ -163,6 +176,23 @@ struct Citizen : DataIO, IdItem {
 	// for one of another worker_type than the scenario's default citizen 4
 	// [likely: a specialist].
 	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2, resisting = 3, specialist = 4 };
+
+	uint32_t destruct();
+
+	// Whether it is a specialist: of another CTZN record than the scenario's
+	// default citizen (civ3/game/citizens.cpp).
+	bool is_specialist();
+	// A new citizen's fields: its slot, city and race, the turn, a draw of two,
+	// the default citizen's kind, content, working nothing and of no other
+	// owner; and a new citizen put in a city's list, its slot into `id` unless
+	// that is null (civ3/game/city_tiles.cpp).
+	void init(int32_t index, int32_t city_id, int32_t race);
+	// Its resistance anew, `first` for one just conquered, and its status
+	// after; and its taking of its owner's race (civ3/game/citizens.cpp).
+	uint8_t update_resistance(bool first);
+	bool assimilate();
+	void set_owner(int32_t player);
+	void set_resisting(bool resisting);
 };
 // Original Citizen.list_item = IdList::item_base.
 
@@ -408,11 +438,402 @@ struct City : CityBase {
 	uint32_t is_city_or_larger() override;
 	uint32_t is_metropolis() override;
 	void rush_unit() override;
+	// Per-turn AI city management: selling obsoleted buildings and managing defence/drafts/rushes/upgrades.
 	void sell_replaced() override;
 	int32_t supported_units() override;
 	void take_wonder() override;
 	int32_t tiles_without_jobs(uint32_t) override;
 	int32_t worst_worked_tile() override;
+
+	bool builds_for_mobilization();
+	// Worker automation: terrain-change payoff, irrigation vs. mining preference,
+	// job selection for a tile, and best city-radius tile (1..20, or 0 for none).
+	bool terraform_pays(int32_t x, int32_t y, int32_t kind, int32_t to, bool exact);
+	bool prefers_irrigation(int32_t x, int32_t y, int32_t kind, uint32_t exact);
+	// Production selection and unit-type evaluations.
+	void choose_production(CityOrder* out);
+	void cheapest_defender_order(CityOrder* out);
+	int32_t luxury_faces(bool marketplace);
+	int32_t defenders_short(int32_t type);
+	int32_t unit_value(int32_t type);
+	// Whether it has an improvement: -1, none, it has.
+	bool has_improvement(int32_t building, bool include_auto);
+	// Whether the city has barracks (0x004ae0d0): a building of
+	// veteran_land_units its owner has not made obsolete.
+	uint32_t has_barracks();
+	// Whether the screen's player can carry out espionage from the city's box
+	// (0x004b9e40).
+	uint8_t can_conduct_espionage();
+	// Whether the improvement is obsolete for its owner.
+	bool improvement_obsolete(int32_t building);
+	// Whether an improvement beats the best so far: more production, the
+	// same with less maintenance, or the same with less pollution.
+	bool improvement_beats(int32_t building, int32_t production, int32_t maintenance, int32_t pollution);
+	// Whether it has a resource (a GOOD record's index): the city's own where
+	// its owner has no capital or it has no trade route to it, else one the
+	// owner imports or the city's own of an owner in the game.
+	bool has_resource(int32_t resource);
+	// Whether one of its improvements that are not obsolete allows trade by air
+	// (an airport) or by water (a harbour).
+	bool can_trade_via_air();
+	bool can_trade_via_water();
+	// What an improvement costs it a turn: nothing for one its owner's cities
+	// have without building it, or for a commercial one where the owner has a
+	// wonder that pays for them, else its maintenance.
+	int32_t improvement_maintenance(int32_t building);
+	// One of its three kinds of commerce a turn, two of its yields summed; with
+	// `science_age`, kind 1's (its science [likely]) a quarter more, truncated,
+	// while its owner's science age lasts.
+	int32_t net_commerce(int32_t kind, bool science_age);
+	// Whether it works or controls the n-th tile around it (neighbor_offset's
+	// n, below 21): its own, one on the map in its owner's territory, and with
+	// `consider_enemies` none with a unit there that can attack or defend, that
+	// its owner takes for an enemy's and that is visible (is_visible_to for no
+	// player in particular, -1).
+	bool controls_tile(int32_t n, bool consider_enemies);
+	// The improvement it needs to grow past its size, or -1: from the town's
+	// largest size an aqueduct, unless it has one that is not obsolete or fresh
+	// water, from the city's a hospital, unless it has one.
+	int32_t requires_improvement_to_grow();
+	// Whether it can build a unit type: its owner can (with `passed_on` and
+	// `allow_kings`, the caller's dwords, which it passes on), with
+	// `exclude_upgradable` not one whose upgrade it can build (but a type that
+	// starts a golden age before its owner has had one), a sea unit on a sea of
+	// more than 20 tiles, with its resources, and an army with a wonder that
+	// builds them without a leader.
+	bool can_build_unit(int32_t type, bool exclude_upgradable, int32_t passed_on, uint32_t allow_kings);
+	// Whether it can build an improvement: its owner can (with `strict`, the
+	// caller's dword, whose low byte is the flag), one it does not have and that
+	// is not obsolete, with its resources (where flags say so on its own tiles)
+	// and the place, size and buildings it needs; with `strict` not a building
+	// that is not plain while it has shields towards an order of status 0x10;
+	// none its owner's cities have without building it.
+	bool can_build_improvement(int32_t building, uint32_t strict);
+	// The defence bonus of its improvements: the largest of those that are not
+	// obsolete, twice that of one with a bombard_defence where the owner has a
+	// wonder that doubles them, and of those only in a town.
+	int32_t building_defence_bonus();
+	// Of the improvements it has that are not obsolete for its owner: the sum
+	// of their naval power (a zone of control's against ships); whether one
+	// lets a special bombard strike it (Building::takes_special_bombard), one
+	// stops a stealth attack's choice of target in it; and the one of the most
+	// naval bombard defence that a ship's bombard destroys (-1 for none),
+	// `none_destroyed` cleared. (A unit's teleport from it: unit.h.)
+	int32_t naval_power();
+	bool takes_special_bombard();
+	bool stops_stealth_attack();
+	int32_t naval_bombard_building(uint8_t* none_destroyed);
+	// A land bombard's: the improvement of a town that it destroys (-1 for
+	// none), with the same flag.
+	int32_t bombard_building(uint8_t* none_destroyed);
+	// The type a unit of `type` upgrades to in it, or -1.
+	int32_t upgrade_type(int32_t type);
+	// Whether it has a HUD icon (the intelligence agency's, the capital's, a
+	// spy's or an embassy's).
+	bool has_hud_icon();
+	// A teleport from it this turn; the argument is not read.
+	void count_teleport(Unit* unused);
+	// Its yields, corruption and happiness (civ3/game/city_yields.cpp).
+	// A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
+	// owner, as the map's yields give them for the tile's terrain.
+	int32_t tile_yield_at(int32_t kind, int32_t x, int32_t y);
+	// The yields of its tiles (its own and those of its area it works), the food
+	// its citizens eat, then its production, commerce and happiness.
+	void recompute_yields_and_happiness();
+	// The shields its tiles yield less waste, with its buildings' bonuses.
+	void recompute_production();
+	// The commerce of its tiles and tourism less corruption, shared out by its
+	// owner's rates, with its buildings' bonuses; and its specialists' commerce.
+	void recompute_commerce();
+	// Its citizens' moods, from its buildings, luxuries, police, the draft and
+	// war, and the causes of their unhappiness.
+	void recompute_happiness();
+	// The share of a yield that corruption (or waste) takes; `reduced` is the
+	// shields' (status bits 0 and 1 reduce it).
+	int32_t corrupted_yield(int32_t yield, bool reduced);
+	// Adds the contentment of its buildings and of those of its owner's other
+	// cities to `content`; the second count is passed and not read.
+	void add_happiness_from_buildings(int32_t* content, int32_t* unused);
+	// Its pollution and culture (civ3/game/city_pollution.cpp,
+	// city_culture.cpp). Its citizens' pollution, of
+	// those over the city's largest size, and its buildings', each 1 with a
+	// building that removes or reduces it, and their sum.
+	int32_t pollution_from_population();
+	int32_t pollution_from_buildings();
+	int32_t total_pollution();
+	// Its level by its size (0x00427540): a town (0) up to the RULE's
+	// city_level_max_size[0], a city (1) up to its [1], else a metropolis (2).
+	int32_t size_level();
+	// With a chance of the pollution in a hundred, pollution on a tile of its
+	// area that is not water, and the message for the screen's player.
+	void spawn_pollution();
+	// The culture its buildings earn it a turn.
+	void recompute_culture_income();
+	// That income, then, but for a government of no culture or a xenophobic
+	// one's city of too few of its race, the culture of its buildings and its
+	// owner's in it gathered, and its cultural level recomputed.
+	void update_culture();
+	// Its production and growth (civ3/game/city_production.cpp). The turns an
+	// order takes at its production, at least 1 (9999 without production), with
+	// `use_stored` from the shields it has.
+	int32_t turns_to_build(int32_t type, int32_t id, bool use_stored);
+	// Changes its order; `ask`'s byte has the screen's player confirm it, and
+	// the whole dword is the cost of an order of no known type.
+	void set_production(int32_t type, int32_t id, uint32_t ask);
+	// Completes its unit, or its improvement, where it has the shields.
+	void spawn_unit_if_done();
+	void add_building_if_done();
+	// Adds (`add` not 0) or removes an improvement, and what goes with it;
+	// `quiet`'s byte shows nothing, and its dword is passed to a free tech's
+	// unlocking.
+	void add_or_remove_improvement(int32_t building, uint32_t add, uint32_t quiet);
+	// Grows by `count` citizens of a race (the owner's for -1).
+	void add_population(int32_t count, int32_t race);
+	// Its order (civ3/game/city_orders.cpp): its type and id into the
+	// pointers that are not null; the shields of `extra_shields` that go toward
+	// an improvement; the shields toward it, at least 0; what it costs its owner
+	// (nothing for none); the turns an order takes at its production; and the
+	// city screen opened on it, `opener` passed on.
+	int32_t* get_order(int32_t* type, int32_t* id);
+	int32_t order_extra_shields();
+	int32_t shields_toward_order();
+	int32_t order_cost();
+	int32_t order_turns(CityOrder* order, bool use_stored);
+	void zoom_to(int32_t opener);
+	void queue_set(int32_t type, int32_t id, int32_t index, int32_t op);
+	bool next_in_queue();
+	// Whether its queue holds (type, id) (0x004b31e0).
+	bool queue_has(int32_t type, int32_t id);
+	bool queue_add(int32_t type, int32_t id, int32_t index, bool insert);
+	// Its citizens (civ3/game/citizens.cpp): those that resist, of a race
+	// or of any (-1); all of them; those of a race; its specialists of a CTZN
+	// record; those in a mood (Citizen::Mood); and its workers that work no
+	// tile, neither resisting nor specialists.
+	int32_t resisting_citizens(int32_t race);
+	int32_t citizen_count();
+	int32_t count_citizens_of_race(int32_t race);
+	int32_t specialists_of(int32_t worker_type);
+	int32_t citizens_in_mood(int32_t mood);
+	int32_t idle_workers();
+	// Its citizens of its owner's race over all of them, 1 for none.
+	double nationals_share();
+	// The citizen that works the city's tile `tile` (an index of its 21), one
+	// of its workers that are no specialists, or none.
+	Citizen* worker_of_tile(uint32_t tile);
+	// More of its queries (civ3/game/city_queries.cpp): its improvements that
+	// are not obsolete with a flag; whether it has an improvement that a
+	// bombardment can destroy (no wonder, palace, aqueduct or hospital), any or
+	// that one; an improvement's cost in gold, and the quarter of its cost that
+	// a sale puts toward the order with a tech of flag 0x40 where the order is
+	// none or a plain improvement; whether shields from outside (a sale, a
+	// worker's job) go toward its order; the commerce a building draws in
+	// tourists; the gold of its wealth; the defences of its improvements against
+	// a bombardment (a town's only), a naval one and aircraft; whether it is a
+	// walled town; whether its trade reaches its owner's capital; the largest
+	// sea next to it; whether one of the eight tiles round it is of the
+	// landmass `sea`; whether the n-th tile around it is in its area; and its
+	// specialists' and its rates' commerce of a kind (as net_commerce).
+	int32_t count_improvements_with_flag(uint32_t flag);
+	bool has_improvements();
+	bool has_unprotected_improvement(int32_t b);
+	int32_t improvement_gold(int32_t b);
+	int32_t improvement_shields(int32_t b);
+	bool can_take_outside_shields(int32_t unused);
+	int32_t tourism(int32_t b);
+	int32_t wealth_income();
+	int32_t bombard_defence();
+	bool is_walled_town();
+	int32_t naval_bombard_defence();
+	int32_t air_defence();
+	bool reaches_capital();
+	int32_t largest_adjacent_sea();
+	bool on_sea(int32_t sea);
+	bool tile_in_area(int32_t n);
+	int32_t specialist_commerce(int32_t kind, bool science_age);
+	int32_t rate_commerce(int32_t kind, bool science_age);
+	// Its citizens at work (civ3/game/city_tiles.cpp): its tiles' yields with
+	// those of the n-th tile around it added or taken; the food its citizens
+	// eat and the food over; that and its production, commerce and happiness
+	// anew; up to `count` specialists made workers again, `first` first, and
+	// how many; a worker made a specialist of a kind (-1 the best); a worker
+	// put to work the n-th tile, and the worker of that tile let go of it.
+	void add_or_remove_tile_yield(int32_t n, bool add);
+	void update_food_consumption();
+	void recompute_food_and_yields();
+	int32_t reset_specialists(int32_t count, int32_t first);
+	bool make_specialist(Citizen* z, int32_t kind);
+	// The kind of specialist of the highest yield `k` (0 luxury) that its owner
+	// has the tech of; whether a worker can be made one (with `any`, whether
+	// one does not resist and is no specialist); up to `count` made, the
+	// count made; and entertainers made while its unhappy outnumber its happy.
+	int32_t best_specialist(int32_t k);
+	bool can_add_specialist(bool any);
+	int32_t add_specialists(int32_t count, bool any, int32_t kind);
+	void restore_order();
+	bool start_working_tile(int32_t n);
+	bool stop_working_tile(int32_t n);
+	void set_tile_worked(int32_t n, bool worked);
+	// The steps of its happiness (civ3/game/city_moods.cpp): its citizens'
+	// first moods by its owner's difficulty; the content faces of the wars
+	// that others started, to `happy` (the second count); the unhappy faces of
+	// war weariness and of its citizens of an enemy's nation, taken from it; up to `n` citizens of
+	// one mood put in another, and how many; and how many of its owner's other
+	// cities on its landmass have a building.
+	void set_base_moods();
+	void add_war_happiness(int32_t* unused, int32_t* happy);
+	void add_war_weariness(int32_t* unused, int32_t* happy);
+	void add_nationality_unhappiness(int32_t* unused, int32_t* happy);
+	int32_t change_moods(int32_t n, int32_t from, int32_t to);
+	int32_t count_on_continent(int32_t b);
+	// Parts of its turn (civ3/game/city_upkeep.cpp): the experience of a unit
+	// of a type it makes, regular or veteran by its buildings; its resistance
+	// quelled by its units; and the units its buildings make.
+	int32_t unit_experience(biq::UnitType* type);
+	void quell_resistance();
+	void produce_units();
+	// An improvement lost (civ3/game/city_raze.cpp): destroyed by another
+	// `player`, or sold by its owner for want of gold; and the shields toward
+	// its order set, at most the order's cost.
+	bool destroy_building(int32_t player);
+	void set_shields(int32_t shields);
+	// The rally point of its owner's cities on its landmass (civ3/game/city_orders.cpp).
+	void set_landmass_rally(int32_t x, int32_t y);
+	// The AI city's slots (civ3/game/ai_city_slots.cpp, City::Slot's), and the
+	// value of a tile it could work, short of `food_needed` food.
+	int32_t ai_tile_value(int32_t x, int32_t y, int32_t food_needed);
+	// Whether it switches its production to (type, id), the screen's player
+	// asked where it loses shields (civ3/game/city_wonders.cpp).
+	bool confirm_production_switch(int32_t type, int32_t id);
+	// The popup of (type, id) done and the choice of what the city builds next
+	// (0x004b8740, civ3/game/city_wonders.cpp).
+	void show_production_done(int32_t type, int32_t id);
+	// Drafting and hurrying (civ3/game/city_hurry.cpp). Whether the city can
+	// draft (`citizen` of the owner's race, or none), and the draft: true if it
+	// made a unit.
+	bool can_draft(Citizen* citizen);
+	bool draft();
+	// The AI's price of a rush by `reason`, of `n` gold (kind 0) or citizens
+	// (kind 1); the citizens that rushing its order takes, the AI's price by
+	// `reason`.
+	int32_t hurry_price(int32_t n, int32_t kind, int32_t reason);
+	int32_t hurry_citizens(int32_t reason);
+	// Whether it can rush its order, the screen's player told why not or asked
+	// to pay; and the rush where it can.
+	bool can_hurry(int32_t reason);
+	// The rush paid, in citizens or gold by the government's hurrying.
+	void pay_hurry(int32_t reason);
+	void hurry(int32_t reason);
+	// Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
+	// and place, of its owner: its name (`name`, or for none or an empty one the
+	// owner's next), its fields, its governor and grace from the culture flip,
+	// its area's tiles marked, a first city its owner's capital with the palace
+	// (and an AI's its free units), the borders recomputed with
+	// `recompute_borders`, a citizen of `race` (the owner's for -1), a colony,
+	// airbase, radar tower or outpost off its tile, and its variants drawn.
+	void set_up(int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders);
+	// Its turns of grace from the culture flip, and at least as many for the
+	// cities of other players among the 76 tiles around it.
+	void set_flip_grace(int32_t turns);
+	// Its governor's settings and kinds of builds: for a person's city outside
+	// a network game, its owner's capital's with the preference, else the
+	// preferences'; else its owner's civilization's.
+	void set_default_governor();
+	// Its citizens' list emptied, its citizens handed to the deferred deletion,
+	// and given its starting slots, as the CITY record's read and the set-up do
+	// it; the calls `depth` below c.esp.
+	void renew_citizens();
+	// Its change of owner (civ3/game/city_capture.cpp). Its citizens under
+	// `taker`, which took it from `loser`: `involuntary` (and not `converted`)
+	// those that resist the taker, which the screen player hears of as the owner
+	// (RESISTERS); else the loser's nationals take the taker's race. Its
+	// animation off the map, and its id cleared: with `force`, or for any but a
+	// kind 0xb with CTPG's byte set.
+	void capture_citizens(int32_t taker, int32_t loser, bool involuntary, bool converted);
+	void release_animation(bool force);
+	// Its animation of `kind` set up on its tile (0x004c0ac0,
+	// civ3/game/city_upkeep.cpp), from a frame at random where `random_start`;
+	// the third argument is not read.
+	void animation_setup(int32_t kind, bool random_start, uint32_t unread);
+	// Its disasters (civ3/game/city_disasters.cpp): its disease's turn
+	// (0x004b45a0) and the screen's player's popup of it (0x004b40d0, whose first
+	// argument is not read), and its nuclear plants' meltdown (0x004b4970).
+	void disease();
+	void disease_popup(uint32_t unread, int32_t terrain);
+	void meltdown();
+	// Its civil disorder's turn (0x004bdff0) and its celebration's (0x004be440),
+	// civ3/game/city_disorder.cpp.
+	void disorder();
+	void celebration();
+	// Its food's turn: its store, starvation and growth (0x004b2030,
+	// civ3/game/city_growth.cpp).
+	void grow();
+	// Its turn's upkeep (0x004be970, civ3/game/city_upkeep.cpp).
+	void do_upkeep();
+	// Its cultural level from its owner's culture in it (0x004b0c60,
+	// civ3/game/city_culture.cpp).
+	void recompute_cultural_level(bool force, bool quiet, bool keep_borders);
+	// Its production's turn: shields toward its order, and what is done made
+	// (0x004b9950, civ3/game/city_production.cpp).
+	void do_production();
+	// The culture flip (civ3/game/city_flip.cpp), its test each turn: its grace
+	// counted down, or with the game's cultural conversions, for a city that is
+	// not its owner's capital, each other player's claim on it (its citizens and
+	// resisters of the player's race and the player's territory around it, by
+	// its disorder or celebration, the two players' culture and the units that
+	// quell it) against a draw by the distances from the two capitals, and the
+	// city offered to the first that wins it (players::capture_city). Whether it
+	// went over.
+	bool culture_flip();
+	// Its razing and losses (civ3/game/city_raze.cpp). Razed by `player` (C3X's
+	// City_raze): its citizens and its owner's orders of it, its ships and
+	// aircraft on its tile, its place in the players' cities by landmass and the
+	// units' cities, its owner's capital and spaceship, its buildings, area and
+	// counts, its slot and trade routes, its tile's road and railroad without
+	// their techs, the borders, the replay, its unhappiness to the nearest of its
+	// owner's cities where the owner razes it, and unless `ending` (a player's
+	// end, which razes its cities) its owner's end checked.
+	void raze(int32_t player, bool ending);
+	// Takes `count` of its citizens, each drawn at random among those of a race
+	// (any for -1), with its tiles' yields, food and happiness anew; with
+	// `count_nationals` each counted against its city's owner by its nation's
+	// player (relations' 17th). The number taken.
+	int32_t remove_population(int32_t count, int32_t race, bool count_nationals);
+	// The citizens a government that forces resettlement takes from a city of
+	// its player's (cdecl, civ3/game/player_government.cpp): 3, 2 or 1 by its
+	// size's level, but one at least that it keeps.
+	void force_resettlement();
+	// Its turn of the plague, and the plague's end in it
+	// (civ3/game/world_turn.cpp).
+	void plague_turn();
+	void plague_end();
+	// The plague caught (civ3/game/world_turn.cpp): infected, a citizen lost,
+	// and the screen player told.
+	void catch_plague();
+	// Sells an improvement: its owner gets its cost over the RULE's shield cost
+	// in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
+	// order that is not an improvement other than a plain one (with
+	// `set_status`'s byte, status bit 4 set). `set_status`'s whole dword is the
+	// cost of an order of no known type.
+	void sell_improvement(int32_t building, uint32_t set_status);
+	// Its ships and aircraft on its tile despawned, for `player`.
+	void despawn_sea_and_air_units(int32_t player);
+	// Whether a city grows: it needs no improvement to (C3X's
+	// is_not_pop_capped_or_starving), and its field at 0x250 is not below 0
+	// [guess: its food].
+	bool not_capped_or_starving();
+	// Whether a unit can teleport from it: by an improvement it has, not
+	// obsolete for its owner, that the unit's type lists as a telepad
+	// (Building::unit_telepad), once a turn (City::teleports).
+	bool can_teleport(Unit* u);
+
+	civ3::Word base_destruct();
+	civ3::Word destruct();
+	uint32_t set_governor(uint32_t settings);
+	uint32_t get_governor();
+	uint32_t set_build_never(uint32_t settings);
+	uint32_t get_build_never();
+	uint32_t set_build_often(uint32_t settings);
+	uint32_t get_build_often();
 };
 inline City* CityBase::from_list_item(IdItem* item) { return static_cast<City*>(item); }
 // Original City.item_vtable = IdList::item_base.
@@ -422,14 +843,6 @@ inline Citizen* find_citizen(IdList* citizens, int32_t id) { return static_cast<
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
 // (arithmetic, unchecked), whether it is set, and setting it or clearing it.
-namespace bitmap {
-
-bool contains(Bitmap* bits, int32_t i);
-// Its counts for `count` bits, and with `clear` its bits cleared.
-void init(Bitmap* bits, int32_t count, bool clear);
-void set(Bitmap* bits, int32_t i, bool on);
-
-} // namespace bitmap
 
 // The cities' queries (civ3/game/city_queries.cpp). An improvement a city
 // "has" that its owner's government may have: built, or with `include_auto`
@@ -438,398 +851,11 @@ void set(Bitmap* bits, int32_t i, bool on);
 // where the owner knows its obsolete_by tech.
 namespace cities {
 
-// Whether it has an improvement: -1, none, it has.
-bool has_improvement(City* city, int32_t building, bool include_auto);
-// Whether the city has barracks (0x004ae0d0): a building of
-// veteran_land_units its owner has not made obsolete.
-uint32_t has_barracks(City* city);
-// Whether the screen's player can carry out espionage from the city's box
-// (0x004b9e40).
-uint8_t can_conduct_espionage(City* city);
-// Whether the improvement is obsolete for its owner.
-bool improvement_obsolete(City* city, int32_t building);
-// Whether an improvement beats the best so far: more production, the
-// same with less maintenance, or the same with less pollution.
-bool improvement_beats(City* city, int32_t building, int32_t production, int32_t maintenance, int32_t pollution);
-// Whether it has a resource (a GOOD record's index): the city's own where
-// its owner has no capital or it has no trade route to it, else one the
-// owner imports or the city's own of an owner in the game.
-bool has_resource(City* city, int32_t resource);
-// Whether one of its improvements that are not obsolete allows trade by air
-// (an airport) or by water (a harbour).
-bool can_trade_via_air(City* city);
-bool can_trade_via_water(City* city);
-// What an improvement costs it a turn: nothing for one its owner's cities
-// have without building it, or for a commercial one where the owner has a
-// wonder that pays for them, else its maintenance.
-int32_t improvement_maintenance(City* city, int32_t building);
-// One of its three kinds of commerce a turn, two of its yields summed; with
-// `science_age`, kind 1's (its science [likely]) a quarter more, truncated,
-// while its owner's science age lasts.
-int32_t net_commerce(City* city, int32_t kind, bool science_age);
-// Whether it works or controls the n-th tile around it (neighbor_offset's
-// n, below 21): its own, one on the map in its owner's territory, and with
-// `consider_enemies` none with a unit there that can attack or defend, that
-// its owner takes for an enemy's and that is visible (is_visible_to for no
-// player in particular, -1).
-bool controls_tile(City* city, int32_t n, bool consider_enemies);
-// The improvement it needs to grow past its size, or -1: from the town's
-// largest size an aqueduct, unless it has one that is not obsolete or fresh
-// water, from the city's a hospital, unless it has one.
-int32_t requires_improvement_to_grow(City* city);
-// Whether it can build a unit type: its owner can (with `passed_on` and
-// `allow_kings`, the caller's dwords, which it passes on), with
-// `exclude_upgradable` not one whose upgrade it can build (but a type that
-// starts a golden age before its owner has had one), a sea unit on a sea of
-// more than 20 tiles, with its resources, and an army with a wonder that
-// builds them without a leader.
-bool can_build_unit(City* city, int32_t type, bool exclude_upgradable, int32_t passed_on, uint32_t allow_kings);
-// Whether it can build an improvement: its owner can (with `strict`, the
-// caller's dword, whose low byte is the flag), one it does not have and that
-// is not obsolete, with its resources (where flags say so on its own tiles)
-// and the place, size and buildings it needs; with `strict` not a building
-// that is not plain while it has shields towards an order of status 0x10;
-// none its owner's cities have without building it.
-bool can_build_improvement(City* city, int32_t building, uint32_t strict);
-// The defence bonus of its improvements: the largest of those that are not
-// obsolete, twice that of one with a bombard_defence where the owner has a
-// wonder that doubles them, and of those only in a town.
-int32_t building_defence_bonus(City* city);
-// Of the improvements it has that are not obsolete for its owner: the sum
-// of their naval power (a zone of control's against ships); whether one
-// lets a special bombard strike it (Building::takes_special_bombard), one
-// stops a stealth attack's choice of target in it; and the one of the most
-// naval bombard defence that a ship's bombard destroys (-1 for none),
-// `none_destroyed` cleared. (A unit's teleport from it: unit.h.)
-int32_t naval_power(City* city);
-bool takes_special_bombard(City* city);
-bool stops_stealth_attack(City* city);
-int32_t naval_bombard_building(City* city, uint8_t* none_destroyed);
-// A land bombard's: the improvement of a town that it destroys (-1 for
-// none), with the same flag.
-int32_t bombard_building(City* city, uint8_t* none_destroyed);
-// The type a unit of `type` upgrades to in it, or -1.
-int32_t upgrade_type(City* city, int32_t type);
-// Whether it has a HUD icon (the intelligence agency's, the capital's, a
-// spy's or an embassy's).
-bool has_hud_icon(City* city);
-// A teleport from it this turn; the argument is not read.
-void count_teleport(City* city, Unit* unused);
-
-// Its yields, corruption and happiness (civ3/game/city_yields.cpp).
-// A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
-// owner, as the map's yields give them for the tile's terrain.
-int32_t tile_yield_at(City* city, int32_t kind, int32_t x, int32_t y);
-// The yields of its tiles (its own and those of its area it works), the food
-// its citizens eat, then its production, commerce and happiness.
-void recompute_yields_and_happiness(City* city);
-// The shields its tiles yield less waste, with its buildings' bonuses.
-void recompute_production(City* city);
-// The commerce of its tiles and tourism less corruption, shared out by its
-// owner's rates, with its buildings' bonuses; and its specialists' commerce.
-void recompute_commerce(City* city);
-// Its citizens' moods, from its buildings, luxuries, police, the draft and
-// war, and the causes of their unhappiness.
-void recompute_happiness(City* city);
-// The share of a yield that corruption (or waste) takes; `reduced` is the
-// shields' (status bits 0 and 1 reduce it).
-int32_t corrupted_yield(City* city, int32_t yield, bool reduced);
-// Adds the contentment of its buildings and of those of its owner's other
-// cities to `content`; the second count is passed and not read.
-void add_happiness_from_buildings(City* city, int32_t* content, int32_t* unused);
-
-// Its pollution and culture (civ3/game/city_pollution.cpp,
-// city_culture.cpp). Its citizens' pollution, of
-// those over the city's largest size, and its buildings', each 1 with a
-// building that removes or reduces it, and their sum.
-int32_t pollution_from_population(City* city);
-int32_t pollution_from_buildings(City* city);
-int32_t total_pollution(City* city);
-// Its level by its size (0x00427540): a town (0) up to the RULE's
-// city_level_max_size[0], a city (1) up to its [1], else a metropolis (2).
-int32_t size_level(City* city);
-// With a chance of the pollution in a hundred, pollution on a tile of its
-// area that is not water, and the message for the screen's player.
-void spawn_pollution(City* city);
-// The culture its buildings earn it a turn.
-void recompute_culture_income(City* city);
-// That income, then, but for a government of no culture or a xenophobic
-// one's city of too few of its race, the culture of its buildings and its
-// owner's in it gathered, and its cultural level recomputed.
-void update_culture(City* city);
-
-// Its production and growth (civ3/game/city_production.cpp). The turns an
-// order takes at its production, at least 1 (9999 without production), with
-// `use_stored` from the shields it has.
-int32_t turns_to_build(City* city, int32_t type, int32_t id, bool use_stored);
-// Changes its order; `ask`'s byte has the screen's player confirm it, and
-// the whole dword is the cost of an order of no known type.
-void set_production(City* city, int32_t type, int32_t id, uint32_t ask);
-// Completes its unit, or its improvement, where it has the shields.
-void spawn_unit_if_done(City* city);
-void add_building_if_done(City* city);
-// Adds (`add` not 0) or removes an improvement, and what goes with it;
-// `quiet`'s byte shows nothing, and its dword is passed to a free tech's
-// unlocking.
-void add_or_remove_improvement(City* city, int32_t building, uint32_t add, uint32_t quiet);
-// Grows by `count` citizens of a race (the owner's for -1).
-void add_population(City* city, int32_t count, int32_t race);
-
-// Its order (civ3/game/city_orders.cpp): its type and id into the
-// pointers that are not null; the shields of `extra_shields` that go toward
-// an improvement; the shields toward it, at least 0; what it costs its owner
-// (nothing for none); the turns an order takes at its production; and the
-// city screen opened on it, `opener` passed on.
-int32_t* get_order(City* city, int32_t* type, int32_t* id);
-int32_t order_extra_shields(City* city);
-int32_t shields_toward_order(City* city);
-int32_t order_cost(City* city);
-int32_t order_turns(City* city, CityOrder* order, bool use_stored);
-void zoom_to(City* city, int32_t opener);
 // Its production queue: an entry set (op 1, the count grown where it is at
 // or past it) or removed (op 0); the first entry it can build made its
 // order, those before it dropped; and an entry added at an index (-1 its
 // end), whether it was.
 enum QueueOp : int32_t { queue_remove = 0, queue_put = 1 };
-void queue_set(City* city, int32_t type, int32_t id, int32_t index, int32_t op);
-bool next_in_queue(City* city);
-// Whether its queue holds (type, id) (0x004b31e0).
-bool queue_has(City* city, int32_t type, int32_t id);
-bool queue_add(City* city, int32_t type, int32_t id, int32_t index, bool insert);
-
-// Its citizens (civ3/game/citizens.cpp): those that resist, of a race
-// or of any (-1); all of them; those of a race; its specialists of a CTZN
-// record; those in a mood (Citizen::Mood); and its workers that work no
-// tile, neither resisting nor specialists.
-int32_t resisting_citizens(City* city, int32_t race);
-int32_t citizen_count(City* city);
-int32_t count_citizens_of_race(City* city, int32_t race);
-int32_t specialists_of(City* city, int32_t worker_type);
-int32_t citizens_in_mood(City* city, int32_t mood);
-int32_t idle_workers(City* city);
-// Its citizens of its owner's race over all of them, 1 for none.
-double nationals_share(City* city);
-// The citizen that works the city's tile `tile` (an index of its 21), one
-// of its workers that are no specialists, or none.
-Citizen* worker_of_tile(City* city, uint32_t tile);
-
-// More of its queries (civ3/game/city_queries.cpp): its improvements that
-// are not obsolete with a flag; whether it has an improvement that a
-// bombardment can destroy (no wonder, palace, aqueduct or hospital), any or
-// that one; an improvement's cost in gold, and the quarter of its cost that
-// a sale puts toward the order with a tech of flag 0x40 where the order is
-// none or a plain improvement; whether shields from outside (a sale, a
-// worker's job) go toward its order; the commerce a building draws in
-// tourists; the gold of its wealth; the defences of its improvements against
-// a bombardment (a town's only), a naval one and aircraft; whether it is a
-// walled town; whether its trade reaches its owner's capital; the largest
-// sea next to it; whether one of the eight tiles round it is of the
-// landmass `sea`; whether the n-th tile around it is in its area; and its
-// specialists' and its rates' commerce of a kind (as net_commerce).
-int32_t count_improvements_with_flag(City* city, uint32_t flag);
-bool has_improvements(City* city);
-bool has_unprotected_improvement(City* city, int32_t b);
-int32_t improvement_gold(City* city, int32_t b);
-int32_t improvement_shields(City* city, int32_t b);
-bool can_take_outside_shields(City* city, int32_t unused);
-int32_t tourism(City* city, int32_t b);
-int32_t wealth_income(City* city);
-int32_t bombard_defence(City* city);
-bool is_walled_town(City* city);
-int32_t naval_bombard_defence(City* city);
-int32_t air_defence(City* city);
-bool reaches_capital(City* city);
-int32_t largest_adjacent_sea(City* city);
-bool on_sea(City* city, int32_t sea);
-bool tile_in_area(City* city, int32_t n);
-int32_t specialist_commerce(City* city, int32_t kind, bool science_age);
-int32_t rate_commerce(City* city, int32_t kind, bool science_age);
-
-// Its citizens at work (civ3/game/city_tiles.cpp): its tiles' yields with
-// those of the n-th tile around it added or taken; the food its citizens
-// eat and the food over; that and its production, commerce and happiness
-// anew; up to `count` specialists made workers again, `first` first, and
-// how many; a worker made a specialist of a kind (-1 the best); a worker
-// put to work the n-th tile, and the worker of that tile let go of it.
-void add_or_remove_tile_yield(City* city, int32_t n, bool add);
-void update_food_consumption(City* city);
-void recompute_food_and_yields(City* city);
-int32_t reset_specialists(City* city, int32_t count, int32_t first);
-bool make_specialist(City* city, Citizen* z, int32_t kind);
-// The kind of specialist of the highest yield `k` (0 luxury) that its owner
-// has the tech of; whether a worker can be made one (with `any`, whether
-// one does not resist and is no specialist); up to `count` made, the
-// count made; and entertainers made while its unhappy outnumber its happy.
-int32_t best_specialist(City* city, int32_t k);
-bool can_add_specialist(City* city, bool any);
-int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind);
-void restore_order(City* city);
-bool start_working_tile(City* city, int32_t n);
-bool stop_working_tile(City* city, int32_t n);
-void set_tile_worked(City* city, int32_t n, bool worked);
-
-// The steps of its happiness (civ3/game/city_moods.cpp): its citizens'
-// first moods by its owner's difficulty; the content faces of the wars
-// that others started, to `happy` (the second count); the unhappy faces of
-// war weariness and of its citizens of an enemy's nation, taken from it; up to `n` citizens of
-// one mood put in another, and how many; and how many of its owner's other
-// cities on its landmass have a building.
-void set_base_moods(City* city);
-void add_war_happiness(City* city, int32_t* unused, int32_t* happy);
-void add_war_weariness(City* city, int32_t* unused, int32_t* happy);
-void add_nationality_unhappiness(City* city, int32_t* unused, int32_t* happy);
-int32_t change_moods(City* city, int32_t n, int32_t from, int32_t to);
-int32_t count_on_continent(City* city, int32_t b);
-
-// Parts of its turn (civ3/game/city_upkeep.cpp): the experience of a unit
-// of a type it makes, regular or veteran by its buildings; its resistance
-// quelled by its units; and the units its buildings make.
-int32_t unit_experience(City* city, biq::UnitType* type);
-void quell_resistance(City* city);
-void produce_units(City* city);
-// An improvement lost (civ3/game/city_raze.cpp): destroyed by another
-// `player`, or sold by its owner for want of gold; and the shields toward
-// its order set, at most the order's cost.
-bool destroy_building(City* city, int32_t player);
-void set_shields(City* city, int32_t shields);
-// The rally point of its owner's cities on its landmass (civ3/game/city_orders.cpp).
-void set_landmass_rally(City* city, int32_t x, int32_t y);
-// The AI city's slots (civ3/game/ai_city_slots.cpp, City::Slot's), and the
-// value of a tile it could work, short of `food_needed` food.
-int32_t ai_tile_value(City* city, int32_t x, int32_t y, int32_t food_needed);
-bool ai_keeps(City* city, int32_t type);
-bool ai_enough_defenders(City* city);
-bool ai_has_polluted_tile(City* city);
-int32_t worst_worked_tile(City* city);
-void assign_citizens(City* city, uint32_t keep);
-int32_t ai_tiles_without_jobs(City* city, uint32_t exact);
-int32_t supported_units(City* city);
-void ai_rush_unit(City* city);
-void ai_take_wonder(City* city);
-bool ai_counts_unit(City* city, Unit* unit, int32_t type);
-bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships);
-// Whether it switches its production to (type, id), the screen's player
-// asked where it loses shields (civ3/game/city_wonders.cpp).
-bool confirm_production_switch(City* city, int32_t type, int32_t id);
-// The popup of (type, id) done and the choice of what the city builds next
-// (0x004b8740, civ3/game/city_wonders.cpp).
-void show_production_done(City* city, int32_t type, int32_t id);
-
-// Drafting and hurrying (civ3/game/city_hurry.cpp). Whether the city can
-// draft (`citizen` of the owner's race, or none), and the draft: true if it
-// made a unit.
-bool can_draft(City* city, Citizen* citizen);
-bool draft(City* city);
-// The AI's price of a rush by `reason`, of `n` gold (kind 0) or citizens
-// (kind 1); the citizens that rushing its order takes, the AI's price by
-// `reason`.
-int32_t hurry_price(City* city, int32_t n, int32_t kind, int32_t reason);
-int32_t hurry_citizens(City* city, int32_t reason);
-// Whether it can rush its order, the screen's player told why not or asked
-// to pay; and the rush where it can.
-bool can_hurry(City* city, int32_t reason);
-// The rush paid, in citizens or gold by the government's hurrying.
-void pay_hurry(City* city, int32_t reason);
-void hurry(City* city, int32_t reason);
-
-// Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
-// and place, of its owner: its name (`name`, or for none or an empty one the
-// owner's next), its fields, its governor and grace from the culture flip,
-// its area's tiles marked, a first city its owner's capital with the palace
-// (and an AI's its free units), the borders recomputed with
-// `recompute_borders`, a citizen of `race` (the owner's for -1), a colony,
-// airbase, radar tower or outpost off its tile, and its variants drawn.
-void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders);
-// Its turns of grace from the culture flip, and at least as many for the
-// cities of other players among the 76 tiles around it.
-void set_flip_grace(City* city, int32_t turns);
-// Its governor's settings and kinds of builds: for a person's city outside
-// a network game, its owner's capital's with the preference, else the
-// preferences'; else its owner's civilization's.
-void set_default_governor(City* city);
-// Its citizens' list emptied, its citizens handed to the deferred deletion,
-// and given its starting slots, as the CITY record's read and the set-up do
-// it; the calls `depth` below c.esp.
-void renew_citizens(City* city);
-
-// Its change of owner (civ3/game/city_capture.cpp). Its citizens under
-// `taker`, which took it from `loser`: `involuntary` (and not `converted`)
-// those that resist the taker, which the screen player hears of as the owner
-// (RESISTERS); else the loser's nationals take the taker's race. Its
-// animation off the map, and its id cleared: with `force`, or for any but a
-// kind 0xb with CTPG's byte set.
-void capture_citizens(City* city, int32_t taker, int32_t loser, bool involuntary, bool converted);
-void release_animation(City* city, bool force);
-// Its animation of `kind` set up on its tile (0x004c0ac0,
-// civ3/game/city_upkeep.cpp), from a frame at random where `random_start`;
-// the third argument is not read.
-void animation_setup(City* city, int32_t kind, bool random_start, uint32_t unread);
-
-// Its disasters (civ3/game/city_disasters.cpp): its disease's turn
-// (0x004b45a0) and the screen's player's popup of it (0x004b40d0, whose first
-// argument is not read), and its nuclear plants' meltdown (0x004b4970).
-void disease(City* city);
-void disease_popup(City* city, uint32_t unread, int32_t terrain);
-void meltdown(City* city);
-// Its civil disorder's turn (0x004bdff0) and its celebration's (0x004be440),
-// civ3/game/city_disorder.cpp.
-void disorder(City* city);
-void celebration(City* city);
-// Its food's turn: its store, starvation and growth (0x004b2030,
-// civ3/game/city_growth.cpp).
-void grow(City* city);
-// Its turn's upkeep (0x004be970, civ3/game/city_upkeep.cpp).
-void do_upkeep(City* city);
-// Its cultural level from its owner's culture in it (0x004b0c60,
-// civ3/game/city_culture.cpp).
-void recompute_cultural_level(City* city, bool force, bool quiet, bool keep_borders);
-// Its production's turn: shields toward its order, and what is done made
-// (0x004b9950, civ3/game/city_production.cpp).
-void do_production(City* city);
-
-// The culture flip (civ3/game/city_flip.cpp), its test each turn: its grace
-// counted down, or with the game's cultural conversions, for a city that is
-// not its owner's capital, each other player's claim on it (its citizens and
-// resisters of the player's race and the player's territory around it, by
-// its disorder or celebration, the two players' culture and the units that
-// quell it) against a draw by the distances from the two capitals, and the
-// city offered to the first that wins it (players::capture_city). Whether it
-// went over.
-bool culture_flip(City* city);
-
-// Its razing and losses (civ3/game/city_raze.cpp). Razed by `player` (C3X's
-// City_raze): its citizens and its owner's orders of it, its ships and
-// aircraft on its tile, its place in the players' cities by landmass and the
-// units' cities, its owner's capital and spaceship, its buildings, area and
-// counts, its slot and trade routes, its tile's road and railroad without
-// their techs, the borders, the replay, its unhappiness to the nearest of its
-// owner's cities where the owner razes it, and unless `ending` (a player's
-// end, which razes its cities) its owner's end checked.
-void raze(City* city, int32_t player, bool ending);
-// Takes `count` of its citizens, each drawn at random among those of a race
-// (any for -1), with its tiles' yields, food and happiness anew; with
-// `count_nationals` each counted against its city's owner by its nation's
-// player (relations' 17th). The number taken.
-int32_t remove_population(City* city, int32_t count, int32_t race, bool count_nationals);
-// The citizens a government that forces resettlement takes from a city of
-// its player's (cdecl, civ3/game/player_government.cpp): 3, 2 or 1 by its
-// size's level, but one at least that it keeps.
-void force_resettlement(City* city);
-// Its turn of the plague, and the plague's end in it
-// (civ3/game/world_turn.cpp).
-void plague_turn(City* city);
-void plague_end(City* city);
-// The plague caught (civ3/game/world_turn.cpp): infected, a citizen lost,
-// and the screen player told.
-void catch_plague(City* city);
-// Sells an improvement: its owner gets its cost over the RULE's shield cost
-// in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
-// order that is not an improvement other than a plain one (with
-// `set_status`'s byte, status bit 4 set). `set_status`'s whole dword is the
-// cost of an order of no known type.
-void sell_improvement(City* city, int32_t building, uint32_t set_status);
-// Its ships and aircraft on its tile despawned, for `player`.
-void despawn_sea_and_air_units(City* city, int32_t player);
 
 } // namespace cities
 
@@ -838,59 +864,13 @@ void despawn_sea_and_air_units(City* city, int32_t player);
 // -1 and its resistance ended; and its resistance begun or ended, with its
 // city's tiles and specialists, and RESISTANCEENDS to the city's owner on
 // the screen once none resists.
-namespace citizens {
-
-// Whether it is a specialist: of another CTZN record than the scenario's
-// default citizen (civ3/game/citizens.cpp).
-bool is_specialist(Citizen* z);
-// A new citizen's fields: its slot, city and race, the turn, a draw of two,
-// the default citizen's kind, content, working nothing and of no other
-// owner; and a new citizen put in a city's list, its slot into `id` unless
-// that is null (civ3/game/city_tiles.cpp).
-void init(Citizen* z, int32_t index, int32_t city_id, int32_t race);
-Citizen* add_to(IdList* list, int32_t* id);
-// Its resistance anew, `first` for one just conquered, and its status
-// after; and its taking of its owner's race (civ3/game/citizens.cpp).
-uint8_t update_resistance(Citizen* z, bool first);
-bool assimilate(Citizen* z);
-void set_owner(Citizen* z, int32_t player);
-void set_resisting(Citizen* z, bool resisting);
-
-} // namespace citizens
 
 } // namespace civ3
 
 namespace civ3::game {
 
-uint32_t city_ctpg_read(civ3::CityCtpg* p, uint8_t* bytes);
-uint32_t city_ctpg_write(civ3::CityCtpg* p, uint8_t* bytes);
-uint32_t city_ctpg_record_size(civ3::CityCtpg* p);
-uint32_t city_buildings_read(civ3::CityBuildings* b, uint8_t* bytes);
-uint32_t city_buildings_write(civ3::CityBuildings* b, uint8_t* bytes);
-uint32_t city_buildings_record_size(civ3::CityBuildings* b);
-uint32_t city_is_metropolis(City* city);
-uint32_t city_is_city_or_larger(City* city);
-
 City* city_base_construct(City* city);
 City* city_construct(City* city);
-uint32_t city_record_size(City* city);
-uint32_t city_write(City* city, void* destination);
-uint32_t city_read(City* city, void* source);
 CityCtpg* city_ctpg_construct(CityCtpg* p);
-void city_ctpg_init(CityCtpg* p);
-uint32_t city_population_read(CityPopulation* pop, void* bytes);
-void city_buildings_resize(CityBuildings* b, int32_t count);
-int32_t city_building_age(CityBuildings* buildings, uint32_t improvement);
-
-} // namespace civ3::game
-
-namespace civ3::game {
-
-uint32_t city_set_governor(City* city, uint32_t settings);
-uint32_t city_get_governor(City* city);
-uint32_t city_set_build_never(City* city, uint32_t settings);
-uint32_t city_get_build_never(City* city);
-uint32_t city_set_build_often(City* city, uint32_t settings);
-uint32_t city_get_build_often(City* city);
 
 } // namespace civ3::game

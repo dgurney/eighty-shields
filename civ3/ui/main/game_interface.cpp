@@ -90,7 +90,6 @@ namespace civ3::ui {
 
 namespace {
 
-
 // The main screen's and the turn window's state while a person of a hotseat
 // game gives a password [guess]. The original asks jgl's IsRGB565 (slot
 // 0xb4) before each window's state and doesn't use the answer, which is 0
@@ -350,7 +349,7 @@ public:
 	void new_selectable_unit(int32_t owner, int32_t id) override {
 		MainScreen* screen = &the_main_screen();
 		if (screen->turn_waiting && owner == screen->screen_player)
-			game::unit_id_list_insert_after(&screen->selectable, id, screen->cycle_cursor);
+			screen->selectable.insert_after(id, screen->cycle_cursor);
 	}
 
 	// ----------------------------------------------------------- animations

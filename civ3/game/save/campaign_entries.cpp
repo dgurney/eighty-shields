@@ -45,7 +45,6 @@ void assign_fields(CampaignEntry* to, CampaignEntry* from) {
 	to->race = from->race;
 }
 
-
 // The entry's members from the name on, in the original's order; the
 // names' strcpy runs on through them.
 enum class EntryText : uint32_t { name = 0, civilization_name = 8, difficulty_name = 9 };
@@ -186,21 +185,27 @@ void temporary_end(CampaignEntry* e) { civ3::engine::dataio_destruct(e); }
 } // namespace
 
 // The library's helpers, each the original's own function.
-namespace civ3::game {
 
-CampaignEntry* campaign_entry_assign(CampaignEntry* to, CampaignEntry* from) {
-	assign(to, from);
+CampaignEntry* civ3::CampaignEntry::assign(CampaignEntry* from) {
+	CampaignEntry* to = this;
+	::assign(to, from);
 	return to;
 }
+
+namespace civ3::game {
 
 CampaignEntry* campaign_entry_construct_copy(CampaignEntry* to, CampaignEntry* from) {
 	construct_copy(to, from);
 	return to;
 }
 
-void campaign_entries_destroy(CampaignEntries*, CampaignEntry* first, CampaignEntry* last) {
-	destroy(first, last);
+} // namespace civ3::game
+
+void civ3::CampaignEntries::destroy(CampaignEntry* first, CampaignEntry* last) {
+	::destroy(first, last);
 }
+
+namespace civ3::game {
 
 CampaignEntry* campaign_entries_construct_range(CampaignEntries*, CampaignEntry* first, CampaignEntry* last, CampaignEntry* to) {
 	return construct_range(first, last, to);
@@ -222,34 +227,42 @@ CampaignEntry* campaign_entries_copy(CampaignEntry* first, CampaignEntry* last, 
 	return copy_range(first, last, to);
 }
 
-int32_t campaign_entries_size(CampaignEntries* entries) { return vector_size(entries); }
+} // namespace civ3::game
 
-void campaign_entries_insert(CampaignEntries* entries, CampaignEntry* pos, uint32_t n, CampaignEntry* value) {
-	insert(entries, pos, n, value);
+int32_t civ3::CampaignEntries::size() {
+	CampaignEntries* entries = this;
+	return vector_size(entries);
 }
 
-CampaignEntry* campaign_entries_erase(CampaignEntries* entries, CampaignEntry* first, CampaignEntry* last) {
-	return erase(entries, first, last);
+void civ3::CampaignEntries::insert(CampaignEntry* pos, uint32_t n, CampaignEntry* value) {
+	CampaignEntries* entries = this;
+	::insert(entries, pos, n, value);
 }
 
-void campaign_entries_resize(CampaignEntries* entries, uint32_t n, CampaignEntry* value) {
-	resize(entries, n, value);
+CampaignEntry* civ3::CampaignEntries::erase(CampaignEntry* first, CampaignEntry* last) {
+	CampaignEntries* entries = this;
+	return ::erase(entries, first, last);
+}
+
+void civ3::CampaignEntries::resize(uint32_t n, CampaignEntry* value) {
+	CampaignEntries* entries = this;
+	::resize(entries, n, value);
 }
 
 // The vector emptied and made ten cleared entries long.
-void campaign_entries_reset(CampaignEntries* entries) {
-	erase(entries, entries->first, entries->last);
+void civ3::CampaignEntries::reset() {
+	CampaignEntries* entries = this;
+	::erase(entries, entries->first, entries->last);
 	CampaignEntry fill_storage;
 	CampaignEntry* fill = temporary(&fill_storage);
-	resize(entries, CampaignEntries::least, fill);
+	::resize(entries, CampaignEntries::least, fill);
 	temporary_end(fill);
 }
 
-} // namespace civ3::game
-
 // An entry: cleared (its names empty, its fields 0, its version 1), its
 // FOURCC set, and its destructor.
-uint32_t civ3::game::campaign_entry_clear(CampaignEntry* e) {
+uint32_t civ3::CampaignEntry::clear() {
+	CampaignEntry* e = this;
 	for (civ3::FixedString<name_size>* name : {&e->name, &e->civilization_name, &e->difficulty_name})
 		std::memset(name->data(), 0, name_size);
 	e->campaign = 0;
@@ -262,19 +275,23 @@ uint32_t civ3::game::campaign_entry_clear(CampaignEntry* e) {
 	e->version = 1;
 	return 0;
 }
-uint32_t civ3::game::campaign_entry_set_fourcc(CampaignEntry* e, const char* text) {
+uint32_t civ3::CampaignEntry::set_fourcc(const char* text) {
+	CampaignEntry* e = this;
 	if (!text) return 0;
 	const uint32_t fourcc = civ3::record_code(civ3::raw_bytes(text), true);
 	e->fourcc = fourcc;
 	return fourcc;
 }
 
-void civ3::game::campaign_entry_destruct(CampaignEntry* e) { engine::dataio_destruct(e); }
+void civ3::CampaignEntry::destruct() {
+	CampaignEntry* e = this;
+	engine::dataio_destruct(e);
+}
 
 // An entry: "GMRC", cleared.
 civ3::CampaignEntry::CampaignEntry() {
 	fourcc = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_gmrc.get()), true);
-	civ3::game::campaign_entry_clear(this);
+	clear();
 }
 // The copy: the DataIO's fields after the vtable, then the entry's own.
 civ3::CampaignEntry::CampaignEntry(const CampaignEntry& src) : DataIO(src) {
@@ -288,13 +305,15 @@ civ3::CampaignEntry::CampaignEntry(const CampaignEntry& src) : DataIO(src) {
 // An entry's write and size (DataIO's slots 8 and 0x10): its version's
 // block (the write sets it 1), its fields' from its name to its race, and
 // its names' (the size only from version 1).
-uint32_t civ3::game::campaign_entry_write(CampaignEntry* e, void* bytes) {
+uint32_t civ3::CampaignEntry::write(void* bytes) {
+	CampaignEntry* e = this;
 	e->version = 1;
 	uint32_t n = write_saved_record(e, e, civ3::campaign_entry_version, civ3::raw_bytes(bytes));
 	n += write_saved_record(e, e, civ3::campaign_entry_fields, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 	return n + write_saved_record(e, e, civ3::campaign_entry_names, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 }
-uint32_t civ3::game::campaign_entry_record_size(civ3::CampaignEntry* e) {
+uint32_t civ3::CampaignEntry::record_size() {
+	civ3::CampaignEntry* e = this;
 	e->set_block(e, civ3::campaign_entry_version);
 	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(e));
 	e->set_block(e, civ3::campaign_entry_fields);
@@ -309,7 +328,8 @@ uint32_t civ3::game::campaign_entry_record_size(civ3::CampaignEntry* e) {
 // two dwords' blocks, then its entries in use through their vtables. The
 // read makes the vector its count and ten more entries long first, of
 // cleared ones. Each returns the record's bytes.
-uint32_t civ3::game::campaign_record_read(CampaignRecord* r, void* bytes) {
+uint32_t civ3::CampaignRecord::read(void* bytes) {
+	CampaignRecord* r = this;
 	uint32_t n = read_saved_record(r, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
 	n += read_saved_record(r, r, civ3::campaign_record_count, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 	CampaignEntry fill_storage;
@@ -323,13 +343,16 @@ uint32_t civ3::game::campaign_record_read(CampaignRecord* r, void* bytes) {
 	for (int32_t i = 0; i < r->count; ++i) n += r->entry(i)->read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 	return n;
 }
-uint32_t civ3::game::campaign_record_write(civ3::CampaignRecord* r, uint8_t* const bytes) {
+uint32_t civ3::CampaignRecord::write(void* a0) {
+	civ3::CampaignRecord* r = this;
+	uint8_t* const bytes = static_cast<uint8_t*>(a0);
 	uint32_t n = write_saved_record(r, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
 	n += write_saved_record(r, r, civ3::campaign_record_count, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
 	for (int32_t i = 0; i < r->count; ++i) n += static_cast<::civ3::DataIO*>(r->entry(i))->write(bytes + static_cast<int32_t>(n));
 	return n;
 }
-uint32_t civ3::game::campaign_record_record_size(civ3::CampaignRecord* r) {
+uint32_t civ3::CampaignRecord::record_size() {
+	civ3::CampaignRecord* r = this;
 	r->set_block(r, civ3::campaign_record_first);
 	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(r));
 	r->set_block(r, civ3::campaign_record_count);
@@ -339,14 +362,16 @@ uint32_t civ3::game::campaign_record_record_size(civ3::CampaignRecord* r) {
 }
 // The record cleared: its entries reset, its dwords 0; and its deleting
 // destructor (slot 0).
-uint32_t civ3::game::campaign_record_clear(civ3::CampaignRecord* r) {
-	campaign_entries_reset(&r->entries);
+uint32_t civ3::CampaignRecord::clear() {
+	civ3::CampaignRecord* r = this;
+	r->entries.reset();
 	r->unknown_1c = 0;
 	r->count = 0;
 	return 0;
 }
-CampaignRecord* civ3::game::campaign_record_delete(CampaignRecord* record, uint32_t flags) {
-	hall_of_fame::record_destruct(record);
+civ3::DataIO* civ3::CampaignRecord::delete_this(uint32_t flags) {
+	CampaignRecord* record = this;
+	record->destruct();
 	if (flags & 1) crt::operator_delete(record);
 	return record;
 }

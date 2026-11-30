@@ -15,21 +15,16 @@ struct Experience {
 	int32_t retreat_bonus;             // 0x28, a percentage
 	static constexpr uint32_t tag = fourcc("EXPR");
 	CIV3_FIELDS(unread, name, base_hit_points, retreat_bonus)
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(Experience, name) == 0x04);
 static_assert(offsetof(Experience, base_hit_points) == 0x24);
 static_assert(offsetof(Experience, retreat_bonus) == 0x28);
 static_assert(sizeof(Experience) == 0x2c);
-
-namespace experience {
-
-int32_t read(Experience* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Experience* r, CrtFile* file);
-
-} // namespace experience
 
 } // namespace civ3::biq
 

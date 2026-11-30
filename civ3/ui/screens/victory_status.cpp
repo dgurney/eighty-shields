@@ -121,7 +121,7 @@ void victory_status_reset(VictoryStatus* self) {
 	int32_t listed = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		if (!(the_history().players & (1u << k))) continue;
-		const bool all = !net::is_multiplayer() && game::has_debug_bit(&the_game(), 4u);
+		const bool all = !net::is_multiplayer() && the_game().has_debug_bit(4u);
 		const uint32_t sp = static_cast<uint32_t>(the_main_screen().screen_player);
 		const uint32_t contact = player(sp)->contact[k];
 		if (all || self->game_over || k == sp || (contact & Player::has_contact)) ++listed;
@@ -130,7 +130,6 @@ void victory_status_reset(VictoryStatus* self) {
 	engine::form_reset(self);
 	self->game_over = 0;
 }
-
 
 void victory_status_destruct(VictoryStatus* self) {
 	crt::eh_vector_destructor_iterator(&self->pickers[0], uint32_t{sizeof(VictoryStatusPicker)}, 2, &picker_destruct_thunk);
@@ -269,7 +268,7 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	}
 	const auto load = [&](const char* name, Sprite* into) {
 		engine::surface_init(surface, static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
-		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
+		char* const path = the_scenario().resolve(name, true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 		const Size z = jgl_size(surface);
 		engine::sprite_copy_surface(into, surface, 0, 0, z.width, z.height, 1, 1);
@@ -378,7 +377,7 @@ void victory_status_show(VictoryStatus* self) {
 	self->key_after = 0;
 	self->game_over = the_game().end_kind != Game::end_none;
 	victory_status_set_up(self, false);
-	history::rank_cities(&the_history());
+	the_history().rank_cities();
 	game::play_sound_effect(sound_close);
 	History* h = &the_history();
 	if (self->axis == VictoryStatus::turns) {
@@ -407,7 +406,7 @@ int32_t count_kings(Player* p) {
 	IdList* units = &the_unit_list();
 	for (int32_t k = 0; k <= units->last; ++k) {
 		Unit* u(static_cast<Unit*>(units->object(k)));
-		if (u && u->owner == p->id && units::has_ability(u, int32_t{biq::UnitType::king})) ++kings;
+		if (u && u->owner == p->id && u->has_ability(int32_t{biq::UnitType::king})) ++kings;
 	}
 	return kings;
 }

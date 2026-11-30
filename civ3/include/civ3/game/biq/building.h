@@ -137,6 +137,12 @@ struct Building {
 	// And of the treasury's interest, 5% up to 50 gold a turn each (C3X's
 	// treasury_earns_5_percent).
 	static constexpr uint32_t treasury_interest = 1u << 3;
+
+	uint32_t init();
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 static_assert(offsetof(Building, description) == 0x004);
 static_assert(offsetof(Building, name) == 0x044);
@@ -180,13 +186,6 @@ static_assert(sizeof(Building) == 0x110);
 namespace building {
 
 uint32_t civilopedia_kind(uint32_t index);
-
-uint32_t init(Building* b);
-int32_t read(Building* b, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Building* b, CrtFile* file);
 
 } // namespace building
 

@@ -116,9 +116,9 @@ bool seafaring(int32_t civ) {
 	return static_cast<uint8_t>(race(civ)->has_trait(static_cast<int32_t>(biq::Civilization::seafaring))) != 0;
 }
 bool playable(int32_t civ) {
-	return static_cast<uint32_t>(civ3::biq::game_setup::is_playable(&civ3::the_scenario().game_setup, civ)) != 0;
+	return static_cast<uint32_t>(civ3::the_scenario().game_setup.is_playable(civ)) != 0;
 }
-bool in_play(int32_t civ) { return civ3::biq::civilization::in_play(race(civ)) != 0; }
+bool in_play(int32_t civ) { return race(civ)->in_play() != 0; }
 int16_t landmass_at(Tile* t) { return static_cast<int16_t>(t->get_landmass()); }
 
 // The progress dialog's step with the text of a label (cleared, then the
@@ -146,7 +146,7 @@ void log_player(int32_t i) {
 	log_progress(1, civ3::temp_str().ptr());
 }
 
-void start(int32_t i, int32_t civ) { civ3::players::start(civ3::player(i), civ); }
+void start(int32_t i, int32_t civ) { civ3::player(i)->start(civ); }
 void error() { civ3::game::the_interface().error(::civ3::source_literals::str_start_loc_error.ptr(), 1); }
 
 // A civilization by a draw of the C runtime's rand: the offset of the
@@ -186,8 +186,8 @@ int32_t random_civ(int32_t i, int32_t count, const uint8_t (&placed)[32]) {
 				if (k == i || !placed[k]) continue;
 				const int32_t other = civ3::player(k)->race;
 				if (other < 0 || race(other)->culture_group != race(civ)->culture_group) continue;
-				Tile* here = civ3::map::tile(map, map->start_locations[i]);
-				Tile* there = civ3::map::tile(map, map->start_locations[k]);
+				Tile* here = map->tile(map->start_locations[i]);
+				Tile* there = map->tile(map->start_locations[k]);
 				if (landmass_at(there) == landmass_at(here)) return civ;
 			}
 		}
@@ -209,8 +209,8 @@ void copy_leader(civ3::CustomLeader* leader, int32_t slot) {
 void copy_mp_leader(int32_t i) {
 	Player* p = civ3::player(i);
 	civ3::mp_player::Record* record = civ3::mp_player::record(static_cast<uint32_t>(i));
-	using civ3::players::CustomText;
-	const auto copy = [&](CustomText to, std::string_view from) { civ3::players::copy_custom_text(p, to, from); };
+	using CustomText = civ3::Player::CustomText;
+	const auto copy = [&](CustomText to, std::string_view from) { p->copy_custom_text(to, from); };
 	copy(CustomText::leader_name, record->name);
 	if (record->adjective[0]) copy(CustomText::adjective, record->adjective);
 	if (record->formal_name[0]) copy(CustomText::formal_name, record->formal_name);
@@ -308,11 +308,11 @@ void set_alliances(int32_t count) {
 	for (int32_t o = 0; o <= count; ++o) {
 		if (setup->playable_civ_count <= 0) break;
 		Player* p = civ3::player(o);
-		const int32_t a = biq::game_setup::civ_alliance(setup, p->race);
+		const int32_t a = setup->civ_alliance(p->race);
 		if (a == 0) continue;
 		for (int32_t k = 0; k <= count; ++k) {
 			if (k == o) continue;
-			const int32_t b = biq::game_setup::civ_alliance(setup, civ3::player(k)->race);
+			const int32_t b = setup->civ_alliance(civ3::player(k)->race);
 			if (a == b) {
 				p->treaties[k] |= treaty_alliance;
 				p->contact[k] |= contact_allied;
@@ -324,7 +324,7 @@ void set_alliances(int32_t count) {
 			p->at_war[k] = 1;
 			p->contact[k] |= contact_met;
 			p->unknown_bb0[k] = alliance_war_bb0;
-			civ3::triple_list::clear(&p->lists[k]);
+			p->lists[k].clear();
 			p->unknown_cb0[k] += alliance_war_weariness;
 		}
 	}
@@ -346,8 +346,8 @@ void set_embassies(int32_t count) {
 			Player* q = civ3::player(k);
 			if (!leader_by_id(q->id)->start_embassies) continue;
 			q->contact[o] |= contact_met;
-			civ3::players::establish_embassy(q, o);
-			civ3::players::establish_embassy(p, k);
+			q->establish_embassy(o);
+			p->establish_embassy(k);
 		}
 	}
 }
@@ -387,7 +387,7 @@ void start_players(int32_t count, int32_t* civs, int32_t screen_civ, by_value<Cu
 			biq::Leader* r = leader_of(i);
 			if (r->custom_civ_data == 0) continue;
 			Player* p = civ3::player(i);
-			civ3::players::copy_custom_text(p, civ3::players::CustomText::leader_name, r->name);
+			p->copy_custom_text(civ3::Player::CustomText::leader_name, r->name);
 			if (p->custom_leader_name[0]) p->custom_gender = r->gender;
 		}
 	}
@@ -476,7 +476,7 @@ void start_players(int32_t count, int32_t* civs, int32_t screen_civ, by_value<Cu
 		const int32_t index = static_cast<int32_t>(static_cast<uint32_t>(at) & 0xffff);
 		const int32_t y = index / half, x = (y & 1) + (index % half) * 2;
 		const int32_t sea = static_cast<int32_t>(
-			static_cast<uint32_t>(civ3::map::largest_adjacent_sea(map, static_cast<int32_t>(static_cast<uint32_t>(x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xffff))));
+			static_cast<uint32_t>(map->largest_adjacent_sea(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xffff), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xffff))));
 		if (sea != -1 && map->continents[sea].tile_count > coastal_sea) coastal[k] = 1;
 	}
 	if (s->start_location_count == 0) {
@@ -609,13 +609,13 @@ void civ3::game::game_start_single() {
 	civ3::temp_str()[0] = 0;
 	civ3::game::date_append_text();
 	param(param_date, civ3::temp_str().ptr());
-	param(param_leader, civ3::players::leader_name(p));
+	param(param_leader, p->leader_name());
 	{
 		const uint32_t government = static_cast<uint32_t>(p->government);
-		const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(p));
+		const uint32_t gender = static_cast<uint32_t>(p->leader_gender());
 		param(param_title, civ3::biq::government::leader_title(&civ3::leader_titles(), static_cast<int32_t>(government), static_cast<int32_t>(gender)));
 	}
-	param(param_researcher, civ3::biq::researcher_name(&the_scenario(), static_cast<uint32_t>(p->era)));
+	param(param_researcher, the_scenario().researcher_name(static_cast<uint32_t>(p->era)));
 	biq::Civilization* civ = race(p->race);
 	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(civ->has_trait(t)) != 0; };
 	int32_t traits = 0;
@@ -658,7 +658,7 @@ void civ3::game::game_start_single() {
 	for (int32_t k = 0; k < free_techs; ++k) {
 		const int32_t tech = free_tech(k);
 		if (tech <= -1) continue;
-		const int32_t cost = civ3::players::tech_cost(p, tech, true);
+		const int32_t cost = p->tech_cost(tech, true);
 		bool placed = false;
 		for (auto& e : kept)
 			if (e.tech == -1) {
@@ -706,7 +706,7 @@ void civ3::game::game_start_single() {
 	} else {
 		civ3::Date date_storage;
 		civ3::Date* date = &date_storage;
-		civ3::date::set_turn(date, game->turn);
+		date->set_turn(game->turn);
 		if (date->unit != 0 || date->year == 0 || date->year != first_year) {
 			biq::Era* era = &civ3::the_scenario().eras[p->era];
 			popup.title(era->name.ptr());

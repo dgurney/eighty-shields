@@ -62,7 +62,6 @@ int32_t chosen_value(ContextMenu* menu) {
 	return i >= 0 && i < 0x100 ? items->items[i].id : -1;
 }
 
-
 void close_advisors() {
 	Window* form = static_cast<Window*>(&the_advisors());
 	if (civ3::engine::window_shown(form) && advisors_can_close(static_cast<AdvisorsForm*>(form))) {
@@ -282,7 +281,7 @@ void military_advisor_choose_player(MilitaryAdvisor* self) {
 		text_add(::civ3::source_literals::str_space.ptr());
 		text_add(::civ3::source_literals::str_colon_short.ptr());
 		text_add(::civ3::source_literals::str_space.ptr());
-		text_add(civ3::players::civ_formal_name(player(p)));
+		text_add(player(p)->civ_formal_name());
 		civ3::ui::context_menu_add_item(menu, p, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
 		++count;
 	}
@@ -307,33 +306,33 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 	civ3::ui::context_menu_create(menu, nullptr);
 	if (unit) {
 		Unit* u = unit;
-		const auto can = [&](uint32_t command) { return static_cast<uint8_t>(civ3::units::can_perform_command(unit, command)) != 0; };
+		const auto can = [&](uint32_t command) { return static_cast<uint8_t>(unit->can_perform_command(command)) != 0; };
 		biq::UnitType* type = &the_scenario().unit_types[u->type];
 		char* const type_name = type->name.ptr();
-		if (u->owner == civ3::screen_player() && !civ3::units::containing_army(unit)) {
+		if (u->owner == civ3::screen_player() && !unit->containing_army()) {
 			text_clear();
 			text_add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[u->state == 1 ? 0x100 : 0xff]));
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(u->name[0] ? u->name.ptr() : type_name);
 			text_add(::civ3::source_literals::str_space.ptr());
 			text_add(::civ3::source_literals::str_space.ptr());
-			text_add_number(civ3::units::attack_strength(unit));
+			text_add_number(unit->attack_strength());
 			if (type->bombard_strength > 0) {
 				text_add(::civ3::source_literals::str_open_paren.ptr());
 				text_add_number(type->bombard_strength);
 				text_add(::civ3::source_literals::str_close_paren.ptr());
 			}
 			text_add(::civ3::source_literals::str_dot.ptr());
-			text_add_number(civ3::units::defence_strength(unit));
+			text_add_number(unit->defence_strength());
 			text_add(::civ3::source_literals::str_dot.ptr());
 			const int32_t rate = the_scenario().rules.road_movement_rate, used = u->moves_used;
-			const int32_t max = civ3::units::max_move_points(unit);
+			const int32_t max = unit->max_move_points();
 			const int32_t left = civ3::clamp_int(max - used, 0, 0x270f);
 			if (rate == 0) divide_error("military_advisor_unit_menu");
 			text_add_number((left + rate - 1) / rate);
 			text_add(::civ3::source_literals::str_slash.ptr());
 			const int32_t rate2 = the_scenario().rules.road_movement_rate;
-			const int32_t most = civ3::units::max_move_points(unit);
+			const int32_t most = unit->max_move_points();
 			if (rate2 == 0) divide_error("military_advisor_unit_menu");
 			text_add_number(most / rate2);
 			civ3::ui::context_menu_add_item(menu, 0, reinterpret_cast<int8_t*>(civ3::temp_str().ptr()), false, nullptr);
@@ -343,11 +342,11 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 				text_clear();
 				text_add(self->labels()[17].ptr());
 				text_add(::civ3::source_literals::str_space.ptr());
-				const uint32_t upgrade = static_cast<uint32_t>(civ3::units::upgrade_type(unit));
+				const uint32_t upgrade = static_cast<uint32_t>(unit->upgrade_type());
 				text_add(civ3::the_scenario().unit_types[upgrade].name.ptr());
 				text_add(::civ3::source_literals::str_space.ptr());
 				text_add(self->labels()[18].ptr());
-				text_add_number(civ3::units::upgrade_cost(unit));
+				text_add_number(unit->upgrade_cost());
 				text_add(::civ3::source_literals::str_space.ptr());
 				text_add(self->labels()[19].ptr());
 				text_add(self->labels()[20].ptr());
@@ -382,7 +381,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		if (mp()) {
 			net::unit_wake(&the_mp_object(), unit);
 		} else {
-			civ3::units::select(unit);
+			unit->select();
 			center_on(unit);
 		}
 		break;
@@ -390,7 +389,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 		if (mp()) {
 			send(4);
 		} else {
-			civ3::units::set_state(unit, 1);
+			unit->set_state(1);
 			static_cast<Window*>(self)->refresh();
 		}
 		break;
@@ -400,7 +399,7 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 			send(8);
 			reset_lists(false);
 		} else {
-			civ3::units::disband(unit);
+			unit->disband();
 			reset_lists(true);
 		}
 		break;
@@ -409,12 +408,12 @@ void military_advisor_unit_menu(MilitaryAdvisor* self, int32_t x, int32_t y, Uni
 			send(0x10000100);
 			reset_lists(false);
 		} else {
-			civ3::units::upgrade(unit, false);
+			unit->upgrade(false);
 			reset_lists(true);
 		}
 		break;
 	case 8:
-		if (civ3::units::has_ability(unit, 0x13)) {
+		if (unit->has_ability(0x13)) {
 			civ3::ui::civilopedia_open(&the_civilopedia(), ::source_literals::str_gcon_leaders.ptr(), 1);
 		} else {
 			const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), unit->type, 9));
@@ -472,7 +471,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
 			Unit* u = static_cast<Unit*>(units->object(id));
-			if (!u || !static_cast<uint8_t>(civ3::units::is_leader(u)) || u->owner != civ3::screen_player()) continue;
+			if (!u || !static_cast<uint8_t>(u->is_leader()) || u->owner != civ3::screen_player()) continue;
 			close_advisors();
 			center_on(u);
 		}
@@ -540,7 +539,7 @@ void military_advisor_left_click(MilitaryAdvisor* self, int32_t x, int32_t y) {
 	}
 	if (City* city = city_at; city && city->owner == civ3::screen_player()) {
 		static_cast<Window*>(self)->close();
-		civ3::cities::zoom_to(city_at, 0x72);
+		city_at->zoom_to(0x72);
 	}
 }
 

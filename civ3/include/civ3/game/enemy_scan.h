@@ -85,7 +85,4 @@ struct EnemyScanMemo {
 	};
 };
 
-// find_enemy_near, through the installed memo where there is one.
-uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found);
-
 } // namespace civ3::players

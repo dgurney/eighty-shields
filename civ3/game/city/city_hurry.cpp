@@ -103,16 +103,15 @@ void name_order(int32_t type, int32_t id) {
 
 } // namespace
 
-namespace civ3::cities {
-
 // Not in disorder, with no citizen resisting, a tech of the draft's flag
 // known, past a town's size, with a citizen of the owner's race and a
 // draftable unit it can build; `citizen` (or none) of the owner's race; the
 // government's draft limit above the citizens drafted.
-bool can_draft(City* city, Citizen* citizen) {
+bool civ3::City::can_draft(Citizen* citizen) {
+	City* city = this;
 	if ((city->status & City::civil_disorder) == City::civil_disorder) return false;
 	if (resisting(city) != 0) return false;
-	if (!players::knows_tech_with_flags(player(city->owner), allows_draft)) return false;
+	if (!player(city->owner)->knows_tech_with_flags(allows_draft)) return false;
 	const int32_t size = city->population.size;
 	const auto levels = civ3::the_scenario().rules.city_level_max_size;
 	if (size <= levels[1] && size <= levels[0]) return false;
@@ -132,16 +131,17 @@ bool can_draft(City* city, Citizen* citizen) {
 
 // A conscript of the best draftable type made on the city, a citizen of the
 // owner's race taken for it, the draft counted and its unhappiness added.
-bool draft(City* city) {
-	if (!can_draft(city, nullptr)) return false;
+bool civ3::City::draft() {
+	City* city = this;
+	if (!city->can_draft(nullptr)) return false;
 	const int32_t type = best_draftee(city);
 	if (type == -1) return false;
-	Unit* u = civ3::players::spawn_unit(player(city->owner), type, int32_t{city->x}, int32_t{city->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	Unit* u = player(city->owner)->spawn_unit(type, int32_t{city->x}, int32_t{city->y}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	if (!u) return false;
 	u->experience = 0;
 	city->draft_count = city->draft_count + 1;
 	city->draft_unhappy_turns = city->draft_unhappy_turns + civ3::the_scenario().rules.draft_turn_penalty;
-	remove_population(city, 1, race_of(city), false);
+	city->remove_population(1, race_of(city), false);
 	civ3::game::the_interface().city_drafted();
 	return true;
 }
@@ -151,7 +151,8 @@ bool draft(City* city) {
 // scaled by `reason`'s factor (2 for 1, 1 for 2, 4 for 3 and 7, 5 for 4 and
 // 5, 3 otherwise) over the game's difficulty plus 3, toward 0, but never
 // above `n`, and at least a citizen of a positive `n`.
-int32_t hurry_price(City* city, int32_t n, int32_t kind, int32_t reason) {
+int32_t civ3::City::hurry_price(int32_t n, int32_t kind, int32_t reason) {
+	City* city = this;
 	const int32_t id = civ3::player(city->owner)->id;
 	if (the_game().human_players & (1u << (static_cast<uint32_t>(id) & 31))) return n;
 	if (kind == static_cast<int32_t>(price_citizens)) {
@@ -180,13 +181,14 @@ int32_t hurry_price(City* city, int32_t n, int32_t kind, int32_t reason) {
 // citizen_value_in_shields of them, twice for an order with none yet. The
 // cost of an order of no known type, which nothing sets, is `reason`, the
 // original's slot there.
-int32_t hurry_citizens(City* city, int32_t reason) {
+int32_t civ3::City::hurry_citizens(int32_t reason) {
+	City* city = this;
 	const int32_t type = city->order.type, id = city->order.id;
 	Player* owner = player(city->owner);
 	int32_t cost = reason;
 	if (type == City::nothing) cost = 0;
-	else if (type == City::improvement) cost = civ3::players::improvement_cost(owner, id, false);
-	else if (type == City::unit) cost = civ3::players::unit_cost(owner, id, false);
+	else if (type == City::improvement) cost = owner->improvement_cost(id, false);
+	else if (type == City::unit) cost = owner->unit_cost(id, false);
 	const auto toward = [&] {
 		return std::max<int32_t>((city->order.type == City::improvement ? city->extra_shields : 0) + city->shields, 0);
 	};
@@ -194,7 +196,7 @@ int32_t hurry_citizens(City* city, int32_t reason) {
 	if (left < 1) return 0;
 	int32_t n = citizens_for(left, "city_hurry_citizens");
 	if (toward() == 0) n = n * 2;
-	return hurry_price(city, n, price_citizens, reason);
+	return city->hurry_price(n, price_citizens, reason);
 }
 
 // Whether the city can rush its order, and for the screen's player whether
@@ -204,7 +206,8 @@ int32_t hurry_citizens(City* city, int32_t reason) {
 // by `reason`: city_hurry_price) that the city's half size or the treasury
 // covers. The screen's player is told why not, or asked to pay. Its two
 // questions are game popups on its frame, as the original's.
-bool can_hurry(City* city, int32_t reason) {
+bool civ3::City::can_hurry(int32_t reason) {
+	City* city = this;
 
 	int32_t id_storage{};
 	int32_t type_storage{};
@@ -222,7 +225,7 @@ bool can_hurry(City* city, int32_t reason) {
 	};
 	const auto param = [&](int32_t n) { civ3::engine::text_param_int(0, n); };
 	const auto shields = [&] {
-		return std::max<int32_t>(order_extra_shields(city) + city->shields, 0);
+		return std::max<int32_t>(city->order_extra_shields() + city->shields, 0);
 	};
 	if ((city->status & City::civil_disorder) == City::civil_disorder) {
 		if (on_screen(city)) tell(::source_literals::str_hurry_civil_disorder.ptr());
@@ -232,11 +235,11 @@ bool can_hurry(City* city, int32_t reason) {
 		if (on_screen(city)) tell(::source_literals::str_hurry_resistance.ptr());
 		return false;
 	}
-	get_order(city, &type, &id);
+	city->get_order(&type, &id);
 	if (type == City::improvement &&
-	    !players::improvement_is_plain(player(city->owner), id)) {
+	    !player(city->owner)->improvement_is_plain(id)) {
 		if (!on_screen(city)) return false;
-		get_order(city, &shown_type, &shown_id);
+		city->get_order(&shown_type, &shown_id);
 		name_order(shown_type, shown_id);
 		tell(::source_literals::str_hurry_cannot.ptr());
 		return false;
@@ -257,12 +260,12 @@ bool can_hurry(City* city, int32_t reason) {
 		return false;
 	case Government::forced_labor: {
 		const int32_t toward = shields();
-		const int32_t left = order_cost(city) - toward;
+		const int32_t left = city->order_cost() - toward;
 		int32_t n = 0;
 		if (left >= 1) {
 			n = citizens_for(left, "city_can_hurry");
-			if (shields_toward_order(city) == 0) n = n * 2;
-			n = hurry_price(city, n, price_citizens, reason);
+			if (city->shields_toward_order() == 0) n = n * 2;
+			n = city->hurry_price(n, price_citizens, reason);
 		}
 		if (n == 0) {
 			if (on_screen(city)) tell(::source_literals::str_hurry_not_necessary.ptr());
@@ -279,12 +282,12 @@ bool can_hurry(City* city, int32_t reason) {
 	}
 	case Government::paid: {
 		const int32_t toward = shields();
-		const int32_t left = order_cost(city) - toward;
+		const int32_t left = city->order_cost() - toward;
 		int32_t gold = 0;
 		if (left >= 1) {
 			gold = civ3::the_scenario().rules.shield_value_in_gold * left;
-			if (shields_toward_order(city) == 0) gold = gold * 2;
-			gold = hurry_price(city, gold, price_gold, reason);
+			if (city->shields_toward_order() == 0) gold = gold * 2;
+			gold = city->hurry_price(gold, price_gold, reason);
 		}
 		if (gold == 0) {
 			if (on_screen(city)) tell(::source_literals::str_hurry_not_necessary.ptr());
@@ -312,7 +315,8 @@ bool can_hurry(City* city, int32_t reason) {
 // its order's cost, and the screen's player's map is redrawn. Citizens
 // leave the city's turns of unhappiness from rushing a penalty each.
 // get_order writes the order's id over the argument, as the original's.
-void pay_hurry(City* city, int32_t reason) {
+void civ3::City::pay_hurry(int32_t reason) {
+	City* city = this;
 	int32_t type_storage{};
 	int32_t arg = reason;
 
@@ -323,23 +327,23 @@ void pay_hurry(City* city, int32_t reason) {
 	// of no cost) or the order's cost, the lower.
 	const auto finish = [&](uint32_t ) {
 		city->status = city->status | hurried;
-		get_order(city, &type_storage, &arg);
+		city->get_order(&type_storage, &arg);
 		const int32_t type = type_storage, id = arg;
 		civ3::Player* owner = player(city->owner);
 		int32_t cost = id;
 		if (type == City::nothing) cost = 0;
-		else if (type == City::improvement) cost = players::improvement_cost(owner, id, false);
-		else if (type == City::unit) cost = players::unit_cost(owner, id, false);
-		city->shields = cost < order_cost(city) ? cost : order_cost(city);
+		else if (type == City::improvement) cost = owner->improvement_cost(id, false);
+		else if (type == City::unit) cost = owner->unit_cost(id, false);
+		city->shields = cost < city->order_cost() ? cost : city->order_cost();
 	};
 	if (hurrying == Government::forced_labor) {
-		const int32_t cost = order_cost(city);
-		const int32_t left = cost - shields_toward_order(city);
+		const int32_t cost = city->order_cost();
+		const int32_t left = cost - city->shields_toward_order();
 		int32_t n = 0;
 		if (left >= 1) {
 			n = citizens_for(left, "city_pay_hurry");
-			if (shields_toward_order(city) == 0) n = n * 2;
-			n = hurry_price(city, n, price_citizens, reason);
+			if (city->shields_toward_order() == 0) n = n * 2;
+			n = city->hurry_price(n, price_citizens, reason);
 		}
 		if (n > city->population.size / 2) {
 			if (!on_screen(city)) return;
@@ -352,15 +356,15 @@ void pay_hurry(City* city, int32_t reason) {
 		}
 		finish(4);
 		city->rush_unhappy_turns = city->rush_unhappy_turns + civ3::the_scenario().rules.hurry_turn_penalty * n;
-		remove_population(city, n, -1, true);
+		city->remove_population(n, -1, true);
 	} else {
-		const int32_t toward = std::max<int32_t>(order_extra_shields(city) + city->shields, 0);
-		const int32_t left = order_cost(city) - toward;
+		const int32_t toward = std::max<int32_t>(city->order_extra_shields() + city->shields, 0);
+		const int32_t left = city->order_cost() - toward;
 		int32_t gold = 0;
 		if (left >= 1) {
 			gold = civ3::the_scenario().rules.shield_value_in_gold * left;
-			if (shields_toward_order(city) == 0) gold = gold * 2;
-			gold = hurry_price(city, gold, price_gold, reason);
+			if (city->shields_toward_order() == 0) gold = gold * 2;
+			gold = city->hurry_price(gold, price_gold, reason);
 		}
 		finish(8);
 		int32_t& key = civ3::player(city->owner)->gold_key;
@@ -372,13 +376,12 @@ void pay_hurry(City* city, int32_t reason) {
 
 // The rush where the city can: sent to the other players in a network
 // game, else paid (city_pay_hurry).
-void hurry(City* city, int32_t reason) {
-	if (!can_hurry(city, reason)) return;
+void civ3::City::hurry(int32_t reason) {
+	City* city = this;
+	if (!city->can_hurry(reason)) return;
 	if (civ3::net::is_multiplayer())
 		net::send_hurry(&the_mp_object(), city->id, reason);
 	else
-		pay_hurry(city, reason);
+		city->pay_hurry(reason);
 }
-
-} // namespace civ3::cities
 

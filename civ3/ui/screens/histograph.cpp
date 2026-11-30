@@ -180,7 +180,7 @@ void histograph_draw_row(VictoryStatus* self, int32_t x, int32_t y, int32_t widt
 			const float s = static_cast<float>(share);
 			const int32_t p = t->players[k];
 			columns[p] = static_cast<float>(static_cast<double>(s) + static_cast<double>(columns[p]));
-			if (colours[p] == 0xffffffffu) colours[p] = players::civ_color(civ3::player(p));
+			if (colours[p] == 0xffffffffu) colours[p] = civ3::player(p)->civ_color();
 			shares = static_cast<float>(static_cast<double>(s) + static_cast<double>(shares));
 		}
 	};
@@ -237,7 +237,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 	const auto date_of = [&](Date* d, int32_t turn) {
 		temp_clear();
 		new (d) Date;
-		date::set_turn(d, turn);
+		d->set_turn(turn);
 		civ3::game::date_format(civ3::temp_str().ptr(), d);
 	};
 	date_of(first_date, t->turn);
@@ -429,7 +429,7 @@ void histograph_draw_side(VictoryStatus* self) {
 	for (int32_t k = 0; k < (count > 16 ? 16 : count) && self->scroll + k < count; ++k) {
 		Rank* r = &ranks[self->scroll + k];
 		const int32_t a = alliances ? alliance_of(civ3::player(r->player)->race) : 0;
-		char* const name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
+		char* const name = a ? alliance_name(a) : civ3::player(r->player)->civ_formal_name();
 		ranked_name(s, name);
 		civ3::engine::surface_draw_text(s, civ3::temp_str().ptr(), static_cast<uint32_t>(part_x), static_cast<uint32_t>(rank_y), static_cast<uint32_t>(civ3::temp_str().size()));
 		temp_clear();
@@ -486,7 +486,7 @@ void histograph_draw_points_side(VictoryStatus* self) {
 		if (r->player < 0) continue;
 		temp_clear();
 		const int32_t a = alliances ? alliance_of(civ3::player(r->player)->race) : 0;
-		char* const name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
+		char* const name = a ? alliance_name(a) : civ3::player(r->player)->civ_formal_name();
 		ranked_name(s, name);
 		civ3::engine::surface_draw_text(s, civ3::temp_str().ptr(), static_cast<uint32_t>(x + 0xf), static_cast<uint32_t>(rank_y), static_cast<uint32_t>(civ3::temp_str().size()));
 		temp_clear();

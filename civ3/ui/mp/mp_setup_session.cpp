@@ -203,7 +203,7 @@ void mp_sort_player_records() {
 			while (unplayed(record(b)->kind) && b > 0) --b;
 			if (!unplayed(record(a)->kind) || !played(record(b)->kind) || b <= a) continue;
 			if (screen->from_save) break;
-			scenario::swap_players(scenario, record(a)->player, record(b)->player);
+			scenario->swap_players(record(a)->player, record(b)->player);
 			swap(a, b);
 			if (!leaders()) {
 				record(a)->player = a;
@@ -262,7 +262,7 @@ void mp_sort_player_records() {
 		if (leader(i - 1)->civ == civ) continue;
 		for (int32_t j = i; j < civ3::the_scenario().leader_count; ++j) {
 			if (leader(j)->civ != civ) continue;
-			scenario::swap_players(scenario, j, i - 1);
+			scenario->swap_players(j, i - 1);
 			break;
 		}
 	}

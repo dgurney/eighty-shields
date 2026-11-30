@@ -42,14 +42,14 @@ void main_screen_draw_city_site(MainScreen* self) {
 	Map* map = &the_map();
 	const auto unit = [&] { return static_cast<Unit*>(self->current_unit_holder.current_unit); };
 	int32_t x = -1, y = -1;
-	if (static_cast<uint8_t>(units::can_perform_command(unit(), build_city))) {
+	if (static_cast<uint8_t>(unit()->can_perform_command(build_city))) {
 		const int32_t tx = self->drag[2], ty = self->drag[3];
-		if (!civ3::map::in_bounds(map, tx, ty)) {
+		if (!map->in_bounds(tx, ty)) {
 			y = unit()->y;
 			x = unit()->x;
 		} else {
 			const int32_t viewer = self->screen_player;
-			Tile* t = civ3::map::tile_at(map, tx, ty);
+			Tile* t = map->tile_at(tx, ty);
 			if (t->explored & (1u << (civ3::player(viewer)->id & 31))) {
 				y = self->drag[3];
 				x = self->drag[2];
@@ -58,7 +58,7 @@ void main_screen_draw_city_site(MainScreen* self) {
 	}
 	LineRenderer* lines = &the_line_renderer();
 	civ3::engine::opengl_init(lines, self->surface());
-	const uint32_t colour = civ3::players::civ_color(civ3::player(unit()->owner));
+	const uint32_t colour = civ3::player(unit()->owner)->civ_color();
 	civ3::engine::opengl_set_color(lines, colour);
 	civ3::engine::opengl_set_line_width(lines, 2);
 	civ3::engine::opengl_set_opacity(lines, 0x80);
@@ -69,30 +69,30 @@ void main_screen_draw_city_site(MainScreen* self) {
 			self->site_y = y;
 			for (int32_t row = 0; row < site_tiles; ++row)
 				for (int32_t side = 0; side < 4; ++side) self->site_sides[row][side] = 0;
-			if (!map::city_site_blocked(map, x, y, self->screen_player, true)) {
+			if (!map->city_site_blocked(x, y, self->screen_player, true)) {
 				// True if tile at neighbor index n would belong to the founded city.
 				const auto would_be = [&](int32_t n, int32_t tx, int32_t ty, int32_t claimant) {
 					if (n < near_tiles) return claimant == unit()->owner || claimant == 0;
 					if (n >= site_tiles) return false;
-					Tile* t = civ3::map::tile_at(map, tx, ty);
+					Tile* t = map->tile_at(tx, ty);
 					if ((static_cast<uint32_t>(t->get_territory()) & 0xff) == static_cast<uint32_t>(unit()->owner)) return true;
 					const int32_t owner = unit()->owner;
 					const auto hole = static_cast<int32_t>(
 					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(away(dx), away(dy), 9)));
-					return territory::hole_owner(map, tx, ty, hole, owner) == owner;
+					return map->hole_owner(tx, ty, hole, owner) == owner;
 				};
 				for (int32_t k = 0; k < site_tiles; ++k) {
 					map::neighbor_offset(k, &dx, &dy);
-					const int32_t nx = map::wrap_x(map, dx + x);
-					const int32_t ny = map::wrap_y(map, dy + y);
-					if (!civ3::map::in_bounds(map, nx, ny)) continue;
-					if (!would_be(k, nx, ny, territory::claimant_at(map, nx, ny))) continue;
+					const int32_t nx = map->wrap_x(dx + x);
+					const int32_t ny = map->wrap_y(dy + y);
+					if (!map->in_bounds(nx, ny)) continue;
+					if (!would_be(k, nx, ny, map->claimant_at(nx, ny))) continue;
 					for (int32_t j = 0; j < 4; ++j) {
-						const int32_t mx = map::wrap_x(map, ::civ3::source_literals::diagonal_dx.get()[j] + nx);
-						const int32_t my = map::wrap_y(map, ::civ3::source_literals::diagonal_dy.get()[j] + ny);
-						if (!civ3::map::in_bounds(map, mx, my)) continue;
-						const int32_t claimant = territory::claimant_at(map, mx, my);
-						const int32_t n = map::neighbor_index(map, x, y, mx, my, 0x31);
+						const int32_t mx = map->wrap_x(::civ3::source_literals::diagonal_dx.get()[j] + nx);
+						const int32_t my = map->wrap_y(::civ3::source_literals::diagonal_dy.get()[j] + ny);
+						if (!map->in_bounds(mx, my)) continue;
+						const int32_t claimant = map->claimant_at(mx, my);
+						const int32_t n = map->neighbor_index(x, y, mx, my, 0x31);
 						map::neighbor_offset(n, &dx, &dy);
 						if (!would_be(n, mx, my, claimant)) self->site_sides[k][j] = 1;
 					}
@@ -108,10 +108,10 @@ for (int32_t k = 0; k < site_tiles; ++k) {
 			map::neighbor_offset(k, &dx, &dy);
 			const int32_t sx = wrap(dx + x, map->width, Map::wraps_x);
 			const int32_t sy = wrap(dy + y, map->height, Map::wraps_y);
-			if (!civ3::map::in_bounds(map, sx, sy)) continue;
+			if (!map->in_bounds(sx, sy)) continue;
 			for (int32_t j = 0; j < 4; ++j) {
 				const int32_t ox = ::civ3::source_literals::diagonal_dx.get()[j], oy = ::civ3::source_literals::diagonal_dy.get()[j];
-				if (!civ3::map::in_bounds(map, wrap(ox + sx, map->width, Map::wraps_x), wrap(oy + sy, map->height, Map::wraps_y))) continue;
+				if (!map->in_bounds(wrap(ox + sx, map->width, Map::wraps_x), wrap(oy + sy, map->height, Map::wraps_y))) continue;
 				if (!self->site_sides[k][j]) continue;
 				main_screen_tile_to_point(&the_main_screen(), sx, sy, &point_x, &point_y);
 				const bool zoom = map->zoomed();

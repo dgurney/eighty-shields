@@ -41,7 +41,6 @@ template <class V> void delete_if(V* self, uint32_t flags) {
 	if (flags & 1) civ3::crt::operator_delete(self);
 }
 
-
 CIV3_GLOBAL(unread_spaceship_colors, unread_spaceship_colors, int32_t[2][3]);
 
 void color(int32_t (&rgb)[3], int32_t r, int32_t g, int32_t b) {

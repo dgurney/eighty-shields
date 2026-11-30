@@ -44,7 +44,7 @@ void release_slots(IdList* list) {
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		IdSlot* slot = &list->slots[i];
 		slot->next_free = -1;
-		if (civ3::IdItem* item = slot->item) civ3::id_list::deferred_delete(item);
+		if (civ3::IdItem* item = slot->item) item->deferred_delete();
 		slot->item = 0;
 	}
 }
@@ -93,13 +93,17 @@ namespace civ3::continent {
 
 Continent* construct(Continent* self) { return new (self) Continent; }
 
-void reset(Continent* self, int32_t water) {
+} // namespace civ3::continent
+
+void civ3::Continent::reset(int32_t water) {
+	Continent* self = this;
 	self->is_land = water == 0 ? 1 : 0;
 	self->tile_count = 0;
 }
 
 // Reads fields byte-by-byte; defaults to land with 0 tiles if truncated.
-int32_t read(Continent* self, CrtFile* file) {
+int32_t civ3::Continent::read_biq(CrtFile* file) {
+	Continent* self = this;
 	uint32_t length_at{};
 	crt::fread(&length_at, 4, 1, file);
 	self->is_land = 1;
@@ -112,8 +116,6 @@ int32_t read(Continent* self, CrtFile* file) {
 	}
 	return crt::fseek(file, static_cast<int32_t>(left), 1);
 }
-
-} // namespace civ3::continent
 
 namespace civ3::map_object {
 
@@ -153,9 +155,8 @@ int32_t record_size(Continent* self) {
 
 } // namespace civ3::map_object
 
-namespace civ3::map {
-
-Continent* landmass_list_add(IdList* list, int32_t* id_out) {
+Continent* civ3::LandmassList::add(int32_t* id_out) {
+	LandmassList* list = this;
 	if (!list->slots) {
 		list->capacity = first_capacity;
 		list->slots = static_cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
@@ -199,7 +200,8 @@ Continent* landmass_list_add(IdList* list, int32_t* id_out) {
 	return static_cast<Continent*>(held);
 }
 
-void make_continents(Map* map, int32_t count) {
+void civ3::Map::make_continents(int32_t count) {
+	Map* map = this;
 	if (map->continents) {
 		map->continents->delete_this(delete_array);
 		map->continents = 0;
@@ -210,13 +212,15 @@ void make_continents(Map* map, int32_t count) {
 	map->continents = new_continents(n);
 }
 
-void clear_continents(Map* map) {
-	make_continents(map, 0);
+void civ3::Map::clear_continents() {
+	Map* map = this;
+	map->make_continents(0);
 	map->largest_sea = -1;
 }
 
-Continent* add_continent(Map* map, Continent* from) {
-	IdList* list = &map->landmasses;
+civ3::Continent* civ3::Map::add_continent(Continent* from) {
+	Map* map = this;
+	LandmassList* list = &map->landmasses;
 	if (!static_cast<uint32_t>(map->continent_count())) {
 		if (list->slots) {
 			reset_counts(list);
@@ -229,13 +233,14 @@ Continent* add_continent(Map* map, Continent* from) {
 		reset_counts(list);
 		clear_slots(list);
 	}
-	Continent* made = landmass_list_add(list, static_cast<int32_t*>(nullptr));
+	Continent* made = list->add(static_cast<int32_t*>(nullptr));
 	copy_landmass(made, from);
 	return made;
 }
 
-void finish_continents(Map* map) {
-	make_continents(map, static_cast<int32_t>(map->continent_count()));
+void civ3::Map::finish_continents() {
+	Map* map = this;
+	map->make_continents(static_cast<int32_t>(map->continent_count()));
 	IdList* list = &map->landmasses;
 	uint32_t k = 0;
 	for (int32_t i = 0; i <= list->last; ++i) {
@@ -245,17 +250,19 @@ void finish_continents(Map* map) {
 	if (list->slots) release_slots(list);
 }
 
-void finish_sorted_continents(Map* map) {
-	finish_continents(map);
-	sort_continents(map);
+void civ3::Map::finish_sorted_continents() {
+	Map* map = this;
+	map->finish_continents();
+	map->MapBase::finish_sorted_continents();
 }
 
-void sort_continents(Map* map) {
+void civ3::MapBase::finish_sorted_continents() {
+	Map* map = static_cast<civ3::Map*>(this);
 	const auto count = [&] { return map->continent_count(); };
 	int32_t* const order = static_cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));
 	for (int32_t i = 0; i < count(); ++i) order[i] = i;
 	landmass_sort_map() = map;
-	crt::qsort(order, static_cast<uint32_t>(count()), 4, &compare_continents);
+	crt::qsort(order, static_cast<uint32_t>(count()), 4, &map::compare_continents);
 	map->reorder_continents(order);
 	for (int32_t t = 0; t < int32_t{map->tile_count}; ++t) {
 		for (int32_t j = 0; j < count(); ++j) {
@@ -270,6 +277,8 @@ void sort_continents(Map* map) {
 	crt::operator_delete(order);
 }
 
+namespace civ3::map {
+
 int32_t compare_continents(const void* a, const void* b) {
 	const auto continent = [&](const void* number) {
 		Map* map = landmass_sort_map();
@@ -281,7 +290,10 @@ int32_t compare_continents(const void* a, const void* b) {
 	return 0;
 }
 
-void reorder_continents(Map* map, int32_t* order) {
+} // namespace civ3::map
+
+void civ3::Map::reorder_continents(const int32_t* order) {
+	Map* map = this;
 	const auto count = [&] { return static_cast<int32_t>(map->continent_count()); };
 	const uint32_t n = static_cast<uint32_t>(count());
 	Continent* copy = new_continents(n);
@@ -295,11 +307,8 @@ void reorder_continents(Map* map, int32_t* order) {
 	if (copy) copy->delete_this(delete_array);
 }
 
-} // namespace civ3::map
-
-namespace civ3::game {
-
-void resize_continents(Game* game, int32_t count) {
+void civ3::Game::resize_continents(int32_t count) {
+	Game* game = this;
 	if (game->per_continent) {
 		crt::operator_delete(static_cast<void*>(game->per_continent));
 		game->per_continent = 0;
@@ -310,4 +319,3 @@ void resize_continents(Game* game, int32_t count) {
 	for (int32_t i = 0; i < count; ++i) game->per_continent[i] = 0;
 }
 
-} // namespace civ3::game

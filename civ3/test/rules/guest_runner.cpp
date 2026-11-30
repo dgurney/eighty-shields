@@ -160,7 +160,7 @@ void init_engine_and_scenario() {
 	civ3::Scenario* s = &civ3::the_scenario();
 	s->screen_width = 1024;
 	s->screen_height = 768;
-	if (civ3::game::scenario_start_up(s)) throw std::runtime_error("scenario_start_up failed");
+	if (s->start_up()) throw std::runtime_error("scenario_start_up failed");
 	civ3::game::game_prepare_start();
 	civ3::engine::game_prepare_screens();
 }

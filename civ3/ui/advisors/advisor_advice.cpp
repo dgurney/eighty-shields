@@ -199,7 +199,7 @@ bool science_advisor_advice(AdvisorWords* self, char* text) {
 	}
 	case 2: {
 		if (me()->research != -1) return false;
-		const int32_t tech = players::suggest_research(me(), 0u);
+		const int32_t tech = me()->choose_research(0u);
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().tech_count))) return false;
 		civ3::engine::text_param_string(0, civ3::the_scenario().techs[tech].name.ptr(), -1, -1);
 		say(::source_literals::str_scienceadvicetechrecommend.ptr(), text);
@@ -215,14 +215,14 @@ namespace {
 // with its fortification's bonus by its hit points left.
 int32_t military_weight(Unit* u) {
 	const auto left = [&] {
-		const int32_t most = units::max_hit_points(u);
+		const int32_t most = u->max_hit_points();
 		return civ3::clamp_int(most - u->damage, 0, 9999);
 	};
 	const int32_t attack_hp = left(), defence_hp = left();
-	const int32_t bonus = units::fortification_bonus(u);
-	const int32_t defence = units::defence_strength(u);
+	const int32_t bonus = u->fortification_bonus();
+	const int32_t defence = u->defence_strength();
 	const int32_t bombard = the_scenario().unit_types[u->type].bombard_strength;
-	const int32_t attack = units::attack_strength(u);
+	const int32_t attack = u->attack_strength();
 	// The products and sums wrap, as the original's imul and add do.
 	const int32_t fortified = static_cast<int32_t>((static_cast<uint32_t>(bonus) + 100u) * static_cast<uint32_t>(defence) * static_cast<uint32_t>(defence_hp)) / 100;
 	return static_cast<int32_t>(static_cast<uint32_t>(attack) * static_cast<uint32_t>(attack_hp) * 3u + static_cast<uint32_t>(bombard) + static_cast<uint32_t>(fortified) * 2u);
@@ -273,10 +273,10 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 	}
 	case 1: {
 		const int32_t cities = me()->city_count;
-		if (players::compute_income(me()) <= cities &&
-		    players::units_maintenance(me(), me()->government) > 0)
+		if (me()->compute_income() <= cities &&
+		    me()->units_maintenance(me()->government) > 0)
 			return skipping(::source_literals::str_militaryadvicesupport_too_costly.ptr());
-		const int32_t best = players::best_unit(me());
+		const int32_t best = me()->best_unit();
 		if (best == -1) return skipping(::source_literals::str_militaryadvicesupport_notenoughunits.ptr());
 		civ3::engine::text_param_string(0, the_scenario().unit_types[best].name.ptr(), -1, -1);
 		return skipping(::source_literals::str_militaryadvicesupport_notenoughunits_bestunit.ptr());
@@ -284,7 +284,7 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 	case 2: {
 		// The tribe, which the city's search writes 4 below the entry esp.
 		int32_t tribe_index{};
-		City* city = players::city_for_message(me(), -1, &tribe_index);
+		City* city = me()->city_for_message(-1, &tribe_index);
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
 		biq::CityName* tribe = &the_scenario().civilizations[0].city_names[tribe_index];
@@ -293,7 +293,7 @@ bool military_advisor_advice(AdvisorWords* self, char* text) {
 		return skipping(::source_literals::str_militaryadvicebarbarians.ptr());
 	}
 	case 3: {
-		Espionage* spy = &me()->espionage[1];
+		Espionage* spy = me()->espionage_record(1);
 		if (!spy->can_run_mission()) return false;
 		// The ESPN record of the spy's planting (4): whether the spy's kind performs it.
 		if (!(the_scenario().espionage[4].performed_by & spy->kind)) return false;

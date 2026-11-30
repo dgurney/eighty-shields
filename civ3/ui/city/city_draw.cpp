@@ -94,7 +94,7 @@ void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t comp
 			any = true;
 			biq::Civilization* civ = &civilizations[citizen->race];
 			Sprite* sprite = citizen_head_sprite(&the_citizen_art(), static_cast<uint32_t>(owner->era), static_cast<uint32_t>(citizen->worker_type), static_cast<uint32_t>(citizen->mood), static_cast<uint32_t>(citizen->unknown_12c), static_cast<uint32_t>(civ->culture_group));
-			const auto race_owner = static_cast<uint32_t>(civ3::biq::civilization::player(civ));
+			const auto race_owner = static_cast<uint32_t>(civ->player());
 			recolour_icon(player_palette(player(race_owner)->colour), sprite, colours);
 			const int32_t x = rect->left + at;
 			engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>((rect->bottom - rect->top - head) / 2 + rect->top), nullptr);
@@ -178,18 +178,18 @@ bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, i
 	    civ3::the_scenario().governments[player(self->owner)->government].military_police_limit;
 	const int32_t x = self->x, y = self->y;
 	Map* map = &the_map();
-	if (map::in_bounds(map, x, y)) {
-		Tile* tile = civ3::map::tile_at(map, x, y);
+	if (map->in_bounds(x, y)) {
+		Tile* tile = map->tile_at(x, y);
 		for (int32_t id = stack.first(tile); id != -1; id = stack.after()) {
 			Unit* unit(static_cast<Unit*>(the_unit_list().object(id)));
 			if (!unit) continue;
-			if (compact == 1 && static_cast<uint8_t>(civ3::units::is_leader(unit))) continue;
+			if (compact == 1 && static_cast<uint8_t>(unit->is_leader())) continue;
 			const auto index = static_cast<uint32_t>(civ3::units::icon_index(unit->type, unit->owner, static_cast<uint32_t>(unit->leader_kind)));
 			Sprite* icon = &the_unit_icons()[static_cast<int32_t>(index)];
 			biq::UnitType* type = &civ3::the_scenario().unit_types[unit->type];
 			bool polices = false;
 			if (type->unit_class == biq::UnitType::land &&
-			    (units::attack_strength(unit) > 0 || units::defence_strength(unit) > 0) &&
+			    (unit->attack_strength() > 0 || unit->defence_strength() > 0) &&
 			    police < limit) {
 				++police;
 				polices = true;
@@ -235,12 +235,12 @@ void draw_hud_icon(City* city, Surface* surface, int32_t x, int32_t y) {
 	const auto capital = [&] { return city->id == civ3::player(owner)->capital; };
 	Player* viewer = civ3::player(screen);
 	if (owner == screen) {
-		if (players::count_wonders_with_small_flag(p, biq::Building::allows_spy_missions, city) > 0 &&
-		    p->espionage[1].can_run_mission())
+		if (p->count_wonders_with_small_flag(biq::Building::allows_spy_missions, city) > 0 &&
+		    p->espionage_record(1)->can_run_mission())
 			icons[n++] = spy_icon;
 		if (capital()) {
 			icons[n++] = capital_icon;
-			if (p->espionage[0].can_run_mission()) icons[n++] = embassy_icon;
+			if (p->espionage_record(0)->can_run_mission()) icons[n++] = embassy_icon;
 		}
 	} else if (capital()) {
 		if (viewer->spy[owner]) icons[n++] = spy_icon;
@@ -276,7 +276,7 @@ void draw_framed(City* city, Surface* surface, int32_t x, int32_t y, uint32_t, u
 	int32_t level = size > sizes(1) ? 2 : size > sizes(0) ? 1 : 0;
 	Player* owner = player(city->owner);
 	if (city->id == owner->capital) level = std::min(level + 1, 2);
-	if (level == 0 && cities::size_level(city) <= 0 && cities::bombard_defence(city) > 0)
+	if (level == 0 && city->size_level() <= 0 && city->bombard_defence() > 0)
 		level = 3;
 	const int32_t group = civ3::the_scenario().civilizations[owner->race].culture_group;
 	Sprite* sprite = &art_assets::city_sprites()[(owner->era + level * 4) * 5 + group];

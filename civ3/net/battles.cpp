@@ -56,7 +56,7 @@ bool human(int32_t owner) {
 
 // The unit's hit points left, unclamped.
 int32_t hit_points(Unit* u) {
-	return units::max_hit_points(u) - u->damage;
+	return u->max_hit_points() - u->damage;
 }
 
 // The other unit of the unit's network battle (unit_opponent, inlined), and
@@ -106,14 +106,14 @@ void send_death(int32_t id, bool inlined) {
 bool fight_one(MpObject* self, Unit* u) {
 	if (civ3::clamp_int(hit_points(u), 0, most_points) == 0) return false;
 	Map* map = &the_map();
-	if (map::in_bounds(map, u->x, u->y) && opponent(u)) {
+	if (map->in_bounds(u->x, u->y) && opponent(u)) {
 		Unit* o = opponent(u);
-		if (!map::in_bounds(map, o->x, o->y)) return false;
+		if (!map->in_bounds(o->x, o->y)) return false;
 	}
 	self->fighting = 1;
 	TileHolders target_storage{};
 	TileHolders* target = &target_storage;
-	units::holders_toward(u, u->attack_direction, static_cast<TileHolders*>(target));
+	u->holders_toward(u->attack_direction, static_cast<TileHolders*>(target));
 	MainScreen* screen = &the_main_screen();
 	if (u == civ3::the_main_screen().current_unit_holder.current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
 	Unit* current = civ3::the_main_screen().current_unit_holder.current_unit;
@@ -124,10 +124,10 @@ bool fight_one(MpObject* self, Unit* u) {
 	if (self->battle_tiles[static_cast<int32_t>(battle_tile(target->x, target->y))]) return false;
 	self->battle_tiles[static_cast<int32_t>(at)] = 1;
 	self->battle_tiles[static_cast<int32_t>(battle_tile(target->x, target->y))] = 1;
-	if (!fighter::fight(&the_fighter(), u, u->attack_direction, nullptr)) return true;
+	if (!the_fighter().fight(u, u->attack_direction, nullptr)) return true;
 	set_kind(u, battle_over);
 	if (opponent(u)) set_kind(opponent(u), battle_over);
-	const int32_t won = units::after_win(u, target->x, target->y, target->holder);
+	const int32_t won = u->after_win(target->x, target->y, target->holder);
 	if (won == 2) {
 		// The unit stays where it fought from, on the map, and the tile it
 		// won toward is another: the host moves it in.
@@ -138,15 +138,15 @@ bool fight_one(MpObject* self, Unit* u) {
 			if (civ3::net::is_multiplayer_host()) {
 				const int32_t direction = u->attack_direction;
 				const int32_t used = u->moves_used;
-				if (civ3::clamp_int(units::max_move_points(u) - used, 0, most_points) != 0) {
+				if (civ3::clamp_int(u->max_move_points() - used, 0, most_points) != 0) {
 					bool go = true;
 					// Into a tile of a player at peace, only with the war
 					// confirmed.
-					if (units::can_move_to_adjacent_tile(u, direction, false) == 9) {
+					if (u->can_move_to_adjacent_tile(direction, false) == 9) {
 						TileHolders there_storage{};
 						TileHolders* there = &there_storage;
-						units::holders_toward(u, direction, static_cast<TileHolders*>(there));
-						go = units::confirm_war(u, there->holder, true);
+						u->holders_toward(direction, static_cast<TileHolders*>(there));
+						go = u->confirm_war(there->holder, true);
 					}
 					if (go) {
 						CaptureMessage m_storage{};
@@ -169,11 +169,11 @@ bool fight_one(MpObject* self, Unit* u) {
 	if (opponent(u)) {
 		set_kind(opponent(u), battle_over);
 		forget_opponent(opponent(u));
-		units::set_network_ready(opponent(u), true);
+		opponent(u)->set_network_ready(true);
 	}
 	set_kind(u, battle_over);
 	forget_opponent(u);
-	units::set_network_ready(u, true);
+	u->set_network_ready(true);
 	return true;
 }
 
@@ -192,19 +192,19 @@ void end_attack(MpObject* self, Unit* u) {
 	Unit* o = opponent(u);
 	if (opponent(u)) {
 		forget_opponent(opponent(u));
-		units::set_network_ready(opponent(u), true);
+		opponent(u)->set_network_ready(true);
 	}
 	forget_opponent(u);
-	units::set_network_ready(u, true);
+	u->set_network_ready(true);
 	if (hit_points(u) > 0) {
 		send_unit_moved(self, u, 0);
 		forget_opponent(u);
-		units::set_network_ready(u, true);
+		u->set_network_ready(true);
 	}
 	if (o && hit_points(o) > 0) {
 		send_unit_moved(self, o, 0);
 		forget_opponent(o);
-		units::set_network_ready(o, true);
+		o->set_network_ready(true);
 	}
 	if (hit_points(u) <= 0) send_death(u->id, false);
 	if (o && hit_points(o) <= 0) send_death(o->id, true);
@@ -403,13 +403,13 @@ void Walk::play(uint32_t a) {
 		                         action == 6 || action == 7 || action == 8;
 		if (attack_like) {
 			if (!window_open(static_cast<Window*>(&the_city_form())) && !window_open(static_cast<Window*>(&the_advisors())) &&
-			    !units::has_ability(u, int32_t{biq::UnitType::nuclear}) &&
-			    !units::has_ability(u, int32_t{biq::UnitType::cruise_missile})) {
+			    !u->has_ability(int32_t{biq::UnitType::nuclear}) &&
+			    !u->has_ability(int32_t{biq::UnitType::cruise_missile})) {
 				u->unknown_1dc = 1;
 				switch (q->action[static_cast<int32_t>(a)]) {
 				case 1: {
 					const int32_t dx = q->by[static_cast<int32_t>(a)] - u->x, dy = q->facing[static_cast<int32_t>(a)] - u->y;
-					units::play_attack_animation(u, direction_of(dx, dy));
+					u->play_attack_animation(direction_of(dx, dy));
 					u->unknown_1dc = 0;
 					break;
 				}
@@ -418,13 +418,13 @@ void Walk::play(uint32_t a) {
 					set_other(o);
 					if (o) {
 						const int32_t dx = o->x - u->x, dy = o->y - u->y;
-						units::play_attack_animation(u, direction_of(dx, dy));
+						u->play_attack_animation(direction_of(dx, dy));
 					}
 					u->unknown_1dc = 0;
 					break;
 				}
 				case 4:
-					units::play_attack_animation(u, facing_down);
+					u->play_attack_animation(facing_down);
 					u->unknown_1dc = 0;
 					break;
 				case 5:
@@ -464,7 +464,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		Unit* v = unit(id);
 		if (v && (v->owner == civ3::screen_player() ||
 		          (civ3::net::is_multiplayer_host() &&
-		           !(civ3::players::is_human(civ3::player(v->owner)) & 0xff))))
+		           !(civ3::player(v->owner)->is_human() & 0xff))))
 			send_despawn(self, id, player, 0);
 	}
 	if (q->unit[static_cast<int32_t>(a)] == -1 || !plays(u)) return;
@@ -493,11 +493,11 @@ void Walk::after(uint32_t a, Unit* u) {
 		if (!o) break;
 		const int32_t direction = q->facing[static_cast<int32_t>(a)];
 		const int32_t used = o->moves_used;
-		if (civ3::clamp_int(units::max_move_points(o) - used, 0, most_points) == 0) break;
-		if (units::can_move_to_adjacent_tile(o, direction, false) == 9) {
+		if (civ3::clamp_int(o->max_move_points() - used, 0, most_points) == 0) break;
+		if (o->can_move_to_adjacent_tile(direction, false) == 9) {
 			TileHolders* there = &there_storage;
-			units::holders_toward(o, direction, static_cast<TileHolders*>(there));
-			if (!units::confirm_war(o, there->holder, true)) break;
+			o->holders_toward(direction, static_cast<TileHolders*>(there));
+			if (!o->confirm_war(there->holder, true)) break;
 		}
 		const int32_t player = civ3::screen_player();
 		CaptureMessage storage{};
@@ -592,7 +592,7 @@ void Walk::move(uint32_t m) {
 	if (u) {
 		q->move_done[static_cast<int32_t>(m)] = 1;
 		// The original passes the queued bytes as full stack words.
-		units::animate_move(u, q->move_x[static_cast<int32_t>(m)], q->move_y[static_cast<int32_t>(m)], q->move_step[static_cast<int32_t>(m)], q->move_follow[static_cast<int32_t>(m)], q->move_fast[static_cast<int32_t>(m)]);
+		u->animate_move(q->move_x[static_cast<int32_t>(m)], q->move_y[static_cast<int32_t>(m)], q->move_step[static_cast<int32_t>(m)], q->move_follow[static_cast<int32_t>(m)], q->move_fast[static_cast<int32_t>(m)]);
 		if (q->move_unit[static_cast<int32_t>(m)] != -1) {
 			int32_t& dx = dx_storage, &dy = dy_storage;
 			map::neighbor_offset(q->move_step[static_cast<int32_t>(m)], &dx, &dy);
@@ -610,7 +610,7 @@ void Walk::move(uint32_t m) {
 			const int32_t py = static_cast<int32_t>(static_cast<uint32_t>(y) << 6) / 2, px = static_cast<int32_t>(static_cast<uint32_t>(x) << 7) / 2;
 			engine::animation_set_position(&u->animation, px, py);
 			animations::set_target(&u->animation, px, py);
-			if (units::has_ability(u, int32_t{biq::UnitType::army})) {
+			if (u->has_ability(int32_t{biq::UnitType::army})) {
 				const int32_t top = u->army_top_defender;
 				if (top != -1) {
 					Unit* d = unit(top);
@@ -630,7 +630,7 @@ void Walk::move(uint32_t m) {
 	const bool centred = an->x == static_cast<int32_t>(static_cast<uint32_t>(u->x) << 7) / 2 + 0x40 &&
 	                     an->y == static_cast<int32_t>(static_cast<uint32_t>(u->y) << 6) / 2 + 0x20;
 	if (!centred || (an->queued_kind != Animation::idle && an->queued_kind != 0))
-		units::animate_battle_move(u, u->x, u->y, 1, 1);
+		u->animate_battle_move(u->x, u->y, 1, 1);
 }
 
 } // namespace

@@ -52,7 +52,7 @@ uint32_t bit_of(Player* p) { return 1u << (static_cast<uint32_t>(p->id) & 31); }
 // map, its turn's start.
 void unit_turn(Unit* u) {
 	u->take_turn();
-	if (civ3::map::in_bounds(&civ3::the_map(), u->x, u->y)) units::start_turn(u);
+	if (civ3::the_map().in_bounds(u->x, u->y)) u->start_turn();
 }
 
 // The frame's two messages: the interval's 0x1064 and the players' contacts'
@@ -110,7 +110,7 @@ void receive_step(MpObject* self, MessageHead*) {
 	if (game_type() != 2) {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
-			if (!u || !civ3::map::in_bounds(&civ3::the_map(), u->x, u->y)) continue;
+			if (!u || !civ3::the_map().in_bounds(u->x, u->y)) continue;
 			if (!(game->human_players & bit_of(player(u->owner)))) continue;
 			unit_turn(u);
 		}
@@ -118,13 +118,13 @@ void receive_step(MpObject* self, MessageHead*) {
 			Player* pl = player(p);
 			self->run_sent[p] = 0;
 			const uint32_t bit = bit_of(pl);
-			if ((game->player_bits & bit) && (game->human_players & bit)) players::begin_turn(pl);
+			if ((game->player_bits & bit) && (game->human_players & bit)) pl->begin_turn();
 		}
 		world::interturn();
 	} else {
 		for (int32_t k = 0; k <= units->last; ++k) {
 			Unit* u = find_unit(units, k);
-			if (!u || player(u->owner)->id != 0 || !civ3::map::in_bounds(&civ3::the_map(), u->x, u->y)) continue;
+			if (!u || player(u->owner)->id != 0 || !civ3::the_map().in_bounds(u->x, u->y)) continue;
 			unit_turn(u);
 		}
 		for (uint32_t p = 0; p < 32; ++p) {
@@ -132,14 +132,14 @@ void receive_step(MpObject* self, MessageHead*) {
 			const uint32_t bit = bit_of(pl);
 			if (!(game->player_bits & bit)) continue;
 			if (pl->id != 0 && !(game->human_players & bit)) continue;
-			players::do_production_phase(pl);
-			players::begin_turn(pl);
+			pl->do_production_phase();
+			pl->begin_turn();
 		}
 		if (!quit_game()) {
-			game::ai_diplomacy(game);
+			game->ai_diplomacy();
 			world_turn();
 		}
-		trade_net::recompute_resources(&the_trade_net(), false);
+		the_trade_net().recompute_resources(false);
 	}
 	if (mp_setup::the_mp_setup().game_kind == mp_setup::saved_game) {
 		for (int32_t k = 0; k <= units->last; ++k) {
@@ -147,7 +147,7 @@ void receive_step(MpObject* self, MessageHead*) {
 			if (!u) continue;
 			if (civ3::net::moves_held(self, u->id)) continue;
 			const int32_t used = u->moves_used;
-			if (units::max_move_points(u) - used > 0) continue;
+			if (u->max_move_points() - used > 0) continue;
 			send_unit_moved(self, u, 0);
 		}
 	}
@@ -198,11 +198,11 @@ void take_occupied_cities(MpObject*) {
 		City* city = find_city(cities, k);
 		if (!city) continue;
 		const int32_t x = city->x, y = city->y;
-		if (!map::in_bounds(map, x, y)) continue;
+		if (!map->in_bounds(x, y)) continue;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff);
-		Tile* t = map::tile(map, index);
+		Tile* t = map->tile(index);
 		const int32_t first = static_cast<int32_t>(t->get_unit());
-		int32_t id = tile_units::get(list, first, &next);
+		int32_t id = list->get(first, &next);
 		if (id == -1) continue;
 		// Of the units there, whether one is the city owner's, and the last
 		// of another player's but the barbarians'.
@@ -231,7 +231,7 @@ void take_occupied_cities(MpObject*) {
 				id = list->no_unit;
 			}
 		} while (id != -1);
-		if (!owners && taker > 0) players::capture_city(player(taker), city, by, true, false);
+		if (!owners && taker > 0) player(taker)->capture_city(city, by, true, false);
 	}
 }
 
@@ -245,11 +245,11 @@ void world_turn() {
 		ui::history_book_turn(&the_history_book(), era());
 	}
 	platform::process::debug_output(civ3::host_text(::civ3::source_literals::str_city_net_update.ptr()));
-	trade_net::recompute_city_connections(&the_trade_net(), 1);
-	world::power_ranking(&the_game());
-	score::update_averages(&the_game());
+	the_trade_net().recompute_city_connections(1);
+	the_game().power_ranking();
+	the_game().update_averages();
 	++the_game().turn;
-	history::record_turn(&the_history());
+	the_history().record_turn();
 	ui::window_refresh(static_cast<Form*>(&civ3::the_main_gui()));
 	map_redraw() = 1;
 	civ3::engine::unit_art_refresh(&civ3::the_unit_art());

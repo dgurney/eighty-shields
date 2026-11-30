@@ -22,6 +22,8 @@ struct ListNode {
 struct PtrListIterator {
 	ListNode* node;
 	CIV3_FIELDS(node)
+
+	PtrListIterator* next(PtrListIterator* out, int32_t unused);
 };
 // Original PtrListIterator* size = 4.
 
@@ -33,6 +35,10 @@ struct PtrList {
 	ListNode* head;              // 0x4
 	int32_t size;                      // 0x8
 	CIV3_FIELDS(allocator, head, size)
+
+	PtrListIterator* begin(PtrListIterator* out);
+	PtrListIterator* erase(PtrListIterator* out, ListNode* node);
+	PtrListIterator* insert(PtrListIterator* out, ListNode* where, const uint32_t* value);
 };
 
 // An entry, `new 0x28`: its record is 0x1c to 0x25, which takes in the
@@ -55,6 +61,7 @@ struct ReplayEntry : DataIO {
 	char* text;                  // 0x24, the text's copy, or 0
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
 
+	uint32_t destruct();
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
@@ -79,6 +86,7 @@ struct ReplayTurn : DataIO {
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
 	CIV3_SAVE_FIELDS((turn, 0x1c, 0x4), (unknown_20, 0x20, 0x1))
 
+	void destruct();
 };
 
 struct Replay : DataIO {
@@ -87,6 +95,8 @@ struct Replay : DataIO {
 	Replay();
 	Vtable dataio_class() const override;
 	DataIO* delete_this(uint32_t) override;
+	// The records' write, read and size (the DataIO vtable's slots 8, 0xc and
+	// 0x10): the bytes written or read, 0 where a nested record's is not above 0.
 	uint32_t write(void*) override;
 	uint32_t read(void*) override;
 	uint32_t record_size() override;
@@ -104,6 +114,27 @@ struct Replay : DataIO {
 		location_taken = 0xb, location_lost = 0xc,
 		leader = 0xd, golden_age = 0xe, scenario_placed = 0xf,
 	};
+
+	void destruct();
+	// An entry for now: first a turn for each turn since the last one's, then
+	// the entry, with a copy of `text` where it is not null.
+	void add(uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other);
+	// The log emptied and given a first turn again, that add, and the turn's and
+	// the entry's destructors.
+	void clear();
+	void add_first_turn();
+	// The turns up to the game's added, and that with the cursor set at the
+	// first turn, whose turn it returns.
+	void catch_up();
+	ReplayTurn* first_turn_caught_up(const void* unused);
+	// The cursor's moves through the turns, which the replay screen steps by:
+	// on to the next turn and back to the previous (each that turn, or none
+	// past the last or at the first), the number of the cursor's turn, and the
+	// turns caught up to the game's with the last one's number.
+	ReplayTurn* next_turn();
+	ReplayTurn* previous_turn();
+	int32_t cursor_turn_number();
+	int32_t last_turn_number();
 };
 
 namespace replay {
@@ -111,55 +142,8 @@ namespace replay {
 // The log's constructor (with its first turn, 0) and destructor (which
 // empties it by the clear first, which adds a first turn again).
 Replay* construct(Replay* r);
-void destruct(Replay* r);
-// An entry for now: first a turn for each turn since the last one's, then
-// the entry, with a copy of `text` where it is not null.
-void add(Replay* r, uint8_t kind, int32_t player, int32_t x, int32_t y, const char* text, uint8_t other);
-// The records' write, read and size (the DataIO vtable's slots 8, 0xc and
-// 0x10): the bytes written or read, 0 where a nested record's is not above 0.
-int32_t write(Replay* r, uint8_t* bytes);
-int32_t read(Replay* r, uint8_t* bytes);
-int32_t size(Replay* r);
-int32_t write_turn(ReplayTurn* t, uint8_t* bytes);
-int32_t read_turn(ReplayTurn* t, uint8_t* bytes);
-int32_t turn_size(ReplayTurn* t);
-int32_t write_entry(ReplayEntry* e, uint8_t* bytes);
-int32_t read_entry(ReplayEntry* e, uint8_t* bytes);
-int32_t entry_size(ReplayEntry* e);
-// The log emptied and given a first turn again, that add, and the turn's and
-// the entry's destructors.
-void clear(Replay* r);
-void add_first_turn(Replay* r);
-// The turns up to the game's added, and that with the cursor set at the
-// first turn, whose turn it returns.
-void catch_up(Replay* r);
-ReplayTurn* first_turn_caught_up(Replay* r, const void* unused);
-// The cursor's moves through the turns, which the replay screen steps by:
-// on to the next turn and back to the previous (each that turn, or none
-// past the last or at the first), the number of the cursor's turn, and the
-// turns caught up to the game's with the last one's number.
-ReplayTurn* next_turn(Replay* r);
-ReplayTurn* previous_turn(Replay* r);
-int32_t cursor_turn_number(Replay* r);
-int32_t last_turn_number(Replay* r);
-void destruct_turn(ReplayTurn* t);
-uint32_t destruct_entry(ReplayEntry* e);
 
 } // namespace replay
 
 } // namespace civ3
 
-namespace civ3::game {
-
-PtrListIterator* ptr_list_begin(PtrList* list, PtrListIterator* out);
-PtrListIterator* ptr_list_erase(PtrList* list, PtrListIterator* out, ListNode* node);
-PtrListIterator* ptr_list_next(PtrListIterator* iterator, PtrListIterator* out, int32_t unused);
-PtrListIterator* ptr_list_insert(PtrList* list, PtrListIterator* out, ListNode* where, const uint32_t* value);
-
-Replay* replay_delete(Replay* self, uint32_t flags);
-
-ReplayTurn* replay_turn_delete(ReplayTurn* self, uint32_t flags);
-
-ReplayEntry* replay_entry_delete(ReplayEntry* self, uint32_t flags);
-
-} // namespace civ3::game

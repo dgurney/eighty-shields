@@ -56,7 +56,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// complete fields, including the bytes cleared by setup (0x005940f0).
 	previous->title.assign_padded(std::string(previous->title.capacity - 1, 'T'));
 	previous->description.assign_padded(std::string(previous->description.capacity - 1, 'D'));
-	scenario::set_up(scenario);
+	scenario->set_up();
 
 	const ScratchString path(R"(C:\Civ3\Conquests\rule-version.biq)");
 	const ScratchString mode("w+b");
@@ -99,7 +99,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	};
 	for (const RulesFile& file : files) {
 		const ScratchString path(file.path);
-		h.require(scenario::reload(scenario, path.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr())) == 0,
+		h.require(scenario->reload(path.ptr(), reinterpret_cast<const uint32_t*>(mask.ptr())) == 0,
 		          "The original rules file can be read");
 		BiqVersion* version = &scenario->version;
 		h.require(scenario->terrain_count == Terrain::count && scenario->old_format,
@@ -109,10 +109,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 			h.check(std::string(file.name) + "_" + std::to_string(index), Record()
 			        .add("major", version->major).add("minor", version->minor)
 			        .add("resources", terrain.resource_count)
-			        .add("has_resource_mask", biq::terrain::has_resource_bits(&terrain))
-			        .add("causes_disease", biq::terrain::causes_disease(&terrain))
-			        .add("disease_strength", biq::terrain::disease_strength(&terrain))
-			        .add("disease_cured", biq::terrain::disease_cured(&terrain))
+			        .add("has_resource_mask", terrain.has_resource_bits())
+			        .add("causes_disease", terrain.get_causes_disease())
+			        .add("disease_strength", terrain.get_disease_strength())
+			        .add("disease_cured", terrain.get_disease_cured())
 			        .add("impassable", terrain.impassable)
 			        .add("wheeled_impassable", terrain.impassable_by_wheeled)
 			        .add("landmark", terrain.landmark_enabled)
@@ -134,7 +134,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString file(R"(C:\Civ3\civ3mod.bic)");
 	// The PRTO reader calls the original action translation at
 	// 0x00595d2b for the orders and air missions of formats before 10.0.
-	h.require(scenario::reload(scenario, file.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
+	h.require(scenario->reload(file.ptr(), pointer_from_host<const uint32_t>(sections)) == 0,
 	          "The installed Civ3 rules load");
 	h.require(scenario->version.major < 10, "The rules use the old action words");
 	for (const std::string_view name : {"Settler", "Worker", "Fighter"}) {
@@ -181,7 +181,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	                             Sample{"after_schedule", 9}}) {
 		Date date_object;
 		Date* const date = &date_object;
-		const uint32_t week_number = civ3::date::set_turn_weeks(date, sample.turn);
+		const uint32_t week_number = date->set_turn_weeks(sample.turn);
 		h.check(sample.name, Record().add("turn", sample.turn).add("year", date->year)
 		        .add("week", date->week).add("week_number", week_number));
 	}
@@ -220,7 +220,7 @@ struct Sample {
 		const bool loaded_after_read = scenario->loaded != 0;
 		// The original dialog clears the loaded flag at 0x005932d9
 		// when the read fails, before showing the error.
-		save::scenario_clear_loaded(scenario);
+		scenario->clear_loaded();
 		h.check(sample.name, Record().add("load_result", result)
 		        .add("loaded_before_recovery", loaded_after_read).add("loaded_after_recovery", scenario->loaded != 0)
 		        .add("map_unchanged", the_map().tile_count == tiles));
@@ -332,7 +332,7 @@ struct Fixture {
 		// have the same kind and size and compare equal at 0x005ebd20.
 		h.set_game_rng(0x13579bdf);
 		h.set_crt_rng(0x13579bdf);
-		map::find_landmasses(map);
+		map->find_landmasses();
 		const int32_t count = map->continent_count();
 		h.require(count > 0 && count <= map->tile_count, "The discovered landmasses have valid IDs");
 		std::vector<int32_t> first_tile(static_cast<size_t>(count), -1);
@@ -397,7 +397,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// below 4431, which a float would round up before truncation.
 	const ScratchView<Random> map_rng{};
 	map_rng->state = 0x7fadadd5u + 0x8cf78;
-	const int32_t shuffle = random::draw(map_rng.view(), tiles);
+	const int32_t shuffle = map_rng.view()->draw(tiles);
 	h.check("map_shuffle_precision", Record().add("limit", tiles).add("draw", shuffle)
 	        .hex("rng", map_rng->state));
 
@@ -408,7 +408,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// WinMain starts the game generator from an unrestricted tick count
 	// (0x0056c1f2). This state advances to one with nonzero draw bits.
 	h.set_game_rng(0x55f4a683);
-	const int32_t upkeep = random::draw(&the_game().random, limit);
+	const int32_t upkeep = the_game().random.draw(limit);
 	h.check("resource_upkeep_low_word", Record().add("limit", limit).add("draw", upkeep)
 	        .hex("rng", h.game_rng()));
 }
@@ -426,9 +426,9 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// (0x005d16a0) returns the shared dummy for an out-of-range index.
 	Tile* dummy = &dummy_tile();
 	h.check("first_and_last_indices", Record()
-	        .add("first_matches", map::tile(map, 0) == first)
-	        .add("last_matches", map::tile(map, count - 1) == last)
-	        .add("next_is_dummy", map::tile(map, count) == dummy));
+	        .add("first_matches", map->tile(0) == first)
+	        .add("last_matches", map->tile(count - 1) == last)
+	        .add("next_is_dummy", map->tile(count) == dummy));
 	// The original steps by half the screen x and half the map's
 	// width for each row (0x00437a70). Choose coordinates whose
 	// corresponding array slots differ if either halving is skipped.
@@ -439,12 +439,12 @@ h.load_save("saves/persia_before_first_city.SAV");
 	// Neighbour searches such as 0x00442480 check the first off-map
 	// coordinate when a regular search crosses a flat edge.
 	h.check("map_in_bounds", "0x00426bd0", "near_each_edge", Record()
-	        .add("first", map::in_bounds(map, 0, 0))
-	        .add("last", map::in_bounds(map, width - 1, height - 1))
-	        .add("past_east", map::in_bounds(map, width, 0))
-	        .add("past_south", map::in_bounds(map, 0, height))
-	        .add("past_west", map::in_bounds(map, -2, 0))
-	        .add("past_north", map::in_bounds(map, 0, -2)));
+	        .add("first", map->in_bounds(0, 0))
+	        .add("last", map->in_bounds(width - 1, height - 1))
+	        .add("past_east", map->in_bounds(width, 0))
+	        .add("past_south", map->in_bounds(0, height))
+	        .add("past_west", map->in_bounds(-2, 0))
+	        .add("past_north", map->in_bounds(0, -2)));
 	// The WMAP reader (0x005d9580) accepts independent east-west and
 	// north-south wrap flags. Rule searches wrap a coordinate one
 	// tile beyond either end before checking bounds (0x00442480).
@@ -452,14 +452,14 @@ h.load_save("saves/persia_before_first_city.SAV");
 	RuleEdits<uint32_t> wrap;
 	wrap.set(map->wrap_flags, flags_without_wrap | Map::wraps_x);
 	h.check("map_wrap_x", "0x00426c00", "east_west_seam", Record()
-	        .add("west", map::wrap_x(map, -2))
-	        .add("east", map::wrap_x(map, width))
-	        .add("south_stays", map::wrap_y(map, height)));
+	        .add("west", map->wrap_x(-2))
+	        .add("east", map->wrap_x(width))
+	        .add("south_stays", map->wrap_y(height)));
 	map->wrap_flags = flags_without_wrap | Map::wraps_y;
 	h.check("map_wrap_y", "0x00426c40", "north_south_seam", Record()
-	        .add("north", map::wrap_y(map, -2))
-	        .add("south", map::wrap_y(map, height))
-	        .add("east_stays", map::wrap_x(map, width)));
+	        .add("north", map->wrap_y(-2))
+	        .add("south", map->wrap_y(height))
+	        .add("east_stays", map->wrap_x(width)));
 }
 
 CIV3_RULE_TEST("scenario", "map_tile", "0x005d16a0", test_map_coordinates);
@@ -495,8 +495,8 @@ h.load_save("saves/rome_borders_buildings.SAV");
 		    scenario->unit_types[unit->type].name.view() != "Worker") continue;
 		Tile* ground = map::tile_at(unit->x, unit->y);
 		if (ground->terrain_type() == Tile::grassland &&
-		    units::can_perform_command(unit, plant_forest_command) &&
-		    players::can_do_worker_job(romans, job, unit->x, unit->y, false)) {
+		    unit->can_perform_command(plant_forest_command) &&
+		    romans->can_do_worker_job(job, unit->x, unit->y, false)) {
 			worker = unit;
 			break;
 		}
@@ -513,11 +513,11 @@ h.load_save("saves/rome_borders_buildings.SAV");
 	h.set_crt_rng(0x13579bdf);
 	// The Plant Forest command sets the job state. The state's turn
 	// dispatch at 0x004677e0 calls unit_work_simple_job (0x00461470).
-	units::set_state(worker, Unit::first_job + job);
+	worker->set_state(Unit::first_job + job);
 	int32_t worked = 0;
 	while (worker->state != Unit::no_orders && worked < 12) {
-		units::start_turn(worker);
-		units::carry_out_orders(worker);
+		worker->start_turn();
+		worker->carry_out_orders();
 		++worked;
 	}
 	// The finished job clears the landmark at the original 0x00461907.

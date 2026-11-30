@@ -198,10 +198,12 @@ uint32_t construct(Date* d) {
 	return static_cast<uint32_t>(d->year);
 }
 
+} // namespace civ3::date
+
 // The time units that `turn` turns come to on the time scale, a unit a turn
 // past its parts; `this` is unread. The units per turn immediately follow
 // the turn counts in the setup (0x009c4114 and 0x009c4130).
-int32_t units_at_turn(Date*, uint32_t turn) {
+int32_t civ3::Date::units_at_turn(uint32_t turn) {
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	uint32_t units = 0;
 	for (uint32_t k = 0; k < parts; ++k) {
@@ -216,15 +218,14 @@ int32_t units_at_turn(Date*, uint32_t turn) {
 // The date at `turn` of a scale of weeks (0x005df080): the time scale's
 // weeks then, from the start's week, as weeks (from 0) of years of 52 from
 // the start's year. Returns the week, from 1.
-uint32_t set_turn_weeks(Date* d, uint32_t turn) {
+uint32_t civ3::Date::set_turn_weeks(uint32_t turn) {
+	Date* d = this;
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	const int32_t weeks = static_cast<int32_t>(static_cast<uint32_t>(units_at_turn(d, turn)) + static_cast<uint32_t>(setup->start_week) - 1);
+	const int32_t weeks = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(turn)) + static_cast<uint32_t>(setup->start_week) - 1);
 	d->year = static_cast<int32_t>(static_cast<uint32_t>(setup->start_year) + static_cast<uint32_t>(weeks / 52));
 	d->week = weeks % 52;
 	return static_cast<uint32_t>(weeks % 52 + 1);
 }
-
-} // namespace civ3::date
 
 // A date: its DataIO, then the time scale's start.
 civ3::Date::Date() { civ3::date::construct(this); }
@@ -240,14 +241,14 @@ uint32_t civ3::game::date_format_current(char* out) {
 	const int32_t turn = civ3::the_game().turn;
 	const int32_t month = setup->start_month, year = setup->start_year;
 	switch (int32_t{d->unit}) {
-	case Date::years: d->year = static_cast<int32_t>(static_cast<uint32_t>(civ3::date::units_at_turn(d, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
+	case Date::years: d->year = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(static_cast<uint32_t>(turn))) + static_cast<uint32_t>(year)); break;
 	case Date::months: {
-		const int32_t i = static_cast<int32_t>(static_cast<uint32_t>(civ3::date::units_at_turn(d, static_cast<uint32_t>(turn))) + static_cast<uint32_t>(month) - 1);
+		const int32_t i = static_cast<int32_t>(static_cast<uint32_t>(d->units_at_turn(static_cast<uint32_t>(turn))) + static_cast<uint32_t>(month) - 1);
 		d->month = i % 12;
 		d->year = static_cast<int32_t>(static_cast<uint32_t>(i / 12) + static_cast<uint32_t>(year));
 		break;
 	}
-	case Date::weeks: civ3::date::set_turn_weeks(d, static_cast<uint32_t>(turn)); break;
+	case Date::weeks: d->set_turn_weeks(static_cast<uint32_t>(turn)); break;
 	default: break;
 	}
 	civ3::game::date_format(out, d);
@@ -260,20 +261,24 @@ uint32_t civ3::game::date_append_text() { return date_format_current(civ3::temp_
 // and its slot after DataIO's, a read in place that copies a fixed 0x50
 // bytes of the record's (the block is 0x54) without its size, and returns
 // the record's size with the header.
-uint32_t civ3::game::date_record_size(Date* d) {
+uint32_t civ3::Date::record_size() {
+	Date* d = this;
 	d->set_block(d, civ3::date_block);
 	return civ3::engine::dataio_record_size(d);
 }
 
-uint32_t civ3::game::date_write(Date* d, void* bytes) {
+uint32_t civ3::Date::write(void* bytes) {
+	Date* d = this;
 	return write_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
-uint32_t civ3::game::date_read(Date* d, void* bytes) {
+uint32_t civ3::Date::read(void* bytes) {
+	Date* d = this;
 	return read_saved_record(d, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
-uint32_t civ3::game::date_copy_record(Date* d, const void* record) {
+uint32_t civ3::Date::read_old_record(const void* record) {
+	Date* d = this;
 	constexpr uint32_t copied = 0x50;
 	civ3::DataIO* io = d;
 	if (io->size <= 0 || !io->block_begin) return 0;

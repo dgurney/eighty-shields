@@ -49,7 +49,7 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		return civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 	};
 	// A picture read where the scenario resolves it to another path than
 	// the one kept.

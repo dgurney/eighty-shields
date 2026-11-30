@@ -37,17 +37,17 @@ void free_resource_counts(Map* self) {
 
 } // namespace
 
-namespace civ3::map {
-
-void destruct(Map* self) {
+void civ3::Map::destruct() {
+	Map* self = this;
 	// Inlines renderer teardown after freeing resource sprites (0x005dc3cf).
 	civ3::game::the_interface().free_map_renderer(self);
-	landmass_list::destruct(&self->landmasses);
+	self->landmasses.destruct();
 	engine::dataio_destruct(static_cast<WorldRecord*>(self));
-	base_destruct(self);
+	self->base_destruct();
 }
 
-void free_all(Map* self) {
+void civ3::Map::free_all() {
+	Map* self = this;
 	free_resource_counts(self);
 	self->free_tiles();
 	self->clear_continents();
@@ -55,37 +55,39 @@ void free_all(Map* self) {
 
 // The base's destructor: from here the map is its base, whose methods its
 // calls reach.
-void base_destruct(Map* self) {
+void civ3::Map::base_destruct() {
+	Map* self = this;
 	free_resource_counts(self);
 	self->MapBase::free_tiles();
 }
 
-Map* base_scalar_deleting_destructor(Map* self, uint32_t flags) {
-	base_destruct(self);
+Map* civ3::Map::base_scalar_deleting_destructor(uint32_t flags) {
+	Map* self = this;
+	self->base_destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-void base_free(Map* self) {
+void civ3::Map::base_free() {
+	Map* self = this;
 	free_resource_counts(self);
 	self->free_tiles();
 }
 
-Map* scalar_deleting_destructor(Map* self, uint32_t flags) {
-	destruct(self);
+Map* civ3::Map::scalar_deleting_destructor(uint32_t flags) {
+	Map* self = this;
+	self->destruct();
 	if (flags & 1) crt::operator_delete(self);
 	return self;
 }
 
-Map* io_delete(civ3::DataIO* io, uint32_t flags) {
-	return scalar_deleting_destructor(static_cast<Map*>(static_cast<WorldRecord*>(io)), flags);
+civ3::DataIO* civ3::WorldRecord::delete_this(uint32_t flags) {
+	civ3::DataIO* io = static_cast<civ3::DataIO*>(this);
+	return static_cast<Map*>(static_cast<WorldRecord*>(io))->scalar_deleting_destructor(flags);
 }
 
-} // namespace civ3::map
-
-namespace civ3::landmass_list {
-
-void destruct(IdList* self) {
+void civ3::LandmassList::destruct() {
+	LandmassList* self = this;
 	if (!self->slots) return;
 	self->free_head = -1;
 	self->free_count = 0;
@@ -100,13 +102,11 @@ void destruct(IdList* self) {
 	self->slots = 0;
 }
 
-IdList* delete_with(IdList* self, uint32_t flags) {
-	destruct(self);
+void civ3::LandmassList::delete_with(uint32_t flags) {
+	LandmassList* self = this;
+	self->destruct();
 	if (flags & 1) crt::operator_delete(self);
-	return self;
 }
-
-} // namespace civ3::landmass_list
 
 // A map building: its DataIO and list-item bases, then its class's FOURCC
 // and block.

@@ -89,9 +89,8 @@ int32_t walk(PathFinder* f, int32_t& dx, int32_t& dy, Each each) {
 
 } // namespace
 
-namespace civ3::path_finder {
-
-int32_t find(PathFinder* f, uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only) {
+int32_t civ3::PathFinder::find(uint32_t kinds, int32_t x, int32_t y, int32_t player, int32_t unit, int32_t range, uint32_t relations, uint32_t overlays, bool known_only) {
+	PathFinder* f = this;
 	f->unit = unit;
 	f->y = y;
 	f->range = range;
@@ -101,17 +100,17 @@ int32_t find(PathFinder* f, uint32_t kinds, int32_t x, int32_t y, int32_t player
 	f->relations = relations;
 	if (!kinds) return -1;
 	if (kinds & PathFinder::units)
-		if (const int32_t found = find_unit(f); found >= 0) return found;
+		if (const int32_t found = f->find_unit(); found >= 0) return found;
 	if (f->kinds & PathFinder::cities)
-		if (const int32_t found = find_city(f); found >= 0) return found;
+		if (const int32_t found = f->find_city(); found >= 0) return found;
 	if (f->kinds & PathFinder::tiles)
-		if (const int32_t found = find_tile(f, overlays, known_only); found >= 0) return found;
+		if (const int32_t found = f->find_tile(overlays, known_only); found >= 0) return found;
 	return -1;
 }
 
 // The offsets go to the slots of y's argument (dy) and of the range's
 // (dx), where the original's frame has them.
-bool in_range(PathFinder*, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range) {
+bool civ3::PathFinder::in_range(int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range) {
 	int32_t dy = from_y;
 	int32_t dx = range;
 	const int32_t side = range + range + 1;
@@ -132,7 +131,8 @@ bool in_range(PathFinder*, int32_t from_x, int32_t from_y, int32_t x, int32_t y,
 // only where its first units have one the searching unit's bombard may
 // hit; the units' answer is the highest of the owners seen, over all the
 // places.
-int32_t find_unit(PathFinder* f) {
+int32_t civ3::PathFinder::find_unit() {
+	PathFinder* f = this;
 	int32_t next{};
 	int32_t first_next{};
 	int32_t dx{};
@@ -145,62 +145,63 @@ int32_t find_unit(PathFinder* f) {
 	for (int32_t k = 0; k < places(f); ++k) {
 		map::neighbor_offset(k, &dx, &dy);
 		Map* map = &the_map();
-		const int32_t x = map::wrap_x(map, f->x + dx);
-		const int32_t y = map::wrap_y(map, f->y + dy);
+		const int32_t x = map->wrap_x(f->x + dx);
+		const int32_t y = map->wrap_y(f->y + dy);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		if (!explored(f, civ3::map::tile_at(x, y))) continue;
 		if (f->kinds & PathFinder::not_allied) {
-			const bool sea = units::has_ability(u, UnitType::lethal_sea);
-			const bool land = units::has_ability(u, UnitType::lethal_land);
+			const bool sea = u->has_ability(UnitType::lethal_sea);
+			const bool land = u->has_ability(UnitType::lethal_land);
 			bool hit = false;
 			for (auto id = civ3::map::first_unit_at(x, y, &first_next);
 			     id != -1;) {
-				Unit* v = find_unit(units, id);
-				if (v && units::bombard_may_hit(v, land, sea)) {
+				Unit* v = civ3::find_unit(units, id);
+				if (v && v->bombard_may_hit(land, sea)) {
 					hit = true;
 					break;
 				}
-				id = tile_units::get(&the_tile_units(), first_next, &first_next);
+				id = the_tile_units().get(first_next, &first_next);
 			}
 			if (!hit) continue;
 		}
-		if (!map::in_bounds(map, x, y)) continue;
+		if (!map->in_bounds(x, y)) continue;
 		const units::Stack s{&next};
 		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 			Unit* v = civ3::find_unit(units, id);
 			if (!v || v == u) continue;
 			const uint32_t kinds = f->kinds;
 			if (kinds & PathFinder::armed) {
-				const bool armed = units::attack_strength(v) > 0 ||
-				                   units::defence_strength(v) > 0 ||
+				const bool armed = v->attack_strength() > 0 ||
+				                   v->defence_strength() > 0 ||
 				                   civ3::scenario::unit_type(v->type)->bombard_strength > 0 ||
-				                   units::has_ability(v, UnitType::nuclear);
+				                   v->has_ability(UnitType::nuclear);
 				// The original also asks the cruise missile's ability of a
 				// unit with a bombard strength, which decides nothing.
 				if (!armed) continue;
 			}
-			if ((kinds & PathFinder::carriers) && !units::can_load(v, u)) continue;
+			if ((kinds & PathFinder::carriers) && !v->can_load(u)) continue;
 			const int32_t owner = v->owner;
 			if (!counts(f, owner) || left_out_as_ally(f, owner)) continue;
-			if ((f->kinds & PathFinder::with_ability) && !units::has_ability(v, f->ability)) continue;
+			if ((f->kinds & PathFinder::with_ability) && !v->has_ability(f->ability)) continue;
 			const int32_t p = f->player;
-			if (!civ3::game::has_debug_bit(&civ3::the_game(), sees_all) &&
-			    !players::sees_tile(civ3::player(p), v->x, v->y) &&
-			    !units::owner_on_military_map_of(v, p))
+			if (!civ3::the_game().has_debug_bit(sees_all) &&
+			    !civ3::player(p)->sees_tile(v->x, v->y) &&
+			    !v->owner_on_military_map_of(p))
 				continue;
-			if (!units::is_visible_to(v, f->player, 1)) continue;
+			if (!v->is_visible_to(f->player, 1)) continue;
 			const int32_t searcher = f->player;
-			const bool hidden = units::has_ability(v, UnitType::hidden_nationality) && searcher != -1 &&
+			const bool hidden = v->has_ability(UnitType::hidden_nationality) && searcher != -1 &&
 			                    searcher != 0 && searcher != v->owner;
 			if (best > (hidden ? 0 : v->owner)) continue;
-			best = units::owner_seen_by(v, f->player);
+			best = v->owner_seen_by(f->player);
 		}
 	}
 	return best;
 }
 
 // The offsets are locals 8 and 4 below the entry esp.
-int32_t find_city(PathFinder* f) {
+int32_t civ3::PathFinder::find_city() {
+	PathFinder* f = this;
 	int32_t dx{};
 	int32_t dy{};
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
@@ -208,14 +209,15 @@ int32_t find_city(PathFinder* f) {
 		const int32_t owner = map::city_owner_at(x, y);
 		if (owner < 0 || !counts(f, owner) || left_out_as_ally(f, owner)) return -1;
 		if ((f->kinds & PathFinder::with_improvement) &&
-		    cities::count_improvements_with_flag(map::city_at(x, y), f->improvement_flags) == 0)
+		    map::city_at(x, y)->count_improvements_with_flag(f->improvement_flags) == 0)
 			return -1;
 		return owner;
 	});
 }
 
 // The offsets are locals 8 and 4 below the entry esp.
-int32_t find_tile(PathFinder* f, uint32_t overlays, bool known_only) {
+int32_t civ3::PathFinder::find_tile(uint32_t overlays, bool known_only) {
+	PathFinder* f = this;
 	int32_t dx{};
 	int32_t dy{};
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
@@ -225,19 +227,16 @@ int32_t find_tile(PathFinder* f, uint32_t overlays, bool known_only) {
 		if (!has) return -1;
 		const int32_t territory = static_cast<uint8_t>(civ3::map::tile_at(x, y)->get_territory());
 		if (left_out_as_ally(f, territory)) return -1;
-		if ((f->kinds & PathFinder::no_city) && tile::has_city(civ3::map::tile_at(x, y))) return -1;
+		if ((f->kinds & PathFinder::no_city) && civ3::map::tile_at(x, y)->has_city()) return -1;
 		return territory;
 	});
 }
 
-} // namespace civ3::path_finder
-
-namespace civ3::units {
-
-bool bombard_may_hit(Unit* u, bool lethal_land_, bool lethal_sea_) {
-	if (defence_strength(u) <= 0) return false;
+bool civ3::Unit::bombard_may_hit(bool lethal_land_, bool lethal_sea_) {
+	Unit* u = this;
+	if (u->defence_strength() <= 0) return false;
 	const auto too_weak = [&] {
-		const int32_t hp = max_hit_points(u) - u->damage;
+		const int32_t hp = u->max_hit_points() - u->damage;
 		return hp < 0 || (hp <= most_hp && hp <= 1);
 	};
 	const int32_t kind = civ3::scenario::unit_type(u->type)->unit_class;
@@ -245,6 +244,4 @@ bool bombard_may_hit(Unit* u, bool lethal_land_, bool lethal_sea_) {
 	if (civ3::scenario::unit_type(u->type)->unit_class == UnitType::sea && !lethal_sea_ && too_weak()) return false;
 	return true;
 }
-
-} // namespace civ3::units
 

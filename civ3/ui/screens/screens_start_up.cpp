@@ -37,12 +37,10 @@ namespace civ3::ui {
 
 namespace {
 
-
 // The globals that are members of the screens that the start-up makes: each
 // name's place within its screen, which every other declaration of the name
 // (the network layer's diplomacy_form_is_open, the dialogs' advisor_map_view
 // and the others) shares.
-
 
 // The screen's size, as the scenario's run set it (1024 by 768 and up);
 // the original reads the globals afresh at each use.
@@ -228,7 +226,7 @@ void city_form_init(CityForm* self) {
 	self->art_era = -1;
 	engine::surface_init(surface, static_cast<uint32_t>(the_screen_width()), static_cast<uint32_t>(the_screen_height()), 0, 1, 0, 0);
 	char* const path =
-		paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_art_city_background.ptr(), true);
+		the_scenario().resolve(::civ3::source_literals::str_art_city_background.ptr(), true);
 	char* const kept = self->paths[1].ptr();
 	// The background read anew where its path differs from the one kept,
 	// whose copy is the original's inlined strcpy.

@@ -150,7 +150,7 @@ struct Loader {
 	// file ends the game): whether it was read.
 	bool read(const char* name, bool fatal = false) {
 		char* const file =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), fatal)
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), fatal)
 		        ;
 		return civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1) == 0;
 	}
@@ -275,7 +275,7 @@ int32_t aerial_view_pcx_read(Surface* surface, const char* path, int32_t first, 
 }
 
 char* aerial_view_resolve(Scenario* scenario, const char* name, uint32_t fatal) {
-	return paths::scenario_resolve(scenario, name, static_cast<uint8_t>(fatal) != 0);
+	return scenario->resolve(name, static_cast<uint8_t>(fatal) != 0);
 }
 
 void aerial_view_load_terrain(AerialView* self) {
@@ -297,7 +297,7 @@ void aerial_view_load_terrain(AerialView* self) {
 	const auto load = [&](std::string_view name, uint32_t k) {
 		char* const file = l.build(folder, name);
 		char* const resolved =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(file), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(file), true);
 		civ3::engine::pcx_read(l.surface, resolved, nullptr, 0, 0x100, 1);
 		l.copy_whole(&part(k));
 	};
@@ -562,7 +562,7 @@ void whole_piece(Loader& l, const char* name, uint32_t k) {
 
 // The city's owner's palace's stage (0 to 3): palace_stage, called directly.
 int32_t owner_palace_stage(AerialView* self) {
-	return palaces::stage(&the_palaces()[static_cast<int32_t>(uint32_t{self->city->owner})]);
+	return the_palaces()[static_cast<int32_t>(uint32_t{self->city->owner})].stage();
 }
 
 } // namespace

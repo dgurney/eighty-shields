@@ -131,7 +131,7 @@ const auto run = [&](const char* name, const char* steps) {
 			if (scenario->unit_types[static_cast<uint32_t>(t)].population_cost > 0) settler = t;
 		city->order.type = City::unit;
 		city->order.id = settler;
-		city->shields = cities::order_cost(city);
+		city->shields = city->order_cost();
 		civ3::zoom_to_city() = 0;
 		h.set_game_rng(0x1234);
 		h.set_crt_rng(0x1234);
@@ -147,7 +147,7 @@ const auto run = [&](const char* name, const char* steps) {
 		};
 		const int32_t before = settlers();
 		h.queue_input(steps);
-		cities::spawn_unit_if_done(city);
+		city->spawn_unit_if_done();
 		City* after(static_cast<City*>(the_city_list().object(268)));
 		h.check("main_screen_confirm_population_unit", "0x004da120", name,
 		        Record().add("settler", settler).add("cost", scenario->unit_types[static_cast<uint32_t>(settler)].population_cost)
@@ -221,7 +221,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 		if (!u || u->owner != me || type_of(u).bombard_strength <= 0) continue;
 		for (const auto& step : steps) {
 			const int32_t tx = u->x + step[0], ty = u->y + step[1];
-			if (!map::in_bounds(&the_map(), tx, ty)) continue;
+			if (!the_map().in_bounds(tx, ty)) continue;
 			Tile* t = map::tile_at(tx, ty);
 			if (t->is_water() || t->get_territory() != 0 || map::city_at(tx, ty)) continue;
 			gun = u, x = tx, y = ty;
@@ -252,7 +252,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	for (uint32_t seed = 1; seed < 40; ++seed) {
 		h.set_game_rng(seed);
 		h.set_crt_rng(seed);
-		units::destroy_tile_improvements(gun, true, x, y, territory);
+		gun->destroy_tile_improvements(true, x, y, territory);
 		if ((map::tile_at(x, y)->has_craters(0u) != 0)) {
 			h.check("bombarded", Record().add("seed", seed).add("territory", territory).add("edited", edited).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 			break;

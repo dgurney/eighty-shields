@@ -31,6 +31,11 @@ struct NoiseMap {
 		low_poles = 1u << 3,  // zero top and bottom rows (water poles)
 		two_seams = 1u << 4,  // carve() also cuts a second seam at x = 64
 	};
+
+	int32_t fill(int32_t width, int32_t height, int32_t frequency, uint32_t flags, int32_t seed, NoiseMap* carve);
+	void carve(NoiseMap* by);
+	int32_t at(int32_t x, int32_t y);
+	int32_t threshold(uint8_t percent);
 };
 static_assert(offsetof(NoiseMap, height) == 0x04);
 static_assert(offsetof(NoiseMap, flags) == 0x08);
@@ -40,50 +45,5 @@ static_assert(offsetof(NoiseMap, scale_y) == 0x18);
 static_assert(offsetof(NoiseMap, cells) == 0x20);
 static_assert(sizeof(NoiseMap) == 0x20e8);
 
-namespace noise {
-
-int32_t fill(NoiseMap* n, int32_t width, int32_t height, int32_t frequency, uint32_t flags, int32_t seed, NoiseMap* carve);
-void carve(NoiseMap* n, NoiseMap* by);
-int32_t at(NoiseMap* n, int32_t x, int32_t y);
-int32_t threshold(NoiseMap* n, uint8_t percent);
-
-} // namespace noise
-
-namespace map {
-
-void reset_terrain(Map* map, int32_t terrain, bool renumber);
-void finalize_settings(Map* map);
-void make_land(Map* map);
-void separate_continents(Map* map);
-void make_coasts(Map* map);
-void find_landmasses(Map* map);
-
-// Rivers trace edges on a half-tile grid: tile (x, y) is at (2x, 2y), corners at
-// (2x +- 2, 2y) / (2x, 2y +- 2), edge midpoints at (2x +- 1, 2y +- 1).
-void make_lakes(Map* map);
-void make_rivers(Map* map);
-bool river_course(Map* map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight);
-bool river_fork(Map* map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork, int32_t turn, int32_t straight, int32_t* scores);
-int32_t river_edge_appeal(Map* map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t divisor);
-int32_t river_tile_appeal(Map* map, int32_t x, int32_t y, int32_t length, int32_t rank);
-void add_river_edge(Map* map, int32_t x, int32_t y, bool ne_sw);
-void clear_river_edge(Map* map, int32_t x, int32_t y, bool ne_sw);
-bool river_crosses(Map* map, int32_t x, int32_t y, int32_t x2, int32_t y2);
-
-} // namespace map
-
 } // namespace civ3
 
-namespace civ3::map {
-
-void make_hills(Map* map);
-void make_regions(Map* map);
-void grow_region(Map* map, int32_t x, int32_t y, uint16_t region);
-void make_climate(Map* map);
-void spread_terrain(Map* map, int32_t x, int32_t y, int32_t terrain, uint8_t* visited);
-void add_bonus_grassland(Map* map, int32_t factor);
-void fix_terrain(Map* map);
-void fix_tundra_and_coasts(Map* map);
-void choose_terrain_art(Map* map);
-
-} // namespace civ3::map

@@ -144,7 +144,7 @@ void startup_load_art() {
 	auto&& tables = the_scenario().explosion_palette;
 	if (tables) crt::operator_delete(static_cast<void*>(tables));
 	tables = 0;
-	char* const path = paths::scenario_resolve(&the_scenario(), ::source_literals::str_explosion_palette.ptr(), true);
+	char* const path = the_scenario().resolve(::source_literals::str_explosion_palette.ptr(), true);
 	engine::shade_tables_make(&tables, static_cast<const char*>(path));
 	controls_load_art();
 	cursors_load_art();
@@ -325,9 +325,9 @@ void improvement_art_load(const char* file) {
 		std::string key = "ICON_";
 		key += scenario->buildings[k].civilopedia.view();
 		const char* const entry = temp(key);
-		char* const path = paths::scenario_resolve(scenario, name, true);
+		char* const path = scenario->resolve(name, true);
 		if (engine::text_reader_open(reader, static_cast<const char*>(path), entry)) {
-			char* const list = paths::scenario_resolve(scenario, ::civ3::source_literals::str_pedia_icons.ptr(), true);
+			char* const list = scenario->resolve(::civ3::source_literals::str_pedia_icons.ptr(), true);
 			engine::text_param_string(0, static_cast<const char*>(list), -1, -1);
 			engine::text_param_string(1, entry, -1, -1);
 			error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
@@ -355,7 +355,7 @@ Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool lar
 	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	const char* const path = improvement_art_path(self, player, large);
-	char* const file = paths::scenario_resolve(&the_scenario(), path, true);
+	char* const file = the_scenario().resolve(path, true);
 	engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
 	const int32_t size = large ? 0x80 : 0x20;
 	Sprite* sprite = &self->sprite;

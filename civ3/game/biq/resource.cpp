@@ -45,17 +45,19 @@ int32_t* civ3::biq::resource::construct(Resource* r) {
 // allocation fails). The count is set whatever happens. Returns what the
 // original leaves in eax: the last constructor's, or what the allocation or
 // the free left.
-void civ3::biq::resources_resize(ScenarioBase* s, int32_t count) {
-	civ3::biq::resize_records<resource::construct>(s->resources, s->resource_count, count);
+void civ3::ScenarioBase::resources_resize(int32_t count) {
+	ScenarioBase* s = this;
+	civ3::biq::resize_records<biq::resource::construct>(s->resources, s->resource_count, count);
 }
 
 // read(stream): the record from its length on. Returns
 // fseek's result.
-int32_t civ3::biq::resource::read(Resource* r, CrtFile* file) {
+int32_t civ3::biq::Resource::read(CrtFile* file) {
+	biq::Resource* r = this;
 	civ3::biq::RecordReader in(file, &r->unread);
 	in.read_length();
-	in.field(r->name.ptr(), sizeof(Resource::name));
-	in.field(r->civilopedia_entry.ptr(), sizeof(Resource::civilopedia_entry));
+	in.field(r->name.ptr(), sizeof(biq::Resource::name));
+	in.field(r->civilopedia_entry.ptr(), sizeof(biq::Resource::civilopedia_entry));
 	in.group({{&r->type, 4},
 	        {&r->appearance_ratio, 4},
 	        {&r->disappearance_probability, 4},
@@ -69,17 +71,25 @@ int32_t civ3::biq::resource::read(Resource* r, CrtFile* file) {
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the yields as one as it reads them. Returns
 // fseek's result.
-int32_t civ3::biq::resource::write(Resource* r, CrtFile* file) {
-	RecordWriter w(file);
+int32_t civ3::biq::Resource::write(CrtFile* file) {
+	biq::Resource* r = this;
+	biq::RecordWriter w(file);
 	w.fields(r->name, r->civilopedia_entry, r->type, r->appearance_ratio, r->disappearance_probability,
 	         r->icon, r->required_tech);
 	w.field(&r->food, 0xc);
 	return w.finish();
 }
 
-bool civ3::biq::resource::is_tradable(Resource* r) {
-	return r->type == Resource::luxury || r->type == Resource::strategic;
+bool civ3::biq::Resource::is_tradable() {
+	biq::Resource* r = this;
+	return r->type == biq::Resource::luxury || r->type == biq::Resource::strategic;
 }
-bool civ3::biq::resource::is_luxury(Resource* r) { return r->type == Resource::luxury; }
-bool civ3::biq::resource::is_strategic(Resource* r) { return r->type == Resource::strategic; }
+bool civ3::biq::Resource::is_luxury() {
+	biq::Resource* r = this;
+	return r->type == biq::Resource::luxury;
+}
+bool civ3::biq::Resource::is_strategic() {
+	biq::Resource* r = this;
+	return r->type == biq::Resource::strategic;
+}
 

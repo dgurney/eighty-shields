@@ -54,7 +54,6 @@ namespace {
 
 using civ3::FileDialog;
 
-
 std::string text(const char* a) { return std::string(civ3::cstr::view(a)); }
 
 void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
@@ -133,7 +132,7 @@ bool window_can_show() {
 // appended to the temporary string.
 template <auto Name> void add_player_text() {
 	civ3::Player* p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
-	char* const name = Name(p);
+	char* const name = (p->*Name)();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(name));
 }
 
@@ -146,11 +145,11 @@ int32_t civ3::save::save_file_dialog(char* out, uint32_t) {
 	if (window_can_show()) the_ui().file_window_create(save_game_label);
 	// The name it starts with: saves\<leader> of the <civilization>, <date>.SAV.
 	put(civ3::temp_str().ptr(), "saves\\");
-	add_player_text<players::leader_name>();
+	add_player_text<&civ3::Player::leader_name>();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + " ");
 	char* const of_the = label(of_the_label);
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + text(of_the) + " ");
-	add_player_text<players::civ_noun>();
+	add_player_text<&civ3::Player::civ_noun>();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + ", ");
 	civ3::game::date_append_text();
 	put(civ3::temp_str().ptr(), text(civ3::temp_str().ptr()) + "." + extension());
@@ -223,12 +222,12 @@ void loaded_texts() {
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const auto add_name = [&]<auto Name>(uint32_t slot) {
 		civ3::Player* p = civ3::player(static_cast<uint32_t>(the_ui().screen_player()));
-		char* const name = Name(p);
+		char* const name = (p->*Name)();
 		civ3::engine::text_param_string(slot, static_cast<const char*>(name), -1, -1);
 	};
-	add_name.template operator()<civ3::players::leader_title>(1);
-	add_name.template operator()<civ3::players::leader_name>(2);
-	add_name.template operator()<civ3::players::civ_noun>(3);
+	add_name.template operator()<&civ3::Player::leader_title>(1);
+	add_name.template operator()<&civ3::Player::leader_name>(2);
+	add_name.template operator()<&civ3::Player::civ_noun>(3);
 }
 
 } // namespace
@@ -311,7 +310,7 @@ int32_t civ3::save::load_game_dialog(char* path) {
 		civ3::saved_search_folder()[0] = 0;
 	}
 	if (r != loaded) {
-		scenario_clear_loaded(&the_scenario());
+		the_scenario().clear_loaded();
 		civ3::engine::text_param_string(0, chosen, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::engine::text_param_int(0, r);
 		put(civ3::temp_str().ptr(), failure_key(r));
@@ -346,7 +345,8 @@ int32_t civ3::save::load_game_dialog(char* path) {
 
 // ------------------------------------------------------------ small helpers
 
-void civ3::save::scenario_clear_loaded(Scenario* self) {
+void civ3::Scenario::clear_loaded() {
+	Scenario* self = this;
 		self->loaded = 0;
 }
 

@@ -52,9 +52,9 @@ int32_t city_max_size() {
 bool any_with(City* city, uint32_t flag) {
 	int32_t count = 0;
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
-		if (!civ3::cities::has_improvement(city, b, true)) continue;
+		if (!city->has_improvement(b, true)) continue;
 		const int32_t tech = civ3::scenario::building(b)->obsolete_by;
-		if (tech >= 0 && civ3::players::has_tech(civ3::player(city->owner), tech)) continue;
+		if (tech >= 0 && civ3::player(city->owner)->has_tech(tech)) continue;
 		if (civ3::scenario::building(b)->flags & flag) ++count;
 	}
 	return count != 0;
@@ -80,12 +80,18 @@ int32_t from_buildings(City* city) {
 
 } // namespace
 
-namespace civ3::cities {
+int32_t civ3::City::pollution_from_population() {
+	City* city = this;
+	return from_population(city);
+}
 
-int32_t pollution_from_population(City* city) { return from_population(city); }
-int32_t pollution_from_buildings(City* city) { return from_buildings(city); }
+int32_t civ3::City::pollution_from_buildings() {
+	City* city = this;
+	return from_buildings(city);
+}
 
-int32_t total_pollution(City* city) {
+int32_t civ3::City::total_pollution() {
+	City* city = this;
 	const int32_t population = from_population(city);
 	return from_buildings(city) + population;
 }
@@ -94,24 +100,25 @@ int32_t total_pollution(City* city) {
 // numbers; the tile is the first in the city's area, from a random one of
 // the 20 round, that is on the map, the city's and not water.
 // neighbor_offset's offsets are locals 0xc and 8 below the entry esp.
-void spawn_pollution(City* city) {
-	const int32_t buildings = pollution_from_buildings(city);
-	const int32_t total = buildings + pollution_from_population(city);
+void civ3::City::spawn_pollution() {
+	City* city = this;
+	const int32_t buildings = city->pollution_from_buildings();
+	const int32_t total = buildings + city->pollution_from_population();
 	if (total <= 0) return;
 	Random* random = &the_game().random;
-	if ((random::draw(random, percent) & 0xFFFF) >= total) return;
-	const int32_t start = random::draw(random, area_tiles) & 0xFFFF;
+	if ((random->draw(percent) & 0xFFFF) >= total) return;
+	const int32_t start = random->draw(area_tiles) & 0xFFFF;
 	int32_t dy_storage{};
 	int32_t dx_storage{};
 	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	for (int32_t i = 1; i <= area_tiles; ++i) {
 		map::neighbor_offset((i + start) % area_tiles + 1, dx, dy);
 		Map* map = &the_map();
-		const int32_t x = map::wrap_x(map, city->x + (*dx));
-		const int32_t y = map::wrap_y(map, city->y + (*dy));
+		const int32_t x = map->wrap_x(city->x + (*dx));
+		const int32_t y = map->wrap_y(city->y + (*dy));
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
-		const auto tile = [&] { return map::tile(map, index); };
+		const auto tile = [&] { return map->tile(index); };
 		if (tile()->city_area != city->id) continue;
 		if (static_cast<uint8_t>(tile()->is_water())) continue;
 		tile()->set_flags(static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
@@ -121,6 +128,4 @@ void spawn_pollution(City* city) {
 		return;
 	}
 }
-
-} // namespace civ3::cities
 

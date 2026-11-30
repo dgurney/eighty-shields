@@ -76,7 +76,7 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	TextReader* reader = &reader_storage;
 	civ3::FixedString<line_size> line{};
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&the_scenario(), static_cast<const char*>(name), true);
+		return the_scenario().resolve(static_cast<const char*>(name), true);
 	};
 	// The sprite of the whole surface, as its jgl surface's size gives it,
 	// none without one; the original reads the jgl surface again before the
@@ -126,7 +126,7 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	}
 	const int32_t own = city->owner;
 	const int32_t government = civ3::player(own)->government;
-	const int32_t gender = civ3::players::leader_gender(player(own));
+	const int32_t gender = player(own)->leader_gender();
 	char* const title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -171,7 +171,6 @@ void wonder_movie_play(WonderSplash* self, int32_t building, City* city) {
 	civ3::engine::text_reader_base_destruct(reader);
 	civ3::engine::surface_destruct(surface);
 }
-
 
 namespace {
 

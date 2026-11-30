@@ -26,7 +26,7 @@ Sprite* yield_icon(uint32_t k) { return &domestic_icons()[static_cast<int32_t>(k
 
 // 0x005d7ff0
 void draw_tile_yields(Map* map, Surface* surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player, bool highlight) {
-	using Yield = int32_t (*)(Map*, int32_t, int32_t, int32_t, int32_t, int32_t, City*);
+	using Yield = int32_t (Map::*)(int32_t, int32_t, int32_t, int32_t, int32_t, City*);
 	// The city whose area the tile is in, of the game's map (which every
 	// caller passes).
 	const auto worker = [&] {
@@ -34,18 +34,18 @@ void draw_tile_yields(Map* map, Surface* surface, int32_t x, int32_t y, int32_t 
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(world->width >> 1) * static_cast<uint32_t>(y) +
 		                                            ((static_cast<uint32_t>(x) & 0xffff) >> 1)) &
 		                                           0xffff);
-		return find_city(&the_city_list(), map::tile(world, index)->city_area);
+		return find_city(&the_city_list(), world->tile(index)->city_area);
 	};
 	// Each yield of the tile for the player, as the city that works it gets it.
 	const auto yield = [&]<Yield fn>() {
 		City* city = worker();
 		Tile* t = map->tile_xy(x, y);
 		const auto terrain = static_cast<int32_t>(t->terrain_type());
-		return fn(map, x, y, terrain, player, 0, city);
+		return (map->*fn)(x, y, terrain, player, 0, city);
 	};
-	const int32_t food = yield.operator()<map::food_yield_at>();
-	const int32_t shields = yield.operator()<map::shield_yield_at>();
-	const int32_t commerce = yield.operator()<map::commerce_yield_at>();
+	const int32_t food = yield.operator()<&Map::food_yield_at>();
+	const int32_t shields = yield.operator()<&Map::shield_yield_at>();
+	const int32_t commerce = yield.operator()<&Map::commerce_yield_at>();
 	const int32_t total = food + shields + commerce;
 	Sprite* food_sprite = yield_icon(food_icon), *shield_sprite = yield_icon(shield_icon),
 	             *commerce_sprite = yield_icon(commerce_icon);

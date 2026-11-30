@@ -79,15 +79,17 @@ struct Government {
 	// The deleting destructor's flags for an array that is freed.
 	static constexpr uint32_t delete_array = 3;
 	virtual void* delete_records(uint32_t);
+
+	uint32_t set_relations(uint32_t count, uint32_t allocate_flag);
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
 
 namespace government {
 
-int32_t read(Government* g, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Government* g, CrtFile* file);
 // A ruler's title of government `gov` for a leader of `gender` (0 or 1),
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
@@ -101,9 +103,5 @@ namespace civ3::game {
 
 civ3::biq::Government* biq_government_construct(civ3::biq::Government* g);
 uint32_t biq_government_destruct(civ3::biq::Government* g);
-
-void* biq_government_delete(civ3::biq::Government* g, uint32_t flags);
-
-uint32_t biq_government_set_relations(civ3::biq::Government* g, uint32_t count, uint32_t allocate_flag);
 
 } // namespace civ3::game

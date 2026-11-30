@@ -56,7 +56,6 @@ namespace civ3::net {
 
 namespace {
 
-
 // `n` dwords copied from `from` to `to`.
 void copy_dwords(int32_t* to, const int32_t* from, uint32_t n) {
 	const uint8_t* source = civ3::raw_bytes(from);
@@ -708,9 +707,9 @@ template <class M> void set_governor(M* message) {
 	                         ? find_city(&the_city_list(), civ3::player(civ3::screen_player())->capital)
 	                         : nullptr;
 	if (capital) {
-		message->governor = game::city_get_governor(capital);
-		message->build_never = game::city_get_build_never(capital);
-		message->build_often = game::city_get_build_often(capital);
+		message->governor = capital->get_governor();
+		message->build_never = capital->get_build_never();
+		message->build_often = capital->get_build_often();
 	} else {
 		NewGame* setup = &the_new_game();
 		message->governor = setup->governor;
@@ -724,7 +723,7 @@ template <class M> void set_governor(M* message) {
 int32_t territory_under(Unit* unit) {
 	Map* map = &the_map();
 	const int32_t index = static_cast<int32_t>((static_cast<uint32_t>((map->width >> 1) * unit->y) + ((static_cast<uint32_t>(unit->x) & 0xffff) >> 1)) & 0xffff);
-	return static_cast<uint8_t>(map::tile(map, index)->get_territory());
+	return static_cast<uint8_t>(map->tile(index)->get_territory());
 }
 
 } // namespace
@@ -740,7 +739,7 @@ void send_build_city(MpObject* self, Unit* unit) {
 	if (!may_act(self) || !unit) return;
 	if (!(the_scenario().unit_types[unit->type].actions[2] & build_city_bit)) return;
 	if (unit_needs_war(unit, territory_under(unit), false) &&
-	    !units::confirm_war(unit, territory_under(unit), true))
+	    !unit->confirm_war(territory_under(unit), true))
 		return;
 	if (unit->status & Unit::founding_sent) return;
 	if (!ask_city_name(&the_main_screen())) return;
@@ -774,7 +773,7 @@ void un_election(MpObject* self) {
 	uint32_t total_land = 0, total_people = 0;
 	Map* map = &the_map();
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
-		Tile* t = map::tile(map, static_cast<int32_t>(i));
+		Tile* t = map->tile(static_cast<int32_t>(i));
 		if (static_cast<uint8_t>(t->is_water()) &&
 		    static_cast<int32_t>(t->terrain_type()) != lake)
 			continue;
@@ -797,7 +796,7 @@ void un_election(MpObject* self) {
 	int32_t count = 0;
 	for (int32_t p = 1; p < static_cast<int32_t>(Player::count); ++p) {
 		if (!in_game(p)) continue;
-		if (players::count_wonders_with_flag(civ3::player(p), united_nations_flag, nullptr) ||
+		if (civ3::player(p)->count_wonders_with_flag(united_nations_flag, nullptr) ||
 		    land[p] > quarter(total_land) || people[p] > quarter(total_people)) {
 			++count;
 			candidates[p] = 1;
@@ -879,7 +878,7 @@ void send_end_turn(MpObject* self) {
 }
 
 void send_production(MpObject* self, City* city, int32_t type, int32_t id) {
-	if (!cities::confirm_production_switch(city, type, id)) return;
+	if (!city->confirm_production_switch(type, id)) return;
 	ProductionMessage message_storage{};
 	ProductionMessage* message = make_message<ProductionMessage>(message_storage);
 	message->owner = city->owner;
@@ -897,24 +896,24 @@ bool war_confirmed(Unit* unit, int32_t direction) {
 	// Into the territory of a player it is at peace with
 	// (can_move_to_adjacent_tile's 9).
 	constexpr int32_t peace_territory = 9;
-	if (units::can_move_to_adjacent_tile(unit, direction, false) != peace_territory) return true;
+	if (unit->can_move_to_adjacent_tile(direction, false) != peace_territory) return true;
 	TileHolders holders_storage{};
 	TileHolders* holders = &holders_storage;
-	units::holders_toward(unit, direction, static_cast<TileHolders*>(holders));
-	return units::confirm_war(unit, holders->holder, true);
+	unit->holders_toward(direction, static_cast<TileHolders*>(holders));
+	return unit->confirm_war(holders->holder, true);
 }
 
 void send_battle(MpObject* self, Unit* unit, int32_t direction) {
 	// The holders' place in the original's frame (0x004711ec).
 	if (!may_act(self) || !unit || unit->moving) return;
 	const int32_t used = unit->moves_used;
-	const int32_t max = units::max_move_points(unit);
+	const int32_t max = unit->max_move_points();
 	if (!static_cast<uint32_t>(civ3::clamp_int(static_cast<int32_t>(static_cast<uint32_t>(max) - static_cast<uint32_t>(used)), 0, 9999))) return;
 	if (!war_confirmed(unit, direction)) return;
 	// Why the step fails, which the main screen shows on the unit's tile
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
 	const char* why = nullptr;
-	switch (units::can_move_to_adjacent_tile(unit, direction, false)) {
+	switch (unit->can_move_to_adjacent_tile(direction, false)) {
 	case 3: why = ::civ3::source_literals::str_combatconquer.ptr(); break;
 	case 4: why = ::civ3::source_literals::str_landconquer.ptr(); break;
 	case 5: case 6: why = ::civ3::source_literals::str_notamphib.ptr(); break;
@@ -938,7 +937,7 @@ void send_capture(MpObject* self, Unit* unit, int32_t direction) {
 	if (!unit) return;
 	const int32_t used = unit->moves_used;
 	// clamp_int's test inlined: moves left above none (0x0047138f..0x0047139e).
-	const auto left = static_cast<int32_t>(static_cast<uint32_t>(units::max_move_points(unit)) - static_cast<uint32_t>(used));
+	const auto left = static_cast<int32_t>(static_cast<uint32_t>(unit->max_move_points()) - static_cast<uint32_t>(used));
 	if (left <= 0) return;
 	if (!war_confirmed(unit, direction)) return;
 	CaptureMessage message_storage{};
@@ -1033,9 +1032,9 @@ void send_step(MpObject* self, int32_t time) {
 }
 
 bool unit_needs_war(Unit* unit, int32_t player, bool hidden_too) {
-	const int32_t army = units::army_type(unit);
+	const int32_t army = unit->army_type();
 	const auto hidden = [&](int32_t type) {
-		return biq::unit_type::has_ability(&the_scenario().unit_types[type], biq::UnitType::hidden_nationality);
+		return the_scenario().unit_types[type].has_ability(biq::UnitType::hidden_nationality);
 	};
 	const bool hidden_unit = army != -1 ? (hidden(unit->type) || hidden(army)) : hidden(unit->type);
 	if (hidden_unit && !hidden_too) return false;
@@ -1049,7 +1048,7 @@ namespace {
 // starts is confirmed: the senders' test (mp_send_bombard's at 0x00472f38).
 bool holder_war_confirmed(Unit* unit, int32_t holder) {
 	if (!unit_needs_war(unit, holder, false)) return true;
-	return units::confirm_war(unit, holder, true);
+	return unit->confirm_war(holder, true);
 }
 
 // The holder of (x, y) for a strike: its city's owner, or the occupier as the
@@ -1077,10 +1076,10 @@ void send_unit_command(MpObject* self, int32_t unit, uint32_t command) {
 	// frame's top.
 	if (!may_act(self)) return;
 	Unit* u = held_unit(unit);
-	if (!u || !units::can_perform_command(u, command)) return;
+	if (!u || !u->can_perform_command(command)) return;
 	if (command == pillage_command) {
 		if (unit_needs_war(u, territory_under(u), false) &&
-		    !units::confirm_war(u, territory_under(u), true))
+		    !u->confirm_war(territory_under(u), true))
 			return;
 		UnitActionMessage action_storage{};
 		UnitActionMessage* action = &action_storage;
@@ -1128,12 +1127,12 @@ void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_
 	if (!may_act(self)) return;
 	Unit* u = held_unit(unit);
 	if (!u) return;
-	const int32_t direction = map::neighbor_index(&the_map(), u->x, u->y, x, y, 9);
+	const int32_t direction = the_map().neighbor_index(u->x, u->y, x, y, 9);
 	if (direction != -1) {
 		TileHolders holders_storage{};
 		TileHolders* holders = &holders_storage;
-		units::holders_toward(u, direction, static_cast<TileHolders*>(holders));
-		if (!units::confirm_war(u, holders->holder, true)) return;
+		u->holders_toward(direction, static_cast<TileHolders*>(holders));
+		if (!u->confirm_war(holders->holder, true)) return;
 	}
 	const int32_t from_y = u->y, from_x = u->x;
 	JoinMessage message_storage{};
@@ -1155,7 +1154,7 @@ void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t
 		case 1: case 6: {
 			const int32_t holder = strike_holder(u, x, y);
 			if (holder != -1 && !holder_war_confirmed(u, holder)) return;
-			if (units::has_ability(u, biq::UnitType::nuclear) && !units::prepare_nuke(u, x, y))
+			if (u->has_ability(biq::UnitType::nuclear) && !u->prepare_nuke(x, y))
 				return;
 			break;
 		}
@@ -1199,7 +1198,7 @@ namespace {
 bool alliances_at_war(int32_t other) {
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const auto alliance = [&](int32_t player) {
-		return biq::game_setup::civ_alliance(setup, civ3::player(player)->race);
+		return setup->civ_alliance(civ3::player(player)->race);
 	};
 	const int32_t mine = alliance(civ3::screen_player());
 	const int32_t theirs = alliance(other);
@@ -1211,7 +1210,7 @@ bool alliances_at_war(int32_t other) {
 void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 	if (self->step - self->progress_from <= 2) return;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
-	if (!self->in_audience && (!biq::game_setup::has_alliances(setup) || !alliances_at_war(asked))) {
+	if (!self->in_audience && (!setup->has_alliances() || !alliances_at_war(asked))) {
 		AudienceMessage message_storage{};
 		AudienceMessage* message = make_message<AudienceMessage>(message_storage);
 		message->asked = asked;
@@ -1220,14 +1219,14 @@ void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 		self->in_audience = 1;
 		return;
 	}
-	if (!biq::game_setup::has_alliances(setup) || !alliances_at_war(asked)) return;
+	if (!setup->has_alliances() || !alliances_at_war(asked)) return;
 	// The refusal: the screen player's leader's title and the asked's formal
 	// name, in the game's popup (MP_DIPLOREJECT).
 	Player* me = civ3::player(civ3::screen_player());
 	const int32_t government = me->government;
-	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, players::leader_gender(me));
+	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, me->leader_gender());
 	civ3::engine::text_param_string(0, title, -1, -1);
-	char* const name = players::civ_formal_name(civ3::player(asked));
+	char* const name = civ3::player(asked)->civ_formal_name();
 	civ3::engine::text_param_string(1, name, -1, -1);
 	Popup* popup = static_cast<Popup*>(ui::get_popup_form());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);

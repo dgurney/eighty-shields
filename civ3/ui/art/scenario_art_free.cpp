@@ -37,7 +37,6 @@ void civ3::ui::combo_art_free() {
 
 namespace {
 
-
 } // namespace
 
 void civ3::ui::interface_art_free() {

@@ -89,19 +89,20 @@ int32_t old_unit_type_count() {
 
 } // namespace
 
-namespace civ3::game {
-
-void allocate_continents(Game* g, int32_t count) {
+void civ3::Game::allocate_continents(int32_t count) {
+	Game* g = this;
 	g->continent_count = count;
 	if (count) g->per_continent = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(count) << 2));
 }
 
-void allocate_tech_array(Game* g) {
+void civ3::Game::allocate_tech_array() {
+	Game* g = this;
 	const int32_t n = civ3::the_scenario().tech_count;
 	if (n) g->per_tech_1 = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n) << 2));
 }
 
-void allocate_wonder_arrays(Game* g) {
+void civ3::Game::allocate_wonder_arrays() {
+	Game* g = this;
 	if (!civ3::the_scenario().building_count) return;
 	g->wonder_cities = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
 	g->wonders_built = static_cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count)));
@@ -111,13 +112,15 @@ void allocate_wonder_arrays(Game* g) {
 // and cleared: the tech array to none, the wonders' to no city and not
 // built, through the global game's arrays (as the read does), whatever game
 // the call is on.
-void reset_tech_array(Game* g) {
+void civ3::Game::reset_tech_array() {
+	Game* g = this;
 	release(g->per_tech_1);
 	if (civ3::the_scenario().tech_count) g->per_tech_1 = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2));
 	for (int32_t i = 0; i < civ3::the_scenario().tech_count; ++i) g->per_tech_1[i] = 0;
 }
 
-void reset_wonder_arrays(Game* g) {
+void civ3::Game::reset_wonder_arrays() {
+	Game* g = this;
 	release(g->wonder_cities);
 	release(g->wonders_built);
 	if (civ3::the_scenario().building_count) {
@@ -133,7 +136,8 @@ void reset_wonder_arrays(Game* g) {
 
 // The arrays of the kinds of builds, allocated (two by building, two by
 // unit type, one by tech) where their counts are not 0, and freed.
-void allocate_kind_arrays(Game* g) {
+void civ3::Game::allocate_kind_arrays() {
+	Game* g = this;
 	if (civ3::the_scenario().building_count) {
 		g->building_kinds = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
 		g->building_kinds_often = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
@@ -145,7 +149,8 @@ void allocate_kind_arrays(Game* g) {
 	if (civ3::the_scenario().tech_count) g->tech_kinds = static_cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2));
 }
 
-void free_kind_arrays(Game* g) {
+void civ3::Game::free_kind_arrays() {
+	Game* g = this;
 	release(g->building_kinds);
 	release(g->building_kinds_often);
 	release(g->unit_type_kinds);
@@ -155,29 +160,30 @@ void free_kind_arrays(Game* g) {
 
 // The kinds made anew, each record's kinds and its often's or'ed into its
 // cleared element, as the global game's kinds give them.
-void reset_building_arrays(Game* g) {
-	free_kind_arrays(g);
-	allocate_kind_arrays(g);
+void civ3::Game::reset_building_arrays() {
+	Game* g = this;
+	g->free_kind_arrays();
+	g->allocate_kind_arrays();
 	Game* global = &civ3::the_game();
 	for (int32_t i = 0; i < civ3::the_scenario().building_count; ++i) {
 		g->building_kinds[i] = 0;
 		g->building_kinds_often[i] = 0;
-		const int32_t kinds = building_kinds(global, i, false);
+		const int32_t kinds = global->kinds_of_building(i, false);
 		g->building_kinds[i] |= kinds;
-		const int32_t often = building_kinds(global, i, true);
+		const int32_t often = global->kinds_of_building(i, true);
 		g->building_kinds_often[i] |= often;
 	}
 	for (int32_t i = 0; i < unit_type_count(); ++i) {
 		g->unit_type_kinds[i] = 0;
 		g->unit_type_kinds_often[i] = 0;
-		const int32_t kinds = unit_type_kinds(global, i, false);
+		const int32_t kinds = global->kinds_of_unit_type(i, false);
 		g->unit_type_kinds[i] |= kinds;
-		const int32_t often = unit_type_kinds(global, i, true);
+		const int32_t often = global->kinds_of_unit_type(i, true);
 		g->unit_type_kinds_often[i] |= often;
 	}
 	for (int32_t i = 0; i < civ3::the_scenario().tech_count; ++i) {
 		g->tech_kinds[i] = 0;
-		const int32_t kinds = tech_kinds(global, i);
+		const int32_t kinds = global->kinds_of_tech(i);
 		g->tech_kinds[i] |= kinds;
 	}
 }
@@ -187,7 +193,9 @@ void reset_building_arrays(Game* g) {
 // DataIO's write fails only without a block or with a size below 1, where
 // the original would leave the arrays out and write the records after them
 // from the record's start.
-int32_t write(Game* g, uint8_t* bytes) {
+uint32_t civ3::GameBase::write(void* a0) {
+	Game* g = static_cast<civ3::Game*>(this);
+	uint8_t* bytes = static_cast<uint8_t*>(a0);
 	g->record_version = Game::current_record_version;
 	uint32_t at = write_saved_record(g, g, game_block, civ3::raw_bytes(bytes));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count) * 4, units = static_cast<uint32_t>(unit_type_count()) * 4;
@@ -205,7 +213,7 @@ int32_t write(Game* g, uint8_t* bytes) {
 	civ3::store(civ3::raw_bytes(bytes) + at, static_cast<int32_t>(g->gold_for_capture));
 	at += 4;
 	civ3::store(civ3::raw_bytes(bytes) + at, static_cast<int32_t>(g->aggression));
-	return static_cast<int32_t>(at + 4);
+	return at + 4;
 }
 
 // The airbases' and victory locations' counts it clears are the game
@@ -213,7 +221,9 @@ int32_t write(Game* g, uint8_t* bytes) {
 // the original's absolute addresses, where `g` is the global in the game.
 // The block's read is not tested: a failure reads the arrays from the
 // record's start.
-int32_t read(Game* g, const uint8_t* bytes) {
+uint32_t civ3::GameBase::read(void* a0) {
+	Game* g = static_cast<civ3::Game*>(this);
+	const uint8_t* bytes = static_cast<const uint8_t*>(a0);
 	Game* global = &the_game();
 	global->airbase_count = 0;
 	global->victory_location_count = 0;
@@ -235,19 +245,19 @@ int32_t read(Game* g, const uint8_t* bytes) {
 		g->per_continent = nullptr;
 		g->continent_count = 0;
 	}
-	allocate_continents(g, continents);
+	g->allocate_continents(continents);
 	for (int32_t i = 0; i < continents; ++i) g->per_continent[i] = 0;
 	if (g->continent_count && g->per_continent)
 		get(g->per_continent, bytes, at, static_cast<uint32_t>(g->continent_count) * 4);
 
 	release(g->per_tech_1);
-	allocate_tech_array(g);
+	g->allocate_tech_array();
 	for (int32_t i = 0; i < civ3::the_scenario().tech_count; ++i) g->per_tech_1[i] = 0;
 	if (civ3::the_scenario().tech_count && g->per_tech_1) get(g->per_tech_1, bytes, at, static_cast<uint32_t>(civ3::the_scenario().tech_count) * 4);
 
 	release(g->wonder_cities);
 	release(g->wonders_built);
-	allocate_wonder_arrays(g);
+	g->allocate_wonder_arrays();
 	for (int32_t i = 0; i < civ3::the_scenario().building_count; ++i) {
 		global->wonder_cities[i] = -1;
 		global->wonders_built[i] = 0;
@@ -256,7 +266,7 @@ int32_t read(Game* g, const uint8_t* bytes) {
 		if (g->wonder_cities) get(g->wonder_cities, bytes, at, static_cast<uint32_t>(civ3::the_scenario().building_count) * 4);
 		if (g->wonders_built) get(g->wonders_built, bytes, at, static_cast<uint32_t>(civ3::the_scenario().building_count));
 	}
-	reset_building_arrays(g);
+	g->reset_building_arrays();
 	if (civ3::the_scenario().building_count) {
 		if (g->building_kinds) get(g->building_kinds, bytes, at, static_cast<uint32_t>(civ3::the_scenario().building_count) * 4);
 		if (g->building_kinds_often) get(g->building_kinds_often, bytes, at, static_cast<uint32_t>(civ3::the_scenario().building_count) * 4);
@@ -282,13 +292,14 @@ int32_t read(Game* g, const uint8_t* bytes) {
 		g->aggression = civ3::load<int32_t>(civ3::raw_bytes(bytes) + at);
 		at += 4;
 	}
-	return static_cast<int32_t>(at);
+	return at;
 }
 
 // The date's size is its DataIO's as its last block left it, which the
 // original asks directly rather than through its vtable; the arrays count
 // where both their pointer and their count are set.
-int32_t record_size(Game* g) {
+uint32_t civ3::GameBase::record_size() {
+	Game* g = static_cast<civ3::Game*>(this);
 	g->set_block(g, game_block);
 	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(g));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count), buildings = static_cast<uint32_t>(civ3::the_scenario().building_count), units = static_cast<uint32_t>(unit_type_count());
@@ -309,8 +320,6 @@ int32_t record_size(Game* g) {
 	n += static_cast<::civ3::DataIO*>(&g->plague)->record_size();
 	return static_cast<int32_t>(n + 8);
 }
-
-} // namespace civ3::game
 
 // The plague's record (game.h's Plague, PLGI, vtable plague_vtable): its
 // two blocks, of the dword at 0x1c and of the two from 0x20, then its two
@@ -333,13 +342,16 @@ uint32_t plague_move(Plague* p, void* bytes, Move move, MoveDate move_date) {
 
 } // namespace
 
-uint32_t civ3::game::plague_read(Plague* p, void* bytes) {
+uint32_t civ3::Plague::read(void* bytes) {
+	Plague* p = this;
 	return plague_move(p, bytes, read_saved_record<Plague>, [](DataIO* date, void* buffer) { return date->read(buffer); });
 }
-uint32_t civ3::game::plague_write(Plague* p, void* bytes) {
+uint32_t civ3::Plague::write(void* bytes) {
+	Plague* p = this;
 	return plague_move(p, bytes, write_saved_record<Plague>, [](DataIO* date, void* buffer) { return date->write(buffer); });
 }
-uint32_t civ3::game::plague_record_size(civ3::Plague* p) {
+uint32_t civ3::Plague::record_size() {
+	civ3::Plague* p = this;
 	p->set_block(p, plague_version);
 	uint32_t n = civ3::engine::dataio_record_size(static_cast<civ3::DataIO*>(p));
 	p->set_block(p, plague_fields);
@@ -349,13 +361,15 @@ uint32_t civ3::game::plague_record_size(civ3::Plague* p) {
 }
 // Its destructor: its dates' DataIOs', then its own; and its deleting
 // destructor (slot 0).
-void civ3::game::plague_destruct(Plague* p) {
+void civ3::Plague::destruct() {
+	Plague* p = this;
 	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->checked));
 	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(&p->start));
 	civ3::engine::dataio_destruct(p);
 }
-civ3::Plague* civ3::game::plague_delete(Plague* p, uint32_t flags) {
-	plague_destruct(p);
+civ3::DataIO* civ3::Plague::delete_this(uint32_t flags) {
+	Plague* p = this;
+	p->destruct();
 	if (flags & 1) civ3::crt::operator_delete(p);
 	return p;
 }

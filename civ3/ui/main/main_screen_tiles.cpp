@@ -10,7 +10,6 @@
 
 namespace {
 
-
 // The places' size, and their destructor's words.
 constexpr uint32_t place = 4;
 constexpr uint16_t gone = 0xffff;

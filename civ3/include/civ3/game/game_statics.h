@@ -35,8 +35,6 @@ void palaces_destroy();
 uint32_t remark_groups_initialize();
 civ3::Game* game_base_construct(civ3::Game* g);
 History* history_construct(History* self);
-void history_clear(History* self);
-void history_destruct(civ3::History* h);
 civ3::Palace* palace_construct(civ3::Palace* p);
 Game* game_construct(Game* self);
 civ3::biq::IntVector* int_vector_construct_empty(civ3::biq::IntVector* v);
@@ -61,11 +59,5 @@ uint32_t replay_city_tiles_destroy();
 void replay_destroy();
 void dummy_tile_destroy();
 void trade_net_destroy();
-
-History* history_delete(History* self, uint32_t flags);
-
-HistoryTurn* history_turn_delete(HistoryTurn* self, uint32_t flags);
-
-IdList* deferred_deletions_delete(IdList* self, uint32_t flags);
 
 } // namespace civ3::game

@@ -25,55 +25,44 @@ struct Fighter {
 	int32_t defender_y;                // 0x20
 	CIV3_FIELDS(attacker, defender, defender_may_retreat, attacker_may_retreat, play_animations, unknown_0b,
 	            attack_direction, defence_direction, attacker_x, attacker_y, defender_x, defender_y)
+
+	// Unit comparison helpers for defender/attacker/stealth-target selection.
+	bool prefer_defender(Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
+	bool prefer_attacker(Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
+	bool prefer_weaker_defender(Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
+	// Defender's per-round win chance out of 1024 (clamped to 1..1023).
+	int32_t odds(Unit* attacker, Unit* defender, bool bombarding, bool ignore_bonuses);
+	bool can_defend(Unit* u, int32_t x, int32_t y);
+	Unit* defensive_bombarder(Unit* attacker, Unit* defender);
+	bool shows_battle(Unit* attacker, Unit* defender, bool always);
+	// Battle animations.
+	void animate_turn(Unit* first, Unit* second, int32_t direction);
+	void animate_face(Unit* attacker, Unit* defender, int32_t direction);
+	void animate_advance(Unit* attacker, Unit* defender);
+	void animate_start(Unit* attacker, Unit* defender);
+	void animate_end(Unit* u);
+	void apply_zone_of_control(Unit* u, int32_t from_x, int32_t from_y, int32_t to_x, int32_t to_y);
+	// Defender selection and battle execution.
+	Unit* choose_defender(int32_t x, int32_t y);
+	Unit* bombard_defender(Unit* attacker, int32_t x, int32_t y, int32_t observer, bool lethal_land, bool lethal_sea);
+	int32_t air_bombard_targets(Unit* attacker, int32_t x, int32_t y);
+	Unit* choose_weakest_defender(int32_t x, int32_t y);
+	void begin(Unit* attacker, int32_t direction, Unit* candidate);
+	void begin_against(Unit* attacker, Unit* defender, int32_t direction);
+	bool fight(Unit* attacker, int32_t direction, Unit* candidate);
+	// Attacker's win probability against (x, y)'s defender out of 1024.
+	int32_t eval_tile_vulnerability(Unit* attacker, int32_t x, int32_t y);
+	// Air interception combat and aftermath.
+	void air_combat(Unit* interceptor, Unit* bomber, int32_t x, int32_t y);
+	void finish_air_combat(Unit* interceptor, Unit* bomber, int32_t x, int32_t y, bool interceptor_won);
+	// Bombardment and collateral damage.
+	bool bombard_roll(Unit* u, int32_t x, int32_t y);
+	bool collateral_damage(Unit* attacker, Unit* defender);
+	bool bombard_city(Unit* u, City* city, int32_t kind, int32_t min_rate);
+	void bombard_tile(Unit* u, int32_t direction, int32_t x, int32_t y);
+	void missile_bombard(Unit* u, int32_t direction);
+	void special_bombard(Unit* u, int32_t direction);
+	void defensive_bombard_damage(Unit* bombarder, Unit* attacker);
 };
-
-namespace fighter {
-
-// Unit comparison helpers for defender/attacker/stealth-target selection.
-bool prefer_defender(Fighter* f, Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
-bool prefer_attacker(Fighter* f, Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
-bool prefer_weaker_defender(Fighter* f, Unit* u, int32_t strength, Unit* best, int32_t best_strength, bool positive);
-
-// Defender's per-round win chance out of 1024 (clamped to 1..1023).
-int32_t odds(Fighter* f, Unit* attacker, Unit* defender, bool bombarding, bool ignore_bonuses);
-bool can_defend(Fighter* f, Unit* u, int32_t x, int32_t y);
-Unit* defensive_bombarder(Fighter* f, Unit* attacker, Unit* defender);
-bool shows_battle(Fighter* f, Unit* attacker, Unit* defender, bool always);
-
-// Battle animations.
-void animate_turn(Fighter* f, Unit* first, Unit* second, int32_t direction);
-void animate_face(Fighter* f, Unit* attacker, Unit* defender, int32_t direction);
-void animate_advance(Fighter* f, Unit* attacker, Unit* defender);
-void animate_start(Fighter* f, Unit* attacker, Unit* defender);
-void animate_end(Fighter* f, Unit* u);
-
-void apply_zone_of_control(Fighter* f, Unit* u, int32_t from_x, int32_t from_y, int32_t to_x, int32_t to_y);
-
-// Defender selection and battle execution.
-Unit* choose_defender(Fighter* f, int32_t x, int32_t y);
-Unit* bombard_defender(Fighter* f, Unit* attacker, int32_t x, int32_t y, int32_t observer, bool lethal_land, bool lethal_sea);
-int32_t air_bombard_targets(Fighter* f, Unit* attacker, int32_t x, int32_t y);
-Unit* choose_weakest_defender(Fighter* f, int32_t x, int32_t y);
-void begin(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate);
-void begin_against(Fighter* f, Unit* attacker, Unit* defender, int32_t direction);
-bool fight(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate);
-
-// Attacker's win probability against (x, y)'s defender out of 1024.
-int32_t eval_tile_vulnerability(Fighter* f, Unit* attacker, int32_t x, int32_t y);
-
-// Air interception combat and aftermath.
-void air_combat(Fighter* f, Unit* interceptor, Unit* bomber, int32_t x, int32_t y);
-void finish_air_combat(Fighter* f, Unit* interceptor, Unit* bomber, int32_t x, int32_t y, bool interceptor_won);
-
-// Bombardment and collateral damage.
-bool bombard_roll(Fighter* f, Unit* u, int32_t x, int32_t y);
-bool collateral_damage(Fighter* f, Unit* attacker, Unit* defender);
-bool bombard_city(Fighter* f, Unit* u, City* city, int32_t kind, int32_t min_rate);
-void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y);
-void missile_bombard(Fighter* f, Unit* u, int32_t direction);
-void special_bombard(Fighter* f, Unit* u, int32_t direction);
-void defensive_bombard_damage(Fighter* f, Unit* bombarder, Unit* attacker);
-
-} // namespace fighter
 
 } // namespace civ3

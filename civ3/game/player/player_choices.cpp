@@ -51,22 +51,22 @@ bool knows(Player* p, int32_t t) {
 
 } // namespace
 
-namespace civ3::players {
-
 // A tech is reachable where it is none, known, or of an era with each of its
 // prerequisites reachable.
-bool tech_reachable(Player* p, int32_t t) {
+bool civ3::Player::tech_reachable(int32_t t) {
+	Player* p = this;
 	if (t == -1) return true;
 	if (t != civ3::the_scenario().tech_count && knows(p, t)) return true;
 	if (civ3::scenario::tech(t)->era == -1) return false;
 	for (uint32_t i = 0; i < 4; ++i)
-		if (!tech_reachable(p, civ3::scenario::tech(t)->prerequisites[i])) return false;
+		if (!p->tech_reachable(civ3::scenario::tech(t)->prerequisites[i])) return false;
 	return true;
 }
 
 // A new research starts with no bulbs and no turns; the original leaves eax
 // the tech where it was the research already, else 0.
-int32_t set_research(Player* p, int32_t t) {
+int32_t civ3::Player::set_research(int32_t t) {
+	Player* p = this;
 	if (t == p->research) return t;
 	p->research = t;
 	p->research_bulbs = 0;
@@ -77,9 +77,10 @@ int32_t set_research(Player* p, int32_t t) {
 // Its at_war byte toward the unit's owner, or toward the barbarians for a
 // unit of hidden nationality where it is a civilization other than the
 // owner.
-uint8_t is_enemy_unit(Player* p, Unit* u) {
+uint8_t civ3::Player::is_enemy_unit(Unit* u) {
+	Player* p = this;
 	const int32_t id = p->id;
-	if (units::has_ability(u, UnitType::hidden_nationality) && id != -1 && id != 0 && id != u->owner)
+	if (u->has_ability(UnitType::hidden_nationality) && id != -1 && id != 0 && id != u->owner)
 		return p->at_war[0];
 	return p->at_war[u->owner];
 }
@@ -87,24 +88,26 @@ uint8_t is_enemy_unit(Player* p, Unit* u) {
 // The capital set, or none; with one, the trade network's resources
 // recomputed and the players in the game with an embassy or a spy with it
 // shown its tile.
-void set_capital(Player* p, City* city) {
+void civ3::Player::set_capital(City* city) {
+	Player* p = this;
 	if (!city) {
 		p->capital = -1;
 		return;
 	}
 	p->capital = city->id;
-	civ3::trade_net::recompute_resources(&civ3::the_trade_net(), false);
+	civ3::the_trade_net().recompute_resources(false);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p->id) continue;
 		Player* other = player(q);
 		if (!civ3::game::player_in_game(other->id)) continue;
-		if (p->embassy[q] || p->spy[q]) reveal_tile(other, city->x, city->y);
+		if (p->embassy[q] || p->spy[q]) other->reveal_tile(city->x, city->y);
 	}
 }
 
 // Each of its cities' rush_unit (their slot 0x4c), the list read anew after
 // each.
-void cities_rush_unit(Player* p) {
+void civ3::Player::cities_rush_unit() {
+	Player* p = this;
 	for (int32_t i = 0; i <= the_city_list().last; ++i)
 		if (City* city = find_city(&the_city_list(), i); city && int32_t{city->owner} == p->id)
 			city->rush_unit();
@@ -113,11 +116,12 @@ void cities_rush_unit(Player* p) {
 // The land unit type it can build and has a unit of with the best of three
 // times the attack, twice the defence and the bombard, with twice the moves
 // added where that is above none, if that is above none; -1 for none.
-int32_t best_unit(Player* p) {
+int32_t civ3::Player::best_unit() {
+	Player* p = this;
 	int32_t best = 0, best_type = -1;
 	for (int32_t t = 0; t < civ3::the_scenario().unit_type_count; ++t) {
 		if (civ3::scenario::unit_type(t)->unit_class != UnitType::land) continue;
-		if (!can_build_unit(p, t, 0, false)) continue;
+		if (!p->can_build_unit(t, 0, false)) continue;
 		IdList* units = &the_unit_list();
 		const int32_t last = units->last;
 		for (int32_t i = 0; i <= last; ++i) {
@@ -137,7 +141,8 @@ int32_t best_unit(Player* p) {
 }
 
 // Its units of a type with the AI strategy on the landmass.
-int32_t strategy_units_on(Player* p, int32_t strategy, int32_t landmass) {
+int32_t civ3::Player::strategy_units_on(int32_t strategy, int32_t landmass) {
+	Player* p = this;
 	int32_t count = 0;
 	for (int32_t i = 0; i <= the_unit_list().last; ++i) {
 		Unit* u = find_unit(&the_unit_list(), i);
@@ -150,11 +155,12 @@ int32_t strategy_units_on(Player* p, int32_t strategy, int32_t landmass) {
 
 // The tech other knows that it can research and values most (slot 0x54, as
 // its own research's), above none; -1 for none.
-int32_t best_tech_from(Player* p, int32_t other) {
+int32_t civ3::Player::best_tech_from(int32_t other) {
+	Player* p = this;
 	int32_t best = 0, best_tech = -1;
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count; ++t) {
-		if (!can_research(p, t)) continue;
-		if (!has_tech(player(other), t)) continue;
+		if (!p->can_research(t)) continue;
+		if (!player(other)->has_tech(t)) continue;
 		const int32_t v = static_cast<int32_t>(p->tech_value(t, false, false));
 		if (v > best) {
 			best = v;
@@ -168,7 +174,8 @@ int32_t best_tech_from(Player* p, int32_t other) {
 // uprising's message names: of the cities find_nearest_city finds for it
 // on the camp's landmass, the nearest within 10. Its tribe into `tribe`,
 // where given, -1 for none.
-City* city_for_message(Player* p, int32_t landmass, int32_t* tribe) {
+City* civ3::Player::city_for_message(int32_t landmass, int32_t* tribe) {
+	Player* p = this;
 	if (tribe) (*tribe) = -1;
 	int32_t best = far;
 	City* found = nullptr;
@@ -193,7 +200,7 @@ City* city_for_message(Player* p, int32_t landmass, int32_t* tribe) {
 
 // The target's city with the most stored shields toward its order, 16 times
 // for a spaceship part and 4 times for a wonder; -1 for none above none.
-int32_t ai_sabotage_target(Player*, int32_t target) {
+int32_t civ3::Player::ai_sabotage_target(int32_t target) {
 	int32_t best = 0;
 	City* found = nullptr;
 	for (int32_t i = 0; i <= the_city_list().last; ++i) {
@@ -218,13 +225,14 @@ int32_t ai_sabotage_target(Player*, int32_t target) {
 // no unit is there and less the more units are; less for a capital, a city
 // with an improvement of flag 0x80 and one celebrating, more for one in
 // civil disorder. -1 for none above none.
-int32_t ai_propaganda_target(Player* p, int32_t target) {
+int32_t civ3::Player::ai_propaganda_target(int32_t target) {
+	Player* p = this;
 	int32_t best = 0;
 	City* found = nullptr;
 	for (int32_t i = 0; i <= the_city_list().last; ++i) {
 		City* city = find_city(&the_city_list(), i);
 		if (!city || int32_t{city->owner} != target) continue;
-		const int32_t ours = civ3::cities::count_citizens_of_race(city, p->race);
+		const int32_t ours = city->count_citizens_of_race(p->race);
 		int32_t v = static_cast<int32_t>(static_cast<uint32_t>(city->population.size) + static_cast<uint32_t>(ours));
 		civ3::map::nearest_city(int32_t{city->x}, int32_t{city->y}, p->id, static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
 		v = civ3::checked_div(v * 1000, map::nearest_city_distance(), "player_ai_propaganda_target");
@@ -236,7 +244,7 @@ int32_t ai_propaganda_target(Player* p, int32_t target) {
 		else if (units >= 4) v /= 2;
 		if (city->id == player(city->owner)->capital)
 			v /= 2;
-		if (static_cast<uint32_t>(civ3::cities::count_improvements_with_flag(city, propaganda_flag))) v = (v * 2) / 3;
+		if (static_cast<uint32_t>(city->count_improvements_with_flag(propaganda_flag))) v = (v * 2) / 3;
 		if (city->status & City::celebrating) v = (v * 3) / 4;
 		if (city->status & City::civil_disorder) v = (v * 3) / 2;
 		if (v > best) {
@@ -247,15 +255,10 @@ int32_t ai_propaganda_target(Player* p, int32_t target) {
 	return found ? found->id : -1;
 }
 
-} // namespace civ3::players
-
-namespace civ3::units {
-
 // A nuclear weapon (ability 0x10), or a bombard of a cruise missile (3).
-bool has_military_ability(Unit* u) {
-	if (has_ability(u, UnitType::nuclear)) return true;
-	return civ3::scenario::unit_type(u->type)->bombard_strength > 0 && has_ability(u, UnitType::cruise_missile);
+bool civ3::Unit::has_military_ability() {
+	Unit* u = this;
+	if (u->has_ability(UnitType::nuclear)) return true;
+	return civ3::scenario::unit_type(u->type)->bombard_strength > 0 && u->has_ability(UnitType::cruise_missile);
 }
-
-} // namespace civ3::units
 

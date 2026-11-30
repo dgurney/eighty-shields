@@ -103,7 +103,7 @@ void game_popup_center_on_city(GamePopup*, const char* number) {
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint16_t>(city->y) +
 		                        (static_cast<uint16_t>(city->x) >> 1)) & 0xffff;
-		Tile* tile = map::tile(map, static_cast<int32_t>(index));
+		Tile* tile = map->tile(static_cast<int32_t>(index));
 		const int32_t player_id = player(static_cast<uint32_t>(screen->screen_player))->id;
 		if (tile->explored & (1u << (static_cast<uint32_t>(player_id) & 31)))
 			main_screen_center_on(screen, city->x, city->y, 0, 0, 0);

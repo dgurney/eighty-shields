@@ -57,13 +57,8 @@ constexpr int32_t defeat_label[] = {1, 4, 5, 3, 2, 7, 0, 6, 8};
 constexpr int32_t other_victory_label = 3, other_defeat_label = 0;
 constexpr int32_t ms_per_second = 1000, sixty = 60;
 
-
-
-
-
-
 int32_t units_at(civ3::Date* date, int32_t turn) {
-	return civ3::date::units_at_turn(date, static_cast<uint32_t>(turn));
+	return date->units_at_turn(static_cast<uint32_t>(turn));
 }
 
 void add_bonus(Game* game, civ3::Date* date, int32_t winner) {
@@ -99,7 +94,7 @@ void show_end_popup(Game* game, civ3::Date* date, civ3::game::Popup& form, int32
 		if (kind == Game::end_score) civ3::temp_append(::source_literals::str_turn_limit_suffix.ptr());
 		const int32_t k = known ? victory_label[kind] : other_victory_label;
 		civ3::engine::text_param_string(0, civ3::labels::get(civ3::labels::victories + 4 * static_cast<uint32_t>(k)), static_cast<int32_t>(none), static_cast<int32_t>(none));
-		civ3::engine::text_param_string(1, civ3::players::leader_name(civ3::player(winner)), static_cast<int32_t>(none), static_cast<int32_t>(none));
+		civ3::engine::text_param_string(1, civ3::player(winner)->leader_name(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	} else {
 		civ3::temp_append(::source_literals::str_end_game_loss.ptr());
 		const int32_t k = known ? defeat_label[kind] : other_defeat_label;
@@ -193,7 +188,7 @@ void retire() {
 	}
 	if (quit == 0) {
 		civ3::game::the_interface().set_turn_waiting(false);
-		players::check_elimination(civ3::player(civ3::game::the_interface().screen_player()), -1, 0, true);
+		civ3::player(civ3::game::the_interface().screen_player())->check_elimination(-1, 0, true);
 		game->end_kind = Game::end_none;
 	}
 }

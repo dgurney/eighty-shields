@@ -71,7 +71,7 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 		self->un_candidates[p] = candidate;
 		Player* pl = player(p);
 		if (in_game(pl) && message->candidates[p])
-			civ3::ui::popup_add_choice(choices, civ3::players::leader_name(pl), static_cast<int32_t>(p));
+			civ3::ui::popup_add_choice(choices, pl->leader_name(), static_cast<int32_t>(p));
 	}
 	const int32_t choice = show(static_cast<Popup*>(popup));
 	const int32_t voter = civ3::the_main_screen().screen_player;
@@ -101,7 +101,7 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 		int32_t* const votes(self->un_votes);
 		for (uint32_t p = first_player; p < players; ++p) {
 			Player* pl = player(p);
-			if (in_game(pl) && !human(pl)) victory::vote(pl, candidates, votes);
+			if (in_game(pl) && !human(pl)) pl->vote(candidates, votes);
 		}
 		set_text(static_cast<Popup*>(popup), ::civ3::source_literals::str_diplo_victory_vote_results.ptr());
 		for (uint32_t p = first_player; p < players; ++p) {
@@ -109,12 +109,12 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 			if (!in_game(pl)) continue;
 			civ3::temp_str()[0] = 0;
 			civ3::temp_append(::civ3::source_literals::str_caret.ptr());
-			civ3::temp_append(civ3::players::leader_name(pl));
+			civ3::temp_append(pl->leader_name());
 			civ3::temp_append(::civ3::source_literals::str_space.ptr());
 			if (self->un_votes[p] > 0) {
 				civ3::temp_append(civ3::labels::get(labels::votes_for));
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
-				civ3::temp_append(civ3::players::leader_name(player(self->un_votes[p])));
+				civ3::temp_append(player(self->un_votes[p])->leader_name());
 			} else {
 				civ3::temp_append(civ3::labels::get(labels::abstains));
 			}

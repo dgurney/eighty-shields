@@ -257,22 +257,23 @@ inline char* get(uint32_t offset) {
 
 } // namespace civ3::labels
 
-namespace civ3::map {
-
 // The tile at an index of the map's tiles, or the dummy tile for an index
-// outside them, or for a map without its tiles. It and the helpers below
+// outside them, or for a map without its tiles. It and the map's helpers
 // (map_tile 0x005d16a0, map_wrap_x 0x00426c00, map_in_bounds 0x00426bd0)
 // are inline because the path search's enemy scans call them for every tile
 // they inspect.
-inline Tile* tile(Map* map, int32_t index) {
-	if (!map->tiles || index < 0) return &dummy_tile();
-	if (index >= map->tile_count) return &dummy_tile();
-	return map->tiles[index];
+inline civ3::Tile* civ3::Map::tile(int32_t index) {
+	if (!tiles || index < 0) return &dummy_tile();
+	if (index >= tile_count) return &dummy_tile();
+	return tiles[index];
 }
 
-// The tile at (x, y) on a specific map, or on the game's.
-inline Tile* tile_at(Map* map, int32_t x, int32_t y) { return tile(map, tile_index(map, x, y)); }
-inline Tile* tile_at(int32_t x, int32_t y) { return tile_at(&the_map(), x, y); }
+inline civ3::Tile* civ3::Map::tile_at(int32_t x, int32_t y) { return tile(tile_index(x, y)); }
+
+namespace civ3::map {
+
+// The tile at (x, y) on the game's map.
+inline Tile* tile_at(int32_t x, int32_t y) { return the_map().tile_at(x, y); }
 
 } // namespace civ3::map
 
@@ -306,10 +307,10 @@ struct Stack {
 
 	int32_t first(Tile* t) const {
 		const auto slot = t->get_unit();
-		return tile_units::get(&the_tile_units(), slot, next);
+		return the_tile_units().get(slot, next);
 	}
 	int32_t after() const {
-		return tile_units::get(&the_tile_units(), (*next), next);
+		return the_tile_units().get((*next), next);
 	}
 };
 

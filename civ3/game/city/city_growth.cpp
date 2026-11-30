@@ -43,8 +43,6 @@ int32_t saturated_plus_one(int32_t v) { return static_cast<int32_t>(static_cast<
 
 } // namespace
 
-namespace civ3::cities {
-
 // Its food's turn: its surplus stored. Below none, it starves: its store
 // emptied, a citizen lost (STARVE for the screen's player outside a network
 // game), and a city of none left razed, the map redrawn where the screen's
@@ -55,7 +53,8 @@ namespace civ3::cities {
 // box where it has a granary not obsolete, else none; it gains a citizen,
 // and another where its owner has a wonder that grows cities and it needs no
 // improvement. Its locals stay where the original's frame has them.
-void grow(City* city) {
+void civ3::City::grow() {
+	City* city = this;
 
 	int32_t second_id_storage{};
 	int32_t first_id_storage{};
@@ -73,28 +72,28 @@ void grow(City* city) {
 			civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 			civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr(), 1);
 		}
-		remove_population(city, 1, -1, true);
+		city->remove_population(1, -1, true);
 		if (city->population.size == 0) {
-			raze(city, int32_t{own}, false);
+			city->raze(int32_t{own}, false);
 			if (civ3::game::the_interface().tile_on_screen(static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0)) {
 				const int32_t screen_id = civ3::player(civ3::game::the_interface().screen_player())->id;
-				if (civ3::map::tile_at(map, city->x, city->y)->explored & 1u << (static_cast<uint32_t>(screen_id) & 31))
+				if (map->tile_at(city->x, city->y)->explored & 1u << (static_cast<uint32_t>(screen_id) & 31))
 					civ3::game::the_interface().redraw_map();
 			}
-			Tile* t = civ3::map::tile_at(map, city->x, city->y);
+			Tile* t = map->tile_at(city->x, city->y);
 			const auto landmass = static_cast<int16_t>(t->get_landmass());
-			players::check_elimination(owner, int32_t{landmass}, 0, false);
+			owner->check_elimination(int32_t{landmass}, 0, false);
 			return;
 		}
 		civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y));
 		return;
 	}
 	const auto box = [&] {
-		const int32_t factor = players::food_cost_factor(owner, false);
-		return static_cast<int32_t>(static_cast<uint32_t>(factor) * static_cast<uint32_t>(size_level(city) + 1) * 2);
+		const int32_t factor = owner->food_cost_factor(false);
+		return static_cast<int32_t>(static_cast<uint32_t>(factor) * static_cast<uint32_t>(city->size_level() + 1) * 2);
 	};
 	if (city->food < box()) return;
-	if (const int32_t needed = requires_improvement_to_grow(city); needed != -1) {
+	if (const int32_t needed = city->requires_improvement_to_grow(); needed != -1) {
 		city->food = box();
 		if (int32_t{own} != civ3::game::the_interface().screen_player()) return;
 		if (the_game().turn & 0x1f) return;
@@ -105,67 +104,66 @@ void grow(City* city) {
 	int32_t granaries = 0;
 	biq::Building* buildings = civ3::the_scenario().buildings;
 	for (int32_t b = 0; b < the_scenario().building_count; ++b) {
-		if (!has_improvement(city, b, true)) continue;
+		if (!city->has_improvement(b, true)) continue;
 		const int32_t obsolete = buildings[b].obsolete_by;
-		if (obsolete >= 0 && players::has_tech(player(city->owner), obsolete)) continue;
+		if (obsolete >= 0 && player(city->owner)->has_tech(obsolete)) continue;
 		if (buildings[b].flags & biq::Building::doubles_city_growth) ++granaries;
 	}
 	if (granaries > 0) {
 		const int32_t size = city->population.size;
 		biq::Rules* rules = &the_scenario().rules;
 		const int32_t level = size > rules->city_level_max_size[1] ? 2 : size > rules->city_level_max_size[0] ? 1 : 0;
-		const int32_t factor = players::food_cost_factor(player(city->owner), false);
+		const int32_t factor = player(city->owner)->food_cost_factor(false);
 		city->food = static_cast<int32_t>(static_cast<uint32_t>(factor) * static_cast<uint32_t>(level + 1) * 2) / 2;
 	} else {
 		city->food = 0;
 	}
 	const auto add_citizen = [&](int32_t& id_at) {
-		Citizen* z = citizens::add_to(&city->citizens, &id_at);
+		Citizen* z = city->citizens.add(&id_at);
 		if (!z) return false;
 		const int32_t race = civ3::player(city->owner)->race;
-		citizens::init(z, id_at, city->id, race);
+		z->init(id_at, city->id, race);
 		city->population.size = saturated_plus_one(city->population.size);
 		for (uint32_t k = 0; k < 3; ++k) city->tile_yields[k] = 0;
 		return true;
 	};
 	if (city->population.size < largest_size && add_citizen(first_id)) {
-		add_or_remove_tile_yield(city, 0, true);
+		city->add_or_remove_tile_yield(0, true);
 		for (int32_t n = 1; n < area_tiles; ++n) {
 			map::neighbor_offset(n, &dx, &dy);
-			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
-			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy)));
-			if (!map::in_bounds(map, tx, ty)) continue;
+			const int32_t tx = map->wrap_x(static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
+			const int32_t ty = map->wrap_y(static_cast<int32_t>(y + static_cast<uint32_t>(dy)));
+			if (!map->in_bounds(tx, ty)) continue;
 			if (map::tile_at(tx, ty)->city_area != city->id) continue;
-			add_or_remove_tile_yield(city, n, true);
+			city->add_or_remove_tile_yield(n, true);
 		}
-		recompute_food_and_yields(city);
+		city->recompute_food_and_yields();
 		city->assign_citizens(0);
 	}
-	if (players::count_wonders_with_flag(player(city->owner), grows_cities, nullptr) > 0 &&
-	    requires_improvement_to_grow(city) == -1) {
+	if (player(city->owner)->count_wonders_with_flag(grows_cities, nullptr) > 0 &&
+	    city->requires_improvement_to_grow() == -1) {
 		if (city->population.size < largest_size && add_citizen(second_id)) {
 			map::neighbor_offset(0, &dx, &own_dy);
-			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
+			const int32_t tx = map->wrap_x(static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
 			// The original keeps ty in its frame, 0x14 below the entry esp
 			// (0x004b25d7), where only the loop's argument reads it
 			// (0x004b25e6): nothing takes the slot's address, and the
 			// function reads it no more before it returns.
-			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(own_dy)));
-			if (map::in_bounds(map, tx, ty))
+			const int32_t ty = map->wrap_y(static_cast<int32_t>(y + static_cast<uint32_t>(own_dy)));
+			if (map->in_bounds(tx, ty))
 				for (int32_t k = 0; k < 3; ++k)
 					city->tile_yields[k] = static_cast<int32_t>(
 						static_cast<uint32_t>(city->tile_yields[k]) +
-						static_cast<uint32_t>(tile_yield_at(city, k, tx, ty)));
+						static_cast<uint32_t>(city->tile_yield_at(k, tx, ty)));
 			for (int32_t n = 1; n < area_tiles; ++n)
-				if (tile_in_area(city, n)) add_or_remove_tile_yield(city, n, true);
-			update_food_consumption(city);
-			recompute_production(city);
-			recompute_commerce(city);
-			recompute_happiness(city);
+				if (city->tile_in_area(n)) city->add_or_remove_tile_yield(n, true);
+			city->update_food_consumption();
+			city->recompute_production();
+			city->recompute_commerce();
+			city->recompute_happiness();
 			city->assign_citizens(0);
 		}
 	}
 	civ3::game::the_interface().redraw_explored_tile(static_cast<int32_t>(x), static_cast<int32_t>(y));
 }
 
-} // namespace civ3::cities

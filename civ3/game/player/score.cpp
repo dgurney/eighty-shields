@@ -43,19 +43,19 @@ constexpr uint32_t mood_happy = 0, mood_unhappy = 2, mood_resisting = 3;
 constexpr uint32_t player_slots = Player::count;
 
 int32_t citizens_in(City* city, uint32_t mood) {
-	return civ3::cities::citizens_in_mood(city, static_cast<int32_t>(mood));
+	return city->citizens_in_mood(static_cast<int32_t>(mood));
 }
 
 // Where the victories go to alliances: the scenario has alliances and an
 // alliance_victory_type.
 // The calls go `depth` below the entry esp.
 bool alliance_victories() {
-	return civ3::biq::game_setup::has_alliances(&civ3::the_scenario().game_setup) &&
+	return civ3::the_scenario().game_setup.has_alliances() &&
 	       civ3::the_scenario().game_setup.alliance_victory_type != 0;
 }
 
 int32_t alliance_of(Player* p) {
-	return civ3::biq::game_setup::civ_alliance(&civ3::the_scenario().game_setup, p->race);
+	return civ3::the_scenario().game_setup.civ_alliance(p->race);
 }
 
 bool in_game(Player* p) {
@@ -71,7 +71,7 @@ void average(civ3::Float<float>& avg, int32_t value, double turn, double next_tu
 }
 
 void replay(uint8_t kind, int32_t player, MapBuilding* place) {
-	civ3::replay::add(&civ3::the_replay(), kind, player, place->x, place->y, static_cast<const char*>(nullptr), 0);
+	civ3::the_replay().add(kind, player, place->x, place->y, static_cast<const char*>(nullptr), 0);
 }
 
 // The victory location's turn: its holder is the occupier of its tile where
@@ -82,7 +82,7 @@ void hold_location(Game* game, MapBuilding* place) {
 	const int32_t x = place->x, y = place->y;
 	civ3::Map* map = &civ3::the_map();
 	const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	Tile* tile = civ3::map::tile(map, static_cast<int32_t>(index));
+	Tile* tile = map->tile(static_cast<int32_t>(index));
 	const bool water = static_cast<uint8_t>(tile->is_water()) != 0;
 	const int32_t holder = place->holder;
 	if (civ3::map::count_units_at(x, y, 6, -1, water ? 1 : 0, -1) <= 0) {
@@ -128,7 +128,7 @@ int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* te
 	}
 	Map* map = &the_map();
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
-		Tile* t = map::tile(map, i);
+		Tile* t = map->tile(i);
 		if (static_cast<uint8_t>(t->is_water()) && static_cast<int32_t>(t->terrain_type()) != lake)
 			continue;
 		if ((static_cast<uint32_t>(t->get_territory()) & 0xFF) != static_cast<uint32_t>(player)) continue;
@@ -141,16 +141,19 @@ int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* te
 	return static_cast<int32_t>((static_cast<uint32_t>(the_game().difficulty) + 1) * static_cast<uint32_t>(score));
 }
 
+} // namespace civ3::score
+
 // The parts go to four locals of the frame, whose addresses the score takes,
 // and the score's call goes below them. The original reads the game's count
 // of players, turn and flags at its address, and its points of a victory
 // location at `game`.
-void update_averages(Game* game) {
+void civ3::Game::update_averages() {
+	Game* game = this;
 	Game* global = &the_game();
 	int32_t parts[4]{};
 	for (int32_t i = 1; i <= global->last_player; ++i) {
 		Player* p = player(i);
-		const int32_t score = turn_score(i, &(parts[0]), &(parts[1]), &(parts[2]), &(parts[3]));
+		const int32_t score = score::turn_score(i, &(parts[0]), &(parts[1]), &(parts[2]), &(parts[3]));
 		const int32_t turn = global->turn;
 		if (turn == 0) {
 			for (uint32_t k = 0; k < 4; ++k)
@@ -175,7 +178,8 @@ void update_averages(Game* game) {
 // from 5000 to 500000. The original sums the two the other way round, which
 // an exact integer sum does not see. Its factors are the
 // image's floats 0.01f and -0.5f.
-int32_t culture_to_win(Game* game) {
+int32_t civ3::Game::culture_to_win() {
+	Game* game = this;
 	const int32_t culture = game->unknown_340[2];
 	if (civ3::the_scenario().game_setup.unknown_1a72) return culture;
 	Map* map = &the_map();
@@ -187,22 +191,20 @@ int32_t culture_to_win(Game* game) {
 	return needed > 500000 ? 500000 : needed;
 }
 
-} // namespace civ3::score
-
-namespace civ3::history {
-
 // The addition runs at this function's esp, as the original's tail jump to
 // it does.
-void record_turn(History* h) {
-	rank_cities(h);
-	add_turn(h);
+void civ3::History::record_turn() {
+	History* h = this;
+	h->rank_cities();
+	h->add_turn();
 }
 
 // The five cities of the most culture of their owners, by the city list's
 // order among equals: a city above one of the list's goes before it, the
 // rest moving down. A listed id whose city is gone reads the culture of the
 // object at 0, as the original does.
-void rank_cities(History* h) {
+void civ3::History::rank_cities() {
+	History* h = this;
 	auto& top = h->top_cities;
 	for (uint32_t k = 0; k < 5; ++k) top[k] = -1;
 	IdList* cities = &the_city_list();
@@ -226,13 +228,14 @@ void rank_cities(History* h) {
 // The turn's date and the alliances' counts are locals of the frame: the
 // date's address goes to its methods, and the counts are indexed by the
 // scenario's alliances unchecked.
-void add_turn(History* h) {
+void civ3::History::add_turn() {
+	History* h = this;
 	Date now_storage;
 	Date* now = &now_storage;
 	int32_t counts_storage[5]{};
 	const auto counts = counts_storage;
 	const int32_t turn = the_game().turn;
-	date::set_turn(now, turn);
+	now->set_turn(turn);
 	for (uint32_t k = 0; k < 5; ++k) counts[k] = 0;
 	int32_t count = 0;
 	const bool alliances = alliance_victories();
@@ -253,13 +256,15 @@ void add_turn(History* h) {
 	HistoryTurn* added = nullptr;
 	if (block) {
 		const int32_t year = now->year;
-		added = construct_turn(static_cast<HistoryTurn*>(block), the_game().turn, year ? year : 1, count);
+		added = history::construct_turn(static_cast<HistoryTurn*>(block), the_game().turn, year ? year : 1, count);
 	}
 	if (!h->first) h->first = added;
 	else h->last->next = added;
 	h->last = added;
 	civ3::engine::dataio_destruct(static_cast<civ3::DataIO*>(now));
 }
+
+namespace civ3::history {
 
 // An entry per player in the game but the barbarians; where the victories go
 // to alliances, an alliance's first player's entry takes its later members'

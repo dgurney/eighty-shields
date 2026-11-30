@@ -107,14 +107,14 @@ template <class F> int32_t sum_cities(Player* p, F field) {
 Tile* camp_tile(int32_t y, uint32_t half_x) {
 	Map* map = &civ3::the_map();
 	const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + half_x) & 0xFFFF);
-	return civ3::map::tile(map, index);
+	return map->tile(index);
 }
 
 // A barbarian unit of the type at (x, y), of the camp's tribe, made a
 // conscript.
 void spawn(Player* p, int32_t type, int32_t x, int32_t y, Tile* camp) {
 	const auto tribe = static_cast<int16_t>(camp->get_barbarian_tribe());
-	civ3::Unit* u = civ3::players::spawn_unit(p, type, x, y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
+	civ3::Unit* u = p->spawn_unit(type, x, y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	if (u) u->experience = 0;
 }
 
@@ -140,25 +140,25 @@ void barbarians(Player* p) {
 		++camps;
 		const int32_t activity = map->world.barbarian_activity;
 		if (units_of_class(p, UnitType::land) < (players_in_game() - 1) * activity * 2 &&
-		    (civ3::random::draw(&game->random, 8) & 0xFFFF) == 0) {
+		    (game->random.draw(8) & 0xFFFF) == 0) {
 			const int32_t type = late ? civ3::the_scenario().rules.advanced_barbarian : civ3::the_scenario().rules.basic_barbarian;
 			spawn(p, type, x & 0xFFFF, y & 0xFFFF, camp_tile(y, half_x));
 		}
 		if (!late) continue;
 		const int32_t sea = units_of_class(p, UnitType::sea);
 		if (sea >= ((players_in_game() - 1) * map->world.barbarian_activity) / 2 ||
-		    (civ3::random::draw(&game->random, 8) & 0xFFFF) != 0)
+		    (game->random.draw(8) & 0xFFFF) != 0)
 			continue;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		int32_t direction{};
-		if (!civ3::map::sea_direction(map, cx, cy, p->id, &direction, nullptr) ||
+		if (!map->sea_direction(cx, cy, p->id, &direction, nullptr) ||
 		    direction == 0)
 			continue;
 		int32_t dx{};
 		int32_t dy{};
 		civ3::map::neighbor_offset(direction, &dx, &dy);
-		const int32_t nx = civ3::map::wrap_x(map, cx + dx);
-		const int32_t ny = civ3::map::wrap_y(map, cy + dy);
+		const int32_t nx = map->wrap_x(cx + dx);
+		const int32_t ny = map->wrap_y(cy + dy);
 		Tile* there = civ3::map::tile_at(nx, ny);
 		const int16_t landmass = static_cast<int16_t>(there->get_landmass());
 		civ3::Continent*& continents = map->continents;
@@ -166,20 +166,20 @@ void barbarians(Player* p) {
 		Tile* camp = camp_tile(y, half_x);
 		spawn(p, civ3::the_scenario().rules.barbarian_sea_unit, nx, ny, camp);
 	}
-	if (camps < players_in_game() - 1) civ3::players::place_barbarian_camp(p);
+	if (camps < players_in_game() - 1) p->place_barbarian_camp();
 }
 
 // The improvements' maintenance, from the treasury; one it cannot pay sells
 // an improvement of a city at difficulties above the first.
 void pay_improvements(Player* p) {
 	const int32_t cost =
-		civ3::players::improvements_maintenance(p, p->government);
-	if (cost <= civ3::players::treasury(p)) {
-		civ3::players::set_treasury(p, civ3::players::treasury(p) - cost);
+		p->improvements_maintenance(p->government);
+	if (cost <= p->treasury()) {
+		p->set_treasury(p->treasury() - cost);
 		return;
 	}
-	civ3::players::set_treasury(p, 0);
-	if (p->difficulty >= 1) civ3::players::sell_improvement(p);
+	p->set_treasury(0);
+	if (p->difficulty >= 1) p->sell_improvement();
 }
 
 // The popup's destructor as the original inlines it: its choices'
@@ -189,7 +189,7 @@ void pay_improvements(Player* p) {
 // popup, and the palace's view unless it is cancelled.
 void palace_popup(civ3::Palace* palace) {
 	civ3::game::play_sound_effect(sound_palace);
-	civ3::palaces::upgrade(palace);
+	palace->upgrade();
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	popup.base_text(::source_literals::str_palace_view_upgrade.ptr(), popup_flags_palace);
 	if (static_cast<uint32_t>(popup.show()) == 0) civ3::game::the_interface().palace_view(palace);
@@ -207,26 +207,24 @@ bool treasury_falls(Player* p) {
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
 		if (civ3::players::in_game(civ3::player(q)))
 			paid_to_it = paid_to_it + civ3::player(q)->unknown_e30[p->id];
-	int32_t income = civ3::players::cities_gold(p) + paid_to_it;
+	int32_t income = p->cities_gold() + paid_to_it;
 	income = income + commerce;
-	const int32_t wonders = civ3::players::count_wonders_with_small_flag(p, Building::treasury_interest, nullptr);
-	income = income + std::min((wonders * civ3::players::treasury(p)) / interest_divisor, interest_cap);
+	const int32_t wonders = p->count_wonders_with_small_flag(Building::treasury_interest, nullptr);
+	income = income + std::min((wonders * p->treasury()) / interest_divisor, interest_cap);
 	const int32_t science = sum_cities(p, [](City* city) { return int32_t{city->yields[City::science]}; });
 	const int32_t luxury = sum_cities(p, [](City* city) { return int32_t{city->yields[City::luxury]}; });
-	int32_t spent = civ3::players::cities_corruption(p);
+	int32_t spent = p->cities_corruption();
 	spent = spent + luxury + science;
 	const int32_t g = p->government;
-	const int32_t units = civ3::players::units_maintenance(p, g);
+	const int32_t units = p->units_maintenance(g);
 	const int32_t upkeep =
-		units + civ3::players::improvements_maintenance(p, g);
-	const int32_t paid = civ3::players::gold_paid(p);
+		units + p->improvements_maintenance(g);
+	const int32_t paid = p->gold_paid();
 	const int32_t net = income - upkeep - spent - paid;
-	return net < 0 && civ3::players::treasury(p) + net < low_treasury;
+	return net < 0 && p->treasury() + net < low_treasury;
 }
 
 } // namespace
-
-namespace civ3::players {
 
 // The direction toward the sea, neighbor_offset's offsets and the popup are
 // locals below the entry esp (0x26cc, 0x26c8, 0x26c4 and 0x26c0). A deal's
@@ -234,7 +232,8 @@ namespace civ3::players {
 // payer's treasury in a network game where a person plays the payer, and
 // the gold it pays at most its own where a person plays it. At one draw in 4
 // its units' maintenance is paid before its improvements', else after.
-void do_production_phase(Player* p) {
+void civ3::Player::do_production_phase() {
+	Player* p = this;
 	if (p->id == 0) {
 		barbarians(p);
 		return;
@@ -243,7 +242,7 @@ void do_production_phase(Player* p) {
 	if (p->golden_age_end == game->turn) {
 		for (int32_t i = 0; i <= the_city_list().last; ++i) {
 			City* city{static_cast<City*>(id_list::object(&the_city_list(), i))};
-			if (city && int32_t{city->owner} == p->id) cities::recompute_yields_and_happiness(city);
+			if (city && int32_t{city->owner} == p->id) city->recompute_yields_and_happiness();
 		}
 		if (p->id == civ3::game::the_interface().screen_player())
 			civ3::game::the_interface().notice(::source_literals::str_summary_end_golden_age.ptr(), civ3::game::NoticeAction::none);
@@ -262,76 +261,74 @@ void do_production_phase(Player* p) {
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
 		if (q != p->id && (game->player_bits & civ3::bit(player(q)->id)) &&
 		    !(p->contact[q] & Player::has_contact))
-			check_contact(p, q);
+			p->check_contact(q);
 	if (!civ3::game::player_is_human(p->id)) p->balance_rates();
 
 	// The wonders' interest, then the deals' gold.
-	const int32_t wonders = count_wonders_with_small_flag(p, biq::Building::treasury_interest, nullptr);
-	const int32_t had = civ3::players::treasury(p);
-	civ3::players::set_treasury(p, had + std::min((wonders * had) / interest_divisor, interest_cap));
+	const int32_t wonders = p->count_wonders_with_small_flag(biq::Building::treasury_interest, nullptr);
+	const int32_t had = p->treasury();
+	p->set_treasury(had + std::min((wonders * had) / interest_divisor, interest_cap));
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p->id || !(game->player_bits & civ3::bit(player(q)->id))) continue;
 		const int32_t owed = player(q)->unknown_e30[p->id];
 		int32_t v = owed;
 		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(player(q)->id)) {
-			const int32_t has = players::treasury(player(q));
+			const int32_t has = player(q)->treasury();
 			if (has < owed) v = has;
 		}
-		civ3::players::set_treasury(p, civ3::players::treasury(p) + v);
+		p->set_treasury(p->treasury() + v);
 	}
-	collect_income(p);
+	p->collect_income();
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p->id || !(game->player_bits & civ3::bit(player(q)->id))) continue;
 		int32_t v = p->unknown_e30[q];
 		if (civ3::net::is_multiplayer() && civ3::game::player_is_human(p->id)) {
-			const int32_t has = players::treasury(player(p->id));
+			const int32_t has = player(p->id)->treasury();
 			if (has < v) v = has;
 		}
-		civ3::players::set_treasury(p, players::treasury(p) - v);
+		p->set_treasury(p->treasury() - v);
 	}
-	if ((random::draw(&game->random, 4) & 0xFFFF) == 0) {
-		pay_unit_maintenance(p);
+	if ((game->random.draw(4) & 0xFFFF) == 0) {
+		p->pay_unit_maintenance();
 		pay_improvements(p);
 	} else {
 		pay_improvements(p);
-		pay_unit_maintenance(p);
+		p->pay_unit_maintenance();
 	}
 
-	civ3::players::advance_research(p);
+	p->advance_research();
 	if (!(civ3::net::is_multiplayer() && net::game_type() == game_type_2))
-		players::update_cities_and_units(p);
+		p->update_cities_and_units();
 	if (p->government == the_scenario().transition_government) {
 		if (p->anarchy_turns > 0) p->anarchy_turns = p->anarchy_turns - 1;
-		if (p->anarchy_turns == 0) players::choose_government(p);
+		if (p->anarchy_turns == 0) p->choose_government();
 	} else if (civ3::scenario::government(p->government)->war_weariness == war_weariness_revolts &&
-	           players::war_weariness(p) > revolt_weariness) {
-		players::start_revolution(p);
+	           p->war_weariness() > revolt_weariness) {
+		p->start_revolution();
 	}
-	civ3::culture::add_turn(&p->culture);
-	players::update_war_weariness(p);
+	p->culture.add_turn();
+	p->update_war_weariness();
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!(game->player_bits & civ3::bit(player(q)->id))) continue;
 		uint32_t& contact = p->contact[q];
 		if (!(contact & Player::has_contact)) continue;
 		contact = contact & ~Player::military_map;
 		uint8_t& d90 = p->unknown_d90[q];
-		if (d90 != 0 && (random::draw(&game->random, 3) & 0xFFFF) == 0) d90 = 0;
+		if (d90 != 0 && (game->random.draw(3) & 0xFFFF) == 0) d90 = 0;
 	}
 	if (!civ3::game::player_is_human(p->id)) p->plan_espionage();
 	if (!civ3::game::player_is_human(p->id)) {
 		p->consider_revolution();
 		p->consider_mobilization();
 	}
-	limit_rates(p);
+	p->limit_rates();
 	Palace* palace = &the_palaces()[p->id];
-	palaces::add_levels(palace, p->id);
-	if (palaces::can_upgrade(palace) &&
+	palace->add_levels(p->id);
+	if (palace->can_upgrade() &&
 	    p->id == civ3::game::the_interface().screen_player() && !civ3::net::is_multiplayer() && the_scenario().game_setup.unknown_1a72 == 0) {
 		palace_popup(palace);
 	}
 	if (p->id == civ3::game::the_interface().screen_player() && treasury_falls(p))
 		civ3::game::the_interface().notice(::source_literals::str_summary_low_treasury.ptr(), civ3::game::NoticeAction::none);
 }
-
-} // namespace civ3::players
 

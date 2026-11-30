@@ -17,7 +17,6 @@ namespace {
 
 using S = ScienceAdvisor;
 
-
 // The arrows, as the page they show from: the one before unless it is the
 // first, the next while players follow its eight.
 void show_arrows(S* self) {

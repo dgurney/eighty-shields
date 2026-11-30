@@ -93,7 +93,7 @@ void clear_rows_inline(NameList* rows) { name_list_clear(rows); }
 // The log's first turn shown again, its events emptied, inlined or by the
 // clear's call, and the list's selection, top row and lines none.
 void restart(B* self, bool inline_clear) {
-	self->turn = replay::first_turn_caught_up(the_replay(), &self->view);
+	self->turn = the_replay()->first_turn_caught_up(&self->view);
 	NameList* rows = &self->events.base()->rows;
 	if (inline_clear) clear_rows_inline(rows);
 	else name_list_clear(rows);
@@ -115,7 +115,7 @@ int32_t turn_number(B* self) { return self->turn->turn; }
 // The log's last turn's number, which the original asks before it reads the
 // turn shown's (0x0058d46a, 0x0058d4a7, 0x0058dcd8, 0x0058dd15): its catch-up
 // adds turns after the last, but changes none of the turns before.
-int32_t last_turn() { return replay::last_turn_number(the_replay()); }
+int32_t last_turn() { return the_replay()->last_turn_number(); }
 
 } // namespace
 
@@ -190,7 +190,7 @@ void replay_screen_set_up(B* self) {
 	engine::window_create(self, left, top, 0x400, 0x300, nullptr, 0x20, static_cast<Window*>(&the_main_screen()), nullptr, nullptr);
 	const auto read = [&](const char* name) {
 		char* const path =
-		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
+		    civ3::the_scenario().resolve(static_cast<const char*>(name), true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -236,7 +236,7 @@ void replay_screen_set_up(B* self) {
 	map_view_lay_out(&self->view, 0x1aa, 0xca, uint8_t{0});
 	self->playing = 0;
 	self->stepped_at = 0;
-	self->turn = replay::first_turn_caught_up(the_replay(), &self->view);
+	self->turn = the_replay()->first_turn_caught_up(&self->view);
 	victory_status_set_up(&the_victory_status(), true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	Picker* picker = self->the_picker();
@@ -373,7 +373,7 @@ void replay_screen_left_up(B* self, int32_t x, int32_t y) {
 			if (!self->turn) return sound(sound_back);
 		}
 		if (self->popup_open) return sound(sound_back);
-		if (!self->drawn) self->turn = replay::previous_turn(log);
+		if (!self->drawn) self->turn = log->previous_turn();
 		replay_undraw_turn(log, view, uint8_t{0});
 		self->drawn = 0;
 		refresh(self);
@@ -400,7 +400,7 @@ void replay_screen_left_up(B* self, int32_t x, int32_t y) {
 			self->drawn = 1;
 			const int32_t now_last = last_turn();
 			if (turn_number(self) < now_last) {
-				self->turn = replay::next_turn(log);
+				self->turn = log->next_turn();
 				self->drawn = 0;
 			}
 			refresh(self);
@@ -412,7 +412,7 @@ void replay_screen_left_up(B* self, int32_t x, int32_t y) {
 	// events emptied.
 	self->playing = 0;
 	while (self->turn) {
-		if (!self->drawn) self->turn = replay::previous_turn(log);
+		if (!self->drawn) self->turn = log->previous_turn();
 		self->drawn = 0;
 		replay_undraw_turn(log, view, uint8_t{1});
 	}
@@ -456,7 +456,7 @@ uint32_t replay_screen_tick(B* self) {
 				self->drawn = 1;
 				const int32_t now_last = last_turn();
 				if (turn_number(self) < now_last) {
-					self->turn = replay::next_turn(log);
+					self->turn = log->next_turn();
 					self->drawn = 0;
 				}
 				self->stepped_at = platform::timer::milliseconds();

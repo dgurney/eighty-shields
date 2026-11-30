@@ -125,12 +125,12 @@ void diplomacy_form_ask_peace(DiplomacyForm* self) {
 		diplomacy_form_reset_our_message_choices(self);
 		leader_art_mood_up(&self->leader);
 	};
-	if (players::ai_offer_peace(them(), ours(self), theirs(self), civ3::screen_player(), true)) {
+	if (them()->ai_offer_peace(ours(self), theirs(self), civ3::screen_player(), true)) {
 		if (self->mode != 2) self->mode = 3;
 		self->their_proposal = 1;
 		self->messages_said = self->messages_said + 1;
 		proposed(message_peace);
-	} else if (players::peace_terms(them(), ours(self), theirs(self), civ3::screen_player())) {
+	} else if (them()->peace_terms(ours(self), theirs(self), civ3::screen_player())) {
 		self->their_proposal = 1;
 		self->mode = 3;
 		self->outcome = 2;
@@ -176,8 +176,8 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		copy(ours, our_copy);
 		net::send_deal(&the_mp_object(), civ3::screen_player(), other(), &their_copy[0][0], &our_copy[0][0]);
 	} else {
-		players::apply_trade(player(civ3::screen_player()), other(), theirs, ours);
-		players::apply_trade(player(other()), civ3::screen_player(), ours, theirs);
+		player(civ3::screen_player())->apply_trade(other(), theirs, ours);
+		player(other())->apply_trade(civ3::screen_player(), ours, theirs);
 	}
 	// With peace among what the other gives, peace between the alliances.
 	for (TripleNode* item = theirs->head; item; item = item->next) {
@@ -186,7 +186,7 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		if (civ3::net::is_multiplayer())
 			mp_send_alliance_peace(&civ3::the_mp_object(), civ3::screen_player(), other());
 		else
-			players::make_alliance_peace(player(civ3::screen_player()), other());
+			player(civ3::screen_player())->make_alliance_peace(other());
 		break;
 	}
 	// Peace offered ends the meeting without ending the deals.
@@ -199,8 +199,8 @@ void diplomacy_form_accept_deal(DiplomacyForm* self, bool counted) {
 		if (civ3::net::is_multiplayer()) {
 			net::send_end_deals(&the_mp_object(), civ3::screen_player(), other());
 		} else {
-			players::end_deal_item(player(civ3::screen_player()), other(), 0, 0, 0);
-			players::end_deal_item(player(other()), civ3::screen_player(), 0, 0, 0);
+			player(civ3::screen_player())->end_deal_item(other(), 0, 0, 0);
+			player(other())->end_deal_item(civ3::screen_player(), 0, 0, 0);
 		}
 	}
 	self->first_their_offer = 0;
@@ -221,7 +221,7 @@ void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {
 	int32_t& shortfall = shortfall_storage, &third = third_storage;
 	const auto other = [&] { return self->other; };
 	const auto them = [&] { return player(other()); };
-	const int32_t answer = players::consider_trade(them(), ours(self), theirs(self), civ3::screen_player(), 0u, 1u, false, false, &shortfall, static_cast<int32_t*>(nullptr), &third);
+	const int32_t answer = them()->consider_trade(ours(self), theirs(self), civ3::screen_player(), 0u, 1u, false, false, &shortfall, static_cast<int32_t*>(nullptr), &third);
 	const auto refused = [&](int32_t message, int32_t arg) {
 		say(self, message, arg);
 		leader_art_mood_down(&self->leader);
@@ -233,7 +233,7 @@ void diplomacy_form_propose_deal(DiplomacyForm* self, int32_t how) {
 		const int32_t named = third;
 		if (answer < first_other_message) self->messages_said = self->messages_said + 1;
 		return refused(answer, named);
-	} else if (players::would_yield_to_demand(them(), civ3::screen_player(), shortfall)) {
+	} else if (them()->would_yield_to_demand(civ3::screen_player(), shortfall)) {
 		accepted = true;
 	} else {
 		set_relation(civ3::screen_player(), other(), relation_refused, 1);
@@ -269,7 +269,7 @@ void diplomacy_form_advise_trade(DiplomacyForm* self) {
 	const auto other = [&] { return self->other; };
 	const auto begin = [&] {
 		words->trade_word[0] = 0;
-		char* const noun = civ3::players::civ_noun(player(other()));
+		char* const noun = player(other())->civ_noun();
 		civ3::engine::text_param_string(0, noun, -1, -1);
 		return words->trade_word.ptr();
 	};
@@ -281,7 +281,7 @@ void diplomacy_form_advise_trade(DiplomacyForm* self) {
 	}
 	const char* section = ::source_literals::str_dipl_trade_their_embargo.ptr();
 	if (!player(other())->embargoes[civ3::screen_player()]) {
-		if (civ3::players::trade_route_to(mine(), other(), true)) return;
+		if (mine()->trade_route_to(other(), true)) return;
 		section = player_capitals_share_landmass(mine(), other()) ? ::source_literals::str_dipl_trade_land.ptr()
 		                                                                               : ::source_literals::str_dipl_trade_water.ptr();
 	}
@@ -297,7 +297,7 @@ bool player_capitals_share_landmass(Player* p, int32_t q) {
 	Map* map = &the_map();
 	const auto tile = [&](City* city) {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(int32_t{city->y}) + ((static_cast<uint32_t>(int32_t{city->x}) & 0xffff) >> 1)) & 0xffff;
-		return map::tile(map, static_cast<int32_t>(index));
+		return map->tile(static_cast<int32_t>(index));
 	};
 	Tile* here = tile(mine);
 	Tile* there = tile(theirs);

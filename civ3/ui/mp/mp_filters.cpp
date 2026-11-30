@@ -136,7 +136,7 @@ void mp_filters_load_background(MpFilters* self) {
 	Surface surface_storage{};
 	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	char* const path = paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_filters_background.ptr(), true);
+	char* const path = civ3::the_scenario().resolve(::source_literals::str_filters_background.ptr(), true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
 	engine::WindowSurface* jgl = static_cast<engine::WindowSurface*>(surface->jgl_surface);
 	uint32_t height = 0, width = 0;

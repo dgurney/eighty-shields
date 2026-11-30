@@ -84,8 +84,8 @@ struct Around {
 	void at_called(City* city, int32_t k, int32_t& x, int32_t& y) const {
 		Map* map = &civ3::the_map();
 		civ3::map::neighbor_offset(k, dx, dy);
-		x = civ3::map::wrap_x(map, city->x + (*dx));
-		y = civ3::map::wrap_y(map, city->y + (*dy));
+		x = map->wrap_x(city->x + (*dx));
+		y = map->wrap_y(city->y + (*dy));
 	}
 };
 
@@ -93,15 +93,13 @@ struct Around {
 // army of a player with a larger armies' small wonder, less what it carries.
 int32_t room(Unit* u) {
 	int32_t capacity = civ3::scenario::unit_type(u->type)->capacity;
-	if (civ3::units::has_ability(u, UnitType::army) &&
-	    civ3::players::count_wonders_with_small_flag(civ3::player(u->owner), larger_armies, nullptr) > 0)
+	if (u->has_ability(UnitType::army) &&
+	    civ3::player(u->owner)->count_wonders_with_small_flag(larger_armies, nullptr) > 0)
 		capacity = capacity + 1;
-	return static_cast<int32_t>(static_cast<uint32_t>(capacity) - static_cast<uint32_t>(civ3::units::carried_count(u)));
+	return static_cast<int32_t>(static_cast<uint32_t>(capacity) - static_cast<uint32_t>(u->carried_count()));
 }
 
 } // namespace
-
-namespace civ3::cities {
 
 // The value of a tile (x, y) the city could work, the city short of
 // `food_needed` food: its food weighed only where growth needs no
@@ -109,29 +107,30 @@ namespace civ3::cities {
 // shields toward an order that still costs more and its commerce by the
 // governor's emphases (none under a catastrophic corruption's government);
 // a starving city weighs the food that covers its shortfall above all.
-int32_t ai_tile_value(City* city, int32_t x, int32_t y, int32_t food_needed) {
+int32_t civ3::City::ai_tile_value(int32_t x, int32_t y, int32_t food_needed) {
+	City* city = this;
 	int32_t left = static_cast<int32_t>(static_cast<uint32_t>(city->yields[City::food_surplus]) - static_cast<uint32_t>(food_needed));
-	if (requires_improvement_to_grow(city) == -1) left = static_cast<int32_t>(static_cast<uint32_t>(left) - 2);
+	if (city->requires_improvement_to_grow() == -1) left = static_cast<int32_t>(static_cast<uint32_t>(left) - 2);
 	const bool starving = left < 0;
 	int32_t value = 0;
 	if (government(city)->corruption != catastrophic) {
-		if (order_cost(city) > city->shields) {
+		if (city->order_cost() > city->shields) {
 			const int32_t w = starving ? 4 : (city->governor & emphasises_shields) ? 0x40 : 0x10;
-			value = tile_yield_at(city, shields, x, y) * w;
+			value = city->tile_yield_at(::shields, x, y) * w;
 		}
 		const int32_t w = starving ? 1 : (city->governor & emphasises_commerce) ? 4 : 1;
-		value = value + tile_yield_at(city, commerce, x, y) * w;
+		value = value + city->tile_yield_at(::commerce, x, y) * w;
 	}
-	const int32_t food_here = tile_yield_at(city, food, x, y);
+	const int32_t food_here = city->tile_yield_at(::food, x, y);
 	if (starving) {
 		const int32_t over = left + food_here;
 		const int32_t covering = static_cast<int32_t>(static_cast<uint32_t>(food_here) - static_cast<uint32_t>(over < 0 ? 0 : over));
 		const int32_t emphasis = (city->governor & emphasises_food) == emphasises_food ? 4 : 1;
-		const int32_t growth = requires_improvement_to_grow(city) == -1 ? 4 : 0;
+		const int32_t growth = city->requires_improvement_to_grow() == -1 ? 4 : 0;
 		return growth * (static_cast<int32_t>(static_cast<uint32_t>(food_here) - static_cast<uint32_t>(covering))) * emphasis + covering * 16 + value;
 	}
 	const int32_t emphasis = (city->governor & emphasises_food) == emphasises_food ? 4 : 1;
-	const int32_t growth = requires_improvement_to_grow(city) == -1 ? 4 : 0;
+	const int32_t growth = city->requires_improvement_to_grow() == -1 ? 4 : 0;
 	return value + growth * emphasis * food_here;
 }
 
@@ -139,44 +138,47 @@ int32_t ai_tile_value(City* city, int32_t x, int32_t y, int32_t food_needed) {
 // more defenders than it wants, or nothing better to build, yes; for a type
 // of less defence than its best, no; else whether its defensive units on its
 // tile not escorting and as strong as the best are no more than it wants.
-bool ai_keeps(City* city, int32_t type) {
+uint8_t civ3::City::keeps_defender(int32_t type) {
+	City* city = this;
 	int32_t walk_storage{};
 	const units::Stack walk{&walk_storage};
-	if (defenders_here(city) <= defenders_wanted(city)) return true;
+	if (defenders_here(city) <= ::defenders_wanted(city)) return true;
 	const int32_t best = static_cast<int32_t>(city->best_defender(0, 0));
 	if (best == -1) return true;
 	if (civ3::scenario::unit_type(type)->defence < civ3::scenario::unit_type(best)->defence) return false;
 	int32_t strong = 0;
 	Map* map = &the_map();
-	if (civ3::map::in_bounds(map, city->x, city->y)) {
+	if (map->in_bounds(city->x, city->y)) {
 		IdList* units = &the_unit_list();
 		for (int32_t id = walk.first(civ3::map::tile_at(city->x, city->y)); id != -1; id = walk.after()) {
 			Unit* u = find_unit(units, id);
 			if (!u || !strategy(u->type, defence_strategy)) continue;
-			if (units::escortee(u) != -1) continue;
-			if (units::defence_strength(u) >= civ3::scenario::unit_type(best)->defence) ++strong;
+			if (u->escorted_unit() != -1) continue;
+			if (u->defence_strength() >= civ3::scenario::unit_type(best)->defence) ++strong;
 		}
 	}
-	return strong <= defenders_wanted(city);
+	return strong <= ::defenders_wanted(city);
 }
 
 // Slot method_2c: whether its defenders reach what it wants (with an enemy
 // near, at least 2), else one fewer (at least 2).
-bool ai_enough_defenders(City* city) {
+uint8_t civ3::City::enough_defenders() {
+	City* city = this;
 	Player* owner = player(city->owner);
-	const bool enemy = static_cast<uint8_t>(civ3::players::find_enemy_near(owner, static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr))) != 0;
+	const bool enemy = static_cast<uint8_t>(owner->find_enemy_near(static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr))) != 0;
 	int32_t need;
 	if (enemy) {
-		need = defenders_wanted(city) < 2 ? 2 : defenders_wanted(city);
+		need = ::defenders_wanted(city) < 2 ? 2 : ::defenders_wanted(city);
 	} else {
-		need = defenders_wanted(city) - 1 < 2 ? 2 : defenders_wanted(city) - 1;
+		need = ::defenders_wanted(city) - 1 < 2 ? 2 : ::defenders_wanted(city) - 1;
 	}
 	return defenders_here(city) >= need;
 }
 
 // Slot method_30: whether a tile of its area that it controls has pollution
 // or craters (none for player 0, the slot's argument).
-bool ai_has_polluted_tile(City* city) {
+uint8_t civ3::City::has_polluted_tile() {
+	City* city = this;
 	int32_t around_value{};
 	constexpr uint32_t depth = 0x1c;
 	int32_t around_storage{};
@@ -185,8 +187,8 @@ bool ai_has_polluted_tile(City* city) {
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		int32_t x, y;
 		around.at(city, k, x, y);
-		if (!civ3::map::in_bounds(map, x, y)) continue;
-		if (!controls_tile(city, k, true)) continue;
+		if (!map->in_bounds(x, y)) continue;
+		if (!city->controls_tile(k, true)) continue;
 		if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->has_pollution_or_craters(0))) return true;
 	}
 	return false;
@@ -194,7 +196,8 @@ bool ai_has_polluted_tile(City* city) {
 
 // Slot worst_worked_tile: of the tiles in its area, the one of the least
 // value for its own food (ai_tile_value), or 0.
-int32_t worst_worked_tile(City* city) {
+int32_t civ3::City::worst_worked_tile() {
+	City* city = this;
 	int32_t around_value{};
 	constexpr uint32_t depth = 0x20;
 	int32_t around_storage{};
@@ -204,9 +207,9 @@ int32_t worst_worked_tile(City* city) {
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		int32_t x, y;
 		around.at(city, k, x, y);
-		if (!civ3::map::in_bounds(map, x, y)) continue;
+		if (!map->in_bounds(x, y)) continue;
 		if (civ3::map::tile_at(x, y)->city_area != city->id) continue;
-		const int32_t v = ai_tile_value(city, x, y, tile_yield_at(city, food, x, y));
+		const int32_t v = city->ai_tile_value(x, y, city->tile_yield_at(::food, x, y));
 		if (v < least) {
 			least = v;
 			chosen = k;
@@ -224,7 +227,8 @@ int32_t worst_worked_tile(City* city) {
 // better free one, up to 100 times. Idle citizens left are made specialists
 // of the most luxury, science and tax that its owner's techs allow, science
 // or tax first by what its research wants, or of none.
-void assign_citizens(City* city, uint32_t keep) {
+void civ3::City::assign_citizens(uint32_t keep) {
+	City* city = this;
 	int32_t called_value{};
 	int32_t inlined_value{};
 	constexpr uint32_t depth = 0x30;
@@ -243,7 +247,7 @@ void assign_citizens(City* city, uint32_t keep) {
 	const int32_t research = civ3::player(own)->research;
 	if (research != civ3::the_scenario().tech_count && p->tax_rate > p->science_rate) {
 		const int32_t least = civ3::the_scenario().rules.min_research_turns;
-		science = players::research_turns(p, research, false) > least;
+		science = p->turns_to_research(research, false) > least;
 	}
 	if (human) {
 		if (science) {
@@ -252,13 +256,13 @@ void assign_citizens(City* city, uint32_t keep) {
 			science = true;
 		}
 	}
-	if (managed) reset_specialists(city, city->population.specialists, -1);
+	if (managed) city->reset_specialists(city->population.specialists, -1);
 	for (int32_t k = 1; k < area_tiles; ++k) {
-		if (!managed && controls_tile(city, k, true)) continue;
+		if (!managed && city->controls_tile(k, true)) continue;
 		int32_t x, y;
 		called.at_called(city, k, x, y);
-		if (!map::in_bounds(map, x, y)) continue;
-		if (civ3::map::tile_at(x, y)->city_area == city->id) stop_working_tile(city, k);
+		if (!map->in_bounds(x, y)) continue;
+		if (civ3::map::tile_at(x, y)->city_area == city->id) city->stop_working_tile(k);
 	}
 	// The free tile it controls of the most value, or 0.
 	const auto best_free = [&](const Around& around, bool call_wraps) {
@@ -270,9 +274,9 @@ void assign_citizens(City* city, uint32_t keep) {
 			} else {
 				around.at(city, k, x, y);
 			}
-			if (!civ3::map::in_bounds(map, x, y) || civ3::map::tile_at(x, y)->city_area != -1) continue;
-			if (!controls_tile(city, k, true)) continue;
-			const int32_t v = ai_tile_value(city, x, y, 0);
+			if (!map->in_bounds(x, y) || civ3::map::tile_at(x, y)->city_area != -1) continue;
+			if (!city->controls_tile(k, true)) continue;
+			const int32_t v = city->ai_tile_value(x, y, 0);
 			if (v > most) {
 				most = v;
 				chosen = k;
@@ -280,18 +284,18 @@ void assign_citizens(City* city, uint32_t keep) {
 		}
 		return chosen;
 	};
-	while (idle_workers(city) > 0) {
+	while (city->idle_workers() > 0) {
 		const int32_t k = best_free(inlined, true);
 		if (k == 0) break;
-		start_working_tile(city, k);
+		city->start_working_tile(k);
 	}
 	if (managed) {
-		const auto entertainer = static_cast<uint32_t>(civ3::cities::best_specialist(city, 0));
-		const auto moods = [&](int32_t m) { return citizens_in_mood(city, m); };
+		const auto entertainer = static_cast<uint32_t>(city->best_specialist(0));
+		const auto moods = [&](int32_t m) { return city->citizens_in_mood(m); };
 		for (;;) {
 			const int32_t unhappy = moods(Citizen::unhappy);
 			if (moods(Citizen::happy) >= unhappy) break;
-			if (!static_cast<uint32_t>(civ3::cities::add_specialists(city, 1, false, static_cast<int32_t>(entertainer)))) break;
+			if (!static_cast<uint32_t>(city->add_specialists(1, false, static_cast<int32_t>(entertainer)))) break;
 		}
 		for (int32_t swaps = 0;;) {
 			++swaps;
@@ -302,19 +306,19 @@ void assign_citizens(City* city, uint32_t keep) {
 			int32_t bx, by, wx, wy;
 			inlined.at(city, better, bx, by);
 			inlined.at(city, worst, wx, wy);
-			const int32_t gain = ai_tile_value(city, bx, by, tile_yield_at(city, food, wx, wy));
-			const int32_t kept = ai_tile_value(city, wx, wy, tile_yield_at(city, food, wx, wy));
+			const int32_t gain = city->ai_tile_value(bx, by, city->tile_yield_at(::food, wx, wy));
+			const int32_t kept = city->ai_tile_value(wx, wy, city->tile_yield_at(::food, wx, wy));
 			if (gain <= kept) break;
-			stop_working_tile(city, worst);
-			start_working_tile(city, better);
+			city->stop_working_tile(worst);
+			city->start_working_tile(better);
 			if (swaps >= most_swaps) break;
 		}
 	}
-	while (idle_workers(city) > 0) {
+	while (city->idle_workers() > 0) {
 		int32_t most = 0, chosen = -1;
 		for (int32_t k = 0; k < the_scenario().citizen_count; ++k) {
 			auto& z = civ3::the_scenario().citizens[k];
-			if (!players::has_tech(p, z.required_tech)) continue;
+			if (!p->has_tech(z.required_tech)) continue;
 			const int32_t first = science ? z.research : z.tax, second = science ? z.tax : z.research;
 			const int32_t v = z.luxury + (second + first * 2) * 2;
 			if (v > most) {
@@ -323,16 +327,17 @@ void assign_citizens(City* city, uint32_t keep) {
 			}
 		}
 		if (chosen < 0) {
-			add_specialists(city, idle_workers(city), true, -1);
+			city->add_specialists(city->idle_workers(), true, -1);
 			return;
 		}
-		civ3::cities::add_specialists(city, 1, true, chosen);
+		city->add_specialists(1, true, chosen);
 	}
 }
 
 // Slot method_44 (`exact`): the tiles of its area on its landmass and in its
 // owner's territory where its slot instruct_worker finds no job.
-int32_t ai_tiles_without_jobs(City* city, uint32_t exact) {
+int32_t civ3::City::tiles_without_jobs(uint32_t exact) {
+	City* city = this;
 	int32_t around_value{};
 	constexpr uint32_t depth = 0x28;
 	int32_t around_storage{};
@@ -343,7 +348,7 @@ int32_t ai_tiles_without_jobs(City* city, uint32_t exact) {
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		int32_t x, y;
 		around.at(city, k, x, y);
-		if (!civ3::map::in_bounds(map, x, y)) continue;
+		if (!map->in_bounds(x, y)) continue;
 		if (civ3::map::tile_at(x, y)->get_landmass() != land) continue;
 		const auto territory = static_cast<uint8_t>(civ3::map::tile_at(x, y)->get_territory());
 		if (territory != city->owner) continue;
@@ -353,7 +358,8 @@ int32_t ai_tiles_without_jobs(City* city, uint32_t exact) {
 }
 
 // Slot supported_units: its owner's units of its id's ai_city.
-int32_t supported_units(City* city) {
+int32_t civ3::City::supported_units() {
+	City* city = this;
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t i = 0; i <= units->last; ++i) {
@@ -369,11 +375,12 @@ int32_t supported_units(City* city) {
 // takes more than 2 turns, if its government hurries with citizens that
 // half its size covers or with gold above sixteen per city and a thousand
 // over its treasury-interest wonders.
-void ai_rush_unit(City* city) {
+void civ3::City::rush_unit() {
+	City* city = this;
 	CityOrder storage{};
 	CityOrder* order = &storage;
 	const auto type = &order->type, id = &order->id;
-	get_order(city, type, id);
+	city->get_order(type, id);
 	if (*type != City::improvement || [&] {
 		    auto& b = civ3::the_scenario().buildings[*id];
 		    const uint32_t kinds = b.characteristics;
@@ -381,21 +388,21 @@ void ai_rush_unit(City* city) {
 		           (kinds & biq::Building::small_wonder) != biq::Building::small_wonder && b.spaceship_part == -1;
 	    }())
 		city->ai_set_production(0);
-	if (shields_toward_order(city) <= 0) return;
+	if (city->shields_toward_order() <= 0) return;
 	if (city->order.type != City::unit) return;
 	if (!strategy(city->order.id, offence_strategy) && !strategy(city->order.id, defence_strategy)) return;
 	const int32_t hurrying = government(city)->hurrying;
 	if (hurrying == biq::Government::forced_labor &&
-	    hurry_citizens(city, 0) > city->population.size / 2)
+	    city->hurry_citizens(0) > city->population.size / 2)
 		return;
 	if (government(city)->hurrying == biq::Government::paid) {
 		Player* p = player(city->owner);
 		int32_t reserve = static_cast<int32_t>(static_cast<uint32_t>(civ3::player(city->owner)->city_count) << 4);
-		const int32_t wonders = players::count_wonders_with_small_flag(p, biq::Building::treasury_interest, nullptr);
+		const int32_t wonders = p->count_wonders_with_small_flag(biq::Building::treasury_interest, nullptr);
 		if (wonders > 0) reserve = reserve + 1000 / wonders;
 		if (p->gold_rest + p->gold_key <= reserve) return;
 	}
-	if (order_turns(city, &city->order, true) > 2) hurry(city, 8);
+	if (city->order_turns(&city->order, true) > 2) city->hurry(8);
 }
 
 // Slot method_54: the wonder order of another city of its owner's with
@@ -405,7 +412,8 @@ void ai_rush_unit(City* city) {
 // nearer the capital than that one [likely: the forbidden palace's spread].
 // Without a capital or such an order, the costliest it can build where it
 // has eight turns' shields toward its order, else the AI's choice.
-void ai_take_wonder(City* city) {
+void civ3::City::take_wonder() {
+	City* city = this;
 	int32_t id_storage{};
 	int32_t type_storage{};
 	int32_t* const type = &type_storage, *id = &id_storage;
@@ -418,8 +426,8 @@ void ai_take_wonder(City* city) {
 		for (int32_t i = 0; i <= cities->last; ++i) {
 			City* other(static_cast<City*>(cities->object(i)));
 			if (!other || other->owner != city->owner) continue;
-			if (shields_toward_order(other) >= shields_toward_order(city)) continue;
-			get_order(other, type, id);
+			if (other->shields_toward_order() >= city->shields_toward_order()) continue;
+			other->get_order(type, id);
 			if ((*type) != City::improvement) continue;
 			const int32_t b = (*id);
 			auto& bldg = civ3::the_scenario().buildings[b];
@@ -432,13 +440,13 @@ void ai_take_wonder(City* city) {
 				int32_t dx = absolute(static_cast<int32_t>(static_cast<uint32_t>(int32_t{other->x}) - static_cast<uint32_t>(int32_t{capital->x})));
 				if ((map->wrap_flags & Map::wraps_x) && dx > map->width / 2) dx = static_cast<int32_t>(static_cast<uint32_t>(map->width) - static_cast<uint32_t>(dx));
 				dx = absolute(dx);
-				const int32_t dy = absolute(map::distance_y(map, int32_t{other->y}, int32_t{capital->y}));
+				const int32_t dy = absolute(map->distance_y(int32_t{other->y}, int32_t{capital->y}));
 				const int32_t longer = dx > dy ? dx : dy, shorter = dx > dy ? dy : dx;
-				const int32_t to_city = map::distance(map, int32_t{city->x}, int32_t{city->y}, int32_t{capital->x}, int32_t{capital->y});
+				const int32_t to_city = map->distance(int32_t{city->x}, int32_t{city->y}, int32_t{capital->x}, int32_t{capital->y});
 				const int32_t to_other = longer - ((dx + dy) / 2 - shorter + 1) / 2;
 				if (to_city < to_other) continue;
 			}
-			if (!can_build_improvement(city, b, 0u)) continue;
+			if (!city->can_build_improvement(b, 0u)) continue;
 			if (bldg.cost > most) {
 				most = bldg.cost;
 				chosen = other;
@@ -448,13 +456,13 @@ void ai_take_wonder(City* city) {
 	if (chosen) {
 		(*type) = chosen->order.type;
 		(*id) = chosen->order.id;
-		set_production(city, chosen->order.type, chosen->order.id, 0u);
+		city->set_production(chosen->order.type, chosen->order.id, 0u);
 		chosen->take_wonder();
 		return;
 	}
 	const int32_t net = city->yields[City::shields_net];
 	const int32_t turns_of = net < 1 ? 1 : net;
-	if (shields_toward_order(city) >= turns_of * 8) {
+	if (city->shields_toward_order() >= turns_of * 8) {
 		city->build_costliest();
 	} else {
 		city->ai_set_production(0);
@@ -465,19 +473,19 @@ void ai_take_wonder(City* city) {
 // land unit that captures no one, can rescue none and can defend, of
 // offence or defence (for a type, one of defence above 0); a ship or an
 // aircraft with room left (for a type, of a capacity above 0).
-bool ai_counts_unit(City*, Unit* u, int32_t type) {
+uint32_t civ3::City::counts_unit(Unit* u, int32_t type) {
 	UnitType* t = civ3::scenario::unit_type(u ? u->type : type);
 	const int32_t cls = t->unit_class;
 	if (cls == UnitType::sea || cls == UnitType::air) {
 		if (!u) return t->capacity > 0;
 		if (room(u) < 0) return false;
-		return static_cast<int32_t>(static_cast<uint32_t>(units::capacity(u)) - static_cast<uint32_t>(units::carried_count(u))) > 0;
+		return static_cast<int32_t>(static_cast<uint32_t>(u->capacity()) - static_cast<uint32_t>(u->carried_count())) > 0;
 	}
 	if (cls != UnitType::land) return false;
 	if (u) {
 		if (u->captive_race != -1) return false;
-		if (units::can_rescue_captive(u)) return false;
-		if (units::defence_strength(u) <= 0) return false;
+		if (u->can_rescue_captive()) return false;
+		if (u->defence_strength() <= 0) return false;
 		return strategy(u->type, offence_strategy) || strategy(u->type, defence_strategy);
 	}
 	if (t->defence <= 0) return false;
@@ -491,7 +499,8 @@ bool ai_counts_unit(City*, Unit* u, int32_t type) {
 // room within 169 tiles of it (`ships`); whether it has flag units and no
 // fewer than its land units the AI counts, the ships enough (`holds`).
 // Whether either is so.
-bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships) {
+uint8_t civ3::City::flag_needs(int32_t* flags, uint8_t* holds, uint8_t* ships) {
+	City* city = this;
 	int32_t around_value{};
 	constexpr uint32_t depth = 0x2c, tiles_around = 0xa9;
 
@@ -507,17 +516,17 @@ bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships) {
 	Map* map = &the_map();
 	int32_t carried = 0, captors = 0, counted = 0;
 	const int16_t land = civ3::map::tile_at(city->x, city->y)->get_landmass();
-	const bool away = players::capital_landmass(player(city->owner)) != land;
+	const bool away = player(city->owner)->capital_landmass() != land;
 	IdList* units = &the_unit_list();
 	const auto counts = [&](Unit* u) {
 		return city->counts_unit(u, static_cast<int32_t>(none)) != 0;
 	};
-	if (map::in_bounds(map, int32_t{city->x}, int32_t{city->y})) {
+	if (map->in_bounds(int32_t{city->x}, int32_t{city->y})) {
 		for (int32_t id = walk.first(civ3::map::tile_at(city->x, city->y)); id != -1; id = walk.after()) {
 			Unit* u = find_unit(units, id);
 			if (!u) continue;
 			const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
-			if (units::has_ability(u, UnitType::flag_unit)) {
+			if (u->has_ability(UnitType::flag_unit)) {
 				(*flags) = (*flags) + 1;
 			} else if (cls == UnitType::sea || cls == UnitType::air) {
 				if (away && counts(u)) ++carried;
@@ -531,9 +540,9 @@ bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships) {
 	if (away && captors > carried) {
 		for (int32_t k = 0; k < static_cast<int32_t>(tiles_around) && carried < captors; ++k) {
 			map::neighbor_offset(k, around.dx, around.dy);
-			const int32_t x = map::wrap_x(map, city->x + (*around.dx));
+			const int32_t x = map->wrap_x(city->x + (*around.dx));
 			const int32_t y = civ3::map::wrap_coord(city->y + (*around.dy), map->height, map->wrap_flags & Map::wraps_y);
-			if (!map::in_bounds(map, x, y)) continue;
+			if (!map->in_bounds(x, y)) continue;
 			for (int32_t id = walk.first(civ3::map::tile_at(x, y)); id != -1; id = walk.after()) {
 				Unit* u = find_unit(units, id);
 				if (!u || civ3::scenario::unit_type(u->type)->unit_class == UnitType::land || u->owner != int32_t{city->owner}) continue;
@@ -549,6 +558,4 @@ bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships) {
 	(*holds) = holding ? 1 : 0;
 	return short_of_ships || holding;
 }
-
-} // namespace civ3::cities
 

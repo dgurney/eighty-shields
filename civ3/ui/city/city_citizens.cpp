@@ -51,12 +51,12 @@ biq::Citizen* citizen_kind(int32_t t) {
 }
 
 bool is_specialist(Citizen* z) {
-	return (static_cast<uint8_t>(static_cast<uint32_t>(civ3::citizens::is_specialist(z))) != 0);
+	return (static_cast<uint8_t>(static_cast<uint32_t>(z->is_specialist())) != 0);
 }
 
 // Whether the city's owner knows the advance that the citizen kind needs.
 bool can_be(City* city, int32_t t) {
-	return players::has_tech(player(city->owner), citizen_kind(t)->required_tech);
+	return player(city->owner)->has_tech(citizen_kind(t)->required_tech);
 }
 
 // The citizen of slot `k` of the city's, or none.
@@ -81,7 +81,7 @@ template <class F> bool let_go(City* city, int32_t index, F recompute) {
 		Citizen* z = citizen_at(city, k);
 		if (!z || z->tile != static_cast<uint32_t>(index)) continue;
 		z->tile = 0;
-		civ3::cities::set_tile_worked(city, index, false);
+		city->set_tile_worked(index, false);
 		recompute();
 		return true;
 	}
@@ -101,9 +101,9 @@ template <class F> void recompute_after_kind(City* city, F resisting) {
 		    (size - resisting()) * civ3::the_scenario().rules.food_per_citizen;
 	}
 	city->yields[City::food_surplus] = city->tile_yields[0] - city->yields[City::food_eaten];
-	cities::recompute_production(city);
-	cities::recompute_commerce(city);
-	cities::recompute_happiness(city);
+	city->recompute_production();
+	city->recompute_commerce();
+	city->recompute_happiness();
 }
 
 // A citizen made of kind `t`: a specialist's mood where it is not the
@@ -136,8 +136,8 @@ void city_toggle_tile(City* city, int32_t index) {
 	int32_t& dx = dx_storage, &dy = dy_storage;
 	Map* m = &the_map();
 	map::neighbor_offset(index, &dx, &dy);
-	const int32_t x = map::wrap_x(m, int32_t{city->x} + dx);
-	const int32_t y = map::wrap_y(m, int32_t{city->y} + dy);
+	const int32_t x = m->wrap_x(int32_t{city->x} + dx);
+	const int32_t y = m->wrap_y(int32_t{city->y} + dy);
 	if (x < 0 || x >= m->width || y < 0 || y >= m->height) return;
 	if (city->governor & governs_citizens) {
 		if (!civ3::net::is_multiplayer() && ask_governor(&game_popup_storage) == 1) return;
@@ -147,22 +147,22 @@ void city_toggle_tile(City* city, int32_t index) {
 		city->assign_citizens(1);
 		return;
 	}
-	Tile* tile = civ3::map::tile_at(m, x, y);
+	Tile* tile = m->tile_at(x, y);
 	if (tile->city_area == city->id) {
 		Citizen* worker = worker_of(city, index);
-		civ3::cities::make_specialist(city, worker, -1);
+		city->make_specialist(worker, -1);
 		return;
 	}
-	if (civ3::map::tile_at(m, x, y)->city_area != -1) return;
-	if (!cities::controls_tile(city, index, true)) return;
+	if (m->tile_at(x, y)->city_area != -1) return;
+	if (!city->controls_tile(index, true)) return;
 	if (city->population.specialists == 0) {
 		const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(city->worst_worked_tile()));
 		if (spare == 0) return;
-		let_go(city, spare, [&] { civ3::cities::recompute_food_and_yields(city); });
+		let_go(city, spare, [&] { city->recompute_food_and_yields(); });
 	} else {
-		civ3::cities::reset_specialists(city, 1, -1);
+		city->reset_specialists(1, -1);
 	}
-	civ3::cities::start_working_tile(city, index);
+	city->start_working_tile(index);
 }
 
 bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, Window* form) {
@@ -213,10 +213,10 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[at / sizeof(uint32_t)]);
 	};
 	const auto recompute_food = [&] {
-		civ3::cities::update_food_consumption(city);
-		cities::recompute_production(city);
-		cities::recompute_commerce(city);
-		cities::recompute_happiness(city);
+		city->update_food_consumption();
+		city->recompute_production();
+		city->recompute_commerce();
+		city->recompute_happiness();
 	};
 	const auto add = [&](int32_t id, char* text) {
 		context_menu_add_item(menu, id, reinterpret_cast<int8_t*>(text), false, nullptr);
@@ -229,7 +229,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		add(convert, label(labels::convert_to_specialist));
 		items = 1;
 	}
-	if ((static_cast<uint8_t>(static_cast<uint32_t>(civ3::cities::can_draft(city, citizen))) != 0)) {
+	if ((static_cast<uint8_t>(static_cast<uint32_t>(city->can_draft(citizen))) != 0)) {
 		add(draft, label(labels::draft_citizen));
 		++items;
 	}
@@ -242,7 +242,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		if (civ3::net::is_multiplayer())
 			net::send_city_citizens(&the_mp_object(), city->id, ~0u, ~0u, ~0u, 0);
 		else
-			civ3::cities::draft(city);
+			city->draft();
 		return done();
 	}
 	if (chosen != convert) return done();
@@ -260,7 +260,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 			return done();
 		}
 		set_kind(citizen, kind);
-		recompute_after_kind(city, [&] { return static_cast<int32_t>(static_cast<uint32_t>(civ3::cities::resisting_citizens(city, -1))); });
+		recompute_after_kind(city, [&] { return static_cast<int32_t>(static_cast<uint32_t>(city->resisting_citizens(-1))); });
 		return done();
 	}
 	const int32_t spare = static_cast<int32_t>(static_cast<uint32_t>(city->worst_worked_tile()));
@@ -271,7 +271,7 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		if (network)
 			net::send_city_citizens(&the_mp_object(), city->id, kind, ~0u, worker->index, 0);
 		else
-			civ3::cities::make_specialist(city, worker, kind);
+			city->make_specialist(worker, kind);
 		return done();
 	}
 	if (network) {
@@ -280,14 +280,14 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	}
 	const int32_t freed = int32_t{citizen->tile};
 	if (freed) let_go(city, freed, recompute_food);
-	civ3::cities::make_specialist(city, citizen, kind);
+	city->make_specialist(citizen, kind);
 	if (const int32_t other = int32_t{worker->tile}) let_go(city, other, recompute_food);
 	for (int32_t k = 0; k <= city->citizens.last; ++k) {
 		Citizen* z = citizen_at(city, k);
 		if (!z || z->status || is_specialist(z) || z->tile) continue;
 		z->tile = static_cast<uint8_t>(freed);
-		civ3::cities::set_tile_worked(city, freed, true);
-		civ3::cities::recompute_food_and_yields(city);
+		city->set_tile_worked(freed, true);
+		city->recompute_food_and_yields();
 		break;
 	}
 	return done();
@@ -301,8 +301,8 @@ void citizen_set_tip(Citizen* z) {
 	z->tip[0] = 0;
 	auto& ctzn = civ3::the_scenario().citizens[z->worker_type];
 	civ3::engine::text_param_string(0, ctzn.name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const uint32_t q = static_cast<uint32_t>(civ3::biq::civilization::player(&civ3::the_scenario().civilizations[z->race]));
-	char* const formal = civ3::players::civ_formal_name(civ3::player(q));
+	const uint32_t q = static_cast<uint32_t>(civ3::the_scenario().civilizations[z->race].player());
+	char* const formal = civ3::player(q)->civ_formal_name();
 	civ3::engine::text_param_string(1, formal, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t k = z->worker_type != the_scenario().default_citizen ? specialist_template : z->mood;
 	civ3::engine::process_text_snippet(the_citizen_art().description_templates[k].ptr(), z->tip.ptr());

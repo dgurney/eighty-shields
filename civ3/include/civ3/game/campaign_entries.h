@@ -5,29 +5,11 @@
 
 namespace civ3::game {
 
-uint32_t campaign_entry_clear(civ3::CampaignEntry* e);
-uint32_t campaign_entry_record_size(civ3::CampaignEntry* e);
-uint32_t campaign_record_write(civ3::CampaignRecord* r, uint8_t* bytes);
-uint32_t campaign_record_record_size(civ3::CampaignRecord* r);
-uint32_t campaign_record_clear(civ3::CampaignRecord* r);
-
-CampaignEntry* campaign_entry_assign(CampaignEntry* to, CampaignEntry* from);
 CampaignEntry* campaign_entry_construct_copy(CampaignEntry* to, CampaignEntry* from);
-void campaign_entries_destroy(CampaignEntries* entries, CampaignEntry* first, CampaignEntry* last);
 CampaignEntry* campaign_entries_construct_range(CampaignEntries* entries, CampaignEntry* first, CampaignEntry* last, CampaignEntry* to);
 void campaign_entries_construct_n(CampaignEntries* entries, CampaignEntry* to, uint32_t n, CampaignEntry* value);
 void campaign_entries_fill(CampaignEntry* first, CampaignEntry* last, CampaignEntry* value);
 CampaignEntry* campaign_entries_copy_backward(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to);
 CampaignEntry* campaign_entries_copy(CampaignEntry* first, CampaignEntry* last, CampaignEntry* to);
-int32_t campaign_entries_size(CampaignEntries* entries);
-void campaign_entries_insert(CampaignEntries* entries, CampaignEntry* pos, uint32_t n, CampaignEntry* value);
-CampaignEntry* campaign_entries_erase(CampaignEntries* entries, CampaignEntry* first, CampaignEntry* last);
-void campaign_entries_resize(CampaignEntries* entries, uint32_t n, CampaignEntry* value);
-void campaign_entries_reset(CampaignEntries* entries);
-uint32_t campaign_entry_set_fourcc(CampaignEntry* entry, const char* text);
-void campaign_entry_destruct(CampaignEntry* entry);
-uint32_t campaign_entry_write(CampaignEntry* entry, void* bytes);
-uint32_t campaign_record_read(CampaignRecord* record, void* bytes);
-CampaignRecord* campaign_record_delete(CampaignRecord* record, uint32_t flags);
 
 } // namespace civ3::game

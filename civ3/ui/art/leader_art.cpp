@@ -106,7 +106,7 @@ int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int3
 	backward_name = nullptr;
 	leader_art_files(self, &forward_name, &backward_name, who, is_civilization, era);
 	const auto open = [&](Flc* flc, FlcPlayer* player, const char* name) {
-		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
+		char* const path = the_scenario().resolve(name, true);
 		civ3::engine::flc_open(flc, path, flc->load_flags, nullptr, 1u);
 		civ3::engine::flc_player_attach(player, flc, 0);
 	};

@@ -146,9 +146,9 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	screen->show_next = show_next;
 	CampaignRecord* record = &the_campaign_record();
 	MappedFile* mapped = &mapped_storage;
-	hall_of_fame::record_read(record, mapped);
+	record->read_file(mapped);
 	const auto resolve = [&](const char* name) {
-		return paths::scenario_resolve(&the_scenario(), name, true);
+		return the_scenario().resolve(name, true);
 	};
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
 	civ3::engine::pcx_read(surface, resolve(::source_literals::str_campaign_background.ptr()), nullptr, 0, 0x100, 1);

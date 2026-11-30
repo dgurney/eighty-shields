@@ -33,13 +33,12 @@ constexpr int32_t no_player = -1;
 
 } // namespace
 
-namespace civ3::map {
-
 // The tiles kept and reset to ocean where the count is the map's; else the
 // old ones freed and `count` new ones made by slot 0x4c, all freed again
 // where that fails. The count is kept to 16 bits, and the map's unknown_160
 // is its square root. A count of 0 frees the tiles and answers false.
-bool allocate_tiles(Map* map, uint32_t count) {
+uint32_t civ3::MapBase::allocate_tiles(uint32_t count) {
+	Map* map = static_cast<civ3::Map*>(this);
 	const uint16_t n = static_cast<uint16_t>(count);
 	if (n == map->tile_count) {
 		for (uint32_t i = 0; i < map->tile_count; ++i)
@@ -57,19 +56,23 @@ bool allocate_tiles(Map* map, uint32_t count) {
 }
 
 // Half the map's width times its height, halved towards zero.
-uint32_t allocate_tiles_for_size(Map* map) {
+uint32_t civ3::MapBase::allocate_tiles_for_size() {
+	Map* map = static_cast<civ3::Map*>(this);
 	const int32_t area = static_cast<int32_t>(static_cast<uint32_t>(map->height) * static_cast<uint32_t>(map->width));
 	return map->allocate_tiles(static_cast<uint32_t>(area / 2));
 }
 
-int32_t city_site_value(Map*, int32_t x, int32_t y) {
-	return ai::city_site_value(&the_game(), x, y, no_player, true, static_cast<int32_t*>(nullptr));
+int32_t civ3::Map::city_site_value(int32_t x, int32_t y) {
+	return the_game().city_site_value(x, y, no_player, true, static_cast<int32_t*>(nullptr));
 }
 
-uint32_t progress_step(Map*) { return (civ3::game::the_interface().progress(1, nullptr), 0u); }
+void civ3::Map::progress() {
+	civ3::game::the_interface().progress(1, nullptr);
+}
 
 // Each tile deleted through its vtable, then the array; no tiles either way.
-void free_tiles(Map* map) {
+void civ3::MapBase::free_tiles() {
+	Map* map = static_cast<civ3::Map*>(this);
 	if (map->tiles) {
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
 			if (Tile* t = map->tiles[i]) {
@@ -83,16 +86,20 @@ void free_tiles(Map* map) {
 	map->tile_count = 0;
 }
 
-uint8_t zoomed(Map*) { return civ3::the_scenario().map_zoomed; }
+bool civ3::Map::zoomed() {
+	return civ3::the_scenario().map_zoomed != 0;
+}
 
-Tile* tile_xy_forward(Map* map, int32_t x, int32_t y) {
+Tile* civ3::Map::tile_xy_forward(int32_t x, int32_t y) {
+	Map* map = this;
 	return map->tile_xy(x, y);
 }
 
 // A tile constructed in each of `count` new blocks of the heap, the tile's
 // constructor inlined; a block that fails is a null tile. Answers false for
 // no array or where a block failed.
-bool make_tiles(Map* map, Tile** tiles) {
+uint8_t civ3::Map::make_tiles(Tile** tiles) {
+	Map* map = this;
 	bool failed = !tiles;
 	if (failed) return false;
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
@@ -107,7 +114,8 @@ bool make_tiles(Map* map, Tile** tiles) {
 }
 
 // The base's: a tile's base in each block. Answers 1 for all made, else 0.
-uint32_t base_make_tiles(Map* map, Tile** tiles) {
+uint8_t civ3::MapBase::make_tiles(Tile** tiles) {
+	Map* map = static_cast<civ3::Map*>(this);
 	bool failed = !tiles;
 	if (!failed) {
 		for (uint32_t i = 0; i < map->tile_count; ++i) {
@@ -124,7 +132,8 @@ uint32_t base_make_tiles(Map* map, Tile** tiles) {
 // The resources' counts made anew, one per GOOD record, all 0; the tiles
 // made for the map's size (slot 0x4) and its wraps set to 5 (both ways,
 // and bit 2 [what: not known]). True where the tiles' allocation failed.
-uint8_t base_prepare_generation(Map* map) {
+uint8_t civ3::MapBase::prepare_generation() {
+	Map* map = static_cast<civ3::Map*>(this);
 	const uint32_t goods = map->scenario_record(good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
 	if (map->resource_counts) {
 		crt::operator_delete(map->resource_counts);
@@ -139,21 +148,27 @@ uint8_t base_prepare_generation(Map* map) {
 	return made == 0 ? 1 : 0;
 }
 
-uint8_t prepare_generation(Map* map) {
-	const uint8_t ok = base_prepare_generation(map);
-	civ3::trade_net::set_up(&civ3::the_trade_net());
+uint8_t civ3::Map::prepare_generation() {
+	Map* map = this;
+	const uint8_t ok = map->MapBase::prepare_generation();
+	civ3::the_trade_net().set_up();
 	return ok;
 }
 
-int32_t resource_count(Map* map, int32_t resource) { return map->resource_counts[resource]; }
+int32_t civ3::Map::resource_count(int32_t resource) {
+	Map* map = this;
+	return map->resource_counts[resource];
+}
 
-void set_resource_count(Map* map, int32_t resource, int32_t count) {
+void civ3::Map::set_resource_count(int32_t resource, int32_t count) {
+	Map* map = this;
 	map->resource_counts[resource] = count;
 }
 
 // The counts made anew, one per GOOD record, of the tiles' resources that
 // are below the count; the original clears the new array twice.
-void alloc_resource_counts(Map* map) {
+void civ3::Map::alloc_resource_counts() {
+	Map* map = this;
 	const uint32_t goods = map->scenario_record(good_tag, static_cast<int32_t>(0xffffffffu), nullptr);
 	if (map->resource_counts) {
 		crt::operator_delete(map->resource_counts);
@@ -168,12 +183,16 @@ void alloc_resource_counts(Map* map) {
 	}
 }
 
-int32_t continent_count_of(Map* map) { return continent_count(map); }
-
-// The scenario's record lookup, whichever map it is asked of.
-uint32_t scenario_record_of(Map*, uint32_t tag, int32_t index, void** out) {
-	return static_cast<uint32_t>(scenario::record(&civ3::the_scenario(), tag, index, out));
+// The count of the map's landmasses, compared signed by the original's callers.
+int32_t civ3::Map::continent_count() {
+	if (const uint16_t n = stored_continent_count) return n;
+	const uint32_t free = static_cast<uint32_t>(landmasses.free_count);
+	const uint32_t last = static_cast<uint32_t>(landmasses.last);
+	return static_cast<int32_t>(last - free + 1);
 }
 
-} // namespace civ3::map
+// The scenario's record lookup, whichever map it is asked of.
+uint32_t civ3::Map::scenario_record(uint32_t tag, int32_t index, void** out) {
+	return static_cast<uint32_t>(civ3::the_scenario().record(tag, index, out));
+}
 

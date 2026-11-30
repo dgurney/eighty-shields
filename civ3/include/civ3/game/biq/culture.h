@@ -20,17 +20,12 @@ struct Culture {
 	static constexpr uint32_t tag = fourcc("CULT");
 	CIV3_FIELDS(unread, name, propaganda_chance, ratio_percent, ratio_denominator, ratio_numerator,
 	            initial_resistance_chance, continued_resistance_chance)
+
+	int32_t read(CrtFile* file);
+	// write(file): the record's length and fields (writer.h), as its reader
+	// reads them. Returns fseek's result.
+	int32_t write(CrtFile* file);
 };
-
-namespace culture {
-
-int32_t read(Culture* r, CrtFile* file);
-
-// write(file): the record's length and fields (writer.h), as its reader
-// reads them. Returns fseek's result.
-int32_t write(Culture* r, CrtFile* file);
-
-} // namespace culture
 
 } // namespace civ3::biq
 

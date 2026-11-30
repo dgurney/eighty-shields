@@ -40,7 +40,7 @@ constexpr float tile_format_below = 12.0f;
 
 // WCHR: the world's settings reset to 1 and its size to 2 (a standard world
 // [guess]), then the record read into them.
-void civ3::biq::read_world_characteristics(Scenario*, CrtFile* file) {
+void civ3::Scenario::read_world_characteristics(CrtFile* file) {
 	uint32_t result_storage{};
 	uint32_t result_value{};
 	// The tag goes to the argument's slot, the count to the frame.
@@ -53,19 +53,19 @@ void civ3::biq::read_world_characteristics(Scenario*, CrtFile* file) {
 	                   &w->final_age})
 		*f = 1;
 	w->world_size = 2;
-	civ3::biq::world_characteristics::read(w, file);
+	w->read_biq(file);
 }
 
 // WMAP: the map's size, wrapping and the rest of the record reset, then read.
-void civ3::biq::read_world_map(Scenario*, CrtFile* file) {
+void civ3::Scenario::read_world_map(CrtFile* file) {
 	uint32_t result_storage{};
 	uint32_t result_value{};
 	// As WCHR's.
 
 	read_header(file, result_storage, result_value);
 	Map* map = &the_map();
-	civ3::biq::world_map::reset(map);
-	civ3::biq::world_map::read(map, file);
+	map->reset_biq();
+	map->read_biq(file);
 }
 
 // TILE: the map's tiles allocated for the count, then each of the map's tiles
@@ -73,7 +73,8 @@ void civ3::biq::read_world_map(Scenario*, CrtFile* file) {
 // with the scenario's old format and whether its version is below 12.00, and
 // then emptied of a city, a building, a unit and a territory, which the
 // scenario's other sections give it.
-void civ3::biq::read_tiles(Scenario* s, CrtFile* file) {
+void civ3::Scenario::read_tiles(CrtFile* file) {
+	Scenario* s = this;
 	uint32_t count_storage{};
 	uint32_t result_storage{};
 	// The tag goes to the frame, the count to the argument's slot.
@@ -81,12 +82,12 @@ void civ3::biq::read_tiles(Scenario* s, CrtFile* file) {
 	uint32_t& count = count_storage;
 	read_header(file, result_storage, count);
 	Map* map = &the_map();
-	civ3::map::allocate_tiles(map, count);
+	map->allocate_tiles(count);
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
-		Tile* t = map::tile(map, i);
+		Tile* t = map->tile(i);
 		t->set_stage(0);
-		const bool old_version = Version(s).unrounded_below(tile_format_below);
-		tile::read(t, file, s->old_format, old_version);
+		const bool old_version = biq::Version(s).unrounded_below(tile_format_below);
+		t->read_biq(file, s->old_format, old_version);
 		t->set_city(-1);
 		t->set_building(-1);
 		t->set_unit(-1);
@@ -98,7 +99,7 @@ void civ3::biq::read_tiles(Scenario* s, CrtFile* file) {
 // sets to -1, kept), then each record reset, read into a local
 // landmass and added to the map, and the map told that they are all there.
 // The local one is destroyed as its DataIO.
-void civ3::biq::read_continents(Scenario*, CrtFile* file) {
+void civ3::Scenario::read_continents(CrtFile* file) {
 	uint32_t result_storage{};
 	// The local landmass, the tag and the count are in the frame, and the
 	// calls below them.
@@ -109,14 +110,14 @@ void civ3::biq::read_continents(Scenario*, CrtFile* file) {
 	read_header(file, result_storage, count);
 	Map* map = &the_map();
 	const int32_t kept = map->largest_sea;
-	civ3::map::clear_continents(map);
+	map->clear_continents();
 	map->largest_sea = kept;
 	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i) {
-		civ3::continent::reset(local, 0);
-		civ3::continent::read(local, file);
-		civ3::map::add_continent(map, local);
+		local->reset(0);
+		local->read_biq(file);
+		map->add_continent(local);
 	}
-	civ3::map::finish_continents(map);
+	map->finish_continents();
 	engine::dataio_destruct(local);
 }
 

@@ -51,10 +51,10 @@ uint8_t main_screen_tile_on_screen(MainScreen* self, int32_t x, int32_t y, int32
 	// both odd, are shown.
 	if ((x ^ y) & 1) return 0;
 	Map* map = &the_map();
-	int32_t left = map::wrap_x(map, self->screen_tile_left + margin_x);
-	const int32_t right = map::wrap_x(map, self->screen_tile_right - margin_x);
-	int32_t top = map::wrap_y(map, self->screen_tile_top + margin_y);
-	const int32_t bottom = map::wrap_y(map, self->screen_tile_bottom - margin_y);
+	int32_t left = map->wrap_x(self->screen_tile_left + margin_x);
+	const int32_t right = map->wrap_x(self->screen_tile_right - margin_x);
+	int32_t top = map->wrap_y(self->screen_tile_top + margin_y);
+	const int32_t bottom = map->wrap_y(self->screen_tile_bottom - margin_y);
 	const uint32_t wraps = map->wrap_flags;
 	const int32_t width = map->width, height = map->height;
 	// Where the shown tiles run across the map's edge, a tile past it is
@@ -196,7 +196,7 @@ void main_screen_skip_units(MainScreen*, int32_t player) {
 	IdList* units = &the_unit_list();
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* u = find_unit(units, id);
-		if (u && u->owner == player) civ3::units::skip_turn(u);
+		if (u && u->owner == player) u->skip_turn();
 	}
 }
 

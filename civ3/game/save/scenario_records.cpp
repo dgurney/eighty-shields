@@ -74,13 +74,12 @@ constexpr Single singles[] = {
 
 } // namespace
 
-namespace civ3::scenario {
-
 // The record's address goes to `out` where it is not null: none for an
 // index past the count, and none for any index below 0 (a count's ask), the
 // single records' too. TILE's are the map's tiles (their pointers), CONT's
 // its landmasses, of the map's count of them; an unknown tag's count is -1.
-int32_t record(Scenario* s, uint32_t tag, int32_t index, void** out) {
+int32_t civ3::Scenario::record(uint32_t tag, int32_t index, void** out) {
+	Scenario* s = this;
 	int32_t count = -1;
 	void* found = nullptr;
 	Map* map = &the_map();
@@ -97,14 +96,14 @@ int32_t record(Scenario* s, uint32_t tag, int32_t index, void** out) {
 			count = 1;
 			found = one.record(s);
 		}
-	if (tag == fourcc("WCHR") || tag == fourcc("WMAP")) {
+	if (tag == ::fourcc("WCHR") || tag == ::fourcc("WMAP")) {
 		count = 1;
 		found = map;
 	}
-	if (tag == fourcc("TILE"))
+	if (tag == ::fourcc("TILE"))
 		pick(int32_t{map->tile_count}, [&]() -> void* { return map->tiles[index]; });
-	if (tag == fourcc("CONT"))
-		pick(continent_count(map), [&]() -> void* { return &map->continents[index]; });
+	if (tag == ::fourcc("CONT"))
+		pick(map->continent_count(), [&]() -> void* { return &map->continents[index]; });
 	if (out) (*out) = index <= -1 ? static_cast<void*>(nullptr) : found;
 	return count;
 }
@@ -112,7 +111,8 @@ int32_t record(Scenario* s, uint32_t tag, int32_t index, void** out) {
 // The array made anew of one more record (new[], each constructed), the old
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
-void add_start_location(Scenario* s, biq::StartLocation* from) {
+void civ3::Scenario::add_start_location(biq::StartLocation* from) {
+	Scenario* s = this;
 	constexpr uint32_t header = crt::array_header_size<biq::StartLocation>;
 	constexpr uint32_t size = sizeof(biq::StartLocation);
 	const int32_t n = s->start_location_count + 1;
@@ -135,6 +135,4 @@ void add_start_location(Scenario* s, biq::StartLocation* from) {
 	s->start_locations = reinterpret_cast<biq::StartLocation*>(array);
 	s->start_location_count += 1;
 }
-
-} // namespace civ3::scenario
 

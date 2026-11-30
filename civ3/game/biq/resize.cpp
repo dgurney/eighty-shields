@@ -36,7 +36,8 @@ constexpr auto record_destruct = &civ3::engine::biq_record_destruct_element;
 
 // CULT: each record nameless, a ratio of 1 to 1, 100 percent. Returns the
 // array, or 0, or the old one's delete's result if it allocates none.
-civ3::Word civ3::biq::resize_cultures(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_cultures(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->cultures);
 	s->cultures = nullptr;
@@ -64,7 +65,8 @@ civ3::Word civ3::biq::resize_cultures(ScenarioBase* s, int32_t count) {
 
 // DIFF: each record nameless and of no effect but a cost factor, quelled
 // citizens of 1 and the percentages 100. Returns as CULT's.
-civ3::Word civ3::biq::resize_difficulties(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_difficulties(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->difficulties);
 	s->difficulties = nullptr;
@@ -100,7 +102,8 @@ civ3::Word civ3::biq::resize_difficulties(ScenarioBase* s, int32_t count) {
 
 // ERAS: each record nameless, its researchers cleared, and unknown_108 1.
 // Returns as CULT's.
-civ3::Word civ3::biq::resize_eras(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_eras(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->eras);
 	s->eras = nullptr;
@@ -114,7 +117,7 @@ civ3::Word civ3::biq::resize_eras(ScenarioBase* s, int32_t count) {
 				r->unknown_108 = 1;
 				r->name.assign_padded("");
 				r->civilopedia_entry.assign_padded("");
-				biq::era::clear_researchers(r);
+				r->clear_researchers();
 			}
 		}
 		s->eras = array;
@@ -126,7 +129,8 @@ civ3::Word civ3::biq::resize_eras(ScenarioBase* s, int32_t count) {
 // ESPN: each record without text, performed by none and free. Returns the
 // last record's civilopedia entry, as its strncpy leaves it, or as CULT's
 // without records.
-civ3::Word civ3::biq::resize_espionage(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_espionage(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->espionage);
 	s->espionage = nullptr;
@@ -153,7 +157,8 @@ civ3::Word civ3::biq::resize_espionage(ScenarioBase* s, int32_t count) {
 
 // EXPR: each record nameless, of 1 hit point and no retreat bonus. Returns
 // as ESPN's, the last record's name.
-civ3::Word civ3::biq::resize_experience(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_experience(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->experience);
 	s->experience = nullptr;
@@ -178,7 +183,8 @@ civ3::Word civ3::biq::resize_experience(ScenarioBase* s, int32_t count) {
 
 // TFRM: each record by its constructor. Returns the last record, as the
 // constructor leaves it, or as CULT's without records.
-civ3::Word civ3::biq::resize_worker_jobs(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_worker_jobs(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->worker_jobs);
 	s->worker_jobs = nullptr;
@@ -199,7 +205,8 @@ civ3::Word civ3::biq::resize_worker_jobs(ScenarioBase* s, int32_t count) {
 
 // WSIZ: each record nameless, 100 by 100 for 8 civilizations 1 apart, 16
 // cities and a tech rate of 1000. Returns as CULT's.
-civ3::Word civ3::biq::resize_world_sizes(ScenarioBase* s, int32_t count) {
+civ3::Word civ3::ScenarioBase::resize_world_sizes(int32_t count) {
+	ScenarioBase* s = this;
 	const uint32_t n = static_cast<uint32_t>(count);
 	civ3::Word result = free_array(s->world_sizes);
 	s->world_sizes = nullptr;
@@ -228,23 +235,28 @@ civ3::Word civ3::biq::resize_world_sizes(ScenarioBase* s, int32_t count) {
 // CITY, CLNY, LEAD, SLOC and UNIT: the records destroyed and constructed by
 // the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
 // destructor is an empty function.
-uint32_t civ3::biq::resize_cities(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::resize_cities(int32_t count) {
+	ScenarioBase* s = this;
 	return biq::resize_array(s->cities, s->city_count, count, &civ3::game::biq_city_construct, &civ3::game::biq_city_destruct);
 }
 
-uint32_t civ3::biq::resize_colonies(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::resize_colonies(int32_t count) {
+	ScenarioBase* s = this;
 	return biq::resize_array(s->colonies, s->colony_count, count, &civ3::game::biq_colony_construct, record_destruct);
 }
 
-uint32_t civ3::biq::resize_leaders(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::resize_leaders(int32_t count) {
+	ScenarioBase* s = this;
 	return biq::resize_array(s->leaders, s->leader_count, count, &civ3::game::biq_leader_construct, &civ3::game::biq_leader_destruct);
 }
 
-uint32_t civ3::biq::resize_start_locations(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::resize_start_locations(int32_t count) {
+	ScenarioBase* s = this;
 	return biq::resize_array(s->start_locations, s->start_location_count, count, &civ3::game::biq_start_location_construct, record_destruct);
 }
 
-uint32_t civ3::biq::resize_units(ScenarioBase* s, int32_t count) {
+uint32_t civ3::ScenarioBase::resize_units(int32_t count) {
+	ScenarioBase* s = this;
 	return biq::resize_array(s->units, s->unit_count, count, &civ3::game::biq_unit_construct, record_destruct);
 }
 
