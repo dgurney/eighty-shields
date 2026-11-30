@@ -3,7 +3,7 @@
 
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/city_form.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/startup.h"
 #include "civ3/ui/controls.h"
 #include "civ3/engine/window.h"
@@ -27,7 +27,7 @@ constexpr const char* name = "diplomacy_form_mouse_move";
 
 // The force feedback's effects.
 bool feedback_on() { return civ3::engine::feedback_on() != 0; }
-void play(gaddr<const char> effect) { civ3::engine::feedback_play(effect); }
+void play(const char* effect) { civ3::engine::feedback_play(effect); }
 void play_left() { play(::civ3::source_literals::str_mouseoverleft.ptr()); }
 
 int32_t radio_height() { return radio_button_sprites()[0].height; }
@@ -131,7 +131,7 @@ int32_t find_choice(DiplomacyForm* self, int32_t x, int32_t y) {
 	// From the last choice up, the first that starts at or above the row.
 	uint32_t start = static_cast<uint32_t>(choice_rows(self, name));
 	bool found = false;
-	for (TripleNode* choice = &*self->our_choices.tail; choice; choice = choice->prev) {
+	for (TripleNode* choice = self->our_choices.tail; choice; choice = choice->prev) {
 		if (row >= static_cast<int32_t>(start)) {
 			found = true;
 			break;
@@ -157,7 +157,7 @@ bool hover_offers(DiplomacyForm* self, int32_t x, int32_t y) {
 	// shown.
 	const auto treaty = [&](TripleList* list, int32_t row, int32_t was, int32_t across) {
 		if (row == was || row <= -1 || row >= list->count) return false;
-		TripleNode* offer = &*list->head;
+		TripleNode* offer = list->head;
 		for (int32_t n = row; n > 0; --n)
 			if (offer) offer = offer->next;
 		const int32_t kind = offer->item[0];
@@ -381,10 +381,9 @@ void diplomacy_form_mouse_move(DiplomacyForm* self, int32_t x, int32_t y) {
 	if (feedback_on()) {
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
-		civ3::storage_t<int32_t> found_storage{};
-		civ3::Local<int32_t> found = civ3::local_view<int32_t>(found_storage);
-		if (region_map_at(&self->boxes, x, y, found.ptr().as<uint32_t>(), gaddr<uint32_t>(nullptr)) != -1)
-			box = box_effect(self, found.get());
+		int32_t found{};
+		if (region_map_at(&self->boxes, x, y, civ3::cast<uint32_t*>(&found), static_cast<uint32_t*>(nullptr)) != -1)
+			box = box_effect(self, found);
 	}
 
 	if (with_person(self) && !the_game().is_offline_mp) hover_expressions(self, x, y);

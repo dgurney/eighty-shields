@@ -118,7 +118,7 @@ civ3::Window* civ3::engine::window_construct(civ3::Window* window) {
 uint32_t civ3::engine::window_reset(civ3::Window* window) {
 	civ3::ui::region_map_clear(&window->regions);
 	WindowSystemState* state = &window_system();
-	Window* first = &*state->hovered_window;
+	Window* first = state->hovered_window;
 	Window* hovered = first ? first : state->secondary_hovered_window;
 	if (hovered == window || window_contains(window, hovered)) {
 		state->hovered_window = nullptr;
@@ -159,12 +159,12 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 	window->client_background_surface = nullptr;
 	window->center_client_background = 1;
 	defaults(window);
-	if (const gaddr<char> title = window->title) {
+	if (char* const title = window->title) {
 		civ3::crt::free(title);
 		window->title = 0;
 	}
 	for (uint32_t i = 0; i < 3; ++i) {
-		if (Window* button = &*window->caption_buttons[i]) {
+		if (Window* button = window->caption_buttons[i]) {
 			button->delete_instance(1);
 			window->caption_buttons[i] = 0;
 		}
@@ -180,7 +180,7 @@ uint32_t civ3::engine::window_reset(civ3::Window* window) {
 	window->blit_shade = 0;
 	window->descendant_count = 0;
 	for (uint32_t i = 0; i < 4; ++i) {
-		if (Surface* surface = &*window->frame_surfaces[i]) {
+		if (Surface* surface = window->frame_surfaces[i]) {
 			surface->delete_owned(1);
 			window->frame_surfaces[i] = 0;
 		}

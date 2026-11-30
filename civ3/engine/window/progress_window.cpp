@@ -61,7 +61,7 @@ ProgressWindow* progress_window_construct(ProgressWindow* storage) {
 
 // No steps done of none, and the default label.
 void progress_window_reset(ProgressWindow* window) {
-	window->label.assign(civ3::chars(image_strings::ansi_empty.ptr()));
+	window->label.assign((image_strings::ansi_empty.ptr()));
 	window->scale = 0.0;
 	window->steps_done = 0;
 	window->bar_colour = 0;
@@ -73,7 +73,7 @@ void progress_window_reset(ProgressWindow* window) {
 // The bar's area is the surface's, less two pixels on each side.
 uint32_t progress_window_open(ProgressWindow* window, UiRect* rect, Window* parent, int32_t steps, DrawingFont* font) {
 	progress_window_reset(window);
-	window_set_rect(&window->form, rect, gaddr<const char>{}, 0x20, parent, nullptr, nullptr);
+	window_set_rect(&window->form, rect, static_cast<const char*>(nullptr), 0x20, parent, nullptr, nullptr);
 	WindowSurface* surface = window_surface(window);
 	UiRect* area = &window->area;
 	copy_rect(area, surface ? surface->bounds() : nullptr);
@@ -102,14 +102,14 @@ ProgressWindow* progress_window_surface_delete(Surface* surface, uint32_t flags)
 }
 
 // Redraw where the bar reaches past its start or the label changed.
-uint32_t progress_window_step(ProgressWindow* window, int32_t steps, gaddr<const char> label) {
+uint32_t progress_window_step(ProgressWindow* window, int32_t steps, const char* label) {
 	const int32_t done = std::min<int32_t>(window->steps_done + steps, window->steps);
 	window->steps_done = done;
 	const int32_t end = civ3::ftol(static_cast<double>(done) * window->scale);
 	window->bar_end = end;
 	if (label) {
 		// At most 0x7f bytes, the rest of the field NUL.
-		const char* const text = civ3::chars(label);
+		const char* const text = label;
 		civ3::FixedString<0x80>& destination = window->label;
 		size_t n = 0;
 		while (n < destination.capacity - 1 && text[n]) ++n;
@@ -127,9 +127,9 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	civ3::FixedString<16> percent{};
 	UiRect rest_storage{};
 	UiRect bar_storage{};
-	UiRect* bar = civ3::local_view<UiRect>(bar_storage), *rest = civ3::local_view<UiRect>(rest_storage);
+	UiRect* bar = &bar_storage, *rest = &rest_storage;
 	Surface* surface = &window->form.surface;
-	if (SurfaceFrame* art = &*window->frame) {
+	if (SurfaceFrame* art = window->frame) {
 		WindowSurface* drawing = window_surface(window);
 		UiRect* rect = drawing ? drawing->bounds() : nullptr;
 		surface_draw_sprite_frame(surface, civ3::cast<Clip*>(rect), art);
@@ -140,7 +140,7 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	copy_rect(bar, &window->area);
 	bar->right = window->bar_end;
 	form_fill_area(&window->form, bar, window->bar_colour);
-	gaddr<const char> text = window->label.ptr();
+	const char* text = window->label.ptr();
 	if (window->label.empty()) {
 		const int32_t steps = window->steps;
 		const int32_t share = window->steps_done * 100;
@@ -151,7 +151,7 @@ uint32_t progress_window_paint(ProgressWindow* window) {
 	const auto label = [&](uint32_t width, uint32_t height) {
 		const uint32_t line = surface_baseline_height(surface);
 		const int32_t y = static_cast<int32_t>(height - line) / 2;
-		surface_draw_text_centered(surface, text, 0, y, width, static_cast<int32_t>(std::strlen(civ3::chars(text))));
+		surface_draw_text_centered(surface, text, 0, y, width, static_cast<int32_t>(std::strlen(text)));
 	};
 	surface_set_clip(surface, civ3::cast<Clip*>(bar));
 	surface_set_style0(surface, window->text_colour, ~0u, 2, 2);

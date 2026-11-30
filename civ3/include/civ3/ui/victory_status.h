@@ -131,14 +131,14 @@ void victory_status_draw(VictoryStatus* self);
 // Its domination and culture rows (0x00543350, 0x00543aa0): drawn from the
 // row at `*y`, which they move past their rows; `line` is the text font's
 // height, (left, top) the background's place.
-void victory_status_draw_domination(VictoryStatus* self, gaddr<int32_t> y, int32_t line, int32_t left, int32_t top);
-void victory_status_draw_culture(VictoryStatus* self, gaddr<int32_t> y, int32_t line, int32_t left, int32_t top);
+void victory_status_draw_domination(VictoryStatus* self, int32_t* y, int32_t line, int32_t left, int32_t top);
+void victory_status_draw_culture(VictoryStatus* self, int32_t* y, int32_t line, int32_t left, int32_t top);
 // Of a value of each player (`values`, 37 of them: the players, then from 32
 // the alliances), the entry the screen's player's counts in (`mine`: its
 // own, or its alliance's, whose values the members' are added to where
 // `alliances` and the scenario's alliances win together) and its leading
 // rival's (`best`: the largest above 0 of the others it has met, or -1).
-void victory_status_leaders(VictoryStatus* self, gaddr<int32_t> values, gaddr<int32_t> mine, gaddr<int32_t> best, bool alliances);
+void victory_status_leaders(VictoryStatus* self, int32_t* values, int32_t* mine, int32_t* best, bool alliances);
 
 // The histograph's side for the victory points' page (0x00546000) and the
 // other pages' (0x00546cb0): the screen's player's parts of the page's

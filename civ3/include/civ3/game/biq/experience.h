@@ -23,11 +23,11 @@ static_assert(sizeof(Experience) == 0x2c);
 
 namespace experience {
 
-int32_t read(Experience* r, gaddr<CrtFile> file);
+int32_t read(Experience* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Experience* r, gaddr<CrtFile> file);
+int32_t write(Experience* r, CrtFile* file);
 
 } // namespace experience
 

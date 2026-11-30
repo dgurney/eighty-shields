@@ -25,14 +25,13 @@ CIV3_STRING(str_radt, "radt");
 namespace {
 
 using civ3::DataIO;
-using civ3::gaddr;
 using civ3::IdList;
 using civ3::Map;
 using civ3::MapBuilding;
 
 void free_resource_counts(Map* self) {
 	if (!self->resource_counts) return;
-	civ3::crt::operator_delete(gaddr<void>(self->resource_counts));
+	civ3::crt::operator_delete(static_cast<void*>(self->resource_counts));
 	self->resource_counts = 0;
 }
 
@@ -108,7 +107,7 @@ void destruct(IdList* self) {
 		if (IdItem* item = slot->item) civ3::cast<IdItem*>(item)->delete_with(1);
 		slot->item = 0;
 	}
-	crt::operator_delete(gaddr<void>(self->slots));
+	crt::operator_delete(static_cast<void*>(self->slots));
 	self->slots = 0;
 }
 

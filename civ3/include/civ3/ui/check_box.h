@@ -54,7 +54,7 @@ void check_box_complete_destruct(CheckBox* self);
 void check_box_reset(CheckBox* self);
 
 // 0x0061e130
-int32_t check_box_set_text(CheckBox* self, gaddr<const char> text, int32_t id, uint32_t checked);
+int32_t check_box_set_text(CheckBox* self, const char* text, int32_t id, uint32_t checked);
 
 // 0x0061e1a0 / 0x0061e200 / 0x0061e290 (by id); 0x0061e1d0 / 0x0061e300 / 0x0061e340 (by row)
 void check_box_toggle_id(CheckBox* self, int32_t id);

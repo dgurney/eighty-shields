@@ -25,7 +25,7 @@ using civ3::biq::Resource;
 
 // The constructor: the default name and an empty entry, no tech, the rest 0.
 // Returns what the original leaves in eax, the yields' address.
-civ3::gaddr<int32_t> civ3::biq::resource::construct(Resource* r) {
+int32_t* civ3::biq::resource::construct(Resource* r) {
 	r->unread = 0;
 	r->name.assign_padded(::source_literals::str_good_name.get());
 	r->civilopedia_entry.assign_padded("");
@@ -51,7 +51,7 @@ void civ3::biq::resources_resize(Scenario* s, int32_t count) {
 
 // read(stream): the record from its length on. Returns
 // fseek's result.
-int32_t civ3::biq::resource::read(Resource* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::resource::read(Resource* r, CrtFile* file) {
 	civ3::biq::RecordReader in(file, &r->unread);
 	in.read_length();
 	in.field(r->name.ptr(), sizeof(Resource::name));
@@ -69,7 +69,7 @@ int32_t civ3::biq::resource::read(Resource* r, gaddr<CrtFile> file) {
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the yields as one as it reads them. Returns
 // fseek's result.
-int32_t civ3::biq::resource::write(Resource* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::resource::write(Resource* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->name, r->civilopedia_entry, r->type, r->appearance_ratio, r->disappearance_probability,
 	         r->icon, r->required_tech);

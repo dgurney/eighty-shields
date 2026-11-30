@@ -3,7 +3,7 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/scenario.h"
@@ -126,13 +126,11 @@ void animate_battle_move(Unit* u, int32_t x, int32_t y, int32_t steps, int32_t m
 void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast) {
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
-	civ3::storage_t<int32_t> offset_x_storage{};
-	const civ3::Local<int32_t> offset_x = civ3::local_view<int32_t>(offset_x_storage);
-	civ3::storage_t<int32_t> offset_y_storage{};
-	const civ3::Local<int32_t> offset_y = civ3::local_view<int32_t>(offset_y_storage);
+	int32_t offset_x{};
+	int32_t offset_y{};
 	if (u->group_move && escorters_any(&u->escorters)) return;
 	if (direction >= 9) direction = map::neighbor_direction(direction);
-	map::neighbor_offset(direction, offset_x.ptr(), offset_y.ptr());
+	map::neighbor_offset(direction, &offset_x, &offset_y);
 	Map* map = &the_map();
 	int32_t to_x = map::wrap_x(map, offset_x + x);
 	int32_t to_y = map::wrap_y(map, offset_y + y);
@@ -208,18 +206,16 @@ void animate_move(Unit* u, int32_t x, int32_t y, int32_t direction, uint8_t foll
 // it is in a battle of its own still alive); nothing for a unit that moves
 // with escorters that has some.
 void animate_moves_together(Unit* u, Unit* other, int32_t x, int32_t y, int32_t other_x, int32_t other_y, int32_t direction, int32_t other_direction, bool follow, bool other_follow) {
-	int32_t direction_slot_storage = direction;
+	int32_t offset_x = direction;
 	// The neighbour's offsets, where the original has them, as their
 	// addresses are passed on: x in the slot of the unit's direction.
-	const civ3::Local<int32_t> offset_x = civ3::local_view<int32_t>(direction_slot_storage);
-	civ3::storage_t<int32_t> offset_y_storage{};
-	const civ3::Local<int32_t> offset_y = civ3::local_view<int32_t>(offset_y_storage);
+	int32_t offset_y{};
 	if (u->group_move && escorters_any(&u->escorters)) return;
 	Map* map = &the_map();
-	map::neighbor_offset(direction, offset_x.ptr(), offset_y.ptr());
+	map::neighbor_offset(direction, &offset_x, &offset_y);
 	int32_t to_x = map::wrap_x(map, x + offset_x);
 	int32_t to_y = map::wrap_y(map, offset_y + y);
-	map::neighbor_offset(other_direction, offset_x.ptr(), offset_y.ptr());
+	map::neighbor_offset(other_direction, &offset_x, &offset_y);
 	int32_t other_to_x = map::wrap_x(map, offset_x + other_x);
 	int32_t other_to_y = map::wrap_y(map, other_y + offset_y);
 	// A step across the seam: where it lands beyond the edge, and that it does.

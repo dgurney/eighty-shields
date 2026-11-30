@@ -72,7 +72,7 @@ bool culture_date_after(Date* self, Date* other);
 bool date_before(Date* self, Date* other);
 
 // Splits a city's per-turn culture into wonders, buildings, and other income; any output may be null.
-void culture_city_points(Culture* self, City* city, gaddr<int32_t> wonders, gaddr<int32_t> buildings, gaddr<int32_t> rest);
+void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* buildings, int32_t* rest);
 
 void culture_advisor_init(Form* self);
 void culture_advisor_command(Form* self, int32_t id);
@@ -99,7 +99,7 @@ void culture_advisor_sort(Form* self);
 
 int32_t culture_advisor_kind(Form* self);
 uint8_t culture_advisor_keeps_art(Form* self);
-gaddr<char> culture_compare_text(gaddr<void> self, int32_t mine, int32_t theirs);
+char* culture_compare_text(void* self, int32_t mine, int32_t theirs);
 bool culture_advisor_opinion_advice(CultureAdvisor* self);
 bool culture_advisor_wonder_advice(CultureAdvisor* self);
 bool culture_advisor_improvement_advice(CultureAdvisor* self);

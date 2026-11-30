@@ -21,7 +21,7 @@ struct City {
 	FixedString<24> name;              // 0x02
 	uint8_t pad0[0x1c - 0x1a];
 	int32_t owner_type;                // 0x1c, 2 from reset [guess: a civilization's]
-	gaddr<int32_t> buildings;          // 0x20, BLDG indices: new int[building_count]
+	int32_t* buildings;          // 0x20, BLDG indices: new int[building_count]
 	int32_t culture;                   // 0x24
 	int32_t building_count;            // 0x28
 	int32_t owner;                     // 0x2c
@@ -89,27 +89,27 @@ struct Unit {
 // Each write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 namespace city {
-int32_t read(City* r, gaddr<CrtFile> file);
+int32_t read(City* r, CrtFile* file);
 // The buildings where the count is not 0 and the city has them, count * 4
 // bytes (wrapping).
-int32_t write(City* r, gaddr<CrtFile> file);
+int32_t write(City* r, CrtFile* file);
 // Whether the city's buildings hold the BLDG index.
 bool has_building(City* r, int32_t building);
 } // namespace city
 
 namespace colony {
-int32_t read(Colony* r, gaddr<CrtFile> file);
-int32_t write(Colony* r, gaddr<CrtFile> file);
+int32_t read(Colony* r, CrtFile* file);
+int32_t write(Colony* r, CrtFile* file);
 } // namespace colony
 
 namespace start_location {
-int32_t read(StartLocation* r, gaddr<CrtFile> file);
-int32_t write(StartLocation* r, gaddr<CrtFile> file);
+int32_t read(StartLocation* r, CrtFile* file);
+int32_t write(StartLocation* r, CrtFile* file);
 } // namespace start_location
 
 namespace unit {
-int32_t read(Unit* r, gaddr<CrtFile> file);
-int32_t write(Unit* r, gaddr<CrtFile> file);
+int32_t read(Unit* r, CrtFile* file);
+int32_t write(Unit* r, CrtFile* file);
 } // namespace unit
 
 } // namespace civ3::biq
@@ -123,7 +123,7 @@ uint32_t biq_colony_reset(civ3::biq::Colony* r);
 civ3::biq::Colony* biq_colony_construct(civ3::biq::Colony* r);
 uint32_t biq_start_location_reset(civ3::biq::StartLocation* r);
 civ3::biq::StartLocation* biq_start_location_construct(civ3::biq::StartLocation* r);
-gaddr<char> biq_unit_reset(civ3::biq::Unit* r);
+char* biq_unit_reset(civ3::biq::Unit* r);
 civ3::biq::Unit* biq_unit_construct(civ3::biq::Unit* r);
 
 uint32_t biq_city_destruct(civ3::biq::City* r);

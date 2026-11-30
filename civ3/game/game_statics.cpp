@@ -9,7 +9,7 @@
 #include "civ3/text.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/game_statics.h"
 #include "civ3/game/remarks.h"
 #include "civ3/guest/format_arguments.h"
@@ -136,7 +136,7 @@ void civ3::game::deferred_deletions_destroy() {
 	l->vtable = CIV3_VTABLE(deferred_deletions_vtable);
 	deferred_deletions_destroyed() = static_cast<uint8_t>(done | 1);
 	if (civ3::IdSlot* slots = l->slots) {
-		civ3::crt::operator_delete(civ3::gaddr<void>(slots));
+		civ3::crt::operator_delete(static_cast<void*>(slots));
 		l->slots = 0;
 	}
 	return;
@@ -146,7 +146,7 @@ void civ3::game::deferred_deletions_destroy() {
 civ3::IdList* civ3::game::deferred_deletions_delete(IdList* l, uint32_t flags) {
 	l->vtable = CIV3_VTABLE(deferred_deletions_vtable);
 	if (civ3::IdSlot* slots = l->slots) {
-		civ3::crt::operator_delete(civ3::gaddr<void>(slots));
+		civ3::crt::operator_delete(static_cast<void*>(slots));
 		l->slots = 0;
 	}
 	if (flags & 1) civ3::crt::operator_delete(l);
@@ -231,7 +231,7 @@ namespace {
 
 CIV3_GLOBAL(remark_return_address, remark_return_address, uint32_t);
 CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
-                 civ3::code_of<&civ3::game::remark_output_debug_string>().as<uint32_t(civ3::gaddr<const char>, int32_t)>());
+                 civ3::code_of<&civ3::game::remark_output_debug_string>().as<uint32_t(const char*, int32_t)>());
 
 } // namespace
 
@@ -247,7 +247,7 @@ uint32_t civ3::game::remark_groups_initialize() {
 	remark_return_address() = 0;
 	return result;
 }
-civ3::gaddr<const char> civ3::game::command_line() { return civ3::pointer_from_host<const char>(""); }
+const char* civ3::game::command_line() { return civ3::pointer_from_host<const char>(""); }
 
 // A date in place: its DataIO, the date's vtable and its reset.
 void construct_date(civ3::Date* d) {
@@ -257,23 +257,23 @@ void construct_date(civ3::Date* d) {
 }
 
 // The debug remarks' output (0x0072d6b8's function): the text to the debugger.
-uint32_t civ3::game::remark_output_debug_string(gaddr<const char> text) {
+uint32_t civ3::game::remark_output_debug_string(const char* text) {
 	platform::process::debug_output(civ3::host_text(text));
 	return 0;
 }
 // The bad-group notice (0x0058a820) uses the original's formatting and the
 // same callback as the group's lines.
-static uint32_t output_remark(civ3::gaddr<const char> format, civ3::crt::FormatArguments args) {
+static uint32_t output_remark(const char* format, civ3::crt::FormatArguments args) {
 	uint8_t buffer_storage[0x400]{};
 
-	const civ3::gaddr<char> buffer = civ3::local_view<uint8_t[0x400]>(buffer_storage).ptr().as<char>();
+	char* const buffer = civ3::cast<char*>(buffer_storage);
 	civ3::crt::format_list(buffer, 0x3fc, format, args);
 	const civ3::game::RemarkOutput output = remark_output();
-	return output(buffer.as<const char>(), 0);
+	return output(civ3::cast<const char*>(buffer), 0);
 }
 
 // The group's threshold is two bits in the enable mask (0x0058ab60).
-uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<const char> format, crt::FormatArguments args) {
+uint32_t civ3::game::print_group(const char* group, int32_t level, const char* format, crt::FormatArguments args) {
 	uint8_t line_storage[0x400]{};
 	const uint32_t count = remark_group_count();
 	uint32_t index = 0;
@@ -288,9 +288,9 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 	if (level > limit) return 0;
 	if (!format) return 1;
 
-	const gaddr<char> line = civ3::local_view<uint8_t[0x400]>(line_storage).ptr().as<char>();
+	char* const line = civ3::cast<char*>(line_storage);
 	crt::strncpy_msvc(line, group, 0x40u);
-	char* const text = civ3::chars(line);
+	char* const text = line;
 	const uint32_t end = static_cast<uint32_t>(std::strlen(text));
 	text[end] = ':';
 	text[end + 1] = ' ';
@@ -305,10 +305,9 @@ uint32_t civ3::game::print_group(gaddr<const char> group, int32_t level, gaddr<c
 
 // /R<0-3> changes all groups, /R<0-3>:<group> changes the matching groups
 // (0x0058a940). A prefix of a group name matches if its token has ended.
-void civ3::game::remark_parse_command_line(gaddr<const char> line) {
-	civ3::storage_t<int32_t> level_slot_storage{};
-	const Local<int32_t> level_slot = civ3::local_view<int32_t>(level_slot_storage);
-	const char* const command = civ3::chars(line);
+void civ3::game::remark_parse_command_line(const char* line) {
+	[[maybe_unused]] int32_t level_slot{};
+	const char* const command = line;
 	const auto at = [&](uint32_t k) { return static_cast<uint8_t>(command[k]); };
 	uint32_t p = 0;
 	while (const uint8_t ch = at(p)) {
@@ -316,7 +315,7 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 		if (ch != '/' || at(p) != 'R') continue;
 		++p;
 		const int32_t level = static_cast<int8_t>(command[p]) - '0';
-		level_slot.set(level);
+		level_slot = level;
 		if (static_cast<uint32_t>(level) > 3u) continue;
 		++p;
 		remarks_on() = 1;
@@ -329,7 +328,7 @@ void civ3::game::remark_parse_command_line(gaddr<const char> line) {
 		if (next != ':') continue;
 		const uint32_t count = remark_group_count();
 		for (uint32_t i = 0; i < count; ++i) {
-			const char* const name = civ3::chars(remark_group_names()[i]);
+			const char* const name = (remark_group_names()[i]);
 			uint32_t s = p, t = 0;
 			while (const int8_t ch = static_cast<int8_t>(command[s])) {
 				const int8_t other = static_cast<int8_t>(name[t]);
@@ -432,7 +431,7 @@ civ3::History* civ3::game::history_construct(History* h) {
 void civ3::game::history_clear(History* h) {
 	h->turn_count = 0;
 	h->players = 0;
-	while (HistoryTurn* first = &*h->first) {
+	while (HistoryTurn* first = h->first) {
 		civ3::HistoryTurn* next = first->next;
 		first->delete_with(1);
 		h->first = next;
@@ -454,7 +453,7 @@ civ3::History* civ3::game::history_delete(History* self, uint32_t flags) {
 // Scalar deleting destructor of a HistoryTurn (0x00541d10).
 civ3::HistoryTurn* civ3::game::history_turn_delete(HistoryTurn* t, uint32_t flags) {
 	t->vtable = CIV3_VTABLE(history_turn_vtable);
-	for (const civ3::gaddr<int32_t> p : {t->players, t->power, t->scores, t->cultures,
+	for (int32_t* const p : {t->players, t->power, t->scores, t->cultures,
 	                         t->victory_points}) {
 		if (p) civ3::crt::operator_delete(p);
 	}

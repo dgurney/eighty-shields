@@ -21,7 +21,7 @@
 #include "civ3/game/palace.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/tutorial.h"
@@ -65,7 +65,6 @@ CIV3_STRING(str_tech_free, "TECH_FREE");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -115,14 +114,14 @@ civ3::biq::Civilization* civ_of(int32_t race) {
 }
 bool owns(Player* p, City* city) { return city && int32_t{city->owner} == p->id; }
 
-void text_param(uint32_t i, civ3::gaddr<char> text) {
+void text_param(uint32_t i, char* text) {
 	civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-void summary(civ3::gaddr<const char> key) {
+void summary(const char* key) {
 	civ3::game::the_interface().notice(key, civ3::game::NoticeAction::none);
 }
 // A unit's name: its own, else its type's.
-civ3::gaddr<char> unit_name(Unit* u) {
+char* unit_name(Unit* u) {
 	return u->name[0]
 	           ? u->name.ptr()
 	           : civ3::the_scenario().unit_types[u->type].name.ptr();
@@ -156,7 +155,7 @@ namespace civ3::players {
 void unlock_technology(Player* p, int32_t t, uint32_t researched_arg, uint32_t silent_arg, uint32_t era_check) {
 	const bool researched = static_cast<uint8_t>(researched_arg) != 0, silent = static_cast<uint8_t>(silent_arg) != 0;
 	Sprite picture_storage{};
-	Sprite* picture = civ3::local_view<Sprite>(picture_storage);
+	Sprite* picture = &picture_storage;
 	civ3::engine::sprite_construct(picture);
 	bool free_tech = false;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
@@ -416,8 +415,8 @@ void enter_new_era(Player* p, uint32_t silent, uint32_t local_arg) {
 // at random among them by the game's random number; -1 for none, or where
 // the list's allocation fails.
 int32_t era_free_tech(Player* p, bool this_era) {
-	const gaddr<int32_t> storage = crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) * sizeof(int32_t)).as<int32_t>();
-	auto&& list = elements(storage);
+	int32_t* const storage = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) * sizeof(int32_t)));
+	auto&& list = storage;
 	if (!storage) return -1;
 	int32_t n = 0;
 	for (int32_t t = 0; t < civ3::the_scenario().tech_count; ++t) {
@@ -473,15 +472,14 @@ void barbarian_uprising(Player* p) {
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		for (int32_t k = 0; k < map->world.barbarian_activity * 8; ++k)
 			spawn(civ3::the_scenario().rules.advanced_barbarian, cx, cy, civ3::map::tile_at(x, y));
-		civ3::storage_t<int32_t> direction_storage{};
-		const Local<int32_t> direction = civ3::local_view<int32_t>(direction_storage);
-		if (!civ3::map::sea_direction(map, cx, cy, p->id, direction.ptr(), nullptr) ||
+		int32_t direction{};
+		if (!civ3::map::sea_direction(map, cx, cy, p->id, &direction, nullptr) ||
 		    direction == 0)
 			continue;
-		civ3::storage_t<int32_t> dy_storage{};
-		civ3::storage_t<int32_t> dx_storage{};
-		const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-		map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+		int32_t dy_storage{};
+		int32_t dx_storage{};
+		int32_t& dx = dx_storage, &dy = dy_storage;
+		map::neighbor_offset(direction, &dx, &dy);
 		const int32_t nx = civ3::map::wrap_coord(cx + dx, map->width, map->wrap_flags & Map::wraps_x);
 		const int32_t ny = civ3::map::wrap_coord(cy + dy, map->height, map->wrap_flags & Map::wraps_y);
 		const int16_t landmass = static_cast<int16_t>(civ3::map::tile_at(nx, ny)->get_landmass());

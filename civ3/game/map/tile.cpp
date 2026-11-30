@@ -14,7 +14,7 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/tile_effect.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/interface.h"
@@ -52,7 +52,7 @@ constexpr civ3::SavedRange<Tile> blocks[4] = {
 void set_block(Tile* t, int k) { t->io.set_block(t, blocks[k]); }
 
 void remove_effect(Tile* t) {
-	if (civ3::TileEffect* effect = &*t->effect)
+	if (civ3::TileEffect* effect = t->effect)
 		civ3::game::the_interface().remove_tile_effect(effect);
 	t->effect = nullptr;
 }
@@ -169,15 +169,15 @@ void stop_effect(Tile* t) { remove_effect(t); }
 
 bool is_volcano(Tile* t) { return static_cast<uint32_t>(t->terrain_type()) == Tile::volcano; }
 
-void volcano_offset(Tile* t, gaddr<int32_t> x, gaddr<int32_t>) {
+void volcano_offset(Tile* t, int32_t* x, int32_t*) {
 	constexpr int32_t smoke = 9, lava = 10;
-	TileEffect* effect = &*t->effect;
+	TileEffect* effect = t->effect;
 	if (!effect) return;
 	const int32_t kind = effect->kind;
 	if (kind != smoke && kind != lava) return;
 	if (static_cast<uint32_t>(t->terrain_type()) != Tile::volcano) return;
-	const int32_t shake = elements(volcano_shake.ptr())[t->shake];
-	civ3::deref(x) = civ3::deref(x).get() + static_cast<uint32_t>(shake);
+	const int32_t shake = (volcano_shake.ptr())[t->shake];
+	(*x) = (*x) + static_cast<uint32_t>(shake);
 }
 
 } // namespace civ3::tile
@@ -192,11 +192,11 @@ uint32_t civ3::game::tile_record_size(DataIO* io) {
 	return total;
 }
 
-uint32_t civ3::game::tile_write(DataIO* io, gaddr<void> bytes) {
+uint32_t civ3::game::tile_write(DataIO* io, void* bytes) {
 	Tile* t = tile_of(io);
 	uint32_t written = 0;
 	for (int k = 0; k < 4; ++k) {
-		const uint32_t n = civ3::write_saved_record(io, t, blocks[k], civ3::raw_bytes(bytes + static_cast<int32_t>(written)));
+		const uint32_t n = civ3::write_saved_record(io, t, blocks[k], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(written)));
 		if (!n) return written;
 		written += n;
 	}
@@ -204,7 +204,7 @@ uint32_t civ3::game::tile_write(DataIO* io, gaddr<void> bytes) {
 }
 
 // Reads up to 4 TILE records depending on version; first tile latches tile_record_version.
-uint32_t civ3::game::tile_read(DataIO* io, gaddr<void> bytes) {
+uint32_t civ3::game::tile_read(DataIO* io, void* bytes) {
 	Tile* t = tile_of(io);
 	const uint32_t n = civ3::read_saved_record(io, t, blocks[0], civ3::raw_bytes(bytes));
 	if (!n) return 0;
@@ -220,12 +220,12 @@ uint32_t civ3::game::tile_read(DataIO* io, gaddr<void> bytes) {
 	}
 	uint32_t offset = n;
 	if (t->version >= 3) {
-		const uint32_t r = civ3::read_saved_record(io, t, blocks[1], civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
+		const uint32_t r = civ3::read_saved_record(io, t, blocks[1], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 		if (!r) return 0;
 		offset += r;
 	}
 	if (t->version >= 5) {
-		const uint32_t r = civ3::read_saved_record(io, t, blocks[2], civ3::raw_bytes(bytes + static_cast<int32_t>(offset)));
+		const uint32_t r = civ3::read_saved_record(io, t, blocks[2], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset)));
 		if (!r) return 0;
 		offset += r;
 	}
@@ -233,15 +233,15 @@ uint32_t civ3::game::tile_read(DataIO* io, gaddr<void> bytes) {
 	if (t->version >= Tile::current_version && civ3::save_minor() < first_minor_without_gap)
 		offset += gap_before_view;
 	civ3::tile::upgrade(t, civ3::the_scenario().old_format != 0);
-	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], civ3::raw_bytes(bytes + static_cast<int32_t>(offset)));
+	const uint32_t r = civ3::read_saved_record(io, t, blocks[3], civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(offset)));
 	if (!r) return 0;
 	t->unit = -1;
 	return r + offset;
 }
 
-civ3::gaddr<int32_t> civ3::game::lava_at(civ3::biq::IntVector* v, const uint32_t i) {
-	const civ3::gaddr<int32_t> first = v->first;
-	if (!first || static_cast<uint32_t>(v->last.elements_since(first) >> 1) <= i)
+int32_t* civ3::game::lava_at(civ3::biq::IntVector* v, const uint32_t i) {
+	int32_t* const first = v->first;
+	if (!first || static_cast<uint32_t>(static_cast<int32_t>(v->last - first) >> 1) <= i)
 		civ3::game::lava_out_of_range(v);
-	return v->first.plus(static_cast<int32_t>(i * 2));
+	return (v->first + static_cast<int32_t>(i * 2));
 }

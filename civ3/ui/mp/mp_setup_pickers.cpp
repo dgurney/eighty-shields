@@ -17,7 +17,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_object_life.h"
@@ -128,7 +128,7 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 			title_at.assign(r->title.view());
 			gender = r->gender;
 		}
-		const auto field = [&](uint32_t label_at, gaddr<const char> text, uint32_t size) {
+		const auto field = [&](uint32_t label_at, const char* text, uint32_t size) {
 			civ3::ui::text_field_group_add(&form->choices_storage.text_fields, label(label_at), text, size);
 		};
 		field(0x388, name_at.ptr(), 0x14);
@@ -148,7 +148,7 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 		}
 		if (form->unknown_1fd8 != 0) {
 			// [guess] The script's reset button: the names cleared.
-			const std::string_view none = cstr::view(chars(::civ3::source_literals::str_none.ptr()));
+			const std::string_view none = cstr::view((::civ3::source_literals::str_none.ptr()));
 			r->adjective.assign(none);
 			r->formal_name.assign(none);
 			r->name.assign(none);
@@ -167,8 +167,8 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 				r->name.assign(snippet_state::entered_text()[0].view());
 				renamed = true;
 			}
-			const auto take = [&](std::string_view shown, gaddr<char> entered, gaddr<char> into) {
-				if (shown != cstr::view(chars(entered))) cstr::copy(chars(into), cstr::view(chars(entered)));
+			const auto take = [&](std::string_view shown, char* entered, char* into) {
+				if (shown != cstr::view(entered)) cstr::copy(into, cstr::view(entered));
 			};
 			take(formal_at.view(), snippet_state::entered_text()[1].ptr(), r->formal_name.ptr());
 			take(noun_at.view(), snippet_state::entered_text()[2].ptr(), r->noun.ptr());
@@ -186,7 +186,7 @@ void mp_session_name_leader(MpSession* self, int32_t k) {
 		}
 		// Asked again until the name is not empty and no other machine's
 		// player has it: a name taken gets "_1" added, and asks again.
-		if (r->name.view() != cstr::view(chars(::civ3::source_literals::str_none.ptr()))) named = true;
+		if (r->name.view() != cstr::view((::civ3::source_literals::str_none.ptr()))) named = true;
 		if (!named) continue;
 		for (int32_t m = 1; m <= static_cast<int32_t>(mp_player::machines); ++m) {
 			if (m != k && mp_player::record(m)->name.view() == r->name.view()) {
@@ -259,13 +259,13 @@ void mp_setup_slot_open(MpSetupSlot* self) {
 		if (human_leader()) {
 			for (int32_t k = 0; k < civ3::the_scenario().leader_count; ++k)
 				if (leader(k)->civ == civ && leader(k)->human == 0) {
-					const gaddr<char> ai = label(0xd80);
-					text.append(cstr::view(chars(ai)));
+					char* const ai = label(0xd80);
+					text.append(cstr::view(ai));
 				}
 		}
 		biq::Civilization* record = &civ3::the_scenario().civilizations[civ];
-		const gaddr<const char> name = record->get_name();
-		text.append(cstr::view(chars(name)));
+		const char* const name = record->get_name();
+		text.append(cstr::view(name));
 		civ3::ui::picker_add(&self->picker, text.ptr(), civ);
 	}
 	const int32_t k = self->id - MpSetupSlot::first_civ;
@@ -302,23 +302,23 @@ void mp_setup_slot_open(MpSetupSlot* self) {
 // the log says "Scenario: <the scenario's file>". Whether it loaded.
 // Its frame: the choices and the log's line, whose addresses its callees
 // take.
-uint8_t mp_session_load_scenario(MpSession* self, gaddr<const char> path) {
-	civ3::storage_t<int32_t[5]> choices_storage{};
-	auto&& choices = civ3::local_view<int32_t[5]>(choices_storage);
-	for (uint32_t k = 0; k < choices.count; ++k) choices[k] = -1;
-	const uint32_t failed = static_cast<uint32_t>(civ3::scenario::load(&civ3::the_scenario(), path, nullptr, choices.ptr().as<const uint32_t>(), 1));
+uint8_t mp_session_load_scenario(MpSession* self, const char* path) {
+	int32_t choices_storage[5]{};
+	auto&& choices = choices_storage;
+	for (uint32_t k = 0; k < std::size(choices); ++k) choices[k] = -1;
+	const uint32_t failed = static_cast<uint32_t>(civ3::scenario::load(&civ3::the_scenario(), path, nullptr, civ3::cast<const uint32_t*>(choices), 1));
 	if (failed) return 0;
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		if (mp_player::record(k)->kind != mp_player::remote) continue;
 		if (!self->joined[k]) self->owes_scenario[k] = 1;
 		else net::send_scenario_file(civ3::cast<civ3::net::MpSession*>(self), static_cast<int32_t>(k));
 	}
-	const gaddr<char> label = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[(labels::scenario) / 4]);
+	char* const label = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((labels::scenario) / 4)]);
 	civ3::FixedString<260> line{};
-	line.assign(cstr::view(chars(label)));
-	line.append(cstr::view(chars(::civ3::source_literals::str_colon_space.ptr())));
+	line.assign(cstr::view(label));
+	line.append(cstr::view((::civ3::source_literals::str_colon_space.ptr())));
 	line.append(civ3::the_scenario().file.view());
-	net::session_add_line(civ3::cast<civ3::net::MpSession*>(self), gaddr<const char>(line.ptr()), 0);
+	net::session_add_line(civ3::cast<civ3::net::MpSession*>(self), static_cast<const char*>(line.ptr()), 0);
 	return 1;
 }
 
@@ -495,7 +495,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	// calls go below them.
 	civ3::FixedString<260> path{};
 	net::SaveQueryMessage request_storage{};
-	net::SaveQueryMessage* request = civ3::local_view<net::SaveQueryMessage>(request_storage);
+	net::SaveQueryMessage* request = &request_storage;
 	MpSession* screen = &the_mp_session();
 	mp_setup::MpSetup* game = &mp_setup::the_mp_setup();
 	Game* the = &the_game();
@@ -557,7 +557,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	     platform::timer::milliseconds() - static_cast<uint32_t>(screen->countdown_began) > 7000) ||
 	    !ok) {
 		Popup* popup = civ3::cast<Popup*>(get_popup_form());
-		popup_form_set_text(popup, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_mp_no_load_while_loading.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
+		popup_form_set_text(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_mp_no_load_while_loading.ptr()), -1, nullptr, 0u, nullptr);
 		popup_show(popup, 0, 0);
 		select(&screen->settings[MpSetupSlot::game_mode], game->game_kind);
 		return;
@@ -593,7 +593,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	if (choice == 1 || choice == 3) {
 		// A scenario, or the tournament's.
 		civ3::net::reset(&civ3::the_mp_object());
-		const gaddr<const char> file = choice == 1 ? ::civ3::source_literals::str_none.ptr() : ::source_literals::str_mp_tournament.ptr();
+		const char* const file = choice == 1 ? ::civ3::source_literals::str_none.ptr() : ::source_literals::str_mp_tournament.ptr();
 		const uint8_t loaded = static_cast<uint8_t>(mp_session_load_scenario(screen, file));
 		if (choice == 1 && !loaded) {
 			game->game_kind = 0;
@@ -681,7 +681,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 	civ3::net::records_take_save_players(civ3::cast<civ3::net::MpSession*>(screen));
 	for (int32_t k = 2; k <= 8; ++k) {
 		if (!mp_player::record(k)->id) continue;
-		const gaddr<char> format = label(0xc);
+		char* const format = label(0xc);
 		crt::sprintf_msvc(text.ptr(), format, k);
 		civ3::net::session_add_line(civ3::cast<civ3::net::MpSession*>(screen), text.ptr(), 0x80000000u);
 		window_refresh(&screen->form);
@@ -695,7 +695,7 @@ void mp_setup_slot_chosen(MpSetupSlot* self) {
 		civ3::net::message_send(k, civ3::cast<civ3::net::MessageHead*>(request), net::guaranteed);
 	}
 	text[0] = 0;
-	text.assign(cstr::view(chars(label(0x8))));
+	text.assign(cstr::view((label(0x8))));
 	civ3::net::session_add_line(civ3::cast<civ3::net::MpSession*>(screen), text.ptr(), 0x80000000u);
 	window_refresh(&screen->form);
 	// The loaded game's players: the AI's where no person plays, closed

@@ -5,7 +5,7 @@
 
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/ui_styles.h"
@@ -46,7 +46,7 @@ namespace civ3::ui {
 
 void main_screen_new_game(MainScreen* self) {
 	if (mp_join_pending()) return;
-	if (prefs::read_int(::source_literals::str_play_intro.ptr().as<const char>(), 1, 0) != 1) return;
+	if (prefs::read_int(civ3::cast<const char*>(::source_literals::str_play_intro.ptr()), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 
@@ -56,19 +56,19 @@ void main_screen_new_game(MainScreen* self) {
 	engine::WindowGraphics* graphics = engine::window_graphics();
 	civ3::engine::movie_player_construct(movie);
 	movie->window = graphics->window_handle();
-	const gaddr<char> source = paths::scenario_resolve(&the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
-	path.assign(cstr::view(chars(source)));
+	char* const source = paths::scenario_resolve(&the_scenario(), ::source_literals::str_intro_movie.ptr(), false);
+	path.assign(cstr::view(source));
 	civ3::engine::pump_messages_idle();
 	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
 	if (!graphics->switch_mode(0x280, 0x1e0)) {
-		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
+		void* const device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
 		engine::movie_player_play(movie, path.ptr(), 0, 0x3c, device);
 		graphics->restore_mode();
 	} else {
 		const int32_t height = civ3::the_scenario().screen_height, width = civ3::the_scenario().screen_width;
-		const civ3::gaddr<void> device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
+		void* const device = civ3::engine::sound_wave_device_direct_sound(&the_sound_wave_manager());
 		engine::movie_player_play(movie, path.ptr(), (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
 	engine::form_clear(civ3::cast<Form*>(self), 0x80000000u);

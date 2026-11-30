@@ -17,7 +17,7 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/text.h"
@@ -53,10 +53,10 @@ namespace civ3::ui {
 
 namespace {
 
-gaddr<char> set_temp(uint32_t offset) {
+char* set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	const gaddr<char> text = civ3::labels::get(offset);
-	civ3::temp_str().append(cstr::view(chars(text)));
+	char* const text = civ3::labels::get(offset);
+	civ3::temp_str().append(cstr::view(text));
 	return civ3::temp_str().ptr();
 }
 
@@ -139,9 +139,9 @@ void mp_filters_destruct(MpFilters* self) {
 
 void mp_filters_load_background(MpFilters* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	const gaddr<char> path = paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_filters_background.ptr().as<const char>(), true);
+	char* const path = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_filters_background.ptr()), true);
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
 	engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
 	uint32_t height = 0, width = 0;
@@ -191,14 +191,14 @@ void mp_filters_setup(MpFilters* self) {
 	civ3::ui::picker_create(picker, 0xfb, 0x6f, 0x55, 0x56, civ3::cast<civ3::Window*>(self), 0);
 	self->ping_picker_unknown = 0;
 	civ3::ui::picker_reset(picker);
-	const auto button = [&](Button* b, int32_t id, int32_t x, Sprite (&sprites)[3], gaddr<char> tip, uint32_t text) {
+	const auto button = [&](Button* b, int32_t id, int32_t x, Sprite (&sprites)[3], char* tip, uint32_t text) {
 		Sprite* first = &sprites[0];
-		button_create(b, gaddr<const char>(nullptr), id, x, 0x2da, first->width, first->height, self, 0u);
+		button_create(b, static_cast<const char*>(nullptr), id, x, 0x2da, first->width, first->height, self, 0u);
 		for (uint32_t k = 0; k < 3; ++k) b->images[k] = &sprites[k];
-		char* const s = chars(tip);
+		char* const s = tip;
 		s[0] = 0;
-		cstr::append(s, cstr::view(chars(civ3::labels::get(text))));
-		button_set_tooltip(b, gaddr<const char>(tip));
+		cstr::append(s, cstr::view((civ3::labels::get(text))));
+		button_set_tooltip(b, static_cast<const char*>(tip));
 		civ3::cast<::civ3::Window*>(b)->open(0);
 		civ3::cast<::civ3::Window*>(b)->refresh();
 	};
@@ -222,11 +222,11 @@ void mp_filters_apply(MpFilters* self) {
 	const uint32_t rules = bits(self, MpFilters::rules_first, 7);
 	const uint32_t states = bits(self, MpFilters::states_first, 3);
 	const int32_t ping = self->ping;
-	prefs::write_int(::civ3::source_literals::str_type_filters.ptr().as<const char>(), types, 1);
-	prefs::write_int(::civ3::source_literals::str_player_filters.ptr().as<const char>(), players, 1);
-	prefs::write_int(::civ3::source_literals::str_rules_filters.ptr().as<const char>(), rules, 1);
-	prefs::write_int(::civ3::source_literals::str_state_filters.ptr().as<const char>(), states, 1);
-	prefs::write_int(::civ3::source_literals::str_ping_filters.ptr().as<const char>(), static_cast<uint32_t>(ping), 0);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_type_filters.ptr()), types, 1);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_player_filters.ptr()), players, 1);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_rules_filters.ptr()), rules, 1);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_state_filters.ptr()), states, 1);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_ping_filters.ptr()), static_cast<uint32_t>(ping), 0);
 	mp_filter_players() = players;
 	mp_filter_types() = types;
 	mp_filter_rules() = rules;
@@ -249,15 +249,15 @@ void mp_filters_draw_headings(MpFilters* self) {
 	civ3::cast<::civ3::Window*>(self->ok_button)->refresh();
 	civ3::cast<::civ3::Window*>(self->cancel_button)->refresh();
 	// "FILTERS"
-	const gaddr<char> temp = set_temp(0xd8);
+	char* const temp = set_temp(0xd8);
 	civ3::engine::text_spread(temp, 0x104, 0x20, 2);
-	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x1a, 0x400, static_cast<int32_t>(std::strlen(chars(temp))));
+	civ3::engine::surface_draw_text_centered(surface, temp, 0, 0x1a, 0x400, static_cast<int32_t>(std::strlen(temp)));
 	// "HOST PERFORMANCE", "PLAYERS", "TYPE", "STATE", "MODE"
 	static constexpr std::array<std::pair<uint32_t, int32_t>, 5> headings = {
 	    {{0xdc, 0x55}, {0x12c, 0x9d}, {0x120, 0xf7}, {0x128, 0x16c}, {0x124, 0x1e3}}};
 	for (const auto& [text, y] : headings) {
 		set_temp(text);
-		civ3::engine::surface_draw_text(surface, temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(chars(temp))));
+		civ3::engine::surface_draw_text(surface, temp, 100, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(temp)));
 	}
 }
 
@@ -270,13 +270,13 @@ void mp_filters_draw_boxes(MpFilters* self) {
 	civ3::engine::surface_set_style0(surface, 0x80007ff9u, static_cast<uint32_t>(-1), 2, 2);
 	for (uint32_t k = 0; k < MpFilters::boxes_count; ++k) {
 		if (k == turnless) continue;
-		const gaddr<char> temp = set_temp(rows[k].label);
+		char* const temp = set_temp(rows[k].label);
 		Sprite* sprite = self->hovered == static_cast<int32_t>(k) ? &check_box_sprites()[1]
 		                        : self->checked[k]                     ? &check_box_sprites()[2]
 		                                                                : &check_box_sprites()[0];
 		UiRect* r = box_rect(self, k);
 		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), nullptr);
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(r->left + 0x16), static_cast<uint32_t>(r->top), static_cast<int32_t>(std::strlen(chars(temp))));
+		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(r->left + 0x16), static_cast<uint32_t>(r->top), static_cast<int32_t>(std::strlen(temp)));
 	}
 }
 

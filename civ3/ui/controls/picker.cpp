@@ -10,7 +10,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_part.h"
@@ -32,7 +32,7 @@ constexpr uint32_t sprite_count = 3;
 CIV3_GLOBAL(picker_field_defaults, picker_field_defaults, Sprite*[3]);
 CIV3_GLOBAL(picker_button_defaults, picker_button_defaults, Sprite*[3]);
 
-SpritePointers sprites_at(gaddr<Sprite*> sprites) {
+SpritePointers sprites_at(Sprite** sprites) {
 	return civ3::cast<Sprite**>(sprites);
 }
 
@@ -113,7 +113,7 @@ int32_t civ3::ui::picker_chosen_id(Picker* p) {
 // cursor is first put back on the first row of its own id (the choices'
 // list may have moved it). An empty list reads address 4, as the
 // original's null item does; the game draws no picker without choices.
-civ3::gaddr<const char> civ3::ui::picker_selected_text(civ3::Picker* p) {
+const char* civ3::ui::picker_selected_text(civ3::Picker* p) {
 	civ3::NameList* list = rows(p);
 	if (p->flags & Picker::with_popup) {
 		const int32_t id = list->first ? list->at_cursor()->id : 0;
@@ -127,20 +127,20 @@ civ3::gaddr<const char> civ3::ui::picker_selected_text(civ3::Picker* p) {
 		}
 	}
 	NameItem* item = list->first ? list->current() : nullptr;
-	return item->name.as<const char>();
+	return civ3::cast<const char*>(item->name);
 }
 // The name of the row of `id` in its list (snippet_picker_text, the
 // text snippets' choice of a picker's), the list's cursor left on it; 0
 // where no row has it. The cursor is left on the first row then, or past
 // the last.
-civ3::gaddr<const char> civ3::ui::snippet_picker_text(Picker* picker, int32_t id) {
+const char* civ3::ui::snippet_picker_text(Picker* picker, int32_t id) {
 	NameList* list = rows(picker);
 	if (!list->first) return nullptr;
 	list->index = 0;
 	list->cursor = list->first;
 	for (int32_t k = 0; k < list->count; ++k) {
 		NameNode* node = list->at_cursor();
-		if (node->id == id) return list->current()->name.as<const char>();
+		if (node->id == id) return civ3::cast<const char*>(list->current()->name);
 		list->index += 1;
 		list->cursor = node->next;
 	}
@@ -161,7 +161,7 @@ uint32_t civ3::ui::picker_enable(civ3::Picker* p, const uint8_t on) {
 	p->enabled = on;
 	return 0u;
 }
-gaddr<uint32_t> civ3::ui::combo_set_topbar(gaddr<Sprite*> sprites) {
+uint32_t* civ3::ui::combo_set_topbar(Sprite** sprites) {
 	SpritePointers defaults = picker_field_defaults();
 	copy_sprites(defaults, sprites_at(sprites));
 	// The original returns the position after the three copied sprite pointers.
@@ -171,7 +171,7 @@ uint32_t civ3::ui::combo_free_topbar() {
 	free_defaults(picker_field_defaults());
 	return 0u;
 }
-gaddr<uint32_t> civ3::ui::combo_set_buttons(gaddr<Sprite*> sprites) {
+uint32_t* civ3::ui::combo_set_buttons(Sprite** sprites) {
 	SpritePointers defaults = picker_button_defaults();
 	copy_sprites(defaults, sprites_at(sprites));
 	// The original returns the position after the three copied sprite pointers.
@@ -271,7 +271,7 @@ int32_t surface_height(Surface* surface) {
 
 void style_field(Picker* p) {
 	engine::surface_set_style0(field_surface(p), 0x8000001f, 0xffffffffu, 2, 2);
-	engine::surface_set_font(field_surface(p), &*civ3::popup_fonts()[3], nullptr, nullptr, nullptr);
+	engine::surface_set_font(field_surface(p), civ3::popup_fonts()[3], nullptr, nullptr, nullptr);
 }
 
 // The cursor rests on the first row of the id, or past the last one.
@@ -301,7 +301,7 @@ uint32_t destruct_picker_popup(PickerPopup* self) {
 // centred, else in the field's area less the button's width), and the field
 // blitted.
 uint32_t civ3::ui::picker_draw(civ3::Picker* p) {
-	const gaddr<const char> text = picker_selected_text(p);
+	const char* const text = picker_selected_text(p);
 	p->chosen = picker_chosen_id(p);
 	civ3::ui::picker_draw_field(p);
 	if (p->flags & Picker::draws_background) style_field(p);
@@ -314,7 +314,7 @@ uint32_t civ3::ui::picker_draw(civ3::Picker* p) {
 	Clip* rect = jgl ? jgl->bounds() : nullptr;
 	const int32_t end = right + rect->left - rect->right;
 	if (text) {
-		const int32_t length = static_cast<int32_t>(std::strlen(chars(text)));
+		const int32_t length = static_cast<int32_t>(std::strlen(text));
 		if (p->flags & Picker::centred)
 			engine::surface_draw_text(field_surface(p), text, 4, 4, length);
 		else
@@ -352,7 +352,7 @@ uint32_t civ3::ui::picker_draw_field(civ3::Picker* p) {
 }
 // Its field's sprites set (0x00621790) from `sprites`: the field resized
 // (slot 0xc) to its width by the left end's height, then drawn.
-uint32_t civ3::ui::picker_set_field_sprites(Picker* p, gaddr<Sprite*> sprites) {
+uint32_t civ3::ui::picker_set_field_sprites(Picker* p, Sprite** sprites) {
 	copy_sprites(p->field_sprites, sprites_at(sprites));
 	const int32_t height = civ3::cast<Sprite*>(p->field_sprites[0])->height;
 	const int32_t width = surface_width(field_surface(p));
@@ -362,7 +362,7 @@ uint32_t civ3::ui::picker_set_field_sprites(Picker* p, gaddr<Sprite*> sprites) {
 // Its button's sprites set (0x006218e0) from `sprites`: the button's
 // images, the button moved to the field's right end, centred on its
 // height, and drawn (slot 0x124) where the picker is enabled.
-uint32_t civ3::ui::picker_set_button_sprites(Picker* p, gaddr<Sprite*> sprites) {
+uint32_t civ3::ui::picker_set_button_sprites(Picker* p, Sprite** sprites) {
 	copy_sprites(p->button_sprites, sprites_at(sprites));
 	Button* button = &p->button;
 	copy_sprites(button->images, p->button_sprites);
@@ -384,14 +384,14 @@ uint32_t civ3::ui::picker_place(Picker* p, uint32_t width, uint32_t height) {
 	Window* field = &p->field.form.window;
 	// The caller passes the point at -4 and -8 through window_to_screen.
 
-	civ3::storage_t<int32_t> bottom_storage{};
-	civ3::storage_t<int32_t> left_storage{};
-	const Local<int32_t> left = civ3::local_view<int32_t>(left_storage), bottom = civ3::local_view<int32_t>(bottom_storage);
-	left.set(field->area_left);
-	bottom.set(field->area_bottom);
+	int32_t bottom_storage{};
+	int32_t left_storage{};
+	int32_t& left = left_storage, &bottom = bottom_storage;
+	left = field->area_left;
+	bottom = field->area_bottom;
 	if (p->flags & Picker::with_popup) {
-		engine::window_to_screen(civ3::cast<Window*>(p->window), left.ptr(), bottom.ptr());
-		const int32_t x = left.get(), y = bottom.get();
+		engine::window_to_screen(civ3::cast<Window*>(p->window), &left, &bottom);
+		const int32_t x = left, y = bottom;
 		if (p->flags & Picker::with_popup) {
 			const int32_t right = x + surface_width(field_surface(p));
 			Popup* popup = &p->popup.popup;
@@ -406,7 +406,7 @@ uint32_t civ3::ui::picker_place(Picker* p, uint32_t width, uint32_t height) {
 	ListBox* drop = p->drop()->box();
 	Window* window = &drop->window()->window;
 	const int32_t below = p->drop_offset;
-	engine::window_move(window, static_cast<uint32_t>(left.get()), static_cast<uint32_t>(bottom.get() + below));
+	engine::window_move(window, static_cast<uint32_t>(left), static_cast<uint32_t>(bottom + below));
 	window->resize(static_cast<int32_t>(width), static_cast<int32_t>(height - below), 0, 0);
 	ListBoxBase* part = drop->base();
 	part->width = picker_field_width(p);
@@ -472,7 +472,7 @@ uint32_t civ3::ui::picker_select(civ3::Picker* p, const int32_t id) {
 // A choice added (0x00621c50): to its popup's choices, which are first
 // emptied where its popup has no choices yet (flag 2); or to its drop list,
 // emptied first and given no allocation where it has no rows.
-int32_t civ3::ui::picker_add(Picker* p, gaddr<const char> text, int32_t id) {
+int32_t civ3::ui::picker_add(Picker* p, const char* text, int32_t id) {
 	if (p->flags & Picker::with_popup) {
 		Popup* popup = &p->popup.popup;
 		if (!(popup->flags & 2)) popup_clear_choices(popup, 2, 0);
@@ -504,7 +504,7 @@ uint32_t civ3::ui::picker_create(Picker* p, int32_t x, int32_t y, int32_t width,
 	if (!first) return 7;
 	// window_set_rect may update the rectangle before this code reads it again.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = x;
 	rect->top = y;
 	rect->right = x + width;
@@ -571,7 +571,7 @@ uint32_t civ3::ui::picker_create(Picker* p, int32_t x, int32_t y, int32_t width,
 // where they are open, else opened (the picker's slot 0). 0 without a
 // picker.
 uint32_t civ3::ui::picker_field_toggle(civ3::PickerField* f, uint32_t) {
-	Picker* owner = &*f->picker;
+	Picker* owner = f->picker;
 	if (!owner) return 0;
 	Picker* p = owner;
 	p->button.control.pressed = 0;
@@ -596,7 +596,7 @@ uint32_t civ3::ui::picker_field_press(PickerField* f, int32_t x, int32_t y) {
 // has it with nothing else held (+0x208, +0x214). The original leaves the
 // picker in eax where it does not, and 0 where the cursor is kept.
 civ3::Word civ3::ui::picker_field_mouse_move(civ3::PickerField* f, uint32_t, uint32_t, uint32_t) {
-	Picker* owner = &*f->picker;
+	Picker* owner = f->picker;
 	if (!(owner->flags & Picker::draws_background)) return owner;
 	Window* window = &f->form.window;
 	if (!window->cursor_214 && !window->cursor_image && window->system_cursor == 0x7f89) return 0;

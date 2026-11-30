@@ -8,7 +8,7 @@
 // neighbor_offset's offsets), it stays where the original has it, and the
 // calls are below it.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/override.h"
@@ -109,10 +109,9 @@ void set_target(Unit* u, int32_t x, int32_t y) {
 
 // The escorters' cursor is a local 4 below the entry esp.
 bool escorter_here(Unit* u) {
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
-	for (auto id = civ3::units::next_escorter(u, cursor.ptr(), true); id != -1;
-	     id = civ3::units::next_escorter(u, cursor.ptr(), false)) {
+	int32_t cursor{};
+	for (auto id = civ3::units::next_escorter(u, &cursor, true); id != -1;
+	     id = civ3::units::next_escorter(u, &cursor, false)) {
 		Unit* v = civ3::find_unit(id);
 		if (v && v->x == u->x && v->y == u->y) return true;
 	}
@@ -162,10 +161,8 @@ int32_t ai_target_value(Unit* u, Unit* target) {
 // entry esp for dy; the site's city, or 0 for a unit's site
 // (find_teleport_target), picks between two copies of the same loop.
 int32_t ai_site_value(Unit* u, int32_t x, int32_t y, uint32_t) {
-	int32_t x_slot_storage = x;
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(x_slot_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx = x;
+	int32_t dy{};
 	map::tile_at(x, y)->get_landmass();
 	const bool land = civ3::scenario::unit_type(u->type)->unit_class == UnitType::land;
 	if (!civ3::units::ai_can_drop_at(u, x, y, static_cast<bool>(land)))
@@ -180,9 +177,9 @@ int32_t ai_site_value(Unit* u, int32_t x, int32_t y, uint32_t) {
 	else if (actions & teleports) value = 0;
 	else return 0;
 	for (int32_t k = 1; k < 9; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = civ3::map::wrap_coord(dx.get() + x, map->width, map->wrap_flags & Map::wraps_x);
-		const int32_t ny = civ3::map::wrap_coord(dy.get() + y, map->height, map->wrap_flags & Map::wraps_y);
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t nx = civ3::map::wrap_coord(dx + x, map->width, map->wrap_flags & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(dy + y, map->height, map->wrap_flags & Map::wraps_y);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		if (map::combat_occupier_at(nx, ny, u->owner, true) == -1) value = value + 1;
 	}
@@ -195,18 +192,15 @@ int32_t ai_site_value(Unit* u, int32_t x, int32_t y, uint32_t) {
 // territory and four more for an enemy's. The walk's next slot is a local
 // 0x10 below the entry esp, dx and dy 8 and 4 below it.
 int32_t ai_tile_value(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t next{};
+	int32_t dx{};
+	int32_t dy{};
 	auto value = static_cast<int32_t>(u->ai_site_value(x, y, nullptr));
 	Map* map = &the_map();
 	Tile* here = civ3::map::tile_at(x, y);
 	if (static_cast<int32_t>(here->get_territory()) != u->owner && !civ3::player(u->owner)->is_at_war_with(static_cast<int32_t>(here->get_territory()))) return 0;
 	if (map::in_bounds(map, x, y)) {
-		const Stack s{next.ptr()};
+		const Stack s{&next};
 		for (int32_t slot = s.first(civ3::map::tile_at(x, y)); slot != -1; slot = s.after()) {
 			Unit* v = civ3::find_unit(slot);
 			if (!v || v == u) continue;
@@ -215,9 +209,9 @@ int32_t ai_tile_value(Unit* u, int32_t x, int32_t y) {
 		}
 	}
 	for (int32_t k = 1; k < 25; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = map::wrap_x(map, dx.get() + x);
-		const int32_t ny = civ3::map::wrap_coord(dy.get() + y, map->height, map->wrap_flags & Map::wraps_y);
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t nx = map::wrap_x(map, dx + x);
+		const int32_t ny = civ3::map::wrap_coord(dy + y, map->height, map->wrap_flags & Map::wraps_y);
 		if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 		Tile* t = civ3::map::tile_at(nx, ny);
 		if (static_cast<int32_t>(t->get_territory()) != u->owner) value = value + 2;

@@ -57,7 +57,7 @@ uint32_t form_fill_area(Form* form, UiRect* area, uint32_t colour) {
 	return 0;
 }
 
-uint32_t window_set_rect(Form* form, UiRect* area, gaddr<const char> title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
+uint32_t window_set_rect(Form* form, UiRect* area, const char* title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
 	if (!area) return 0x10;
 	return window_create(form, area->left, area->top, area->right - area->left, area->bottom - area->top, title, flags, parent, refreshed, frame);
 }

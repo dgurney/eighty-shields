@@ -9,7 +9,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/cxx_string.h"
 #include "civ3/guest/diagnostics.h"
@@ -22,14 +22,13 @@
 namespace {
 
 using civ3::biq::IntVector;
-using civ3::gaddr;
 // A place in a vector's block, in bytes, as the original's arithmetic takes it.
-using Place = gaddr<uint8_t>;
+using Place = uint8_t*;
 // A vector's element pointer, as its fields and callers hold it.
-using Element = gaddr<int32_t>;
+using Element = int32_t*;
 
-Place place(Element p) { return p.as<uint8_t>(); }
-Element element(Place p) { return p.as<int32_t>(); }
+Place place(Element p) { return civ3::cast<uint8_t*>(p); }
+Element element(Place p) { return civ3::cast<int32_t*>(p); }
 Place step(Place p, uint32_t bytes) { return p + static_cast<int32_t>(bytes); }
 Place back(Place p, uint32_t bytes) { return p - static_cast<int32_t>(bytes); }
 uint32_t rd(Place at) { return civ3::load<uint32_t>(civ3::raw_bytes(at)); }
@@ -81,7 +80,7 @@ struct Elements {
 		if (between(last, place(v->end)) < more) {
 			const uint32_t grow = first && between(first, last) > more ? between(first, last) : more;
 			const int32_t capacity = static_cast<int32_t>(count(v) + grow);
-			const Place block = civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size).as<uint8_t>();
+			const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
 			const Place at = copy(first, last, block);
 			fill(at, more, value);
 			copy(last, place(v->last), step(at, more * Size));
@@ -126,7 +125,7 @@ struct Elements {
 		const Place first = place(v->first);
 		const uint32_t grow = first && between(first, last) > n ? between(first, last) : n;
 		const int32_t capacity = static_cast<int32_t>((first ? between(first, last) : 0) + grow);
-		const Place block = civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size).as<uint8_t>();
+		const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size));
 		const Place to = copy(first, at, block);
 		fill(to, n, value);
 		copy(at, place(v->last), step(to, n * Size));
@@ -148,18 +147,18 @@ struct Elements {
 using Ints = Elements<2>;
 using Pairs = Elements<3>;
 
-Place value_place(gaddr<const void> value) { return value.as<const uint8_t>().as<uint8_t>(); }
+Place value_place(const void* value) { return civ3::cast<uint8_t*>(civ3::cast<const uint8_t*>(value)); }
 
 } // namespace
 
-void civ3::int_vector::resize(IntVector* v, uint32_t n, gaddr<const void> value) {
+void civ3::int_vector::resize(IntVector* v, uint32_t n, const void* value) {
 	Ints::resize(v, n, value_place(value));
 }
 uint32_t civ3::int_vector::pairs_count(IntVector* v) { return Pairs::count(v); }
-void civ3::int_vector::pairs_insert(IntVector* v, gaddr<int32_t> at, uint32_t n, gaddr<const void> value) {
+void civ3::int_vector::pairs_insert(IntVector* v, int32_t* at, uint32_t n, const void* value) {
 	Pairs::insert(v, place(at), n, value_place(value));
 }
-void civ3::int_vector::pairs_erase(IntVector* v, gaddr<int32_t> from, gaddr<int32_t> to) {
+void civ3::int_vector::pairs_erase(IntVector* v, int32_t* from, int32_t* to) {
 	Pairs::erase(v, place(from), place(to));
 }
 
@@ -171,60 +170,60 @@ uint32_t civ3::int_vector::lava_size(biq::IntVector* v) {
 	return Pairs::count(v);
 }
 
-civ3::gaddr<int32_t> civ3::int_vector::uninitialized_copy(gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to) {
+int32_t* civ3::int_vector::uninitialized_copy(int32_t* first, int32_t* last, int32_t* to) {
 	return element(Ints::copy(place(first), place(last), place(to)));
 }
 
-civ3::gaddr<int32_t> civ3::int_vector::uninitialized_fill(gaddr<int32_t> to, uint32_t n, gaddr<const void> value) {
+int32_t* civ3::int_vector::uninitialized_fill(int32_t* to, uint32_t n, const void* value) {
 	return element(Ints::fill(place(to), n, value_place(value)));
 }
 
-civ3::gaddr<int32_t> civ3::int_vector::lava_uninitialized_copy(gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to) {
+int32_t* civ3::int_vector::lava_uninitialized_copy(int32_t* first, int32_t* last, int32_t* to) {
 	return element(Pairs::copy(place(first), place(last), place(to)));
 }
 
-civ3::gaddr<int32_t> civ3::int_vector::lava_uninitialized_fill(gaddr<int32_t> to, uint32_t n, gaddr<const void> value) {
+int32_t* civ3::int_vector::lava_uninitialized_fill(int32_t* to, uint32_t n, const void* value) {
 	return element(Pairs::fill(place(to), n, value_place(value)));
 }
 
 // The plain copy (std::copy), which writes every place: the end of the copy.
-civ3::gaddr<int32_t> civ3::int_vector::copy(gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to) {
+int32_t* civ3::int_vector::copy(int32_t* first, int32_t* last, int32_t* to) {
 	Place from = place(first), at = place(to);
 	for (; from != place(last); from = step(from, 4), at = step(at, 4)) wr(at, rd(from));
 	return element(at);
 }
 
 // An element made at a place, unless it is null: the place.
-civ3::gaddr<int32_t> civ3::int_vector::construct(gaddr<int32_t> at, gaddr<const void> value) {
+int32_t* civ3::int_vector::construct(int32_t* at, const void* value) {
 	if (at) wr(place(at), rd(value_place(value)));
 	return at;
 }
 
 // erase(from, to): [to, last) moved down to `from`, the end with it.
 // `from`.
-civ3::gaddr<int32_t> civ3::int_vector::erase(biq::IntVector* v, gaddr<int32_t> from, gaddr<int32_t> to) {
+int32_t* civ3::int_vector::erase(biq::IntVector* v, int32_t* from, int32_t* to) {
 	Ints::erase(v, place(from), place(to));
 	return from;
 }
 
-void civ3::int_vector::resize_entry(biq::IntVector* v, uint32_t n, gaddr<const void> value) {
+void civ3::int_vector::resize_entry(biq::IntVector* v, uint32_t n, const void* value) {
 	Ints::resize(v, n, value_place(value));
 }
 
-void civ3::int_vector::lava_resize(biq::IntVector* v, uint32_t n, gaddr<const void> value) {
+void civ3::int_vector::lava_resize(biq::IntVector* v, uint32_t n, const void* value) {
 	Pairs::resize(v, n, value_place(value));
 }
 
 // The checked subscript: the place of element `i`, after the range error
 // for one past the end.
-civ3::gaddr<int32_t> civ3::game::int_vector_at(biq::IntVector* v, uint32_t i) {
+int32_t* civ3::game::int_vector_at(biq::IntVector* v, uint32_t i) {
 	if (!v->first || Ints::count(v) <= i) vector_out_of_range(v);
 	return element(step(place(v->first), i * 4));
 }
 // insert(at, n, value): `n` copies of `*value` at `at`, the elements after
 // it moved up, in new storage where it has no room (twice its size, or
 // what it needs if that is more).
-void civ3::int_vector::insert(biq::IntVector* v, gaddr<int32_t> at, uint32_t n, gaddr<const void> value) {
+void civ3::int_vector::insert(biq::IntVector* v, int32_t* at, uint32_t n, const void* value) {
 	Ints::insert(v, place(at), n, value_place(value));
 }
 
@@ -252,7 +251,7 @@ civ3::biq::IntVector* civ3::int_vector::assign(biq::IntVector* v, biq::IntVector
 	}
 	civ3::crt::operator_delete(to);
 	const int32_t n = static_cast<int32_t>(Ints::count(other));
-	const Place block = civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4).as<uint8_t>();
+	const Place block = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * 4));
 	v->first = element(block);
 	const Place end = Ints::copy(place(other->first), place(other->last), block);
 	v->end = element(end);
@@ -268,7 +267,7 @@ uint32_t civ3::int_vector::push_dword(DwordList* list, Word value) {
 	const uint32_t room = list->capacity, count = list->count;
 	if (room <= count) {
 		const uint32_t capacity = room ? room * 2 : 20;
-		const gaddr<Word> block = crt::operator_new(capacity * sizeof(Word)).as<Word>();
+		Word* const block = civ3::cast<Word*>(crt::operator_new(capacity * sizeof(Word)));
 		if (list->array) std::memmove(civ3::raw_bytes(block), civ3::raw_bytes(list->array), size_t{count} * sizeof(Word));
 		crt::operator_delete(list->array);
 		list->array = block;
@@ -304,9 +303,9 @@ struct VectorRangeError {
 [[noreturn]] void throw_out_of_range(civ3::DiagnosticSite thrown) {
 
 	civ3::CxxString text_storage{};
-	civ3::CxxString* text = civ3::local_view<civ3::CxxString>(text_storage);
+	civ3::CxxString* text = &text_storage;
 	VectorRangeError error_storage{};
-	VectorRangeError* error = civ3::local_view<VectorRangeError>(error_storage);
+	VectorRangeError* error = &error_storage;
 	civ3::CxxString* message = &error->message;
 	constexpr uint32_t size = sizeof("invalid vector<T> subscript") - 1;
 	text->allocator = 0;
@@ -314,8 +313,8 @@ struct VectorRangeError {
 	text->size = 0;
 	text->capacity = 0;
 	if (civ3::cxx_string::grow(text, size, 1u) & 0xff) {
-		char* const dst = civ3::chars(text->text);
-		std::memmove(dst, civ3::chars(str_invalid_vector_subscript.ptr()), size);
+		char* const dst = text->text;
+		std::memmove(dst, (str_invalid_vector_subscript.ptr()), size);
 		text->size = size;
 		dst[size] = 0;
 	}
@@ -329,6 +328,6 @@ struct VectorRangeError {
 
 } // namespace
 
-uint32_t civ3::game::vector_out_of_range(gaddr<const void>) { throw_out_of_range(DiagnosticSite::vector_subscript_throw); }
-uint32_t civ3::game::lava_out_of_range(gaddr<const void>) { throw_out_of_range(DiagnosticSite::lava_subscript_throw); }
-uint32_t civ3::game::unit_rows_out_of_range(gaddr<const void>) { throw_out_of_range(DiagnosticSite::unit_row_subscript_throw); }
+uint32_t civ3::game::vector_out_of_range(const void*) { throw_out_of_range(DiagnosticSite::vector_subscript_throw); }
+uint32_t civ3::game::lava_out_of_range(const void*) { throw_out_of_range(DiagnosticSite::lava_subscript_throw); }
+uint32_t civ3::game::unit_rows_out_of_range(const void*) { throw_out_of_range(DiagnosticSite::unit_row_subscript_throw); }

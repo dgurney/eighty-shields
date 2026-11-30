@@ -3,7 +3,7 @@
 
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -59,15 +59,15 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 	const auto text = [&] { return value.pointer<char>(); };
 	const auto mine = [&] { return player == self->screen_player; };
 	if (!mine() || static_cast<uint32_t>(kind) > barbarians) return;
-	const auto param = [&](uint32_t index, gaddr<char> text) {
-		engine::text_param_string(index, gaddr<const char>(text), none, none);
+	const auto param = [&](uint32_t index, char* text) {
+		engine::text_param_string(index, static_cast<const char*>(text), none, none);
 	};
 	const auto tribe_name = [&] {
 		biq::Civilization* barbarians_civ = &civ3::the_scenario().civilizations[0];
 		param(0, barbarians_civ->city_names[tribe].text.ptr());
 	};
-	const auto tell = [&](gaddr<const char> key) {
-		if (mine()) main_screen_map_message(self, x, y, gaddr<const char>(key), 1);
+	const auto tell = [&](const char* key) {
+		if (mine()) main_screen_map_message(self, x, y, static_cast<const char*>(key), 1);
 	};
 	switch (kind) {
 	case gold:
@@ -94,10 +94,10 @@ void main_screen_hut_message(MainScreen* self, int32_t player, int32_t x, int32_
 		engine::text_param_link(0, text(), link);
 		Popup* form = civ3::cast<Popup*>(get_popup_form());
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0;
-		form->set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
+		form->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
 		Sprite* icon = &tech_icons()[extra];
 		form->unknown_13d8 = form->picture_grid()->pictures.count == 0 ? icon : nullptr;
-		popup_picture_set(form->picture_grid(), civ3::cast<Sprite*>(icon), gaddr<const char>(nullptr), extra);
+		popup_picture_set(form->picture_grid(), civ3::cast<Sprite*>(icon), static_cast<const char*>(nullptr), extra);
 		if (mine()) popup_show(form, 0, 0);
 		return;
 	}

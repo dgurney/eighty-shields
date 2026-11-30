@@ -2,7 +2,7 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window.h"
@@ -64,7 +64,7 @@ constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 constexpr double fade_step = 0.0625, fade_end = 0.0, share_most = 0.9375;
 
 void delete_sprite(Sprite*& picture) {
-	if (Sprite* sprite = &*picture) {
+	if (Sprite* sprite = picture) {
 		sprite->delete_with(1u);
 		picture = nullptr;
 	}
@@ -98,8 +98,8 @@ bool advisor_chosen(EraSplash* self) {
 
 // A picture read into the surface and copied into a new sprite, put at
 // `at`; whether it was read.
-bool picture(Surface* surface, gaddr<const char> name, Sprite*& at) {
-	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+bool picture(Surface* surface, const char* name, Sprite*& at) {
+	char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 	if (engine::pcx_read(surface, path, nullptr, 0, 0x100, 1)) return false;
 	Sprite* sprite = civ3::cast<Sprite*>(crt::operator_new(sizeof(Sprite)));
 	at = sprite ? engine::sprite_construct(sprite) : sprite;
@@ -108,7 +108,7 @@ bool picture(Surface* surface, gaddr<const char> name, Sprite*& at) {
 		h = drawing->height();
 		if (JglSurface* again(surface->jgl_surface); again) w = again->width();
 	}
-	engine::sprite_copy_surface(&*at, surface, 0, 0, w, h, 1, 1);
+	engine::sprite_copy_surface(at, surface, 0, 0, w, h, 1, 1);
 	return true;
 }
 
@@ -117,9 +117,9 @@ bool picture(Surface* surface, gaddr<const char> name, Sprite*& at) {
 void era_splash_show(EraSplash* self, int32_t era) {
 
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::FixedString<0x104> name{};
 	civ3::FixedString<0x104> first_path{};
 	civ3::FixedString<16> number{};
@@ -143,16 +143,16 @@ void era_splash_show(EraSplash* self, int32_t era) {
 		name.append(scenario->eras[k].civilopedia_entry.view());
 	};
 	const auto icons = [&] {
-		return paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true).as<const char>();
+		return civ3::cast<const char*>(paths::scenario_resolve(scenario, civ3::source_literals::str_pedia_icons.ptr(), true));
 	};
 	const auto read_name = [&] {
 		name[0] = 0;
-		name.assign_capped(chars(engine::text_reader_read_line(reader)), 0x104);
+		name.assign_capped((engine::text_reader_read_line(reader)), 0x104);
 	};
 	key_of(era - 1);
 	self->next_picture = nullptr;
 	self->picture = nullptr;
-	const gaddr<const char> first = icons();
+	const char* const first = icons();
 	if (engine::text_reader_open(reader, first, name.ptr())) {
 		engine::text_param_string(0, icons(), -1, -1);
 		engine::text_param_string(1, name.ptr(), -1, -1);
@@ -183,17 +183,17 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	Player* p = player(s);
 	const int32_t gov = p->government;
 	const int32_t gender = players::leader_gender(p);
-	const gaddr<char> title = biq::government::leader_title(&leader_titles(), gov, gender);
-	engine::text_param_string(0u, title.as<const char>(), -1, -1);
+	char* const title = biq::government::leader_title(&leader_titles(), gov, gender);
+	engine::text_param_string(0u, civ3::cast<const char*>(title), -1, -1);
 	const int32_t own_era = player(the_main_screen().screen_player)->era;
-	const gaddr<char> era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
-	engine::text_param_string(1u, era_name.as<const char>(), -1, -1);
+	char* const era_name = biq::researcher_name(scenario, static_cast<uint32_t>(own_era));
+	engine::text_param_string(1u, civ3::cast<const char*>(era_name), -1, -1);
 	temp_str()[0] = 0;
 	temp_str().assign(::source_literals::str_tech_new_era.get());
 	const int32_t r = static_cast<int32_t>(crt::rand()) % 2;
 	crt::write_decimal(number.ptr(), (r & 0xffff) + 1);
 	temp_str().append(number.view());
-	const gaddr<const char> script = paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true).as<const char>();
+	const char* const script = civ3::cast<const char*>(paths::scenario_resolve(scenario, civ3::image_strings::script_file(), true));
 	if (!engine::text_reader_open(reader, script, temp_str().ptr())) {
 		read_name();
 		temp_str()[0] = 0;
@@ -208,8 +208,8 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	ui::list_part_set_bounds(list->base(), 0xf, 0x22b, 0x118, 0x50, 0);
 	const auto label = [&](uint32_t at) {
 		civ3::temp_str()[0] = 0;
-		const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), gaddr<const char>(text_labels()[static_cast<int32_t>(at / 4)]));
-		civ3::temp_str().assign(cstr::view(chars(text)));
+		char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), static_cast<const char*>(text_labels()[static_cast<int32_t>(at / 4)]));
+		civ3::temp_str().assign(cstr::view(text));
 	};
 	label(0x2c0);
 	civ3::ui::choice_list_add(list->base(), civ3::temp_str().ptr(), 0);
@@ -227,7 +227,7 @@ void era_splash_show(EraSplash* self, int32_t era) {
 	// The buttons, OK (0) and close (1), with their sprites.
 	const auto button = [&](Button* control, int32_t id, int32_t x, Sprite (&sprites)[3]) {
 		Sprite* normal = &sprites[0];
-		ui::button_create(control, gaddr<const char>(nullptr), id, x, 0x262, normal->width, normal->height, self, 0);
+		ui::button_create(control, static_cast<const char*>(nullptr), id, x, 0x262, normal->width, normal->height, self, 0);
 		for (uint32_t i = 0; i < 3; ++i) control->images[i] = &sprites[i];
 		control->control.form.window.close();
 	};
@@ -254,9 +254,9 @@ void era_splash_draw(EraSplash* self) {
 	Clip* bounds = drawing ? drawing->bounds() : nullptr;
 	engine::surface_draw_sprite_frame(surface, bounds, &the_popup_frame());
 	if (self->picture && platform::timer::milliseconds() - self->opened < EraSplash::hold_ms)
-		civ3::engine::sprite_draw_direct(&*self->picture, surface, 0xf, 0xf, nullptr);
+		civ3::engine::sprite_draw_direct(self->picture, surface, 0xf, 0xf, nullptr);
 	if (self->faded != 1 && self->picture && self->next_picture) {
-		civ3::engine::sprite_draw(&*self->picture, surface, 0xf, 0xf, nullptr);
+		civ3::engine::sprite_draw(self->picture, surface, 0xf, 0xf, nullptr);
 		// The next picture's share, 1 less the era's, held to its bounds.
 		double share = 1.0 - static_cast<double>(self->alpha);
 		if (!(share_most < share)) {
@@ -265,13 +265,13 @@ void era_splash_draw(EraSplash* self) {
 			share = share_most;
 		}
 		const float tint = static_cast<float>(share);
-		civ3::engine::sprite_draw_tinted(&*self->next_picture, surface, 0xf, 0xf, std::bit_cast<uint32_t>(tint), nullptr, 0);
+		civ3::engine::sprite_draw_tinted(self->next_picture, surface, 0xf, 0xf, std::bit_cast<uint32_t>(tint), nullptr, 0);
 	} else if (self->next_picture) {
-		civ3::engine::sprite_draw_direct(&*self->next_picture, surface, 0xf, 0xf, nullptr);
+		civ3::engine::sprite_draw_direct(self->next_picture, surface, 0xf, 0xf, nullptr);
 	}
 	DrawingFont* font = civ3::ui::font_get(0x10, 0);
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
-	engine::surface_draw_wrapped_at(surface, self->text.ptr().as<const char>(), 0xf, 0x1fe, 0x280);
+	engine::surface_draw_wrapped_at(surface, civ3::cast<const char*>(self->text.ptr()), 0xf, 0x1fe, 0x280);
 }
 
 uint32_t era_splash_key(EraSplash* self, int32_t, int32_t key) {

@@ -11,7 +11,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
@@ -60,14 +60,14 @@ City* nth_city(int32_t p, int32_t n) {
 }
 
 // The unit or city hit, written where the caller asks for it.
-template <class V> void put(gaddr<V*> out, V* v) { deref(out) = v; }
-template <class V> void put(gaddr<V*> out, std::nullptr_t) { deref(out) = nullptr; }
+template <class V> void put(V** out, V* v) { (*out) = v; }
+template <class V> void put(V** out, std::nullptr_t) { (*out) = nullptr; }
 
 } // namespace
 
 bool military_advisor_sees(MilitaryAdvisor*, int32_t p) { return p == civ3::screen_player() || sees_inline(p); }
 
-void military_advisor_taken_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_t column, int32_t p) {
+void military_advisor_taken_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t p) {
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units->last; ++id) {
@@ -92,7 +92,7 @@ void military_advisor_taken_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_
 	}
 }
 
-void military_advisor_lost_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_t column, int32_t p) {
+void military_advisor_lost_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t p) {
 	IdList* units = &the_unit_list();
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units->last; ++id) {
@@ -119,7 +119,7 @@ void military_advisor_lost_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_t
 	}
 }
 
-void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Unit*> out) {
+void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out) {
 	// A taken panel's three columns of icons, and a lost panel's two.
 	const auto taken_column = [&](UiRect* rect) {
 		const int32_t left = rect->left;
@@ -143,7 +143,7 @@ void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, ga
 	panels(&self->capture_panels[2], &self->capture_panels[3], [&] { return shown(self); });
 }
 
-void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t page, int32_t row, int32_t column, gaddr<Unit*> out_unit, gaddr<City*> out_city) {
+void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city) {
 	int32_t row_slot_storage = row;
 	put(out_unit, nullptr);
 	put(out_city, nullptr);
@@ -183,14 +183,14 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		// them where the player is not the screen's; a leader only in the
 		// shown player's list. `next` is the row's argument slot, as the
 		// original keeps it.
-		Local<int32_t> next = civ3::local_view<int32_t>(row_slot_storage);
+		int32_t& next = row_slot_storage;
 		const int32_t half = the_map().width >> 1;
 		const uint32_t index = (static_cast<uint32_t>(half) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		civ3::Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(index));
 		TileUnits* list = &the_tile_units();
 		IdList* units = &the_unit_list();
 		const int32_t first = static_cast<int32_t>(static_cast<uint32_t>(tile->get_unit()));
-		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(civ3::tile_units::get(list, first, next.ptr()))); id != -1;) {
+		for (int32_t id = static_cast<int32_t>(static_cast<uint32_t>(civ3::tile_units::get(list, first, &next))); id != -1;) {
 			if (Unit* u = civ3::cast<Unit*>(units->object(id))) {
 				const bool leader = static_cast<uint8_t>(civ3::units::is_leader(u)) != 0;
 				if ((!leader || p == shown(self)) &&
@@ -203,7 +203,7 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 					++k;
 				}
 			}
-			const int32_t slot = next.get();
+			const int32_t slot = next;
 			if (list->slots && slot >= 0 && slot <= list->last) {
 				civ3::TileUnitSlot* s = &list->slots[slot];
 				next = s->next;
@@ -224,7 +224,7 @@ void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	put(out_unit, nullptr);
 }
 
-void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t page, int32_t row, int32_t column, gaddr<Unit*> out_unit, gaddr<City*> out_city) {
+void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city) {
 	MilitaryAdvisor* screen = self;
 	UnitRows* rows = p == civ3::screen_player() ? &screen->our_rows : &screen->shown_rows;
 	const uint32_t i = static_cast<uint32_t>(page + row);
@@ -247,9 +247,9 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 		check();
 		if (column < row_at().count) {
 			if (static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::unit_rows_size(rows)))) <= i) civ3::game::unit_rows_out_of_range(rows);
-			const gaddr<int32_t> slot = civ3::game::int_vector_at(civ3::cast<civ3::biq::IntVector*>(&row_at()), static_cast<uint32_t>(column));
+			int32_t* const slot = civ3::game::int_vector_at(civ3::cast<civ3::biq::IntVector*>(&row_at()), static_cast<uint32_t>(column));
 			IdList* units = &the_unit_list();
-			Unit* unit = civ3::cast<Unit*>(units->object(deref(slot).get()));
+			Unit* unit = civ3::cast<Unit*>(units->object((*slot)));
 			put(out_unit, unit);
 			hides(unit);
 			return;
@@ -302,7 +302,7 @@ void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t p, int32_t pag
 	put(out_city, nullptr);
 }
 
-void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, int32_t, int32_t row, int32_t list, gaddr<Unit*> out_unit, gaddr<City*> out_city) {
+void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, int32_t, int32_t row, int32_t list, Unit** out_unit, City** out_city) {
 	// The icon's column: one each 32 pixels from the row's left.
 	int32_t k = 0;
 	for (int32_t edge = rect->left + 0x20; x > edge; edge += 0x20) ++k;
@@ -325,8 +325,8 @@ void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, in
 	}
 }
 
-void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Unit*> out_unit,
-                          gaddr<City*> out_city) {
+void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out_unit,
+                          City** out_city) {
 	const auto rows_of = [&](UiRect (&rows)[6], auto count, auto then) {
 		for (int32_t r = 0; r < 6; ++r) {
 			if (r >= count()) return then(-1);
@@ -335,7 +335,7 @@ void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Uni
 	};
 	// The leaders' panel: the leader chosen, else the player's first.
 	if (inside(&self->leaders_panel, x, y)) {
-		if (Unit* leader = &*self->first_leader) return put(out_unit, leader);
+		if (Unit* leader = self->first_leader) return put(out_unit, leader);
 		IdList* units = &the_unit_list();
 		for (int32_t id = 0; id <= units->last; ++id) {
 			Unit* at = civ3::cast<Unit*>(units->object(id));
@@ -344,7 +344,7 @@ void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Uni
 		}
 	}
 	civ3::ui::military_advisor_panels_hit(self, x, y, out_unit);
-	if (deref(out_unit)) return;
+	if ((*out_unit)) return;
 	const bool mine_by_city = self->our_cities != 0, shown_by_city = self->shown_cities != 0;
 	const auto city_rows = [&](UiRect (&rows)[6], int32_t p, int32_t& page, bool see) {
 		for (int32_t r = 0; r < 6; ++r) {

@@ -23,7 +23,7 @@ namespace biq = civ3::biq;
 
 // The old array's delete. Returns eax as the original leaves it: the
 // delete's result, or 0 without an array.
-civ3::Word free_array(civ3::gaddr<void> array) {
+civ3::Word free_array(void* array) {
 	if (!array) return 0u;
 	civ3::crt::operator_delete(array);
 	return 0u;
@@ -32,7 +32,7 @@ civ3::Word free_array(civ3::gaddr<void> array) {
 // The records' destructor of CLNY, SLOC and UNIT: an empty function,
 // which the iterator calls as a thiscall destructor of each record.
 civ3::crt::ElementFunction record_destruct() {
-	return civ3::code_of<&civ3::engine::biq_record_destruct>().as<void(civ3::gaddr<void>)>();
+	return civ3::code_of<&civ3::engine::biq_record_destruct>().as<void(void*)>();
 }
 
 } // namespace
@@ -44,7 +44,7 @@ civ3::Word civ3::biq::resize_cultures(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->cultures);
 	s->cultures = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::Culture* array = static_cast<biq::Culture*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Culture>));
+		civ3::biq::Culture* array = static_cast<biq::Culture*>(civ3::crt::operator_new(n * sizeof(biq::Culture)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -72,7 +72,7 @@ civ3::Word civ3::biq::resize_difficulties(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->difficulties);
 	s->difficulties = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::Difficulty* array = static_cast<biq::Difficulty*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Difficulty>));
+		civ3::biq::Difficulty* array = static_cast<biq::Difficulty*>(civ3::crt::operator_new(n * sizeof(biq::Difficulty)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -108,7 +108,7 @@ civ3::Word civ3::biq::resize_eras(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->eras);
 	s->eras = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::Era* array = static_cast<biq::Era*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Era>));
+		civ3::biq::Era* array = static_cast<biq::Era*>(civ3::crt::operator_new(n * sizeof(biq::Era)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -134,7 +134,7 @@ civ3::Word civ3::biq::resize_espionage(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->espionage);
 	s->espionage = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::Espionage* array = static_cast<biq::Espionage*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Espionage>));
+		civ3::biq::Espionage* array = static_cast<biq::Espionage*>(civ3::crt::operator_new(n * sizeof(biq::Espionage)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -161,7 +161,7 @@ civ3::Word civ3::biq::resize_experience(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->experience);
 	s->experience = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::Experience* array = static_cast<biq::Experience*>(civ3::crt::operator_new(n * civ3::elem_size<biq::Experience>));
+		civ3::biq::Experience* array = static_cast<biq::Experience*>(civ3::crt::operator_new(n * sizeof(biq::Experience)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -186,7 +186,7 @@ civ3::Word civ3::biq::resize_worker_jobs(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->worker_jobs);
 	s->worker_jobs = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::WorkerJob* array = static_cast<biq::WorkerJob*>(civ3::crt::operator_new(n * civ3::elem_size<biq::WorkerJob>));
+		civ3::biq::WorkerJob* array = static_cast<biq::WorkerJob*>(civ3::crt::operator_new(n * sizeof(biq::WorkerJob)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -207,7 +207,7 @@ civ3::Word civ3::biq::resize_world_sizes(Scenario* s, int32_t count) {
 	civ3::Word result = free_array(s->world_sizes);
 	s->world_sizes = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
-		civ3::biq::WorldSize* array = static_cast<biq::WorldSize*>(civ3::crt::operator_new(n * civ3::elem_size<biq::WorldSize>));
+		civ3::biq::WorldSize* array = static_cast<biq::WorldSize*>(civ3::crt::operator_new(n * sizeof(biq::WorldSize)));
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {

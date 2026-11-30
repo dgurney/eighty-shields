@@ -37,7 +37,7 @@ struct Advisor {
 
 namespace ui {
 
-gaddr<char> advisor_word(AdvisorWords* self, int32_t advisor);
+char* advisor_word(AdvisorWords* self, int32_t advisor);
 void advisor_click(Advisor* self, int32_t x, int32_t y);
 void advisor_mouse_move(Advisor* self, int32_t x, int32_t y);
 void advisor_draw(Advisor* self);

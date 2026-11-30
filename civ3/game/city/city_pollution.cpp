@@ -6,7 +6,7 @@
 // tiles' index as tile_at's; neighbor_offset's offsets are locals whose
 // addresses it passes, which stay where its frame has them.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
@@ -101,14 +101,14 @@ void spawn_pollution(City* city) {
 	Random* random = &the_game().random;
 	if ((random::draw(random, percent) & 0xFFFF) >= total) return;
 	const int32_t start = random::draw(random, area_tiles) & 0xFFFF;
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	for (int32_t i = 1; i <= area_tiles; ++i) {
 		map::neighbor_offset((i + start) % area_tiles + 1, dx, dy);
 		Map* map = &the_map();
-		const int32_t x = map::wrap_x(map, city->x + deref(dx));
-		const int32_t y = map::wrap_y(map, city->y + deref(dy));
+		const int32_t x = map::wrap_x(map, city->x + (*dx));
+		const int32_t y = map::wrap_y(map, city->y + (*dy));
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 		const auto tile = [&] { return map::tile(map, index); };

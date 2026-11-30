@@ -154,7 +154,7 @@ struct MainGui {
 	// The notice it shows without waiting (main_gui_show_notice): the popup,
 	// set as it shows, and what it runs [guess: on a click], 0 or a
 	// function.
-	gaddr<void> notice;                // 0x00574
+	void* notice;                // 0x00574
 	// The advisor whose picture its players' panel shows with the notice
 	// (0 to 5, 6 for none), and that advisor's mood, which pick the picture
 	// of advisor_sprites by the screen player's era.
@@ -457,7 +457,7 @@ inline constexpr uint32_t MainScreen::dataio_at = offsetof(MainScreen, cnsl);
 
 namespace ui {
 
-void main_gui_show_notice(MainGui* gui, gaddr<const char> key, NoticeAction action);
+void main_gui_show_notice(MainGui* gui, const char* key, NoticeAction action);
 
 // A map message's methods (civ3/ui/map_messages.cpp): its show above
 // (x, y) of the script's text under `key`, waiting out its first second
@@ -468,9 +468,9 @@ void main_gui_show_notice(MainGui* gui, gaddr<const char> key, NoticeAction acti
 // A map message made (0x004ee490): its timer, not waiting, lowered or on the
 // screen, no text, no font, its colours, flags and tile -1.
 MapMessage* map_message_construct(MapMessage* self);
-void map_message_show(MapMessage* self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
+void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, uint8_t wait);
 void map_message_draw(MapMessage* self, Surface* surface, Surface* screen);
-gaddr<int32_t> map_message_rect(MapMessage* self);
+int32_t* map_message_rect(MapMessage* self);
 uint32_t map_message_first_second(MapMessage* message);
 uint32_t map_message_time_restart(MapMessage* message);
 
@@ -479,7 +479,7 @@ uint32_t map_message_time_restart(MapMessage* message);
 // shows none or whose message has been shown its time (that one hidden
 // first); none where all 50 show one still. `flag` is the show's
 // (map_message_show) [guess: whether it centres the map on it].
-void main_screen_map_message(MainScreen* self, int32_t x, int32_t y, gaddr<const char> key, int32_t flag);
+void main_screen_map_message(MainScreen* self, int32_t x, int32_t y, const char* key, int32_t flag);
 
 // A right click on the tile (`x`, `y`) at (`sx`, `sy`) on the screen
 // (0x004ea210): with Shift on a city that the screen player
@@ -615,13 +615,13 @@ void main_screen_upgrade_all_units(MainScreen* self, int32_t type);
 
 // The message log's (civ3/ui/message_log.cpp): a message at a place, the
 // jump to the places, and its progress window stepped and opened.
-void message_log_add(MainGui* self, gaddr<const char> text, int32_t x, int32_t y);
+void message_log_add(MainGui* self, const char* text, int32_t x, int32_t y);
 // (0x00554050) A chat's line of a network game (the game poll's kind chat):
 // `text` in the next slot as it is, its player and time, and the interface
 // refreshed; unlike message_log_add it compares nothing and has no place.
-void message_log_add_chat(MainGui* self, gaddr<const char> text, int32_t player);
+void message_log_add_chat(MainGui* self, const char* text, int32_t player);
 void message_log_jump(MainGui* self);
-void message_log_progress(MainGui* self, uint32_t step, gaddr<const char> text);
+void message_log_progress(MainGui* self, uint32_t step, const char* text);
 void message_log_begin_progress(MainGui* self, uint32_t steps, int32_t where, DrawingFont* font);
 // A button of the main screen's interface pressed (0x005577f0,
 // C3X's Main_GUI_handle_button_press): below 0x2a a command
@@ -679,7 +679,7 @@ void main_gui_set_up_command_buttons(MainGui* self);
 // The command of a word of a unit type's actions and a bit index in it.
 uint32_t main_gui_command_at(MainGui* self, uint32_t w, int32_t k);
 // The tooltip of a command button, in temp_str.
-gaddr<char> main_gui_command_tooltip(MainGui* self, int32_t slot);
+char* main_gui_command_tooltip(MainGui* self, int32_t slot);
 
 // A click at (`x`, `y`) in the unit's status panel (0x00555f80,
 // C3X's Main_GUI_handle_click_in_status_panel): in its upper
@@ -697,7 +697,7 @@ void main_gui_draw_unit_picture(MainGui* self, Unit* unit);
 // The selected unit and the units it carries in a row on its status panel.
 void main_gui_draw_passengers(MainGui* self);
 // A unit's strengths and moves as its status panel shows them, into `text`.
-void main_gui_unit_strengths(MainGui* self, gaddr<char> text, Unit* unit);
+void main_gui_unit_strengths(MainGui* self, char* text, Unit* unit);
 // Its screens' buttons and the navigator's opened where the game has them.
 void main_gui_open_buttons(MainGui* self);
 void main_gui_draw_unit_box(MainGui* self);
@@ -713,7 +713,7 @@ void main_screen_draw_city_site(MainScreen* self);
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
 // tile of the zoom a step from the first tile shown (the short way round
 // on a map that wraps), less the middle tile's place within its half tile.
-void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, gaddr<int32_t> sx, gaddr<int32_t> sy);
+void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, int32_t* sx, int32_t* sy);
 
 // The unit the screen shows on the tile (x, y) (0x004e3e90,
 // C3X's Main_Screen_Form_find_visible_unit), but `except`, or none: one
@@ -759,7 +759,7 @@ void main_screen_redraw_tile(MainScreen* self, int32_t x, int32_t y);
 // 4-byte places): n copies of *value before `position`, the list grown to
 // its size plus the larger of its size and n where it has no room, the old
 // places' destructor (-1 words) run before their block is deleted.
-void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, gaddr<uint32_t> value);
+void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, uint32_t* value);
 
 // The screen's player's popup that `city` needs `building` to grow
 // (0x004dd530, civ3/ui/main_screen_reports.cpp).
@@ -840,10 +840,10 @@ void main_screen_found_city(MainScreen* self);
 // `always`; and a scroll's step at the scroll speed and zoom.
 uint8_t main_screen_tile_on_screen(MainScreen* self, int32_t x, int32_t y, int32_t margin_x, int32_t margin_y);
 uint8_t main_screen_unit_on_screen(MainScreen* self, Unit* u, int32_t margin_x, int32_t margin_y);
-uint8_t main_screen_tile_from_point(MainScreen* self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x, gaddr<int32_t> tile_y);
+uint8_t main_screen_tile_from_point(MainScreen* self, int32_t sx, int32_t sy, int32_t* tile_x, int32_t* tile_y);
 uint8_t main_screen_show_tile(MainScreen* self, int32_t x, int32_t y);
 void main_screen_center_on(MainScreen* self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always);
-void main_screen_tile_size(MainScreen* self, gaddr<int32_t> width, gaddr<int32_t> height);
+void main_screen_tile_size(MainScreen* self, int32_t* width, int32_t* height);
 // The view's top left at the pixel (px, py) of the map, its scroll
 // (0x004df700, which stores them at 0x004df721 and 0x004df727), kept on it
 // but under the city screen; the tiles shown set and the map redrawn where
@@ -954,7 +954,7 @@ void city_espionage_menu(City* self);
 void main_screen_left_released(MainScreen* self, int32_t sx, int32_t sy);
 // The part of a city's box under a point on the screen, and its city
 // (0x004eab10): -1 and none for no box.
-int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, gaddr<City*> city);
+int32_t main_screen_city_box_at(MainScreen* self, int32_t sx, int32_t sy, City** city);
 void main_screen_left_down(MainScreen* self, int32_t sx, int32_t sy);
 void main_screen_left_up(MainScreen* self, int32_t sx, int32_t sy);
 void main_screen_right_up(MainScreen* self, int32_t sx, int32_t sy);

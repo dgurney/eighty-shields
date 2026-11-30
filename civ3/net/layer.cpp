@@ -21,7 +21,7 @@
 #include "civ3/engine/debug_trace.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 
@@ -115,22 +115,22 @@ uint32_t destroy_reason(pn::Reason r) {
 // or 0x104 of them, the most that the original widens for DirectPlay
 // (0x0049a93d) and narrows back (0x0049b939).
 constexpr size_t max_text = 0x104;
-std::string text(gaddr<const char> at) {
+std::string text(const char* at) {
 	std::string s;
 	if (!at) return s;
-	const char* const from = civ3::chars(at);
+	const char* const from = at;
 	for (size_t k = 0; k < max_text && from[k]; ++k) s.push_back(from[k]);
 	return s;
 }
 // The same of another machine's string, which may hold anything.
 std::string text(const std::string& s) { return s.substr(0, std::min(s.find('\0'), max_text)); }
 
-std::vector<uint8_t> guest_bytes(gaddr<const void> at, uint32_t n) {
+std::vector<uint8_t> guest_bytes(const void* at, uint32_t n) {
 	const uint8_t* const bytes = civ3::raw_bytes(at);
 	return std::vector<uint8_t>(bytes, bytes + n);
 }
-std::vector<uint8_t> guest_text(gaddr<const char> text) {
-	const char* const from = civ3::chars(text);
+std::vector<uint8_t> guest_text(const char* text) {
+	const char* const from = text;
 	std::vector<uint8_t> v;
 	for (size_t k = 0;; ++k) {
 		v.push_back(static_cast<uint8_t>(from[k]));
@@ -157,7 +157,7 @@ public:
 	std::map<pn::Player, uint32_t> contexts;
 	// The received messages' blocks, by the handle that their heads keep, of
 	// a heap of the layer's own.
-	std::map<uint32_t, gaddr<void>> buffers;
+	std::map<uint32_t, void*> buffers;
 	// The found hosts' addresses, by their entries (the entries' own field
 	// holds the original's address object).
 	std::map<HostEntry*, pn::Address> found;
@@ -206,7 +206,7 @@ uint32_t voice_start() {
 	for (uint32_t k = 0; k < 8; ++k) voice_players()[k] = 0;
 	voice_ready() = 0;
 	voice_player_count() = 0;
-	const int32_t quality = prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr().as<const char>(), 0);
+	const int32_t quality = prefs::read_and_write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
 }
@@ -223,7 +223,7 @@ void session_begun() {
 // The join of the session at the host's address as `name` (0x0049ab90):
 // this machine's player named, then the session's join with the game's
 // connect data, "Firaxis"; with `wait` the join's result is handled first.
-uint32_t join(gaddr<const char> name, uint8_t wait) {
+uint32_t join(const char* name, uint8_t wait) {
 	Session& s = session();
 	if (!s.host_address) return hr::invalid_address;
 	s.local.name = text(name);
@@ -241,7 +241,7 @@ uint32_t join(gaddr<const char> name, uint8_t wait) {
 
 // The join's address made from the host's name or address `host` and `port`
 // (0x0049a5d0).
-void set_host_address(gaddr<const char> host, uint32_t port) {
+void set_host_address(const char* host, uint32_t port) {
 	session().host_address = pn::Address{text(host), static_cast<uint16_t>(port)};
 	remark(2, ::source_literals::str_mp_port.ptr(), {port});
 }
@@ -289,7 +289,7 @@ void Session::created(pn::Player p) {
 	if (info->host) mp_host_id() = p;
 	if (info->local) mp_local_id() = p;
 	std::string name = text(info->name);
-	const gaddr<char> at = pointer_from_host<char>(name.data());
+	char* const at = pointer_from_host<char>(name.data());
 	net_globals::players_lock().lock();
 	session_add_player(&the_mp_session(), at, p);
 	net_globals::players_lock().unlock();
@@ -308,7 +308,7 @@ void Session::created(pn::Player p) {
 void Session::destroyed(pn::Player p, pn::Reason reason) {
 	if (const auto info = pn::player_info(p)) {
 		std::string name = text(info->name);
-		const gaddr<char> at = pointer_from_host<char>(name.data());
+		char* const at = pointer_from_host<char>(name.data());
 		net_globals::players_lock().lock();
 		slot_add(at, p, destroy_reason(reason));
 		net_globals::players_lock().unlock();
@@ -363,8 +363,8 @@ void Session::host_found(const pn::Event& e) {
 	};
 	net_globals::hosts_lock().lock();
 	HostList* hosts = &the_host_list();
-	for (HostNode* n = &*hosts->head->next; n != hosts->head; n = n->next) {
-		HostEntry* entry = &*n->entry;
+	for (HostNode* n = hosts->head->next; n != hosts->head; n = n->next) {
+		HostEntry* entry = n->entry;
 		bool same = true;
 		for (uint32_t k = 0; k < 16 && same; ++k) same = entry->description.instance[k] == d.instance[k];
 		if (!same) continue;
@@ -382,7 +382,7 @@ void Session::host_found(const pn::Event& e) {
 	entry->reply_size = size;
 	describe(entry);
 	found[entry] = e.found.host;
-	HostNode* head = &*hosts->head;
+	HostNode* head = hosts->head;
 	HostNode* node = civ3::cast<HostNode*>(crt::operator_new(sizeof(HostNode)));
 	node->next = head;
 	node->prev = head->prev ? head->prev : node;
@@ -410,7 +410,7 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 // machines' players.
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	if (!the_mp_object().unknown_1c) return {};
-	const gaddr<uint8_t> reply = mp_search_reply();
+	uint8_t* const reply = mp_search_reply();
 	return {true, reply ? guest_bytes(reply, mp_search_reply_size()) : std::vector<uint8_t>{}};
 }
 
@@ -420,7 +420,7 @@ void forget_host(HostEntry* entry) { session().found.erase(entry); }
 
 // ---------------------------------------------------------------- the start and the close
 
-void host_begin(gaddr<const uint8_t> guid, uint32_t) {
+void host_begin(const uint8_t* guid, uint32_t) {
 	Session& s = session();
 	// The start-up (0x00499d00): the network started for the handler (the
 	// original initializes its three critical sections first, which the host
@@ -439,7 +439,7 @@ void host_begin(gaddr<const uint8_t> guid, uint32_t) {
 	set_state(layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	prefs::read_and_write_int(::civ3::source_literals::str_voice_quality.ptr().as<const char>(), 0);
+	prefs::read_and_write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
@@ -502,7 +502,7 @@ uint32_t host_end() { return close(); }
 
 // ---------------------------------------------------------------- hosting and joining
 
-void host_session(gaddr<const char> player, gaddr<const char> name) {
+void host_session(const char* player, const char* name) {
 	Session& s = session();
 	s.local.name = text(player);
 	if (pn::set_local_info(s.local) != pn::Result::ok) return;
@@ -515,13 +515,13 @@ void host_session(gaddr<const char> player, gaddr<const char> name) {
 	if (hosted) session_begun();
 }
 
-void set_player_name(gaddr<const char> name) {
+void set_player_name(const char* name) {
 	Session& s = session();
 	s.local.name = text(name);
 	pn::set_local_info(s.local);
 }
 
-uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
+uint32_t join_found_host(const char* name, int32_t index, uint8_t wait) {
 	Session& s = session();
 	HostEntry* entry = host_at(index);
 	if (!entry) return hr::invalid_address;
@@ -533,12 +533,12 @@ uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait) {
 	return join(name, wait);
 }
 
-uint32_t connect(gaddr<const char> name, gaddr<const char> address, uint8_t wait, int32_t attempt) {
+uint32_t connect(const char* name, const char* address, uint8_t wait, int32_t attempt) {
 	set_host_address(address, port_of(attempt));
 	return join(name, wait);
 }
 
-uint32_t connect_ip(gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t attempt) {
+uint32_t connect_ip(const char* name, uint32_t ip, uint8_t wait, int32_t attempt) {
 	// "%d.%d.%d.%d" of its bytes, from the first (0x0049af9d).
 	const std::string text = std::to_string(ip & 0xff) + '.' + std::to_string(ip >> 8 & 0xff) + '.' +
 	                         std::to_string(ip >> 16 & 0xff) + '.' + std::to_string(ip >> 24);

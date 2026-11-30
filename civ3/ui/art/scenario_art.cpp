@@ -69,8 +69,8 @@ CIV3_STRING(str_unit_palettes, "Art\\Units\\Palettes\\ntp");
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(citizen_heads_file, citizen_heads_file, gaddr<const char>, str_citizen_heads_file_text.ptr());
-CIV3_GLOBAL_INIT(citizen_labels_file, citizen_labels_file, gaddr<const char>, ::civ3::source_literals::str_main_gui_labels.ptr());
+CIV3_GLOBAL_INIT(citizen_heads_file, citizen_heads_file, const char*, str_citizen_heads_file_text.ptr());
+CIV3_GLOBAL_INIT(citizen_labels_file, citizen_labels_file, const char*, ::civ3::source_literals::str_main_gui_labels.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -79,19 +79,19 @@ namespace {
 
 using namespace civ3;
 
-gaddr<char> resolve(gaddr<const char> name) {
+char* resolve(const char* name) {
 	return paths::scenario_resolve(&the_scenario(), name, true);
 }
 
-bool changed(gaddr<char> path, civ3::FixedString<0x104>& kept) {
+bool changed(char* path, civ3::FixedString<0x104>& kept) {
 	if (crt::same_ignoring_case(path, kept.ptr())) return false;
-	kept.assign(cstr::view(chars(path)));
+	kept.assign(cstr::view(path));
 	return true;
 }
 
 template <size_t N>
-void read_lines(TextReader* reader, gaddr<char> file, gaddr<const char> section, civ3::FixedString<0x104> (&output)[N]) {
-	if (engine::text_reader_open(reader, file.as<const char>(), section)) return;
+void read_lines(TextReader* reader, char* file, const char* section, civ3::FixedString<0x104> (&output)[N]) {
+	if (engine::text_reader_open(reader, civ3::cast<const char*>(file), section)) return;
 	for (uint32_t k = 0; k < N; ++k)
 		ui::copy_art_line(output[k], engine::text_reader_read_line(reader));
 }
@@ -114,7 +114,7 @@ namespace civ3::ui {
 // Load Art\Units\Palettes\ntp00..31.pcx; returns 7 on the first read failure.
 int32_t unit_art_load_palettes(UnitArt* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	int32_t result = 0;
 	for (uint32_t k = 0; k < std::size(self->palettes); ++k) {
@@ -124,7 +124,7 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 		path += ::civ3::source_literals::str_pcx.get();
 		temp_str().assign(path);
 		Palette*& slot = self->palettes[k];
-		if (Palette* old = &*slot; old) {
+		if (Palette* old = slot; old) {
 			engine::palette_destruct(old);
 			crt::operator_delete(old);
 			slot = nullptr;
@@ -132,8 +132,8 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 		Palette* palette = civ3::cast<Palette*>(crt::operator_new(Palette::size));
 		if (palette) palette = engine::palette_construct(palette);
 		slot = palette;
-		const gaddr<char> file = resolve(temp_str().ptr());
-		if (engine::pcx_read(surface, file, &*slot, 0, 0xff, 0)) {
+		char* const file = resolve(temp_str().ptr());
+		if (engine::pcx_read(surface, file, slot, 0, 0xff, 0)) {
 			result = 7;
 			break;
 		}
@@ -145,10 +145,10 @@ int32_t unit_art_load_palettes(UnitArt* self) {
 // Load Art\SmallHeads\popHeads.pcx (4 eras x 4 kinds x 10 moods, plus specialists).
 void citizen_art_load_heads(CitizenArt* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	constexpr int32_t rows[4] = {1, 0, 3, 2};
-	const gaddr<char> file = resolve(::civ3::image_strings::citizen_heads_file());
+	char* const file = resolve(::civ3::image_strings::citizen_heads_file());
 	if (changed(file, self->heads_file)) {
 		engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
 		auto& sprites = self->sprites;
@@ -177,16 +177,16 @@ void citizen_art_load_heads(CitizenArt* self) {
 // Reads both sections even if open fails, matching the original.
 void citizen_art_load_texts(CitizenArt* self) {
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	engine::text_reader_construct(reader);
-	const gaddr<char> file = resolve(::civ3::image_strings::citizen_labels_file());
+	char* const file = resolve(::civ3::image_strings::citizen_labels_file());
 	if (changed(file, self->texts_file)) {
 		engine::text_reader_init(reader, 0x104);
-		engine::text_reader_open(reader, file.as<const char>(), ::source_literals::str_citizen_descriptions.ptr());
+		engine::text_reader_open(reader, civ3::cast<const char*>(file), ::source_literals::str_citizen_descriptions.ptr());
 		for (uint32_t k = 0; k < std::size(self->description_templates); ++k)
 			copy_art_line(self->description_templates[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
-		engine::text_reader_open(reader, file.as<const char>(), ::source_literals::str_citizen_unhappy_reasons.ptr());
+		engine::text_reader_open(reader, civ3::cast<const char*>(file), ::source_literals::str_citizen_unhappy_reasons.ptr());
 		for (uint32_t k = 0; k < std::size(self->unhappiness_reasons); ++k)
 			copy_art_line(self->unhappiness_reasons[k], engine::text_reader_read_line(reader));
 		engine::text_reader_close(reader);
@@ -203,24 +203,24 @@ void citizen_art_load(CitizenArt* self) {
 // Load 12 leader portraits per civ (3 moods x 4 eras), falling back to foreignMYSTERY.pcx.
 void main_screen_load_leaders(MainScreen*) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	Scenario* scenario = &the_scenario();
 	const int32_t count = scenario->civilization_count;
 	auto& pictures = art_assets::leader_pictures();
 	for (int32_t i = 0; i < count; ++i) {
 		uint32_t to = 12 * static_cast<uint32_t>(i);
-		const gaddr<char> icons = resolve(::civ3::source_literals::str_pedia_icons.ptr());
-		const gaddr<const char> key = scenario->civilizations[static_cast<uint32_t>(i)].civilopedia.ptr();
-		if (engine::text_open(icons.as<const char>(), key)) {
-			const gaddr<char> mystery = resolve(::source_literals::str_foreign_mystery.ptr());
+		char* const icons = resolve(::civ3::source_literals::str_pedia_icons.ptr());
+		const char* const key = scenario->civilizations[static_cast<uint32_t>(i)].civilopedia.ptr();
+		if (engine::text_open(civ3::cast<const char*>(icons), key)) {
+			char* const mystery = resolve(::source_literals::str_foreign_mystery.ptr());
 			engine::pcx_read(surface, mystery, nullptr, 0, 0x100, 1);
 			for (uint32_t k = 0; k < 12; ++k)
 				engine::sprite_copy_surface(&pictures[static_cast<int32_t>(to++)], surface, 0, 0, 0x72, 0x72, 1, 1);
 		} else {
 			engine::text_read_line();
-			const gaddr<char> name = engine::text_read_line();
-			const gaddr<char> sheet = resolve(name.as<const char>());
+			char* const name = engine::text_read_line();
+			char* const sheet = resolve(civ3::cast<const char*>(name));
 			engine::pcx_read(surface, sheet, nullptr, 0, 0x100, 2);
 			for (int32_t x = 0; x < 4 * 0x73; x += 0x73)
 				for (int32_t y = 0; y < 3 * 0x73; y += 0x73)
@@ -232,9 +232,9 @@ void main_screen_load_leaders(MainScreen*) {
 
 void advisors_load_texts(AdvisorsForm* self) {
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	engine::text_reader_construct(reader);
-	const gaddr<char> file = resolve(::civ3::image_strings::labels_file());
+	char* const file = resolve(::civ3::image_strings::labels_file());
 	if (changed(file, self->loaded_labels)) {
 		engine::text_reader_init(reader, 0x104);
 		read_lines(reader, file, ::source_literals::str_advisors_section.ptr(), self->tab_names);
@@ -247,42 +247,42 @@ void advisors_load_texts(AdvisorsForm* self) {
 
 void advisors_load(AdvisorsForm* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
-	const auto read = [&](gaddr<char> file, civ3::FixedString<0x104>& kept, uint32_t mode, gaddr<const char> name) {
+	const auto read = [&](char* file, civ3::FixedString<0x104>& kept, uint32_t mode, const char* name) {
 		if (!changed(file, kept)) return false;
 		return engine::pcx_read(surface, name, nullptr, 0, 0x100, mode) == 0;
 	};
-	const gaddr<const char[0x104]> backgrounds = ::source_literals::advisor_background_files.ptr();
+	const auto backgrounds = ::source_literals::advisor_background_files.ptr();
 	for (uint32_t k = 0; k < 10; ++k) {
-		const gaddr<char> file = resolve(backgrounds.plus(static_cast<int32_t>(k)).as<const char>());
-		if (read(file, self->loaded_backgrounds[k], 1, file.as<const char>()))
+		char* const file = resolve(civ3::cast<const char*>((backgrounds + static_cast<int32_t>(k))));
+		if (read(file, self->loaded_backgrounds[k], 1, civ3::cast<const char*>(file)))
 			copy_whole(&self->background_sprites[k], surface);
 	}
 	if (save_minor() < 10) {
 		// Original reads by literal name rather than the resolved path.
-		const gaddr<const char> name = ::source_literals::str_advisor_science_industrial.ptr();
-		const gaddr<char> file = resolve(name);
+		const char* const name = ::source_literals::str_advisor_science_industrial.ptr();
+		char* const file = resolve(name);
 		if (read(file, self->loaded_backgrounds[7], 1, name))
 			copy_whole(&self->background_sprites[7], surface);
 	}
-	const gaddr<char> tabs = resolve(::source_literals::str_advisor_tab.ptr());
-	if (read(tabs, self->loaded_tabs, 2, tabs.as<const char>())) {
+	char* const tabs = resolve(::source_literals::str_advisor_tab.ptr());
+	if (read(tabs, self->loaded_tabs, 2, civ3::cast<const char*>(tabs))) {
 		for (uint32_t row = 0; row < 6; ++row)
 			for (uint32_t column = 0; column < 3; ++column)
 				cut(&self->tab_sprites[row][column], surface, 0x38 * static_cast<int32_t>(column), 0x38 * static_cast<int32_t>(row), 0x38, 0x38);
 	}
-	const gaddr<const char[0x104]> pictures = ::source_literals::advisor_picture_files.ptr();
+	const auto pictures = ::source_literals::advisor_picture_files.ptr();
 	for (uint32_t k = 0; k < 6; ++k) {
-		const gaddr<char> file = resolve(pictures.plus(static_cast<int32_t>(k)).as<const char>());
-		if (!read(file, self->loaded_pictures[k], 2, file.as<const char>())) continue;
+		char* const file = resolve(civ3::cast<const char*>((pictures + static_cast<int32_t>(k))));
+		if (!read(file, self->loaded_pictures[k], 2, civ3::cast<const char*>(file))) continue;
 		uint32_t to = 16 * k;
 		for (int32_t y = 0x29; y < 0x29 + 4 * 0x96; y += 0x96)
 			for (int32_t x = 1; x < 1 + 4 * 0x96; x += 0x96)
 				cut(&self->advisor_pictures[static_cast<int32_t>(to++)], surface, x, y, 0x95, 0x6d);
 	}
-	const gaddr<char> exit = resolve(::source_literals::str_advisor_exit.ptr());
-	if (read(exit, self->loaded_close, 2, exit.as<const char>())) {
+	char* const exit = resolve(::source_literals::str_advisor_exit.ptr());
+	if (read(exit, self->loaded_close, 2, civ3::cast<const char*>(exit))) {
 		for (uint32_t k = 0; k < std::size(self->close_pictures); ++k)
 			cut(&self->close_pictures[k], surface, 1 + 0x1a * static_cast<int32_t>(k), 1, 0x1a, 0x1e);
 	}
@@ -301,7 +301,7 @@ void diplomacy_form_load_tables(DiplomacyForm* self) {
 	diplomacy_form_load_art(self);
 	Scenario* scenario = &the_scenario();
 	const auto table = [&](TradableItem*& items, int32_t& count) {
-		if (items) crt::operator_delete(gaddr<void>(items));
+		if (items) crt::operator_delete(static_cast<void*>(items));
 		if (const int32_t n = count)
 			items = civ3::cast<TradableItem*>(crt::operator_new(static_cast<uint32_t>(n) * sizeof(TradableItem)));
 		for (int32_t i = 0; i < count; ++i)

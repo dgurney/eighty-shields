@@ -5,7 +5,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/text.h"
 #include "civ3/net/multiplayer.h"
@@ -61,7 +61,7 @@ bool in_battle(Unit* u) {
 
 // The units of a tile walked from its first, the walk's cursor at `next`,
 // until `each` says to stop.
-template <class Each> void walk(gaddr<int32_t> next, int32_t first, Each each) {
+template <class Each> void walk(int32_t* next, int32_t first, Each each) {
 	IdList* units = &the_unit_list();
 	for (int32_t id = first; id != -1; id = units::Stack{next}.after())
 		if (Unit* u = find_unit(units, id)) {
@@ -70,7 +70,7 @@ template <class Each> void walk(gaddr<int32_t> next, int32_t first, Each each) {
 }
 
 // The first unit of the tile (x, y), the cursor at `next`, or -1 off the map.
-int32_t first_unit(gaddr<int32_t> next, int32_t x, int32_t y) {
+int32_t first_unit(int32_t* next, int32_t x, int32_t y) {
 	if (!map::in_bounds(&the_map(), x, y)) return -1;
 	return units::Stack{next}.first(map::tile_at(x, y));
 }
@@ -82,7 +82,7 @@ void main_screen_wake_transported(MainScreen* self, int32_t transport) {
 	// The units loaded on the transport's tile (any loaded unit there, not
 	// only the transport's), but in armies, woken; the walk's cursor in the
 	// argument's slot, as the original has it.
-	const gaddr<int32_t> next = civ3::local_view<int32_t>(transport_slot_storage).ptr();
+	int32_t* const next = &transport_slot_storage;
 	Unit* t = find_unit(&the_unit_list(), transport);
 	if (!t) return;
 	const int32_t first = civ3::map::first_unit_at(t->x, t->y, next);
@@ -105,7 +105,7 @@ void main_screen_wake_all(MainScreen* self, int32_t of) {
 	int32_t of_slot_storage = of;
 	// The tile's units with orders outside transports and armies woken; in a
 	// network game each sent, and the walk stops at a unit a battle holds.
-	const gaddr<int32_t> next = civ3::local_view<int32_t>(of_slot_storage).ptr();
+	int32_t* const next = &of_slot_storage;
 	Unit* unit = find_unit(&the_unit_list(), of);
 	if (!unit) return;
 	const int32_t first = first_unit(next, unit->x, unit->y);
@@ -127,7 +127,7 @@ void main_screen_fortify_all(MainScreen* self, int32_t of) {
 	// The tile's idle units fortified; in a network game each one's
 	// animation and move sent, the selected one selected again, and the walk
 	// stops at a unit a battle holds.
-	const gaddr<int32_t> next = civ3::local_view<int32_t>(of_slot_storage).ptr();
+	int32_t* const next = &of_slot_storage;
 	Unit* unit = find_unit(&the_unit_list(), of);
 	if (!unit) return;
 	const int32_t first = first_unit(next, unit->x, unit->y);
@@ -222,10 +222,10 @@ void city_espionage_menu(City* self) {
 	if (!n) return;
 	if (n > 1) {
 		civ3::GamePopup popup_storage{};
-		Popup* popup = &civ3::local_view<civ3::GamePopup>(popup_storage)->popup;
+		Popup* popup = &popup_storage.popup;
 		construct_game_popup(civ3::cast<GamePopup*>(popup));
 		Popup* form = popup;
-		const auto set_text = class_method<int32_t(Popup*, gaddr<const char>, gaddr<const char>, int32_t,
+		const auto set_text = class_method<int32_t(Popup*, const char*, const char*, int32_t,
 		                                           uint32_t, uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
 		set_text(form, script_path().ptr(), ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
 		const bool own = int32_t{self->owner} == civ3::the_main_screen().screen_player;
@@ -235,9 +235,9 @@ void city_espionage_menu(City* self) {
 			civ3::temp_str()[0] = 0;
 			if (kind == spy_icon || kind == embassy_icon) {
 				const uint32_t label = kind == spy_icon ? (own ? espionage_own : espionage_other) : (own ? embassy_own : embassy_other);
-				const gaddr<const char> entry = text_labels()[label / sizeof(uint32_t)];
-				const gaddr<char> text = engine::text_buffer_check_ptr(&the_text_buffer(), entry);
-				temp_str().append(cstr::view(chars(text)));
+				const char* const entry = text_labels()[label / sizeof(uint32_t)];
+				char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), entry);
+				temp_str().append(cstr::view(text));
 			}
 			popup_add_choice(form->choices(), temp_str().ptr(), kind);
 		}

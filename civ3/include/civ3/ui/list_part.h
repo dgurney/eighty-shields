@@ -44,7 +44,7 @@ uint32_t list_part_set_bounds(ListBoxBase* self, int32_t x, int32_t y, int32_t w
 uint32_t list_part_set_bounds_rect(ListBoxBase* self, UiRect* rect, int32_t bytes);
 uint32_t list_part_set_allocation(ListBoxBase* self, int32_t bytes);
 uint32_t list_part_set_arena(ListBoxBase* self, Arena* arena);
-uint32_t choice_list_add(ListBoxBase* self, gaddr<const char> text, int32_t id);
+uint32_t choice_list_add(ListBoxBase* self, const char* text, int32_t id);
 } // namespace ui
 } // namespace civ3
 

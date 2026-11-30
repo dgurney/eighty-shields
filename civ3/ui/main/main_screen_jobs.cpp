@@ -1,7 +1,7 @@
 // The main screen's mode of a worker's job to a tile and its production menu
 // of a city (civ3/include/civ3/ui/main_screen.h).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -33,7 +33,7 @@ int32_t job_tech(int32_t job) {
 } // namespace
 
 void main_screen_job_to_tile(MainScreen* self, Unit* u, int32_t mode) {
-	civ3::storage_t<int32_t> tile_y_storage{};
+	int32_t tile_y_storage{};
 	int32_t mode_slot_storage = mode;
 	get_popup_form();
 	if (!u) return;
@@ -72,10 +72,10 @@ void main_screen_job_to_tile(MainScreen* self, Unit* u, int32_t mode) {
 	// slots, where the original has them: x in `mode`'s, y in `u`'s. The
 	// target is set only where it is off the map, where the callee answers 1.
 
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(mode_slot_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr())))
+	int32_t& tile_x = mode_slot_storage, &tile_y = tile_y_storage;
+	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y)))
 		return;
-	civ3::ui::main_screen_mode_target(self, tile_x.get(), tile_y.get());
+	civ3::ui::main_screen_mode_target(self, tile_x, tile_y);
 	if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 }
 
@@ -84,15 +84,15 @@ void main_screen_production_menu(MainScreen* self, City* city, int32_t sx, int32
 	// The point turned into the screen's, which the callee writes where the
 	// original has it: x below the return address, y in `sx`'s slot.
 
-	civ3::storage_t<int32_t> px_storage{};
-	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(sx_slot_storage);
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = sx_slot_storage;
 	py = sy;
 	px = sx;
 	ContextMenu* menu = &the_right_click_menu().menu;
 	city_production_menu(city, menu);
-	engine::window_to_screen(civ3::cast<Window*>(self), px.ptr(), py.ptr());
+	engine::window_to_screen(civ3::cast<Window*>(self), &px, &py);
 	if (menu->count > 0x16) civ3::ui::context_menu_split(menu, 0, menu->count - 1, 0x16);
-	context_menu_open(menu, px.get(), py.get(), 0);
+	context_menu_open(menu, px, py, 0);
 	const int32_t chosen = context_menu_chosen(menu);
 	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu->items[chosen].id : -1;
 	right_click_scroll().reset();

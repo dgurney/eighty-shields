@@ -29,15 +29,15 @@ constexpr uint32_t template_kept = 0x80, field_size = 0x1000;
 
 } // namespace
 
-uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, Window* owner_frame) {
+uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* owner_frame) {
 	// The original's snippet buffer and the cursor passed to script_keyword.
 
 	civ3::FixedString<field_size> line{};
-	civ3::storage_t<gaddr<int8_t>> rest_storage{};
-	auto&& rest = civ3::local_view<gaddr<int8_t>>(rest_storage);
-	const gaddr<char> expanded_line(line.ptr());
+	int8_t* rest_storage{};
+	auto&& rest = rest_storage;
+	char* const expanded_line(line.ptr());
 	Choices* choices = &self->choices_storage;
-	const auto number = [&](gaddr<char> value) { return crt::read_decimal(value); };
+	const auto number = [&](char* value) { return crt::read_decimal(value); };
 
 	self->script_path = path;
 	self->script_key = key;
@@ -62,58 +62,58 @@ uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char
 	self->preset = choice;
 	if (!key) return 3;
 	if (text) text_field_group_set_label(&choices->text_fields, text, 0);
-	if (!path) path = script_path().ptr().as<const char>();
+	if (!path) path = civ3::cast<const char*>(script_path().ptr());
 	if (engine::text_open(path, key)) return 1;
 
 	for (;;) {
-		const gaddr<char> read = engine::text_read_line();
+		char* const read = engine::text_read_line();
 		if (!read) return 1;
-		if (!chars(read)[0]) {
+		if (!read[0]) {
 			in_text = false;
 			continue;
 		}
 		line[0] = 0;
-		engine::process_text_snippet(read.as<const char>(), expanded_line);
+		engine::process_text_snippet(civ3::cast<const char*>(read), expanded_line);
 		if (line[0] != '#') {
 			// A line of the text, of a text field, or a choice (of the id
 			// itemindex gave, or the next row's).
 			if (in_text) {
-				popup_add_text(self, expanded_line.as<const char>(), false);
+				popup_add_text(self, civ3::cast<const char*>(expanded_line), false);
 			} else if (self->flags & Choices::text_kind) {
-				gaddr<const char> buffer;
+				const char* buffer;
 				if (static_cast<int32_t>(popup_choices_count(choices)) >= static_cast<int32_t>(TextFieldGroup::count))
 					buffer = 0;
 				else if (text && !popup_choices_count(choices))
 					buffer = text;
 				else {
 					const uint32_t index = popup_choices_count(choices);
-					buffer = snippet_state::entered_text()[static_cast<int32_t>(index)].ptr().as<const char>();
+					buffer = civ3::cast<const char*>(snippet_state::entered_text()[static_cast<int32_t>(index)].ptr());
 				}
-				text_field_group_add(&choices->text_fields, expanded_line.as<const char>(), buffer, static_cast<uint32_t>(choice));
+				text_field_group_add(&choices->text_fields, civ3::cast<const char*>(expanded_line), buffer, static_cast<uint32_t>(choice));
 			} else if (numbered) {
-				popup_add_choice(self->choices(), expanded_line.as<const char>(), next_id);
+				popup_add_choice(self->choices(), civ3::cast<const char*>(expanded_line), next_id);
 				numbered = false;
 			} else {
-				popup_add_choice(self->choices(), expanded_line.as<const char>(), choices->virtual_part()->rows.count);
+				popup_add_choice(self->choices(), civ3::cast<const char*>(expanded_line), choices->virtual_part()->rows.count);
 			}
 			continue;
 		}
 
-		rest = (expanded_line + 1).as<int8_t>();
-		const int32_t word = engine::script_keyword(reinterpret_cast<gaddr<char>*>(&rest));
-		const gaddr<char> argument = rest.as<char>();
+		rest = civ3::cast<int8_t*>((expanded_line + 1));
+		const int32_t word = engine::script_keyword(reinterpret_cast<char**>(&rest));
+		char* const argument = civ3::cast<char*>(rest);
 		// A leading 2 selects the hidden transition's record.
-		const auto sound = [&](gaddr<char>& at) -> PopupSound* {
+		const auto sound = [&](char*& at) -> PopupSound* {
 			at = argument;
-			if (chars(at)[0] != '2') return &self->choices_shown;
+			if (at[0] != '2') return &self->choices_shown;
 			at = at + 1;
 			engine::string_trim(at);
 			return &self->choices_hidden;
 		};
-		gaddr<char> at;
+		char* at;
 		switch (word) {
 		case Word::none:
-			if (chars(argument)[0] == '#') break;
+			if (argument[0] == '#') break;
 			if (!(self->read_directive(argument) & 0xff)) {
 				engine::text_close();
 				return 0;
@@ -135,7 +135,7 @@ uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char
 			choices->virtual_part()->column_count = number(argument);
 			break;
 		case Word::caption:
-			popup_set_title(self, argument.as<const char>());
+			popup_set_title(self, civ3::cast<const char*>(argument));
 			break;
 		case Word::checkbox:
 		case Word::listbox: {
@@ -163,7 +163,7 @@ uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char
 			next_id = number(argument);
 			break;
 		case Word::button:
-			popup_add_script_button(self, argument.as<const char>());
+			popup_add_script_button(self, civ3::cast<const char*>(argument));
 			break;
 		case Word::extra:
 			self->unknown_1f84 = static_cast<uint32_t>(number(argument));
@@ -171,11 +171,11 @@ uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char
 		case Word::wave: {
 			PopupSound* to = sound(at);
 			// The C runtime's isdigit of the (signed) character.
-			if (civ3::crt::is_digit(static_cast<int8_t>(chars(at)[0]))) {
+			if (civ3::crt::is_digit(static_cast<int8_t>(at[0]))) {
 				to->number = number(at);
 			} else {
 				to->file[0] = 0;
-				to->file.assign(cstr::view(chars(at)));
+				to->file.assign(cstr::view(at));
 			}
 			break;
 		}
@@ -200,26 +200,24 @@ uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char
 			break;
 		}
 		case Word::sprite: {
-			civ3::storage_t<uint32_t> width_storage{};
-			const Local<uint32_t> width = civ3::local_view<uint32_t>(width_storage);
-			civ3::storage_t<uint32_t> height_storage{};
-			const Local<uint32_t> height = civ3::local_view<uint32_t>(height_storage);
-			const gaddr<const char> path = argument.as<const char>();
-			if (engine::pcx_image_size(path, width.ptr(), height.ptr())) break;
+			uint32_t width{};
+			uint32_t height{};
+			const char* const path = civ3::cast<const char*>(argument);
+			if (engine::pcx_image_size(path, &width, &height)) break;
 			Sprite* picture = &self->picture_sprite;
-			if (!engine::sprite_defer_file(picture, path, width.get(), height.get()))
+			if (!engine::sprite_defer_file(picture, path, width, height))
 				self->unknown_13d8 = picture;
 			break;
 		}
 		case Word::comment:
 			break;
 		case Word::ok_text:
-			popup_set_ok_button_text(self, argument.as<const char>());
-			popup_set_ok_tooltip(self, argument.as<const char>());
+			popup_set_ok_button_text(self, civ3::cast<const char*>(argument));
+			popup_set_ok_tooltip(self, civ3::cast<const char*>(argument));
 			break;
 		case Word::cancel_text:
-			popup_set_cancel_button_text(self, argument.as<const char>());
-			popup_set_cancel_tooltip(self, argument.as<const char>());
+			popup_set_cancel_button_text(self, civ3::cast<const char*>(argument));
+			popup_set_cancel_tooltip(self, civ3::cast<const char*>(argument));
 			break;
 		}
 	}

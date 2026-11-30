@@ -122,15 +122,15 @@ void file_window_destruct_loaded(FileWindow* window) {
 // bytes of the label at `caption` and a NUL, as lstrcpynA copies.
 void file_window_create_titled(FileWindow* window, uint32_t caption) {
 	file_window_create(window);
-	window->title.assign_capped(chars(labels::get(caption)), sizeof(FileWindow::title));
+	window->title.assign_capped((labels::get(caption)), sizeof(FileWindow::title));
 }
 
-gaddr<char> file_window_save(FileWindow* self) {
+char* file_window_save(FileWindow* self) {
 	open_file_window() = self;
 	return file_browser_save(&self->browser);
 }
 
-gaddr<char> file_window_load(FileWindow* self) {
+char* file_window_load(FileWindow* self) {
 	open_file_window() = self;
 	return file_browser_load(&self->browser);
 }

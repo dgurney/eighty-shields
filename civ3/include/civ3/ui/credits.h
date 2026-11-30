@@ -34,7 +34,7 @@ struct Credits {
 	Button button_59c;          // 0x059c
 	int32_t scrolled;                  // 0x0c70, scroll offset in pixels (initial 0x54)
 	int32_t count;                     // 0x0c74, number of lines in stack
-	gaddr<char> stack[0x200];          // 0x0c78, heap-allocated credit lines
+	char* stack[0x200];          // 0x0c78, heap-allocated credit lines
 	uint8_t pad1[0x1488 - 0x1478];
 	int32_t line_height;               // 0x1488
 	int32_t max_line_width;            // 0x148c

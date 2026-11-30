@@ -3,7 +3,7 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 // The window's methods that the controls and the forms that hold them run
 // through their vtables (civ3/include/civ3/ui/controls.h): its open and close,
@@ -26,7 +26,7 @@ struct WindowLifecycleHook {
 	CIV3_VIRTUAL(notify, 0x1c, void())
 };
 
-void tell(gaddr<void> hook) {
+void tell(void* hook) {
 	if (hook) civ3::cast<WindowLifecycleHook*>(hook)->notify();
 }
 
@@ -63,7 +63,7 @@ void window_open(Window* self, uint32_t how) {
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	const bool child = self->style & Window::child;
 	const int32_t l = child ? self->left : self->area_left, t = child ? self->top : self->area_top;
 	const int32_t r = child ? self->right : self->area_right, b = child ? self->bottom : self->area_bottom;

@@ -1,6 +1,6 @@
 #include "civ3/guest/code.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/audio.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/timer.h"
@@ -45,8 +45,8 @@ int32_t next_index(int32_t i, int32_t last, bool back) {
 }
 
 // Calls Popup's class vtable directly rather than virtual dispatch.
-void set_text(Popup* popup, gaddr<const char> key, int32_t choice) {
-	const auto text = class_method<int32_t(Popup*, gaddr<const char>, gaddr<const char>, int32_t,
+void set_text(Popup* popup, const char* key, int32_t choice) {
+	const auto text = class_method<int32_t(Popup*, const char*, const char*, int32_t,
 	                                       uint32_t, uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
 	text(popup, script_path().ptr(), key, choice, 0, 0, 0);
 }
@@ -125,14 +125,14 @@ uint8_t main_screen_group_move(MainScreen* self, Unit* u, uint8_t ctrl) {
 
 void main_screen_cancel(MainScreen* self) {
 	civ3::GamePopup popup_storage{};
-	Popup* popup = &civ3::local_view<civ3::GamePopup>(popup_storage)->popup;
+	Popup* popup = &popup_storage.popup;
 	construct_game_popup(civ3::cast<GamePopup*>(popup));
 	set_text(popup, ::source_literals::str_reallyquit.ptr(), none);
 	if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 		close_popups(false);
 		quit_game() = 1;
 		civ3::engine::timer_stop(&self->turn_timer);
-		if (SoundProxy* music = &*map_music()) music->stop();
+		if (SoundProxy* music = map_music()) music->stop();
 	}
 	game_popup_destruct(civ3::cast<GamePopup*>(popup));
 }
@@ -143,7 +143,7 @@ void main_screen_m_key(MainScreen* self) {
 	if (p->government == the_scenario().transition_government || p->mobilized == 1) return;
 	if (!players::knows_tech_with_flags(p, 0x20u)) return;
 	civ3::GamePopup popup_storage{};
-	Popup* popup = &civ3::local_view<civ3::GamePopup>(popup_storage)->popup;
+	Popup* popup = &popup_storage.popup;
 	construct_game_popup(civ3::cast<GamePopup*>(popup));
 	set_text(popup, ::source_literals::str_changemobilization.ptr(), player(self->screen_player)->mobilized);
 	const int32_t chosen = civ3::ui::popup_show(popup, 0, 0);

@@ -61,12 +61,12 @@ void mp_joining_setup(MpJoining* self);
 // The join of the lobby's game `game` (0x0047ae40), as `player`: the
 // players' records cleared, the network layer's join started, and the
 // popup set up and run. Whether it connected.
-uint8_t mp_joining_run_listed(MpJoining* self, gaddr<const char> player, int32_t game);
+uint8_t mp_joining_run_listed(MpJoining* self, const char* player, int32_t game);
 // The join of the session at the IPv4 address `ip` (0x0047afa0, its bytes
 // in order from the lowest), as `player`: the same, with the joins tried; a
 // join that neither connected nor was cancelled is called off and tried
 // again, a cancelled one called off. Whether it connected.
-uint8_t mp_joining_run_address(MpJoining* self, gaddr<const char> player, uint32_t ip);
+uint8_t mp_joining_run_address(MpJoining* self, const char* player, uint32_t ip);
 
 // The popup drawn (slot 0x58): its frame, its text and the seconds left.
 void mp_joining_draw(MpJoining* self);

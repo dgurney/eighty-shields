@@ -1,6 +1,6 @@
 // Strike orders and the advance after a battle.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/game/map_queries.h"
@@ -22,7 +22,6 @@
 
 namespace {
 
-using civ3::Field;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
@@ -54,7 +53,7 @@ bool check_bombard_target(Unit* u, int32_t x, int32_t y) {
 		City* city = map::city_at(x, y);
 		if (city && (city->owner == owner || allied(owner, city->owner))) return false;
 		// The original checks only the first unit on the tile.
-		const Stack stack{civ3::local_view<int32_t>(y_slot_storage).ptr()};
+		const Stack stack{&y_slot_storage};
 		Unit* first = find_unit(&the_unit_list(), map::in_bounds(&the_map(), x, y)
 		                                                  ? stack.first(map::tile_at(x, y)) : -1);
 		return !first || (first->owner != owner && !allied(owner, first->owner));
@@ -187,8 +186,8 @@ int32_t after_win(Unit* u, int32_t x, int32_t y, int32_t victim) {
 		}
 		return 3;
 	}
-	civ3::storage_t<int32_t> stack_storage{};
-	const Stack stack{civ3::local_view<int32_t>(stack_storage).ptr()};
+	int32_t stack_storage{};
+	const Stack stack{&stack_storage};
 	int32_t slot = map::in_bounds(&the_map(), x, y)
 	                   ? stack.first(map::tile_at(x, y)) : -1;
 	for (; slot != -1; slot = stack.after()) {

@@ -8,7 +8,7 @@
 // its frame has them.
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
@@ -41,8 +41,8 @@ int32_t default_citizen() { return civ3::the_scenario().default_citizen; }
 
 // The n-th tile around the city, through neighbor_offset into `dx` and
 // `dy`, wrapped by the map's wrap_x and wrap_y.
-std::pair<int32_t, int32_t> around(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t n, City* city) {
-	civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, City* city) {
+	civ3::map::neighbor_offset(n, &dx, &dy);
 	Map* map = &civ3::the_map();
 	const int32_t x = civ3::map::wrap_x(map, city->x + dx);
 	const int32_t y = civ3::map::wrap_y(map, city->y + dy);
@@ -100,16 +100,16 @@ namespace civ3::cities {
 
 // The offsets are locals 0xc and 8 below the entry esp.
 void add_or_remove_tile_yield(City* city, int32_t n, bool add) {
-	civ3::storage_t<int32_t> x_storage{};
-	civ3::storage_t<int32_t> y_storage{};
-	map::neighbor_offset(n, civ3::local_view<int32_t>(x_storage).ptr(), civ3::local_view<int32_t>(y_storage).ptr());
+	int32_t x_storage{};
+	int32_t y_storage{};
+	map::neighbor_offset(n, &x_storage, &y_storage);
 	Map* map = &the_map();
 	const auto wrapped = [&](int32_t v, int32_t size, uint32_t wraps) {
 		if (!(map->wrap_flags & wraps)) return v;
 		return v < 0 ? v + size : v >= size ? v - size : v;
 	};
-	const int32_t x = wrapped(city->x + (civ3::local_view<int32_t>(x_storage)), map->width, Map::wraps_x);
-	const int32_t y = wrapped(city->y + (civ3::local_view<int32_t>(y_storage)), map->height, Map::wraps_y);
+	const int32_t x = wrapped(city->x + (x_storage), map->width, Map::wraps_x);
+	const int32_t y = wrapped(city->y + (y_storage), map->height, Map::wraps_y);
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return;
 	add_yields(city, x, y, add);
 }
@@ -189,10 +189,10 @@ bool can_add_specialist(City* city, bool any) {
 	}
 	const int32_t worst = static_cast<int32_t>(city->worst_worked_tile());
 	if (!worst) return false;
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(worst, dx.ptr(), dy.ptr());
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	map::neighbor_offset(worst, &dx, &dy);
 	Map* map = &the_map();
 	const uint8_t wraps = map->wrap_flags;
 	int32_t y = city->y + dy;
@@ -210,8 +210,8 @@ bool can_add_specialist(City* city, bool any) {
 // tile is let go of. The food and yields anew if any was. The offsets are
 // locals 0xc and 8 below the entry esp. Returns those made.
 int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
-	civ3::storage_t<int32_t> result_storage{};
-	civ3::storage_t<int32_t> result_value{};
+	int32_t result_storage{};
+	int32_t result_value{};
 	IdList* zs = &city->citizens;
 	const auto worker = [&](int32_t i) {
 		Citizen* z(civ3::cast<Citizen*>(zs->object(i)));
@@ -236,7 +236,7 @@ int32_t add_specialists(City* city, int32_t count, bool any, int32_t kind) {
 		if (kind != default_citizen()) z->mood = Citizen::specialist;
 		const int32_t worked = z->tile;
 		if (worked) {
-			const auto [x, y] = around(civ3::local_view<int32_t>(result_storage), civ3::local_view<int32_t>(result_value), worked, city);
+			const auto [x, y] = around(result_storage, result_value, worked, city);
 			if (civ3::map::in_bounds(&civ3::the_map(), x, y)) {
 				civ3::map::tile_at(x, y)->city_area = -1;
 				add_or_remove_tile_yield(city, worked, false);
@@ -272,7 +272,7 @@ void restore_order(City* city) {
 // -1) other than the default citizen, its tile let go of. The offsets are
 // the kind's argument slot and a local 8 below the entry esp.
 bool make_specialist(City* city, Citizen* z, int32_t kind) {
-	civ3::storage_t<int32_t> result_storage{};
+	int32_t result_storage{};
 	int32_t kind_slot_storage = kind;
 	if (!z || z->status || citizens::is_specialist(z)) return false;
 	if (kind == -1) kind = static_cast<int32_t>(best_specialist(city, 0));
@@ -281,7 +281,7 @@ bool make_specialist(City* city, Citizen* z, int32_t kind) {
 	z->mood = Citizen::specialist;
 	const int32_t worked = z->tile;
 	if (worked) {
-		const auto [x, y] = around(civ3::local_view<int32_t>(kind_slot_storage), civ3::local_view<int32_t>(result_storage), worked, city);
+		const auto [x, y] = around(kind_slot_storage, result_storage, worked, city);
 		if (civ3::map::in_bounds(&civ3::the_map(), x, y)) {
 			civ3::map::tile_at(x, y)->city_area = -1;
 			add_or_remove_tile_yield(city, worked, false);
@@ -297,10 +297,10 @@ bool make_specialist(City* city, Citizen* z, int32_t kind) {
 // put to work the n-th tile (none for 0), which joins its area. The offsets
 // are locals 0x14 and 0x10, then 0xc and 8, below the entry esp.
 bool start_working_tile(City* city, int32_t n) {
-	civ3::storage_t<int32_t> result_storage{};
-	civ3::storage_t<int32_t> result_value{};
-	civ3::storage_t<int32_t> result_value_2{};
-	civ3::storage_t<int32_t> result_value_3{};
+	int32_t result_storage{};
+	int32_t result_value{};
+	int32_t result_value_2{};
+	int32_t result_value_3{};
 	IdList* zs = &city->citizens;
 	bool found = false;
 	for (int32_t i = 0; i <= zs->last && !found; ++i) {
@@ -309,10 +309,10 @@ bool start_working_tile(City* city, int32_t n) {
 		found = true;
 		z->tile = static_cast<uint8_t>(n);
 		if (n == 0) continue;
-		const auto [x, y] = around(civ3::local_view<int32_t>(result_storage), civ3::local_view<int32_t>(result_value), n, city);
+		const auto [x, y] = around(result_storage, result_value, n, city);
 		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
 		civ3::map::tile_at(x, y)->city_area = static_cast<int16_t>(city->id);
-		const auto [x2, y2] = around(civ3::local_view<int32_t>(result_value_2), civ3::local_view<int32_t>(result_value_3), n, city);
+		const auto [x2, y2] = around(result_value_2, result_value_3, n, city);
 		if (civ3::map::in_bounds(&civ3::the_map(), x2, y2)) add_yields(city, x2, y2, true);
 	}
 	if (found) food_and_yields(city);
@@ -325,14 +325,14 @@ bool start_working_tile(City* city, int32_t n) {
 // local 0xc below the entry esp, the original's wrap_y inlined; the second
 // to `worked`'s slot and the local 8 (worked) or 4.
 void set_tile_worked(City* city, int32_t n, bool worked) {
-	civ3::storage_t<int32_t> result_storage = static_cast<int32_t>(worked);
-	civ3::storage_t<int32_t> result_value{};
+	int32_t result_storage = static_cast<int32_t>(worked);
+	int32_t result_value{};
 	int32_t n_slot_storage = n;
 	if (n == 0) return;
 	Map* map = &the_map();
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(n_slot_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(n, dx.ptr(), dy.ptr());
+	int32_t dy_storage{};
+	int32_t& dx = n_slot_storage, &dy = dy_storage;
+	map::neighbor_offset(n, &dx, &dy);
 	const int32_t x = map::wrap_x(map, city->x + dx);
 	int32_t y = city->y + dy;
 	const int32_t height = map->height;
@@ -343,15 +343,15 @@ void set_tile_worked(City* city, int32_t n, bool worked) {
 	if (x < 0 || x >= map->width || y < 0 || y >= height) return;
 	civ3::map::tile_at(map, x, y)->city_area =
 	    worked ? static_cast<int16_t>(city->id) : int16_t{-1};
-	const auto [x2, y2] = around(civ3::local_view<int32_t>(result_storage), civ3::local_view<int32_t>(result_value), n, city);
+	const auto [x2, y2] = around(result_storage, result_value, n, city);
 	if (x2 >= 0 && x2 < map->width && y2 >= 0 && y2 < map->height) add_yields(city, x2, y2, worked);
 }
 
 // The worker of the n-th tile let go of it, which leaves its area; true
 // for none. The offsets are locals 8 and 4 below the entry esp.
 bool stop_working_tile(City* city, int32_t n) {
-	civ3::storage_t<int32_t> result_storage{};
-	civ3::storage_t<int32_t> result_value{};
+	int32_t result_storage{};
+	int32_t result_value{};
 	if (n == 0) return true;
 	IdList* zs = &city->citizens;
 	bool found = false;
@@ -360,7 +360,7 @@ bool stop_working_tile(City* city, int32_t n) {
 		if (!z || z->tile != n) continue;
 		z->tile = 0;
 		found = true;
-		const auto [x, y] = around(civ3::local_view<int32_t>(result_storage), civ3::local_view<int32_t>(result_value), n, city);
+		const auto [x, y] = around(result_storage, result_value, n, city);
 		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
 		civ3::map::tile_at(x, y)->city_area = -1;
 		add_or_remove_tile_yield(city, n, false);
@@ -392,7 +392,7 @@ void init(Citizen* z, int32_t index, int32_t city_id, int32_t race) {
 // where all are taken, and a new citizen, constructed as the CITY record's
 // read constructs one, put in its first free slot or after its last; none
 // where the allocation fails, which leaves the slot empty.
-Citizen* add_to(IdList* list, gaddr<int32_t> id) {
+Citizen* add_to(IdList* list, int32_t* id) {
 	if (!list->slots) {
 		list->capacity = first_capacity;
 		list->slots = civ3::cast<civ3::IdSlot*>(crt::operator_new(static_cast<uint32_t>(first_capacity) * sizeof(IdSlot)));
@@ -456,7 +456,7 @@ Citizen* add_to(IdList* list, gaddr<int32_t> id) {
 	}
 	list->slots[at].item = item;
 	list->slots[at].next_free = -1;
-	if (id) deref(id).set(at);
+	if (id) (*id) = at;
 	return civ3::cast<Citizen*>(list->slots[at].object_address());
 }
 

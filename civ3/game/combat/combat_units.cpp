@@ -1,7 +1,7 @@
 // Defensive bombardment, army fighter selection, and unit retreat.
 
 #include "civ3/game/interface.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/path_finder.h"
@@ -111,16 +111,14 @@ namespace civ3::units {
 
 Unit* army_fighter(Unit* u, int32_t damage, uint32_t attacking) {
 	if (!has_ability(u, UnitType::army)) return u;
-	civ3::storage_t<int32_t> count_slot_storage{};
-	const civ3::Local<int32_t> count_slot = civ3::local_view<int32_t>(count_slot_storage);
-	civ3::storage_t<int32_t> walk_slot_storage{};
-	const civ3::Local<int32_t> walk_slot = civ3::local_view<int32_t>(walk_slot_storage);
+	int32_t count_slot{};
+	int32_t walk_slot{};
 	IdList* units = &the_unit_list();
 
 	// Its units, and those they carry.
 	int32_t members = 0;
-	for (auto slot = civ3::map::first_unit_at(u->x, u->y, count_slot.ptr());
-	     slot != -1; slot = tile_units::get(&the_tile_units(), count_slot.get(), count_slot.ptr())) {
+	for (auto slot = civ3::map::first_unit_at(u->x, u->y, &count_slot);
+	     slot != -1; slot = tile_units::get(&the_tile_units(), count_slot, &count_slot)) {
 		Unit* v(civ3::cast<Unit*>(id_list::object(units, slot)));
 		if (v && v->container == u->id)
 			members = members + civ3::units::carried_count(v) + 1;
@@ -141,7 +139,7 @@ Unit* army_fighter(Unit* u, int32_t damage, uint32_t attacking) {
 	const bool attack = static_cast<uint8_t>(attacking) != 0;
 	Unit* last = nullptr, *best = nullptr;
 	int32_t last_strength = 0;
-	const units::Stack s{walk_slot.ptr()};
+	const units::Stack s{&walk_slot};
 	for (int32_t i = 0;;) {
 		best = nullptr;
 		int32_t best_strength = 0;
@@ -168,9 +166,9 @@ Unit* army_fighter(Unit* u, int32_t damage, uint32_t attacking) {
 }
 
 bool retreat(Unit* u, int32_t direction) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	auto d = civ3::map::neighbor_direction(direction);
 	int32_t to_x = -1, to_y = -1, x = 0, y = 0;
 	bool found = false;
@@ -178,7 +176,7 @@ bool retreat(Unit* u, int32_t direction) {
 	// image's tables, which the original indexes as they are.
 	for (int32_t k = 0; k < 3 && !found; ++k) {
 		map::neighbor_offset(d, dx, dy);
-		const int32_t step_x = civ3::deref(dx), step_y = civ3::deref(dy);
+		const int32_t step_x = (*dx), step_y = (*dy);
 		x = map::wrap_x(&the_map(), u->x + step_x);
 		y = map::wrap_y(&the_map(), u->y + step_y);
 		if (!(civ3::map::tile_at(x, y)->is_water() != 0) &&

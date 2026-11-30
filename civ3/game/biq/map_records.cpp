@@ -11,7 +11,7 @@
 
 #include <cstring>
 
-int32_t civ3::biq::world_characteristics::write(WorldCharacteristics* w, gaddr<CrtFile> file) {
+int32_t civ3::biq::world_characteristics::write(WorldCharacteristics* w, CrtFile* file) {
 	RecordWriter r(file);
 	r.fields(w->aridity, w->final_aridity, w->chosen_barbarian_activity, w->barbarian_activity, w->landmass,
 	         w->final_landmass, w->ocean_coverage, w->final_ocean_coverage, w->temperature,
@@ -25,16 +25,15 @@ int32_t civ3::biq::world_characteristics::write(WorldCharacteristics* w, gaddr<C
 // counts are written where the count is not 0 and the map has them,
 // count * 4 bytes (wrapping) whatever their block holds; the reader
 // allocates them for the count it reads.
-int32_t civ3::biq::world_map::write(Map* map, gaddr<CrtFile> file) {
+int32_t civ3::biq::world_map::write(Map* map, CrtFile* file) {
 	// The count is in the frame's dword below the entry, which fwrite reads,
 	// and the calls below it.
 
-	civ3::storage_t<uint32_t> count_storage{};
-	Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
+	uint32_t count{};
 	RecordWriter w(file);
-	count = map->scenario_record(Resource::tag, -1, gaddr<gaddr<void>>{});
-	w.field(count.ptr().as<int32_t>(), 4);
-	if (const uint32_t n = count.get(); n && map->resource_counts)
+	count = map->scenario_record(Resource::tag, -1, static_cast<void**>(nullptr));
+	w.field(civ3::cast<int32_t*>(&count), 4);
+	if (const uint32_t n = count; n && map->resource_counts)
 		w.field(map->resource_counts, n * 4);
 	w.fields(map->largest_sea, map->height, map->civ_distance, map->civ_count, map->unknown_160,
 	         map->unknown_164, map->width, map->start_locations, map->seed, map->wrap_flags);
@@ -44,7 +43,7 @@ int32_t civ3::biq::world_map::write(Map* map, gaddr<CrtFile> file) {
 // Its city, building and territory too, which the TILE section's reader
 // clears after reading the record; not its unit (0x0c), unknown_06 or
 // unknown_21, which the record does not hold.
-int32_t civ3::biq::tile::write(Tile* t, gaddr<CrtFile> file) {
+int32_t civ3::biq::tile::write(Tile* t, CrtFile* file) {
 	t->version = Tile::current_version;
 	RecordWriter w(file);
 	w.fields(t->rivers, t->territory, t->resource, t->art, t->old_flags, t->barbarian_tribe, t->city,
@@ -52,7 +51,7 @@ int32_t civ3::biq::tile::write(Tile* t, gaddr<CrtFile> file) {
 	return w.finish();
 }
 
-int32_t civ3::biq::continent::write(Continent* l, gaddr<CrtFile> file) {
+int32_t civ3::biq::continent::write(Continent* l, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(l->is_land, l->tile_count);
 	return w.finish();
@@ -60,7 +59,7 @@ int32_t civ3::biq::continent::write(Continent* l, gaddr<CrtFile> file) {
 
 // The length in the argument's slot, and the calls below the two saved
 // registers.
-int32_t civ3::biq::world_characteristics::read(WorldCharacteristics* w, gaddr<CrtFile> file) {
+int32_t civ3::biq::world_characteristics::read(WorldCharacteristics* w, CrtFile* file) {
 	RecordReader r(file);
 	r.read_length();
 	r.fields(w->aridity, w->final_aridity, w->chosen_barbarian_activity, w->barbarian_activity,
@@ -84,26 +83,25 @@ void civ3::biq::world_map::reset(Map* map) {
 // below the entry, which the original's push of ecx sets to the map's
 // address (0x005f41b0): where the file ends inside the count, its bytes the
 // file lacks are the address's. The calls are below five saved dwords.
-int32_t civ3::biq::world_map::read(Map* map, gaddr<CrtFile> file) {
-	uint32_t count_storage = civ3::globals::map;
+int32_t civ3::biq::world_map::read(Map* map, CrtFile* file) {
+	uint32_t count = civ3::globals::map;
 
-	Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	RecordReader r(file);
 	r.read_length();
-	if (r.field(count.ptr(), 4)) {
-		const uint32_t n = count.get();
-		if (const gaddr<int32_t> old = map->resource_counts) {
+	if (r.field(&count, 4)) {
+		const uint32_t n = count;
+		if (int32_t* const old = map->resource_counts) {
 			crt::operator_delete(old);
 			map->resource_counts = nullptr;
 		}
 		if (n) {
-			const civ3::gaddr<int32_t> counts = crt::operator_new(n * 4).as<int32_t>();
+			int32_t* const counts = civ3::cast<int32_t*>(crt::operator_new(n * 4));
 			map->resource_counts = counts;
 			std::memset(raw_bytes(counts), 0, n * 4);
 		}
 	}
-	const uint32_t n = count.get();
-	const gaddr<int32_t> counts = map->resource_counts;
+	const uint32_t n = count;
+	int32_t* const counts = map->resource_counts;
 	if (n && counts && r.left() >= n * 4) r.read(counts, n * 4);
 	r.fields(map->largest_sea, map->height, map->civ_distance, map->civ_count,
 	         map->unknown_160, map->unknown_164, map->width);
@@ -114,7 +112,7 @@ int32_t civ3::biq::world_map::read(Map* map, gaddr<CrtFile> file) {
 
 // The length in the file argument's slot, the calls below three saved
 // registers.
-int32_t civ3::biq::tile::read(Tile* t, gaddr<CrtFile> file, int32_t old_format, bool old_version) {
+int32_t civ3::biq::tile::read(Tile* t, CrtFile* file, int32_t old_format, bool old_version) {
 	// The reset's type: ocean.
 	constexpr uint32_t ocean = 0xd;
 	RecordReader r(file);

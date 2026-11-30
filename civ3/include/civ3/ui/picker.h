@@ -97,7 +97,7 @@ inline constexpr uint32_t Picker::drop_list_at = offsetof(Picker, drop_list);
 
 namespace civ3::ui {
 
-gaddr<const char> snippet_picker_text(Picker* picker, int32_t id);
+const char* snippet_picker_text(Picker* picker, int32_t id);
 Window* picker_set_parent(Picker* picker, Window* parent);
 
 } // namespace civ3::ui
@@ -107,7 +107,7 @@ namespace civ3 { struct Popup; }
 namespace civ3::ui {
 
 uint32_t picker_close(civ3::Picker* p);
-gaddr<const char> picker_selected_text(civ3::Picker* p);
+const char* picker_selected_text(civ3::Picker* p);
 uint32_t picker_enable(civ3::Picker* p, uint8_t on);
 uint32_t combo_free_topbar();
 uint32_t combo_free_buttons();
@@ -125,7 +125,7 @@ civ3::Word picker_field_mouse_move(civ3::PickerField* f, uint32_t unused_arg_0, 
 uint32_t picker_destruct(civ3::Picker* p);
 void picker_click_sound(uint32_t unused_self);
 
-int32_t picker_add(Picker* p, gaddr<const char> text, int32_t id);
+int32_t picker_add(Picker* p, const char* text, int32_t id);
 uint32_t picker_field_width(Picker* picker);
 uint32_t picker_create(Picker* p, int32_t x, int32_t y, int32_t width, uint32_t height, Window* parent, uint32_t flags);
 uint32_t picker_destruct_thunk(Picker* p);
@@ -133,12 +133,12 @@ uint32_t picker_destruct_thunk(Picker* p);
 uint32_t picker_field_close(Picker* p);
 uint32_t picker_field_refresh(Picker* p);
 int32_t picker_chosen_id(Picker* p);
-gaddr<uint32_t> combo_set_topbar(gaddr<Sprite*> sprites);
-gaddr<uint32_t> combo_set_buttons(gaddr<Sprite*> sprites);
+uint32_t* combo_set_topbar(Sprite** sprites);
+uint32_t* combo_set_buttons(Sprite** sprites);
 PickerField* picker_field_delete(PickerField* field, uint32_t flags);
 PickerField* picker_field_surface_delete(Surface* surface, uint32_t flags);
-uint32_t picker_set_field_sprites(Picker* p, gaddr<Sprite*> sprites);
-uint32_t picker_set_button_sprites(Picker* p, gaddr<Sprite*> sprites);
+uint32_t picker_set_field_sprites(Picker* p, Sprite** sprites);
+uint32_t picker_set_button_sprites(Picker* p, Sprite** sprites);
 uint32_t picker_place(Picker* p, uint32_t width, uint32_t height);
 uint32_t picker_field_press(PickerField* f, int32_t x, int32_t y);
 Popup* picker_popup_delete(Popup* self, uint32_t flags);

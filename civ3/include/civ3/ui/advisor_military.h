@@ -23,9 +23,9 @@ namespace civ3::ui {
 struct UnitRow {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad1[3];
-	gaddr<int32_t> first;              // 0x04
-	gaddr<int32_t> last;               // 0x08
-	gaddr<int32_t> end;                // 0x0c
+	int32_t* first;              // 0x04
+	int32_t* last;               // 0x08
+	int32_t* end;                // 0x0c
 	int32_t count;                     // 0x10
 	int32_t type;                      // 0x14, -1 for none
 	uint8_t listed;                    // 0x18
@@ -158,10 +158,10 @@ void unit_rows_reset(UnitRows* self);
 
 int32_t military_advisor_shown_player(MilitaryAdvisor* self);
 // 0x0042b580
-void advisor_say_snippet(AdvisorWords* self, int32_t advisor, gaddr<const char> snippet);
+void advisor_say_snippet(AdvisorWords* self, int32_t advisor, const char* snippet);
 void military_advisor_lay_out_rows(MilitaryAdvisor* self);
 bool military_unit_captured(MilitaryAdvisor* self, int32_t player, Unit* unit);
-void military_draw_text_in(Surface* surface, DrawingFont* font, gaddr<const char> text, Clip* rect);
+void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect);
 void unit_rows_clear(UnitRows* rows);
 int32_t military_advisor_kind(MilitaryAdvisor* self);
 bool military_advisor_closing(MilitaryAdvisor* self);
@@ -192,15 +192,15 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t player);
 void military_advisor_arrange(MilitaryAdvisor* self);
 
 // Hit testing (0x005701c0, 0x00575ae0, 0x00575ca0, 0x00575e20, 0x00576610, 0x00570680, 0x00570780, 0x00570a70).
-void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Unit*> out_unit,
-                          gaddr<City*> out_city);
-void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, gaddr<Unit*> out);
-void military_advisor_taken_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_t column, int32_t player);
-void military_advisor_lost_unit(MilitaryAdvisor* self, gaddr<Unit*> out, int32_t column, int32_t player);
+void military_advisor_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out_unit,
+                          City** out_city);
+void military_advisor_panels_hit(MilitaryAdvisor* self, int32_t x, int32_t y, Unit** out);
+void military_advisor_taken_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t player);
+void military_advisor_lost_unit(MilitaryAdvisor* self, Unit** out, int32_t column, int32_t player);
 bool military_advisor_sees(MilitaryAdvisor* self, int32_t player);
-void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, int32_t y, int32_t row, int32_t list, gaddr<Unit*> out_unit, gaddr<City*> out_city);
-void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<Unit*> out_unit, gaddr<City*> out_city);
-void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<Unit*> out_unit, gaddr<City*> out_city);
+void military_advisor_row_hit(MilitaryAdvisor* self, UiRect* rect, int32_t x, int32_t y, int32_t row, int32_t list, Unit** out_unit, City** out_city);
+void military_advisor_city_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
+void military_advisor_type_row_hit(MilitaryAdvisor* self, int32_t player, int32_t page, int32_t row, int32_t column, Unit** out_unit, City** out_city);
 
 // Input handlers (0x00575fa0, 0x0056fbc0, 0x005710d0, 0x00571d00).
 void military_advisor_wheel(MilitaryAdvisor* self, int32_t delta, int32_t x, int32_t y);

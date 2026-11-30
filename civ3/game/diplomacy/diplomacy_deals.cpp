@@ -6,7 +6,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/city.h"
@@ -37,10 +37,7 @@ CIV3_STRING(str_tradeembargoends, "TRADEEMBARGOENDS");
 } // namespace
 
 namespace {
-
-using civ3::gaddr;
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -75,7 +72,7 @@ bool screen_sees(int32_t q) {
 TripleList* others_list(int32_t q, int32_t who) {
 	return &civ3::player(q)->lists[who];
 }
-gaddr<uint8_t>& trades_of(int32_t q) { return civ3::player(q)->unknown_1614; }
+uint8_t*& trades_of(int32_t q) { return civ3::player(q)->unknown_1614; }
 uint32_t trade_at(int32_t good, int32_t q) { return (static_cast<uint32_t>(good) * max_players + static_cast<uint32_t>(q)) * trade_by_player; }
 void take_back_acceptance(int32_t other) {
 	const int32_t screen = civ3::game::the_interface().screen_player();
@@ -90,12 +87,12 @@ bool receives(Player* p, int32_t good, int32_t q) {
 	return trades[static_cast<int32_t>(at)] && trades[static_cast<int32_t>(at + 1)];
 }
 
-void text_param(uint32_t index, civ3::gaddr<const char> text) {
+void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
-civ3::gaddr<const char> formal_name(Player* p) { return civ3::players::civ_formal_name(p).as<const char>(); }
+const char* formal_name(Player* p) { return civ3::cast<const char*>(civ3::players::civ_formal_name(p)); }
 // The popup's text of `key`, in a network game with its flag, and its show.
-void show_popup(civ3::game::Popup& popup, civ3::gaddr<const char> key) {
+void show_popup(civ3::game::Popup& popup, const char* key) {
 	const uint32_t flag = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
 	popup.text(key, -1, nullptr, flag);
 	popup.show();
@@ -183,7 +180,7 @@ int32_t count(TripleList* l) { return l->count; }
 // A node taken out and deleted: the node after it, none for none.
 TripleNode* remove(TripleList* l, TripleNode* n) {
 	if (!n) return n;
-	TripleNode* prev = &*n->prev, *next = &*n->next;
+	TripleNode* prev = n->prev, *next = n->next;
 	if (prev) {
 		if (next) {
 			prev->next = next;
@@ -417,7 +414,7 @@ void apply_deal_item(Player* p, int32_t other, int32_t kind, int32_t sub, int32_
 		    (screen_sees(id) || screen_sees(other))) {
 			text_param(0, formal_name(p));
 			text_param(1, formal_name(them));
-			gaddr<const char> key = ::source_literals::str_militaryallianceagainstus.ptr();
+			const char* key = ::source_literals::str_militaryallianceagainstus.ptr();
 			if (sub != s) {
 				text_param(2, formal_name(civ3::player(sub)));
 				key = ::source_literals::str_militaryalliance.ptr();
@@ -627,7 +624,7 @@ void hotseat_offer(Player* p, int32_t kind, int32_t id, int32_t amount, int32_t 
 
 void hotseat_withdraw(Player* p, int32_t kind, int32_t id, int32_t amount, int32_t other) {
 	TripleList* offers = &p->hotseat_offers[other];
-	for (TripleNode* node = &*offers->head; node; node = node->next) {
+	for (TripleNode* node = offers->head; node; node = node->next) {
 		if (node->item[2] != amount || node->item[0] != kind || node->item[1] != id) continue;
 		triple_list::unlink(offers, node);
 		node->delete_with(1u);
@@ -638,7 +635,7 @@ void hotseat_withdraw(Player* p, int32_t kind, int32_t id, int32_t amount, int32
 }
 
 TripleNode* first_deal_node(Player* p, int32_t other) {
-	return &*p->lists[other].head;
+	return p->lists[other].head;
 }
 
 TripleNode* next_deal_node(Player*, int32_t, TripleNode* node) {
@@ -648,7 +645,7 @@ TripleNode* next_deal_node(Player*, int32_t, TripleNode* node) {
 TripleNode* remove_deal_node(Player* p, int32_t other, TripleNode* node) {
 	if (!node) return node;
 	TripleList* deals = &p->lists[other];
-	TripleNode* next = &*node->next;
+	TripleNode* next = node->next;
 	triple_list::unlink(deals, node);
 	node->delete_with(1u);
 	deals->count -= 1;

@@ -7,7 +7,7 @@
 // The original reads the players' fields at their players_ globals,
 // indexed by the player, as the tester keeps them.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
@@ -78,14 +78,14 @@ void set_base_moods(City* city) {
 
 // A quarter of its size for each player in the game it is at war with whose
 // war weariness toward its owner is below 0, at most its size, to `happy`.
-void add_war_happiness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
+void add_war_happiness(City* city, int32_t*, int32_t* happy) {
 	int32_t faces = 0;
 	for (int32_t j = 1; j < player_count; ++j) {
 		if (!civ3::game::player_in_game(civ3::player(j)->id) || !civ3::player(city->owner)->is_at_war_with(j) || weariness(city->owner, j) >= 0) continue;
 		faces = faces + city->population.size / 4;
 	}
 	const int32_t size = city->population.size;
-	deref(happy) += size < faces ? size : faces;
+	(*happy) += size < faces ? size : faces;
 }
 
 // Of a government with war weariness, for each player in the game it is at
@@ -94,7 +94,7 @@ void add_war_happiness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
 // none at 30 or below. Less a quarter of its size for each building it has
 // that reduces it and one for each such wonder of its owner's, at least 0
 // and at most its size, taken from `happy` and counted as the war's.
-void add_war_weariness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
+void add_war_weariness(City* city, int32_t*, int32_t* happy) {
 	const int32_t owner = city->owner;
 	const int32_t kind = civ3::the_scenario().governments[
 		civ3::player(owner)->government].war_weariness;
@@ -126,7 +126,7 @@ void add_war_weariness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
 	if (wonders > 0) faces = std::max<int32_t>(faces - wonders, 0);
 	const int32_t size = city->population.size;
 	if (size < faces) faces = size;
-	deref(happy) -= faces;
+	(*happy) -= faces;
 	city->unhappiness[City::unhappy_war_weariness] =
 		static_cast<uint8_t>(city->unhappiness[City::unhappy_war_weariness] + faces);
 }
@@ -134,7 +134,7 @@ void add_war_weariness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
 // One for each citizen that does not resist, of another race than its
 // owner's, whose race a player in the game plays that its owner is at war
 // with, taken from `happy` and counted as aggression's.
-void add_nationality_unhappiness(City* city, gaddr<int32_t>, gaddr<int32_t> happy) {
+void add_nationality_unhappiness(City* city, int32_t*, int32_t* happy) {
 	IdList* zs = &city->citizens;
 	int32_t faces = 0;
 	for (int32_t i = 0; i <= zs->last; ++i) {
@@ -147,7 +147,7 @@ void add_nationality_unhappiness(City* city, gaddr<int32_t>, gaddr<int32_t> happ
 		if (nation == -1 || !civ3::game::player_in_game(civ3::player(nation)->id) || !civ3::player(city->owner)->is_at_war_with(nation)) continue;
 		++faces;
 	}
-	deref(happy) -= faces;
+	(*happy) -= faces;
 	city->unhappiness[City::unhappy_aggression] =
 		static_cast<uint8_t>(city->unhappiness[City::unhappy_aggression] + faces);
 }

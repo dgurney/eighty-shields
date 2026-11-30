@@ -5,7 +5,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/raw.h"
 
 namespace {
@@ -53,24 +53,24 @@ void fill(uint8_t* base, uint32_t table, int32_t step, Start start) {
 // the palette's first 16 colours other than (0, 0, 255) the blend from that
 // colour weighted by its index toward every colour weighted by 256 less it.
 // 0x10000 bytes a table.
-void civ3::engine::shade_tables_make(gaddr<gaddr<uint8_t>> tables_out, gaddr<const char> path) {
-	auto&& out = deref(tables_out);
+void civ3::engine::shade_tables_make(uint8_t** tables_out, const char* path) {
+	auto&& out = (*tables_out);
 	if (out) return;
 	// The palette, the surface it is read with and the palette's RGB
 	// entries, where the original's frame has them, as their addresses are
 	// passed on; the calls go below them.
 
 	Palette palette_storage{};
-	Palette* palette = civ3::local_view<Palette>(palette_storage);
+	Palette* palette = &palette_storage;
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
-	civ3::storage_t<uint8_t[3 * Palette::entries]> rgb_storage{};
-	auto&& rgb = civ3::local_view<uint8_t[3 * Palette::entries]>(rgb_storage);
+	Surface* surface = &surface_storage;
+	uint8_t rgb_storage[3 * Palette::entries]{};
+	auto&& rgb = rgb_storage;
 	palette_construct(palette);
 	surface_construct(surface);
 	pcx_read(surface, path, palette, 0, Palette::entries, 0);
 	JglPalette* jgl_palette(palette->jgl_palette);
-	if (jgl_palette) jgl_palette->get_entries(rgb.ptr(), 0, Palette::entries);
+	if (jgl_palette) jgl_palette->get_entries(rgb, 0, Palette::entries);
 	// Without a palette (e.g., missing PCX file) the original reads its buffer
 	// unset; treat it as having no colours.
 	Colour colours[most_colours];
@@ -82,7 +82,7 @@ void civ3::engine::shade_tables_make(gaddr<gaddr<uint8_t>> tables_out, gaddr<con
 		colours[found++] = {i, r, g, b};
 	}
 	const int32_t tables = found + shades;
-	out = crt::operator_new(static_cast<uint32_t>(tables) << 16).as<uint8_t>();
+	out = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(tables) << 16));
 	uint8_t* const base = civ3::raw_bytes(out);
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;

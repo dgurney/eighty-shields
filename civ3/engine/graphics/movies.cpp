@@ -31,7 +31,7 @@ void movie_player_destruct(MoviePlayer* player) {
 	player->playback = nullptr;
 }
 
-uint32_t movie_player_play(MoviePlayer* player, gaddr<const char> path, int32_t x, int32_t y, gaddr<void>) {
+uint32_t movie_player_play(MoviePlayer* player, const char* path, int32_t x, int32_t y, void*) {
 	if (!player->window) return 7;
 	player->playback = movie::open(civ3::host_text(path), x, y);
 	if (!player->playback) return 1;

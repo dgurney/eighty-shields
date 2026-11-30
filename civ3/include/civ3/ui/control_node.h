@@ -6,7 +6,7 @@ namespace civ3 {
 struct ControlNode {
 	uint8_t pad0[4];
 	Window* control;
-	gaddr<void> allocation;
+	void* allocation;
 	struct ControlNode* next;
 	struct ControlNode* previous;
 	uint8_t pad1[8];

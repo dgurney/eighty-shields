@@ -1,7 +1,7 @@
 // The marks drawn beside a unit on the map: its strength bar, its moves'
 // light and the lines of the units stacked with it.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/flc.h"
@@ -91,12 +91,11 @@ void unit_draw_moves_led(Unit* self, Surface* surface, int32_t x, int32_t y) {
 void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, uint32_t stack) {
 	// The tile's next unit, the bar and its step, where the original's frame
 	// has them, as their addresses are passed on.
-	civ3::storage_t<int32_t> next_storage{};
-	Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	Surface* dest = surface;
 	UiRect step_storage{};
 	UiRect bar_storage{};
-	UiRect* bar = civ3::local_view<UiRect>(bar_storage), *step = civ3::local_view<UiRect>(step_storage);
+	UiRect* bar = &bar_storage, *step = &step_storage;
 	IdList* units = &the_unit_list();
 	const auto army = [&] {
 		Unit* a(civ3::cast<Unit*>(units->object(self->container)));
@@ -157,7 +156,7 @@ void unit_draw_health_bar(Unit* self, Surface* surface, int32_t x, int32_t y, ui
 	if (map::in_bounds(map, ux, uy)) {
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(uy) + ((static_cast<uint32_t>(ux) & 0xffff) >> 1)) & 0xffff;
 		Tile* t = map::tile(map, index);
-		id = tile_units::get(&the_tile_units(), static_cast<int32_t>(t->get_unit()), next.ptr());
+		id = tile_units::get(&the_tile_units(), static_cast<int32_t>(t->get_unit()), &next);
 	}
 	if (id == -1) return;
 	int32_t count = 1;

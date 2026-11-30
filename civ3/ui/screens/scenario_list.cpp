@@ -63,7 +63,7 @@ CIV3_STRING(str_scenarios, "Scenarios\\");
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(scenario_extensions, scenario_extensions, gaddr<const char>[3], {
+CIV3_GLOBAL_INIT(scenario_extensions, scenario_extensions, const char*[3], {
 	str_scenario_extensions_0.ptr(),
 	str_scenario_extensions_1.ptr(),
 	str_scenario_extensions_2.ptr()
@@ -78,8 +78,6 @@ namespace {
 
 namespace file = platform::file;
 namespace paths = civ3::paths;
-
-using civ3::gaddr;
 using civ3::ListBox;
 using civ3::ListBoxBase;
 using civ3::NameItem;
@@ -87,9 +85,9 @@ using civ3::NameList;
 using civ3::NameNode;
 using civ3::ScenarioScreen;
 CIV3_GLOBAL(conquests_list_made, conquests_scenario_list_made, uint8_t);
-std::string text(civ3::gaddr<const char> a) { return std::string(civ3::cstr::view(civ3::chars(a))); }
+std::string text(const char* a) { return std::string(civ3::cstr::view(a)); }
 // A list item's name, as its layout types it.
-std::string text(civ3::gaddr<const int8_t> a) { return text(a.as<const char>()); }
+std::string text(const int8_t* a) { return text(civ3::cast<const char*>(a)); }
 
 // strcpy into the screen's path (0x104 bytes): the originals' longer paths
 // (a folder of up to 0x103 bytes and a file name) run on into the labels
@@ -145,14 +143,14 @@ std::string root(uint32_t tag) {
 // below c.esp, for the list's `name`.
 void list_files(uint32_t, NameList* list, const std::string& pattern, uint32_t tag, int32_t& id) {
 	civ3::temp_str().assign(pattern);
-	file::Found first = file::find_first(civ3::cstr::view(civ3::chars(civ3::temp_str().ptr())));
+	file::Found first = file::find_first(civ3::cstr::view((civ3::temp_str().ptr())));
 	if (first.error != file::Error::none) return;
 	file::Entry found = first.entry;
 	do {
 		if (found.directory) continue;
 		civ3::FixedString<260> name{};
 		name.assign(found.name);
-		list->name = name.ptr().as<int8_t>();
+		list->name = civ3::cast<int8_t*>(name.ptr());
 		list->unknown_20 = 0;
 		list->tag = tag;
 		civ3::ui::name_list_add(list, id++);
@@ -195,7 +193,7 @@ void civ3::scenario_list::fill(ScenarioScreen* screen) {
 	for (NameList* list : {bic, bix, biq}) civ3::ui::name_list_sort(list, 1);
 }
 
-bool civ3::scenario_list::find(ScenarioScreen* screen, gaddr<const char> name) {
+bool civ3::scenario_list::find(ScenarioScreen* screen, const char* name) {
 	constexpr uint32_t name_at = 0x114, path_size = 0x104;
 	NameList* list = &civ3::the_conquests_scenario_list();
 	// The list is a static of the original's, made at its first call.
@@ -210,7 +208,7 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, gaddr<const char> name) {
 	list_files(name_at, list, folder(screen) + text(::civ3::source_literals::str_any_extension.ptr()) + extension(Extension::biq), tag_conquests, id);
 	list->rewind();
 	for (int32_t i = 0; i < list->count; ++i) {
-		if (civ3::cstr::view(civ3::chars(list->current()->name.as<const char>())).find(civ3::cstr::view(civ3::chars(name))) != std::string_view::npos) {
+		if (civ3::cstr::view((civ3::cast<const char*>(list->current()->name))).find(civ3::cstr::view(name)) != std::string_view::npos) {
 			civ3::temp_str().assign(folder(screen) + text(list->current()->name));
 			put_path(screen, civ3::temp_str());
 			return true;
@@ -223,7 +221,7 @@ bool civ3::scenario_list::find(ScenarioScreen* screen, gaddr<const char> name) {
 		for (int32_t k = 0; k < list->count; ++k) {
 			NameNode* n(list->first);
 			list->cursor = n->next;
-			NameItem* item = &*n->item;
+			NameItem* item = n->item;
 			list->free_item(item);
 			if (item) delete_object(item);
 			civ3::cast<NameNode*>(list->first)->item = 0;
@@ -269,11 +267,11 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	for (NameList* list : lists()) {
 		list->rewind();
 		for (int32_t i = 0; i < list->count; ++i) {
-			civ3::gaddr<const char> name = nullptr;
+			const char* name = nullptr;
 			uint32_t id = 0;
 			if (list->first) {
 				id = static_cast<uint32_t>(list->at_cursor()->id);
-				name = list->current()->name.as<const char>();
+				name = civ3::cast<const char*>(list->current()->name);
 			}
 			civ3::ui::list_box_add(box, name, static_cast<int32_t>(id), 0u);
 			list->advance();
@@ -282,7 +280,7 @@ void civ3::scenario_list::show(ScenarioScreen* screen) {
 	(void)base->attach_to(civ3::cast<Window*>(screen), 0x49, 0x73, 0x20);
 	// lstrcpynA's: at most 0x103 bytes of it.
 	const std::string latest =
-		text(prefs::read_string(::civ3::source_literals::str_latest_scenario.ptr().as<const char>(), ::civ3::source_literals::str_none.ptr().as<const char>(), 0))
+		text(prefs::read_string(civ3::cast<const char*>(::civ3::source_literals::str_latest_scenario.ptr()), civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 0))
 			.substr(0, 0x103);
 	// The file whose path, as the list box's choice makes it, is Latest
 	// Scenario without case; every list's cursor goes back to its first.
@@ -336,11 +334,11 @@ void civ3::scenario_list::choose(ScenarioScreen* screen, int32_t id) {
 	}
 	// The scenario loaded whole for its description: none of the request
 	// mask's bits cleared.
-	civ3::storage_t<uint32_t[mask_words]> mask_storage{};
-	const auto mask = civ3::local_view<uint32_t[mask_words]>(mask_storage);
+	uint32_t mask_storage[mask_words]{};
+	const auto mask = mask_storage;
 	for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0xffffffff;
 	screen->previewed = 0;
-	if (static_cast<uint32_t>(civ3::scenario::reload(&civ3::the_scenario(), screen->path.ptr(), mask.ptr()))) return;
+	if (static_cast<uint32_t>(civ3::scenario::reload(&civ3::the_scenario(), screen->path.ptr(), mask))) return;
 	screen->previewed = 1;
 	(void)civ3::cast<Window*>(screen)->refresh();
 	civ3::cast<Window*>(screen)->present();

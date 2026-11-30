@@ -26,7 +26,7 @@
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 
 namespace {
 namespace source_literals {
@@ -51,7 +51,6 @@ namespace {
 
 using civ3::FileBrowser;
 using civ3::FileWindow;
-using civ3::gaddr;
 
 // The text field's destructor as both destructors inline it, with its
 // scroll bar's (`whole_last`: its last button's destructor inlined, the
@@ -112,11 +111,11 @@ FileWindow* file_window_construct(FileWindow* self) {
 void file_window_create(FileWindow* self) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	FileBrowserSettings layout_storage{};
-	FileBrowserSettings* layout = civ3::local_view<FileBrowserSettings>(layout_storage);
+	FileBrowserSettings* layout = &layout_storage;
 	FileBrowser* browser = &self->browser;
 		civ3::engine::surface_construct(surface);
 	civ3::ui::scroll_bar_defaults_large();
@@ -146,7 +145,7 @@ void file_window_create(FileWindow* self) {
 	JglSurface* list_drawing(list_surface->jgl_surface);
 	Clip* list_frame = list_drawing ? list_drawing->bounds() : nullptr;
 	engine::surface_draw_sprite_frame(list_surface, list_frame, &the_popup_frame());
-	const gaddr<char> file = paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_file_window_icons.ptr().as<const char>(), true)
+	char* const file = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_file_window_icons.ptr()), true)
 	                          ;
 	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 2);
 	const struct {
@@ -176,7 +175,7 @@ void file_window_create(FileWindow* self) {
 	field->selected_text = static_cast<int32_t>(0x80000000u);
 	field->selected_background = static_cast<int32_t>(0x80005b36u);
 	field_form->window.set_focus(1);
-	engine::surface_set_font(&field_form->surface, &*file_field_font(), nullptr, nullptr, nullptr);
+	engine::surface_set_font(&field_form->surface, file_field_font(), nullptr, nullptr, nullptr);
 	browser->ok_button.control.form.window.close();
 	browser->cancel_button.control.form.window.close();
 	civ3::engine::surface_destruct(surface);
@@ -190,7 +189,7 @@ void file_window_create(FileWindow* self) {
 void file_window_show(FileWindow* self, uint32_t) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	FileBrowser* browser = &self->browser;
 	engine::surface_construct(surface);
 	if (!engine::window_shown(&self->form.window)) {
@@ -231,11 +230,11 @@ void file_window_chosen(FileWindow* self, uint32_t) {
 	ListBoxBase* part = self->browser.list.base();
 	NameList* list = &part->rows;
 	name_list_seek(list, part->selected);
-	const gaddr<int8_t> name(list->first ? list->current()->name : 0);
+	int8_t* const name(list->first ? list->current()->name : 0);
 	TextField* field = &self->browser.field;
 	ui::text_field_set_text(field, name);
 	field->selection = 0;
-	field->caret = static_cast<int32_t>(std::strlen(chars(field->text.as<char>())));
+	field->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(field->text))));
 	field->redraw_field();
 	field->redraw_field();
 }
@@ -246,7 +245,7 @@ ScrollBar* file_window_make_scroll_bar(FileWindow* self) {
 	UiRect ui_rect_storage{};
 	civ3::ui::scroll_bar_defaults_large();
 	if (engine::WindowSurface* drawing = civ3::cast<engine::WindowSurface*>(self->form.surface.jgl_surface))
-		drawing->get_bounds(civ3::local_view<UiRect>(ui_rect_storage));
+		drawing->get_bounds(&ui_rect_storage);
 	civ3::ui::scroll_bar_create(&self->scroll_bar, 0x147, 0x15, 0x14, 0xd8, civ3::cast<Window*>(self), static_cast<int32_t>(0xffffffffu), 1);
 	self->scroll_bar.form.window.close();
 	return &self->scroll_bar;
@@ -256,7 +255,7 @@ ScrollBar* file_window_make_scroll_bar(FileWindow* self) {
 void file_window_paint(FileWindow* self) {
 	Surface* surface = &self->form.surface;
 	engine::surface_set_font(surface, ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
-	engine::surface_draw_text_in(surface, gaddr<const char>(self->title.ptr()), 0, 4, 0x156, 0x16, static_cast<int32_t>(self->title.size()));
+	engine::surface_draw_text_in(surface, static_cast<const char*>(self->title.ptr()), 0, 4, 0x156, 0x16, static_cast<int32_t>(self->title.size()));
 }
 
 void file_window_destruct(FileWindow* self) {

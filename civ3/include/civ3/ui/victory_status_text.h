@@ -101,7 +101,7 @@ inline int32_t alliance_of(int32_t race) {
 	return biq::game_setup::civ_alliance(&civ3::the_scenario().game_setup, race);
 }
 // An alliance's name (the scenario's GAME record's).
-inline gaddr<char> alliance_name(int32_t alliance) {
+inline char* alliance_name(int32_t alliance) {
 	return civ3::the_scenario().game_setup.alliance_names[alliance].ptr();
 }
 
@@ -117,8 +117,8 @@ inline bool shown(VictoryStatus* self, int32_t p) {
 
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
-inline gaddr<char> label_text(uint32_t offset) {
-	const gaddr<const char> line = text_labels()[static_cast<int32_t>(offset / ::civ3::labels::original_pointer_size)];
+inline char* label_text(uint32_t offset) {
+	const char* const line = text_labels()[static_cast<int32_t>(offset / ::civ3::labels::original_pointer_size)];
 	return engine::text_buffer_check_ptr(&the_text_buffer(), line);
 }
 

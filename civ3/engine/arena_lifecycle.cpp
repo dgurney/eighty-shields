@@ -25,7 +25,7 @@ Arena* arena_construct(Arena* self) {
 
 void arena_reset(Arena* self) {
 	if (self->buffer) {
-		crt::free(gaddr<void>(self->buffer));
+		crt::free(static_cast<void*>(self->buffer));
 		self->buffer = nullptr;
 	}
 	arena_initialize(self);
@@ -38,12 +38,12 @@ void arena_destruct(Arena* self) {
 
 uint32_t arena_resize(Arena* self, uint32_t size) {
 	if (self->buffer) arena_reset(self);
-	const gaddr<void> buffer = crt::malloc(size);
-	self->buffer = buffer.as<uint8_t>();
+	void* const buffer = crt::malloc(size);
+	self->buffer = civ3::cast<uint8_t*>(buffer);
 	if (!buffer) return 1;
 	self->free = static_cast<int32_t>(size);
 	self->size = static_cast<int32_t>(size);
-	self->next = buffer.as<uint8_t>();
+	self->next = civ3::cast<uint8_t*>(buffer);
 	return 0;
 }
 

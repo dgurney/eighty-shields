@@ -24,7 +24,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/player.h"
 #include "civ3/game/state.h"
 
@@ -41,34 +41,22 @@ CIV3_STRING(str_espn, "Espn");
 
 namespace {
 
-using civ3::Field;
 using civ3::Player;
 
-civ3::gaddr<void> new_block(uint32_t size) { return civ3::crt::operator_new(size); }
+void* new_block(uint32_t size) { return civ3::crt::operator_new(size); }
 
 template <class P> struct pointee;
-template <class T> struct pointee<civ3::gaddr<T>> {
+template <class T> struct pointee<T*> {
 	using type = T;
 };
 // A pointer field set to a new block of `size` bytes, of the field's type.
-template <class T> void allocate(civ3::gaddr<T>& field, uint32_t size) {
-	field = new_block(size).template as<T>();
+template <class T> void allocate(T*& field, uint32_t size) {
+	field = civ3::cast<T*>(new_block(size));
 }
 
 template <class T>
 civ3::Word free_field(T*& field) {
-	const civ3::gaddr<void> block = field;
-	// operator delete's eax, or the null block's 0.
-	civ3::Word result = 0;
-	if (block) {
-		result = civ3::crt::operator_delete(block);
-		field = nullptr;
-	}
-	return result;
-}
-template <class T>
-civ3::Word free_field(civ3::gaddr<T>& field) {
-	const civ3::gaddr<void> block = field;
+	void* const block = field;
 	// operator delete's eax, or the null block's 0.
 	civ3::Word result = 0;
 	if (block) {
@@ -95,7 +83,7 @@ void id_list_end(civ3::IdList* list, civ3::Vtable vtable) {
 	list->last = -1;
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
-		if (civ3::IdItem* object = &*list->slots[i].item) object->delete_with(1u);
+		if (civ3::IdItem* object = list->slots[i].item) object->delete_with(1u);
 		list->slots[i].item = 0;
 	}
 	civ3::crt::operator_delete(list->slots);
@@ -107,8 +95,8 @@ void id_list_end(civ3::IdList* list, civ3::Vtable vtable) {
 // read first, then its head, tail and count cleared.
 void node_list_end(civ3::TripleList* list, civ3::Vtable vtable) {
 	list->vtable = vtable;
-	for (civ3::TripleNode* node = &*list->head; node;) {
-		civ3::TripleNode* next = &*node->next;
+	for (civ3::TripleNode* node = list->head; node;) {
+		civ3::TripleNode* next = node->next;
 		node->delete_with(1u);
 		node = next;
 	}
@@ -123,7 +111,7 @@ void release_array(auto& array) {
 	array = nullptr;
 }
 
-std::array<civ3::gaddr<int32_t>*, 5> landmass_arrays(Player* p) {
+std::array<int32_t**, 5> landmass_arrays(Player* p) {
 	return {&p->unknown_1600, &p->unknown_1604, &p->unknown_1608, &p->unknown_160c, &p->cities_on_landmass};
 }
 
@@ -205,7 +193,7 @@ uint32_t civ3::game::city_population_record_size(civ3::CityPopulation* p) {
 	p->io.set_block(p, civ3::city_population_block);
 	return civ3::engine::dataio_record_size(&p->io);
 }
-uint32_t civ3::game::city_population_write(civ3::CityPopulation* p, const gaddr<void> bytes) {
+uint32_t civ3::game::city_population_write(civ3::CityPopulation* p, void* const bytes) {
 	return civ3::write_saved_record(&p->io, p, civ3::city_population_block, civ3::raw_bytes(bytes));
 }
 civ3::CityPopulation* civ3::game::city_population_delete(CityPopulation* self, uint32_t flags) {
@@ -371,7 +359,7 @@ civ3::DataIO* civ3::game::dataio_delete(DataIO* self, uint32_t flags) {
 // leaves it its base's, its buckets freed; and its deleting destructor.
 civ3::Word civ3::game::player_hash_destruct(PlayerHash* self) {
 	self->vtable = CIV3_VTABLE(player_hash_base_vtable);
-	const gaddr<void> buckets = self->buckets;
+	void* const buckets = self->buckets;
 	const civ3::Word result = buckets ? crt::operator_delete(buckets) : civ3::Word(0);
 	self->buckets = 0;
 	return result;
@@ -568,9 +556,9 @@ void allocate_arrays(Player* p) {
 	if (const int32_t n = scenario->rules.spaceship_part_count) allocate(p->spaceship_parts, static_cast<uint32_t>(n) * 2);
 	if (const int32_t goods = scenario->resource_count) {
 		const uint32_t entries = static_cast<uint32_t>(goods) * Player::count;
-		const gaddr<uint8_t> trades = new_block(entries * 3).as<uint8_t>();
+		uint8_t* const trades = civ3::cast<uint8_t*>(new_block(entries * 3));
 		if (trades && static_cast<int32_t>(entries - 1) >= 0) {
-			auto&& trade = civ3::elements(trades);
+			auto&& trade = trades;
 			for (uint32_t i = 0; i < entries; ++i) {
 				trade[static_cast<int32_t>(3 * i)] = 0;
 				trade[static_cast<int32_t>(3 * i + 1)] = 0;
@@ -616,11 +604,11 @@ void clear_arrays(Player* p) {
 void allocate_landmass_arrays(Player* p, int32_t count) {
 	p->landmass_count = count;
 	if (count == 0) return;
-	for (civ3::gaddr<int32_t>* array : landmass_arrays(p)) allocate(*array, static_cast<uint32_t>(count) * sizeof(int32_t));
+	for (int32_t** array : landmass_arrays(p)) allocate(*array, static_cast<uint32_t>(count) * sizeof(int32_t));
 }
 
 void free_landmass_arrays(Player* p) {
-	for (civ3::gaddr<int32_t>* array : landmass_arrays(p)) release_array(*array);
+	for (int32_t** array : landmass_arrays(p)) release_array(*array);
 	p->landmass_count = 0;
 }
 

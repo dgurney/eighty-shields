@@ -4,7 +4,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/building.h"
@@ -40,14 +40,11 @@ namespace {
 
 using civ3::City;
 using civ3::CityOrder;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 
 // The AI strategies (PRTO ai_strategies, a bit each) that the choice counts
@@ -180,7 +177,7 @@ void Choice::count() {
 	site = players::landmass_has_site(owner, int32_t{land});
 	players::capital_landmass(owner);
 	message_city = civ3::players::city_for_message(owner, int32_t{land}, nullptr) == city;
-	enemy_near = static_cast<uint8_t>(civ3::players::find_enemy_near(owner, static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr))) != 0;
+	enemy_near = static_cast<uint8_t>(civ3::players::find_enemy_near(owner, static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr))) != 0;
 	for (int32_t t = 0; t < civ3::the_scenario().unit_type_count; ++t)
 		if (cities::can_build_unit(city, t, true, 0, false) && strategy(t, 8)) {
 			builds_strategy_8 = true;
@@ -189,7 +186,7 @@ void Choice::count() {
 	slot_68_count = 0;
 	slot_68_a = 0;
 	slot_68_b = 0;
-	slot_68 = city->flag_needs(civ3::local_view<int32_t>(slot_68_count).ptr(), civ3::local_view<uint8_t>(slot_68_a).ptr(), civ3::local_view<uint8_t>(slot_68_b).ptr()) != 0;
+	slot_68 = city->flag_needs(&slot_68_count, &slot_68_a, &slot_68_b) != 0;
 
 	IdList* units = &the_unit_list();
 	for (int32_t i = 0; i <= units->last; ++i) {
@@ -215,7 +212,7 @@ void Choice::count() {
 		}
 	}
 	const auto around = [&](int32_t n, auto&& f) {
-		map::neighbor_offset(n, civ3::local_view<int32_t>(dx).ptr(), civ3::local_view<int32_t>(dy).ptr());
+		map::neighbor_offset(n, &dx, &dy);
 		const int32_t x = map::wrap_x(map(), int32_t{city->x} + dx);
 		const int32_t y = map::wrap_y(map(), int32_t{city->y} + dy);
 		if (map::in_bounds(map(), x, y)) f(x, y);
@@ -284,7 +281,7 @@ void Choice::count() {
 		    map::distance(map(), int32_t{city->x}, int32_t{city->y}, int32_t{o->x}, int32_t{o->y}) <= nearest)
 			nearest = map::distance(map(), int32_t{city->x}, int32_t{city->y}, int32_t{o->x}, int32_t{o->y});
 		const int32_t where = landmass_of(tile_at(o->x, o->y));
-		civ3::cities::get_order(o, civ3::local_view<int32_t>(order_type).ptr(), civ3::local_view<int32_t>(order_id).ptr());
+		civ3::cities::get_order(o, &order_type, &order_id);
 		const auto unit_order = [&] { return order_type == 2; };
 		const auto id = [&] { return order_id; };
 		const auto on_sea_of = [&] { return static_cast<uint8_t>(civ3::cities::on_sea(o, sea)) != 0; };
@@ -463,7 +460,7 @@ void Choice::want() {
 	    (civ3::player(city->owner)->city_count > 1 || all[12] == 0)) {
 		const int32_t ships = civ3::player(city->owner)->units_in_production[12];
 		if (ships <= civ3::player(city->owner)->city_count / 8 && !enemy_near) {
-			map::neighbor_offset(worker_tile, civ3::local_view<int32_t>(dx).ptr(), civ3::local_view<int32_t>(dy).ptr());
+			map::neighbor_offset(worker_tile, &dx, &dy);
 			const int32_t far = !static_cast<uint8_t>(civ3::cities::reaches_capital(city)) &&
 			                            civ3::player(city->owner)->cities_on_landmass[int32_t{land}] > 1
 			                        ? 1
@@ -1290,7 +1287,7 @@ int32_t defenders_short(City* city, int32_t type) {
 	int32_t n = 0;
 	if (city->x >= 0 && city->x < map->width && city->y >= 0 && city->y < map->height) {
 		IdList* units = &the_unit_list();
-		const units::Stack walk{civ3::local_view<int32_t>(type_slot_storage).ptr()};
+		const units::Stack walk{&type_slot_storage};
 		for (int32_t id = walk.first(civ3::map::tile_at(map, city->x, city->y)); id != -1; id = walk.after()) {
 			Unit* u = find_unit(units, id);
 			if (!u || !(civ3::scenario::unit_type(u->type)->ai_strategies & civ3::bit(kind))) continue;
@@ -1341,13 +1338,13 @@ namespace civ3::cities {
 // one chosen at 0x10; the calls are below its frame.
 void ai_set_production(City* city, uint32_t ask) {
 
-	civ3::storage_t<int32_t> was_id_storage{};
-	civ3::storage_t<int32_t> was_type_storage{};
-	const gaddr<int32_t> was_type = civ3::local_view<int32_t>(was_type_storage).ptr(), was_id = civ3::local_view<int32_t>(was_id_storage).ptr();
+	int32_t was_id_storage{};
+	int32_t was_type_storage{};
+	int32_t* const was_type = &was_type_storage, *was_id = &was_id_storage;
 	CityOrder chosen_storage{};
-	CityOrder* chosen = civ3::local_view<CityOrder>(chosen_storage);
+	CityOrder* chosen = &chosen_storage;
 	civ3::cities::get_order(city, was_type, was_id);
-	const int32_t unit = civ3::deref(was_type) == 2 ? civ3::deref(was_id).get() : -1;
+	const int32_t unit = (*was_type) == 2 ? (*was_id) : -1;
 	set_production(city, 0, -1, 0u);
 	city->queue_count = civ3::clamp_int(0, 0, 9);
 	for (uint32_t i = 0; i < 9; ++i) {
@@ -1395,9 +1392,9 @@ void ai_set_production(City* city, uint32_t ask) {
 // original's frame loses two registers before it.
 int32_t defenders_wanted(City* city) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	const int32_t size = city->population.size;
 	const int32_t level = size > civ3::the_scenario().rules.city_level_max_size[1] ? 2
 	                      : size > civ3::the_scenario().rules.city_level_max_size[0] ? 1
@@ -1419,8 +1416,8 @@ int32_t defenders_wanted(City* city) {
 		Map* map = &the_map();
 		for (int32_t k = 1; k < 21; ++k) {
 			map::neighbor_offset(k, dx, dy);
-			const int32_t x = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
-			const int32_t y = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
+			const int32_t x = map::wrap_x(map, int32_t{city->x} + (*dx));
+			const int32_t y = map::wrap_y(map, int32_t{city->y} + (*dy));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 			const uint8_t t = static_cast<uint8_t>(civ3::map::tile_at(map, x, y)->get_territory());
 			if (t != city->owner && t != 0) ++foreign;
@@ -1454,8 +1451,8 @@ int32_t defenders_wanted(City* city) {
 // it.
 void build_costliest(City* city) {
 
-	civ3::storage_t<int32_t> id_storage{};
-	int32_t best = 0, type = 0, id = civ3::local_view<int32_t>(id_storage);
+	int32_t id_storage{};
+	int32_t best = 0, type = 0, id = id_storage;
 	Player* p = civ3::player(city->owner);
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		if (!can_build_improvement(city, b, 1)) continue;

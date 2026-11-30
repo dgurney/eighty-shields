@@ -29,11 +29,11 @@ struct Citizen {
 namespace citizen {
 
 Citizen* construct(Citizen* z);
-int32_t read(Citizen* z, gaddr<CrtFile> file);
+int32_t read(Citizen* z, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Citizen* z, gaddr<CrtFile> file);
+int32_t write(Citizen* z, CrtFile* file);
 
 } // namespace citizen
 

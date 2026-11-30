@@ -37,10 +37,10 @@ namespace civ3::ui {
 
 using namespace diplomacy_screen;
 
-void diplomacy_form_print_tradable_item_name(DiplomacyForm*, gaddr<char> out, int32_t kind, int32_t id, gaddr<const char> label, uint32_t, uint32_t) {
-	const auto add = [&](gaddr<const char> text) { cstr::append(chars(out), cstr::view(chars(text))); };
+void diplomacy_form_print_tradable_item_name(DiplomacyForm*, char* out, int32_t kind, int32_t id, const char* label, uint32_t, uint32_t) {
+	const auto add = [&](const char* text) { cstr::append(out, cstr::view(text)); };
 	// A label of ~0 stands for none.
-	if (label != TradableItem::generated_name().as<const char>()) return add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
+	if (label != civ3::cast<const char*>(TradableItem::generated_name())) return add(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
 	Scenario* s = &the_scenario();
 	switch (kind) {
 	case DiplomacyForm::strategic_resources:
@@ -69,8 +69,8 @@ void diplomacy_form_print_tradable_item_name(DiplomacyForm*, gaddr<char> out, in
 	}
 }
 
-void deal_item_text(DiplomacyForm* self, gaddr<char> out, int32_t kind, int32_t id, int32_t amount) {
-	const auto add = [&](gaddr<const char> text) { cstr::append(chars(out), cstr::view(chars(text))); };
+void deal_item_text(DiplomacyForm* self, char* out, int32_t kind, int32_t id, int32_t amount) {
+	const auto add = [&](const char* text) { cstr::append(out, cstr::view(text)); };
 	// What the item is, before its name.
 	switch (kind) {
 	case DiplomacyForm::alliances:
@@ -100,7 +100,7 @@ void deal_item_text(DiplomacyForm* self, gaddr<char> out, int32_t kind, int32_t 
 	// none, and the original reads an item at address 0.
 	TradableItem* items = static_cast<uint32_t>(kind) < static_cast<uint32_t>(DiplomacyForm::category_count) ? self->items[kind] : 0;
 	TradableItem* item((items + id));
-	diplomacy_form_print_tradable_item_name(self, out, kind, id, item->label.as<const char>(), item->availability(), item->offered);
+	diplomacy_form_print_tradable_item_name(self, out, kind, id, civ3::cast<const char*>(item->label), item->availability(), item->offered);
 	switch (kind) {
 	case DiplomacyForm::alliances:
 	case DiplomacyForm::embargoes:
@@ -121,7 +121,7 @@ uint32_t player_dim_color(Player* p) {
 	// The colours' palette gives its entry's three bytes; without one the
 	// original reads them at address 0.
 	JglPalette* palette(player_palette(p->colour)->jgl_palette);
-	const gaddr<uint8_t> entry = palette ? palette->entry_colour(0x44) : 0;
+	uint8_t* const entry = palette ? palette->entry_colour(0x44) : 0;
 	const uint8_t* const components = raw_bytes(entry);
 	const uint32_t r = components[0] >> 1, g = components[1] >> 1, b = components[2] >> 1;
 	return pixel(r, g, b);
@@ -168,7 +168,7 @@ void diplomacy_form_draw_their_message(DiplomacyForm* self) {
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
 	civ3::temp_str().append(::civ3::source_literals::str_open_paren.get());
 	const int32_t mood = players::mood_toward(other(), civ3::screen_player(), 0);
-	civ3::temp_str().append(cstr::view(chars(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), self->moods[mood].as<const char>()))));
+	civ3::temp_str().append(cstr::view((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::cast<const char*>(self->moods[mood])))));
 	// The attitude's number, with the debug bits' 4 outside a network game.
 	if (!civ3::net::is_multiplayer()) {
 		Game* game = &the_game();
@@ -189,14 +189,14 @@ void diplomacy_form_draw_our_choices(DiplomacyForm* self) {
 	Surface* surface = surface_of(self);
 	set_font(surface, 0);
 	uint32_t lines = 0;
-	for (TripleNode* choice = &*self->our_choices.head; choice; choice = choice->next) lines += static_cast<uint32_t>(choice->item[2]);
+	for (TripleNode* choice = self->our_choices.head; choice; choice = choice->next) lines += static_cast<uint32_t>(choice->item[2]);
 	// The choices end on the twelfth line under the other's words.
 	uint32_t y = static_cast<uint32_t>(line_height(surface)) * 3;
 	y = (y + static_cast<uint32_t>(line_height(surface))) * 3;
 	y = y - static_cast<uint32_t>(line_height(surface)) * lines + 0x15e + static_cast<uint32_t>(table_shift(self));
 	int32_t row = static_cast<int32_t>(static_cast<uint32_t>(choice_rows(self, name)) - lines);
 	bool marked = false;
-	for (TripleNode* choice = &*self->our_choices.head; choice; choice = choice->next) {
+	for (TripleNode* choice = self->our_choices.head; choice; choice = choice->next) {
 		const int32_t message = choice->item[0];
 		const auto under_mouse = [&] {
 			const int32_t hovered = self->hovered_choice;
@@ -237,16 +237,16 @@ void diplomacy_form_draw_expressions(DiplomacyForm* self, bool labels) {
 		const uint32_t state = self->hovered_expression == k ? 1 : self->expression == k ? 2 : 0;
 		civ3::engine::sprite_draw(&radio_button_sprites()[static_cast<int32_t>(state)], surface, 0x31c, y, nullptr);
 		if (labels) {
-			if (const gaddr<char> text = civ3::labels::get(names[k]))
-				civ3::engine::surface_draw_text(surface, text, text_x, y + 3, static_cast<int32_t>(std::strlen(chars(text))));
+			if (char* const text = civ3::labels::get(names[k]))
+				civ3::engine::surface_draw_text(surface, text, text_x, y + 3, static_cast<int32_t>(std::strlen(text)));
 		}
 		y += step;
 	}
 	if (!labels) return;
 	// The radio's height is read again, which the drawing does not change.
 	const uint32_t title_y = (0xa1 - static_cast<uint32_t>(radio->height)) << 2;
-	if (const gaddr<char> text = civ3::labels::get(labels::show_expression))
-		civ3::engine::surface_draw_text(surface, text, 0x31c, title_y, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(labels::show_expression))
+		civ3::engine::surface_draw_text(surface, text, 0x31c, title_y, static_cast<int32_t>(std::strlen(text)));
 }
 
 void diplomacy_form_draw(DiplomacyForm* self) {

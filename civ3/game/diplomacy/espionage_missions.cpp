@@ -6,7 +6,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
@@ -66,7 +66,6 @@ using civ3::Espionage;
 using civ3::EspionageChoice;
 using namespace civ3;
 using civ3::Player;
-using civ3::gaddr;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr int32_t diplomat_chance = 60, spy_chance = 75, most_chance = 95;
@@ -98,31 +97,31 @@ int32_t treasury(int32_t q) {
 }
 // An entry of one of the levels' tables, read past its end for an index out
 // of range, as the original does.
-int32_t table(gaddr<const int32_t> at, int32_t i) { return elements(at)[i]; }
-void text_param(uint32_t index, gaddr<char> text) {
+int32_t table(const int32_t* at, int32_t i) { return at[i]; }
+void text_param(uint32_t index, char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
 // The game's popup with a text, shown.
-void tell(civ3::game::Popup& popup, gaddr<const char> text) {
+void tell(civ3::game::Popup& popup, const char* text) {
 	popup.text(text, static_cast<int32_t>(none), nullptr, 0);
 	popup.show();
 }
 // A start's message that the target offers nothing, on the game's popup:
 // its capital's name and its adjective.
-void tell_immune(civ3::game::Popup& popup, int32_t target, gaddr<const char> text) {
+void tell_immune(civ3::game::Popup& popup, int32_t target, const char* text) {
 	text_param(0, city_at(capital(target))->name.ptr());
 	text_param(1, players::civ_adjective(civ3::player(target)));
 	tell(popup, text);
 }
 // The game's temporary string, appended to as the original inlines strcat.
 // Format "name (cost Gold)" into temp_str.
-void choice_text(Espionage* e, civ3::gaddr<char> name, int32_t m, int32_t city) {
+void choice_text(Espionage* e, char* name, int32_t m, int32_t city) {
 	civ3::temp_append(name);
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(::civ3::source_literals::str_open_paren.ptr());
 	civ3::FixedString<16> digits{};
-	civ3::crt::write_decimal(digits.ptr().as<char>(), civ3::espionage::cost(e, m, city));
+	civ3::crt::write_decimal(civ3::cast<char*>(digits.ptr()), civ3::espionage::cost(e, m, city));
 	civ3::temp_append(digits.ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::gold / sizeof(uint32_t)]));
@@ -147,7 +146,7 @@ bool go(Espionage* e, int32_t chance, int32_t city, int32_t cost, int32_t m) {
 // does), at their capitals' cost; the mission runs against the capital at a
 // set chance.
 template <class Filter>
-bool start_on_player(Espionage* e, int32_t target, int32_t m, int32_t chance, gaddr<const char> prompt, gaddr<const char> nothing, Filter filter) {
+bool start_on_player(Espionage* e, int32_t target, int32_t m, int32_t chance, const char* prompt, const char* nothing, Filter filter) {
 	if (e->owner == civ3::game::the_interface().screen_player() && target == e->owner) {
 		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		popup.text(prompt, static_cast<int32_t>(none), nullptr, civ3::game::Popup::cancel);
@@ -178,16 +177,16 @@ bool start_on_player(Espionage* e, int32_t target, int32_t m, int32_t chance, ga
 }
 
 // Start a theft mission (tech, world map, or plans) against `target`'s capital.
-bool start_theft(Espionage* e, int32_t target, EspionageChoice* choice, int32_t m, gaddr<const char> immune_text) {
+bool start_theft(Espionage* e, int32_t target, EspionageChoice* choice, int32_t m, const char* immune_text) {
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (e->owner == civ3::game::the_interface().screen_player() && immune(target, m)) {
 		tell_immune(popup, target, immune_text);
 		return false;
 	}
-	civ3::storage_t<int32_t> chance_storage{};
-	civ3::storage_t<int32_t> cost_storage{};
-	const Local<int32_t> cost = civ3::local_view<int32_t>(cost_storage), chance = civ3::local_view<int32_t>(chance_storage);
-	if (civ3::espionage::choose_level(e, m, capital(target), cost.ptr(), chance.ptr(), choice) < 0)
+	int32_t chance_storage{};
+	int32_t cost_storage{};
+	int32_t& cost = cost_storage, &chance = chance_storage;
+	if (civ3::espionage::choose_level(e, m, capital(target), &cost, &chance, choice) < 0)
 		return false;
 	return go(e, chance, capital(target), cost, m);
 }
@@ -199,7 +198,7 @@ bool start_theft(Espionage* e, int32_t target, EspionageChoice* choice, int32_t 
 // alone. -1 where there is
 // none (the "immune" message) or the choice is cancelled; `found` says
 // which.
-int32_t choose_city(Espionage* e, int32_t target, int32_t m, bool costs, bool by_slot, gaddr<const char> prompt, gaddr<const char> immune_text, bool& found) {
+int32_t choose_city(Espionage* e, int32_t target, int32_t m, bool costs, bool by_slot, const char* prompt, const char* immune_text, bool& found) {
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	text_param(0, city_at(capital(target))->name.ptr());
 	popup.text(prompt, static_cast<int32_t>(none), nullptr, civ3::game::Popup::cancel);
@@ -282,7 +281,7 @@ int32_t cost(Espionage* e, int32_t m, int32_t id) {
 	return civ3::checked_div((size * 2 - natives + 1) * base, city->population.size * 2 + 1, "espionage_cost");
 }
 
-int32_t choose_level(Espionage* e, int32_t m, int32_t city, gaddr<int32_t> cost, gaddr<int32_t> chance, EspionageChoice* choice) {
+int32_t choose_level(Espionage* e, int32_t m, int32_t city, int32_t* cost, int32_t* chance, EspionageChoice* choice) {
 	const int32_t full = espionage::cost(e, m, city);
 	const int32_t base = e->kind == kind_diplomat ? diplomat_chance : spy_chance;
 	int32_t level = ai_level;
@@ -303,9 +302,9 @@ int32_t choose_level(Espionage* e, int32_t m, int32_t city, gaddr<int32_t> cost,
 			if (level < 0) return level;
 		}
 	}
-	deref(cost) = (table(::source_literals::espionage_level_cost.ptr(), level) * full) / 100;
+	(*cost) = (table(::source_literals::espionage_level_cost.ptr(), level) * full) / 100;
 	const int32_t sum = table(::source_literals::espionage_level_chance.ptr(), level) + base;
-	deref(chance) = sum < 0 ? 0 : sum > most_chance ? most_chance : sum;
+	(*chance) = sum < 0 ? 0 : sum > most_chance ? most_chance : sum;
 	return level;
 }
 
@@ -452,10 +451,10 @@ bool start_sabotage(Espionage* e, int32_t target, EspionageChoice* choice) {
 	else if (e->owner != civ3::game::the_interface().screen_player())
 		return false;
 	if (id < 0) return false;
-	civ3::storage_t<int32_t> chance_storage{};
-	civ3::storage_t<int32_t> cost_storage{};
-	const Local<int32_t> cost = civ3::local_view<int32_t>(cost_storage), chance = civ3::local_view<int32_t>(chance_storage);
-	if (choose_level(e, mission::sabotage_production, id, cost.ptr(), chance.ptr(), choice) < 0) return false;
+	int32_t chance_storage{};
+	int32_t cost_storage{};
+	int32_t& cost = cost_storage, &chance = chance_storage;
+	if (choose_level(e, mission::sabotage_production, id, &cost, &chance, choice) < 0) return false;
 	return go(e, chance, id, cost, mission::sabotage_production);
 }
 
@@ -473,7 +472,7 @@ bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
 			if (!(civ3::player(e->owner)->contact[j] & 1)) continue;
 			if (civ3::scenario::government(q->government)->immune_to == mission::expose_spy) continue;
 			++count;
-			popup.add_choice(players::civ_formal_name(q).as<const char>(), j);
+			popup.add_choice(civ3::cast<const char*>(players::civ_formal_name(q)), j);
 		}
 		if (count == 0) {
 			civ3::game::Popup form(civ3::game::PopupKind::shared);
@@ -485,10 +484,10 @@ bool start_exposure(Espionage* e, int32_t target, EspionageChoice* choice) {
 		popup.end(civ3::game::PopupEnd::destruct);
 	}
 	if (target < 0) return false;
-	civ3::storage_t<int32_t> chance_storage{};
-	civ3::storage_t<int32_t> cost_storage{};
-	const Local<int32_t> cost = civ3::local_view<int32_t>(cost_storage), chance = civ3::local_view<int32_t>(chance_storage);
-	if (choose_level(e, mission::expose_spy, capital(target), cost.ptr(), chance.ptr(), choice) < 0) return false;
+	int32_t chance_storage{};
+	int32_t cost_storage{};
+	int32_t& cost = cost_storage, &chance = chance_storage;
+	if (choose_level(e, mission::expose_spy, capital(target), &cost, &chance, choice) < 0) return false;
 	return go(e, chance, capital(target), cost, mission::expose_spy);
 }
 

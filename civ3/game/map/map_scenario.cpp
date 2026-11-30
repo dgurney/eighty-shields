@@ -18,7 +18,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/game/replay.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/biq/civilization.h"
@@ -64,14 +64,12 @@ CIV3_STRING(str_setting_up_tile_objects, "Setting up tile objects...\n");
 
 namespace {
 
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
 using civ3::Scenario;
 using civ3::Tile;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 namespace map = civ3::map;
 
@@ -128,7 +126,7 @@ void progress(Map* map) { map->progress(); }
 void log_step() {
 	civ3::game::the_interface().progress(1, nullptr);
 }
-void debug(gaddr<const char> text) {
+void debug(const char* text) {
 	platform::process::debug_output(civ3::host_text(text));
 }
 
@@ -154,26 +152,26 @@ struct BusyCursor {
 // An array of `count` blocks from operator new (unchecked, as the
 // original's), and a shuffle of its indices on the game's generator: each
 // in turn swapped with one drawn of the count, which is read again at each.
-civ3::gaddr<int32_t> new_order(int32_t& count) {
-	const civ3::gaddr<int32_t> order = civ3::crt::operator_new(static_cast<uint32_t>(count) * 4).as<int32_t>();
-	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[i] = i;
+int32_t* new_order(int32_t& count) {
+	int32_t* const order = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(count) * 4));
+	for (int32_t i = 0; i < count; ++i) order[i] = i;
 	return order;
 }
-void shuffle(civ3::gaddr<int32_t> order, int32_t& count) {
+void shuffle(int32_t* order, int32_t& count) {
 	civ3::Random* rng = &civ3::the_game().random;
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t j = civ3::random::draw(rng, static_cast<uint32_t>(count)) & 0xffff;
 		if (j == i) continue;
-		swap(civ3::elements(order)[i], civ3::elements(order)[j]);
+		std::swap(order[i], order[j]);
 	}
 }
-int32_t order_at(civ3::gaddr<int32_t> order, int32_t i) { return civ3::elements(order)[i]; }
+int32_t order_at(int32_t* order, int32_t i) { return order[i]; }
 
 } // namespace
 
 namespace civ3::map {
 
-void set_up_scenario(Map* map, int32_t player_count, gaddr<int32_t> player_civs) {
+void set_up_scenario(Map* map, int32_t player_count, int32_t* player_civs) {
 	constexpr uint32_t depth = 0;
 	BusyCursor cursor(depth, 0xf);
 	finalize_settings(map);
@@ -205,22 +203,22 @@ void set_up_scenario(Map* map, int32_t player_count, gaddr<int32_t> player_civs)
 // civilization's (2) the first free slot of a player of that civilization;
 // then anyone's (0), or a civilization's not yet placed for a player of any
 // civilization (-2), who becomes of that one, the first free slot.
-void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_t> player_civs) {
+void place_scenario_start_locations(Map* map, int32_t player_count, int32_t* player_civs) {
 	Scenario* s = &the_scenario();
 	int32_t& count = s->start_location_count;
 	if (count == 0) scenario::start_locations_from_tiles(s);
 	progress(map);
 	const auto fresh_block = [&](uint32_t bytes, int32_t& again) {
-		const gaddr<uint8_t> block = crt::operator_new(bytes).as<uint8_t>();
-		for (uint32_t k = 0; k < static_cast<uint32_t>(again); ++k) civ3::elements(block)[k] = 0;
+		uint8_t* const block = civ3::cast<uint8_t*>(crt::operator_new(bytes));
+		for (uint32_t k = 0; k < static_cast<uint32_t>(again); ++k) block[k] = 0;
 		return block;
 	};
-	gaddr<uint8_t> civ_used = nullptr, used = nullptr;
-	gaddr<int32_t> order = nullptr;
+	uint8_t* civ_used = nullptr, *used = nullptr;
+	int32_t* order = nullptr;
 	if (s->civilization_count != 0) civ_used = fresh_block(static_cast<uint32_t>(s->civilization_count), s->civilization_count);
 	if (count != 0) used = fresh_block(static_cast<uint32_t>(count), count);
-	if (count != 0) order = crt::operator_new(static_cast<uint32_t>(count) * 4).as<int32_t>();
-	for (int32_t i = 0; i < count; ++i) civ3::elements(order)[i] = i;
+	if (count != 0) order = civ3::cast<int32_t*>(crt::operator_new(static_cast<uint32_t>(count) * 4));
+	for (int32_t i = 0; i < count; ++i) order[i] = i;
 	for (int32_t k = 0; k < 32; ++k) start_location(map, k) = -1;
 	progress(map);
 	shuffle(order, count);
@@ -233,9 +231,9 @@ void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_
 		const uint32_t index = static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(r->y) + ((static_cast<uint32_t>(r->x) & 0xffff) >> 1);
 		return static_cast<int32_t>(index & 0xffff);
 	};
-	const auto civ_of = [&](int32_t p) { return civ3::elements(player_civs)[p]; };
-	const auto is_used = [&](int32_t i) { return civ3::elements(used)[order_at(order, i)] != 0; };
-	const auto mark_used = [&](int32_t i) { civ3::elements(used)[order_at(order, i)] = 1; };
+	const auto civ_of = [&](int32_t p) -> decltype(auto) { return player_civs[p]; };
+	const auto is_used = [&](int32_t i) { return used[order_at(order, i)] != 0; };
+	const auto mark_used = [&](int32_t i) { used[order_at(order, i)] = 1; };
 	int32_t placed = 0;
 	const auto open = [&] { return placed < player_count && placed < count; };
 
@@ -248,7 +246,7 @@ void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_
 			start_location(map, slot) = index_of(r);
 			++placed;
 			const int32_t civ = civ_of(record(i).owner);
-			if (civ > -1) civ3::elements(civ_used)[civ] = 1;
+			if (civ > -1) civ_used[civ] = 1;
 		}
 		mark_used(i);
 	}
@@ -257,7 +255,7 @@ void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_
 	for (int32_t i = 0; i < count && open(); ++i) {
 		if (is_used(i)) continue;
 		if (record(i).owner_type != owner_civilization) continue;
-		if (civ3::elements(civ_used)[record(i).owner]) {
+		if (civ_used[record(i).owner]) {
 			mark_used(i);
 			continue;
 		}
@@ -265,7 +263,7 @@ void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_
 			if (start_location(map, slot_of(p)) == -1 && civ_of(p) == record(i).owner) {
 				start_location(map, slot_of(p)) = index_of(&record(i));
 				++placed;
-				civ3::elements(civ_used)[civ_of(p).get()] = 1;
+				civ_used[civ_of(p)] = 1;
 				mark_used(i);
 			}
 			if (is_used(i)) break;
@@ -279,12 +277,12 @@ void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_
 			if (start_location(map, slot_of(p)) == -1) {
 				biq::StartLocation* r = &record(i);
 				if (r->owner_type == owner_anyone ||
-				    (civ_of(p) == any_civilization && civ3::elements(civ_used)[r->owner] == 0)) {
+				    (civ_of(p) == any_civilization && civ_used[r->owner] == 0)) {
 					start_location(map, slot_of(p)) = index_of(r);
 					++placed;
 					mark_used(i);
 					if (record(i).owner_type == owner_civilization) civ_of(p) = record(i).owner;
-					if (civ_of(p) > -1) civ3::elements(civ_used)[civ_of(p).get()] = 1;
+					if (civ_of(p) > -1) civ_used[civ_of(p)] = 1;
 				}
 			}
 			if (is_used(i)) break;
@@ -309,8 +307,8 @@ void place_scenario_things(Map* map) {
 	map->unknown_210 = 1;
 	BusyCursor cursor(depth, 8);
 	temp_str()[0] = 0;
-	const gaddr<const char> label(text_labels()[labels::configuring_scenario / 4]);
-	temp_str().assign(civ3::chars(engine::text_buffer_check_ptr(&the_text_buffer(), label)));
+	const char* const label(text_labels()[static_cast<int32_t>(labels::configuring_scenario / 4)]);
+	temp_str().assign((engine::text_buffer_check_ptr(&the_text_buffer(), label)));
 	civ3::game::the_interface().progress(0, civ3::temp_str().ptr());
 	place_scenario_camps(map);
 	log_step();
@@ -383,7 +381,7 @@ void place_scenario_camps(Map* map) {
 void place_scenario_colonies(Map* map) {
 	Scenario* s = &the_scenario();
 	int32_t& count = s->colony_count;
-	const civ3::gaddr<int32_t> order = new_order(count);
+	int32_t* const order = new_order(count);
 	shuffle(order, count);
 	for (int32_t k = 0; k < count; ++k) {
 		biq::Colony* r = &s->colonies[order_at(order, k)];
@@ -441,7 +439,7 @@ void place_scenario_cities(Map* map) {
 	}
 	replay::add(&the_replay(), replay_scenario_placed, 0, 0, 0, nullptr, 0);
 
-	const civ3::gaddr<int32_t> order = new_order(count);
+	int32_t* const order = new_order(count);
 	for (int32_t b = 0; b < s->building_count; ++b) {
 		const auto building = [&]() -> auto& { return s->buildings[b]; };
 		const auto wonder = [&] { return (building().characteristics & (great_wonder | small_wonder)) != 0; };
@@ -493,10 +491,10 @@ void place_scenario_cities(Map* map) {
 // at least 0 after.
 void place_scenario_city(Map*, int32_t player, int32_t civ, biq::City* record) {
 	civ3::FixedString<0x18> name_storage{};
-	const gaddr<char> name(name_storage.ptr());
+	char* const name(name_storage.ptr());
 	Player* p = civ3::player(player);
 	if (record->use_auto_name) players::next_city_name(p, name, nullptr);
-	const gaddr<const char> chosen = record->use_auto_name ? name.as<const char>() : record->name.ptr().as<const char>();
+	const char* const chosen = record->use_auto_name ? civ3::cast<const char*>(name) : civ3::cast<const char*>(record->name.ptr());
 	City* city =
 		players::create_city(p, record->x, record->y, civ, -1, chosen, false);
 	if (!city) return;
@@ -524,7 +522,7 @@ void place_scenario_city(Map*, int32_t player, int32_t civ, biq::City* record) {
 void place_scenario_units(Map* map) {
 	Scenario* s = &the_scenario();
 	int32_t& count = s->unit_count;
-	const civ3::gaddr<int32_t> order = new_order(count);
+	int32_t* const order = new_order(count);
 	shuffle(order, count);
 	for (int32_t k = 0; k < count; ++k) {
 		biq::Unit* r = &s->units[order_at(order, k)];
@@ -624,15 +622,15 @@ void start_locations_from_tiles(Scenario* s) {
 	game::biq_start_location_reset(r);
 	if (biq::StartLocation* old = s->start_locations) {
 		// The array's count is the dword before it, where its block begins.
-		const gaddr<uint8_t> block = reinterpret_cast<uint8_t*>(old) - header;
-		crt::eh_vector_destructor_iterator(old, elem_size<biq::StartLocation>, crt::array_header<biq::StartLocation>(old)->count, code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		uint8_t* const block = reinterpret_cast<uint8_t*>(old) - header;
+		crt::eh_vector_destructor_iterator(old, sizeof(biq::StartLocation), crt::array_header<biq::StartLocation>(old)->count, code_of<&engine::biq_record_destruct>().as<void(void*)>());
 		crt::operator_delete(block);
 	}
 	s->start_locations = nullptr;
 	s->start_location_count = 0;
 	Map* map = &the_map();
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
-		Tile* t = &*map->tiles[i];
+		Tile* t = map->tiles[i];
 		if (!static_cast<uint8_t>(t->has_feature_19())) continue;
 		r->owner_type = 0;
 		r->owner = 0;

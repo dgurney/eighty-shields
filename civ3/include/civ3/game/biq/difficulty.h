@@ -50,11 +50,11 @@ static_assert(sizeof(Difficulty) == 0x7c);
 
 namespace difficulty {
 
-int32_t read(Difficulty* r, gaddr<CrtFile> file);
+int32_t read(Difficulty* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Difficulty* r, gaddr<CrtFile> file);
+int32_t write(Difficulty* r, CrtFile* file);
 
 } // namespace difficulty
 

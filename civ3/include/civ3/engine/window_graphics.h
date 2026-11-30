@@ -13,7 +13,7 @@ struct WindowEventSink;
 struct WindowGraphics {
 	static constexpr bool partial = true;
 	vptr vtable;
-	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink*, gaddr<const char>, Surface*, uint32_t))
+	CIV3_VIRTUAL(initialize, 0x04, uint32_t(WindowEventSink*, const char*, Surface*, uint32_t))
 	CIV3_VIRTUAL(shutdown, 0x08, void())
 	CIV3_VIRTUAL(release, 0x0c, void())
 	CIV3_VIRTUAL(start, 0x10, uint32_t())
@@ -40,7 +40,7 @@ struct WindowGraphics {
 	CIV3_VIRTUAL(present, 0xa4, void(UiRect*))
 	// SetWindowPos, ScreenToClient, and GetWindowRect in the graphics vtable.
 	CIV3_VIRTUAL(place_window, 0x28, void(uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(screen_to_client, 0x2c, void(gaddr<int32_t>, gaddr<int32_t>))
+	CIV3_VIRTUAL(screen_to_client, 0x2c, void(int32_t*, int32_t*))
 	CIV3_VIRTUAL(window_rect, 0x38, void(UiRect*))
 	CIV3_VIRTUAL(invalidate_window, 0x30, uint32_t(UiRect*))
 };

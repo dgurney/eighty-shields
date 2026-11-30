@@ -6,7 +6,7 @@
 // The original reads the players' fields at their players_ globals,
 // indexed by the player, as the tester keeps them.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
@@ -45,7 +45,6 @@ namespace {
 
 using civ3::City;
 using civ3::Citizen;
-using civ3::Field;
 using civ3::IdList;
 using civ3::biq::Government;
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -92,7 +91,7 @@ int32_t best_draftee(City* city) {
 // The order's name as the hurry's messages' first text parameter: an
 // improvement's or a unit type's, none for another type.
 void name_order(int32_t type, int32_t id) {
-	civ3::gaddr<char> name = nullptr;
+	char* name = nullptr;
 	if (type == City::improvement)
 		name = civ3::the_scenario().buildings[id].name.ptr();
 	else if (type == City::unit)
@@ -207,17 +206,17 @@ int32_t hurry_citizens(City* city, int32_t reason) {
 // questions are game popups on its frame, as the original's.
 bool can_hurry(City* city, int32_t reason) {
 
-	civ3::storage_t<int32_t> id_storage{};
-	civ3::storage_t<int32_t> type_storage{};
-	const auto type = civ3::local_view<int32_t>(type_storage), id = civ3::local_view<int32_t>(id_storage);
-	civ3::storage_t<int32_t> shown_id_storage{};
-	civ3::storage_t<int32_t> shown_type_storage{};
-	const auto shown_type = civ3::local_view<int32_t>(shown_type_storage), shown_id = civ3::local_view<int32_t>(shown_id_storage);
+	int32_t id_storage{};
+	int32_t type_storage{};
+	int32_t& type = type_storage, &id = id_storage;
+	int32_t shown_id_storage{};
+	int32_t shown_type_storage{};
+	int32_t& shown_type = shown_type_storage, &shown_id = shown_id_storage;
 	civ3::game::Popup form(civ3::game::PopupKind::shared);
 	const auto flags = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_text : 0u; };
 	const auto show = [&](civ3::game::Popup& popup) { return popup.show(); };
 	// A message on the game's popup form.
-	const auto tell = [&](gaddr<const char> key) {
+	const auto tell = [&](const char* key) {
 		form.text(key, static_cast<int32_t>(none), nullptr, flags());
 		show(form);
 	};
@@ -233,17 +232,17 @@ bool can_hurry(City* city, int32_t reason) {
 		if (on_screen(city)) tell(::source_literals::str_hurry_resistance.ptr());
 		return false;
 	}
-	get_order(city, type.ptr(), id.ptr());
+	get_order(city, &type, &id);
 	if (type == City::improvement &&
 	    !players::improvement_is_plain(player(city->owner), id)) {
 		if (!on_screen(city)) return false;
-		get_order(city, shown_type.ptr(), shown_id.ptr());
+		get_order(city, &shown_type, &shown_id);
 		name_order(shown_type, shown_id);
 		tell(::source_literals::str_hurry_cannot.ptr());
 		return false;
 	}
 	// Asks the screen's player to pay `price`: true unless declined.
-	const auto ask = [&](gaddr<const char> key, int32_t price, civ3::game::PopupEnd end) {
+	const auto ask = [&](const char* key, int32_t price, civ3::game::PopupEnd end) {
 		name_order(city->order.type, city->order.id);
 		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		param(price);
@@ -314,10 +313,9 @@ bool can_hurry(City* city, int32_t reason) {
 // leave the city's turns of unhappiness from rushing a penalty each.
 // get_order writes the order's id over the argument, as the original's.
 void pay_hurry(City* city, int32_t reason) {
-	civ3::storage_t<int32_t> type_storage{};
-	int32_t reason_slot_storage = reason;
+	int32_t type_storage{};
+	int32_t arg = reason;
 
-	const auto arg = civ3::local_view<int32_t>(reason_slot_storage);
 	const int32_t hurrying = government(city)->hurrying;
 	if (hurrying != Government::forced_labor && hurrying != Government::paid) return;
 	// The order's type into the local at `type_at` and its id into the
@@ -325,8 +323,8 @@ void pay_hurry(City* city, int32_t reason) {
 	// of no cost) or the order's cost, the lower.
 	const auto finish = [&](uint32_t ) {
 		city->status = city->status | hurried;
-		get_order(city, civ3::local_view<int32_t>(type_storage).ptr(), arg.ptr());
-		const int32_t type = civ3::local_view<int32_t>(type_storage), id = arg;
+		get_order(city, &type_storage, &arg);
+		const int32_t type = type_storage, id = arg;
 		civ3::Player* owner = player(city->owner);
 		int32_t cost = id;
 		if (type == City::nothing) cost = 0;

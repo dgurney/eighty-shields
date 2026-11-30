@@ -39,7 +39,6 @@ namespace {
 using civ3::Animation;
 using civ3::Citizen;
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::biq::Building;
 using civ3::biq::UnitType;

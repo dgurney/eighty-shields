@@ -35,7 +35,7 @@ struct Date {
 	// record of the GAME's record version 1 (0x005df7a0), which copies the
 	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	static constexpr uint32_t read_version_1 = 0x14;
-	CIV3_VIRTUAL(read_old_record, read_version_1, uint32_t(gaddr<const void>))
+	CIV3_VIRTUAL(read_old_record, read_version_1, uint32_t(const void*))
 };
 
 // A date's record's block: all of its fields after the DataIO.
@@ -114,20 +114,20 @@ struct Game {
 	Plague plague;              // 0x3e0, a record of its own from record version 3
 	int32_t aggression;                // 0x4e8, the setup's at a new game (0x00581791); 2 from the constructor; a record of its own from record version 5
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
-	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
-	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
-	gaddr<int32_t> wonder_cities;      // 0x4f8, one per BLDG record: the id of the city that has the wonder
-	gaddr<uint8_t> wonders_built;      // 0x4fc, one per BLDG record: whether the wonder is built (game_set_wonder_built) [likely]
+	int32_t* per_continent;      // 0x4f0, continent_count of them
+	int32_t* per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
+	int32_t* wonder_cities;      // 0x4f8, one per BLDG record: the id of the city that has the wonder
+	uint8_t* wonders_built;      // 0x4fc, one per BLDG record: whether the wonder is built (game_set_wonder_built) [likely]
 	// The kinds of builds of the governor's Production tab (a bit each, as
 	// City::build_never and build_often have them) that each BLDG and PRTO
 	// record is, and those its often counts for too (game::build_kinds);
 	// and each TECH record's, which its units' and buildings' often kinds
 	// add to.
-	gaddr<int32_t> building_kinds;     // 0x500, one per BLDG record
-	gaddr<int32_t> building_kinds_often; // 0x504, one per BLDG record
-	gaddr<int32_t> unit_type_kinds;    // 0x508, one per PRTO record
-	gaddr<int32_t> unit_type_kinds_often; // 0x50c, one per PRTO record
-	gaddr<int32_t> tech_kinds;         // 0x510, one per TECH record
+	int32_t* building_kinds;     // 0x500, one per BLDG record
+	int32_t* building_kinds_often; // 0x504, one per BLDG record
+	int32_t* unit_type_kinds;    // 0x508, one per PRTO record
+	int32_t* unit_type_kinds_often; // 0x50c, one per PRTO record
+	int32_t* tech_kinds;         // 0x510, one per TECH record
 	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
@@ -366,8 +366,8 @@ int32_t ai_trade_margin(Game* g);
 // bytes; and the allocations of its arrays that the read makes after
 // freeing them, of `count` continents (which it sets) and of the TECH and
 // BLDG records' counts, unfilled.
-int32_t write(Game* g, gaddr<uint8_t> bytes);
-int32_t read(Game* g, gaddr<const uint8_t> bytes);
+int32_t write(Game* g, uint8_t* bytes);
+int32_t read(Game* g, const uint8_t* bytes);
 int32_t record_size(Game* g);
 void allocate_continents(Game* g, int32_t count);
 void allocate_tech_array(Game* g);
@@ -438,8 +438,8 @@ namespace civ3::game {
 uint32_t plague_record_size(civ3::Plague* p);
 void plague_destruct(civ3::Plague* p);
 
-uint32_t plague_read(Plague* p, gaddr<void> bytes);
-uint32_t plague_write(Plague* p, gaddr<void> bytes);
+uint32_t plague_read(Plague* p, void* bytes);
+uint32_t plague_write(Plague* p, void* bytes);
 Plague* plague_delete(Plague* p, uint32_t flags);
 
 } // namespace civ3::game

@@ -23,7 +23,7 @@ void destruct(MpObject* self);
 MpObject* delete_object(MpObject* self, uint32_t flags);
 // (0x004695d0, mp_object_read) The record read as DataIO's read reads it,
 // with a game of type 2 turned to type 0; its result is the read's.
-int32_t read(MpObject* self, gaddr<CrtFile> file);
+int32_t read(MpObject* self, CrtFile* file);
 // (0x00468330, mp_reset) The object made ready for a new game: its steps,
 // clocks, pauses, replies, marks, meetings, the pending deal, the
 // abandonments and both queues cleared, the held messages forgotten and the

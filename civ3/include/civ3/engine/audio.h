@@ -23,7 +23,7 @@ struct SoundProxy {
 	uint32_t flags;
 	SoundProxy* previous;
 	SoundProxy* next;
-	gaddr<const char> filename;
+	const char* filename;
 	uint32_t type;
 	uint32_t wave_flags;
 	int32_t pitch;
@@ -32,12 +32,12 @@ struct SoundProxy {
 	uint32_t played_at;
 	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
 	            flags, previous, next, filename, type, wave_flags, pitch, frequency, length, played_at)
-	Field<uint8_t> wave_flags_byte() const { return civ3::cast<Field<uint8_t>>(&wave_flags); }
+	uint8_t& wave_flags_byte() { return *reinterpret_cast<uint8_t*>(&wave_flags); }
 	CIV3_VIRTUAL(delete_sound, 0x00, void(uint32_t))
-	CIV3_VIRTUAL(open_amb_file, 0xc4, uint32_t(gaddr<const char>, uint32_t))
-	CIV3_VIRTUAL(open_wave_file, 0x90, uint32_t(gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(open_amb_file, 0xc4, uint32_t(const char*, uint32_t))
+	CIV3_VIRTUAL(open_wave_file, 0x90, uint32_t(const char*, uint32_t))
 	CIV3_VIRTUAL(set_fade_duration, 0x04, uint32_t(uint32_t))
-	CIV3_VIRTUAL(load, 0x10, uint32_t(gaddr<const char>))
+	CIV3_VIRTUAL(load, 0x10, uint32_t(const char*))
 	CIV3_VIRTUAL(unload, 0x14, uint32_t())
 	CIV3_VIRTUAL(play, 0x1c, uint32_t())
 	CIV3_VIRTUAL(stop, 0x20, uint32_t())
@@ -51,7 +51,7 @@ struct SoundProxy {
 	CIV3_VIRTUAL(sound_type, 0x78, uint32_t())
 	CIV3_VIRTUAL(link_loaded_sound, 0x7c, uint32_t())
 	CIV3_VIRTUAL(unlink_loaded_sound, 0x80, uint32_t())
-	CIV3_VIRTUAL(prepare_open, 0x88, uint32_t(gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(prepare_open, 0x88, uint32_t(const char*, uint32_t))
 	CIV3_VIRTUAL(set_external_position, 0x130, uint32_t(uint32_t))
 	CIV3_VIRTUAL(finish_open, 0x8c, uint32_t())
 };
@@ -94,7 +94,7 @@ struct SoundDevice {
 	CIV3_VIRTUAL(delete_device, 0x08, uint32_t())
 	CIV3_VIRTUAL(initialize_device, 0x10, uint32_t(uint32_t, uint32_t))
 	CIV3_VIRTUAL(shutdown_device, 0x14, uint32_t())
-	CIV3_VIRTUAL(direct_sound, 0x74, gaddr<void>())
+	CIV3_VIRTUAL(direct_sound, 0x74, void*())
 };
 
 } // namespace civ3
@@ -102,7 +102,7 @@ struct SoundDevice {
 namespace civ3 {
 struct SoundPlaylist {
 	SoundProxy sound;
-	gaddr<char> tracks[40];
+	char* tracks[40];
 	CIV3_FIELDS(tracks)
 	// The sound library's playlist methods the game calls on map music.
 	CIV3_VIRTUAL(fade, 0x34, uint32_t(uint32_t, uint32_t, uint32_t))
@@ -116,7 +116,7 @@ struct SoundPlaylist {
 namespace civ3 {
 struct SoundPlaylistProxy {
 	SoundProxy wave;
-	gaddr<char> tracks[40];
+	char* tracks[40];
 	uint32_t count;
 	CIV3_FIELDS(wave, tracks, count)
 };
@@ -168,7 +168,7 @@ uint32_t sound_fade_in(civ3::SoundProxy* self, uint32_t duration);
 uint32_t sound_set_pan(civ3::SoundProxy* sound, uint32_t requested_pan);
 uint32_t sound_set_pitch(civ3::SoundProxy* sound, uint32_t requested_pitch);
 uint32_t sound_set_frequency(SoundProxy* self, uint32_t frequency);
-uint32_t sound_set_filename(civ3::SoundProxy* sound, gaddr<const char> filename);
+uint32_t sound_set_filename(civ3::SoundProxy* sound, const char* filename);
 uint32_t sound_set_stream_position(civ3::SoundProxy* sound, uint32_t position);
 uint32_t sound_set_stream_loop(SoundProxy* self, uint32_t loop);
 uint32_t sound_playlist_set_volume(civ3::SoundProxy* sound, uint32_t requested_volume);
@@ -191,20 +191,20 @@ uint32_t sound_wave_device_initialize(civ3::SoundDevice* self, uint32_t window, 
 uint32_t sound_midi_device_initialize(SoundDevice* self, uint32_t window, uint32_t flags);
 uint32_t sound_wave_device_shutdown(SoundDevice* self);
 uint32_t sound_midi_device_shutdown(SoundDevice* self);
-gaddr<void> sound_wave_device_direct_sound(SoundDevice* self);
-uint32_t sound_member_add(gaddr<void> self, SoundProxy* sound);
+void* sound_wave_device_direct_sound(SoundDevice* self);
+uint32_t sound_member_add(void* self, SoundProxy* sound);
 uint32_t sound_mixer_add(SoundDevice* self, uint32_t index, civ3::SoundProxy* sound);
 uint32_t sound_mixer_remove(SoundDevice* self, civ3::SoundProxy* sound);
 uint32_t sound_timer_initialize(uint32_t window, uint32_t flags);
-uint32_t sound_object_create(gaddr<SoundProxy*> out, gaddr<const char> filename, uint32_t type);
+uint32_t sound_object_create(SoundProxy** out, const char* filename, uint32_t type);
 uint32_t sound_object_delete(SoundProxy* sound);
 uint32_t sound_open_device(uint32_t window, uint32_t flags);
-uint32_t sound_proxy_load(SoundProxy* self, gaddr<const char> filename);
+uint32_t sound_proxy_load(SoundProxy* self, const char* filename);
 uint32_t sound_proxy_unload(SoundProxy* self);
 uint32_t sound_wave_unload(SoundProxy* self);
-uint32_t sound_wave_load(SoundProxy* self, gaddr<const char> filename);
-uint32_t sound_wave_configure(civ3::SoundProxy* sound, gaddr<const char> filename, uint32_t flags);
-uint32_t sound_wave_open(civ3::SoundProxy* self, gaddr<const char> filename, uint32_t flags);
+uint32_t sound_wave_load(SoundProxy* self, const char* filename);
+uint32_t sound_wave_configure(civ3::SoundProxy* sound, const char* filename, uint32_t flags);
+uint32_t sound_wave_open(civ3::SoundProxy* self, const char* filename, uint32_t flags);
 uint32_t sound_channel_destroy(SoundChannel* self);
 uint32_t sound_device_destroy(SoundDevice* self);
 uint32_t sound_wave_manager_destroy(SoundDevice* self);
@@ -229,9 +229,9 @@ uint32_t sound_proxy_play(SoundProxy* self);
 uint32_t sound_proxy_is_loaded(SoundProxy* self);
 uint32_t sound_loop(SoundProxy* self);
 uint32_t sound_length(SoundProxy* self);
-uint32_t sound_wave_create(civ3::SoundProxy* sound, gaddr<const char> filename);
-uint32_t sound_playlist_add(civ3::SoundPlaylist* playlist, gaddr<const char> filename);
-uint32_t sound_amb_load(civ3::SoundProxy* sound, gaddr<const char> path);
+uint32_t sound_wave_create(civ3::SoundProxy* sound, const char* filename);
+uint32_t sound_playlist_add(civ3::SoundPlaylist* playlist, const char* filename);
+uint32_t sound_amb_load(civ3::SoundProxy* sound, const char* path);
 
 uint32_t sound_unlink(civ3::SoundProxy* sound);
 
@@ -267,7 +267,7 @@ civ3::SoundPlaylistProxy* sound_playlist_proxy_construct(civ3::SoundPlaylistProx
 uint32_t sound_playlist_proxy_destroy(civ3::SoundPlaylistProxy* playlist);
 
 uint32_t sound_fade_parameters(civ3::SoundProxy* self, uint32_t target_volume, uint32_t start_volume, uint32_t duration);
-uint32_t sound_amb_open(civ3::SoundProxy* sound, gaddr<const char> filename, uint32_t flags);
+uint32_t sound_amb_open(civ3::SoundProxy* sound, const char* filename, uint32_t flags);
 uint32_t sound_amb_release(SoundProxy* self);
 uint32_t sound_stream_set_external_position(civ3::SoundProxy* self, uint32_t position);
 

@@ -15,7 +15,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -95,8 +95,7 @@ void earn_upgrade(Palace* self, uint32_t a) {
 // sizes and status, their levels and their wonders. The original keeps the
 // count of a resource's holders in the player's argument slot.
 void add_levels(Palace* self, int32_t player) {
-	int32_t player_slot_storage = player;
-	Local<int32_t> slot = civ3::local_view<int32_t>(player_slot_storage);
+	int32_t slot = player;
 	Player* p = civ3::player(player);
 	const auto earn = [&](uint32_t a) { earn_upgrade(self, a); };
 	const auto earn_call = [&](uint32_t a) { earn_upgrade(self, a); };

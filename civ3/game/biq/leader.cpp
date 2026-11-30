@@ -23,7 +23,7 @@ uint32_t civ3::game::biq_leader_reset(civ3::biq::Leader* r, const uint32_t human
 	r->initial_era = 0;
 	r->start_cash = 0;
 	r->government = -1;
-	if (const gaddr<int32_t> techs = r->start_techs) civ3::crt::operator_delete(techs);
+	if (int32_t* const techs = r->start_techs) civ3::crt::operator_delete(techs);
 	r->start_techs = nullptr;
 	r->start_tech_count = 0;
 	// The units' pointer, which is null where none is freed, or the
@@ -45,11 +45,11 @@ uint32_t civ3::game::biq_leader_reset(civ3::biq::Leader* r, const uint32_t human
 // set_start_tech_count(n): the techs freed, and n allocated, each -1.
 // Returns what the original leaves: n for a positive n, else 0.
 uint32_t civ3::game::biq_leader_set_start_tech_count(civ3::biq::Leader* r, const uint32_t n) {
-	if (const gaddr<int32_t> techs = r->start_techs) civ3::crt::operator_delete(techs);
+	if (int32_t* const techs = r->start_techs) civ3::crt::operator_delete(techs);
 	r->start_techs = nullptr;
 	r->start_tech_count = static_cast<int32_t>(n);
 	if (!n) return 0;
-	r->start_techs = civ3::crt::operator_new(n << 2).as<int32_t>();
+	r->start_techs = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	int32_t i = 0;
 	while (i < r->start_tech_count) r->start_techs[i++] = -1;
 	return static_cast<uint32_t>(i);
@@ -107,11 +107,11 @@ civ3::biq::Leader* civ3::game::biq_leader_assign(civ3::biq::Leader* r, civ3::biq
 	}
 	r->gender = o->gender;
 	const int32_t techs = o->start_tech_count;
-	if (const gaddr<int32_t> old = r->start_techs) civ3::crt::operator_delete(old);
+	if (int32_t* const old = r->start_techs) civ3::crt::operator_delete(old);
 	r->start_techs = nullptr;
 	r->start_tech_count = techs;
 	if (techs) {
-		r->start_techs = civ3::crt::operator_new(static_cast<uint32_t>(techs) * 4).as<int32_t>();
+		r->start_techs = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(techs) * 4));
 		for (int32_t i = 0; i < r->start_tech_count; ++i) r->start_techs[i] = -1;
 	}
 	for (int32_t i = 0; i < r->start_tech_count; ++i)
@@ -146,7 +146,7 @@ uint32_t civ3::game::biq_leader_destruct(civ3::biq::Leader* r) {
 // ends before it. A record whose unknown_64 is below 1, as the reader clears
 // it before reading, gets the default difficulty for 6. Returns fseek's
 // result.
-int32_t civ3::biq::leader::read(Leader* r, gaddr<CrtFile> f) {
+int32_t civ3::biq::leader::read(Leader* r, CrtFile* f) {
 	r->unknown_64 = 0;
 	civ3::biq::RecordReader in(f, &r->unread);
 	in.read_length(&r->unread);
@@ -193,7 +193,7 @@ int32_t civ3::biq::leader::read(Leader* r, gaddr<CrtFile> f) {
 // has both a count that is not 0 and the array, whatever the count. unread
 // is not written: the length goes from the file's slot. Returns fseek's
 // result.
-int32_t civ3::biq::leader::write(Leader* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::leader::write(Leader* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->custom_civ_data, r->human, r->name, r->start_unit_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->start_unit_count); n && r->start_units)

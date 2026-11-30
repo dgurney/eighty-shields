@@ -14,7 +14,7 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/text.h"
 #include "platform/timer.h"
@@ -37,8 +37,8 @@ namespace civ3::ui {
 
 namespace {
 
-void append(gaddr<char> to, gaddr<const char> text) { cstr::append(chars(to), cstr::view(chars(text))); }
-template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
+void append(char* to, const char* text) { cstr::append(to, cstr::view(text)); }
+template <size_t N> void append(FixedString<N>& to, const char* text) { to.append(cstr::view(text)); }
 
 int32_t seconds_since(MpWaiting* self) {
 	return static_cast<int32_t>((platform::timer::milliseconds() - self->started) / 1000);
@@ -86,13 +86,13 @@ void mp_waiting_draw(MpWaiting* self) {
 	line[0] = 0;
 	const int32_t player = self->player;
 	if (player == -1) {
-		line.assign(cstr::view(chars(civ3::labels::get(labels::waiting_for_players))));
+		line.assign(cstr::view((civ3::labels::get(labels::waiting_for_players))));
 	} else {
 		// The label's text is the format, as the original's sprintf takes it.
-		const gaddr<char> name = mp_player::record(static_cast<uint32_t>(player))->name.ptr();
+		char* const name = mp_player::record(static_cast<uint32_t>(player))->name.ptr();
 		crt::sprintf_msvc(line.ptr(), civ3::labels::get(labels::waiting_on_player), player, name);
 	}
-	const auto width = [&](gaddr<const char> text) {
+	const auto width = [&](const char* text) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
 	};
 	// Cut to its width, a character at a time, with "..." after it.
@@ -107,8 +107,8 @@ void mp_waiting_draw(MpWaiting* self) {
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, MpWaiting::line_width);
 	// The seconds left, which may be fewer than none: the time runs out at
 	// the poll whose seconds reach it.
-	const gaddr<char> temp = civ3::temp_str().ptr();
-	crt::write_decimal(temp.as<char>(), MpWaiting::timeout - self->seconds);
+	char* const temp = civ3::temp_str().ptr();
+	crt::write_decimal(civ3::cast<char*>(temp), MpWaiting::timeout - self->seconds);
 	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) + 0xe;

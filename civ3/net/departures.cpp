@@ -76,10 +76,10 @@ bool left_game(int32_t r) {
 	}
 	civ3::temp_str()[0] = 0;
 	civ3::temp_str().append(record->name.view());
-	civ3::temp_str().append(civ3::chars(::civ3::source_literals::str_space.ptr()));
-	const gaddr<const char> label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)];
-	civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label)));
-	ui::message_log_add(&civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), 0, 0);
+	civ3::temp_str().append((::civ3::source_literals::str_space.ptr()));
+	const char* const label = civ3::text_labels()[label_left_offset / sizeof(uint32_t)];
+	civ3::temp_str().append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label)));
+	ui::message_log_add(&civ3::the_main_gui(), civ3::cast<const char*>(civ3::temp_str().ptr()), 0, 0);
 	record->reset();
 	// The record was just reset, so no machine has the player and its slot
 	// is the one past the last (9): the last step's replies are then one past

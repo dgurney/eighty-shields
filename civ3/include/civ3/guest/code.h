@@ -17,8 +17,8 @@ namespace detail {
 // type, or any view or pointer for an untyped pointer.
 template <class From, class To> concept erases =
 	std::is_same_v<From, To> ||
-	((std::is_same_v<To, gaddr<void>> || std::is_same_v<To, gaddr<const void>>) &&
-	 (view<From> || is_gaddr<From>::value || std::is_pointer_v<From>));
+	((std::is_same_v<To, void*> || std::is_same_v<To, const void*>) &&
+	 (view<From> || std::is_pointer_v<From>));
 } // namespace detail
 
 template <class Sig> struct Code;
@@ -70,45 +70,5 @@ template <class Signature>
 Code<Signature> class_method(Vtable table, uint32_t slot) {
 	return Code<Signature>(virtual_method(table, slot));
 }
-
-template <class Sig> struct CodeField {
-	CodeField(const CodeField&) = default;
-	Code<Sig> get() const { return detail::Backing::read<Code<Sig>>(storage); }
-	operator Code<Sig>() const { return get(); }
-	explicit operator bool() const { return static_cast<bool>(get()); }
-	void set(Code<Sig> v) const { detail::Backing::write(storage, v); }
-	gaddr<Code<Sig>> ptr() const { return detail::Backing::pointer_to<gaddr<Code<Sig>>>(storage); }
-	CodeField& operator=(Code<Sig> v) {
-		set(v);
-		return *this;
-	}
-	CodeField& operator=(std::nullptr_t) {
-		set(nullptr);
-		return *this;
-	}
-	CodeField& operator=(const CodeField& o) {
-		set(o.get());
-		return *this;
-	}
-	template <class... A> decltype(auto) operator()(A&&... args) const {
-		return get()(std::forward<A>(args)...);
-	}
-
-private:
-	friend struct detail::Backing;
-	explicit CodeField(void* p) : storage(p) {}
-	void* storage;
-};
-
-namespace detail {
-template <class Sig> struct is_proxy<CodeField<Sig>> : std::true_type {};
-template <class Sig> struct proxy<Code<Sig>> {
-	using type = CodeField<Sig>;
-};
-template <class Sig> struct layout_type<CodeField<Sig>> {
-	using type = Code<Sig>;
-};
-} // namespace detail
-template <class Sig> inline constexpr uint32_t elem_size<CodeField<Sig>> = sizeof(Code<Sig>);
 
 } // namespace civ3

@@ -14,18 +14,18 @@ void set_interface(Interface& ui) { installed = &ui; }
 Popup::Popup(PopupKind kind) : ui_(the_interface()), form_(ui_.popup_open(kind)) {}
 Popup::~Popup() { ui_.popup_release(form_); }
 
-int32_t Popup::text(gaddr<const char> script, gaddr<const char> key, int32_t choice, gaddr<const char> field, uint32_t flags) {
+int32_t Popup::text(const char* script, const char* key, int32_t choice, const char* field, uint32_t flags) {
 	return ui_.popup_text(form_, script, key, choice, field, flags);
 }
-int32_t Popup::text(gaddr<const char> key, int32_t choice, gaddr<const char> field, uint32_t flags) {
+int32_t Popup::text(const char* key, int32_t choice, const char* field, uint32_t flags) {
 	return ui_.popup_text(form_, ui_.popup_script(), key, choice, field, flags);
 }
-void Popup::base_text(gaddr<const char> key, uint32_t flags) { ui_.popup_base_text(form_, key, flags); }
-int32_t Popup::add_text(gaddr<const char> text, bool first) { return ui_.popup_add_text(form_, text, first); }
-int32_t Popup::add_choice(gaddr<const char> text, int32_t value) { return ui_.popup_add_choice(form_, text, value); }
-void Popup::add_field(gaddr<const char> label, gaddr<const char> text, int32_t size) { ui_.popup_add_field(form_, label, text, size); }
-gaddr<char> Popup::entered() { return ui_.popup_entered(form_); }
-void Popup::title(gaddr<const char> text) { ui_.popup_title(form_, text); }
+void Popup::base_text(const char* key, uint32_t flags) { ui_.popup_base_text(form_, key, flags); }
+int32_t Popup::add_text(const char* text, bool first) { return ui_.popup_add_text(form_, text, first); }
+int32_t Popup::add_choice(const char* text, int32_t value) { return ui_.popup_add_choice(form_, text, value); }
+void Popup::add_field(const char* label, const char* text, int32_t size) { ui_.popup_add_field(form_, label, text, size); }
+char* Popup::entered() { return ui_.popup_entered(form_); }
+void Popup::title(const char* text) { ui_.popup_title(form_, text); }
 void Popup::add_flags(uint32_t flags) { ui_.popup_add_flags(form_, flags); }
 void Popup::sprite_picture(Sprite* picture, int32_t id) { ui_.popup_sprite_picture(form_, picture, id); }
 void Popup::drop_picture(Sprite* picture) { ui_.popup_drop_picture(form_, picture); }

@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/control_list.h"
 #include "civ3/ui/control_node.h"
@@ -22,7 +22,7 @@ void clear_control_list(ControlList* list) {
 			for (int32_t i = 0; i < list->count; ++i) {
 				ControlNode* node(list->first);
 				list->cursor = node->next;
-				if (const civ3::gaddr<void> allocation = node->allocation) civ3::crt::free(allocation);
+				if (void* const allocation = node->allocation) civ3::crt::free(allocation);
 				node->allocation = nullptr;
 				civ3::crt::free(node);
 				list->first = list->cursor;
@@ -45,12 +45,12 @@ Window* selected(civ3::ControlList* list) {
 }
 
 void resize_children(Window* window, int32_t capacity) {
-	const gaddr<Window*> previous = window->descendants;
+	Window** const previous = window->descendants;
 	window->descendant_capacity = capacity;
-	gaddr<Window*> replacement = nullptr;
+	Window** replacement = nullptr;
 	if (capacity) {
-		replacement = crt::malloc(static_cast<uint32_t>(capacity) * sizeof(Window*)).as<Window*>();
-		const auto children = elements(replacement);
+		replacement = civ3::cast<Window**>(crt::malloc(static_cast<uint32_t>(capacity) * sizeof(Window*)));
+		const auto children = replacement;
 		for (int32_t i = 0; i < window->descendant_count; ++i)
 			children[i] = window->descendants[i];
 	}
@@ -64,7 +64,7 @@ int32_t find_child(civ3::Window* window, Window* address) {
 	return index;
 }
 
-civ3::gaddr<void> allocate_control(civ3::ControlList* list, uint32_t size) {
+void* allocate_control(civ3::ControlList* list, uint32_t size) {
 	return list->arena ? civ3::engine::arena_alloc(civ3::cast<civ3::Arena*>(list->arena), static_cast<int32_t>(size))
 	                    : civ3::crt::malloc(size);
 }
@@ -199,7 +199,7 @@ void window_unregister_control(Window* window) {
 			if (node == controls->first) controls->first = node->next;
 			controls->cursor = node->next;
 			if (!controls->arena) {
-				if (const civ3::gaddr<void> allocation = node->allocation) civ3::crt::free(allocation);
+				if (void* const allocation = node->allocation) civ3::crt::free(allocation);
 				node->allocation = nullptr;
 				civ3::crt::free(node);
 			}
@@ -256,7 +256,7 @@ uint32_t window_run_modal(Window* window, uint32_t flags, Code<uint32_t()> poll,
 	state->modal_count = count + 1;
 	state->hovered_window = nullptr;
 	state->secondary_hovered_window = nullptr;
-	if (Window* previous = &*state->input_holder; previous && previous != window) {
+	if (Window* previous = state->input_holder; previous && previous != window) {
 		previous->released();
 		state->input_holder = nullptr;
 	}
@@ -271,7 +271,7 @@ uint32_t window_run_modal(Window* window, uint32_t flags, Code<uint32_t()> poll,
 	if (flags & 2) return 0;
 	while (state->modal_window == window && window->is_running_modal()) {
 		if (poll && !poll()) {
-			if (Window* current = &*state->modal_window) current->end_modal();
+			if (Window* current = state->modal_window) current->end_modal();
 			return 1;
 		}
 		pump_frame();

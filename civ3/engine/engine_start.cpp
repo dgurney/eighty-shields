@@ -50,7 +50,7 @@ enum Flag : uint32_t {
 
 // The engine started with jgl from `path` and the window of `title`:
 // 0, or the failing step's code (0x19 without jgl).
-uint32_t civ3::engine::engine_start(gaddr<const char> path, gaddr<const char> title, uint32_t flags, uint32_t resource) {
+uint32_t civ3::engine::engine_start(const char* path, const char* title, uint32_t flags, uint32_t resource) {
 	engine_start_flags() = flags;
 	civ3::engine::WindowGraphics* jgl = civ3::engine::engine_load_jgl(path);
 	civ3::the_jgl() = civ3::cast<civ3::JglObject*>(jgl);

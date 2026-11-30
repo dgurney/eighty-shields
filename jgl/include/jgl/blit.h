@@ -4,15 +4,13 @@
 
 #include "civ3/engine/rectangle.h"
 #include "jgl/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/raw.h"
 #include "jgl/sprite.h"
 
 #include <cstdint>
 
 namespace jgl::blit {
-
-using civ3::gaddr;
 
 // Matches x86 cdq/xor/sub abs, which leaves INT32_MIN unchanged.
 
@@ -47,7 +45,7 @@ inline bool clip(Surface* surface, Rect* r) {
 template <class Pixel>
 uint32_t walk_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect rect_storage{};
-	Rect* r = civ3::local_view<Rect>(rect_storage);
+	Rect* r = &rect_storage;
 	if (s.unscaled()) {
 		r->left = x;
 		r->top = y;
@@ -59,8 +57,8 @@ uint32_t walk_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, co
 		}
 		const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 		// Byte pointers, as the original steps through both in bytes.
-		gaddr<uint8_t> from = sprite->pixels.as<uint8_t>() + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-		gaddr<uint8_t> to = surface->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
+		uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+		uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 		const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
@@ -88,7 +86,7 @@ uint32_t walk_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, co
 		return 0;
 	}
 	const uint32_t to_left = static_cast<uint32_t>(r->left), to_top = static_cast<uint32_t>(r->top);
-	gaddr<uint8_t> to = surface->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * to_top + to_left));
+	uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * to_top + to_left));
 	const uint32_t to_next = 2 * (surface->get_pitch() - (static_cast<uint32_t>(r->right) - to_left));
 	const uint32_t width = static_cast<uint32_t>(r->right) - to_left;
 	uint32_t rows = static_cast<uint32_t>(r->bottom) - to_top;
@@ -108,9 +106,9 @@ uint32_t walk_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, co
 	const uint32_t row_span = (step_x * width + (start_x & 0xffff)) >> 16;
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
-	const gaddr<uint8_t> pixels = sprite->pixels.as<uint8_t>();
+	uint8_t* const pixels = civ3::cast<uint8_t*>(sprite->pixels);
 	const uint32_t height = static_cast<uint32_t>(sprite->height), sprite_width = static_cast<uint32_t>(sprite->width);
-	gaddr<uint8_t> from;
+	uint8_t* from;
 	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {
 		from = pixels + static_cast<int32_t>((whole_y * from_pitch + whole_x));
@@ -167,7 +165,7 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 template <class Pixel>
 uint32_t walk_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect rect_storage{};
-	Rect* r = civ3::local_view<Rect>(rect_storage);
+	Rect* r = &rect_storage;
 	if (s.unscaled()) {
 		r->left = x;
 		r->top = y;
@@ -178,8 +176,8 @@ uint32_t walk_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, con
 			return 0;
 		}
 		const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-		gaddr<uint8_t> from = sprite->pixels.as<uint8_t>() + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-		gaddr<uint8_t> to = surface->bits8() + static_cast<int32_t>((to_pitch * top + left));
+		uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+		uint8_t* to = surface->bits8() + static_cast<int32_t>((to_pitch * top + left));
 		const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
@@ -205,7 +203,7 @@ uint32_t walk_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, con
 		return 0;
 	}
 	const uint32_t to_left = static_cast<uint32_t>(r->left), to_top = static_cast<uint32_t>(r->top);
-	gaddr<uint8_t> to = surface->bits8() + static_cast<int32_t>((to_pitch * to_top + to_left));
+	uint8_t* to = surface->bits8() + static_cast<int32_t>((to_pitch * to_top + to_left));
 	const uint32_t to_next = surface->get_pitch() - (static_cast<uint32_t>(r->right) - to_left);
 	const uint32_t width = static_cast<uint32_t>(r->right) - to_left;
 	uint32_t rows = static_cast<uint32_t>(r->bottom) - to_top;
@@ -220,9 +218,9 @@ uint32_t walk_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t y, con
 	const uint32_t row_span = (step_x * width + (start_x & 0xffff)) >> 16;
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
-	const gaddr<uint8_t> pixels = sprite->pixels.as<uint8_t>();
+	uint8_t* const pixels = civ3::cast<uint8_t*>(sprite->pixels);
 	const uint32_t height = static_cast<uint32_t>(sprite->height), sprite_width = static_cast<uint32_t>(sprite->width);
-	gaddr<uint8_t> from;
+	uint8_t* from;
 	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {
 		from = pixels + static_cast<int32_t>((whole_y * from_pitch + whole_x));

@@ -1,7 +1,7 @@
 // The network game's messages of the diplomacy screen's clicks
 // (civ3/include/civ3/ui/diplomacy_click.h).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/state.h"
 #include "civ3/raw.h"
 #include "civ3/ui/diplomacy_click.h"
@@ -31,7 +31,7 @@ void make(net::MessageHead* message, net::MessageKind kind, const std::array<int
 template <size_t N>
 void send_both(net::MessageKind kind, const std::array<int32_t, N>& fields, int32_t other) {
 	alignas(net::MessageHead) uint8_t storage[net::head_size + N * sizeof(int32_t)]{};
-	net::MessageHead* message(civ3::cast<net::MessageHead*>(local_view<uint8_t[sizeof storage]>(storage).ptr()));
+	net::MessageHead* message(civ3::cast<net::MessageHead*>(storage));
 	make(message, kind, fields);
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(other))), message, static_cast<uint32_t>(net::guaranteed));
 	make(message, kind, fields);
@@ -50,7 +50,7 @@ void mp_send_offer(MpObject*, int32_t other, int32_t kind, int32_t id, int32_t a
 
 void mp_send_bounce_trespassers(MpObject* self, int32_t whose, int32_t from) {
 	alignas(net::MessageHead) uint8_t storage[net::head_size + 2 * sizeof(int32_t)]{};
-	net::MessageHead* message(civ3::cast<net::MessageHead*>(local_view<uint8_t[sizeof storage]>(storage).ptr()));
+	net::MessageHead* message(civ3::cast<net::MessageHead*>(storage));
 	make(message, net::MessageKind::bounce_trespassers, std::array<int32_t, 2>{whose, from});
 	net::send_to_all(self, message);
 }

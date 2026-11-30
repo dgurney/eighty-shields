@@ -25,7 +25,7 @@
 #include "civ3/text.h"
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/source_literals.h"
@@ -55,7 +55,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(conquests_mb_path, conquests_mb_path, gaddr<const char>, str_conquests_mb_name_text.ptr());
+CIV3_GLOBAL_INIT(conquests_mb_path, conquests_mb_path, const char*, str_conquests_mb_name_text.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -82,8 +82,6 @@ CIV3_STRING(str_yumbo, "Yumbo");
 } // namespace
 
 namespace {
-
-using civ3::gaddr;
 namespace prefs = civ3::prefs;
 
 CIV3_GLOBAL(yumbo, yumbo, uint8_t);
@@ -92,8 +90,8 @@ CIV3_GLOBAL(art_unread, unit_art_unread, uint32_t[2]);
 // The colours of one table of dimmed RGB555 values, one per colour.
 constexpr uint32_t shade_table_size = 0x8000;
 
-int32_t pref(gaddr<const char> key, int32_t value) {
-	return prefs::read_int(gaddr<const char>(key), value, 0);
+int32_t pref(const char* key, int32_t value) {
+	return prefs::read_int(static_cast<const char*>(key), value, 0);
 }
 
 // atoi's: white space, a sign and decimal digits, wrapping.
@@ -202,7 +200,7 @@ void civ3::unit_art::init_lists() {
 		if (list) {
 			list->vtable = CIV3_VTABLE(unit_art_palettes_vtable);
 			list->array = 0;
-			list->array = crt::operator_new(0xaf * sizeof(Word)).as<Word>();
+			list->array = civ3::cast<Word*>(crt::operator_new(0xaf * sizeof(Word)));
 			list->capacity = 0xaf;
 			list->count = 0;
 		}
@@ -219,11 +217,11 @@ void civ3::unit_art::init_lists() {
 		civ3::unit_art_sheets() = list;
 	}
 	// Six empty sheets: the first three pushes inlined, the others the list's push.
-	for (int i = 0; i < 6; ++i) int_vector::push_dword(&*civ3::unit_art_sheets(), 0);
+	for (int i = 0; i < 6; ++i) int_vector::push_dword(civ3::unit_art_sheets(), 0);
 }
 
 void civ3::unit_art::build_dim_tables() {
-	civ3::resource_shade() = crt::operator_new(dim_tables * shade_table_size * sizeof(uint16_t)).as<uint16_t>();
+	civ3::resource_shade() = civ3::cast<uint16_t*>(crt::operator_new(dim_tables * shade_table_size * sizeof(uint16_t)));
 	for (uint32_t t = 0; t < dim_tables; ++t) {
 		// Each step of 8 of a component scaled by (4 + t) / 8. The original
 		// asks jgl's IsRGB565 (slot 0xb4) for each index and value, which
@@ -267,14 +265,14 @@ int32_t civ3::win_main() {
 	// copy holds the lock. Another copy holding it ends this one.
 	if (!platform::process::acquire_instance_lock(::source_literals::str_instance_mutex.get())) return 0;
 	civ3::instance_mutex() = 1;
-	civ3::crt::_chmod(::civ3::source_literals::str_conquests_biq.ptr().as<const char>(), 0x100);
+	civ3::crt::_chmod(civ3::cast<const char*>(::civ3::source_literals::str_conquests_biq.ptr()), 0x100);
 	civ3::crt::_chmod(::civ3::image_strings::conquests_mb_path(), 0x100);
 	// The original calls Intel's sample CPU-info library here (0x0062ce00,
 	// filling 0x00b42998) and ignores its result. The only reader of what it
 	// finds is the FLC palette loader's choice of copy, which gives the same
 	// palette either way (civ3/engine/flc.cpp, flc_color), so the call is
 	// left out.
-	read_switches(civ3::cstr::view(civ3::chars(civ3::game::command_line())).data());
+	read_switches(civ3::cstr::view((civ3::game::command_line())).data());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	civ3::the_game().random.state = platform::timer::milliseconds();
 	civ3::crt::srand(platform::timer::milliseconds());
@@ -290,7 +288,7 @@ int32_t civ3::win_main() {
 	civ3::ai_patrol() = pref(::source_literals::str_no_ai_patrol.ptr(), 1) == 0;
 	civ3::flavors::read_prefs();
 	civ3::engine::debug_trace();
-	prefs::write_int(::civ3::source_literals::str_voice_quality.ptr().as<const char>(), static_cast<uint32_t>(pref(::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_voice_quality.ptr()), static_cast<uint32_t>(pref(::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
 	Size size{1024, 768};
 	if (keep_res) {
 		if (mode) {
@@ -326,7 +324,7 @@ int32_t civ3::win_main() {
 				engine::feedback_initialize(instance, window);
 			}
 			engine::window_graphics()->start();
-			UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+			UiRect* rect = &rect_storage;
 			rect->left = 0;
 			rect->top = 0;
 			rect->right = size.width;

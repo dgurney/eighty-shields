@@ -20,7 +20,7 @@ enum ColonyBlock : int32_t {
 };
 
 int32_t direction(int32_t dx, int32_t dy);
-bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, gaddr<int32_t> out_direction, gaddr<int32_t> out_landmass);
+bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, int32_t* out_direction, int32_t* out_landmass);
 int32_t largest_adjacent_sea(Map* map, int32_t x, int32_t y);
 bool has_fresh_water(Map* map, int32_t x, int32_t y);
 bool river_within(Map* map, int32_t x, int32_t y, int32_t count);

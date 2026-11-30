@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -54,11 +54,11 @@ void civ3::engine::palette_release(civ3::Palette* p) {
 	for (uint32_t k = 0; k < 5; ++k) {
 		civ3::PaletteEffect* effect = &p->effects[k];
 		effect->index = -1;
-		if (FlcAttachment* object = &*effect->object) {
+		if (FlcAttachment* object = effect->object) {
 			object->delete_owned_object(1);
 			effect->object = nullptr;
 		}
-		if (const civ3::gaddr<void> buffer = effect->buffer) {
+		if (void* const buffer = effect->buffer) {
 			civ3::crt::free(buffer);
 			effect->buffer = nullptr;
 		}
@@ -90,7 +90,7 @@ uint32_t civ3::engine::palette_set_quads(Palette* p, BitmapInfo* info, uint32_t 
 			entries[k * 3 + 2] = quad->blue;
 		}
 	}
-	return drawing_palette(p)->set_entries(local_view<uint8_t[256 * 3]>(entries).ptr(), first, count);
+	return drawing_palette(p)->set_entries(entries, first, count);
 }
 uint32_t civ3::engine::surface_set_font(Surface* s, DrawingFont* font, DrawingFont* braces, DrawingFont* brackets, DrawingFont* link) {
 	if (!font) return 3;
@@ -117,7 +117,7 @@ uint32_t civ3::engine::surface_set_clip(Surface* s, Clip* clip) {
 }
 uint32_t civ3::engine::surface_set_clip_size(Surface* s, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
 	Clip clip_storage{};
-	Clip* clip = civ3::local_view<Clip>(clip_storage);
+	Clip* clip = &clip_storage;
 	rectangle(clip, x, y, width, height);
 	return surface_set_clip(s, clip);
 }
@@ -137,16 +137,16 @@ uint32_t civ3::engine::surface_fill_rect(Surface* s, Clip* rect, uint32_t colour
 }
 uint32_t civ3::engine::surface_fill(Surface* s, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour) {
 	Clip rect_storage{};
-	Clip* rect = civ3::local_view<Clip>(rect_storage);
+	Clip* rect = &rect_storage;
 	rectangle(rect, x, y, width, height);
 	return surface_fill_rect(s, rect, colour);
 }
 void civ3::engine::surface_clear(Surface* s, uint32_t colour) {
 	if (s->jgl_surface) drawing_surface(s)->fill(nullptr, colour);
 }
-uint32_t civ3::engine::surface_fill_pattern(Surface* s, Clip* rect, Surface* pattern, uint32_t percent, gaddr<const uint8_t> lookup) {
+uint32_t civ3::engine::surface_fill_pattern(Surface* s, Clip* rect, Surface* pattern, uint32_t percent, const uint8_t* lookup) {
 	if (!s->jgl_surface || !pattern->jgl_surface) return 7;
-	return drawing_surface(s)->shade(rect, pattern->jgl_surface, percent, lookup.as<const uint16_t>());
+	return drawing_surface(s)->shade(rect, pattern->jgl_surface, percent, civ3::cast<const uint16_t*>(lookup));
 }
 void civ3::engine::surface_draw_line(Surface* s, uint32_t x1, uint32_t y1, uint32_t x2, uint32_t y2, uint32_t colour) {
 	if (s->jgl_surface) drawing_surface(s)->line(x1, y1, x2, y2, colour, 1);

@@ -31,10 +31,10 @@ DrawingFont* menu_font() {
 	return context_menu_font();
 }
 
-int32_t text_width(gaddr<const char> text) {
+int32_t text_width(const char* text) {
 	return static_cast<int32_t>(civ3::engine::font_text_width(civ3::cast<civ3::DrawingFont*>(context_menu_font()), text));
 }
-int32_t text_width(gaddr<int8_t> text) { return text_width(text.as<const char>()); }
+int32_t text_width(int8_t* text) { return text_width(civ3::cast<const char*>(text)); }
 
 int32_t gap_width() { return text_width(::source_literals::str_menu_gap.ptr()); }
 
@@ -48,11 +48,11 @@ void free_texts(ContextMenu* self, bool forget) {
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) {
 		MenuItem* item = &self->items[k];
 		if (item->text) {
-			crt::free(gaddr<void>(item->text));
+			crt::free(static_cast<void*>(item->text));
 			item->text = nullptr;
 		}
 		if (item->after_bar) {
-			crt::free(gaddr<void>(item->after_bar));
+			crt::free(static_cast<void*>(item->after_bar));
 			item->after_bar = nullptr;
 		}
 		if (forget) {
@@ -150,7 +150,7 @@ void context_menu_clear_items(ContextMenu* self) {
 	self->dirty = 1;
 }
 
-int32_t context_menu_add_item_and_set_color(ContextMenu* self, int32_t id, gaddr<int8_t> text, int32_t mark) {
+int32_t context_menu_add_item_and_set_color(ContextMenu* self, int32_t id, int8_t* text, int32_t mark) {
 	context_menu_add_item(self, id, text, false, nullptr);
 	const int32_t k = context_menu_find(self, id);
 	if (k == -1) return ContextMenu::no_item;
@@ -224,14 +224,14 @@ int32_t context_menu_find(ContextMenu* self, int32_t id) {
 
 void context_menu_measure_item(ContextMenu* self, int32_t index) {
 	MenuItem* item = &self->items[index];
-	const gaddr<int8_t> text = item->text;
+	int8_t* const text = item->text;
 	if (!text) return;
 	int32_t before = 0;
 	if (item->flags & MenuItem::checked) before = check_box_marks()[2]->width;
 	if (item->flags & MenuItem::has_icon)
 		before += scale(civ3::cast<Sprite*>(item->icon)->trimmed_width, self->icon_scale_x, self->icon_scale);
 	const int32_t old = self->text_width;
-	if (const gaddr<int8_t> after = item->after_bar) {
+	if (int8_t* const after = item->after_bar) {
 		// Measured twice where it is the widest, as the original does.
 		const int32_t gap = gap_width();
 		const int32_t after_width = text_width(after) + before;
@@ -246,7 +246,7 @@ void context_menu_measure_item(ContextMenu* self, int32_t index) {
 	self->text_width = text_width(item->text) + before;
 }
 
-void context_menu_measure(ContextMenu* self, gaddr<const char> text) {
+void context_menu_measure(ContextMenu* self, const char* text) {
 	menu_font();
 	if (!text) {
 		self->text_width = 0;
@@ -254,7 +254,7 @@ void context_menu_measure(ContextMenu* self, gaddr<const char> text) {
 		return;
 	}
 	const auto width = [&] {
-		const size_t bar = cstr::view(chars(text)).find('|');
+		const size_t bar = cstr::view(text).find('|');
 		if (bar != std::string_view::npos) {
 			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =

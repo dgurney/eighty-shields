@@ -1,7 +1,7 @@
 #pragma once
 
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
@@ -22,10 +22,10 @@ struct TextReader {
 	vptr vtable;                       // 0x000, TextReader's virtual methods
 	FixedString<0x104> name;           // 0x004, the file's name as open was given it, ".txt" added
 	FixedString<0x104> path;           // 0x108, where the search path found it
-	gaddr<char> next;                  // 0x20c, where the field reader goes on in the line
-	gaddr<CrtFile> stream;             // 0x210, null while no file is open
-	gaddr<char> line;                  // 0x214, the line read, of the size init gave
-	gaddr<char> field;                 // 0x218, the field reader's copy of a field, as large
+	char* next;                  // 0x20c, where the field reader goes on in the line
+	CrtFile* stream;             // 0x210, null while no file is open
+	char* line;                  // 0x214, the line read, of the size init gave
+	char* field;                 // 0x218, the field reader's copy of a field, as large
 	CIV3_FIELDS(vtable, name, path, next, stream, line, field)
 
 	// What fgets is asked for: a line of up to 0x1fe bytes and its NUL.
@@ -64,7 +64,7 @@ struct StringPool {
 // into memory whole, read-only.
 struct MappedFile {
 	vptr vtable;                       // 0x00, its slot 0 the scalar deleting destructor
-	gaddr<uint8_t> view;               // 0x04, the file's bytes, or null
+	uint8_t* view;               // 0x04, the file's bytes, or null
 	uint32_t handle;                   // 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
 	uint32_t file_size;                // 0x10, the file's when it was opened
 	CIV3_FIELDS(vtable, view, handle, file_size)
@@ -86,8 +86,8 @@ namespace engine {
 MappedFile* mapped_file_construct(MappedFile* file);
 void mapped_file_destruct(MappedFile* file);
 MappedFile* mapped_file_delete(MappedFile* file, uint32_t flags);
-gaddr<uint8_t> mapped_file_open(MappedFile* file, gaddr<const char> path, uint32_t sequential);
-gaddr<uint8_t> mapped_file_create(MappedFile* file, gaddr<const char> path, uint32_t size, uint32_t sequential);
+uint8_t* mapped_file_open(MappedFile* file, const char* path, uint32_t sequential);
+uint8_t* mapped_file_create(MappedFile* file, const char* path, uint32_t size, uint32_t sequential);
 void mapped_file_close(MappedFile* file);
 } // namespace engine
 
@@ -96,18 +96,18 @@ void mapped_file_close(MappedFile* file);
 namespace civ3::engine {
 
 civ3::TextReader* text_reader_construct(civ3::TextReader* reader);
-gaddr<char> text_reader_read_line(civ3::TextReader* reader);
-void search_path_set_folder(gaddr<const char> folder);
-gaddr<char> search_path_find(gaddr<const char> name);
-gaddr<CrtFile> search_path_fopen(gaddr<const char> name, gaddr<const char> mode);
-bool text_reader_open(TextReader* reader, gaddr<const char> name, gaddr<const char> key);
-bool text_open(gaddr<const char> name, gaddr<const char> key);
-gaddr<char> text_read_line();
+char* text_reader_read_line(civ3::TextReader* reader);
+void search_path_set_folder(const char* folder);
+char* search_path_find(const char* name);
+CrtFile* search_path_fopen(const char* name, const char* mode);
+bool text_reader_open(TextReader* reader, const char* name, const char* key);
+bool text_open(const char* name, const char* key);
+char* text_read_line();
 int32_t text_close();
-gaddr<char> string_strip_newline(gaddr<char> text);
-gaddr<char> string_trim_start(gaddr<char> text);
-uint32_t string_trim_end(gaddr<char> text);
-gaddr<char> string_trim(gaddr<char> text);
+char* string_strip_newline(char* text);
+char* string_trim_start(char* text);
+uint32_t string_trim_end(char* text);
+char* string_trim(char* text);
 int32_t text_reader_close(civ3::TextReader* reader);
 
 } // namespace civ3::engine

@@ -16,7 +16,7 @@
 // have them: their addresses go to the callees (the ranking to qsort and
 // its comparison).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
@@ -66,22 +66,22 @@ constexpr uint32_t picture_x = 0x33, picture_y = 1, picture_width = 0x32, pictur
 // A line's text copied into a new block (strlen + 1) in its pointer slot, where the
 // reader gave one; the old block freed first, its pointer cleared where
 // `clear_old` (HISTORY_RANK's loop does, the other two don't).
-void take_line(TextReader* reader, gaddr<char>& slot, bool clear_old) {
-	const gaddr<char> line = civ3::engine::text_reader_read_line(reader);
+void take_line(TextReader* reader, char*& slot, bool clear_old) {
+	char* const line = civ3::engine::text_reader_read_line(reader);
 	if (!line) return;
-	if (const gaddr<char> old = slot) {
+	if (char* const old = slot) {
 		crt::operator_delete(old);
 		if (clear_old) slot = nullptr;
 	}
-	const gaddr<char> block = crt::operator_new(static_cast<uint32_t>(std::strlen(chars(line))) + 1).as<char>();
+	char* const block = civ3::cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(line)) + 1));
 	slot = block;
-	cstr::copy(chars(block), cstr::view(chars(line)));
+	cstr::copy(block, cstr::view(line));
 }
 
 // Each of `n` texts' blocks freed, its pointer (`slot(k)`) cleared.
 template <class Slot> void free_texts(uint32_t n, Slot slot) {
 	for (uint32_t k = 0; k < n; ++k)
-		if (const gaddr<char> text = slot(k)) {
+		if (char* const text = slot(k)) {
 			crt::operator_delete(text);
 			slot(k) = nullptr;
 		}
@@ -141,31 +141,31 @@ void remove_line(NameList* list) {
 // rank's word> <the civilization's noun>", each a new block in `lines`. The
 // ranking's slots past the players' (the original fills all 32 with -1)
 // are read by nothing.
-template <class F> void rank_page(HistoryBook* self, gaddr<gaddr<char>> lines, F value_of) {
+template <class F> void rank_page(HistoryBook* self, char** lines, F value_of) {
 	uint8_t ranking_storage[0x104]{};
-	const gaddr<uint8_t> ranking = civ3::local_view<uint8_t[0x104]>(ranking_storage).ptr();
+	uint8_t* const ranking = ranking_storage;
 	int32_t n = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		Player* p = player(k);
 		if (!(the_game().player_bits & 1u << (static_cast<uint32_t>(p->id) & 31))) continue;
-		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<uint32_t>(n) * uint32_t{sizeof(HistoryRank)})));
+		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(n) * uint32_t{sizeof(HistoryRank)}))));
 		r->player = static_cast<int32_t>(k);
 		r->value = value_of(p);
 		++n;
 	}
-	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRank), code_of<&history_book_compare_ranks>().as<int32_t(gaddr<const void>, gaddr<const void>)>());
+	crt::qsort(ranking, static_cast<uint32_t>(n), sizeof(HistoryRank), code_of<&history_book_compare_ranks>().as<int32_t(const void*, const void*)>());
 	for (int32_t i = 0; i < (n < 8 ? n : 8); ++i) {
-		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRank)})));
+		HistoryRank* r(civ3::cast<HistoryRank*>((ranking + static_cast<int32_t>(static_cast<uint32_t>(i) * uint32_t{sizeof(HistoryRank)}))));
 		if (r->player <= 0) continue;
 		Player* p = player(r->player);
-		const gaddr<char> noun = players::civ_noun(p);
-		const gaddr<char> rank = self->ranks[i];
-		const gaddr<char> text = crt::operator_new(static_cast<uint32_t>(std::strlen(chars(noun))) + static_cast<uint32_t>(std::strlen(chars(rank))) + 2).as<char>();
-		civ3::elements(lines)[i] = text;
-		char* const s = chars(text);
-		cstr::copy(s, cstr::view(chars(rank)));
+		char* const noun = players::civ_noun(p);
+		char* const rank = self->ranks[i];
+		char* const text = civ3::cast<char*>(crt::operator_new(static_cast<uint32_t>(std::strlen(noun)) + static_cast<uint32_t>(std::strlen(rank)) + 2));
+		lines[i] = text;
+		char* const s = text;
+		cstr::copy(s, cstr::view(rank));
 		cstr::append(s, ::civ3::source_literals::str_space.get());
-		cstr::append(s, cstr::view(chars(players::civ_noun(p))));
+		cstr::append(s, cstr::view((players::civ_noun(p))));
 	}
 }
 
@@ -174,14 +174,14 @@ template <class F> void rank_page(HistoryBook* self, gaddr<gaddr<char>> lines, F
 int32_t history_book_load_art(HistoryBook* self) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::text_reader_init(reader, line_size);
 	Scenario* scenario = &civ3::the_scenario();
-	const gaddr<char> text = paths::scenario_resolve(scenario, ::source_literals::str_great_books_path.ptr().as<const char>(), true);
+	char* const text = paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_great_books_path.ptr()), true);
 	const auto finish = [&](int32_t result) {
 		reader->vtable = CIV3_VTABLE(text_reader_vtable);
 		civ3::engine::text_reader_base_destruct(reader);
@@ -189,8 +189,8 @@ int32_t history_book_load_art(HistoryBook* self) {
 		return result;
 	};
 	if (!crt::same_ignoring_case(text, self->text_path.ptr())) {
-		self->text_path.assign(cstr::view(chars(text)));
-		const auto open = [&](gaddr<const char> key) { return civ3::engine::text_reader_open(reader, text, key) == 0; };
+		self->text_path.assign(cstr::view(text));
+		const auto open = [&](const char* key) { return civ3::engine::text_reader_open(reader, text, key) == 0; };
 		const auto historian = [&](uint32_t k) -> auto& { return self->historians[static_cast<int32_t>(k)].text; };
 		const auto title = [&](uint32_t k) -> auto& { return self->titles[static_cast<int32_t>(k)].text; };
 		if (!open(::source_literals::str_historian.ptr())) return finish(3);
@@ -209,9 +209,9 @@ int32_t history_book_load_art(HistoryBook* self) {
 		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(reader, self->ranks[k], true);
 		civ3::engine::text_reader_close(reader);
 	}
-	const gaddr<char> art = paths::scenario_resolve(scenario, ::source_literals::str_history_book_art.ptr().as<const char>(), true);
+	char* const art = paths::scenario_resolve(scenario, civ3::cast<const char*>(::source_literals::str_history_book_art.ptr()), true);
 	if (!crt::same_ignoring_case(art, self->picture_path.ptr())) {
-		self->picture_path.assign(cstr::view(chars(art)));
+		self->picture_path.assign(cstr::view(art));
 		civ3::engine::pcx_read(surface, art, nullptr, 0, 0x100, 2);
 		civ3::engine::sprite_from_surface(&self->picture, surface, picture_x, picture_y, picture_width, picture_height, 1, 1);
 		civ3::engine::surface_release(surface);
@@ -221,7 +221,7 @@ int32_t history_book_load_art(HistoryBook* self) {
 
 int32_t history_book_years(HistoryBook* self) {
 	Date now_storage{};
-	Date* now = civ3::local_view<Date>(now_storage);
+	Date* now = &now_storage;
 	const int32_t turn = the_game().turn;
 	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(now));
 	now->io.vtable = CIV3_VTABLE(date_vtable);
@@ -240,7 +240,7 @@ void history_book_turn(HistoryBook* self, int32_t era) {
 
 void history_book_start(HistoryBook* self) {
 	Date date_storage{};
-	Date* date = civ3::local_view<Date>(date_storage);
+	Date* date = &date_storage;
 	const int32_t turn = the_game().turn;
 	civ3::engine::dataio_construct(&date->io);
 	date->io.vtable = CIV3_VTABLE(date_vtable);
@@ -252,8 +252,8 @@ void history_book_start(HistoryBook* self) {
 }
 
 int32_t history_book_show(HistoryBook* self) {
-	civ3::storage_t<gaddr<char>[HistoryBook::rank_count]> lines_storage{};
-	const auto lines = civ3::local_view<gaddr<char>[HistoryBook::rank_count]>(lines_storage);
+	char* lines_storage[HistoryBook::rank_count]{};
+	const auto lines = lines_storage;
 	if (!(self->started & 1)) return 4;
 	const int32_t historian = draw_entry(self, false, HistoryBook::historian_count);
 	const int32_t title = draw_entry(self, true, HistoryBook::title_count);
@@ -269,12 +269,12 @@ int32_t history_book_show(HistoryBook* self) {
 	}
 	int32_t shown = 0;
 	for (; shown < ranked(); ++shown)
-		if (const gaddr<char> text = lines[shown])
+		if (char* const text = lines[shown])
 			civ3::engine::text_param_string(static_cast<uint32_t>(shown + 2), text, none, none);
 	Popup* popup = &self->popup.popup;
-	const gaddr<char> script =
-	    paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_great_books_script.ptr().as<const char>(), true);
-	popup_form_set_text(popup, gaddr<const char>(script), ::source_literals::str_great_history_book.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
+	char* const script =
+	    paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::source_literals::str_great_books_script.ptr()), true);
+	popup_form_set_text(popup, static_cast<const char*>(script), civ3::cast<const char*>(::source_literals::str_great_history_book.ptr()), -1, nullptr, 0u, nullptr);
 	// The script's lines of the ranks past those shown dropped: its text's
 	// ten lines after the title and the book's are the eight ranks', from
 	// the line of the first one not shown. Where the text has fewer lines,
@@ -288,33 +288,33 @@ int32_t history_book_show(HistoryBook* self) {
 	popup_show(popup, 0, 0);
 	history_book_free_lines(self, lines);
 	Date date_storage{};
-	Date* date = civ3::local_view<Date>(date_storage);
+	Date* date = &date_storage;
 	civ3::game::date_construct_turn(date, static_cast<uint32_t>(the_game().turn));
 	self->year = date->year ? int32_t{date->year} : 1;
 	civ3::engine::dataio_destruct(&date->io);
 	return 0;
 }
 
-void history_book_free_lines(HistoryBook*, gaddr<gaddr<char>> lines) { free_texts(HistoryBook::rank_count, [&](uint32_t k) -> gaddr<char>& { return lines[static_cast<int32_t>(k)]; }); }
+void history_book_free_lines(HistoryBook*, char** lines) { free_texts(HistoryBook::rank_count, [&](uint32_t k) -> char*& { return lines[static_cast<int32_t>(k)]; }); }
 
 int32_t history_book_compare_ranks(HistoryRank* a, HistoryRank* b) {
 	if (a->value > b->value) return -1;
 	return a->value < b->value ? 1 : 0;
 }
 
-void history_book_rank_wealth(HistoryBook* self, gaddr<gaddr<char>> lines) {
+void history_book_rank_wealth(HistoryBook* self, char** lines) {
 	rank_page(self, lines, [](Player* p) { return static_cast<int32_t>(static_cast<uint32_t>(p->gold_rest) + static_cast<uint32_t>(p->gold_key)); });
 }
-void history_book_rank_power(HistoryBook* self, gaddr<gaddr<char>> lines) {
+void history_book_rank_power(HistoryBook* self, char** lines) {
 	rank_page(self, lines, [](Player* p) { return int32_t{p->unknown_24}; });
 }
-void history_book_rank_techs(HistoryBook* self, gaddr<gaddr<char>> lines) {
+void history_book_rank_techs(HistoryBook* self, char** lines) {
 	rank_page(self, lines, [](Player* p) { return int32_t{p->tech_count}; });
 }
-void history_book_rank_happiness(HistoryBook* self, gaddr<gaddr<char>> lines) {
+void history_book_rank_happiness(HistoryBook* self, char** lines) {
 	rank_page(self, lines, [&](Player* p) { return players::happiness(p); });
 }
-void history_book_rank_cities(HistoryBook* self, gaddr<gaddr<char>> lines) {
+void history_book_rank_cities(HistoryBook* self, char** lines) {
 	rank_page(self, lines, [](Player* p) { return int32_t{p->city_count}; });
 }
 

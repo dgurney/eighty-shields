@@ -29,9 +29,9 @@ struct MapViewTile {
 	uint16_t y;                        // 0x02
 	uint8_t allocator;                 // 0x04, the vector's
 	uint8_t allocator_padding[3];
-	gaddr<Point16*> first;       // 0x08
-	gaddr<Point16*> last;        // 0x0c
-	gaddr<Point16*> end;         // 0x10
+	Point16** first;       // 0x08
+	Point16** last;        // 0x0c
+	Point16** end;         // 0x10
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
 	CIV3_FIELDS(x, y, allocator, first, last, end, dirty)

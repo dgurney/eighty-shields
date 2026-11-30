@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bit>
+
 #include "civ3/engine/flc.h"
 #include "civ3/game/replay.h"
 #include "civ3/guest/native.h"
@@ -26,8 +28,9 @@ struct UnitArt {
 	uint32_t loaded_count;             // 0xa0
 	CIV3_FIELDS(vtable, palettes, step, default_step, released_allocator, released, released_count, loaded_allocator,
 	            loaded, loaded_count)
-	Field<uint32_t> step_bits() const { return civ3::cast<Field<uint32_t>>(&step); }
-	Field<uint32_t> default_step_bits() const { return civ3::cast<Field<uint32_t>>(&default_step); }
+	uint32_t step_bits() const { return std::bit_cast<uint32_t>(step.stored); }
+	void set_step_bits(uint32_t bits) { step.stored = std::bit_cast<float>(bits); }
+	uint32_t default_step_bits() const { return std::bit_cast<uint32_t>(default_step.stored); }
 };
 
 struct Animation;
@@ -37,7 +40,7 @@ namespace engine {
 void unit_art_destroy();
 
 void unit_animation_release(UnitArt* units, Animation* animation);
-void unit_art_load_animation(UnitArt* units, gaddr<const char> path, Animation* animation, int32_t player, uint32_t flags, uint32_t unused, bool sounds);
+void unit_art_load_animation(UnitArt* units, const char* path, Animation* animation, int32_t player, uint32_t flags, uint32_t unused, bool sounds);
 uint32_t unit_set_worker_animation(UnitArt* units, Unit* unit, uint32_t job);
 void unit_clear_worker_animation(UnitArt* units, Unit* unit);
 void units_set_animations();
@@ -54,8 +57,8 @@ UnitTypeArt* unit_type_art_construct(UnitTypeArt* art);
 uint32_t unit_type_art_reset(civ3::UnitTypeArt* art);
 void unit_type_art_destruct(civ3::UnitTypeArt* art);
 UnitTypeArt* unit_type_art_delete(UnitTypeArt* art, uint32_t flags);
-uint32_t unit_type_art_load_flc(UnitTypeArt* art, gaddr<const char> path, uint32_t flags);
-uint32_t unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char> path, uint32_t flags);
+uint32_t unit_type_art_load_flc(UnitTypeArt* art, const char* path, uint32_t flags);
+uint32_t unit_type_art_read_ini(UnitTypeArt* art, const char* path, uint32_t flags);
 DwordList* unit_art_flcs_delete(DwordList* list, uint32_t flags);
 DwordList* unit_art_sounds_delete(DwordList* list, uint32_t flags);
 DwordList* unit_art_lengths_delete(DwordList* list, uint32_t flags);
@@ -68,7 +71,7 @@ uint32_t unit_art_release_lists();
 uint32_t unit_art_free_shades();
 void unit_art_refresh(civ3::UnitArt* units);
 void unit_refresh_art(civ3::UnitArt* units, civ3::Unit* u);
-void animations_step(UnitArt* units, uint32_t seconds_bits, gaddr<Unit*> list,
+void animations_step(UnitArt* units, uint32_t seconds_bits, Unit** list,
                      int32_t count, PointerVector* animations);
 void player_fortify_unit_animations(int32_t player);
 void player_reset_unit_animations(int32_t player);

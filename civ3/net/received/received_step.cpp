@@ -10,7 +10,7 @@
 #include "civ3/raw.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/poll.h"
@@ -71,7 +71,7 @@ void receive_step(MpObject* self, MessageHead*) {
 	if (civ3::net::is_multiplayer_host()) {
 		const int32_t interval = step_interval_of(self, false);
 		IntervalMessage m_storage{};
-		IntervalMessage* m = civ3::local_view<IntervalMessage>(m_storage);
+		IntervalMessage* m = &m_storage;
 		message_make(&m->head, MessageKind::interval, uint32_t{sizeof(IntervalMessage)}, 0u, 0);
 		m->interval = interval;
 		civ3::net::send_message_to_all(self, civ3::cast<civ3::net::MessageHead*>(m));
@@ -152,7 +152,7 @@ void receive_step(MpObject* self, MessageHead*) {
 		}
 	}
 	if (civ3::net::is_multiplayer_host()) {
-		ContactsMessage* m = civ3::local_view<ContactsMessage>(m_value);
+		ContactsMessage* m = &m_value;
 		message_make(&m->head, MessageKind::contacts, uint32_t{sizeof(ContactsMessage)}, 0u, 0);
 		for (uint32_t p = 0; p < 32; ++p)
 			for (uint32_t k = 0; k < 32; ++k) m->contact[p][k] = player(p)->contact[k];
@@ -189,8 +189,7 @@ int32_t step_interval_of(MpObject* self, bool set) {
 void take_occupied_cities(MpObject*) {
 	// The tile's next unit's slot of its chain, the frame's local at 0x10
 	// below the entry esp, which tile_units_get writes; the calls go below.
-	civ3::storage_t<int32_t> next_storage{};
-	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	IdList* cities = &the_city_list();
 	IdList* units = &the_unit_list();
 	TileUnits* list = &the_tile_units();
@@ -203,7 +202,7 @@ void take_occupied_cities(MpObject*) {
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff);
 		Tile* t = map::tile(map, index);
 		const int32_t first = static_cast<int32_t>(t->get_unit());
-		int32_t id = tile_units::get(list, first, next.ptr());
+		int32_t id = tile_units::get(list, first, &next);
 		if (id == -1) continue;
 		// Of the units there, whether one is the city owner's, and the last
 		// of another player's but the barbarians'.
@@ -222,13 +221,13 @@ void take_occupied_cities(MpObject*) {
 			}
 			// The chain walked inline, as the original's: a slot outside the
 			// slots ends it with no_unit.
-			const int32_t slot = next.get();
+			const int32_t slot = next;
 			if (list->slots && slot >= 0 && slot <= list->last) {
 				TileUnitSlot* s = &list->slots[slot];
-				next.set(s->next);
+				next = s->next;
 				id = s->unit;
 			} else {
-				next.set(-1);
+				next = -1;
 				id = list->no_unit;
 			}
 		} while (id != -1);

@@ -8,7 +8,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/engine/sprites.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/paths.h"
 #include "civ3/source_literals.h"
@@ -81,8 +81,8 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = key_buffer.ptr();
+	TextReader* reader = &reader_storage;
+	char* const key = key_buffer.ptr();
 	Page page(depth);
 	Civilopedia* pedia = page.pedia;
 	ScrollBar* rows_bar = &pedia->row_scroll, *columns_bar = &pedia->column_scroll;
@@ -115,7 +115,7 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 
 	// The techs it allows, the first run of them in its list: in the box
 	// of as many, or more than four as their names, each a link.
-	if (const gaddr<char> text = page.label(labels::allows_heading))
+	if (char* const text = page.label(labels::allows_heading))
 		civ3::engine::surface_draw_text_right_with_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), text, 0x1d6, 0xf3, static_cast<int32_t>(page.length(text)));
 	CivilopediaAllowed* techs = first_allowed();
 	while (techs && kind_of(techs) != CivilopediaEntry::tech) techs = next(techs);
@@ -176,7 +176,7 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 		page.plain_blue_links();
 		const int32_t kind = kind_of(n);
 		civ3::temp_str()[0] = 0;
-		if (const uint32_t heading = row_label(kind)) civ3::temp_str().assign(cstr::view(chars(page.label(heading))));
+		if (const uint32_t heading = row_label(kind)) civ3::temp_str().assign(cstr::view((page.label(heading))));
 		if (row >= pedia->row) page.text(civ3::temp_str().ptr(), 0x33, y + 3 + (row == pedia->row ? 1 : 0));
 		int32_t x = 0x85;
 		for (int32_t at = 0; at < pedia->column + 4 && kind_of(n) == kind; ++at) {
@@ -199,12 +199,12 @@ void civilopedia_tech_page(CivilopediaEntry* self) {
 
 void civilopedia_tech_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, int32_t style) {
 	Page page(0);
-	const gaddr<char> name = self->name.ptr();
+	char* const name = self->name.ptr();
 	const auto set_font = [&] { civ3::engine::surface_set_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), nullptr, nullptr, nullptr); };
 	// The name in temp_str, cut until it fits with an ellipsis after it.
 	const auto cut = [&] {
 		for (uint32_t keep = page.length(name) - 1;; --keep) {
-			civ3::temp_str().assign(cstr::view(chars(name)));
+			civ3::temp_str().assign(cstr::view(name));
 			civ3::temp_str().data()[static_cast<int32_t>(keep)] = 0;
 			civ3::temp_str().append(::civ3::source_literals::str_ellipsis.get());
 			if (page.text_width(civ3::temp_str().ptr()) <= 0x82) return;
@@ -213,7 +213,7 @@ void civilopedia_tech_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, in
 	self->draw_icon(x, y, &the_civilopedia().form);
 	switch (style) {
 	case 1: {
-		DrawingFont* default_font = &*page.surface->fonts[0];
+		DrawingFont* default_font = page.surface->fonts[0];
 		const int32_t top = (0x21 - default_font->baseline_height - page.baseline(heading_font)) / 2;
 		page.text_in(page.font(heading_font), name, x + 0x25, top + y);
 		page.format_number(labels::cost, static_cast<int32_t>(static_cast<uint32_t>(static_cast<biq::Tech*>(record_at(self))->cost) * 10));
@@ -264,7 +264,7 @@ void civilopedia_tech_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
 	// The picture's sprite, where the original's frame has it; the calls
 	// go below it.
 	Sprite picture_storage{};
-	Sprite* picture = civ3::local_view<Sprite>(picture_storage);
+	Sprite* picture = &picture_storage;
 	civ3::engine::sprite_construct(picture);
 	civ3::ui::tech_picture(&the_tech_tree().advisor.form, self->record, picture);
 	civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
@@ -295,15 +295,15 @@ void civilopedia_tech_leave(CivilopediaEntry*) {
 // surface is a local 0x2c4 below the entry esp, as the original's.
 void civ3::ui::tech_picture(Form*, int32_t tech, Sprite* sprite) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::temp_str().assign(civ3::the_scenario().techs[static_cast<uint32_t>(tech)].civilopedia.view());
 	civ3::temp_str().append(::source_literals::str_large.get());
-	const auto resolve = [&](gaddr<const char> name) {
+	const auto resolve = [&](const char* name) {
 		return civ3::paths::scenario_resolve(&civ3::the_scenario(), name, true);
 	};
 	if (!civ3::engine::text_open(resolve(::civ3::source_literals::str_pedia_icons.ptr()), civ3::temp_str().ptr())) {
-		const civ3::gaddr<char> line = civ3::engine::text_read_line();
+		char* const line = civ3::engine::text_read_line();
 		civ3::engine::pcx_read(surface, resolve(line), nullptr, 0, 0x100, 1);
 		civ3::engine::sprite_copy_surface(sprite, surface, 0, 0, 0x80, 0x80, 1, 1);
 		civ3::engine::surface_release(surface);

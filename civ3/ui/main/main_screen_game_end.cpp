@@ -9,7 +9,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/victory.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
@@ -36,10 +36,10 @@ namespace civ3::ui {
 // rules' interface.
 void main_screen_retire(MainScreen*) {
 	civ3::GamePopup popup_storage{};
-	civ3::GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+	civ3::GamePopup* popup = &popup_storage;
 	civ3::ui::construct_game_popup(popup);
 	// Explicitly calls the base Popup slot despite GamePopup's override.
-	using ScriptText = uint32_t(civ3::Popup*, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t);
+	using ScriptText = uint32_t(civ3::Popup*, const char*, const char*, int32_t, uint32_t, uint32_t, uint32_t);
 	const auto base_text = civ3::class_method<ScriptText>(CIV3_VTABLE(popup_vtable), civ3::Popup::text_slot);
 	base_text(&popup->popup, civ3::script_path().ptr(), ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
 	if (popup_show(&popup->popup, 0, 0) != 0) victory::retire();
@@ -54,15 +54,15 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 	civ3::engine::movie_player_construct(player);
 	player->window = civ3::the_jgl()->window_handle();
 	civ3::install::min_install();
-	const gaddr<const char> movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
-	const gaddr<char> file = paths::scenario_resolve(&the_scenario(), movie, false);
-	path.assign(civ3::chars(file));
-	civ3::JglObject* graphics = &*civ3::the_jgl();
+	const char* const movie = race ? ::source_literals::str_race_movie.ptr() : ::source_literals::str_victory_movie_file.ptr();
+	char* const file = paths::scenario_resolve(&the_scenario(), movie, false);
+	path.assign(file);
+	civ3::JglObject* graphics = civ3::the_jgl();
 	const auto clear = [&](civ3::Form* form) {
 		civ3::engine::form_clear(form, 0x80000000u);
 	};
 	const auto fade = [&](uint32_t from, uint32_t to) {
-		if (civ3::SoundProxy* music = &*civ3::map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
+		if (civ3::SoundProxy* music = civ3::map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(from, to, 0x7d0);
 	};
 	civ3::engine::pump_messages_idle();
 	civ3::Form* form = civ3::cast<civ3::Form*>(screen);
@@ -71,7 +71,7 @@ void main_screen_victory_movie(MainScreen* screen, uint8_t race) {
 	fade(0, 0xffffffffu);
 	civ3::engine::pump_messages_idle();
 	const auto play = [&](int32_t x, int32_t y) {
-		const gaddr<void> sound = civ3::engine::sound_wave_device_direct_sound(&civ3::the_sound_wave_manager());
+		void* const sound = civ3::engine::sound_wave_device_direct_sound(&civ3::the_sound_wave_manager());
 		civ3::engine::movie_player_play(player, path.ptr(), x, y, sound);
 	};
 	if (graphics->set_movie_mode(0x280, 0x1e0) == 0) {

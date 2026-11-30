@@ -31,7 +31,6 @@ CIV3_STRING(str_culture_border_verbose, "CULTUREBORDERVERBOSE");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::biq::Building;
 
 constexpr int32_t catastrophic = 4;
@@ -103,7 +102,7 @@ void recompute_cultural_level(City* city, bool force, bool quiet, bool keep_bord
 	}
 	if (old <= 2 && level <= 2) city->assign_citizens(1);
 	const int32_t screen = civ3::game::the_interface().screen_player();
-	const auto message = [&](gaddr<const char> key) {
+	const auto message = [&](const char* key) {
 		civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
 	if (!force && !quiet && int32_t{city->owner} == screen) {
@@ -115,7 +114,7 @@ void recompute_cultural_level(City* city, bool force, bool quiet, bool keep_bord
 				const uint8_t own = city->owner;
 				const int32_t government = civ3::player(own)->government;
 				const int32_t gender = civ3::players::leader_gender(player(own));
-				const gaddr<char> title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
+				char* const title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
 				civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 				civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 				const uint32_t networked = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000u : 0u;
@@ -136,7 +135,7 @@ void recompute_cultural_level(City* city, bool force, bool quiet, bool keep_bord
 
 namespace civ3::culture {
 
-int32_t opinion(gaddr<void>, int32_t mine, int32_t theirs) {
+int32_t opinion(void*, int32_t mine, int32_t theirs) {
 	const double pct = static_cast<double>(mine) * static_cast<double>(::civ3::source_literals::float_100.get()) /
 	                   static_cast<double>(theirs) +
 	                   static_cast<double>(::civ3::source_literals::float_half.get());

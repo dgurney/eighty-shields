@@ -249,22 +249,22 @@ struct Player {
 	uint32_t age_flags;                // 0x15d0, bit 0 in a scientific age (set_science_age); the constructor clears it; from version 3
 	int32_t science_age_end;           // 0x15d4, the scientific age's last turn; from version 3
 	int32_t next_scientific_leader;    // 0x15d8, from version 4: the RACE record's scientific leader the next is named after
-	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
-	gaddr<int16_t> improvements_ordered; // 0x15e0, by BLDG record
-	gaddr<int16_t> improvement_weights; // 0x15e4, by BLDG record
-	gaddr<int32_t> small_wonder_cities; // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
-	gaddr<uint8_t> small_wonders_announced; // 0x15ec, by BLDG record: 1 once one of its cities can build the small wonder (city_do_upkeep)
-	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
-	gaddr<int16_t> units_ordered;      // 0x15f4, by PRTO record
-	gaddr<int16_t> unit_weights;       // 0x15f8, by PRTO record
-	gaddr<int16_t> spaceship_parts;    // 0x15fc, its count of each spaceship part (Rules::spaceship_part_count), lost with its capital
-	gaddr<int32_t> unknown_1600;       // 0x1600, by landmass
-	gaddr<int32_t> unknown_1604;       // 0x1604, by landmass
-	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, a city's id or -1 (a city that changes hands is cleared); -1 from the record's read
-	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, as unknown_1608
-	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
-	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each: the resources traded
-	gaddr<uint8_t> spare_resources;       // 0x1618, by GOOD record: its spare copies of the resource
+	int16_t* building_counts;    // 0x15dc, by BLDG record
+	int16_t* improvements_ordered; // 0x15e0, by BLDG record
+	int16_t* improvement_weights; // 0x15e4, by BLDG record
+	int32_t* small_wonder_cities; // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
+	uint8_t* small_wonders_announced; // 0x15ec, by BLDG record: 1 once one of its cities can build the small wonder (city_do_upkeep)
+	int16_t* unit_type_counts;   // 0x15f0, by PRTO record
+	int16_t* units_ordered;      // 0x15f4, by PRTO record
+	int16_t* unit_weights;       // 0x15f8, by PRTO record
+	int16_t* spaceship_parts;    // 0x15fc, its count of each spaceship part (Rules::spaceship_part_count), lost with its capital
+	int32_t* unknown_1600;       // 0x1600, by landmass
+	int32_t* unknown_1604;       // 0x1604, by landmass
+	int32_t* unknown_1608;       // 0x1608, by landmass, a city's id or -1 (a city that changes hands is cleared); -1 from the record's read
+	int32_t* unknown_160c;       // 0x160c, by landmass, as unknown_1608
+	int32_t* cities_on_landmass; // 0x1610, by landmass
+	uint8_t* unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each: the resources traded
+	uint8_t* spare_resources;       // 0x1618, by GOOD record: its spare copies of the resource
 	TripleList lists[32];       // 0x161c, by other: the deals with it
 	Culture culture;            // 0x181c
 	Espionage espionage[2];     // 0x1848, of kinds 1 and 2
@@ -406,7 +406,7 @@ struct Player {
 	CIV3_VIRTUAL(compare_races, compare_races_slot, int32_t(int32_t))
 	CIV3_VIRTUAL(consider_mobilization, consider_mobilization_slot, void())
 	CIV3_VIRTUAL(consider_revolution, consider_revolution_slot, void())
-	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(TripleList*, TripleList*, int32_t, uint32_t, uint32_t, bool, bool, gaddr<int32_t>, gaddr<int32_t>, gaddr<int32_t>))
+	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(TripleList*, TripleList*, int32_t, uint32_t, uint32_t, bool, bool, int32_t*, int32_t*, int32_t*))
 	CIV3_VIRTUAL(deal_ends, deal_ends_slot, uint8_t(TripleNode*, TripleNode*, int32_t))
 	CIV3_VIRTUAL(eight, eight_slot, int32_t())
 	CIV3_VIRTUAL(expire_deals, expire_deals_slot, void())
@@ -448,7 +448,7 @@ uint32_t destruct_base(Player* self);
 uint32_t destruct(Player* self);
 Player* delete_base(Player* self, uint32_t flags);
 Player* delete_with(Player* self, uint32_t flags);
-uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found);
+uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found);
 
 uint32_t is_human(Player* self);
 bool in_game(Player* self);
@@ -537,7 +537,7 @@ int32_t compute_income(Player* p);
 // costs a turn into `cost`, and the units it keeps for free (its own and
 // for each of the player's cities by its size, at least none) into `free`,
 // each unless null.
-void unit_support(int32_t player, int32_t gov, gaddr<int32_t> cost, gaddr<int32_t> free);
+void unit_support(int32_t player, int32_t gov, int32_t* cost, int32_t* free);
 // Its units a government keeps for free, with an AI's of its difficulty;
 // its units that pay no maintenance (of another race, or of a type needing
 // no support); the support it has to spare (none where it needs more); the
@@ -581,10 +581,10 @@ int32_t research_turns(Player* p, int32_t tech, bool left);
 int32_t research_income(Player* p);
 // The turns to `tech` (research_turns) put after `text` (0x00566270): the
 // number, or "--" where it has no science, and "turn" or "turns".
-void research_turns_text(Player* p, gaddr<char> text, int32_t tech, bool left);
+void research_turns_text(Player* p, char* text, int32_t tech, bool left);
 // The name of what it researches put after `text` (0x00561350): the
 // tech's, or "Future Tech" and the number of the next.
-void research_name(Player* p, gaddr<char> text);
+void research_name(Player* p, char* text);
 bool can_research(Player* p, int32_t tech);
 void advance_research(Player* p);
 void update_great_library(Player* p);
@@ -690,19 +690,19 @@ int32_t strategic_value(Player* p, int32_t good, bool offered, bool received);
 int32_t luxury_value(Player* p, int32_t good, bool offered, bool received);
 int32_t city_value(Player* p, int32_t id);
 int32_t unit_value(Player* p, int32_t id);
-void tech_to_make_up(Player* p, int32_t q, gaddr<int32_t> tech, gaddr<int32_t> have, gaddr<int32_t> want, bool over);
+void tech_to_make_up(Player* p, int32_t q, int32_t* tech, int32_t* have, int32_t* want, bool over);
 // The AI's offers (civ3/game/ai_diplomacy.cpp): a value marked up by
 // haggling and its attitude toward other; the gold other adds to `have`
 // toward `need`, at once or a turn, into `gold`; and its offer of peace to q,
 // into the deal's lists, where what it asks is no more than q would give
 // (by `insist`, at least as much): whether it offers it.
 int32_t ai_adjust_value(Player* p, int32_t other, int32_t value, bool haggle, bool by_attitude);
-void ai_add_gold(Player* p, int32_t other, gaddr<int32_t> gold, gaddr<int32_t> have, gaddr<int32_t> need, bool round, bool a_turn);
+void ai_add_gold(Player* p, int32_t other, int32_t* gold, int32_t* have, int32_t* need, bool round, bool a_turn);
 bool ai_offer_peace(Player* p, TripleList* ask, TripleList* give, int32_t q, bool insist);
 int32_t third_of_relation_1(Player* p, int32_t other);
 int32_t third_of_relation_2(Player* p, int32_t other);
 int32_t third_of_relation_3(Player* p, int32_t other);
-int32_t consider_trade(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t random_adjust, uint32_t by_attitude, bool unchecked, bool no_city_gift, gaddr<int32_t> shortfall, gaddr<int32_t> lasting_shortfall, gaddr<int32_t> third);
+int32_t consider_trade(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t random_adjust, uint32_t by_attitude, bool unchecked, bool no_city_gift, int32_t* shortfall, int32_t* lasting_shortfall, int32_t* third);
 
 // The review of its units at the start of its turn, slot 0x3c
 // (civ3/game/player_turn.cpp).
@@ -726,7 +726,7 @@ void begin_unit_turns(Player* p);
 // (none: a city's), off its tile; a barbarian camp taken; a unit of a type
 // at its capital, in a flag game.
 int32_t hut_kind(Player* p);
-void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit* u);
+void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, uint8_t* done, Unit* u);
 void take_goody_hut(Player* p, int32_t x, int32_t y, Unit* u);
 void capture_camp(Player* p, int32_t x, int32_t y);
 void spawn_at_capital(Player* p, int32_t type);
@@ -763,8 +763,8 @@ bool has_resources_for_job(Player* p, int32_t job, int32_t x, int32_t y);
 // bytes: from its civilization's list, round after round of it with "New"
 // and a number, or a number for a list of none, the first that no city but
 // `city` has.
-City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr<const char> name, bool recompute_borders);
-void next_city_name(Player* p, gaddr<char> name, City* city);
+City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, const char* name, bool recompute_borders);
+void next_city_name(Player* p, char* name, City* city);
 
 // Its taking of cities (civ3/game/city_capture.cpp). A city taken by it
 // (C3X's Leader_capture_city), by `u` (none for a culture flip or a
@@ -914,7 +914,7 @@ void cities_rush_unit(Player* p);
 int32_t best_unit(Player* p);
 int32_t strategy_units_on(Player* p, int32_t strategy, int32_t landmass);
 int32_t best_tech_from(Player* p, int32_t other);
-City* city_for_message(Player* p, int32_t landmass, gaddr<int32_t> tribe);
+City* city_for_message(Player* p, int32_t landmass, int32_t* tribe);
 int32_t ai_sabotage_target(Player* unread, int32_t target);
 int32_t ai_propaganda_target(Player* p, int32_t target);
 // Its table of improvements without building them anew, from its great
@@ -936,8 +936,8 @@ void free_landmass_arrays(Player* p);
 // `third`), each put on the lists of offers where they are given; a
 // greeting and a deal queued for a person by the AI `from`, and met.
 bool ai_offer_pact(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one);
-bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third);
-bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third);
+bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, int32_t* third);
+bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, int32_t* third);
 void queue_ai_contact(Player* p, int32_t from, int32_t kind);
 void queue_ai_deal(Player* p, int32_t message, int32_t arg, int32_t from, uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList* ours, TripleList* theirs);
 void ai_greet(Player* p, int32_t from);
@@ -948,27 +948,27 @@ void ai_propose(Player* p, int32_t from);
 // plurality, as do the custom leader's name and title; its leader's gender;
 // "he" or "she" into `out` (`size` bytes with the NUL); and its colours, as
 // pixels of the screen's format.
-gaddr<char> civ_adjective(Player* p);
-gaddr<char> civ_noun(Player* p);
+char* civ_adjective(Player* p);
+char* civ_noun(Player* p);
 // A TECH_ACQUIRED source (the second, or the first) set to a noun as the
 // original's strcpy does, running on past the field (civ3/game/player_research.cpp).
-void copy_tech_source(Player* p, bool second, gaddr<const char> noun);
+void copy_tech_source(Player* p, bool second, const char* noun);
 // A custom leader's text (from custom_leader_name to custom_adjective) set as
 // the original's strcpy does, running on past the field into the player's
 // fields after it (civ3/game/player_names.cpp).
 enum class CustomText { leader_name, leader_title, formal_name, noun, adjective };
 void copy_custom_text(Player* p, CustomText field, std::string_view text);
-gaddr<char> civ_formal_name(Player* p);
-gaddr<char> leader_name(Player* p);
-gaddr<char> leader_title(Player* p);
+char* civ_formal_name(Player* p);
+char* leader_name(Player* p);
+char* leader_title(Player* p);
 // The same texts for the callers that inline them (no call of the
 // functions above).
-gaddr<char> leader_name_text(Player* p);
-gaddr<char> leader_title_text(Player* p);
+char* leader_name_text(Player* p);
+char* leader_title_text(Player* p);
 int32_t leader_gender(Player* p);
-void leader_pronoun(Player* p, gaddr<char> out, int32_t size);
+void leader_pronoun(Player* p, char* out, int32_t size);
 // Its possessive, "his" or "her", in the same way (0x0055a130).
-void leader_possessive(Player* p, gaddr<char> out, int32_t size);
+void leader_possessive(Player* p, char* out, int32_t size);
 uint32_t civ_color(Player* p);
 uint32_t dark_color(Player* p);
 uint32_t color(Player* p);
@@ -1039,7 +1039,7 @@ int32_t building_points(Culture* self, int32_t b, City* city);
 // The CULT record of one culture over another's (stdcall,
 // civ3/game/city_culture.cpp): the record whose ratio_percent the ratio
 // in a hundred reaches.
-int32_t opinion(gaddr<void> unused, int32_t mine, int32_t theirs);
+int32_t opinion(void* unused, int32_t mine, int32_t theirs);
 // The turn's culture of its owner (civ3/game/city_culture.cpp): none under
 // a government of catastrophic corruption; else its cities' income of the
 // turn, never below none, added to the total, never below none, and the
@@ -1052,7 +1052,7 @@ namespace civ3::hash_table {
 
 // Whether the table holds `key`, and its value into `value` unless that is
 // null (civ3/game/city_queries.cpp).
-bool look_up(PlayerHash* h, int32_t key, gaddr<int32_t> value);
+bool look_up(PlayerHash* h, int32_t key, int32_t* value);
 
 } // namespace civ3::hash_table
 
@@ -1061,7 +1061,7 @@ namespace civ3::game {
 civ3::Player* player_construct(civ3::Player* p);
 civ3::Player* player_base_construct(civ3::Player* p);
 uint32_t player_record_size(civ3::Player* p);
-uint32_t player_write(civ3::Player* p, gaddr<void> bytes);
-uint32_t player_read(civ3::Player* p, gaddr<void> bytes);
+uint32_t player_write(civ3::Player* p, void* bytes);
+uint32_t player_read(civ3::Player* p, void* bytes);
 
 } // namespace civ3::game

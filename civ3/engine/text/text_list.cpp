@@ -12,23 +12,23 @@
 
 uint32_t civ3::engine::text_list_fill_item(civ3::NameList* list, civ3::PictureItem* item) {
 	item->picture = civ3::cast<civ3::Sprite*>(list->name);
-	const civ3::gaddr<const char> source = list->unknown_20.pointer<const char>();
+	const char* const source = list->unknown_20.pointer<const char>();
 	if (!source) item->text = nullptr;
 	else {
-		const uint32_t length = static_cast<uint32_t>(std::strlen(civ3::chars(source))) + 1;
-		civ3::Arena* arena = &*list->arena;
-		const civ3::gaddr<void> buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
+		const uint32_t length = static_cast<uint32_t>(std::strlen(source)) + 1;
+		civ3::Arena* arena = list->arena;
+		void* const buffer = arena ? arena_alloc(arena, static_cast<int32_t>(length)) :
 			civ3::crt::malloc(length);
-		item->text = buffer.as<char>();
+		item->text = civ3::cast<char*>(buffer);
 		if (!buffer) return 4;
-		std::memcpy(civ3::raw_bytes(buffer), civ3::chars(source), length);
+		std::memcpy(civ3::raw_bytes(buffer), source, length);
 	}
 	item->kind = list->tag;
 	return 0;
 }
 uint32_t civ3::engine::text_list_free_item(civ3::NameList* list, civ3::PictureItem* item) {
 	if (!list->arena) {
-		const civ3::gaddr<char> text = item->text;
+		char* const text = item->text;
 		if (text) civ3::crt::free(text);
 	}
 	return 0;

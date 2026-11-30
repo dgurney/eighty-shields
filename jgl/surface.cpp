@@ -15,7 +15,7 @@
 #include "platform/surface.h"
 #include "platform/text.h"
 #include "platform/dialog.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/raw.h"
 #include "civ3/engine/rectangle.h"
 #include "jgl/object.h"
@@ -99,7 +99,7 @@ Surface* construct(Surface* self, EngineSurface* holder) {
 
 void destruct(Surface* self) {
 	// The holder's jgl_surface (the engine surface's +4).
-	if (EngineSurface* holder = &*self->holder) holder->surface = nullptr;
+	if (EngineSurface* holder = self->holder) holder->surface = nullptr;
 	destroy(self);
 	object::destruct(civ3::cast<Object*>(self));
 }
@@ -203,7 +203,7 @@ uint32_t set_clip(Surface* self, Rect* rect) {
 	// A copy of it where the original's frame has it, as it may be the clip
 	// itself, which IntersectRect writes.
 	Rect copy_storage{};
-	Rect* copy = civ3::local_view<Rect>(copy_storage);
+	Rect* copy = &copy_storage;
 	copy->left = rect->left;
 	copy->top = rect->top;
 	copy->right = rect->right;
@@ -262,7 +262,7 @@ bool place(Surface* self, Surface* onto, int32_t x, int32_t y, int32_t to_x, int
 	if (y + height > self_height()) height = self_height() - y;
 	Rect* clip = onto->clip_rect();
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	r->left = to_x;
 	r->top = to_y;
 	r->right = to_x + width;
@@ -286,14 +286,14 @@ uint32_t draw_behind_8_to_16(Surface* self, Surface* onto, int32_t x, int32_t y,
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x18, p)) return 0;
 	// Its own palette, or the global holder's, which the original takes
 	// without asking whether there is a holder.
-	Palette* palette = &*self->palette;
+	Palette* palette = self->palette;
 	if (!palette) palette = global_palette_holder()->palette;
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
-	const civ3::gaddr<uint16_t> table = palette->rgb555_table();
-	gaddr<uint8_t> to = onto->pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)).as<uint8_t>();
+	uint16_t* const table = palette->rgb555_table();
+	uint8_t* to = civ3::cast<uint8_t*>(onto->pixel16(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
 	if (!to) return bad_argument;
-	gaddr<uint8_t> from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)).as<uint8_t>();
+	uint8_t* from = civ3::cast<uint8_t*>(self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)));
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();
@@ -317,9 +317,9 @@ uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, 
 	if (!onto) return bad_argument;
 	Placed p;
 	if (!place(self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
-	gaddr<uint8_t> to = onto->pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)).as<uint8_t>();
+	uint8_t* to = civ3::cast<uint8_t*>(onto->pixel8(static_cast<uint32_t>(p.left), static_cast<uint32_t>(p.top)));
 	if (!to) return bad_argument;
-	gaddr<uint8_t> from = self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)).as<uint8_t>();
+	uint8_t* from = civ3::cast<uint8_t*>(self->pixel8(static_cast<uint32_t>(p.x), static_cast<uint32_t>(p.y)));
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto->get_pitch();
 	const uint32_t from_pitch = self->get_pitch();
@@ -354,9 +354,9 @@ uint32_t stretch_to(Surface* self, Surface* onto, Rect* from, Rect* to) {
 
 // The jgl font's platform font is its +0x18; the original reads it after it
 // holds the DC.
-uint32_t select_font(Surface* self, civ3::gaddr<Font*> font) {
+uint32_t select_font(Surface* self, Font** font) {
 	const uint32_t dc = self->hold_dc();
-	const uint32_t selected = civ3::deref(font)->font;
+	const uint32_t selected = (*font)->font;
 	platform::surface::set_font(dc, selected);
 	self->release_dc(1);
 	return 0;
@@ -387,7 +387,7 @@ uint32_t text_rgb(Surface* self, uint8_t red, uint8_t green, uint8_t blue) {
 
 // The text's baseline at y, over what is there: create's TA_BASELINE and
 // TRANSPARENT in the original.
-uint32_t text_out(Surface* self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
+uint32_t text_out(Surface* self, int32_t x, int32_t y, const char* text, int32_t length) {
 	const uint32_t dc = self->hold_dc();
 	platform::surface::draw_text(dc, x, y, std::string_view(civ3::host_text(text), static_cast<uint32_t>(length)));
 	self->release_dc(1);
@@ -404,9 +404,9 @@ uint32_t set_palette(Surface* self, Palette* palette) {
 	const uint32_t serial = palette->serial;
 	if (self->colours_serial == serial) return serial;
 	self->colours_serial = serial;
-	civ3::storage_t<uint32_t[256]> quads_storage{};
-	auto&& quads = civ3::local_view<uint32_t[256]>(quads_storage);
-	jgl::palette::colour_table(palette, quads.ptr());
+	uint32_t quads_storage[256]{};
+	auto&& quads = quads_storage;
+	jgl::palette::colour_table(palette, quads);
 	if (!self->hold_dc()) return 0;
 	platform::surface::set_palette(self->dc_held, quads_storage);
 	return self->release_dc(1);

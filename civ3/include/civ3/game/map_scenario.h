@@ -11,9 +11,9 @@
 namespace civ3::map {
 
 // 0x005d1840
-void set_up_scenario(Map* map, int32_t player_count, gaddr<int32_t> player_civs);
+void set_up_scenario(Map* map, int32_t player_count, int32_t* player_civs);
 // 0x005d1980
-void place_scenario_start_locations(Map* map, int32_t player_count, gaddr<int32_t> player_civs);
+void place_scenario_start_locations(Map* map, int32_t player_count, int32_t* player_civs);
 // 0x005d1ea0
 void place_scenario_things(Map* map);
 // 0x005d21e0

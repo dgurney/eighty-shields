@@ -35,12 +35,12 @@ namespace {
 // The unit's army or transport, by the unit list's look-up, or none.
 Unit* container_of(Unit* u) { return civ3::cast<Unit*>(the_unit_list().object(u->container)); }
 
-gaddr<char> name_of(Unit* u) { return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr(); }
+char* name_of(Unit* u) { return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr(); }
 
 // strcmp's sign of two guest strings.
-int32_t compare_text(gaddr<char> a, gaddr<char> b) {
-	const char* const left = chars(a);
-	const char* const right = chars(b);
+int32_t compare_text(char* a, char* b) {
+	const char* const left = a;
+	const char* const right = b;
 	for (uint32_t i = 0;; ++i) {
 		const uint8_t x = static_cast<uint8_t>(left[i]), y = static_cast<uint8_t>(right[i]);
 		if (x != y) return x < y ? -1 : 1;
@@ -53,9 +53,9 @@ int32_t compare_text(gaddr<char> a, gaddr<char> b) {
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 // Text appended to the temporary string, as strcat does.
-void append(gaddr<const char> text) {
+void append(const char* text) {
 	char* const buffer = civ3::temp_str().data();
-	const char* const source = chars(text);
+	const char* const source = text;
 	uint32_t end = static_cast<uint32_t>(civ3::temp_str().size());
 	for (uint32_t i = 0;; ++i, ++end) {
 		const uint8_t b = static_cast<uint8_t>(source[i]);
@@ -272,9 +272,9 @@ void menu_unit_item_write_text(MenuUnitItem* self) {
 	// army), its name, its container's, and its strengths and moves. The
 	// frame's number text is where the original has it; its calls go at
 	// their depths in it, which change as it pushes and pops ebp.
-	const gaddr<char> digits = digits_storage.ptr();
+	char* const digits = digits_storage.ptr();
 	const auto number = [&](int32_t v) {
-		crt::write_decimal(digits.as<char>(), v);
+		crt::write_decimal(civ3::cast<char*>(digits), v);
 		append(digits);
 	};
 	civ3::temp_str()[0] = 0;
@@ -310,17 +310,17 @@ Game* game = &the_game();
 			// four masks are kept in the frame where the original keeps them.
 			const int32_t x = u->x, y = u->y;
 
-			civ3::storage_t<uint32_t> v2_storage{};
-			civ3::storage_t<uint32_t> v1_storage{};
-			civ3::storage_t<uint32_t> v0_storage{};
-			Local<uint32_t> v0 = civ3::local_view<uint32_t>(v0_storage), v1 = civ3::local_view<uint32_t>(v1_storage),
-			    v2 = civ3::local_view<uint32_t>(v2_storage);
+			uint32_t v2_storage{};
+			uint32_t v1_storage{};
+			uint32_t v0_storage{};
+			uint32_t& v0 = v0_storage, &v1 = v1_storage,
+			    &v2 = v2_storage;
 			v0 = civ3::map::tile_at(x, y)->visible[0];
 			v1 = civ3::map::tile_at(x, y)->visible[1];
 			v2 = civ3::map::tile_at(x, y)->visible[2];
 			const uint32_t recon = civ3::map::tile_at(x, y)->visible_by_recon;
 			const uint32_t bit = 1u << (player(screen)->id & 0x1f);
-			if ((recon | v2.get() | v1.get() | v0.get()) & bit) {
+			if ((recon | v2 | v1 | v0) & bit) {
 				append(civ3::labels::get(0x404));
 				append(::civ3::source_literals::str_space.ptr());
 			}

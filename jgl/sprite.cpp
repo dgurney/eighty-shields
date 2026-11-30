@@ -7,26 +7,26 @@
 #include "civ3/guest/jgl_override.h"
 #include "jgl/sprite.h"
 #include "jgl/graphsy.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/raw.h"
 
 namespace jgl::sprite {
 Sprite* delete_object(Sprite* self, uint32_t flags);
 uint32_t free_pixels(Sprite* self);
 Sprite* copy(Sprite* self, Sprite* from);
-uint32_t make_8(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
-uint32_t make_16(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
-uint32_t create(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette);
+uint32_t make_8(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
+uint32_t make_16(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t);
+uint32_t create(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette);
 Palette* set_palette(Sprite* self, Palette* palette);
 Palette* get_palette(Sprite* self);
 int32_t set_key(Sprite* self, int32_t key);
-civ3::gaddr<uint8_t> pixel_data(Sprite* self);
+uint8_t* pixel_data(Sprite* self);
 int32_t bit_depth(Sprite* self);
 int32_t pitch(Sprite* self);
 int32_t width(Sprite* self);
 int32_t height(Sprite* self);
 int32_t scale_set(Graphsy*, int32_t x, int32_t y, int32_t unit);
-int32_t scale_get(Graphsy*, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y, civ3::gaddr<int32_t> unit);
+int32_t scale_get(Graphsy*, int32_t* x, int32_t* y, int32_t* unit);
 }
 
 namespace {
@@ -40,13 +40,13 @@ constexpr uint32_t out_of_memory = 4;
 // The sprite's pixels made for `width` by `height` of `bits`, `bytes` of
 // them counting `counted` pixels, after its old ones are freed; the pixels
 // copied from `from` (`copied` bytes of them) where it is not null.
-uint32_t make(Sprite* s, civ3::gaddr<const uint8_t> from, uint32_t width, uint32_t height, int32_t bits, uint32_t bytes, uint32_t counted, uint32_t copied) {
+uint32_t make(Sprite* s, const uint8_t* from, uint32_t width, uint32_t height, int32_t bits, uint32_t bytes, uint32_t counted, uint32_t copied) {
 	s->release_pixels();
 	s->width = static_cast<int32_t>(width);
 	s->height = static_cast<int32_t>(height);
 	s->bits = bits;
 	s->bytes = static_cast<int32_t>(bytes);
-	const civ3::gaddr<uint8_t> pixels = jgl::crt::malloc(bytes).as<uint8_t>();
+	uint8_t* const pixels = civ3::cast<uint8_t*>(jgl::crt::malloc(bytes));
 	s->pixels = pixels;
 	if (!pixels) return out_of_memory;
 	sprite_pixels() += counted;
@@ -59,7 +59,7 @@ uint32_t make(Sprite* s, civ3::gaddr<const uint8_t> from, uint32_t width, uint32
 
 // The constructor (0x10007e80): of `holder`'s, with no pixels and the key
 // colour index 0xff.
-Sprite* jgl::sprite::construct(Sprite* self, civ3::gaddr<struct Sprite*> holder) {
+Sprite* jgl::sprite::construct(Sprite* self, struct Sprite** holder) {
 	Sprite* s = self;
 	jgl::object::construct(civ3::cast<Object*>(s));
 	s->holder = holder;
@@ -103,7 +103,7 @@ Sprite* jgl::sprite::delete_object(Sprite* self, uint32_t flags) {
 // Slot 0x08: its pixels and its rows' runs freed, and the counts taken back.
 uint32_t jgl::sprite::free_pixels(Sprite* self) {
 	Sprite* s = self;
-	if (const gaddr<uint8_t> pixels = s->pixels) {
+	if (uint8_t* const pixels = s->pixels) {
 		const uint32_t width = static_cast<uint32_t>(s->width), height = static_cast<uint32_t>(s->height);
 		sprite_pixels() -= height * width;
 		jgl::crt::free(pixels);
@@ -112,7 +112,7 @@ uint32_t jgl::sprite::free_pixels(Sprite* self) {
 	// What the original leaves in eax: the runs' pointer, 0, or what freeing
 	// them returned.
 	uint32_t result = 0;
-	if (const gaddr<void> runs = s->runs) {
+	if (void* const runs = s->runs) {
 		result = jgl::crt::free(runs);
 		s->runs = nullptr;
 	}
@@ -137,7 +137,7 @@ Sprite* jgl::sprite::copy(Sprite* self, Sprite* from) {
 	s->bits = from->bits;
 	const uint32_t bytes = static_cast<uint32_t>(from->bytes);
 	s->bytes = from->bytes;
-	const civ3::gaddr<uint8_t> pixels = jgl::crt::malloc(bytes).as<uint8_t>();
+	uint8_t* const pixels = civ3::cast<uint8_t*>(jgl::crt::malloc(bytes));
 	s->pixels = pixels;
 	civ3::copy_forward(civ3::raw_bytes(pixels), civ3::raw_bytes(from->pixels), bytes);
 	return s;
@@ -146,12 +146,12 @@ Sprite* jgl::sprite::copy(Sprite* self, Sprite* from) {
 // The makes of slot 0x04 (pixels, width, height, bits, unused): an 8-bit
 // sprite's pixels, a byte each, and a 16-bit one's, two bytes each, of which
 // the original counts and copies only a byte each.
-uint32_t jgl::sprite::make_8(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t, uint32_t) {
+uint32_t jgl::sprite::make_8(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t) {
 	const uint32_t size = width * height;
 	return make(self, pixels, width, height, 8, size, size, size);
 }
 
-uint32_t jgl::sprite::make_16(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t, uint32_t) {
+uint32_t jgl::sprite::make_16(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t, uint32_t) {
 	const uint32_t size = width * height;
 	return make(self, pixels, width, height, 16, 2 * size, size, size);
 }
@@ -159,7 +159,7 @@ uint32_t jgl::sprite::make_16(Sprite* self, civ3::gaddr<const uint8_t> pixels, u
 // Slot 0x04: the sprite made of 8 or 16 bits from `pixels`, and given
 // `palette` where that worked. For other bits, what the original leaves in
 // eax: the fifth argument, unless it is null and the palette is set.
-uint32_t jgl::sprite::create(Sprite* self, civ3::gaddr<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette) {
+uint32_t jgl::sprite::create(Sprite* self, const uint8_t* pixels, uint32_t width, uint32_t height, uint32_t bits, uint32_t flag, Palette* palette) {
 	uint32_t result;
 	if (bits == 8) {
 		result = jgl::sprite::make_8(self, pixels, width, height, 8, flag);
@@ -178,12 +178,12 @@ jgl::Palette* jgl::sprite::set_palette(Sprite* self, Palette* palette) {
 	self->palette = palette;
 	return palette;
 }
-jgl::Palette* jgl::sprite::get_palette(Sprite* self) { return &*self->palette; }
+jgl::Palette* jgl::sprite::get_palette(Sprite* self) { return self->palette; }
 int32_t jgl::sprite::set_key(Sprite* self, int32_t key) {
 	self->key = static_cast<int32_t>(key);
 	return key;
 }
-civ3::gaddr<uint8_t> jgl::sprite::pixel_data(Sprite* self) { return self->pixels.as<uint8_t>(); }
+uint8_t* jgl::sprite::pixel_data(Sprite* self) { return civ3::cast<uint8_t*>(self->pixels); }
 int32_t jgl::sprite::bit_depth(Sprite* self) { return self->bits; }
 int32_t jgl::sprite::pitch(Sprite* self) { return self->pitch; }
 int32_t jgl::sprite::width(Sprite* self) { return self->width; }
@@ -197,10 +197,10 @@ int32_t jgl::sprite::scale_set(Graphsy*, int32_t x, int32_t y, int32_t unit) {
 	return x;
 }
 
-int32_t jgl::sprite::scale_get(Graphsy*, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y, civ3::gaddr<int32_t> unit) {
-	civ3::deref(x) = sprite_scale_x();
-	civ3::deref(y) = sprite_scale_y();
-	civ3::deref(unit) = sprite_scale_unit();
+int32_t jgl::sprite::scale_get(Graphsy*, int32_t* x, int32_t* y, int32_t* unit) {
+	(*x) = sprite_scale_x();
+	(*y) = sprite_scale_y();
+	(*unit) = sprite_scale_unit();
 	// What the original leaves in eax: y.
 	return sprite_scale_y();
 }

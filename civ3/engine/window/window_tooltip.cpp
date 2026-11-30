@@ -26,7 +26,7 @@ using civ3::UiRect;
 CIV3_GLOBAL_INIT(tooltip_color, window_tooltip_color, uint32_t, 0xff);
 CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
 
-DrawingFont* font() { return &*window_system().tooltip_font; }
+DrawingFont* font() { return window_system().tooltip_font; }
 int32_t line_height(DrawingFont* font) {
 	return font->extra_height >= 0 ? font->baseline_height + font->extra_height : font->line_height;
 }
@@ -56,7 +56,7 @@ void grow(UiRect* r, int32_t by) {
 void window_present_rectangle(UiRect* rect) {
 	if (const Code<void()> before = before_present()) before();
 	Surface* screen = &screen_surface();
-	if (const gaddr<char> text = tooltip_text(); text) {
+	if (char* const text = tooltip_text(); text) {
 		if (rect) surface_set_clip(screen, civ3::cast<Clip*>(rect));
 		const uint32_t frame = text_back_color();
 		UiRect* box = &tooltip_box();
@@ -66,10 +66,10 @@ void window_present_rectangle(UiRect* rect) {
 		DrawingFont* no_font(0);
 		surface_set_font(screen, font(), no_font, no_font, no_font);
 		surface_set_style0(screen, tooltip_color(), 0xffffffff, 2, 2);
-		if (std::string_view(civ3::chars(text)).find('^') != std::string_view::npos) {
+		if (std::string_view(text).find('^') != std::string_view::npos) {
 			int32_t y = box->top + 1;
-			for (gaddr<char> line = text; ; ) {
-				char* const bytes = civ3::chars(line);
+			for (char* line = text; ; ) {
+				char* const bytes = line;
 				const size_t end = line_end(bytes);
 				if (end != std::string_view::npos) bytes[end] = 0;
 				const auto length = static_cast<uint32_t>(std::strlen(bytes));
@@ -80,14 +80,14 @@ void window_present_rectangle(UiRect* rect) {
 				line += static_cast<int32_t>(end + 1);
 			}
 		} else {
-			surface_draw_text_in_rect(screen, text, civ3::cast<Clip*>(box), static_cast<int32_t>(std::strlen(civ3::chars(text))));
+			surface_draw_text_in_rect(screen, text, civ3::cast<Clip*>(box), static_cast<int32_t>(std::strlen(text)));
 		}
 		grow(box, 1);
 		if (rect) {
 			if (JglSurface* surface = drawing_surface(screen)) surface->reset_clip();
 		}
 	}
-	if (Sprite* cursor = &*window_cursor_sprite()) {
+	if (Sprite* cursor = window_cursor_sprite()) {
 		if (JglObject*& graphics = the_jgl()) graphics->set_sprite_scale(1, 1, 1);
 		sprite_draw(cursor, screen, static_cast<uint32_t>(window_cursor_x()), static_cast<uint32_t>(window_cursor_y()), nullptr);
 	}
@@ -103,7 +103,7 @@ void window_cursor_erase(uint32_t present) {
 	const int32_t x = window_cursor_x(), y = window_cursor_y();
 	const uint32_t w = window_cursor_width(), h = window_cursor_height();
 	surface_copy_area(&pending_surface(), &screen_surface(), 0, 0, static_cast<uint32_t>(x), static_cast<uint32_t>(y), w, h);
-	UiRect* rect = civ3::local_view<UiRect>(rect_value);
+	UiRect* rect = &rect_value;
 	rect->left = x;
 	rect->top = y;
 	rect->right = static_cast<int32_t>(static_cast<uint32_t>(x) + w);
@@ -111,7 +111,7 @@ void window_cursor_erase(uint32_t present) {
 	UiRect* dirty = &window_cursor_dirty();
 	civ3::set_rect(dirty, civ3::get_rect(dirty).united(civ3::get_rect(rect)));
 	if (!present) return;
-	Sprite* cursor = &*window_cursor_sprite();
+	Sprite* cursor = window_cursor_sprite();
 	window_cursor_sprite() = nullptr;
 	window_present_rectangle(dirty);
 	window_cursor_sprite() = cursor;
@@ -122,13 +122,13 @@ void window_cursor_erase(uint32_t present) {
 // The window's tooltip shown above `anchor` (below it where there is no
 // room above), centred on it and kept on the screen, as wide as its widest
 // line and a space at each side.
-void window_show_tip(Window* window, gaddr<char> text, UiRect* at) {
+void window_show_tip(Window* window, char* text, UiRect* at) {
 	if (!text || !at || !font()) return;
 	tooltip_hide();
 	tooltip_owner() = window;
 	int32_t lines = 0, width = 0;
-	for (gaddr<char> line = text; ; ) {
-		char* const bytes = civ3::chars(line);
+	for (char* line = text; ; ) {
+		char* const bytes = line;
 		const size_t end = line_end(bytes);
 		if (end != std::string_view::npos) bytes[end] = 0;
 		const int32_t space = static_cast<int32_t>(font_text_width(font(), source_literals::str_space.ptr()));

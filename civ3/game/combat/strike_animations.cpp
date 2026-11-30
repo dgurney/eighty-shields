@@ -3,7 +3,7 @@
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/engine/animation.h"
@@ -38,7 +38,6 @@ CIV3_STRING(str_sdi_animation, "Art\\Animations\\SDI\\SDI.ini");
 namespace {
 
 using civ3::Animation;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Unit;
@@ -77,13 +76,12 @@ void finish_motion(Unit* u) {
 	}
 }
 void reveal(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> dx_storage{}, dy_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{}, dy_storage{};
+	int32_t& dy = dy_storage;
 	for (int32_t i = 0; i < 9; ++i) {
-		civ3::map::neighbor_offset(i, dx.ptr(), dy.ptr());
-		const int32_t nx = civ3::map::wrap_x(&civ3::the_map(), x + dx.get());
-		const int32_t ny = civ3::map::wrap_y(&civ3::the_map(), y + dy.get());
+		civ3::map::neighbor_offset(i, &dx, &dy);
+		const int32_t nx = civ3::map::wrap_x(&civ3::the_map(), x + dx);
+		const int32_t ny = civ3::map::wrap_y(&civ3::the_map(), y + dy);
 		if (civ3::map::in_bounds(&civ3::the_map(), nx, ny))
 			civ3::players::see_by_units(civ3::player(u->owner), nx, ny);
 	}
@@ -126,12 +124,9 @@ namespace civ3::units {
 
 // 0x005c7e90: Revoke temporary strike visibility around (x, y) if no friendly unit still sees each tile.
 void update_strike_sight(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> next_storage{};
-	civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t dx{};
+	int32_t dy{};
+	int32_t next{};
 	Map* map = &the_map();
 	IdList* units = &the_unit_list();
 	TileUnits* list = &the_tile_units();
@@ -142,12 +137,12 @@ void update_strike_sight(Unit* u, int32_t x, int32_t y) {
 	// Whether a unit of the owner's other than u near (tx, ty) sees the tile.
 	const auto seen_by_another = [&](int32_t tx, int32_t ty) {
 		for (int32_t k = 0; k < 0x31; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
+			map::neighbor_offset(k, &dx, &dy);
 			const int32_t mx = map::wrap_x(map, tx + dx);
 			const int32_t my = map::wrap_y(map, ty + dy);
 			if (!on_map(mx, my) || !map::in_bounds(map, mx, my)) continue;
 			Tile* t = map::tile(map, index(mx, my));
-			int32_t id = tile_units::get(list, static_cast<int32_t>(t->get_unit()), next.ptr());
+			int32_t id = tile_units::get(list, static_cast<int32_t>(t->get_unit()), &next);
 			while (id != -1) {
 				Unit* other(civ3::cast<Unit*>(units->object(id)));
 				if (other && other->owner == u->owner && other != u && can_see_tile(other, tx, ty)) return true;
@@ -165,7 +160,7 @@ void update_strike_sight(Unit* u, int32_t x, int32_t y) {
 		return false;
 	};
 	for (int32_t i = 0; i < 9; ++i) {
-		map::neighbor_offset(i, dx.ptr(), dy.ptr());
+		map::neighbor_offset(i, &dx, &dy);
 		const int32_t nx = map::wrap_x(map, x + dx);
 		const int32_t ny = map::wrap_y(map, y + dy);
 		if (!on_map(nx, ny)) continue;
@@ -204,10 +199,8 @@ void animate_nuke_launch(Unit* u) {
 }
 
 void animate_cruise_missile(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	if (!(preferences(u) & 0x400)) {
 		show(x, y);
 		reveal(u, x, y);
@@ -218,7 +211,7 @@ void animate_cruise_missile(Unit* u, int32_t x, int32_t y) {
 		return;
 	}
 	const int32_t direction = map::direction(x - u->x, y - u->y);
-	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+	map::neighbor_offset(direction, &dx, &dy);
 	const int32_t step_x = dx, step_y = dy;
 	int32_t from_x = map::wrap_x(&the_map(), x - 2 * step_x);
 	int32_t from_y = map::wrap_y(&the_map(), y - 2 * step_y);
@@ -275,7 +268,7 @@ void animate_cruise_missile(Unit* u, int32_t x, int32_t y) {
 
 void animate_sdi(Unit* u, int32_t x, int32_t y) {
 	Animation effect_storage{};
-	Animation* effect = civ3::local_view<Animation>(effect_storage);
+	Animation* effect = &effect_storage;
 	int32_t center_x = (civ3::game::the_interface().screen_tiles().left + civ3::game::the_interface().screen_tiles().right) / 2;
 	const int32_t center_y = (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
 	if ((center_x & 1) != (center_y & 1)) center_x += (center_y & 1) ? 1 : -1;
@@ -342,14 +335,10 @@ void animate_sdi(Unit* u, int32_t x, int32_t y) {
 
 // Animate an air drop flight onto (x, y) and restore camera and unit position.
 void animate_air_drop(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> step_dy_storage{};
-	const civ3::Local<int32_t> step_dy = civ3::local_view<int32_t>(step_dy_storage);
-	civ3::storage_t<int32_t> near_dx_storage{};
-	const civ3::Local<int32_t> near_dx = civ3::local_view<int32_t>(near_dx_storage);
-	civ3::storage_t<int32_t> near_dy_storage{};
-	const civ3::Local<int32_t> near_dy = civ3::local_view<int32_t>(near_dy_storage);
-	civ3::storage_t<int32_t> step_dx_storage{};
-	const civ3::Local<int32_t> step_dx = civ3::local_view<int32_t>(step_dx_storage);
+	int32_t step_dy{};
+	int32_t near_dx{};
+	int32_t near_dy{};
+	int32_t step_dx{};
 	Map* map = &the_map();
 	const int32_t top = civ3::game::the_interface().screen_tiles().top, bottom = civ3::game::the_interface().screen_tiles().bottom;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
@@ -360,9 +349,9 @@ void animate_air_drop(Unit* u, int32_t x, int32_t y) {
 	}
 	const int32_t direction = static_cast<int32_t>(
 		static_cast<uint32_t>(map::direction(x - u->x, y - u->y)));
-	const auto offset = [&](int32_t n, civ3::Local<int32_t> dx, civ3::Local<int32_t> dy) {
-		map::neighbor_offset(n, dx.ptr(), dy.ptr());
-		return std::pair{dx.get(), dy.get()};
+	const auto offset = [&](int32_t n, int32_t& dx, int32_t& dy) {
+		map::neighbor_offset(n, &dx, &dy);
+		return std::pair{dx, dy};
 	};
 	auto [dx, dy] = offset(direction, step_dx, step_dy);
 	int32_t from_x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(x) - static_cast<uint32_t>(dx) * 2));
@@ -455,11 +444,9 @@ void animate_paradrop(Unit* u, int32_t x, int32_t y) {
 
 // 0x005cb990: Fly a strike unit one step and trigger `effect`'s hit animation partway across.
 void animate_strike_flight(Unit* u, int32_t x, int32_t y, int32_t direction, Animation* effect, bool follow) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+	int32_t dx{};
+	int32_t dy{};
+	map::neighbor_offset(direction, &dx, &dy);
 	Map* map = &the_map();
 	int32_t to_x = map::wrap_x(map, dx + x);
 	int32_t to_y = map::wrap_y(map, dy + y);
@@ -509,17 +496,15 @@ void animate_strike_flight(Unit* u, int32_t x, int32_t y, int32_t direction, Ani
 // 0x005ca860: Animate an air strike flyover and hit effect on (x, y).
 void animate_strike(Unit* u, int32_t x, int32_t y) {
 	Animation effect_storage{};
-	Animation* effect = civ3::local_view<Animation>(effect_storage);
+	Animation* effect = &effect_storage;
 	// The original's path is MAX_PATH bytes. The INI's path names the unit
 	// icons' folder line twice, and a line is up to TextReader::line_max - 1
 	// bytes, so this one holds Art\Units\, both, \, .INI and the NUL.
 	civ3::FixedString<sizeof("Art\\Units\\\\.INI") + 2 * (civ3::TextReader::line_max - 1)> path{};
-	civ3::storage_t<int32_t> offset_a_storage{}, offset_b_storage{};
-	const civ3::Local<int32_t> offset_a = civ3::local_view<int32_t>(offset_a_storage);
-	const civ3::Local<int32_t> offset_b = civ3::local_view<int32_t>(offset_b_storage);
-	civ3::storage_t<int32_t> step_dx_storage{}, step_dy_storage{};
-	const civ3::Local<int32_t> step_dx = civ3::local_view<int32_t>(step_dx_storage);
-	const civ3::Local<int32_t> step_dy = civ3::local_view<int32_t>(step_dy_storage);
+	int32_t offset_a{}, offset_b_storage{};
+	int32_t& offset_b = offset_b_storage;
+	int32_t step_dx{}, step_dy_storage{};
+	int32_t& step_dy = step_dy_storage;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
 	const int32_t centre_y =
 	    (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
@@ -540,7 +525,7 @@ void animate_strike(Unit* u, int32_t x, int32_t y) {
 	}
 	const int32_t direction =
 	    map::direction(x - u->x, y - u->y);
-	map::neighbor_offset(direction, offset_b.ptr(), offset_a.ptr());
+	map::neighbor_offset(direction, &offset_b, &offset_a);
 	Map* map = &the_map();
 	const int32_t from_x = map::wrap_x(map, x - 2 * offset_b);
 	const int32_t from_y = map::wrap_y(map, y - 2 * offset_a);
@@ -568,7 +553,7 @@ void animate_strike(Unit* u, int32_t x, int32_t y) {
 	// Each step's tile, from where the unit is, by the original's inlined
 	// wraps; the step's offsets asked anew each time.
 	const auto next = [&] {
-		map::neighbor_offset(direction, step_dx.ptr(), step_dy.ptr());
+		map::neighbor_offset(direction, &step_dx, &step_dy);
 		return std::pair{map::wrap_x(map, u->x + step_dx),
 		                 map::wrap_y(map, u->y + step_dy)};
 	};
@@ -584,7 +569,7 @@ void animate_strike(Unit* u, int32_t x, int32_t y) {
 	const auto [x3, y3] = next();
 	u->x = x3;
 	u->y = y3;
-	map::neighbor_offset(direction, step_dx.ptr(), step_dy.ptr());
+	map::neighbor_offset(direction, &step_dx, &step_dy);
 	animate_move(u, x3, y3, direction, a->holds_art != 0, false);
 	u->unknown_24e = 0;
 	// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
@@ -729,13 +714,11 @@ void animate_nuke_blast(Unit* u, int32_t x, int32_t y) {
 // 0x005cb2a0: Animate a SAM interception on (x, y).
 void animate_interception(Unit* u, int32_t x, int32_t y) {
 	Animation effect_storage{};
-	Animation* effect = civ3::local_view<Animation>(effect_storage);
-	civ3::storage_t<int32_t> offset_a_storage{}, offset_b_storage{};
-	const civ3::Local<int32_t> offset_a = civ3::local_view<int32_t>(offset_a_storage);
-	const civ3::Local<int32_t> offset_b = civ3::local_view<int32_t>(offset_b_storage);
-	civ3::storage_t<int32_t> step_dx_storage{}, step_dy_storage{};
-	const civ3::Local<int32_t> step_dx = civ3::local_view<int32_t>(step_dx_storage);
-	const civ3::Local<int32_t> step_dy = civ3::local_view<int32_t>(step_dy_storage);
+	Animation* effect = &effect_storage;
+	int32_t offset_a{}, offset_b_storage{};
+	int32_t& offset_b = offset_b_storage;
+	int32_t step_dx{}, step_dy_storage{};
+	int32_t& step_dy = step_dy_storage;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
 	const int32_t centre_y =
 	    (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
@@ -756,7 +739,7 @@ void animate_interception(Unit* u, int32_t x, int32_t y) {
 	}
 	const int32_t direction =
 	    map::direction(x - u->x, y - u->y);
-	map::neighbor_offset(direction, offset_a.ptr(), offset_b.ptr());
+	map::neighbor_offset(direction, &offset_a, &offset_b);
 	Map* map = &the_map();
 	const int32_t from_x = map::wrap_x(map, x - 2 * offset_a);
 	const int32_t from_y = map::wrap_y(map, y - 2 * offset_b);
@@ -784,7 +767,7 @@ void animate_interception(Unit* u, int32_t x, int32_t y) {
 	// Each step's tile, from where the unit is, by the original's inlined
 	// wraps; the step's offsets asked anew each time.
 	const auto next = [&] {
-		map::neighbor_offset(direction, step_dx.ptr(), step_dy.ptr());
+		map::neighbor_offset(direction, &step_dx, &step_dy);
 		return std::pair{map::wrap_x(map, u->x + step_dx),
 		                 map::wrap_y(map, u->y + step_dy)};
 	};
@@ -822,12 +805,10 @@ void animate_interception(Unit* u, int32_t x, int32_t y) {
 
 // 0x005c9f10: Animate air combat between `u` and `interceptor` over (x, y).
 void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool won) {
-	civ3::storage_t<int32_t> step_dx_storage{}, step_dy_storage{};
-	const civ3::Local<int32_t> step_dx = civ3::local_view<int32_t>(step_dx_storage);
-	const civ3::Local<int32_t> step_dy = civ3::local_view<int32_t>(step_dy_storage);
-	civ3::storage_t<int32_t> start_dx_storage{}, start_dy_storage{};
-	const civ3::Local<int32_t> start_dx = civ3::local_view<int32_t>(start_dx_storage);
-	const civ3::Local<int32_t> start_dy = civ3::local_view<int32_t>(start_dy_storage);
+	int32_t step_dx{}, step_dy_storage{};
+	int32_t& step_dy = step_dy_storage;
+	int32_t start_dx{}, start_dy_storage{};
+	int32_t& start_dy = start_dy_storage;
 	int32_t centre_x = (civ3::game::the_interface().screen_tiles().right + civ3::game::the_interface().screen_tiles().left) / 2;
 	const int32_t centre_y =
 	    (civ3::game::the_interface().screen_tiles().top + civ3::game::the_interface().screen_tiles().bottom) / 2;
@@ -851,11 +832,11 @@ void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool w
 	Flight mine{}, theirs{};
 	mine.direction =
 	    map::direction(x - u->x, y - u->y);
-	map::neighbor_offset(mine.direction, start_dx.ptr(), start_dy.ptr());
+	map::neighbor_offset(mine.direction, &start_dx, &start_dy);
 	mine.x = map::wrap_x(map, x - 2 * start_dx);
 	mine.y = map::wrap_y(map, y - 2 * start_dy);
 	theirs.direction = mine.direction - 2 < 1 ? mine.direction + 6 : mine.direction - 2;
-	map::neighbor_offset(theirs.direction, step_dx.ptr(), step_dy.ptr());
+	map::neighbor_offset(theirs.direction, &step_dx, &step_dy);
 	theirs.x = map::wrap_x(map, x - 2 * step_dx);
 	theirs.y = map::wrap_y(map, y - 2 * step_dy);
 	civ3::game::the_interface().show_tile(x, y);
@@ -891,7 +872,7 @@ void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool w
 	loser->y = behind.y;
 	// A way's next tile, by the original's inlined wraps.
 	const auto step = [&](const Flight& f) {
-		map::neighbor_offset(f.direction, step_dx.ptr(), step_dy.ptr());
+		map::neighbor_offset(f.direction, &step_dx, &step_dy);
 		return std::pair{map::wrap_x(map, f.x + step_dx),
 		                 map::wrap_y(map, f.y + step_dy)};
 	};
@@ -939,7 +920,7 @@ void animate_air_combat(Unit* u, int32_t x, int32_t y, Unit* interceptor, bool w
 		winner->x = nx;
 		ahead.y = ny;
 		winner->y = ny;
-		map::neighbor_offset(ahead.direction, step_dx.ptr(), step_dy.ptr());
+		map::neighbor_offset(ahead.direction, &step_dx, &step_dy);
 		animate_move(winner, nx, ny, ahead.direction, winner->animation.holds_art != 0, false);
 	}
 	winner->x = winner_x;

@@ -116,7 +116,7 @@ static_assert(sizeof(FlcChunk) == 0x08);
 struct Sprite {
 	vptr vtable;                       // 0x00
 	struct JglSprite* jgl_sprite; // 0x04, JglSprite's slots below
-	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
+	int8_t* path;                // 0x08, a deferred PCX file, or null
 	struct Palette* palette;     // 0x0c, owned, or null
 	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (sprite_capture8)
 	int32_t trimmed_height;            // 0x14
@@ -127,7 +127,7 @@ struct Sprite {
 	uint32_t flags;                    // 0x28, sprite's creation flags
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	CIV3_FIELDS(vtable, jgl_sprite, path, palette, trimmed_width, trimmed_height, width, height, origin_x, origin_y, flags)
-	CIV3_VIRTUAL(delete_vector, 0, gaddr<void>(uint32_t))
+	CIV3_VIRTUAL(delete_vector, 0, void*(uint32_t))
 
 	CIV3_VIRTUAL(scalar_deleting_destructor, 0x00, void(uint32_t))
 
@@ -171,7 +171,7 @@ struct JglPalette;
 struct JglSprite : FlcMediaObject {
 	// The surfaces and palettes are pointers: their views are only declared
 	// here, and a named virtual method's signature takes complete types.
-	CIV3_VIRTUAL(load, 0x04, uint32_t(gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, JglPalette*))
+	CIV3_VIRTUAL(load, 0x04, uint32_t(const uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t, JglPalette*))
 	CIV3_VIRTUAL(copy, 0x0c, void(JglSprite*))
 	CIV3_VIRTUAL(set_palette, 0x10, void(JglPalette*))
 	CIV3_VIRTUAL(palette, jgl_sprite::palette, JglPalette*())
@@ -181,13 +181,13 @@ struct JglSprite : FlcMediaObject {
 	CIV3_VIRTUAL(draw_masked, 0x58, uint32_t(JglSprite*, JglSurface*, uint32_t, uint32_t, JglPalette*))
 	CIV3_VIRTUAL(draw_direct, 0x5c, uint32_t(JglSurface*, uint32_t, uint32_t, JglPalette*))
 	CIV3_VIRTUAL(draw_keyed, 0x74, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t, JglPalette*))
-	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(JglSurface*, uint32_t, uint32_t, gaddr<const uint16_t>, JglPalette*))
-	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(JglSurface*, uint32_t, uint32_t, gaddr<const uint8_t>, JglPalette*))
+	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(JglSurface*, uint32_t, uint32_t, const uint16_t*, JglPalette*))
+	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(JglSurface*, uint32_t, uint32_t, const uint8_t*, JglPalette*))
 	CIV3_VIRTUAL(draw_blended_scaled, 0x88, uint32_t(JglSurface*, JglSurface*, uint32_t, uint32_t,
-	                                                uint32_t, uint32_t, uint32_t, gaddr<const uint8_t>, JglPalette*))
-	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(JglSurface*, JglSurface*, uint32_t, uint32_t, gaddr<const uint8_t>, JglPalette*))
+	                                                uint32_t, uint32_t, uint32_t, const uint8_t*, JglPalette*))
+	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(JglSurface*, JglSurface*, uint32_t, uint32_t, const uint8_t*, JglPalette*))
 	CIV3_VIRTUAL(draw_tinted, 0x94, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t, JglPalette*, uint32_t))
-	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, gaddr<uint8_t>())
+	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, uint8_t*())
 	CIV3_VIRTUAL(pitch, jgl_sprite::pitch, uint32_t())
 	CIV3_VIRTUAL(written, jgl_sprite::written, uint32_t(uint32_t))
 	CIV3_VIRTUAL(width, jgl_sprite::width, uint32_t())
@@ -212,7 +212,7 @@ struct FlcPlayer {
 	Flc* flc;                    // 0x04, or null
 	Sprite sprite;              // 0x08
 	Sprite* cache;               // 0x34, Sprites, one a direction, or null
-	gaddr<uint8_t> chunk;              // 0x38, the next frame's
+	uint8_t* chunk;              // 0x38, the next frame's
 	int32_t frame;                     // 0x3c, the last frame decoded, in the direction's cycle
 	int32_t direction;                 // 0x40, -1 for none yet
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
@@ -227,7 +227,7 @@ struct PaletteEffect {
 	uint8_t active;
 	uint8_t running;
 	uint8_t pad[2];
-	gaddr<void> buffer;
+	void* buffer;
 	CIV3_FIELDS(index, object, active, running, buffer)
 };
 // Original PaletteEffect.object = 4.
@@ -256,9 +256,9 @@ inline constexpr uint32_t Palette::size = sizeof(Palette);
 // plays itself as its player, and the tables of its frames.
 struct Flc {
 	FlcPlayer player;           // 0x00
-	gaddr<uint8_t> data;               // 0x44, the file's bytes, the mapped file's or a copy
-	gaddr<gaddr<uint8_t>> directions;  // 0x48, each direction's first frame
-	gaddr<gaddr<uint8_t>> frames;      // 0x4c, the other frames, direction by direction
+	uint8_t* data;               // 0x44, the file's bytes, the mapped file's or a copy
+	uint8_t** directions;  // 0x48, each direction's first frame
+	uint8_t** frames;      // 0x4c, the other frames, direction by direction
 	uint32_t load_flags;               // 0x50, which the callers pass to open
 	MappedFile* file;            // 0x54, while the data is its view
 	FlcHeader* header;           // 0x58, the data's
@@ -368,7 +368,7 @@ uint32_t flc_black(civ3::Flc* unused_self, FlcChunk* unused_arg_0, civ3::FlcPlay
 
 FlcPlayer* flc_delete(civ3::FlcPlayer* self, uint32_t flags);
 uint32_t flc_index(civ3::Flc* flc, uint32_t direction_count, uint32_t frame_count);
-uint32_t flc_open(civ3::Flc* flc, gaddr<const char> source, uint32_t open_flags, Palette* palette, uint32_t palette_mode);
+uint32_t flc_open(civ3::Flc* flc, const char* source, uint32_t open_flags, Palette* palette, uint32_t palette_mode);
 Sprite* flc_decode_frame(civ3::Flc* flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer* player, civ3::Sprite* target);
 uint32_t flc_chunk(civ3::Flc* flc, FlcChunk* chunk, civ3::FlcPlayer* player, civ3::Sprite* target);
 uint32_t flc_color(civ3::Flc* flc, FlcChunk* chunk);

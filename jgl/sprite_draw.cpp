@@ -85,12 +85,12 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 		Palette* palette(surface->get_palette());
 		if (palette) {
 			palette = civ3::cast<Palette*>(surface->get_palette());
-		} else if (PaletteHolder* holder = &*global_palette_holder()) {
+		} else if (PaletteHolder* holder = global_palette_holder()) {
 			palette = holder->palette;
 		}
 		if (palette) {
 			// The table of the surface's format, which is RGB555 (SurfaceFormat).
-			const civ3::gaddr<uint16_t> table = palette->rgb555_table();
+			uint16_t* const table = palette->rgb555_table();
 			sprite->key = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (static_cast<uint32_t>(sprite->key) & 0xff));
 		}
 	}
@@ -105,7 +105,7 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 	// The sprite's rectangle on the surface, clipped, where the original's
 	// frame has it (ebp-0x14), for IntersectRect.
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	r->left = x;
 	r->top = y;
 	r->right = static_cast<int32_t>(static_cast<uint32_t>(sprite->width) + static_cast<uint32_t>(x));
@@ -121,9 +121,9 @@ uint32_t draw_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-	gaddr<uint8_t> from = sprite->pixels +
-	                2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
-	gaddr<uint8_t> to = surface->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* from = sprite->pixels +
+	                static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+	uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top;
 	const uint32_t width = static_cast<uint32_t>(r->right) - left;
 	// The intersection is not empty, so neither count is 0. The stack audit's
@@ -160,7 +160,7 @@ uint32_t draw_8_to_16_with(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 	if (!sprite->pixels || !surface || !surface->lock_pixels()) return no_pixels;
 	// The sprite's palette, or the global holder's, which the original
 	// takes without asking whether there is a holder.
-	Palette* palette = &*sprite->palette;
+	Palette* palette = sprite->palette;
 	if (!palette) palette = global_palette_holder()->palette;
 	if (!palette) {
 		surface->unlock(1);
@@ -172,7 +172,7 @@ uint32_t draw_8_to_16_with(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 	const uint32_t to_pitch = surface->get_pitch();
 	// The table of the surface's format, which is RGB555 (SurfaceFormat).
 	const uint8_t* const table = civ3::raw_bytes(palette->rgb555_table());
-	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                          const uint8_t index = civ3::raw_bytes(from)[0];
 		                          pixel(table, index, civ3::raw_bytes(to));
 	                          });

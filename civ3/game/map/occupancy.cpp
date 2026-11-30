@@ -8,7 +8,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -139,7 +139,7 @@ int32_t combat_occupier_at(int32_t x, int32_t y, int32_t player, bool by_sight) 
 	int32_t found = none;
 	Map* map = &the_map();
 	if (!civ3::map::in_bounds(map, x, y)) return found;
-	const Stack s{civ3::local_view<int32_t>(x_slot_storage).ptr()};
+	const Stack s{&x_slot_storage};
 	IdList* units = &the_unit_list();
 	for (int32_t slot = s.first(civ3::map::tile_at(map, x, y)); slot != -1; slot = s.after()) {
 		Unit* u = find_unit(units, slot);
@@ -219,7 +219,7 @@ int32_t count_units_at(int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t
 	int32_t y_slot_storage = y;
 	Map* map = &the_map();
 	if (!in_bounds(map, x, y)) return 0;
-	const Stack s{civ3::local_view<int32_t>(y_slot_storage).ptr()};
+	const Stack s{&y_slot_storage};
 	int32_t slot = s.first(civ3::map::tile_at(map, x, y));
 	if (slot == -1) return 0;
 	IdList* units = &the_unit_list();

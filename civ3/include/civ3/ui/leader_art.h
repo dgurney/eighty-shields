@@ -56,7 +56,7 @@ int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int3
 uint32_t leader_art_draw(LeaderArt* self, uint32_t since, Surface* surface);
 // The names of a leader's forward and backward animations (0x004c8470),
 // in the RACE record, by leader_art_load's arguments.
-int32_t leader_art_files(LeaderArt* self, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
+int32_t leader_art_files(LeaderArt* self, char** forward, char** backward, int32_t who,
                          bool is_civilization, int32_t era);
 // The time since the last step forgotten (0x004c8590).
 int32_t leader_art_reset(LeaderArt* self);

@@ -26,7 +26,7 @@ struct TextField {
 
 	Form form;                  // 0x0000
 	ScrollBar scroll_bar;       // 0x0574
-	gaddr<int8_t> text;                // 0x1934, or null for a field without one
+	int8_t* text;                // 0x1934, or null for a field without one
 	// Whether its text or caret changed since it was painted, which its
 	// paint clears: it scrolls the caret's line into view only then.
 	int32_t changed;                   // 0x1938
@@ -78,7 +78,7 @@ namespace ui {
 // left alone; otherwise the text, cut (in the caller's string, a character
 // at a time from its end) to the field's length, is copied into it, the
 // caret put at its end and the field redrawn.
-void text_field_set_text(TextField* self, gaddr<int8_t> text);
+void text_field_set_text(TextField* self, int8_t* text);
 
 // The caret at the text's end and the field redrawn, inlined in the
 // original: the redraw is called from `depth` bytes below c.esp, below the
@@ -86,7 +86,7 @@ void text_field_set_text(TextField* self, gaddr<int8_t> text);
 void text_field_caret_to_end(TextField* self);
 
 // The field's text.
-gaddr<int8_t> text_field_text(TextField* self);
+int8_t* text_field_text(TextField* self);
 
 // The control the list's cursor is on, or none for an
 // empty list.

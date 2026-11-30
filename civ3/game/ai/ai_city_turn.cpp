@@ -18,20 +18,17 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/state.h"
 
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 
 bool strategy(int32_t type, int32_t s) { return (civ3::scenario::unit_type(type)->ai_strategies & civ3::bit(s)) != 0; }
@@ -84,18 +81,18 @@ void sell_replaced(City* city) {
 // builds the type its unit order upgrades to, and rushes an order that
 // pays to rush, by the reason (city_hurry's argument) that it pays for.
 void ai_manage(City* city) {
-	civ3::storage_t<uint8_t> ask_a_storage{};
-	civ3::storage_t<uint8_t> ask_b_storage{};
-	civ3::storage_t<int32_t> walk_storage{};
+	uint8_t ask_a_storage{};
+	uint8_t ask_b_storage{};
+	int32_t walk_storage{};
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	CityOrder order_storage{};
-	CityOrder* order = local_view<CityOrder>(order_storage);
-	civ3::storage_t<int32_t> ask_count_storage{};
-	const gaddr<int32_t> ask_count = civ3::local_view<int32_t>(ask_count_storage).ptr();
-	const gaddr<uint8_t> ask_a = civ3::local_view<uint8_t>(ask_a_storage).ptr(), ask_b = civ3::local_view<uint8_t>(ask_b_storage).ptr();
+	CityOrder* order = &order_storage;
+	int32_t ask_count_storage{};
+	int32_t* const ask_count = &ask_count_storage;
+	uint8_t* const ask_a = &ask_a_storage, *ask_b = &ask_b_storage;
 	Map* map = &the_map();
 	const int32_t own = city->owner;
 	const int16_t land = civ3::map::tile_at(map, city->x, city->y)->get_landmass();
@@ -128,7 +125,7 @@ void ai_manage(City* city) {
 	const auto upgrade = [&](int32_t s) {
 		if (!map::in_bounds(map, int32_t{city->x}, int32_t{city->y})) return;
 		IdList* units = &the_unit_list();
-		const units::Stack walk{civ3::local_view<int32_t>(walk_storage).ptr()};
+		const units::Stack walk{&walk_storage};
 		for (int32_t id = walk.first(civ3::map::tile_at(map, city->x, city->y)); id != -1;
 		     id = walk.after()) {
 			Unit* u = find_unit(units, id);
@@ -141,8 +138,8 @@ void ai_manage(City* city) {
 		const int32_t tiles = at(3, 1, -1, -1) != 0 ? 49 : 81;
 		for (int32_t k = 1; k < tiles; ++k) {
 			map::neighbor_offset(k, dx, dy);
-			const int32_t x = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
-			const int32_t y = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
+			const int32_t x = map::wrap_x(map, int32_t{city->x} + (*dx));
+			const int32_t y = map::wrap_y(map, int32_t{city->y} + (*dy));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 			if (civ3::map::tile_at(map, x, y)->get_landmass() != land) continue;
 			const int32_t holder = map::combat_occupier_at(x, y, own, true);
@@ -194,9 +191,9 @@ void ai_manage(City* city) {
 
 	read_order();
 	if (order->type == City::unit) {
-		civ3::deref(ask_count) = 0;
-		civ3::deref(ask_a) = 0;
-		civ3::deref(ask_b) = 0;
+		(*ask_count) = 0;
+		(*ask_a) = 0;
+		(*ask_b) = 0;
 		if (static_cast<uint8_t>(city->flag_needs(ask_count, ask_a, ask_b)) &&
 		    turns() > 1 &&
 		    city->counts_unit(nullptr, order->id) != 0)

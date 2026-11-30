@@ -35,11 +35,11 @@ static_assert(sizeof(WorldSize) == 0x54);
 
 namespace world_size {
 
-int32_t read(WorldSize* r, gaddr<CrtFile> file);
+int32_t read(WorldSize* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(WorldSize* r, gaddr<CrtFile> file);
+int32_t write(WorldSize* r, CrtFile* file);
 
 } // namespace world_size
 

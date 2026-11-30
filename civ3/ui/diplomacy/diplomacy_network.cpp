@@ -44,7 +44,7 @@ bool same(TripleNode* a, TripleNode* b) {
 // Whether the list holds an offer of the three, as the original walks it
 // (it compares the amount first on some sides; the outcome is the same).
 bool holds(TripleList* l, int32_t category, int32_t sub, int32_t amount) {
-	for (TripleNode* n = &*l->head; n; n = n->next)
+	for (TripleNode* n = l->head; n; n = n->next)
 		if (same(n, category, sub, amount)) return true;
 	return false;
 }
@@ -160,8 +160,8 @@ void diplomacy_form_receive_clear(DiplomacyForm* self, int32_t from) {
 	const bool from_screen = from == civ3::screen_player();
 	TripleList* cleared = from_screen ? their_offers(self) : our_offers(self);
 	TripleList* kept = from_screen ? our_offers(self) : their_offers(self);
-	for (TripleNode* t = &*cleared->head; t; t = t->next) {
-		for (TripleNode* n = &*kept->head; n;) {
+	for (TripleNode* t = cleared->head; t; t = t->next) {
+		for (TripleNode* n = kept->head; n;) {
 			if (!same(n, t)) {
 				n = n->next;
 				continue;
@@ -176,7 +176,7 @@ void diplomacy_form_receive_clear(DiplomacyForm* self, int32_t from) {
 				n = n->next;
 				continue;
 			}
-			TripleNode* next = &*n->next;
+			TripleNode* next = n->next;
 			offered(items, n->item[1]) &= ~uint32_t{DiplomacyForm::by_us};
 			if (from_screen) ++self->our_counts[n->item[0]];
 			else ++self->their_counts[n->item[0]];
@@ -198,7 +198,7 @@ void diplomacy_form_receive_withdraw(DiplomacyForm* self, int32_t from, int32_t 
 	const int32_t side = from_screen ? self->other : civ3::screen_player();
 	TradableItem* items = items_of(self, category);
 	TripleList* list = from_screen ? their_offers(self) : our_offers(self);
-	TripleNode* offer = &*list->head;
+	TripleNode* offer = list->head;
 	for (int32_t k = 0; k < index && offer; ++k) offer = offer->next;
 	if (category == DiplomacyForm::treaties || category == DiplomacyForm::alliances ||
 	    category == DiplomacyForm::embargoes) {
@@ -227,15 +227,13 @@ void diplomacy_form_send_deal(DiplomacyForm* self) {
 	constexpr uint32_t items = 0x264;
 	using Offers = int32_t[items][3];
 
-	civ3::storage_t<Offers> theirs_storage{};
-	civ3::storage_t<Offers> ours_storage{};
-	Offers& ours = ours_storage;
-	Offers& theirs = theirs_storage;
+	Offers theirs{};
+	Offers ours{};
 	std::memset(ours, 0xff, sizeof(Offers));
 	std::memset(theirs, 0xff, sizeof(Offers));
 	const auto copy = [&](TripleList* l, int32_t (&out)[items][3]) {
 		uint32_t k = 0;
-		for (TripleNode* n = &*l->head; n; n = n->next, ++k)
+		for (TripleNode* n = l->head; n; n = n->next, ++k)
 			for (uint32_t w : {2u, 0u, 1u}) out[static_cast<int32_t>(k)][w] = n->item[w];
 	};
 	copy(their_offers(self), theirs);

@@ -19,7 +19,7 @@
 #include "civ3/ui/ui_styles.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
@@ -271,16 +271,16 @@ void aerial_view_set_city(AerialView* self, City* city) {
 }
 
 uint8_t aerial_view_read_site(AerialView* self, City* city, uint8_t initial) {
-	civ3::storage_t<int32_t> dx_storage{};
+	int32_t dx_storage{};
 	City* target = civ3::cast<City*>(city);
 	// neighbor_offset's outputs, where the original's frame has them: the
 	// first in the city's argument slot.
-	civ3::storage_t<int32_t> dy_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	const auto neighbour = [&](int32_t n, int32_t& x, int32_t& y) {
 		map::neighbor_offset(n, dx, dy);
-		x = target->x + deref(dx).get();
-		y = target->y + deref(dy).get();
+		x = target->x + (*dx);
+		y = target->y + (*dy);
 	};
 	self->near_river = 0;
 	// The water among the city's tile and the eight around it.
@@ -352,7 +352,7 @@ void aerial_view_paint(AerialView* self) {
 	aerial_view_draw_terrain(self, self->terrain, self->water);
 	Button* close = &self->close_button;
 	const int32_t left = self->close_box[0], top = self->close_box[1];
-	button_create(close, ::civ3::source_literals::str_none.ptr().as<const char>(), 2, left, top, self->close_box[2] - left, self->close_box[3] - top, self, 0u);
+	button_create(close, civ3::cast<const char*>(::civ3::source_literals::str_none.ptr()), 2, left, top, self->close_box[2] - left, self->close_box[3] - top, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &art_assets::exit_x_sprites()[k];
 	civ3::cast<::civ3::Window*>(close)->refresh();
 	aerial_view_plan_roads(self);
@@ -365,7 +365,7 @@ void aerial_view_mouse_move(AerialView* self, int32_t x, int32_t y) {
 	// The tip's rectangle, where the original's frame has it; the calls go
 	// below it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	if (pixel_under(self, x, y) == 0xff) arrow_back(self);
 	if (self->hovered == -1) {
 		civ3::engine::tooltip_hide();

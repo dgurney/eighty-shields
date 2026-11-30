@@ -185,8 +185,8 @@ struct InterfaceState {
 	ListBoxLook list_box_look;
 	ListBoxSettings list_box_settings;
 	uint32_t list_box_notice;
-	storage_t<ListPartImageDefaults> list_part_image_defaults;
-	storage_t<ListPartLiveDefaults> list_part_live_defaults;
+	ListPartImageDefaults list_part_image_defaults;
+	ListPartLiveDefaults list_part_live_defaults;
 	Sprite menu_scroll_arrows[2];
 	uint8_t keys_off;
 	int32_t zoom_city;
@@ -210,8 +210,8 @@ struct InterfaceState {
 	uint32_t popup_depth_reset;
 	uint32_t popup_owner_size[2];
 	PopupOwner popup_owner;
-	gaddr<int8_t> popup_cancel_label;
-	gaddr<int8_t> popup_ok_label;
+	int8_t* popup_cancel_label;
+	int8_t* popup_ok_label;
 	PopupDefaults popup_defaults;
 	DrawingFont* region_tip_font;
 	ReplayScreen replay_screen;
@@ -261,8 +261,8 @@ struct InterfaceState {
 	// The initializer at 0x00549730 covers cities followed by their walls.
 	Sprite city_sprites[80];
 	Sprite leader_pictures[384];
-	storage_t<edit_field::EditFieldStyle> ui_colors_a;
-	storage_t<edit_field::EditFieldColors> ui_colors_b;
+	edit_field::EditFieldStyle ui_colors_a;
+	edit_field::EditFieldColors ui_colors_b;
 	// The engine's frame sprites for a new window, kept here because its initial
 	// value points at the popup borders, which are the interface's.
 	Sprite* window_frame_initial[11];
@@ -541,8 +541,8 @@ CIV3_SHARED(popup_fonts, interface_state, popup_fonts, DrawingFont*[4]);
 CIV3_SHARED(popup_depth_reset, interface_state, popup_depth_reset, uint32_t);
 CIV3_SHARED_INIT(popup_owner_size, interface_state, popup_owner_size, uint32_t[2], {100, 100});
 CIV3_SHARED(popup_owner, interface_state, popup_owner, PopupOwner);
-CIV3_SHARED(popup_cancel_label, interface_state, popup_cancel_label, gaddr<int8_t>);
-CIV3_SHARED(popup_ok_label, interface_state, popup_ok_label, gaddr<int8_t>);
+CIV3_SHARED(popup_cancel_label, interface_state, popup_cancel_label, int8_t*);
+CIV3_SHARED(popup_ok_label, interface_state, popup_ok_label, int8_t*);
 CIV3_SHARED_INIT(popup_defaults, interface_state, popup_defaults, PopupDefaults, {{1, 1, 255},
                   {0, -1, -1, -1},
                   {-1, -1, -1, -1},

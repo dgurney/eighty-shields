@@ -41,7 +41,7 @@ void city_draw_production_income_icons(City* self, Surface* surface, UiRect* rec
 // advisor's) the leaders are left out and the icons centred on `rect`'s
 // height, else each has its health bar beside it. `*drawn_at` (where not
 // null) is where the next icon would go.
-bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, gaddr<int32_t> drawn_at, int32_t compact, gaddr<int32_t> more);
+bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, int32_t* drawn_at, int32_t compact, int32_t* more);
 
 // The city's HUD icons (the intelligence agency's, the capital's, a spy's
 // and an embassy's) drawn at (x, y), each kept in the city with where it is.

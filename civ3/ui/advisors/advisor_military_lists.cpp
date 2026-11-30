@@ -217,8 +217,7 @@ void military_advisor_arrange(MilitaryAdvisor* self) {
 void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 	// The 0 that a row's vector grows with, where the original's frame has
 	// it.
-	civ3::storage_t<int32_t> zero_storage{};
-	Local<int32_t> zero = civ3::local_view<int32_t>(zero_storage);
+	int32_t zero{};
 	MilitaryAdvisor* screen = self;
 	const bool mine_at_entry = p == civ3::screen_player();
 	const int32_t page = screen->first_type_row[!mine_at_entry];
@@ -258,7 +257,7 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 			const int32_t i = total++;
 			{
 				UnitRow* row = row_at(rows, static_cast<uint32_t>(i));
-				const gaddr<int32_t> emptied = civ3::int_vector::copy(row->last, row->last, row->first);
+				int32_t* const emptied = civ3::int_vector::copy(row->last, row->last, row->first);
 				game::method_noop_2(emptied, row->last);
 				row->last = emptied;
 			}
@@ -268,18 +267,18 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 				if (p == shown_player(self) && shown_player(self) != civ3::screen_player() && !see_units(shown_player(self), debug_called)) continue;
 				if (u->race != player(p)->race) continue;
 				UnitRow* row = row_at(rows, static_cast<uint32_t>(i));
-				const gaddr<int32_t> first = row->first;
-				const int32_t room = first ? row->last.elements_since(first) : 0;
+				int32_t* const first = row->first;
+				const int32_t room = first ? static_cast<int32_t>(row->last - first) : 0;
 				const int32_t used = static_cast<int32_t>(row->count);
 				if (used >= room - 1) {
 					zero = 0;
-					civ3::int_vector::resize_entry(civ3::cast<biq::IntVector*>(row), static_cast<uint32_t>(used + 0xa), zero.ptr());
+					civ3::int_vector::resize_entry(civ3::cast<biq::IntVector*>(row), static_cast<uint32_t>(used + 0xa), &zero);
 				}
 				const uint32_t next = row->count;
 				row->count = next + 1;
 				// The cached row refers to the unit by its list id.
-				const gaddr<int32_t> slot = game::int_vector_at(civ3::cast<biq::IntVector*>(row), next);
-				deref(slot) = id;
+				int32_t* const slot = game::int_vector_at(civ3::cast<biq::IntVector*>(row), next);
+				(*slot) = id;
 			}
 			row_at(rows, static_cast<uint32_t>(i))->type = t;
 			row_at(rows, static_cast<uint32_t>(i))->listed = 1;
@@ -299,8 +298,8 @@ void military_advisor_list_by_type(MilitaryAdvisor* self, int32_t p) {
 
 void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t row_on_page, int32_t p) {
 	// The palette, where the original's frame has it.
-	civ3::storage_t<uint8_t[0x300]> palette_storage{};
-	const gaddr<uint8_t> palette = civ3::local_view<uint8_t[0x300]>(palette_storage).ptr();
+	uint8_t palette_storage[0x300]{};
+	uint8_t* const palette = palette_storage;
 	Surface* surface = &self->form()->surface;
 	const bool mine = p == civ3::screen_player();
 	MilitaryAdvisor* screen = self;
@@ -325,8 +324,8 @@ void military_advisor_draw_type_row(MilitaryAdvisor* self, int32_t i, int32_t ro
 	const uint32_t icon_index = static_cast<uint32_t>(civ3::units::icon_index(type, civ3::screen_player(), 0));
 	int32_t count = 0, over = 0, x = 0;
 	for (int32_t j = 0; j < static_cast<int32_t>(row->count); ++j) {
-		const gaddr<int32_t> first = row->first;
-		if (!first || static_cast<uint32_t>(row->last.elements_since(first)) <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(row);
+		int32_t* const first = row->first;
+		if (!first || static_cast<uint32_t>(static_cast<int32_t>(row->last - first)) <= static_cast<uint32_t>(j)) civ3::game::vector_out_of_range(row);
 		IdList* units = &the_unit_list();
 		Unit* u = civ3::cast<Unit*>(units->object(row->first[j]));
 		if (!u || u->owner != p || !of_family(u->type, type)) continue;
@@ -388,8 +387,8 @@ void military_advisor_draw(MilitaryAdvisor* self) {
 	};
 	const auto sees = [&](int32_t owner) { return owner == civ3::screen_player() || debug_bit(8) || (player(civ3::screen_player())->contact[owner] & Player::military_map); };
 	const auto map = [&](bool redraw, int32_t x, int32_t y) { military_advisor_draw_map(civ3::cast<Form*>(self), redraw, x, y); };
-	Unit* unit = &*self->hovered_unit;
-	City* city = &*self->hovered_city;
+	Unit* unit = self->hovered_unit;
+	City* city = self->hovered_city;
 	const auto fire = [&](auto& last, auto now) {
 		if (last != now) civ3::game::play_sound_effect(0xf);
 		last = now;

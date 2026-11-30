@@ -22,7 +22,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/source_literals.h"
 #include "civ3/game/victory.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/layer_globals.h"
@@ -46,10 +46,8 @@ CIV3_STRING(str_turn_limit_suffix, "2");
 } // namespace
 
 namespace {
-using civ3::Field;
 using civ3::Game;
 using civ3::Player;
-using civ3::gaddr;
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr int32_t player_count = int32_t{Player::count};
 constexpr uint32_t prefs_credits_music = 0x8;
@@ -125,7 +123,7 @@ void show_end_screens(Game* game, int32_t kind, int32_t winner) {
 }
 
 void stop_map_music() {
-	if (civ3::SoundProxy* music = &*civ3::map_music()) music->stop();
+	if (civ3::SoundProxy* music = civ3::map_music()) music->stop();
 }
 
 } // namespace
@@ -135,7 +133,7 @@ namespace civ3::victory {
 void end(int32_t kind, int32_t winner) {
 	Game* game = &the_game();
 	Date date_storage{};
-	Date* date = civ3::local_view<Date>(date_storage);
+	Date* date = &date_storage;
 	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
 	date->io.vtable = CIV3_VTABLE(date_vtable);
 	civ3::date::construct(date);

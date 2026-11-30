@@ -59,7 +59,7 @@ void set_list_fonts(GameMenu* menu, Popup* popup) {
 	constexpr int32_t styles[] = {0, 4, 2};
 	for (uint32_t k = 0; k < 3; ++k)
 		menu->fonts[k] = civ3::ui::font_get(size, styles[k]);
-	civ3::ui::list_part_set_fonts(popup->choices_part(), &*menu->fonts[0], &*menu->fonts[1], &*menu->fonts[2]);
+	civ3::ui::list_part_set_fonts(popup->choices_part(), menu->fonts[0], menu->fonts[1], menu->fonts[2]);
 }
 
 } // namespace
@@ -129,9 +129,9 @@ uint32_t civ3::ui::game_menu_show_map(GameMenu* self) {
 	Popup* popup = &self->popup.popup;
 	self->screen = map_menu;
 	const auto label = text_labels()[the_scenario().map_zoomed ? 0x1f4 : 0x1f5];
-	const gaddr<char> title = engine::text_buffer_check_ptr(&the_text_buffer(), gaddr<const char>(label));
-	engine::text_param_string(0, title.as<const char>(), -1, -1);
-	popup->set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_gmenu_map.ptr(), -1, 0, 0x40, 0);
+	char* const title = engine::text_buffer_check_ptr(&the_text_buffer(), static_cast<const char*>(label));
+	engine::text_param_string(0, civ3::cast<const char*>(title), -1, -1);
+	popup->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_gmenu_map.ptr(), -1, 0, 0x40, 0);
 	set_list_fonts(self, popup);
 	const uint32_t item = static_cast<uint32_t>(popup_show(popup, 0, 0));
 	if (self->flags & 1) return item;
@@ -162,7 +162,7 @@ uint32_t civ3::ui::game_menu_show(GameMenu* self) {
 	Popup* popup = &self->popup.popup;
 	self->screen = main_menu;
 	self->flags = 0;
-	popup->set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_gmenu_main.ptr(), -1, 0, 0x40, 0);
+	popup->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_gmenu_main.ptr(), -1, 0, 0x40, 0);
 	set_list_fonts(self, popup);
 	const uint32_t item = static_cast<uint32_t>(popup_show(popup, 0, 0));
 	if (self->flags & escape_flag) return item;
@@ -172,7 +172,7 @@ switch (item) {
 	case 1:
 		if (civ3::net::is_multiplayer() || game->is_offline_mp) {
 			Popup* no_load = civ3::cast<Popup*>(get_popup_form());
-			no_load->set_script_text(script_path().ptr().as<const char>(), ::source_literals::str_mp_no_load.ptr(), -1, 0, 0x4000, 0);
+			no_load->set_script_text(civ3::cast<const char*>(script_path().ptr()), ::source_literals::str_mp_no_load.ptr(), -1, 0, 0x4000, 0);
 			return static_cast<uint32_t>(popup_show(no_load, 0, 0));
 		}
 		return (civ3::ui::main_screen_load_game(&civ3::the_main_screen()), 0u);

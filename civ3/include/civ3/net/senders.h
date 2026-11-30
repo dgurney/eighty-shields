@@ -5,7 +5,7 @@
 
 #include "civ3/net/state.h"
 #include "civ3/net/mp_setup.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/native.h"
 #include "civ3/net/layer.h"
 #include "civ3/game/city.h"
@@ -19,7 +19,7 @@ namespace civ3::net {
 
 template <class M> M* make_message(M& storage, MessageKind kind = M::kind) {
 	constexpr uint32_t size = sizeof storage;
-	M* message = local_view<M>(storage);
+	M* message = &storage;
 	message_make(&message->head, kind, size, 0u, int32_t{to_all});
 	return message;
 }
@@ -67,7 +67,7 @@ void send_hurry(MpObject* self, int32_t city, int32_t reason);
 // (0x00474650, mp_send_unit_name) The unit with id `unit` named `name`,
 // which main_screen_name_unit sends in a network game for the name the
 // person entered, at most 0x38 characters.
-void send_unit_name(MpObject* self, int32_t unit, gaddr<const char> name);
+void send_unit_name(MpObject* self, int32_t unit, const char* name);
 // (0x00472c10, mp_send_clear_deal) The deal on the diplomacy screen's table
 // with `player` cleared [guess: kind 0x5e's handler, 0x004780f0, clears the
 // screen's offers]: a head alone, sent to the machine of `player`'s record
@@ -93,7 +93,7 @@ void send_rate_change(MpObject* self, int32_t change, uint8_t science);
 // (0x00471eb0, mp_send_queue_set) The city's queue changed.
 void send_queue_set(MpObject* self, City* city, int32_t type, int32_t id, int32_t row, int32_t add, int32_t selected);
 // (0x004720b0, mp_send_city_name) The city named `name`.
-void send_city_name(MpObject* self, City* city, gaddr<const char> name);
+void send_city_name(MpObject* self, City* city, const char* name);
 // (0x00472190, mp_unit_set_state) The state of the unit with id `unit` set,
 // where this machine's player acts.
 void unit_set_state(MpObject* self, int32_t unit, int32_t state);
@@ -120,7 +120,7 @@ void send_mobilization(MpObject* self, int32_t player, int32_t mobilized);
 void send_leave_group(MpObject* self, int32_t unit);
 // (0x004737c0, mp_send_governor) The governor's settings, copied from
 // `general` (14 dwords) and `production` (30).
-void send_governor(MpObject* self, int32_t city, int32_t player, gaddr<const int32_t> general, gaddr<const int32_t> production);
+void send_governor(MpObject* self, int32_t city, int32_t player, const int32_t* general, const int32_t* production);
 // (0x00473b50, mp_send_relation)
 void send_relation(MpObject* self, int32_t from, int32_t to, int32_t which, int32_t value);
 // (0x00473c30, mp_send_end_deals)
@@ -145,7 +145,7 @@ void send_city_rally(MpObject* self, int32_t city, int32_t x, int32_t y);
 void send_defensive_bombard(MpObject* self, int32_t bombarder, int32_t attacker);
 // (0x00474990, mp_send_nuke) The strike, its victims copied from
 // `victims` (8 dwords).
-void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, gaddr<const int32_t> victims, int32_t roll);
+void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, const int32_t* victims, int32_t roll);
 // (0x00474a90, mp_send_missile_tile)
 void send_missile_tile(MpObject* self, int32_t unit, int32_t x, int32_t y);
 // (0x00474b60, mp_send_missile_bombard)
@@ -320,7 +320,7 @@ void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t
 
 // (0x00472a90, mp_send_deal) The trade agreed with `other`, its items copied
 // from `ours` and `theirs` (0x264 of three dwords each).
-void send_deal(MpObject* self, int32_t player, int32_t other, gaddr<const int32_t> theirs, gaddr<const int32_t> ours);
+void send_deal(MpObject* self, int32_t player, int32_t other, const int32_t* theirs, const int32_t* ours);
 
 // (0x004726a0, mp_send_audience) An audience asked of `other`, sent to its
 // machine once since the reset, more than two steps into the bar, where the

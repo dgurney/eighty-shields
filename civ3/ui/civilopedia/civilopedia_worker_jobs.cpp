@@ -7,7 +7,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/civilopedia_records.h"
@@ -45,10 +45,10 @@ CivilopediaMadeEntry* civilopedia_worker_job_construct(CivilopediaMadeEntry* sel
 		e->name[0x3f] = 0;
 		e->key.assign(job->civilopedia_entry.view());
 	} else {
-		biq::WorkerJob* record(crt::operator_new(sizeof(civ3::storage_t<biq::WorkerJob>)).as<biq::WorkerJob>());
+		biq::WorkerJob* record(civ3::cast<biq::WorkerJob*>(crt::operator_new(sizeof(biq::WorkerJob))));
 		self->record_at = record ? civ3::biq::worker_job::construct(record) : nullptr;
-		const gaddr<char> name = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[(labels::build_colony) / 4]);
-		e->name.assign(cstr::view(chars(name)));
+		char* const name = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((labels::build_colony) / 4)]);
+		e->name.assign(cstr::view(name));
 		e->name[0x3f] = 0;
 		e->key.assign("TFRM_Build_Colony");
 	}
@@ -74,10 +74,10 @@ void civilopedia_worker_job_destruct(CivilopediaMadeEntry* self) {
 	free_allowed(e);
 	// Its own record freed, and then once more, by when it is none.
 	if (self->made) {
-		crt::operator_delete(gaddr<void>(self->record_at));
+		crt::operator_delete(static_cast<void*>(self->record_at));
 		self->record_at = nullptr;
 		if (self->made) {
-			crt::operator_delete(gaddr<void>(nullptr));
+			crt::operator_delete(static_cast<void*>(nullptr));
 			self->record_at = nullptr;
 		}
 	}
@@ -90,8 +90,8 @@ void civilopedia_worker_job_page(CivilopediaMadeEntry* self) {
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = key_buffer.ptr();
+	TextReader* reader = &reader_storage;
+	char* const key = key_buffer.ptr();
 	Page page(depth);
 	CivilopediaEntry* e = &self->entry;
 	if (!self->made) self->record_at = &civ3::the_scenario().worker_jobs[e->record];
@@ -152,9 +152,9 @@ void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32
 	// frame has them; the calls go below them.
 	CivilopediaEntry* e = &self->entry;
 	Surface picture_storage{};
-	Surface* picture = civ3::local_view<Surface>(picture_storage);
+	Surface* picture = &picture_storage;
 	Sprite cut_storage{};
-	Sprite* cut = civ3::local_view<Sprite>(cut_storage);
+	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(cut));
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);
@@ -169,9 +169,9 @@ void civilopedia_worker_job_picture(CivilopediaMadeEntry* self, int32_t x, int32
 void civilopedia_worker_job_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, Form* form) {
 	CivilopediaEntry* e = &self->entry;
 	Surface picture_storage{};
-	Surface* picture = civ3::local_view<Surface>(picture_storage);
+	Surface* picture = &picture_storage;
 	Sprite cut_storage{};
-	Sprite* cut = civ3::local_view<Sprite>(cut_storage);
+	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(cut));
 	civ3::engine::surface_init(picture, 0x80, 0x80, 0, 1, 0, 0);

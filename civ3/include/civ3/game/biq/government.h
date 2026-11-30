@@ -78,20 +78,20 @@ struct Government {
 	static constexpr uint32_t slot_count = 1;
 	// The deleting destructor's flags for an array that is freed.
 	static constexpr uint32_t delete_array = 3;
-	CIV3_VIRTUAL(delete_records, deleting_destructor, gaddr<void>(uint32_t))
+	CIV3_VIRTUAL(delete_records, deleting_destructor, void*(uint32_t))
 };
 
 namespace government {
 
-int32_t read(Government* g, gaddr<CrtFile> file);
+int32_t read(Government* g, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Government* g, gaddr<CrtFile> file);
+int32_t write(Government* g, CrtFile* file);
 // A ruler's title of government `gov` for a leader of `gender` (0 or 1),
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
-gaddr<char> leader_title(gaddr<const void> unread, int32_t gov, int32_t gender);
+char* leader_title(const void* unread, int32_t gov, int32_t gender);
 
 } // namespace government
 
@@ -102,7 +102,7 @@ namespace civ3::game {
 civ3::biq::Government* biq_government_construct(civ3::biq::Government* g);
 uint32_t biq_government_destruct(civ3::biq::Government* g);
 
-gaddr<void> biq_government_delete(civ3::biq::Government* g, uint32_t flags);
+void* biq_government_delete(civ3::biq::Government* g, uint32_t flags);
 
 uint32_t biq_government_set_relations(civ3::biq::Government* g, uint32_t count, uint32_t allocate_flag);
 

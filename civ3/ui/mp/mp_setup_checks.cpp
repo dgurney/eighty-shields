@@ -41,12 +41,12 @@ bool human_leader() {
 	       civ3::the_scenario().first_human_player > -1;
 }
 
-void refuse(Popup* shown, gaddr<const char> key) {
+void refuse(Popup* shown, const char* key) {
 	Popup* popup(shown);
 	popup->set_script_text(civ3::script_path().ptr(), key, -1, 0, 0, 0);
 	popup_show(popup, 0, 0);
 }
-void refuse(gaddr<const char> key) { refuse(get_popup_form(), key); }
+void refuse(const char* key) { refuse(get_popup_form(), key); }
 
 bool plays(int32_t kind) {
 	return kind == mp_player::remote || kind == mp_player::ai || kind == mp_player::person;

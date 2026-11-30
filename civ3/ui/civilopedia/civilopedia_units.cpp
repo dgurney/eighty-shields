@@ -3,7 +3,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/civilopedia_records.h"
 
@@ -40,8 +40,8 @@ void civilopedia_unit_page(CivilopediaEntry* self) {
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x288;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	TextReader* reader = &reader_storage;
+	char* const key = civ3::cast<char*>(key_storage);
 	Page page(depth);
 	biq::UnitType* t = civ3::scenario::unit_type(self->record);
 	record_at(self) = t;

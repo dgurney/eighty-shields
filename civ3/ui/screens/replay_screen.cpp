@@ -12,7 +12,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/game/replay.h"
@@ -80,8 +80,8 @@ constexpr uint32_t check_box_sound = 13;
 // The text buffer (temp_str) made a label's text.
 void set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	const gaddr<char> text = civ3::labels::get(offset);
-	civ3::temp_str().append(cstr::view(chars(text)));
+	char* const text = civ3::labels::get(offset);
+	civ3::temp_str().append(cstr::view(text));
 }
 
 // The event list's rows emptied, as the originals inline the name list's
@@ -178,7 +178,7 @@ void replay_screen_set_up(B* self) {
 	// Its local surface, which the pictures are read into, at the
 	// original's place below its exception registration.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
 	const int32_t left = (civ3::the_scenario().screen_width - 0x400) / 2;
 	self->left = left;
@@ -189,9 +189,9 @@ void replay_screen_set_up(B* self) {
 	self->drawn = 0;
 	self->closing = 0;
 	engine::window_create(&self->form, left, top, 0x400, 0x300, nullptr, 0x20, civ3::cast<Window*>(the_main_screen()), nullptr, nullptr);
-	const auto read = [&](gaddr<const char> name) {
-		const gaddr<char> path =
-		    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), true);
+	const auto read = [&](const char* name) {
+		char* const path =
+		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -319,7 +319,7 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 	// The tip's rectangle, whose address goes to the window's invalidate and
 	// its tip, at the original's place.
 	UiRect tip_storage{};
-	UiRect* tip = civ3::local_view<UiRect>(tip_storage);
+	UiRect* tip = &tip_storage;
 	struct Tip {
 		uint32_t rect;
 		B::Place button;
@@ -348,7 +348,7 @@ void replay_screen_mouse_move(B* self, int32_t x, int32_t y) {
 		tip->right = x + 0x14;
 		tip->bottom = y - 0xa;
 		engine::window_invalidate(&self->form.window, tip);
-		civ3::temp_str().assign(cstr::view(chars(civ3::labels::get(t.label))));
+		civ3::temp_str().assign(cstr::view((civ3::labels::get(t.label))));
 		engine::window_show_tip(&self->form.window, temp_str().ptr(), tip);
 		return;
 	}

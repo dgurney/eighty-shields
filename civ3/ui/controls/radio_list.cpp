@@ -11,7 +11,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/raw.h"
@@ -52,7 +52,7 @@ uint32_t make_window(ListBoxBase* part, Form* form, Window* parent, int32_t x, i
 	part->x = x;
 	part->y = y;
 	if (!(parent->flags & 0x1000)) flags |= 0x100000;
-	return engine::window_create(form, x, y, part->window_width, part->window_height, gaddr<const char>(nullptr), flags, parent, nullptr, nullptr);
+	return engine::window_create(form, x, y, part->window_width, part->window_height, static_cast<const char*>(nullptr), flags, parent, nullptr, nullptr);
 }
 
 } // namespace

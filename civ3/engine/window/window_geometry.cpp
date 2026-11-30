@@ -3,7 +3,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
@@ -39,18 +39,18 @@ Offset origin(Window* window) {
 	return result;
 }
 
-void point(Window* window, gaddr<int32_t> x, gaddr<int32_t> y, bool to_screen) {
+void point(Window* window, int32_t* x, int32_t* y, bool to_screen) {
 	const uint32_t dx = static_cast<uint32_t>(window->left + window->area_left);
-	shift(deref(x), to_screen ? dx : -dx);
+	shift((*x), to_screen ? dx : -dx);
 	const uint32_t dy = static_cast<uint32_t>(window->top + window->area_top);
-	shift(deref(y), to_screen ? dy : -dy);
+	shift((*y), to_screen ? dy : -dy);
 	if ((window->flags & 0x20) && window->parent) {
 		point(civ3::cast<Window*>(window->parent), x, y, to_screen);
 		if (window->flags & 0x8000) {
 			const uint32_t px = static_cast<uint32_t>(civ3::cast<Window*>(window->parent)->area_left);
-			shift(deref(x), to_screen ? -px : px);
+			shift((*x), to_screen ? -px : px);
 			const uint32_t py = static_cast<uint32_t>(civ3::cast<Window*>(window->parent)->area_top);
-			shift(deref(y), to_screen ? -py : py);
+			shift((*y), to_screen ? -py : py);
 		}
 	}
 }
@@ -68,25 +68,25 @@ void translate_rect(Window* window, UiRect* rect, bool client) {
 	shift(rect->bottom, offset.y);
 }
 
-void size(Window* window, gaddr<int32_t> width, gaddr<int32_t> height, bool outer) {
+void size(Window* window, int32_t* width, int32_t* height, bool outer) {
 	if (!width || !height) return;
 	const uint32_t flags = window->flags;
 	const uint32_t direction = outer ? 1 : -uint32_t{1};
 	const uint32_t bar = static_cast<uint32_t>(civ3::scroll_bar_width());
-	if (flags & 4) shift(deref(height), bar * direction);
-	if (flags & 8) shift(deref(width), bar * direction);
+	if (flags & 4) shift((*height), bar * direction);
+	if (flags & 8) shift((*width), bar * direction);
 	const uint32_t border = static_cast<uint32_t>(window->frame_top);
 	if (flags & 0x411) {
-		shift(deref(width), border * 2 * direction);
-		shift(deref(height), border * 2 * direction);
+		shift((*width), border * 2 * direction);
+		shift((*height), border * 2 * direction);
 		if (window->frame_bottom != -1)
-			shift(deref(height), (static_cast<uint32_t>(window->frame_bottom) - border) * direction);
+			shift((*height), (static_cast<uint32_t>(window->frame_bottom) - border) * direction);
 	}
 	if (flags & 0x10)
-		shift(deref(height), (static_cast<uint32_t>(window->frame_width) - border) * direction);
+		shift((*height), (static_cast<uint32_t>(window->frame_width) - border) * direction);
 	if (window->refreshed_with && !(flags & 0x20000000)) {
 		const uint32_t extra = static_cast<CompanionWindow*>(window->refreshed_with)->frame_extent();
-		shift(deref(height), extra * direction);
+		shift((*height), extra * direction);
 	}
 }
 
@@ -115,31 +115,31 @@ void rectangle(Window* window, UiRect* rect, bool outer) {
 
 } // namespace
 
-void window_to_screen(Window* window, gaddr<int32_t> x, gaddr<int32_t> y) {
+void window_to_screen(Window* window, int32_t* x, int32_t* y) {
 	point(window, x, y, true);
 }
 
-void window_from_screen(Window* window, gaddr<int32_t> x, gaddr<int32_t> y) {
+void window_from_screen(Window* window, int32_t* x, int32_t* y) {
 	point(window, x, y, false);
 }
 
-void window_origin_to_screen(Window* window, gaddr<int32_t> x, gaddr<int32_t> y) {
+void window_origin_to_screen(Window* window, int32_t* x, int32_t* y) {
 	point(window, x, y, true);
-	shift(deref(x), -static_cast<uint32_t>(window->area_left));
-	shift(deref(y), -static_cast<uint32_t>(window->area_top));
+	shift((*x), -static_cast<uint32_t>(window->area_left));
+	shift((*y), -static_cast<uint32_t>(window->area_top));
 }
 
-void window_origin_from_screen(Window* window, gaddr<int32_t> x, gaddr<int32_t> y) {
+void window_origin_from_screen(Window* window, int32_t* x, int32_t* y) {
 	point(window, x, y, false);
-	shift(deref(x), static_cast<uint32_t>(window->area_left));
-	shift(deref(y), static_cast<uint32_t>(window->area_top));
+	shift((*x), static_cast<uint32_t>(window->area_left));
+	shift((*y), static_cast<uint32_t>(window->area_top));
 }
 
-void window_outer_size(Window* window, gaddr<int32_t> width, gaddr<int32_t> height) {
+void window_outer_size(Window* window, int32_t* width, int32_t* height) {
 	size(window, width, height, true);
 }
 
-void window_inner_size(Window* window, gaddr<int32_t> width, gaddr<int32_t> height) {
+void window_inner_size(Window* window, int32_t* width, int32_t* height) {
 	size(window, width, height, false);
 }
 

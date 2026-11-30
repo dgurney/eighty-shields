@@ -20,7 +20,7 @@ void clear_frame(civ3::Form* form) {
 	form->window.minimum_frame_width = 0;
 	form->window.minimum_frame_height = 0;
 	for (uint32_t i = 0; i < 15; ++i) form->frame_sprites[i] = nullptr;
-	form->background_hook = civ3::popup_background_hook().get();
+	form->background_hook = civ3::popup_background_hook();
 }
 
 } // namespace
@@ -52,7 +52,7 @@ uint32_t civ3::engine::form_reset(civ3::Form* form) {
 	civ3::engine::window_reset(civ3::cast<civ3::Window*>(form));
 	surface_release(&form->surface);
 	clear_frame(form);
-	if (Surface* background = &*form->background_surface) {
+	if (Surface* background = form->background_surface) {
 		background->delete_owned(1);
 		form->background_surface = 0;
 	}
@@ -61,8 +61,8 @@ uint32_t civ3::engine::form_reset(civ3::Form* form) {
 uint32_t civ3::engine::form_measure_frame(civ3::Form* form) {
 	const uint32_t first = form->window.flags & 0x10 ? 0 : 8;
 	const uint32_t second = first ? 9 : 2;
-	civ3::Sprite* top_left = &*form->frame_sprites[static_cast<int32_t>(first)], *top_right = &*form->frame_sprites[static_cast<int32_t>(second)];
-	civ3::Sprite* bottom_left = &*form->frame_sprites[1], *bottom_right = &*form->frame_sprites[3];
+	civ3::Sprite* top_left = form->frame_sprites[static_cast<int32_t>(first)], *top_right = form->frame_sprites[static_cast<int32_t>(second)];
+	civ3::Sprite* bottom_left = form->frame_sprites[1], *bottom_right = form->frame_sprites[3];
 	if (!top_left || !top_right || !bottom_left || !bottom_right) return 0;
 	civ3::Sprite* tl = top_left, *tr = top_right, *bl = bottom_left, *br = bottom_right;
 	const auto sum = [](int32_t a, int32_t b) {

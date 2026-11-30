@@ -9,7 +9,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/ui/controls.h"
 #include "platform/clipboard.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/scroll_bar.h"
@@ -22,13 +22,12 @@
 namespace {
 
 using civ3::TextField;
-using civ3::gaddr;
 namespace ef = civ3::edit_field;
 
-char* text_at(gaddr<int8_t> p) { return civ3::chars(p.as<char>()); }
-int32_t length_at(gaddr<int8_t> text) { return static_cast<int32_t>(std::strlen(text_at(text))); }
+char* text_at(int8_t* p) { return (civ3::cast<char*>(p)); }
+int32_t length_at(int8_t* text) { return static_cast<int32_t>(std::strlen(text_at(text))); }
 // The C runtime's memmove of `from`'s string and its NUL to `to`.
-void move_string(gaddr<int8_t> to, gaddr<int8_t> from) {
+void move_string(int8_t* to, int8_t* from) {
 	const char* const source = text_at(from);
 	std::memmove(text_at(to), source, std::strlen(source) + 1);
 }
@@ -41,7 +40,7 @@ int32_t beep() { return 1; }
 // The selection deleted, the text from its end moved to its start; the
 // caret where the selection started, or (`keep_caret`) where it was.
 void delete_selection(TextField* f, int32_t lead) {
-	const gaddr<int8_t> text = f->text;
+	int8_t* const text = f->text;
 	const int32_t anchor = f->selection, caret = f->caret;
 	if (anchor < caret) {
 		move_string(text + anchor, text + caret);
@@ -81,12 +80,12 @@ constexpr uint32_t shift_flag = 0x10000, control_flag = 0x20000;
 // to its caret is less than its jgl surface's less its padding each side.
 bool civ3::ui::edit_field_caret_fits(TextField* f) {
 	civ3::FixedString<ef::mask_size> buffer_storage{};
-	const gaddr<char> buffer = buffer_storage.ptr();
+	char* const buffer = buffer_storage.ptr();
 	civ3::Surface* surface = &f->form.surface;
-	if (ef::masked(f)) ef::mask(f, buffer.as<char>());
+	if (ef::masked(f)) ef::mask(f, civ3::cast<char*>(buffer));
 	const int32_t room = ef::surface_width(surface);
-	const gaddr<int8_t> from = ef::masked(f) ? buffer.as<int8_t>() : f->text + f->first_shown;
-	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, from.as<const char>(), static_cast<uint32_t>(f->caret - f->first_shown)));
+	int8_t* const from = ef::masked(f) ? civ3::cast<int8_t*>(buffer) : f->text + f->first_shown;
+	const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(from), static_cast<uint32_t>(f->caret - f->first_shown)));
 	return width < room - 2 * f->padding;
 }
 // The offset of its text under (x, y) (0x00625bc0), the point kept inside
@@ -96,19 +95,19 @@ bool civ3::ui::edit_field_caret_fits(TextField* f) {
 // caret, or (left of the padding) one character less shown and the first;
 // in one of several lines, the same along the line under the point (the
 // line's start left of the padding), -1 for none.
-int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y, gaddr<gaddr<const char>> lines, int32_t input_count_slot) {
+int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y, const char** lines, int32_t input_count_slot) {
 	int32_t input_x_slot_storage = input_x;
-	gaddr<const char> line_storage[ef::line_capacity]{};
+	const char* line_storage[ef::line_capacity]{};
 	civ3::FixedString<ef::mask_size> buffer_storage{};
-	const gaddr<char> buffer = buffer_storage.ptr();
-	const Local<int32_t> x_slot = civ3::local_view<int32_t>(input_x_slot_storage), count_slot = civ3::local_view<int32_t>(input_count_slot);
+	char* const buffer = buffer_storage.ptr();
+	int32_t& x_slot = input_x_slot_storage, &count_slot = input_count_slot;
 	civ3::Surface* surface = &f->form.surface;
 	// The point kept in the surface, the original keeping x in its slot.
 	int32_t x = input_x > 0 ? input_x : 0;
-	x_slot.set(x);
+	x_slot = x;
 	if (x >= ef::surface_width(surface) - 1) {
 		x = ef::surface_width(surface) - 1;
-		x_slot.set(x);
+		x_slot = x;
 	}
 	int32_t y = input_y > 0 ? input_y : 0;
 	if (y >= ef::surface_height(surface) - 1) y = ef::surface_height(surface) - 1;
@@ -116,11 +115,11 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 		const int32_t height = ef::surface_height(surface);
 		return civ3::checked_div(height, ef::line_height(f), "edit_field_hit");
 	};
-	const auto along = [&](gaddr<int8_t> from) {
+	const auto along = [&](int8_t* from) {
 		const int32_t n = length_at(from);
 		int32_t k = 0;
 		while (k < n) {
-			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, from.as<const char>(), static_cast<uint32_t>(k))) >= x) break;
+			if (static_cast<int32_t>(civ3::engine::surface_text_width_n(surface, civ3::cast<const char*>(from), static_cast<uint32_t>(k))) >= x) break;
 			++k;
 		}
 		return k;
@@ -131,28 +130,28 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 			return f->first_shown;
 		}
 		x -= f->padding;
-		x_slot.set(x);
-		gaddr<int8_t> from = f->text + static_cast<uint32_t>(f->first_shown);
+		x_slot = x;
+		int8_t* from = f->text + f->first_shown;
 		if (ef::masked(f)) {
-			ef::mask(f, buffer.as<char>());
-			from = buffer.as<int8_t>();
+			ef::mask(f, civ3::cast<char*>(buffer));
+			from = civ3::cast<int8_t*>(buffer);
 		}
 		if (!text_at(from)[0]) return 0;
 		const int32_t k = along(from);
 		return k < f->caret ? f->first_shown + k - 1 : f->first_shown + k;
 	}
 	if (!lines) {
-		lines = local_view<gaddr<const char>[ef::line_capacity]>(line_storage);
-		edit_field_wrap(f, lines, count_slot.ptr());
+		lines = line_storage;
+		edit_field_wrap(f, lines, &count_slot);
 	}
 	const int32_t row = civ3::checked_div(y, ef::line_height(f), "edit_field_hit") +
 	                    f->scroll_bar.position;
-	if (row >= count_slot.get()) return -1;
-	const gaddr<const char> start = elements(lines)[row];
-	if (x < f->padding) return start.as<int8_t>() - f->text;
+	if (row >= count_slot) return -1;
+	const char* const start = lines[row];
+	if (x < f->padding) return civ3::cast<int8_t*>(start) - f->text;
 	x -= f->padding;
-	x_slot.set(x);
-	return along(start.as<int8_t>()) + (start.as<int8_t>() - f->text);
+	x_slot = x;
+	return along(civ3::cast<int8_t*>(start)) + (civ3::cast<int8_t*>(start) - f->text);
 }
 // A character (slot 0x8c, 0x00624b50; `ch`, or 0 for a key without one,
 // and its key): in a field of one line, Ctrl+C and Ctrl+X copy the
@@ -163,7 +162,7 @@ int32_t civ3::ui::edit_field_hit(TextField* f, int32_t input_x, int32_t input_y,
 // for the control characters and the others.
 int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 	const int32_t rows = ef::rows(f, "edit_field_character");
-	const gaddr<int8_t> text = f->text;
+	int8_t* const text = f->text;
 	if (rows <= 1 && (key & control_flag)) {
 		key &= ~control_flag;
 		if (key == 'C' || key == 'X') {
@@ -205,7 +204,7 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 					// The runtime's strncat of each, up to the limit.
 					const auto append = [&](const char* from) {
 						const int32_t room = static_cast<int32_t>(f->length) - length_at(text);
-						const gaddr<int8_t> end = text + length_at(text);
+						int8_t* const end = text + length_at(text);
 						const size_t n = std::min(std::strlen(from), static_cast<size_t>(static_cast<uint32_t>(room)));
 						char* const output = text_at(end);
 						std::memmove(output, from, n);
@@ -239,7 +238,7 @@ int32_t civ3::ui::edit_field_character(TextField* f, int32_t ch, uint32_t key) {
 		f->selection = from + 1;
 	} else {
 		if (length_at(text) == 0xff) return beep();
-		const gaddr<int8_t> at = text + caret;
+		int8_t* const at = text + caret;
 		if (text_at(at)[0]) move_string(at + 1, at);
 		else text_at(at)[1] = 0;
 		text_at(text)[f->caret] = static_cast<char>(ch);
@@ -280,7 +279,7 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 	const auto keep_shown = [&] {
 		if (rows <= 1 && f->caret < f->first_shown) f->first_shown = f->caret;
 	};
-	const gaddr<int8_t> text = f->text;
+	int8_t* const text = f->text;
 	switch (key & 0xffff) {
 	case 8: { // Backspace
 		if (f->modifiers) return beep();
@@ -288,7 +287,7 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 			delete_selection(f, 1);
 		} else {
 			if (f->caret == 0) return beep();
-			const gaddr<int8_t> at = text + static_cast<uint32_t>(f->caret);
+			int8_t* const at = text + f->caret;
 			if (text_at(at)[0]) move_string(at - 1, at);
 			else text_at(at - 1)[0] = 0;
 		}
@@ -301,10 +300,10 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 		const int32_t n = length_at(text);
 		f->caret = n;
 		if (!shift) f->selection = n;
-		gaddr<int8_t> from = text + n;
+		int8_t* from = text + n;
 		while (from > f->text) {
 			const int32_t room = ef::surface_width(ef::surface(f));
-			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), from.as<const char>()));
+			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(ef::surface(f), civ3::cast<const char*>(from)));
 			if (width >= room - 2 * f->padding) break;
 			from -= 1;
 		}
@@ -326,9 +325,9 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 		}
 		int32_t step = 1;
 		if (f->modifiers & TextField::control) {
-			const gaddr<int8_t> at = text + caret;
+			int8_t* const at = text + caret;
 			if (text_at(at - 1)[0] != ' ') {
-				gaddr<int8_t> back = at - 1;
+				int8_t* back = at - 1;
 				while (back > text && text_at(back)[0] != ' ') back -= 1;
 				step = back ? at - back : caret;
 			}
@@ -341,13 +340,13 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 	case 0x27: { // Right, by a word with Ctrl; past the end it adds a space
 		int32_t step = 1;
 		if ((f->modifiers & TextField::control) && text_at(text)[f->caret] != ' ') {
-			const std::string_view suffix = civ3::cstr::view(text_at(text + static_cast<uint32_t>(f->caret)));
+			const std::string_view suffix = civ3::cstr::view(text_at(text + f->caret));
 			const size_t space = suffix.find(' ');
 			step = static_cast<int32_t>(space == std::string_view::npos ? suffix.size() : space + 1);
 		}
 		f->caret += step;
 		if (f->caret > static_cast<int32_t>(f->length)) f->caret = static_cast<int32_t>(f->length);
-		const gaddr<int8_t> before = f->text + static_cast<uint32_t>(f->caret) - 1;
+		int8_t* const before = f->text + f->caret - 1;
 		if (!text_at(before)[0]) {
 			if (length_at(f->text) == static_cast<int32_t>(f->length)) return beep();
 			text_at(before)[0] = ' ';
@@ -359,19 +358,18 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 	}
 	case 0x26: case 0x28: { // Up and Down: the offset a line above or below
 		if (rows <= 1) return 0;
-		civ3::storage_t<int32_t> count_storage{};
-		civ3::storage_t<int32_t> y_at_storage{};
-		const Local<int32_t> y_at = civ3::local_view<int32_t>(y_at_storage), count = civ3::local_view<int32_t>(count_storage);
-		civ3::storage_t<int32_t> x_at_storage{};
-		const Local<int32_t> x_at = civ3::local_view<int32_t>(x_at_storage);
-		civ3::storage_t<gaddr<const char>[ef::line_capacity]> lines_storage{};
-		const gaddr<gaddr<const char>> lines = civ3::local_view<gaddr<const char>[ef::line_capacity]>(lines_storage);
-		edit_field_wrap(f, lines, count.ptr());
-		edit_field_caret_point(f, lines, count.get(), f->caret, x_at.ptr(), y_at.ptr());
+		int32_t count_storage{};
+		int32_t y_at_storage{};
+		int32_t& y_at = y_at_storage, &count = count_storage;
+		int32_t x_at{};
+		const char* lines_storage[ef::line_capacity]{};
+		const char** const lines = lines_storage;
+		edit_field_wrap(f, lines, &count);
+		edit_field_caret_point(f, lines, count, f->caret, &x_at, &y_at);
 		const int32_t line_height = ef::line_height(f);
-		const int32_t y = y_at.get() + ((key & 0xffff) == 0x26 ? -line_height : line_height);
+		const int32_t y = y_at + ((key & 0xffff) == 0x26 ? -line_height : line_height);
 		if (y < 0) return 1;
-		const int32_t at = civ3::ui::edit_field_hit(f, x_at.get(), y, lines, count.get());
+		const int32_t at = civ3::ui::edit_field_hit(f, x_at, y, lines, count);
 		if (at < 0) return 1;
 		f->caret = at;
 		follow();
@@ -382,7 +380,7 @@ int32_t civ3::ui::edit_field_key(TextField* f, uint32_t key) {
 		if (f->selection != f->caret) {
 			delete_selection(f, 0);
 		} else {
-			const gaddr<int8_t> at = text + static_cast<uint32_t>(f->caret);
+			int8_t* const at = text + f->caret;
 			if (!text_at(at)[0]) return beep();
 			move_string(at, at + 1);
 		}
@@ -403,7 +401,7 @@ using civ3::engine::window_system;
 // local, which the caret then holds an offset to).
 void caret_to(TextField* f, int32_t x, int32_t y) {
 	const int32_t old = f->caret;
-	f->caret = civ3::ui::edit_field_hit(f, x, y, civ3::gaddr<civ3::gaddr<const char>>(nullptr), 1);
+	f->caret = civ3::ui::edit_field_hit(f, x, y, static_cast<const char**>(nullptr), 1);
 	if (f->caret < 0) f->caret = old;
 }
 

@@ -24,7 +24,7 @@ void pad(uint8_t* out, uint32_t d, uint32_t n) {
 } // namespace
 
 // Forward byte-align, dword copy, tail byte copy, and zero-padding matching MSVC 6's overlap behavior.
-civ3::gaddr<char> civ3::crt::strncpy_msvc(gaddr<char> dst, gaddr<const char> src, uint32_t n) {
+char* civ3::crt::strncpy_msvc(char* dst, const char* src, uint32_t n) {
 	const uint8_t* const in = civ3::raw_bytes(src);
 	uint8_t* const out = civ3::raw_bytes(dst);
 	uint32_t s = 0, d = 0;

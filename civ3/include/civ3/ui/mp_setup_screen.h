@@ -378,7 +378,7 @@ void mp_session_settings_changed(MpSession* self, int32_t id);
 void mp_session_take_loaded_players(MpSession* self);
 // (0x00493b40) The scenario at `path` loaded for the session, and sent to
 // the other machines' people: whether it loaded.
-uint8_t mp_session_load_scenario(MpSession* self, gaddr<const char> path);
+uint8_t mp_session_load_scenario(MpSession* self, const char* path);
 void mp_session_take_leader(MpSession* self, int32_t slot);
 // The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
 // asked until they are not empty and no other machine's player has the

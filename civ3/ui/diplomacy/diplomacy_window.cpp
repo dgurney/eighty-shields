@@ -14,7 +14,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/net/session_messages.h"
 #include "civ3/source_literals.h"
@@ -61,7 +61,7 @@ CIV3_STRING(str_pick_whom, "PICKWHOM");
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(diplomacy_music_names, diplomacy_music_names, gaddr<const char>[20], {
+CIV3_GLOBAL_INIT(diplomacy_music_names, diplomacy_music_names, const char*[20], {
 	str_diplomacy_music_names_0.ptr(),
 	str_diplomacy_music_names_1.ptr(),
 	str_diplomacy_music_names_2.ptr(),
@@ -93,8 +93,8 @@ namespace {
 
 // A list's offers deleted, and it emptied.
 void empty(TripleList* list) {
-	for (TripleNode* offer = &*list->head; offer;) {
-		TripleNode* next = &*offer->next;
+	for (TripleNode* offer = list->head; offer;) {
+		TripleNode* next = offer->next;
 		offer->delete_with(1);
 		offer = next;
 	}
@@ -137,7 +137,7 @@ int32_t diplomacy_form_poll(DiplomacyForm* self) {
 
 void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
 	if (civ3::engine::window_shown(&the_right_click_menu().menu.form.window)) window_dismiss(&the_right_click_menu().menu.form.window);
-	if (SoundProxy* music = &*map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(0, ~0u, 3000);
+	if (SoundProxy* music = map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(0, ~0u, 3000);
 	self->book_cursor = 0;
 	if (self->other > 0) {
 		// The tune of the other's culture group: the early or the late one by
@@ -151,10 +151,10 @@ void diplomacy_form_open(DiplomacyForm* self, uint32_t how) {
 		    civ3::the_scenario().civilizations[player(self->other)->race].culture_group;
 		const auto names = image_strings::diplomacy_music_names();
 		const uint32_t theme = (late ? 2u : 0u) + (war ? 0u : 1u);
-		const gaddr<const char> name = names[static_cast<int32_t>(5 * theme + static_cast<uint32_t>(group))];
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), gaddr<const char>(name), true);
+		const char* const name = names[static_cast<int32_t>(5 * theme + static_cast<uint32_t>(group))];
+		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(name), true);
 		civ3::engine::sound_wave_open(tune, path, 0x102);
-		if (SoundProxy* inner = &*tune->inner) {
+		if (SoundProxy* inner = tune->inner) {
 			if (civ3::engine::library_sound(inner).is_loaded()) civ3::engine::sound_mixer_add(&the_sound_wave_manager(), 0, tune);
 		}
 		civ3::engine::sound_fade_parameters(tune, ~0u, 0, 1500);
@@ -167,7 +167,7 @@ void diplomacy_form_leave(DiplomacyForm* self, uint8_t keep_art) {
 	self->open = 0;
 	civ3::cast<::civ3::Window*>(self)->end_modal();
 	window_close(civ3::cast<Window*>(self));
-	if (SoundProxy* music = &*map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(~0u, 0, 2000);
+	if (SoundProxy* music = map_music()) civ3::cast<civ3::SoundPlaylist*>(music)->fade(~0u, 0, 2000);
 	civ3::engine::sound_fade_out(&diplomacy_music(), 2000);
 	if (!keep_art) leader_art_close(&self->leader);
 	if (!civ3::net::is_multiplayer()) return;
@@ -189,9 +189,9 @@ void diplomacy_form_leave(DiplomacyForm* self, uint8_t keep_art) {
 bool diplomacy_form_confirm_war(DiplomacyForm*, int32_t other) {
 	// The popup, where the original's frame has it; the calls go below it.
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	construct_game_popup(popup);
-	const auto ask = [&](gaddr<const char> key) {
+	const auto ask = [&](const char* key) {
 		civ3::cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(~0u), 0, 0, 0);
 		return civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
 	};
@@ -209,11 +209,11 @@ bool diplomacy_form_confirm_war(DiplomacyForm*, int32_t other) {
 int32_t diplomacy_form_choose_player(DiplomacyForm*, int32_t me) {
 	// The popup, where the original's frame has it; the calls go below it.
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	construct_game_popup(popup);
 	popup_player_list() = 6;
 	civ3::ui::popup_form_set_text(civ3::cast<civ3::Popup*>(popup), civ3::script_path().ptr(), ::source_literals::str_pick_whom.ptr(), -1, nullptr, 0x40, nullptr);
-	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
+	const auto append = [&](const char* text) { civ3::temp_str().append(cstr::view(text)); };
 	bool any = false;
 	// Each other player in the game whom it has met: the civilization's
 	// formal name, then at war or at peace with it.
@@ -255,12 +255,12 @@ void diplomacy_form_send_chat(DiplomacyForm* self) {
 		net::ChatMessage message;
 		char spill[5];
 	} message_storage{};
-	net::ChatMessage* message = civ3::local_view<net::ChatMessage>(message_storage.message);
+	net::ChatMessage* message = &(message_storage.message);
 	TextField* chat = &self->chat;
-	const std::string_view typed = cstr::view(chars(chat->text.as<char>()));
+	const std::string_view typed = cstr::view((civ3::cast<char*>(chat->text)));
 	if (typed == std::string_view(::civ3::source_literals::str_none.get())) return;
 	copy.assign(typed);
-	text_field_set_text(chat, ::civ3::source_literals::str_none.ptr().as<int8_t>());
+	text_field_set_text(chat, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = civ3::screen_player();

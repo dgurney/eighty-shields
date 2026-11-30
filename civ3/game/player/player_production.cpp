@@ -18,7 +18,7 @@
 
 #include "civ3/game/interface.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/senders.h"
 #include "civ3/net/multiplayer.h"
@@ -53,7 +53,6 @@ CIV3_STRING(str_summary_low_treasury, "SUMMARY_LOW_TREASURY");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -151,16 +150,13 @@ void barbarians(Player* p) {
 		    (civ3::random::draw(&game->random, 8) & 0xFFFF) != 0)
 			continue;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
-		civ3::storage_t<int32_t> direction_storage{};
-		const civ3::Local<int32_t> direction = civ3::local_view<int32_t>(direction_storage);
-		if (!civ3::map::sea_direction(map, cx, cy, p->id, direction.ptr(), nullptr) ||
+		int32_t direction{};
+		if (!civ3::map::sea_direction(map, cx, cy, p->id, &direction, nullptr) ||
 		    direction == 0)
 			continue;
-		civ3::storage_t<int32_t> dx_storage{};
-		const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-		civ3::storage_t<int32_t> dy_storage{};
-		const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-		civ3::map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+		int32_t dx{};
+		int32_t dy{};
+		civ3::map::neighbor_offset(direction, &dx, &dy);
 		const int32_t nx = civ3::map::wrap_x(map, cx + dx);
 		const int32_t ny = civ3::map::wrap_y(map, cy + dy);
 		Tile* there = civ3::map::tile_at(nx, ny);

@@ -25,7 +25,7 @@ struct RegionEntry {
 	UiRect rect;                // 0x04, right and bottom excluded
 	int32_t detail;                    // 0x14
 	int32_t id;                        // 0x18
-	gaddr<int8_t> tooltip;               // 0x1c, owned; null when none
+	int8_t* tooltip;               // 0x1c, owned; null when none
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	CIV3_FIELDS(vtable, rect, detail, id, tooltip)
 };

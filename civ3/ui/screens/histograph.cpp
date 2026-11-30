@@ -1,6 +1,6 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
@@ -78,7 +78,7 @@ DrawingFont* font(uint32_t size, uint32_t style = 0) {
 }
 // A text wrapped at (x, y) to `width`, or right-aligned, or fitted; each
 // gives the y after it.
-int32_t wrapped(Surface* surface, gaddr<char> text, int32_t x, int32_t y, int32_t width) {
+int32_t wrapped(Surface* surface, char* text, int32_t x, int32_t y, int32_t width) {
 	return static_cast<int32_t>(civ3::engine::surface_draw_wrapped_at(surface, text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(width)));
 }
 int32_t fitted(Surface* surface, int32_t x, int32_t y, int32_t width) {
@@ -91,10 +91,10 @@ int32_t wrapped_right(Surface* surface, int32_t x, int32_t y, int32_t width) {
 // that is the C runtime's vsprintf of its arguments, whose formatting
 // (the C runtime's _output) sprintf shares. An int, or a double, which
 // takes two of its arguments' dwords.
-void format_int(gaddr<const char> fmt, int32_t v) {
+void format_int(const char* fmt, int32_t v) {
 	crt::sprintf_msvc(civ3::temp_str().ptr(), fmt, v);
 }
-void format_double(gaddr<const char> fmt, double v) {
+void format_double(const char* fmt, double v) {
 	crt::sprintf_msvc(civ3::temp_str().ptr(), fmt, v);
 }
 void append_decimal(int32_t v) {
@@ -114,14 +114,14 @@ void clear_ranks(Ranks ranks) {
 	}
 }
 void sort_ranks(Ranks ranks, int32_t count) {
-	crt::qsort(ranks, static_cast<uint32_t>(count), sizeof(HistographRank), code_of<&histograph_compare>().as<int32_t(gaddr<const void>, gaddr<const void>)>());
+	crt::qsort(ranks, static_cast<uint32_t>(count), sizeof(HistographRank), code_of<&histograph_compare>().as<int32_t(const void*, const void*)>());
 }
 
 // A ranked civilization's name into temp_str, with a colon, cut with
 // "...:" a letter at a time while it is wider than the ranking's column.
-void ranked_name(Surface* surface, gaddr<char> name) {
+void ranked_name(Surface* surface, char* name) {
 	temp_clear();
-	civ3::temp_str().append(cstr::view(chars(name)));
+	civ3::temp_str().append(cstr::view(name));
 	civ3::temp_append(::civ3::source_literals::str_colon_short.ptr());
 	const auto wide = [&] { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > name_width; };
 	if (!wide()) return;
@@ -208,9 +208,9 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 	// The two dates' objects, in the original's frame, which is aligned to 8
 	// bytes; the calls below them.
 	Date first_date_storage{};
-	Date* first_date = civ3::local_view<Date>(first_date_storage);
+	Date* first_date = &first_date_storage;
 	Date last_date_storage{};
-	Date* last_date = civ3::local_view<Date>(last_date_storage);
+	Date* last_date = &last_date_storage;
 	Surface* own = &self->form.surface;
 	// The rows' step through the span: the span over the rows less one.
 	const float step = static_cast<float>(static_cast<double>(to - from) / static_cast<double>(rows - 1));
@@ -219,7 +219,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 	set_font(own, self->graph_font);
 	if (plain) left = top = 0;
 	// The first turn of the span.
-	HistoryTurn* t = &*the_history().first;
+	HistoryTurn* t = the_history().first;
 	if (!t) return;
 	const int32_t axis = self->axis;
 	for (;;) {
@@ -257,7 +257,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 		const float next_at = static_cast<float>(static_cast<double>(k + 1) * static_cast<double>(step) + static_cast<double>(origin));
 		float weight = 1.0f, next_share = 0.0f;
 		int32_t key;
-		HistoryTurn* next = &*t->next;
+		HistoryTurn* next = t->next;
 		if (self->axis == VictoryStatus::turns) {
 			if (!next) {
 				key = t->turn;
@@ -269,7 +269,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 				weight = static_cast<float>(1.0 - fraction);
 				key = next->turn;
 				const int32_t last = civ3::ftol(next_at);
-				for (HistoryTurn* n = &*t->next; n; n = t->next) {
+				for (HistoryTurn* n = t->next; n; n = t->next) {
 					if (n->turn > last) break;
 					t = n;
 				}
@@ -285,7 +285,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 			    (static_cast<double>(at) - static_cast<double>(t->year)) / static_cast<double>(next->year - t->year);
 			next_share = static_cast<float>(fraction);
 			weight = static_cast<float>(1.0 - fraction);
-			for (HistoryTurn* n = &*t->next; n; n = t->next) {
+			for (HistoryTurn* n = t->next; n; n = t->next) {
 				// False for NaN (fcom sets C0|C2|C3), advancing as original did.
 				if (std::floor(static_cast<double>(next_at)) < static_cast<double>(n->year)) break;
 				t = n;
@@ -304,7 +304,7 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 			} else {
 				// The row's turn's year and its fraction's share of the years
 				// to the next turn.
-				HistoryTurn* r = row_turn, *n = &*r->next;
+				HistoryTurn* r = row_turn, *n = r->next;
 				const double part = n ? static_cast<double>(n->year - r->year) * static_cast<double>(next_share) : 0.0;
 				year = civ3::ftol(static_cast<double>(r->year) + part);
 			}
@@ -328,14 +328,10 @@ void histograph_draw_graph(VictoryStatus* self, int32_t from, int32_t to, Surfac
 void histograph_draw_side(VictoryStatus* self) {
 	// The score's parts that game_turn_score fills, and the ranking, above
 	// the calls in the original's aligned frame.
-	civ3::storage_t<int32_t> future_storage{};
-	const Local<int32_t> future = civ3::local_view<int32_t>(future_storage);
-	civ3::storage_t<int32_t> content_storage{};
-	const Local<int32_t> content = civ3::local_view<int32_t>(content_storage);
-	civ3::storage_t<int32_t> territory_storage{};
-	const Local<int32_t> territory = civ3::local_view<int32_t>(territory_storage);
-	civ3::storage_t<int32_t> happy_storage{};
-	const Local<int32_t> happy = civ3::local_view<int32_t>(happy_storage);
+	int32_t future{};
+	int32_t content{};
+	int32_t territory{};
+	int32_t happy{};
 	Rank ranks_storage[32]{};
 	Ranks ranks = ranks_storage;
 	Surface* s = &self->form.surface;
@@ -346,7 +342,7 @@ void histograph_draw_side(VictoryStatus* self) {
 	const int32_t left = centred(civ3::the_scenario().screen_width, self->histograph_art.width);
 	const int32_t x = left + 0x32a;
 	const int32_t turn_score =
-	    score::turn_score(sp, happy.ptr(), content.ptr(), territory.ptr(), future.ptr());
+	    score::turn_score(sp, &happy, &content, &territory, &future);
 	// A value of the screen player's, or the sum of its alliance's members'.
 	const auto own = [&](auto of) {
 		if (!(alliances && own_alliance)) return of(civ3::player(sp));
@@ -377,12 +373,12 @@ void histograph_draw_side(VictoryStatus* self) {
 	// difficulty's factor, the happy citizens twice), or its real value
 	// braced with Shift held on the score page.
 	const int32_t factor = the_game().difficulty + 1;
-	const auto part = [&](uint32_t what, int32_t width, int32_t y0, uint32_t index, const Local<int32_t>& real, int32_t times) {
+	const auto part = [&](uint32_t what, int32_t width, int32_t y0, uint32_t index, int32_t& real, int32_t times) {
 		const int32_t y1 = wrapped(s, civ3::labels::get(what), part_x, y0, width);
 		temp_clear();
 		const float average = own([&](Player* pl) { return float{pl->score_parts[static_cast<int32_t>(index)]}; });
 		if (real_scores(self)) {
-			format_int(::source_literals::str_braced_number.ptr(), factor * real.get() * times);
+			format_int(::source_literals::str_braced_number.ptr(), factor * real * times);
 		} else {
 			double v = static_cast<double>(factor) * static_cast<double>(average);
 			if (times == 2) v = v + v;
@@ -408,7 +404,7 @@ void histograph_draw_side(VictoryStatus* self) {
 	// An entry's value: its real score with Shift held, else its averaged one.
 	const auto value_of = [&](int32_t p) -> double {
 		if (!real_scores(self)) return static_cast<double>(civ3::player(p)->score);
-		const gaddr<int32_t> none(nullptr);
+		int32_t* const none(nullptr);
 		return score::turn_score(p, none, none, none, none);
 	};
 	for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
@@ -434,7 +430,7 @@ void histograph_draw_side(VictoryStatus* self) {
 	for (int32_t k = 0; k < (count > 16 ? 16 : count) && self->scroll + k < count; ++k) {
 		Rank* r = &ranks[self->scroll + k];
 		const int32_t a = alliances ? alliance_of(civ3::player(r->player)->race) : 0;
-		const gaddr<char> name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
+		char* const name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
 		ranked_name(s, name);
 		civ3::engine::surface_draw_text(s, civ3::temp_str().ptr(), static_cast<uint32_t>(part_x), static_cast<uint32_t>(rank_y), static_cast<uint32_t>(civ3::temp_str().size()));
 		temp_clear();
@@ -491,7 +487,7 @@ void histograph_draw_points_side(VictoryStatus* self) {
 		if (r->player < 0) continue;
 		temp_clear();
 		const int32_t a = alliances ? alliance_of(civ3::player(r->player)->race) : 0;
-		const gaddr<char> name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
+		char* const name = a ? alliance_name(a) : players::civ_formal_name(civ3::player(r->player));
 		ranked_name(s, name);
 		civ3::engine::surface_draw_text(s, civ3::temp_str().ptr(), static_cast<uint32_t>(x + 0xf), static_cast<uint32_t>(rank_y), static_cast<uint32_t>(civ3::temp_str().size()));
 		temp_clear();

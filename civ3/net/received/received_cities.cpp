@@ -24,9 +24,6 @@ namespace civ3::net {
 
 namespace {
 
-// Whether the screen's window is shown: a view of a class that begins with
-// its window, or a pointer to one.
-
 } // namespace
 
 void receive_rate_change(MpObject*, RateChangeMessage* message) {

@@ -16,7 +16,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/list_part.h"
@@ -68,7 +68,7 @@ biq::Civilization* record(int32_t civ) {
 
 // From `depth` below the entry esp.
 
-bool empty(gaddr<char> text) { return chars(text)[0] == 0; }
+bool empty(char* text) { return text[0] == 0; }
 
 // The sounds of a choice, of a rule's check box, of the Civilopedia and the
 // custom leader, of a picker opened, and of the screen's acceptance and
@@ -227,7 +227,7 @@ namespace {
 // A limit of the popup's: its key in the script, its entry's label, and the
 // least and most it takes.
 struct Limit {
-	gaddr<const char> key;
+	const char* key;
 	uint32_t label;
 	int32_t least, most;
 };
@@ -236,7 +236,7 @@ void limits(PlayerSetup* self) {
 	civ3::FixedString<0x104> limit_key_at{};
 	civ3::FixedString<0x104> limit_label_at{};
 	GamePopup entry_storage{};
-	GamePopup* entry = civ3::local_view<GamePopup>(entry_storage);
+	GamePopup* entry = &entry_storage;
 	construct_game_popup(entry);
 	Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
 	int32_t choice = civ3::the_scenario().game_setup.use_time_limit != 0;
@@ -256,19 +256,19 @@ void limits(PlayerSetup* self) {
 	const auto defaults = [&] { return setup->default_victory_conditions && setup->use_default_rules; };
 	for (;;) {
 		for (int32_t k = 0; k < 14; ++k) civ3::engine::text_param_int(static_cast<uint32_t>(k), value(k));
-		const gaddr<const char> key = defaults() ? ::source_literals::str_end_game_limits.ptr() : ::source_literals::str_end_game_limits_scenario.ptr();
+		const char* const key = defaults() ? ::source_literals::str_end_game_limits.ptr() : ::source_literals::str_end_game_limits_scenario.ptr();
 		form->set_script_text(civ3::script_path().ptr(), key, -1, 0, Popup::cancel, 0);
 		form->preset = choice;
 		const int32_t picked = civ3::ui::popup_show(form, 0, 0);
 		if (!defaults() || static_cast<uint32_t>(picked) > 0xd) break;
 		const Limit& limit = table[picked];
-		limit_key_at.assign(cstr::view(chars(limit.key)));
-		limit_label_at.assign(cstr::view(chars(civ3::labels::get(limit.label))));
+		limit_key_at.assign(cstr::view(limit.key));
+		limit_label_at.assign(cstr::view((civ3::labels::get(limit.label))));
 		auto&& v = value(picked);
 		civ3::cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), limit_key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 		choice = picked;
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(civ3::temp_str().ptr().as<char>(), v);
+		crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), v);
 		civ3::ui::text_field_group_add(&entry->popup.choices_storage.text_fields, limit_label_at.ptr(), civ3::temp_str().ptr(), 0x14);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(civ3::cast<civ3::Popup*>(entry), 0, 0)) != 0) continue;
 		const int32_t n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
@@ -320,9 +320,9 @@ void player_setup_name_leader(PlayerSetup* self) {
 		popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_customnames.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 		// Each name the custom leader's, else (but for random) the civilization's.
 		if (self->civilization != civ3::the_scenario().civilization_count) {
-			const auto name = [&](auto& into, gaddr<char> own, auto default_name) {
-				const gaddr<const char> text = empty(own) ? default_name(record(self->civilization)) : own;
-				into.assign(cstr::view(chars(text)));
+			const auto name = [&](auto& into, char* own, auto default_name) {
+				const char* const text = empty(own) ? default_name(record(self->civilization)) : own;
+				into.assign(cstr::view(text));
 			};
 			name(adjective_at, l->adjective.ptr(), [&](biq::Civilization* civ) { return civ->get_adjective(); });
 			name(formal_at, l->formal_name.ptr(), [&](biq::Civilization* civ) { return civ->get_name(); });
@@ -339,7 +339,7 @@ void player_setup_name_leader(PlayerSetup* self) {
 			title_at.assign(l->leader_title.view());
 			gender = l->gender;
 		}
-		const auto field = [&](uint32_t label_at, gaddr<const char> text, uint32_t size) {
+		const auto field = [&](uint32_t label_at, const char* text, uint32_t size) {
 			civ3::ui::text_field_group_add(&popup->choices_storage.text_fields, civ3::labels::get(label_at), text, size);
 		};
 		field(0x388, name_at.ptr(), 0x14);
@@ -354,9 +354,9 @@ void player_setup_name_leader(PlayerSetup* self) {
 	}
 	// The names the player changed taken; a new leader's name asks for its
 	// gender too.
-	const auto take = [&](const char* shown, gaddr<char> entered, auto&& into) {
-		if (cstr::view(shown) == cstr::view(chars(entered))) return false;
-		into.assign(cstr::view(chars(entered)));
+	const auto take = [&](const char* shown, char* entered, auto&& into) {
+		if (cstr::view(shown) == cstr::view(entered)) return false;
+		into.assign(cstr::view(entered));
 		return true;
 	};
 	const bool renamed = take(name_at.data(), snippet_state::entered_text()[0].ptr(), l->leader_name);
@@ -386,7 +386,7 @@ void player_setup_picker_open(PlayerSetupPicker* self) {
 	drop->top() = 0;
 	drop->lines() = 0;
 	const auto own = [&] { return int32_t{screen->civs[self->player]}; };
-	const auto add = [&](gaddr<const char> text, int32_t id) { civ3::ui::picker_add(&self->picker, text, id); };
+	const auto add = [&](const char* text, int32_t id) { civ3::ui::picker_add(&self->picker, text, id); };
 	const auto civ_name = [&](int32_t civ) { return record(civ)->get_name(); };
 	// Its own first (none, random or a civilization), then none, random and
 	// each civilization that no one has and is playable, but its own.

@@ -11,7 +11,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
 #include "civ3/game/biq/building.h"
@@ -38,7 +38,6 @@ CIV3_STRING(str_nosupport, "NOSUPPORT");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Player;
 using civ3::Unit;
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -255,10 +254,10 @@ int32_t expenses(Player* p) {
 	return paid_to_others(p) + upkeep(p, gov) + units;
 }
 
-void unit_support(int32_t player, int32_t gov, gaddr<int32_t> cost, gaddr<int32_t> free) {
+void unit_support(int32_t player, int32_t gov, int32_t* cost, int32_t* free) {
 	const Support s = support_of(player, gov);
-	if (cost) deref(cost) = s.cost;
-	if (free) deref(free) = s.free;
+	if (cost) (*cost) = s.cost;
+	if (free) (*free) = s.free;
 }
 
 int32_t free_unit_count(Player* p, int32_t gov) { return free_units(p, gov); }
@@ -291,9 +290,9 @@ void pay_unit_maintenance(Player* p) {
 			Unit* u = p->unit_to_disband();
 			if (u) {
 				if (civ3::game::the_interface().screen_player() == p->id) {
-					const gaddr<const char> name = u->name[0]
-					    ? gaddr<const char>{u->name.ptr()}
-					    : gaddr<const char>{the_scenario().unit_types[u->type].name.ptr()};
+					const char* const name = u->name[0]
+					    ? static_cast<const char*>(u->name.ptr())
+					    : static_cast<const char*>(the_scenario().unit_types[u->type].name.ptr());
 					civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 					const uint32_t flag = civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u;
 					popup.text(::source_literals::str_nosupport.ptr(), -1, nullptr, flag);

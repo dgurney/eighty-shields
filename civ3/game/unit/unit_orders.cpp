@@ -16,7 +16,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/senders.h"
@@ -79,7 +79,7 @@ void clear_visits(int32_t at) {
 int32_t go_to_step(Unit* u, uint32_t flags) {
 	const auto step = static_cast<int8_t>(civ3::units::pop_next_move(u));
 	if (step) return step;
-	return civ3::trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, u->goto_x, u->goto_y, u, u->owner, flags, civ3::gaddr<int32_t>(nullptr));
+	return civ3::trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, u->goto_x, u->goto_y, u, u->owner, flags, static_cast<int32_t*>(nullptr));
 }
 uint32_t go_to_search(Unit* u) { return go_to_flags | (by_hand(u) ? by_hand_flag : 0); }
 bool can_do_job(Unit* u, int32_t job, int32_t x, int32_t y) {
@@ -111,8 +111,7 @@ void go_to(Unit* u) {
 }
 
 void group_turn(Unit* u) {
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	int32_t cursor{};
 	IdList* units = &the_unit_list();
 	int32_t last = tile_index(u);
 	clear_visits(last);
@@ -124,7 +123,7 @@ void group_turn(Unit* u) {
 		any = moving;
 		if (moving) {
 			for (Unit* e = u; has_escorters(e);) {
-				e = find_unit(units, next_escorter(e, cursor.ptr(), true));
+				e = find_unit(units, next_escorter(e, &cursor, true));
 				moving = moves_left_now(e) > 0;
 				if (!moving) break;
 			}
@@ -143,7 +142,7 @@ void group_turn(Unit* u) {
 			}
 			if (civ3::net::is_multiplayer() && !moving)
 				net::send_unit_moved(&the_mp_object(), e, e == u ? e->id + moved_id_mark : 0);
-			e = has_escorters(e) ? find_unit(units, next_escorter(e, cursor.ptr(), true)) : nullptr;
+			e = has_escorters(e) ? find_unit(units, next_escorter(e, &cursor, true)) : nullptr;
 			if (leaving) leave_group(leaving);
 		}
 		const int32_t at = tile_index(u);
@@ -213,8 +212,7 @@ void colony_turn(Unit* u) {
 }
 
 bool has_strong_escorts(Unit* u, Unit* other) {
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	int32_t cursor{};
 	Map* map = &the_map();
 	IdList* units = &the_unit_list();
 	const auto wanted = static_cast<int32_t>(u->escorts_needed());
@@ -239,8 +237,8 @@ bool has_strong_escorts(Unit* u, Unit* other) {
 		return static_cast<int32_t>(static_cast<uint32_t>(defence_strength(e)) * static_cast<uint32_t>(bonus + 100) * static_cast<uint32_t>(hp)) / 100;
 	};
 	int32_t strong = 0;
-	for (int32_t id = next_escorter(u, cursor.ptr(), true); id != -1;
-	     id = next_escorter(u, cursor.ptr(), false)) {
+	for (int32_t id = next_escorter(u, &cursor, true); id != -1;
+	     id = next_escorter(u, &cursor, false)) {
 		Unit* e = find_unit(units, id);
 		if (!e || e == other) continue;
 		int32_t dx = civ3::wrapping_abs(u->x - e->x);
@@ -337,10 +335,8 @@ void standing_orders(Unit* u, int32_t pass) {
 
 // 0x00467571
 void take_turn(Unit* u) {
-	civ3::storage_t<int32_t> first_cursor_storage{};
-	const civ3::Local<int32_t> first_cursor = civ3::local_view<int32_t>(first_cursor_storage);
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	int32_t first_cursor{};
+	int32_t cursor{};
 	IdList* units = &the_unit_list();
 	if (u->group_move) {
 		if (civ3::net::is_multiplayer() && moves_left_now(u) == 0) return;
@@ -362,8 +358,8 @@ void take_turn(Unit* u) {
 			give_orders(u, no_orders);
 	}
 	if (u->state != fortified && u->state != sentry) {
-		for (int32_t id = next_escorter(u, first_cursor.ptr(), true); id != -1;
-		     id = next_escorter(u, first_cursor.ptr(), false))
+		for (int32_t id = next_escorter(u, &first_cursor, true); id != -1;
+		     id = next_escorter(u, &first_cursor, false))
 			if (Unit* e = find_unit(units, id)) e->take_turn();
 	}
 	int32_t last = -1;
@@ -389,7 +385,7 @@ void take_turn(Unit* u) {
 		} else if (static_cast<uint8_t>(u->carry_out_orders())) {
 			return;
 		}
-		for (int32_t id = next_escorter(u, cursor.ptr(), true); id != -1; id = next_escorter(u, cursor.ptr(), false))
+		for (int32_t id = next_escorter(u, &cursor, true); id != -1; id = next_escorter(u, &cursor, false))
 			if (Unit* e = find_unit(units, id)) e->take_turn();
 		if (last != -1) {
 			const int32_t at = tile_index(u);

@@ -32,7 +32,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
@@ -48,7 +48,7 @@ CIV3_GLOBAL(shake_y_back, shake_y_back, uint8_t);
 
 } // namespace
 
-void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, gaddr<int32_t> sx, gaddr<int32_t> sy) {
+void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, int32_t* sx, int32_t* sy) {
 	Map* map = &the_map();
 	const int32_t width = map->width, height = map->height;
 	const uint32_t flags = map->wrap_flags;
@@ -72,21 +72,20 @@ void main_screen_tile_to_point(MainScreen* self, int32_t x, int32_t y, gaddr<int
 		const int32_t w = civ3::the_map().zoomed() ? 0x40 : 0x80;
 		const int32_t cx = self->scroll_x;
 		const int32_t w2 = civ3::the_map().zoomed() ? 0x40 : 0x80;
-		deref(sx) = static_cast<int32_t>(static_cast<uint32_t>(w / 2) * (static_cast<uint32_t>(dx) - 1) - static_cast<uint32_t>(cx % (w2 / 2)));
+		(*sx) = static_cast<int32_t>(static_cast<uint32_t>(w / 2) * (static_cast<uint32_t>(dx) - 1) - static_cast<uint32_t>(cx % (w2 / 2)));
 	}
 	{
 		const int32_t h = civ3::the_map().zoomed() ? 0x20 : 0x40;
 		const int32_t cy = self->scroll_y;
 		const int32_t h2 = civ3::the_map().zoomed() ? 0x20 : 0x40;
-		deref(sy) = static_cast<int32_t>(static_cast<uint32_t>(h / 2) * (static_cast<uint32_t>(dy) - 1) - static_cast<uint32_t>(cy % (h2 / 2)));
+		(*sy) = static_cast<int32_t>(static_cast<uint32_t>(h / 2) * (static_cast<uint32_t>(dy) - 1) - static_cast<uint32_t>(cy % (h2 / 2)));
 	}
 }
 
 Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) {
 	// The tile's next unit's slot, where the original's frame has it, 0x1c
 	// below the return address; the calls go below the frame.
-	civ3::storage_t<int32_t> next_storage{};
-	const auto next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	Map* map = &the_map();
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return nullptr;
 	const auto index = [&] {
@@ -96,7 +95,7 @@ Unit* main_screen_unit_at(MainScreen* self, int32_t x, int32_t y, Unit* except) 
 	Unit* best[3] = {nullptr, nullptr, nullptr};
 	int32_t strength_of[3] = {0, 0, 0};
 	if (map::in_bounds(map, x, y)) {
-		const units::Stack stack{next.ptr()};
+		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile(map, index())); id != -1; id = stack.after()) {
 			Unit* u = find_unit(&the_unit_list(), id);
 			if (!u || u == except) continue;
@@ -177,34 +176,34 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 	// The original's frame, whose boxes, texts, numbers' digits, order and
 	// the tile's place on the screen go to the calls; they go below it.
 
-	civ3::storage_t<int32_t> sx_storage{};
-	civ3::storage_t<int32_t> sy_storage{};
-	auto sy = civ3::local_view<int32_t>(sy_storage), sx = civ3::local_view<int32_t>(sx_storage);
+	int32_t sx_storage{};
+	int32_t sy_storage{};
+	int32_t& sy = sy_storage, &sx = sx_storage;
 	CityOrder order_storage{};
-	CityOrder* order = civ3::local_view<CityOrder>(order_storage);
+	CityOrder* order = &order_storage;
 	Clip order_box_storage{};
 	Clip size_box_storage{};
-	Clip* size_box = civ3::local_view<Clip>(size_box_storage), *order_box = civ3::local_view<Clip>(order_box_storage);
+	Clip* size_box = &size_box_storage, *order_box = &order_box_storage;
 	Clip icon_box_storage{};
 	Clip name_box_storage{};
-	Clip* name_box = civ3::local_view<Clip>(name_box_storage), *icon_box = civ3::local_view<Clip>(icon_box_storage);
+	Clip* name_box = &name_box_storage, *icon_box = &icon_box_storage;
 	Clip clip_storage{};
 	Clip band_storage{};
-	Clip* band = civ3::local_view<Clip>(band_storage), *clip = civ3::local_view<Clip>(clip_storage);
+	Clip* band = &band_storage, *clip = &clip_storage;
 	civ3::FixedString<48> size_text_storage{};
-	const gaddr<char> size_text = size_text_storage.ptr();
+	char* const size_text = size_text_storage.ptr();
 	civ3::FixedString<256> order_line_storage{};
-	const gaddr<char> order_line = order_line_storage.ptr();
+	char* const order_line = order_line_storage.ptr();
 	civ3::FixedString<256> name_line_storage{};
-	const gaddr<char> name_line = name_line_storage.ptr();
+	char* const name_line = name_line_storage.ptr();
 	civ3::FixedString<12> building_digits_storage{};
-	const gaddr<char> building_digits = building_digits_storage.ptr();
+	char* const building_digits = building_digits_storage.ptr();
 	civ3::FixedString<12> unit_digits_storage{};
-	const gaddr<char> unit_digits = unit_digits_storage.ptr();
+	char* const unit_digits = unit_digits_storage.ptr();
 	civ3::FixedString<12> size_digits_storage{};
-	const gaddr<char> size_digits = size_digits_storage.ptr();
+	char* const size_digits = size_digits_storage.ptr();
 	civ3::FixedString<12> growth_digits_storage{};
-	const gaddr<char> growth_digits = growth_digits_storage.ptr();
+	char* const growth_digits = growth_digits_storage.ptr();
 	constexpr int32_t never = 9999;
 	if (!surface) surface = self ? self->surface() : nullptr;
 	Surface* target = surface;
@@ -226,21 +225,21 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		engine::surface_set_font(target, f, none, none, none);
 	};
 	const auto shadow_font = [&](uint32_t shadow) { font(civ3::ui::font_get(0x10, static_cast<int32_t>(shadow))); };
-	const auto text_width = [&](gaddr<const char> text) {
+	const auto text_width = [&](const char* text) {
 		return static_cast<int32_t>(engine::surface_text_width(target, text));
 	};
-	const auto draw_text = [&](gaddr<const char> text, Clip* box) {
-		engine::surface_draw_text_in_rect(target, text, box, static_cast<int32_t>(std::strlen(chars(text))));
+	const auto draw_text = [&](const char* text, Clip* box) {
+		engine::surface_draw_text_in_rect(target, text, box, static_cast<int32_t>(std::strlen(text)));
 	};
 	const auto tint = [&](Clip* box, uint32_t color, uint32_t percent) {
 		if (JglSurface* jgl = drawing_surface(target)) jgl->tint(box, color, percent);
 	};
-	const auto append = [&](gaddr<char> to, gaddr<const char> text) { cstr::append(chars(to), cstr::view(chars(text))); };
-	const auto number = [&](gaddr<char> to, gaddr<char> digits, int32_t v) {
+	const auto append = [&](char* to, const char* text) { cstr::append(to, cstr::view(text)); };
+	const auto number = [&](char* to, char* digits, int32_t v) {
 		if (v == never) {
 			append(to, ::civ3::source_literals::str_dash_dash.ptr());
 		} else {
-			civ3::crt::write_decimal(digits.as<char>(), v);
+			civ3::crt::write_decimal(civ3::cast<char*>(digits), v);
 			append(to, digits);
 		}
 	};
@@ -255,12 +254,12 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		if (!civ3::ui::main_screen_tile_on_screen(self, city->x, city->y, 0, 0) &&
 		    city->x != 0)
 			continue;
-		main_screen_tile_to_point(self, city->x, city->y, sx.ptr(), sy.ptr());
-		sy = sy.get() + 10;
+		main_screen_tile_to_point(self, city->x, city->y, &sx, &sy);
+		sy = sy + 10;
 		font(self->city_font);
 		Player* owner = &the_players()[city->owner];
 		// Its name, and its civ's adjective.
-		chars(name_line)[0] = 0;
+		name_line[0] = 0;
 		append(name_line, city->name.ptr());
 		if (game->preferences & 0x200000) {
 			append(name_line, ::civ3::source_literals::str_space.ptr());
@@ -293,7 +292,7 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 				else if (growth < 1) growth = 1;
 			}
 			number(name_line, growth_digits, growth);
-			chars(order_line)[0] = 0;
+			order_line[0] = 0;
 			cities::get_order(city, &order->type, &order->id);
 			if (order->type == City::improvement || order->type == City::unit) {
 				append(order_line, order->type == City::improvement
@@ -319,9 +318,9 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		// below; the size's box is 0x18 to the left, the icon's to the right.
 		const auto w = [&] { return civ3::the_map().zoomed() ? 0x40 : 0x80; };
 		const auto h = [&] { return civ3::the_map().zoomed() ? 0x20 : 0x40; };
-		const auto left = [&] { return w() / 2 - half + sx.get(); };
-		const auto right = [&] { return w() / 2 + half + sx.get(); };
-		const auto top = [&](int32_t below) { return h() / 4 * 7 / 2 + below + sy.get(); };
+		const auto left = [&] { return w() / 2 - half + sx; };
+		const auto right = [&] { return w() / 2 + half + sx; };
+		const auto top = [&](int32_t below) { return h() / 4 * 7 / 2 + below + sy; };
 		// The frame: each line's ends asked from its last coordinate back.
 		const auto line = [&](auto x1, auto y1, auto x2, auto y2) {
 			const int32_t b = y2(), a = x2(), d = y1();
@@ -376,8 +375,8 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 			draw_text(order_line, order_box);
 		}
 		// Its size, shadowed, in the colour of its growth.
-		chars(size_text)[0] = 0;
-		civ3::crt::write_decimal(size_digits.as<char>(), city->population.size);
+		size_text[0] = 0;
+		civ3::crt::write_decimal(civ3::cast<char*>(size_digits), city->population.size);
 		append(size_text, size_digits);
 		if (game->preferences & 0x2000000) {
 			shadow_font(1);
@@ -411,22 +410,22 @@ void main_screen_draw_city_hud(MainScreen* self, Surface* surface) {
 		const auto icon_at = [&](Sprite* sprite, int32_t x, int32_t y) {
 			engine::sprite_draw(sprite, target, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		};
-		sy = sy.get() - 10;
+		sy = sy - 10;
 		if (cities::can_trade_via_water(city)) {
 			const int32_t off = offset(&art_assets::harbour_icon());
-			icon_at(&art_assets::harbour_icon(), sx.get() - off, h() + sy.get() - 0x11);
+			icon_at(&art_assets::harbour_icon(), sx - off, h() + sy - 0x11);
 		}
 		if (cities::can_trade_via_air(city)) {
 			const int32_t off = offset(&art_assets::airport_icon());
-			const int32_t y = h() + sy.get() - 0x11;
-			icon_at(&art_assets::airport_icon(), off + w() + sx.get() - 0x19, y);
+			const int32_t y = h() + sy - 0x11;
+			icon_at(&art_assets::airport_icon(), off + w() + sx - 0x19, y);
 		}
-		sy = sy.get() - 0x12;
+		sy = sy - 0x12;
 		if (static_cast<uint8_t>(civ3::cities::has_barracks(city)) &&
 		    city->owner == static_cast<uint32_t>(civ3::the_main_screen().screen_player)) {
 			const int32_t off = offset(&art_assets::barracks_icon());
-			const int32_t y = h() + sy.get() - 0x11;
-			icon_at(&art_assets::barracks_icon(), off + w() + sx.get() - 0x19, y);
+			const int32_t y = h() + sy - 0x11;
+			icon_at(&art_assets::barracks_icon(), off + w() + sx - 0x19, y);
 		}
 	}
 	engine::surface_set_style0(target, white, 0x80000000, 1, 1);

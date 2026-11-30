@@ -33,7 +33,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/code.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/game/city.h"
@@ -351,7 +351,7 @@ void city_form_queue_changed(CityForm* self, int32_t type, int32_t id, uint32_t 
 
 void city_form_lay_out_production(CityForm* self) {
 	Form* window = &self->queue_window;
-	JglSurface* window_jgl = &*window->surface.jgl_surface;
+	JglSurface* window_jgl = window->surface.jgl_surface;
 	const int32_t height = window_jgl ? static_cast<int32_t>(window_jgl->height()) : 0;
 	// What the queue leaves of the window's height, which the list takes.
 	const int32_t room = height - queue_list_form(self)->window.area_bottom - 0x1e;
@@ -368,9 +368,9 @@ void city_form_lay_out_production(CityForm* self) {
 	// The original reads the rectangle without a test, as the queue's window
 	// always has a jgl surface.
 	UiRect* rect = surface->jgl_surface ? civ3::cast<civ3::engine::WindowSurface*>(surface->jgl_surface)->bounds() : nullptr;
-	if (const gaddr<char> title = self->queue_texts[shift ? 1 : 0]) {
+	if (char* const title = self->queue_texts[shift ? 1 : 0]) {
 		const int32_t width = rect->right - rect->left;
-		civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(chars(title)));
+		civ3::engine::surface_draw_text_centered_in(surface, font, title, 5, 0xb, static_cast<uint32_t>(width), std::strlen(title));
 	}
 	// The list laid out below the queue, as wide as its window was.
 	engine::WindowSurface* list_jgl = civ3::cast<engine::WindowSurface*>(list->surface.jgl_surface);
@@ -449,10 +449,11 @@ void city_form_citizen_tip(CityForm* self, int32_t x, int32_t y, bool popup, boo
 	// them, and a line of the popup, where the original's frame has them;
 	// the calls go below it.
 
-	UiRect* rect = civ3::local_view<UiRect>(rect_value);
-	civ3::storage_t<int32_t[9]> shares_storage{};
-	civ3::storage_t<int32_t[9]> causes_storage{};
-	auto&& causes = civ3::local_view<int32_t[9]>(causes_storage), shares = civ3::local_view<int32_t[9]>(shares_storage);
+	UiRect* rect = &rect_value;
+	int32_t shares_storage[9]{};
+	int32_t causes_storage[9]{};
+	auto& causes = causes_storage;
+	auto& shares = shares_storage;
 	civ3::FixedString<0x100> line{};
 	UiRect* box = civ3::cast<UiRect*>(civ3::cast<UiRect*>(self->citizens_box));
 	bool hide = false;
@@ -479,14 +480,14 @@ void city_form_citizen_tip(CityForm* self, int32_t x, int32_t y, bool popup, boo
 					causes[k] = static_cast<int32_t>(k);
 					shares[k] = share;
 				}
-				civ3::engine::sort_by_values(9, causes.ptr().as<uint32_t>(), shares.ptr(), true);
+				civ3::engine::sort_by_values(9, civ3::cast<uint32_t*>(causes), shares, true);
 				civ3::ui::popup_clear_choices(form, 0, 0);
-				const gaddr<char> title = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[labels::unhappiness_causes / sizeof(uint32_t)]);
+				char* const title = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[labels::unhappiness_causes / sizeof(uint32_t)]);
 				civ3::ui::popup_set_title(form, title);
 				for (int32_t k = 0; k < listed; ++k) {
 					const uint32_t cause = static_cast<uint32_t>(causes[k]);
-					civ3::crt::format(line.ptr(), ::source_literals::str_unhappiness_share.ptr(), shares[k].get(), civ3::crt::string_arg(unhappiness_cause_names()[static_cast<int32_t>(cause)].ptr()));
-					popup_add_text(form, line.ptr().as<const char>(), false);
+					civ3::crt::format(line.ptr(), ::source_literals::str_unhappiness_share.ptr(), shares[k], civ3::crt::string_arg(unhappiness_cause_names()[static_cast<int32_t>(cause)].ptr()));
+					popup_add_text(form, civ3::cast<const char*>(line.ptr()), false);
 				}
 				popup_show(form, 0, 0);
 			}
@@ -533,19 +534,19 @@ bool city_form_draw_highlighted_yields(CityForm* self, int32_t x, int32_t y, int
 	// The city's place on the screen and the tile's offset, where the
 	// original's frame has them; the calls go below it.
 
-	civ3::storage_t<int32_t> sy_storage{};
-	civ3::storage_t<int32_t> sx_storage{};
-	Local<int32_t> sx = civ3::local_view<int32_t>(sx_storage), sy = civ3::local_view<int32_t>(sy_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t sy_storage{};
+	int32_t sx_storage{};
+	int32_t& sx = sx_storage, &sy = sy_storage;
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	City* city(self->city);
-	main_screen_tile_to_point(&civ3::the_main_screen(), int32_t{city->x}, int32_t{city->y}, sx.ptr(), sy.ptr());
-	sx = sx.get() + tile_width() / 2;
-	sy = sy.get() + tile_height() / 2;
-	map::neighbor_offset(n, dx.ptr(), dy.ptr());
-	const int32_t px = tile_width() / 2 * dx.get() + sx.get();
-	const int32_t py = tile_height() / 2 * dy.get() + sy.get();
+	main_screen_tile_to_point(&civ3::the_main_screen(), int32_t{city->x}, int32_t{city->y}, &sx, &sy);
+	sx = sx + tile_width() / 2;
+	sy = sy + tile_height() / 2;
+	map::neighbor_offset(n, &dx, &dy);
+	const int32_t px = tile_width() / 2 * dx + sx;
+	const int32_t py = tile_height() / 2 * dy + sy;
 	Map* map = &the_map();
 	const auto tile = [&] { return civ3::map::tile_at(map, x, y); };
 	Surface* surface = &self->form.surface;
@@ -572,16 +573,16 @@ bool city_form_hover_tile(CityForm* self, int32_t x, int32_t y) {
 	// The tile's place, where the original's frame has it; the calls go
 	// below it.
 
-	civ3::storage_t<int32_t> ty_at_storage{};
-	civ3::storage_t<int32_t> tx_at_storage{};
-	const Local<int32_t> tx_at = civ3::local_view<int32_t>(tx_at_storage), ty_at = civ3::local_view<int32_t>(ty_at_storage);
+	int32_t ty_at_storage{};
+	int32_t tx_at_storage{};
+	int32_t& tx_at = tx_at_storage, &ty_at = ty_at_storage;
 	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	// The player's city, or another's with the debug bits' 8.
 	if (!owner_or_debug(city()->owner, 8)) return false;
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), x, y, tx_at.ptr(), ty_at.ptr())))
+	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), x, y, &tx_at, &ty_at)))
 		return false;
 	Map* map = &the_map();
-	const int32_t tx = tx_at.get(), ty = ty_at.get();
+	const int32_t tx = tx_at, ty = ty_at;
 	if (tx < 0 || tx >= map->width || ty < 0 || ty >= map->height) return false;
 	const auto n = civ3::map::neighbor_index(&the_map(), int32_t{city()->x}, int32_t{city()->y}, tx, ty, 21);
 	if (n >= 21 || n < 0) return false;
@@ -627,7 +628,7 @@ int32_t city_form_unit_row_at(CityForm* self, int32_t x, int32_t y) {
 	UiRect rect_value{};
 	// The row's rectangle, where the original's frame has it; the calls go
 	// below it.
-	UiRect* rect = civ3::local_view<UiRect>(rect_value);
+	UiRect* rect = &rect_value;
 	auto& box = self->units_box;
 	rect->left = box[0];
 	rect->top = box[1];
@@ -686,7 +687,7 @@ void city_form_list_refresh(TaggedListBox* self) {
 	civ3::cast<::civ3::Window*>(list_form(self))->refresh();
 }
 
-void tagged_list_box_set_rect(TaggedListBox* self, gaddr<void> rect, uint32_t flag) {
+void tagged_list_box_set_rect(TaggedListBox* self, void* rect, uint32_t flag) {
 	list_box_clear(self->box());
 	civ3::ui::list_part_set_bounds_rect(list_part(self), civ3::cast<civ3::UiRect*>(rect), static_cast<int32_t>(flag));
 }
@@ -701,7 +702,7 @@ void city_form_load_improvement_art(CityForm* self) {
 	// The picture's surface, where the original's frame has it; the calls go
 	// below it.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	// The era and the culture group of the shown city's owner, or the screen
 	// player's without a city, which the art's columns are of.
@@ -731,16 +732,16 @@ void city_form_load_improvement_art(CityForm* self) {
 	delete_array(self->improvement_icons_large);
 	// An array of the heap of `n` sprites, new[]'s, its count before it.
 	const auto sprites = [&](int32_t n) -> Sprite* {
-		const gaddr<void> block = crt::operator_new(static_cast<uint32_t>(n) * Sprite::size + SpriteArray::header_size);
+		void* const block = crt::operator_new(static_cast<uint32_t>(n) * Sprite::size + SpriteArray::header_size);
 		if (!block) return nullptr;
-		civ3::cast<civ3::crt::ArrayHeader*>(block.as<civ3::crt::ArrayHeader>())->count = static_cast<int32_t>(n);
-		const gaddr<void> first = (block.as<uint8_t>() + static_cast<int32_t>(SpriteArray::header_size)).as<void>();
+		civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(n);
+		void* const first = civ3::cast<void*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
 		crt::eh_vector_constructor_iterator(first, Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 		return civ3::cast<Sprite*>(first);
 	};
-	const auto read = [&](gaddr<const char> name) {
-		const gaddr<char> path =
-		    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), true);
+	const auto read = [&](const char* name) {
+		char* const path =
+		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	// A building's column in the art: of its era, of its culture group, or the
@@ -773,11 +774,11 @@ void city_form_load_improvement_art(CityForm* self) {
 	civ3::engine::surface_destruct(surface);
 }
 
-uint32_t city_form_draw_improvement_text(Form* form, int32_t id, int32_t, UiRect* box, gaddr<const char> text) {
+uint32_t city_form_draw_improvement_text(Form* form, int32_t id, int32_t, UiRect* box, const char* text) {
 	// The text's box, where the original's frame has it; the call goes below
 	// it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = box->left;
 	rect->top = box->top;
 	rect->right = box->right;
@@ -790,7 +791,7 @@ uint32_t city_form_draw_improvement_text(Form* form, int32_t id, int32_t, UiRect
 	rect->right = rect->right + 2;
 	rect->bottom = rect->bottom + 2;
 	if (text)
-		civ3::engine::surface_draw_text_left_in_rect(&form->surface, text, civ3::cast<civ3::Clip*>(rect), std::strlen(chars(text)));
+		civ3::engine::surface_draw_text_left_in_rect(&form->surface, text, civ3::cast<civ3::Clip*>(rect), std::strlen(text));
 	return 1;
 }
 
@@ -798,7 +799,7 @@ void city_form_fill_improvements(CityForm* self) {
 	// The list's box, where the original's frame has it; the calls go below
 	// it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	auto& area = self->improvements_box;
 	rect->left = area[0];
 	rect->top = area[1];
@@ -811,7 +812,7 @@ void city_form_fill_improvements(CityForm* self) {
 	const auto count = [&] { return civ3::the_scenario().building_count; };
 	list->parent = self;
 	list->capacity = count();
-	if (!list->values) list->values = crt::operator_new(static_cast<uint32_t>(count()) * 4).as<uint32_t>();
+	if (!list->values) list->values = civ3::cast<uint32_t*>(crt::operator_new(static_cast<uint32_t>(count()) * 4));
 	list->count = 0;
 	tagged_list_box_set_rect(list, rect, 0u);
 	ListBox* box = list->box();
@@ -845,7 +846,7 @@ void city_form_fill_improvements(CityForm* self) {
 		if (!cities::has_improvement(civ3::cast<City*>(self->city), k, true)) return;
 		civ3::temp_str()[0] = 0;
 		civ3::temp_str().assign(buildings[k].name.view());
-		tagged_list_box_add(list, civ3::temp_str().ptr().as<const char>(), k, 0u, 0u);
+		tagged_list_box_add(list, civ3::cast<const char*>(civ3::temp_str().ptr()), k, 0u, 0u);
 	};
 	const auto plain = [&](Building* r) {
 		return !(r->characteristics & Building::wonder) && !(r->characteristics & Building::small_wonder) &&
@@ -932,7 +933,7 @@ void city_form_draw_header(CityForm* self, int32_t x, int32_t y) {
 
 	civ3::FixedString<12> population_digits{};
 	civ3::FixedString<12> gold_digits{};
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	Surface* surface = &self->form.surface;
 	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	const auto owner = [&] { return player(city()->owner); };
@@ -943,9 +944,9 @@ void city_form_draw_header(CityForm* self, int32_t x, int32_t y) {
 		civ3::engine::surface_set_font(surface, civ3::ui::font_get(size, 0), nullptr, nullptr, nullptr);
 	};
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
-	const auto len = [&](gaddr<char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); };
-	const auto append = [&](gaddr<const char> text) { civ3::temp_str().append(cstr::view(chars(text))); };
-	const auto centred = [&](gaddr<char> text, int32_t at) {
+	const auto len = [&](char* text) { return static_cast<uint32_t>(std::strlen(text)); };
+	const auto append = [&](const char* text) { civ3::temp_str().append(cstr::view(text)); };
+	const auto centred = [&](char* text, int32_t at) {
 		civ3::engine::surface_draw_text_centered(surface, text, 0, static_cast<uint32_t>(at), static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<int32_t>(len(text)));
 	};
 	const auto text = [&](int32_t at_x, int32_t at_y) {
@@ -954,7 +955,7 @@ void city_form_draw_header(CityForm* self, int32_t x, int32_t y) {
 	// The city's name, across the screen.
 	font(0x18);
 	style(0x80000000);
-	if (const gaddr<char> name = city()->name.ptr()) centred(name, y);
+	if (char* const name = city()->name.ptr()) centred(name, y);
 	// Its founding.
 	font(0xc);
 	style(0x80002108u);
@@ -966,7 +967,7 @@ void city_form_draw_header(CityForm* self, int32_t x, int32_t y) {
 	// Its owner's treasury.
 	civ3::temp_str()[0] = 0;
 	style(0x80000000);
-	crt::write_decimal(gold_digits.ptr().as<char>(), owner()->gold_key + owner()->gold_rest);
+	crt::write_decimal(civ3::cast<char*>(gold_digits.ptr()), owner()->gold_key + owner()->gold_rest);
 	append(gold_digits.ptr());
 	append(::civ3::source_literals::str_space.ptr());
 	append(self->city_name_texts[2]);
@@ -1031,7 +1032,7 @@ void city_form_draw_luxuries(CityForm* self) {
 	// The digits of a spare count, where the original's frame has them; the
 	// calls go below it.
 	civ3::FixedString<12> digits{};
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	Surface* surface = &self->form.surface;
 	const int32_t left = (civ3::the_scenario().screen_width - self->background.width) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - self->background.height) / 2;
@@ -1040,8 +1041,8 @@ void city_form_draw_luxuries(CityForm* self) {
 	const int32_t column = left + 0x9e, faces_left = left + 0xce, right = left + 0x118;
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xc, 0), nullptr, nullptr, nullptr);
 	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
-	if (const gaddr<char> heading = self->section_labels[CityForm::luxuries_label])
-		civ3::engine::surface_draw_text(surface, heading, static_cast<uint32_t>(left + 0xa2), static_cast<uint32_t>(top + 0x202), std::strlen(chars(heading)));
+	if (char* const heading = self->section_labels[CityForm::luxuries_label])
+		civ3::engine::surface_draw_text(surface, heading, static_cast<uint32_t>(left + 0xa2), static_cast<uint32_t>(top + 0x202), std::strlen(heading));
 	const int32_t row_height = (0xbe) / 8;
 	int32_t y = top + 0x20c + 3;
 	const bool marketplace =
@@ -1062,12 +1063,12 @@ void city_form_draw_luxuries(CityForm* self) {
 	luxury_list_sort(list);
 	const auto& face_counts = ::civ3::source_literals::marketplace_luxury_faces;
 	using FaceCounts = std::remove_reference_t<decltype(face_counts.get())>;
-	const auto faces = deref(face_counts.ptr().as<FaceCounts>());
+	auto& faces = (*civ3::cast<FaceCounts*>(face_counts.ptr()));
 	uint32_t luxuries = 0;
 	City* city(self->city);
 	for (int32_t g = 0; g < goods(); ++g) {
 		luxury(g);
-		if (!cities::has_resource(city, g) || !luxury(g) || luxuries == faces.count - 1) continue;
+		if (!cities::has_resource(city, g) || !luxury(g) || luxuries == std::size(faces) - 1) continue;
 		++luxuries;
 		// Its place among the sorted ones, its icon's.
 		int32_t index = -1;
@@ -1082,14 +1083,14 @@ void city_form_draw_luxuries(CityForm* self) {
 		civ3::temp_str()[0] = 0;
 		const uint8_t spare = player(city->owner)->spare_resources[g];
 		civ3::temp_str().assign(::civ3::source_literals::str_open_paren.get());
-		crt::write_decimal(digits.ptr().as<char>(), spare + 1);
+		crt::write_decimal(civ3::cast<char*>(digits.ptr()), spare + 1);
 		civ3::temp_str().append(digits.view());
 		civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
-		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(column), static_cast<uint32_t>(y + 8), std::strlen(chars(temp)));
+		civ3::engine::surface_draw_text(surface, temp, static_cast<uint32_t>(column), static_cast<uint32_t>(y + 8), std::strlen(temp));
 		Sprite* face = &self->icons[CityForm::luxury_icon];
 		if (marketplace) {
 			// The marketplace's faces of this luxury, the table's step.
-			const int32_t n = faces[static_cast<int32_t>(luxuries)].get() - faces[static_cast<int32_t>(luxuries - 1)].get();
+			const int32_t n = faces[static_cast<int32_t>(luxuries)] - faces[static_cast<int32_t>(luxuries - 1)];
 			const int32_t room = (right - column) / 2, w = face->width / 2;
 			int32_t step = w;
 			if (n > 1 && w * n > room) {
@@ -1108,8 +1109,8 @@ void city_form_draw_luxuries(CityForm* self) {
 void city_form_draw_unit_art(CityForm* self, uint32_t, uint32_t, Surface* surface_addr, int32_t type) {
 	// The colours of the owner's palette, where the original's frame has
 	// them; the calls go below it.
-	civ3::storage_t<uint8_t[0x300]> colours_storage{};
-	auto&& colours = civ3::local_view<uint8_t[0x300]>(colours_storage);
+	uint8_t colours_storage[0x300]{};
+	auto&& colours = colours_storage;
 	Animation* animation = &self->unit_animation;
 	if (!animation->holds_art) return;
 	civ3::engine::animation_decode_frame(animation, 3, 0);
@@ -1122,7 +1123,7 @@ void city_form_draw_unit_art(CityForm* self, uint32_t, uint32_t, Surface* surfac
 		engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
 		return jgl ? jgl->bounds() : nullptr;
 	};
-	const gaddr<uint8_t> shades = civ3::the_scenario().explosion_palette;
+	uint8_t* const shades = civ3::the_scenario().explosion_palette;
 	// The six planes of planes.pcx (types 41 to 46) as their sprites, with
 	// their shadows, in the owner's colours, but in a game of the setup's
 	// kind 2.
@@ -1134,7 +1135,7 @@ void city_form_draw_unit_art(CityForm* self, uint32_t, uint32_t, Surface* surfac
 		UiRect* d = bounds(), *e = bounds();
 		const int32_t y = (e->bottom - e->top) / 2 - plane->origin_y - plane->trimmed_height / 2 + d->top - 5;
 		City* city(self->city);
-		recolour_icon(player_palette(player(city->owner)->colour), plane, colours.ptr());
+		recolour_icon(player_palette(player(city->owner)->colour), plane, colours);
 		civ3::engine::sprite_draw_filtered(shadow, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), shades, nullptr);
 		civ3::engine::sprite_draw(plane, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 		return;
@@ -1153,9 +1154,9 @@ void city_form_draw_unit_art(CityForm* self, uint32_t, uint32_t, Surface* surfac
 
 void city_form_draw_production_art(CityForm* self, int32_t type, int32_t id, Form* form) {
 	// Three surfaces of the original's frame, made and destroyed unused.
-	civ3::storage_t<Surface[3]> surfaces_storage{};
-	auto&& surfaces = civ3::local_view<Surface[3]>(surfaces_storage);
-	crt::eh_vector_constructor_iterator(&surfaces, Surface::size, 3, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
+	Surface surfaces_storage[3]{};
+	auto&& surfaces = surfaces_storage;
+	crt::eh_vector_constructor_iterator(surfaces, Surface::size, 3, code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
 	if (type == City::improvement) {
 		// The improvement's large icon, centred on the form, 0x13 pixels up.
 		city_form_load_improvement_art(&the_city_form());
@@ -1170,7 +1171,7 @@ void city_form_draw_production_art(CityForm* self, int32_t type, int32_t id, For
 	} else if (type == City::unit) {
 		city_form_draw_unit_art(self, 0u, 4u, form ? civ3::cast<Surface*>(form->surface) : nullptr, id);
 	}
-	crt::eh_vector_destructor_iterator(&surfaces, Surface::size, 3, code_of<&engine::surface_destruct>());
+	crt::eh_vector_destructor_iterator(surfaces, Surface::size, 3, code_of<&engine::surface_destruct>());
 }
 
 } // namespace civ3::ui
@@ -1219,7 +1220,7 @@ void resize(IntVector* v, uint32_t n, civ3::LuxuryEntry* entry) {
 	if (size < n) {
 		civ3::int_vector::pairs_insert(v, v->last, n - size, entry);
 	} else if (v->first && n < size) {
-		civ3::int_vector::pairs_erase(v, v->first.plus(static_cast<int32_t>(2 * n)), v->last);
+		civ3::int_vector::pairs_erase(v, (v->first + static_cast<int32_t>(2 * n)), v->last);
 	}
 }
 
@@ -1229,7 +1230,7 @@ void resize(IntVector* v, uint32_t n, civ3::LuxuryEntry* entry) {
 // copies an unset stack byte ([esp+3] at 0x0041c868).
 civ3::biq::IntVector* civ3::ui::luxury_list_construct(IntVector* v) {
 	LuxuryEntry initial_storage{};
-	LuxuryEntry* initial = civ3::local_view<LuxuryEntry>(initial_storage);
+	LuxuryEntry* initial = &initial_storage;
 	v->allocator = 0;
 
 	v->first = nullptr;
@@ -1243,7 +1244,7 @@ civ3::biq::IntVector* civ3::ui::luxury_list_construct(IntVector* v) {
 // emptied.
 uint32_t civ3::ui::luxury_list_destruct(civ3::biq::IntVector* v) {
 	v->last = v->first;
-	civ3::crt::operator_delete(civ3::gaddr<void>(v->first));
+	civ3::crt::operator_delete(static_cast<void*>(v->first));
 	v->first = nullptr;
 	v->last = nullptr;
 	v->end = nullptr;
@@ -1253,7 +1254,7 @@ uint32_t civ3::ui::luxury_list_destruct(civ3::biq::IntVector* v) {
 // reads nothing of eax.
 uint32_t civ3::ui::luxury_list_reset(IntVector* v, uint32_t count) {
 	LuxuryEntry initial_storage{};
-	LuxuryEntry* initial = civ3::local_view<LuxuryEntry>(initial_storage);
+	LuxuryEntry* initial = &initial_storage;
 	v->last = v->first;
 	resize(v, count, initial);
 	reset_all(v);

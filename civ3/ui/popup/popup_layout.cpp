@@ -30,10 +30,10 @@ constexpr int32_t line_wrapped = 2, line_blank = 3;
 // height between runs of lines.
 struct Measure {
 		Surface* surface;
-	void begin(gaddr<const char> text, int32_t width) {
+	void begin(const char* text, int32_t width) {
 		engine::surface_begin_text_measure(surface, text, width);
 	}
-	void add(gaddr<const char> text) { engine::surface_append_text_measure(surface, text); }
+	void add(const char* text) { engine::surface_append_text_measure(surface, text); }
 	int32_t end() { return static_cast<int32_t>(engine::surface_end_text_measure(surface)); }
 };
 
@@ -66,7 +66,7 @@ void jgl_set_scale(uint32_t x, uint32_t y, uint32_t divisor) {
 	if (JglObject*& jgl = the_jgl()) jgl->set_sprite_scale(x, y, divisor);
 }
 
-int32_t text_width(Surface* surface, gaddr<const char> text) {
+int32_t text_width(Surface* surface, const char* text) {
 	return static_cast<int32_t>(engine::surface_text_width(surface, text));
 }
 
@@ -105,7 +105,7 @@ uint32_t popup_prepare(Popup* self) {
 	// The picture beside the text, scaled, and its gap from the text where
 	// there is text.
 	NameList* lines = &self->texts;
-	if (Sprite* picture = &*self->unknown_13d8) {
+	if (Sprite* picture = self->unknown_13d8) {
 		Sprite* p = picture;
 		const int32_t gap = lines->count ? self->button_gap : 0;
 		const int32_t num = self->unknown_1fdc[0], den = self->unknown_1fdc[1];
@@ -144,7 +144,7 @@ uint32_t popup_prepare(Popup* self) {
 			DrawingFont* no_font(0);
 			engine::surface_set_font(own, title_font, no_font, no_font, no_font);
 			const int32_t width = self->width;
-			self->width = width > text_width(own, self->title.as<const char>()) ? width : text_width(own, self->title.as<const char>());
+			self->width = width > text_width(own, civ3::cast<const char*>(self->title)) ? width : text_width(own, civ3::cast<const char*>(self->title));
 			set_fonts(&self->drawing_frame()->surface, self);
 		}
 		int32_t least = 0;
@@ -201,7 +201,7 @@ uint32_t popup_prepare(Popup* self) {
 	}
 	const int32_t width = self->width - (self->button_bottom + self->button_bottom) - self->unknown_1460 - self->unknown_1fac[1];
 	const auto item = [&] { return lines->current(); };
-	const auto name = [&] { return lines->first ? item()->name.as<const char>() : gaddr<const char>(nullptr); };
+	const auto name = [&] { return lines->first ? civ3::cast<const char*>(item()->name) : static_cast<const char*>(nullptr); };
 	Measure measure{&self->drawing_frame()->surface};
 	const auto grow = [&](int32_t h) { self->unknown_1fac[0] = self->unknown_1fac[0] + h; };
 	self->unknown_1fac[0] = 0;
@@ -221,7 +221,7 @@ uint32_t popup_prepare(Popup* self) {
 			lines->index = lines->index + 1;
 			if (lines->index == lines->count) lines->index = 0;
 		}
-		const gaddr<const char> text = lines->cursor ? name() : gaddr<const char>(nullptr);
+		const char* const text = lines->cursor ? name() : static_cast<const char*>(nullptr);
 		const int32_t k = lines->first ? static_cast<int32_t>(item()->unknown_8) : 0;
 		if (!k) {
 			measure.add(name());
@@ -334,7 +334,7 @@ void popup_draw_text(Popup* self) {
 	// The picture, scaled by unknown_1fdc's two words, at its origin; the
 	// draw hook (unknown_2038's third word) is always null, as the
 	// constructor and the reset leave it.
-	if (Sprite* picture = &*self->unknown_13d8) {
+	if (Sprite* picture = self->unknown_13d8) {
 		const int32_t num = self->unknown_1fdc[0], den = self->unknown_1fdc[1];
 		jgl_set_scale(static_cast<uint32_t>(num), static_cast<uint32_t>(num), static_cast<uint32_t>(den));
 		popup_drawing() = self;

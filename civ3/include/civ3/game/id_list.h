@@ -33,9 +33,9 @@ struct IdSlot {
 
 	// The common base's offset in every object an IdList holds.
 	static constexpr uint32_t item_base = sizeof(DataIO);
-	gaddr<void> object_address() const {
+	void* object_address() const {
 		IdItem* base = item;
-		return base ? gaddr<void>(static_cast<void*>(reinterpret_cast<uint8_t*>(base) - static_cast<int32_t>(item_base))) : nullptr;
+		return base ? static_cast<void*>(static_cast<void*>(reinterpret_cast<uint8_t*>(base) - static_cast<int32_t>(item_base))) : nullptr;
 	}
 };
 
@@ -55,7 +55,7 @@ struct IdList {
 	// The object with the id, or 0, as the game's lookup does it (id_list::object,
 	// and inlined at hundreds of places): none without slots, below 0, above
 	// `last` or in an empty slot.
-	gaddr<void> object(int32_t id) const {
+	void* object(int32_t id) const {
 		if (!slots || id < 0 || id > last) return nullptr;
 		return slots[id].object_address();
 	}
@@ -64,7 +64,7 @@ struct IdList {
 namespace id_list {
 
 // The game's lookup (0x00437870): IdList::object.
-gaddr<void> object(IdList* list, int32_t id);
+void* object(IdList* list, int32_t id);
 
 // The list made of `capacity` free slots, its objects handed to the
 // deferred deletion and its old slots given back first.
@@ -91,14 +91,14 @@ void deferred_delete(IdItem* item);
 // `last` that holds the base's address alone (an object at 0) has it
 // handed to the deferred deletion. The list's calls are `depth` below
 // c.esp.
-gaddr<void> insert(IdList* list, int32_t& id, const std::function<gaddr<void>()>& make);
+void* insert(IdList* list, int32_t& id, const std::function<void*()>& make);
 // An object put in the list at `id`, as insert does for an id and the
 // save's reader inlines it for each object it reads (civ3/game/save_body.cpp):
 // the list's slots made where it has none; where the slot is at or below
 // `last` and holds an item, that item handed to the deferred deletion and
 // the object put in its place; else the list grown to hold `id`, the slots
 // between its last and `id` made free, and the slot taken off the free list.
-void put(IdList* list, int32_t id, gaddr<void> obj);
+void put(IdList* list, int32_t id, void* obj);
 
 } // namespace id_list
 

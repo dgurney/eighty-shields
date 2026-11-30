@@ -131,24 +131,24 @@ void civ3::engine::dataio_destruct(DataIO* io) {
 // set_block(begin, last, last_size): the block from `begin` to the end of the
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when
 // an argument is 0 or `begin` is above `last` (compared signed).
-uint32_t civ3::engine::dataio_set_block(DataIO* io, gaddr<void> first, gaddr<void> end, uint32_t last_size) {
-	const gaddr<void> begin = first, last = end;
+uint32_t civ3::engine::dataio_set_block(DataIO* io, void* first, void* end, uint32_t last_size) {
+	void* const begin = first, *last = end;
 	if (!begin || !last || !last_size || civ3::above_signed(begin, last)) return 1;
-	io->block_end = last.as<uint8_t>();
-	io->block_begin = begin.as<uint8_t>();
-	io->size = static_cast<int32_t>(static_cast<uint32_t>(last.as<uint8_t>() - begin.as<uint8_t>()) + last_size);
+	io->block_end = civ3::cast<uint8_t*>(last);
+	io->block_begin = civ3::cast<uint8_t*>(begin);
+	io->size = static_cast<int32_t>(static_cast<uint32_t>(civ3::cast<uint8_t*>(last) - civ3::cast<uint8_t*>(begin)) + last_size);
 	return 0;
 }
 // serialize(write, bytes): the record written at `bytes` if the low byte of
 // `write` is not 0, else read from there, through the vtable.
-uint32_t civ3::engine::dataio_serialize(DataIO* io, bool write, gaddr<void> bytes) {
+uint32_t civ3::engine::dataio_serialize(DataIO* io, bool write, void* bytes) {
 	return write ? io->write(bytes) : io->read(bytes);
 }
 // write(bytes): the record at `bytes`, its FOURCC, its size and the block,
 // and its size with the header; 0 without a block or with a size below 1.
 // Each field is read again after the writes before it, as the original reads
 // it, for a record that overlaps the object.
-uint32_t civ3::engine::dataio_write(civ3::DataIO* io, gaddr<void> bytes) {
+uint32_t civ3::engine::dataio_write(civ3::DataIO* io, void* bytes) {
 	if (io->size <= 0 || !io->block_begin) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	store(record + offsetof(RecordHeader, fourcc), io->fourcc);
@@ -186,10 +186,10 @@ std::optional<uint32_t> civ3::engine::dataio_payload_size(DataIO* io, const uint
 // (dataio_fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
 // in the original.
-uint32_t civ3::engine::dataio_read(civ3::DataIO* io, gaddr<void> bytes) {
+uint32_t civ3::engine::dataio_read(civ3::DataIO* io, void* bytes) {
 	const int32_t size = io->size;
 	if (size <= 0) return 0;
-	const gaddr<uint8_t> block = io->block_begin;
+	uint8_t* const block = io->block_begin;
 	if (!block) return 0;
 	uint8_t* const record = civ3::raw_bytes(bytes);
 	const auto recorded = dataio_payload_size(io, record);
@@ -214,10 +214,10 @@ uint32_t civ3::engine::dataio_fail(DataIO* io, uint32_t has_code, uint32_t code)
 	const auto text = pointer_from_host<char>(text_buffer);
 	const uint32_t fourcc = io->fourcc;
 	std::memcpy(name, &fourcc, sizeof(fourcc));
-	const gaddr<const char> format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
+	const char* const format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
 	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr()
 	                                                       : ::source_literals::str_system_error.ptr();
-	civ3::crt::format(text.as<char>(), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
+	civ3::crt::format(civ3::cast<char*>(text), format, civ3::crt::string_arg(pointer_from_host<const char>(name)));
 	io->last_error = static_cast<int32_t>(error);
 	return static_cast<uint32_t>(platform::dialog::message(civ3::host_text(text), civ3::host_text(::source_literals::str_dataio_error.ptr())));
 }

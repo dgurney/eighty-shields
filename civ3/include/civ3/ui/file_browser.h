@@ -62,7 +62,7 @@ struct FileBrowser {
 		up = 3,
 	};
 
-	gaddr<char> extension(int32_t k) {
+	char* extension(int32_t k) {
 		return extensions.ptr() + static_cast<int32_t>(extension_size * k);
 	}
 };
@@ -74,10 +74,10 @@ inline constexpr uint32_t FileBrowser::extension_size = 5;
 
 namespace ui {
 
-gaddr<char> file_browser_save(FileBrowser* self);
+char* file_browser_save(FileBrowser* self);
 // 0x00629440
-gaddr<char> file_browser_load(FileBrowser* self);
-int32_t file_browser_list(FileBrowser* self, gaddr<const char> folder);
+char* file_browser_load(FileBrowser* self);
+int32_t file_browser_list(FileBrowser* self, const char* folder);
 void file_browser_accept(FileBrowser* self);
 // 0x0062abe0
 void file_browser_clicked(FileBrowser* self, int32_t id);
@@ -88,13 +88,13 @@ void file_browser_close(FileBrowser* self);
 // 0x006290d0: loads icons from jackal.pcx.
 int32_t file_browser_load_icons();
 // 0x00629620
-int32_t file_browser_add_extension(FileBrowser* self, gaddr<const char> extension);
+int32_t file_browser_add_extension(FileBrowser* self, const char* extension);
 // 0x006297f0
-int32_t file_browser_set_start_folder(FileBrowser* self, gaddr<const char> folder);
+int32_t file_browser_set_start_folder(FileBrowser* self, const char* folder);
 // 0x006296c0
-int32_t file_browser_set_file(FileBrowser* self, gaddr<const char> path);
+int32_t file_browser_set_file(FileBrowser* self, const char* path);
 // 0x00629860: true if name does not match any configured extension.
-bool file_browser_hides(FileBrowser* self, gaddr<const char> name);
+bool file_browser_hides(FileBrowser* self, const char* name);
 // 0x0062abc0
 uint32_t file_browser_cancel(FileBrowser* self);
 // 0x0062ac80

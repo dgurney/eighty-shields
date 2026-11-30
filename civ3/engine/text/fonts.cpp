@@ -15,16 +15,14 @@ CIV3_STRING(font_default_name, "Times New Roman");
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/text_layout.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include <cstring>
 
 namespace {
 using civ3::DrawingFont;
 using civ3::DrawingFontTable;
-using civ3::gaddr;
 using civ3::JglFont;
-using civ3::Local;
 
 struct FontArray {
 	int32_t count;
@@ -52,24 +50,24 @@ void civ3::engine::font_destruct(civ3::DrawingFont* font) {
 	font->vtable=CIV3_VTABLE(font_vtable);
 	font_release(font);
 }
-uint32_t civ3::engine::font_create(DrawingFont* font, gaddr<const char> name, uint32_t size, uint32_t style) {
+uint32_t civ3::engine::font_create(DrawingFont* font, const char* name, uint32_t size, uint32_t style) {
 	if (!name) return 3;
 	font_release(font);
 	font->jgl_font = the_jgl()->make_font(font ? &font->jgl_font : nullptr);
 	return font->jgl_font->create(name, size, style);
 }
-uint32_t civ3::engine::font_create_file(DrawingFont* font, gaddr<const char> path, gaddr<const char> name, uint32_t size, uint32_t style) {
+uint32_t civ3::engine::font_create_file(DrawingFont* font, const char* path, const char* name, uint32_t size, uint32_t style) {
 	if (!path || !name) return 0x10;
 	font_release(font);
 	font->jgl_font = the_jgl()->make_font(font ? &font->jgl_font : nullptr);
 	return font->jgl_font->create_file(path, name, size, style);
 }
-uint32_t civ3::engine::font_text_width(civ3::DrawingFont* font, const gaddr<const char> text) {
+uint32_t civ3::engine::font_text_width(civ3::DrawingFont* font, const char* const text) {
 
 	if (!font->jgl_font||!text) return 0;
-	return font->jgl_font->text_width(text, static_cast<uint32_t>(std::strlen(civ3::chars(text))));
+	return font->jgl_font->text_width(text, static_cast<uint32_t>(std::strlen(text)));
 }
-uint32_t civ3::engine::font_text_width_n(civ3::DrawingFont* font, const gaddr<const char> text, int32_t count) {
+uint32_t civ3::engine::font_text_width_n(civ3::DrawingFont* font, const char* const text, int32_t count) {
 
 	if (!font->jgl_font||!text) return 0;
 	if (count > 0) {
@@ -79,27 +77,27 @@ uint32_t civ3::engine::font_text_width_n(civ3::DrawingFont* font, const gaddr<co
 	}
 	return font->jgl_font->text_width(text, count);
 }
-civ3::gaddr<const char> civ3::engine::font_wrap_text(DrawingFont* font, gaddr<const char> text, gaddr<int32_t> width_left, uint32_t remaining) {
-	const Local<int32_t> out = deref(width_left);
-	const gaddr<const char> first = text;
-	gaddr<const char> at = first;
+const char* civ3::engine::font_wrap_text(DrawingFont* font, const char* text, int32_t* width_left, uint32_t remaining) {
+	int32_t& out = (*width_left);
+	const char* const first = text;
+	const char* at = first;
 	int32_t available = out;
 	const auto consumed = [&] {
-		text_flow_used() += static_cast<int32_t>(static_cast<uint32_t>(out.get()) - static_cast<uint32_t>(available));
-		out.set(available);
-		return gaddr<const char>(nullptr);
+		text_flow_used() += static_cast<int32_t>(static_cast<uint32_t>(out) - static_cast<uint32_t>(available));
+		out = available;
+		return static_cast<const char*>(nullptr);
 	};
 	for (;;) {
 		if (!remaining) return consumed();
-		const gaddr<const char> next = at + 1;
-		const char* const data = civ3::chars(next);
+		const char* const next = at + 1;
+		const char* const data = next;
 		const auto* found = static_cast<const char*>(std::memchr(data, ' ', remaining));
 		if (!found) break;
-		const gaddr<const char> space = next + static_cast<int32_t>(found - data);
+		const char* const space = next + static_cast<int32_t>(found - data);
 		const uint32_t width = font_text_width_n(font, at, static_cast<int32_t>(space - at));
 		available = static_cast<int32_t>(static_cast<uint32_t>(available) - width);
 		if (available < 0) {
-			out.set(0);
+			out = 0;
 			if (at != first) return at + 1;
 			return text_flow_used() ? at : space + 1;
 		}
@@ -109,7 +107,7 @@ civ3::gaddr<const char> civ3::engine::font_wrap_text(DrawingFont* font, gaddr<co
 	const uint32_t width = font_text_width_n(font, at, static_cast<int32_t>(remaining));
 	available = static_cast<int32_t>(static_cast<uint32_t>(available) - width);
 	if (available >= 0) return consumed();
-	out.set(0);
+	out = 0;
 	if (at != first) return at + 1;
 	return text_flow_used() ? at : 0;
 }
@@ -144,7 +142,7 @@ civ3::DrawingFontTable* civ3::engine::font_table_delete(DrawingFontTable* table,
 	if (flags & 1) civ3::crt::operator_delete(table);
 	return table;
 }
-uint32_t civ3::engine::font_table_create(DrawingFontTable* table, gaddr<const char> path, gaddr<const char> name, int32_t low, int32_t high, int32_t step) {
+uint32_t civ3::engine::font_table_create(DrawingFontTable* table, const char* path, const char* name, int32_t low, int32_t high, int32_t step) {
 	if (!step) return 3;
 	font_table_release(table);
 	table->step = step;
@@ -154,7 +152,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, gaddr<const ch
 	table->count = count;
 	const uint32_t all = static_cast<uint32_t>(count) * 8;
 	constexpr uint32_t font_size = sizeof(DrawingFont);
-	const gaddr<void> block = civ3::crt::operator_new(all * font_size + FontArray::header_size);
+	void* const block = civ3::crt::operator_new(all * font_size + FontArray::header_size);
 	FontArray* fonts = civ3::cast<FontArray*>(block);
 	table->fonts = fonts ? &fonts->first : nullptr;
 	if (!fonts) return 4;
@@ -171,7 +169,7 @@ uint32_t civ3::engine::font_table_create(DrawingFontTable* table, gaddr<const ch
 	}
 	return 0;
 }
-civ3::gaddr<void> civ3::engine::font_delete(DrawingFont* font, uint32_t flags) {
+void* civ3::engine::font_delete(DrawingFont* font, uint32_t flags) {
 	if (flags & 2) {
 		FontArray* array = FontArray::from_first(font);
 		civ3::crt::eh_vector_destructor_iterator(font, sizeof(DrawingFont), array->count, code_of<&font_destruct>());

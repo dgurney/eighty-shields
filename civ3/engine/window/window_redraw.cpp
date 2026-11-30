@@ -1,7 +1,7 @@
 // A form's area drawn again and shown: the windows over it redrawn into the
 // screen, back to front, the software cursor's background saved under it,
 // and the rectangle presented.
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
@@ -33,7 +33,7 @@ UiRect* clip(Form* form) {
 void form_redraw(Window* window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t) {
 	if (!window_shown(window)) return;
 	UiRect area_storage{};
-	UiRect* area = civ3::local_view<UiRect>(area_storage);
+	UiRect* area = &area_storage;
 	write(area, {x, y, x + width, y + height});
 	window_redraw_area(window, area);
 	window_invalidate(window, area);
@@ -63,15 +63,15 @@ uint32_t window_blit(Form* form) {
 	if (!window_shown(window)) return 0;
 
 	UiRect r_storage{};
-	UiRect* r = civ3::local_view<UiRect>(r_storage);
+	UiRect* r = &r_storage;
 	write(r, {});
 	if (WindowSurface* surface = civ3::cast<WindowSurface*>(form->surface.jgl_surface)) surface->get_bounds(r);
-	civ3::storage_t<int32_t> y_storage{};
-	civ3::storage_t<int32_t> x_storage{};
-	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
-	x.set(0);
-	y.set(0);
-	window_to_screen(window, x.ptr(), y.ptr());
+	int32_t y_storage{};
+	int32_t x_storage{};
+	int32_t& x = x_storage, &y = y_storage;
+	x = 0;
+	y = 0;
+	window_to_screen(window, &x, &y);
 	const int32_t dx = x, dy = y;
 	write(r, {r->left + dx, r->top + dy, r->right + dx, r->bottom + dy});
 	return window_graphics()->invalidate_window(r);
@@ -80,20 +80,20 @@ uint32_t window_blit(Form* form) {
 // The window's rectangle, in its own coordinates (none: everything), drawn
 // again by windows_redraw.
 void window_redraw_area(Window* window, UiRect* from) {
-	civ3::storage_t<int32_t> x_storage{};
+	int32_t x_storage{};
 	if (!from) {
 		windows_redraw(from, window);
 		return;
 	}
 
-	civ3::storage_t<int32_t> y_storage{};
-	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
-	x.set(0);
-	y.set(0);
-	window_to_screen(window, x.ptr(), y.ptr());
+	int32_t y_storage{};
+	int32_t& x = x_storage, &y = y_storage;
+	x = 0;
+	y = 0;
+	window_to_screen(window, &x, &y);
 	const int32_t dx = x, dy = y;
 	UiRect screen_storage{};
-	UiRect* screen = civ3::local_view<UiRect>(screen_storage);
+	UiRect* screen = &screen_storage;
 	write(screen, {from->left + dx, from->top + dy, from->right + dx, from->bottom + dy});
 	windows_redraw(screen, window);
 }
@@ -108,7 +108,7 @@ void windows_redraw(UiRect* rect, Window*) {
 	const int32_t count = static_cast<int32_t>(window_drawing_count());
 	if (!count) return;
 	for (int32_t i = count - 1; i >= 0; --i) {
-		Window* window = &*window_drawing_order()[i];
+		Window* window = window_drawing_order()[i];
 		if (!window_shown(window)) continue;
 		if (window->style & Window::child) window->paint_frame(rect, -1);
 		civ3::cast<Window*>(window->routing_root)->paint_surface(rect);

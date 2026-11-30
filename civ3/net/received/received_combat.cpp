@@ -11,7 +11,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/received.h"
@@ -94,7 +94,7 @@ void receive_battle(MpObject* self, BattleMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	TileHolders toward_storage{};
-	TileHolders* toward = civ3::local_view<TileHolders>(toward_storage);
+	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
 	units::holders_toward(u, direction, civ3::cast<TileHolders*>(toward));
 	if (in_battle(u)) return;
@@ -117,7 +117,7 @@ void receive_capture(MpObject* self, CaptureMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
 	TileHolders toward_storage{};
-	TileHolders* toward = civ3::local_view<TileHolders>(toward_storage);
+	TileHolders* toward = &toward_storage;
 	const int32_t direction = message->direction;
 	units::holders_toward(u, direction, civ3::cast<TileHolders*>(toward));
 	if (in_battle(u)) return;
@@ -177,7 +177,7 @@ void receive_found_city(MpObject* self, FoundCityMessage* message) {
 	}
 	if (u == the_main_screen().current_unit) select_or_wait(self);
 	units::move(u, message->x, message->y);
-	City* city = units::found_city(u, message->name.ptr().as<const char>(), -1);
+	City* city = units::found_city(u, civ3::cast<const char*>(message->name.ptr()), -1);
 	if (!city) {
 		// The unit's status written whether or not the founding took it
 		// out of the game, as the original's 0x0047629f does.
@@ -277,21 +277,21 @@ void receive_unit_experience(MpObject*, UnitExperienceMessage* message) {
 	if (civ3::the_main_screen().screen_player != u->owner) return;
 	// The promotion's key in temp_str, emptied and the key appended: none
 	// for a level other than the three.
-	const gaddr<const char> key = u->experience == 1   ? ::civ3::source_literals::str_unit_promotion_regular.ptr()
+	const char* const key = u->experience == 1   ? ::civ3::source_literals::str_unit_promotion_regular.ptr()
 	                     : u->experience == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr()
 	                     : u->experience == 3 ? ::civ3::source_literals::str_unit_promotion_elite.ptr()
 	                                           : 0;
 	civ3::temp_str()[0] = 0;
 	if (key) {
-		const char* const from = civ3::chars(key);
+		const char* const from = key;
 		uint32_t k = 0;
 		for (char c; (c = from[k]) != 0; ++k) civ3::temp_str()[k] = c;
 		civ3::temp_str()[k] = 0;
 	}
 	biq::UnitType* type = &civ3::the_scenario().unit_types[u->type];
-	const gaddr<char> name = u->name.empty() ? type->name.ptr() : u->name.ptr();
+	char* const name = u->name.empty() ? type->name.ptr() : u->name.ptr();
 	civ3::engine::text_param_string(0, name, -1, -1);
-	ui::main_screen_map_message(&the_main_screen(), u->x, u->y, civ3::temp_str().ptr().as<const char>(), 0);
+	ui::main_screen_map_message(&the_main_screen(), u->x, u->y, civ3::cast<const char*>(civ3::temp_str().ptr()), 0);
 	if (!u->animation.holds_art) return;
 	if (!(game::preferences_for(&the_game(), type->unit_class) & 0x400u)) return;
 	if (type->unit_class == biq::UnitType::air) return;
@@ -309,7 +309,7 @@ void main_screen_city_founded(MainScreen*, City* city, bool zoom) {
 	civ3::game::date_append_text();
 	civ3::engine::text_param_string(0, city->name.ptr(), -1, -1);
 	civ3::engine::text_param_string(1, civ3::temp_str().ptr(), -1, -1);
-	main_screen_map_message(&the_main_screen(), int32_t{city->x}, int32_t{city->y}, ::civ3::source_literals::str_settlement_founded.ptr().as<const char>(), 1);
+	main_screen_map_message(&the_main_screen(), int32_t{city->x}, int32_t{city->y}, civ3::cast<const char*>(::civ3::source_literals::str_settlement_founded.ptr()), 1);
 	if (zoom) cities::zoom_to(city, 0);
 }
 

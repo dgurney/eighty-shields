@@ -49,10 +49,10 @@ using namespace civ3;
 bool civ3::install::min_install() { return false; }
 
 bool civ3::install::startup_init() {
-	for (const gaddr<const char> folder : {::source_literals::str_saves.ptr(), ::source_literals::str_saves_auto.ptr(), ::source_literals::str_scenarios_folder.ptr()})
+	for (const char* const folder : {::source_literals::str_saves.ptr(), ::source_literals::str_saves_auto.ptr(), ::source_literals::str_scenarios_folder.ptr()})
 		crt::_mkdir(folder);
 	civ3::no_game_running() = 1;
-	const gaddr<char> version =
+	char* const version =
 		paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_version_txt.ptr(), true);
 	civ3::engine::text_open(version, ::source_literals::str_language_key.ptr());
 	civ3::engine::text_read_line();

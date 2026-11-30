@@ -19,9 +19,6 @@
 
 namespace {
 
-using civ3::gaddr;
-using civ3::Local;
-
 CIV3_LITERAL(__lookuptable, uint8_t[0x59], {
 	0x06, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x00, 0x03, 0x06, 0x00, 0x06, 0x02, 0x10,
 	0x04, 0x45, 0x45, 0x45, 0x05, 0x05, 0x05, 0x05, 0x05, 0x35, 0x30, 0x00, 0x50, 0x00, 0x00, 0x00,
@@ -37,14 +34,14 @@ CIV3_STRING(str_qnan, "1#QNAN");
 CIV3_STRING(str_inf, "1#INF");
 CIV3_STRING(str_ind, "1#IND");
 CIV3_STRING(str_snan, "1#SNAN");
-CIV3_GLOBAL_INIT(null_string, __nullstring, gaddr<const char>, str_null.ptr());
-CIV3_GLOBAL_INIT(null_wide_string, __wnullstring, gaddr<const uint16_t>, str_wnull.ptr());
-CIV3_GLOBAL_INIT(character_types, _pctype, gaddr<const uint16_t>, civ3::crt::_ctype.ptr().plus(1));
+CIV3_GLOBAL_INIT(null_string, __nullstring, const char*, str_null.ptr());
+CIV3_GLOBAL_INIT(null_wide_string, __wnullstring, const uint16_t*, str_wnull.ptr());
+CIV3_GLOBAL_INIT(character_types, _pctype, const uint16_t*, (civ3::crt::_ctype.ptr() + 1));
 
 struct CountedString {
 	uint16_t length;
 	uint16_t capacity;
-	gaddr<const char> buffer;
+	const char* buffer;
 	CIV3_FIELDS(length, capacity, buffer)
 };
 // Original CountedString.buffer = 4.
@@ -67,12 +64,12 @@ template <class Put>
 uint32_t render(const uint8_t* format, FormatArguments args, Put put);
 
 template <class... Args>
-uint32_t format_string(gaddr<char> buffer, gaddr<const char> format, Args... args) {
+uint32_t format_string(char* buffer, const char* format, Args... args) {
 	const std::array<FormatArgument, sizeof...(Args)> words{civ3::crt::format_argument(args)...};
 	return civ3::crt::format_list(buffer, INT32_MAX, format, FormatArguments(words));
 }
 
-uint32_t write_stream(gaddr<civ3::CrtFile> file, gaddr<const char> format, FormatArguments args) {
+uint32_t write_stream(civ3::CrtFile* file, const char* format, FormatArguments args) {
 	return render(civ3::raw_bytes(format), args,
 	              [&](uint8_t ch) { return civ3::crt::put_byte(file, ch); });
 }
@@ -228,34 +225,34 @@ void crop_zeros(std::string& s) {
 
 } // namespace
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, int32_t value) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, int32_t value) {
 	return format_string(buffer, format, value);
 }
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, double value) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, double value) {
 	const uint64_t bits = std::bit_cast<uint64_t>(value);
 	return format_string(buffer, format, static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32));
 }
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, int32_t value, gaddr<const char> text) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, int32_t value, const char* text) {
 	return format_string(buffer, format, value, text);
 }
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> text) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, const char* text) {
 	return format_string(buffer, format, text);
 }
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> first, gaddr<const char> second) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, const char* first, const char* second) {
 	return format_string(buffer, format, first, second);
 }
 
-uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, gaddr<const char> first, gaddr<const char> second, gaddr<const char> third) {
+uint32_t civ3::crt::sprintf_msvc(char* buffer, const char* format, const char* first, const char* second, const char* third) {
 	return format_string(buffer, format, first, second, third);
 }
 
 // _vsnprintf (0x0064c042) and fprintf (0x0064b0dc).
-uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args) {
-	char* out = civ3::chars(buffer);
+uint32_t civ3::crt::format_list(char* buffer, uint32_t count, const char* format, FormatArguments args) {
+	char* out = buffer;
 	const uint32_t written = render(civ3::raw_bytes(format), args, [&](uint8_t ch) {
 		if (!count) return false;
 		--count;
@@ -265,10 +262,10 @@ uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const 
 	if (count) *out = 0;
 	return written;
 }
-uint32_t civ3::crt::print_line_format(gaddr<CrtFile> stream, gaddr<const char> line) {
+uint32_t civ3::crt::print_line_format(CrtFile* stream, const char* line) {
 	lock_stream(stream);
 	const uint8_t* const data = civ3::raw_bytes(line);
-	const FormatArguments args(std::span(data, std::strlen(civ3::chars(line)) + 1));
+	const FormatArguments args(std::span(data, std::strlen(line) + 1));
 	const uint32_t written = write_stream(stream, line, args);
 	unlock_stream(stream);
 	return written;
@@ -413,7 +410,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
 			CountedString* counted = civ3::cast<CountedString*>(args.pointer());
-			const gaddr<const char> s = counted ? counted->buffer : 0;
+			const char* const s = counted ? counted->buffer : 0;
 			if (!s) {
 				text = civ3::raw_bytes(null_string());
 				textlen = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(text)));

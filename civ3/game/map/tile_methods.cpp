@@ -3,7 +3,7 @@
 // (civ3/game/tile.cpp), and the methods outside the vtable that the road
 // methods and the path search call.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
@@ -125,8 +125,8 @@ template <auto plain, auto landmark> int32_t terrain_value(Tile* t) {
 // until the lookup writes it. The original reads the lookup's slot before it
 // asks for the terrain.
 civ3::biq::Terrain* terrain_record(Tile* t) {
-	civ3::storage_t<civ3::gaddr<void>> record_storage{};
-	civ3::gaddr<void>& record = civ3::local_view<civ3::gaddr<void>>(record_storage);
+	void* record_storage{};
+	void*& record = record_storage;
 	record = t;
 	const auto lookup = civ3::tile_map()->capture_scenario_record();
 	const int32_t type = t->terrain_type();
@@ -439,17 +439,17 @@ void set_terrain_at(Tile* t, int32_t type, int32_t x, int32_t y) {
 	}
 	Map* m = &the_map();
 	if (x < 0 || x >= m->width || y < 0 || y >= m->height) return;
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage).ptr(), dy = civ3::local_view<int32_t>(x_slot_storage).ptr();
+	int32_t* const dx = &y_slot_storage, *dy = &x_slot_storage;
 	for (int32_t n = 0; n < redrawn_tiles; ++n) {
 		map::neighbor_offset(n, dx, dy);
 		const int32_t width = m->width;
 		const uint32_t wrap = m->wrap_flags;
-		int32_t nx = civ3::deref(dx) + x;
+		int32_t nx = (*dx) + x;
 		if (wrap & Map::wraps_x) {
 			if (nx < 0) nx += width;
 			else if (nx >= width) nx -= width;
 		}
-		int32_t ny = civ3::deref(dy) + y;
+		int32_t ny = (*dy) + y;
 		const int32_t height = m->height;
 		if (wrap & Map::wraps_y) {
 			if (ny < 0) ny += height;
@@ -491,19 +491,19 @@ void clear_flags(Tile* t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	if (road_removed && civ3::map::in_bounds(&civ3::the_map(), x, y)) road_changed(x, y);
 	if (mask & yield_overlays) recompute_area(t);
 	if (!(mask & Tile::pollution) || !civ3::map::in_bounds(&civ3::the_map(), x, y)) return;
-	civ3::storage_t<int32_t> dy_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(kind_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t* const dx = &kind_slot_storage, *dy = &dy_storage;
 	for (int32_t n = 1; n < city_area_tiles; ++n) {
 		map::neighbor_offset(n, dx, dy);
 		Map* m = &the_map();
 		const uint32_t wrap = m->wrap_flags;
 		const int32_t width = m->width;
-		int32_t nx = static_cast<int32_t>(static_cast<uint32_t>(civ3::deref(dx)) + static_cast<uint32_t>(x));
+		int32_t nx = static_cast<int32_t>(static_cast<uint32_t>((*dx)) + static_cast<uint32_t>(x));
 		if (wrap & Map::wraps_x) {
 			if (nx < 0) nx += width;
 			else if (nx >= width) nx -= width;
 		}
-		int32_t ny = static_cast<int32_t>(static_cast<uint32_t>(civ3::deref(dy)) + static_cast<uint32_t>(y));
+		int32_t ny = static_cast<int32_t>(static_cast<uint32_t>((*dy)) + static_cast<uint32_t>(y));
 		const int32_t height = m->height;
 		if (wrap & Map::wraps_y) {
 			if (ny < 0) ny += height;
@@ -594,7 +594,7 @@ void set_terrain_at(Tile* t, int32_t type, int32_t x, int32_t y) {
 			t->set_water_base(type);
 		}
 	}
-	Map* map = &*tile_map();
+	Map* map = tile_map();
 	if (map && (x != -1 || y != -1)) map->tile_changed(x, y);
 }
 

@@ -23,7 +23,7 @@ constexpr size_t longest_name = 0x40;
 
 // _CrtDbgReport / CrtMessageWindow (0x1004e2e8, 0x10051790): show the debug CRT
 // error dialog; Abort terminates with 3, Retry traps, Ignore returns null.
-civ3::gaddr<void> invalid_size(uint32_t size) {
+void* invalid_size(uint32_t size) {
 	civ3::FixedString<text_size> text{};
 	// GetModuleFileNameA's: the exe's path in the game's install.
 	std::string program = std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe";
@@ -48,7 +48,7 @@ civ3::gaddr<void> invalid_size(uint32_t size) {
 }
 
 // _nh_malloc_dbg (0x1004e120): no new-handler is ever installed.
-civ3::gaddr<void> allocate(uint32_t size) {
+void* allocate(uint32_t size) {
 	const uint32_t whole = size + overhead;
 	if (size > most || whole > most) return invalid_size(size);
 	if (whole < overhead) civ3::trap_at(civ3::DiagnosticSite::jgl_debug_heap_wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
@@ -57,17 +57,17 @@ civ3::gaddr<void> allocate(uint32_t size) {
 
 } // namespace
 
-civ3::gaddr<void> jgl::crt::malloc(uint32_t size) { return allocate(size); }
+void* jgl::crt::malloc(uint32_t size) { return allocate(size); }
 
-civ3::gaddr<void> jgl::crt::operator_new(uint32_t size) { return allocate(size); }
+void* jgl::crt::operator_new(uint32_t size) { return allocate(size); }
 
 // _free_dbg returns 0 (used by sprite slot 0x08).
-uint32_t jgl::crt::free(civ3::gaddr<void> block) {
+uint32_t jgl::crt::free(void* block) {
 	if (block) platform::heap::release(civ3::host_buffer(block));
 	return 0;
 }
 
-uint32_t jgl::crt::operator_delete(civ3::gaddr<void> block) {
+uint32_t jgl::crt::operator_delete(void* block) {
 	if (!block) return 0u;
 	platform::heap::release(civ3::host_buffer(block));
 	return 0;

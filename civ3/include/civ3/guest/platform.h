@@ -9,16 +9,16 @@
 
 namespace civ3 {
 
-inline const char* host_text(gaddr<const void> pointer) {
+inline const char* host_text(const void* pointer) {
 	return reinterpret_cast<const char*>(detail::Backing::pointer(pointer));
 }
 
-inline char* host_buffer(gaddr<void> pointer) {
+inline char* host_buffer(void* pointer) {
 	return reinterpret_cast<char*>(detail::Backing::pointer(pointer));
 }
 
-template <class T> gaddr<T> pointer_from_host(const void* pointer) {
-	return detail::Backing::pointer_to<gaddr<T>>(pointer);
+template <class T> T* pointer_from_host(const void* pointer) {
+	return detail::Backing::pointer_to<T*>(pointer);
 }
 
 template <class V> V* native_view(V& object) { return &object; }

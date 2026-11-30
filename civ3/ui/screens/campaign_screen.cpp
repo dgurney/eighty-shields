@@ -50,7 +50,6 @@ using civ3::CampaignScreen;
 using civ3::DrawingFont;
 using civ3::HallOfFame;
 using civ3::Surface;
-using civ3::gaddr;
 int32_t screen_width() { return static_cast<int32_t>(civ3::the_scenario().screen_width); }
 int32_t screen_height() { return static_cast<int32_t>(civ3::the_scenario().screen_height); }
 
@@ -61,7 +60,7 @@ constexpr uint32_t label_size = 0x104;
 constexpr uint32_t title_label = 0, scenario_label = 3, score_label = 6, civilization_label = 4, difficulty_label = 5,
                    unplayed_label = 7;
 
-gaddr<const char> label(uint32_t k) { return civ3::campaign_labels()[static_cast<int32_t>(k)].ptr(); }
+const char* label(uint32_t k) { return civ3::campaign_labels()[static_cast<int32_t>(k)].ptr(); }
 
 // The table's columns past its left (the background's, + 0xc4), and its
 // rows' step.
@@ -75,15 +74,15 @@ constexpr uint32_t next_width = 0x56, next_height = 0x18;
 // The keys that close it: Escape (with the sound of a cancel) and Return.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
-void to_temp(gaddr<const char> src) { civ3::temp_str().assign(civ3::cstr::view(civ3::chars(src))); }
+void to_temp(const char* src) { civ3::temp_str().assign(civ3::cstr::view(src)); }
 int32_t temp_length() {
 	return static_cast<int32_t>(civ3::temp_str().size());
 }
 
 // The text of src is drawn by way of temp_str.
-void draw_text(Surface* surface, DrawingFont* font, gaddr<const char> src, int32_t x, int32_t y) {
+void draw_text(Surface* surface, DrawingFont* font, const char* src, int32_t x, int32_t y) {
 	to_temp(src);
-	engine::surface_draw_text_at(surface, font, civ3::temp_str().ptr().as<const char>(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
+	engine::surface_draw_text_at(surface, font, civ3::cast<const char*>(civ3::temp_str().ptr()), static_cast<uint32_t>(x), static_cast<uint32_t>(y), temp_length());
 }
 
 void set_font(Surface* surface, DrawingFont* font) {
@@ -145,13 +144,13 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	Surface surface_storage{};
 	MappedFile mapped_storage{};
 	UiRect rect_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	screen->show_next = show_next;
 	CampaignRecord* record = &the_campaign_record();
-	MappedFile* mapped = civ3::local_view<MappedFile>(mapped_storage);
+	MappedFile* mapped = &mapped_storage;
 	hall_of_fame::record_read(record, mapped);
-	const auto resolve = [&](gaddr<const char> name) {
+	const auto resolve = [&](const char* name) {
 		return paths::scenario_resolve(&the_scenario(), name, true);
 	};
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height), 0, 1, 0, 0);
@@ -165,7 +164,7 @@ bool screen_init(CampaignScreen* screen, uint8_t show_next) {
 	}
 	engine::sprite_copy_surface(&screen->background, surface, 0, 0, width, height, 1, 1);
 	engine::surface_release(surface);
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = 0;
 	rect->top = 0;
 	rect->right = the_scenario().screen_width;
@@ -226,7 +225,7 @@ int32_t screen_show(CampaignScreen* self, uint8_t show_next) {
 void screen_paint(CampaignScreen* self) {
 	Surface* surface = &self->form.surface;
 	Clip rect_storage{};
-	Clip* rect = civ3::local_view<Clip>(rect_storage);
+	Clip* rect = &rect_storage;
 	const int32_t x = (screen_width() - self->width()) / 2, y = (screen_height() - self->height()) / 2;
 	engine::opengl_init(&the_line_renderer(), surface);
 	engine::form_clear(&self->form, 0x80000000u);
@@ -238,8 +237,8 @@ void screen_paint(CampaignScreen* self) {
 	rect->top = 0x1a;
 	rect->right = 0x309;
 	rect->bottom = 0x34;
-	engine::text_spread(temp_str().ptr().as<char>(), label_size, uint8_t{0x20}, 2u);
-	engine::surface_draw_text_in_rect(surface, temp_str().ptr().as<const char>(), rect, temp_length());
+	engine::text_spread(civ3::cast<char*>(temp_str().ptr()), label_size, uint8_t{0x20}, 2u);
+	engine::surface_draw_text_in_rect(surface, civ3::cast<const char*>(temp_str().ptr()), rect, temp_length());
 	screen_draw_table(self);
 	if (self->show_next) self->hall_of_fame_button.control.form.window.refresh();
 	self->exit_button.control.form.window.refresh();
@@ -254,7 +253,7 @@ void screen_paint(CampaignScreen* self) {
 void screen_draw_table(CampaignScreen* self) {
 	Surface* surface = &self->form.surface;
 	civ3::FixedString<12> digits_storage{};
-	const gaddr<char> digits = digits_storage.ptr();
+	char* const digits = digits_storage.ptr();
 	DrawingFont* heads = ui::font_get(0x12, 0);
 	set_font(surface, heads);
 	table_text_style(surface, 0x80000000u);
@@ -281,12 +280,12 @@ void screen_draw_table(CampaignScreen* self) {
 		table_text_style(surface, 0x80000000u);
 		if (score(int32_t{e->score}, int32_t{e->difficulty}) > 0) {
 			draw_text(surface, rows, e->name.ptr(), left, y);
-			crt::write_decimal(digits.as<char>(), score(int32_t{e->score}, int32_t{e->difficulty}));
+			crt::write_decimal(civ3::cast<char*>(digits), score(int32_t{e->score}, int32_t{e->difficulty}));
 			civ3::temp_str()[0] = 0;
-			draw_text(surface, rows, digits.as<const char>(), left + score_column, y);
+			draw_text(surface, rows, civ3::cast<const char*>(digits), left + score_column, y);
 			if (!e->civilization_name[0]) {
 				biq::Civilization* civ = &civ3::the_scenario().civilizations[e->civilization];
-				e->civilization_name.assign(civ3::cstr::view(civ3::chars(civ->get_noun())));
+				e->civilization_name.assign(civ3::cstr::view((civ->get_noun())));
 			}
 			draw_text(surface, rows, e->civilization_name.ptr(), left + civilization_column, y);
 			if (!e->difficulty_name[0]) {
@@ -295,7 +294,7 @@ void screen_draw_table(CampaignScreen* self) {
 			}
 			draw_text(surface, rows, e->difficulty_name.ptr(), left + difficulty_column, y);
 		} else {
-			if (!next_shown && screen_find_next(self, e->name.ptr().as<const char>())) {
+			if (!next_shown && screen_find_next(self, civ3::cast<const char*>(e->name.ptr()))) {
 				Window* next = &self->next_button.control.form.window;
 				engine::window_move(next, static_cast<uint32_t>(left + difficulty_column), static_cast<uint32_t>(y - 0xb));
 				next->open(0);
@@ -311,9 +310,9 @@ void screen_draw_table(CampaignScreen* self) {
 // The first file of Conquests!' folder for the campaign `name`, its path
 // into the screen's next_path, found with a scenario screen on the frame
 // (of Conquests!' folder).
-bool screen_find_next(CampaignScreen* self, gaddr<const char> name) {
+bool screen_find_next(CampaignScreen* self, const char* name) {
 	ScenarioScreen screen_storage{};
-	ScenarioScreen* screen = civ3::local_view<ScenarioScreen>(screen_storage);
+	ScenarioScreen* screen = &screen_storage;
 	ui::scenario_screen_construct(screen, 0);
 	const bool found = scenario_list::find(screen, name);
 	if (found) self->next_path.assign(screen->path.view());

@@ -11,7 +11,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/source_literals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
@@ -46,7 +46,6 @@ namespace {
 
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 namespace biq = civ3::biq;
 // The government's kinds of war weariness: none, and high.

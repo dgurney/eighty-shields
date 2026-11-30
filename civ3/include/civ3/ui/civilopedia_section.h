@@ -29,7 +29,7 @@ namespace ui {
 // A section's head made (0x004d5c30): section `number`, which lists the
 // entries of `kinds`, under `name`, an entry of `kind`; its key the
 // section's (civilopedia_section_keys), and nothing chosen in its list.
-CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, gaddr<const char> name, int32_t kind);
+CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind);
 
 // Its deleting destructor and destructor (0x004d5d10, 0x004d5d30).
 CivilopediaSection* civilopedia_section_delete(CivilopediaSection* self, uint32_t flags);

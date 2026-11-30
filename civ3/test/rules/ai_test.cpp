@@ -81,7 +81,7 @@ h.load_save("saves/rome_city_wonders.SAV");
 	check("peacetime_one_fewer");
 	players::declare_war(rome, 5, 0);
 	add(rome, 46, 54);
-	h.require(america->at_war[1] && players::find_enemy_near(america, washington->x, washington->y, true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr)),
+	h.require(america->at_war[1] && players::find_enemy_near(america, washington->x, washington->y, true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr)),
 	          "A visible enemy is in range of the wartime garrison check");
 	check("war_with_same_garrison");
 	add(america, washington->x, washington->y);
@@ -261,7 +261,7 @@ public:
 
 	static std::string terms(TripleList* offer) {
 		std::string result;
-		for (TripleNode* item = &*offer->head; item; item = item->next) {
+		for (TripleNode* item = offer->head; item; item = item->next) {
 			if (!result.empty()) result += '/';
 			for (uint32_t word = 0; word < 3; ++word) {
 				if (word) result += ',';
@@ -1111,7 +1111,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 			// Settlers score a site for their owner. The separate map
 			// slot scores starting sites without a player (0x005d3830).
 			h.set_game_rng(seed);
-			const int32_t value = ai::city_site_value(game, x, y, 1, false, gaddr<int32_t>{});
+			const int32_t value = ai::city_site_value(game, x, y, 1, false, static_cast<int32_t*>(nullptr));
 			h.check(name, Record().add("x", x).add("y", y).add("value", value)
 			        .hex("rng", h.game_rng()));
 		}
@@ -1122,7 +1122,7 @@ h.load_save("saves/rome_borders_buildings.SAV");
 void test_site_radius(Harness& h) {
 const auto score = [&](const char* name, int32_t x, int32_t y, int32_t owner) {
 		h.set_game_rng(seed);
-		const int32_t value = ai::city_site_value(&the_game(), x, y, owner, false, gaddr<int32_t>{});
+		const int32_t value = ai::city_site_value(&the_game(), x, y, owner, false, static_cast<int32_t*>(nullptr));
 		h.check(name, Record().add("x", x).add("y", y).add("owner", owner).add("value", value)
 		        .hex("rng", h.game_rng()));
 	};
@@ -1298,7 +1298,7 @@ h.load_save("saves/persia_before_first_city.SAV");
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
 	// The settler's site scorer adds four for this path (0x004426c0).
-	const int32_t value = ai::city_site_value(&the_game(), cx, cy, 1, false, gaddr<int32_t>(nullptr));
+	const int32_t value = ai::city_site_value(&the_game(), cx, cy, 1, false, static_cast<int32_t*>(nullptr));
 	h.require(value > 0, "The bridge remains a legal city site");
 	h.check("land_chokepoint", Record().add("x", cx).add("y", cy).add("value", value)
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -1630,7 +1630,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 		if (!map::in_bounds(map, x, y)) continue;
 		Tile* tile = map::tile_at(x, y);
 		if (tile->get_landmass() != home || tile->unit != -1 ||
-		    ai::city_site_value(&the_game(), x, y, america->id, false, gaddr<int32_t>{}) <= 0 ||
+		    ai::city_site_value(&the_game(), x, y, america->id, false, static_cast<int32_t*>(nullptr)) <= 0 ||
 		    !units::site_unclaimed(settler, x, y)) continue;
 		// The normal setter checks that the site is free before marking
 		// the target (unit_slots.cpp, unit_set_target).
@@ -1697,7 +1697,7 @@ for (const bool wraps : {true, false}) {
 			          map::tile_at(east, y)->get_landmass(), "The west and east sites share land when wrapped");
 		for (const int32_t x : {west, east}) {
 			h.require(map::tile_at(x, y)->unit == -1 &&
-			          ai::city_site_value(&the_game(), x, y, persia->id, false, gaddr<int32_t>{}) > 0,
+			          ai::city_site_value(&the_game(), x, y, persia->id, false, static_cast<int32_t*>(nullptr)) > 0,
 			          "Both ends of the map offer a legal site");
 		}
 		// The original debug creator (0x004e6cb0) supplies both
@@ -1758,7 +1758,7 @@ constexpr int32_t x = 46, y = 60, america = 5, rome = 1, rifleman = 124;
 		// The original site scorer asks 0x0056d340 for visible combat
 		// occupants in the city area and subtracts foreign occupiers.
 		const int32_t occupant = map::combat_occupier_at(nx, ny, america, true);
-		const int32_t value = ai::city_site_value(&the_game(), x, y, america, false, gaddr<int32_t>{});
+		const int32_t value = ai::city_site_value(&the_game(), x, y, america, false, static_cast<int32_t*>(nullptr));
 		h.check(sample.name, Record().add("neighbor_x", nx).add("neighbor_y", ny).add("occupant", occupant)
 		        .add("value", value).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
@@ -1793,7 +1793,7 @@ for (const bool wraps : {true, false}) {
 		map::find_landmasses(map);
 		for (const int32_t y : {0, south}) {
 			const int32_t x = center + (y & 1);
-			h.require(ai::city_site_value(&the_game(), x, y, persia->id, false, gaddr<int32_t>{}) > 0,
+			h.require(ai::city_site_value(&the_game(), x, y, persia->id, false, static_cast<int32_t*>(nullptr)) > 0,
 			          "Both ends of the map offer a legal site");
 		}
 		// The original debug creator at 0x004e6cb0 puts each settler on
@@ -1942,7 +1942,7 @@ for (const bool fill_army : {false, true}) {
 				const int32_t y = map::wrap_y(map, army->y + dy.get());
 				if (!map::in_bounds(map, x, y)) continue;
 				constexpr uint32_t flags = trade_net::keep_arrays | trade_net::may_attack | trade_net::new_path;
-				step = trade_net::set_unit_path(network, army->x, army->y, x, y, army, army->owner, flags, gaddr<int32_t>{});
+				step = trade_net::set_unit_path(network, army->x, army->y, x, y, army, army->owner, flags, static_cast<int32_t*>(nullptr));
 				if (step <= 0 || army->path_length == 0) continue;
 				goal_x = x;
 				goal_y = y;
@@ -3235,7 +3235,7 @@ for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_
 			Player* ai = player(id);
 			for (uint32_t k = 2; k < Player::count; ++k) {
 				if (k == id || !is_ai(static_cast<int32_t>(k))) continue;
-				TripleNode* theirs = &*player(k)->lists[id].head, *mine = &*ai->lists[k].head;
+				TripleNode* theirs = player(k)->lists[id].head, *mine = ai->lists[k].head;
 				while (theirs && mine) {
 					const int32_t their_count = theirs->item[1], mine_count = mine->item[1];
 					if (mine->item[2] <= the_game().turn) {

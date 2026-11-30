@@ -19,7 +19,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/source_literals.h"
@@ -70,7 +70,7 @@ void destruct_victory_screen(civ3::VictoryScreen* screen) {
 void show_rank_view() {
 	using namespace civ3::engine;
 	civ3::RankView view_storage{};
-	civ3::RankView* view = civ3::local_view<civ3::RankView>(view_storage);
+	civ3::RankView* view = &view_storage;
 	form_construct(&view->form);
 	sprite_construct(&view->background);
 	construct_array<&sprite_construct, &sprite_destruct>(view->banners);
@@ -130,7 +130,7 @@ namespace civ3::ui {
 void end_screens_show(int32_t kind, int32_t winner) {
 	Game* game = &civ3::the_game();
 	civ3::VictoryScreen screen_storage{};
-	civ3::VictoryScreen* screen = civ3::local_view<civ3::VictoryScreen>(screen_storage);
+	civ3::VictoryScreen* screen = &screen_storage;
 	civ3::engine::form_construct(&screen->form);
 	civ3::engine::sprite_construct(&screen->picture);
 	construct_array<&civ3::engine::sprite_construct, &civ3::engine::sprite_destruct>(screen->leader_pictures);
@@ -162,7 +162,7 @@ void end_screens_show(int32_t kind, int32_t winner) {
 
 void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
 	UiRect ui_rect_storage{};
-	if (in_close_box(self, civ3::local_view<UiRect>(ui_rect_storage), x, y)) {
+	if (in_close_box(self, &ui_rect_storage, x, y)) {
 		if (self->hovered == VictoryScreen::close_box) return;
 		if (civ3::engine::feedback_on()) civ3::engine::feedback_play(::civ3::source_literals::str_mouseoverleft.ptr());
 		self->hovered = VictoryScreen::close_box;
@@ -175,7 +175,7 @@ void victory_screen_mouse_move(VictoryScreen* self, int32_t x, int32_t y) {
 
 void victory_screen_click(VictoryScreen* self, int32_t x, int32_t y) {
 	UiRect ui_rect_storage{};
-	if (!in_close_box(self, civ3::local_view<UiRect>(ui_rect_storage), x, y)) return;
+	if (!in_close_box(self, &ui_rect_storage, x, y)) return;
 	civ3::game::play_sound_effect(1);
 	self->done = 1;
 }

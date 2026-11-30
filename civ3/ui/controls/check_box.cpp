@@ -65,12 +65,12 @@ void check_box_reset(CheckBox* self) {
 	engine::form_reset(self->window());
 }
 
-int32_t check_box_set_text(CheckBox* self, gaddr<const char> text, int32_t id, uint32_t checked) {
+int32_t check_box_set_text(CheckBox* self, const char* text, int32_t id, uint32_t checked) {
 	if (!text) return 3;
 	ListBoxBase* base = self->base();
 	check_box_mark(self, static_cast<uint32_t>(base->rows.count), checked);
 	NameList* rows = &base->rows;
-	rows->name = text.as<int8_t>();
+	rows->name = civ3::cast<int8_t*>(text);
 	rows->unknown_20 = 0;
 	rows->tag = 0;
 	return name_list_add(rows, id) ? 4 : 0;

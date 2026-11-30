@@ -6,7 +6,7 @@
 #include "civ3/engine/startup.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
@@ -26,7 +26,7 @@ namespace {
 // code at 0x005b1ba0, which tutorial_popup_paint jumps to.
 void draw_pointers(TutorialScreen* self) {
 	UiRect box_storage{};
-	UiRect* box = civ3::local_view<UiRect>(box_storage);
+	UiRect* box = &box_storage;
 	Window* popup = civ3::cast<Window*>(self->lesson_popup);
 	CityForm* form = &civ3::the_city_form();
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {

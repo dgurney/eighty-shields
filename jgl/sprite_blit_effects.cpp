@@ -60,7 +60,7 @@ Palette* start_8_to_16(Sprite* sprite, Surface* surface, uint32_t& result) {
 
 // The pixel of the shaded and filtered draws: the table's entry of a level
 // and the surface's pixel, of 2^15 entries a level.
-uint16_t through(civ3::gaddr<const uint16_t> table, uint32_t level, gaddr<uint8_t> to) {
+uint16_t through(const uint16_t* table, uint32_t level, uint8_t* to) {
 	const uint16_t pixel = civ3::load<uint16_t>(civ3::raw_bytes(to));
 	return civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (level << 15 | pixel));
 }
@@ -68,7 +68,7 @@ uint16_t through(civ3::gaddr<const uint16_t> table, uint32_t level, gaddr<uint8_
 // Slots 0x7c and 0x84: the 8-bit sprite onto a 16-bit surface by `from_8`,
 // the 16-bit one by `from_16`, and onto another surface nothing.
 template <auto from_8, auto from_16>
-uint32_t draw_through(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, Palette* palette) {
+uint32_t draw_through(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette) {
 	const OwnPalette own(sprite, palette);
 	// Without a surface or pixels the original returns before it gives the
 	// palette back.
@@ -109,11 +109,11 @@ uint32_t draw_keyed(Sprite* sprite, Surface* surface, int32_t x, int32_t y, int3
 	return own.done(bad_bits);
 }
 
-uint32_t draw_shaded(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, Palette* palette) {
+uint32_t draw_shaded(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette) {
 	return draw_through<draw_shaded_8_to_16, draw_shaded_16>(sprite, surface, x, y, table, palette);
 }
 
-uint32_t draw_filtered(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table, Palette* palette) {
+uint32_t draw_filtered(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table, Palette* palette) {
 	return draw_through<draw_filtered_8_to_16, draw_unsupported_16>(sprite, surface, x, y, table, palette);
 }
 
@@ -130,10 +130,10 @@ uint32_t draw_keyed_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t
 	uint16_t pixel = static_cast<uint16_t>(colour);
 	if (colour >= 0) {
 		// The table of the surface's format, which is RGB555 (SurfaceFormat).
-		const civ3::gaddr<uint16_t> table = palette->rgb555_table();
+		uint16_t* const table = palette->rgb555_table();
 		pixel = civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * (static_cast<uint32_t>(colour) & 0xff));
 	}
-	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                          const uint8_t index = civ3::raw_bytes(from)[0];
 		                          if (index < 0xfe) civ3::store<uint16_t>(civ3::raw_bytes(to), pixel);
 	                          });
@@ -141,7 +141,7 @@ uint32_t draw_keyed_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t
 
 // The 8-bit sprite onto a 16-bit surface through `table`: below index 0xfe,
 // the index plus 8 (in its byte) is the level.
-uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table) {
+uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table) {
 	// The palette only has to be there.
 	uint32_t result;
 	if (!start_8_to_16(sprite, surface, result)) return result;
@@ -149,7 +149,7 @@ uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_
 	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = surface->get_pitch();
-	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                          const uint32_t index = civ3::raw_bytes(from)[0];
 		                          if (index < 0xfe)
 		                            civ3::store<uint16_t>(civ3::raw_bytes(to), through(table, (index + 8) & 0xff, to));
@@ -158,7 +158,7 @@ uint32_t draw_shaded_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_
 
 // The same, but index 0 is black and the indices 1 to 15 are the levels 0
 // to 14: the others leave the surface as it is.
-uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table) {
+uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table) {
 	// The palette only has to be there.
 	uint32_t result;
 	if (!start_8_to_16(sprite, surface, result)) return result;
@@ -166,7 +166,7 @@ uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int3
 	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = surface->get_pitch();
-	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                          const uint32_t index = civ3::raw_bytes(from)[0];
 		                          if (index == 0) civ3::store<uint16_t>(civ3::raw_bytes(to), 0);
 		                          else if (index - 1 < 0xf) civ3::store<uint16_t>(civ3::raw_bytes(to), through(table, index - 1, to));
@@ -178,7 +178,7 @@ uint32_t draw_filtered_8_to_16(Sprite* sprite, Surface* surface, int32_t x, int3
 // pixel in the upper half and the surface's in the lower. Scaled, it draws
 // nothing but asks the surface for its pixels and pitch, and divides as the
 // other scaled draws do; mirrored, nothing.
-uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, civ3::gaddr<const uint16_t> table) {
+uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, const uint16_t* table) {
 	if (!sprite->pixels || !surface || !surface->lock_pixels()) return no_pixels;
 	const blit::Scale s;
 	const blit::Ratios ratios(s);
@@ -186,7 +186,7 @@ uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, 
 	sprite->key = 0xff;
 	const uint32_t to_pitch = surface->get_pitch();
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	r->left = x;
 	r->top = y;
 	if (s.unscaled()) {
@@ -197,8 +197,8 @@ uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, 
 			return ok;
 		}
 		const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-		gaddr<uint8_t> from = sprite->pixels.as<uint8_t>() + static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-		gaddr<uint8_t> to = surface->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
+		uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+		uint8_t* to = civ3::cast<uint8_t*>(surface->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 		const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 		const uint32_t from_next = 2 * (from_pitch - width), to_next = 2 * (to_pitch - width);
 		// The intersection is not empty, so neither count is 0.
@@ -233,7 +233,7 @@ uint32_t draw_shaded_16(Sprite* sprite, Surface* surface, int32_t x, int32_t y, 
 }
 
 // A 16-bit sprite filtered: nothing drawn.
-uint32_t draw_unsupported_16(Sprite*, Surface*, int32_t, int32_t, civ3::gaddr<const uint16_t>) {
+uint32_t draw_unsupported_16(Sprite*, Surface*, int32_t, int32_t, const uint16_t*) {
 	return ok;
 }
 

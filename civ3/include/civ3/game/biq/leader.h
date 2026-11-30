@@ -27,7 +27,7 @@ struct Leader {
 	FixedString<40> name;              // 0x0c, one field of the reader's; reset clears 40 bytes
 	StartUnit* start_units;            // 0x34, new StartUnit[start_unit_count]
 	int32_t gender;                    // 0x38
-	gaddr<int32_t> start_techs;        // 0x3c, TECH indices: new int[start_tech_count], -1 at first
+	int32_t* start_techs;        // 0x3c, TECH indices: new int[start_tech_count], -1 at first
 	int32_t difficulty;                // 0x40, a DIFF index, or -2 [guess: the game's]
 	int32_t initial_era;               // 0x44
 	int32_t start_cash;                // 0x48
@@ -54,11 +54,11 @@ struct Leader {
 
 namespace leader {
 
-int32_t read(Leader* r, gaddr<CrtFile> f);
+int32_t read(Leader* r, CrtFile* f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Leader* r, gaddr<CrtFile> file);
+int32_t write(Leader* r, CrtFile* file);
 
 } // namespace leader
 

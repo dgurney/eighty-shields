@@ -5,7 +5,7 @@
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 
@@ -41,7 +41,7 @@ int32_t building_kind(biq::Building* b) {
 
 // The file of the building's picture among the improvements' art, large
 // or small, as the screen's player's civilization has it: empty for none.
-gaddr<const char> art_path(CivilopediaEntry* self, bool large) {
+const char* art_path(CivilopediaEntry* self, bool large) {
 	ImprovementArt* art = &the_improvement_art()[self->record];
 	return improvement_art_path(art, the_main_screen().screen_player, large);
 }
@@ -87,8 +87,8 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x28c;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = key_buffer.ptr();
+	TextReader* reader = &reader_storage;
+	char* const key = key_buffer.ptr();
 	Page page(depth);
 	biq::Building* b = civ3::scenario::building(self->record);
 	record_at(self) = b;
@@ -138,8 +138,8 @@ void civilopedia_building_page(CivilopediaEntry* self) {
 	line();
 	if (b->culture != 0) {
 		civ3::temp_str()[0] = 0;
-		const gaddr<const char> per_turn = page.label(labels::per_turn);
-		const gaddr<const char> culture = page.label(labels::culture);
+		const char* const per_turn = page.label(labels::per_turn);
+		const char* const culture = page.label(labels::culture);
 		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_label_per_number.ptr(), civ3::crt::string_arg(culture), civ3::crt::string_arg(per_turn), static_cast<int32_t>(static_cast<uint32_t>(b->culture)));
 		page.icon_after_text(&culture_icon(), 0xb7, y);
 		line();
@@ -169,15 +169,15 @@ void civilopedia_building_link(CivilopediaEntry* self) {
 }
 
 void civilopedia_building_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
-	const gaddr<const char> path = art_path(self, true);
-	if (!chars(path)[0]) draw_scaled(city_icon(self), form_surface(), x - 7, y - 7, 0x80);
+	const char* const path = art_path(self, true);
+	if (!path[0]) draw_scaled(city_icon(self), form_surface(), x - 7, y - 7, 0x80);
 	else draw_file(path, form_surface(), x + 1, y + 1);
 }
 
 void civilopedia_building_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* window) {
 	small_ground(window, x, y, 0x80007fe0);
-	const gaddr<const char> path = art_path(self, false);
-	if (!chars(path)[0]) draw_scaled(city_icon(self), window_surface(window), x + 2, y + 2, 0x20);
+	const char* const path = art_path(self, false);
+	if (!path[0]) draw_scaled(city_icon(self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(path, window_surface(window), x + 2, y + 2);
 }
 

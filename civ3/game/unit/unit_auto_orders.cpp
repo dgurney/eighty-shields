@@ -16,7 +16,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -98,13 +98,12 @@ bool holding_place(Unit* u, bool places) {
 }
 
 int32_t path_to(Unit* u, int32_t x, int32_t y, uint32_t flags) {
-	return civ3::trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, x, y, u, u->owner, flags, civ3::gaddr<int32_t>(nullptr));
+	return civ3::trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(nullptr));
 }
 
 template <class Kind>
 void auto_clear(Unit* u, Kind kind, int32_t job) {
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	int32_t length{};
 	Map* map = &civ3::the_map();
 	const auto tile_of = [&](int32_t x, int32_t y) { return tile_there_unchecked(x, y); };
 	const auto landmass = int32_t{static_cast<int16_t>(tile_of(u->x, u->y)->get_landmass())};
@@ -130,9 +129,9 @@ void auto_clear(Unit* u, Kind kind, int32_t job) {
 			    civ3::players::workers_at(civ3::player(u->owner), x, y) > 1)
 				continue;
 			if (!kind(tile_of(x, y))) continue;
-			if (civ3::trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, clear_flags, length.ptr()) <= 0)
+			if (civ3::trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, clear_flags, &length) <= 0)
 				continue;
-			const int32_t got = length.get() + 1;
+			const int32_t got = length + 1;
 			const int32_t units = civ3::map::count_units_at(x, y, 2, 0xc, -1, -1);
 			const auto score = static_cast<int32_t>(static_cast<uint32_t>(units + 1) * static_cast<uint32_t>(got));
 			length = score;
@@ -155,8 +154,7 @@ void auto_clear(Unit* u, Kind kind, int32_t job) {
 namespace civ3::units {
 
 void auto_irrigate(Unit* u) {
-	civ3::storage_t<int32_t> length_storage{};
-	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	int32_t length{};
 	const auto landmass = int32_t{static_cast<int16_t>(map::tile_at(u->x, u->y)->get_landmass())};
 	City* city = find_city(&the_city_list(), u->ai_city);
 	if (!city || cities::requires_improvement_to_grow(city) != -1) return give_orders(u, no_orders);
@@ -174,9 +172,9 @@ void auto_irrigate(Unit* u) {
 			if (int32_t{static_cast<int16_t>(map::tile_at(x, y)->get_landmass())} != landmass)
 				continue;
 			if (!can_do_job(u, irrigation_job, x, y)) continue;
-			if (trade_net::set_unit_path(&civ3::the_trade_net(), cx, cy, x, y, u, u->owner, site_flags, length.ptr()) <= 0)
+			if (trade_net::set_unit_path(&civ3::the_trade_net(), cx, cy, x, y, u, u->owner, site_flags, &length) <= 0)
 				continue;
-			const int32_t got = length.get();
+			const int32_t got = length;
 			if (got >= best) continue;
 			best = got;
 			bx = x;
@@ -205,8 +203,7 @@ void auto_irrigate(Unit* u) {
 // First passes skip targets another worker is routing to (0x0046298f, 0x00462bec);
 // fallback passes repeat without that filter (0x00462e2b, 0x0046306b).
 void auto_trade_routes(Unit* u) {
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	int32_t length{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	const auto landmass = int32_t{static_cast<int16_t>(map::tile_at(u->x, u->y)->get_landmass())};
@@ -222,8 +219,8 @@ void auto_trade_routes(Unit* u) {
 	const auto connected = [&](int32_t x, int32_t y) {
 		return static_cast<uint8_t>(civ3::trade_net::tile_connected(net, city, x, y)) != 0;
 	};
-	const auto search = [&](int32_t x, int32_t y, int32_t tx, int32_t ty, uint32_t flags, gaddr<int32_t> out) {
-		return trade_net::set_unit_path(net, x, y, tx, ty, u, u->owner, flags, gaddr<int32_t>(out));
+	const auto search = [&](int32_t x, int32_t y, int32_t tx, int32_t ty, uint32_t flags, int32_t* out) {
+		return trade_net::set_unit_path(net, x, y, tx, ty, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto go = [&](int32_t tx, int32_t ty) {
 		if (connected(u->x, u->y)) {
@@ -254,8 +251,8 @@ void auto_trade_routes(Unit* u) {
 			biq::Resource* good = &civ3::the_scenario().resources[resource];
 			if (!civ3::biq::resource::is_tradable(good)) continue;
 			if (unrouted && !no_worker_goes(x, y)) continue;
-			if (search(cx, cy, x, y, route_flags, length.ptr()) <= 0) continue;
-			int32_t got = length.get();
+			if (search(cx, cy, x, y, route_flags, &length) <= 0) continue;
+			int32_t got = length;
 			if (!cities::has_resource(city, resource)) {
 				got /= 2;
 				length = got;
@@ -281,8 +278,8 @@ void auto_trade_routes(Unit* u) {
 			const int16_t here = tile_there_unchecked(cx, cy)->connected_city[u->owner];
 			if (here == tile_there_unchecked(other->x, other->y)->connected_city[u->owner]) continue;
 			if (unrouted && !no_worker_goes(other->x, other->y)) continue;
-			if (search(cx, cy, other->x, other->y, route_flags, length.ptr()) <= 0) continue;
-			const int32_t got = length.get();
+			if (search(cx, cy, other->x, other->y, route_flags, &length) <= 0) continue;
+			const int32_t got = length;
 			if (got >= best) continue;
 			best = got;
 			found = other;
@@ -315,10 +312,8 @@ void auto_clear_pollution(Unit* u) {
 }
 
 void auto_city_tiles(Unit* u) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	City* city = find_city(&the_city_list(), u->ai_city);
 	if (!city) return give_orders(u, no_orders);
 	const auto exact = [&] {
@@ -327,10 +322,10 @@ void auto_city_tiles(Unit* u) {
 	};
 	const auto slot = city->best_worker_tile(u, exact());
 	if (slot == 0) return give_orders(u, no_orders);
-	map::neighbor_offset(slot, dx.ptr(), dy.ptr());
+	map::neighbor_offset(slot, &dx, &dy);
 	Map* map = &the_map();
-	const int32_t x = map::wrap_x(map, int32_t{city->x} + dx.get());
-	const int32_t y = map::wrap_y(map, int32_t{city->y} + dy.get());
+	const int32_t x = map::wrap_x(map, int32_t{city->x} + dx);
+	const int32_t y = map::wrap_y(map, int32_t{city->y} + dy);
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return give_orders(u, no_orders);
 	if (u->x == x && u->y == y) {
 		u->goto_x = -1;
@@ -348,12 +343,9 @@ void auto_city_tiles(Unit* u) {
 }
 
 void go_heal(Unit* u) {
-	civ3::storage_t<int32_t> length_storage{};
-	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t length{};
+	int32_t dx{};
+	int32_t dy{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	tile_there_unchecked(u->x, u->y)->get_landmass();
@@ -361,8 +353,8 @@ void go_heal(Unit* u) {
 	if (heals(u->x, u->y) && tile::has_city(tile_there_unchecked(u->x, u->y)))
 		return give_orders(u, fortified);
 	if (const int32_t step = static_cast<int8_t>(pop_next_move(u))) return step_on(u, step);
-	const auto search = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, gaddr<int32_t>(out));
+	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
+		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const bool urgent = u->damage > 1 ||
 	                    static_cast<uint8_t>(civ3::players::find_enemy_near(civ3::player(u->owner), static_cast<uint32_t>(u->x), static_cast<uint32_t>(u->y), true, true, false, true, true, static_cast<int32_t>(enemy_near_flags), nullptr));
@@ -373,9 +365,9 @@ void go_heal(Unit* u) {
 		for (int32_t id = 0; id <= cities->last; ++id) {
 			City* city = find_city(cities, id);
 			if (!city || int32_t{city->owner} != u->owner) continue;
-			if (search(city->x, city->y, heal_flags, length.ptr()) <= 0) continue;
+			if (search(city->x, city->y, heal_flags, &length) <= 0) continue;
 			const int32_t limit = urgent ? u->damage : 0;
-			const int32_t got = length.get();
+			const int32_t got = length;
 			if (turns_for(u, got) > limit || got >= best) continue;
 			best = got;
 			found = city;
@@ -388,8 +380,8 @@ void go_heal(Unit* u) {
 	const auto go_best = [&](auto each) {
 		int32_t best = most_points, bx = -1, by = -1;
 		each([&](int32_t x, int32_t y) {
-			if (!heals(x, y) || search(x, y, heal_flags, length.ptr()) <= 0) return;
-			const int32_t got = length.get();
+			if (!heals(x, y) || search(x, y, heal_flags, &length) <= 0) return;
+			const int32_t got = length;
 			if (got >= best) return;
 			best = got;
 			bx = x;
@@ -400,9 +392,9 @@ void go_heal(Unit* u) {
 	};
 	int32_t step = go_best([&](auto visit) {
 		for (int32_t k = 1; k < 0x51; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t x = civ3::map::wrap_coord(u->x + dx.get(), map->width, map->wrap_flags & Map::wraps_x) & 0xFFFF;
-			const int32_t y = civ3::map::wrap_coord(u->y + dy.get(), map->height, map->wrap_flags & Map::wraps_y) & 0xFFFF;
+			map::neighbor_offset(k, &dx, &dy);
+			const int32_t x = civ3::map::wrap_coord(u->x + dx, map->width, map->wrap_flags & Map::wraps_x) & 0xFFFF;
+			const int32_t y = civ3::map::wrap_coord(u->y + dy, map->height, map->wrap_flags & Map::wraps_y) & 0xFFFF;
 			if (x < map->width && y < map->height) visit(x, y);
 		}
 	});
@@ -418,16 +410,15 @@ void go_heal(Unit* u) {
 }
 
 void flee(Unit* u) {
-	civ3::storage_t<int32_t> length_storage{};
-	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	int32_t length{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	const auto in_city = [&] { return tile::has_city(tile_there_unchecked(u->x, u->y)); };
 	if (in_city() && (defence_strength(u) > 0 || count_at(u, 6, -1, 0, -1) > 0))
 		return give_orders(u, fortified);
 	if (const int32_t step = static_cast<int8_t>(pop_next_move(u))) return step_on(u, step);
-	const auto search = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, gaddr<int32_t>(out));
+	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
+		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto go_city = [&](bool defended, uint32_t flags, bool within_turn) -> int32_t {
 		IdList* cities = &the_city_list();
@@ -438,8 +429,8 @@ void flee(Unit* u) {
 			if (defended && defence_strength(u) == 0 &&
 			    map::count_units_at(city->x, city->y, 6, -1, 0, -1) == 0)
 				continue;
-			if (search(city->x, city->y, flags, length.ptr()) <= 0) continue;
-			const int32_t got = length.get();
+			if (search(city->x, city->y, flags, &length) <= 0) continue;
+			const int32_t got = length;
 			if (within_turn && turns_for(u, got) > 1) continue;
 			if (got >= best) continue;
 			best = got;
@@ -463,12 +454,9 @@ void flee(Unit* u) {
 }
 
 void raid(Unit* u) {
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t length{};
+	int32_t dx{};
+	int32_t dy{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	const auto landmass_of = [&](int32_t x, int32_t y) {
@@ -483,23 +471,23 @@ void raid(Unit* u) {
 		if (const int32_t step = ai_seek_victory_location(u, 0u, 1)) return step_on(u, step);
 	}
 	if (const int32_t step = seek_colony(u, 0u, 1)) return step_on(u, step);
-	const auto search = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, gaddr<int32_t>(out));
+	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
+		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto enemy = [&](int32_t player, bool by_contact) {
 		return u->is_enemy_of_player(player, by_contact) != 0;
 	};
 	for (int32_t k = 1; k < 0x51; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t x = map::wrap_x(map, u->x + dx.get()) & 0xFFFF;
-		const int32_t y = map::wrap_y(map, u->y + dy.get()) & 0xFFFF;
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t x = map::wrap_x(map, u->x + dx) & 0xFFFF;
+		const int32_t y = map::wrap_y(map, u->y + dy) & 0xFFFF;
 		if (x >= map->width || y >= map->height) continue;
 		if (landmass_of(x, y) != landmass) continue;
 		const int32_t holder = map::holder_at(x, y, u->owner, true);
 		if (holder == -1 || !enemy(holder, false)) continue;
 		if (fighter::eval_tile_vulnerability(&the_fighter(), u, x, y) != 0x400) continue;
-		if (search(x, y, raid_flags, length.ptr()) <= 0) continue;
-		if (turns_for(u, length.get()) > 1) continue;
+		if (search(x, y, raid_flags, &length) <= 0) continue;
+		if (turns_for(u, length) > 1) continue;
 		if (const int32_t step = search(x, y, raid_flags | 0x100, 0)) return step_on(u, step);
 		break;
 	}
@@ -530,8 +518,8 @@ void raid(Unit* u) {
 			by = y;
 			break;
 		}
-		if (search(x, y, raid_flags, length.ptr()) <= 0) continue;
-		int32_t got = length.get();
+		if (search(x, y, raid_flags, &length) <= 0) continue;
+		int32_t got = length;
 		if (civ3::biq::resource::is_luxury(&civ3::the_scenario().resources[resource])) {
 			got = static_cast<int32_t>(static_cast<uint32_t>(got) * 4);
 			length = got;
@@ -556,12 +544,9 @@ void raid(Unit* u) {
 }
 
 void explore(Unit* u) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> length_storage{};
-	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	int32_t dx{};
+	int32_t dy{};
+	int32_t length{};
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	UnitType* type = civ3::scenario::unit_type(u->type);
@@ -586,16 +571,16 @@ void explore(Unit* u) {
 	}
 	int32_t step = static_cast<int8_t>(pop_next_move(u));
 	const bool attacker = !person && attack_strength(u) > 0 && type->unit_class == UnitType::land;
-	const auto search = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> out) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, gaddr<int32_t>(out));
+	const auto search = [&](int32_t x, int32_t y, uint32_t flags, int32_t* out) {
+		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, static_cast<int32_t*>(out));
 	};
 	const auto explored = [&](int32_t x, int32_t y) {
 		return (tile_there_unchecked(x, y)->explored & civ3::bit(owner->id)) != 0;
 	};
 	const auto around = [&](int32_t k, int32_t from_x, int32_t from_y, int32_t& x, int32_t& y) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		x = map::wrap_x(map, from_x + dx.get());
-		y = map::wrap_y(map, from_y + dy.get());
+		map::neighbor_offset(k, &dx, &dy);
+		x = map::wrap_x(map, from_x + dx);
+		y = map::wrap_y(map, from_y + dy);
 	};
 	if (attacker && step == 0) {
 		const bool places = (the_game().flags & victory_location_victory) != 0;
@@ -615,8 +600,8 @@ void explore(Unit* u) {
 			if (holder == -1 || !static_cast<uint8_t>(u->is_enemy_of_player(holder, false)))
 				continue;
 			if (fighter::eval_tile_vulnerability(&the_fighter(), u, x, y) != 0x400) continue;
-			if (search(x, y, raid_flags, length.ptr()) <= 0) continue;
-			if (turns_for(u, length.get()) > 1) continue;
+			if (search(x, y, raid_flags, &length) <= 0) continue;
+			if (turns_for(u, length) > 1) continue;
 			step = search(x, y, raid_flags | 0x100, 0);
 			break;
 		}
@@ -634,8 +619,8 @@ void explore(Unit* u) {
 				    &civ3::the_scenario().civilizations[owner->race];
 				const auto aggression = civ->effective_aggression();
 				if (value < static_cast<int32_t>(static_cast<uint32_t>(aggression) * 8 + 0x100) || value <= best) continue;
-				if (search(x, y, camp_flags, length.ptr()) <= 0) continue;
-				if (turns_for(u, length.get()) > 4) continue;
+				if (search(x, y, camp_flags, &length) <= 0) continue;
+				if (turns_for(u, length) > 4) continue;
 				best = value;
 				bx = x;
 				by = y;
@@ -691,8 +676,8 @@ void explore(Unit* u) {
 				else if (k < 0x19) score += 8;
 			}
 			if (score <= best) continue;
-			if (search(x, y, flags, length.ptr()) <= 0) continue;
-			if (turns_for(u, length.get()) > 1) continue;
+			if (search(x, y, flags, &length) <= 0) continue;
+			if (turns_for(u, length) > 1) continue;
 			best = score;
 			bx = x;
 			by = y;
@@ -709,15 +694,15 @@ void explore(Unit* u) {
 		if (landmass_of(x, y) != landmass || !may_explore(x, y)) continue;
 		bool frontier = false;
 		for (int32_t j = 1; j < 0x19; ++j) {
-			map::neighbor_offset(j, dx.ptr(), dy.ptr());
-			const int32_t nx = civ3::map::wrap_coord(x + dx.get(), map->width, map->wrap_flags & Map::wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(y + dy.get(), map->height, map->wrap_flags & Map::wraps_y);
+			map::neighbor_offset(j, &dx, &dy);
+			const int32_t nx = civ3::map::wrap_coord(x + dx, map->width, map->wrap_flags & Map::wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(y + dy, map->height, map->wrap_flags & Map::wraps_y);
 			if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height || explored(nx, ny)) continue;
 			if (tile_there_unchecked(x, y)->sight_mask & (1u << j)) frontier = true;
 		}
 		if (!frontier) continue;
-		if (search(x, y, flags, length.ptr()) <= 0) continue;
-		const int32_t got = length.get();
+		if (search(x, y, flags, &length) <= 0) continue;
+		const int32_t got = length;
 		if (got >= best) continue;
 		best = got;
 		bx = x;

@@ -41,7 +41,7 @@ namespace {
 // The players' records' destructor, which the vector iterators call: an
 // empty one that the linker folded with the scenario records' base's.
 const crt::ElementFunction record_destruct =
-	::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>)>();
+	::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(void*)>();
 
 void construct_sprites(Sprite* first) {
 	crt::eh_vector_constructor_iterator(first, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(), ::civ3::code_of<&::civ3::engine::sprite_destruct>());
@@ -142,7 +142,7 @@ mp_player::Record* mp_player_record_construct(mp_player::Record* self) {
 	self->id = 0;
 	for (const auto& text : {self->name.ptr(), self->formal_name.ptr(), self->noun.ptr(), self->adjective.ptr(),
 	                         self->title.ptr()})
-		chars(text)[0] = 0;
+		text[0] = 0;
 	self->gender = 0;
 	self->unknown_51c[0] = 0;
 	self->slot = -1;

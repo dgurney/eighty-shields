@@ -28,8 +28,8 @@ struct Control {
 	int32_t hovered;                   // 0x5e4
 	int32_t id;                        // 0x5e8
 	uint32_t unknown_5ec, unknown_5f0; // 0x5ec, defaults from 0x0073000c
-	gaddr<int8_t> text;                // 0x5f4
-	gaddr<int8_t> tooltip;             // 0x5f8
+	int8_t* text;                // 0x5f4
+	int8_t* tooltip;             // 0x5f8
 	int32_t setting_5fc;               // 0x5fc
 	int32_t setting_600;               // 0x600
 	int32_t setting_604;               // 0x604
@@ -54,7 +54,7 @@ struct Button {
 	Control control;            // 0x000
 	int32_t unknown_630;               // 0x630
 	int32_t unknown_634;               // 0x634
-	gaddr<int8_t> sound;               // 0x638
+	int8_t* sound;               // 0x638
 	int32_t unknown_63c[3];            // 0x63c
 	struct SurfaceFrame* state_fills[3]; // 0x648, drawn via 0x00600640
 	Sprite* images[3];           // 0x654, normal, hovered, pressed
@@ -103,8 +103,8 @@ int32_t screen_height();
 
 Button* button_construct(Button* self);
 void button_destruct(Button* self);
-int32_t button_create(Button* self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
-int32_t button_set_tooltip(Button* self, gaddr<const char> text);
+int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle);
+int32_t button_set_tooltip(Button* self, const char* text);
 
 } // namespace ui
 } // namespace civ3
@@ -128,7 +128,7 @@ uint32_t control_close(civ3::Control* control);
 
 Control* control_delete(Control* self, uint32_t flags);
 Control* control_part_delete(Surface* surface, uint32_t flags);
-uint32_t button_set_text(Control* self, gaddr<const char> text);
+uint32_t button_set_text(Control* self, const char* text);
 uint32_t control_refresh1(Control* self, uint32_t);
 uint32_t button_timer(uint32_t event, Control* receiver);
 uint32_t button_draw(Button* self);

@@ -5,24 +5,24 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 
 namespace civ3::engine {
 
 // 0x00604500 converts through jgl and removes the host window's corner.
 // Shutdown leaves no jgl, so the corner remains zero here.
-void window_from_pointer(Window* window, gaddr<int32_t> x, gaddr<int32_t> y) {
+void window_from_pointer(Window* window, int32_t* x, int32_t* y) {
 	if (!x || !y) return;
 	if (WindowGraphics* graphics = window_graphics()) graphics->screen_to_client(x, y);
 	window_from_screen(window, x, y);
 	if (window != host_window()) return;
 	UiRect corner_storage{};
-	UiRect* corner = civ3::local_view<UiRect>(corner_storage);
+	UiRect* corner = &corner_storage;
 	corner->left = 0;
 	corner->top = 0;
 	if (WindowGraphics* graphics = window_graphics()) graphics->window_rect(corner);
-	deref(x) = static_cast<int32_t>(static_cast<uint32_t>(deref(x).get()) - corner->left);
-	deref(y) = static_cast<int32_t>(static_cast<uint32_t>(deref(y).get()) - corner->top);
+	(*x) = static_cast<int32_t>(static_cast<uint32_t>((*x)) - corner->left);
+	(*y) = static_cast<int32_t>(static_cast<uint32_t>((*y)) - corner->top);
 }
 
 // 0x00609d90 places the host over its outer rectangle, then moves its
@@ -31,13 +31,13 @@ void window_set_host(Window* window) {
 	host_window() = window;
 	if (!window) return;
 	UiRect bounds_storage{};
-	UiRect* bounds = civ3::local_view<UiRect>(bounds_storage);
+	UiRect* bounds = &bounds_storage;
 	bounds->left = window->area_left;
 	bounds->top = window->area_top;
 	bounds->right = window->area_right;
 	bounds->bottom = window->area_bottom;
 	window_outer_rect(window, bounds);
-	Window* again = &*host_window();
+	Window* again = host_window();
 	const uint32_t left = static_cast<uint32_t>(bounds->left) + again->left;
 	const uint32_t right = static_cast<uint32_t>(bounds->right) + again->left;
 	const uint32_t top = static_cast<uint32_t>(bounds->top) + again->top;

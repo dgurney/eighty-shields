@@ -10,7 +10,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/terrain.h"
@@ -58,7 +58,6 @@ CIV3_STRING(str_vlc_kills_unit, "VLC_KILLS_UNIT");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
@@ -144,7 +143,7 @@ Tile* tile_inline(int32_t x, int32_t y) {
 	Map* map = &civ3::the_map();
 	const uint32_t index = static_cast<uint32_t>(civ3::map::tile_index(map, x, y));
 	if (!map->tiles || index >= map->tile_count) return &civ3::dummy_tile();
-	return &*map->tiles[static_cast<int32_t>(index)];
+	return map->tiles[static_cast<int32_t>(index)];
 }
 // A map index's place, as the original inlines the map's index_to_xy.
 void place_of(Map* map, int32_t t, int32_t& x, int32_t& y, const char* fn) {
@@ -153,10 +152,10 @@ void place_of(Map* map, int32_t t, int32_t& x, int32_t& y, const char* fn) {
 	x = (y & 1) + civ3::checked_rem(t, half, fn) * 2;
 }
 
-void text_param(uint32_t i, civ3::gaddr<const char> text) {
+void text_param(uint32_t i, const char* text) {
 	civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-void map_message(int32_t x, int32_t y, civ3::gaddr<const char> key) {
+void map_message(int32_t x, int32_t y, const char* key) {
 	civ3::game::the_interface().map_message(x, y, key, 1);
 }
 
@@ -174,8 +173,8 @@ namespace civ3::cities {
 // plague asked for, and its animation. The stack walk's next slot is a
 // local 4 below the entry esp.
 void plague_turn(City* city) {
-	civ3::storage_t<int32_t> stack_storage{};
-	const units::Stack stack{civ3::local_view<int32_t>(stack_storage).ptr()};
+	int32_t stack_storage{};
+	const units::Stack stack{&stack_storage};
 	biq::GameSetup* setup = &the_scenario().game_setup;
 	const int32_t n = city->population.size < most_size ? city->population.size : most_size;
 	const int32_t owner = city->owner;
@@ -263,7 +262,7 @@ void catch_plague(City* city) {
 	if (!plague->infected) {
 		const int32_t turn = the_game().turn;
 		Date d_storage{};
-		Date* d = civ3::local_view<Date>(d_storage);
+		Date* d = &d_storage;
 		civ3::engine::dataio_construct(&d->io);
 		d->io.vtable = CIV3_VTABLE(date_vtable);
 		civ3::date::construct(d);
@@ -332,7 +331,7 @@ void plague() {
 	Plague* p = &the_game().plague;
 	if (p->occurrences >= setup->plague_max_occurrences) return;
 	Date now_storage{};
-	Date* now = civ3::local_view<Date>(now_storage);
+	Date* now = &now_storage;
 	const int32_t turn = the_game().turn;
 	civ3::engine::dataio_construct(&now->io);
 	now->io.vtable = CIV3_VTABLE(date_vtable);
@@ -406,9 +405,8 @@ void resource_upkeep() {
 // a city on it razed and the units on it lost, each told to the screen
 // player where it is theirs or they see the city, the units once.
 void volcano_lava(int32_t x, int32_t y) {
-	civ3::storage_t<uint8_t> told_storage = static_cast<uint8_t>(y);
-	civ3::storage_t<int32_t> next_storage{};
-	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	uint8_t told_storage = static_cast<uint8_t>(y);
+	int32_t next{};
 	Map* map = &the_map();
 	const auto tile = [&] { return civ3::map::tile_at(x, y); };
 	const auto clear = [&](uint32_t bits) { tile()->clear_flags(static_cast<int32_t>(Tile::overlays), bits, x, y); };
@@ -436,14 +434,14 @@ void volcano_lava(int32_t x, int32_t y) {
 	}
 	// Whether the screen player was told of a unit lost, a byte the original
 	// keeps in the `y` argument's slot, which its caller's frame holds.
-	civ3::Local<uint8_t> told = civ3::local_view<uint8_t>(told_storage);
+	uint8_t& told = told_storage;
 	told = 0;
 	if (!(x >= 0 && x < map->width && y >= 0 && y < map->height)) return;
 	// The units on it, by tile_units_get, then the walk inlined.
 	TileUnits* list = &the_tile_units();
 	IdList* units = &the_unit_list();
 	const int32_t first = static_cast<int32_t>(tile()->get_unit());
-	for (int32_t id = tile_units::get(list, first, next.ptr()); id != -1;) {
+	for (int32_t id = tile_units::get(list, first, &next); id != -1;) {
 		if (Unit* u = find_unit(units, id)) {
 			if (!told && u->owner == civ3::game::the_interface().screen_player()) {
 				map_message(x, y, ::source_literals::str_vlc_kills_unit.ptr());
@@ -451,13 +449,13 @@ void volcano_lava(int32_t x, int32_t y) {
 			}
 			units::despawn(u, 0, false, false, false, false, false, true);
 		}
-		const int32_t slot = next.get();
+		const int32_t slot = next;
 		if (list->slots && slot >= 0 && slot <= list->last) {
 			civ3::TileUnitSlot* s = &list->slots[slot];
-			next.set(s->next);
+			next = s->next;
 			id = s->unit;
 		} else {
-			next.set(-1);
+			next = -1;
 			id = list->no_unit;
 		}
 	}
@@ -477,19 +475,19 @@ void volcano_lava(int32_t x, int32_t y) {
 // below the entry esp, at the original's places.
 void climate() {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> dy2_storage{};
-	civ3::storage_t<int32_t> dx2_storage{};
-	const Local<int32_t> dx2 = civ3::local_view<int32_t>(dx2_storage), dy2 = civ3::local_view<int32_t>(dy2_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	int32_t dy2_storage{};
+	int32_t dx2_storage{};
+	int32_t& dx2 = dx2_storage, &dy2 = dy2_storage;
 	LavaFlow fill_storage{};
-	LavaFlow* fill = civ3::local_view<LavaFlow>(fill_storage);
+	LavaFlow* fill = &fill_storage;
 	Game* game = &the_game();
 	Map* map = &the_map();
 	if (!civ3::net::is_multiplayer()) {
 		Date now_storage{};
-		Date* now = civ3::local_view<Date>(now_storage);
+		Date* now = &now_storage;
 		const int32_t turn = game->turn;
 		civ3::engine::dataio_construct(&now->io);
 		now->io.vtable = CIV3_VTABLE(date_vtable);
@@ -500,7 +498,7 @@ void climate() {
 		int32_t years = year_of(now->year) - year_of(last->year);
 		if (years > 1) {
 			if (years > most_years) years = most_years;
-			const auto wrapped = [&](int32_t x, int32_t y, Local<int32_t> ox, Local<int32_t> oy) {
+			const auto wrapped = [&](int32_t x, int32_t y, int32_t& ox, int32_t& oy) {
 				const int32_t nx = map::wrap_x(map, ox + x);
 				const int32_t ny = map::wrap_y(map, oy + y);
 				return std::pair{nx, ny};
@@ -548,12 +546,12 @@ void climate() {
 					tile::start_effect(tile, lava_effect, x, y, effect_random_start, effect_unread);
 					uint32_t flows = 0;
 					for (int32_t k = 1; k < neighbours && flows < lava_tiles; ++k) {
-						map::neighbor_offset(k, dx.ptr(), dy.ptr());
+						map::neighbor_offset(k, &dx, &dy);
 						const auto [nx, ny] = wrapped(x, y, dx, dy);
 						if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 						int32_t chance = lava_chance;
 						for (int32_t j = 1; j < neighbours; ++j) {
-							map::neighbor_offset(j, dx2.ptr(), dy2.ptr());
+							map::neighbor_offset(j, &dx2, &dy2);
 							const auto [ax, ay] = wrapped(nx, ny, dx2, dy2);
 							if (!map::in_bounds(map, ax, ay)) continue;
 							LavaFlow* begin = lava->first, *end = lava->last;
@@ -647,8 +645,8 @@ namespace civ3::map {
 // that territory is told where it knows the GOOD's tech. The shuffle is a
 // block from operator new, which the original never checks.
 void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
-	const gaddr<int32_t> block = crt::operator_new(uint32_t{map->tile_count} * 4).as<int32_t>();
-	auto&& order = elements(block);
+	int32_t* const block = civ3::cast<int32_t*>(crt::operator_new(uint32_t{map->tile_count} * 4));
+	auto&& order = block;
 	const auto here = [&] { return map->tile_xy(x, y); };
 	const int32_t g = static_cast<int32_t>(here()->get_resource());
 	if (g == -1) {
@@ -672,12 +670,12 @@ void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
 	}
 	if (civ3::scenario::resource(g)->type == good_strategic) {
 		const auto slots = [&] { return int32_t{map->tile_count}; };
-		for (int32_t i = 0; i < slots(); ++i) order[i].set(i);
+		for (int32_t i = 0; i < slots(); ++i) order[i] = i;
 		for (int32_t i = 0; i < slots(); ++i) {
 			const int32_t j = draw(static_cast<uint32_t>(slots() - i)) + i;
 			if (j == i) continue;
 			const int32_t v = order[i];
-			order[i] = order[j].get();
+			order[i] = order[j];
 			order[j] = v;
 		}
 		int32_t drawn;
@@ -697,7 +695,7 @@ void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
 		for (int32_t pass = 0; pass < 2; ++pass)
 			for (int32_t k = 0; k < slots() && !found; ++k) {
 				int32_t tx, ty;
-				const int32_t t = static_cast<uint16_t>(order[k].get());
+				const int32_t t = static_cast<uint16_t>(order[k]);
 				place_of(map, t, tx, ty, "map_resource_runs_out");
 				Tile* at = map->tile_xy(tx, ty);
 				if (static_cast<int32_t>(static_cast<uint32_t>(at->get_territory()) & 0xFF) != drawn) continue;
@@ -711,7 +709,7 @@ void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell) {
 			}
 		for (int32_t k = 0; k < slots() && !found; ++k) {
 			int32_t tx, ty;
-			const int32_t t = static_cast<uint16_t>(order[k].get());
+			const int32_t t = static_cast<uint16_t>(order[k]);
 			place_of(map, t, tx, ty, "map_resource_runs_out");
 			const int32_t sx = static_cast<int32_t>(static_cast<uint32_t>(tx) & 0xFFFF), sy = static_cast<int32_t>(static_cast<uint32_t>(ty) & 0xFFFF);
 			if (!civ3::map::resource_site_ok(&the_map(), sx, sy, g, 1))
@@ -739,9 +737,9 @@ namespace civ3::players {
 // below the entry esp.
 void place_barbarian_camp(Player* p) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	if (p->id != 0) return;
 	Map* map = &the_map();
 	if ((map->tile_count & 0xFFF0) == 0) return;
@@ -754,7 +752,7 @@ void place_barbarian_camp(Player* p) {
 		if (!map::camp_site_ok(map, x, y)) continue;
 		bool clear = true;
 		for (uint32_t k = 0; k < camp_tiles_around; ++k) {
-			map::neighbor_offset(static_cast<int32_t>(k), dx.ptr(), dy.ptr());
+			map::neighbor_offset(static_cast<int32_t>(k), &dx, &dy);
 			int32_t nx = dx + x, ny = dy + y;
 			const uint32_t wrap = map->wrap_flags;
 			if (wrap & Map::wraps_x) nx = nx < 0 ? nx + map->width : nx >= map->width ? nx - map->width : nx;

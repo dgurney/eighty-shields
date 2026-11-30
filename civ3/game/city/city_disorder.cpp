@@ -28,7 +28,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_key_civil_disorder, tutorial_key_civil_disorder, gaddr<const char>, str_tutorial_keys_15.ptr());
+CIV3_GLOBAL_INIT(tutorial_key_civil_disorder, tutorial_key_civil_disorder, const char*, str_tutorial_keys_15.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -80,10 +80,10 @@ bool disorder_lesson(Tutorial* self, City* city) {
 	if (self->given[Tutorial::civil_disorder]) return false;
 	civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	if (self->on) {
-		const gaddr<const char> file = civ3::image_strings::tutorial_file();
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), gaddr<const char>(file), true);
+		const char* const file = civ3::image_strings::tutorial_file();
+		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(file), true);
 		civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
-		popup.text(path.as<const char>(), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
+		popup.text(civ3::cast<const char*>(path), civ3::image_strings::tutorial_key_civil_disorder(), -1, nullptr, 0);
 		popup.show();
 	}
 	self->given[Tutorial::civil_disorder] += 1;
@@ -123,7 +123,7 @@ void disorder(City* city) {
 		tutorial::disorder_lesson(&the_tutorial(), city);
 	const bool screens = int32_t{city->owner} == civ3::game::the_interface().screen_player();
 	const auto x = static_cast<uint32_t>(int32_t{city->x}), y = static_cast<uint32_t>(int32_t{city->y});
-	const auto message = [&](gaddr<const char> key) {
+	const auto message = [&](const char* key) {
 		civ3::game::the_interface().map_message(static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
 	// The riot's sound: one of three as rand gives them.
@@ -216,10 +216,10 @@ void celebration(City* city) {
 		if (count([](Citizen* z) { return z->status != 0; })) return false;
 		return city->yields[City::food_surplus] >= 0;
 	}();
-	const auto tell = [&](gaddr<const char> key) {
+	const auto tell = [&](const char* key) {
 		if (int32_t{city->owner} != civ3::game::the_interface().screen_player() || static_cast<uint8_t>(civ3::net::is_multiplayer()))
 			return false;
-		const gaddr<char> title = players::leader_title(player(city->owner));
+		char* const title = players::leader_title(player(city->owner));
 		civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::game::the_interface().map_message(int32_t{city->x}, int32_t{city->y}, key, 1);
 		return true;

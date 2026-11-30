@@ -13,7 +13,7 @@
 #include "civ3/engine/startup.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/source_literals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -30,13 +30,11 @@ CIV3_STRING(pcx_magic8, "monkey sweats on a tuesday");
 
 namespace {
 
-using civ3::gaddr;
-
 // The dotted lines' loop: every other pixel of the n from `p` set, `step`
 // bytes apart, n / 2 of them, which for n of 1 is none and wraps the count
 // around, as the original's `dec ecx; jnz` (or `loop`) does: it then writes
 // on until it faults.
-void dotted(gaddr<uint8_t> p, uint32_t n, uint32_t step, uint32_t value, bool words) {
+void dotted(uint8_t* p, uint32_t n, uint32_t step, uint32_t value, bool words) {
 	uint32_t k = n >> 1;
 	do {
 		if (words) civ3::store<uint16_t>(civ3::raw_bytes(p), static_cast<uint16_t>(value));
@@ -82,7 +80,7 @@ uint32_t line_of(PcxHeader* h) {
 struct Run {
 	uint32_t byte, count;
 };
-Run next_run(gaddr<const uint8_t>& p) {
+Run next_run(const uint8_t*& p) {
 	uint32_t b = civ3::raw_bytes(p)[0], count = 1;
 	p += 1;
 	if ((b & PcxHeader::run) == PcxHeader::run) {
@@ -101,7 +99,7 @@ Run next_run(gaddr<const uint8_t>& p) {
 // counted: they are added back to the pixels left. Returns where the next
 // pixel goes.
 template <class Put, class Pitch>
-gaddr<uint8_t> decode_runs(gaddr<const uint8_t> p, gaddr<uint8_t> dst, uint32_t line, uint32_t left, uint32_t first, uint32_t bytes, Put put, Pitch pitch) {
+uint8_t* decode_runs(const uint8_t* p, uint8_t* dst, uint32_t line, uint32_t left, uint32_t first, uint32_t bytes, Put put, Pitch pitch) {
 	uint32_t x = 0;
 	while (left) {
 		const auto [b, count] = next_run(p);
@@ -142,7 +140,7 @@ PcxHeader* past_prefix(std::string_view magic, PcxHeader* data) {
 	return civ3::cast<PcxHeader*>((reinterpret_cast<uint8_t*>(data) + static_cast<int32_t>(magic.size() + 1)));
 }
 // The file's bytes `at` bytes past the start of `data`.
-gaddr<const uint8_t> bytes_past(PcxHeader* data, uint32_t at) {
+const uint8_t* bytes_past(PcxHeader* data, uint32_t at) {
 	return reinterpret_cast<const uint8_t*>(data) + static_cast<int32_t>(at);
 }
 // The bytes of the prefix that `past` skips.
@@ -190,9 +188,9 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 	// The local palette and the header's copy, and the calls below them.
 
 	Palette palette_storage{};
-	civ3::Palette* palette = civ3::local_view<Palette>(palette_storage);
+	civ3::Palette* palette = &palette_storage;
 	PcxHeader header_at_storage{};
-	civ3::PcxHeader* header_at = civ3::local_view<PcxHeader>(header_at_storage);
+	civ3::PcxHeader* header_at = &header_at_storage;
 	civ3::engine::palette_construct(palette);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
@@ -201,7 +199,7 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 		// (jgl/include/jgl/surface.h, SurfaceFormat), so the table is RGB555's.
 		if (const auto graphics = civ3::drawing_surface(surface)) graphics->format();
 		const auto graphics_palette = civ3::drawing_palette(palette);
-		const gaddr<const uint16_t> table = graphics_palette ? graphics_palette->lut555() : nullptr;
+		const uint16_t* const table = graphics_palette ? graphics_palette->lut555() : nullptr;
 		data = past_prefix(::source_literals::pcx_magic16.get(), data);
 		PcxHeader* h = copy_header(header_at, data);
 		if (!readable(h, to)) return 3;
@@ -212,10 +210,10 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 		const uint32_t line = line_of(h);
 		const auto graphics = civ3::drawing_surface(surface);
 		if (!graphics) return 7;
-		const gaddr<uint16_t> dst = graphics->bits16();
+		uint16_t* const dst = graphics->bits16();
 		if (!dst) return 7;
-		decode_runs(bytes_past(data, PcxHeader::size), dst.as<uint8_t>(), line, line * height, first, 2, [&](gaddr<uint8_t> at, uint32_t b, uint32_t n) {
-			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * b)));
+		decode_runs(bytes_past(data, PcxHeader::size), civ3::cast<uint8_t*>(dst), line, line * height, first, 2, [&](uint8_t* at, uint32_t b, uint32_t n) {
+			    const uint16_t word = civ3::load<uint16_t>(civ3::raw_bytes(civ3::cast<const uint8_t*>(table) + static_cast<int32_t>(2 * b)));
 			    civ3::engine::fill16(at, word, n);
 		    }, [&] {
 			    const auto current = civ3::drawing_surface(surface);
@@ -236,7 +234,7 @@ uint32_t civ3::engine::pcx_decode16(Surface* surface, PcxHeader* data, uint32_t,
 // the surface then takes. The surface's methods and memset are inlined.
 uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t size, civ3::Palette* palette, uint32_t first, uint32_t count) {
 	PcxHeader header{};
-	PcxHeader* header_at = local_view<PcxHeader>(header);
+	PcxHeader* header_at = &header;
 	if (!data) return 3;
 	PcxHeader* past = past_prefix(::source_literals::pcx_magic8.get(), data);
 	size -= prefix_bytes(past, data);
@@ -250,9 +248,9 @@ uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t s
 	const uint32_t line = line_of(h);
 	const auto graphics = civ3::drawing_surface(surface);
 	if (!graphics) return 7;
-	const gaddr<uint8_t> dst = graphics->bits8();
+	uint8_t* const dst = graphics->bits8();
 	if (!dst) return 7;
-	decode_runs(bytes_past(data, PcxHeader::size), dst, line, line * height, first, 1, [&](gaddr<uint8_t> at, uint32_t b, uint32_t n) { std::memset(civ3::raw_bytes(at), static_cast<int>(b), n); }, [&] {
+	decode_runs(bytes_past(data, PcxHeader::size), dst, line, line * height, first, 1, [&](uint8_t* at, uint32_t b, uint32_t n) { std::memset(civ3::raw_bytes(at), static_cast<int>(b), n); }, [&] {
 		    const auto current = civ3::drawing_surface(surface);
 		    return current ? current->pitch() : 0;
 	    });
@@ -262,7 +260,7 @@ uint32_t civ3::engine::pcx_decode8(Surface* surface, PcxHeader* data, uint32_t s
 	// pixel index selects their destination in the 256-entry colour table.
 	if (size < PcxHeader::palette_bytes || first > 256 || count > 256 - first) return 3;
 	BitmapInfo colour_table{};
-	BitmapInfo* info = local_view<BitmapInfo>(colour_table);
+	BitmapInfo* info = &colour_table;
 	const uint8_t* const rgb = civ3::raw_bytes(bytes_past(data, size - PcxHeader::palette_bytes));
 	for (uint32_t i = 0; i < count; ++i) {
 		BitmapQuad* quad = &info->colors[static_cast<int32_t>(first + i)];
@@ -298,14 +296,14 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 	if (a == b) return;
 	if (words) {
 		if (static_cast<int32_t>(colour) >= 0) {
-			if (civ3::Palette* palette = &*civ3::default_palette()) {
+			if (civ3::Palette* palette = civ3::default_palette()) {
 				// The surface's format (slot 0xe4) is RGB555, never RGB565 or
 				// another, whose tables the original also picks from
 				// (jgl/include/jgl/surface.h, SurfaceFormat).
 				if (const auto current = graphics()) current->format();
 				const auto colors = civ3::drawing_palette(palette);
-				const gaddr<const uint16_t> table = colors ? colors->lut555() : nullptr;
-				colour = civ3::load<uint16_t>(civ3::raw_bytes(table.as<const uint8_t>() + static_cast<int32_t>(2 * (colour & 0xFF))));
+				const uint16_t* const table = colors ? colors->lut555() : nullptr;
+				colour = civ3::load<uint16_t>(civ3::raw_bytes(civ3::cast<const uint8_t*>(table) + static_cast<int32_t>(2 * (colour & 0xFF))));
 			}
 		}
 		colour &= 0xFFFF;
@@ -322,7 +320,7 @@ void dotted_line(Surface* surface, uint32_t across, uint32_t a, uint32_t b, uint
 	const auto j = graphics();
 	if (!j) return;
 	const uint32_t x = down ? across : a, y = down ? a : across;
-	const gaddr<uint8_t> p = words ? j->pixel16(x, y).as<uint8_t>() : j->pixel8(x, y);
+	uint8_t* const p = words ? civ3::cast<uint8_t*>(j->pixel16(x, y)) : j->pixel8(x, y);
 	if (!p) return;
 	uint32_t step = words ? 4 : 2;
 	if (down) {

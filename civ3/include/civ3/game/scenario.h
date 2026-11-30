@@ -161,7 +161,7 @@ struct Scenario {
 	int32_t screen_height;             // 0x3e34
 	uint8_t map_zoomed;                // 0x3e38, from the preferences' MapZoom
 	uint8_t pad7[0x3e3c - 0x3e39];
-	gaddr<uint8_t> explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
+	uint8_t* explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
 	Fighter fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
 	Map map;                    // 0x3e64
 	CIV3_FIELDS(io, rules_kind, default_rules_kind, loaded, rules_file, biq_size, path, file, path_changed,
@@ -189,7 +189,7 @@ struct Scenario {
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
 namespace biq {
-gaddr<char> researcher_name(Scenario* s, uint32_t index);
+char* researcher_name(Scenario* s, uint32_t index);
 void resources_resize(Scenario* s, int32_t count);
 uint32_t terrains_resize(Scenario* s, int32_t count);
 uint32_t unit_types_resize(Scenario* s, int32_t count);

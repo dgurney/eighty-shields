@@ -191,7 +191,7 @@ void city_form_destruct(CityForm* self) {
 	// Its texts of Text\labels.txt, each a block of the heap, and the copy
 	// of a line.
 	const auto free_text = [&](auto& text) {
-		if (const gaddr<void> block = text) {
+		if (void* const block = text) {
 			crt::operator_delete(block);
 			text = nullptr;
 		}

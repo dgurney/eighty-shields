@@ -12,17 +12,17 @@
 // researcher_name(era), thiscall on the scenario: one of the era's
 // researchers' names, by rand() over those used, or the first where none
 // is. The count is a word, the rand() a draw of the game's.
-civ3::gaddr<char> civ3::biq::researcher_name(Scenario* s, uint32_t index) {
+char* civ3::biq::researcher_name(Scenario* s, uint32_t index) {
 	civ3::biq::Era* era = &s->eras[index];
 	const uint16_t count = static_cast<uint16_t>(era->researcher_name_count);
 	uint32_t pick = 0;
 	if (count) pick = static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % count) & 0xffff;
-	return era->researcher_names[pick].ptr().as<char>();
+	return civ3::cast<char*>(era->researcher_names[pick].ptr());
 }
 
 // clear_researchers(): none used, each name empty (its first byte cleared).
 // Returns what the original leaves: the address past the last name.
-civ3::gaddr<char> civ3::biq::era::clear_researchers(Era* r) {
+char* civ3::biq::era::clear_researchers(Era* r) {
 	r->researcher_name_count = 0;
 	for (uint32_t k = 0; k < 5; ++k) r->researcher_names[k][0] = 0;
 	return r->researcher_names[0].ptr() + static_cast<int32_t>(sizeof(r->researcher_names));
@@ -30,7 +30,7 @@ civ3::gaddr<char> civ3::biq::era::clear_researchers(Era* r) {
 
 // The record reader (civ3/include/civ3/game/biq/reader.h): the names alone,
 // then the counts as one group. Returns fseek's result.
-int32_t civ3::biq::era::read(Era* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::era::read(Era* r, CrtFile* file) {
 	RecordReader in(file, &r->unread);
 	in.read_length();
 	in.field(r->name);
@@ -42,7 +42,7 @@ int32_t civ3::biq::era::read(Era* r, gaddr<CrtFile> file) {
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
-int32_t civ3::biq::era::write(Era* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::era::write(Era* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->name, r->civilopedia_entry, r->researcher_names, r->researcher_name_count, r->unknown_108);
 	return w.finish();

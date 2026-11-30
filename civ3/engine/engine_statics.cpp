@@ -24,7 +24,6 @@ CIV3_STRING(str_jackal, "jackal");
 } // namespace source_literals
 
 using civ3::Code;
-using civ3::gaddr;
 
 struct DirectDraw;
 struct DirectDrawSurface;
@@ -41,7 +40,7 @@ struct DirectDrawTable {
 
 struct DirectDrawSurfaceTable {
 	uint32_t before_set_clipper[32];
-	Code<int32_t(DirectDrawSurface*, gaddr<void>)> set_clipper;
+	Code<int32_t(DirectDrawSurface*, void*)> set_clipper;
 	CIV3_FIELDS(set_clipper)
 };
 // Original DirectDrawSurfaceTable.set_clipper = 0x80.
@@ -61,8 +60,8 @@ CIV3_GLOBAL(unread_dword, unread_dword, uint32_t);
 CIV3_GLOBAL(screen_bits, screen_bits, uint32_t);
 CIV3_GLOBAL(draw_device, direct_draw, DirectDraw*);
 CIV3_GLOBAL(draw_surface, direct_draw_surface, DirectDrawSurface*);
-CIV3_GLOBAL(draw_clipper, direct_draw_clipper, gaddr<void>);
-CIV3_GLOBAL(file_window_title, file_window_title, gaddr<char>);
+CIV3_GLOBAL(draw_clipper, direct_draw_clipper, void*);
+CIV3_GLOBAL(file_window_title, file_window_title, char*);
 
 } // namespace
 
@@ -94,7 +93,7 @@ void civ3::engine::unread_dword_initialize() {
 // its bits per pixel, 8 where it has none. Nothing writes it, and
 // sprite_create_screen only reads through that pointer (0x005f8c1d), so it
 // keeps the loader's 0 and screen_depth answers 8 in every game.
-gaddr<const uint32_t> civ3::engine::screen_pixel_format() {
+const uint32_t* civ3::engine::screen_pixel_format() {
 	return &screen_bits();
 }
 uint32_t civ3::engine::screen_depth() {
@@ -106,9 +105,9 @@ uint32_t civ3::engine::screen_depth() {
 // is a COM interface, its methods stdcall with the interface first.
 void civ3::engine::direct_draw_shutdown() {
 	direct_draw_release_clipper();
-	if (DirectDraw* draw = &*draw_device()) {
+	if (DirectDraw* draw = draw_device()) {
 		draw->methods->restore_display_mode(draw);
-		DirectDraw* again = &*draw_device();
+		DirectDraw* again = draw_device();
 		again->methods->release(again);
 		draw_device() = nullptr;
 	}
@@ -116,9 +115,9 @@ void civ3::engine::direct_draw_shutdown() {
 	debug_trace();
 }
 void civ3::engine::direct_draw_release_clipper() {
-	DirectDrawSurface* surface = &*draw_surface();
+	DirectDrawSurface* surface = draw_surface();
 	if (!surface) return;
-	const gaddr<void> clipper = draw_clipper();
+	void* const clipper = draw_clipper();
 	if (!clipper) return;
 	surface->methods->set_clipper(surface, clipper);
 	draw_clipper() = nullptr;
@@ -129,20 +128,20 @@ void civ3::engine::direct_draw_release_clipper() {
 uint32_t civ3::engine::file_window_title_load() {
 	file_window_title_free();
 	if (text_open(::source_literals::str_jackal.ptr(), ::source_literals::str_filewin.ptr())) return 6;
-	const gaddr<char> line = text_read_line();
+	char* const line = text_read_line();
 	if (!line) return 1;
 	file_window_title_free();
-	const uint32_t size = static_cast<uint32_t>(std::strlen(chars(line))) + 1;
-	const gaddr<char> block = crt::malloc(size).as<char>();
+	const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
+	char* const block = civ3::cast<char*>(crt::malloc(size));
 	file_window_title() = block;
 	if (!block) return 4;
-	std::memcpy(chars(block), chars(line), size);
+	std::memcpy(block, line, size);
 	return 0;
 }
 void civ3::engine::file_window_title_free() {
-	const gaddr<char> title = file_window_title();
+	char* const title = file_window_title();
 	if (!title) return;
-	crt::free(title.as<void>());
+	crt::free(civ3::cast<void*>(title));
 	file_window_title() = nullptr;
 }
 // The game's language (0x00cc3e20), which version.txt and conquests.ini give

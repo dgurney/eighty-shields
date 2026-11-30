@@ -1,7 +1,7 @@
 // A city's growth each turn (civ3/include/civ3/game/city.h): the food it
 // stores, its starvation, and the citizens it gains.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/snippets.h"
@@ -57,11 +57,11 @@ namespace civ3::cities {
 // improvement. Its locals stay where the original's frame has them.
 void grow(City* city) {
 
-	civ3::storage_t<int32_t> second_id_storage{};
-	civ3::storage_t<int32_t> first_id_storage{};
-	const auto first_id = civ3::local_view<int32_t>(first_id_storage), second_id = civ3::local_view<int32_t>(second_id_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(second_id_storage), own_dy = civ3::local_view<int32_t>(first_id_storage);
+	int32_t second_id_storage{};
+	int32_t first_id_storage{};
+	int32_t& first_id = first_id_storage, &second_id = second_id_storage;
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = second_id_storage, &own_dy = first_id_storage;
 	const uint8_t own = city->owner;
 	Player* owner = player(own);
 	const auto x = static_cast<uint32_t>(int32_t{city->x}), y = static_cast<uint32_t>(int32_t{city->y});
@@ -119,11 +119,11 @@ void grow(City* city) {
 	} else {
 		city->food = 0;
 	}
-	const auto add_citizen = [&](Local<int32_t> id_at) {
-		Citizen* z = citizens::add_to(&city->citizens, id_at.ptr());
+	const auto add_citizen = [&](int32_t& id_at) {
+		Citizen* z = citizens::add_to(&city->citizens, &id_at);
 		if (!z) return false;
 		const int32_t race = civ3::player(city->owner)->race;
-		citizens::init(z, id_at.get(), city->id, race);
+		citizens::init(z, id_at, city->id, race);
 		city->population.size = saturated_plus_one(city->population.size);
 		for (uint32_t k = 0; k < 3; ++k) city->tile_yields[k] = 0;
 		return true;
@@ -131,7 +131,7 @@ void grow(City* city) {
 	if (city->population.size < largest_size && add_citizen(first_id)) {
 		add_or_remove_tile_yield(city, 0, true);
 		for (int32_t n = 1; n < area_tiles; ++n) {
-			map::neighbor_offset(n, dx.ptr(), dy.ptr());
+			map::neighbor_offset(n, &dx, &dy);
 			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
 			const int32_t ty = map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy)));
 			if (!map::in_bounds(map, tx, ty)) continue;
@@ -144,7 +144,7 @@ void grow(City* city) {
 	if (players::count_wonders_with_flag(player(city->owner), grows_cities, nullptr) > 0 &&
 	    requires_improvement_to_grow(city) == -1) {
 		if (city->population.size < largest_size && add_citizen(second_id)) {
-			map::neighbor_offset(0, dx.ptr(), own_dy.ptr());
+			map::neighbor_offset(0, &dx, &own_dy);
 			const int32_t tx = map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx)));
 			// The original keeps ty in its frame, 0x14 below the entry esp
 			// (0x004b25d7), where only the loop's argument reads it

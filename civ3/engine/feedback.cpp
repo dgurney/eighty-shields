@@ -18,8 +18,8 @@ uint32_t feedback_initialize(uint32_t, uint32_t) {
 	return 0;
 }
 void feedback_shutdown() {}
-uint32_t feedback_play(gaddr<const char>) { return 0; }
-uint32_t feedback_stop(gaddr<const char>) { return 0; }
+uint32_t feedback_play(const char*) { return 0; }
+uint32_t feedback_stop(const char*) { return 0; }
 uint32_t feedback_available() { return feedback_project() != 0; }
 uint32_t feedback_on() { return feedback_project() != 0; }
 

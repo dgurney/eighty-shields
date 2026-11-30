@@ -43,9 +43,9 @@ struct CivilopediaEntry {
 	// Its two texts (#DESC_<key>'s and #<key>'s), each an array of the
 	// heap of pointers to its paragraphs, with their count: -1 until its
 	// page has read them, and where the file has no such section.
-	gaddr<gaddr<const char>> more_lines; // 0x114
+	const char** more_lines; // 0x114
 	int32_t more_count;                // 0x118
-	gaddr<gaddr<const char>> lines;    // 0x11c
+	const char** lines;    // 0x11c
 	int32_t line_count;                // 0x120
 	// The entries whose records need this one's, by kind once sorted
 	// (civilopedia_entry_sort_allowed), and their count.
@@ -102,7 +102,7 @@ struct CivilopediaEntry {
 // tech's or unit type's.
 struct CivilopediaRecordEntry {
 	CivilopediaEntry entry;     // 0x000
-	gaddr<void> record_at;             // 0x12c, its record (of its kind), which its page finds again
+	void* record_at;             // 0x12c, its record (of its kind), which its page finds again
 	CIV3_FIELDS(entry, record_at)
 };
 
@@ -112,7 +112,7 @@ struct CivilopediaMadeEntry {
 	CivilopediaEntry entry;     // 0x000
 	uint8_t made;                      // 0x12c, the record is its own
 	uint8_t pad0[3];
-	gaddr<void> record_at;             // 0x130, its record, a terrain's or a worker job's
+	void* record_at;             // 0x130, its record, a terrain's or a worker job's
 	CIV3_FIELDS(entry, made, record_at)
 };
 
@@ -154,7 +154,7 @@ struct Civilopedia {
 	int32_t hover;                     // 0x3614, what the pointer was last on: a link's region or -1, or over the alphabet a pixel
 	// By kind (up to `section`, which has the sections' heads by number):
 	// a table of the kind's entries' places by record, -1 for none.
-	gaddr<int32_t> links[0x11];              // 0x3618
+	int32_t* links[0x11];              // 0x3618
 	// Its buttons: close (0), up (3), next (1) and back (2) among the
 	// kind's entries, forward (4) and backward (5) in the history, and the
 	// entry's second page (6).
@@ -178,14 +178,14 @@ struct Civilopedia {
 	int32_t column;                    // 0x906c
 	int32_t count;                     // 0x9070, the entries'
 	FixedString<0x104> texts;          // 0x9074, the path of the file read
-	gaddr<CivilopediaEntry*> entries; // 0x9178, an array of pointers to them
+	CivilopediaEntry** entries; // 0x9178, an array of pointers to them
 	CIV3_FIELDS(form, icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,
 	            back_arrows, next_arrows, up_arrows, current, hover_letter, hover, links, close_button, up_button,
 	            next_button, back_button, forward_button, backward_button, more_button, step, hit_surface, page_sound,
 	            page_scrolled, row_scroll, column_scroll, row, column, count, texts, entries)
 
 	CivilopediaEntry* entry(int32_t i) const {
-		return &*entries[i];
+		return entries[i];
 	}
 	// The place of a kind's entry of the record `index`, or -1.
 	int32_t link(int32_t kind, int32_t index) const {
@@ -238,13 +238,13 @@ int32_t civilopedia_link_kind(Civilopedia* self, int32_t link);
 
 // The place of the entry of a kind (CivilopediaEntry::kind) whose name is
 // `name` (0x004cbb20), -1 for none.
-int32_t civilopedia_find(Civilopedia* self, gaddr<const char> name, int32_t kind);
+int32_t civilopedia_find(Civilopedia* self, const char* name, int32_t kind);
 // Its entries freed, and the tables of links of the first sixteen kinds.
 void civilopedia_clear(Civilopedia* self);
 // The entries' order (qsort's comparison, of two places in the entries'
 // array): by their names, German letters spelt out, raised and without a
 // leading "THE ", then by their keys raised.
-int32_t civilopedia_compare(gaddr<const void> a, gaddr<const void> b);
+int32_t civilopedia_compare(const void* a, const void* b);
 // The original's strcpy of `text` into one of the entry's four texts (name,
 // key, small_picture, large_picture): a longer one runs on into the texts
 // after it and then the entry's numbers, as their bytes, as far as `record`;
@@ -252,12 +252,12 @@ int32_t civilopedia_compare(gaddr<const void> a, gaddr<const void> b);
 // cannot hold, so the game ends there.
 void civilopedia_entry_copy_text(CivilopediaEntry* e, FixedString<0x40>& field, std::string_view text);
 // The index of the entry of `key`, or -1.
-int32_t civilopedia_find_key(Civilopedia* self, gaddr<const char> key);
+int32_t civilopedia_find_key(Civilopedia* self, const char* key);
 
 // The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 // C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
-void civilopedia_open(Civilopedia* self, gaddr<const char> key, uint8_t remember);
+void civilopedia_open(Civilopedia* self, const char* key, uint8_t remember);
 
 // The Civilopedia at entry `index` (0x004cbc20): the page
 // shown left; the entry made current where 0 <= index <= count (one past
@@ -290,7 +290,7 @@ void civilopedia_show(Civilopedia* self);
 // where its key is empty. Sorted, each kind's table of them filled, their
 // icons' two lines read (#ICON_<key>), and each added to the lists of
 // what its record needs, which are then sorted.
-void civilopedia_read(Civilopedia* self, gaddr<const char> texts, gaddr<const char> icons, uint8_t keep);
+void civilopedia_read(Civilopedia* self, const char* texts, const char* icons, uint8_t keep);
 
 } // namespace ui
 } // namespace civ3

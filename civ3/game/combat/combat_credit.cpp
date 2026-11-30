@@ -3,7 +3,7 @@
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/engine/files.h"
@@ -37,18 +37,15 @@ CIV3_STRING(str_prince_enslave, "PRINCE_ENSLAVE");
 } // namespace
 
 namespace {
-
-using civ3::gaddr;
-using civ3::Field;
 using civ3::Unit;
 using civ3::biq::UnitType;
-gaddr<char> name_of(Unit* u) {
+char* name_of(Unit* u) {
 	return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr();
 }
-void text(uint32_t index, gaddr<char> value) {
+void text(uint32_t index, char* value) {
 	civ3::engine::text_param_string(index, value, -1, -1);
 }
-void message(int32_t x, int32_t y, gaddr<const char> key, bool hidden) {
+void message(int32_t x, int32_t y, const char* key, bool hidden) {
 	civ3::game::the_interface().map_message(x, y, key, static_cast<int32_t>(hidden));
 }
 int32_t draw(uint32_t n) { return civ3::random::draw(&civ3::the_game().random, n); }
@@ -92,9 +89,9 @@ void score_kill(Unit* u, Unit* loser, bool advancing) {
 			if (!civ3::net::is_multiplayer()) {
 				u->experience += 1;
 				if (u->owner == civ3::game::the_interface().screen_player()) {
-					const gaddr<const char> key = u->experience == 1 ? ::civ3::source_literals::str_unit_promotion_regular.ptr() :
+					const char* const key = u->experience == 1 ? ::civ3::source_literals::str_unit_promotion_regular.ptr() :
 					                     u->experience == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr() : ::civ3::source_literals::str_unit_promotion_elite.ptr();
-					civ3::temp_str().assign(civ3::chars(key));
+					civ3::temp_str().assign(key);
 					text(0, name_of(u));
 					const bool there = at_loser(loser, advancing);
 					message(there ? loser->x : u->x, there ? loser->y : u->y, civ3::temp_str().ptr(), false);

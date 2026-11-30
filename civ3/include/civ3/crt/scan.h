@@ -4,7 +4,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 
 namespace civ3::crt::scan {
 
@@ -12,15 +12,15 @@ constexpr int32_t end = -1;
 
 struct Stream {
 	uint32_t depth;
-	gaddr<CrtFile> file;
+	CrtFile* file;
 	int32_t get();
 	void unget(int32_t byte);
 };
 
 struct Text {
-	gaddr<const uint8_t> at;
+	const uint8_t* at;
 	int32_t get() {
-		const uint8_t b = deref(at);
+		const uint8_t b = (*at);
 		if (!b) return end;
 		at += 1;
 		return b;

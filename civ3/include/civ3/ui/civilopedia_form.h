@@ -44,7 +44,7 @@ void civilopedia_move(Civilopedia* self, int32_t x, int32_t y);
 
 // Slots 0x164 and 0x160: a link of the page's text followed, by an entry's
 // key (none shown where no entry has it) and by its place. 0.
-uint32_t civilopedia_follow_key(Civilopedia* self, uint32_t unused, gaddr<const char> key);
+uint32_t civilopedia_follow_key(Civilopedia* self, uint32_t unused, const char* key);
 uint32_t civilopedia_follow(Civilopedia* self, uint32_t unused, int32_t index);
 
 // Slot 0xd4: a button (Civilopedia::ButtonId), each with its sound.

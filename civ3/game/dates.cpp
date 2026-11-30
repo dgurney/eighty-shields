@@ -11,7 +11,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/dates.h"
 #include "civ3/raw.h"
 #include "civ3/source_literals.h"
@@ -30,8 +30,8 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(haab_months, haab_months, gaddr<const char>[20], { 0, str_haab_months_1.ptr(), str_haab_months_2.ptr(), str_haab_months_3.ptr(), str_haab_months_4.ptr(), str_haab_months_5.ptr(), str_haab_months_6.ptr(), str_haab_months_7.ptr(), str_haab_months_8.ptr(), str_haab_months_9.ptr(), str_haab_months_10.ptr(), str_haab_months_11.ptr(), str_haab_months_12.ptr(), str_haab_months_13.ptr(), str_haab_months_14.ptr(), str_haab_months_15.ptr(), str_haab_months_16.ptr(), str_haab_months_17.ptr(), str_haab_months_18.ptr(), str_haab_months_19.ptr() });
-CIV3_GLOBAL_INIT(tzolkin_days, tzolkin_days, gaddr<const char>[21], { 0, str_tzolkin_days_1.ptr(), str_tzolkin_days_2.ptr(), str_tzolkin_days_3.ptr(), str_tzolkin_days_4.ptr(), str_tzolkin_days_5.ptr(), str_tzolkin_days_6.ptr(), str_tzolkin_days_7.ptr(), str_tzolkin_days_8.ptr(), str_tzolkin_days_9.ptr(), str_tzolkin_days_10.ptr(), str_tzolkin_days_11.ptr(), str_tzolkin_days_12.ptr(), str_tzolkin_days_13.ptr(), str_tzolkin_days_14.ptr(), str_tzolkin_days_15.ptr(), str_tzolkin_days_16.ptr(), str_tzolkin_days_17.ptr(), str_tzolkin_days_18.ptr(), str_tzolkin_days_19.ptr(), str_tzolkin_days_20.ptr() });
+CIV3_GLOBAL_INIT(haab_months, haab_months, const char*[20], { 0, str_haab_months_1.ptr(), str_haab_months_2.ptr(), str_haab_months_3.ptr(), str_haab_months_4.ptr(), str_haab_months_5.ptr(), str_haab_months_6.ptr(), str_haab_months_7.ptr(), str_haab_months_8.ptr(), str_haab_months_9.ptr(), str_haab_months_10.ptr(), str_haab_months_11.ptr(), str_haab_months_12.ptr(), str_haab_months_13.ptr(), str_haab_months_14.ptr(), str_haab_months_15.ptr(), str_haab_months_16.ptr(), str_haab_months_17.ptr(), str_haab_months_18.ptr(), str_haab_months_19.ptr() });
+CIV3_GLOBAL_INIT(tzolkin_days, tzolkin_days, const char*[21], { 0, str_tzolkin_days_1.ptr(), str_tzolkin_days_2.ptr(), str_tzolkin_days_3.ptr(), str_tzolkin_days_4.ptr(), str_tzolkin_days_5.ptr(), str_tzolkin_days_6.ptr(), str_tzolkin_days_7.ptr(), str_tzolkin_days_8.ptr(), str_tzolkin_days_9.ptr(), str_tzolkin_days_10.ptr(), str_tzolkin_days_11.ptr(), str_tzolkin_days_12.ptr(), str_tzolkin_days_13.ptr(), str_tzolkin_days_14.ptr(), str_tzolkin_days_15.ptr(), str_tzolkin_days_16.ptr(), str_tzolkin_days_17.ptr(), str_tzolkin_days_18.ptr(), str_tzolkin_days_19.ptr(), str_tzolkin_days_20.ptr() });
 
 } // namespace
 } // namespace civ3::image_strings
@@ -102,10 +102,10 @@ int32_t civ3::game::date_month_days(int32_t) {
 // The haab date of a year's day (`day` plus the year's days before its month
 // `month`, none): its day of the month and the month's name, into its text.
 // The original keeps the month's days in its argument's slot.
-civ3::gaddr<char> civ3::game::date_haab(int32_t day, int32_t month, int32_t year) {
-	int32_t month_slot_storage = month;
+char* civ3::game::date_haab(int32_t day, int32_t month, int32_t year) {
+	[[maybe_unused]] int32_t month_slot_storage = month;
 	const int32_t days = static_cast<uint32_t>(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
-	civ3::local_view<int32_t>(month_slot_storage) = days;
+	month_slot_storage = days;
 	const int32_t v = days_of(year, days, day);
 	const int32_t r = static_cast<int32_t>(static_cast<uint32_t>(haab_day_offset()) + static_cast<uint32_t>(v) + static_cast<uint32_t>(haab_month_offset()) * 20 +
 	                      static_cast<uint32_t>(haab_start)) %
@@ -116,10 +116,10 @@ civ3::gaddr<char> civ3::game::date_haab(int32_t day, int32_t month, int32_t year
 }
 
 // The tzolkin date: its number of 13 and its day's name of 20, into its text.
-civ3::gaddr<char> civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t year) {
-	int32_t month_slot_storage = month;
+char* civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t year) {
+	[[maybe_unused]] int32_t month_slot_storage = month;
 	const int32_t days = static_cast<uint32_t>(month) - 1 <= 10 ? date_month_days(month - 1) : 0;
-	civ3::local_view<int32_t>(month_slot_storage) = days;
+	month_slot_storage = days;
 	const int32_t v = days_of(year, days, day);
 	const int32_t d = static_cast<int32_t>(static_cast<uint32_t>(v) + static_cast<uint32_t>(long_count_start));
 	const int32_t number = static_cast<int32_t>(static_cast<uint32_t>(tzolkin_number_offset()) + static_cast<uint32_t>(d) - 1) % tzolkin_numbers + 1;
@@ -134,7 +134,7 @@ civ3::gaddr<char> civ3::game::date_tzolkin(int32_t day, int32_t month, int32_t y
 // text. With the Mayan calendar (its FDT 1 to 4) a date of years or
 // months is its long count instead, made with the tzolkin and haab dates
 // (which the original makes for any FDT but none, and keeps the last).
-uint32_t civ3::game::date_format(const civ3::gaddr<char> out, civ3::Date* d) {
+uint32_t civ3::game::date_format(char* const out, civ3::Date* d) {
 	const auto year_or_1 = [&] { return d->year == 0 ? 1 : d->year; };
 	const int32_t year = year_or_1();
 	civ3::engine::text_param_int(0, static_cast<int32_t>(year < 0 ? 0u - static_cast<uint32_t>(year) : static_cast<uint32_t>(year)));
@@ -151,8 +151,8 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, civ3::Date* d) {
 		const int32_t days = date_month_days(month);
 		long_count(year_or_1(), days);
 		copy_text(date_long_count_text());
-		const gaddr<char> tzolkin = date_tzolkin(0, month, year);
-		const gaddr<char> haab = date_haab(0, month, year);
+		char* const tzolkin = date_tzolkin(0, month, year);
+		char* const haab = date_haab(0, month, year);
 		civ3::crt::format(date_mayan_text().ptr(), ::civ3::source_literals::str_two_texts.ptr(), civ3::crt::string_arg(haab), civ3::crt::string_arg(tzolkin));
 		copy_text(date_mayan_text());
 	};
@@ -175,8 +175,8 @@ uint32_t civ3::game::date_format(const civ3::gaddr<char> out, civ3::Date* d) {
 	}
 	if (text) civ3::engine::process_text_snippet(civ3::labels::get(text), d->text.ptr());
 	const bool from_mayan = mayan && d->unit != Date::weeks && calendar >= 1 && calendar <= 4;
-	if (from_mayan) civ3::cstr::append(civ3::chars(out), mayan_text);
-	else civ3::cstr::append(civ3::chars(out), d->text);
+	if (from_mayan) civ3::cstr::append(out, mayan_text);
+	else civ3::cstr::append(out, d->text);
 	// The original's string copy leaves eax 0.
 	return 0;
 }
@@ -230,10 +230,10 @@ uint32_t set_turn_weeks(Date* d, uint32_t turn) {
 // the frame's, at the start, brought to the game's turn by its unit, then
 // formatted and destructed. The date stays at the original's place in the
 // frame, which its calls take.
-uint32_t civ3::game::date_format_current(gaddr<char> out) {
+uint32_t civ3::game::date_format_current(char* out) {
 	civ3::biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	Date d_storage{};
-	Date* d = civ3::local_view<Date>(d_storage);
+	Date* d = &d_storage;
 	const int32_t turn = civ3::the_game().turn;
 	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(d));
 	d->io.vtable = CIV3_VTABLE(date_vtable);
@@ -272,15 +272,15 @@ uint32_t civ3::game::date_record_size(Date* d) {
 	return civ3::engine::dataio_record_size(&d->io);
 }
 
-uint32_t civ3::game::date_write(Date* d, gaddr<void> bytes) {
+uint32_t civ3::game::date_write(Date* d, void* bytes) {
 	return write_saved_record(&d->io, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
-uint32_t civ3::game::date_read(Date* d, gaddr<void> bytes) {
+uint32_t civ3::game::date_read(Date* d, void* bytes) {
 	return read_saved_record(&d->io, d, civ3::date_block, civ3::raw_bytes(bytes));
 }
 
-uint32_t civ3::game::date_copy_record(Date* d, gaddr<const void> record) {
+uint32_t civ3::game::date_copy_record(Date* d, const void* record) {
 	constexpr uint32_t copied = 0x50;
 	civ3::DataIO* io = &d->io;
 	if (io->size <= 0 || !io->block_begin) return 0;

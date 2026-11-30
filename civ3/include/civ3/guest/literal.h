@@ -79,7 +79,7 @@ public:
 
 	const T& get() const { return value_.v; }
 	operator const T&() const { return get(); }
-	gaddr<const Element> ptr() const { return detail::Backing::pointer_to<gaddr<const Element>>(&value_.v); }
+	const Element* ptr() const { return detail::Backing::pointer_to<const Element*>(&value_.v); }
 
 private:
 	Value value_;

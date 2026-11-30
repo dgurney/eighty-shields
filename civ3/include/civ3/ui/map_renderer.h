@@ -31,7 +31,7 @@ struct MapRenderer : MapRendererStorage {
 
 	Surface* surface() const { return civ3::cast<Surface*>(this); }
 	Clip* area() const { return civ3::cast<Clip*>(&area_left); }
-	Map* map() const { return &*map_at; }
+	Map* map() const { return map_at; }
 
 	// The vtable's slots (thiscall), by C3X's names where it has them. The
 	// tile's layers take the player who looks, the tile, the surface and the
@@ -116,16 +116,16 @@ struct MapRenderer : MapRendererStorage {
 	CIV3_VIRTUAL(border, border_slot, void(int32_t, int32_t, bool, int32_t, int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(camp, camp_slot, void(int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(clean_map, clean_map_slot, uint8_t())
-	CIV3_VIRTUAL(draw_area, draw_area_slot, void(int32_t, int32_t, int32_t, Surface*, gaddr<int32_t>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_area, draw_area_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t))
 	CIV3_VIRTUAL(draw_info_tile, draw_info_tile_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(load_images, load_images_slot, void())
-	CIV3_VIRTUAL(draw_screen, draw_screen_slot, void(int32_t, Surface*, gaddr<int32_t>))
+	CIV3_VIRTUAL(draw_screen, draw_screen_slot, void(int32_t, Surface*, int32_t*))
 	CIV3_VIRTUAL(flood_plains, flood_plains_slot, void(int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(mine, mine_slot, void(Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(railroads_picture, railroads_picture_slot, void(int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(rivers_picture, rivers_picture_slot, void(int32_t, int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(roads_picture, roads_picture_slot, void(int32_t, Surface*, int32_t, int32_t))
-	CIV3_VIRTUAL(tiles, tiles_slot, void(int32_t, int32_t, int32_t, Surface*, gaddr<int32_t>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(tiles, tiles_slot, void(int32_t, int32_t, int32_t, Surface*, int32_t*, int32_t, int32_t, uint32_t))
 	CIV3_VIRTUAL(toggle_grid, toggle_grid_slot, void())
 	CIV3_VIRTUAL(volcano, volcano_slot, void(int32_t, int32_t, Surface*, int32_t, int32_t))
 	CIV3_VIRTUAL(draw_city_and_victory, city_and_victory, void(int32_t, int32_t, int32_t, Surface*, int32_t, int32_t))
@@ -207,7 +207,7 @@ void map_renderer_draw_tile(MapRenderer* self, int32_t player, int32_t px, int32
 // (px, py) is drawn at; else those under `rect` on the main screen, clipped
 // to it, or with none the tiles the screen shows, each with the
 // neighbours `player` sees (all for none). Wrapped, slot 19 of each.
-void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, gaddr<int32_t> rect, int32_t x, int32_t y, uint32_t layers);
+void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y, uint32_t layers);
 
 // The map's art read (0x004c5a10, slot 72, C3X's
 // Map_Renderer_load_images): of each of the terrain's files that the
@@ -273,7 +273,7 @@ bool map_renderer_clean_map(MapRenderer* self);
 // Slot 20: the tiles' layers in their passes (map_renderer_base_draw_layers) for
 // `player`, for none where the debug bits show everything, then the
 // surface's jgl surface's slot 0xc4 [guess: its update].
-void map_renderer_draw_view(MapRenderer* self, int32_t player, int32_t a1, int32_t a2, Surface* surface, gaddr<int32_t> a4, int32_t a5, int32_t a6);
+void map_renderer_draw_view(MapRenderer* self, int32_t player, int32_t a1, int32_t a2, Surface* surface, int32_t* a4, int32_t a5, int32_t a6);
 // Slot 22: the airfield, its shadow shaded first: the second picture in the
 // player's fourth era, else the first.
 void map_renderer_draw_airfield(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py);
@@ -368,7 +368,7 @@ void map_renderer_toggle_grid(MapRenderer* self);
 // where a city's screen is open, then the city's display and the colonies'
 // labels on it where the clean map is not shown, and the changed rectangles
 // copied to `surface` within the area.
-void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> a2);
+void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2);
 // The animator's redraw of the tiles on the main screen's list to redraw
 // (0x004c4c50): with the debug bits showing everything, the whole of the
 // renderer copied to `surface`; else, where the list holds a tile, the
@@ -381,7 +381,7 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 // (seen now, or explored under the clean map; with a city screen open, the
 // city's worked tiles alone lit); then the surface's jgl surface's slot
 // 0xc4.
-void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> rect);
+void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, int32_t* rect);
 // A tile's fog (0x004c4e40) by its corners (top, left, right and bottom,
 // bits 0 to 3): a picture of FogOfWar.pcx's 81 by each corner's 0
 // (unexplored), 1 (explored) or 2 (lit), none for all lit.
@@ -389,10 +389,10 @@ void map_renderer_draw_fog_tile(MapRenderer* self, int32_t player, int32_t px, i
 // The renderer base's slot 20's body (0x005f4570): where the map has its
 // tiles, slot 21 for the layers 9, 4, 0x1fef0 and 2 in turn, each less the
 // renderer's flags where the clean map is shown, then 0x100 (the units).
-void map_renderer_base_draw_layers(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, gaddr<int32_t> rect, int32_t x, int32_t y);
+void map_renderer_base_draw_layers(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y);
 // Slot 20 for all the tiles the screen shows (0x005f4550): no place, no
 // tile, -1s.
-void map_renderer_base_forward(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> a2);
+void map_renderer_base_forward(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2);
 // The renderer's layers of a tile (the `layers` of slots 19 and 21), its
 // slots 9, 7, 13, 12, 16, 14, 18 and 17: the resource's icon of the tile's
 // GOOD record, where it has one (a resource of none taken off the tile);

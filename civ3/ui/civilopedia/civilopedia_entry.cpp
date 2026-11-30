@@ -5,7 +5,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/civilopedia_entry.h"
@@ -32,23 +32,23 @@ Civilopedia* the_form() { return &the_civilopedia(); }
 // A line of a text read, a node of the heap's.
 struct Line {
 	struct Line* next;
-	gaddr<char> text;
+	char* text;
 	CIV3_FIELDS(next, text)
 };
 
 } // namespace
 
-gaddr<char> civilopedia_entry_name(CivilopediaEntry* self) { return self->name.ptr(); }
-gaddr<char> civilopedia_entry_small_picture(CivilopediaEntry* self) { return self->small_picture.ptr(); }
+char* civilopedia_entry_name(CivilopediaEntry* self) { return self->name.ptr(); }
+char* civilopedia_entry_small_picture(CivilopediaEntry* self) { return self->small_picture.ptr(); }
 
-void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, TextReader* reader, gaddr<uint32_t> lines, gaddr<int32_t> count, uint8_t skip_first) {
-	const auto open = [&](gaddr<const char> file) { return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, file, key)); };
+void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first) {
+	const auto open = [&](const char* file) { return static_cast<uint32_t>(civ3::engine::text_reader_open(reader, file, key)); };
 	const auto alloc = [&](uint32_t size) { return crt::operator_new(size); };
-	const auto release = [&](gaddr<const void> block) { crt::operator_delete(block.as<void>()); };
-	gaddr<gaddr<char>>& output = deref(lines.as<gaddr<gaddr<char>>>());
+	const auto release = [&](const void* block) { crt::operator_delete(civ3::cast<void*>(block)); };
+	char**& output = (*civ3::cast<char***>(lines));
 	output = nullptr;
 	uint32_t failed = open(path);
-	if (failed && !crt::same_ignoring_case(path.as<char>(), ::civ3::source_literals::str_civilopedia_file.ptr().as<char>()))
+	if (failed && !crt::same_ignoring_case(civ3::cast<char*>(path), civ3::cast<char*>(::civ3::source_literals::str_civilopedia_file.ptr())))
 		failed = open(::civ3::source_literals::str_civilopedia_file.ptr());
 	if (failed) return;
 	// The lines, a list.
@@ -56,9 +56,9 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 	uint32_t total = 0;
 	int32_t n = 0;
 	for (;;) {
-		const gaddr<char> line = civ3::engine::text_reader_read_line(reader);
-		const uint32_t size = static_cast<uint32_t>(std::strlen(chars(line)));
-		if (!size || static_cast<uint8_t>(chars(line)[0]) == '#') break;
+		char* const line = civ3::engine::text_reader_read_line(reader);
+		const uint32_t size = static_cast<uint32_t>(std::strlen(line));
+		if (!size || static_cast<uint8_t>(line[0]) == '#') break;
 		++n;
 		total += size;
 		Line* node(civ3::cast<Line*>(alloc(sizeof(Line))));
@@ -66,8 +66,8 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 		else head = node;
 		node->next = nullptr;
 		tail = node;
-		node->text = alloc(size + 1).as<char>();
-		cstr::copy(chars(node->text), cstr::view(chars(line)));
+		node->text = civ3::cast<char*>(alloc(size + 1));
+		cstr::copy(node->text, cstr::view(line));
 	}
 	Line* first = head;
 	if (skip_first) {
@@ -77,21 +77,21 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 	}
 	if (!n) return;
 	// Each paragraph's lines joined into its first.
-	const gaddr<char> joined = alloc(total + static_cast<uint32_t>(n)).as<char>();
-	char* const out = chars(joined);
+	char* const joined = civ3::cast<char*>(alloc(total + static_cast<uint32_t>(n)));
+	char* const out = joined;
 	Line* at = first;
 	for (int32_t i = 0; i < n; ++i) {
 		Line* node = at;
-		if (static_cast<uint8_t>(chars(node->text)[0]) == '^') {
-			char* const text = chars(node->text);
+		if (static_cast<uint8_t>(node->text[0]) == '^') {
+			char* const text = node->text;
 			std::memmove(text, text + 1, std::strlen(text + 1) + 1);
 		}
 		out[0] = 0;
-		while (node->next && static_cast<uint8_t>(chars(node->next->text)[0]) != '^') {
-			Line* next = &*node->next;
-			if (!out[0]) cstr::copy(out, cstr::view(chars(node->text)));
+		while (node->next && static_cast<uint8_t>(node->next->text[0]) != '^') {
+			Line* next = node->next;
+			if (!out[0]) cstr::copy(out, cstr::view(node->text));
 			std::memmove(out + std::strlen(out), " ", 2);
-			cstr::append(out, cstr::view(chars(next->text)));
+			cstr::append(out, cstr::view(next->text));
 			release(next->text);
 			node->next = next->next;
 			release(next);
@@ -99,14 +99,14 @@ void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, 
 		}
 		if (out[0]) {
 			release(node->text);
-			node->text = alloc(static_cast<uint32_t>(std::strlen(out)) + 1).as<char>();
-			cstr::copy(chars(node->text), cstr::view(out));
+			node->text = civ3::cast<char*>(alloc(static_cast<uint32_t>(std::strlen(out)) + 1));
+			cstr::copy(node->text, cstr::view(out));
 		}
 		at = node->next;
 	}
 	release(joined);
-	output = alloc(static_cast<uint32_t>(n) * sizeof(gaddr<char>)).as<gaddr<char>>();
-	deref(count) = n;
+	output = civ3::cast<char**>(alloc(static_cast<uint32_t>(n) * sizeof(char*)));
+	(*count) = n;
 	if (skip_first && head) {
 		Line* skipped = head;
 		head = head->next;
@@ -127,7 +127,7 @@ void civilopedia_entry_sort_allowed(CivilopediaEntry* self) {
 	enum { techs, governments, small_wonders, great_wonders, improvements, units, resources, worker_jobs, groups };
 	CivilopediaAllowed* first[groups] = {}, *last[groups] = {};
 	Civilopedia* form = the_form();
-	for (CivilopediaAllowed* at = &*self->allowed; at;) {
+	for (CivilopediaAllowed* at = self->allowed; at;) {
 		CivilopediaAllowed* link = at;
 		CivilopediaAllowed* next = link->next;
 		int group = -1;
@@ -162,17 +162,17 @@ void civilopedia_entry_sort_allowed(CivilopediaEntry* self) {
 void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, int32_t style) {
 	Civilopedia* form = the_form();
 	Surface* surface = form->surface();
-	const gaddr<char> temp = civ3::temp_str().ptr();
-	gaddr<char> name = self->name.ptr();
-	const auto width = [&](gaddr<const char> text) { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text)); };
+	char* const temp = civ3::temp_str().ptr();
+	char* name = self->name.ptr();
+	const auto width = [&](const char* text) { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text)); };
 	// The name in temp_str, cut a byte more each time and "..." after it,
 	// until it is no wider than `room`.
-	const auto length = [&] { return static_cast<int32_t>(std::strlen(chars(name))); };
+	const auto length = [&] { return static_cast<int32_t>(std::strlen(name)); };
 	const auto cut = [&](int32_t room) {
-		char* const text = chars(temp);
-		char* end = text + static_cast<int32_t>(static_cast<uint32_t>(std::strlen(chars(name))) - 1);
+		char* const text = temp;
+		char* end = text + static_cast<int32_t>(static_cast<uint32_t>(std::strlen(name)) - 1);
 		do {
-			cstr::copy(text, cstr::view(chars(name)));
+			cstr::copy(text, cstr::view(name));
 			*end = 0;
 			end -= 1;
 			std::memmove(text + std::strlen(text), "...", 4);
@@ -180,7 +180,7 @@ void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, i
 		name = temp;
 	};
 	self->draw_icon(x, y, &form->form);
-	DrawingFont* font = &*form->fonts[2];
+	DrawingFont* font = form->fonts[2];
 	civ3::engine::surface_set_font(surface, font, nullptr, nullptr, nullptr);
 	switch (style) {
 	case 1:
@@ -211,8 +211,8 @@ void civilopedia_entry_draw_link(CivilopediaEntry* self, int32_t x, int32_t y, i
 	}
 }
 
-int8_t civilopedia_first_letter(gaddr<char> name) {
-	const char* const text = chars(name);
+int8_t civilopedia_first_letter(char* name) {
+	const char* const text = name;
 	const auto upper = [&](uint32_t i) { return crt::to_upper(static_cast<uint8_t>(text[i])); };
 	uint32_t at = 0;
 	for (; at < 4 && upper(at) == static_cast<uint8_t>("THE "[at]); ++at) {}
@@ -243,19 +243,19 @@ void civilopedia_concept_page(CivilopediaEntry* self) {
 	Page p(page_depth);
 	p.head(self, green);
 	p.plain_blue_links();
-	p.read_texts(self, civ3::local_view<TextReader>(reader_storage), key_at.ptr());
+	p.read_texts(self, &reader_storage, key_at.ptr());
 	if (Page::describes(self)) p.paragraphs(self->more_lines, self->more_count);
 	else p.paragraphs(self->lines, self->line_count);
 }
 
 void civilopedia_concept_picture(CivilopediaEntry* self, int32_t x, int32_t y) {
-	const gaddr<const char> path = self->large_picture.empty() ? ::civ3::source_literals::str_concepts_large.ptr() : self->large_picture.ptr();
+	const char* const path = self->large_picture.empty() ? ::civ3::source_literals::str_concepts_large.ptr() : self->large_picture.ptr();
 	draw_file(path, form_surface(), x + 1, y + 1);
 }
 
 void civilopedia_concept_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form* form) {
 	small_ground(form, x, y, red);
-	const gaddr<const char> path = self->small_picture.empty() ? ::civ3::source_literals::str_concepts_small.ptr() : self->small_picture.ptr();
+	const char* const path = self->small_picture.empty() ? ::civ3::source_literals::str_concepts_small.ptr() : self->small_picture.ptr();
 	draw_file_sized(path, 0x20, window_surface(form), x + 2, y + 2);
 }
 
@@ -276,7 +276,7 @@ void civilopedia_invalid_page(CivilopediaEntry* self) {
 	p.bar(self);
 	p.title(self, green, 0x41);
 	p.plain_blue_links();
-	p.read_texts(self, civ3::local_view<TextReader>(reader_storage), key_at.ptr());
+	p.read_texts(self, &reader_storage, key_at.ptr());
 	int32_t y = p.paragraphs_from(0x36, 0x77, self->lines, self->line_count, false);
 	if (self->line_count != 0) y += 0x14;
 	p.paragraphs_from(0x36, y, self->more_lines, self->more_count, false);

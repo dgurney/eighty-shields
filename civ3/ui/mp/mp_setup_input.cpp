@@ -16,7 +16,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/session.h"
@@ -274,9 +274,9 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 	// The messages of Launch, where the original's frame has them; the
 	// calls go below them.
 	net::SetupRecordsMessage state_storage{};
-	net::SetupRecordsMessage* state = civ3::local_view<net::SetupRecordsMessage>(state_storage);
+	net::SetupRecordsMessage* state = &state_storage;
 	net::MessageHead closing_storage{};
-	net::MessageHead* closing = local_view<net::MessageHead>(closing_storage);
+	net::MessageHead* closing = &closing_storage;
 	const auto local = [&] { return local_slot(); };
 	const auto own = [&] { return mp_player::record(local()); };
 	const auto label = [&](uint32_t offset) {
@@ -347,7 +347,7 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 		Popup* popup = civ3::cast<Popup*>(get_popup_form());
 		bool entered = true;
 		for (;;) {
-			popup_set_text_key(popup, civ3::script_path().ptr().as<const char>(), ::source_literals::str_mp_change_session_name.ptr().as<const char>(), 0x16, game->session_address.ptr(), 0x44u);
+			popup_set_text_key(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_change_session_name.ptr()), 0x16, game->session_address.ptr(), 0x44u);
 			if (popup_show(popup, 0, 0) != 0) {
 				entered = false;
 				break;
@@ -379,7 +379,7 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 			for (uint32_t k = 2; k <= 8; ++k) {
 				if (self->owes_scenario[k] || (self->sends_scenario && self->joined[k] && !self->ready[k])) {
 					Popup* popup = civ3::cast<Popup*>(get_popup_form());
-					popup_form_set_text(popup, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_mp_no_load_while_loading.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
+					popup_form_set_text(popup, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_mp_no_load_while_loading.ptr()), -1, nullptr, 0u, nullptr);
 					popup_show(popup, 0, 0);
 					return;
 				}
@@ -403,16 +403,16 @@ void mp_session_left_up(MpSession* self, int32_t x, int32_t y) {
 			for (int32_t k = 1; k <= 8; ++k) {
 				if (mp_player::record(k)->id == 0) continue;
 				net::message_make(&state->head, net::MessageKind::setup_records, uint32_t{sizeof(net::SetupRecordsMessage)}, 0u, 0);
-				crt::eh_vector_constructor_iterator(&state->records[0], mp_player::size, 9, ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>)>());
+				crt::eh_vector_constructor_iterator(&state->records[0], mp_player::size, 9, ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(void*)>());
 				std::memmove(raw_bytes(&state->records[0]), raw_bytes(mp_player::record(0)), mp_player::size * 9);
 				civ3::net::message_send(k, civ3::cast<civ3::net::MessageHead*>(state), net::guaranteed);
-				crt::eh_vector_destructor_iterator(&state->records[0], mp_player::size, 9, ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>)>());
+				crt::eh_vector_destructor_iterator(&state->records[0], mp_player::size, 9, ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(void*)>());
 			}
 			net::message_make(closing, net::MessageKind::setup_countdown, net::head_size, 0u, 0);
 			civ3::net::message_send(static_cast<int32_t>(net::to_all), closing, net::guaranteed);
 			for (const uint32_t offset : {0xb4u, 0xb8u}) {
 				civ3::temp_str()[0] = 0;
-				civ3::temp_str().assign(cstr::view(chars(label(offset))));
+				civ3::temp_str().assign(cstr::view((label(offset))));
 				const uint32_t black = civ3::engine::color_from_rgb(0, 0, 0);
 				civ3::net::session_add_line(civ3::cast<civ3::net::MpSession*>(self), civ3::temp_str().ptr(), black);
 				self->redraw = 1;
@@ -555,7 +555,7 @@ namespace {
 // A victory condition's limit: its key in the script, its entry's label,
 // and the least and most it takes.
 struct Limit {
-	gaddr<const char> key;
+	const char* key;
 	uint32_t label;
 	int32_t least, most;
 };
@@ -573,7 +573,7 @@ void command_limits(MpSession* self) {
 	civ3::FixedString<0x104> label_at{};
 	if (mp_player::record(local_slot())->ready) return;
 	GamePopup entry_storage{};
-	GamePopup* entry = civ3::local_view<GamePopup>(entry_storage);
+	GamePopup* entry = &entry_storage;
 	construct_game_popup(entry);
 	Popup* form = civ3::cast<Popup*>(civ3::ui::get_popup_form());
 	mp_setup::MpSetup* game = &mp_setup::the_mp_setup();
@@ -588,7 +588,7 @@ void command_limits(MpSession* self) {
 	// An entered number, where it is one: 0 only as "0", none below 0.
 	const auto entered = [&](int32_t& n) {
 		n = crt::read_decimal(snippet_state::entered_text()[0].ptr());
-		return n == 0 ? snippet_state::entered_text()[0].view() == cstr::view(chars(::civ3::source_literals::str_zero.ptr())) : n > 0;
+		return n == 0 ? snippet_state::entered_text()[0].view() == cstr::view((::civ3::source_literals::str_zero.ptr())) : n > 0;
 	};
 	// The victory conditions, the popup's choices 3 to 14.
 	int32_t* const victory[] = {&game->victory[0], &game->victory[1], &game->victory[2], &game->victory[3],
@@ -605,11 +605,11 @@ void command_limits(MpSession* self) {
 	// The turn limit, the time and the points: the entry's key set by the
 	// popup's own function or its virtual slot, the value in the screen's
 	// text.
-	const auto ask = [&](gaddr<const char> key, bool virtual_text, uint32_t label_offset, int32_t& value, int32_t most) {
+	const auto ask = [&](const char* key, bool virtual_text, uint32_t label_offset, int32_t& value, int32_t most) {
 		if (virtual_text) entry->popup.set_script_text(script_path().ptr(), key, -1, 0, Popup::cancel | 0x4, 0);
 		else popup_form_set_text(&entry->popup, script_path().ptr(), key, -1, nullptr, Popup::cancel | 0x4, nullptr);
 		self->text[0] = 0;
-		crt::write_decimal(self->text.ptr().as<char>(), value);
+		crt::write_decimal(civ3::cast<char*>(self->text.ptr()), value);
 		civ3::ui::text_field_group_add(&entry->popup.choices_storage.text_fields, label(label_offset), self->text.ptr(), 0x14);
 		if (show(&entry->popup) != 0) return;
 		int32_t n;
@@ -638,13 +638,13 @@ void command_limits(MpSession* self) {
 			ask(::civ3::source_literals::str_limit_vp.ptr(), true, 0x74c, game->victory_points, INT32_MAX);
 		} else if (picked >= 3 && picked <= 14) {
 			const Limit& limit = limits[picked - 3];
-			key_at.assign(cstr::view(chars(limit.key)));
-			label_at.assign(cstr::view(chars(label(limit.label))));
+			key_at.assign(cstr::view(limit.key));
+			label_at.assign(cstr::view((label(limit.label))));
 			int32_t& value = *victory[picked - 3];
 			if (value == -1) break;
 			civ3::cast<Popup*>(entry)->set_script_text(civ3::script_path().ptr(), key_at.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 			civ3::temp_str()[0] = 0;
-			crt::write_decimal(civ3::temp_str().ptr().as<char>(), value);
+			crt::write_decimal(civ3::cast<char*>(civ3::temp_str().ptr()), value);
 			civ3::ui::text_field_group_add(&entry->popup.choices_storage.text_fields, label_at.ptr(), civ3::temp_str().ptr(), 0x14);
 			if (show(&entry->popup) != 0) continue;
 			int32_t n;

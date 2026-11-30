@@ -30,7 +30,7 @@ civ3::biq::Citizen* civ3::biq::citizen::construct(Citizen* z) {
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
-int32_t civ3::biq::citizen::read(Citizen* z, gaddr<CrtFile> file) {
+int32_t civ3::biq::citizen::read(Citizen* z, CrtFile* file) {
 	civ3::biq::RecordReader r(file, &z->unread);
 	r.read_length();
 	r.field(&z->is_default, 4);
@@ -52,7 +52,7 @@ void civ3::biq::resize_citizens(Scenario* s, int32_t count) {
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the rates as one as it reads them. Returns fseek's
 // result.
-int32_t civ3::biq::citizen::write(Citizen* z, gaddr<CrtFile> file) {
+int32_t civ3::biq::citizen::write(Citizen* z, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(z->is_default, z->name, z->civilopedia, z->plural, z->required_tech);
 	w.field(&z->luxury, 0xc);

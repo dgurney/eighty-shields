@@ -1,6 +1,6 @@
 // Unit* attribute, visibility, army, and escorter queries.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
@@ -79,8 +79,8 @@ int32_t mean(int32_t sum, int32_t count) {
 template <auto strength> int32_t army_strength(Unit* u) {
 	if (!unit_has(u, UnitType::army)) return -1;
 	int32_t sum = -1, count = 0;
-	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const Stack s{&s_storage};
 	each_in_army(u, s, false, [&](Unit* other) {
 		++count;
 		const int32_t v = strength(other);
@@ -90,7 +90,7 @@ template <auto strength> int32_t army_strength(Unit* u) {
 }
 
 uint32_t escorter_slots(Unit* u) {
-	return static_cast<uint32_t>(u->escorters.last().as<uint8_t>() - u->escorters.first().as<uint8_t>()) / 4;
+	return static_cast<uint32_t>(civ3::cast<uint8_t*>(u->escorters.last()) - civ3::cast<uint8_t*>(u->escorters.first())) / 4;
 }
 int32_t escorter_at(Unit* u, uint32_t k) { return u->escorters.first()[static_cast<int32_t>(k)]; }
 
@@ -117,8 +117,8 @@ int32_t army_type(Unit* u) {
 	const int32_t x = u->x, y = u->y;
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return no_type;
 	Tile* t = civ3::map::tile_at(map, x, y);
-	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const Stack s{&s_storage};
 	int32_t type = no_type;
 	for (int32_t slot = s.first(t); slot != -1; slot = s.after()) {
 		Unit* other = civ3::find_unit(slot);
@@ -152,11 +152,11 @@ int32_t escorter_count(Unit* u, bool here) {
 	return n;
 }
 
-int32_t next_escorter(Unit* u, gaddr<int32_t> walk, bool first) {
-	civ3::Local<int32_t> slot = civ3::deref(walk);
+int32_t next_escorter(Unit* u, int32_t* walk, bool first) {
+	int32_t& slot = (*walk);
 	if (first) slot = -1;
 	if (u->escorters.first()) {
-		for (uint32_t k = static_cast<uint32_t>(slot.get()) + 1; k < escorter_slots(u); ++k) {
+		for (uint32_t k = static_cast<uint32_t>(slot) + 1; k < escorter_slots(u); ++k) {
 			if (escorter_at(u, k) == -1) continue;
 			slot = static_cast<int32_t>(k);
 			return escorter_at(u, k);
@@ -187,8 +187,8 @@ bool can_precision_strike(Unit* u) {
 }
 
 int32_t max_move_points(Unit* u) {
-	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const Stack s{&s_storage};
 	const auto by_type = [&] {
 		return biq::unit_type::max_move_points(civ3::scenario::unit_type(u->type), u->owner);
 	};
@@ -209,8 +209,8 @@ int32_t max_move_points(Unit* u) {
 int32_t max_hit_points(Unit* u) {
 	int32_t hp = -1;
 	if (unit_has(u, UnitType::army)) {
-		civ3::storage_t<int32_t> s_storage{};
-		const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+		int32_t s_storage{};
+		const Stack s{&s_storage};
 		each_in_army(u, s, true, [&](Unit* other) {
 			const int32_t v = max_hit_points(other);
 			hp = hp == -1 ? v : static_cast<int32_t>(static_cast<uint32_t>(hp) + static_cast<uint32_t>(v));
@@ -260,7 +260,7 @@ bool can_see_tile(Unit* u, int32_t x, int32_t y) {
 }
 
 bool is_visible_to(Unit* u, int32_t player, uint32_t unused) {
-	civ3::storage_t<int32_t> s_storage = static_cast<int32_t>(unused);
+	int32_t s_storage = static_cast<int32_t>(unused);
 	if (u->owner == player) return true;
 	IdList* units = &the_unit_list();
 	if (u->container != -1) {
@@ -284,14 +284,12 @@ bool is_visible_to(Unit* u, int32_t player, uint32_t unused) {
 	if (contact_of(player, owner) & Player::military_map) return true;
 	Map* map = &the_map();
 	const int32_t ux = u->x, uy = u->y;
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t dx{};
+	int32_t dy{};
+	const Stack s{&s_storage};
 	for (int32_t n = 1; n < sight_tiles; ++n) {
-		map::neighbor_offset(n, dx.ptr(), dy.ptr());
-		int32_t x = ux + dx.get(), y = uy + dy.get();
+		map::neighbor_offset(n, &dx, &dy);
+		int32_t x = ux + dx, y = uy + dy;
 		const int32_t w = map->width, h = map->height;
 		if (map->wrap_flags & Map::wraps_x) x = civ3::map::wrap_coord(x, w, true);
 		if (map->wrap_flags & Map::wraps_y) y = civ3::map::wrap_coord(y, h, true);
@@ -368,8 +366,8 @@ int32_t army_bonus(Unit* u, bool defending) {
 	Map* map = &the_map();
 	const int32_t x = u->x, y = u->y;
 	if (!map::in_bounds(map, x, y)) return 0;
-	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const Stack s{&s_storage};
 	Tile* t = civ3::map::tile_at(map, x, y);
 	float sum = 0;
 	int32_t count = 0;

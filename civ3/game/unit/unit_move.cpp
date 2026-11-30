@@ -21,7 +21,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/replay.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
@@ -74,7 +74,6 @@ namespace {
 
 using civ3::Animation;
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
@@ -170,17 +169,17 @@ int32_t inlined_moves_left(Unit* u) {
 	return left < 0 ? 0 : left > most_points ? most_points : left;
 }
 
-void text_param(uint32_t index, civ3::gaddr<char> text) {
+void text_param(uint32_t index, char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 uint32_t popup_flags() { return civ3::net::is_multiplayer() ? civ3::game::Popup::not_now : 0u; }
 
 // The barbarians' tribe names (the first RACE record's city names, 0x18
 // bytes each), and a unit type's name.
-civ3::gaddr<char> tribe_name(int32_t tribe) {
+char* tribe_name(int32_t tribe) {
 	return civ3::the_scenario().civilizations[0].city_names[tribe].text.ptr();
 }
-civ3::gaddr<char> type_name(int32_t type) { return civ3::scenario::unit_type(type)->name.ptr(); }
+char* type_name(int32_t type) { return civ3::scenario::unit_type(type)->name.ptr(); }
 
 // The player whose civilization a unit's flag belongs to (its captive's
 // race), or -1.
@@ -276,8 +275,7 @@ namespace civ3::units {
 // there, by the escorters' walk, whose index is the local the original
 // keeps below its frame's top.
 void set_state(Unit* u, int32_t state) {
-	civ3::storage_t<int32_t> at_storage{};
-	const civ3::Local<int32_t> at = civ3::local_view<int32_t>(at_storage);
+	int32_t at{};
 	if (u->state == state) return;
 	// The moves left are asked twice, as the original asks them.
 	if (!civ3::net::is_multiplayer() && state != no_orders && inlined_moves_left(u) <= 0 && u->container == -1 &&
@@ -295,7 +293,7 @@ void set_state(Unit* u, int32_t state) {
 				while (top->escortee != -1) top = civ3::find_unit(top->escortee);
 				while (top) {
 					const auto next = static_cast<int32_t>(
-						static_cast<uint32_t>(civ3::units::escorters_next(&top->escorters, at.ptr(), true)));
+						static_cast<uint32_t>(civ3::units::escorters_next(&top->escorters, &at, true)));
 					if (civ3::net::is_multiplayer())
 						net::send_leave_group(&the_mp_object(), top->id);
 					else
@@ -328,21 +326,19 @@ void set_state(Unit* u, int32_t state) {
 // The step's offsets are the locals at the top of the frame (the original's
 // are 4 lower).
 uint8_t pop_next_move(Unit* u) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	if (u->path_length <= 0) return 0;
 	const int32_t direction = u->path[u->path_length - 1];
 	if (civ3::game::player_is_human(civ3::player(u->owner)->id)) {
 		Map* map = &the_map();
-		map::neighbor_offset(direction, dx.ptr(), dy.ptr());
-		const int32_t to_y = map::wrap_y(map, u->y + dy.get());
-		const int32_t to_x = map::wrap_x(map, u->x + dx.get());
+		map::neighbor_offset(direction, &dx, &dy);
+		const int32_t to_y = map::wrap_y(map, u->y + dy);
+		const int32_t to_x = map::wrap_x(map, u->x + dx);
 		if (trade_net::movement_cost(&civ3::the_trade_net(), u->x, u->y, to_x, to_y, u, u->owner, path_cost_flags, direction, static_cast<PathStep*>(nullptr)) == -1)
 			return 0;
 	}
-	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+	map::neighbor_offset(direction, &dx, &dy);
 	u->path_length = u->path_length - 1;
 	return static_cast<uint8_t>(u->path[u->path_length]);
 }
@@ -395,17 +391,14 @@ bool confirm_war(Unit* u, int32_t player, bool tell) {
 // The offsets and the walk's next slot are locals of the frame (the
 // original's are 4 lower).
 void update_sight(Unit* u, bool hiding, bool from_previous, bool redraw) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t dx{};
+	int32_t dy{};
+	int32_t next{};
 	Map* map = &the_map();
 	const auto neighbour = [&](int32_t k, int32_t x, int32_t y) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = map::wrap_x(map, x + dx.get());
-		const int32_t ny = map::wrap_y(map, y + dy.get());
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t nx = map::wrap_x(map, x + dx);
+		const int32_t ny = map::wrap_y(map, y + dy);
 		return std::pair{nx, ny};
 	};
 	const auto on_map = [&](int32_t x, int32_t y) { return x >= 0 && x < map->width && y >= 0 && y < map->height; };
@@ -431,11 +424,11 @@ void update_sight(Unit* u, bool hiding, bool from_previous, bool redraw) {
 		// of it sees it.
 		bool seen = false;
 		for (int32_t n = 0; n < sight_tiles && !seen; ++n) {
-			map::neighbor_offset(n & 0xffff, dx.ptr(), dy.ptr());
-			const int32_t sx = map::wrap_x(map, x + dx.get());
-			const int32_t sy = map::wrap_y(map, y + dy.get());
+			map::neighbor_offset(n & 0xffff, &dx, &dy);
+			const int32_t sx = map::wrap_x(map, x + dx);
+			const int32_t sy = map::wrap_y(map, y + dy);
 			if (!on_map(sx, sy) || !civ3::map::in_bounds(&civ3::the_map(), sx, sy)) continue;
-			const Stack walk{next.ptr()};
+			const Stack walk{&next};
 			for (int32_t id = walk.first(civ3::map::tile_at(sx, sy)); id != -1; id = walk.after()) {
 				Unit* v = civ3::find_unit(id);
 				if (v && v->owner == u->owner && v != u && can_see(v, x, y)) {
@@ -455,8 +448,8 @@ void update_sight(Unit* u, bool hiding, bool from_previous, bool redraw) {
 // that it may
 // leave unset (fight.cpp's kind_at).
 int32_t attack(Unit* u, int32_t x, int32_t y, int32_t player, int32_t direction) {
-	civ3::storage_t<Unit*> target_storage{};
-	civ3::proxy_t<Unit*> target = civ3::local_view<Unit*>(target_storage);
+	Unit* target_storage{};
+	Unit*& target = target_storage;
 	Tile* t = civ3::map::tile_at(x, y);
 	const auto territory = static_cast<uint8_t>(t->get_territory());
 	civ3::units::may_declare_war(u, player, (static_cast<uint8_t>(int32_t{territory} == player) != 0));
@@ -485,7 +478,7 @@ int32_t attack(Unit* u, int32_t x, int32_t y, int32_t player, int32_t direction)
 	target = nullptr;
 	civ3::units::choose_stealth_target(u, player, x, y, true, &target);
 	if (target) platform::process::debug_output(civ3::host_text(::source_literals::str_assassin_target.ptr()));
-	if (fighter::fight(&the_fighter(), u, direction, &*target))
+	if (fighter::fight(&the_fighter(), u, direction, target))
 		return after_win(u, x, y, player);
 	if (max_hit_points(u) - u->damage <= 0) {
 		if (tile::has_city(civ3::map::tile_at(x, y)))
@@ -567,7 +560,7 @@ void move(Unit* u, int32_t x, int32_t y) {
 				civ3::game::Popup form(civ3::game::PopupKind::shared);
 				const auto resource = static_cast<int32_t>(to->get_resource());
 				text_param(0, the_scenario().resources[resource].name.ptr());
-				gaddr<const char> key = nullptr;
+				const char* key = nullptr;
 				if (civ3::player(u->owner)->id == 0) {
 					text_param(1, tribe_name(u->barbarian_tribe));
 					key = ::source_literals::str_colony_barbs.ptr();
@@ -575,8 +568,8 @@ void move(Unit* u, int32_t x, int32_t y) {
 					Tile* here = map::tile_at(u->x, u->y);
 					const auto landmass = static_cast<int16_t>(here->get_landmass());
 					City* near = civ3::map::nearest_city(u->x, u->y, static_cast<int32_t>(colony->owner), int32_t{landmass}, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
-					const gaddr<char> name = near ? near->name.ptr()
-					                           : civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::no_city / 4]);
+					char* const name = near ? near->name.ptr()
+					                           : civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::no_city / 4)]);
 					text_param(2, name);
 					text_param(1, civ3::players::civ_noun(civ3::player(u->owner)));
 					key = ::source_literals::str_colony_civ.ptr();
@@ -685,18 +678,16 @@ void move(Unit* u, int32_t x, int32_t y) {
 // animates, which nothing reads after the original.
 int32_t step(Unit* u, int32_t direction, bool fast, uint32_t unused, bool no_ask) {
 	(void)unused;
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	if (fast && !the_game().ai_patrol) return 0;
 	if (civ3::net::is_multiplayer() && u->unknown_22c != 0) return 10;
 	if (type_or_army_has(u, UnitType::immobile) || direction == 0) return 1;
 	const int32_t x = u->x, y = u->y;
 	Map* map = &the_map();
-	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
-	const int32_t nx = map::wrap_x(map, dx.get() + x);
-	const int32_t ny = map::wrap_y(map, dy.get() + y);
+	map::neighbor_offset(direction, &dx, &dy);
+	const int32_t nx = map::wrap_x(map, dx + x);
+	const int32_t ny = map::wrap_y(map, dy + y);
 	bool moved = false;
 	if (!civ3::map::in_bounds(&civ3::the_map(), nx, ny)) return 1;
 	Tile* to = civ3::map::tile_at(nx, ny);
@@ -914,10 +905,9 @@ namespace civ3::units {
 // The frame: what unit_holders_at finds of the tile, 0x14 below the entry
 // esp, and the escorters' walk's cursor 0x18.
 int32_t escorted_step(Unit* u, int32_t direction, bool fast) {
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	int32_t cursor{};
 	TileHolders found_storage{};
-	TileHolders* found = civ3::local_view<TileHolders>(found_storage);
+	TileHolders* found = &found_storage;
 	if (fast && !the_game().ai_patrol) return 0;
 	if (!civ3::net::is_multiplayer() && u->owner == civ3::game::the_interface().screen_player()) {
 		const int32_t r = can_move_to_adjacent_tile(u, direction, false);
@@ -930,8 +920,8 @@ int32_t escorted_step(Unit* u, int32_t direction, bool fast) {
 	}
 	if (!u->group_move) {
 		IdList* units = &the_unit_list();
-		for (auto id = civ3::units::next_escorter(u, cursor.ptr(), true); id != -1;
-		     id = civ3::units::next_escorter(u, cursor.ptr(), false)) {
+		for (auto id = civ3::units::next_escorter(u, &cursor, true); id != -1;
+		     id = civ3::units::next_escorter(u, &cursor, false)) {
 			Unit* v = find_unit(units, id);
 			if (!v || !goes_first(v, u)) continue;
 			if (step(v, direction, fast, 0, false) != 0) return 1;
@@ -945,10 +935,9 @@ int32_t escorted_step(Unit* u, int32_t direction, bool fast) {
 // esp, and the escorters' walk's cursor 0x18. The city's teleport is asked
 // of the unit, not of the escorter.
 int32_t escorted_teleport(Unit* u, int32_t x, int32_t y, Unit* telepad) {
-	civ3::storage_t<int32_t> cursor_storage{};
-	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	int32_t cursor{};
 	TileHolders found_storage{};
-	TileHolders* found = civ3::local_view<TileHolders>(found_storage);
+	TileHolders* found = &found_storage;
 	City* city = map::city_at(x, y);
 	if (!civ3::net::is_multiplayer() && u->owner == civ3::game::the_interface().screen_player()) {
 		const int32_t r = can_teleport_to(u, x, y);
@@ -961,8 +950,8 @@ int32_t escorted_teleport(Unit* u, int32_t x, int32_t y, Unit* telepad) {
 	}
 	if (!u->group_move) {
 		IdList* units = &the_unit_list();
-		for (auto id = civ3::units::next_escorter(u, cursor.ptr(), true); id != -1;
-		     id = civ3::units::next_escorter(u, cursor.ptr(), false)) {
+		for (auto id = civ3::units::next_escorter(u, &cursor, true); id != -1;
+		     id = civ3::units::next_escorter(u, &cursor, false)) {
 			Unit* v = find_unit(units, id);
 			if (!v || !goes_first(v, u)) continue;
 			if (!(city && cities::can_teleport(city, u)) &&

@@ -17,7 +17,7 @@ namespace civ3 {
 // A historian or a title: its text (a block of operator new, or none) and
 // whether a book has used it (history_book_entry_construct: none, 0).
 struct HistoryBookEntry {
-	gaddr<char> text;                  // 0x0
+	char* text;                  // 0x0
 	uint8_t used;                      // 0x4
 	uint8_t pad0[3];
 	CIV3_FIELDS(text, used)
@@ -41,7 +41,7 @@ struct HistoryBook {
 	uint8_t pad0[3];
 	HistoryBookEntry historians[11]; // 0x26b8, HISTORIAN's lines
 	HistoryBookEntry titles[5]; // 0x2710, BOOK_TITLE's lines, a page's each
-	gaddr<char> ranks[8];              // 0x2738, HISTORY_RANK's lines (blocks of operator new, or none)
+	char* ranks[8];              // 0x2738, HISTORY_RANK's lines (blocks of operator new, or none)
 	int32_t year;                      // 0x2758, the date's year when the book last came, 1 for the year 0
 	Sprite picture;             // 0x275c, menuPedia.pcx's part, beside the text
 	FixedString<0x104> picture_path;   // 0x2788, the picture's file as last read
@@ -77,18 +77,18 @@ void history_book_turn(HistoryBook* self, int32_t era);
 // eight) dropped, the picture beside it, and the year of now. 0.
 int32_t history_book_show(HistoryBook* self);
 // The pages' texts in `lines` (eight) freed.
-void history_book_free_lines(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_free_lines(HistoryBook* self, char** lines);
 // qsort's order of the ranks (cdecl): the greater value first.
 int32_t history_book_compare_ranks(HistoryRank* a, HistoryRank* b);
 // The pages: the civilizations in the game (but the barbarians) ranked by
 // the page's measure, and for the first eight a text of a new block in
 // `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
 // techs known, by happiness and by cities.
-void history_book_rank_wealth(HistoryBook* self, gaddr<gaddr<char>> lines);
-void history_book_rank_power(HistoryBook* self, gaddr<gaddr<char>> lines);
-void history_book_rank_techs(HistoryBook* self, gaddr<gaddr<char>> lines);
-void history_book_rank_happiness(HistoryBook* self, gaddr<gaddr<char>> lines);
-void history_book_rank_cities(HistoryBook* self, gaddr<gaddr<char>> lines);
+void history_book_rank_wealth(HistoryBook* self, char** lines);
+void history_book_rank_power(HistoryBook* self, char** lines);
+void history_book_rank_techs(HistoryBook* self, char** lines);
+void history_book_rank_happiness(HistoryBook* self, char** lines);
+void history_book_rank_cities(HistoryBook* self, char** lines);
 
 } // namespace ui
 

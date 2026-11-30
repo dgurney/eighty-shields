@@ -22,7 +22,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/state.h"
 #include "civ3/ui/state.h"
 
@@ -292,12 +292,12 @@ void main_screen_upgrade_all_units(MainScreen* self, int32_t type) {
 		++count;
 		cost += static_cast<uint32_t>(units::upgrade_cost(u));
 	});
-	const auto tell = [&](gaddr<const char> key) {
+	const auto tell = [&](const char* key) {
 		const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? Popup::not_now : 0u;
 		civ3::ui::popup_form_set_text(form, civ3::script_path().ptr(), key, static_cast<int32_t>(none), nullptr, flags, nullptr);
 		civ3::ui::popup_show(form, 0, 0);
 	};
-	const gaddr<const char> name(civ3::the_scenario().unit_types[type].name.ptr());
+	const char* const name(civ3::the_scenario().unit_types[type].name.ptr());
 	if (!count) {
 		engine::text_param_string(0, name, -1, -1);
 		tell(::civ3::source_literals::str_no_units_to_upgrade_all.ptr());
@@ -310,12 +310,12 @@ void main_screen_upgrade_all_units(MainScreen* self, int32_t type) {
 		return;
 	}
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	construct_game_popup(popup);
 	engine::text_param_string(0, name, -1, -1);
 	engine::text_param_int(0, count);
 	engine::text_param_int(1, static_cast<int32_t>(cost));
-	popup->popup.set_script_text(script_path().ptr().as<const char>(), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
+	popup->popup.set_script_text(civ3::cast<const char*>(script_path().ptr()), source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
 	if (!static_cast<uint32_t>(civ3::ui::popup_show(&popup->popup, 0, 0))) {
 		each([&](Unit* u) {
 			if (u == self->current_unit && !static_cast<uint8_t>(civ3::net::is_multiplayer()))

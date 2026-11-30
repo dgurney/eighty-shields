@@ -16,12 +16,11 @@ struct FormatArgument {
 
 	template <class T> requires(std::is_integral_v<T> || std::is_enum_v<T>)
 	FormatArgument(T value) : word(static_cast<uint32_t>(value)) {}
-	template <class T> FormatArgument(Field<T> value) : FormatArgument(value.get()) {}
 	explicit FormatArgument(const void* address, bool can_write = false) : pointer(address), writable(can_write) {}
 };
 
 template <class T> FormatArgument format_argument(T value) { return FormatArgument(value); }
-template <class T> FormatArgument format_argument(gaddr<T> pointer) {
+template <class T> FormatArgument format_argument(T* pointer) {
 	return FormatArgument(raw_bytes(pointer), !std::is_const_v<T>);
 }
 
@@ -75,6 +74,6 @@ private:
 	std::span<const uint8_t> line_;
 };
 
-uint32_t format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args);
+uint32_t format_list(char* buffer, uint32_t count, const char* format, FormatArguments args);
 
 } // namespace civ3::crt

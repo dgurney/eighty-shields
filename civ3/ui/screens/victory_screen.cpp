@@ -19,7 +19,7 @@
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
@@ -86,7 +86,7 @@ CIV3_LITERAL(victory_screen_leader_y, int32_t[80], {
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(victory_screen_pictures, victory_screen_pictures, gaddr<const char>[10], {
+CIV3_GLOBAL_INIT(victory_screen_pictures, victory_screen_pictures, const char*[10], {
 	str_victory_screen_pictures_0.ptr(),
 	str_victory_screen_pictures_1.ptr(),
 	str_victory_screen_pictures_2.ptr(),
@@ -127,7 +127,7 @@ constexpr uint32_t default_colour = 0x80000000u;
 
 // The leaders' moods (Text\PediaIcons.txt's keys, then the civilization's
 // Civilopedia* entry), by what the leader saw.
-gaddr<const char> mood_key(int32_t kind, bool shown_player, bool alive, bool allied) {
+const char* mood_key(int32_t kind, bool shown_player, bool alive, bool allied) {
 	if (shown_player) {
 		if (allied) return ::source_literals::str_happy_.ptr();
 		switch (kind) {
@@ -150,17 +150,17 @@ gaddr<const char> mood_key(int32_t kind, bool shown_player, bool alive, bool all
 	}
 }
 
-gaddr<const char> civilopedia_of(int32_t race) {
+const char* civilopedia_of(int32_t race) {
 	return the_scenario().civilizations[race].civilopedia.ptr();
 }
 bool in_game(int32_t p) {
 	return (the_game().player_bits & (1u << (static_cast<uint32_t>(player(p)->id) & 31))) != 0;
 }
 int32_t leader_x(int32_t kind, uint32_t slot) {
-	return elements(::source_literals::victory_screen_leader_x.ptr())[static_cast<int32_t>(slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots)];
+	return (::source_literals::victory_screen_leader_x.ptr())[static_cast<int32_t>(slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots)];
 }
 int32_t leader_y(int32_t kind, uint32_t slot) {
-	return elements(::source_literals::victory_screen_leader_y.ptr())[static_cast<int32_t>(slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots)];
+	return (::source_literals::victory_screen_leader_y.ptr())[static_cast<int32_t>(slot + static_cast<uint32_t>(kind) * VictoryScreen::leader_slots)];
 }
 
 void draw_at(Sprite* sprite, Surface* surface, int32_t x, int32_t y) {
@@ -296,7 +296,7 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 	// The generator of the first remark's time, seeded by the map: on the
 	// original's frame, as random_step is given its address.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	engine::window_show(&self->form.window);
 	self->winner = winner;
 	self->done = 0;
@@ -339,11 +339,11 @@ void victory_screen_show(VictoryScreen* self, int32_t kind, int32_t winner) {
 void victory_screen_set_up(VictoryScreen* self) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	engine::surface_construct(surface);
 	engine::text_reader_construct(reader);
 	const bool alliances = biq::game_setup::has_alliances(&civ3::the_scenario().game_setup);
@@ -364,31 +364,31 @@ void victory_screen_set_up(VictoryScreen* self) {
 	self->hovered = -1;
 	engine::text_reader_init(reader, 0x400);
 	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
-	const auto resolve = [&](gaddr<const char> name) {
-		return paths::scenario_resolve(&the_scenario(), name, true).as<const char>();
+	const auto resolve = [&](const char* name) {
+		return civ3::cast<const char*>(paths::scenario_resolve(&the_scenario(), name, true));
 	};
 	// A picture read, and its size, its height asked first.
-	const auto read = [&](gaddr<const char> name, uint32_t& w, uint32_t& h) {
+	const auto read = [&](const char* name, uint32_t& w, uint32_t& h) {
 		engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 1);
 		w = h = 0;
 		if (!surface->jgl_surface) return;
 		h = drawing_surface(surface)->height();
 		if (surface->jgl_surface) w = drawing_surface(surface)->width();
 	};
-	const auto load = [&](gaddr<const char> name, Sprite* sprite) {
+	const auto load = [&](const char* name, Sprite* sprite) {
 		uint32_t w, h;
 		read(name, w, h);
 		engine::sprite_copy_surface(sprite, surface, 0, 0, w, h, 1, 1);
 	};
 	// The key's entry of Text\PediaIcons.txt read: the art's path, or its
 	// error, which ends the game.
-	const gaddr<const char> pedia_icons = ::civ3::source_literals::str_pedia_icons.ptr();
+	const char* const pedia_icons = ::civ3::source_literals::str_pedia_icons.ptr();
 	const auto report_missing_entry = [&] {
 		engine::text_param_string(0, resolve(pedia_icons), default_text_parameter, default_text_parameter);
 		engine::text_param_string(1, civ3::temp_str().ptr(), default_text_parameter, default_text_parameter);
 		error_message(::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 	};
-	const auto entry_of = [&]() -> gaddr<const char> {
+	const auto entry_of = [&]() -> const char* {
 		if (!engine::text_reader_open(reader, resolve(pedia_icons), civ3::temp_str().ptr()))
 			return engine::text_reader_read_line(reader);
 		report_missing_entry();
@@ -410,7 +410,7 @@ void victory_screen_set_up(VictoryScreen* self) {
 		int32_t slot = next;
 		civ3::temp_str()[0] = 0;
 		const bool allied = k != w && alliances && (player(w)->treaties[k] & treaty_alliance);
-		gaddr<const char> key;
+		const char* key;
 		if (sp == k) {
 			slot = 0;
 			key = mood_key(kind, true, true, allied);
@@ -422,9 +422,9 @@ void victory_screen_set_up(VictoryScreen* self) {
 			const bool alive = in_game(k);
 			key = mood_key(kind, false, alive, alive && allied);
 		}
-		civ3::temp_str().append(cstr::view(chars(key)));
-		civ3::temp_str().append(cstr::view(chars(civilopedia_of(player(k)->race))));
-		const gaddr<const char> path = entry_of();
+		civ3::temp_str().append(cstr::view(key));
+		civ3::temp_str().append(cstr::view((civilopedia_of(player(k)->race))));
+		const char* const path = entry_of();
 		if (slot != 0) {
 			if (slot >= int32_t{VictoryScreen::leader_slots}) continue;
 			++next;
@@ -437,9 +437,9 @@ void victory_screen_set_up(VictoryScreen* self) {
 	if (self->kind == VictoryScreen::culture) {
 		// The winner's civilization's icon, keyed, over the leaders.
 		civ3::temp_str()[0] = 0;
-		civ3::temp_str().append(cstr::view(chars(::source_literals::str_loved_.ptr())));
-		civ3::temp_str().append(cstr::view(chars(civilopedia_of(player(self->winner)->race))));
-		if (const gaddr<const char> line = entry_of(); line) {
+		civ3::temp_str().append(cstr::view((::source_literals::str_loved_.ptr())));
+		civ3::temp_str().append(cstr::view((civilopedia_of(player(self->winner)->race))));
+		if (const char* const line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
 			engine::sprite_copy_surface_scaled(&self->loved, surface, 0, 0, w, h, 0xfe, 0xef, 0xff, 1, 1);
@@ -480,9 +480,9 @@ void victory_screen_draw(VictoryScreen* self) {
 		self->next_change = late + static_cast<uint32_t>(now) + static_cast<uint32_t>(next_after);
 		const Remarks r = remarks_of(self, self->leaders[self->speaker]);
 		const uint32_t at = r.at[rand_mod(r.n)];
-		const gaddr<const char> label = civ3::text_labels()[at / sizeof(uint32_t)];
-		const gaddr<char> text = engine::text_buffer_check_ptr(&the_text_buffer(), label);
-		self->remark.append(cstr::view(chars(text)));
+		const char* const label = civ3::text_labels()[at / sizeof(uint32_t)];
+		char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), label);
+		self->remark.append(cstr::view(text));
 		engine::surface_wrap(surface, self->remark.ptr(), self->bubble_top.width - 2 * margin, nullptr, nullptr);
 		// The bubble over the speaker, centred on its place, but not above the
 		// screen's top.

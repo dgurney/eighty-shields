@@ -21,7 +21,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/net/received.h"
 #include "civ3/ui/controls.h"
@@ -108,7 +108,7 @@ bool machine_at(int32_t slot) {
 // the host's poll makes it.
 void send_step_to_all() {
 	MessageHead m_storage{};
-	MessageHead* m = local_view<MessageHead>(m_storage);
+	MessageHead* m = &m_storage;
 	message_make(m, MessageKind::step, head_size, 0u, int32_t{to_all});
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), m, static_cast<uint32_t>(guaranteed));
 }
@@ -173,7 +173,7 @@ void close_wait_dialog() { wait_dialog_close(civ3::cast<MpWaitDialog*>(the_mp_wa
 void send_go_reply(MpObject* self) {
 	const int32_t player = civ3::screen_player(), step = self->step;
 	GoReplyMessage m_storage{};
-	GoReplyMessage* m = civ3::local_view<GoReplyMessage>(m_storage);
+	GoReplyMessage* m = &m_storage;
 	message_make(&m->head, m->kind, poll_frame, 0u, int32_t{to_all});
 	m->player = player;
 	m->step = step;
@@ -186,7 +186,7 @@ void send_turn_end(MpObject* self) {
 	self->turn_begun = 0;
 	const int32_t player = civ3::screen_player();
 	EndTurnMessage m_storage{};
-	EndTurnMessage* m = civ3::local_view<EndTurnMessage>(m_storage);
+	EndTurnMessage* m = &m_storage;
 	message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(EndTurnMessage)), 0u, int32_t{to_all});
 	m->player = player;
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_host)), civ3::cast<civ3::net::MessageHead*>(m), static_cast<uint32_t>(guaranteed));
@@ -246,7 +246,7 @@ void turn_begin_received(MpObject* self) {
 	self->turn_begun = 1;
 	Popup* form = civ3::cast<Popup*>(ui::get_popup_form());
 	const uint32_t flags = the_game().preferences >> 15 & 0x4000;
-	ui::popup_form_set_text(form, civ3::script_path().ptr().as<const char>(), ::source_literals::str_mp_turn_begin.ptr().as<const char>(), -1, nullptr, flags, nullptr);
+	ui::popup_form_set_text(form, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_turn_begin.ptr()), -1, nullptr, flags, nullptr);
 	ui::popup_show(form, 0, 0);
 }
 
@@ -254,12 +254,12 @@ void turn_begin_received(MpObject* self) {
 // setup's first free slot, with its id, and the layer's receive run; then a
 // shown wait dialog closed.
 void slot_joined_received(SlotJoinedMessage* m) {
-	const gaddr<char> record = mp_player::record(static_cast<uint32_t>(m->slot))->name.ptr();
+	char* const record = mp_player::record(static_cast<uint32_t>(m->slot))->name.ptr();
 	const uint32_t id = mp_player::id_of(m->slot);
 	if (id) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (mp_setup::slot_words()[0][k]) continue;
-			mp_setup::slot_name_set(k, civ3::chars(record));
+			mp_setup::slot_name_set(k, record);
 			mp_setup::slot_words()[0][k] = id;
 			mp_setup::slot_words()[1][k] = 1;
 			break;
@@ -276,7 +276,7 @@ constexpr uint32_t latency_frame = sizeof(LatencyMessage);
 // (inlined) where `to` is none.
 void send_latency_of(MpObject* self, int32_t ms, const int32_t* to) {
 	LatencyMessage m_storage{};
-	LatencyMessage* m = civ3::local_view<LatencyMessage>(m_storage);
+	LatencyMessage* m = &m_storage;
 	message_make(&m->head, m->kind, latency_frame, 0u, int32_t{to_all});
 	m->ms = ms;
 	m->unknown_34 = -1;
@@ -394,12 +394,12 @@ void wait_dialog_build(MpWaitDialog* self) {
 	self->rect[1] = 0x1f4;
 	self->rect[2] = 0x15e;
 	self->rect[3] = 0x244;
-	engine::window_set_rect(&self->form, rect, gaddr<const char>(nullptr), 0x1000020, civ3::cast<Window*>(the_main_screen()), nullptr, nullptr);
+	engine::window_set_rect(&self->form, rect, static_cast<const char*>(nullptr), 0x1000020, civ3::cast<Window*>(the_main_screen()), nullptr, nullptr);
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
-	const gaddr<char> path =
-	    paths::scenario_resolve(&the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr().as<const char>(), true)
+	char* const path =
+	    paths::scenario_resolve(&the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true)
 	        ;
 	civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
@@ -408,11 +408,11 @@ void wait_dialog_build(MpWaitDialog* self) {
 		engine::sprite_copy_surface(&self->drop_images[static_cast<int32_t>(k)], surface, static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
 	civ3::engine::surface_release(surface);
 	if (self->player != -1) {
-		const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[label_drop_player / sizeof(uint32_t)]);
+		char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[label_drop_player / sizeof(uint32_t)]);
 		Sprite* normal = &self->drop_images[0];
 		const int32_t w = normal->width, h = normal->height;
 		Button* drop = &self->drop;
-		ui::button_create(drop, gaddr<const char>(text), 0, (300 - w) / 2, 0x46 - h, w, h, self, 0u);
+		ui::button_create(drop, static_cast<const char*>(text), 0, (300 - w) / 2, 0x46 - h, w, h, self, 0u);
 		drop->images[0] = &self->drop_images[0];
 		drop->images[1] = &self->drop_images[1];
 		drop->images[2] = &self->drop_images[2];
@@ -446,7 +446,7 @@ void game_poll(MpObject* self) {
 		case MessageKind::turn_begin: turn_begin_received(self); break;
 		case MessageKind::latency: latency_received(self, civ3::cast<LatencyMessage*>(m)); break;
 		case MessageKind::chat:
-			ui::message_log_add_chat(&civ3::the_main_gui(), civ3::cast<ChatMessage*>(m)->text.ptr().as<const char>(), civ3::cast<ChatMessage*>(m)->player);
+			ui::message_log_add_chat(&civ3::the_main_gui(), civ3::cast<const char*>(civ3::cast<ChatMessage*>(m)->text.ptr()), civ3::cast<ChatMessage*>(m)->player);
 			break;
 		case MessageKind::audience: audience_received(self, civ3::cast<AudienceMessage*>(m)); break;
 		case MessageKind::audience_reply:
@@ -586,7 +586,7 @@ void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player) {
 		self->draw_kept[at] = 1;
 		return;
 	}
-	const auto set_text = [&](Popup* popup, gaddr<const char> key) {
+	const auto set_text = [&](Popup* popup, const char* key) {
 		set_base_script_text(popup, key);
 	};
 	for (int32_t k = 1; k <= 8; ++k) {
@@ -600,15 +600,15 @@ void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player) {
 		if (is_multiplayer_host()) {
 			const std::string folder = platform::file::current_directory();
 			if (folder.size() < 0x104) path.assign(folder);
-			path.append(civ3::chars(::civ3::source_literals::str_backslash.ptr()));
-			path.append(civ3::chars(::civ3::source_literals::str_resynch_save.ptr()));
+			path.append((::civ3::source_literals::str_backslash.ptr()));
+			path.append((::civ3::source_literals::str_resynch_save.ptr()));
 			pump(self);
-			save::save_game(path.ptr(), true, gaddr<const uint8_t>(nullptr));
+			save::save_game(path.ptr(), true, static_cast<const uint8_t*>(nullptr));
 			self->resynching = 0;
 			turn_waiting() = 1;
 			the_mp_object().game_end_running = 1;
 			GamePopup popup_storage{};
-			GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+			GamePopup* popup = &popup_storage;
 			ui::construct_game_popup(popup);
 			set_text(civ3::cast<Popup*>(popup), ::source_literals::str_mp_resynch.ptr());
 			ui::popup_show(civ3::cast<Popup*>(popup), 0, 0);
@@ -617,7 +617,7 @@ void check_draws(MpObject* self, int32_t step, int32_t draw, int32_t player) {
 			ui::destroy_game_popup(popup);
 		} else {
 			the_mp_object().game_end_running = 1;
-			GamePopup* popup = civ3::local_view<GamePopup>(popup_value);
+			GamePopup* popup = &popup_value;
 			ui::construct_game_popup(popup);
 			set_text(civ3::cast<Popup*>(popup), ::source_literals::str_mp_client_resynch.ptr());
 			ui::popup_show(civ3::cast<Popup*>(popup), 0, 0);
@@ -649,7 +649,7 @@ void host_poll(MpPlayers* self) {
 			// The turn's begin, due a step later than a message's: the step
 			// after the next two (0x00467e29).
 			TurnBeginMessage m_storage{};
-			TurnBeginMessage* m = civ3::local_view<TurnBeginMessage>(m_storage);
+			TurnBeginMessage* m = &m_storage;
 			const int32_t step = mp->step;
 			message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(TurnBeginMessage)), 0u, int32_t{to_all});
 			m->player = i;
@@ -689,7 +689,7 @@ void host_go(MpPlayers* self) {
 		const int32_t step = mp->step, player = civ3::screen_player();
 		constexpr uint32_t frame = sizeof(GoReplyMessage);
 		GoReplyMessage m_storage{};
-		GoReplyMessage* m = civ3::local_view<GoReplyMessage>(m_storage);
+		GoReplyMessage* m = &m_storage;
 		message_make(&m->head, m->kind, frame, 0u, int32_t{to_all});
 		m->player = player;
 		m->step = step;

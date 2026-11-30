@@ -4,7 +4,7 @@
 
 #include "civ3/game/enemy_scan.h"
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
@@ -107,27 +107,25 @@ bool verdict(const Scan& s, uint32_t nx, uint32_t ny) {
 // (x, y) on its landmass, in neighbor_offset's order, up to the first whose
 // verdict is yes. 1 if it finds one (its number in `found`), else the loop's
 // counter with its low byte cleared (1 if the loop never ran, so 0).
-uint32_t scan_in_full(const Scan& s, uint32_t x, uint32_t y, int32_t neighbours, civ3::gaddr<int32_t> found) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+uint32_t scan_in_full(const Scan& s, uint32_t x, uint32_t y, int32_t neighbours, int32_t* found) {
+	int32_t dx{};
+	int32_t dy{};
 	Map* map = s.map;
-	if (found) civ3::deref(found) = 0;
+	if (found) (*found) = 0;
 	const int16_t home = landmass(tile(map, x, y));
 	int32_t i = 1;
 	for (; i < neighbours; ++i) {
-		civ3::map::neighbor_offset(i, dx.ptr(), dy.ptr());
+		civ3::map::neighbor_offset(i, &dx, &dy);
 		const auto nx = static_cast<uint32_t>(
-			civ3::map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx.get()))));
+			civ3::map::wrap_x(map, static_cast<int32_t>(x + static_cast<uint32_t>(dx))));
 		const auto ny = static_cast<uint32_t>(
-			civ3::map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy.get()))));
+			civ3::map::wrap_y(map, static_cast<int32_t>(y + static_cast<uint32_t>(dy))));
 		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map->width || static_cast<int32_t>(ny) < 0 ||
 		    static_cast<int32_t>(ny) >= map->height)
 			continue;
 		if (landmass(tile(map, nx, ny)) != home) continue;
 		if (!verdict(s, nx, ny)) continue;
-		if (found) civ3::deref(found) = i;
+		if (found) (*found) = i;
 		return 1;
 	}
 	return static_cast<uint32_t>(i) & 0xFFFFFF00u;
@@ -143,13 +141,11 @@ constexpr int32_t tabled_offsets = 0x51;
 const std::array<Offset, tabled_offsets>& offsets() {
 	static const std::array<Offset, tabled_offsets> table = [] {
 		std::array<Offset, tabled_offsets> t{};
-		civ3::storage_t<int32_t> dx_storage{};
-		const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-		civ3::storage_t<int32_t> dy_storage{};
-		const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+		int32_t dx{};
+		int32_t dy{};
 		for (int32_t n = 1; n < tabled_offsets; ++n) {
-			civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
-			t[static_cast<size_t>(n)] = {dx.get(), dy.get()};
+			civ3::map::neighbor_offset(n, &dx, &dy);
+			t[static_cast<size_t>(n)] = {dx, dy};
 		}
 		return t;
 	}();
@@ -172,10 +168,9 @@ uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int3
 		       static_cast<int32_t>(py) < s.height;
 	};
 	if (!on_map(x, y)) {
-		civ3::storage_t<int32_t> found_storage{};
-		const civ3::Local<int32_t> full_found = civ3::local_view<int32_t>(found_storage);
-		const uint32_t word = scan_in_full(s, x, y, neighbours, full_found.ptr());
-		found = full_found.get();
+		int32_t full_found{};
+		const uint32_t word = scan_in_full(s, x, y, neighbours, &full_found);
+		found = full_found;
 		return word;
 	}
 	// A place on the map, told apart from the other place a tile index can
@@ -201,10 +196,8 @@ uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int3
 	const int16_t home = landmass_of(index(x, y));
 	const std::array<Offset, tabled_offsets>& table = offsets();
 	// Past the table, the function, from where the table leaves off.
-	civ3::storage_t<int32_t> dx_storage = table[tabled_offsets - 1].dx;
-	const civ3::Local<int32_t> far_dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage = table[tabled_offsets - 1].dy;
-	const civ3::Local<int32_t> far_dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t far_dx = table[tabled_offsets - 1].dx;
+	int32_t far_dy = table[tabled_offsets - 1].dy;
 	uint32_t word = 0;
 	found = 0;
 	int32_t i = 1;
@@ -214,9 +207,9 @@ uint32_t scan_remembered(EnemyScanMemo& m, Scan& s, uint32_t x, uint32_t y, int3
 			dx = table[static_cast<size_t>(i)].dx;
 			dy = table[static_cast<size_t>(i)].dy;
 		} else {
-			civ3::map::neighbor_offset(i, far_dx.ptr(), far_dy.ptr());
-			dx = far_dx.get();
-			dy = far_dy.get();
+			civ3::map::neighbor_offset(i, &far_dx, &far_dy);
+			dx = far_dx;
+			dy = far_dy;
 		}
 		const auto nx = static_cast<uint32_t>(
 			civ3::map::wrap_coord(static_cast<int32_t>(x + static_cast<uint32_t>(dx)), s.width, s.wraps_x));
@@ -306,29 +299,28 @@ EnemyScanMemo::Scope::~Scope() {
 	installed = previous;
 }
 
-uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
+uint32_t find_enemy_near_memo(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
 	Scan s = scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units);
 	if (!installed) return scan_in_full(s, x, y, neighbours, found);
 	int32_t remembered_found;
 	const uint32_t word = scan_remembered(*installed, s, x, y, neighbours, remembered_found);
 	if (mode() == Mode::check) {
-		civ3::storage_t<int32_t> found_storage{};
-		const civ3::Local<int32_t> full_found = civ3::local_view<int32_t>(found_storage);
-		const uint32_t full = scan_in_full(s, x, y, neighbours, full_found.ptr());
-		if (word != full || remembered_found != full_found.get())
+		int32_t full_found{};
+		const uint32_t full = scan_in_full(s, x, y, neighbours, &full_found);
+		if (word != full || remembered_found != full_found)
 			platform::fatal("enemy scan memo: at (%d, %d) for player %u (flags %#x, %d neighbours) remembered %#x found %d, "
 			                "the full scan %#x found %d",
 			                static_cast<int32_t>(x), static_cast<int32_t>(y), s.id, key_flags(s), neighbours, word,
-			                remembered_found, full, full_found.get());
+			                remembered_found, full, full_found);
 	}
-	if (found) deref(found) = remembered_found;
+	if (found) (*found) = remembered_found;
 	return word;
 }
 
 // Scan the first `neighbours` tiles around (x, y) on the same landmass for a qualifying enemy
 // (0x00449810). Returns 1 if found (writing its index to `found`), else 0 in the low byte (high
 // bytes preserve loop counter).
-uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
+uint32_t find_enemy_near(Player* p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only, bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours, int32_t* found) {
 	return scan_in_full(scan_of(p, by_sight, at_war_only, at_peace_only, with_barbarians, camps_need_units), x, y, neighbours, found);
 }
 

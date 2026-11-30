@@ -5,7 +5,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "platform/timer.h"
 #include "civ3/ui/leader_art.h"
 
@@ -103,15 +103,15 @@ void leader_art_destruct(LeaderArt* self) {
 }
 
 int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int32_t era) {
-	civ3::storage_t<gaddr<char>> forward_name_storage{};
-	gaddr<char>& forward_name = civ3::local_view<gaddr<char>>(forward_name_storage);
-	civ3::storage_t<gaddr<char>> backward_name_storage{};
-	gaddr<char>& backward_name = civ3::local_view<gaddr<char>>(backward_name_storage);
+	char* forward_name_storage{};
+	char*& forward_name = forward_name_storage;
+	char* backward_name_storage{};
+	char*& backward_name = backward_name_storage;
 	forward_name = nullptr;
 	backward_name = nullptr;
 	leader_art_files(self, &forward_name, &backward_name, who, is_civilization, era);
-	const auto open = [&](Flc* flc, FlcPlayer* player, gaddr<const char> name) {
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+	const auto open = [&](Flc* flc, FlcPlayer* player, const char* name) {
+		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 		civ3::engine::flc_open(flc, path, flc->load_flags, nullptr, 1u);
 		civ3::engine::flc_player_attach(player, flc, 0);
 	};
@@ -119,7 +119,7 @@ int32_t leader_art_load(LeaderArt* self, int32_t who, bool is_civilization, int3
 	open(&self->backward, &self->backward_player, backward_name);
 	int32_t count = 0;
 	if (self->forward.data) {
-		FlcHeader* header = &*self->forward.header;
+		FlcHeader* header = self->forward.header;
 		count = static_cast<int32_t>(uint32_t{header->frames_per_direction} * uint32_t{header->directions});
 	}
 	self->frame_count = count;
@@ -139,16 +139,16 @@ uint32_t leader_art_draw(LeaderArt* self, uint32_t since, Surface* surface) {
 	const uint32_t now = platform::timer::milliseconds();
 	leader_art_advance(self, static_cast<int32_t>(now - since));
 	FlcPlayer* player = self->forward_shown ? &self->forward_player : &self->backward_player;
-	civ3::engine::sprite_draw(&player->sprite, surface, 0, 0, &*engine::window_palette());
+	civ3::engine::sprite_draw(&player->sprite, surface, 0, 0, engine::window_palette());
 	return now;
 }
 
-int32_t leader_art_files(LeaderArt*, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
+int32_t leader_art_files(LeaderArt*, char** forward, char** backward, int32_t who,
                          bool is_civilization, int32_t era) {
 	const auto names = [&](int32_t civilization, int32_t of_era) {
 		biq::Civilization* record = &the_scenario().civilizations[civilization];
-		deref(forward) = record->forward_animations[of_era].ptr();
-		deref(backward) = record->reverse_animations[of_era].ptr();
+		(*forward) = record->forward_animations[of_era].ptr();
+		(*backward) = record->reverse_animations[of_era].ptr();
 	};
 	if (era != -1)
 		names(who, era);

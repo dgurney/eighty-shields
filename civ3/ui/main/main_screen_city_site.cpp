@@ -1,4 +1,4 @@
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/drawing.h"
@@ -33,12 +33,12 @@ int32_t away(int32_t v) { return -(v / (v < 0 ? -v : v)); }
 // 0x004dd800
 void main_screen_draw_city_site(MainScreen* self) {
 	if (self->city_site_drawn) return;
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> point_y_storage{};
-	civ3::storage_t<int32_t> point_x_storage{};
-	const Local<int32_t> point_x = civ3::local_view<int32_t>(point_x_storage), point_y = civ3::local_view<int32_t>(point_y_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	int32_t point_y_storage{};
+	int32_t point_x_storage{};
+	int32_t& point_x = point_x_storage, &point_y = point_y_storage;
 	Map* map = &the_map();
 	const auto unit = [&] { return civ3::cast<Unit*>(self->current_unit); };
 	int32_t x = -1, y = -1;
@@ -78,13 +78,13 @@ void main_screen_draw_city_site(MainScreen* self) {
 					if ((static_cast<uint32_t>(t->get_territory()) & 0xff) == static_cast<uint32_t>(unit()->owner)) return true;
 					const int32_t owner = unit()->owner;
 					const auto hole = static_cast<int32_t>(
-					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(away(dx.get()), away(dy.get()), 9)));
+					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(away(dx), away(dy), 9)));
 					return territory::hole_owner(map, tx, ty, hole, owner) == owner;
 				};
 				for (int32_t k = 0; k < site_tiles; ++k) {
-					map::neighbor_offset(k, dx.ptr(), dy.ptr());
-					const int32_t nx = map::wrap_x(map, dx.get() + x);
-					const int32_t ny = map::wrap_y(map, dy.get() + y);
+					map::neighbor_offset(k, &dx, &dy);
+					const int32_t nx = map::wrap_x(map, dx + x);
+					const int32_t ny = map::wrap_y(map, dy + y);
 					if (!civ3::map::in_bounds(map, nx, ny)) continue;
 					if (!would_be(k, nx, ny, territory::claimant_at(map, nx, ny))) continue;
 					for (int32_t j = 0; j < 4; ++j) {
@@ -93,7 +93,7 @@ void main_screen_draw_city_site(MainScreen* self) {
 						if (!civ3::map::in_bounds(map, mx, my)) continue;
 						const int32_t claimant = territory::claimant_at(map, mx, my);
 						const int32_t n = map::neighbor_index(map, x, y, mx, my, 0x31);
-						map::neighbor_offset(n, dx.ptr(), dy.ptr());
+						map::neighbor_offset(n, &dx, &dy);
 						if (!would_be(n, mx, my, claimant)) self->site_sides[k][j] = 1;
 					}
 				}
@@ -105,18 +105,18 @@ void main_screen_draw_city_site(MainScreen* self) {
 			return v < 0 ? v + size : v >= size ? v - size : v;
 		};
 for (int32_t k = 0; k < site_tiles; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t sx = wrap(dx.get() + x, map->width, Map::wraps_x);
-			const int32_t sy = wrap(dy.get() + y, map->height, Map::wraps_y);
+			map::neighbor_offset(k, &dx, &dy);
+			const int32_t sx = wrap(dx + x, map->width, Map::wraps_x);
+			const int32_t sy = wrap(dy + y, map->height, Map::wraps_y);
 			if (!civ3::map::in_bounds(map, sx, sy)) continue;
 			for (int32_t j = 0; j < 4; ++j) {
 				const int32_t ox = ::civ3::source_literals::diagonal_dx.get()[j], oy = ::civ3::source_literals::diagonal_dy.get()[j];
 				if (!civ3::map::in_bounds(map, wrap(ox + sx, map->width, Map::wraps_x), wrap(oy + sy, map->height, Map::wraps_y))) continue;
 				if (!self->site_sides[k][j]) continue;
-				main_screen_tile_to_point(&the_main_screen(), sx, sy, point_x.ptr(), point_y.ptr());
+				main_screen_tile_to_point(&the_main_screen(), sx, sy, &point_x, &point_y);
 				const bool zoom = map->zoomed();
 				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
-				const int32_t px = point_x.get() + across, py = point_y.get() + down;
+				const int32_t px = point_x + across, py = point_y + down;
 				civ3::engine::opengl_draw_line(lines, ox * across + px, py, px, down * oy + py);
 			}
 		}

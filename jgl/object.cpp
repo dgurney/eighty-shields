@@ -96,7 +96,7 @@ ObjectNode* list_add(ObjectList* list, Object* object, uint8_t flag) {
 int32_t list_delete_all() {
 	ObjectList* list = &the_object_list();
 	if (list->count == 0) return 0;
-	Object* object = &*list->current;
+	Object* object = list->current;
 	for (;;) {
 		if (object) {
 			object->delete_object(1);

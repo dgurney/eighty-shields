@@ -15,7 +15,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/city.h"
 #include "civ3/net/multiplayer.h"
@@ -79,7 +79,6 @@ CIV3_STRING(str_units_destroyed, "UNITSDESTROYED");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
@@ -87,7 +86,6 @@ using civ3::MapBuilding;
 using civ3::Player;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 using civ3::biq::Civilization;
 using civ3::biq::Tech;
 using civ3::biq::UnitType;
@@ -163,7 +161,7 @@ bool type_or_army_has(Unit* u, int32_t ability) {
 
 // The tile's index, as the original inlines tile_at's: unchecked.
 
-void text_param(uint32_t index, civ3::gaddr<char> text) {
+void text_param(uint32_t index, char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 void sound(Player* p, uint32_t effect) {
@@ -238,11 +236,9 @@ int32_t hut_kind(Player* p) {
 
 // The offsets are locals near the top of the frame (the original's are 4
 // lower).
-void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit* u) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, uint8_t* done, Unit* u) {
+	int32_t dx{};
+	int32_t dy{};
 	Map* map = &the_map();
 	const auto again = [&] { kind = civ3::players::hut_kind(p); };
 	// List initialization takes the player's id before the tribe draw.
@@ -257,14 +253,14 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 			civ3::game::the_interface().hut_message(m.player, x, y, m.tribe, m.outcome, *m.value, 0);
 		else
 			civ3::game::the_interface().hut_message(m.player, x, y, m.tribe, m.outcome, 0, 0);
-		civ3::deref(done) = 1;
+		(*done) = 1;
 	};
 	const int32_t landmass = static_cast<int16_t>(civ3::map::tile_at(x, y)->get_landmass());
 	civ3::map::tile_at(x, y)->is_water();
 	civ3::map::nearest_city(x, y, p->id, landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), nullptr);
 	if (the_game().flags & no_hut_cities && kind == city) again();
 	const uint32_t at = static_cast<uint32_t>(x), up = static_cast<uint32_t>(y);
-	while (!civ3::deref(done).get()) {
+	while (!(*done)) {
 		switch (kind) {
 		case gold: {
 			if (static_cast<int32_t>(civ3::map::tile_at(x, y)->get_resource()) != -1) {
@@ -286,9 +282,9 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 		}
 		case map_around: {
 			for (int32_t k = 1; k < map_tiles; ++k) {
-				map::neighbor_offset(k, dx.ptr(), dy.ptr());
-				const int32_t nx = map::wrap_x(map, dx.get() + x);
-				const int32_t ny = map::wrap_y(map, dy.get() + y);
+				map::neighbor_offset(k, &dx, &dy);
+				const int32_t nx = map::wrap_x(map, dx + x);
+				const int32_t ny = map::wrap_y(map, dy + y);
 				if (!civ3::map::in_bounds(map, nx, ny)) continue;
 				if (static_cast<int16_t>(civ3::map::tile_at(nx, ny)->get_landmass()) != landmass &&
 				    static_cast<int32_t>(civ3::map::tile_at(nx, ny)->terrain_type()) != coast)
@@ -308,7 +304,7 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 				again();
 				break;
 			}
-			City* made = create_city(p, x, y, -1, -1, gaddr<const char>(nullptr), true);
+			City* made = create_city(p, x, y, -1, -1, static_cast<const char*>(nullptr), true);
 			if (civ3::net::is_multiplayer()) {
 				net::send_city(&the_mp_object(), made->id, 0);
 				if (int32_t{made->owner} == civ3::game::the_interface().screen_player()) {
@@ -413,7 +409,7 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 				net::unlock_technology(&the_mp_object(), p->id, best, 0, 1, 1);
 			else
 				players::unlock_technology(p, best, 0, 1, 1);
-			civ3::deref(done) = 1;
+			(*done) = 1;
 			break;
 		}
 		case barbarians: {
@@ -426,9 +422,9 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 			int32_t spawned = 0, left = barbarian_units, type = 0;
 			for (int32_t k = 1; k < 9; ++k) {
 				const int32_t direction = (the_game().turn + k) % 8 + 1;
-				map::neighbor_offset(direction, dx.ptr(), dy.ptr());
-				const int32_t nx = map::wrap_x(map, x + dx.get());
-				const int32_t ny = map::wrap_y(map, y + dy.get());
+				map::neighbor_offset(direction, &dx, &dy);
+				const int32_t nx = map::wrap_x(map, x + dx);
+				const int32_t ny = map::wrap_y(map, y + dy);
 				if (!civ3::map::in_bounds(map, nx, ny)) continue;
 				if (static_cast<uint8_t>(civ3::map::tile_at(nx, ny)->is_water())) continue;
 				if (map::holder_at(nx, ny, -1, true) != -1) continue;
@@ -457,15 +453,14 @@ void hut_outcome(Player* p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> d
 
 // The flag of the outcome is the x argument's slot.
 void take_goody_hut(Player* p, int32_t x, int32_t y, Unit* u) {
-	civ3::storage_t<uint8_t> done_storage = static_cast<uint8_t>(x);
-	civ3::Local<uint8_t> done = civ3::local_view<uint8_t>(done_storage);
+	uint8_t done = static_cast<uint8_t>(x);
 	if (p->id == 0) return;
 	civ3::map::tile_at(x, y)->clear_flags(0, hut_bit, -1, -1);
 	if (on_screen(x, y) && screen_explored(x, y))
 		civ3::game::the_interface().redraw_explored_tile(x, y);
 	done = 0;
 	const int32_t kind = u ? civ3::players::hut_kind(p) : city;
-	civ3::players::hut_outcome(p, x, y, kind, done.ptr(), u);
+	civ3::players::hut_outcome(p, x, y, kind, &done, u);
 	if (p->id == civ3::game::the_interface().screen_player()) civ3::game::map_music_next_track();
 }
 
@@ -558,7 +553,7 @@ bool can_pillage(Unit* u, int32_t x, int32_t y) {
 }
 
 void destroy_tile_improvements(Unit* u, bool bombard, int32_t x, int32_t y, int32_t player) {
-	const auto map_message = [&](gaddr<const char> key) {
+	const auto map_message = [&](const char* key) {
 		civ3::game::the_interface().map_message(x, y, key, 1);
 	};
 	if (bombard && !fighter::bombard_roll(&the_fighter(), u, x, y)) {
@@ -682,8 +677,7 @@ void attack_tile(Unit* u, int32_t x, int32_t y, bool bombard) {
 // The walk's next slot is a local of the frame, at 0x20 below the entry
 // esp; the calls are below a frame a dword shorter than the original's.
 uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	Game* game = &the_game();
 	// The player of a race, the whole of eax but in a flag's return, which
 	// takes its low byte.
@@ -730,7 +724,7 @@ uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player) {
 	};
 	const auto walk = [&](auto&& each) {
 		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) return;
-		const Stack units{next.ptr()};
+		const Stack units{&next};
 		for (int32_t id = units.first(map::tile_at(x, y)); id != -1; id = units.after())
 			each(id);
 	};
@@ -884,7 +878,7 @@ uint8_t capture_units(Unit* u, int32_t x, int32_t y, int32_t player) {
 	}
 	// The messages: the screen player's units captured or destroyed, or
 	// those its own captured.
-	const auto message = [&](gaddr<const char> key, uint32_t hidden) {
+	const auto message = [&](const char* key, uint32_t hidden) {
 		civ3::game::the_interface().map_message(x, y, key, static_cast<int32_t>(hidden));
 	};
 	const auto type_name = [&](int32_t type) { text_param(0, civ3::scenario::unit_type(type)->name.ptr()); };

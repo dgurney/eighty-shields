@@ -4,7 +4,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/crt/format.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
@@ -35,8 +35,6 @@
 #include <cstdint>
 
 namespace {
-
-using civ3::gaddr;
 using civ3::Fighter;
 using civ3::Unit;
 using civ3::biq::UnitType;
@@ -68,8 +66,8 @@ constexpr int32_t near_city = 6;
 struct Battle {
 	Fighter* f;
 
-	Unit* att() const { return &*f->attacker; }
-	Unit* def() const { return &*f->defender; }
+	Unit* att() const { return f->attacker; }
+	Unit* def() const { return f->defender; }
 	bool shows() const { return f->play_animations != 0; }
 
 	bool sees(Unit* a, Unit* d) {
@@ -107,7 +105,7 @@ struct Battle {
 		}
 	}
 
-	civ3::gaddr<char> text(uint32_t label) {
+	char* text(uint32_t label) {
 
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(label / 4)]);
 	}
@@ -118,7 +116,7 @@ struct Battle {
 				.retreat_bonus;
 	}
 	// A unit's own name, or its type's.
-	gaddr<char> name(Unit* u) const {
+	char* name(Unit* u) const {
 		return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr();
 	}
 	// The city nearest a unit on its landmass, of its owner, and whether it
@@ -150,13 +148,13 @@ struct Battle {
 		civ3::City* city = nearest_city(loser, near);
 		Unit* us = won ? winner : loser;
 		Unit* them = won ? loser : winner;
-		const gaddr<char> ours = name(us), theirs = name(them);
+		char* const ours = name(us), *theirs = name(them);
 		if (near) {
-			const civ3::gaddr<char> format = text(won ? won_near : lost_near);
-			civ3::crt::sprintf_msvc(civ3::temp_str().ptr(), format, civ3::gaddr<const char>(ours), civ3::gaddr<const char>(theirs), city->name.ptr());
+			char* const format = text(won ? won_near : lost_near);
+			civ3::crt::sprintf_msvc(civ3::temp_str().ptr(), format, static_cast<const char*>(ours), static_cast<const char*>(theirs), city->name.ptr());
 		} else {
-			const civ3::gaddr<char> format = text(won ? won_far : lost_far);
-			civ3::crt::sprintf_msvc(civ3::temp_str().ptr(), format, civ3::gaddr<const char>(ours), civ3::gaddr<const char>(theirs));
+			char* const format = text(won ? won_far : lost_far);
+			civ3::crt::sprintf_msvc(civ3::temp_str().ptr(), format, static_cast<const char*>(ours), static_cast<const char*>(theirs));
 		}
 		log(loser->x, loser->y);
 	}
@@ -192,7 +190,7 @@ namespace civ3::fighter {
 bool fight(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate) {
 	Battle b{f};
 	civ3::Surface surface_storage{};
-	civ3::Surface* surface = civ3::local_view<civ3::Surface>(surface_storage);
+	civ3::Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	const auto end = [&](bool result) {
 		civ3::engine::surface_destruct(surface);
@@ -212,11 +210,11 @@ bool fight(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate) {
 			bool near = false;
 			City* city = b.nearest_city(b.def(), near);
 			if (near) {
-				const gaddr<char> format = b.text(attacked_near);
-				crt::sprintf_msvc(temp_str().ptr(), format, city->name.ptr().as<const char>());
+				char* const format = b.text(attacked_near);
+				crt::sprintf_msvc(temp_str().ptr(), format, civ3::cast<const char*>(city->name.ptr()));
 			} else {
-				const gaddr<char> message = b.text(attacked_far);
-				temp_str().assign(civ3::chars(message));
+				char* const message = b.text(attacked_far);
+				temp_str().assign(message);
 			}
 			b.log(b.att()->x, b.att()->y);
 			civ3::game::play_sound_effect(battle_sound);

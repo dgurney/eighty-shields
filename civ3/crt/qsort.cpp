@@ -7,22 +7,20 @@
 #include "civ3/guest/override.h"
 
 namespace {
-
-using civ3::gaddr;
 using civ3::crt::SortCompare;
 
 constexpr uint32_t cutoff = 8;
 
-int32_t compare(gaddr<uint8_t> array, SortCompare comp, uint32_t a, uint32_t b) {
+int32_t compare(uint8_t* array, SortCompare comp, uint32_t a, uint32_t b) {
 	return comp(array + static_cast<int32_t>(a), array + static_cast<int32_t>(b));
 }
 
-void swap(gaddr<uint8_t> array, uint32_t a, uint32_t b, uint32_t width) {
+void swap(uint8_t* array, uint32_t a, uint32_t b, uint32_t width) {
 	uint8_t* const p = civ3::raw_bytes(array);
 	if (a != b) std::swap_ranges(p + a, p + a + width, p + b);
 }
 
-void shortsort(gaddr<uint8_t> array, uint32_t lo, uint32_t hi, uint32_t width, SortCompare comp) {
+void shortsort(uint8_t* array, uint32_t lo, uint32_t hi, uint32_t width, SortCompare comp) {
 	for (; hi > lo; hi -= width) {
 		uint32_t largest = lo;
 		for (uint32_t p = lo + width; p <= hi; p += width)
@@ -33,8 +31,8 @@ void shortsort(gaddr<uint8_t> array, uint32_t lo, uint32_t hi, uint32_t width, S
 
 } // namespace
 
-void civ3::crt::qsort(gaddr<void> base, uint32_t num, uint32_t width, SortCompare comp) {
-	const gaddr<uint8_t> array = base.as<uint8_t>();
+void civ3::crt::qsort(void* base, uint32_t num, uint32_t width, SortCompare comp) {
+	uint8_t* const array = civ3::cast<uint8_t*>(base);
 	if (num < 2 || !width) return;
 	uint32_t lows[30], highs[30];
 	int32_t top = 0;

@@ -55,9 +55,9 @@ struct Font {
 	// The original's name of the font resource file that names its TrueType
 	// file (its path, its extension .fot), from jgl's heap. The platform
 	// needs no font resource, so nothing sets it but the constructor.
-	civ3::gaddr<char> resource;
+	char* resource;
 	CIV3_FIELDS(vtable, holder, object, unknown_0c, unknown_10, flags, font, unknown_1c, resource)
-	CIV3_VIRTUAL(make_font, font_slot::create, uint32_t(civ3::gaddr<const char>, uint32_t, uint32_t))
+	CIV3_VIRTUAL(make_font, font_slot::create, uint32_t(const char*, uint32_t, uint32_t))
 	CIV3_VIRTUAL(release_font, font_slot::release, uint32_t())
 };
 } // namespace jgl

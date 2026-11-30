@@ -13,7 +13,7 @@ namespace civ3::ui {
 // city's or a unit's (its own, else its type's, with its nation's in
 // brackets); none for others or for a city or a unit the lists lack. The
 // last two of the item's words go unread.
-void diplomacy_form_print_tradable_item_name(DiplomacyForm* self, gaddr<char> out, int32_t kind, int32_t id, gaddr<const char> label, uint32_t, uint32_t);
+void diplomacy_form_print_tradable_item_name(DiplomacyForm* self, char* out, int32_t kind, int32_t id, const char* label, uint32_t, uint32_t);
 // The civilization record's slot that gives its name (civilization_get_name).
 inline constexpr uint32_t civilization_get_name_slot = 0xc;
 
@@ -21,7 +21,7 @@ inline constexpr uint32_t civilization_get_name_slot = 0xc;
 // "Embargo" or "Contact" and the third player's civilization, an amount of
 // gold (with the item's name in brackets unless it is the item 1), or else
 // the item's name in the screen's lists.
-void deal_item_text(DiplomacyForm* self, gaddr<char> out, int32_t kind, int32_t id, int32_t amount);
+void deal_item_text(DiplomacyForm* self, char* out, int32_t kind, int32_t id, int32_t amount);
 
 // The entry 0x44 of the player's colours at half its brightness, as a pixel
 // of the screen's format (0x0055a460).

@@ -30,11 +30,11 @@ TextFieldGroup* destroy(Form* form, uint32_t flags) {
 void text_field_set_focus(Form* form, uint32_t has_focus) {
 	TextFieldGroup* group = TextFieldGroup::from_form(form);
 	if (has_focus) {
-		if (TextField* first = &*group->fields[0]) civ3::cast<Window*>(first)->set_focus(has_focus);
+		if (TextField* first = group->fields[0]) civ3::cast<Window*>(first)->set_focus(has_focus);
 		return;
 	}
 	for (uint32_t i = 0; i < TextFieldGroup::count; ++i) {
-		if (TextField* field = &*group->fields[i]) civ3::cast<Window*>(field)->set_focus(0);
+		if (TextField* field = group->fields[i]) civ3::cast<Window*>(field)->set_focus(0);
 	}
 }
 

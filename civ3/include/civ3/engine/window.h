@@ -141,7 +141,7 @@ uint32_t progress_window_open(ProgressWindow*, UiRect*, Window* parent, int32_t 
 uint32_t progress_window_draw_frame(ProgressWindow*, int32_t part);
 ProgressWindow* progress_window_delete(ProgressWindow*, uint32_t flags);
 ProgressWindow* progress_window_surface_delete(Surface*, uint32_t flags);
-uint32_t progress_window_step(ProgressWindow*, int32_t steps, gaddr<const char> label);
+uint32_t progress_window_step(ProgressWindow*, int32_t steps, const char* label);
 uint32_t progress_window_paint(ProgressWindow*);
 
 } // namespace civ3::engine
@@ -171,13 +171,13 @@ struct WindowFrameMetrics {
 };
 static_assert(sizeof(WindowFrameMetrics) == 0xc);
 
-uint32_t window_create_base(civ3::Window* window, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, WindowFrameMetrics* frame);
-uint32_t window_create(civ3::Form* form, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, WindowFrameMetrics* frame);
+uint32_t window_create_base(civ3::Window* window, int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, WindowFrameMetrics* frame);
+uint32_t window_create(civ3::Form* form, int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, civ3::Window* parent, civ3::Window* refreshed, WindowFrameMetrics* frame);
 // window_create's last part: the form's surface made at its client size for
 // an outer size of width by height, in the windows' palette.
 uint32_t form_make_surface(civ3::Form* form, int32_t width, int32_t height, uint32_t flags);
 
-uint32_t window_set_rect(Form* form, UiRect* rect, gaddr<const char> title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame);
+uint32_t window_set_rect(Form* form, UiRect* rect, const char* title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame);
 
 } // namespace civ3::engine
 
@@ -186,7 +186,7 @@ namespace civ3::engine {
 void window_draw_frame_parts(Window*, int32_t which);
 void window_draw_background(Window*, UiRect*);
 void window_draw_frame_to_screen(Window*, UiRect*, int32_t which);
-void window_origin_to_screen(Window*, gaddr<int32_t> x, gaddr<int32_t> y);
+void window_origin_to_screen(Window*, int32_t* x, int32_t* y);
 
 void window_draw_frame(civ3::Window* w);
 
@@ -214,7 +214,7 @@ int32_t window_hit_frame(civ3::Window* window, int32_t x, int32_t y);
 
 namespace civ3::engine {
 
-void window_from_pointer(civ3::Window* window, gaddr<int32_t> x, gaddr<int32_t> y);
+void window_from_pointer(civ3::Window* window, int32_t* x, int32_t* y);
 void window_set_host(civ3::Window* window);
 
 } // namespace civ3::engine
@@ -285,8 +285,8 @@ uint32_t window_run_modal(civ3::Window* window, uint32_t flags, Code<uint32_t()>
 
 namespace civ3::engine {
 
-civ3::Window* window_at_pointer(gaddr<int32_t> x, gaddr<int32_t> y);
-civ3::Window* window_hit_test(civ3::Window* window, gaddr<int32_t> x, gaddr<int32_t> y);
+civ3::Window* window_at_pointer(int32_t* x, int32_t* y);
+civ3::Window* window_hit_test(civ3::Window* window, int32_t* x, int32_t* y);
 void window_cursor_update(civ3::Window* window, uint32_t present, int32_t x, int32_t y);
 
 } // namespace civ3::engine
@@ -310,7 +310,7 @@ void window_present(civ3::Form* form, uint32_t unused_arg_0);
 
 namespace civ3::engine {
 
-uint32_t key_sequence_differs(gaddr<const char> text, int32_t n);
+uint32_t key_sequence_differs(const char* text, int32_t n);
 void window_character(civ3::Window* window, uint8_t ch);
 Window* engine_input_target();
 
@@ -336,7 +336,7 @@ void window_scroll_h_page(Window* window, int32_t page);
 
 namespace civ3::engine {
 
-void window_frame_set_defaults(gaddr<Sprite*> source);
+void window_frame_set_defaults(Sprite** source);
 
 } // namespace civ3::engine
 
@@ -363,6 +363,6 @@ namespace civ3::engine {
 uint32_t tooltip_hide();
 void window_present_rectangle(civ3::UiRect* rect);
 void window_cursor_erase(uint32_t present);
-void window_show_tip(civ3::Window* window, gaddr<char> text, civ3::UiRect* anchor);
+void window_show_tip(civ3::Window* window, char* text, civ3::UiRect* anchor);
 
 } // namespace civ3::engine

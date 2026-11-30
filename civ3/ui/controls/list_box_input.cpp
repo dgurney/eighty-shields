@@ -5,7 +5,7 @@
 // A rectangle whose address the paint passes on stays where the original's
 // frame has it, 0x10 bytes below the entry esp.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
 #include "civ3/engine/startup.h"
@@ -92,7 +92,7 @@ void draw_row(ListBox* b, int32_t row) {
 
 void blit(ListBox* b) { civ3::engine::window_blit(b->window()); }
 
-civ3::Form* parent_of(ListBox* b) { return &*b->window()->window.parent; }
+civ3::Form* parent_of(ListBox* b) { return b->window()->window.parent; }
 
 void dispatch_to_parent(ListBox* b) {
 	civ3::engine::window_handling() = civ3::cast<civ3::Window*>(parent_of(b));
@@ -225,7 +225,7 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 		}
 	}
 	civ3::UiRect rect_storage{};
-	civ3::UiRect* rect = civ3::local_view<civ3::UiRect>(rect_storage);
+	civ3::UiRect* rect = &rect_storage;
 	if (civ3::JglSurface* jgl(form->surface.jgl_surface); jgl)
 		jgl->copy_bounds(civ3::cast<civ3::Clip*>(rect));
 	for (int32_t k = 0; k < p->unknown_b8; ++k) {
@@ -259,7 +259,7 @@ uint32_t civ3::ui::list_box_paint(Form* self) {
 // the next row from the selected one whose text starts with it, in either
 // case. 1 for those keys, else 0.
 uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
-	uint32_t key_slot_storage = key;
+	[[maybe_unused]] uint32_t key_slot_storage = key;
 	ListBox* b = box_of(self);
 	ListBoxBase* p = b->base();
 	NameList* rows = &p->rows;
@@ -318,7 +318,7 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	default: {
 		if (key - 0x60 <= 0xf && key != 0x6c) return 0;
 		const uint32_t ch = platform::input::key_to_char(static_cast<platform::input::Key>(key & 0xfff8ffffu)) & 0xffff;
-		civ3::local_view<uint32_t>(key_slot_storage).set(ch);
+		key_slot_storage = ch;
 		if (!(ch & 0xff)) return 0;
 		seek(rows, p->selected);
 		// The C runtime's tolower in the C locale, which the game never
@@ -327,8 +327,8 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 		const int32_t lower = letter >= 'A' && letter <= 'Z' ? letter + 0x20 : letter;
 		for (int32_t k = 0; k < rows->count; ++k) {
 			rows->advance();
-			const gaddr<int8_t> name = rows->cursor ? rows->current()->name : 0;
-			const int32_t first = static_cast<int8_t>(civ3::chars(name.as<const char>())[0]);
+			int8_t* const name = rows->cursor ? rows->current()->name : 0;
+			const int32_t first = static_cast<int8_t>((civ3::cast<const char*>(name))[0]);
 			if (first == letter || first == lower) {
 				civ3::ui::list_box_select_row(b, rows->index, 1);
 				return 1;
@@ -345,7 +345,7 @@ uint32_t civ3::ui::list_box_key_down(Form* self, uint32_t key) {
 	if (const civ3::Code<void(int32_t)> on_select(b->on_select()); on_select) on_select(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = civ3::cast<Window*>(parent_of(b))) parent->list_selection(static_cast<int32_t>(selected_id(b)));
 	if (civ3::Window* parent = civ3::cast<Window*>(parent_of(b)))
-		if (civ3::WindowEventHook* hook = &*parent->event_hooks[32]; hook) hook->notify();
+		if (civ3::WindowEventHook* hook = parent->event_hooks[32]; hook) hook->notify();
 	if (b->top() != old_top) {
 		p->hovered_row = -1;
 		civ3::cast<::civ3::Window*>(form)->refresh();

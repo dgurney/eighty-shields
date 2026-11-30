@@ -14,8 +14,8 @@ struct Arena {
 	vptr vtable;                   // 0x00
 	uint8_t flags;                     // 0x04, Arena::fixed
 	uint8_t pad0[0x08 - 0x05];
-	gaddr<uint8_t> buffer;             // 0x08, from malloc
-	gaddr<uint8_t> next;               // 0x0c, where the next allocation starts
+	uint8_t* buffer;             // 0x08, from malloc
+	uint8_t* next;               // 0x0c, where the next allocation starts
 	int32_t size;                      // 0x10, the buffer's bytes
 	int32_t free;                      // 0x14, the bytes from next to the buffer's end
 	CIV3_FIELDS(vtable, flags, buffer, next, size, free)
@@ -31,12 +31,12 @@ struct Arena {
 // arena that cannot take it ends the process ("out of heap space in new
 // function"). It leaves the arena in object_arena, for the constructor to
 // keep in the object, or 0 for malloc's block.
-gaddr<void> new_in_arena(uint32_t size, Arena* arena);
+void* new_in_arena(uint32_t size, Arena* arena);
 
 namespace engine {
 
-gaddr<uint8_t> arena_alloc(Arena* arena, int32_t size);
-gaddr<void> arena_new(uint32_t size, Arena* arena);
+uint8_t* arena_alloc(Arena* arena, int32_t size);
+void* arena_new(uint32_t size, Arena* arena);
 
 Arena* arena_construct(Arena* self);
 void arena_reset(Arena* self);

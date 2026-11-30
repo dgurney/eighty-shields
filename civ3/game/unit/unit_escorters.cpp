@@ -13,7 +13,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/folded_methods.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
@@ -37,8 +37,8 @@ constexpr uint32_t reset_slots = 10;
 constexpr int32_t no_distance = 50000;
 
 uint32_t size_of(UnitEscorters* e) {
-	const civ3::gaddr<int32_t> first = e->first();
-	return first ? static_cast<uint32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - first.as<uint8_t>()) >> 2) : 0;
+	int32_t* const first = e->first();
+	return first ? static_cast<uint32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(first)) >> 2) : 0;
 }
 int32_t id_at(UnitEscorters* e, uint32_t i) {
 	return e->first()[static_cast<int32_t>(i)];
@@ -55,22 +55,21 @@ void recount(UnitEscorters* e) { e->count = static_cast<int32_t>(size_of(e)); }
 // `by_calls`, its calls of the int copy and the vector's destroy.
 void resize(UnitEscorters* e, uint32_t n, bool by_calls) {
 	civ3::biq::IntVector* ids = &e->ids;
-	civ3::storage_t<int32_t> zero_storage{};
-	civ3::Local<int32_t> zero = civ3::local_view<int32_t>(zero_storage);
+	int32_t zero{};
 	const uint32_t size = size_of(e);
 	if (size < n) {
 		zero = 0;
-		civ3::int_vector::insert(ids, e->last(), n - size, zero.ptr());
+		civ3::int_vector::insert(ids, e->last(), n - size, &zero);
 		return;
 	}
 	if (!e->first() || n >= size) return;
-	const civ3::gaddr<int32_t> to = e->first().plus(static_cast<int32_t>(n)), last = e->last();
+	int32_t* const to = (e->first() + static_cast<int32_t>(n)), *last = e->last();
 	if (!by_calls) {
 		// The tail after n is the empty range [last, last): nothing moves.
 		e->last() = to;
 		return;
 	}
-	const civ3::gaddr<int32_t> end = civ3::int_vector::copy(last, last, to);
+	int32_t* const end = civ3::int_vector::copy(last, last, to);
 	civ3::game::method_noop_2(end, last);
 	e->last() = end;
 }
@@ -110,8 +109,8 @@ bool escorters_add(UnitEscorters* e, int32_t id) {
 // The zero to grow by is a local 4 below the entry esp.
 void escorters_reset(UnitEscorters* e) { reset(e, false); }
 
-int32_t escorters_next(UnitEscorters* e, gaddr<int32_t> cursor, bool restart) {
-	civ3::Local<int32_t> at = civ3::deref(cursor);
+int32_t escorters_next(UnitEscorters* e, int32_t* cursor, bool restart) {
+	int32_t& at = (*cursor);
 	if (restart) at = -1;
 	for (uint32_t i = static_cast<uint32_t>(at) + 1; e->first() && i < size_of(e); ++i) {
 		if (id_at(e, i) != free_slot) {
@@ -132,7 +131,7 @@ bool escorters_any(UnitEscorters* e) {
 
 void escorters_destruct(UnitEscorters* e) {
 	e->io.vtable = CIV3_VTABLE(unit_escorters_vtable);
-	crt::operator_delete(gaddr<void>(e->first()));
+	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;
@@ -155,14 +154,14 @@ uint32_t escorters_record_size(UnitEscorters* e) {
 
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
-uint32_t escorters_read(UnitEscorters* e, civ3::gaddr<uint8_t> bytes) {
+uint32_t escorters_read(UnitEscorters* e, uint8_t* bytes) {
 	uint32_t n = read_saved_record(&e->io, e, escorter_block, civ3::raw_bytes(bytes));
 	resize(e, static_cast<uint32_t>(e->count), false);
 	for (int32_t i = 0; i < e->count; ++i, n += 4) set_id(e, static_cast<uint32_t>(i), civ3::load<int32_t>(civ3::raw_bytes(bytes) + n));
 	return n;
 }
 
-uint32_t escorters_write(UnitEscorters* e, civ3::gaddr<uint8_t> bytes) {
+uint32_t escorters_write(UnitEscorters* e, uint8_t* bytes) {
 	uint32_t n = write_saved_record(&e->io, e, escorter_block, civ3::raw_bytes(bytes));
 	for (int32_t i = 0; i < e->count; ++i, n += 4) civ3::store(civ3::raw_bytes(bytes) + n, id_at(e, static_cast<uint32_t>(i)));
 	return n;
@@ -255,7 +254,7 @@ void base_destruct(Unit* u) {
 	civ3::engine::animation_destruct(&u->animation);
 	UnitEscorters* e = &u->escorters;
 	e->io.vtable = CIV3_VTABLE(unit_escorters_vtable);
-	crt::operator_delete(gaddr<void>(e->first()));
+	crt::operator_delete(static_cast<void*>(e->first()));
 	e->first() = 0;
 	e->last() = 0;
 	e->end() = 0;

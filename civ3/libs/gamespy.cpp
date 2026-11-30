@@ -6,8 +6,6 @@
 
 #include <utility>
 
-using civ3::gaddr;
-
 using civ3::gamespy::ConnectCallback;
 
 namespace {
@@ -17,22 +15,22 @@ constexpr uint32_t peer_handle = 1;
 struct PendingConnect {
 	uint32_t peer = 0;
 	ConnectCallback callback = nullptr;
-	gaddr<void> param{};
+	void* param{};
 };
 PendingConnect pending;
 
 } // namespace
 
-uint32_t civ3::gamespy::peer_initialize(gaddr<void>) {
+uint32_t civ3::gamespy::peer_initialize(void*) {
 	pending = {};
 	return peer_handle;
 }
 
-uint32_t civ3::gamespy::peer_set_title(uint32_t, gaddr<const char>, gaddr<const char>, gaddr<const char>, gaddr<const char>, uint32_t, gaddr<void>, gaddr<void>) {
+uint32_t civ3::gamespy::peer_set_title(uint32_t, const char*, const char*, const char*, const char*, uint32_t, void*, void*) {
 	return 1;
 }
 
-uint32_t civ3::gamespy::peer_connect(uint32_t peer, gaddr<const char>, uint32_t, uint32_t, ConnectCallback callback, gaddr<void> param, uint32_t) {
+uint32_t civ3::gamespy::peer_connect(uint32_t peer, const char*, uint32_t, uint32_t, ConnectCallback callback, void* param, uint32_t) {
 	pending = {peer, callback, param};
 	return 0;
 }

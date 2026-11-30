@@ -1,5 +1,6 @@
-// Native layout views and field references. Each view holds a Layout pointer.
-// CIV3_VIEW_FIELDS defines named accessors and their order for the state walk.
+// The game's classes' support: their field listings (CIV3_FIELDS) for the
+// value hash and the save checks, their vtable words, and the conversions
+// between an object and the places in it the original's code computes.
 #pragma once
 
 #include "civ3/float.h"
@@ -36,7 +37,6 @@ constexpr uint32_t record_code(const uint8_t* text, bool uppercase) {
 	return result;
 }
 
-template <class V> struct gaddr;
 struct VtableSlot;
 struct NativeTable {
 	uint32_t identity;
@@ -48,10 +48,6 @@ struct NativeTable {
 template <uint32_t Id> inline constinit NativeTable native_table{Id, nullptr, nullptr, nullptr, 0};
 
 namespace detail {
-
-struct RawStorage {
-	void* pointer;
-};
 
 // A game structure that is an ordinary class, listed by CIV3_FIELDS.
 template <class X> concept plain_class = requires { typename X::civ3_fields; };
@@ -69,87 +65,11 @@ struct Backing {
 	template <class P> static P at_storage(void* pointer) {
 		if constexpr (std::is_reference_v<P>) return *static_cast<std::remove_reference_t<P>*>(pointer);
 		else if constexpr (std::is_pointer_v<P>) return static_cast<P>(pointer);
-		else if constexpr (requires { typename P::Layout; }) return P(RawStorage{pointer});
 		else return P(pointer);
 	}
-	template <class T> static T read(const void* pointer) {
-		std::array<std::byte, sizeof(T)> raw;
-		std::memcpy(raw.data(), pointer, sizeof(T));
-		return std::bit_cast<T>(raw);
-	}
-	template <class T> static void write(void* pointer, const T& value) {
-		std::memcpy(pointer, &value, sizeof(value));
-	}
-	template <class P, class V, class L, class T> static P field(const V& v, T L::*member) {
-		if (!v.storage) platform::fatal("access to a null game object");
-		return at_storage<P>(&(v.storage->*member));
-	}
 };
-
-template <class T> inline constexpr bool is_gaddr_v = false;
-// A pointee whose element is a byte, so that byte and element arithmetic agree.
-template <class V> concept byte_pointee =
-	std::is_void_v<V> || std::is_same_v<std::remove_const_t<V>, char> || std::is_same_v<std::remove_const_t<V>, uint8_t> ||
-	std::is_same_v<std::remove_const_t<V>, int8_t>;
-template <class V> inline constexpr bool is_gaddr_v<gaddr<V>> = true;
 
 } // namespace detail
-
-// Typed pointer wrapper for layout fields and native callbacks; converts to const/void
-// and casts via as<U>() without integer conversions.
-template <class V> struct gaddr {
-	gaddr() = default;
-	constexpr gaddr(std::nullptr_t) : pointer_(nullptr) {}
-	template <class U>
-		requires(!std::is_same_v<U, V> &&
-		         (std::is_same_v<const U, V> || std::is_same_v<V, void> || std::is_same_v<V, const void>) &&
-		         (!std::is_const_v<U> || std::is_const_v<V>))
-	constexpr gaddr(gaddr<U> p) : pointer_(p.pointer_) {}
-	// A host pointer, as converted classes hold them.
-	template <class U> requires std::is_convertible_v<U*, V*>
-	gaddr(U* p) : pointer_(reinterpret_cast<uint8_t*>(const_cast<std::remove_cv_t<U>*>(p))) {}
-	static constexpr gaddr none() { return gaddr(nullptr); }
-	template <class U> explicit operator U*() const { return reinterpret_cast<U*>(pointer_); }
-	explicit constexpr operator bool() const { return pointer_ != nullptr; }
-	friend constexpr bool operator==(gaddr, gaddr) = default;
-	friend constexpr auto operator<=>(gaddr a, gaddr b) { return a.pointer_ <=> b.pointer_; }
-	template <class U> constexpr gaddr<U> as() const { return gaddr<U>(pointer_); }
-	// A pointer to a view, held by an ordinary class, reaches it as a view.
-	template <class W = V> requires requires { typename W::Layout; } auto operator*() const {
-		return detail::Backing::at_storage<std::remove_const_t<W>>(pointer_);
-	}
-	template <class W = V> requires requires { typename W::Layout; } auto operator->() const { return **this; }
-	// What a host pointer reaches: the element itself (not text, whose char
-	// differs in sign between hosts).
-	template <class W = V> requires(!std::is_void_v<W> && !requires { typename W::Layout; } &&
-	                                !std::is_same_v<std::remove_const_t<W>, char>)
-	W& operator*() const { return *reinterpret_cast<W*>(pointer_); }
-	template <class W = V> requires(!std::is_void_v<W> && !requires { typename W::Layout; } &&
-	                                !std::is_same_v<std::remove_const_t<W>, char>)
-	W& operator[](int32_t i) const { return reinterpret_cast<W*>(pointer_)[i]; }
-	// Byte pointers support +/-; typed pointers step by element via plus(n).
-	friend constexpr gaddr operator+(gaddr p, int32_t n) requires(detail::byte_pointee<V>) { return p.plus(n); }
-	friend constexpr gaddr operator-(gaddr p, int32_t n) requires(detail::byte_pointee<V>) { return p.plus(-n); }
-	gaddr& operator+=(int32_t n) requires(detail::byte_pointee<V>) { return *this = plus(n); }
-	gaddr& operator-=(int32_t n) requires(detail::byte_pointee<V>) { return *this = plus(-n); }
-	friend constexpr int32_t operator-(gaddr a, gaddr b) requires(detail::byte_pointee<V>) {
-		return static_cast<int32_t>(a.pointer_ - b.pointer_);
-	}
-	constexpr gaddr plus(int32_t n) const { return n ? gaddr(pointer_ + static_cast<ptrdiff_t>(n) * stride()) : *this; }
-	constexpr int32_t elements_since(gaddr b) const {
-		return static_cast<int32_t>((pointer_ - b.pointer_) / static_cast<ptrdiff_t>(stride()));
-	}
-
-private:
-	static constexpr uint32_t stride();
-	template <class> friend struct gaddr;
-	friend struct detail::Backing;
-	constexpr explicit gaddr(uint8_t* p) : pointer_(p) {}
-	uint8_t* pointer_;
-};
-template <class V> struct embed {
-	typename V::Layout value;
-};
 
 // Native vtable or vbtable pointer stored in an object's vfptr/vbptr.
 struct Vtable {
@@ -164,321 +84,6 @@ private:
 	const NativeTable* table_;
 };
 using vptr = Vtable;
-
-
-template <class T> struct Field {
-	static_assert(!std::is_same_v<T, char>, "use int8_t: MSVC's char is signed, Linux ARM64's is not");
-	static_assert(!std::is_same_v<T, bool>, "use uint8_t, which keeps the byte the original stores");
-	static_assert(!std::is_same_v<T, wchar_t>, "use uint16_t: MSVC's wchar_t is 2 bytes, the host's 4");
-	static_assert(std::is_integral_v<T> || std::is_enum_v<T> || std::is_same_v<T, float> ||
-	              std::is_same_v<T, double>, "a field is an integer, an enum, a float or a double (MSVC's long "
-	                                         "double is a double)");
-
-	Field(const Field&) = default;
-	T get() const {
-		T value;
-		std::memcpy(&value, storage, sizeof(value));
-		if constexpr (std::is_floating_point_v<T>) return float_value(value);
-		return value;
-	}
-	operator T() const { return get(); }
-	Field<uint32_t> bits() const requires std::is_same_v<T, float> { return detail::Backing::at_storage<Field<uint32_t>>(storage); }
-	Field<uint64_t> bits() const requires std::is_same_v<T, double> { return detail::Backing::at_storage<Field<uint64_t>>(storage); }
-	gaddr<T> ptr() const { return detail::Backing::pointer_to<gaddr<T>>(storage); }
-	void set(T value) const {
-		if constexpr (std::is_floating_point_v<T>) value = float_value(value);
-		std::memcpy(storage, &value, sizeof(value));
-	}
-	Field& operator=(T v) {
-		set(v);
-		return *this;
-	}
-	Field& operator=(const Field& o) { return *this = o.get(); }
-	// Save the value before assigning: a proxy temporary would alias the first field.
-	friend void swap(Field a, Field b) {
-		const T v = a.get();
-		a = b.get();
-		b = v;
-	}
-
-	// Wrapping integer arithmetic matching original two's-complement behavior.
-	Field& operator+=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) + wide(v)); }
-	Field& operator-=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) - wide(v)); }
-	Field& operator*=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) * wide(v)); }
-	Field& operator&=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) & wide(v)); }
-	Field& operator|=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) | wide(v)); }
-	Field& operator^=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) ^ wide(v)); }
-	Field& operator++() requires std::is_integral_v<T> { return *this += 1; }
-	Field& operator--() requires std::is_integral_v<T> { return *this -= 1; }
-	T operator++(int) requires std::is_integral_v<T> {
-		const T old = get();
-		++*this;
-		return old;
-	}
-	T operator--(int) requires std::is_integral_v<T> {
-		const T old = get();
-		--*this;
-		return old;
-	}
-
-protected:
-	friend struct detail::Backing;
-	template <class> friend struct Field;
-	// Packed file records can place a scalar between aligned words.
-	explicit Field(void* p) : storage(p) {}
-	void* storage;
-
-private:
-	using Wide = std::conditional_t<(sizeof(T) > 4), uint64_t, uint32_t>;
-	static Wide wide(T v) { return static_cast<Wide>(v); }
-	static T wrap(Wide v) { return static_cast<T>(v); }
-};
-
-template <class V> struct Ptr;
-template <class P, size_t N> struct Array;
-template <size_t N> struct FixedString;
-struct VptrField;
-
-namespace detail {
-
-template <class T> struct is_proxy : std::false_type {};
-template <class T> struct is_proxy<Field<T>> : std::true_type {};
-template <class V> struct is_proxy<Ptr<V>> : std::true_type {};
-template <class P, size_t N> struct is_proxy<Array<P, N>> : std::true_type {};
-template <class T> struct is_proxy<T&> : std::true_type {};
-template <> struct is_proxy<VptrField> : std::true_type {};
-
-// Return views as const to prevent rebinding temporary handles; proxies remain assignable.
-template <class P> using ref_t = std::conditional_t<is_proxy<P>::value, P, const P>;
-
-// A class's field is the member itself, a pointer's the pointer member.
-template <class T> struct proxy {
-	using type = std::conditional_t<std::is_class_v<T>, T&, Field<T>>;
-};
-template <class T> struct proxy<T*> {
-	using type = T*&;
-};
-// Tag type for untyped pointers (Ptr<VoidPointee>) without instantiating Field<void>.
-struct VoidPointee;
-template <class V> struct pointee {
-	using type = std::conditional_t<std::is_class_v<V>, V, Field<V>>;
-};
-template <size_t N> struct pointee<FixedString<N>> {
-	using type = FixedString<N>&;
-};
-// Text pointers: char is no field type (its signedness differs between hosts).
-struct CharPointee;
-template <> struct pointee<char> {
-	using type = CharPointee;
-};
-template <> struct pointee<const char> {
-	using type = const CharPointee;
-};
-template <> struct pointee<void> {
-	using type = VoidPointee;
-};
-template <> struct pointee<const void> {
-	using type = const VoidPointee;
-};
-template <class V> struct pointee<gaddr<V>> {
-	using type = Ptr<typename pointee<V>::type>;
-};
-template <class V> struct proxy<gaddr<V>> {
-	using type = gaddr<V>&;
-};
-template <class V> struct proxy<embed<V>> {
-	using type = V;
-};
-template <class T> inline constexpr bool is_fixed_string = false;
-template <size_t N> inline constexpr bool is_fixed_string<FixedString<N>> = true;
-// An array of classes or pointers is the array member itself.
-template <class T, size_t N> struct proxy<T[N]> {
-	using type = std::conditional_t<std::is_reference_v<typename proxy<T>::type>, T (&)[N],
-	                                Array<typename proxy<T>::type, N>>;
-};
-template <size_t N> struct proxy<FixedString<N>> {
-	using type = FixedString<N>&;
-};
-template <> struct proxy<vptr> {
-	using type = vptr&;
-};
-
-} // namespace detail
-
-// The proxy (or view) for a layout field of type T.
-template <class T> using proxy_t = typename detail::proxy<T>::type;
-
-namespace detail {
-
-// The layout type of a proxy or a view, as proxy_t's inverse: what a gaddr
-// to its place, or a Ptr's address, points to.
-template <class P> struct layout_type {
-	using type = P;
-};
-template <class T> struct layout_type<Field<T>> {
-	using type = T;
-};
-template <class V> struct layout_type<Ptr<V>> {
-	using type = gaddr<typename layout_type<V>::type>;
-};
-template <class P, size_t N> struct layout_type<Array<P, N>> {
-	using type = typename layout_type<P>::type[N];
-};
-template <class T> struct layout_type<T&> {
-	using type = T;
-};
-template <> struct layout_type<VptrField> {
-	using type = vptr;
-};
-template <> struct layout_type<CharPointee> {
-	using type = char;
-};
-template <> struct layout_type<const CharPointee> {
-	using type = const char;
-};
-template <> struct layout_type<VoidPointee> {
-	using type = void;
-};
-template <> struct layout_type<const VoidPointee> {
-	using type = const void;
-};
-
-} // namespace detail
-
-template <class P> using layout_t = typename detail::layout_type<P>::type;
-
-namespace detail {
-
-template <class T> struct global_storage {
-	using type = T;
-};
-template <class T> requires requires { typename T::Layout; } struct global_storage<T> {
-	using type = typename T::Layout;
-};
-
-} // namespace detail
-
-// The storage of a game structure: a view's layout, or the class itself.
-template <class T> using storage_t = typename detail::global_storage<T>::type;
-
-namespace detail {
-
-// Partial layouts (Layout::partial == true) cannot be indexed or stepped.
-template <class V> consteval uint32_t view_size() {
-	if constexpr (requires { V::Layout::partial; })
-		static_assert(!V::Layout::partial, "the layout is partial: its size is not the structure's");
-	if constexpr (requires { typename V::Layout; }) return sizeof(typename V::Layout);
-	else return sizeof(V);
-}
-
-} // namespace detail
-
-template <class P> inline constexpr uint32_t elem_size = detail::view_size<P>();
-template <class T> inline constexpr uint32_t elem_size<Field<T>> = sizeof(T);
-template <class V> inline constexpr uint32_t elem_size<Ptr<V>> = sizeof(gaddr<V>);
-template <class P, size_t N> inline constexpr uint32_t elem_size<Array<P, N>> = N * elem_size<P>;
-template <class T> inline constexpr uint32_t elem_size<T&> = sizeof(T);
-template <size_t N> inline constexpr uint32_t elem_size<FixedString<N>> = N;
-template <> inline constexpr uint32_t elem_size<VptrField> = sizeof(Vtable);
-
-template <class V> constexpr uint32_t gaddr<V>::stride() {
-	using T = std::remove_const_t<V>;
-	if constexpr (std::is_void_v<T>) return 1;
-	else if constexpr (requires { typename T::Layout; }) return detail::view_size<T>();
-	else return sizeof(T);
-}
-
-template <class V> struct Ptr {
-	using pointer = gaddr<layout_t<V>>;
-
-	Ptr(const Ptr&) = default;
-	pointer get() const { return detail::Backing::read<pointer>(storage); }
-	operator pointer() const { return get(); }
-	void set(pointer p) const { detail::Backing::write(storage, p); }
-	gaddr<pointer> ptr() const { return detail::Backing::pointer_to<gaddr<pointer>>(storage); }
-	explicit operator bool() const { return static_cast<bool>(get()); }
-	detail::ref_t<V> operator*() const { return detail::Backing::at_storage<V>(detail::Backing::pointer(get())); }
-	detail::ref_t<V> operator->() const { return **this; }
-	detail::ref_t<V> operator[](uint32_t i) const {
-		return detail::Backing::at_storage<V>(detail::Backing::pointer(get().plus(static_cast<int32_t>(i))));
-	}
-	Ptr& operator=(const Ptr& o) {
-		set(o.get());
-		return *this;
-	}
-	Ptr& operator=(pointer p) {
-		set(p);
-		return *this;
-	}
-	Ptr& operator=(std::nullptr_t) {
-		set(nullptr);
-		return *this;
-	}
-	friend void swap(Ptr a, Ptr b) {
-		const pointer v = a.get();
-		a.set(b.get());
-		b.set(v);
-	}
-	// Accept a view directly; fields require .ptr() so assignment isn't misread as copying a value.
-	Ptr& operator=(const V& v) requires(!detail::is_proxy<V>::value) {
-		set(v);
-		return *this;
-	}
-	void set(const V& v) const requires(!detail::is_proxy<V>::value) { set(v.ptr()); }
-	friend bool operator==(const Ptr& p, pointer q) { return p.get() == q; }
-	friend bool operator==(const Ptr& p, const Ptr& q) { return p.get() == q.get(); }
-	friend bool operator==(const Ptr& p, const V& v) requires(!detail::is_proxy<V>::value) {
-		return p.get() == &v;
-	}
-
-private:
-	friend struct detail::Backing;
-	explicit Ptr(void* p) : storage(static_cast<uint8_t*>(p)) {}
-	uint8_t* storage;
-};
-
-struct VptrField {
-	VptrField(const VptrField&) = default;
-	Vtable get() const { return detail::Backing::read<Vtable>(storage); }
-	operator Vtable() const { return get(); }
-	void set(Vtable v) const { detail::Backing::write(storage, v); }
-	gaddr<vptr> ptr() const { return detail::Backing::pointer_to<gaddr<vptr>>(storage); }
-	VptrField& operator=(Vtable v) {
-		set(v);
-		return *this;
-	}
-	VptrField& operator=(const VptrField& o) {
-		set(o.get());
-		return *this;
-	}
-	friend bool operator==(const VptrField& f, Vtable v) { return f.get() == v; }
-	// Resolve a virtual base from this vbptr using entry `index` of its vbtable.
-	template <class B> B virtual_base(uint32_t index) const {
-		const NativeTable* table = get().table();
-		if (!table || !table->bases || index >= table->count) platform::fatal("missing virtual base %u", index);
-		return detail::Backing::at_storage<B>(storage + table->bases[index]);
-	}
-
-private:
-	friend struct detail::Backing;
-	explicit VptrField(void* p) : storage(static_cast<uint8_t*>(p)) {}
-	uint8_t* storage;
-};
-
-// Fixed-size in-place array without bounds checks.
-template <class P, size_t N> struct Array {
-	static constexpr size_t count = N;
-
-	Array(const Array&) = default;
-	Array& operator=(const Array&) = delete;
-	detail::ref_t<P> operator[](uint32_t i) const { return detail::Backing::at_storage<P>(storage + static_cast<ptrdiff_t>(static_cast<int32_t>(i)) * elem_size<P>); }
-	gaddr<layout_t<P>> ptr() const { return detail::Backing::pointer_to<gaddr<layout_t<P>>>(storage); }
-
-private:
-	friend struct detail::Backing;
-	explicit Array(void* p) : storage(static_cast<uint8_t*>(p)) {}
-	uint8_t* storage;
-};
 
 
 // MSVC's vtordisp, the word just before a virtual base, which its thunks
@@ -509,7 +114,7 @@ template <class B> B virtual_base(const Vtable* vbptr, uint32_t index) {
 }
 
 template <class U, class X> U cast(const X& x) {
-	static_assert(!std::is_arithmetic_v<X> && !std::is_enum_v<X>, "an address is a pointer or a gaddr, not a number");
+	static_assert(!std::is_arithmetic_v<X> && !std::is_enum_v<X>, "an address is a pointer, not a number");
 	return detail::Backing::at_storage<U>(detail::Backing::pointer(x));
 }
 
@@ -528,23 +133,6 @@ template <class A, class B> bool same_place(const A& a, const B& b) {
 
 #define CIV3_CONTROL_ACCESSOR(name) auto& name() { return control.name; }
 
-#define CIV3_FIELD(name)                                                                              \
-	::civ3::detail::ref_t<::civ3::proxy_t<decltype(Layout::name)>> name() const {                       \
-		return ::civ3::detail::Backing::field<::civ3::proxy_t<decltype(Layout::name)>>(                 \
-			*this, &Layout::name);                                      \
-	}
-
-// Declare field accessors, runtime for_each_field (value hashing), and
-// compile-time for_each_layout_field (saved-range checks) in layout order.
-#define CIV3_VIEW_FIELDS(...)                                                    \
-	CIV3_FOR_EACH(CIV3_FIELD, __VA_ARGS__)                                  \
-	template <class F> void for_each_field(F&& f) const {                  \
-		CIV3_FOR_EACH(CIV3_VISIT_FIELD, __VA_ARGS__)                        \
-	}                                                                       \
-	template <class Self, class F> static constexpr void for_each_layout_field(F&& f) { \
-		CIV3_FOR_EACH(CIV3_VISIT_LAYOUT_FIELD, __VA_ARGS__)                 \
-	}
-#define CIV3_VISIT_FIELD(name) f(#name, name());
 #define CIV3_VISIT_LAYOUT_FIELD(name)                                        \
 	f(std::type_identity<decltype(Self::name)>{}, std::string_view(#name), \
 	  static_cast<uint32_t>(offsetof(Self, name)));

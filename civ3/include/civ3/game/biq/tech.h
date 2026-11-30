@@ -44,12 +44,12 @@ static_assert(sizeof(Tech) == 0x74);
 
 namespace tech {
 
-gaddr<int32_t> init(Tech* t);
-int32_t read(Tech* t, gaddr<CrtFile> file);
+int32_t* init(Tech* t);
+int32_t read(Tech* t, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Tech* t, gaddr<CrtFile> file);
+int32_t write(Tech* t, CrtFile* file);
 
 } // namespace tech
 

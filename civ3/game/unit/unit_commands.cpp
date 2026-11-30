@@ -18,7 +18,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/replay.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
@@ -178,14 +178,14 @@ City* nearest_city(Unit* u) {
 
 // The text of a choice of the telepad's popup, as select_transport writes a
 // transport's: strcat's onto temp_str.
-void append(civ3::gaddr<const char> s) {
-	civ3::gaddr<char> end = civ3::temp_str().ptr();
-	while (civ3::deref(end.as<uint8_t>()).get()) end += 1;
+void append(const char* s) {
+	char* end = civ3::temp_str().ptr();
+	while ((*civ3::cast<uint8_t*>(end))) end += 1;
 	uint8_t b;
 	do {
-		b = civ3::deref(s.as<const uint8_t>()).get();
+		b = (*civ3::cast<const uint8_t*>(s));
 		s += 1;
-		civ3::deref(end.as<uint8_t>()) = b;
+		(*civ3::cast<uint8_t*>(end)) = b;
 		end += 1;
 	} while (b);
 }
@@ -230,8 +230,7 @@ namespace civ3::units {
 // index unchecked, as the original does) and its place on the map first.
 // The walks keep their next slot in the command's argument slot.
 bool can_perform_command(Unit* u, uint32_t command) {
-	civ3::storage_t<int32_t> slot_storage = static_cast<int32_t>(command);
-	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
+	int32_t slot = static_cast<int32_t>(command);
 	const int32_t used = u->moves_used;
 	if (civ3::clamp_int(max_move_points(u) - used, 0, most_points) <= 0) return false;
 	UnitType* t = civ3::scenario::unit_type(u->type);
@@ -257,8 +256,8 @@ bool can_perform_command(Unit* u, uint32_t command) {
 			// Unload: what it carries, and not at sea or an army's.
 			IdList* units = &the_unit_list();
 			int32_t n = 0;
-			for (auto id = civ3::map::first_unit_at(x, y, slot.ptr()); id != -1;
-			     id = tile_units::get(&the_tile_units(), slot.get(), slot.ptr())) {
+			for (auto id = civ3::map::first_unit_at(x, y, &slot); id != -1;
+			     id = tile_units::get(&the_tile_units(), slot, &slot)) {
 				Unit* v{civ3::cast<Unit*>((id_list::object(units, id)))};
 				if (v && v->container == u->id)
 					n = n + civ3::units::carried_count(v) + 1;
@@ -302,8 +301,8 @@ bool can_perform_command(Unit* u, uint32_t command) {
 			// Teleport: from its tile's telepads, else to the best one's.
 			if (u->container != -1) return false;
 			if (!biq::unit_type::has_action(t, command)) return false;
-			civ3::storage_t<Unit*> telepad_storage{};
-			if (find_telepad(u, civ3::teleport_x(), civ3::teleport_y(), false, &civ3::local_view<Unit*>(telepad_storage)))
+			Unit* telepad_storage{};
+			if (find_telepad(u, civ3::teleport_x(), civ3::teleport_y(), false, &telepad_storage))
 				return true;
 			return find_teleport_target(u, reinterpret_cast<int32_t*>(&civ3::teleport_x()), reinterpret_cast<int32_t*>(&civ3::teleport_y()));
 		}
@@ -476,8 +475,8 @@ bool can_rescue_captive(Unit* u) {
 	if (u->captive_race != -1) return false;
 	const int32_t x = u->x, y = u->y;
 	if (!map::in_bounds(&the_map(), x, y)) return false;
-	civ3::storage_t<int32_t> s_storage{};
-	const Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const Stack s{&s_storage};
 	IdList* units = &the_unit_list();
 	const auto race = [&](int32_t p) { return int32_t{civ3::player(p)->race}; };
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
@@ -533,7 +532,7 @@ void rescue_captive(Unit* u) {
 		if (race(v->owner) == race(civ3::game::the_interface().screen_player()) && !(the_game().flags & civs_allied) &&
 		    !any_flag()) {
 			civ3::game::Popup form(civ3::game::PopupKind::shared);
-			const gaddr<const char> leader =
+			const char* const leader =
 			    players::leader_name(civ3::player(u->owner));
 			engine::text_param_string(0, leader, -1, -1);
 			const uint32_t flag = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? network_popup : 0;
@@ -553,13 +552,11 @@ void rescue_captive(Unit* u) {
 bool can_hurry_production(Unit* u, City* city, bool strict) {
 	if (!city) city = civ3::map::city_at(u->x, u->y);
 	if (!city) return false;
-	civ3::storage_t<int32_t> type_storage{};
-	const civ3::Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
-	civ3::storage_t<int32_t> id_storage{};
-	const civ3::Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
-	civ3::cities::get_order(city, type.ptr(), id.ptr());
-	if (type.get() != City::improvement) return false;
-	const int32_t building = id.get();
+	int32_t type{};
+	int32_t id{};
+	civ3::cities::get_order(city, &type, &id);
+	if (type != City::improvement) return false;
+	const int32_t building = id;
 	Building* b = civ3::scenario::building(building);
 	const auto wonderish = [&] { return (b->characteristics & (wonder | small_wonder)) != 0; };
 	const auto cost = [&] {
@@ -592,12 +589,11 @@ bool can_airlift(Unit* u) {
 // below the entry esp.
 bool can_airdrop(Unit* u) {
 	if (civ3::scenario::unit_type(u->type)->unit_class == UnitType::air) {
-		civ3::storage_t<int32_t> next_storage{};
-		const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+		int32_t next{};
 		IdList* units = &the_unit_list();
 		int32_t n = 0;
-		for (auto id = civ3::map::first_unit_at(u->x, u->y, next.ptr());
-		     id != -1; id = tile_units::get(&the_tile_units(), next.get(), next.ptr())) {
+		for (auto id = civ3::map::first_unit_at(u->x, u->y, &next);
+		     id != -1; id = tile_units::get(&the_tile_units(), next, &next)) {
 			Unit* v{civ3::cast<Unit*>((id_list::object(units, id)))};
 			if (v && v->container == u->id)
 				n = n + civ3::units::carried_count(v) + 1;
@@ -667,13 +663,11 @@ bool check_rebase_target(Unit* u, int32_t x, int32_t y) {
 // walk's next slot is in y's argument slot (the original keeps it in x's),
 // which the `ret` pops, the number's text a local 0x50 below the
 // entry esp.
-bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> out) {
+bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, Unit** out) {
 	civ3::game::Popup popup(civ3::game::PopupKind::telepad);
-	int32_t y_slot_storage = y;
-	civ3::storage_t<int32_t> number_storage{};
-	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(y_slot_storage);
-	civ3::deref(out) = nullptr;
+	int32_t next = y;
+	int32_t number{};
+	(*out) = nullptr;
 	Map* map = &the_map();
 	if (!map::in_bounds(map, x, y)) return false;
 	const int32_t owner = u->owner;
@@ -684,7 +678,7 @@ bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> ou
 	    city && cities::can_teleport(city, u))
 		return true;
 	if (!map::in_bounds(map, x, y)) return false;
-	const Stack s{next.ptr()};
+	const Stack s{&next};
 	IdList* units = &the_unit_list();
 	int32_t found = 0;
 	Unit* first = nullptr;
@@ -693,7 +687,7 @@ bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> ou
 		if (!v || v->owner != owner || !can_carry_by_telepad(v, u)) continue;
 		++found;
 		if (!ask) {
-			civ3::deref(out) = v;
+			(*out) = v;
 			return true;
 		}
 		if (found == 1) first = v;
@@ -703,22 +697,22 @@ bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> ou
 		append(::civ3::source_literals::str_space.ptr());
 		append(::civ3::source_literals::str_open_paren.ptr());
 
-		append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::space_available / 4]));
+		append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::space_available / 4)]));
 		append(::civ3::source_literals::str_space.ptr());
 		const int32_t left = hit_points_left(v) - 1 > 0 ? hit_points_left(v) - 1 : 0;
-		civ3::crt::write_decimal(number.ptr().as<char>(), left);
-		append(number.ptr().as<const char>());
+		civ3::crt::write_decimal(civ3::cast<char*>(&number), left);
+		append(civ3::cast<const char*>(&number));
 		append(::civ3::source_literals::str_close_paren.ptr());
 		popup.add_choice(civ3::temp_str().ptr(), v->id);
 	}
 	if (found == 0) return false;
 	if (found == 1 || !at_screen()) {
-		civ3::deref(out) = first;
+		(*out) = first;
 		return static_cast<bool>(first);
 	}
 	const auto choice = popup.show();
 	Unit* picked = find_unit(units, choice);
-	civ3::deref(out) = picked;
+	(*out) = picked;
 	return static_cast<bool>(picked);
 }
 
@@ -726,22 +720,22 @@ bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> ou
 // explored, with a telepad of its owner's to carry it there (find_telepad,
 // unasked, whose result goes into y's argument slot).
 bool check_teleport_target(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<Unit*> result_storage{};
+	Unit* result_storage{};
 	if ((civ3::map::tile_at(x, y)->is_water() != 0)) return false;
 	const int32_t owner = u->owner;
 	const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::player(owner)->id) & 31);
 	if (!(civ3::map::tile_at(x, y)->explored & bit)) return false;
-	return find_telepad(u, x, y, false, &civ3::local_view<Unit*>(result_storage));
+	return find_telepad(u, x, y, false, &result_storage);
 }
 
 // The telepad its AI likes best (its vtable's unknown_2c) of its owner's
 // units and cities, in `out_x` and `out_y` (-1 for none), and whether it can
 // teleport there; the telepad's result is in out_y's argument slot.
-bool find_teleport_target(Unit* u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
-	civ3::storage_t<Unit*> telepad_storage{};
-	civ3::deref(out_x) = M32;
+bool find_teleport_target(Unit* u, int32_t* out_x, int32_t* out_y) {
+	Unit* telepad_storage{};
+	(*out_x) = M32;
 	int32_t best = 0;
-	civ3::deref(out_y) = M32;
+	(*out_y) = M32;
 	IdList* units = &the_unit_list();
 	for (int32_t id = 0; id <= units->last; ++id) {
 		Unit* v = find_unit(units, id);
@@ -749,8 +743,8 @@ bool find_teleport_target(Unit* u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
 		const auto score = u->ai_site_value(v->x, v->y, nullptr);
 		if (score <= best) continue;
 		best = score;
-		civ3::deref(out_x) = static_cast<uint32_t>(v->x);
-		civ3::deref(out_y) = static_cast<uint32_t>(v->y);
+		(*out_x) = static_cast<uint32_t>(v->x);
+		(*out_y) = static_cast<uint32_t>(v->y);
 	}
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
@@ -762,13 +756,13 @@ bool find_teleport_target(Unit* u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
 		const auto score = static_cast<int32_t>(u->ai_site_value(cx, cy, city));
 		if (score <= best) continue;
 		best = score;
-		civ3::deref(out_x) = static_cast<uint32_t>(cx);
-		civ3::deref(out_y) = static_cast<uint32_t>(cy);
+		(*out_x) = static_cast<uint32_t>(cx);
+		(*out_y) = static_cast<uint32_t>(cy);
 	}
-	const auto x = static_cast<int32_t>(civ3::deref(out_x).get()), y = static_cast<int32_t>(civ3::deref(out_y).get());
+	const auto x = static_cast<int32_t>((*out_x)), y = static_cast<int32_t>((*out_y));
 	Map* map = &the_map();
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return false;
-	return find_telepad(u, x, y, false, &civ3::local_view<Unit*>(telepad_storage));
+	return find_telepad(u, x, y, false, &telepad_storage);
 }
 
 // The original asks the target's tile before the unit's; a land unit may
@@ -798,13 +792,11 @@ bool can_stealth_attack(Unit* u, Unit* target) {
 // meets: it resizes only a full vector, whatever an earlier call left.
 // The walk's next slot is x's argument slot, as the original's, and the
 // growth's fill a local 4 below the entry esp.
-bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool ask, civ3::gaddr<Unit*> out) {
+bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool ask, Unit** out) {
 	civ3::game::Popup chooser(civ3::game::PopupKind::stealth_target);
-	int32_t x_slot_storage = x;
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(x_slot_storage);
-	civ3::storage_t<int32_t> fill_storage{};
-	civ3::Local<int32_t> fill = civ3::local_view<int32_t>(fill_storage);
-	if (out) civ3::deref(out) = nullptr;
+	int32_t next = x;
+	int32_t fill{};
+	if (out) (*out) = nullptr;
 	if (!(civ3::scenario::unit_type(u->type)->actions[UnitType::special_actions] & stealth_attack)) return false;
 	if (City* city = civ3::map::city_at(x, y); city && cities::stops_stealth_attack(city))
 		return false;
@@ -816,10 +808,10 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 	IdList* units = &the_unit_list();
 	biq::IntVector* candidates = &civ3::stealth_target_candidates();
 	const auto size = [&]() -> uint32_t {
-		const civ3::gaddr<int32_t> first = candidates->first;
-		return first ? static_cast<uint32_t>(candidates->last.elements_since(first)) : 0;
+		int32_t* const first = candidates->first;
+		return first ? static_cast<uint32_t>(static_cast<int32_t>(candidates->last - first)) : 0;
 	};
-	const Stack s{next.ptr()};
+	const Stack s{&next};
 	int32_t count = 0;
 	for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 		Unit* v = find_unit(units, id);
@@ -836,7 +828,7 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 		}
 		if (static_cast<uint32_t>(count) > size()) {
 			fill = 0;
-			civ3::int_vector::insert(candidates, candidates->last, static_cast<uint32_t>(count) + candidates_room - size(), fill.ptr());
+			civ3::int_vector::insert(candidates, candidates->last, static_cast<uint32_t>(count) + candidates_room - size(), &fill);
 		}
 		candidates->first[count - 1] = v->id;
 	}
@@ -844,7 +836,7 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 	if (popup) {
 		const auto choice = chooser.show();
 		Unit* picked = find_unit(units, choice);
-		civ3::deref(out) = picked;
+		(*out) = picked;
 		return static_cast<bool>(picked);
 	}
 	// Its AI's choice: the one it values most, a king at once.
@@ -854,10 +846,10 @@ bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool a
 		const auto value = static_cast<int32_t>(u->ai_target_value(v));
 		if (value <= best && !type_or_army_has(v, UnitType::king)) continue;
 		best = value;
-		civ3::deref(out) = v;
+		(*out) = v;
 		if (type_or_army_has(v, UnitType::king)) break;
 	}
-	return static_cast<bool>(civ3::deref(out));
+	return static_cast<bool>((*out));
 }
 
 // A telepad of a type with the telepad action (or bit 28 of the word) for a

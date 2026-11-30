@@ -10,7 +10,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
@@ -60,7 +60,7 @@ ReplayCityTile* slot(uint32_t i) {
 // initialize them as free, matching the slots freed by razed cities.
 void keep(int32_t x, int32_t y) {
 	ReplayCityTile fill_storage{};
-	ReplayCityTile* fill = civ3::local_view<ReplayCityTile>(fill_storage);
+	ReplayCityTile* fill = &fill_storage;
 	for (uint32_t i = 0; i < civ3::int_vector::pairs_count(&civ3::the_replay_city_tiles()); ++i) {
 		if (slot(i)->x < 0) {
 			slot(i)->set(x, y);

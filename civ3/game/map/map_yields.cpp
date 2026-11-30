@@ -32,7 +32,6 @@ namespace {
 
 using civ3::City;
 using civ3::Map;
-using civ3::Ptr;
 using civ3::Tile;
 namespace biq = civ3::biq;
 

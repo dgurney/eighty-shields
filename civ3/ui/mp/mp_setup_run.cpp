@@ -19,7 +19,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/game.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_connect.h"
@@ -67,9 +67,9 @@ DrawingFont* font(int32_t size) { return civ3::ui::font_get(size, 0); }
 
 // The screen's text set to `text`: its first byte cleared, then the text
 // appended, as the originals' inlined strcpy and strcat.
-gaddr<char> set_text(MpSession* self, gaddr<const char> text) {
+char* set_text(MpSession* self, const char* text) {
 	self->text[0] = 0;
-	self->text.assign(cstr::view(chars(text)));
+	self->text.assign(cstr::view(text));
 	return self->text.ptr();
 }
 
@@ -84,7 +84,7 @@ void clear_choices(MpSetupSlot* slot) {
 	list->lines() = 0;
 }
 
-void add(MpSetupSlot* slot, gaddr<char> text, int32_t id) {
+void add(MpSetupSlot* slot, char* text, int32_t id) {
 	civ3::ui::picker_add(&slot->picker, text, id);
 }
 
@@ -105,10 +105,10 @@ void mp_session_load_art(MpSession* self) {
 	// The surface the art is read into, where the original's frame has it;
 	// the calls go below it.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	Scenario* scenario = &civ3::the_scenario();
-	const auto read = [&](gaddr<const char> name, uint32_t flags) {
-		const gaddr<char> path = paths::scenario_resolve(scenario, gaddr<const char>(name), true);
+	const auto read = [&](const char* name, uint32_t flags) {
+		char* const path = paths::scenario_resolve(scenario, static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, flags);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -172,7 +172,7 @@ void place_own_row(MpSession* self) {
 void make_ready_buttons(MpSession* self) {
 	for (int32_t k = 1; k < 8; ++k) {
 		Button* button = &self->ready_buttons[k];
-		button_create(button, gaddr<const char>(nullptr), k, 0x3a7, 0x9c + MpSession::row_height * (k - 1), 0x18, 0x17, self, 0u);
+		button_create(button, static_cast<const char*>(nullptr), k, 0x3a7, 0x9c + MpSession::row_height * (k - 1), 0x18, 0x17, self, 0u);
 		for (uint32_t s = 0; s < 3; ++s) button->images[s] = &self->ready_sprites[s];
 		civ3::cast<::civ3::Window*>(button)->close();
 	}
@@ -195,7 +195,7 @@ void mp_session_fill_civs(MpSession* self) {
 		for (; civ < civ3::the_scenario().civilization_count; ++civ) {
 			self->text[0] = 0;
 			biq::Civilization* record = &civ3::the_scenario().civilizations[civ];
-			self->text.assign(cstr::view(chars(record->get_noun())));
+			self->text.assign(cstr::view((record->get_noun())));
 			add(slot, self->text.ptr(), civ);
 		}
 		set_text(self, civ3::labels::get(0x478));
@@ -237,9 +237,9 @@ void mp_session_fill_settings(MpSession* self) {
 	// The world's sizes, by their records' names, and random (0x884) last.
 	for (int32_t k = 0; k <= 5; ++k) {
 		self->text[0] = 0;
-		const gaddr<char> name = k == 5 ? civ3::labels::get(0x884)
+		char* const name = k == 5 ? civ3::labels::get(0x884)
 		                                : civ3::the_scenario().world_sizes[k].name.ptr();
-		self->text.assign(cstr::view(chars(name)));
+		self->text.assign(cstr::view(name));
 		add(setting(MpSetupSlot::world_size), self->text.ptr(), k);
 	}
 	for (int32_t k = -1; k <= 4; ++k) add_label(MpSetupSlot::barbarians, k == 4 ? 0x884 : 0x81c + 4 * static_cast<uint32_t>(k), k + 1);
@@ -268,7 +268,7 @@ void mp_session_fill_settings(MpSession* self) {
 
 void mp_session_fill_players(MpSession* self, int32_t) {
 	Surface* surface = &self->form.surface;
-	const auto width = [&](gaddr<const char> text) {
+	const auto width = [&](const char* text) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width(surface, text));
 	};
 	// Whether the name fits the field with the ellipsis after it.
@@ -296,10 +296,10 @@ void mp_session_fill_players(MpSession* self, int32_t) {
 							self->text.data()[static_cast<int32_t>(length) - 1] = 0;
 						} while (!fits());
 					}
-					self->text.append(cstr::view(chars(::civ3::source_literals::str_ellipsis.ptr())));
+					self->text.append(cstr::view((::civ3::source_literals::str_ellipsis.ptr())));
 				}
 			} else {
-				self->text.assign(cstr::view(chars(civ3::labels::get(0xa8))));
+				self->text.assign(cstr::view((civ3::labels::get(0xa8))));
 			}
 			add(slot, self->text.ptr(), mp_player::person);
 		}
@@ -361,7 +361,7 @@ uint8_t mp_session_set_up(MpSession* self) {
 	// that the original picks after asking jgl (IsRGB565, pcx.h).
 	TextField* field = &self->chat_field;
 	civ3::ui::text_field_create(field, 0x2c, 0x2d6, 0x376, 0x18, civ3::cast<civ3::Window*>(self), 0);
-	text_field_set_text(field, ::civ3::source_literals::str_none.ptr().as<int8_t>());
+	text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	civ3::ui::text_field_set_limit(field, 0x104);
 	Surface* field_surface = &field->form.surface;
 	field->background = static_cast<int32_t>(0x80007fdbu);
@@ -400,7 +400,7 @@ uint8_t mp_session_set_up(MpSession* self) {
 	// Game* Limits, below the settings.
 	Button* limits = &self->limits_button;
 	const int32_t w = self->limits_sprites[0].width, h = self->limits_sprites[0].height;
-	button_create(limits, gaddr<const char>(civ3::labels::get(0x8c)), 0x10, 0x7d, 0x299, w, h, self, 0u);
+	button_create(limits, static_cast<const char*>(civ3::labels::get(0x8c)), 0x10, 0x7d, 0x299, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) limits->images[k] = &self->limits_sprites[k];
 	civ3::engine::surface_set_font(&limits->control.form.surface, font(0xe), nullptr, nullptr, nullptr);
 	civ3::cast<::civ3::Window*>(limits)->refresh();
@@ -431,18 +431,18 @@ uint8_t mp_session_set_up(MpSession* self) {
 		// the connection's (the original's strcat of "").
 		const auto forget = [&] {
 			::civ3::mp_join_name()[0] = 0;
-			mp_join_connect().append(cstr::view(chars(::civ3::source_literals::str_none.ptr())));
+			mp_join_connect().append(cstr::view((::civ3::source_literals::str_none.ptr())));
 			::civ3::mp_join_direct() = 0;
 			::civ3::mp_join_pending() = 0;
 			self->session_joining = 0;
 		};
 		if (!joined) {
 			GamePopup popup_storage{};
-			GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+			GamePopup* popup = &popup_storage;
 			construct_game_popup(popup);
 			// This call selects the base table even when the popup has a derived vtable.
-			using ReadScript = Code<int32_t(Popup*, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t)>;
-			const ReadScript read_script = civ3::class_method<int32_t(Popup*, gaddr<const char>, gaddr<const char>, int32_t, uint32_t,
+			using ReadScript = Code<int32_t(Popup*, const char*, const char*, int32_t, uint32_t, uint32_t, uint32_t)>;
+			const ReadScript read_script = civ3::class_method<int32_t(Popup*, const char*, const char*, int32_t, uint32_t,
 			                                                          uint32_t, uint32_t)>(CIV3_VTABLE(popup_vtable), Popup::text_slot);
 			read_script(&popup->popup, script_path().ptr(), ::civ3::source_literals::str_mp_connect_failed.ptr(), -1, 0, 0, 0);
 			popup_show(civ3::cast<Popup*>(popup), 0, 0);
@@ -462,10 +462,10 @@ uint8_t mp_session_set_up(MpSession* self) {
 	}
 	// The close box.
 	Button* close = &self->close_button;
-	button_create(close, gaddr<const char>(nullptr), 0x11, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
+	button_create(close, static_cast<const char*>(nullptr), 0x11, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &advisor_close_sprites()[k];
 	set_text(self, civ3::labels::get(0x6f0));
-	button_set_tooltip(close, self->text.ptr().as<const char>());
+	button_set_tooltip(close, civ3::cast<const char*>(self->text.ptr()));
 	civ3::cast<::civ3::Window*>(close)->close();
 	return 1;
 }
@@ -531,7 +531,7 @@ int32_t mp_session_run(MpSession* self) {
 		::civ3::gamespy_peer() = 0;
 	}
 	::civ3::mp_join_name()[0] = 0;
-	mp_join_connect().append(cstr::view(chars(::civ3::source_literals::str_none.ptr())));
+	mp_join_connect().append(cstr::view((::civ3::source_literals::str_none.ptr())));
 	::civ3::mp_join_direct() = 0;
 	::civ3::mp_join_pending() = 0;
 	const int32_t result = self->result;

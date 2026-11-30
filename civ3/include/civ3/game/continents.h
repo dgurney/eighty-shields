@@ -11,7 +11,7 @@ namespace civ3::continent {
 
 Continent* construct(Continent* self);
 void reset(Continent* self, int32_t water);
-int32_t read(Continent* self, gaddr<CrtFile> file);
+int32_t read(Continent* self, CrtFile* file);
 
 } // namespace civ3::continent
 
@@ -29,12 +29,12 @@ int32_t record_size(Continent* self);
 
 namespace civ3::map {
 
-Continent* landmass_list_add(IdList* list, gaddr<int32_t> id_out);
+Continent* landmass_list_add(IdList* list, int32_t* id_out);
 void make_continents(Map* map, int32_t count);
 void clear_continents(Map* map);
 Continent* add_continent(Map* map, Continent* from);
 void finish_continents(Map* map);
-void reorder_continents(Map* map, gaddr<int32_t> order);
+void reorder_continents(Map* map, int32_t* order);
 
 } // namespace civ3::map
 

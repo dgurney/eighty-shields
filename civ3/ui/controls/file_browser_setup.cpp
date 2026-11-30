@@ -3,7 +3,7 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/raw.h"
 #include "civ3/crt/host.h"
@@ -44,8 +44,8 @@ namespace civ3::ui {
 namespace {
 
 // strcat as the compiler inlines it.
-void append(gaddr<char> to, gaddr<const char> s) {
-	copy_forward(raw_bytes(to) + std::strlen(chars(to)), raw_bytes(s), static_cast<uint32_t>(std::strlen(chars(s))) + 1);
+void append(char* to, const char* s) {
+	copy_forward(raw_bytes(to) + std::strlen(to), raw_bytes(s), static_cast<uint32_t>(std::strlen(s)) + 1);
 }
 
 // The longest file and folder the browser takes, without the NUL.
@@ -119,7 +119,7 @@ int32_t file_browser_load_icons() {
 	// The scratch surface jackal.pcx is read into, where the original's
 	// frame has it; the calls go below it.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	const uint32_t error = civ3::engine::pcx_read(surface, ::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 10, 0xec, 0);
 	uint32_t result = 0;
@@ -140,64 +140,64 @@ int32_t file_browser_load_icons() {
 	return static_cast<int32_t>(result);
 }
 
-int32_t file_browser_add_extension(FileBrowser* self, gaddr<const char> extension) {
+int32_t file_browser_add_extension(FileBrowser* self, const char* extension) {
 	if (self->extension_count == 4) return 1;
 	if (!extension) return 0x10;
-	const gaddr<char> slot = self->extension(self->extension_count);
-	chars(slot)[0] = 0;
-	if (static_cast<uint32_t>(std::strlen(chars(extension))) > FileBrowser::extension_size - 1) return 3;
+	char* const slot = self->extension(self->extension_count);
+	slot[0] = 0;
+	if (static_cast<uint32_t>(std::strlen(extension)) > FileBrowser::extension_size - 1) return 3;
 	append(slot, extension);
 	self->extension_count += 1;
 	return 0;
 }
 
-int32_t file_browser_set_start_folder(FileBrowser* self, gaddr<const char> folder) {
-	const gaddr<char> to = self->start_folder.ptr();
+int32_t file_browser_set_start_folder(FileBrowser* self, const char* folder) {
+	char* const to = self->start_folder.ptr();
 	if (!folder) {
-		chars(to)[0] = 0;
+		to[0] = 0;
 		return 0;
 	}
-	if (static_cast<uint32_t>(std::strlen(chars(folder))) > path_max) return 3;
-	chars(to)[0] = 0;
+	if (static_cast<uint32_t>(std::strlen(folder)) > path_max) return 3;
+	to[0] = 0;
 	append(to, folder);
 	return 0;
 }
 
-int32_t file_browser_set_file(FileBrowser* self, gaddr<const char> path) {
+int32_t file_browser_set_file(FileBrowser* self, const char* path) {
 	civ3::FixedString<0x104> copy_storage{};
 	if (!path) {
 		self->file[0] = 0;
 		return 0;
 	}
-	if (static_cast<uint32_t>(std::strlen(chars(path))) > path_max) return 3;
+	if (static_cast<uint32_t>(std::strlen(path)) > path_max) return 3;
 	// The path's copy, cut at its last '\' (but its first byte), stays where
 	// the original's frame has it: its folder goes to the start folder's
 	// setter, whose call goes below it.
-	const gaddr<char> copy = copy_storage.ptr();
-	chars(copy)[0] = 0;
+	char* const copy = copy_storage.ptr();
+	copy[0] = 0;
 	append(copy, path);
-	gaddr<char> slash = copy + static_cast<int32_t>(std::strlen(chars(copy)));
-	while (slash != copy && chars(slash)[0] != '\\') slash -= 1;
-	gaddr<char> name = copy, folder = nullptr;
+	char* slash = copy + static_cast<int32_t>(std::strlen(copy));
+	while (slash != copy && slash[0] != '\\') slash -= 1;
+	char* name = copy, *folder = nullptr;
 	if (slash != copy) {
-		chars(slash)[0] = 0;
+		slash[0] = 0;
 		name = slash + 1;
 		folder = copy;
 	}
 	self->file[0] = 0;
 	append(self->file.ptr(), name);
 	// A drive's folder ends with its '\' again.
-	if (folder && chars(folder + 1)[0] == ':') append(folder, ::civ3::source_literals::str_backslash.ptr());
-	file_browser_set_start_folder(self, gaddr<const char>(folder));
+	if (folder && (folder + 1)[0] == ':') append(folder, ::civ3::source_literals::str_backslash.ptr());
+	file_browser_set_start_folder(self, static_cast<const char*>(folder));
 	return 0;
 }
 
-bool file_browser_hides(FileBrowser* self, gaddr<const char> name) {
+bool file_browser_hides(FileBrowser* self, const char* name) {
 	if (!self->extension_count) return false;
-	const size_t dot = cstr::view(chars(name)).rfind('.');
+	const size_t dot = cstr::view(name).rfind('.');
 	if (dot == std::string_view::npos) return true;
 	for (int32_t k = 0; k < self->extension_count; ++k)
-		if (crt::same_ignoring_case(name.as<char>() + static_cast<int32_t>(dot), self->extension(k))) return false;
+		if (crt::same_ignoring_case(civ3::cast<char*>(name) + static_cast<int32_t>(dot), self->extension(k))) return false;
 	return true;
 }
 
@@ -247,7 +247,7 @@ uint32_t civ3::ui::file_browser_up_icon_destroy() { return civ3::ui::destroy_ico
 
 void civ3::ui::file_browser_row_icon(Form* form, uint32_t kind, uint32_t, int32_t x, int32_t y, int32_t height) {
 	if (!civ3::list_box_drawing()) return;
-	if (JglObject* jgl = &*the_jgl()) jgl->set_sprite_scale(1, 1, 1);
+	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	Sprite* sprite = nullptr;
 	switch (kind) {
 	case 0: sprite = &folder_icon.sprite(); break;
@@ -277,7 +277,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	// The scratch surface the original constructs (and nothing uses), where
 	// its frame has it; the calls go below it.
 	Surface surface_storage{};
-	civ3::Surface* surface = civ3::local_view<Surface>(surface_storage);
+	civ3::Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	const auto done = [&](uint32_t result) {
 		civ3::engine::surface_destruct(surface);
@@ -289,7 +289,7 @@ uint32_t civ3::ui::file_browser_open(FileBrowser* self, uint32_t, Window* owner,
 	ui::file_browser_close(self);
 	civ3::copy_forward(civ3::raw_bytes(&the_file_browser_settings()), civ3::raw_bytes(settings), sizeof(FileBrowserSettings));
 	self->window = parent;
-	if (JglObject* jgl = &*the_jgl()) jgl->set_sprite_scale(1, 1, 1);
+	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	if (flags & FileBrowser::own_icons) {
 		if (const auto error = static_cast<uint32_t>(ui::file_browser_load_icons())) return done(error);
 	}

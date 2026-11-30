@@ -38,8 +38,7 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 	// The box's id and the amount's digits, where the original's frame has
 	// them; the calls go below it.
 
-	civ3::storage_t<uint32_t> id_at_storage{};
-	const auto id_at = civ3::local_view<uint32_t>(id_at_storage);
+	uint32_t id_at{};
 	civ3::FixedString<0x50> digits{};
 	Popup* popup = civ3::cast<Popup*>(civ3::ui::get_popup_form());
 	Civilopedia* pedia = &the_civilopedia();
@@ -52,7 +51,7 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error("diplomacy_form_right_click");
 		return pixels / height;
 	};
-	const auto open = [&](gaddr<const char> key) { civilopedia_open(pedia, key, uint8_t{1}); };
+	const auto open = [&](const char* key) { civilopedia_open(pedia, key, uint8_t{1}); };
 
 	// The lists of what can be traded: ours and theirs, down to where a
 	// network game with a person shows the expressions, four radio buttons
@@ -108,8 +107,8 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 	}
 
 	// The table: an offer of gold, whose amount a popup asks anew.
-	if (region_map_at(&self->boxes, x, y, id_at.ptr(), gaddr<uint32_t>(nullptr)) == -1) return paint();
-	if (id_at.get() != DiplomacyForm::table_box || !trading()) return paint();
+	if (region_map_at(&self->boxes, x, y, &id_at, static_cast<uint32_t*>(nullptr)) == -1) return paint();
+	if (id_at != DiplomacyForm::table_box || !trading()) return paint();
 	const bool in_rows = y >= 0x1cc && y <= 0x21c;
 	const bool theirs = x >= 0x13c && x <= 0x205 && in_rows && !person();
 	if (!theirs && !(x >= 0x205 && x <= 0x2ce && in_rows)) return paint();
@@ -122,7 +121,7 @@ void diplomacy_form_right_click(DiplomacyForm* self, int32_t x, int32_t y) {
 	}
 	if (offer->item[0] != static_cast<int32_t>(gold)) return paint();
 	civ3::temp_str()[0] = 0;
-	crt::write_decimal(digits.ptr().as<char>(), offer->item[2]);
+	crt::write_decimal(civ3::cast<char*>(digits.ptr()), offer->item[2]);
 	civ3::temp_str().append(digits.view());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, civ3::temp_str().ptr(), 0x44, 0);
 	popup->prepare_to_show();

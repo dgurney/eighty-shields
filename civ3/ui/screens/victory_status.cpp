@@ -71,7 +71,7 @@ void refresh(VictoryStatus* self) { civ3::cast<::civ3::Window*>(self)->refresh()
 void convert_range(VictoryStatus* self, HistoryTurn* first) {
 	HistoryTurn* t = first;
 	const auto walk = [&](int32_t end, bool to_turns) {
-		for (HistoryTurn* next = &*t->next; next; next = t->next) {
+		for (HistoryTurn* next = t->next; next; next = t->next) {
 			if ((to_turns ? next->year : next->turn) > end) break;
 			t = next;
 		}
@@ -236,7 +236,7 @@ void victory_status_picker_open(VictoryStatusPicker* self) {
 
 void victory_status_picker_chosen(VictoryStatusPicker* self) {
 	VictoryStatus* screen(self->screen);
-	HistoryTurn* first = &*the_history().first;
+	HistoryTurn* first = the_history().first;
 	if (self->which == 0) {
 		screen->page = self->picker.chosen;
 	} else if (self->which == 1) {
@@ -253,9 +253,9 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	// original's frame (their addresses go to the callees); the calls below.
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	engine::surface_construct(surface);
 	self->turn_scores = 0;
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
@@ -267,9 +267,9 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 		engine::surface_destruct(surface);
 		return;
 	}
-	const auto load = [&](gaddr<const char> name, Sprite* into) {
+	const auto load = [&](const char* name, Sprite* into) {
 		engine::surface_init(surface, static_cast<uint32_t>(the_scenario().screen_width), static_cast<uint32_t>(the_scenario().screen_height), 0, 1, 0, 0);
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 		const Size z = jgl_size(surface);
 		engine::sprite_copy_surface(into, surface, 0, 0, z.width, z.height, 1, 1);
@@ -289,7 +289,7 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	self->page = VictoryStatus::status;
 	Surface* surface_to_draw = &self->form.surface;
 	DrawingFont* default_font(0);
-	engine::surface_set_font(surface_to_draw, &*self->text_font, default_font, default_font, default_font);
+	engine::surface_set_font(surface_to_draw, self->text_font, default_font, default_font, default_font);
 	const int32_t picker_x = width_of(self, label::show) + left + 0xa0;
 
 	// The pages' picker: its drop list emptied, then its choices.
@@ -324,7 +324,7 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	self->pickers[0].screen = self;
 	picker_create(picker, picker_x, top + 0x29c, most + 0x19, self->histograph_art.height - 0x29f, &self->form.window, 0);
 	civ3::ui::list_part_set_fonts(drop_list->base(), civ3::cast<civ3::DrawingFont*>(self->graph_font), nullptr, nullptr);
-	engine::surface_set_font(&picker->field.form.surface, &*self->graph_font, default_font, default_font, default_font);
+	engine::surface_set_font(&picker->field.form.surface, self->graph_font, default_font, default_font, default_font);
 	civ3::ui::picker_select(picker, self->page);
 	// The drop list's cursor on the row of the page, as the original inlines
 	// its seek, and that row's id the page.
@@ -346,11 +346,11 @@ void victory_status_set_up(VictoryStatus* self, bool small) {
 	const int32_t bx = left + 0x3b8, by = top + 0x2ce;
 	engine::sprite_draw(&art_assets::exit_box_sprite(), surface_to_draw, static_cast<uint32_t>(bx), static_cast<uint32_t>(by), nullptr);
 	Button* close_button = &self->close_button;
-	button_create(close_button, gaddr<const char>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self, 0u);
+	button_create(close_button, static_cast<const char*>(nullptr), VictoryStatus::close_id, bx, by, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close_button->images[k] = &advisor_close_sprites()[k];
 	civ3::temp_str()[0] = 0;
 	civ3::temp_append(civ3::labels::get(label::exit));
-	button_set_tooltip(close_button, civ3::temp_str().ptr().as<const char>());
+	button_set_tooltip(close_button, civ3::cast<const char*>(civ3::temp_str().ptr()));
 	civ3::cast<::civ3::Window*>(close_button)->close();
 
 	// The scroll bar, where the ranking lists more than its rows.

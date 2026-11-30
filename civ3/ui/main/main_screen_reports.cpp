@@ -5,7 +5,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/multiplayer.h"
@@ -76,7 +76,7 @@ void main_screen_disorder_report(MainScreen* self, City* city, uint8_t deferred)
 	Player* p = player(self->screen_player);
 	const int32_t government = p->government;
 	const int32_t gender = players::leader_gender(p);
-	const gaddr<char> title = biq::government::leader_title(&leader_titles(), government, gender);
+	char* const title = biq::government::leader_title(&leader_titles(), government, gender);
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	// The script's key: the report with entertainers to restore order or
@@ -116,10 +116,10 @@ void main_screen_other_unit(MainScreen* self, Unit* u, uint8_t no_ask) {
 	// The popup that offers to talk to its player, but with `no_ask`.
 	if (!no_ask) {
 		civ3::GamePopup popup_storage{};
-		Popup* popup = &civ3::local_view<civ3::GamePopup>(popup_storage)->popup;
+		Popup* popup = &popup_storage.popup;
 		construct_game_popup(civ3::cast<GamePopup*>(popup));
-		engine::text_param_string(0, players::civ_adjective(player(u->owner)).as<const char>(), -1, -1);
-		const gaddr<char> type = civ3::the_scenario().unit_types[u->type].name.ptr();
+		engine::text_param_string(0, civ3::cast<const char*>(players::civ_adjective(player(u->owner))), -1, -1);
+		char* const type = civ3::the_scenario().unit_types[u->type].name.ptr();
 		civ3::engine::text_param_string(1, type, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		popup->set_script_text(civ3::script_path().ptr(), ::source_literals::str_enemy_unit_doubleclick.ptr(), none, 0, 0, 0);
 		if (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0)) == 1) {
@@ -136,14 +136,14 @@ void main_screen_name_unit(MainScreen*, Unit* u, uint8_t leader) {
 	// original has it for the popup's edit field: 0x38 characters, padded.
 
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	civ3::FixedString<0x39> offered{};
 	construct_game_popup(popup);
-	const gaddr<char> name = u->name[0] ? u->name.ptr() : the_scenario().unit_types[u->type].name.ptr();
-	offered.assign_n(std::string_view(chars(name), 0x38), 0x38);
+	char* const name = u->name[0] ? u->name.ptr() : the_scenario().unit_types[u->type].name.ptr();
+	offered.assign_n(std::string_view(name, 0x38), 0x38);
 	offered[0x38] = 0;
 	// A great leader's name (`leader`), or a rename of the unit.
-	gaddr<const char> key = ::source_literals::str_unit_produced_leader.ptr();
+	const char* key = ::source_literals::str_unit_produced_leader.ptr();
 	if (!leader) {
 		civ3::engine::text_param_string(0, offered.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 		key = ::source_literals::str_rename_unit.ptr();
@@ -151,7 +151,7 @@ void main_screen_name_unit(MainScreen*, Unit* u, uint8_t leader) {
 	popup->popup.set_script_text(civ3::script_path().ptr(), key, 0x38, offered.ptr(), 0x44, 0);
 	if (!static_cast<uint32_t>(civ3::ui::popup_show(&popup->popup, 0, 0))) {
 		if (civ3::net::is_multiplayer()) {
-			net::send_unit_name(&the_mp_object(), u->id, snippet_state::entered_text()[0].ptr().as<const char>());
+			net::send_unit_name(&the_mp_object(), u->id, civ3::cast<const char*>(snippet_state::entered_text()[0].ptr()));
 		} else {
 			u->name.assign(snippet_state::entered_text()[0].view());
 		}
@@ -181,7 +181,7 @@ void main_screen_needs_improvement(MainScreen* self, City* city, int32_t buildin
 	if (cities::queue_has(city, int32_t{City::improvement}, building)) return;
 	if (order_type == City::improvement && order == building) return;
 	// Its texts go below one push more.
-	const auto text = [&](uint32_t i, gaddr<char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto text = [&](uint32_t i, char* s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t screen = self->screen_player;
 	const int32_t government = civ3::player(screen)->government;
 	const int32_t gender = civ3::players::leader_gender(player(screen));
@@ -191,7 +191,7 @@ void main_screen_needs_improvement(MainScreen* self, City* city, int32_t buildin
 	text(2, buildings[building].name.ptr());
 	if (order_type == City::improvement) text(3, buildings[order].name.ptr());
 	else if (order_type == City::unit) text(3, civ3::the_scenario().unit_types[order].name.ptr());
-	popup->set_script_text(civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
+	popup->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
 	switch (static_cast<uint32_t>(civ3::ui::popup_show(popup, 0, 0))) {
 	case 0: cities::set_production(city, int32_t{City::improvement}, building, 1u); break;
 	case 1: cities::queue_add(city, int32_t{City::improvement}, building, 0, true); break;

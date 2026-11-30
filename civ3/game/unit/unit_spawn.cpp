@@ -11,7 +11,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "platform/input.h"
@@ -33,7 +33,6 @@
 
 namespace {
 
-using civ3::Field;
 using civ3::IdList;
 using civ3::Player;
 using civ3::Unit;
@@ -115,7 +114,7 @@ void init(Unit* u, int32_t id, int32_t type, int32_t owner, int32_t tribe) {
 	// the index in the `tribe` argument's slot.
 	UnitEscorters* e = &u->escorters;
 	IdList* units = &the_unit_list();
-	const auto size = [&] { return static_cast<uint32_t>(e->last().elements_since(e->first())); };
+	const auto size = [&] { return static_cast<uint32_t>(static_cast<int32_t>(e->last() - e->first())); };
 	uint32_t i = 0;
 	for (; e->first() && i < size(); ++i) {
 		const int32_t escorter = e->first()[static_cast<int32_t>(i)];
@@ -172,9 +171,9 @@ void name_leader(Player* p, Unit* u) {
 }
 
 Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok, int32_t leader_kind, int32_t race) {
-	civ3::storage_t<int32_t> other_slot_storage = static_cast<int32_t>(occupied_ok);
+	int32_t other_slot_storage = static_cast<int32_t>(occupied_ok);
 	int32_t type_slot_storage = type;
-	civ3::Local<int32_t> type_slot = civ3::local_view<int32_t>(type_slot_storage), other_slot = civ3::local_view<int32_t>(other_slot_storage);
+	int32_t& type_slot = type_slot_storage, &other_slot = other_slot_storage;
 	IdList* units = &the_unit_list();
 	if (units->last - units->free_count + 1 >= most_units) return nullptr;
 	if (type == -1) return nullptr;
@@ -183,7 +182,7 @@ Unit* spawn_unit(Player* p, int32_t type, int32_t x, int32_t y, int32_t tribe, i
 	// The unit list's insert, inlined: at `id`, the new unit constructed
 	// with unit_construct inlined; for -1, by unit_construct.
 	const bool given = id >= 0;
-	Unit* obj = civ3::cast<Unit*>(id_list::insert(units, id, [&]() -> gaddr<void> {
+	Unit* obj = civ3::cast<Unit*>(id_list::insert(units, id, [&]() -> void* {
 		Unit* at(civ3::cast<Unit*>(civ3::crt::operator_new(unit_size)));
 		// The original keeps it in the argument's slot, which holds the
 		// owner's id later.

@@ -36,18 +36,18 @@ void session_handle(MpSession* self, MessageHead* message);
 // (0x00491460, mp_session_add_line) `text` added to the log's ring in
 // `colour`, and the log's scroll bar shown to its end, or hidden while the
 // lines shown are fewer than five.
-void session_add_line(MpSession* self, gaddr<const char> text, uint32_t colour);
+void session_add_line(MpSession* self, const char* text, uint32_t colour);
 // (0x004917c0, mp_session_add_player) On the host, a machine's joining as
 // `name` with DirectPlay id `id`: the first free slot from 2 (1 for the
 // host's own id) made its record, "<name> has joined the game." in the log
 // and to the other machines, and the records due; where no slot is free or
 // the countdown runs, the machine told the session is full by the layer
 // (0x0049b290) instead.
-void session_add_player(MpSession* self, gaddr<const char> name, uint32_t id);
+void session_add_player(MpSession* self, const char* name, uint32_t id);
 // (0x00491be0, mp_session_player_left) A machine of id `id` gone: "<name>
 // has left the game." in the log or to the other machines, and its slot to
 // every machine (kind 5). `name` is not read.
-void session_player_left(MpSession* self, gaddr<const char> name, uint32_t id);
+void session_player_left(MpSession* self, const char* name, uint32_t id);
 // (0x00491590, mp_session_remove_player) The record of `slot` emptied and
 // its widget closed; the screen ended where it is this machine's (kicked)
 // or the host's (host_left, every record emptied).
@@ -80,7 +80,7 @@ void send_records(MpSession* self, int32_t mode);
 
 // (0x00493300, mp_send_save_file) The saved game `path`, compressed into
 // iskeuvha.tmp, to the machine of record `to`, and this machine ready.
-void send_save_file(MpSession* self, int32_t to, gaddr<const char> path);
+void send_save_file(MpSession* self, int32_t to, const char* path);
 // (0x00493480, mp_send_rules_file) The rules (conquests.biq, or civ3F.bix
 // for the scenario's default rules of kind 2), compressed into MPRules.tmp,
 // to the machine of record `to`.
@@ -92,26 +92,26 @@ void send_scenario_file(MpSession* self, int32_t to);
 // MPRules.tmp: for the scenario's own rules (`defaults` 0) loaded as the
 // scenario, else, for a scenario of default rules, the defaults loaded;
 // with the log's line of which.
-void receive_rules_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size, int32_t defaults);
+void receive_rules_file(MpSession* self, const uint8_t* data, uint32_t size, int32_t defaults);
 // (0x004938d0, mp_receive_scenario_file) The host's scenario written to
 // MPScenario.tmp and loaded as `path` (with MPRules.tmp's rules where the
 // host sent the scenario's own), and the log's line of it.
-void receive_scenario_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size, gaddr<const char> path);
+void receive_scenario_file(MpSession* self, const uint8_t* data, uint32_t size, const char* path);
 // (0x00493a30, mp_receive_save_file) The host's saved game written to
 // MPSave.tmp and loaded, the default rules loaded again where neither the
 // save nor the scenario before it had a setup of kind 2, on a machine that
 // does not host; the game's preferences kept.
-void receive_save_file(MpSession* self, gaddr<const uint8_t> data, uint32_t size);
+void receive_save_file(MpSession* self, const uint8_t* data, uint32_t size);
 // (0x0059aa50, scenario_file_is_tournament) Whether MPScenario.tmp's
 // Adler-32 is one of five scenarios' [guess: the tournament's].
 bool scenario_file_is_tournament();
 // (0x0059b3b0, scenario_write_temp) The scenario written to `path`, or to
 // bic__out.tmp without one, its LEAD records left out unless it has its
 // own default rules that it loaded.
-void scenario_write_temp(Scenario* self, gaddr<const char> path);
+void scenario_write_temp(Scenario* self, const char* path);
 // (0x0059b420, scenario_load_temp) The scenario loaded from `path`, or from
 // bic__in_.tmp without one.
-void scenario_load_temp(Scenario* self, gaddr<const char> path);
+void scenario_load_temp(Scenario* self, const char* path);
 
 // ---------------------------------------------------------------- the records and the setup
 

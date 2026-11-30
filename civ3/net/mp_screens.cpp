@@ -8,7 +8,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/mp_screens.h"
 
@@ -43,9 +43,6 @@
 namespace civ3::net {
 
 namespace {
-
-// Whether the screen's window is shown: a view of a class that begins with
-// its window, or a pointer to one.
 
 // The screens that a network game's step closes, in mp_pump's order
 // (0x004698d9..0x004699ac), between the advisors' and the tile's menu.
@@ -191,7 +188,7 @@ bool check_current_combat(MpObject* self, int32_t x, int32_t y) {
 		Unit* u = listed_unit(node->id);
 		if (!u) continue;
 		TileHolders holders_storage{};
-		TileHolders* holders = civ3::local_view<TileHolders>(holders_storage);
+		TileHolders* holders = &holders_storage;
 		units::holders_toward(u, u->attack_direction, civ3::cast<TileHolders*>(holders));
 		if (u->x == x && u->y == y) {
 			shown_here = true;

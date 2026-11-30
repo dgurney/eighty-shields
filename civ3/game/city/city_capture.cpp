@@ -22,7 +22,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/game/replay.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/net/mp_object.h"
@@ -78,15 +78,12 @@ CIV3_STRING(str_we_destroy_city_gold, "WE_DESTROY_CITY_GOLD");
 namespace {
 
 using civ3::City;
-using civ3::gaddr;
 using civ3::Citizen;
 using civ3::CityCtpg;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::Building;
@@ -160,7 +157,7 @@ int32_t& relation(Player* p, int32_t other, uint32_t k) { return p->relations[ot
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 
-void text_param(uint32_t index, gaddr<const char> text) {
+void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 void int_param(uint32_t index, int32_t value) {
@@ -169,29 +166,29 @@ void int_param(uint32_t index, int32_t value) {
 // The leader's title of a player of its government and gender, as the
 // original inlines player_leader_gender; the noun and adjective of its
 // civilization, as it inlines player_civ_noun and player_civ_adjective.
-gaddr<char> ruler_title(Player* p) {
+char* ruler_title(Player* p) {
 	const int32_t gender = p->custom_leader_name[0] ? p->custom_gender
 	                                                                     : civ_of(p->race)->leader_gender;
 	return civ3::biq::government::leader_title(&civ3::leader_titles(), p->government, gender);
 }
-gaddr<const char> noun(Player* p) {
+const char* noun(Player* p) {
 	if (p->custom_noun[0]) return p->custom_noun.ptr();
 	return civ_of(p->race)->get_noun();
 }
-gaddr<const char> adjective(Player* p) {
+const char* adjective(Player* p) {
 	if (p->custom_adjective[0]) return p->custom_adjective.ptr();
 	return civ_of(p->race)->get_adjective();
 }
 // A raiding barbarian's tribe: the first RACE record's city names, 0x18
 // bytes each.
-gaddr<const char> tribe_name(Unit* u) {
+const char* tribe_name(Unit* u) {
 	return civ3::the_scenario().civilizations[0].city_names[u->barbarian_tribe].text.ptr();
 }
 
 // The popup's text (the original reaches its text slot through the
 // virtual method, popup_form_set_text or popup_set_text_key alike), and its
 // show.
-void popup_text(civ3::game::Popup& popup, gaddr<const char> key) {
+void popup_text(civ3::game::Popup& popup, const char* key) {
 	const uint32_t flag = network();
 	popup.text(key, static_cast<int32_t>(none), nullptr, flag);
 }
@@ -200,7 +197,7 @@ int32_t show(civ3::game::Popup& popup) {
 }
 
 // The C runtime's strcat into the game's temporary string.
-void append(gaddr<const char> s) { civ3::temp_str().append(civ3::chars(s)); }
+void append(const char* s) { civ3::temp_str().append(s); }
 // The city's great wonders as a link in the temporary string, the text's
 // fourth parameter: each wonder's link starts the string anew, so only the
 // last one's is in it. Whether it has one.
@@ -237,9 +234,9 @@ namespace civ3::players {
 // The city order's type and id are below the entry esp, at -4 and -8.
 bool capture_city(Player* p, City* city, Unit* u, bool involuntary, bool converted) {
 
-	civ3::storage_t<int32_t> order_id_storage{};
-	civ3::storage_t<int32_t> order_type_storage{};
-	const auto order_type = civ3::local_view<int32_t>(order_type_storage), order_id = civ3::local_view<int32_t>(order_id_storage);
+	int32_t order_id_storage{};
+	int32_t order_type_storage{};
+	int32_t& order_type = order_type_storage, &order_id = order_id_storage;
 	int32_t bonus = 0;
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	bool wonders = false;
@@ -305,7 +302,7 @@ bool capture_city(Player* p, City* city, Unit* u, bool involuntary, bool convert
 			if (owner == civ3::game::the_interface().screen_player()) {
 				text_param(0, city->name.ptr());
 				text_param(1, tribe_name(u));
-				civ3::cities::get_order(city, order_type.ptr(), order_id.ptr());
+				civ3::cities::get_order(city, &order_type, &order_id);
 				const int32_t type = order_type, id = order_id;
 				if (type == order_improvement)
 					text_param(2, civ3::scenario::building(id)->name.ptr());
@@ -477,12 +474,11 @@ bool capture_city(Player* p, City* city, Unit* u, bool involuntary, bool convert
 bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 
 	CityCtpg saved_storage{};
-	CityCtpg* saved = civ3::local_view<CityCtpg>(saved_storage);
-	civ3::storage_t<int32_t> direction_storage{};
-	const auto direction = civ3::local_view<int32_t>(direction_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	CityCtpg* saved = &saved_storage;
+	int32_t direction{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 
 	// The city's CTPG is kept through the change and put back after it.
 	civ3::game::city_ctpg_construct(saved);
@@ -586,10 +582,10 @@ bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 				const int32_t s = civ3::cities::largest_adjacent_sea(capital);
 				if (s == -1 || map->continents[s].tile_count <= small_sea) {
 					home = false;
-					civ3::map::sea_direction(&civ3::the_map(), int32_t{city->x}, int32_t{city->y}, owner, direction.ptr(), nullptr);
+					civ3::map::sea_direction(&civ3::the_map(), int32_t{city->x}, int32_t{city->y}, owner, &direction, nullptr);
 					const int32_t dir = direction;
 					if (dir) {
-						map::neighbor_offset(dir, dx.ptr(), dy.ptr());
+						map::neighbor_offset(dir, &dx, &dy);
 						const int32_t nx = map::wrap_x(map, city->x + dx);
 						const int32_t ny = map::wrap_y(map, city->y + dy);
 						if (nx >= 0 && nx < map->width && ny >= 0 && ny < map->height)
@@ -684,7 +680,7 @@ bool do_capture_city(Player* p, City* city, bool involuntary, bool converted) {
 	// that the screen player sees, but its index is the flag, which is not 0
 	// past the last tile, so the refresh always comes.
 	for (int32_t k = 0; k < area_tiles; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		const int32_t nx = city->x + dx;
 		const int32_t ny = city->y + dy;
 		const int32_t wx = !(map->wrap_flags & Map::wraps_x) ? nx : nx < 0 ? nx + map->width : nx >= map->width ? nx - map->width : nx;
@@ -718,9 +714,9 @@ void raze_captured_city(Player* p, City* city) {
 // neighbor_offset's offsets are at -8 and -4.
 void choose_capital(Player* p, City* lost) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	City* best = nullptr;
 	int32_t most = 0;
 	IdList* cities = &the_city_list();
@@ -733,7 +729,7 @@ void choose_capital(Player* p, City* lost) {
 		score = score + map::count_units_at(city->x, city->y, capital_units, -1, 0, -1);
 		score = score + civ3::cities::count_citizens_of_race(city, race) * 2;
 		for (int32_t k = 1; k < capital_tiles; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
+			map::neighbor_offset(k, &dx, &dy);
 			int32_t x = city->x + dx;
 			if (map->wrap_flags & Map::wraps_x) x = x < 0 ? x + map->width : x >= map->width ? x - map->width : x;
 			int32_t y = city->y + dy;

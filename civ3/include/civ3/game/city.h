@@ -238,9 +238,9 @@ struct City {
 	}
 
 	uint8_t& timers_allocator() { return timer_vector.allocator; }
-	gaddr<int32_t>& timers() { return timer_vector.first; }
-	gaddr<int32_t>& timers_last() { return timer_vector.last; }
-	gaddr<int32_t>& timers_end() { return timer_vector.end; }
+	int32_t*& timers() { return timer_vector.first; }
+	int32_t*& timers_last() { return timer_vector.last; }
+	int32_t*& timers_end() { return timer_vector.end; }
 
 	// The CITY record's version the game writes. Reads skip the timers before
 	// version 2 (and give one per improvement, 0), set CTPG up before 3 and
@@ -327,7 +327,7 @@ struct City {
 	CIV3_VIRTUAL(counts_unit, counts_unit_slot, uint32_t(Unit*, int32_t))
 	CIV3_VIRTUAL(defenders_wanted, defenders_wanted_slot, int32_t())
 	CIV3_VIRTUAL(enough_defenders, enough_defenders_slot, uint8_t())
-	CIV3_VIRTUAL(flag_needs, flag_needs_slot, uint8_t(gaddr<int32_t>, gaddr<uint8_t>, gaddr<uint8_t>))
+	CIV3_VIRTUAL(flag_needs, flag_needs_slot, uint8_t(int32_t*, uint8_t*, uint8_t*))
 	CIV3_VIRTUAL(has_polluted_tile, has_polluted_tile_slot, uint8_t())
 	CIV3_VIRTUAL(instruct_worker, instruct_worker_slot, int32_t(int32_t, int32_t, uint32_t, Unit*))
 	CIV3_VIRTUAL(is_city_or_larger, is_city_or_larger_slot, uint32_t())
@@ -428,10 +428,10 @@ int32_t building_defence_bonus(City* city);
 int32_t naval_power(City* city);
 bool takes_special_bombard(City* city);
 bool stops_stealth_attack(City* city);
-int32_t naval_bombard_building(City* city, gaddr<uint8_t> none_destroyed);
+int32_t naval_bombard_building(City* city, uint8_t* none_destroyed);
 // A land bombard's: the improvement of a town that it destroys (-1 for
 // none), with the same flag.
-int32_t bombard_building(City* city, gaddr<uint8_t> none_destroyed);
+int32_t bombard_building(City* city, uint8_t* none_destroyed);
 // The type a unit of `type` upgrades to in it, or -1.
 int32_t upgrade_type(City* city, int32_t type);
 // Whether it has a HUD icon (the intelligence agency's, the capital's, a
@@ -460,7 +460,7 @@ void recompute_happiness(City* city);
 int32_t corrupted_yield(City* city, int32_t yield, bool reduced);
 // Adds the contentment of its buildings and of those of its owner's other
 // cities to `content`; the second count is passed and not read.
-void add_happiness_from_buildings(City* city, gaddr<int32_t> content, gaddr<int32_t> unused);
+void add_happiness_from_buildings(City* city, int32_t* content, int32_t* unused);
 
 // Its pollution and culture (civ3/game/city_pollution.cpp,
 // city_culture.cpp). Its citizens' pollution, of
@@ -504,7 +504,7 @@ void add_population(City* city, int32_t count, int32_t race);
 // an improvement; the shields toward it, at least 0; what it costs its owner
 // (nothing for none); the turns an order takes at its production; and the
 // city screen opened on it, `opener` passed on.
-gaddr<int32_t> get_order(City* city, gaddr<int32_t> type, gaddr<int32_t> id);
+int32_t* get_order(City* city, int32_t* type, int32_t* id);
 int32_t order_extra_shields(City* city);
 int32_t shields_toward_order(City* city);
 int32_t order_cost(City* city);
@@ -599,9 +599,9 @@ void set_tile_worked(City* city, int32_t n, bool worked);
 // one mood put in another, and how many; and how many of its owner's other
 // cities on its landmass have a building.
 void set_base_moods(City* city);
-void add_war_happiness(City* city, gaddr<int32_t> unused, gaddr<int32_t> happy);
-void add_war_weariness(City* city, gaddr<int32_t> unused, gaddr<int32_t> happy);
-void add_nationality_unhappiness(City* city, gaddr<int32_t> unused, gaddr<int32_t> happy);
+void add_war_happiness(City* city, int32_t* unused, int32_t* happy);
+void add_war_weariness(City* city, int32_t* unused, int32_t* happy);
+void add_nationality_unhappiness(City* city, int32_t* unused, int32_t* happy);
 int32_t change_moods(City* city, int32_t n, int32_t from, int32_t to);
 int32_t count_on_continent(City* city, int32_t b);
 
@@ -631,7 +631,7 @@ int32_t supported_units(City* city);
 void ai_rush_unit(City* city);
 void ai_take_wonder(City* city);
 bool ai_counts_unit(City* city, Unit* unit, int32_t type);
-bool ai_flags(City* city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8_t> ships);
+bool ai_flags(City* city, int32_t* flags, uint8_t* holds, uint8_t* ships);
 // Whether it switches its production to (type, id), the screen's player
 // asked where it loses shields (civ3/game/city_wonders.cpp).
 bool confirm_production_switch(City* city, int32_t type, int32_t id);
@@ -663,7 +663,7 @@ void hurry(City* city, int32_t reason);
 // (and an AI's its free units), the borders recomputed with
 // `recompute_borders`, a citizen of `race` (the owner's for -1), a colony,
 // airbase, radar tower or outpost off its tile, and its variants drawn.
-void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, gaddr<const char> name, bool recompute_borders);
+void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders);
 // Its turns of grace from the culture flip, and at least as many for the
 // cities of other players among the 76 tiles around it.
 void set_flip_grace(City* city, int32_t turns);
@@ -772,7 +772,7 @@ bool is_specialist(Citizen* z);
 // owner; and a new citizen put in a city's list, its slot into `id` unless
 // that is null (civ3/game/city_tiles.cpp).
 void init(Citizen* z, int32_t index, int32_t city_id, int32_t race);
-Citizen* add_to(IdList* list, gaddr<int32_t> id);
+Citizen* add_to(IdList* list, int32_t* id);
 // Its resistance anew, `first` for one just conquered, and its status
 // after; and its taking of its owner's race (civ3/game/citizens.cpp).
 uint8_t update_resistance(Citizen* z, bool first);
@@ -786,11 +786,11 @@ void set_resisting(Citizen* z, bool resisting);
 
 namespace civ3::game {
 
-uint32_t city_ctpg_read(civ3::CityCtpg* p, gaddr<uint8_t> bytes);
-uint32_t city_ctpg_write(civ3::CityCtpg* p, gaddr<uint8_t> bytes);
+uint32_t city_ctpg_read(civ3::CityCtpg* p, uint8_t* bytes);
+uint32_t city_ctpg_write(civ3::CityCtpg* p, uint8_t* bytes);
 uint32_t city_ctpg_record_size(civ3::CityCtpg* p);
-uint32_t city_buildings_read(civ3::CityBuildings* b, gaddr<uint8_t> bytes);
-uint32_t city_buildings_write(civ3::CityBuildings* b, gaddr<uint8_t> bytes);
+uint32_t city_buildings_read(civ3::CityBuildings* b, uint8_t* bytes);
+uint32_t city_buildings_write(civ3::CityBuildings* b, uint8_t* bytes);
 uint32_t city_buildings_record_size(civ3::CityBuildings* b);
 uint32_t city_is_metropolis(City* city);
 uint32_t city_is_city_or_larger(City* city);
@@ -798,11 +798,11 @@ uint32_t city_is_city_or_larger(City* city);
 City* city_base_construct(City* city);
 City* city_construct(City* city);
 uint32_t city_record_size(City* city);
-uint32_t city_write(City* city, gaddr<void> destination);
-uint32_t city_read(City* city, gaddr<void> source);
+uint32_t city_write(City* city, void* destination);
+uint32_t city_read(City* city, void* source);
 CityCtpg* city_ctpg_construct(CityCtpg* p);
 void city_ctpg_init(CityCtpg* p);
-uint32_t city_population_read(CityPopulation* pop, gaddr<void> bytes);
+uint32_t city_population_read(CityPopulation* pop, void* bytes);
 void city_buildings_resize(CityBuildings* b, int32_t count);
 int32_t city_building_age(CityBuildings* buildings, uint32_t improvement);
 

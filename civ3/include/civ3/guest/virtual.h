@@ -24,7 +24,7 @@ template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
 	static Target capture(const void* self) {
 		static_assert(checked());
 		static_assert(Slot % 4 == 0);
-		return virtual_method(Backing::read<Vtable>(self), Slot);
+		return virtual_method(*static_cast<const Vtable*>(self), Slot);
 	}
 	static R invoke(Target target, const void* self, P... args) {
 		const std::array<uintptr_t, sizeof...(P) + 1> values{reinterpret_cast<uintptr_t>(self), slot_value(args)...};

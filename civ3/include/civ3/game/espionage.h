@@ -32,7 +32,7 @@ enum Mission : int32_t {
 
 int32_t cost(Espionage* e, int32_t mission, int32_t city);
 // Choose cost/safety level (0..2, or -1 if cancelled) and write resulting cost and chance.
-int32_t choose_level(Espionage* e, int32_t mission, int32_t city, gaddr<int32_t> cost, gaddr<int32_t> chance, EspionageChoice* choice);
+int32_t choose_level(Espionage* e, int32_t mission, int32_t city, int32_t* cost, int32_t* chance, EspionageChoice* choice);
 void set_up(Espionage* e, int32_t chance, int32_t city, int32_t unknown_34, int32_t cost, int32_t mission);
 void carry_out(Espionage* e);
 

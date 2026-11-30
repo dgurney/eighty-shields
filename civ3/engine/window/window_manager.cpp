@@ -2,7 +2,7 @@
 // that windows_update makes of the shown windows, back to front, and each
 // window's clipping rectangle, its frame's on the screen cut by its
 // parents'.
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
@@ -98,13 +98,13 @@ void window_raise_root(Window* window) {
 // sets.
 void windows_append_drawing_order(civ3::Window* window) {
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
-		Window* child = &*window->descendants[i];
+		Window* child = window->descendants[i];
 		if (!(child->flags & over_siblings) && civ3::engine::is_window_shown(child))
 			civ3::engine::windows_append_drawing_order(civ3::cast<civ3::Window*>(window->descendants[i]));
 	}
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
 		if (window->routing_root != window) continue;
-		Window* child = &*window->descendants[i];
+		Window* child = window->descendants[i];
 		if ((child->flags & over_siblings) && civ3::engine::is_window_shown(child))
 			civ3::engine::windows_append_drawing_order(civ3::cast<civ3::Window*>(window->descendants[i]));
 	}
@@ -123,7 +123,7 @@ void windows_append_drawing_order(civ3::Window* window) {
 // again: every presentation goes through jgl (window_blit's slot 0x30).
 void windows_refresh_clips() {
 	UiRect screen_storage{};
-	UiRect* screen = civ3::local_view<UiRect>(screen_storage);
+	UiRect* screen = &screen_storage;
 	write(screen, {});
 	if (WindowSurface* surface = screen_jgl_surface()) surface->get_bounds(screen);
 	for (int32_t i = 0; i < root_count(); ++i) {
@@ -151,7 +151,7 @@ void windows_update() {
 void window_update_clip(Window* window, UiRect* enclosing) {
 	UiRect inner_storage{};
 	UiRect outer_storage{};
-	UiRect* outer = civ3::local_view<UiRect>(outer_storage), *inner = civ3::local_view<UiRect>(inner_storage);
+	UiRect* outer = &outer_storage, *inner = &inner_storage;
 	write(outer, extent(window->left, window->top, window->right, window->bottom));
 	window_invalidate_child(window, outer);
 	write(inner, extent(window->area_left, window->area_top, window->area_right, window->area_bottom));
@@ -159,7 +159,7 @@ void window_update_clip(Window* window, UiRect* enclosing) {
 	write(inner, read(inner).intersect(read(enclosing)));
 	write(outer, read(outer).intersect(read(enclosing)));
 	for (int32_t i = 0; i < window->descendant_count; ++i) {
-		Window* child = &*window->descendants[i];
+		Window* child = window->descendants[i];
 		if (!civ3::engine::window_shown(child)) continue;
 		UiRect* clip = (civ3::cast<Window*>(window->descendants[i])->flags & clipped_by_frame) ? outer : inner;
 		window_update_clip(civ3::cast<Window*>(window->descendants[i]), clip);
@@ -210,13 +210,13 @@ void window_center(Window* window) {
 	                                       static_cast<uint32_t>(framed ? window->bottom : window->area_bottom) +
 	                                       static_cast<uint32_t>(height)) / 2;
 
-	civ3::storage_t<int32_t> target_y_storage{};
-	civ3::storage_t<int32_t> target_x_storage{};
-	Local<int32_t> target_x = civ3::local_view<int32_t>(target_x_storage), target_y = civ3::local_view<int32_t>(target_y_storage);
+	int32_t target_y_storage{};
+	int32_t target_x_storage{};
+	int32_t& target_x = target_x_storage, &target_y = target_y_storage;
 	target_x = x;
 	target_y = y;
-	if (window->parent) window_from_screen(civ3::cast<Window*>(window->parent), target_x.ptr(), target_y.ptr());
-	window_move(window, static_cast<uint32_t>(target_x.get()), static_cast<uint32_t>(target_y.get()));
+	if (window->parent) window_from_screen(civ3::cast<Window*>(window->parent), &target_x, &target_y);
+	window_move(window, static_cast<uint32_t>(target_x), static_cast<uint32_t>(target_y));
 }
 
 } // namespace civ3::engine

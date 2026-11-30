@@ -70,15 +70,15 @@ void reset_look(Popup* self) {
 	for (uint32_t k = 3; k-- > 0;) self->unknown_13dc[static_cast<int32_t>(k)] = popup_13dc()[static_cast<int32_t>(k)];
 }
 
-void free_text(gaddr<int8_t>& text) {
+void free_text(int8_t*& text) {
 	if (!text) return;
-	crt::free(gaddr<void>(text));
+	crt::free(static_cast<void*>(text));
 	text = nullptr;
 }
 
-void delete_text(gaddr<int8_t>& text) {
+void delete_text(int8_t*& text) {
 	if (!text) return;
-	crt::operator_delete(gaddr<void>(text));
+	crt::operator_delete(static_cast<void*>(text));
 	text = nullptr;
 }
 
@@ -91,7 +91,7 @@ void delete_text(gaddr<int8_t>& text) {
 void popup_reset(Popup* self) {
 	self->reset_contents();
 	self->style = popup_style();
-	self->choices_hook = popup_choices_hook().get();
+	self->choices_hook = popup_choices_hook();
 	std::memmove(raw_bytes(&self->choices_shown), raw_bytes(&popup_choices_shown()), sizeof(PopupSound));
 	std::memmove(raw_bytes(&self->choices_hidden), raw_bytes(&popup_choices_hidden()), sizeof(PopupSound));
 	free_text(self->ok_text);

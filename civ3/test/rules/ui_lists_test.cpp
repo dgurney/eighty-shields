@@ -482,11 +482,11 @@ struct CitizenMenu {
 		ui::context_menu_construct(menu);
 		ui::context_menu_create(menu, nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
-			const gaddr<char> text = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(label / 4)]);
-			ui::context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
+			char* const text = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(label / 4)]);
+			ui::context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
 		}
 		const int32_t margin = context_menu_margin(), border = context_menu_border();
-		DrawingFont* font = &*context_menu_font();
+		DrawingFont* font = context_menu_font();
 		const int32_t font_line = font->extra_height >= 0 ? font->baseline_height + font->extra_height
 		                                                   : font->line_height;
 		const int32_t row = font_line > menu->row_height ? font_line : menu->row_height;
@@ -507,7 +507,7 @@ struct CitizenMenu {
 
 	// A point in the menu's own coordinates inside item row `k`.
 	int32_t row_y(int32_t k) const {
-		DrawingFont* font = &*context_menu_font();
+		DrawingFont* font = context_menu_font();
 		const int32_t line = font->extra_height >= 0 ? font->baseline_height + font->extra_height
 		                                              : font->line_height;
 		const int32_t row = line > menu->row_height ? line : menu->row_height;

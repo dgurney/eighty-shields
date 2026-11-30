@@ -21,7 +21,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/audio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/net/layer_globals.h"
@@ -58,7 +58,6 @@ CIV3_STRING(str_tech_first, "TECH_FIRST");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Player;
 // The commerce of a city's science (city.h's net_commerce).
 constexpr uint32_t science_kind = 1;
@@ -113,7 +112,7 @@ int32_t science(Player* p, bool ask_age) {
 
 // A player's name in a city of the Great Library's: its own noun, else its
 // civilization's.
-civ3::gaddr<const char> noun(int32_t q) {
+const char* noun(int32_t q) {
 	Player* p = civ3::player(q);
 	if (p->custom_noun[0]) return p->custom_noun.ptr();
 	return civ3::the_scenario().civilizations[p->race].get_noun();
@@ -182,8 +181,8 @@ namespace civ3::players {
 // the second source, a noun of 39 characters ends on era's low byte and
 // clears it. Both sources and those fields are saved, so the spill is
 // written here into each in turn.
-void copy_tech_source(Player* p, bool second, gaddr<const char> noun) {
-	const std::string_view text = civ3::cstr::view(civ3::chars(noun));
+void copy_tech_source(Player* p, bool second, const char* noun) {
+	const std::string_view text = civ3::cstr::view(noun);
 	size_t at = 0;
 	const auto next = [&]() -> std::optional<uint8_t> {
 		if (at > text.size()) return std::nullopt;
@@ -409,7 +408,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 
 	Sprite picture_storage{};
-	Sprite* picture = civ3::local_view<Sprite>(picture_storage);
+	Sprite* picture = &picture_storage;
 	civ3::FixedString<16> turns_text{};
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	ui.research_menu_open();
@@ -418,7 +417,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 	// The game's popup, where the person chose on it.
 	std::optional<civ3::game::Popup> shown_on;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
-	const auto text_param = [&](uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, -1, -1); };
+	const auto text_param = [&](uint32_t i, char* text) { civ3::engine::text_param_string(i, text, -1, -1); };
 	if (human(p) && !ui.in_diplomacy() && !multiplayer_at()) {
 		civ3::game::Popup& popup = shown_on.emplace(civ3::game::PopupKind::shared);
 		int32_t reached = 0;
@@ -437,7 +436,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 		ui.research_menu_create();
 		drop_spent_goals(p);
 		const auto link = [&](int32_t t) { return static_cast<uint32_t>(ui.civilopedia_link(t, static_cast<int32_t>(link_tech))); };
-		const auto text_param = [&](uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, -1, -1); };
+		const auto text_param = [&](uint32_t i, char* text) { civ3::engine::text_param_string(i, text, -1, -1); };
 		const auto multiplayer_at = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) != 0; };
 		const int32_t chosen = p->research_goals.count != 0
 		                           ? front(p)
@@ -457,7 +456,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 				if (turns == never) {
 					civ3::temp_append(::civ3::source_literals::str_dash_dash.ptr());
 				} else {
-					civ3::crt::write_decimal(turns_text.ptr().as<char>(), turns);
+					civ3::crt::write_decimal(civ3::cast<char*>(turns_text.ptr()), turns);
 					civ3::temp_append(turns_text.ptr());
 				}
 				civ3::temp_append(::civ3::source_literals::str_space.ptr());
@@ -476,7 +475,7 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 				ui.tech_picture(t, picture);
 				popup.sprite_picture(picture, t);
 			};
-			const auto popup_text = [&](gaddr<const char> key) {
+			const auto popup_text = [&](const char* key) {
 				ui.large_scroll_bars();
 				popup.text(key, static_cast<int32_t>(~0u), nullptr, 0);
 			};
@@ -485,8 +484,8 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 				popup_text(::source_literals::str_tech_advanced.ptr());
 				show_picture(reached);
 			} else if (p->tech_acquired_pending) {
-				const gaddr<char> first = p->tech_acquired_first_source.ptr();
-				const gaddr<char> second = p->tech_acquired_second_source.ptr();
+				char* const first = p->tech_acquired_first_source.ptr();
+				char* const second = p->tech_acquired_second_source.ptr();
 				const int32_t gift = p->acquired_tech;
 				ui.large_scroll_bars();
 				text_param(2, first);
@@ -543,11 +542,11 @@ int32_t choose_research(Player* p, uint32_t goal_reached_arg) {
 }
 
 // The C runtime's strcat onto `to`, which the original inlines.
-void append_to(gaddr<char> to, gaddr<const char> from) {
-	civ3::cstr::append(civ3::chars(to), civ3::chars(from));
+void append_to(char* to, const char* from) {
+	civ3::cstr::append(to, from);
 }
 
-void research_turns_text(Player* p, gaddr<char> text, int32_t t, bool left) {
+void research_turns_text(Player* p, char* text, int32_t t, bool left) {
 	// The turns, as research_turns gives them, which the original inlines
 	// with plain arithmetic: the bulbs past the cost and the quotient's
 	// product wrap.
@@ -566,22 +565,22 @@ void research_turns_text(Player* p, gaddr<char> text, int32_t t, bool left) {
 	if (turns == never) {
 		append_to(text, ::civ3::source_literals::str_dash_dash.ptr());
 	} else {
-		const gaddr<char> end = text + static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
-		civ3::crt::write_decimal(end.as<char>(), turns);
+		char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
+		civ3::crt::write_decimal(civ3::cast<char*>(end), turns);
 	}
 	append_to(text, ::civ3::source_literals::str_space.ptr());
 	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>((turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size)]));
 }
 
-void research_name(Player* p, gaddr<char> text) {
+void research_name(Player* p, char* text) {
 	if (p->research != civ3::the_scenario().tech_count) {
 		append_to(text, civ3::scenario::tech(p->research)->name.ptr());
 		return;
 	}
-	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[labels::future_tech / ::civ3::labels::original_pointer_size]));
+	append_to(text, civ3::engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::future_tech / ::civ3::labels::original_pointer_size)]));
 	append_to(text, ::civ3::source_literals::str_space.ptr());
-	const gaddr<char> end = text + static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
-	civ3::crt::write_decimal(end.as<char>(), p->future_techs + 1);
+	char* const end = text + static_cast<int32_t>(civ3::cstr::view(text).size());
+	civ3::crt::write_decimal(civ3::cast<char*>(end), p->future_techs + 1);
 }
 
 } // namespace civ3::players

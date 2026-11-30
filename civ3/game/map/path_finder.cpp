@@ -7,7 +7,7 @@
 // the searching player's sight and treaties through `players`, its wars
 // through players_at_war.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -26,7 +26,6 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::PathFinder;
 using civ3::Player;
@@ -76,12 +75,12 @@ bool left_out_as_ally(PathFinder* f, int32_t owner) {
 // Walks the places around (x, y) with the map's own wrap (the units'
 // search) or the inlined one (the others'), giving each on the map.
 template <class Each>
-int32_t walk(PathFinder* f, civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, Each each) {
+int32_t walk(PathFinder* f, int32_t& dx, int32_t& dy, Each each) {
 	for (int32_t k = 0; k < places(f); ++k) {
-		civ3::map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		civ3::map::neighbor_offset(k, &dx, &dy);
 		Map* map = &civ3::the_map();
-		const int32_t x = civ3::map::wrap_coord(f->x + dx.get(), map->width, map->wrap_flags & Map::wraps_x);
-		const int32_t y = civ3::map::wrap_coord(f->y + dy.get(), map->height, map->wrap_flags & Map::wraps_y);
+		const int32_t x = civ3::map::wrap_coord(f->x + dx, map->width, map->wrap_flags & Map::wraps_x);
+		const int32_t y = civ3::map::wrap_coord(f->y + dy, map->height, map->wrap_flags & Map::wraps_y);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		if (const int32_t found = each(x, y); found != -1) return found;
 	}
@@ -113,17 +112,15 @@ int32_t find(PathFinder* f, uint32_t kinds, int32_t x, int32_t y, int32_t player
 // The offsets go to the slots of y's argument (dy) and of the range's
 // (dx), where the original's frame has them.
 bool in_range(PathFinder*, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range) {
-	int32_t from_y_slot_storage = from_y;
-	int32_t range_slot_storage = range;
-	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(range_slot_storage);
-	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(from_y_slot_storage);
+	int32_t dy = from_y;
+	int32_t dx = range;
 	const int32_t side = range + range + 1;
 	const auto all = static_cast<int32_t>(static_cast<uint32_t>(side) * static_cast<uint32_t>(side));
 	for (int32_t k = 0; k < all; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		Map* map = &the_map();
-		const int32_t nx = civ3::map::wrap_coord(dx.get() + from_x, map->width, map->wrap_flags & Map::wraps_x);
-		const int32_t ny = civ3::map::wrap_coord(dy.get() + from_y, map->height, map->wrap_flags & Map::wraps_y);
+		const int32_t nx = civ3::map::wrap_coord(dx + from_x, map->width, map->wrap_flags & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(dy + from_y, map->height, map->wrap_flags & Map::wraps_y);
 		if (nx >= 0 && nx < map->width && ny >= 0 && ny < map->height && nx == x && ny == y) return true;
 	}
 	return false;
@@ -136,43 +133,39 @@ bool in_range(PathFinder*, int32_t from_x, int32_t from_y, int32_t x, int32_t y,
 // hit; the units' answer is the highest of the owners seen, over all the
 // places.
 int32_t find_unit(PathFinder* f) {
-	civ3::storage_t<int32_t> next_storage{};
-	civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	civ3::storage_t<int32_t> first_next_storage{};
-	civ3::Local<int32_t> first_next = civ3::local_view<int32_t>(first_next_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t next{};
+	int32_t first_next{};
+	int32_t dx{};
+	int32_t dy{};
 	civ3::map::tile_at(f->x, f->y)->is_water();
 	IdList* units = &the_unit_list();
 	Unit* u = civ3::find_unit(units, f->unit);
 	if (!u) return -1;
 	int32_t best = -1;
 	for (int32_t k = 0; k < places(f); ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		Map* map = &the_map();
-		const int32_t x = map::wrap_x(map, f->x + dx.get());
-		const int32_t y = map::wrap_y(map, f->y + dy.get());
+		const int32_t x = map::wrap_x(map, f->x + dx);
+		const int32_t y = map::wrap_y(map, f->y + dy);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		if (!explored(f, civ3::map::tile_at(x, y))) continue;
 		if (f->kinds & PathFinder::not_allied) {
 			const bool sea = units::has_ability(u, UnitType::lethal_sea);
 			const bool land = units::has_ability(u, UnitType::lethal_land);
 			bool hit = false;
-			for (auto id = civ3::map::first_unit_at(x, y, first_next.ptr());
+			for (auto id = civ3::map::first_unit_at(x, y, &first_next);
 			     id != -1;) {
 				Unit* v = find_unit(units, id);
 				if (v && units::bombard_may_hit(v, land, sea)) {
 					hit = true;
 					break;
 				}
-				id = tile_units::get(&the_tile_units(), first_next.get(), first_next.ptr());
+				id = tile_units::get(&the_tile_units(), first_next, &first_next);
 			}
 			if (!hit) continue;
 		}
 		if (!map::in_bounds(map, x, y)) continue;
-		const units::Stack s{next.ptr()};
+		const units::Stack s{&next};
 		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 			Unit* v = civ3::find_unit(units, id);
 			if (!v || v == u) continue;
@@ -208,10 +201,8 @@ int32_t find_unit(PathFinder* f) {
 
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_city(PathFinder* f) {
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(f, civ3::map::tile_at(x, y))) return -1;
 		const int32_t owner = map::city_owner_at(x, y);
@@ -225,10 +216,8 @@ int32_t find_city(PathFinder* f) {
 
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_tile(PathFinder* f, uint32_t overlays, bool known_only) {
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	return walk(f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(f, civ3::map::tile_at(x, y))) return -1;
 		bool has = civ3::map::tile_at(x, y)->get_overlays(0) & overlays;

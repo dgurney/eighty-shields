@@ -50,14 +50,14 @@ void choice_grid_draw_item(ChoiceGrid* self, int32_t at);
 
 uint32_t choice_grid_prepare(ChoiceGrid* self, int32_t bytes);
 uint32_t choice_grid_set_arena(ChoiceGrid* self, Arena* arena);
-uint32_t popup_picture_set(ChoiceGrid* self, Sprite* picture, gaddr<const char> caption, int32_t id);
+uint32_t popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id);
 int32_t choice_grid_find(ChoiceGrid* self, int32_t id);
 int32_t choice_grid_id_at(ChoiceGrid* self, int32_t at);
 
 ChoiceGrid* choice_grid_construct(ChoiceGrid* self, uint32_t most_derived);
 void choice_grid_destruct(Form* form);
-void choice_grid_names_clear(gaddr<void> base);
-NameList* choice_grid_names_delete(gaddr<void> base, uint32_t flags);
+void choice_grid_names_clear(void* base);
+NameList* choice_grid_names_delete(void* base, uint32_t flags);
 
 uint32_t choice_grid_attach(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
 uint32_t choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, int32_t x, int32_t y, uint32_t style);
@@ -77,7 +77,7 @@ uint32_t choice_grid_press_84(Form* self, int32_t x, int32_t y);
 uint32_t choice_grid_press_88(Form* self, int32_t x, int32_t y);
 uint32_t choice_grid_press_98(Form* self, int32_t x, int32_t y);
 uint32_t choice_grid_press_9c(Form* self, int32_t x, int32_t y);
-uint32_t engine_noop_2(gaddr<const void> unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+uint32_t engine_noop_2(const void* unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
 // Vtable thunks adjusting from the Form or ListBoxBase subobject.
 Word choice_grid_slot_58(Form* self);
 Word choice_grid_part_paint(ListBoxBase* self);

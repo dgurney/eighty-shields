@@ -30,7 +30,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/state.h"
 
 #include <algorithm>
@@ -39,14 +39,11 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::TripleNode;
 using civ3::Unit;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 
 // The deal items that end_deals weighs (as ai_diplomacy.cpp): a treaty of
@@ -140,9 +137,9 @@ bool accepts_converted_city(Player* p, City* city) {
 // other it razes once it has twice the cities it is best off with.
 bool razes_captured_city(Player* p, City* city) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	Map* map = &the_map();
 	const int32_t owner = city->owner;
 	const int16_t land = map::tile_at(int32_t{city->x}, int32_t{city->y})->get_landmass();
@@ -154,8 +151,8 @@ bool razes_captured_city(Player* p, City* city) {
 	if (City* capital{civ3::cast<City*>(the_city_list().object(p->capital))}) {
 		for (int32_t n = 0; n < city_area; ++n) {
 			map::neighbor_offset(n, dx, dy);
-			const int32_t x = map::wrap_x(map, int32_t{city->x} + civ3::deref(dx));
-			const int32_t y = map::wrap_y(map, int32_t{city->y} + civ3::deref(dy));
+			const int32_t x = map::wrap_x(map, int32_t{city->x} + (*dx));
+			const int32_t y = map::wrap_y(map, int32_t{city->y} + (*dy));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 			Tile* t = civ3::map::tile_at(map, x, y);
 			const int32_t good = static_cast<int32_t>(t->get_resource());
@@ -201,7 +198,7 @@ bool razes_captured_city(Player* p, City* city) {
 // imports it [guess: has it].
 bool deal_ends(Player* p, TripleNode* theirs, TripleNode* mine, int32_t other) {
 	const int32_t count = theirs->item[1];
-	TripleNode* node = &*theirs->next;
+	TripleNode* node = theirs->next;
 	for (int32_t walked = 0; walked < count; ++walked, node = node->next) {
 		TripleNode* n = node;
 		const int32_t arg = n->item[1];
@@ -423,7 +420,7 @@ Unit* unit_to_disband(Player* p) {
 				const int32_t guards = civ3::units::count_at(u, 3, 1, -1, -1);
 				if (guards <= 1) v /= 256;
 				else if (guards == 2) v /= 64;
-				else if (static_cast<uint8_t>(civ3::players::find_enemy_near(p, static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr))))
+				else if (static_cast<uint8_t>(civ3::players::find_enemy_near(p, static_cast<uint32_t>(int32_t{city->x}), static_cast<uint32_t>(int32_t{city->y}), true, true, false, false, false, 0x31, static_cast<int32_t*>(nullptr))))
 					v /= 64;
 				else if (guards == 3) v /= 16;
 				else if (guards == 4) v /= 8;
@@ -493,8 +490,8 @@ Unit* unit_to_disband(Player* p) {
 // its river and buildings; its id, or -1 for none.
 int32_t weakest_target_city(Player* p, int32_t landmass) {
 
-	civ3::storage_t<int32_t> walk_storage{};
-	const units::Stack walk{civ3::local_view<int32_t>(walk_storage).ptr()};
+	int32_t walk_storage{};
+	const units::Stack walk{&walk_storage};
 	IdList* cities = &the_city_list();
 	int32_t weakest = INT32_MAX;
 	City* found = nullptr;
@@ -566,11 +563,11 @@ void run_unit_orders(Player* p, bool first) {
 // or -1 for none.
 int32_t best_target_city(Player* p, int32_t landmass) {
 
-	civ3::storage_t<int32_t> walk_storage{};
-	const units::Stack walk{civ3::local_view<int32_t>(walk_storage).ptr()};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t walk_storage{};
+	const units::Stack walk{&walk_storage};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	Map* map = &the_map();
 	IdList* cities = &the_city_list(), *units = &the_unit_list();
 	int32_t best = 0;
@@ -602,8 +599,8 @@ int32_t best_target_city(Player* p, int32_t landmass) {
 		}
 		for (int32_t n = 0; n < city_area; ++n) {
 			map::neighbor_offset(n, dx, dy);
-			const int32_t x = map::wrap_x(map, cx + civ3::deref(dx));
-			const int32_t y = map::wrap_y(map, cy + civ3::deref(dy));
+			const int32_t x = map::wrap_x(map, cx + (*dx));
+			const int32_t y = map::wrap_y(map, cy + (*dy));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 			Tile* t = civ3::map::tile_at(map, x, y);
 			const int32_t good = static_cast<int32_t>(t->get_resource());

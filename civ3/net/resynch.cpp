@@ -11,7 +11,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -73,7 +73,7 @@ void clear_queues(mp::Queues* q) {
 // heads, the words after and before), each node destroyed through its
 // vtable's deleting destructor.
 void clear_list(TripleList* list) {
-	for (TripleNode* node = &*list->head; node;) {
+	for (TripleNode* node = list->head; node;) {
 		TripleNode* item = node;
 		TripleNode* next = item->next;
 		item->delete_with(1);
@@ -151,25 +151,25 @@ void apply_resynch(MpObject* self, ResynchMessage* message) {
 	// The compressor's temporary file, which nothing names, so that its
 	// destructor removes nothing: where the original's frame has it.
 	TempFile temp_storage{};
-	TempFile* temp = civ3::local_view<TempFile>(temp_storage);
+	TempFile* temp = &temp_storage;
 	save::temp_file_construct(temp);
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
-	scenario_write_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());
+	scenario_write_temp(&the_scenario(), civ3::cast<const char*>(::source_literals::str_temp_rules_resynch.ptr()));
 	const uint32_t preferences = the_game().preferences;
-	const gaddr<const char> save(::civ3::source_literals::str_resynch_save.ptr());
+	const char* const save(::civ3::source_literals::str_resynch_save.ptr());
 	crt::remove(save);
 	// The original writes through the stream unchecked (0x00478f36).
-	const gaddr<CrtFile> stream = crt::fopen(save, ::civ3::source_literals::str_wb.ptr().as<const char>());
+	CrtFile* const stream = crt::fopen(save, civ3::cast<const char*>(::civ3::source_literals::str_wb.ptr()));
 	crt::fwrite(&message->data, 1u, message->head.size - head_size, stream);
 	crt::fclose(stream);
 	pump(self);
 	mp_restart(self);
-	save::load_game_dialog(save.as<char>());
+	save::load_game_dialog(civ3::cast<char*>(save));
 	self->resynching = 0;
 	crt::remove(save);
 	turn_waiting() = 1;
 	civ3::the_main_screen().screen_player = static_cast<int32_t>(screen);
-	scenario_load_temp(&the_scenario(), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());
+	scenario_load_temp(&the_scenario(), civ3::cast<const char*>(::source_literals::str_temp_rules_resynch.ptr()));
 	the_game().preferences = preferences;
 	ui::map_view_update(&map_view());
 	the_game().random.state = mp_setup::the_mp_setup().seed;

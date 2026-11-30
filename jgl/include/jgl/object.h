@@ -11,8 +11,6 @@
 
 namespace jgl {
 
-using civ3::gaddr;
-
 // The base: its vtable alone, whose slot 0 is the scalar deleting destructor.
 // The objects' fields from 0x04 on are their own classes' (the base
 // constructor and destructor touch none of them).

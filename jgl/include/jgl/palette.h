@@ -12,8 +12,6 @@
 
 namespace jgl {
 
-using civ3::gaddr;
-
 // A PALETTEENTRY.
 struct PaletteEntry {
 	uint8_t red, green, blue, flags;
@@ -62,9 +60,9 @@ struct Palette {
 	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
 	            counter_low, counter_high)
 	CIV3_VIRTUAL(invalidate, palette_slot::invalidate, uint32_t())
-	CIV3_VIRTUAL(rgb555_table, palette_slot::rgb555, civ3::gaddr<uint16_t>())
-	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, civ3::gaddr<uint16_t>())
-	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
+	CIV3_VIRTUAL(rgb555_table, palette_slot::rgb555, uint16_t*())
+	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, uint16_t*())
+	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, uint8_t*(uint32_t))
 };
 // An RGBQUAD: blue first, as the system palette gives its colours.
 struct Rgbquad {
@@ -88,12 +86,12 @@ JGL_LITERAL(system_colours_last, Rgbquad[10],
              {0xff, 0xff, 0x00, 0}, {0xff, 0xff, 0xff, 0}});
 
 namespace palette {
-uint32_t random_below(civ3::gaddr<uint32_t> seed, uint32_t n);
+uint32_t random_below(uint32_t* seed, uint32_t n);
 uint32_t renew(Palette* palette);
 
 // Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
 // into `quads`, each reserved byte 0.
-void colour_table(Palette* palette, civ3::gaddr<uint32_t> quads);
+void colour_table(Palette* palette, uint32_t* quads);
 
 } // namespace palette
 

@@ -21,7 +21,7 @@ struct NetworkState {
 	uint32_t mp_messages_sent;
 	uint32_t mp_bytes_received;
 	uint32_t mp_messages_received;
-	gaddr<uint8_t> mp_search_reply;
+	uint8_t* mp_search_reply;
 	uint32_t mp_search_reply_size;
 	uint32_t mp_enum_interval;
 	uint32_t mp_layer_started;
@@ -35,7 +35,7 @@ struct NetworkState {
 	uint32_t mp_slot_words[2][mp_setup::slots];
 	mp_setup::MpSetup mp_setup;
 	mp_player::Record mp_player_record_base[mp_player::count];
-	gaddr<const char> mp_remark_group;
+	const char* mp_remark_group;
 	// The network layer's transitions coordinate with the UI's modal loops.
 	uint8_t back_to_menu;
 	uint8_t mp_join_pending;
@@ -58,7 +58,7 @@ CIV3_SHARED(mp_bytes_sent, network_state, mp_bytes_sent, uint32_t);
 CIV3_SHARED(mp_messages_sent, network_state, mp_messages_sent, uint32_t);
 CIV3_SHARED(mp_bytes_received, network_state, mp_bytes_received, uint32_t);
 CIV3_SHARED(mp_messages_received, network_state, mp_messages_received, uint32_t);
-CIV3_SHARED(mp_search_reply, network_state, mp_search_reply, gaddr<uint8_t>);
+CIV3_SHARED(mp_search_reply, network_state, mp_search_reply, uint8_t*);
 CIV3_SHARED(mp_search_reply_size, network_state, mp_search_reply_size, uint32_t);
 CIV3_SHARED(mp_enum_interval, network_state, mp_enum_interval, uint32_t);
 CIV3_SHARED(mp_layer_started, network_state, mp_layer_started, uint32_t);
@@ -105,7 +105,7 @@ CIV3_SHARED(player_records, network_state, mp_player_record_base, Record[count])
 
 namespace civ3::image_strings {
 
-CIV3_SHARED_INIT(mp_remark_group, network_state, mp_remark_group, gaddr<const char>, str_mp_remark_group_text.ptr());
+CIV3_SHARED_INIT(mp_remark_group, network_state, mp_remark_group, const char*, str_mp_remark_group_text.ptr());
 
 } // namespace civ3::image_strings
 

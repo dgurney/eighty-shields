@@ -74,7 +74,7 @@ NetQueue* queue_delete(NetQueue* q, uint32_t flags) {
 
 void queue_clear(NetQueue* q) {
 	while (q->head) {
-		QueueNode* node = &*q->head;
+		QueueNode* node = q->head;
 		q->cursor = node->next;
 		if (node) free_node(node);
 		q->head = q->cursor;
@@ -159,7 +159,7 @@ Word queue_add(NetQueue* q, MessageHead* m) {
 MessageHead* queue_take(NetQueue* q, uint32_t step) {
 	q->cursor = q->head;
 	if (!q->head) return nullptr;
-	for (QueueNode* n = &*q->head; n; n = q->head) {
+	for (QueueNode* n = q->head; n; n = q->head) {
 		MessageHead* m = message_of(n);
 		if (!m || m->due_step >= step) break;
 		q->head = n->next;
@@ -171,13 +171,13 @@ MessageHead* queue_take(NetQueue* q, uint32_t step) {
 	MessageHead* m = message_of(n);
 	if (!m || m->due_step != step) return nullptr;
 	q->head = n->next;
-	QueueNode* taken = &*q->cursor;
+	QueueNode* taken = q->cursor;
 	MessageHead* message = taken->message;
 	if (taken) free_node(taken);
 	return civ3::cast<MessageHead*>(message);
 }
 
-uint32_t queue_read(NetQueue* q, gaddr<const void> bytes) {
+uint32_t queue_read(NetQueue* q, const void* bytes) {
 	const uint8_t* const saved = civ3::raw_bytes(bytes);
 	// Each message's size, the first dword of its head.
 	const auto size_at = [&](uint32_t at) { return civ3::load<uint32_t>(saved + at + offsetof(MessageHead, size)); };
@@ -188,7 +188,7 @@ uint32_t queue_read(NetQueue* q, gaddr<const void> bytes) {
 		QueueNode* node = new_node();
 		q->head = node;
 		q->cursor = node;
-		const gaddr<void> message = crt::operator_new(size);
+		void* const message = crt::operator_new(size);
 		civ3::copy_forward(civ3::raw_bytes(message), saved + at, size);
 		at += size;
 		q->head->message = civ3::cast<MessageHead*>(message);
@@ -199,7 +199,7 @@ uint32_t queue_read(NetQueue* q, gaddr<const void> bytes) {
 		QueueNode* node = new_node();
 		q->cursor->next = node;
 		q->cursor = q->cursor->next;
-		const gaddr<void> message = crt::operator_new(size);
+		void* const message = crt::operator_new(size);
 		if (!message) {
 			platform::process::debug_output(civ3::host_text(::source_literals::str_net_queue_bad_count.ptr()));
 			return at;
@@ -227,7 +227,7 @@ template <class F> void walk(NetQueue* q, F each) {
 
 } // namespace
 
-uint32_t queue_write(NetQueue* q, gaddr<void> bytes) {
+uint32_t queue_write(NetQueue* q, void* bytes) {
 	// The count first, then the messages after it, and the count again as
 	// the copy counted them.
 	uint32_t count = 0;

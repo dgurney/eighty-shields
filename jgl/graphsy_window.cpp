@@ -63,7 +63,7 @@ uint32_t jgl::window::realize_palette() { return 1; }
 // The area to be painted, to the event sink.
 void jgl::window::on_paint(const platform::Rect& area) {
 	Rect rect_storage{};
-	jgl::Rect* rect = civ3::local_view<Rect>(rect_storage);
+	jgl::Rect* rect = &rect_storage;
 	rect->left = area.left;
 	rect->top = area.top;
 	rect->right = area.right;
@@ -90,6 +90,6 @@ void jgl::window::on_key(uint32_t key, uint32_t down) {
 		while (platform::window::peek(m, platform::window::Filter::character, true)) {} // 0x102..0x102
 		return;
 	}
-	Graphsy* graphsy = &*graphsy_object();
+	Graphsy* graphsy = graphsy_object();
 	while (graphsy->pump_char()) {}
 }

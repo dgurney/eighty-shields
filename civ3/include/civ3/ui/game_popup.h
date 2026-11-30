@@ -56,16 +56,16 @@ void notice_popup_destruct(NoticePopup* self);
 void notice_popup_closed(NoticePopup* self);
 uint32_t notice_popup_close_head(NoticePopup* self);
 
-uint32_t game_popup_open_civilopedia(GamePopup* self, int32_t category, gaddr<const char> key);
+uint32_t game_popup_open_civilopedia(GamePopup* self, int32_t category, const char* key);
 uint32_t game_popup_show_civilopedia_entry(GamePopup* self, int32_t category, int32_t entry);
 void game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y);
-int32_t script_line_condition(gaddr<gaddr<char>> line);
+int32_t script_line_condition(char** line);
 NoticePopup* notice_popup_delete(NoticePopup* self, uint32_t flags);
 NoticePopup* notice_popup_surface_delete(Surface* self, uint32_t flags);
 
-uint32_t game_popup_draw_title(Form* form, gaddr<const char> text, Surface* surface);
-void game_popup_text_limit(GamePopup* self, gaddr<int32_t> out, uint32_t, uint32_t);
-uint32_t game_popup_read_directive(GamePopup* self, gaddr<char> text);
-uint32_t script_line_skip(gaddr<char> line);
+uint32_t game_popup_draw_title(Form* form, const char* text, Surface* surface);
+void game_popup_text_limit(GamePopup* self, int32_t* out, uint32_t, uint32_t);
+uint32_t game_popup_read_directive(GamePopup* self, char* text);
+uint32_t script_line_skip(char* line);
 
 } // namespace civ3::ui

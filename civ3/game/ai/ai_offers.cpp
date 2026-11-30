@@ -16,7 +16,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/state.h"
 
 namespace {
@@ -37,8 +37,8 @@ enum Greeting : int32_t { greet_meeting = 0, greet_threat = 1, greet_warning = 2
 // A list emptied as the original inlines it: each node deleted (its slot 0
 // with 1), the next read first, then its head, tail and count cleared.
 void empty(TripleList* l) {
-	for (civ3::TripleNode* node = &*l->head; node;) {
-		civ3::TripleNode* next = &*node->next;
+	for (civ3::TripleNode* node = l->head; node;) {
+		civ3::TripleNode* next = node->next;
 		node->delete_with(1u);
 		node = next;
 	}
@@ -100,29 +100,26 @@ namespace civ3::players {
 // both lists, `theirs` taking the gold a turn. The original keeps the values
 // and the gold in its own argument slots, which add_gold takes.
 bool ai_offer_pact(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one) {
-	civ3::storage_t<int32_t> need_storage = static_cast<int32_t>(flag);
-	civ3::storage_t<int32_t> gold_storage = static_cast<int32_t>(one);
-	int32_t q_slot_storage = q;
+	int32_t need = static_cast<int32_t>(flag);
+	int32_t gold = static_cast<int32_t>(one);
+	int32_t have = q;
 
-	const Local<int32_t> have = civ3::local_view<int32_t>(q_slot_storage);
-	const Local<int32_t> need = civ3::local_view<int32_t>(need_storage);
-	const Local<int32_t> gold = civ3::local_view<int32_t>(gold_storage);
 	if (third_of_relation_2(civ3::player(q), p->id) != -1) return false;
 	if (!can_sign_pact(p, q, false)) return false;
-	have.set(pact_value(p, q));
+	have = pact_value(p, q);
 	const int32_t value = pact_value(civ3::player(q), p->id);
 	const int32_t wanted = adjusted(p, q, value, flag, one);
-	need.set(wanted);
-	gold.set(0);
-	ai_add_gold(p, q, gold.ptr(), have.ptr(), need.ptr(), true, true);
-	if (have.get() < wanted) return false;
+	need = wanted;
+	gold = 0;
+	ai_add_gold(p, q, &gold, &have, &need, true, true);
+	if (have < wanted) return false;
 	if (!theirs || !ours) return true;
 	empty(theirs);
 	empty(ours);
 	append(ours, item_treaty, pact, 0);
 	append(theirs, item_treaty, pact, 0);
 	add_passage(p, q, theirs, ours);
-	const int32_t lump = gold.get();
+	const int32_t lump = gold;
 	const int32_t a_turn = lump / gold_turns + (lump % gold_turns > 0 ? 1 : 0);
 	if (a_turn > 0) append(theirs, item_gold, gold_a_turn, a_turn);
 	return true;
@@ -131,7 +128,7 @@ bool ai_offer_pact(Player* p, TripleList* theirs, TripleList* ours, int32_t q, u
 // An alliance with q against the third player third_player picks, into
 // `third`; with lists to put it on, the alliance on both (and a right of
 // passage).
-bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
+bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, int32_t* third) {
 	if (third_of_relation_2(civ3::player(q), p->id) != -1) return false;
 	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_alliance(p, q, e, false); }, [&](Player* a, int32_t b, int32_t e) { return alliance_value(a, b, e); });
 	if (k == -1) return false;
@@ -141,12 +138,12 @@ bool ai_offer_alliance(Player* p, TripleList* theirs, TripleList* ours, int32_t 
 	append(ours, item_alliance, k, 0);
 	append(theirs, item_alliance, k, 0);
 	add_passage(p, q, theirs, ours);
-	civ3::deref(third) = k;
+	(*third) = k;
 	return true;
 }
 
 // An embargo with q against a third player, likewise, without the passage.
-bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, gaddr<int32_t> third) {
+bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q, uint32_t flag, uint32_t one, int32_t* third) {
 	const int32_t k = third_player(p, q, flag, one, [&](int32_t e) { return can_sign_embargo(p, q, e, false); }, [&](Player* a, int32_t b, int32_t e) { return embargo_value(a, b, e); });
 	if (k == -1) return false;
 	if (!theirs || !ours || !third) return true;
@@ -154,7 +151,7 @@ bool ai_offer_embargo(Player* p, TripleList* theirs, TripleList* ours, int32_t q
 	empty(ours);
 	append(ours, item_embargo, k, 0);
 	append(theirs, item_embargo, k, 0);
-	civ3::deref(third) = k;
+	(*third) = k;
 	return true;
 }
 
@@ -182,7 +179,7 @@ void queue_ai_deal(Player* p, int32_t message, int32_t arg, int32_t from, uint8_
 	empty(kept_theirs);
 	const auto copy = [&](TripleList* from_list, TripleList* to) {
 		if (!from_list) return;
-		for (civ3::TripleNode* n = &*from_list->head; n; n = n->next)
+		for (civ3::TripleNode* n = from_list->head; n; n = n->next)
 			append(to, n->item[0], n->item[1], n->item[2]);
 	};
 	copy(ours, kept_ours);

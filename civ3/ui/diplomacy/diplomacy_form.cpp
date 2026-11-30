@@ -17,7 +17,7 @@
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/code.h"
 #include "civ3/text.h"
 #include "civ3/net/meetings.h"
@@ -70,8 +70,8 @@ void diplomacy_form_param_offers(DiplomacyForm* self, uint32_t index, TripleList
 	// 0x100 bytes ends the game there.
 	civ3::FixedString<0x800> room{};
 	const auto take = [&]() { text.assign(room.view()); };
-	const auto append = [&](gaddr<const char> s) {
-		room.append(cstr::view(chars(s)));
+	const auto append = [&](const char* s) {
+		room.append(cstr::view(s));
 		take();
 	};
 	const auto peace = [&](TripleNode* n) { return skip_peace && n->item[0] == 0 && n->item[1] == 0; };
@@ -85,7 +85,7 @@ void diplomacy_form_param_offers(DiplomacyForm* self, uint32_t index, TripleList
 	int32_t shown = 0;
 	for (TripleNode* n{list->head}; n; n = civ3::cast<TripleNode*>(n->next)) {
 		if (!peace(n)) {
-			deal_item_text(self, gaddr<char>{room.ptr()}, n->item[0], n->item[1], n->item[2]);
+			deal_item_text(self, static_cast<char*>(room.ptr()), n->item[0], n->item[1], n->item[2]);
 			take();
 			if (count > 2 && shown != count - 1) append(::civ3::source_literals::str_comma_space.ptr());
 			if (count > 1 && shown == count - 2) {
@@ -105,29 +105,28 @@ void diplomacy_form_print_any_message(DiplomacyForm* self, int32_t message, int3
 	else diplomacy_form_print_message(self, message, arg);
 }
 
-gaddr<const char> surface_wrap_line(Surface* surface, gaddr<const char> text, int32_t input_width) {
+const char* surface_wrap_line(Surface* surface, const char* text, int32_t input_width) {
 	if (!text) return nullptr;
 	civ3::text_flow_used() = 0;
-	const Local<int32_t> width = civ3::local_view<int32_t>(input_width);
-	return civ3::engine::surface_wrap_text(surface, text, width.ptr(), static_cast<uint32_t>(std::strlen(chars(text))));
+	int32_t& width = input_width;
+	return civ3::engine::surface_wrap_text(surface, text, &width, static_cast<uint32_t>(std::strlen(text)));
 }
 
 int32_t diplomacy_form_set_their_message(DiplomacyForm* self, int32_t message, int32_t arg, int32_t width) {
-	int32_t arg_slot_storage = arg;
+	int32_t room = arg;
 	Surface* surface = &self->form.surface;
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 	if (message < 0x35) diplomacy_form_print_ai_message(self, message, arg);
 	else diplomacy_form_print_message(self, message, arg);
 	// Each line's width goes in the argument's slot, whose address the
 	// wrapping takes (the original's; thiscall pops it).
-	Local<int32_t> room = civ3::local_view<int32_t>(arg_slot_storage);
 	int32_t lines = 0;
-	gaddr<const char> text = civ3::temp_str().ptr();
+	const char* text = civ3::temp_str().ptr();
 	do {
 		room = width;
 		if (text) {
 			civ3::text_flow_used() = 0;
-			text = civ3::engine::surface_wrap_text(surface, text, room.ptr(), static_cast<uint32_t>(std::strlen(chars(text))));
+			text = civ3::engine::surface_wrap_text(surface, text, &room, static_cast<uint32_t>(std::strlen(text)));
 		}
 		++lines;
 	} while (text);
@@ -162,14 +161,14 @@ void diplomacy_form_close(DiplomacyForm* self) {
 		if (civ3::net::is_multiplayer()) the_mp_object().online_rand_noise = 0;
 	}
 	if (civ3::net::is_multiplayer() && (the_game().human_players & (1u << (player(self->other)->id & 31))))
-		text_field_set_text(&self->chat, ::civ3::source_literals::str_none.ptr().as<int8_t>());
+		text_field_set_text(&self->chat, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	if (self->mode != 2) {
 		self->their_proposal = 0;
 		// Each side's offers to the other deleted, the lists emptied.
 		for (const bool ours : {false, true}) {
 			TripleList* list = &(ours ? self->our_offers : self->their_offers)[self->other];
-			for (TripleNode* item = &*list->head; item;) {
-				TripleNode* next = &*item->next;
+			for (TripleNode* item = list->head; item;) {
+				TripleNode* next = item->next;
 				item->delete_with(1);
 				item = next;
 			}
@@ -189,11 +188,11 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm* self) {
 	// A neighbour's offset and the landmass's index, where the original's
 	// frame has them; the calls go below it.
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	TripleList* list = &self->our_choices;
-	for (TripleNode* item = &*list->head; item;) {
+	for (TripleNode* item = list->head; item;) {
 		TripleNode* next = civ3::cast<TripleNode*>(item->next);
 		item->delete_with(1);
 		item = next;
@@ -214,7 +213,7 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm* self) {
 		civ3::engine::surface_set_font(surface, civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 		civ3::ui::diplomacy_form_print_any_message(self, message, 0);
 		int32_t lines = 0;
-		for (gaddr<const char> text = civ3::temp_str().ptr(); text; ++lines)
+		for (const char* text = civ3::temp_str().ptr(); text; ++lines)
 			text = civ3::ui::surface_wrap_line(surface, text, 0x1a8);
 		append(message, 0, lines);
 	};
@@ -256,12 +255,12 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm* self) {
 					City* city(civ3::cast<City*>(the_city_list().object(id)));
 					if (!city || city->owner != static_cast<uint32_t>(other())) continue;
 					for (int32_t k = 1; k < 25; ++k) {
-						map::neighbor_offset(k, dx.ptr(), dy.ptr());
-						const int32_t x = map::wrap_x(map, city->x + dx.get());
+						map::neighbor_offset(k, &dx, &dy);
+						const int32_t x = map::wrap_x(map, city->x + dx);
 						// The original adds the x offset to y too (it reads the
 						// first output twice): the tiles it checks are on a
 						// diagonal through the city, not its neighbours.
-						const int32_t y = map::wrap_y(map, city->y + dx.get());
+						const int32_t y = map::wrap_y(map, city->y + dx);
 						if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 						const int32_t index =
 						    static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff);
@@ -297,7 +296,7 @@ void diplomacy_form_reset_our_message_choices(DiplomacyForm* self) {
 					// Only items of the kinds below 3 on both sides.
 					bool small = true;
 					for (const bool ours : {false, true})
-						for (TripleNode* item = &*offers(ours)->head; item; item = item->next)
+						for (TripleNode* item = offers(ours)->head; item; item = item->next)
 							if (item->item[0] >= 3) small = false;
 					if (small) add(0x3b);
 				}
@@ -362,7 +361,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 	Surface* surface = &self->form.surface;
 	civ3::FixedString<0x1000>& temp = civ3::temp_str();
 	const bool ours = whose == 2;
-	const auto append = [&](gaddr<const char> text) { temp.append(cstr::view(chars(text))); };
+	const auto append = [&](const char* text) { temp.append(cstr::view(text)); };
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
@@ -378,7 +377,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 	// first row shown (0xec4, 0xec8) and the selected one (0xeb4, 0xeb8).
 	const auto open = [&](int32_t k) { return (ours ? self->our_open : self->their_open)[k] != 0; };
 	const auto expanded = [&](int32_t k) { return self->expanded[k] != 0; };
-	const auto count = [&](int32_t k) { return (ours ? self->our_counts : self->their_counts)[k]; };
+	const auto count = [&](int32_t k) -> decltype(auto) { return (ours ? self->our_counts : self->their_counts)[k]; };
 	const auto first = [&] { return ours ? self->first_ours : self->first_theirs; };
 	const auto selected = [&] { return ours ? self->hovered_ours : self->hovered_theirs; };
 	const auto person = [&] {
@@ -431,13 +430,13 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 				else
 					civ3::engine::sprite_draw(&self->icons[k], surface, static_cast<uint32_t>(icons_x - 0x1c), static_cast<uint32_t>(y - 2), nullptr);
 				temp[0] = 0;
-				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), self->categories[k].label.as<const char>()));
+				append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::cast<const char*>(self->categories[k].label)));
 				if (k == 7) {
 					// Gold: the side's treasury.
 					append(::civ3::source_literals::str_space.ptr());
 					append(::civ3::source_literals::str_open_paren.ptr());
 					Player* p = player(me_or_other());
-					civ3::crt::write_decimal(gold_digits.ptr().as<char>(), p->gold_rest + p->gold_key);
+					civ3::crt::write_decimal(civ3::cast<char*>(gold_digits.ptr()), p->gold_rest + p->gold_key);
 					append(gold_digits.ptr());
 					append(::civ3::source_literals::str_space.ptr());
 					append(label(labels::in_treasury));
@@ -458,7 +457,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 					if (row >= first()) {
 						color(self->trade_state == 2 || !(ours ? item->ours_tradable : item->theirs_tradable), row);
 						temp[0] = 0;
-						civ3::ui::diplomacy_form_print_tradable_item_name(self, temp.ptr(), k, j, item->label.as<const char>(), item->availability(), item->offered);
+						civ3::ui::diplomacy_form_print_tradable_item_name(self, temp.ptr(), k, j, civ3::cast<const char*>(item->label), item->availability(), item->offered);
 						if (k == 1 || k == 2 || k == 4) {
 							// A player's: its civilization's noun.
 							append(::civ3::source_literals::str_space.ptr());
@@ -468,7 +467,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 							append(::civ3::source_literals::str_space.ptr());
 							append(::civ3::source_literals::str_open_paren.ptr());
 							const int32_t spare = player(me_or_other())->spare_resources[j];
-							civ3::crt::write_decimal(spare_digits.ptr().as<char>(), spare);
+							civ3::crt::write_decimal(civ3::cast<char*>(spare_digits.ptr()), spare);
 							append(spare_digits.ptr());
 							append(::civ3::source_literals::str_space.ptr());
 							append(label(labels::extra));
@@ -490,7 +489,7 @@ void diplomacy_form_draw_tradeable_items(DiplomacyForm* self, int32_t whose) {
 void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	const auto other = [&]() -> int32_t { return self->other; };
-	const auto items = [&](uint32_t k) { return self->items[static_cast<int32_t>(k)]; };
+	const auto items = [&](uint32_t k) -> decltype(auto) { return self->items[static_cast<int32_t>(k)]; };
 	const auto in_game = [&](int32_t p) { return (the_game().player_bits & (1u << (player(p)->id & 31))) != 0; };
 	const auto person = [&](int32_t p) { return (the_game().human_players & (1u << (player(p)->id & 31))) != 0; };
 	const auto contact = [&](int32_t p, int32_t q) { return (player(p)->contact[q] & 1) != 0; };
@@ -526,7 +525,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 	// An offer (0x18 bytes: a kind at 4, an id at 8, an amount at 0xc, the
 	// next and previous at 0x10 and 0x14) taken off its list and deleted.
 	const auto remove = [&](TripleList* from, TripleNode* offer) {
-		TripleNode* prev = &*offer->prev, *next = &*offer->next;
+		TripleNode* prev = offer->prev, *next = offer->next;
 		if (prev) {
 			if (next) {
 				prev->next = next;
@@ -547,8 +546,8 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 		return next;
 	};
 	const auto empty = [&](TripleList* from) {
-		for (TripleNode* o = &*from->head; o;) {
-			TripleNode* next = &*o->next;
+		for (TripleNode* o = from->head; o;) {
+			TripleNode* next = o->next;
 			o->delete_with(1);
 			o = next;
 		}
@@ -562,7 +561,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 		const bool talking = player(me())->at_war[other()] || self->meeting;
 		bool blocked = talking;
 		if (talking)
-			for (TripleNode* o = &*list(true).head; o; o = o->next)
+			for (TripleNode* o = list(true).head; o; o = o->next)
 				if (!o->item[0] && !o->item[1]) {
 					blocked = false;
 					break;
@@ -749,7 +748,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 		for (const bool ours : {false, true}) {
 			TripleList* from = &list(ours);
 			const uint32_t bit = ours ? DiplomacyForm::by_us : DiplomacyForm::by_them;
-			for (TripleNode* o = &*from->head; o;) {
+			for (TripleNode* o = from->head; o;) {
 				TripleNode* offer = o;
 				const int32_t kind = offer->item[0], id = offer->item[1];
 				TradableItem* base = kind >= 0 && kind <= 10 ? items(static_cast<uint32_t>(kind)) : 0;
@@ -784,7 +783,7 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 		const uint32_t bit = ours ? DiplomacyForm::by_us : DiplomacyForm::by_them;
 		if (!(lump_sum->offered & bit)) continue;
 		TripleList* from = &list(ours);
-		for (TripleNode* o = &*from->head; o;) {
+		for (TripleNode* o = from->head; o;) {
 			TripleNode* offer = o;
 			const int32_t treasury = player(p)->gold_rest + player(p)->gold_key;
 			if (offer->item[0] == DiplomacyForm::gold && offer->item[1] == 1 && offer->item[2] > treasury) {
@@ -805,10 +804,10 @@ void diplomacy_form_assemble_tradable_items(DiplomacyForm* self) {
 	                                             std::tuple{true, me(), other()}}) {
 		if (differs) break;
 		TripleList* saved = &player(keeper)->hotseat_offers[kept_for];
-		for (TripleNode* o = &*list(ours).head; o && !differs; o = o->next) {
+		for (TripleNode* o = list(ours).head; o && !differs; o = o->next) {
 			TripleNode* offer = o;
 			bool found = false;
-			for (TripleNode* q = &*saved->head; q && !found; q = q->next) {
+			for (TripleNode* q = saved->head; q && !found; q = q->next) {
 				TripleNode* candidate = q;
 				found = candidate->item[2] == offer->item[2] && candidate->item[0] == offer->item[0] &&
 				        candidate->item[1] == offer->item[1];
@@ -829,7 +828,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	// below it.
 	GamePopup audience_popup_storage{};
 	GamePopup war_popup_storage{};
-	GamePopup* war_popup = civ3::local_view<GamePopup>(war_popup_storage), *audience_popup = civ3::local_view<GamePopup>(audience_popup_storage);
+	GamePopup* war_popup = &war_popup_storage, *audience_popup = &audience_popup_storage;
 	const auto me = [&] { return civ3::the_main_screen().screen_player; };
 	const auto other = [&]() -> int32_t { return self->other; };
 	const auto person = [&](int32_t p) { return (the_game().human_players & (1u << (player(p)->id & 31))) != 0; };
@@ -837,7 +836,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
 	const uint32_t none = ~0u;
-	const auto param = [&](uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto param = [&](uint32_t index, char* text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// A paused network game (0x76743d) logs that it cannot.
 	if (civ3::net::is_multiplayer() && the_mp_object().paused) {
 		civ3::ui::message_log_add(&civ3::the_main_gui(), label(0x84), static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -947,7 +946,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	TextField* chat = &self->chat;
 	if (!person(other()) || !civ3::net::is_multiplayer()) civ3::cast<Window*>(chat)->close();
 	if (civ3::net::is_multiplayer() && person(other()))
-		text_field_set_text(chat, ::civ3::source_literals::str_none.ptr().as<int8_t>());
+		text_field_set_text(chat, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	if (civ3::net::is_multiplayer()) net::pump(&the_mp_object());
 	const auto theirs_list = [&] {
 		return &self->their_offers[other()];
@@ -960,7 +959,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	// after.
 	const auto copy = [&](TripleList* from, auto to) {
 		TripleList* offers = from;
-		for (TripleNode* offer = &*offers->head; offer;) {
+		for (TripleNode* offer = offers->head; offer;) {
 			TripleNode* item = offer;
 			const int32_t kind = item->item[0], id = item->item[1], amount = item->item[2];
 			TripleList* list = to();
@@ -974,7 +973,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 				node->prev = nullptr;
 			}
 			if (kind == 0 || kind == 1 || kind == 2) {
-				if (TripleNode* head = &*list->head) {
+				if (TripleNode* head = list->head) {
 					head->prev = node;
 					node->next = list->head;
 					list->head = node;
@@ -1075,7 +1074,7 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	if (message < 0x35) diplomacy_form_print_ai_message(self, message, arg);
 	else diplomacy_form_print_message(self, message, arg);
 	int32_t lines = 0;
-	for (gaddr<const char> text = civ3::temp_str().ptr(); text; ++lines)
+	for (const char* text = civ3::temp_str().ptr(); text; ++lines)
 		text = civ3::ui::surface_wrap_line(surface, text, 0x1a8);
 	self->their_message = message;
 	self->their_message_arg = arg;
@@ -1098,8 +1097,8 @@ void diplomacy_form_do_diplomacy(DiplomacyForm* self, int32_t message, int32_t a
 	const auto ends = [&] {
 		self->their_proposal = 0;
 		for (TripleList* list : {theirs_list(), ours_list()}) {
-			for (TripleNode* o = &*list->head; o;) {
-				TripleNode* next = &*o->next;
+			for (TripleNode* o = list->head; o;) {
+				TripleNode* next = o->next;
 				o->delete_with(1);
 				o = next;
 			}
@@ -1143,7 +1142,7 @@ void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32
 	const uint32_t none = ~0u;
 	const auto me = civ3::the_main_screen().screen_player;
 	const int32_t other = self->other;
-	const auto param = [&](uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto param = [&](uint32_t index, char* text) { civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// The parameters of the words, from `first`: a name (L its leader's,
 	// F the formal one, A the adjective, N the noun) of whom (M the
 	// player, O the other, T the third that `arg` names) for each pair of
@@ -1156,7 +1155,7 @@ void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32
 			}
 			const int32_t p = spec[1] == 'M' ? me : spec[1] == 'O' ? other : arg;
 			Player* of = player(p);
-			const gaddr<char> text = spec[0] == 'L'   ? civ3::players::leader_name(of)
+			char* const text = spec[0] == 'L'   ? civ3::players::leader_name(of)
 			                      : spec[0] == 'F' ? civ3::players::civ_formal_name(of)
 			                      : spec[0] == 'A' ? civ3::players::civ_adjective(of)
 			                                       : civ3::players::civ_noun(of);
@@ -1187,7 +1186,7 @@ void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32
 			if (unit == -1) {
 				civ3::temp_str()[0] = 0;
 				const auto troops = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[labels::troops / sizeof(uint32_t)]);
-				temp_str().assign(cstr::view(chars(troops)));
+				temp_str().assign(cstr::view(troops));
 				param(i, civ3::temp_str().ptr());
 			} else {
 				param(i, civ3::the_scenario().unit_types[unit].name.ptr());
@@ -1297,7 +1296,6 @@ void diplomacy_form_print_ai_message(DiplomacyForm* self, int32_t message, int32
 // head, a text field, then its own vtables; no categories or items yet and
 // no path read, then the reset.
 civ3::DiplomacyForm* civ3::ui::diplomacy_form_construct(DiplomacyForm* f) {
-	using civ3::gaddr;
 	namespace crt = civ3::crt;
 	civ3::engine::form_construct(civ3::cast<civ3::Form*>(f));
 	for (civ3::TripleList* offers : {&f->their_offers[0], &f->our_offers[0]})
@@ -1331,7 +1329,6 @@ civ3::DiplomacyForm* civ3::ui::diplomacy_form_construct(DiplomacyForm* f) {
 // surface, the sprites, the boxes, the messages the player can say (each
 // node deleted) and the lists of offers, and the form's.
 uint32_t civ3::ui::diplomacy_form_destruct(DiplomacyForm* f) {
-	using civ3::gaddr;
 	namespace crt = civ3::crt;
 
 	civ3::Form* form = &f->form;
@@ -1361,8 +1358,8 @@ uint32_t civ3::ui::diplomacy_form_destruct(DiplomacyForm* f) {
 	civ3::ui::table_destruct(&f->boxes);
 	civ3::TripleList* choices = &f->our_choices;
 	choices->vtable = CIV3_VTABLE(message_list_vtable);
-	for (civ3::TripleNode* node = &*choices->head; node;) {
-		civ3::TripleNode* next = &*node->next;
+	for (civ3::TripleNode* node = choices->head; node;) {
+		civ3::TripleNode* next = node->next;
 		node->delete_with(1);
 		node = next;
 	}

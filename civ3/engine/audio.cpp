@@ -20,23 +20,22 @@ using civ3::SoundProxy;
 using civ3::SoundDevice;
 using civ3::SoundChannel;
 using civ3::SoundMember;
-using civ3::gaddr;
 
 CIV3_GLOBAL(sound_first, sound_first, SoundProxy*);
 CIV3_GLOBAL(sound_last, sound_last, SoundProxy*);
 CIV3_GLOBAL(sound_initialized, sound_initialized, uint32_t);
 CIV3_GLOBAL(sound_module, sound_module, uint32_t);
 // A block of the heap freed: a copy of a name, or an object of the sound's.
-void release(civ3::gaddr<const void> p) {
-	civ3::crt::operator_delete(p.as<void>());
+void release(const void* p) {
+	civ3::crt::operator_delete(civ3::cast<void*>(p));
 }
-civ3::gaddr<char> duplicate(civ3::gaddr<const char> text) {
-	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
-	const civ3::gaddr<char> out = civ3::crt::operator_new(n).as<char>();
-	std::memcpy(civ3::chars(out), civ3::chars(text), n);
+char* duplicate(const char* text) {
+	const uint32_t n = static_cast<uint32_t>(std::strlen(text)) + 1;
+	char* const out = civ3::cast<char*>(civ3::crt::operator_new(n));
+	std::memcpy(out, text, n);
 	return out;
 }
-audio::Sound& inner_of(SoundProxy* proxy) { return civ3::engine::library_sound(&*proxy->inner); }
+audio::Sound& inner_of(SoundProxy* proxy) { return civ3::engine::library_sound(proxy->inner); }
 template <auto Method, class... Args>
 uint32_t forward(SoundProxy* proxy, uint32_t absent, Args... args) {
 	SoundProxy* inner(proxy->inner);
@@ -44,7 +43,7 @@ uint32_t forward(SoundProxy* proxy, uint32_t absent, Args... args) {
 }
 void unlink(SoundProxy* sound, bool clear_owned) {
 	if (!(sound->flags & 2)) return;
-	SoundProxy* before = &*sound->previous, *after = &*sound->next;
+	SoundProxy* before = sound->previous, *after = sound->next;
 	if (before) before->next = after;
 	else sound_first() = after;
 	if (after) after->previous = before;
@@ -68,12 +67,12 @@ void apply_volume(SoundProxy* sound) {
 }
 template<class F> void members(SoundChannel* channel, F visit) {
 	channel->cursor = channel->first;
-	while (SoundMember* at = &*channel->cursor) {
+	while (SoundMember* at = channel->cursor) {
 		SoundMember* member = at;
-		SoundProxy* sound = &*member->sound;
+		SoundProxy* sound = member->sound;
 		if (!sound) break;
 		visit(sound);
-		SoundMember* current = &*channel->cursor;
+		SoundMember* current = channel->cursor;
 		if (!current) break;
 		channel->cursor = current->next;
 	}
@@ -176,15 +175,15 @@ uint32_t civ3::engine::sound_set_frequency(SoundProxy* self, uint32_t frequency)
 	self->frequency = frequency;
 	return forward<&audio::Sound::set_frequency>(self, 0x14, frequency);
 }
-uint32_t civ3::engine::sound_set_filename(civ3::SoundProxy* sound, gaddr<const char> filename) {
+uint32_t civ3::engine::sound_set_filename(civ3::SoundProxy* sound, const char* filename) {
 	if (!filename) return 10;
-	const civ3::gaddr<const char> old = sound->filename;
+	const char* const old = sound->filename;
 	if (old) release(old);
 	sound->filename = duplicate(filename);
 	return 0;
 }
 uint32_t civ3::engine::sound_set_stream_position(civ3::SoundProxy* sound, uint32_t position) {
-	SoundProxy* inner = &*sound->inner;
+	SoundProxy* inner = sound->inner;
 	if (inner) inner->pitch = static_cast<int32_t>(position);
 	sound->pitch = static_cast<int32_t>(position);
 	return 0;
@@ -192,7 +191,7 @@ uint32_t civ3::engine::sound_set_stream_position(civ3::SoundProxy* sound, uint32
 uint32_t civ3::engine::sound_set_stream_loop(SoundProxy* self, uint32_t loop) {
 	do {
 		SoundProxy* sound = self;
-		sound->wave_flags_byte() = static_cast<uint8_t>((sound->wave_flags_byte().get() & ~1u) | (loop & 1));
+		sound->wave_flags_byte() = static_cast<uint8_t>((sound->wave_flags_byte() & ~1u) | (loop & 1));
 		self = sound->inner;
 	} while (self);
 	return 0;
@@ -401,19 +400,19 @@ uint32_t civ3::engine::sound_wave_device_initialize(civ3::SoundDevice* self, uin
 uint32_t civ3::engine::sound_midi_device_initialize(SoundDevice* self, uint32_t, uint32_t) { return initialize_device(self, Device::midi); }
 uint32_t civ3::engine::sound_wave_device_shutdown(SoundDevice* self) { return shutdown_device(self); }
 uint32_t civ3::engine::sound_midi_device_shutdown(SoundDevice* self) { return shutdown_device(self); }
-civ3::gaddr<void> civ3::engine::sound_wave_device_direct_sound(SoundDevice*) {
+void* civ3::engine::sound_wave_device_direct_sound(SoundDevice*) {
 	// The software mixer has no DirectSound interface.
 	return nullptr;
 }
-uint32_t civ3::engine::sound_member_add(gaddr<void> self, SoundProxy* sound) {
+uint32_t civ3::engine::sound_member_add(void* self, SoundProxy* sound) {
 	// This method starts at the channel's list header, eight bytes in.
-	SoundChannel* channel(civ3::cast<SoundChannel*>((self.as<uint8_t>() - offsetof(civ3::SoundChannel, vtable))));
+	SoundChannel* channel(civ3::cast<SoundChannel*>((civ3::cast<uint8_t*>(self) - offsetof(civ3::SoundChannel, vtable))));
 	SoundMember* at = civ3::cast<SoundMember*>(civ3::crt::operator_new(sizeof(civ3::SoundMember)));
 	SoundMember* member = at;
 	member->previous = 0;
 	member->next = 0;
 	member->sound = sound;
-	SoundMember* last = &*channel->last;
+	SoundMember* last = channel->last;
 	if (last) {
 		last->next = at;
 		member->previous = last;
@@ -430,7 +429,7 @@ uint32_t civ3::engine::sound_mixer_add(SoundDevice* self, uint32_t index, civ3::
 	member->previous = channel->last;
 	member->next = 0;
 	member->sound = sound;
-	SoundMember* last = &*channel->last;
+	SoundMember* last = channel->last;
 	if (last) last->next = at;
 	else channel->first = at;
 	channel->last = at;
@@ -444,11 +443,11 @@ uint32_t civ3::engine::sound_mixer_remove(SoundDevice* self, civ3::SoundProxy* s
 	const uint32_t index = sound->channel;
 	if (index >= 16) return 10;
 	SoundChannel* channel = self->channel(index);
-	SoundMember* at = &*channel->first;
+	SoundMember* at = channel->first;
 	while (at && at->sound != sound) at = at->next;
 	if (at) {
 		SoundMember* member = at;
-		SoundMember* before = &*member->previous, *after = &*member->next;
+		SoundMember* before = member->previous, *after = member->next;
 		if (before) before->next = after;
 		else channel->first = after;
 		if (after) after->previous = before;
@@ -496,7 +495,7 @@ struct LibrarySound : civ3::SoundPlaylist {
 // Every other dispatch on a sound has a proxy receiver: the loaded list that
 // sound_shutdown walks is filled only by sound_mark_live, a proxy method.
 namespace civ3::engine::library_playlist {
-uint32_t load(SoundProxy* self, gaddr<const char> filename) { return library_sound(self).load(civ3::host_text(filename)); }
+uint32_t load(SoundProxy* self, const char* filename) { return library_sound(self).load(civ3::host_text(filename)); }
 uint32_t play(SoundProxy* self) { return library_sound(self).play(); }
 uint32_t stop(SoundProxy* self) { return library_sound(self).stop(); }
 uint32_t start_fade(SoundProxy* self) { return library_sound(self).start_fade(); }
@@ -540,14 +539,14 @@ uint32_t open_library() {
 	sound_module() = 1;
 	return 0;
 }
-uint32_t create_sound(gaddr<SoundProxy*> out, gaddr<const char> filename, uint32_t type, uint32_t = 0) {
+uint32_t create_sound(SoundProxy** out, const char* filename, uint32_t type, uint32_t = 0) {
 	if (!sound_initialized()) return 1;
 	auto owner = std::make_shared<LibrarySound>();
 	audio::Created created = audio::create({owner, &owner->controls}, civ3::host_text(filename), type);
 	if (created.error) return created.error;
 	owner->handle = std::move(created.sound);
 	owner->sound.vtable = owner->sound.type == 8 ? playlist_vtable() : inner_vtable();
-	if (out) civ3::deref(out) = &owner->sound;
+	if (out) (*out) = &owner->sound;
 	return 0;
 }
 uint32_t delete_sound(SoundProxy* sound) {
@@ -570,7 +569,7 @@ uint32_t civ3::engine::sound_timer_initialize(uint32_t, uint32_t flags) {
 	return 0;
 }
 uint32_t civ3::engine::sound_version() { return sound_module() ? audio::version : 0; }
-uint32_t civ3::engine::sound_object_create(gaddr<SoundProxy*> out, gaddr<const char> filename, uint32_t type) { return create_sound(out, filename, type); }
+uint32_t civ3::engine::sound_object_create(SoundProxy** out, const char* filename, uint32_t type) { return create_sound(out, filename, type); }
 uint32_t civ3::engine::sound_object_delete(SoundProxy* sound) { return delete_sound(sound); }
 uint32_t civ3::engine::sound_open_device(uint32_t, uint32_t flags) {
 	uint32_t result = open_library();
@@ -593,9 +592,9 @@ uint32_t civ3::engine::sound_shutdown() {
 	audio::stop_timer();
 	while (SoundProxy* at = civ3::cast<SoundProxy*>(sound_first())) {
 		SoundProxy* sound = at;
-		civ3::SoundProxy* inner = &*sound->inner;
+		civ3::SoundProxy* inner = sound->inner;
 		if (inner) { delete_sound(inner); sound->inner = nullptr; }
-		const civ3::gaddr<const char> filename = sound->filename;
+		const char* const filename = sound->filename;
 		if (filename) { release(filename); sound->filename = nullptr; }
 		if ((sound->flags & 0x202) == 0x202) {
 			unlink(sound, true);
@@ -609,9 +608,9 @@ uint32_t civ3::engine::sound_shutdown() {
 	return 0;
 }
 namespace {
-uint32_t load_proxy(SoundProxy* sound, gaddr<const char> filename, uint32_t depth = 0) {
+uint32_t load_proxy(SoundProxy* sound, const char* filename, uint32_t depth = 0) {
 	if (!sound_initialized()) return 1;
-	civ3::SoundProxy* inner = &*sound->inner;
+	civ3::SoundProxy* inner = sound->inner;
 	if (!inner) {
 		const uint32_t error = create_sound(&sound->inner, filename, 1, depth);
 		if (error) return error;
@@ -625,8 +624,8 @@ uint32_t load_proxy(SoundProxy* sound, gaddr<const char> filename, uint32_t dept
 			if (sound->loop) civ3::engine::library_sound(inner).set_loop(1);
 		}
 	} else sound->flags &= ~1u;
-	const gaddr<char> copy = duplicate(filename);
-	const civ3::gaddr<const char> old = sound->filename;
+	char* const copy = duplicate(filename);
+	const char* const old = sound->filename;
 	if (old) release(old);
 	sound->filename = copy;
 	return result;
@@ -646,7 +645,7 @@ uint32_t wave_flags(SoundProxy* sound, bool deferred) {
 	if (!deferred && (flags & 2)) result |= 4;
 	return result;
 }
-uint32_t wave_load(SoundProxy* sound, gaddr<const char> filename, bool deferred) {
+uint32_t wave_load(SoundProxy* sound, const char* filename, bool deferred) {
 	if (deferred && !filename) return 8;
 	if (!sound->inner) {
 		const uint32_t error = create_sound(&sound->inner, filename, 1);
@@ -679,10 +678,10 @@ uint32_t wave_unload(SoundProxy* sound, bool wave) {
 	return result;
 }
 }
-uint32_t civ3::engine::sound_proxy_load(SoundProxy* self, gaddr<const char> filename) { return load_proxy(self, filename); }
+uint32_t civ3::engine::sound_proxy_load(SoundProxy* self, const char* filename) { return load_proxy(self, filename); }
 uint32_t civ3::engine::sound_proxy_unload(SoundProxy* self) { return wave_unload(self, false); }
 uint32_t civ3::engine::sound_wave_unload(SoundProxy* self) { return wave_unload(self, true); }
-uint32_t civ3::engine::sound_wave_load(SoundProxy* self, gaddr<const char> filename) { return wave_load(self, filename, false); }
+uint32_t civ3::engine::sound_wave_load(SoundProxy* self, const char* filename) { return wave_load(self, filename, false); }
 uint32_t civ3::engine::sound_wave_deferred_load(civ3::SoundProxy* sound) {
 	return wave_load(sound, sound->filename, true);
 }
@@ -716,9 +715,9 @@ uint32_t civ3::engine::sound_is_playing(civ3::SoundProxy* sound) {
 	}
 	return forward<&audio::Sound::is_playing>(sound, 0);
 }
-uint32_t civ3::engine::sound_wave_configure(civ3::SoundProxy* sound, gaddr<const char> filename, uint32_t flags) {
+uint32_t civ3::engine::sound_wave_configure(civ3::SoundProxy* sound, const char* filename, uint32_t flags) {
 	if ((flags & 4) && (flags & 0x90)) return 0;
-	const civ3::gaddr<const char> old = sound->filename;
+	const char* const old = sound->filename;
 	if (filename) {
 		if (old) release(old);
 		sound->filename = duplicate(filename);
@@ -744,17 +743,17 @@ uint32_t civ3::engine::sound_wave_configure(civ3::SoundProxy* sound, gaddr<const
 	if (flags & 0x400) sound->wave_flags |= 0x40;
 	return 0;
 }
-uint32_t civ3::engine::sound_wave_open(civ3::SoundProxy* self, gaddr<const char> filename, uint32_t flags) {
+uint32_t civ3::engine::sound_wave_open(civ3::SoundProxy* self, const char* filename, uint32_t flags) {
 	self->prepare_open(filename, flags);
 	return (flags & 4) ? 0 : self->finish_open();
 }
 namespace {
 void destroy_channel(SoundChannel* channel) {
 	channel->vtable = CIV3_VTABLE(sound_member_vtable);
-	while (SoundMember* first = &*channel->first) {
+	while (SoundMember* first = channel->first) {
 		SoundMember* member = first;
-		SoundMember* next = &*member->next;
-		SoundProxy* sound = &*member->sound;
+		SoundMember* next = member->next;
+		SoundProxy* sound = member->sound;
 		channel->first = next;
 		if (next) next->previous = 0;
 		else channel->last = 0;
@@ -775,9 +774,9 @@ void destroy_wave_manager(SoundDevice* device) {
 }
 void destroy_proxy(SoundProxy* sound) {
 	sound->vtable = CIV3_VTABLE(sound_proxy_vtable);
-	const civ3::gaddr<const char> filename = sound->filename;
+	const char* const filename = sound->filename;
 	if (filename) { release(filename); sound->filename = nullptr; }
-	civ3::SoundProxy* inner = &*sound->inner;
+	civ3::SoundProxy* inner = sound->inner;
 	if (inner) { delete_sound(inner); sound->inner = nullptr; }
 	unlink(sound, false);
 	sound->vtable = CIV3_VTABLE(sound_base_vtable);
@@ -786,11 +785,11 @@ void remove_channel(SoundProxy* sound) {
 	const uint32_t index = sound->channel;
 	if (index >= 16) return;
 	SoundChannel* channel = civ3::the_sound_wave_manager().channel(index);
-	SoundMember* at = &*channel->first;
+	SoundMember* at = channel->first;
 	while (at && at->sound != sound) at = at->next;
 	if (at) {
 		SoundMember* member = at;
-		SoundMember* before = &*member->previous, *after = &*member->next;
+		SoundMember* before = member->previous, *after = member->next;
 		if (before) before->next = after;
 		else channel->first = after;
 		if (after) after->previous = before;
@@ -804,7 +803,7 @@ void remove_channel(SoundProxy* sound) {
 void destroy_wave(SoundProxy* sound) {
 	sound->vtable = CIV3_VTABLE(sound_wave_vtable);
 	remove_channel(sound);
-	const civ3::gaddr<const char> filename = sound->filename;
+	const char* const filename = sound->filename;
 	if (filename) release(filename);
 	sound->filename = nullptr;
 	unlink(sound, false);
@@ -812,10 +811,10 @@ void destroy_wave(SoundProxy* sound) {
 }
 void destroy_stream(SoundProxy* sound) {
 	sound->vtable = CIV3_VTABLE(sound_stream_vtable);
-	const civ3::gaddr<const char> filename = sound->filename;
+	const char* const filename = sound->filename;
 	if (filename) release(filename);
 	sound->filename = nullptr;
-	civ3::SoundProxy* inner = &*sound->inner;
+	civ3::SoundProxy* inner = sound->inner;
 	if (inner) delete_sound(inner);
 	sound->inner = nullptr;
 	sound->pitch = 0;
@@ -882,7 +881,7 @@ uint32_t civ3::engine::sound_proxy_play(SoundProxy* self) { return forward<&audi
 uint32_t civ3::engine::sound_proxy_is_loaded(SoundProxy* self) { return forward<&audio::Sound::is_loaded>(self, 0); }
 uint32_t civ3::engine::sound_loop(SoundProxy* self) { return forward<&audio::Sound::is_looping>(self, 0); }
 uint32_t civ3::engine::sound_length(SoundProxy* self) { return self->length; }
-uint32_t civ3::engine::sound_wave_create(civ3::SoundProxy* sound, gaddr<const char> filename) {
+uint32_t civ3::engine::sound_wave_create(civ3::SoundProxy* sound, const char* filename) {
 	if (sound->inner) return 12;
 	const uint32_t error = create_sound(&sound->inner, filename, 1);
 	if (!error) {
@@ -893,7 +892,7 @@ uint32_t civ3::engine::sound_wave_create(civ3::SoundProxy* sound, gaddr<const ch
 	return error;
 }
 uint32_t civ3::engine::sound_wave_preload(civ3::SoundProxy* sound) {
-	const civ3::gaddr<const char> filename = sound->filename;
+	const char* const filename = sound->filename;
 	if (!filename) return 8;
 	if (!sound->inner) {
 		const uint32_t error = create_sound(&sound->inner, filename, 1);
@@ -910,7 +909,7 @@ uint32_t civ3::engine::sound_wave_preload(civ3::SoundProxy* sound) {
 	}
 	return result;
 }
-uint32_t civ3::engine::sound_playlist_add(civ3::SoundPlaylist* playlist, gaddr<const char> filename) {
+uint32_t civ3::engine::sound_playlist_add(civ3::SoundPlaylist* playlist, const char* filename) {
 	for (uint32_t i = 0; i < 40; ++i) {
 		if (playlist->tracks[i]) continue;
 		playlist->tracks[i] = duplicate(filename);
@@ -921,7 +920,7 @@ uint32_t civ3::engine::sound_playlist_add(civ3::SoundPlaylist* playlist, gaddr<c
 uint32_t civ3::engine::sound_playlist_clear(civ3::SoundPlaylist* playlist) {
 	civ3::cast<civ3::SoundProxy*>(playlist)->stop();
 	for (uint32_t i = 0; i < 40; ++i) {
-		const civ3::gaddr<char> track = playlist->tracks[i];
+		char* const track = playlist->tracks[i];
 		if (track) {
 			release(track);
 			playlist->tracks[i] = nullptr;
@@ -931,7 +930,7 @@ uint32_t civ3::engine::sound_playlist_clear(civ3::SoundPlaylist* playlist) {
 }
 uint32_t civ3::engine::sound_stream_unload(civ3::SoundProxy* sound) {
 	uint32_t result = 0;
-	civ3::SoundProxy* inner = &*sound->inner;
+	civ3::SoundProxy* inner = sound->inner;
 	if (inner) {
 		if (!sound->is_playing()) {
 			civ3::engine::library_sound(inner).unload();
@@ -943,20 +942,20 @@ uint32_t civ3::engine::sound_stream_unload(civ3::SoundProxy* sound) {
 	sound->flags &= ~1u;
 	return result;
 }
-uint32_t civ3::engine::sound_amb_load(civ3::SoundProxy* sound, gaddr<const char> path) {
+uint32_t civ3::engine::sound_amb_load(civ3::SoundProxy* sound, const char* path) {
 	// Unloading can free the same name that the caller passes back in.
 	// Keep the original's guest-local copy alive across those calls. The
 	// original's copy is 0x100 bytes of its frame, which a resolved path of
 	// up to 0x103 characters can run past; this one holds any.
 	civ3::FixedString<0x104> name{};
-	name.assign(civ3::chars(path));
+	name.assign(path);
 	constexpr uint32_t depth = 0x108;
 	uint32_t result = 0;
 	if (sound->inner) sound->unload();
 	if (!sound->inner) result = create_sound(&sound->inner, name.ptr(), 5, depth);
 	if (!result) {
 		SoundProxy* inner(sound->inner);
-		inner->wave_flags_byte() = static_cast<uint8_t>((inner->wave_flags_byte().get() & ~1u) | (sound->wave_flags & 1));
+		inner->wave_flags_byte() = static_cast<uint8_t>((inner->wave_flags_byte() & ~1u) | (sound->wave_flags & 1));
 		result = load_proxy(sound, name.ptr(), depth);
 		if (!result) {
 			if (sound->wave_flags & 2) {

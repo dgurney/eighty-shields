@@ -25,8 +25,8 @@ struct ImprovementArt {
 	int32_t number;                    // 0x04
 	int32_t unknown_08;                // 0x08, -1; 0 for a single picture [what: not known]
 	Sprite sprite;              // 0x0c
-	gaddr<gaddr<char>> small;          // 0x38
-	gaddr<gaddr<char>> large;          // 0x3c
+	char** small;          // 0x38
+	char** large;          // 0x3c
 	CIV3_FIELDS(kind, number, unknown_08, sprite, small, large)
 
 	static const uint32_t size;
@@ -83,7 +83,7 @@ void movement_leds_load();
 // starts with '#' or is empty, none). An entry not found is an error box
 // (PEDIAICONS_MISSING_ENTRY, of Text\PediaIcons.txt whatever `file` is) and
 // a single record without pictures.
-void improvement_art_load(gaddr<const char> file);
+void improvement_art_load(const char* file);
 
 // A record's set-up for `kind` (0x0054bba0): its kind and number, its
 // unknown_08 -1, and for the three kinds its arrays of names of one, of the
@@ -102,7 +102,7 @@ void improvement_art_destruct(ImprovementArt* self);
 Sprite* improvement_art_load_icon(ImprovementArt* self, int32_t player, bool large);
 // The path of an improvement's picture for a player (0x0054bcc0), its large
 // one with `large`: the empty text where it has none.
-gaddr<const char> improvement_art_path(ImprovementArt* self, int32_t player, bool large);
+const char* improvement_art_path(ImprovementArt* self, int32_t player, bool large);
 
 // The main screen's interface's art (0x00556670): Text\labels.txt's
 // #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of

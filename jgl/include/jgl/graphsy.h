@@ -4,7 +4,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/virtual.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/code.h"
 #include "jgl/surface.h"
 
@@ -57,7 +57,7 @@ static_assert(sizeof(Mode) == 0x14);
 // room for and holds, and by how many its room grows when full.
 struct GrowingArray {
 	civ3::vptr vtable;
-	civ3::gaddr<void> elements;
+	void* elements;
 	int32_t capacity;
 	int32_t count;
 	int32_t growth;
@@ -151,7 +151,7 @@ struct EventSink {
 	CIV3_VIRTUAL(right_down, sink_slot::right_down, uint32_t(uint32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(right_up, sink_slot::right_up, uint32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(activate, sink_slot::activate, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(civ3::gaddr<void>))
+	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(void*))
 	CIV3_VIRTUAL(network, sink_slot::network, uint32_t())
 };
 

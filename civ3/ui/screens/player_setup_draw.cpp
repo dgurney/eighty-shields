@@ -109,20 +109,20 @@ int32_t text_y(PlayerSetup* self, int32_t y) {
 	return (0x14 - civ3::cast<DrawingFont*>(self->text_font)->baseline_height) / 2 + y;
 }
 
-void format(gaddr<const char> text) {
+void format(const char* text) {
 	civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_percent_s.ptr(), civ3::crt::string_arg(text));
 }
 
-void append(gaddr<const char> text) {
-	civ3::temp_str().append(cstr::view(chars(text)));
+void append(const char* text) {
+	civ3::temp_str().append(cstr::view(text));
 }
 
 } // namespace
 
 void player_setup_draw(PlayerSetup* self) {
 	draw(self, &self->background, 0, 0);
-	if (const gaddr<char> text = civ3::labels::get(0x87c))
-		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->title_font), text, 0x12c, 0x20, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(0x87c))
+		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->title_font), text, 0x12c, 0x20, static_cast<int32_t>(std::strlen(text)));
 	player_setup_draw_civilizations(self);
 	player_setup_draw_all_random(self);
 	player_setup_draw_difficulty(self);
@@ -131,8 +131,8 @@ void player_setup_draw(PlayerSetup* self) {
 }
 
 void player_setup_draw_civilizations(PlayerSetup* self) {
-	if (const gaddr<char> text = civ3::labels::get(0x880))
-		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x120, 0x52, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(0x880))
+		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x120, 0x52, static_cast<int32_t>(std::strlen(text)));
 	set_font(self, self->text_font);
 	const int32_t count = civ3::the_scenario().civilization_count;
 	if (self->civilization > count) self->civilization = -1;
@@ -171,7 +171,7 @@ void player_setup_draw_civilizations(PlayerSetup* self) {
 		}
 		const State state = style_choice(self, self->civilization == k, self->hovered == k);
 		draw(self, &round_button_sprites()[static_cast<int32_t>(state)], x - 0x14, y);
-		const gaddr<const char> name = k == count ? civ3::labels::get(0x884) : record(k)->get_name();
+		const char* const name = k == count ? civ3::labels::get(0x884) : record(k)->get_name();
 		civ3::engine::surface_draw_wrapped_right(&self->form.surface, name, x - 0x19, text_y(self, y), 0x88);
 		++n;
 	}
@@ -190,9 +190,9 @@ void player_setup_draw_leader_title(PlayerSetup* self, int32_t limit) {
 	const auto own = [](const auto& field) { return field[0] != 0; };
 	if (civ > 0 && civ < limit) {
 		biq::Civilization* civilization = record(civ);
-		const gaddr<const char> noun = own(custom->noun) ? custom->noun.ptr() : civilization->get_noun();
-		const gaddr<const char> name = own(custom->leader_name) ? custom->leader_name.ptr() : civilization->get_leader_name_text();
-		const gaddr<const char> title =
+		const char* const noun = own(custom->noun) ? custom->noun.ptr() : civilization->get_noun();
+		const char* const name = own(custom->leader_name) ? custom->leader_name.ptr() : civilization->get_leader_name_text();
+		const char* const title =
 		    own(custom->leader_title) ? custom->leader_title.ptr() : civilization->get_leader_title_text();
 		civ3::crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_four_texts.ptr(), civ3::crt::string_arg(title), civ3::crt::string_arg(name), civ3::crt::string_arg(civ3::labels::get(0x398)), civ3::crt::string_arg(noun));
 		// Its traits in brackets after it.
@@ -206,13 +206,13 @@ void player_setup_draw_leader_title(PlayerSetup* self, int32_t limit) {
 				append(::civ3::source_literals::str_open_paren.ptr());
 				any = true;
 			}
-			civ3::game::append_trait_name(&*civ3::the_scenario().flavors, k);
+			civ3::game::append_trait_name(civ3::the_scenario().flavors, k);
 		}
 		if (any) append(::civ3::source_literals::str_close_paren.ptr());
 	} else {
 		const auto or_unknown = [&](const auto& field) { return own(field) ? field.ptr() : ::source_literals::str_question_mark.ptr(); };
-		const gaddr<const char> noun = or_unknown(custom->noun), name = or_unknown(custom->leader_name),
-		               title = or_unknown(custom->leader_title);
+		const char* const noun = or_unknown(custom->noun), *name = or_unknown(custom->leader_name),
+		               *title = or_unknown(custom->leader_title);
 		civ3::crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_four_texts.ptr(), civ3::crt::string_arg(title), civ3::crt::string_arg(name), civ3::crt::string_arg(civ3::labels::get(0x398)), civ3::crt::string_arg(noun));
 	}
 	set_font(self, self->heading_font);
@@ -225,8 +225,8 @@ void player_setup_draw_aggression(PlayerSetup* self) {
 	const int32_t first = civ3::the_scenario().civilization_count + difficulty_count() + 0x16;
 	const int32_t hovered = self->hovered - first;
 	set_font(self, self->heading_font);
-	if (const gaddr<char> text = civ3::labels::get(0x4bc))
-		civ3::engine::surface_draw_text(&self->form.surface, text, 0x32a, 0x1db, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(0x4bc))
+		civ3::engine::surface_draw_text(&self->form.surface, text, 0x32a, 0x1db, static_cast<int32_t>(std::strlen(text)));
 	set_font(self, self->text_font);
 	for (int32_t k = 0, y = 0x1fe; k < 5; ++k, y += 0x17) {
 		spot(self, 0x316, y, 0x111, 0x17, k + first);
@@ -239,8 +239,8 @@ void player_setup_draw_aggression(PlayerSetup* self) {
 }
 
 void player_setup_draw_difficulty(PlayerSetup* self) {
-	if (const gaddr<char> text = civ3::labels::get(0x888))
-		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0xbc, 0x286, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(0x888))
+		civ3::engine::surface_draw_text_right_with_font(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0xbc, 0x286, static_cast<int32_t>(std::strlen(text)));
 	const int32_t first = civ3::the_scenario().civilization_count + 2;
 	const int32_t width = 0x35a / difficulty_count();
 	for (int32_t k = 0; k < difficulty_count(); ++k) {
@@ -253,16 +253,16 @@ void player_setup_draw_difficulty(PlayerSetup* self) {
 		const int32_t x = k * width + 0x54;
 		spot(self, x, 0x2b2, width, 0x34, k + first);
 		const int32_t centre = x + width / 2;
-		const gaddr<char> name = civ3::the_scenario().difficulties[k].name.ptr();
+		char* const name = civ3::the_scenario().difficulties[k].name.ptr();
 		if (name)
-			civ3::engine::surface_draw_text_centered_at(&self->form.surface, name, static_cast<uint32_t>(centre), 0x2b2, static_cast<int32_t>(std::strlen(chars(name))));
+			civ3::engine::surface_draw_text_centered_at(&self->form.surface, name, static_cast<uint32_t>(centre), 0x2b2, static_cast<int32_t>(std::strlen(name)));
 		const int32_t y = civ3::cast<DrawingFont*>(self->text_font)->baseline_height + 0x2b7;
 		// The easiest's and the hardest's labels below their names.
 		const auto end_label = [&](uint32_t offset) {
-			const gaddr<char> text = civ3::labels::get(offset);
+			char* const text = civ3::labels::get(offset);
 			DrawingFont* font = civ3::ui::font_get(0xc, 0);
 			if (text)
-				civ3::engine::surface_draw_text_centered_at_with_font(&self->form.surface, font, text, static_cast<uint32_t>(centre), static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(chars(text))));
+				civ3::engine::surface_draw_text_centered_at_with_font(&self->form.surface, font, text, static_cast<uint32_t>(centre), static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(text)));
 		};
 		if (k == 0) end_label(0x88c);
 		else if (k == difficulty_count() - 1) end_label(0x890);
@@ -287,15 +287,15 @@ void player_setup_draw_all_random(PlayerSetup* self) {
 			else if (self->civs[k] != civ3::the_scenario().civilization_count) all_random = false;
 		}
 		if (fixed != n) {
-			if (const gaddr<char> text = civ3::labels::get(0x894))
-				civ3::engine::surface_draw_text_at(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x2e4, 0x52, static_cast<int32_t>(std::strlen(chars(text))));
+			if (char* const text = civ3::labels::get(0x894))
+				civ3::engine::surface_draw_text_at(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x2e4, 0x52, static_cast<int32_t>(std::strlen(text)));
 			spot(self, 0x295, y, 0x111, 0x14, number);
 			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(&self->form.surface, civ3::labels::get(0x8e8)));
 			const int32_t x = 0x31d - (width + 0x19) / 2;
 			const State state = style_choice(self, all_random, self->hovered == number);
 			draw(self, &round_button_sprites()[static_cast<int32_t>(state)], x - 10, y);
-			if (const gaddr<char> text = civ3::labels::get(0x8e8))
-				civ3::engine::surface_draw_text(&self->form.surface, text, static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(y + dy), static_cast<int32_t>(std::strlen(chars(text))));
+			if (char* const text = civ3::labels::get(0x8e8))
+				civ3::engine::surface_draw_text(&self->form.surface, text, static_cast<uint32_t>(x + 0x19), static_cast<uint32_t>(y + dy), static_cast<int32_t>(std::strlen(text)));
 		}
 	}
 	style(self, plain_colour);
@@ -303,8 +303,8 @@ void player_setup_draw_all_random(PlayerSetup* self) {
 
 void player_setup_draw_rules(PlayerSetup* self) {
 	constexpr int32_t all = 0x12;
-	if (const gaddr<char> text = civ3::labels::get(0x898))
-		civ3::engine::surface_draw_text_at(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x64, 0x1db, static_cast<int32_t>(std::strlen(chars(text))));
+	if (char* const text = civ3::labels::get(0x898))
+		civ3::engine::surface_draw_text_at(&self->form.surface, civ3::cast<civ3::DrawingFont*>(self->heading_font), text, 0x64, 0x1db, static_cast<int32_t>(std::strlen(text)));
 	const int32_t first = civ3::the_scenario().civilization_count + difficulty_count() + 2;
 	biq::GameSetup* setup = &civ3::the_scenario().game_setup;
 	const auto rule = [&](int32_t k) { return static_cast<uint32_t>(::civ3::source_literals::player_setup_rule_bits.get()[k]); };

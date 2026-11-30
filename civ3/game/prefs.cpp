@@ -6,7 +6,7 @@
 #include "civ3/source_literals.h"
 #include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/prefs.h"
 
 #include "civ3/engine/files.h"
@@ -24,7 +24,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(prefs_section, prefs_section, gaddr<const char>, str_prefs_section_text.ptr());
+CIV3_GLOBAL_INIT(prefs_section, prefs_section, const char*, str_prefs_section_text.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -38,20 +38,19 @@ CIV3_STRING(prefs_format_key, "Prefs Format");
 } // namespace
 
 namespace {
-using civ3::gaddr;
 using civ3::WorldCharacteristics;
 using civ3::NewGame;
 // The guest string in place: every caller is done with it before the game
 // writes guest memory again, and put copies before it writes.
-std::string_view text(gaddr<const char> a) { return civ3::cstr::view(civ3::chars(a)); }
+std::string_view text(const char* a) { return civ3::cstr::view(a); }
 
 // strcpy's: the bytes and the NUL.
-void put(gaddr<char> to, std::string_view s) { civ3::cstr::copy(civ3::chars(to), s); }
+void put(char* to, std::string_view s) { civ3::cstr::copy(to, s); }
 
 std::string_view file() { return text(::civ3::image_strings::prefs_file()); }
 std::string_view section() { return text(::civ3::image_strings::prefs_section()); }
 std::string_view format_key() { return text(::source_literals::prefs_format_key.ptr()); }
-gaddr<char> value_buffer() { return civ3::prefs_value(); }
+char* value_buffer() { return civ3::prefs_value(); }
 
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff
@@ -65,15 +64,15 @@ void profile_string(std::string_view key, std::string_view def) {
 }
 
 // The reader's line, its next reset to it, as the originals leave them.
-gaddr<char> line() {
+char* line() {
 	civ3::TextReader* reader = &civ3::the_text_reader();
 	reader->next = reader->line;
 	return reader->line;
 }
 
 // atoi's in the C locale: white space, a sign and the digits, wrapping.
-int32_t number(gaddr<char> s) {
-	const char* const text = civ3::chars(s);
+int32_t number(char* s) {
+	const char* const text = s;
 	const auto at = [&](uint32_t k) { return static_cast<uint8_t>(text[k]); };
 	uint32_t k = 0;
 	uint8_t ch = at(k);
@@ -103,7 +102,7 @@ int32_t read_number(std::string_view key, int32_t value, int32_t flag) {
 	return number(line());
 }
 
-gaddr<char> read_text(std::string_view key, gaddr<const char> value, int32_t flag) {
+char* read_text(std::string_view key, const char* value, int32_t flag) {
 	bool ask = false;
 	if (!flag) {
 		profile_string(format_key(), "0");
@@ -142,8 +141,8 @@ struct Key {
 	uint32_t (*load_number)(NewGame*, uint32_t) = nullptr;
 	void (*store_number)(NewGame*, uint32_t, uint32_t) = nullptr;
 	int32_t (*world_default)(WorldCharacteristics*) = nullptr;
-	gaddr<const char> default_text{};
-	gaddr<const char> (*load_text)(NewGame*) = nullptr;
+	const char* default_text{};
+	const char* (*load_text)(NewGame*) = nullptr;
 	void (*store_text)(NewGame*, std::string_view) = nullptr;
 };
 
@@ -176,9 +175,9 @@ constexpr Key bits_key(std::string_view name, uint32_t value) {
 }
 
 template <auto Member, bool FullLength = false>
-constexpr Key text_key(std::string_view name, gaddr<const char> value) {
+constexpr Key text_key(std::string_view name, const char* value) {
 	return {.name = name, .kind = Kind::text, .default_text = value,
-		.load_text = [](NewGame* setup) { return gaddr<const char>((setup->*Member).ptr()); },
+		.load_text = [](NewGame* setup) { return static_cast<const char*>((setup->*Member).ptr()); },
 		.store_text = [](NewGame* setup, std::string_view text) {
 			if constexpr (FullLength) (setup->*Member).assign_n(text, sizeof(setup->*Member));
 			else (setup->*Member).assign_padded(text);
@@ -268,7 +267,7 @@ void read_key(NewGame* setup, const Key& k, int32_t reset) {
 			break;
 		case Kind::text:
 			read_text(key, k.default_text, reset);
-			k.store_text(setup, civ3::cstr::view(civ3::chars(civ3::engine::text_read_field())));
+			k.store_text(setup, civ3::cstr::view((civ3::engine::text_read_field())));
 			break;
 		}
 	}
@@ -284,23 +283,23 @@ void write_key(NewGame* setup, const Key& k) {
 
 } // namespace
 
-int32_t civ3::prefs::read_int(gaddr<const char> key, int32_t value, int32_t flag) {
+int32_t civ3::prefs::read_int(const char* key, int32_t value, int32_t flag) {
 	return read_number(text(key), value, flag);
 }
 
-civ3::gaddr<char> civ3::prefs::read_string(gaddr<const char> key, gaddr<const char> value, int32_t flag) {
+char* civ3::prefs::read_string(const char* key, const char* value, int32_t flag) {
 	return read_text(text(key), value, flag);
 }
 
-uint32_t civ3::prefs::write_int(gaddr<const char> key, uint32_t value, int32_t bits) {
+uint32_t civ3::prefs::write_int(const char* key, uint32_t value, int32_t bits) {
 	return write_number(text(key), value, bits);
 }
 
-uint32_t civ3::prefs::write_string(gaddr<const char> key, gaddr<const char> value) {
+uint32_t civ3::prefs::write_string(const char* key, const char* value) {
 	return write_text(text(key), text(value));
 }
 
-int32_t civ3::prefs::read_and_write_int(gaddr<const char> key, int32_t value) {
+int32_t civ3::prefs::read_and_write_int(const char* key, int32_t value) {
 	const int32_t v = read_int(key, value, 0);
 	write_int(key, static_cast<uint32_t>(v), 0);
 	return v;

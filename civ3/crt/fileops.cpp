@@ -52,31 +52,31 @@ void fill(FindData* data, const file::Entry& e) {
 
 } // namespace
 
-int32_t civ3::crt::remove(gaddr<const char> path) {
-	return file::remove(civ3::chars(path)) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::remove(const char* path) {
+	return file::remove(path) == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::_access(gaddr<const char> path, int32_t mode) {
-	const file::Attributes a = file::attributes(civ3::chars(path));
+int32_t civ3::crt::_access(const char* path, int32_t mode) {
+	const file::Attributes a = file::attributes(path);
 	if (a.error != file::Error::none) return -1;
 	return a.read_only && mode & access_write ? -1 : 0;
 }
 
 // The platform does not track a read-only attribute; only existence is checked.
-int32_t civ3::crt::_chmod(gaddr<const char> path, int32_t) {
-	return file::attributes(civ3::chars(path)).error == file::Error::none ? 0 : -1;
+int32_t civ3::crt::_chmod(const char* path, int32_t) {
+	return file::attributes(path).error == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::_mkdir(gaddr<const char> path) {
-	return file::make_directory(civ3::chars(path)) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::_mkdir(const char* path) {
+	return file::make_directory(path) == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::rename(gaddr<const char> from, gaddr<const char> to) {
-	return file::rename(civ3::chars(from), civ3::chars(to)) == file::Error::none ? 0 : -1;
+int32_t civ3::crt::rename(const char* from, const char* to) {
+	return file::rename(from, to) == file::Error::none ? 0 : -1;
 }
 
-int32_t civ3::crt::_findfirst(gaddr<const char> pattern, FindData* data) {
-	file::Found f = file::find_first(civ3::chars(pattern));
+int32_t civ3::crt::_findfirst(const char* pattern, FindData* data) {
+	file::Found f = file::find_first(pattern);
 	if (f.error != file::Error::none) return -1;
 	fill(data, f.entry);
 	auto it = std::find_if(g_searches.begin(), g_searches.end(), [](const auto& s) { return !s; });

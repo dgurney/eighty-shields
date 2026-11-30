@@ -206,7 +206,7 @@ h.load_save("saves/hotseat_vikings_3400bc.SAV");
 	players::toggle_hotseat_accepted(mine, other);
 	players::hotseat_withdraw(mine, treaty, passage, 0, other);
 	players::hotseat_withdraw(theirs, treaty, passage, 0, me);
-	TripleNode* remaining = &*ours->head;
+	TripleNode* remaining = ours->head;
 	h.check("player_hotseat_withdraw", "0x0056b390", "withdrawing_passage_keeps_cash", Record()
 	        .add("mine", ours->count).add("theirs", opponent->count)
 	        .add("cash_only", item_is(remaining, gold, lump_sum, 1) && remaining == ours->tail &&

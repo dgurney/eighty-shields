@@ -101,22 +101,22 @@ struct Civilization {
 	// The most records the section's reader keeps.
 	static constexpr int32_t most = 32;
 	CIV3_VIRTUAL(effective_aggression, effective_aggression_slot, int32_t())
-	CIV3_VIRTUAL(get_adjective, get_adjective_slot, gaddr<const char>())
+	CIV3_VIRTUAL(get_adjective, get_adjective_slot, const char*())
 	CIV3_VIRTUAL(get_free_tech, get_free_tech_slot, int32_t(int32_t))
-	CIV3_VIRTUAL(get_leader_name_text, get_leader_name, gaddr<const char>())
-	CIV3_VIRTUAL(get_leader_title_text, get_leader_title, gaddr<const char>())
-	CIV3_VIRTUAL(get_name, get_name_slot, gaddr<const char>())
-	CIV3_VIRTUAL(get_noun, get_noun_slot, gaddr<const char>())
+	CIV3_VIRTUAL(get_leader_name_text, get_leader_name, const char*())
+	CIV3_VIRTUAL(get_leader_title_text, get_leader_title, const char*())
+	CIV3_VIRTUAL(get_name, get_name_slot, const char*())
+	CIV3_VIRTUAL(get_noun, get_noun_slot, const char*())
 	CIV3_VIRTUAL(has_trait, has_trait_slot, uint32_t(int32_t))
 };
 
 namespace civilization {
 
-int32_t read(Civilization* r, gaddr<CrtFile> file);
+int32_t read(Civilization* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Civilization* r, gaddr<CrtFile> file);
+int32_t write(Civilization* r, CrtFile* file);
 // A colour scheme's colour, dark [guess: by its place between the
 // civilization's 0x42 and the bright 0x44], bright and text colours as
 // pixels of the screen's format, methods whose record is unread; the player
@@ -141,15 +141,15 @@ uint32_t biq_civilization_destruct(civ3::biq::Civilization* r);
 uint32_t biq_civilization_set_city_names(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
 uint32_t biq_civilization_set_military_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
 uint32_t biq_civilization_set_scientific_leaders(civ3::biq::Civilization* r, uint32_t count, uint32_t allocate);
-gaddr<char> civilization_get_name(civ3::biq::Civilization* r);
-gaddr<char> civilization_get_leader_name(civ3::biq::Civilization* r);
-gaddr<char> civilization_get_leader_title(civ3::biq::Civilization* r);
-gaddr<char> civilization_get_noun(civ3::biq::Civilization* r);
+char* civilization_get_name(civ3::biq::Civilization* r);
+char* civilization_get_leader_name(civ3::biq::Civilization* r);
+char* civilization_get_leader_title(civ3::biq::Civilization* r);
+char* civilization_get_noun(civ3::biq::Civilization* r);
 uint32_t civilization_get_traits(civ3::biq::Civilization* self);
-gaddr<char> civilization_base_get_name(civ3::biq::Civilization* self);
-gaddr<char> civilization_base_get_leader_name(civ3::biq::Civilization* self);
-gaddr<char> civilization_base_get_leader_title(civ3::biq::Civilization* self);
-gaddr<char> civilization_base_get_noun(civ3::biq::Civilization* self);
+char* civilization_base_get_name(civ3::biq::Civilization* self);
+char* civilization_base_get_leader_name(civ3::biq::Civilization* self);
+char* civilization_base_get_leader_title(civ3::biq::Civilization* self);
+char* civilization_base_get_noun(civ3::biq::Civilization* self);
 
 civ3::biq::Civilization* biq_civilization_assign(civ3::biq::Civilization* r, civ3::biq::Civilization* src);
 

@@ -25,20 +25,16 @@ template <class V> struct by_value {
 namespace detail {
 
 template <class T> concept view = requires { typename T::Layout; };
-template <class T> struct is_gaddr : std::false_type {};
-template <class V> struct is_gaddr<gaddr<V>> : std::true_type {};
 template <class T> struct is_by_value : std::false_type {};
 template <class V> struct is_by_value<by_value<V>> : std::true_type {};
 
 template <class T> concept guest_word = requires { requires T::guest_word; };
-template <class T> concept dword_param = view<T> || is_gaddr<T>::value || std::is_pointer_v<T> || guest_word<T> ||
+template <class T> concept dword_param = view<T> || std::is_pointer_v<T> || guest_word<T> ||
 	std::is_enum_v<T> || (std::is_integral_v<T> && sizeof(T) <= 4);
 
 template <class T> uintptr_t slot_value(T v) {
 	if constexpr (view<T>) return v ? reinterpret_cast<uintptr_t>(&v.native()) : 0;
 	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<uintptr_t>(v);
-	else if constexpr (is_gaddr<T>::value)
-		return reinterpret_cast<uintptr_t>(Backing::pointer(v));
 	else if constexpr (requires { v.target(); }) return reinterpret_cast<uintptr_t>(v.target());
 	else if constexpr (std::is_same_v<T, Vtable>) return reinterpret_cast<uintptr_t>(v.table());
 	else if constexpr (std::is_same_v<T, Word>) return v.bits();
@@ -51,8 +47,6 @@ template <class T> T slot_argument(uintptr_t value) {
 	if constexpr (std::is_same_v<T, bool>) return static_cast<uint8_t>(value) != 0;
 	else if constexpr (view<T>) return Backing::at_storage<T>(reinterpret_cast<void*>(value));
 	else if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(value);
-	else if constexpr (is_gaddr<T>::value)
-		return Backing::pointer_to<T>(reinterpret_cast<void*>(value));
 	else if constexpr (is_by_value<T>::value) return T(slot_argument<decltype(T::in)>(value));
 	else if constexpr (requires(T t) { t.target(); }) return T(reinterpret_cast<NativeSlot*>(value));
 	else if constexpr (std::is_same_v<T, Vtable>) return Vtable(reinterpret_cast<const NativeTable*>(value));

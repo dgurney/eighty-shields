@@ -57,7 +57,7 @@ void game_type_reset(mp_setup::MpSetup* self, bool fresh) {
 	for (uint32_t k = 0; k < 11; ++k) self->victory[k] = victory[k];
 	self->gold_for_capture = 0;
 	self->aggression = 2;
-	self->rules_file.assign(civ3::chars(::civ3::source_literals::str_conquests_biq.ptr()));
+	self->rules_file.assign((::civ3::source_literals::str_conquests_biq.ptr()));
 	if (fresh) {
 		self->machine_count = 0;
 		self->session_address[0] = 0;

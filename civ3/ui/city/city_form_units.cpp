@@ -14,7 +14,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/engine/window.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/game/city.h"
 #include "civ3/game/scenario.h"
@@ -77,7 +77,7 @@ bool controls(City* city) {
 
 Form* list_form(TaggedListBox* list) { return list->box()->window(); }
 
-void open_pedia(gaddr<const char> key) {
+void open_pedia(const char* key) {
 	civ3::engine::tooltip_hide();
 	civilopedia_open(&the_civilopedia(), key, uint8_t{1});
 }
@@ -96,7 +96,7 @@ bool in_rect(uint32_t, UiRect* rect, int32_t x, int32_t y) {
 template <class M, class F> void send(MpObject* self, F fill) {
 	constexpr uint32_t size = sizeof(M);
 	M storage{};
-	M* message = local_view<M>(storage);
+	M* message = &storage;
 	net::message_make(civ3::cast<net::MessageHead*>(message), M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
 	if (self->started()) civ3::net::message_send(static_cast<int32_t>(0), civ3::cast<civ3::net::MessageHead*>(message), static_cast<uint32_t>(8));
@@ -150,9 +150,9 @@ bool city_form_click_tile(CityForm* self, int32_t x, int32_t y) {
 	// The tile under the mouse, locals whose addresses the original passes
 	// on.
 
-	civ3::storage_t<int32_t> tile_y_storage{};
-	civ3::storage_t<int32_t> tile_x_storage{};
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
+	int32_t tile_y_storage{};
+	int32_t tile_x_storage{};
+	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
 	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	// The player's city, or another's with the debug bits' 8; a network
 	// game clears the bits' 4 and 8 first.
@@ -161,10 +161,10 @@ bool city_form_click_tile(CityForm* self, int32_t x, int32_t y) {
 		if (civ3::net::is_multiplayer()) game->debug_bits &= ~0x0cu;
 		if ((game->debug_bits & 8) != 8) return false;
 	}
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), x, y, tile_x.ptr(), tile_y.ptr())))
+	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), x, y, &tile_x, &tile_y)))
 		return false;
 	Map* map = &the_map();
-	const int32_t tx = tile_x.get(), ty = tile_y.get();
+	const int32_t tx = tile_x, ty = tile_y;
 	if (tx < 0 || tx >= map->width || ty < 0 || ty >= map->height) return false;
 	const int32_t k = static_cast<int32_t>(static_cast<uint32_t>(civ3::map::neighbor_index(&the_map(), int32_t{city()->x}, int32_t{city()->y}, tx, ty, 0x15)));
 	if (k >= 0x15 || k < 0) return false;
@@ -183,9 +183,9 @@ void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	// original passes on (and whose results it does not read).
 	constexpr uint32_t depth = 0x18;
 
-	civ3::storage_t<int32_t> screen_y_storage{};
-	civ3::storage_t<int32_t> screen_x_storage{};
-	Local<int32_t> screen_x = civ3::local_view<int32_t>(screen_x_storage), screen_y = civ3::local_view<int32_t>(screen_y_storage);
+	int32_t screen_y_storage{};
+	int32_t screen_x_storage{};
+	int32_t& screen_x = screen_x_storage, &screen_y = screen_y_storage;
 	if (!controls(civ3::cast<City*>(self->city))) return;
 	const auto redraw = [&] { civ3::cast<::civ3::Window*>(self)->refresh(); };
 	const auto close_queue = [&] {
@@ -196,7 +196,7 @@ void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	civ3::cast<::civ3::Window*>(self->queue_window)->close();
 	if (self->list_shown) {
 		TaggedListBox* list = &self->production_list;
-		if (const gaddr<uint32_t> values = list->values) crt::operator_delete(values);
+		if (uint32_t* const values = list->values) crt::operator_delete(values);
 		list->values = nullptr;
 		list_box_clear(list->box());
 		self->list_shown = 0;
@@ -206,7 +206,7 @@ void city_form_left_up(CityForm* self, int32_t x, int32_t y) {
 	civ3::engine::tooltip_hide();
 	screen_x = x;
 	screen_y = y;
-	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(self), screen_x.ptr(), screen_y.ptr());
+	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(self), &screen_x, &screen_y);
 	if (city_form_click_tile(self, x, y)) return;
 	auto& box = self->citizens_box;
 	if (!in_rect(depth, box, x, y)) return;
@@ -223,17 +223,17 @@ void city_form_right_click(CityForm* self, int32_t x, int32_t y) {
 	// detail, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x28;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
-	civ3::storage_t<uint32_t> detail_storage{};
-	const gaddr<uint32_t> detail = civ3::local_view<uint32_t>(detail_storage).ptr();
+	UiRect* rect = &rect_storage;
+	uint32_t detail_storage{};
+	uint32_t* const detail = &detail_storage;
 	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	if (!controls(city())) return;
 	civ3::engine::tooltip_hide();
 	// The screen's middle's offset, where its parts are drawn.
 	const int32_t left = (civ3::the_scenario().screen_width - self->background.width) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - self->background.height) / 2;
-	const int32_t region = region_map_at(&self->window()->regions, x, y, detail, gaddr<uint32_t>(nullptr));
-	const auto pedia = [&](gaddr<const char> key) { open_pedia(key); };
+	const int32_t region = region_map_at(&self->window()->regions, x, y, detail, static_cast<uint32_t*>(nullptr));
+	const auto pedia = [&](const char* key) { open_pedia(key); };
 	switch (region) {
 	case 3:
 		if (city()->yields[1]) return pedia(::source_literals::str_gcon_corruption.ptr());
@@ -286,9 +286,8 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 	// The context menu and the slot of the units' walk on the tile, locals
 	// whose addresses the original passes on.
 	ContextMenu menu_storage{};
-	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
-	civ3::storage_t<int32_t> slot_storage{};
-	Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
+	ContextMenu* menu = &menu_storage;
+	int32_t slot{};
 	const auto city = [&] { return civ3::cast<City*>(self->city); };
 	context_menu_construct(menu);
 	get_popup_form();
@@ -307,7 +306,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(cy) + ((static_cast<uint32_t>(cx) & 0xffff) >> 1)) & 0xffff);
 		Tile* tile = map::tile(map, index);
 		const uint32_t first = static_cast<uint32_t>(tile->get_unit());
-		int32_t id = tile_units::get(&the_tile_units(), static_cast<int32_t>(first), slot.ptr());
+		int32_t id = tile_units::get(&the_tile_units(), static_cast<int32_t>(first), &slot);
 		int32_t k = 0;
 		while (id != -1) {
 			Unit* object = civ3::cast<Unit*>(the_unit_list().object(id));
@@ -320,7 +319,7 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 				++k;
 			}
 			TileUnits* list = &the_tile_units();
-			const int32_t at = slot.get();
+			const int32_t at = slot;
 			if (list->slots && at >= 0 && at <= list->last) {
 				slot = list->slots[at].next;
 				id = list->slots[at].unit;
@@ -330,13 +329,13 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 			}
 		}
 	}
-	if (!found) unit = civ3::Word(slot.get()).view<Unit*>();
+	if (!found) unit = civ3::Word(slot).view<Unit*>();
 	context_menu_create(menu, nullptr);
 	if (!units::containing_army(unit)) {
 		bool any = false;
 		int32_t items = 0;
-		const auto add = [&](int32_t id, gaddr<char> text) {
-			context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
+		const auto add = [&](int32_t id, char* text) {
+			context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
 		};
 		const auto can = [&](uint32_t command) { return units::can_perform_command(unit, command); };
 		// Woken where it sleeps or fortifies or is not the unit chosen;
@@ -358,8 +357,8 @@ void city_form_unit_menu(CityForm* self, int32_t x, int32_t y, int32_t row) {
 		}
 		if (can(upgrade_command)) {
 			if (any) context_menu_add_separator(menu, separator);
-			const auto append = [&](gaddr<const char> text) {
-				civ3::temp_str().append(cstr::view(chars(text)));
+			const auto append = [&](const char* text) {
+				civ3::temp_str().append(cstr::view(text));
 			};
 			civ3::temp_str()[0] = 0;
 			append(self->garrison_texts[4]);
@@ -422,27 +421,27 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 	// The context menu, the popup of the sale's question and the pointer's
 	// place, locals whose addresses the original passes on.
 	ContextMenu menu_storage{};
-	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu* menu = &menu_storage;
 
-	civ3::storage_t<int32_t> pointer_y_storage{};
-	civ3::storage_t<int32_t> pointer_x_storage{};
-	const Local<int32_t> pointer_x = civ3::local_view<int32_t>(pointer_x_storage), pointer_y = civ3::local_view<int32_t>(pointer_y_storage);
+	int32_t pointer_y_storage{};
+	int32_t pointer_x_storage{};
+	int32_t& pointer_x = pointer_x_storage, &pointer_y = pointer_y_storage;
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	const auto label = [&](uint32_t offset) {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]);
 	};
-	const auto add = [&](int32_t id, gaddr<char> text) {
-		context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
+	const auto add = [&](int32_t id, char* text) {
+		context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
 	};
 	Civilopedia* pedia = &the_civilopedia();
 	// A choice of "Civilopedia: <name>", the name the improvement's or the
 	// Civilopedia entry's of a key.
-	const auto pedia_choice = [&](int32_t id, gaddr<const char> name) {
+	const auto pedia_choice = [&](int32_t id, const char* name) {
 		civ3::crt::format(civ3::temp_str().ptr(), ::source_literals::str_s_colon_s.ptr(), civ3::crt::string_arg(label(labels::civilopedia)), civ3::crt::string_arg(name));
 		add(id, civ3::temp_str().ptr());
 	};
-	const auto entry_name = [&](gaddr<const char> key) {
+	const auto entry_name = [&](const char* key) {
 		civ3::temp_str()[0] = 0;
 		const int32_t entry = static_cast<int32_t>(static_cast<uint32_t>(civ3::ui::civilopedia_find_key(&the_civilopedia(), key)));
 		// The entries' array of pointers.
@@ -461,8 +460,8 @@ void city_form_improvement_popup(CityForm* self, int32_t building) {
 		pedia_choice(happy_faces_entry, entry_name(::civ3::source_literals::str_gcon_happy_faces.ptr()));
 	if (record().maintenance > 0) pedia_choice(maintenance_entry, entry_name(::civ3::source_literals::str_gcon_maintenance.ptr()));
 	if (record().culture > 0) pedia_choice(culture_entry, entry_name(::civ3::source_literals::str_gcon_culture.ptr()));
-	civ3::engine::window_from_pointer(civ3::cast<civ3::Window*>(self), pointer_x.ptr(), pointer_y.ptr());
-	context_menu_open(menu, pointer_x.get(), pointer_y.get(), 0);
+	civ3::engine::window_from_pointer(civ3::cast<civ3::Window*>(self), &pointer_x, &pointer_y);
+	context_menu_open(menu, pointer_x, pointer_y, 0);
 	const int32_t chosen = context_menu_chosen(menu);
 	if (chosen < ContextMenu::capacity && chosen >= 0) {
 		switch (menu->items[chosen].id) {
@@ -535,12 +534,12 @@ uint32_t civ3::ui::city_production_button_right_click(Button* button, uint32_t x
 	civ3::CityOrder* order = &city->order;
 	civ3::Civilopedia* pedia = &civ3::the_civilopedia();
 	if (order->type == civ3::City::improvement) {
-		const gaddr<char> key = civ3::the_scenario().buildings[static_cast<uint32_t>(order->id)].civilopedia.ptr();
+		char* const key = civ3::the_scenario().buildings[static_cast<uint32_t>(order->id)].civilopedia.ptr();
 		civ3::ui::civilopedia_open(pedia, key, uint8_t{1});
 		return 0u;
 	}
 	if (order->type == civ3::City::unit) {
-		const gaddr<char> key = civ3::the_scenario().unit_types[static_cast<uint32_t>(order->id)].civilopedia_entry.ptr();
+		char* const key = civ3::the_scenario().unit_types[static_cast<uint32_t>(order->id)].civilopedia_entry.ptr();
 		civ3::ui::civilopedia_open(pedia, key, uint8_t{1});
 		return 0u;
 	}

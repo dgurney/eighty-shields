@@ -14,7 +14,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/advisors.h"
@@ -128,7 +128,7 @@ struct Click {
 	GamePopup popup_storage{};
 	GamePopup popup_value{};
 	GamePopup popup_value_2{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage), *deals_popup = civ3::local_view<GamePopup>(popup_value), *war_popup = civ3::local_view<GamePopup>(popup_value_2);
+	GamePopup* popup = &popup_storage, *deals_popup = &popup_value, *war_popup = &popup_value_2;
 
 	// The two parties.
 	int32_t me() { return civ3::the_main_screen().screen_player; }
@@ -183,7 +183,7 @@ struct Click {
 		civ3::engine::surface_set_font(surface(), civ3::ui::font_get(0xe, 0), nullptr, nullptr, nullptr);
 		civ3::ui::diplomacy_form_print_any_message(self, message, 0);
 		int32_t lines = 0;
-		for (gaddr<const char> text = civ3::temp_str().ptr(); text; ++lines)
+		for (const char* text = civ3::temp_str().ptr(); text; ++lines)
 			text = civ3::ui::surface_wrap_line(surface(), text, 0x1a8);
 		set_their_message(message, 0, lines);
 	}
@@ -199,8 +199,8 @@ struct Click {
 	// inline.
 	void clear(TripleList* list) { triple_list::clear(list); }
 	void empty(TripleList* list) {
-		for (TripleNode* at = &*list->head; at;) {
-			TripleNode* next = &*at->next;
+		for (TripleNode* at = list->head; at;) {
+			TripleNode* next = at->next;
 			at->delete_with(1);
 			at = next;
 		}
@@ -235,7 +235,7 @@ struct Click {
 		return node;
 	}
 	void put_first(TripleList* list, TripleNode* node) const {
-		if (TripleNode* head = &*list->head) {
+		if (TripleNode* head = list->head) {
 			head->prev = node;
 			node->next = list->head;
 		} else {
@@ -262,7 +262,7 @@ struct Click {
 	}
 	// Every offer of a kind and item taken off a list.
 	void take_all(TripleList* list, int32_t kind, int32_t id) const {
-		for (TripleNode* at = &*list->head; at;) {
+		for (TripleNode* at = list->head; at;) {
 			TripleNode* node = at;
 			at = node->next;
 			if (node->item[0] == kind && node->item[1] == id) take(list, node);
@@ -271,7 +271,7 @@ struct Click {
 	// The offer of a row of a list: the row's node, or the last where the
 	// list ends before it.
 	TripleNode* offer_at(TripleList* list, int32_t row) const {
-		TripleNode* at = &*list->head;
+		TripleNode* at = list->head;
 		for (; row > 0; --row)
 			if (at) at = at->next;
 		return at;
@@ -321,7 +321,7 @@ struct Click {
 	// it cannot be; else whether to go to war.
 	enum class War : uint8_t { forbidden, refused, confirmed };
 	War ask_war(GamePopup* on, bool forbidden) {
-		const gaddr<const char> key = forbidden ? ::civ3::source_literals::str_cant_confirm_war.ptr() : ::civ3::source_literals::str_confirm_war.ptr();
+		const char* const key = forbidden ? ::civ3::source_literals::str_cant_confirm_war.ptr() : ::civ3::source_literals::str_confirm_war.ptr();
 		civ3::ui::popup_form_set_text(civ3::cast<civ3::Popup*>(on), civ3::script_path().ptr(), key, -1, nullptr, 0, nullptr);
 		const uint32_t answer = static_cast<uint32_t>(civ3::ui::popup_show(civ3::cast<civ3::Popup*>(on), 0, 0));
 		if (forbidden) return War::forbidden;
@@ -413,7 +413,7 @@ struct Click {
 
 	void say_ask_about_deal() {
 		noise(1);
-		const int32_t answer = players::consider_trade(theirs(), our_offers(), their_offers(), me(), 0u, 1u, false, false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));
+		const int32_t answer = players::consider_trade(theirs(), our_offers(), their_offers(), me(), 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 		if (answer == 0x24) {
 			say(would_accept, 0);
 			brighten();
@@ -664,7 +664,7 @@ struct Click {
 		if (self->mode == 2 && self->trade_state != DiplomacyForm::new_deal) return;
 		TripleList* choices = &self->our_choices;
 		int32_t lines = 0;
-		for (TripleNode* at = &*choices->head; at; at = at->next)
+		for (TripleNode* at = choices->head; at; at = at->next)
 			lines += at->item[2];
 		const uint32_t above = 3 * static_cast<uint32_t>(line_height()) + static_cast<uint32_t>(choices_top()) + 0x15e;
 		const int32_t row = civ3::checked_div(static_cast<int32_t>(static_cast<uint32_t>(y) - above), line_height(), "diplomacy_form_handle_left_click");
@@ -673,7 +673,7 @@ struct Click {
 		const uint32_t two = three - static_cast<uint32_t>(line_height());
 		const uint32_t room = 3 * (two + static_cast<uint32_t>(line_height()));
 		int32_t end = civ3::checked_div(static_cast<int32_t>(room), line_height(), "diplomacy_form_handle_left_click") - lines;
-		for (TripleNode* at = &*choices->head; at; at = at->next) {
+		for (TripleNode* at = choices->head; at; at = at->next) {
 			TripleNode* choice = at;
 			const int32_t start = end;
 			end += choice->item[2];
@@ -781,10 +781,10 @@ struct Click {
 	std::optional<int32_t> ask_gold(Player* side, int32_t item) {
 		constexpr int32_t per_turn = 0, sum = 1;
 		civ3::FixedString<16> digits{};
-		const gaddr<char> text = civ3::temp_str().ptr(), entered = snippet_state::entered_text()[0].ptr();
+		char* const text = civ3::temp_str().ptr(), *entered = snippet_state::entered_text()[0].ptr();
 		construct_game_popup(popup);
 		civ3::temp_str()[0] = 0;
-		crt::write_decimal(digits.ptr().as<char>(), 0);
+		crt::write_decimal(civ3::cast<char*>(digits.ptr()), 0);
 		civ3::temp_str().append(digits.view());
 		civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, text, 0x44, 0);
 		Popup* p = civ3::cast<Popup*>(popup);
@@ -1198,11 +1198,10 @@ struct Click {
 
 	// A click on one of the screen's boxes; false where the screen was left.
 	bool click_box() {
-		civ3::storage_t<uint32_t> box_storage{};
-		const auto box = civ3::local_view<uint32_t>(box_storage);
-		if (region_map_at(&self->boxes, x, y, box.ptr(), gaddr<uint32_t>(nullptr)) == -1) return true;
+		uint32_t box{};
+		if (region_map_at(&self->boxes, x, y, &box, static_cast<uint32_t*>(nullptr)) == -1) return true;
 		sound(0x1b);
-		switch (box.get()) {
+		switch (box) {
 		case DiplomacyForm::clear_table_box: box_clear(); break;
 		case DiplomacyForm::new_deal_box:
 			if (self->mode == 2 && self->trade_state == DiplomacyForm::deals_in_force && has_deals())

@@ -15,7 +15,7 @@
 #include "civ3/game/replay.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/source_literals.h"
@@ -51,11 +51,9 @@ using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::TradeNet;
 using civ3::Unit;
-using civ3::gaddr;
 using civ3::biq::Building;
 using civ3::biq::Civilization;
 using civ3::biq::UnitType;
@@ -91,9 +89,9 @@ int32_t less_one(int32_t v) {
 // The tile's index, as the original inlines tile_at's: unchecked.
 // The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
 // through map::wrap_x and wrap_y.
-std::pair<int32_t, int32_t> around(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t n, int32_t x, int32_t y) {
+std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, int32_t x, int32_t y) {
 	Map* map = &civ3::the_map();
-	civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+	civ3::map::neighbor_offset(n, &dx, &dy);
 	const int32_t nx = civ3::map::wrap_x(map, x + dx);
 	const int32_t ny = civ3::map::wrap_y(map, y + dy);
 	return {nx, ny};
@@ -121,11 +119,11 @@ namespace civ3::cities {
 // neighbor_offset's offsets are at -0x28 and -0x24 for the tiles around the
 // city, and at -0x10 and -0x14 for those around the others.
 void raze(City* city, int32_t player, bool ending) {
-	civ3::storage_t<int32_t> other_dy_storage{};
-	civ3::storage_t<int32_t> other_dx_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage), other_dx = civ3::local_view<int32_t>(other_dx_storage), other_dy = civ3::local_view<int32_t>(other_dy_storage);
+	int32_t other_dy_storage{};
+	int32_t other_dx_storage{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage, &other_dx = other_dx_storage, &other_dy = other_dy_storage;
 	const int32_t level = city->culture_level;
 	const int32_t id = city->id;
 	const int32_t x = city->x, y = city->y;
@@ -252,7 +250,7 @@ void raze(City* city, int32_t player, bool ending) {
 	// The map redrawn where the screen player has explored a tile of its
 	// area, and always in a player's end.
 	for (int32_t k = 0; k < area_tiles; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		const int32_t ax = civ3::map::wrap_coord(city->x + dx, map->width, map->wrap_flags & Map::wraps_x);
 		const int32_t ay = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);
 		if (!civ3::map::in_bounds(map, ax, ay)) continue;
@@ -268,11 +266,11 @@ void raze(City* city, int32_t player, bool ending) {
 // The offsets of a citizen's tile are at -0x14 and -0x10, those of the
 // city's own at -8 and -4.
 int32_t remove_population(City* city, int32_t count, int32_t race, bool count_nationals) {
-	civ3::storage_t<int32_t> own_dy_storage{};
-	civ3::storage_t<int32_t> own_dx_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage), own_dx = civ3::local_view<int32_t>(own_dx_storage), own_dy = civ3::local_view<int32_t>(own_dy_storage);
+	int32_t own_dy_storage{};
+	int32_t own_dx_storage{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage, &own_dx = own_dx_storage, &own_dy = own_dy_storage;
 	if (count <= 0) return 0;
 	int32_t removed = 0;
 	IdList* zs = &city->citizens;
@@ -373,9 +371,9 @@ int32_t remove_population(City* city, int32_t count, int32_t race, bool count_na
 // type is the original's local that its inlined city_order_cost leaves
 // unset, the argument slot of `set_status`: its whole dword.
 void sell_improvement(City* city, int32_t building_id, uint32_t set_status) {
-	civ3::storage_t<int32_t> id_at_storage{};
-	civ3::storage_t<int32_t> type_at_storage{};
-	const auto type_at = civ3::local_view<int32_t>(type_at_storage), id_at = civ3::local_view<int32_t>(id_at_storage);
+	int32_t id_at_storage{};
+	int32_t type_at_storage{};
+	int32_t& type_at = type_at_storage, &id_at = id_at_storage;
 	const auto owner = [&] { return civ3::player(city->owner); };
 	const auto cost = [&](int32_t b) {
 		return civ3::players::improvement_cost(owner(), b, false);
@@ -404,7 +402,7 @@ void sell_improvement(City* city, int32_t building_id, uint32_t set_status) {
 	const bool into_production = [&] {
 		if (city->order.type == City::improvement && !plain(city->order.id)) return false;
 		if (!players::knows_tech_with_flags(owner(), sale_tech)) return false;
-		civ3::cities::get_order(city, type_at.ptr(), id_at.ptr());
+		civ3::cities::get_order(city, &type_at, &id_at);
 		if (type_at == City::improvement && !plain(id_at)) return false;
 		return true;
 	}();
@@ -453,7 +451,7 @@ bool destroy_building(City* city, int32_t player) {
 		return !(bldg->flags & (civ3::biq::Building::center_of_empire | civ3::biq::Building::allows_city_level_2 |
 		                         civ3::biq::Building::allows_city_level_3));
 	};
-	const auto text = [&](uint32_t k, gaddr<char> s) { civ3::engine::text_param_string(k, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto text = [&](uint32_t k, char* s) { civ3::engine::text_param_string(k, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t from = static_cast<int32_t>(civ3::random::draw(&the_game().random, civ3::the_scenario().building_count) & 0xFFFF);
 	for (int32_t i = 0; i < civ3::the_scenario().building_count; ++i) {
 		const int32_t b = (i + from) % civ3::the_scenario().building_count;

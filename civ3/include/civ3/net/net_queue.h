@@ -92,10 +92,10 @@ MessageHead* queue_take(NetQueue* q, uint32_t step);
 // bytes read: 4 for a count of none, which leaves the queue as it was. A
 // message whose block cannot be had ends the read (OutputDebugStringA of
 // 0x00685250's text) with the bytes before it.
-uint32_t queue_read(NetQueue* q, gaddr<const void> bytes);
+uint32_t queue_read(NetQueue* q, const void* bytes);
 // (0x00484420, net_queue_write) The count, then each message that a save
 // keeps (queue_saves), whole, to `bytes`; it returns the bytes written.
-uint32_t queue_write(NetQueue* q, gaddr<void> bytes);
+uint32_t queue_write(NetQueue* q, void* bytes);
 // (0x00484520, net_queue_record_size) The bytes queue_write writes.
 uint32_t queue_record_size(NetQueue* q);
 // (0x00484580, net_queue_next_of_kind) The cursor moved on to the next node

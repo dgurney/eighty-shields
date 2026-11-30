@@ -6,7 +6,7 @@
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -40,7 +40,6 @@ CIV3_STRING(str_unit_icon, "UNITICON_");
 namespace {
 
 using civ3::Map;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
@@ -95,7 +94,7 @@ void select(Unit* u) {
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(u->moves_used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
-		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr().as<const char>(), 0);
+		civ3::game::the_interface().map_message(u->x, u->y, civ3::cast<const char*>(::source_literals::str_already_moved.ptr()), 0);
 		return;
 	}
 	civ3::game::the_interface().select_unit(u, 1);
@@ -128,7 +127,7 @@ void activate(Unit* u) {
 	const int32_t left = static_cast<int32_t>(static_cast<uint32_t>(max_move_points(u)) - static_cast<uint32_t>(used));
 	if (left <= 0) {
 		civ3::game::the_interface().redraw_explored_tile(u->x, u->y);
-		civ3::game::the_interface().map_message(u->x, u->y, ::source_literals::str_already_moved.ptr().as<const char>(), 0);
+		civ3::game::the_interface().map_message(u->x, u->y, civ3::cast<const char*>(::source_literals::str_already_moved.ptr()), 0);
 		return;
 	}
 	civ3::game::the_interface().select_unit(u, 0);
@@ -141,12 +140,12 @@ void activate(Unit* u) {
 // without the era, else the type's own icon.
 int32_t icon_index(int32_t type, int32_t player, uint32_t flags) {
 	civ3::FixedString<260> name{};
-	const gaddr<char> file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_pedia_icons.ptr(), true);
+	char* const file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_pedia_icons.ptr(), true);
 	UnitType* t = civ3::scenario::unit_type(type);
 	const auto start = [&] {
-		name.assign(civ3::chars(::source_literals::str_unit_icon.ptr()));
+		name.assign((::source_literals::str_unit_icon.ptr()));
 		name.append(t->civilopedia_entry);
-		if (flags & scientific_icon) name.append(civ3::chars(::civ3::source_literals::str_unit_icon_scientific.ptr()));
+		if (flags & scientific_icon) name.append((::civ3::source_literals::str_unit_icon_scientific.ptr()));
 	};
 	// Its entry's number: the line after the entry's.
 	const auto number = [&]() -> int32_t {
@@ -154,7 +153,7 @@ int32_t icon_index(int32_t type, int32_t player, uint32_t flags) {
 		return static_cast<int32_t>(civ3::engine::text_read_number());
 	};
 	start();
-	name.append(civ3::chars(::civ3::source_literals::str_pedia_separator.ptr()));
+	name.append((::civ3::source_literals::str_pedia_separator.ptr()));
 	auto& era = civ3::the_scenario().eras[civ3::player(player)->era];
 	name.append(era.civilopedia_entry);
 	if (!civ3::engine::text_open(file, name.ptr())) return number();

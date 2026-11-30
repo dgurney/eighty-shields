@@ -20,7 +20,7 @@ namespace civ3 {
 // An item of one of the screen's lists of what can be traded (C3X's
 // TradableItem).
 struct TradableItem {
-	gaddr<int8_t> label;               // 0x00, its name, where the list has one
+	int8_t* label;               // 0x00, its name, where the list has one
 	uint8_t ours;                      // 0x04, the player has it to trade
 	uint8_t ours_tradable;             // 0x05, and can trade it
 	uint8_t theirs;                    // 0x06, the same of the other party
@@ -30,7 +30,7 @@ struct TradableItem {
 
 	// The original uses -1 to request the item's generated name. A null
 	// label independently selects the first string in the text buffer.
-	static gaddr<int8_t> generated_name() {
+	static int8_t* generated_name() {
 		static int8_t marker;
 		return pointer_from_host<int8_t>(&marker);
 	}
@@ -125,7 +125,7 @@ struct DiplomacyForm {
 	// tradable_units); the cities' and the units' are 0x200 and 0x2000 by
 	// id, each with -1 for its label from the start-up.
 	TradableItem* items[11];     // 0x13a0
-	gaddr<int8_t> moods[5];            // 0x13cc, the names of the AI's moods (C3X's attitudes)
+	int8_t* moods[5];            // 0x13cc, the names of the AI's moods (C3X's attitudes)
 	RegionMap boxes;            // 0x13e0, its 16 boxes that the mouse is told in (Box)
 	// Its pictures (C3X's names): the screen's by what it shows, the lists'
 	// arrows and the categories' icons.
@@ -333,7 +333,7 @@ void diplomacy_form_print_any_message(DiplomacyForm* self, int32_t message, int3
 // The next line of `text` that fits in `width` (0x0050ea50), or none for no
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
-gaddr<const char> surface_wrap_line(Surface* surface, gaddr<const char> text, int32_t width);
+const char* surface_wrap_line(Surface* surface, const char* text, int32_t width);
 void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>& section);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times

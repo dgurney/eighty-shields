@@ -6,7 +6,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 
 #include <bit>
 #include "civ3/engine/sprites.h"
@@ -47,7 +47,7 @@ int32_t art_frame_count(UnitTypeArt* info, int32_t kind) {
 }
 
 uint32_t load_effect(UnitArt* art, Animation* animation, int32_t kind) {
-	static const gaddr<const char> paths[] = {
+	static const char* const paths[] = {
 		::source_literals::str_animation_disorder.ptr(),   ::source_literals::str_animation_fireworks.ptr(), ::source_literals::str_animation_hit.ptr(),
 		::source_literals::str_animation_hit2.ptr(),       ::source_literals::str_animation_hit3.ptr(),      ::source_literals::str_animation_hit5.ptr(),
 		::source_literals::str_animation_miss.ptr(),       ::source_literals::str_animation_water_miss.ptr(), ::source_literals::str_animation_smolder.ptr(),
@@ -119,7 +119,7 @@ double art_frame_length(UnitTypeArt* info, int32_t kind) {
 } // namespace civ3::animations
 namespace {
 uint32_t centre(civ3::UnitTypeArt* info, uint32_t animation_kind, bool vertical) {
-	civ3::Flc* flc = &*info->flcs.items<civ3::Flc*>()[static_cast<int32_t>(animation_kind)];
+	civ3::Flc* flc = info->flcs.items<civ3::Flc*>()[static_cast<int32_t>(animation_kind)];
 	if (!flc) return 0;
 	civ3::Sprite* sprite = &flc->player.sprite;
 	const int32_t trimmed = vertical ? sprite->trimmed_height : sprite->trimmed_width;
@@ -145,20 +145,20 @@ uint32_t civ3::engine::animation_load_sounds(Animation* animation) {
 	uint32_t set = 0;
 	for (uint32_t kind = 0; kind < 19; ++kind) {
 		if (!animation->art()->sound_paths[kind]) continue;
-		const gaddr<void> block = crt::operator_new(sizeof(SoundProxy));
+		void* const block = crt::operator_new(sizeof(SoundProxy));
 		SoundProxy* sound = civ3::cast<SoundProxy*>(block);
 		if (sound) sound = sound_amb_construct(sound);
-		if (sound->open_amb_file(animation->art()->sound_paths[kind].as<const char>(), 1)) {
+		if (sound->open_amb_file(civ3::cast<const char*>(animation->art()->sound_paths[kind]), 1)) {
 			sound->delete_sound(1);
 			continue;
 		}
 		sound_mixer_add(mixer, 1, sound);
 		UnitTypeArt* info = animation->art();
 		if (static_cast<uint8_t>(unit_type_art_has(info, kind))) {
-			Flc* flc = &*info->flcs.items<civ3::Flc*>()[kind];
+			Flc* flc = info->flcs.items<civ3::Flc*>()[kind];
 			uint32_t position = 0;
 			if (flc->data) {
-				FlcHeader* header = &*flc->header;
+				FlcHeader* header = flc->header;
 				const uint32_t frames = header->frames_per_direction;
 				if (!frames) divide_error("animation_load_sounds");
 				position = header->direction_ms / frames;
@@ -208,17 +208,17 @@ void civ3::engine::animation_sounds_release(Animation* animation) {
 // gives it, so the buffer is always filled before it is used.
 
 civ3::Palette* civ3::engine::animation_player_palette(Animation* animation, int32_t player_id) {
-	civ3::storage_t<uint8_t[0x300]> buffer_storage{};
-	auto&& buffer = civ3::local_view<uint8_t[0x300]>(buffer_storage);
+	uint8_t buffer_storage[0x300]{};
+	auto&& buffer = buffer_storage;
 	const int32_t scheme = player(player_id)->colour;
 	if (JglPalette* colours = drawing_palette(civ3::player_palettes()[scheme]))
-		colours->get_entries(buffer.ptr(), 0, 0x40);
+		colours->get_entries(buffer, 0, 0x40);
 	const auto art_palette = [&] {
 		Flc* flc = animation->art()->flcs.items<civ3::Flc*>()[animation->kind];
 		return flc->own_palette;
 	};
 	Palette* palette = art_palette();
 	if (!palette->jgl_palette) palette->make_palette();
-	drawing_palette(palette)->set_entries(buffer.ptr().as<const uint8_t>(), 0, 0x40);
+	drawing_palette(palette)->set_entries(civ3::cast<const uint8_t*>(buffer), 0, 0x40);
 	return art_palette();
 }

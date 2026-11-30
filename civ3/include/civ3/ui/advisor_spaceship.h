@@ -64,7 +64,7 @@ void spaceship_screen_animate(Form* self);
 void spaceship_screen_draw(Form* self);
 void spaceship_screen_mouse_move(Form* self, int32_t x, int32_t y);
 int32_t spaceship_screen_key(Form* self, uint32_t modifiers, int32_t key);
-int32_t spaceship_screen_open_page(Form* self, uint32_t modifiers, gaddr<const char> page);
+int32_t spaceship_screen_open_page(Form* self, uint32_t modifiers, const char* page);
 int32_t spaceship_screen_show_entry(Form* self, uint32_t modifiers, uint32_t entry);
 void spaceship_screen_click(Form* self, int32_t x, int32_t y);
 void spaceship_screen_right_click(Form* self, int32_t x, int32_t y);

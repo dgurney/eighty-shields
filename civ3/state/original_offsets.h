@@ -12,14 +12,13 @@ namespace civ3::state::original {
 
 template <class T> struct Layout;
 template <class T> struct Embedded { using type = T; };
-template <class V> struct Embedded<embed<V>> { using type = typename V::Layout; };
 
 template <class T> constexpr size_t size() {
 	using E = typename Embedded<T>::type;
 	if constexpr (std::is_array_v<T>) return std::extent_v<T> * size<std::remove_extent_t<T>>();
 	else if constexpr (!std::is_same_v<T, E>) return size<E>();
 	else if constexpr (requires { Layout<T>::size; }) return Layout<T>::size;
-	else if constexpr (detail::is_gaddr_v<T> || std::is_pointer_v<T> || std::is_same_v<T, Vtable> || requires { T::guest_word; }) return 4;
+	else if constexpr (std::is_pointer_v<T> || std::is_same_v<T, Vtable> || requires { T::guest_word; }) return 4;
 	else return sizeof(T);
 }
 template <class T> uint32_t offset(size_t native);

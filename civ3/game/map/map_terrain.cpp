@@ -9,7 +9,7 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
 #include "platform/process.h"
@@ -81,9 +81,9 @@ bool on_map16(Map* map, const Place& p) {
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
-Place offset_of(int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_at) {
-	civ3::map::neighbor_offset(n, dx_at.ptr(), dy_at.ptr());
-	return {dx_at.get(), dy_at.get()};
+Place offset_of(int32_t n, int32_t& dx_at, int32_t& dy_at) {
+	civ3::map::neighbor_offset(n, &dx_at, &dy_at);
+	return {dx_at, dy_at};
 }
 
 // The four tiles that share an edge with a tile, (dx, dy), as the table at
@@ -123,13 +123,13 @@ constexpr uint32_t bonus_shield = 1u << 16, snowcap = 1u << 20, pine = 1u << 21,
 
 // The tiles' indices at `order`, words, shuffled: each in turn swapped with
 // one at or after it, drawn from `rng`.
-void shuffle_words(Map* map, Random* rng, civ3::gaddr<uint16_t> order) {
+void shuffle_words(Map* map, Random* rng, uint16_t* order) {
 	if (!map->tile_count) return;
 	uint32_t i = 0;
 	do {
 		const uint32_t j = draw(rng, static_cast<uint32_t>(map->tile_count) - i) + i;
 		if (static_cast<uint16_t>(j) != static_cast<uint16_t>(i)) {
-			swap(civ3::elements(order)[j & 0xffff], civ3::elements(order)[i & 0xffff]);
+			std::swap(order[static_cast<int32_t>(j & 0xffff)], order[static_cast<int32_t>(i & 0xffff)]);
 		}
 		++i;
 	} while (static_cast<uint16_t>(i) < map->tile_count);
@@ -141,7 +141,7 @@ void shuffle_words(Map* map, Random* rng, civ3::gaddr<uint16_t> order) {
 // one call to the next here, as the calls between them may write anything
 // below their esp. Null outside make_regions, where grow_region takes the
 // words its frame holds.
-std::array<uint16_t, 4>* around_carried = nullptr;
+uint16_t* around_carried = nullptr;
 
 } // namespace
 
@@ -154,9 +154,9 @@ namespace civ3::map {
 // one per tile, are of a shuffle whose order nothing reads.
 void make_hills(Map* map) {
 	NoiseMap noise_storage{};
-	NoiseMap* noise = civ3::local_view<NoiseMap>(noise_storage);
+	NoiseMap* noise = &noise_storage;
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	noise::fill(noise, map->width, map->height, 2, uint32_t{NoiseMap::wraps_x}, map->seed + 0x9a2112, nullptr);
 	rng->state = static_cast<uint32_t>(map->seed) + 0xd431;
 	if (map->tile_count) {
@@ -212,33 +212,31 @@ void make_regions(Map* map) {
 	// frame's end, which its next call reads again as the original's does,
 	// are carried from one call to the next (around_carried).
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	Random* rng = &rng_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
 	constexpr const char* fn = "map_make_regions";
 
-	const gaddr<uint16_t> order = crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 1).as<uint16_t>();
+	uint16_t* const order = civ3::cast<uint16_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 1));
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
-		map->tile_regions[i & 0xffff] = 0xffff;
-		civ3::elements(order)[(i & 0xffff)] = static_cast<uint16_t>(i);
+		map->tile_regions[static_cast<int32_t>(i & 0xffff)] = 0xffff;
+		order[static_cast<int32_t>((i & 0xffff))] = static_cast<uint16_t>(i);
 	}
 	for (uint32_t k = 0; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k)
-		map->landmass_regions[k & 0xffff] = 0;
+		map->landmass_regions[static_cast<int32_t>(k & 0xffff)] = 0;
 	rng->state = static_cast<uint32_t>(map->seed) + 0xd431;
 	shuffle_words(map, rng, order);
 	// The four neighbour-region words grow_region carries across calls: start
 	// at no region (0xffff) before the map's first look instead of reading
 	// whatever shuffle_words left on the original's stack.
 	std::array<uint16_t, 4> around{0xffff, 0xffff, 0xffff, 0xffff};
-	around_carried = &around;
+	around_carried = around.data();
 	struct Done {
 		~Done() { around_carried = nullptr; }
 	} done;
 
-	const auto at = [&](uint32_t j) { return uint32_t{civ3::elements(order)[(j & 0xffff)].get()}; };
-	const auto region_of = [&](uint32_t index) { return uint16_t{map->tile_regions[index & 0xffff]}; };
+	const auto at = [&](uint32_t j) { return uint32_t{order[static_cast<int32_t>((j & 0xffff))]}; };
+	const auto region_of = [&](uint32_t index) { return uint16_t{map->tile_regions[static_cast<int32_t>(index & 0xffff)]}; };
 	const auto landmass_at = [&](uint32_t index) { return landmass_of(at_index(map, index)); };
 	// Tile j joins the region of a neighbour of its landmass that has one:
 	// of the four that share an edge with it (`edges`), or of the eight.
@@ -305,13 +303,11 @@ void make_regions(Map* map) {
 // stack garbage.
 void grow_region(Map* map, int32_t x, int32_t y, uint16_t region) {
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	civ3::storage_t<uint16_t[4]> around_storage{};
-	const auto around = civ3::local_view<uint16_t[4]>(around_storage);
+	Random* rng = &rng_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
+	uint16_t around_storage[4]{};
+	const auto around = around_storage;
 	const auto region_at = [&](const Place& p) -> uint16_t& {
 		return map->tile_regions[civ3::map::tile_index(map, p.x, p.y)];
 	};
@@ -324,7 +320,7 @@ void grow_region(Map* map, int32_t x, int32_t y, uint16_t region) {
 	};
 
 	if (around_carried)
-		for (uint32_t q = 0; q < 4; ++q) around[q] = (*around_carried)[q];
+		for (uint32_t q = 0; q < 4; ++q) around[q] = around_carried[q];
 	uint8_t placed = 0, before = 0;
 	rng->state = static_cast<uint32_t>(map->seed) + uint32_t{region} * 29;
 	step(rng, 4);
@@ -380,7 +376,7 @@ void grow_region(Map* map, int32_t x, int32_t y, uint16_t region) {
 					if (r != region) slot = r;
 				}
 				uint16_t a[4];
-				for (int32_t q = 0; q < 4; ++q) a[q] = around[q].get();
+				for (int32_t q = 0; q < 4; ++q) a[q] = around[q];
 				constexpr uint16_t none = 0xffff;
 				uint16_t to;
 				if (a[0] != none && (a[0] == a[1] || a[0] == a[2] || a[0] == a[3])) to = a[0];
@@ -398,7 +394,7 @@ void grow_region(Map* map, int32_t x, int32_t y, uint16_t region) {
 	}
 	if (placed) ++map->landmass_regions[static_cast<int16_t>(landmass_of(at_xy(map, x, y)))];
 	if (around_carried)
-		for (uint32_t q = 0; q < 4; ++q) (*around_carried)[q] = around[q].get();
+		for (uint32_t q = 0; q < 4; ++q) around_carried[q] = around[q];
 }
 
 // A tile's chill is its latitude, 0 at the middle row and 90 at the edges
@@ -421,13 +417,11 @@ void grow_region(Map* map, int32_t x, int32_t y, uint16_t region) {
 // bytes deeper, its offsets 8 lower).
 void make_climate(Map* map) {
 	NoiseMap noise_storage{};
-	NoiseMap* noise = civ3::local_view<NoiseMap>(noise_storage);
+	NoiseMap* noise = &noise_storage;
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	Random* rng = &rng_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
 	constexpr const char* fn = "map_make_climate";
 	WorldCharacteristics* w = &map->world;
 
@@ -460,12 +454,12 @@ void make_climate(Map* map) {
 	const int32_t middle = (cold + jungle) / 2;
 
 	const uint32_t count = map->tile_count;
-	const gaddr<uint16_t> order = crt::operator_new((count & 0xffff) << 1).as<uint16_t>();
-	const gaddr<uint8_t> visited = crt::operator_new(static_cast<uint32_t>(map->tile_count) & 0xffff).as<uint8_t>();
+	uint16_t* const order = civ3::cast<uint16_t*>(crt::operator_new((count & 0xffff) << 1));
+	uint8_t* const visited = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) & 0xffff));
 	rng->state = static_cast<uint32_t>(map->seed) + 0xf0ff3;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
-		civ3::elements(order)[(i & 0xffff)] = static_cast<uint16_t>(i);
-		civ3::elements(visited)[(i & 0xffff)] = 0;
+		order[static_cast<int32_t>((i & 0xffff))] = static_cast<uint16_t>(i);
+		visited[static_cast<int32_t>((i & 0xffff))] = 0;
 	}
 	const uint32_t flags = (map->wrap_flags & Map::wraps_y) ? NoiseMap::wraps_x | NoiseMap::wraps_y
 	                                                         : NoiseMap::wraps_x | NoiseMap::low_poles;
@@ -479,7 +473,7 @@ void make_climate(Map* map) {
 	shuffle_words(map, rng, order);
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
-		const uint32_t index = civ3::elements(order)[(i & 0xffff)].get();
+		const uint32_t index = order[static_cast<int32_t>((i & 0xffff))];
 		const Place p = civ3::map::tile_coords(map, index, fn);
 		const int32_t x16 = static_cast<int32_t>(static_cast<uint32_t>(p.x) & 0xffff), y16 = static_cast<int32_t>(static_cast<uint32_t>(p.y) & 0xffff);
 		const int32_t height = map->height;
@@ -506,7 +500,7 @@ void make_climate(Map* map) {
 		const auto tile = [&] { return at_index(map, index); };
 		if (chill > cold) set_feature(tile(), pine);
 		else if (chill > middle && draw(rng, 100) < 0x32) set_feature(tile(), pine);
-		if (civ3::elements(visited)[static_cast<int32_t>(index)].get()) continue;
+		if (visited[static_cast<int32_t>(index)]) continue;
 
 		int32_t terrain = Tile::grassland;
 		if (chill > plains_low && chill < plains_high) terrain = Tile::plains;
@@ -564,13 +558,11 @@ void make_climate(Map* map) {
 }
 
 // Recursive, depth first, in neighbor_offset's order of the eight.
-void spread_terrain(Map* map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited) {
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+void spread_terrain(Map* map, int32_t x, int32_t y, int32_t terrain, uint8_t* visited) {
+	int32_t dx_at{};
+	int32_t dy_at{};
 	const uint32_t here = static_cast<uint32_t>(civ3::map::tile_index(map, x, y));
-	civ3::elements(visited)[static_cast<int32_t>(here)] = 1;
+	visited[static_cast<int32_t>(here)] = 1;
 	const auto stops = [&](int32_t tx, int32_t ty) {
 		return terrain_of(at_xy(map, tx, ty)) == Tile::hills ||
 		       terrain_of(at_xy(map, tx, ty)) == Tile::mountains ||
@@ -587,7 +579,7 @@ void spread_terrain(Map* map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8
 		const uint32_t there = static_cast<uint32_t>(civ3::map::tile_index(map, q.x, q.y));
 		if (map->tile_regions[static_cast<int32_t>(here)] != map->tile_regions[static_cast<int32_t>(there)]) continue;
 		if (stops(q.x, q.y)) continue;
-		if (civ3::elements(visited)[static_cast<int32_t>(there)].get()) continue;
+		if (visited[static_cast<int32_t>(there)]) continue;
 		spread_terrain(map, q.x, q.y, terrain, visited);
 	}
 }
@@ -596,22 +588,22 @@ void spread_terrain(Map* map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8
 // of dwords, swapped as the shuffles of words are.
 void add_bonus_grassland(Map* map, int32_t factor) {
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	rng->state = (static_cast<uint32_t>(map->seed) + 0x8cf78) * static_cast<uint32_t>(factor);
-	const gaddr<uint32_t> order = crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 2).as<uint32_t>();
-	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) civ3::elements(order)[static_cast<int32_t>(i)] = i;
+	uint32_t* const order = civ3::cast<uint32_t*>(crt::operator_new((static_cast<uint32_t>(map->tile_count) & 0xffff) << 2));
+	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) order[static_cast<int32_t>(i)] = i;
 	if (map->tile_count) {
 		uint32_t i = 0;
 		do {
 			const uint32_t j = (draw(rng, static_cast<uint32_t>(map->tile_count) - i) & 0xffffu) + i;
 			if (j != i) {
-				swap(civ3::elements(order)[static_cast<int32_t>(j)], civ3::elements(order)[static_cast<int32_t>(i)]);
+				std::swap(order[static_cast<int32_t>(j)], order[static_cast<int32_t>(i)]);
 			}
 			++i;
 		} while (static_cast<int32_t>(i) < int32_t{map->tile_count});
 	}
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) {
-		const uint32_t index = civ3::elements(order)[static_cast<int32_t>(i)].get();
+		const uint32_t index = order[static_cast<int32_t>(i)];
 		if (base_of(at_index(map, index)) != Tile::grassland) continue;
 		if (static_cast<int32_t>(at_index(map, index)->get_resource()) != -1) continue;
 		if (draw(rng, 3)) continue;
@@ -633,13 +625,13 @@ namespace {
 // with the temporary file in slot 0x80's frame.
 void unpack_jaimo() {
 	civ3::TempFile temp_storage{};
-	civ3::TempFile* temp = civ3::local_view<civ3::TempFile>(temp_storage);
+	civ3::TempFile* temp = &temp_storage;
 	if (platform::timer::local_time().fields.tm_year + 1900 < 2003) return;
 	if (civ3::crt::_access(::source_literals::str_jaimo_zip.ptr(), 4) != -1) return;
 	temp->name[0] = 0;
-	const civ3::gaddr<const char> file =
+	const char* const file =
 		civ3::save::decompress_file(temp, ::source_literals::str_civ3xinf_dat.ptr(), nullptr);
-	platform::file::rename(civ3::cstr::view(civ3::chars(file)), ::source_literals::str_jaimo_zip.get());
+	platform::file::rename(civ3::cstr::view(file), ::source_literals::str_jaimo_zip.get());
 	civ3::save::temp_file_destruct(temp);
 }
 
@@ -659,10 +651,8 @@ void fix_terrain(Map* map) {
 // neighbour changes instead: to grassland (forest again where it was
 // forest), or to coast.
 void fix_tundra_and_coasts(Map* map) {
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	int32_t dx_at{};
+	int32_t dy_at{};
 	constexpr const char* fn = "map_fix_tundra_and_coasts";
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map->tile_count}; ++i) {
 		const auto tile = [&] { return at_index(map, i); };
@@ -715,11 +705,9 @@ void fix_tundra_and_coasts(Map* map) {
 void choose_terrain_art(Map* map) {
 	Random rng2_storage{};
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage), *rng2 = civ3::local_view<Random>(rng2_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	Random* rng = &rng_storage, *rng2 = &rng2_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
 	constexpr const char* fn = "map_choose_terrain_art";
 	bool found_again = false;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i) {
@@ -752,7 +740,7 @@ void choose_terrain_art(Map* map) {
 
 			const bool odd = (static_cast<uint32_t>(p.y) & 1) != 0;
 			Tile* self = at_xy(map, p.x, p.y);
-			const auto take = [&](const Place& q, bool match, gaddr<const char> message) {
+			const auto take = [&](const Place& q, bool match, const char* message) {
 				if (!on_map(map, q)) return false;
 				if (match && (at_xy(map, q.x, q.y)->is_water() != 0) != (self->is_water() != 0))
 					return false;

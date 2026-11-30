@@ -17,14 +17,13 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Player;
 using civ3::PlayerHash;
 using civ3::biq::Building;
@@ -188,13 +187,11 @@ bool can_build_improvement(Player* p, int32_t b, bool strict) {
 		                           (r->characteristics & (Building::wonder | Building::small_wonder)) ||
 		                           (!(r->flags & not_built) && r->spaceship_part != -1);
 		if (one_of_a_kind && !(r->flags & not_built)) {
-			civ3::storage_t<int32_t> type_storage{};
-			const Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
-			civ3::storage_t<int32_t> id_storage{};
-			const Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
+			int32_t type{};
+			int32_t id{};
 			bool building_it = false;
 			each_city(p, [&](City* city) {
-				civ3::cities::get_order(city, type.ptr(), id.ptr());
+				civ3::cities::get_order(city, &type, &id);
 				building_it = (type == order_improvement && id == b) ||
 				              queued(city, b);
 				return !building_it;

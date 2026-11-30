@@ -11,7 +11,7 @@
 #include "civ3/game/campaign_entries.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/guest/override.h"
@@ -23,7 +23,6 @@
 #include <utility>
 
 namespace {
-using civ3::gaddr;
 using civ3::CampaignEntries;
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;
@@ -260,7 +259,7 @@ void campaign_entries_resize(CampaignEntries* entries, uint32_t n, CampaignEntry
 void campaign_entries_reset(CampaignEntries* entries) {
 	erase(entries, entries->first, entries->last);
 	CampaignEntry fill_storage{};
-	CampaignEntry* fill = temporary(civ3::local_view<CampaignEntry>(fill_storage));
+	CampaignEntry* fill = temporary(&fill_storage);
 	resize(entries, CampaignEntries::least, fill);
 	temporary_end(fill);
 }
@@ -282,7 +281,7 @@ uint32_t civ3::game::campaign_entry_clear(CampaignEntry* e) {
 	e->version = 1;
 	return 0;
 }
-uint32_t civ3::game::campaign_entry_set_fourcc(CampaignEntry* e, gaddr<const char> text) {
+uint32_t civ3::game::campaign_entry_set_fourcc(CampaignEntry* e, const char* text) {
 	if (!text) return 0;
 	const uint32_t fourcc = civ3::record_code(civ3::raw_bytes(text), true);
 	e->io.fourcc = fourcc;
@@ -297,11 +296,11 @@ void civ3::game::campaign_entry_destruct(CampaignEntry* e) {
 // An entry's write and size (DataIO's slots 8 and 0x10): its version's
 // block (the write sets it 1), its fields' from its name to its race, and
 // its names' (the size only from version 1).
-uint32_t civ3::game::campaign_entry_write(CampaignEntry* e, gaddr<void> bytes) {
+uint32_t civ3::game::campaign_entry_write(CampaignEntry* e, void* bytes) {
 	e->version = 1;
 	uint32_t n = write_saved_record(&e->io, e, civ3::campaign_entry_version, civ3::raw_bytes(bytes));
-	n += write_saved_record(&e->io, e, civ3::campaign_entry_fields, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
-	return n + write_saved_record(&e->io, e, civ3::campaign_entry_names, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
+	n += write_saved_record(&e->io, e, civ3::campaign_entry_fields, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
+	return n + write_saved_record(&e->io, e, civ3::campaign_entry_names, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 }
 uint32_t civ3::game::campaign_entry_record_size(civ3::CampaignEntry* e) {
 	e->io.set_block(e, civ3::campaign_entry_version);
@@ -318,21 +317,21 @@ uint32_t civ3::game::campaign_entry_record_size(civ3::CampaignEntry* e) {
 // two dwords' blocks, then its entries in use through their vtables. The
 // read makes the vector its count and ten more entries long first, of
 // cleared ones. Each returns the record's bytes.
-uint32_t civ3::game::campaign_record_read(CampaignRecord* r, gaddr<void> bytes) {
+uint32_t civ3::game::campaign_record_read(CampaignRecord* r, void* bytes) {
 	uint32_t n = read_saved_record(&r->io, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
-	n += read_saved_record(&r->io, r, civ3::campaign_record_count, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
+	n += read_saved_record(&r->io, r, civ3::campaign_record_count, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
 	CampaignEntry fill_storage{};
-	CampaignEntry* fill = temporary(civ3::local_view<CampaignEntry>(fill_storage));
+	CampaignEntry* fill = temporary(&fill_storage);
 	const uint32_t target = static_cast<uint32_t>(r->count) + static_cast<uint32_t>(spare);
 	CampaignEntries* v = &r->entries;
 	const uint32_t have = static_cast<uint32_t>(vector_size(v));
 	if (have < target) insert(v, v->last, target - have, fill);
 	else if (v->first && target < have) erase(v, (v->first + static_cast<int32_t>(target)), v->last);
 	temporary_end(fill);
-	for (int32_t i = 0; i < r->count; ++i) n += r->entry(i)->io.read(bytes + static_cast<int32_t>(n));
+	for (int32_t i = 0; i < r->count; ++i) n += r->entry(i)->io.read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 	return n;
 }
-uint32_t civ3::game::campaign_record_write(civ3::CampaignRecord* r, const gaddr<uint8_t> bytes) {
+uint32_t civ3::game::campaign_record_write(civ3::CampaignRecord* r, uint8_t* const bytes) {
 	uint32_t n = write_saved_record(&r->io, r, civ3::campaign_record_first, civ3::raw_bytes(bytes));
 	n += write_saved_record(&r->io, r, civ3::campaign_record_count, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
 	for (int32_t i = 0; i < r->count; ++i) n += civ3::cast<::civ3::DataIO*>(r->entry(i))->write(bytes + static_cast<int32_t>(n));

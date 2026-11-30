@@ -19,8 +19,8 @@ namespace civ3::biq {
 struct GameSetup {
 	int32_t use_default_rules;         // 0x0000, 1 from reset
 	int32_t default_victory_conditions; // 0x0004, 1 from reset
-	gaddr<int32_t> playable_civs;      // 0x0008, RACE indices: new int[playable_civ_count], -1 at first
-	gaddr<int32_t> civ_alliances;      // 0x000c, the alliance of each: new int[playable_civ_count], 0 at first
+	int32_t* playable_civs;      // 0x0008, RACE indices: new int[playable_civ_count], -1 at first
+	int32_t* civ_alliances;      // 0x000c, the alliance of each: new int[playable_civ_count], 0 at first
 	int32_t playable_civ_count;        // 0x0010
 	uint32_t rules;                    // 0x0014, bits; the loader sets added_in_12_08 for older files
 	int32_t place_captured_units;      // 0x0018, 1 from reset
@@ -100,7 +100,7 @@ namespace game_setup {
 uint32_t set_playable_civ_count(GameSetup* g, uint32_t count);
 uint32_t destruct(GameSetup* g);
 uint32_t reset(GameSetup* g);
-int32_t read(GameSetup* g, gaddr<CrtFile> file, uint32_t version_bits);
+int32_t read(GameSetup* g, CrtFile* file, uint32_t version_bits);
 
 // The alliance of a playable civilization (a RACE record's index): its
 // entry in civ_alliances, 0 for one that is not playable.
@@ -116,7 +116,7 @@ bool is_playable(GameSetup* g, int32_t civ);
 
 // write(file): the record's length and fields (writer.h), as the reader
 // reads the newer format. Returns fseek's result.
-int32_t write(GameSetup* g, gaddr<CrtFile> file);
+int32_t write(GameSetup* g, CrtFile* file);
 
 } // namespace game_setup
 
@@ -137,7 +137,7 @@ struct Rules {
 	vptr vtable;                   // 0x000
 	uint32_t unread;                   // 0x004, of the record's length, the bytes not read
 	FixedString<32> city_level_names[3]; // 0x008, town, city and metropolis
-	gaddr<int32_t> spaceship_parts;    // 0x068, the parts needed of each kind: new int[spaceship_part_count]
+	int32_t* spaceship_parts;    // 0x068, the parts needed of each kind: new int[spaceship_part_count]
 	int32_t advanced_barbarian;        // 0x06c, a PRTO index, -1 from reset
 	int32_t basic_barbarian;           // 0x070
 	int32_t barbarian_sea_unit;        // 0x074
@@ -208,11 +208,11 @@ struct Rules {
 
 namespace rules {
 
-int32_t read(Rules* r, gaddr<CrtFile> f);
+int32_t read(Rules* r, CrtFile* f);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Rules* r, gaddr<CrtFile> file);
+int32_t write(Rules* r, CrtFile* file);
 // The culture level of a total of culture points: the first level i whose
 // border_expansion_multiplier << i is not below it, else the last
 // (culture_level_count - 1, 0 for none).

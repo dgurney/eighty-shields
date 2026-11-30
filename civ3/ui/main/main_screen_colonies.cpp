@@ -1,6 +1,6 @@
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/text.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/engine/drawing.h"
@@ -36,17 +36,15 @@ constexpr uint32_t good_record = 0x444f4f47; // "GOOD"
 void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 	civ3::FixedString<0x100> owner_text{};
 	civ3::FixedString<0x100> good_text{};
-	civ3::storage_t<int32_t> px_storage{};
-	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage);
-	civ3::storage_t<int32_t> py_storage{};
-	Local<int32_t> py = civ3::local_view<int32_t>(py_storage);
-	gaddr<void> record_slot{};
+	int32_t px{};
+	int32_t py{};
+	void* record_slot{};
 	Clip owner_band_storage{};
 	Clip name_box_storage{};
-	Clip* name_box = civ3::local_view<Clip>(name_box_storage), *owner_band = civ3::local_view<Clip>(owner_band_storage);
+	Clip* name_box = &name_box_storage, *owner_band = &owner_band_storage;
 	Clip flag_box_storage{};
 	Clip good_band_storage{};
-	Clip* good_band = civ3::local_view<Clip>(good_band_storage), *flag_box = civ3::local_view<Clip>(flag_box_storage);
+	Clip* good_band = &good_band_storage, *flag_box = &flag_box_storage;
 	if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(the_advisors()))) return;
 	LineRenderer* gl = &the_line_renderer();
 	Surface* dest = surface;
@@ -80,11 +78,11 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 		const int32_t id = static_cast<int16_t>(here->get_building());
 		MapBuilding* colony(civ3::cast<MapBuilding*>(buildings->object(id)));
 		if (!colony) continue;
-		const gaddr<const char> label = text_labels()[colony_label / sizeof(uint32_t)];
-		owner_text.append(cstr::view(chars(engine::text_buffer_check_ptr(&the_text_buffer(), label))));
-		owner_text.append(cstr::view(chars(::civ3::source_literals::str_comma_space.ptr())));
+		const char* const label = text_labels()[colony_label / sizeof(uint32_t)];
+		owner_text.append(cstr::view((engine::text_buffer_check_ptr(&the_text_buffer(), label))));
+		owner_text.append(cstr::view((::civ3::source_literals::str_comma_space.ptr())));
 		const int32_t owner = colony->owner;
-		owner_text.append(cstr::view(chars(players::civ_formal_name(player(owner)))));
+		owner_text.append(cstr::view((players::civ_formal_name(player(owner)))));
 		// Resource at colony tile (16-bit coordinate indexing matches original).
 		int32_t good = 0;
 		const auto resource = [&] {
@@ -97,8 +95,8 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 			good_text.append(the_scenario().resources[resource()].name.view());
 			good = resource();
 		}
-		civ3::ui::main_screen_tile_to_point(self, colony->x, colony->y, px.ptr(), py.ptr());
-		const int32_t top = py.get() + 10;
+		civ3::ui::main_screen_tile_to_point(self, colony->x, colony->y, &px, &py);
+		const int32_t top = py + 10;
 		py = top;
 		const auto width_of = [&](const civ3::FixedString<0x100>& text) {
 			return static_cast<int32_t>(engine::surface_text_width(dest, text.ptr()));
@@ -106,7 +104,7 @@ void main_screen_draw_colony_labels(MainScreen* self, Surface* surface) {
 		const int32_t owner_width = width_of(owner_text);
 		const int32_t good_width = width_of(good_text);
 		const int32_t half = width_of(good_width > owner_width ? good_text : owner_text) / 2;
-		const int32_t x = px.get();
+		const int32_t x = px;
 		// Tile width and vertical box offset (7/16 of tile height).
 		const bool zoom = map->zoomed();
 		const int32_t width = zoom ? 0x40 : 0x80, below = ((zoom ? 0x20 : 0x40) / 4 * 7) / 2;

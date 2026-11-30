@@ -8,14 +8,13 @@
 #include "civ3/game/source_literals.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/state.h"
 
 namespace {
 
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -65,10 +64,10 @@ struct Place {
 };
 
 Place step(Map* map, Place from, int32_t d) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::map::neighbor_offset(d, dx.ptr(), dy.ptr());
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	civ3::map::neighbor_offset(d, &dx, &dy);
 	int32_t x = dx + from.x;
 	if (map->wrap_flags & Map::wraps_x) {
 		if (x < 0) x = map->width + x;
@@ -190,15 +189,15 @@ void set_radar_cover(Player* p, int32_t x, int32_t y) { civ3::map::tile_at(x, y)
 void clear_radar_cover(Player* p, int32_t x, int32_t y) { civ3::map::tile_at(x, y)->radar_cover &= ~civ3::bit(p->id); }
 
 bool building_sees_tile(Player* p, int32_t x, int32_t y, bool radar_only) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	for (int32_t n = 0; n < searched; ++n) {
 		map::neighbor_offset(n, dx, dy);
 		Map* map = &the_map();
 		const uint32_t wraps = map->wrap_flags;
-		const int32_t nx = civ3::map::wrap_coord(civ3::deref(dx) + x, map->width, wraps & Map::wraps_x);
-		const int32_t ny = civ3::map::wrap_coord(civ3::deref(dy) + y, map->height, wraps & Map::wraps_y);
+		const int32_t nx = civ3::map::wrap_coord((*dx) + x, map->width, wraps & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord((*dy) + y, map->height, wraps & Map::wraps_y);
 		if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 		Tile* t = civ3::map::tile_at(nx, ny);
 		if (n < within_2 && t->has_radar(0) && owns_building(p, t)) return true;

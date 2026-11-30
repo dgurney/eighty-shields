@@ -30,9 +30,9 @@ ArenaVirtualBase* base_of(const civ3::Vtable& vbptr) {
 void clear(PaletteList* list) {
 	if (!list->head) return;
 	for (int32_t i = 0; i < list->count; ++i) {
-		PaletteListNode* node = &*list->head;
+		PaletteListNode* node = list->head;
 		list->current = node->next;
-		PaletteListItem* item = &*node->item;
+		PaletteListItem* item = node->item;
 		list->free_item(item);
 		if (item) base_of(item->vbtable)->destroy(1);
 		node->item = nullptr;
@@ -101,7 +101,7 @@ PaletteList* civ3::engine::palette_list_delete(ArenaVirtualBase* base, uint32_t 
 	PaletteList* list = PaletteList::from_base(base);
 	palette_list_destruct(base);
 	base->vtable = CIV3_VTABLE(arena_object_vtable);
-	civ3::Arena* arena = &*base->arena;
+	civ3::Arena* arena = base->arena;
 	object_arena() = arena;
 	if ((flags & 1) && list) {
 		if (!arena) civ3::crt::free(list);
@@ -181,7 +181,7 @@ void civ3::engine::sprite_global_destruct() {
 	}
 }
 uint32_t civ3::engine::palette_list_fill_item(civ3::PaletteList* list, civ3::PaletteListItem* item) {
-	const gaddr<void> block = civ3::crt::operator_new(Palette::size);
+	void* const block = civ3::crt::operator_new(Palette::size);
 	Palette* storage = civ3::cast<Palette*>(block);
 	Palette* palette = storage ? palette_construct(storage) : storage;
 	item->palette = palette;
@@ -190,7 +190,7 @@ uint32_t civ3::engine::palette_list_fill_item(civ3::PaletteList* list, civ3::Pal
 	return 0;
 }
 void civ3::engine::palette_list_free_item(PaletteList*, civ3::PaletteListItem* item) {
-	if (Palette* palette = &*item->palette; palette) {
+	if (Palette* palette = item->palette; palette) {
 		palette_destruct(palette);
 		civ3::crt::operator_delete(palette);
 		item->palette = nullptr;

@@ -111,19 +111,19 @@ public:
 	// Its text from a script's entry (the popup's text slot, 0x170):
 	// `script`'s section `key`, the default choice, a text field's
 	// default and the popup's flags.
-	int32_t text(gaddr<const char> script, gaddr<const char> key, int32_t choice, gaddr<const char> field, uint32_t flags);
+	int32_t text(const char* script, const char* key, int32_t choice, const char* field, uint32_t flags);
 	// The same from the game's own script (script_path, game.txt's).
-	int32_t text(gaddr<const char> key, int32_t choice, gaddr<const char> field, uint32_t flags);
+	int32_t text(const char* key, int32_t choice, const char* field, uint32_t flags);
 	// The same through the base popup's text reader rather than its form's
 	// own, as the original calls it explicitly at some sites.
-	void base_text(gaddr<const char> key, uint32_t flags);
-	int32_t add_text(gaddr<const char> text, bool first);
-	int32_t add_choice(gaddr<const char> text, int32_t value);
+	void base_text(const char* key, uint32_t flags);
+	int32_t add_text(const char* text, bool first);
+	int32_t add_choice(const char* text, int32_t value);
 	// A text field of `size` bytes under `label`, `text` in it; what was
 	// entered in it once shown.
-	void add_field(gaddr<const char> label, gaddr<const char> text, int32_t size);
-	gaddr<char> entered();
-	void title(gaddr<const char> text);
+	void add_field(const char* label, const char* text, int32_t size);
+	char* entered();
+	void title(const char* text);
 	// A sprite of the rule's own as its grid's picture under `id`, kept as
 	// the popup's picture where it has none yet; that picture dropped where
 	// it is the sprite, before the sprite goes.
@@ -172,15 +172,15 @@ public:
 	// ---------------------------------------------------- popups and screens
 
 	// The steps of a Popup; popup_script is the game's own script.
-	virtual gaddr<const char> popup_script() = 0;
+	virtual const char* popup_script() = 0;
 	virtual PopupForm* popup_open(PopupKind kind) = 0;
-	virtual int32_t popup_text(PopupForm* form, gaddr<const char> script, gaddr<const char> key, int32_t choice, gaddr<const char> field, uint32_t flags) = 0;
-	virtual void popup_base_text(PopupForm* form, gaddr<const char> key, uint32_t flags) = 0;
-	virtual int32_t popup_add_text(PopupForm* form, gaddr<const char> text, bool first) = 0;
-	virtual int32_t popup_add_choice(PopupForm* form, gaddr<const char> text, int32_t value) = 0;
-	virtual void popup_add_field(PopupForm* form, gaddr<const char> label, gaddr<const char> text, int32_t size) = 0;
-	virtual gaddr<char> popup_entered(PopupForm* form) = 0;
-	virtual void popup_title(PopupForm* form, gaddr<const char> text) = 0;
+	virtual int32_t popup_text(PopupForm* form, const char* script, const char* key, int32_t choice, const char* field, uint32_t flags) = 0;
+	virtual void popup_base_text(PopupForm* form, const char* key, uint32_t flags) = 0;
+	virtual int32_t popup_add_text(PopupForm* form, const char* text, bool first) = 0;
+	virtual int32_t popup_add_choice(PopupForm* form, const char* text, int32_t value) = 0;
+	virtual void popup_add_field(PopupForm* form, const char* label, const char* text, int32_t size) = 0;
+	virtual char* popup_entered(PopupForm* form) = 0;
+	virtual void popup_title(PopupForm* form, const char* text) = 0;
 	virtual void popup_add_flags(PopupForm* form, uint32_t flags) = 0;
 	virtual void popup_sprite_picture(PopupForm* form, Sprite* picture, int32_t id) = 0;
 	virtual void popup_drop_picture(PopupForm* form, Sprite* picture) = 0;
@@ -198,8 +198,8 @@ public:
 	virtual void research_menu_open() = 0;
 	virtual void research_list_open() = 0;
 	virtual void research_menu_create() = 0;
-	virtual void research_list_first(gaddr<const char> text, int32_t link) = 0;
-	virtual void research_list_add(gaddr<const char> text, int32_t link) = 0;
+	virtual void research_list_first(const char* text, int32_t link) = 0;
+	virtual void research_list_add(const char* text, int32_t link) = 0;
 	virtual int32_t research_list_chosen() = 0;
 	virtual void research_list_close() = 0;
 	virtual void research_menu_close() = 0;
@@ -213,11 +213,11 @@ public:
 	virtual void popup_release(PopupForm* form) = 0;
 	virtual void close_popups(bool force) = 0;
 	// The game's fatal and other error boxes (error_message).
-	virtual uint32_t error(gaddr<const char> key, int32_t code) = 0;
+	virtual uint32_t error(const char* key, int32_t code) = 0;
 
 	// A civilopedia link that a popup's text shows: its parameter.
 	virtual int32_t civilopedia_link(int32_t record, int32_t kind) = 0;
-	virtual void open_civilopedia(gaddr<const char> key, bool remember) = 0;
+	virtual void open_civilopedia(const char* key, bool remember) = 0;
 	virtual void open_city(City* city, int32_t opener) = 0;
 	virtual void open_advisor(int32_t advisor) = 0;
 	virtual void open_espionage(int32_t row) = 0;
@@ -255,7 +255,7 @@ public:
 	// done (1) or cancelled, its civilization chosen into `civ_out`, the
 	// others' into `civs` and the custom leader into `leader`; ended.
 	virtual void player_setup_open() = 0;
-	virtual int32_t player_setup_run(gaddr<int32_t> civ_out, gaddr<int32_t> civs, CustomLeader* leader, bool new_game) = 0;
+	virtual int32_t player_setup_run(int32_t* civ_out, int32_t* civs, CustomLeader* leader, bool new_game) = 0;
 	virtual void player_setup_close() = 0;
 	// The file window of the Save and Load dialogs, on their stacks: made;
 	// made over the main screen with a caption label's text; its file and
@@ -263,9 +263,9 @@ public:
 	// path, or null where cancelled); its form reset; ended.
 	virtual void file_window_open() = 0;
 	virtual void file_window_create(uint32_t caption) = 0;
-	virtual void file_window_set_file(gaddr<const char> path) = 0;
-	virtual void file_window_add_extension(gaddr<const char> extension) = 0;
-	virtual gaddr<char> file_window_choose(bool save) = 0;
+	virtual void file_window_set_file(const char* path) = 0;
+	virtual void file_window_add_extension(const char* extension) = 0;
+	virtual char* file_window_choose(bool save) = 0;
 	virtual void file_window_reset() = 0;
 	virtual void file_window_close(FileWindowEnd how) = 0;
 	// Whether a game runs, rather than the front end's menus.
@@ -283,11 +283,11 @@ public:
 
 	// A message on the map at (x, y), from the script's `key`, pausing where
 	// `pause`.
-	virtual void map_message(int32_t x, int32_t y, gaddr<const char> key, int32_t pause) = 0;
-	virtual void notice(gaddr<const char> key, NoticeAction action) = 0;
+	virtual void map_message(int32_t x, int32_t y, const char* key, int32_t pause) = 0;
+	virtual void notice(const char* key, NoticeAction action) = 0;
 	// Another player's wonder begun, as the travelers report it.
 	virtual void wonder_started(int32_t player, int32_t building) = 0;
-	virtual void log(gaddr<const char> text, int32_t x, int32_t y) = 0;
+	virtual void log(const char* text, int32_t x, int32_t y) = 0;
 	virtual void hut_message(int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) = 0;
 	virtual void disorder_report(City* city, bool deferred) = 0;
 	virtual void civ_destroyed(int32_t dead, int32_t killer) = 0;
@@ -296,7 +296,7 @@ public:
 	// progress dialog and puts the busy cursor back at its end.
 	virtual bool busy() = 0;
 	virtual void progress_begin(uint32_t steps) = 0;
-	virtual void progress(uint32_t step, gaddr<const char> text) = 0;
+	virtual void progress(uint32_t step, const char* text) = 0;
 	virtual void end_busy() = 0;
 
 	// -------------------------------------------------------------- redraws
@@ -445,12 +445,12 @@ public:
 	virtual void reset_palace_view() = 0;
 	virtual void reset_screens() = 0;
 	// The popups' script file, as the scenario's folders resolve it.
-	virtual void set_popup_script(gaddr<const char> path) = 0;
+	virtual void set_popup_script(const char* path) = 0;
 	// The scenario screen that a scenario's load opens on its stack: made
 	// for Conquests!' folder (`scenarios` 0) or the Scenarios folders, run
 	// until a file is chosen (its path, empty where none is), and ended.
 	virtual void scenario_screen_open(int32_t scenarios) = 0;
-	virtual gaddr<char> scenario_screen_run() = 0;
+	virtual char* scenario_screen_run() = 0;
 	virtual void scenario_screen_close() = 0;
 	// A load's reset of the animator, before the units'.
 	virtual void reset_animations() = 0;

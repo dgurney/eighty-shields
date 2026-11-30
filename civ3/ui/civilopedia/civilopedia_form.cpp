@@ -130,12 +130,12 @@ void civilopedia_paint(Civilopedia* self) {
 		if (!e->shown_more) look = static_cast<uint32_t>(::source_literals::civilopedia_kind_backgrounds.get()[e->kind]);
 	}
 	civ3::engine::sprite_draw(&self->backgrounds[static_cast<int32_t>(look)], surface, 0, 0, nullptr);
-	if (const gaddr<char> title = civ3::labels::get(title_label))
-		civ3::engine::surface_draw_text_right_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(chars(title))));
+	if (char* const title = civ3::labels::get(title_label))
+		civ3::engine::surface_draw_text_right_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[0]), title, 0xd0, 0x17, static_cast<int32_t>(std::strlen(title)));
 	civilopedia_draw_alphabet(self);
 
-	const auto create = [&](Button* button, gaddr<char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
-		button_create(button, gaddr<const char>(text), id, x, y, width, height, self, 0u);
+	const auto create = [&](Button* button, char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height) {
+		button_create(button, static_cast<const char*>(text), id, x, y, width, height, self, 0u);
 	};
 	const auto show = [&](Button* button) { button->control.form.window.refresh(); };
 	const auto pictures = [&](Button* button, Sprite* normal, Sprite* lit, Sprite* pressed) {
@@ -153,7 +153,7 @@ void civilopedia_paint(Civilopedia* self) {
 		create(button, 0, id, x, y, first->width, first->height);
 		if (self->current == self->section(Civilopedia::main)) {
 			pictures(button, first, first, first);
-			button->sound = ::civ3::source_literals::str_mouseoverleft.ptr().as<int8_t>();
+			button->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
 		} else {
 			pictures(button, first, &sprites[1],& sprites[2]);
 			button->sound = nullptr;
@@ -169,7 +169,7 @@ void civilopedia_paint(Civilopedia* self) {
 		create(button, 0, id, x, 0x17, 0x10, 0x18);
 		if (step) {
 			pictures(button, &sprites[0],& sprites[1],& sprites[2]);
-			button->sound = ::civ3::source_literals::str_mouseoverleft.ptr().as<int8_t>();
+			button->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
 		} else {
 			pictures(button, &sprites[2],& sprites[2],& sprites[2]);
 			button->sound = nullptr;
@@ -183,8 +183,8 @@ void civilopedia_paint(Civilopedia* self) {
 	if (self->current == -1) {
 		more->control.form.window.close();
 		civ3::engine::sprite_draw(&self->bars[Entry::invalid], surface, 0x1a, 0x3b, nullptr);
-		if (const gaddr<char> text = civ3::labels::get(invalid_entry_label))
-			civ3::engine::surface_draw_text_at(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(chars(text))));
+		if (char* const text = civ3::labels::get(invalid_entry_label))
+			civ3::engine::surface_draw_text_at(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[1]), text, 0x33, 0x41, static_cast<int32_t>(std::strlen(text)));
 		return;
 	}
 	self->entry(self->current)->draw_page();
@@ -208,7 +208,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 	int8_t marked = -1;
 	if (self->current != -1) {
 		Entry* e = self->entry(self->current);
-		gaddr<char> name = e->name.ptr();
+		char* name = e->name.ptr();
 		if (e->is_section()) {
 			ListBox* list = civ3::cast<CivilopediaSection*>(e)->list.box();
 			const int32_t id = list_box_selected_id(list->base());
@@ -217,7 +217,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 		if (name) marked = civilopedia_first_letter(name);
 	}
 	Surface* surface = self->surface();
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	const int32_t down = (0x20 - civ3::cast<DrawingFont*>(self->fonts[2])->baseline_height) / 2;
 	for (int32_t i = 0; i < 26; ++i) {
 		civ3::temp_str()[1] = 0;
@@ -228,7 +228,7 @@ void civilopedia_draw_alphabet(Civilopedia* self) {
 		if (self->hover_letter - 'A' == i) colour = 0x80005960;
 		else if (marked - 'A' == i) colour = 0x800001d7;
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(chars(temp))));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::cast<civ3::DrawingFont*>(self->fonts[2]), temp, static_cast<uint32_t>(i % 4 * 20 + 0x22e), static_cast<uint32_t>((i / 4 + 0xc) * 32 + down), static_cast<int32_t>(std::strlen(temp)));
 	}
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 }
@@ -287,16 +287,16 @@ void civilopedia_move(Civilopedia* self, int32_t x, int32_t y) {
 	unlight(self);
 	// The link of the page's text under the pointer.
 	RegionMap* links = &self->form.surface.link_spots;
-	const int32_t link = region_map_at(links, x, y, gaddr<uint32_t>(nullptr), gaddr<uint32_t>(nullptr));
+	const int32_t link = region_map_at(links, x, y, static_cast<uint32_t*>(nullptr), static_cast<uint32_t*>(nullptr));
 	if (link != -1 && link != self->hover) sound();
 	civ3::engine::window_set_cursor(civ3::cast<civ3::Window*>(self), static_cast<int32_t>(link != -1 ? hand_cursor : arrow_cursor));
 	self->hover = link;
 }
 
-uint32_t civilopedia_follow_key(Civilopedia* self, uint32_t, gaddr<const char> key) {
+uint32_t civilopedia_follow_key(Civilopedia* self, uint32_t, const char* key) {
 	int32_t found = -1;
 	for (int32_t i = 0; i < self->count; ++i)
-		if (cstr::view(chars(key)) == self->entry(i)->key.view()) {
+		if (cstr::view(key) == self->entry(i)->key.view()) {
 			found = i;
 			break;
 		}
@@ -384,7 +384,7 @@ void civilopedia_close(Civilopedia* self) {
 		while (CivilopediaStep* previous = self->step->previous) self->step = previous;
 		while (CivilopediaStep* step = self->step) {
 			self->step = civ3::cast<CivilopediaStep*>(step)->next;
-			crt::operator_delete(gaddr<void>(step));
+			crt::operator_delete(static_cast<void*>(step));
 		}
 	}
 	for (uint32_t k = 0; k < 8; ++k) release(&civilopedia_covers()[k]);

@@ -42,9 +42,6 @@ CIV3_GLOBAL(mp_session_poll_ticks, mp_session_poll_ticks, uint32_t);
 CIV3_GLOBAL(mp_session_poll_once, mp_session_poll_once, uint8_t);
 
 uint32_t now() { return platform::timer::milliseconds(); }
-// Whether the screen's window is shown: a view of a class that begins with
-// its window, or a pointer to one.
-
 // The sounds of the countdown: its first and its fifth second, and each.
 constexpr uint32_t sound_countdown_mark = 0x19, sound_countdown_tick = 0x30;
 // The countdown's length, and its line at half of it.
@@ -74,8 +71,8 @@ bool setup_kind(MessageKind k) {
 
 void log_label(MpSession* self, uint32_t offset) {
 	self->text[0] = 0;
-	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)];
-	self->text.append(civ3::chars(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
+	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
+	self->text.append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
 	session_add_line(self, self->text.ptr(), MpSession::log_black);
 	self->redraw = 1;
 }

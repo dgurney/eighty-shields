@@ -60,7 +60,7 @@ void fill(ScenarioScreen* screen);
 // listed into a static list of its own: the path into the screen's `path`
 // and true; else the list emptied and false. The list keeps what it found,
 // and a later search lists the folder after it again.
-bool find(ScenarioScreen* screen, gaddr<const char> name);
+bool find(ScenarioScreen* screen, const char* name);
 // The list box set up and given the lists' files, and the scenario of
 // conquests.ini's Latest Scenario* selected, or the first file listed.
 void show(ScenarioScreen* screen);

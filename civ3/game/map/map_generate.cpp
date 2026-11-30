@@ -13,7 +13,7 @@
 // holds addresses of that frame.
 
 #include "civ3/engine/window.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "platform/timer.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/continents.h"
@@ -30,10 +30,8 @@
 
 namespace {
 
-using civ3::Field;
 using civ3::Map;
 using civ3::Tile;
-using civ3::gaddr;
 namespace map = civ3::map;
 
 // The features' bit of a chokepoint, which mark_chokepoints sets, and bit 22,
@@ -96,17 +94,15 @@ namespace civ3::map {
 //
 // The offsets are locals at the original's places.
 void mark_chokepoints(Map* map) {
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
-	const auto visited = crt::operator_new(static_cast<uint32_t>(map->tile_count)).as<uint8_t>();
-	const auto queue = crt::operator_new(static_cast<uint32_t>(map->tile_count) << 1).as<uint16_t>();
-	const auto seen = elements(visited);
-	const auto queued = elements(queue);
+	int32_t dx_at{};
+	int32_t dy_at{};
+	const auto visited = civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count)));
+	const auto queue = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) << 1));
+	const auto seen = visited;
+	const auto queued = queue;
 	const auto offset = [&](int32_t n) {
-		map::neighbor_offset(n, dx_at.ptr(), dy_at.ptr());
-		return Place{dx_at.get(), dy_at.get()};
+		map::neighbor_offset(n, &dx_at, &dy_at);
+		return Place{dx_at, dy_at};
 	};
 	for (uint32_t i = 0; i < map->tile_count; ++i) {
 		const Place p = civ3::map::tile_coords(map, i, "map_mark_chokepoints");
@@ -153,14 +149,14 @@ void mark_chokepoints(Map* map) {
 				if (!civ3::map::in_bounds(map, qx, qy)) return;
 				if ((at_xy(map, qx, qy)->is_water() != 0) != want_water) return;
 				const uint32_t at = static_cast<uint32_t>(civ3::map::tile_index(map, qx, qy));
-				if (seen[static_cast<int32_t>(at)].get()) return;
+				if (seen[static_cast<int32_t>(at)]) return;
 				queued[tail] = static_cast<uint16_t>(at);
 				seen[static_cast<int32_t>(at)] = 1;
 				++size;
 				++tail;
 			};
 			do {
-				const Place q = civ3::map::tile_coords(map, queued[head].get(), "map_mark_chokepoints");
+				const Place q = civ3::map::tile_coords(map, queued[head], "map_mark_chokepoints");
 				++head;
 				const int32_t qx = static_cast<int32_t>(static_cast<uint32_t>(q.x) & 0xffff), qy = static_cast<int32_t>(static_cast<uint32_t>(q.y) & 0xffff);
 				if (water) {
@@ -185,8 +181,8 @@ void mark_chokepoints(Map* map) {
 			}
 		}
 	}
-	crt::operator_delete(visited.as<void>());
-	crt::operator_delete(queue.as<void>());
+	crt::operator_delete(civ3::cast<void*>(visited));
+	crt::operator_delete(civ3::cast<void*>(queue));
 }
 
 // Slot 0x74. The arrays per landmass and per tile that the regions use are
@@ -206,23 +202,23 @@ void generate(Map* map, int32_t seed, bool several_people, int32_t seafaring) {
 	progress(map);
 	if (map->continent_count() != 0) {
 		const uint32_t words = static_cast<uint32_t>(map->continent_count()) << 1;
-		map->landmass_regions = crt::operator_new(words).as<uint16_t>();
+		map->landmass_regions = civ3::cast<uint16_t*>(crt::operator_new(words));
 		const uint32_t bytes = static_cast<uint32_t>(map->continent_count()) << 1;
-		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(map->landmass_regions.as<uint8_t>())[k] = 0;
+		for (uint32_t k = 0; k < bytes; ++k) (civ3::cast<uint8_t*>(map->landmass_regions))[k] = 0;
 	}
 	if (map->tile_count != 0) {
 		const uint32_t bytes = static_cast<uint32_t>(map->tile_count) << 1;
-		map->tile_regions = crt::operator_new(bytes).as<uint16_t>();
-		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(map->tile_regions.as<uint8_t>())[k] = 0xff;
+		map->tile_regions = civ3::cast<uint16_t*>(crt::operator_new(bytes));
+		for (uint32_t k = 0; k < bytes; ++k) (civ3::cast<uint8_t*>(map->tile_regions))[k] = 0xff;
 	}
 	progress(map);
 	make_regions(map);
 	progress(map);
 	make_climate(map);
 	progress(map);
-	crt::operator_delete(gaddr<void>(map->landmass_regions));
+	crt::operator_delete(static_cast<void*>(map->landmass_regions));
 	map->landmass_regions = nullptr;
-	crt::operator_delete(gaddr<void>(map->tile_regions));
+	crt::operator_delete(static_cast<void*>(map->tile_regions));
 	map->tile_regions = nullptr;
 	progress(map);
 	make_lakes(map);

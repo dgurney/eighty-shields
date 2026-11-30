@@ -15,7 +15,7 @@ namespace civ3::biq {
 struct Terrain {
 	uint32_t resource_bits_borrowed;   // 0x00, 0 while `resource_bits` is the terrain's own, which it frees
 	uint32_t unread;                   // 0x04, of the record's length, the bytes not read
-	gaddr<uint8_t> resource_bits;      // 0x08, a bit per GOOD record that can appear on it, or null
+	uint8_t* resource_bits;      // 0x08, a bit per GOOD record that can appear on it, or null
 	FixedString<32> name;              // 0x0c
 	FixedString<32> civilopedia_entry; // 0x2c
 	int32_t irrigation_bonus;          // 0x4c
@@ -82,11 +82,11 @@ struct Terrain {
 
 namespace terrain {
 
-int32_t read(Terrain* t, gaddr<CrtFile> stream);
+int32_t read(Terrain* t, CrtFile* stream);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Terrain* t, gaddr<CrtFile> file);
+int32_t write(Terrain* t, CrtFile* file);
 // Whether it has its bits of the resources that can appear on it.
 bool has_resource_bits(Terrain* t);
 // Its disease (0x005e8d10, 0x005e8d50 and 0x005e8d70): whether it causes
@@ -95,8 +95,8 @@ int32_t causes_disease(Terrain* t);
 int32_t disease_strength(Terrain* t);
 int32_t disease_cured(Terrain* t);
 // Its name and its landmark's name, in place.
-gaddr<const char> name(Terrain* t);
-gaddr<const char> landmark_name(Terrain* t);
+const char* name(Terrain* t);
+const char* landmark_name(Terrain* t);
 
 } // namespace terrain
 
@@ -105,7 +105,7 @@ gaddr<const char> landmark_name(Terrain* t);
 namespace civ3::game {
 
 civ3::biq::Terrain* terrain_construct(civ3::biq::Terrain* t);
-gaddr<uint8_t> terrain_share_resource_count(civ3::biq::Terrain* t, civ3::biq::Terrain* other);
+uint8_t* terrain_share_resource_count(civ3::biq::Terrain* t, civ3::biq::Terrain* other);
 uint32_t terrain_default_landmark(civ3::biq::Terrain* t, uint32_t index);
 
 uint32_t terrain_set_resource_count(civ3::biq::Terrain* t, int32_t count, uint32_t allocate_flag);

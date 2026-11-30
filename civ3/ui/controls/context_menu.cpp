@@ -18,9 +18,9 @@ namespace {
 CIV3_GLOBAL(menu_hover, menu_hover, uint32_t[2]);
 CIV3_GLOBAL(open_context_menu, menu_open, ContextMenu*);
 
-gaddr<void> copy_string(const char* source) {
-	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-	if (block) cstr::copy(chars(block.as<char>()), source);
+void* copy_string(const char* source) {
+	void* const block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
+	if (block) cstr::copy((civ3::cast<char*>(block)), source);
 	return block;
 }
 
@@ -35,7 +35,7 @@ int32_t line_height(DrawingFont* font) {
 
 } // namespace
 
-int32_t context_menu_add_item(ContextMenu* self, int32_t id, gaddr<int8_t> text, bool checked, Sprite* icon) {
+int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool checked, Sprite* icon) {
 	if (self->count >= ContextMenu::capacity) return ContextMenu::full;
 	if (!text || id == -1) return ContextMenu::bad_argument;
 	if (civ3::ui::context_menu_find(self, id) != -1)
@@ -45,16 +45,16 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, gaddr<int8_t> text,
 	item->marked = 0;
 	if (item->text) return ContextMenu::slot_taken;
 	// Temporarily NUL-terminate at '|' to copy prefix before suffix.
-	char* const source = chars(text.as<char>());
+	char* const source = (civ3::cast<char*>(text));
 	char* const bar = find_char(source, '|');
 	if (bar) bar[0] = 0;
-	const gaddr<void> copy = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-	item->text = copy.as<int8_t>();
+	void* const copy = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
+	item->text = civ3::cast<int8_t*>(copy);
 	if (!copy) {
 		item->id = -1;
 		return ContextMenu::out_of_memory;
 	}
-	char* const output = chars(copy.as<char>());
+	char* const output = (civ3::cast<char*>(copy));
 	output[0] = 0;
 	item->key = nullptr;
 	// Strip '&' mnemonic marker ('&&' escapes literal '&'; '& ' kept verbatim).
@@ -66,12 +66,12 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, gaddr<int8_t> text,
 		cstr::copy(output, source);
 		amp[0] = '&';
 		if (amp[1] != '&')
-			item->key = copy.as<int8_t>() + static_cast<int32_t>(std::strlen(output));
+			item->key = civ3::cast<int8_t*>(copy) + static_cast<int32_t>(std::strlen(output));
 		cstr::append(output, amp + 1);
 	}
 	if (bar) {
-		const gaddr<void> after = copy_string(bar + 1);
-		item->after_bar = after.as<int8_t>();
+		void* const after = copy_string(bar + 1);
+		item->after_bar = civ3::cast<int8_t*>(after);
 		if (!after) {
 			item->id = -1;
 			return ContextMenu::out_of_memory;
@@ -80,7 +80,7 @@ int32_t context_menu_add_item(ContextMenu* self, int32_t id, gaddr<int8_t> text,
 	}
 	item->flags = MenuItem::used;
 	self->dirty = 1;
-	civ3::ui::context_menu_measure(self, text.as<const char>());
+	civ3::ui::context_menu_measure(self, civ3::cast<const char*>(text));
 	++self->rows;
 	++self->count;
 	int32_t result = ContextMenu::ok;
@@ -121,7 +121,7 @@ int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag)
 		const int32_t margin = context_menu_margin();
 		const int32_t border = context_menu_border();
 		int32_t width = self->text_width + 2 * margin + 2 * border;
-		DrawingFont* font = &*context_menu_font();
+		DrawingFont* font = context_menu_font();
 		const int32_t row = line_height(font) > self->row_height ? line_height(font) : self->row_height;
 		const int32_t height = self->rows * row + 2 * border;
 		if (width != form_width(form) || height != form_height(form)) {

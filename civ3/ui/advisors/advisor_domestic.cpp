@@ -110,10 +110,9 @@ bool in_box(UiRect* box, int32_t x, int32_t y) {
 // What the mouse is over: the region's id, -1 where it is over none.
 int32_t region_id_at(Form* self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
-	civ3::storage_t<uint32_t> id_storage{};
-	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
-	const int32_t found = region_map_at(&civ3::cast<DomesticAdvisor*>(self)->regions, x, y, id.ptr(), gaddr<uint32_t>(nullptr));
-	return found == -1 ? -1 : static_cast<int32_t>(id.get());
+	uint32_t id{};
+	const int32_t found = region_map_at(&civ3::cast<DomesticAdvisor*>(self)->regions, x, y, &id, static_cast<uint32_t*>(nullptr));
+	return found == -1 ? -1 : static_cast<int32_t>(id);
 }
 
 Player* screen_owner() { return player(the_main_screen().screen_player); }
@@ -130,7 +129,7 @@ Citizen* citizen_at(City* city, int32_t index) {
 	return civ3::cast<Citizen*>(list->slots[index].object_address());
 }
 
-void sound_if_on(gaddr<const char> name) {
+void sound_if_on(const char* name) {
 	if (civ3::engine::feedback_on()) civ3::engine::feedback_play(name);
 }
 
@@ -157,7 +156,7 @@ int32_t rate_at(int32_t x, int32_t pixels) {
 }
 
 // The government's or mobilization's button pressed: its picture, its name and what it does.
-void press_button(Form* self, UiRect* box, gaddr<char> text) {
+void press_button(Form* self, UiRect* box, char* text) {
 	const int32_t left = box->left, top = box->top;
 	civ3::engine::sprite_draw(civ3::cast<civ3::Sprite*>(civ3::cast<DomesticAdvisor*>(self)->button_art[2]), surface_of(self), static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 	temp_clear();
@@ -232,7 +231,7 @@ void domestic_advisor_init(Form* self) {
 		order->top = y;
 		order->right = 0x366;
 		order->bottom = y + 0x25;
-		civ3::ui::region_map_add(&advisor->regions, static_cast<int32_t>(k), 0, 0x60, static_cast<int32_t>(y), 0x91, 0x25, gaddr<const char>(nullptr));
+		civ3::ui::region_map_add(&advisor->regions, static_cast<int32_t>(k), 0, 0x60, static_cast<int32_t>(y), 0x91, 0x25, static_cast<const char*>(nullptr));
 	}
 	clear_tips(civ3::cast<DomesticAdvisor*>(self));
 	for (uint32_t k = 0; k < 0xf; ++k) {
@@ -312,7 +311,7 @@ void domestic_advisor_left_up(Form* self, int32_t x, int32_t y) {
 	clear_dragging(civ3::cast<DomesticAdvisor*>(self));
 	if (in_box(&civ3::cast<DomesticAdvisor*>(self)->government_box, x, y)) {
 		const uint32_t government = screen_owner()->government;
-		const gaddr<char> name = the_scenario().governments[government].name.ptr();
+		char* const name = the_scenario().governments[government].name.ptr();
 		press_button(self, &civ3::cast<DomesticAdvisor*>(self)->government_box, name);
 		civ3::ui::main_screen_confirm_revolution(&civ3::the_main_screen());
 	}
@@ -403,7 +402,7 @@ void domestic_advisor_mouse_move(Form* self, int32_t x, int32_t y) {
 	if (over) {
 		set_city_cursor(self);
 		if (civ3::cast<DomesticAdvisor*>(self)->hovered_column != hovered) {
-			const gaddr<const char> name = hovered < 8 && civ3::cast<DomesticAdvisor*>(self)->city_ids[0] != -1 ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverright.ptr();
+			const char* const name = hovered < 8 && civ3::cast<DomesticAdvisor*>(self)->city_ids[0] != -1 ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverright.ptr();
 			sound_if_on(name);
 		}
 	} else {
@@ -601,7 +600,7 @@ void domestic_advisor_scrolled(Form* self, int32_t, int32_t position) {
 }
 
 void domestic_advisor_help_at(Form* self, int32_t x, int32_t y) {
-	const auto open = [&](gaddr<const char> page) {
+	const auto open = [&](const char* page) {
 		civ3::engine::tooltip_hide();
 		civ3::ui::civilopedia_open(&the_civilopedia(), page, 1);
 	};
@@ -639,7 +638,7 @@ bool domestic_advisor_release(Form* self) {
 	if (!civ3::cast<DomesticAdvisor*>(self)->keeps_art) {
 		DomesticAdvisor* advisor = civ3::cast<DomesticAdvisor*>(self);
 		const auto release = [&](Sprite*& field, uint32_t count) {
-			Sprite* art = &*field;
+			Sprite* art = field;
 			if (!art) return;
 			art->delete_vector(count);
 			field = nullptr;
@@ -697,9 +696,9 @@ City* advice_city(Form* self) {
 	const int16_t id = civ3::cast<DomesticAdvisor*>(self)->city_ids[static_cast<int32_t>(row)];
 	return find_city(&the_city_list(), id);
 }
-void param_text(uint32_t index, gaddr<const char> text) { civ3::engine::text_param_string(index, text, -1, -1); }
+void param_text(uint32_t index, const char* text) { civ3::engine::text_param_string(index, text, -1, -1); }
 // The screen player's leader's title, as the script's ruler is named.
-gaddr<char> ruler_title() {
+char* ruler_title() {
 	Player* me = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player));
 	const int32_t gov = me->government;
 	const int32_t gender = players::leader_gender(me);
@@ -849,7 +848,7 @@ void domestic_advisor_draw_title(Form* self) {
 	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	Clip rect_storage{};
-	Clip* rect = civ3::local_view<Clip>(rect_storage);
+	Clip* rect = &rect_storage;
 	rect->left = 0xf7;
 	rect->top = 0x15;
 	rect->right = 0x309;
@@ -892,7 +891,7 @@ void domestic_advisor_draw_cities(Form* self) {
 
 	civ3::FixedString<0x104> line{};
 	CityOrder order_storage{};
-	CityOrder* order = civ3::local_view<CityOrder>(order_storage);
+	CityOrder* order = &order_storage;
 	const auto put_line = [&](const std::string& s) { line.assign(s); };
 	const auto line_at = [&](const std::string& s, DrawingFont* f, int32_t x, int32_t y) {
 		put_line(s);
@@ -900,11 +899,11 @@ void domestic_advisor_draw_cities(Form* self) {
 	};
 	const auto line_right = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_right_width_with_font(surface, &*civ3::cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
+		civ3::engine::surface_draw_text_right_width_with_font(surface, civ3::cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x - 0x14), static_cast<uint32_t>(y), 0x14, static_cast<int32_t>(s.size()));
 	};
 	const auto line_centered = [&](const std::string& s, int32_t x, int32_t y) {
 		put_line(s);
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, &*civ3::cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, civ3::cast<DomesticAdvisor*>(self)->row_font, line.ptr(), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<int32_t>(s.size()));
 	};
 	DomesticAdvisor* advisor = civ3::cast<DomesticAdvisor*>(self);
 	const auto label = [&](uint32_t index) { return std::string(advisor->labels[static_cast<int32_t>(index)].view()); };
@@ -1343,7 +1342,7 @@ void domestic_advisor_draw_government(Form* self) {
 	// use the answer.
 	civ3::engine::surface_set_style0(surface, 0x80000000u, ~0u, 2, 2);
 	DomesticAdvisor* advisor = civ3::cast<DomesticAdvisor*>(self);
-	const auto label = [&](gaddr<char> text, UiRect* box) {
+	const auto label = [&](char* text, UiRect* box) {
 		temp_clear();
 		temp_append_at(text);
 		draw_temp_at(surface, font(0xc), box->left - 0x5a, box->top + 0xb);
@@ -1435,10 +1434,9 @@ int32_t player_total_costs(Player* player_address) {
 	uint32_t units = 0;
 	if (owner->city_count) {
 		// Unit support writes the per-unit cost through the caller's local.
-		civ3::storage_t<int32_t> support_storage{};
-		const auto support = civ3::local_view<int32_t>(support_storage);
-		players::unit_support(owner->id, government, support.ptr(), gaddr<int32_t>(nullptr));
-		const uint32_t each = static_cast<uint32_t>(support.get());
+		int32_t support{};
+		players::unit_support(owner->id, government, &support, static_cast<int32_t*>(nullptr));
+		const uint32_t each = static_cast<uint32_t>(support);
 		const auto over = [&] {
 			const uint32_t units_there = static_cast<uint32_t>(owner->unit_count) -
 			                             static_cast<uint32_t>(players::maintenance_free_units(owner));

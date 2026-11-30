@@ -14,7 +14,7 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
@@ -67,9 +67,9 @@ void audience_params(int32_t other) {
 	Player* screen = player(civ3::screen_player());
 	const int32_t government = screen->government;
 	const int32_t gender = players::leader_gender(screen);
-	const gaddr<char> title = biq::government::leader_title(&civ3::leader_titles(), government, gender);
+	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, gender);
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const gaddr<char> name = players::civ_formal_name(player(other));
+	char* const name = players::civ_formal_name(player(other));
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
@@ -105,7 +105,7 @@ void audience_received(MpObject* self, AudienceMessage* message) {
 			answer = AudienceAnswer::refused;
 		} else {
 			GamePopup popup_storage{};
-			GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+			GamePopup* popup = &popup_storage;
 			ui::construct_game_popup(popup);
 			audience_params(message->asker);
 			civ3::cast<Popup*>(popup)->set_script_text(civ3::script_path().ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
@@ -123,7 +123,7 @@ void audience_received(MpObject* self, AudienceMessage* message) {
 	const int32_t asker = message->asker;
 	const int32_t record = mp_player::machine_of(asker);
 	AudienceReplyMessage reply_storage{};
-	AudienceReplyMessage* reply = civ3::local_view<AudienceReplyMessage>(reply_storage);
+	AudienceReplyMessage* reply = &reply_storage;
 	message_make(&reply->head, reply->kind, static_cast<uint32_t>(sizeof(AudienceReplyMessage)), 0u, int32_t{to_all});
 	reply->asker = asker;
 	reply->asked = message->asked;
@@ -150,7 +150,7 @@ void audience_reply_received(MpObject* self, AudienceReplyMessage* message) {
 		for (; record <= static_cast<int32_t>(mp_player::machines); ++record)
 			if (mp_player::slot_of(record) == asked && mp_player::id_of(record)) break;
 		EndAudienceMessage end_storage{};
-		EndAudienceMessage* end = civ3::local_view<EndAudienceMessage>(end_storage);
+		EndAudienceMessage* end = &end_storage;
 		message_make(&end->head, end->kind, static_cast<uint32_t>(sizeof(EndAudienceMessage)), 0u, int32_t{to_all});
 		end->player = record;
 		const uint32_t slot = static_cast<uint32_t>(slot_of_player(self, static_cast<int32_t>(record)));
@@ -159,7 +159,7 @@ void audience_reply_received(MpObject* self, AudienceReplyMessage* message) {
 	}
 	audience_params(message->asked);
 	Popup* form = civ3::cast<Popup*>(ui::get_popup_form());
-	const auto show = [&](gaddr<const char> key) {
+	const auto show = [&](const char* key) {
 		form->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, 0x4000, 0);
 	};
 	switch (static_cast<AudienceAnswer>(message->answer)) {
@@ -183,22 +183,22 @@ void pause_received(MpObject* self, PauseMessage* message) {
 	text[0] = 0;
 	const bool paused = the_mp_object().paused != 0;
 	const auto log = [&] {
-		ui::message_log_add(&civ3::the_main_gui(), gaddr<const char>(text.ptr()), -1, -1);
+		ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(text.ptr()), -1, -1);
 		the_mp_object().paused = !the_mp_object().paused;
 	};
 	if (message->player == -1) {
-		text.append(civ3::chars(civ3::labels::get(label_resynch_pause)));
+		text.append((civ3::labels::get(label_resynch_pause)));
 		log();
 		return;
 	}
-	text.append(civ3::chars(players::leader_name(player(message->player))));
-	text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
+	text.append((players::leader_name(player(message->player))));
+	text.append((::civ3::source_literals::str_space.ptr()));
 	if (paused) {
-		text.append(civ3::chars(civ3::labels::get(label_resumed)));
+		text.append((civ3::labels::get(label_resumed)));
 		log();
 		return;
 	}
-	text.append(civ3::chars(civ3::labels::get(label_paused)));
+	text.append((civ3::labels::get(label_paused)));
 	// The players in the game whom persons play: their pauses are counted
 	// only where there are two or more (0x00474f20's count too).
 	Game* game = &the_game();
@@ -208,12 +208,12 @@ void pause_received(MpObject* self, PauseMessage* message) {
 		if (game->player_bits & bit && game->human_players & bit) ++persons;
 	}
 	if (persons > 1) {
-		text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
+		text.append((::civ3::source_literals::str_space.ptr()));
 		char digits[12];
 		*std::to_chars(digits, digits + 11, message->pauses_left).ptr = 0;
 		text.append(digits);
-		text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
-		text.append(civ3::chars(civ3::labels::get(label_pauses_remain)));
+		text.append((::civ3::source_literals::str_space.ptr()));
+		text.append((civ3::labels::get(label_pauses_remain)));
 	}
 	log();
 }

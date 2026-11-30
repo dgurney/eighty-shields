@@ -113,11 +113,11 @@ constexpr uint32_t pixels_x_shift = 7, pixels_y_shift = 6;
 
 // What the records go through: the buffer, the bytes done, and the way.
 struct Records {
-		civ3::gaddr<uint8_t> at;
+		uint8_t* at;
 	bool write;
 	uint32_t total = 0;
 
-	civ3::gaddr<uint8_t> here() const { return at + static_cast<int32_t>(total); }
+	uint8_t* here() const { return at + static_cast<int32_t>(total); }
 	// A record's bytes added, false where it failed (0).
 	bool add(uint32_t n) {
 		total += n;
@@ -228,7 +228,7 @@ void empty_units() {
 
 } // namespace
 
-uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
+uint32_t civ3::save::serialize_game_data(uint8_t* at, bool write) {
 	Records r{at, write};
 	Game* game = &the_game();
 	const auto world = [&] { return r.serialize(&the_map().world_record); };
@@ -284,8 +284,8 @@ uint32_t civ3::save::serialize_game_data(gaddr<uint8_t> at, bool write) {
 			return 0;
 	}
 	{
-		const gaddr<uint8_t> from = write ? civ3::saved_search_folder().ptr().as<uint8_t>() : r.here();
-		const gaddr<uint8_t> to = write ? r.here() : civ3::saved_search_folder().ptr().as<uint8_t>();
+		uint8_t* const from = write ? civ3::cast<uint8_t*>(civ3::saved_search_folder().ptr()) : r.here();
+		uint8_t* const to = write ? r.here() : civ3::cast<uint8_t*>(civ3::saved_search_folder().ptr());
 		civ3::copy_forward(civ3::raw_bytes(to), civ3::raw_bytes(from), scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {
@@ -393,7 +393,7 @@ uint32_t civ3::tutorial::load(Tutorial* self) {
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	civ3::engine::text_reader_construct(reader);
 	const auto destruct = [&]() {
 		reader->vtable = CIV3_VTABLE(text_reader_vtable);
@@ -404,17 +404,17 @@ uint32_t civ3::tutorial::load(Tutorial* self) {
 		return 0;
 	}
 	civ3::engine::text_reader_init(reader, 0x104);
-	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), ::civ3::image_strings::tutorial_file(), true);
+	char* const path = paths::scenario_resolve(&the_scenario(), ::civ3::image_strings::tutorial_file(), true);
 	if (static_cast<uint32_t>(civ3::engine::text_reader_open(reader, path, ::source_literals::str_variables.ptr())) != 0) {
 		destruct();
 		return 1;
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
-		const char* const line = civ3::chars(engine::text_reader_read_line(reader));
+		const char* const line = (engine::text_reader_read_line(reader));
 		const uint32_t size = static_cast<uint32_t>(std::strlen(line)) + 1;
-		const civ3::gaddr<char> text = crt::operator_new(size).as<char>();
+		char* const text = civ3::cast<char*>(crt::operator_new(size));
 		self->texts[k] = text;
-		std::memmove(civ3::chars(text), line, size);
+		std::memmove(text, line, size);
 	}
 	civ3::engine::text_reader_close(reader);
 	self->on = 1;

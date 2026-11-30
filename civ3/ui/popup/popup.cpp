@@ -17,7 +17,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/raw.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/game/scenario.h"
 #include "civ3/engine/arena.h"
@@ -83,7 +83,7 @@ constexpr uint32_t white = 0x80007FFFu;
 // node's name, or none past the list's end.
 // Both from `depth` below the entry esp.
 void list_seek_last(NameList* list) { name_list_seek(list, -1); }
-gaddr<char> list_next_name(NameList* l) {
+char* list_next_name(NameList* l) {
 	name_list_next(l);
 	return l->cursor ? name_list_cursor_name(l) : nullptr;
 }
@@ -91,16 +91,16 @@ gaddr<char> list_next_name(NameList* l) {
 // The text of an OK or Cancel button: the popup's own, made from the label
 // (or the built-in text where the game sets none) where it has none, freed
 // where the popup wants no texts.
-void button_text(Popup* self, gaddr<int8_t>& text, gaddr<int8_t> label, gaddr<const char> builtin) {
+void button_text(Popup* self, int8_t*& text, int8_t* label, const char* builtin) {
 	const bool none = self->flags & Popup::no_texts;
 	if (!text && !none) {
-		const gaddr<const char> from = label ? label.as<const char>() : builtin;
-		const char* const source = chars(from);
-		const gaddr<void> block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
-		char* const copy = chars(block.as<char>());
+		const char* const from = label ? civ3::cast<const char*>(label) : builtin;
+		const char* const source = from;
+		void* const block = crt::malloc(static_cast<uint32_t>(std::strlen(source)) + 1);
+		char* const copy = (civ3::cast<char*>(block));
 		copy[0] = 0;
 		cstr::copy(copy, source);
-		text = block.as<int8_t>();
+		text = civ3::cast<int8_t*>(block);
 	} else if (text && none) {
 		crt::free(text);
 		text = nullptr;
@@ -144,22 +144,22 @@ void popup_drop_picture(Popup* popup, Sprite* picture) {
 	if (popup->unknown_13d8 == picture) popup->unknown_13d8 = nullptr;
 }
 
-int32_t popup_set_text_key(Popup* self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags) {
+int32_t popup_set_text_key(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags) {
 	return self->read_script(script, key, a, b, flags, static_cast<Window*>(nullptr));
 }
 
-int32_t popup_form_set_text(Popup* self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags, Window* c6) {
+int32_t popup_form_set_text(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6) {
 	return self->read_script(script, key, a, b, flags, c6);
 }
 
-int32_t popup_add_text(Popup* self, gaddr<const char> text, bool first) {
+int32_t popup_add_text(Popup* self, const char* text, bool first) {
 	if (!text) return 3;
 	// The prefix of its alignment: "^" alone is 3, "^" and another byte 1,
 	// "^^" 2 (the byte after it skipped too if it is a third "^").
-	gaddr<const char> t = text;
+	const char* t = text;
 	int32_t align = 0;
-	if (static_cast<uint8_t>(chars(t)[0]) == '^') {
-		const uint8_t next = static_cast<uint8_t>(chars(t)[1]);
+	if (static_cast<uint8_t>(t[0]) == '^') {
+		const uint8_t next = static_cast<uint8_t>(t[1]);
 		if (!next) {
 			align = 3;
 			t += 1;
@@ -168,15 +168,15 @@ int32_t popup_add_text(Popup* self, gaddr<const char> text, bool first) {
 			t += 1;
 		} else {
 			align = 2;
-			t += static_cast<uint8_t>(chars(t)[2]) == '^' ? 3 : 2;
+			t += static_cast<uint8_t>(t[2]) == '^' ? 3 : 2;
 		}
 	}
 	NameList* texts = &self->texts;
 	uint32_t added;
 	if (first) {
-		added = name_list_add_first(texts, gaddr<const char>(t), 0, align, 0);
+		added = name_list_add_first(texts, static_cast<const char*>(t), 0, align, 0);
 	} else {
-		texts->name = t.as<int8_t>();
+		texts->name = civ3::cast<int8_t*>(t);
 		texts->unknown_20 = align;
 		texts->tag = 0;
 		added = name_list_add(texts, 0);
@@ -184,7 +184,7 @@ int32_t popup_add_text(Popup* self, gaddr<const char> text, bool first) {
 	return added ? 1 : 0;
 }
 
-int32_t popup_add_choice(PopupChoicesStorage* choices, gaddr<const char> text, int32_t value) {
+int32_t popup_add_choice(PopupChoicesStorage* choices, const char* text, int32_t value) {
 	PopupChoicesStorage* storage = civ3::cast<PopupChoicesStorage*>(choices);
 	switch (storage->kind) {
 	case kind_list_box:
@@ -215,7 +215,7 @@ Popup* popup_construct(Popup* self) {
 	form->surface.vtable = CIV3_VTABLE(popup_part_base_vtable);
 	self->unknown_574 = 0;
 	self->style = popup_style();
-	self->choices_hook = popup_choices_hook().get();
+	self->choices_hook = popup_choices_hook();
 	std::memmove(raw_bytes(&self->choices_shown), raw_bytes(&popup_choices_shown()), 0x118);
 	std::memmove(raw_bytes(&self->choices_hidden), raw_bytes(&popup_choices_hidden()), 0x118);
 	for (uint32_t k = 0; k < 3; ++k) self->button_art.state_fills[k] = popup_button_art().state_fills[k];
@@ -335,12 +335,11 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	// may move: locals whose addresses it passes.
 
 	engine::WindowFrameMetrics rect_storage{};
-	engine::WindowFrameMetrics* rect = civ3::local_view<engine::WindowFrameMetrics>(rect_storage);
-	civ3::storage_t<int32_t> at_y_storage{};
-	civ3::storage_t<int32_t> at_x_storage{};
-	Local<int32_t> at_x = civ3::local_view<int32_t>(at_x_storage), at_y = civ3::local_view<int32_t>(at_y_storage);
-	civ3::storage_t<uint32_t> toggle_storage{};
-	Local<uint32_t> toggle = civ3::local_view<uint32_t>(toggle_storage);
+	engine::WindowFrameMetrics* rect = &rect_storage;
+	int32_t at_y_storage{};
+	int32_t at_x_storage{};
+	int32_t& at_x = at_x_storage, &at_y = at_y_storage;
+	uint32_t toggle{};
 	if (own_frame) {
 		self->layout_window();
 		int32_t width = window->frame_width;
@@ -352,7 +351,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 		rect->border = window->frame_top;
 		rect->bottom_border = window->frame_bottom;
 		if (!window->frame_top) style &= ~framed;
-		if (const uint32_t error = civ3::engine::window_create(civ3::cast<civ3::Form*>(self), 0, 0, self->width, self->height, self->title.as<const char>(), style | popup_style_bit, parent, nullptr, rect))
+		if (const uint32_t error = civ3::engine::window_create(civ3::cast<civ3::Form*>(self), 0, 0, self->width, self->height, civ3::cast<const char*>(self->title), style | popup_style_bit, parent, nullptr, rect))
 			return static_cast<int32_t>(error);
 		Surface* surface = &form->surface;
 		for (uint32_t k = 0; k < 4; ++k) {
@@ -361,8 +360,8 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 			surface->shadow_dx[k] = self->shadow_dx[k];
 			surface->shadow_dy[k] = self->shadow_dy[k];
 		}
-		civ3::engine::surface_set_font(surface, &*self->fonts[0], &*self->fonts[1], &*self->fonts[2], &*self->fonts[3]);
-		if (self->title) civ3::engine::window_set_title(civ3::cast<civ3::Window*>(self), self->title.as<const char>());
+		civ3::engine::surface_set_font(surface, self->fonts[0], self->fonts[1], self->fonts[2], self->fonts[3]);
+		if (self->title) civ3::engine::window_set_title(civ3::cast<civ3::Window*>(self), civ3::cast<const char*>(self->title));
 		self->window_created();
 	}
 	// Its place: centred, from the right or bottom, or where it is asked to
@@ -439,11 +438,11 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 		const int32_t fw = form_width(form);
 		at_x = fw - 3 * (*self->ok_pictures[0]).width;
 	}
-	self->position_buttons(at_x.ptr(), at_y.ptr(), toggle.ptr());
-	const auto x = [&] { return at_x.get(); };
+	self->position_buttons(&at_x, &at_y, &toggle);
+	const auto x = [&] { return at_x; };
 	const int32_t placed_x = x();
-	const int32_t y = at_y.get();
-	const uint32_t toggled = toggle.get();
+	const int32_t y = at_y;
+	const uint32_t toggled = toggle;
 	const auto own_pictures = [&](Sprite* (&p)[3], Sprite** out) {
 		for (uint32_t k = 0; k < 3; ++k) out[k] = p[k];
 		return out;
@@ -461,13 +460,13 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 				bh = (*self->ok_pictures[0]).height;
 			}
 			Button* ok = &self->ok_button;
-			button_create(ok, self->ok_text.as<const char>(), -1, bx, y, bw, bh, self, toggled);
+			button_create(ok, civ3::cast<const char*>(self->ok_text), -1, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
 			style_button(self, ok, own_pictures(self->ok_pictures, pictures));
-			const gaddr<int8_t> tip = self->ok_tooltip ? self->ok_tooltip
+			int8_t* const tip = self->ok_tooltip ? self->ok_tooltip
 			                     : self->ok_text  ? self->ok_text
 			                                       : popup_ok_label();
-			button_set_tooltip(ok, tip.as<const char>());
+			button_set_tooltip(ok, civ3::cast<const char*>(tip));
 			civ3::cast<::civ3::Window*>(ok)->close();
 		}
 		int32_t bx = first_x;
@@ -478,7 +477,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 			Button* block = civ3::cast<Button*>(crt::operator_new(Button::size));
 			Button* made_button = block ? button_construct(block) : nullptr;
 			self->choice_buttons[k] = made_button;
-			const gaddr<char> text = list_next_name(names);
+			char* const text = list_next_name(names);
 			Button* b = made_button;
 			button_create(b, text, k + 1, bx, y, self->button_width, self->button_height, self, toggled);
 			style_button(self, b, nullptr);
@@ -497,13 +496,13 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 				bh = (*self->cancel_pictures[0]).height;
 			}
 			Button* cancel = &self->cancel_button;
-			button_create(cancel, self->cancel_text.as<const char>(), -2, bx, y, bw, bh, self, toggled);
+			button_create(cancel, civ3::cast<const char*>(self->cancel_text), -2, bx, y, bw, bh, self, toggled);
 			Sprite* pictures[3];
 			style_button(self, cancel, own_pictures(self->cancel_pictures, pictures));
-			const gaddr<int8_t> tip = self->cancel_tooltip ? self->cancel_tooltip
+			int8_t* const tip = self->cancel_tooltip ? self->cancel_tooltip
 			                     : self->cancel_text  ? self->cancel_text
 			                                           : popup_cancel_label();
-			button_set_tooltip(cancel, tip.as<const char>());
+			button_set_tooltip(cancel, civ3::cast<const char*>(tip));
 			civ3::cast<::civ3::Window*>(cancel)->close();
 		}
 	}
@@ -511,7 +510,7 @@ int32_t popup_show(Popup* self, int32_t no_run, int32_t a) {
 	// Shown, with its buttons, and run.
 	const auto hook = [&](PopupSound* states, uint32_t shown) {
 		if (!(self->flags & Popup::no_hook)) {
-			if (const Code<void(gaddr<void>, uint32_t)> callback = self->choices_hook)
+			if (const Code<void(void*, uint32_t)> callback = self->choices_hook)
 				callback(states, shown);
 		}
 	};
@@ -568,14 +567,14 @@ int32_t popup_begin_showing(GamePopup* self) {
 		NameList* texts = &popup->texts;
 		list_seek_last(texts);
 		for (int32_t k = 0; k < texts->count; ++k) {
-			const std::string_view name = cstr::view(chars(list_next_name(texts)));
+			const std::string_view name = cstr::view((list_next_name(texts)));
 			const size_t used = line.size();
 			if (name.size() + 1 >= 0x100 - used) break;
 			line.append(name);
 			if (k < texts->count - 1)
-				line.append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
+				line.append(cstr::view((::civ3::source_literals::str_space.ptr())));
 		}
-		civ3::ui::message_log_add(&civ3::the_main_gui(), gaddr<const char>(line.ptr()), -1, -1);
+		civ3::ui::message_log_add(&civ3::the_main_gui(), static_cast<const char*>(line.ptr()), -1, -1);
 		return 0;
 	}
 	engine::window_frame_set_defaults(engine::window_frame_initial());

@@ -8,7 +8,7 @@
 
 #include "civ3/game/replay.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
@@ -40,8 +40,6 @@ CIV3_LITERAL(claim_radii, int32_t[7], {
 namespace {
 
 using civ3::City;
-using civ3::Field;
-using civ3::gaddr;
 using civ3::Map;
 using civ3::Tile;
 // The terrain the pass leaves alone, and whose tiles only the cities' work
@@ -70,13 +68,13 @@ uint32_t features_of(Tile* t) {
 struct Place {
 	int32_t x, y;
 };
-Place neighbor(Map* map, gaddr<int32_t> dx, gaddr<int32_t> dy, int32_t n, int32_t x, int32_t y, bool y_first) {
+Place neighbor(Map* map, int32_t* dx, int32_t* dy, int32_t n, int32_t x, int32_t y, bool y_first) {
 	civ3::map::neighbor_offset(n, dx, dy);
 	const uint32_t wraps = map->wrap_flags;
 	Place p{};
-	const auto wrap_x = [&] { p.x = civ3::map::wrap_coord(civ3::deref(dx) + x, map->width, wraps & Map::wraps_x); };
+	const auto wrap_x = [&] { p.x = civ3::map::wrap_coord((*dx) + x, map->width, wraps & Map::wraps_x); };
 	const auto wrap_y = [&] {
-		p.y = civ3::map::wrap_coord(civ3::deref(dy) + y, map->height, wraps & Map::wraps_y);
+		p.y = civ3::map::wrap_coord((*dy) + y, map->height, wraps & Map::wraps_y);
 	};
 	if (y_first) {
 		wrap_y();
@@ -116,8 +114,8 @@ int32_t claimant_at(Map* map, int32_t x, int32_t y) {
 	int32_t y_slot_storage = y;
 	City* best = map::city_at(x, y);
 	if (!best) {
-		civ3::storage_t<int32_t> dy_storage{};
-		const gaddr<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+		int32_t dy_storage{};
+		int32_t* const dx = &y_slot_storage, *dy = &dy_storage;
 		for (int32_t n = 0; n < around; ++n) {
 			const Place p = neighbor(map, dx, dy, n, x, y, false);
 			if (!on_map(map, p)) continue;
@@ -132,9 +130,9 @@ int32_t claimant_at(Map* map, int32_t x, int32_t y) {
 
 // The offsets are locals 0xc and 8 below the entry esp.
 int32_t hole_owner(Map* map, int32_t x, int32_t y, int32_t index, int32_t owner) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	bool previewed = false;
 	if (index > 0) {
 		const Place p = neighbor(map, dx, dy, index, x, y, true);
@@ -190,7 +188,7 @@ constexpr int32_t sea = 12;
 constexpr uint32_t safe_coast_tech = 0x2000, safe_sea_tech = 0x4000, safe_coast_wonder = 1;
 
 int32_t radius(int32_t level) {
-	return civ3::elements(::source_literals::claim_radii.ptr())[level];
+	return (::source_literals::claim_radii.ptr())[level];
 }
 
 // The tile's index as tile_at's, of 16-bit x, and its place from an index:
@@ -261,9 +259,9 @@ namespace civ3::territory {
 // The offsets are locals 0x10 and 0xc below the entry esp; the inner loop
 // reuses them.
 void give_tile(Map* map, int32_t x, int32_t y, int32_t player) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	const uint8_t old = static_cast<int32_t>(map::tile_xy(map, x, y)->get_territory());
 	if (old == static_cast<uint32_t>(player)) return;
 	map::tile_xy(map, x, y)->set_territory(player);
@@ -342,14 +340,14 @@ void give_tile(Map* map, int32_t x, int32_t y, int32_t player) {
 // (roads) and of a water tile without one (waters); `lost` has the players
 // that lost a tile to another owner in the first two passes.
 void recompute_borders(Map* map) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	bool resources = false;
 	uint32_t roads = 0, waters = 0, lost = 0;
 	const auto offset_squared = [&](int32_t n) {
 		map::neighbor_offset(n, dx, dy);
-		const int32_t ox = civ3::deref(dx), oy = civ3::deref(dy);
+		const int32_t ox = (*dx), oy = (*dy);
 		return static_cast<int32_t>(static_cast<uint32_t>(oy) * static_cast<uint32_t>(oy) + static_cast<uint32_t>(ox) * static_cast<uint32_t>(ox));
 	};
 	// What changes for the players when (x, y) goes from `old` to `now`. The
@@ -469,8 +467,8 @@ namespace civ3::players {
 // a local 0x2c below the entry esp, at the original's place, which the
 // path's search fills and the calls after it stay below.
 void bounce_trespassers(Player* p, int32_t other) {
-	civ3::storage_t<int32_t> cost_storage{};
-	const gaddr<int32_t> cost = civ3::local_view<int32_t>(cost_storage).ptr();
+	int32_t cost_storage{};
+	int32_t* const cost = &cost_storage;
 	Map* map = &the_map();
 	TradeNet* net = &civ3::the_trade_net();
 	for (int32_t i = 0; i <= the_unit_list().last; ++i) {
@@ -521,15 +519,15 @@ void bounce_trespassers(Player* p, int32_t other) {
 				const int32_t ddy = map::distance_y(map, u->y, y);
 				const int32_t ay = ddy < 0 ? -ddy : ddy;
 				const int32_t larger = ax > ay ? ax : ay, smaller = ax < ay ? ax : ay;
-				civ3::deref(cost) = (larger - ((ax + ay) / 2 - smaller + 1) / 2) * 100;
+				(*cost) = (larger - ((ax + ay) / 2 - smaller + 1) / 2) * 100;
 			}
 			const int32_t there = landmass_there(map, s.x, s.y);
 			if (civ3::map::nearest_city(x, y, p->id, there, static_cast<int32_t>(M32), static_cast<int32_t>(M32), nullptr) ||
 			    civ3::map::nearest_city(x, y, p->id, static_cast<int32_t>(M32), static_cast<int32_t>(M32), static_cast<int32_t>(M32), nullptr))
-				civ3::deref(cost) += map::nearest_city_distance() / 4;
-			if (landmass_there(map, s.x, s.y) != landmass) civ3::deref(cost) *= 100;
-			if (civ3::deref(cost) < best) {
-				best = civ3::deref(cost);
+				(*cost) += map::nearest_city_distance() / 4;
+			if (landmass_there(map, s.x, s.y) != landmass) (*cost) *= 100;
+			if ((*cost) < best) {
+				best = (*cost);
 				best_x = x;
 				best_y = y;
 			}

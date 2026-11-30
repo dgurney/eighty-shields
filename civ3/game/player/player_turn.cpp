@@ -26,7 +26,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/meetings.h"
 #include "civ3/game/state.h"
@@ -37,7 +37,6 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Tile;
@@ -379,8 +378,7 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 	if (!draw(8)) return;
 
 	// The meetings with the people it has contact with.
-	civ3::storage_t<int32_t> amount_storage{};
-	const Local<int32_t> amount = civ3::local_view<int32_t>(amount_storage);
+	int32_t amount{};
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == id || !civ3::game::player_in_game(civ3::player(q)->id) || !civ3::game::player_is_human(civ3::player(q)->id) || !(p->contact[q] & Player::has_contact)) continue;
 		if (!civ3::net::is_multiplayer() && p->unknown_b30[q] > 0) continue;
@@ -449,12 +447,12 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 			offer(offer_pact, 0, 0);
 			continue;
 		}
-		if (made(static_cast<uint32_t>(civ3::players::ai_offer_alliance(p, deal_b, deal_a, q, not_multiplayer(), 1, amount.ptr()))) &&
+		if (made(static_cast<uint32_t>(civ3::players::ai_offer_alliance(p, deal_b, deal_a, q, not_multiplayer(), 1, &amount))) &&
 		    static_cast<int16_t>(crt_rand() % 2) == 0) {
 			offer(offer_alliance, static_cast<uint32_t>(amount), 0);
 			continue;
 		}
-		if (made(static_cast<uint32_t>(civ3::players::ai_offer_embargo(p, deal_b, deal_a, q, not_multiplayer(), 1, amount.ptr())))) {
+		if (made(static_cast<uint32_t>(civ3::players::ai_offer_embargo(p, deal_b, deal_a, q, not_multiplayer(), 1, &amount)))) {
 			crt_rand();
 			offer(offer_embargo, static_cast<uint32_t>(amount), 0);
 		}
@@ -480,9 +478,9 @@ void ai_begin_turn(Player* p, TripleList* deal_a, TripleList* deal_b, Draw draw,
 void begin_turn(Player* p) {
 
 	TripleList deal_a_storage{};
-	TripleList* deal_a = civ3::local_view<TripleList>(deal_a_storage);
+	TripleList* deal_a = &deal_a_storage;
 	TripleList deal_b_storage{};
-	TripleList* deal_b = civ3::local_view<TripleList>(deal_b_storage);
+	TripleList* deal_b = &deal_b_storage;
 	for (TripleList* deal : {deal_b, deal_a}) {
 		deal->vtable = CIV3_VTABLE(triple_list_vtable);
 		deal->count = 0;

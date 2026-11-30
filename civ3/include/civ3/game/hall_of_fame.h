@@ -122,7 +122,7 @@ bool record_reload(CampaignRecord* record);
 // entry, if it has one, takes the win where its score weighed by its
 // difficulty is not above the new one's; the file is then written. Whether
 // the entry took it.
-bool record_add(CampaignRecord* record, int32_t campaign, gaddr<const char> name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
+bool record_add(CampaignRecord* record, int32_t campaign, const char* name, int32_t civilization, int32_t score, int32_t difficulty, int32_t victory, int32_t race);
 // The record cleared and read again through `mapped`, its caller's local,
 // or the file made, as the Campaigns screen's set-up reads it.
 void record_read(CampaignRecord* record, MappedFile* mapped);
@@ -135,7 +135,7 @@ bool record_all_won(CampaignRecord* record);
 // leader's name (its spaces '_'), race, score, difficulty, the end's kind
 // and whether the player won.
 // Its first argument, the Hall of Fame, is unread.
-void scores_write(gaddr<void> hall, int32_t victory, int32_t won);
+void scores_write(void* hall, int32_t victory, int32_t won);
 
 } // namespace hall_of_fame
 
@@ -144,6 +144,6 @@ void scores_write(gaddr<void> hall, int32_t victory, int32_t won);
 namespace civ3::game {
 
 CampaignEntry* campaign_entry_delete(CampaignEntry* entry, uint32_t flags);
-uint32_t campaign_entry_read(civ3::CampaignEntry* e, gaddr<uint8_t> bytes);
+uint32_t campaign_entry_read(civ3::CampaignEntry* e, uint8_t* bytes);
 
 } // namespace civ3::game

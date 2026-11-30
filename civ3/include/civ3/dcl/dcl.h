@@ -9,7 +9,7 @@ namespace civ3 {
 
 // The library's results: implode's and explode's return values.
 namespace dcl {
-uint32_t crc32(gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior);
+uint32_t crc32(const uint8_t* buffer, const uint32_t* size, const uint32_t* prior);
 inline constexpr uint32_t ok = 0;
 inline constexpr uint32_t invalid_dictsize = 1;  // not 1, 2 or 4 KiB (explode: the header's 4 to 6 bits)
 inline constexpr uint32_t invalid_mode = 2;      // neither binary nor ASCII
@@ -21,8 +21,8 @@ inline constexpr uint32_t binary = 0, ascii = 1;
 // (literal - 0xfe), the end of the data and an error.
 inline constexpr uint32_t end_of_data = 0x305, decode_error = 0x306;
 struct Param;
-using Read = Code<uint32_t(gaddr<uint8_t>, gaddr<const uint32_t>, gaddr<dcl::Param>)>;
-using Write = Code<uint32_t(gaddr<const uint8_t>, gaddr<const uint32_t>, gaddr<dcl::Param>)>;
+using Read = Code<uint32_t(uint8_t*, const uint32_t*, dcl::Param*)>;
+using Write = Code<uint32_t(const uint8_t*, const uint32_t*, dcl::Param*)>;
 } // namespace dcl
 
 // implode's work buffer, 0x8dd8 bytes. The data to compress is read into
@@ -43,7 +43,7 @@ struct ImplodeWork {
 	uint8_t code_bits[0x306];          // 0x009c, of the literals, the lengths and the end
 	uint16_t codes[0x306];             // 0x03a2, with the length codes' extra bits
 	uint8_t pad0[2];                   // 0x09ae
-	gaddr<dcl::Param> param;            // 0x09b0, the callbacks' last argument
+	dcl::Param* param;            // 0x09b0, the callbacks' last argument
 	dcl::Read read_buf;                // 0x09b4, cdecl (buffer, &size, param): the bytes read
 	dcl::Write write_buf;              // 0x09b8, cdecl (buffer, &size, param)
 	int16_t next[0x204];               // 0x09bc, find_rep's: where a mismatch goes on in the match
@@ -70,7 +70,7 @@ struct ExplodeWork {
 	uint32_t extra_bits;               // 0x0018, in bit_buf beyond its low 8
 	uint32_t in_pos;                   // 0x001c, in in_buf
 	uint32_t in_bytes;                 // 0x0020, in in_buf
-	gaddr<dcl::Param> param;            // 0x0024, the callbacks' last argument
+	dcl::Param* param;            // 0x0024, the callbacks' last argument
 	dcl::Read read_buf;                // 0x0028, cdecl (buffer, &size, param): the bytes read
 	dcl::Write write_buf;              // 0x002c, cdecl (buffer, &size, param)
 	uint8_t out_buf[0x2204];           // 0x0030, 0x1000 bytes of dictionary, then the output
@@ -94,7 +94,7 @@ struct ExplodeWork {
 } // namespace civ3
 
 namespace civ3::dcl {
-uint32_t implode(Read read, Write write, ImplodeWork* work, gaddr<dcl::Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size);
-uint32_t explode(Read read, Write write, ExplodeWork* work, gaddr<dcl::Param> param);
+uint32_t implode(Read read, Write write, ImplodeWork* work, dcl::Param* param, const uint32_t* mode, const uint32_t* dict_size);
+uint32_t explode(Read read, Write write, ExplodeWork* work, dcl::Param* param);
 } // namespace civ3::dcl
 

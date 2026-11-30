@@ -168,7 +168,7 @@ void screen_destruct(CampaignScreen* self);
 int32_t screen_show(CampaignScreen* self, uint8_t show_next);
 void screen_paint(CampaignScreen* self);
 void screen_draw_table(CampaignScreen* self);
-bool screen_find_next(CampaignScreen* self, gaddr<const char> name);
+bool screen_find_next(CampaignScreen* self, const char* name);
 void screen_button(CampaignScreen* self, int32_t id);
 uint32_t screen_list_chosen(CampaignScreen* self, int32_t id);
 // A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
@@ -229,16 +229,16 @@ HighScoreList* score_list_delete(HighScoreList* self, uint8_t flags);
 // (the higher first), by name, civilization or kind of end (their texts
 // with the German letters spelt out, then by score), by difficulty (the
 // higher first, then by score), and each the other way.
-int32_t order_score(gaddr<const void> a, gaddr<const void> b);
-int32_t order_score_reverse(gaddr<const void> a, gaddr<const void> b);
-int32_t order_name(gaddr<const void> a, gaddr<const void> b);
-int32_t order_name_reverse(gaddr<const void> a, gaddr<const void> b);
-int32_t order_civilization(gaddr<const void> a, gaddr<const void> b);
-int32_t order_civilization_reverse(gaddr<const void> a, gaddr<const void> b);
-int32_t order_difficulty(gaddr<const void> a, gaddr<const void> b);
-int32_t order_difficulty_reverse(gaddr<const void> a, gaddr<const void> b);
-int32_t order_victory(gaddr<const void> a, gaddr<const void> b);
-int32_t order_victory_reverse(gaddr<const void> a, gaddr<const void> b);
+int32_t order_score(const void* a, const void* b);
+int32_t order_score_reverse(const void* a, const void* b);
+int32_t order_name(const void* a, const void* b);
+int32_t order_name_reverse(const void* a, const void* b);
+int32_t order_civilization(const void* a, const void* b);
+int32_t order_civilization_reverse(const void* a, const void* b);
+int32_t order_difficulty(const void* a, const void* b);
+int32_t order_difficulty_reverse(const void* a, const void* b);
+int32_t order_victory(const void* a, const void* b);
+int32_t order_victory_reverse(const void* a, const void* b);
 
 } // namespace hall_of_fame
 
@@ -246,10 +246,10 @@ namespace ui {
 
 // A text drawn at (x, y) in the surface's font (surface_draw_text): its
 // result, or x for none.
-uint32_t surface_draw_string(Surface* self, gaddr<const char> text, int32_t x, int32_t y);
+uint32_t surface_draw_string(Surface* self, const char* text, int32_t x, int32_t y);
 // `from` copied to `to` (cdecl) with the German letters spelt out (ß, ä, ö
 // and ü as ss, ae, oe and ue): the place of its terminator.
-gaddr<char> spell_out_umlauts(gaddr<char> to, gaddr<const char> from);
+char* spell_out_umlauts(char* to, const char* from);
 
 } // namespace ui
 

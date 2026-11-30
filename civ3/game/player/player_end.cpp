@@ -31,7 +31,7 @@
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/game/state.h"
@@ -39,16 +39,13 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
 using civ3::MapBuilding;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 using civ3::biq::Civilization;
 using civ3::biq::UnitType;
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -103,10 +100,8 @@ namespace civ3::players {
 
 // neighbor_offset's offsets are at -8 and -4.
 bool check_elimination(Player* p, int32_t landmass, int32_t killer, bool forced) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	if (p->id == 0) return false;
 	Game* game = &the_game();
 	IdList* units = &the_unit_list();
@@ -185,7 +180,7 @@ bool check_elimination(Player* p, int32_t landmass, int32_t killer, bool forced)
 				if (map::holder_at(sx, sy, -1, true) != -1) continue;
 				bool free = true;
 				for (int32_t k = 0; k < start_tiles && free; ++k) {
-					map::neighbor_offset(k, dx.ptr(), dy.ptr());
+					map::neighbor_offset(k, &dx, &dy);
 					const int32_t ax = map::wrap_x(map, sx + dx);
 					const int32_t ay = map::wrap_y(map, sy + dy);
 					if (!civ3::map::in_bounds(map, ax, ay)) continue;
@@ -206,7 +201,7 @@ bool check_elimination(Player* p, int32_t landmass, int32_t killer, bool forced)
 				}
 			}
 			if (civ3::map::in_bounds(map, best_x, best_y)) {
-				City* city = create_city(p, best_x, best_y, -1, -1, gaddr<const char>(nullptr), true);
+				City* city = create_city(p, best_x, best_y, -1, -1, static_cast<const char*>(nullptr), true);
 				if (city) {
 					const auto spawn = [&](uint32_t type) {
 						civ3::players::spawn_unit(p, static_cast<int32_t>(type), best_x, best_y, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));

@@ -10,7 +10,7 @@
 #include "civ3/game/interface.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/city.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/window.h"
@@ -59,23 +59,23 @@ namespace civ3::cities {
 // loses (CONFIRMSWITCH), a game popup on the frame (the unit's with its
 // destructor inlined).
 bool confirm_production_switch(City* city, int32_t type, int32_t id) {
-	civ3::storage_t<int32_t> first_id_storage{};
-	civ3::storage_t<int32_t> first_type_storage{};
-	const auto first_type = civ3::local_view<int32_t>(first_type_storage), first_id = civ3::local_view<int32_t>(first_id_storage);
-	civ3::storage_t<int32_t> unit_id_at_storage{};
-	civ3::storage_t<int32_t> unit_type_at_storage{};
-	const auto unit_type_at = civ3::local_view<int32_t>(unit_type_at_storage), unit_id_at = civ3::local_view<int32_t>(unit_id_at_storage);
+	int32_t first_id_storage{};
+	int32_t first_type_storage{};
+	int32_t& first_type = first_type_storage, &first_id = first_id_storage;
+	int32_t unit_id_at_storage{};
+	int32_t unit_type_at_storage{};
+	int32_t& unit_type_at = unit_type_at_storage, &unit_id_at = unit_id_at_storage;
 	if (type == city->order.type && id == city->order.id) return false;
 	if (int32_t{city->owner} != civ3::game::the_interface().screen_player()) return true;
 	Player* owner = player(city->owner);
-	const auto toward = [&](Local<int32_t> t, Local<int32_t> i) {
+	const auto toward = [&](int32_t& t, int32_t& i) {
 		const int32_t shields = city->shields;
-		get_order(city, t.ptr(), i.ptr());
+		get_order(city, &t, &i);
 		const int32_t extra = t == City::improvement ? city->extra_shields : 0;
 		const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(extra) + static_cast<uint32_t>(shields));
 		return sum < 0 ? 0 : sum;
 	};
-	const auto ask = [&](gaddr<char> name, Local<int32_t> t, Local<int32_t> i, auto cost, civ3::game::PopupEnd end) {
+	const auto ask = [&](char* name, int32_t& t, int32_t& i, auto cost, civ3::game::PopupEnd end) {
 		civ3::game::Popup popup(civ3::game::PopupKind::own);
 		civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const int32_t lost = static_cast<int32_t>(static_cast<uint32_t>(toward(t, i)) - static_cast<uint32_t>(cost()));
@@ -89,7 +89,7 @@ bool confirm_production_switch(City* city, int32_t type, int32_t id) {
 		if (!can_build_unit(city, id, true, 1, false)) return false;
 		const auto cost = [&] { return civ3::players::unit_cost(owner, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		const gaddr<char> name = civ3::the_scenario().unit_types[id].name.ptr();
+		char* const name = civ3::the_scenario().unit_types[id].name.ptr();
 		return ask(name, unit_type_at, unit_id_at, cost, civ3::game::PopupEnd::destruct);
 	}
 	if (type == City::improvement) {

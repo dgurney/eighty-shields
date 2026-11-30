@@ -8,7 +8,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit_state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/multiplayer.h"
@@ -41,7 +41,7 @@ constexpr uint32_t link_government = 4;
 // government.
 constexpr uint32_t pending_government = 0x40;
 
-void text_param(uint32_t i, civ3::gaddr<char> text) {
+void text_param(uint32_t i, char* text) {
 	civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 // The popup's picture: the government's tech's, kept in the popup unless
@@ -79,7 +79,7 @@ void main_screen_new_government_available(MainScreen* screen, int32_t t) {
 		const uint32_t gender = static_cast<uint32_t>(civ3::players::leader_gender(player(who())));
 		text_param(0, civ3::biq::government::leader_title(&leader_titles(), gov, static_cast<int32_t>(gender)));
 		text_param(2, civ3::scenario::government(player(who())->government)->name.ptr());
-		const gaddr<char> name = civ3::scenario::government(g)->name.ptr();
+		char* const name = civ3::scenario::government(g)->name.ptr();
 		engine::text_param_link(0, name, ui::civilopedia_link(&the_civilopedia(), g, static_cast<int32_t>(link_government)));
 		popup->set_script_text(script_path().ptr(), ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
 		show_picture(popup, &tech_icons()[t], t);
@@ -98,12 +98,12 @@ void main_screen_new_government_available(MainScreen* screen, int32_t t) {
 // its vtable's slot, read from the vtable the original stores.
 void main_screen_confirm_revolution(MainScreen* screen) {
 	GamePopup popup_local_storage{};
-	GamePopup* popup_local = civ3::local_view<GamePopup>(popup_local_storage);
+	GamePopup* popup_local = &popup_local_storage;
 	const auto who = [&] { return screen->screen_player; };
 	Popup* popup{civ3::ui::get_popup_form()};
 	Scenario* scenario = &the_scenario();
 	if (scenario->transition_government == player(who())->government) {
-		engine::text_param_string(0, players::civ_noun(player(who())).as<const char>(), -1, -1);
+		engine::text_param_string(0, civ3::cast<const char*>(players::civ_noun(player(who()))), -1, -1);
 		const uint32_t flag = popup_flag();
 		civ3::ui::popup_form_set_text(popup, civ3::script_path().ptr(), ::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
 		civ3::ui::popup_show(popup, 0, 0);

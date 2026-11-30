@@ -2,7 +2,7 @@
 // the modes of the commands that take a tile and their cursors, and what
 // main_screen_issue_command hands each of the other commands to.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/state.h"
 #include "civ3/guest/native.h"
 #include "civ3/game/scenario.h"
@@ -38,13 +38,13 @@ int32_t hot_y(int32_t mode) { return cursor_hot_y()[mode]; }
 // only where the mouse is off the map: the callee answers 1 there, and the
 // originals go on only on 1.
 void target_under_mouse(MainScreen* self) {
-	civ3::storage_t<int32_t> tile_y_storage{};
+	int32_t tile_y_storage{};
 
-	civ3::storage_t<int32_t> tile_x_storage{};
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr())))
+	int32_t tile_x_storage{};
+	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
+	if (!static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y)))
 		return;
-	civ3::ui::main_screen_mode_target(self, tile_x.get(), tile_y.get());
+	civ3::ui::main_screen_mode_target(self, tile_x, tile_y);
 	if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 }
 
@@ -143,11 +143,11 @@ void main_screen_mode_reset(MainScreen* self) {
 	// bytes below the return address. The target is set only where it is off
 	// the map, where the callee answers 1 (0x004df578).
 
-	civ3::storage_t<int32_t> tile_y_storage{};
-	civ3::storage_t<int32_t> tile_x_storage{};
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr()))) {
-		civ3::ui::main_screen_mode_target(self, tile_x.get(), tile_y.get());
+	int32_t tile_y_storage{};
+	int32_t tile_x_storage{};
+	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
+	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y))) {
+		civ3::ui::main_screen_mode_target(self, tile_x, tile_y);
 		if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 	}
 	map_range_shown() = 0;
@@ -217,17 +217,17 @@ void main_screen_mode_path(MainScreen* self) {
 	// The target's marker on the tile under the mouse, the tile and its place
 	// on the screen where the original has them (the callees write them).
 
-	civ3::storage_t<int32_t> tile_y_storage{};
-	civ3::storage_t<int32_t> tile_x_storage{};
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	civ3::storage_t<int32_t> sy_storage{};
-	civ3::storage_t<int32_t> sx_storage{};
-	const Local<int32_t> sx = civ3::local_view<int32_t>(sx_storage), sy = civ3::local_view<int32_t>(sy_storage);
-	civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr());
-	main_screen_tile_to_point(self, tile_x.get(), tile_y.get(), sx.ptr(), sy.ptr());
+	int32_t tile_y_storage{};
+	int32_t tile_x_storage{};
+	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
+	int32_t sy_storage{};
+	int32_t sx_storage{};
+	int32_t& sx = sx_storage, &sy = sy_storage;
+	civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y);
+	main_screen_tile_to_point(self, tile_x, tile_y, &sx, &sy);
 	Surface* surface = &self->turn_window.surface;
 	const uint32_t scale = civ3::the_scenario().map_zoomed ? 2 : 1;
-	civ3::engine::sprite_draw_scaled(&art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(sx.get()), static_cast<uint32_t>(sy.get()), 1, 1, scale, nullptr);
+	civ3::engine::sprite_draw_scaled(&art_assets::worked_elsewhere_sprite(), surface, static_cast<uint32_t>(sx), static_cast<uint32_t>(sy), 1, 1, scale, nullptr);
 }
 
 void main_screen_load(MainScreen*, Unit* u) {

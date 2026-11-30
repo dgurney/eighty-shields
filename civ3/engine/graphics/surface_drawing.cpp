@@ -1,7 +1,7 @@
 // Surface copying and geometry.
 #include "civ3/raw.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/regions.h"
 #include "civ3/guest/override.h"
 
@@ -52,7 +52,7 @@ uint32_t civ3::engine::surface_copy_same_area(civ3::Surface* s, civ3::Surface* o
 	if (!onto) return 0x10;
 	if (!s->jgl_surface || !onto->jgl_surface) return 7;
 	civ3::Clip r_storage{};
-	civ3::Clip* r = civ3::local_view<civ3::Clip>(r_storage);
+	civ3::Clip* r = &r_storage;
 	rect(r, x, y, width, height);
 	return drawing_surface(s)->copy_rects(drawing_surface(onto), r, r);
 }
@@ -68,7 +68,7 @@ uint32_t civ3::engine::surface_copy_scaled(civ3::Surface* s, civ3::Surface* onto
 
 	civ3::Clip to_storage{};
 	civ3::Clip from_storage{};
-	civ3::Clip* from = civ3::local_view<civ3::Clip>(from_storage), *to = civ3::local_view<civ3::Clip>(to_storage);
+	civ3::Clip* from = &from_storage, *to = &to_storage;
 	rect(from, x, y, width, height);
 	rect(to, to_x, to_y, to_width, to_height);
 	return drawing_surface(s)->copy_rects(drawing_surface(onto), from, to);
@@ -81,7 +81,7 @@ uint32_t civ3::engine::surface_copy_rects(civ3::Surface* s, civ3::Surface* onto,
 uint32_t civ3::engine::surface_outline(civ3::Surface* s, uint32_t left, uint32_t top, uint32_t right, uint32_t, uint32_t colour) {
 	if (!s->jgl_surface) return 7;
 	civ3::Clip r_storage{};
-	civ3::Clip* r = civ3::local_view<civ3::Clip>(r_storage);
+	civ3::Clip* r = &r_storage;
 	civ3::Clip* rectangle = r;
 	rectangle->left = left; rectangle->top = top; rectangle->right = right;
 	// The original passes y1 as both edges, even though its caller supplies y2.
@@ -93,7 +93,7 @@ uint32_t civ3::engine::surface_outline(civ3::Surface* s, uint32_t left, uint32_t
 uint32_t civ3::engine::surface_replace_colour(civ3::Surface* s, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t from, uint32_t to) {
 	if (!s->jgl_surface) return 7;
 	civ3::Clip r_storage{};
-	civ3::Clip* r = civ3::local_view<civ3::Clip>(r_storage);
+	civ3::Clip* r = &r_storage;
 	rect(r, x, y, width, height);
 	return drawing_surface(s)->replace_colour(r, from, to);
 }
@@ -133,10 +133,10 @@ uint32_t civ3::engine::surface_draw_dotted_frame_rect(Surface* self, civ3::Clip*
 	civ3::engine::surface_draw_dotted_frame(self, static_cast<uint32_t>(r->left), static_cast<uint32_t>(r->top), static_cast<uint32_t>(r->right) - 1, static_cast<uint32_t>(r->bottom) - 1, colour);
 	return 0;
 }
-civ3::gaddr<uint8_t> civ3::engine::surface_pixel_address(civ3::Surface* s, uint32_t x, uint32_t y) {
+uint8_t* civ3::engine::surface_pixel_address(civ3::Surface* s, uint32_t x, uint32_t y) {
 	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->width() : 0)) return 0;
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->height() : 0)) return 0;
-	const civ3::gaddr<uint8_t> pixels = drawing_surface(s)->lock();
+	uint8_t* const pixels = drawing_surface(s)->lock();
 	if (!pixels) return 0;
 	PixelFormat* format = s->jgl_surface ? drawing_surface(s)->format() : nullptr;
 	const uint32_t bits = format->bits;
@@ -148,7 +148,7 @@ uint32_t civ3::engine::surface_get_pixel(civ3::Surface* s, uint32_t x, uint32_t 
 	if (!s->jgl_surface || static_cast<int32_t>(x) < 0 || static_cast<int32_t>(y) < 0) return 0;
 	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->width() : 0)) return 0;
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s->jgl_surface ? drawing_surface(s)->height() : 0)) return 0;
-	const gaddr<uint8_t> p = surface_pixel_address(s, x, y);
+	uint8_t* const p = surface_pixel_address(s, x, y);
 	if (s->jgl_surface) drawing_surface(s)->unlock(1);
 	if (!p) return 0;
 	PixelFormat* format = s->jgl_surface ? drawing_surface(s)->format() : nullptr;

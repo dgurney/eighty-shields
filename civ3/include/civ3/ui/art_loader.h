@@ -12,14 +12,14 @@
 namespace civ3::ui {
 
 // Matches lstrcpynA: copies up to buffer-1 bytes and NUL-terminates without zeroing trailing bytes.
-inline void copy_art_line(FixedString<0x104>& destination, gaddr<const char> source) {
-	destination.assign_capped(chars(source), FixedString<0x104>::capacity);
+inline void copy_art_line(FixedString<0x104>& destination, const char* source) {
+	destination.assign_capped(source, FixedString<0x104>::capacity);
 }
 
 class Art {
 public:
 	Art()
-		: surface_(local_view<Surface>(storage_)) {
+		: surface_(&storage_) {
 		engine::surface_construct(surface_);
 	}
 	Art(const Art&) = delete;
@@ -28,18 +28,18 @@ public:
 
 	Surface* surface() { return surface_; }
 	Surface* surface_view() { return surface_; }
-	gaddr<char> resolve(gaddr<const char> name) const {
+	char* resolve(const char* name) const {
 		return paths::scenario_resolve(&the_scenario(), name, true);
 	}
 
 	// Keep the new path for the next call, without writing past its terminator.
-	bool changed(gaddr<char> path, FixedString<0x104>& loaded) const { return changed(path, loaded.ptr()); }
-	bool changed(gaddr<char> path, gaddr<char> loaded) const {
+	bool changed(char* path, FixedString<0x104>& loaded) const { return changed(path, loaded.ptr()); }
+	bool changed(char* path, char* loaded) const {
 		if (crt::same_ignoring_case(path, loaded)) return false;
-		cstr::copy(chars(loaded), cstr::view(chars(path)));
+		cstr::copy(loaded, cstr::view(path));
 		return true;
 	}
-	uint32_t read(gaddr<char> path) {
+	uint32_t read(char* path) {
 		return engine::pcx_read(surface_, path, nullptr, 0, 0x100, 2);
 	}
 

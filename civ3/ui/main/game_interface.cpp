@@ -6,7 +6,7 @@
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/popup_text.h"
 #include "civ3/net/session.h"
 #include "civ3/net/screen_views.h"
@@ -126,14 +126,14 @@ public:
 
 	// ---------------------------------------------------- popups and screens
 
-	gaddr<const char> popup_script() override { return script_path().ptr(); }
+	const char* popup_script() override { return script_path().ptr(); }
 	PopupForm* popup_open(PopupKind kind) override {
 		switch (kind) {
 		case PopupKind::shared: return new PopupForm{nullptr, civ3::cast<::civ3::Popup*>(get_popup_form())};
 		case PopupKind::own:
 		case PopupKind::own_slot: {
 			auto storage = std::make_unique<GamePopup>();
-			GamePopup* popup = local_view<GamePopup>(*storage);
+			GamePopup* popup = &(*storage);
 			if (kind == PopupKind::own) construct_game_popup(popup);
 			return new PopupForm{std::move(storage), &popup->popup};
 		}
@@ -144,22 +144,22 @@ public:
 		}
 		return nullptr;
 	}
-	int32_t popup_text(PopupForm* form, gaddr<const char> script, gaddr<const char> key, int32_t choice, gaddr<const char> field,
+	int32_t popup_text(PopupForm* form, const char* script, const char* key, int32_t choice, const char* field,
 	                   uint32_t flags) override {
 		return popup_form_set_text(form->popup, script, key, choice, field, flags, nullptr);
 	}
-	void popup_base_text(PopupForm* form, gaddr<const char> key, uint32_t flags) override {
+	void popup_base_text(PopupForm* form, const char* key, uint32_t flags) override {
 		net::set_base_script_text(form->popup, key, flags);
 	}
-	int32_t popup_add_text(PopupForm* form, gaddr<const char> text, bool first) override { return ui::popup_add_text(form->popup, text, first); }
-	int32_t popup_add_choice(PopupForm* form, gaddr<const char> text, int32_t value) override {
+	int32_t popup_add_text(PopupForm* form, const char* text, bool first) override { return ui::popup_add_text(form->popup, text, first); }
+	int32_t popup_add_choice(PopupForm* form, const char* text, int32_t value) override {
 		return ui::popup_add_choice(form->popup->choices(), text, value);
 	}
-	void popup_add_field(PopupForm* form, gaddr<const char> label, gaddr<const char> text, int32_t size) override {
+	void popup_add_field(PopupForm* form, const char* label, const char* text, int32_t size) override {
 		text_field_group_add(&form->popup->choices_storage.text_fields, label, text, static_cast<uint32_t>(size));
 	}
-	gaddr<char> popup_entered(PopupForm*) override { return snippet_state::entered_text()[0].ptr(); }
-	void popup_title(PopupForm* form, gaddr<const char> text) override { popup_set_title(form->popup, text); }
+	char* popup_entered(PopupForm*) override { return snippet_state::entered_text()[0].ptr(); }
+	void popup_title(PopupForm* form, const char* text) override { popup_set_title(form->popup, text); }
 	void popup_add_flags(PopupForm* form, uint32_t flags) override { form->popup->flags |= flags; }
 	void popup_place(PopupForm* form) override {
 		::civ3::Popup* p = form->popup;
@@ -175,7 +175,7 @@ public:
 	void large_scroll_bars() override { scroll_bar_defaults_large(); }
 	void research_menu_open() override {
 		research_menu_ = std::make_unique<ContextMenu>();
-		context_menu_construct(local_view<ContextMenu>(*research_menu_));
+		context_menu_construct(&(*research_menu_));
 	}
 	void research_list_open() override {
 		research_list_ = std::make_unique<Picker>();
@@ -183,8 +183,8 @@ public:
 		picker_construct(list);
 		list->vtable = CIV3_VTABLE(picker_vtable);
 	}
-	void research_menu_create() override { context_menu_create(local_view<ContextMenu>(*research_menu_), nullptr); }
-	void research_list_first(gaddr<const char> text, int32_t link) override {
+	void research_menu_create() override { context_menu_create(&(*research_menu_), nullptr); }
+	void research_list_first(const char* text, int32_t link) override {
 		Picker* list = research_list();
 		picker_set_parent(list, civ3::cast<Window*>(&the_main_screen()));
 		picker_add(list, text, link);
@@ -192,31 +192,31 @@ public:
 		scroll_bar_defaults_small();
 		engine::text_param_list(0, list, link);
 	}
-	void research_list_add(gaddr<const char> text, int32_t link) override { picker_add(research_list(), text, link); }
+	void research_list_add(const char* text, int32_t link) override { picker_add(research_list(), text, link); }
 	int32_t research_list_chosen() override { return civilopedia_link_record(&the_civilopedia(), research_list()->chosen); }
 	void research_list_close() override {
 		picker_destruct(research_list());
 		research_list_.reset();
 	}
 	void research_menu_close() override {
-		context_menu_destruct(local_view<ContextMenu>(*research_menu_));
+		context_menu_destruct(&(*research_menu_));
 		research_menu_.reset();
 	}
 	void take_down_lesson() override { tutorial_key_check(); }
 	void popup_picture(PopupForm* form, PopupPicture picture, int32_t id, int32_t kind) override;
 	int32_t popup_show(PopupForm* form) override { return ui::popup_show(form->popup, 0, 0); }
 	void popup_end(PopupForm* form, PopupEnd how) override {
-		GamePopup* popup = local_view<GamePopup>(*form->own);
+		GamePopup* popup = &(*form->own);
 		if (how == PopupEnd::destroy) destroy_game_popup(popup);
 		else game_popup_destruct(popup);
 	}
-	void popup_reopen(PopupForm* form) override { construct_game_popup(local_view<GamePopup>(*form->own)); }
+	void popup_reopen(PopupForm* form) override { construct_game_popup(&(*form->own)); }
 	void popup_release(PopupForm* form) override { delete form; }
 	void close_popups(bool force) override { ui::close_popups(force); }
-	uint32_t error(gaddr<const char> key, int32_t code) override { return error_message(key, code); }
+	uint32_t error(const char* key, int32_t code) override { return error_message(key, code); }
 
 	int32_t civilopedia_link(int32_t record, int32_t kind) override { return ui::civilopedia_link(&the_civilopedia(), record, kind); }
-	void open_civilopedia(gaddr<const char> key, bool remember) override { civilopedia_open(&the_civilopedia(), key, remember); }
+	void open_civilopedia(const char* key, bool remember) override { civilopedia_open(&the_civilopedia(), key, remember); }
 	void open_city(City* city, int32_t opener) override { city_form_show(&the_city_form(), city, opener); }
 	void open_advisor(int32_t advisor) override { advisors_open(&the_advisors(), advisor); }
 	void open_espionage(int32_t row) override { espionage_screen_open(&the_espionage_screen(), row); }
@@ -243,11 +243,11 @@ public:
 		file_window_construct(file_window());
 	}
 	void file_window_create(uint32_t caption) override { file_window_create_titled(file_window(), caption); }
-	void file_window_set_file(gaddr<const char> path) override { file_browser_set_file(&file_window()->browser, path); }
-	void file_window_add_extension(gaddr<const char> extension) override {
+	void file_window_set_file(const char* path) override { file_browser_set_file(&file_window()->browser, path); }
+	void file_window_add_extension(const char* extension) override {
 		file_browser_add_extension(&file_window()->browser, extension);
 	}
-	gaddr<char> file_window_choose(bool save) override { return save ? file_window_save(file_window()) : file_window_load(file_window()); }
+	char* file_window_choose(bool save) override { return save ? file_window_save(file_window()) : file_window_load(file_window()); }
 	void file_window_reset() override { engine::form_reset(civ3::cast<Form*>(file_window())); }
 	void file_window_close(game::FileWindowEnd how) override {
 		switch (how) {
@@ -271,13 +271,13 @@ public:
 	}
 	void player_setup_open() override {
 		player_setup_ = std::make_unique<PlayerSetup>();
-		player_setup_screen_construct(local_view<PlayerSetup>(*player_setup_));
+		player_setup_screen_construct(&(*player_setup_));
 	}
-	int32_t player_setup_run(gaddr<int32_t> civ_out, gaddr<int32_t> civs, CustomLeader* leader, bool new_game) override {
-		return player_setup_screen_run(local_view<PlayerSetup>(*player_setup_), civ_out, civs, leader, uint8_t{new_game});
+	int32_t player_setup_run(int32_t* civ_out, int32_t* civs, CustomLeader* leader, bool new_game) override {
+		return player_setup_screen_run(&(*player_setup_), civ_out, civs, leader, uint8_t{new_game});
 	}
 	void player_setup_close() override {
-		player_setup_screen_destruct(local_view<PlayerSetup>(*player_setup_));
+		player_setup_screen_destruct(&(*player_setup_));
 		player_setup_.reset();
 	}
 	void victory_movie(bool race) override { main_screen_victory_movie(&the_main_screen(), race); }
@@ -285,12 +285,12 @@ public:
 
 	// ------------------------------------------------------------- messages
 
-	void map_message(int32_t x, int32_t y, gaddr<const char> key, int32_t pause) override {
+	void map_message(int32_t x, int32_t y, const char* key, int32_t pause) override {
 		main_screen_map_message(&the_main_screen(), x, y, key, pause);
 	}
-	void notice(gaddr<const char> key, game::NoticeAction action) override;
+	void notice(const char* key, game::NoticeAction action) override;
 	void wonder_started(int32_t player, int32_t building) override { main_screen_wonder_started(&the_main_screen(), player, building); }
-	void log(gaddr<const char> text, int32_t x, int32_t y) override { message_log_add(&the_main_gui(), text, x, y); }
+	void log(const char* text, int32_t x, int32_t y) override { message_log_add(&the_main_gui(), text, x, y); }
 	void hut_message(int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind, Word value, int32_t extra) override {
 		main_screen_hut_message(&the_main_screen(), player, x, y, tribe, kind, value, extra);
 	}
@@ -298,7 +298,7 @@ public:
 	void civ_destroyed(int32_t dead, int32_t killer) override { main_screen_civ_destroyed(&the_main_screen(), dead, killer); }
 	bool busy() override { return the_main_screen().cursor_busy_flag() != 0; }
 	void progress_begin(uint32_t steps) override { message_log_begin_progress(&the_main_gui(), steps, 1, nullptr); }
-	void progress(uint32_t step, gaddr<const char> text) override { message_log_progress(&the_main_gui(), step, text); }
+	void progress(uint32_t step, const char* text) override { message_log_progress(&the_main_gui(), step, text); }
 	// As the original inlines it: the cursor of the busy cursor's form
 	// put back where it is up or shown, then the form reset.
 	void end_busy() override {
@@ -351,7 +351,7 @@ public:
 	void new_selectable_unit(int32_t owner, int32_t id) override {
 		MainScreen* screen = &the_main_screen();
 		if (screen->turn_waiting && owner == screen->screen_player)
-			game::unit_id_list_insert_after(&screen->selectable, id, &*screen->cycle_cursor);
+			game::unit_id_list_insert_after(&screen->selectable, id, screen->cycle_cursor);
 	}
 
 	// ----------------------------------------------------------- animations
@@ -481,18 +481,18 @@ public:
 	void load_scenario_art(bool keep) override;
 	void free_scenario_art() override;
 	void reset_palace_view() override { palace_view_reset(&the_palace_view()); }
-	void set_popup_script(gaddr<const char> path) override { script_set_path(path); }
+	void set_popup_script(const char* path) override { script_set_path(path); }
 	void scenario_screen_open(int32_t scenarios) override {
 		scenario_screen_ = std::make_unique<ScenarioScreen>();
-		scenario_screen_construct(local_view<ScenarioScreen>(*scenario_screen_), scenarios);
+		scenario_screen_construct(&(*scenario_screen_), scenarios);
 	}
-	gaddr<char> scenario_screen_run() override {
-		ScenarioScreen* screen = local_view<ScenarioScreen>(*scenario_screen_);
+	char* scenario_screen_run() override {
+		ScenarioScreen* screen = &(*scenario_screen_);
 		ui::scenario_screen_run(screen);
 		return screen->path.ptr();
 	}
 	void scenario_screen_close() override {
-		scenario_screen_destruct(local_view<ScenarioScreen>(*scenario_screen_));
+		scenario_screen_destruct(&(*scenario_screen_));
 		scenario_screen_.reset();
 	}
 	void reset_animations() override { animator_reset(&the_animator()); }
@@ -520,12 +520,12 @@ private:
 	// The research's context menu and list of techs while it chooses.
 	std::unique_ptr<ContextMenu> research_menu_;
 	std::unique_ptr<Picker> research_list_;
-	Picker* research_list() const { return local_view<Picker>(*research_list_); }
+	Picker* research_list() const { return &(*research_list_); }
 	// The player setup screen while a new game has it open.
 	std::unique_ptr<PlayerSetup> player_setup_;
 	// The file window while a Save or Load dialog has it open.
 	std::unique_ptr<FileWindow> file_window_;
-	FileWindow* file_window() const { return local_view<FileWindow>(*file_window_); }
+	FileWindow* file_window() const { return &(*file_window_); }
 	// The scenario screen while a load has it open.
 	std::unique_ptr<ScenarioScreen> scenario_screen_;
 
@@ -547,7 +547,7 @@ private:
 };
 
 // A notice's click: the advisor that the summary opens, or nothing.
-void GameInterface::notice(gaddr<const char> key, game::NoticeAction action) {
+void GameInterface::notice(const char* key, game::NoticeAction action) {
 	NoticeAction call{};
 	switch (action) {
 	case game::NoticeAction::none: break;

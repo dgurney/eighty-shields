@@ -10,7 +10,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/received.h"
 
@@ -36,7 +36,7 @@ bool in_game(Player* p) { return (the_game().player_bits >> (static_cast<uint32_
 bool human(Player* p) { return (the_game().human_players >> (static_cast<uint32_t>(p->id) & 31) & 1) != 0; }
 
 // The popup's text (its slot 0x170): the script's section `key`.
-void set_text(Popup* popup, gaddr<const char> key, uint32_t flags = 0) {
+void set_text(Popup* popup, const char* key, uint32_t flags = 0) {
 	popup->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 }
 int32_t show(Popup* popup) {
@@ -58,7 +58,7 @@ void destroy(GamePopup* popup) {
 
 void receive_un_election(MpObject* self, UnElectionMessage* message) {
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
 	// The ballot, which the original's text sets through the popup class's
 	// vtable (0x00479062) rather than the popup's, which holds it.
@@ -76,7 +76,7 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 	const int32_t choice = show(civ3::cast<Popup*>(popup));
 	const int32_t voter = civ3::the_main_screen().screen_player;
 	UnVoteMessage vote_storage{};
-	UnVoteMessage* vote = civ3::local_view<UnVoteMessage>(vote_storage);
+	UnVoteMessage* vote = &vote_storage;
 	message_make(&vote->head, MessageKind::un_vote, uint32_t{sizeof(UnVoteMessage)}, 0u, 0);
 	vote->voter = voter;
 	vote->choice = choice;
@@ -87,7 +87,7 @@ void receive_un_election(MpObject* self, UnElectionMessage* message) {
 
 void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
 	self->un_votes[message->voter] = message->choice;
 	self->un_voted[message->voter] = 1;
@@ -97,8 +97,8 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 	for (uint32_t p = first_player; p < players; ++p)
 		if (in_game(player(p)) && human(player(p))) ++people;
 	if (voted >= people) {
-		const gaddr<uint8_t> candidates = self->un_candidates;
-		const gaddr<int32_t> votes(self->un_votes);
+		uint8_t* const candidates = self->un_candidates;
+		int32_t* const votes(self->un_votes);
 		for (uint32_t p = first_player; p < players; ++p) {
 			Player* pl = player(p);
 			if (in_game(pl) && !human(pl)) victory::vote(pl, candidates, votes);
@@ -147,7 +147,7 @@ void receive_un_vote(MpObject* self, UnVoteMessage* message) {
 				quit_game() = 1;
 			} else {
 				GamePopup over_storage{};
-				GamePopup* over = civ3::local_view<GamePopup>(over_storage);
+				GamePopup* over = &over_storage;
 				ui::construct_game_popup(over);
 				set_text(civ3::cast<Popup*>(over), ::civ3::source_literals::str_game_over_man.ptr());
 				if (show(civ3::cast<Popup*>(over)) == 0) {

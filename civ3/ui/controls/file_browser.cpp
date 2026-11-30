@@ -28,7 +28,7 @@
 // list box's clear and set-up, the surface's lock and unlock and the control
 // list's search.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 
@@ -71,20 +71,20 @@ namespace {
 CIV3_GLOBAL(running_browser, file_browser_running, FileBrowser*);
 
 namespace file = platform::file;
-uint8_t rd8(gaddr<const char> a) { return static_cast<uint8_t>(chars(a)[0]); }
-std::string text(gaddr<const char> a) { return std::string(cstr::view(chars(a))); }
+uint8_t rd8(const char* a) { return static_cast<uint8_t>(a[0]); }
+std::string text(const char* a) { return std::string(cstr::view(a)); }
 
 // strcpy's, as the original's string_clear and string_append leave it: the
 // bytes and the NUL.
-void put(gaddr<char> to, std::string_view s) {
-	char* const d = chars(to);
+void put(char* to, std::string_view s) {
+	char* const d = to;
 	if (!s.empty()) std::memmove(d, s.data(), s.size());
 	d[s.size()] = 0;
 }
 
 // strcat's.
-void append(gaddr<char> to, std::string_view s) {
-	put(to + static_cast<int32_t>(std::strlen(chars(to))), s);
+void append(char* to, std::string_view s) {
+	put(to + static_cast<int32_t>(std::strlen(to)), s);
 }
 
 // The count of focus_lost's writes as the running browser's modal loop
@@ -102,40 +102,40 @@ constexpr const char* illegal_characters = "\\\"/[]:;=";
 
 // The search of `name`, from the current directory, whose path is put at
 // `at`.
-file::Found find(gaddr<char> at, std::string_view name) {
+file::Found find(char* at, std::string_view name) {
 	put(at, name);
-	return file::find_first(cstr::view(chars(at)));
+	return file::find_first(cstr::view(at));
 }
 
 // The current directory moved to the string at `to` (SetCurrentDirectoryA's).
-bool move_to(gaddr<const char> to) { return file::set_current_directory(cstr::view(chars(to))); }
+bool move_to(const char* to) { return file::set_current_directory(cstr::view(to)); }
 
 // The last '.' of the string at `s` but its first byte (a search back from
 // the NUL), or 0.
-gaddr<char> last_dot(gaddr<char> s) {
-	for (gaddr<char> p = s + static_cast<int32_t>(std::strlen(chars(s))); p != s; p -= 1)
+char* last_dot(char* s) {
+	for (char* p = s + static_cast<int32_t>(std::strlen(s)); p != s; p -= 1)
 		if (rd8(p) == '.') return p;
 	return nullptr;
 }
 
 // Opens the browser for `state` and runs it (file_browser_save and _load,
 // which differ in what they do with the file they open on).
-gaddr<char> run(FileBrowser* self, FileBrowser::State state) {
+char* run(FileBrowser* self, FileBrowser::State state) {
 	civ3::FixedString<0x104> found_storage{};
 	civ3::FixedString<0x104> path_storage{};
 	// The name of the file found, where the original's find data has it;
 	// the file's path given to the platform, and the calls, below the frame.
-	const gaddr<char> found = found_storage.ptr(), path = path_storage.ptr();
-	if (!self->window) return gaddr<char>(nullptr);
+	char* const found = found_storage.ptr(), *path = path_storage.ptr();
+	if (!self->window) return static_cast<char*>(nullptr);
 	ListBox* box = &self->list;
 	TextField* field = &self->field;
 	self->state = state;
 	put(self->opened_in.ptr(), file::current_directory());
 	put(self->folder.ptr(), self->opened_in.view());
-	file_browser_list(self, self->start_folder.ptr().as<const char>());
+	file_browser_list(self, civ3::cast<const char*>(self->start_folder.ptr()));
 	if (rd8(self->file.ptr())) {
-		const gaddr<char> file = self->file.ptr();
-		if (const gaddr<char> dot = last_dot(file).as<char>()) {
+		char* const file = self->file.ptr();
+		if (char* const dot = civ3::cast<char*>(last_dot(file))) {
 			bool shown = false;
 			for (int32_t k = 0; k < self->extension_count && !shown; ++k)
 				shown = crt::same_ignoring_case(dot, self->extension(k));
@@ -146,7 +146,7 @@ gaddr<char> run(FileBrowser* self, FileBrowser::State state) {
 		const file::Found f = find(path, text(file));
 		if (f.error != file::Error::none) {
 			if (state == FileBrowser::saving) {
-				text_field_set_text(field, file.as<int8_t>());
+				text_field_set_text(field, civ3::cast<int8_t*>(file));
 				text_field_caret_to_end(field);
 			}
 		} else {
@@ -166,20 +166,20 @@ gaddr<char> run(FileBrowser* self, FileBrowser::State state) {
 	civ3::cast<::civ3::Window*>(self->window)->close();
 	if (self->state != FileBrowser::cancelled) {
 		put(self->folder.ptr(), file::current_directory());
-		file_browser_set_start_folder(self, self->folder.ptr().as<const char>());
+		file_browser_set_start_folder(self, civ3::cast<const char*>(self->folder.ptr()));
 	}
 	move_to(self->opened_in.ptr());
-	if (self->state == FileBrowser::cancelled) return gaddr<char>(nullptr);
-	return self->path.ptr().as<char>();
+	if (self->state == FileBrowser::cancelled) return static_cast<char*>(nullptr);
+	return civ3::cast<char*>(self->path.ptr());
 }
 
 } // namespace
 
-gaddr<char> file_browser_save(FileBrowser* self) { return run(self, FileBrowser::saving); }
+char* file_browser_save(FileBrowser* self) { return run(self, FileBrowser::saving); }
 
-gaddr<char> file_browser_load(FileBrowser* self) { return run(self, FileBrowser::loading); }
+char* file_browser_load(FileBrowser* self) { return run(self, FileBrowser::loading); }
 
-int32_t file_browser_list(FileBrowser* self, gaddr<const char> to) {
+int32_t file_browser_list(FileBrowser* self, const char* to) {
 	civ3::FixedString<0x104> found_storage{};
 	civ3::FixedString<0x104> pattern_storage{};
 	// The lists of the folders and of the files, the name of each entry
@@ -187,8 +187,8 @@ int32_t file_browser_list(FileBrowser* self, gaddr<const char> to) {
 	// original's frame has them (it searches ".\*"); the calls go below.
 	NameList folders_storage{};
 	NameList files_storage{};
-	NameList* files = civ3::local_view<NameList>(files_storage), *folders = civ3::local_view<NameList>(folders_storage);
-	const gaddr<char> found = found_storage.ptr(), pattern = pattern_storage.ptr();
+	NameList* files = &files_storage, *folders = &folders_storage;
+	char* const found = found_storage.ptr(), *pattern = pattern_storage.ptr();
 	name_list_construct(files, 1);
 	name_list_construct(folders, 1);
 	const auto done = [&](int32_t result) {
@@ -237,14 +237,14 @@ int32_t file_browser_list(FileBrowser* self, gaddr<const char> to) {
 		for (int32_t k = 0; k < list->count; ++k) {
 			name_list_next(list);
 			const int32_t id = name_list_cursor_id(list);
-			const gaddr<char> name = name_list_cursor_name(list);
-			list_box_add(box, name.as<const char>(), id, 0);
+			char* const name = name_list_cursor_name(list);
+			list_box_add(box, civ3::cast<const char*>(name), id, 0);
 		}
 	};
 	if (!(self->flags & FileBrowser::files_only)) {
 		if (above) {
-			list_box_add(box, ::source_literals::str_dot_dot.ptr().as<const char>(), 2, 0);
-			text_field_set_text(&self->field, ::source_literals::str_dot_dot.ptr().as<int8_t>());
+			list_box_add(box, civ3::cast<const char*>(::source_literals::str_dot_dot.ptr()), 2, 0);
+			text_field_set_text(&self->field, civ3::cast<int8_t*>(::source_literals::str_dot_dot.ptr()));
 		}
 		add_rows(folders);
 	}
@@ -253,7 +253,7 @@ int32_t file_browser_list(FileBrowser* self, gaddr<const char> to) {
 	// The box set up in the window the first time, while its surface has no
 	// pixels, and drawn anew after.
 	int32_t error;
-	JglSurface* jgl = &*surface->jgl_surface;
+	JglSurface* jgl = surface->jgl_surface;
 	if (!jgl || !jgl->lock()) {
 		const uint32_t settings = the_file_browser_settings().flags;
 		error = list_box_set_up(box, self->window, settings ? settings : default_list_flags);
@@ -274,10 +274,10 @@ void file_browser_accept(FileBrowser* self) {
 	// original's frame has them; the paths given to the platform, and the
 	// calls, below the frame.
 	Popup popup_storage{};
-	Popup* popup = civ3::local_view<Popup>(popup_storage);
-	const gaddr<char> checked = checked_storage.ptr(), script = script_storage.ptr(), path = path_storage.ptr();
+	Popup* popup = &popup_storage;
+	char* const checked = checked_storage.ptr(), *script = script_storage.ptr(), *path = path_storage.ptr();
 	popup_construct(popup);
-	const auto say = [&](gaddr<const char> key, uint32_t flags) {
+	const auto say = [&](const char* key, uint32_t flags) {
 		put(script, std::string(self->opened_in.view()) + "\\jackal");
 		popup_set_text_key(popup, script, key, -1, nullptr, flags);
 		return popup_show(popup, 0, 0);
@@ -292,10 +292,10 @@ void file_browser_accept(FileBrowser* self) {
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder
 	// above). A name typed is a folder until it is known to be a file.
 	int32_t kind;
-	gaddr<char> name;
+	char* name;
 	if (typed || self->state != FileBrowser::saving || list_box_selected_id(base) == 1) {
 		kind = 0;
-		name = text_field_text(field).as<char>();
+		name = civ3::cast<char*>(text_field_text(field));
 		text_field_caret_to_end(field);
 		civ3::engine::string_trim(name);
 	} else {
@@ -315,7 +315,7 @@ void file_browser_accept(FileBrowser* self) {
 	// one without is a file with the first extension it is found with.
 	if (kind != 2) {
 		put(checked, text(name));
-		const gaddr<char> dot = last_dot(checked);
+		char* const dot = last_dot(checked);
 		bool folder = false;
 		put(path, text(checked));
 		if (crt::_access(path, 0) == 0) {
@@ -329,7 +329,7 @@ void file_browser_accept(FileBrowser* self) {
 			kind = 0;
 			for (int32_t k = 0; k < self->extension_count; ++k) {
 				if (!dot) {
-					if (const gaddr<char> d = last_dot(checked)) chars(d)[0] = 0;
+					if (char* const d = last_dot(checked)) d[0] = 0;
 					append(checked, text(self->extension(k)));
 				}
 				const file::Found f = find(path, text(checked));
@@ -344,12 +344,12 @@ void file_browser_accept(FileBrowser* self) {
 	// A file: its path and name, then the browser closed with it, or a
 	// popup that says why not.
 	const auto choose = [&] {
-		const gaddr<char> to = self->path.ptr(), alone = self->name.ptr();
+		char* const to = self->path.ptr(), *alone = self->name.ptr();
 		put(to, "");
 		put(alone, "");
 		const std::string checked_name = text(checked);
 		if (checked_name.find('\\') != std::string::npos) {
-			if (chars(checked)[1] != ':') {
+			if (checked[1] != ':') {
 				put(to, file::current_directory());
 				if (rd8(checked) != '\\') append(to, "\\");
 			}
@@ -429,7 +429,7 @@ void file_browser_clicked(FileBrowser* self, int32_t id) {
 		break;
 	case FileBrowser::up:
 		move_to(::source_literals::str_dot_dot.ptr());
-		file_browser_list(self, ::civ3::source_literals::str_dot.ptr().as<const char>());
+		file_browser_list(self, civ3::cast<const char*>(::civ3::source_literals::str_dot.ptr()));
 		break;
 	default:
 		break;

@@ -36,38 +36,37 @@ constexpr uint32_t timer_mode = 5, first_second = 1000, rest = 4000;
 
 } // namespace
 
-void map_message_show(MapMessage* self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait) {
+void map_message_show(MapMessage* self, int32_t x, int32_t y, const char* key, uint8_t wait) {
 	// The script line's cursor and the time, where the original has them,
 	// which the callees write.
 
-	civ3::storage_t<gaddr<char>> cursor_storage{};
-	gaddr<char>& cursor = civ3::local_view<gaddr<char>>(cursor_storage);
-	civ3::storage_t<uint32_t> duration_storage{};
-	const Local<uint32_t> duration = civ3::local_view<uint32_t>(duration_storage);
-	duration.set(3000);
+	char* cursor_storage{};
+	char*& cursor = cursor_storage;
+	uint32_t duration{};
+	duration = 3000;
 	if (net::is_multiplayer()) wait = 0;
 	self->x = x;
 	self->y = y;
 	self->text[0] = 0;
-	const gaddr<char> path = paths::scenario_resolve(&the_scenario(), image_strings::script_file(), true);
-	if (!engine::text_open(path.as<const char>(), key)) {
-		for (gaddr<char> line; (line = engine::text_read_line());) {
+	char* const path = paths::scenario_resolve(&the_scenario(), image_strings::script_file(), true);
+	if (!engine::text_open(civ3::cast<const char*>(path), key)) {
+		for (char* line; (line = engine::text_read_line());) {
 			cursor = line;
 			temp_str()[0] = 0;
-			engine::process_text_snippet(line.as<const char>(), temp_str().ptr());
+			engine::process_text_snippet(civ3::cast<const char*>(line), temp_str().ptr());
 			cursor = temp_str().ptr();
 			if (static_cast<uint8_t>(temp_str()[0]) == '#') {
 				cursor = temp_str().ptr() + 1;
-				if (engine::script_keyword(reinterpret_cast<gaddr<char>*>(&cursor)) != -1) continue;
-				const int32_t condition = script_line_condition(reinterpret_cast<gaddr<char>*>(&cursor));
+				if (engine::script_keyword(reinterpret_cast<char**>(&cursor)) != -1) continue;
+				const int32_t condition = script_line_condition(reinterpret_cast<char**>(&cursor));
 				if (condition == -1) break;
 				if (condition == time_condition) {
 					// The "%d\n" at 0x00685f24 leaves the previous value
 					// where the script has no number.
-					crt::scan::Text input{cursor.as<const uint8_t>()};
-					int32_t seconds = static_cast<int32_t>(duration.get());
+					crt::scan::Text input{civ3::cast<const uint8_t*>(cursor)};
+					int32_t seconds = static_cast<int32_t>(duration);
 					crt::scan::decimal(input, seconds);
-					duration.set(static_cast<uint32_t>(seconds) * 1000);
+					duration = static_cast<uint32_t>(seconds) * 1000;
 				}
 			} else {
 				const char* const text = temp_str().data();
@@ -93,7 +92,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, gaddr<const char> 
 		// Lowered half a tile off another shown message it would cover, and
 		// that one ended where it still covers it.
 		Animator* animator = &civ3::the_animator();
-		const gaddr<const int32_t> place(self->rect);
+		const int32_t* const place(self->rect);
 		civ3::ui::map_message_rect(self);
 		MapMessage* other = animator_message_over(animator, place);
 		if (other) {
@@ -105,7 +104,7 @@ void map_message_show(MapMessage* self, int32_t x, int32_t y, gaddr<const char> 
 				civ3::ui::map_message_rect(self);
 			}
 		}
-		self->duration = duration.get();
+		self->duration = duration;
 		self->shown_at = platform::timer::milliseconds();
 		self->shown = 1;
 		animator_add_message(animator, self);
@@ -136,14 +135,14 @@ void map_message_draw(MapMessage* self, Surface* surface, Surface* screen) {
 	engine::surface_fill_pattern(surface, rect, screen, 0x28, the_scenario().explosion_palette);
 	engine::surface_set_style0(surface, self->color, static_cast<uint32_t>(self->back_color), 2, 2);
 	const int32_t length = static_cast<int32_t>(self->text.size());
-	engine::surface_draw_text_rect_with_font(surface, civ3::cast<DrawingFont*>(self->font), self->text.ptr().as<const char>(), rect, length);
+	engine::surface_draw_text_rect_with_font(surface, civ3::cast<DrawingFont*>(self->font), civ3::cast<const char*>(self->text.ptr()), rect, length);
 }
 
-gaddr<int32_t> map_message_rect(MapMessage* self) {
+int32_t* map_message_rect(MapMessage* self) {
 
-	civ3::storage_t<int32_t> px_storage{};
-	civ3::storage_t<int32_t> py_storage{};
-	const Local<int32_t> py = civ3::local_view<int32_t>(py_storage), px = civ3::local_view<int32_t>(px_storage);
+	int32_t px_storage{};
+	int32_t py_storage{};
+	int32_t& py = py_storage, &px = px_storage;
 	const int32_t width = static_cast<int32_t>(engine::font_text_width(civ3::cast<DrawingFont*>(self->font), self->text.ptr())) + 4;
 	DrawingFont* font(self->font);
 	const int32_t extra_height = font->extra_height;
@@ -155,17 +154,17 @@ gaddr<int32_t> map_message_rect(MapMessage* self) {
 		self->on_screen = 0;
 		return self->rect;
 	}
-	civ3::ui::main_screen_tile_to_point(screen, self->x, self->y, px.ptr(), py.ptr());
+	civ3::ui::main_screen_tile_to_point(screen, self->x, self->y, &px, &py);
 	// A tile is 0x80 by 0x40, half that zoomed out; a lowered message is half
 	// a tile lower.
 	if (self->lowered) {
 		const uint32_t offset = the_map().zoomed() ? 0x10 : 0x20;
-		py.set(static_cast<int32_t>(static_cast<uint32_t>(py.get()) + offset));
+		py = static_cast<int32_t>(static_cast<uint32_t>(py) + offset);
 	}
 	const int32_t tile_width = the_map().zoomed() ? 0x40 : 0x80;
 	self->on_screen = 1;
-	const int32_t left = (tile_width >> 1) - width / 2 + px.get() - 2;
-	const int32_t top = py.get() - height - 2;
+	const int32_t left = (tile_width >> 1) - width / 2 + px - 2;
+	const int32_t top = py - height - 2;
 	self->rect[0] = left;
 	self->rect[1] = top;
 	self->rect[3] = top + height;

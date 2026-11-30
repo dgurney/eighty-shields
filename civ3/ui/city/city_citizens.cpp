@@ -11,7 +11,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -131,16 +131,16 @@ void city_toggle_tile(City* city, int32_t index) {
 	GamePopup game_popup_storage{};
 	// The tile's offset, locals whose addresses the original passes on.
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	Map* m = &the_map();
-	map::neighbor_offset(index, dx.ptr(), dy.ptr());
+	map::neighbor_offset(index, &dx, &dy);
 	const int32_t x = map::wrap_x(m, int32_t{city->x} + dx);
 	const int32_t y = map::wrap_y(m, int32_t{city->y} + dy);
 	if (x < 0 || x >= m->width || y < 0 || y >= m->height) return;
 	if (city->governor & governs_citizens) {
-		if (!civ3::net::is_multiplayer() && ask_governor(civ3::local_view<GamePopup>(game_popup_storage)) == 1) return;
+		if (!civ3::net::is_multiplayer() && ask_governor(&game_popup_storage) == 1) return;
 		city->governor &= ~governs_citizens;
 	}
 	if (index == 0) {
@@ -169,7 +169,7 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 	if (!is_specialist(citizen)) return false;
 	if (city->governor & governs_citizens) {
 		GamePopup popup_storage{};
-		GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+		GamePopup* popup = &popup_storage;
 		construct_game_popup(popup);
 		popup->popup.set_script_text(script_path().ptr(), ::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
 		if (popup_show(&popup->popup, 0, 0) == 1) {
@@ -207,7 +207,7 @@ bool city_cycle_specialist_type(City* city, int32_t, int32_t, Citizen* citizen, 
 void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool offer) {
 	// The context menu, a local whose address the original passes on.
 	ContextMenu menu_storage{};
-	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu* menu = &menu_storage;
 	enum : int32_t { convert = 6, draft = 7 };
 	const auto label = [&](uint32_t at) {
 		return engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[at / sizeof(uint32_t)]);
@@ -218,8 +218,8 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 		cities::recompute_commerce(city);
 		cities::recompute_happiness(city);
 	};
-	const auto add = [&](int32_t id, gaddr<char> text) {
-		context_menu_add_item(menu, id, text.as<int8_t>(), false, nullptr);
+	const auto add = [&](int32_t id, char* text) {
+		context_menu_add_item(menu, id, civ3::cast<int8_t*>(text), false, nullptr);
 	};
 	context_menu_construct(menu);
 	Popup* popup = civ3::cast<Popup*>(get_popup_form());
@@ -247,10 +247,10 @@ void city_citizen_menu(City* city, int32_t x, int32_t y, Citizen* citizen, bool 
 	}
 	if (chosen != convert) return done();
 	civ3::ui::popup_clear_choices(popup, 0x40, 0);
-	popup_set_title(popup, label(labels::select_specialist).as<const char>());
+	popup_set_title(popup, civ3::cast<const char*>(label(labels::select_specialist)));
 	for (int32_t t = 0; t < citizen_kinds(); ++t) {
 		if (citizen->worker_type == t || default_citizen() == t || !can_be(city, t)) continue;
-		popup_add_choice(popup->choices(), citizen_kind(t)->name.ptr().as<const char>(), t);
+		popup_add_choice(popup->choices(), civ3::cast<const char*>(citizen_kind(t)->name.ptr()), t);
 	}
 	const int32_t kind = popup_show(popup, 0, 0);
 	if (kind < 0) return done();
@@ -302,7 +302,7 @@ void citizen_set_tip(Citizen* z) {
 	auto& ctzn = civ3::the_scenario().citizens[z->worker_type];
 	civ3::engine::text_param_string(0, ctzn.name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t q = static_cast<uint32_t>(civ3::biq::civilization::player(&civ3::the_scenario().civilizations[z->race]));
-	const gaddr<char> formal = civ3::players::civ_formal_name(civ3::player(q));
+	char* const formal = civ3::players::civ_formal_name(civ3::player(q));
 	civ3::engine::text_param_string(1, formal, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const int32_t k = z->worker_type != the_scenario().default_citizen ? specialist_template : z->mood;
 	civ3::engine::process_text_snippet(the_citizen_art().description_templates[k].ptr(), z->tip.ptr());

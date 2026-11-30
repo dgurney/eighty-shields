@@ -5,7 +5,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -66,13 +66,13 @@ namespace {
 // advisors_evaluate's two results, below the entry esp; the calls go
 // below them.
 // A section said, its lines' conditions walked; whether it opened.
-bool say(gaddr<const char> name, gaddr<char> text) {
-	civ3::storage_t<gaddr<char>> line_storage{};
-	civ3::storage_t<int32_t> value_storage{};
-	civ3::storage_t<int32_t> other_storage{};
-	gaddr<char>& line = civ3::local_view<gaddr<char>>(line_storage);
-	const Local<int32_t> value = civ3::local_view<int32_t>(value_storage), other = civ3::local_view<int32_t>(other_storage);
-	return advisor_say_script(name, text, &line, other.ptr(), value.ptr());
+bool say(const char* name, char* text) {
+	char* line_storage{};
+	int32_t value_storage{};
+	int32_t other_storage{};
+	char*& line = line_storage;
+	int32_t& value = value_storage, &other = other_storage;
+	return advisor_say_script(name, text, &line, &other, &value);
 }
 
 } // namespace
@@ -83,7 +83,7 @@ bool say(gaddr<const char> name, gaddr<char> text) {
 // city's mood (DOMESTICADVICEHAPPINESS, its lines skipped as
 // script_line_skip says); 3 the anarchy's turns left (DOMESTICADVICEANARCHY).
 // Whether a word was said: the rank's where the section is missing too.
-bool domestic_advisor_advice(AdvisorWords* self, gaddr<char> text) {
+bool domestic_advisor_advice(AdvisorWords* self, char* text) {
 
 	Form* domestic = the_domestic_advisor().form();
 	switch (self->said[0]) {
@@ -119,10 +119,10 @@ bool domestic_advisor_advice(AdvisorWords* self, gaddr<char> text) {
 // (TRADEADVICEWEHAVENOTHING), each where its helper finds one; 5 always
 // TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 // Whether a word was said.
-bool trade_advisor_advice(AdvisorWords* self, gaddr<char> text) {
+bool trade_advisor_advice(AdvisorWords* self, char* text) {
 
 	TradeAdvisor* trade = &the_trade_advisor();
-	const auto word = [&](bool found, gaddr<const char> name) {
+	const auto word = [&](bool found, const char* name) {
 		if (found) say(name, text);
 		return found;
 	};
@@ -143,10 +143,10 @@ bool trade_advisor_advice(AdvisorWords* self, gaddr<char> text) {
 // civilization's culture compares (CULTURALADVICEOPINION), 4 a wonder
 // (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 // arts (CULTURALADVICEARTS). Whether a word was said.
-bool culture_advisor_advice(AdvisorWords* self, gaddr<char> text) {
+bool culture_advisor_advice(AdvisorWords* self, char* text) {
 
 	CultureAdvisor* culture = &the_culture_advisor();
-	const auto word = [&](bool found, gaddr<const char> name) {
+	const auto word = [&](bool found, const char* name) {
 		if (found) say(name, text);
 		return found;
 	};
@@ -170,10 +170,10 @@ bool culture_advisor_advice(AdvisorWords* self, gaddr<char> text) {
 // 2 where it researches nothing, the tech it would choose
 // (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 // said: the ranks' where their section is missing too.
-bool science_advisor_advice(AdvisorWords* self, gaddr<char> text) {
+bool science_advisor_advice(AdvisorWords* self, char* text) {
 
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
-	const auto skipping = [&](gaddr<const char> name) {
+	const auto skipping = [&](const char* name) {
 		advisor_say_skipping(self, name, text);
 		return true;
 	};
@@ -242,14 +242,14 @@ int32_t military_weight(Unit* u) {
 //   and a civilization in the game it has met has a capital and none of
 //   its spies (MILITARYADVICEMOLE).
 // Whether a word was said: where its section is missing too.
-bool military_advisor_advice(AdvisorWords* self, gaddr<char> text) {
-	civ3::storage_t<gaddr<char>> result_storage{};
-	civ3::storage_t<int32_t> result_value{};
-	civ3::storage_t<int32_t> result_value_2{};
+bool military_advisor_advice(AdvisorWords* self, char* text) {
+	char* result_storage{};
+	int32_t result_value{};
+	int32_t result_value_2{};
 	const auto me = [&] { return player(static_cast<uint32_t>(civ3::the_main_screen().screen_player)); };
 	MilitaryAdvisor* military = &the_military_advisor();
 	const auto shown = [&] { return military_advisor_shown_player(military); };
-	const auto skipping = [&](gaddr<const char> name) {
+	const auto skipping = [&](const char* name) {
 		advisor_say_skipping(self, name, text);
 		return true;
 	};
@@ -283,12 +283,11 @@ bool military_advisor_advice(AdvisorWords* self, gaddr<char> text) {
 	}
 	case 2: {
 		// The tribe, which the city's search writes 4 below the entry esp.
-		civ3::storage_t<int32_t> tribe_index_storage{};
-		const Local<int32_t> tribe_index = civ3::local_view<int32_t>(tribe_index_storage);
-		City* city = players::city_for_message(me(), -1, tribe_index.ptr());
+		int32_t tribe_index{};
+		City* city = players::city_for_message(me(), -1, &tribe_index);
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
-		biq::CityName* tribe = &the_scenario().civilizations[0].city_names[tribe_index.get()];
+		biq::CityName* tribe = &the_scenario().civilizations[0].city_names[tribe_index];
 		civ3::engine::text_param_string(0, tribe->text.ptr(), -1, -1);
 		civ3::engine::text_param_string(1, city->name.ptr(), -1, -1);
 		return skipping(::source_literals::str_militaryadvicebarbarians.ptr());
@@ -309,8 +308,8 @@ bool military_advisor_advice(AdvisorWords* self, gaddr<char> text) {
 		if (p == 32) return false;
 		// The line's parse position and advisors_evaluate's results, deeper
 		// in this frame than the other words'.
-		advisor_say_script(::source_literals::str_militaryadvicemole.ptr(), text, &civ3::local_view<gaddr<char>>(result_storage), civ3::local_view<int32_t>(result_value).ptr(),
-		                   civ3::local_view<int32_t>(result_value_2).ptr());
+		advisor_say_script(::source_literals::str_militaryadvicemole.ptr(), text, &result_storage, &result_value,
+		                   &result_value_2);
 		return true;
 	}
 	default: return false;

@@ -3,7 +3,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/scenario.h"
@@ -77,8 +77,8 @@ Citizen* citizen_in(City* city, int32_t i) { return civ3::cast<Citizen*>(city->c
 void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t compact) {
 	// The colours of a head's palette, where the original's frame has them;
 	// the calls go below it.
-	civ3::storage_t<uint8_t[0x40 * 3]> colours_storage{};
-	const auto colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage);
+	uint8_t colours_storage[0x40 * 3]{};
+	const auto colours = colours_storage;
 	const int32_t head = ::source_literals::citizen_head_width.get();
 	const int32_t step = squeezed(self->population.size + 4, head, rect->right - rect->left, [&](int32_t v, int32_t lo, int32_t hi) {
 		return clamp_int(v, lo, hi);
@@ -95,7 +95,7 @@ void city_draw_citizens(City* self, Surface* surface, UiRect* rect, uint8_t comp
 			biq::Civilization* civ = &civilizations[citizen->race];
 			Sprite* sprite = citizen_head_sprite(&the_citizen_art(), static_cast<uint32_t>(owner->era), static_cast<uint32_t>(citizen->worker_type), static_cast<uint32_t>(citizen->mood), static_cast<uint32_t>(citizen->unknown_12c), static_cast<uint32_t>(civ->culture_group));
 			const auto race_owner = static_cast<uint32_t>(civ3::biq::civilization::player(civ));
-			recolour_icon(player_palette(player(race_owner)->colour), sprite, colours.ptr());
+			recolour_icon(player_palette(player(race_owner)->colour), sprite, colours);
 			const int32_t x = rect->left + at;
 			engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>((rect->bottom - rect->top - head) / 2 + rect->top), nullptr);
 			if (!compact && !citizen->status) {
@@ -162,14 +162,14 @@ void city_draw_production_income_icons(City* self, Surface* surface, UiRect* rec
 	}
 }
 
-bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, gaddr<int32_t> drawn_at, int32_t compact, gaddr<int32_t> more) {
+bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, int32_t* drawn_at, int32_t compact, int32_t* more) {
 	// The walk's next unit and the colours of an icon's palette, where the
 	// original's frame has them; the calls go below them.
-	civ3::storage_t<int32_t> stack_storage{};
-	const units::Stack stack{civ3::local_view<int32_t>(stack_storage).ptr()};
-	civ3::storage_t<uint8_t[0x40 * 3]> colours_storage{};
-	const auto colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage);
-	const Local<int32_t> more_count = deref(more);
+	int32_t stack_storage{};
+	const units::Stack stack{&stack_storage};
+	uint8_t colours_storage[0x40 * 3]{};
+	const auto colours = colours_storage;
+	int32_t& more_count = (*more);
 	military::get_font(8);
 	military::style_gold(surface);
 	bool any_more = false;
@@ -196,16 +196,16 @@ bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, g
 			}
 			if (count < skip) {
 				any_more = true;
-				more_count.set(more_count.get() + 1);
+				more_count = more_count + 1;
 			} else if (at + 0x20 > rect->right - rect->left) {
-				more_count.set(more_count.get() + 1);
-				if (drawn_at) deref(drawn_at).set(-1);
+				more_count = more_count + 1;
+				if (drawn_at) (*drawn_at) = -1;
 				any_more = true;
 			} else {
 				const int32_t left = rect->left + at;
 				const int32_t top = rect->top + (compact ? (rect->bottom - icon->height - rect->top) / 2 : 0);
 				if (polices) engine::sprite_draw(&happy_icon(), surface, static_cast<uint32_t>(left + 10), static_cast<uint32_t>(top - 10), nullptr);
-				recolour_icon(player_palette(player(self->owner)->colour), icon, colours.ptr());
+				recolour_icon(player_palette(player(self->owner)->colour), icon, colours);
 				engine::sprite_draw(icon, surface, static_cast<uint32_t>(left), static_cast<uint32_t>(top), nullptr);
 				if (!compact) unit_draw_health_bar(unit, surface, left - 6, top, false);
 				temp_str()[0] = 0;
@@ -214,7 +214,7 @@ bool city_draw_units(City* self, Surface* surface, UiRect* rect, int32_t skip, g
 			++count;
 		}
 	}
-	if (drawn_at) deref(drawn_at).set(at);
+	if (drawn_at) (*drawn_at) = at;
 	return any_more;
 }
 
@@ -271,7 +271,7 @@ int32_t hud_icon_at(City* city, int32_t x, int32_t y, uint32_t) {
 }
 
 void draw_framed(City* city, Surface* surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6, int32_t shift) {
-	const auto sizes = [&](uint32_t k) { return civ3::the_scenario().rules.city_level_max_size[k]; };
+	const auto sizes = [&](uint32_t k) -> decltype(auto) { return civ3::the_scenario().rules.city_level_max_size[k]; };
 	const int32_t size = city->population.size;
 	int32_t level = size > sizes(1) ? 2 : size > sizes(0) ? 1 : 0;
 	Player* owner = player(city->owner);

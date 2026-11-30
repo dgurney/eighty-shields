@@ -115,13 +115,13 @@ void save_range(Range& dest, const Range& source, uint32_t size) {
 
 } // namespace
 
-civ3::gaddr<const char> civ3::engine::text_first_digit(gaddr<const char> text) {
-	const char* const digit = first_digit(civ3::chars(text));
-	return digit ? text + static_cast<int32_t>(digit - civ3::chars(text)) : nullptr;
+const char* civ3::engine::text_first_digit(const char* text) {
+	const char* const digit = first_digit(text);
+	return digit ? text + static_cast<int32_t>(digit - text) : nullptr;
 }
 
-uint32_t civ3::engine::append_newline(gaddr<char> text) {
-	char* const buffer = civ3::chars(text);
+uint32_t civ3::engine::append_newline(char* text) {
+	char* const buffer = text;
 	const size_t end = std::strlen(buffer);
 	buffer[end] = '\n';
 	buffer[end + 1] = 0;
@@ -134,27 +134,27 @@ uint32_t civ3::engine::text_param_int(uint32_t index, int32_t value) {
 	return 0;
 }
 
-uint32_t civ3::engine::text_param_string(uint32_t index, gaddr<const char> source, int32_t gender, int32_t plural) {
+uint32_t civ3::engine::text_param_string(uint32_t index, const char* source, int32_t gender, int32_t plural) {
 	if (index >= parameters::text_count || !source) return 3;
 	text_param_genders()[static_cast<int32_t>(index)] = static_cast<uint32_t>(gender < 0 ? civ3::text_param_default_gender() : gender);
 	text_param_plurals()[static_cast<int32_t>(index)] = static_cast<uint32_t>(plural < 0 ? civ3::text_param_default_plural() : plural);
 	civ3::FixedString<parameters::text_size>& dest = parameters::entered_text()[static_cast<int32_t>(index)];
 	dest[0] = 0;
-	set_field(dest, civ3::chars(source));
+	set_field(dest, source);
 	return 0;
 }
 
-uint32_t civ3::engine::text_param_link(uint32_t index, gaddr<const char> source, int32_t target) {
+uint32_t civ3::engine::text_param_link(uint32_t index, const char* source, int32_t target) {
 	if (index >= parameters::text_count || !source) return 3;
 	SnippetLink* link = &civ3::text_param_links()[static_cast<int32_t>(index)];
 	auto& dest = link->text;
 	dest[0] = 0;
-	set_field(dest, civ3::chars(source));
+	set_field(dest, source);
 	link->target = target;
 	return 0;
 }
 
-uint32_t civ3::engine::text_param_list(uint32_t index, gaddr<SnippetPicker> picker, int32_t target) {
+uint32_t civ3::engine::text_param_list(uint32_t index, SnippetPicker* picker, int32_t target) {
 	if (index >= parameters::text_count || !picker) return 3;
 	SnippetList* list = &civ3::text_param_lists()[static_cast<int32_t>(index)];
 	list->picker = picker;
@@ -188,9 +188,9 @@ int32_t civ3::engine::text_params_restore() {
 	return gender;
 }
 
-uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> out) {
-	const char* input = civ3::chars(in);
-	char* output = civ3::chars(out);
+uint32_t civ3::engine::process_text_snippet(const char* in, char* out) {
+	const char* input = in;
+	char* output = out;
 	if (!input || !output) return 3;
 	char* const result = output;
 	// A numeric plural selector does not set gender; treat an unset first
@@ -309,7 +309,7 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 			copy_chars(output, token, 10);
 			output += 10;
 			output[0] = 0;
-			gaddr<const char> chosen = 0;
+			const char* chosen = 0;
 			SnippetList* list = &civ3::text_param_lists()[index];
 			if (list->picker) {
 				Picker* picker(list->picker);
@@ -318,9 +318,9 @@ uint32_t civ3::engine::process_text_snippet(gaddr<const char> in, gaddr<char> ou
 				SnippetChoice* choice = &text_param_choices()[index];
 				ContextMenu* popup(choice->menu);
 				const int32_t row = ui::context_menu_find(popup, choice->id);
-				if (row < ContextMenu::capacity) chosen = popup->items[row].text.as<const char>();
+				if (row < ContextMenu::capacity) chosen = civ3::cast<const char*>(popup->items[row].text);
 			}
-			append(output, civ3::chars(chosen));
+			append(output, chosen);
 			// The original reuses its prefix-length local as the suffix string.
 			const char suffix[] = {'~', static_cast<char>(length >> 8), static_cast<char>(length >> 16),
 			                       static_cast<char>(length >> 24), 0};

@@ -36,7 +36,7 @@ void say_next(Advisor* self) { advisor_advice(&the_advisor_words(), self->kind()
 
 } // namespace
 
-gaddr<char> advisor_word(AdvisorWords* self, int32_t advisor) {
+char* advisor_word(AdvisorWords* self, int32_t advisor) {
 	return advisor == 6 ? 0 : self->words[advisor].ptr();
 }
 
@@ -68,12 +68,12 @@ void advisor_mouse_move(Advisor* self, int32_t x, int32_t y) {
 void advisor_draw(Advisor* self) {
 	if (self->kind() == 6) return;
 	Surface* surface = &self->form.surface;
-	const gaddr<const char> text = civ3::temp_str().ptr();
+	const char* const text = civ3::temp_str().ptr();
 	const auto font = [&](uint32_t style) { return civ3::ui::font_get(0xc, style); };
 	const auto style = [&](uint32_t color) { civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2); };
-	const auto append_to_temp = [&](gaddr<char> text) {
+	const auto append_to_temp = [&](char* text) {
 		civ3::temp_str()[0] = 0;
-		civ3::temp_str().assign(cstr::view(chars(text)));
+		civ3::temp_str().assign(cstr::view(text));
 	};
 	civ3::engine::sprite_draw(&the_advisors().background_sprites[9], surface, 0x324, 0x6c, nullptr);
 	DrawingFont* bold = font(2), *italic = font(1), *plain = font(0);

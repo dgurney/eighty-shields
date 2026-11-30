@@ -24,7 +24,7 @@ void civ3::biq::find_lowest_culture_ratio(Scenario* s) {
 
 // The record reader (civ3/include/civ3/game/biq/reader.h): the name, then
 // the rest as one group. Returns fseek's result.
-int32_t civ3::biq::culture::read(Culture* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::culture::read(Culture* r, CrtFile* file) {
 	RecordReader in(file, &r->unread);
 	in.read_length();
 	in.field(r->name);
@@ -35,7 +35,7 @@ int32_t civ3::biq::culture::read(Culture* r, gaddr<CrtFile> file) {
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
-int32_t civ3::biq::culture::write(Culture* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::culture::write(Culture* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->name, r->propaganda_chance, r->ratio_percent, r->ratio_denominator, r->ratio_numerator,
 	         r->initial_resistance_chance, r->continued_resistance_chance);

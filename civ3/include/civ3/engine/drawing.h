@@ -22,9 +22,9 @@ struct BitmapInfo {
 static_assert(offsetof(BitmapInfo, colors) == 40);
 
 struct JglFont : JglObject {
-	CIV3_VIRTUAL(create_file, 4, uint32_t(gaddr<const char>, gaddr<const char>, uint32_t, uint32_t))
-	CIV3_VIRTUAL(create, 8, uint32_t(gaddr<const char>, uint32_t, uint32_t))
-	CIV3_VIRTUAL(text_width, 0x10, uint32_t(gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(create_file, 4, uint32_t(const char*, const char*, uint32_t, uint32_t))
+	CIV3_VIRTUAL(create, 8, uint32_t(const char*, uint32_t, uint32_t))
+	CIV3_VIRTUAL(text_width, 0x10, uint32_t(const char*, uint32_t))
 };
 
 struct DrawingFont {
@@ -134,7 +134,7 @@ uint32_t surface_set_transparent(Surface* s, uint32_t colour, uint32_t mode);
 uint32_t surface_fill_rect(Surface* s, Clip* rect, uint32_t colour);
 uint32_t surface_fill(Surface* s, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t colour);
 void surface_clear(Surface* s, uint32_t colour);
-uint32_t surface_fill_pattern(Surface* s, Clip* rect, Surface* pattern, uint32_t percent, gaddr<const uint8_t> lookup);
+uint32_t surface_fill_pattern(Surface* s, Clip* rect, Surface* pattern, uint32_t percent, const uint8_t* lookup);
 uint8_t surface_pixel_format_set(Surface* s);
 uint8_t surface_set_pixel_format_set(Surface* s, uint8_t format_set);
 
@@ -145,14 +145,14 @@ namespace civ3::engine {
 uint32_t color_red_byte(int32_t pixel);
 uint32_t color_green_byte(int32_t pixel);
 
-uint32_t parse_engine_number(gaddr<char> text);
-gaddr<const char> find_character_back(gaddr<const char> first, gaddr<const char> last, uint8_t ch);
+uint32_t parse_engine_number(char* text);
+const char* find_character_back(const char* first, const char* last, uint8_t ch);
 uint32_t integer_square_root(int32_t value);
-void fill16(gaddr<uint8_t> dest, uint16_t word, uint32_t count);
-uint32_t parse_binary(gaddr<const char> text);
-uint32_t parse_hexadecimal(gaddr<const char> text);
+void fill16(uint8_t* dest, uint16_t word, uint32_t count);
+uint32_t parse_binary(const char* text);
+uint32_t parse_hexadecimal(const char* text);
 
-void swap_dwords(gaddr<uint32_t> first, gaddr<uint32_t> second);
+void swap_dwords(uint32_t* first, uint32_t* second);
 void font_set_default(DrawingFont* font);
 UiRect* rect_set(UiRect* rect, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 uint32_t color_from_rgb(uint32_t red, uint32_t green, uint32_t blue);
@@ -186,8 +186,8 @@ uint32_t surface_width(civ3::Surface* surface);
 Surface* surface_delete(civ3::Surface* s, uint32_t flags);
 uint32_t surface_init(civ3::Surface* s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t unused_arg_5);
 uint32_t surface_create(civ3::Surface* s, uint32_t width, uint32_t height, uint32_t bits);
-uint32_t pcx_read(civ3::Surface* s, gaddr<const char> path, Palette* given, uint32_t first, uint32_t count, uint32_t flags);
-gaddr<unsigned short> surface_bits16(civ3::Surface* surface);
+uint32_t pcx_read(civ3::Surface* s, const char* path, Palette* given, uint32_t first, uint32_t count, uint32_t flags);
+unsigned short* surface_bits16(civ3::Surface* surface);
 
 } // namespace civ3::engine
 
@@ -212,7 +212,7 @@ void surface_draw_frame(Surface* self, uint32_t x, uint32_t y, uint32_t right, u
 uint32_t surface_draw_frame_rect(Surface* self, civ3::Clip* r, uint32_t light, uint32_t dark);
 void surface_draw_dotted_frame(Surface* self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color);
 uint32_t surface_draw_dotted_frame_rect(Surface* self, civ3::Clip* r, uint32_t colour);
-gaddr<uint8_t> surface_pixel_address(civ3::Surface* s, uint32_t x, uint32_t y);
+uint8_t* surface_pixel_address(civ3::Surface* s, uint32_t x, uint32_t y);
 uint32_t surface_get_pixel(civ3::Surface* s, uint32_t x, uint32_t y);
 
 } // namespace civ3::engine

@@ -133,7 +133,7 @@ void governor_read_city(Governor* self);
 // the check box is checked and the player is the person on the screen.
 // `general` and `production` are the arrays the dialog's pickers show
 // (governor's; a network message's copy for a city of another person).
-void governor_apply(Governor* self, int32_t city_id, int32_t player, gaddr<int32_t> general, gaddr<int32_t> production);
+void governor_apply(Governor* self, int32_t city_id, int32_t player, int32_t* general, int32_t* production);
 // The dialog drawn (slot 0x58): the frame, the title and tabs, the rows'
 // names and the buttons, and its pickers shown.
 void governor_draw(Governor* self);

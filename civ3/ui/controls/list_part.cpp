@@ -91,7 +91,7 @@ void name_list_clear_inline(NameList* rows) {
 		for (int32_t i = 0; i < rows->count; ++i) {
 			NameNode* node(rows->first);
 			rows->cursor = node->next;
-			NameItem* item = &*node->item;
+			NameItem* item = node->item;
 			rows->free_item(item);
 			if (item) delete_through_base(item);
 			civ3::cast<NameNode*>(rows->first)->item = nullptr;
@@ -214,10 +214,10 @@ uint32_t list_part_set_arena(ListBoxBase* self, Arena* arena) {
 
 // A row of `text` and `id` added, one line high: name_list_add's result, or
 // 3 for no text.
-uint32_t choice_list_add(ListBoxBase* self, gaddr<const char> text, int32_t id) {
+uint32_t choice_list_add(ListBoxBase* self, const char* text, int32_t id) {
 	if (!text) return 3;
 	NameList* rows = &self->rows;
-	rows->name = text.as<int8_t>();
+	rows->name = civ3::cast<int8_t*>(text);
 	rows->unknown_20 = 0;
 	rows->tag = 1;
 	return name_list_add(rows, id);

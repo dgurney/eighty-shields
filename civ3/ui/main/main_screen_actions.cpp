@@ -1,5 +1,5 @@
 #include "civ3/engine/debug_trace.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/clamp.h"
 #include "civ3/ui/animator.h"
 #include "civ3/game/scenario.h"
@@ -27,7 +27,7 @@ int32_t moves_left(Unit* u) {
 }
 
 // Script message keys for units::step failure codes 3..8.
-gaddr<const char> step_message(int32_t result) {
+const char* step_message(int32_t result) {
 	switch (result) {
 	case 3: return ::civ3::source_literals::str_combatconquer.ptr();
 	case 4: return ::civ3::source_literals::str_landconquer.ptr();
@@ -51,7 +51,7 @@ uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint
 	if (direction <= 0) return 0;
 	if (!u || !units::max_move_points(u)) return 1;
 	TileHolders holders_storage{};
-	TileHolders* holders = civ3::local_view<TileHolders>(holders_storage);
+	TileHolders* holders = &holders_storage;
 	civ3::units::holders_toward(u, direction, holders);
 	int32_t result = units::can_move_to_adjacent_tile(u, direction, false);
 	// Result 9: entering another player's territory or units; confirm war in SP.
@@ -68,8 +68,8 @@ uint8_t main_screen_move_unit(MainScreen* self, Unit* u, int32_t direction, uint
 			civ3::cast<::civ3::Window*>(self->main_gui)->refresh();
 	}
 	if (u->owner == civ3::the_main_screen().screen_player)
-		if (const gaddr<const char> key = step_message(result))
-			main_screen_map_message(self, u->x, u->y, gaddr<const char>(key), 0);
+		if (const char* const key = step_message(result))
+			main_screen_map_message(self, u->x, u->y, static_cast<const char*>(key), 0);
 	return 1;
 }
 
@@ -124,13 +124,12 @@ uint8_t main_screen_create_unit(MainScreen* self, int32_t x, int32_t y) {
 }
 
 void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
-	civ3::storage_t<int32_t> next_storage{};
-	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	const int32_t ox = u->x, oy = u->y;
 	const int32_t unit_class = civ3::scenario::unit_type(u->type)->unit_class;
 	units::set_escortee(u, -1);
 	int32_t previous = u->id;
-	next.set(0);
+	next = 0;
 	const int32_t direction = map::neighbor_index(&the_map(), ox, oy, x, y, 9);
 	if (direction == -1) {
 		units::set_state(u, 0x10);
@@ -140,7 +139,7 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 		main_screen_move_unit(&the_main_screen(), u, direction, 1u);
 	}
 	if (map::in_bounds(&the_map(), ox, oy)) {
-		const units::Stack stack{next.ptr()};
+		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ox, oy)); id != -1; id = stack.after()) {
 			Unit* v(civ3::cast<Unit*>(the_unit_list().object(id)));
 			if (!v || v == u || moves_left(v) <= 0 || civ3::scenario::unit_type(v->type)->unit_class != unit_class || v->container != -1 ||
@@ -166,11 +165,10 @@ void main_screen_join(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t l
 }
 
 void main_screen_join_air(MainScreen* self, Unit* u, int32_t x, int32_t y, uint8_t like) {
-	civ3::storage_t<int32_t> next_storage{};
-	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	const int32_t ux = u->x, uy = u->y;
 	if (map::in_bounds(&the_map(), ux, uy)) {
-		const units::Stack stack{next.ptr()};
+		const units::Stack stack{&next};
 		for (int32_t id = stack.first(map::tile_at(ux, uy)); id != -1; id = stack.after()) {
 			Unit* v(civ3::cast<Unit*>(the_unit_list().object(id)));
 			if (!units::check_rebase_target(v, x, y) || !v || moves_left(v) <= 0) continue;

@@ -20,7 +20,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/window.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/game.h"
@@ -64,14 +64,11 @@ CIV3_STRING(str_gcon_strengths, "GCON_Strengths");
 } // namespace
 
 namespace {
-using civ3::Field;
-using civ3::Local;
 using civ3::Game;
 using civ3::Map;
 using civ3::Player;
 using civ3::Scenario;
 using civ3::Tile;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 
 // A bit by a shift of its index's low five bits, as `shl r, cl`.
@@ -111,7 +108,7 @@ bool scenario_players(Scenario* s) { return s->leader_count > 0 && s->first_huma
 
 // The civilization a player of the game was given (`civs`), for the
 // players other than the barbarians and the screen player, in their order.
-int32_t& civ_of(gaddr<int32_t> civs, int32_t i, int32_t screen) {
+int32_t& civ_of(int32_t* civs, int32_t i, int32_t screen) {
 	return civs[static_cast<int32_t>(static_cast<uint32_t>(i) - 1 - (i >= screen ? 1u : 0u))];
 }
 
@@ -126,14 +123,14 @@ int16_t landmass_at(Tile* t) { return static_cast<int16_t>(t->get_landmass()); }
 
 // The progress dialog's step with the text of a label (cleared, then the
 // label appended, as the original's strcat).
-gaddr<char> label_text(uint32_t label) {
+char* label_text(uint32_t label) {
 	civ3::temp_str()[0] = 0;
-	const gaddr<const char> text = civ3::text_labels()[label / sizeof(uint32_t)];
-	const gaddr<char> value = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text);
-	civ3::temp_str().assign(civ3::chars(value));
+	const char* const text = civ3::text_labels()[label / sizeof(uint32_t)];
+	char* const value = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text);
+	civ3::temp_str().assign(value);
 	return civ3::temp_str().ptr();
 }
-void log_progress(uint32_t flag, gaddr<const char> text) {
+void log_progress(uint32_t flag, const char* text) {
 	civ3::game::the_interface().progress(flag, text);
 }
 void log_label(uint32_t label, uint32_t flag = 1) { log_progress(flag, label_text(label)); }
@@ -359,7 +356,7 @@ void set_embassies(int32_t count) {
 
 namespace civ3::game {
 
-void start_players(int32_t count, gaddr<int32_t> civs, int32_t screen_civ, by_value<CustomLeader> leader, bool hotseat) {
+void start_players(int32_t count, int32_t* civs, int32_t screen_civ, by_value<CustomLeader> leader, bool hotseat) {
 	Scenario* s = &the_scenario();
 	Game* game = &the_game();
 	Map* map = &the_map();
@@ -587,7 +584,7 @@ void separate(int32_t left) {
 	}
 }
 
-void param(uint32_t k, civ3::gaddr<const char> text) {
+void param(uint32_t k, const char* text) {
 	civ3::engine::text_param_string(k, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
@@ -677,7 +674,7 @@ void civ3::game::game_start_single() {
 				break;
 			}
 	}
-	const gaddr<char> digits = digits_storage.ptr();
+	char* const digits = digits_storage.ptr();
 	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
 		const int32_t tech = kept[k].tech;
 		if (tech == -1) continue;
@@ -685,7 +682,7 @@ void civ3::game::game_start_single() {
 		any_tech = true;
 		civ3::temp_append(civ3::the_scenario().techs[tech].name.ptr());
 		civ3::temp_append(::civ3::source_literals::str_link_equals.ptr());
-		civ3::crt::write_decimal(digits.as<char>(), civ3::game::the_interface().civilopedia_link(tech, 6));
+		civ3::crt::write_decimal(civ3::cast<char*>(digits), civ3::game::the_interface().civilopedia_link(tech, 6));
 		civ3::temp_append(digits);
 		civ3::temp_append(::civ3::source_literals::str_link_close.ptr());
 		separate(--listed);
@@ -693,7 +690,7 @@ void civ3::game::game_start_single() {
 	if (any_tech) param(param_techs, civ3::temp_str().ptr());
 
 	const bool scenario_intro = civ3::the_scenario().game_setup.unknown_1a72 != 0;
-	gaddr<const char> key;
+	const char* key;
 	if (scenario_intro) {
 		param(param_adjective, civ->get_adjective());
 		param(param_researcher, civ->get_noun());
@@ -708,7 +705,7 @@ void civ3::game::game_start_single() {
 	if (scenario_intro) {
 		popup.title(the_scenario().version.title.ptr());
 	} else {
-		civ3::Date* date = civ3::local_view<civ3::Date>(date_storage);
+		civ3::Date* date = &date_storage;
 		civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(date));
 		date->io.vtable = CIV3_VTABLE(date_vtable);
 		civ3::date::construct(date);

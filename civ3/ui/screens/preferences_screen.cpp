@@ -17,7 +17,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
@@ -42,7 +42,6 @@
 namespace {
 
 using civ3::SoundProxy;
-using civ3::gaddr;
 using civ3::the_sound_wave_manager;
 
 namespace source_literals {
@@ -115,7 +114,7 @@ uint32_t civ3::ui::preferences_music(AudioPreferences* prefs, uint32_t enabled, 
 				const uint32_t player = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
 				civ3::game::initialize_map_music(player, static_cast<uint32_t>(civ3::player(player)->era), 1);
 			}
-			SoundProxy* music = &*civ3::map_music();
+			SoundProxy* music = civ3::map_music();
 			if (music) music->play();
 		}
 	} else {
@@ -219,8 +218,8 @@ uint32_t civ3::ui::preferences_close(civ3::AudioPreferences* prefs) {
 	return civ3::engine::form_reset(&prefs->form);
 }
 namespace {
-gaddr<const char> preference_label(uint32_t offset) {
-	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]).as<const char>();
+const char* preference_label(uint32_t offset) {
+	return civ3::cast<const char*>(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[offset / sizeof(uint32_t)]));
 }
 void preference_button(civ3::Button* button, civ3::Sprite (&sprites)[3], int32_t id, int32_t x, int32_t y, civ3::Window* parent, uint32_t label) {
 	civ3::Sprite* image = &sprites[0];
@@ -241,10 +240,10 @@ void preference_slider(civ3::ScrollBar* slider, civ3::AudioPreferences* prefs, i
 void civ3::ui::preferences_run(civ3::AudioPreferences* prefs) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::surface_init(surface, civ3::the_scenario().screen_width, civ3::the_scenario().screen_height, 0, 1, 0, 0);
-	const gaddr<char> file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_preferences_background.ptr(), true);
+	char* const file = civ3::paths::scenario_resolve(&civ3::the_scenario(), ::source_literals::str_preferences_background.ptr(), true);
 	civ3::engine::pcx_read(surface, file, nullptr, 0, 0x100, 1);
 	engine::WindowSurface* canvas = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
 	const uint32_t height = canvas ? canvas->height() : 0;
@@ -260,7 +259,7 @@ void civ3::ui::preferences_run(civ3::AudioPreferences* prefs) {
 	const int32_t x = (static_cast<int32_t>(civ3::the_scenario().screen_width) - prefs->background.width) / 2;
 	const int32_t y = (static_cast<int32_t>(civ3::the_scenario().screen_height) - prefs->background.height) / 2;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = rect->top = 0;
 	rect->right = static_cast<int32_t>(civ3::the_scenario().screen_width);
 	rect->bottom = static_cast<int32_t>(civ3::the_scenario().screen_height);
@@ -397,7 +396,7 @@ uint32_t civ3::ui::preferences_speed_open(civ3::AudioPicker* picker) {
 	return civ3::game::play_sound_effect(0x27);
 }
 uint32_t civ3::ui::preferences_speed_picked(civ3::AudioPicker* picker) {
-	AudioPreferences* prefs = &*picker->owner;
+	AudioPreferences* prefs = picker->owner;
 	const int32_t chosen = picker->control.chosen;
 	if (chosen != prefs->animation_speed && chosen != -1) {
 		prefs->animation_speed = chosen;
@@ -478,9 +477,9 @@ civ3::AudioPreferences* civ3::ui::preferences_delete_from_surface(Surface* surfa
 }
 namespace {
 void preference_text(civ3::Surface* surface, uint32_t label, int32_t x, int32_t y, bool center = false) {
-	const gaddr<const char> text = preference_label(label);
+	const char* const text = preference_label(label);
 	if (!text) return;
-	const int32_t n = static_cast<int32_t>(civ3::cstr::view(civ3::chars(text)).size());
+	const int32_t n = static_cast<int32_t>(civ3::cstr::view(text).size());
 	if (center) civ3::engine::surface_draw_text_centered_at(surface, text, x, y, n);
 	else civ3::engine::surface_draw_text(surface, text, x, y, n);
 }
@@ -504,10 +503,10 @@ uint32_t civ3::ui::preferences_paint(civ3::AudioPreferences* prefs) {
 	preference_text(surface, 0xb90, x + 0x64, y + 0x13d);
 	preference_text(surface, 0xb94, x + 0x64, y + 0x20d);
 	preference_font(surface, 14);
-	::civ3::JglSurface* canvas = &*prefs->speed_picker.surface()->jgl_surface;
+	::civ3::JglSurface* canvas = prefs->speed_picker.surface()->jgl_surface;
 	const uint32_t width = canvas ? canvas->width() : 0;
-	const gaddr<const char> animation_speed = preference_label(0xafc);
-	if (animation_speed) civ3::engine::surface_draw_text_centered(surface, animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(civ3::cstr::view(civ3::chars(animation_speed)).size()));
+	const char* const animation_speed = preference_label(0xafc);
+	if (animation_speed) civ3::engine::surface_draw_text_centered(surface, animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width, static_cast<int32_t>(civ3::cstr::view(animation_speed).size()));
 	for (uint32_t i = 0; i < 33; ++i) {
 		preference_text(surface, 0xb00 + i * 4, x + preference_box_x.get()[i] + 20, y + preference_box_y.get()[i]);
 		prefs->box(i)->window()->window.refresh();

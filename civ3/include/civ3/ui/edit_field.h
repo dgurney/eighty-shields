@@ -11,17 +11,17 @@
 
 namespace civ3::ui {
 bool edit_field_caret_fits(TextField* field);
-int32_t edit_field_hit(TextField* field, int32_t x, int32_t y, gaddr<gaddr<const char>> lines, int32_t line_count);
+int32_t edit_field_hit(TextField* field, int32_t x, int32_t y, const char** lines, int32_t line_count);
 int32_t edit_field_character(TextField* field, int32_t character, uint32_t key);
 int32_t edit_field_key(TextField* field, uint32_t key);
 void edit_field_press(TextField* field, int32_t x, int32_t y);
 void edit_field_release(TextField* field, int32_t x, int32_t y);
 void edit_field_mouse_move(TextField* field, int32_t x, int32_t y);
-void edit_field_wrap(TextField* field, gaddr<gaddr<const char>> lines, gaddr<int32_t> count);
-void edit_field_caret_point(TextField* field, gaddr<gaddr<const char>> lines, int32_t count,
-	int32_t offset, gaddr<int32_t> x, gaddr<int32_t> y);
+void edit_field_wrap(TextField* field, const char** lines, int32_t* count);
+void edit_field_caret_point(TextField* field, const char** lines, int32_t count,
+	int32_t offset, int32_t* x, int32_t* y);
 void edit_field_paint(TextField* field);
-int32_t text_field_line_at(TextField* field, int32_t offset, gaddr<gaddr<const char>> lines, int32_t count);
+int32_t text_field_line_at(TextField* field, int32_t offset, const char** lines, int32_t count);
 } // namespace civ3::ui
 
 namespace civ3::edit_field {
@@ -69,9 +69,9 @@ inline int32_t rows(TextField* f, const char* fn) {
 }
 
 // Writes the field's text as '*' characters into buffer at.
-inline void mask(TextField* f, gaddr<char> at) {
-	const char* const text = chars(f->text.as<char>());
-	char* const buffer = chars(at);
+inline void mask(TextField* f, char* at) {
+	const char* const text = (civ3::cast<char*>(f->text));
+	char* const buffer = at;
 	const size_t n = std::strlen(text);
 	buffer[0] = 0;
 	std::memmove(buffer, text, n + 1);

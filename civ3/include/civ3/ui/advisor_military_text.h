@@ -23,9 +23,9 @@
 
 namespace civ3::ui::military {
 
-inline uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
+inline uint32_t text_length(const char* text) { return static_cast<uint32_t>(std::strlen(text)); }
 inline void text_clear() { temp_str()[0] = 0; }
-inline void text_add(gaddr<const char> s) { temp_str().append(cstr::view(chars(s))); }
+inline void text_add(const char* s) { temp_str().append(cstr::view(s)); }
 inline void text_add_number(int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
@@ -56,9 +56,9 @@ inline void draw_text_rect(Surface* surface, DrawingFont* font, UiRect* rect) {
 inline void fit_text(Surface* surface) {
 	const auto width = [&] { return static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())); };
 	if (width() <= 0x3c) return;
-	gaddr<char> end = civ3::temp_str().ptr() + static_cast<int32_t>(text_length(civ3::temp_str().ptr()));
+	char* end = civ3::temp_str().ptr() + static_cast<int32_t>(text_length(civ3::temp_str().ptr()));
 	do {
-		chars(end)[0] = 0;
+		end[0] = 0;
 		end -= 1;
 	} while (width() > 0x3c);
 	temp_str().append(source_literals::str_ellipsis.get());
@@ -76,7 +76,7 @@ inline Sprite* unit_icon(int32_t type, int32_t owner) {
 	return &the_unit_icons()[index];
 }
 
-inline void give_owner_palette(int32_t owner, Sprite* sprite, gaddr<uint8_t> palette) {
+inline void give_owner_palette(int32_t owner, Sprite* sprite, uint8_t* palette) {
 	recolour_icon(player_palette(player(owner)->colour), sprite, palette);
 }
 

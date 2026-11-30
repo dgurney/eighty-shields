@@ -8,7 +8,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
@@ -36,14 +36,12 @@ CIV3_STRING(str_summary_they_declare_war_on_us, "SUMMARY_THEY_DECLARE_WAR_ON_US"
 
 namespace {
 
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
 using civ3::TripleList;
 using civ3::TripleNode;
 using civ3::Unit;
-using civ3::gaddr;
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The contact's bits: the AI's wish to meet [guess: a person], and those a
 // war clears (all but contact and the military map).
@@ -102,12 +100,12 @@ bool screen_knows(int32_t screen, int32_t q) {
 	return (civ3::player(screen)->embassy[q] && !civ3::player(screen)->at_war[q]) ||
 	       civ3::player(screen)->spy[q];
 }
-void text_param(uint32_t index, civ3::gaddr<const char> text) {
+void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
-civ3::gaddr<const char> formal_name(Player* p) { return civ3::players::civ_formal_name(p).as<const char>(); }
-civ3::gaddr<const char> noun(Player* p) { return civ3::players::civ_noun(p).as<const char>(); }
-void summary(civ3::gaddr<const char> text) {
+const char* formal_name(Player* p) { return civ3::cast<const char*>(civ3::players::civ_formal_name(p)); }
+const char* noun(Player* p) { return civ3::cast<const char*>(civ3::players::civ_noun(p)); }
+void summary(const char* text) {
 	civ3::game::the_interface().notice(text, civ3::game::NoticeAction::none);
 }
 void recompute_trade(int32_t a, int32_t b) {
@@ -130,7 +128,7 @@ bool military(Unit* u) {
 // the next node.
 TripleNode* unlink(TripleList* list, TripleNode* node) {
 	TripleNode* n = node;
-	TripleNode* prev = &*n->prev, *next = &*n->next;
+	TripleNode* prev = n->prev, *next = n->next;
 	if (prev) {
 		if (next) {
 			prev->next = next;
@@ -157,9 +155,9 @@ namespace civ3::players {
 
 // Establish contact with q if p sees one of q's units or has a unit adjacent to q's territory.
 void check_contact(Player* p, int32_t q) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	if (!civ3::game::player_is_human(p->id) && civ3::game::player_is_human(civ3::player(q)->id)) {
 		check_contact(civ3::player(q), p->id);
 		return;
@@ -181,10 +179,10 @@ void check_contact(Player* p, int32_t q) {
 		}
 		if (seen_owner(u, q, true) != p->id) continue;
 		for (int32_t k = 0; k < 9; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
+			map::neighbor_offset(k, &dx, &dy);
 			Map* map = &the_map();
-			const int32_t x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(u->x) + static_cast<uint32_t>(dx.get())));
-			int32_t y = static_cast<int32_t>(static_cast<uint32_t>(u->y) + static_cast<uint32_t>(dy.get()));
+			const int32_t x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(u->x) + static_cast<uint32_t>(dx)));
+			int32_t y = static_cast<int32_t>(static_cast<uint32_t>(u->y) + static_cast<uint32_t>(dy));
 			const int32_t height = map->height;
 			if (map->wrap_flags & Map::wraps_y) {
 				if (y < 0) y = static_cast<int32_t>(static_cast<uint32_t>(y) + static_cast<uint32_t>(height));
@@ -337,7 +335,7 @@ void declare_war(Player* p, int32_t q, int32_t reason) {
 // in q's deals_broken.
 void cancel_deals(Player* p, int32_t q, bool count) {
 	TripleList* theirs = &civ3::player(q)->lists[p->id], *ours = &p->lists[q];
-	TripleNode* a = &*theirs->head, *b = &*ours->head;
+	TripleNode* a = theirs->head, *b = ours->head;
 	while (a && b) {
 		int32_t n_a = a->item[1];
 		const int32_t n_b = b->item[1];

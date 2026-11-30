@@ -15,7 +15,7 @@
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/game/replay.h"
 #include "civ3/net/mp_object.h"
@@ -78,10 +78,8 @@ using civ3::IdList;
 using civ3::Map;
 using civ3::MapBuilding;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 using civ3::biq::Building;
 using civ3::biq::Civilization;
 using civ3::biq::Difficulty;
@@ -139,9 +137,9 @@ Civilization* civ_of(int32_t race) {
 // inlines map::wrap_x and wrap_y.
 // The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
 // through map::wrap_x and wrap_y.
-std::pair<int32_t, int32_t> around(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t n, int32_t x, int32_t y) {
+std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, int32_t x, int32_t y) {
 	Map* map = &civ3::the_map();
-	civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+	civ3::map::neighbor_offset(n, &dx, &dy);
 	const int32_t nx = civ3::map::wrap_x(map, x + dx);
 	const int32_t ny = civ3::map::wrap_y(map, y + dy);
 	return {nx, ny};
@@ -159,17 +157,17 @@ bool sees_everything() {
 
 // The C runtime's strcat into the game's temporary string, of a guest
 // string or of host text.
-void append(gaddr<const char> s) { civ3::temp_str().append(civ3::chars(s)); }
+void append(const char* s) { civ3::temp_str().append(s); }
 void append(std::string_view s) { civ3::temp_str().append(s); }
 // lstrcpynA's: at most n - 1 bytes, a byte at a time, and a NUL after them.
-void lstrcpyn(gaddr<char> to, gaddr<const char> from, uint32_t n) {
-	char* const dst = civ3::chars(to);
-	const char* const src = civ3::chars(from);
+void lstrcpyn(char* to, const char* from, uint32_t n) {
+	char* const dst = to;
+	const char* const src = from;
 	uint32_t i = 0;
 	for (; i + 1 < n && src[i]; ++i) dst[i] = src[i];
 	dst[i] = 0;
 }
-bool same_name(gaddr<char> a, gaddr<const char> b) { return strcasecmp(civ3::cstr::view(civ3::chars(a)).data(), civ3::cstr::view(civ3::chars(b)).data()) == 0; }
+bool same_name(char* a, const char* b) { return strcasecmp(civ3::cstr::view(a).data(), civ3::cstr::view(b).data()) == 0; }
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 
@@ -181,7 +179,7 @@ void spawn(Player* p, uint32_t type, int32_t x, int32_t y) {
 
 namespace civ3::units {
 
-City* found_city(Unit* u, gaddr<const char> name, int32_t id) {
+City* found_city(Unit* u, const char* name, int32_t id) {
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	const int32_t viewer = civ3::game::the_interface().screen_player();
 	if (civ3::game::has_debug_bit(&civ3::the_game(), see_everything) ||
@@ -221,7 +219,7 @@ City* found_city(Unit* u, gaddr<const char> name, int32_t id) {
 
 namespace civ3::players {
 
-City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr<const char> name, bool recompute_borders) {
+City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, const char* name, bool recompute_borders) {
 	IdList* cities = &the_city_list();
 	if (cities->last - cities->free_count + 1 >= most_cities) return nullptr;
 	Map* map = &the_map();
@@ -234,7 +232,7 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, gad
 	// At an id the original inlines the city's constructor: the base's and
 	// the vptrs.
 	const bool at_id = id >= 0;
-	City* city(id_list::insert(cities, id, [&]() -> gaddr<void> {
+	City* city = civ3::cast<City*>(id_list::insert(cities, id, [&]() -> void* {
 		City* mem(civ3::cast<City*>(crt::operator_new(city_size)));
 		if (!mem) return nullptr;
 		if (!at_id) return civ3::game::city_construct(mem);
@@ -243,7 +241,7 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, gad
 		made->io.vtable = CIV3_VTABLE(city_vtable);
 		made->item_vtable = CIV3_VTABLE(city_item_vtable);
 		return mem;
-	}).as<City*>());
+	}));
 	if (!city) return city;
 	// Until its set-up the city is no player's: the corruption of the city
 	// that stops working the tile counts its owner's cities in the list,
@@ -297,13 +295,13 @@ City* create_city(Player* p, int32_t x, int32_t y, int32_t race, int32_t id, gad
 
 // The original formats its numbers into buffers of its frame and adds them
 // from there.
-void next_city_name(Player* p, gaddr<char> name, City* city) {
-	const gaddr<char> temp = civ3::temp_str().ptr();
+void next_city_name(Player* p, char* name, City* city) {
+	char* const temp = civ3::temp_str().ptr();
 	const auto language = [&] { return civ3::language(); };
 	const auto label = [&] {
-		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[civ3::labels::new_city / 4]);
+		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(civ3::labels::new_city / 4)]);
 	};
-	civ3::chars(name)[0] = 0;
+	name[0] = 0;
 	int32_t n = p->next_city_name;
 	for (bool unique = false; !unique; ++n) {
 		civ3::temp_str()[0] = 0;
@@ -312,7 +310,7 @@ void next_city_name(Player* p, gaddr<char> name, City* city) {
 			append(std::to_string(n / 2 + 1));
 		} else {
 			const int32_t k = civ3::checked_rem(n, count, "player_next_city_name"), round = civ3::checked_div(n, count, "player_next_city_name");
-			const gaddr<char> listed = civ_of(p->race)->city_names[k].text.ptr();
+			char* const listed = civ_of(p->race)->city_names[k].text.ptr();
 			// An odd round's names are new: Neo-Tokyo, else "New" and the
 			// name, but for a name that starts with it.
 			if (round & 1) {
@@ -320,8 +318,8 @@ void next_city_name(Player* p, gaddr<char> name, City* city) {
 				if (language() == 0 && same_name(listed, ::source_literals::str_tokyo.ptr())) {
 					append(::source_literals::str_neo.ptr());
 				} else {
-					const gaddr<char> first = label();
-					if (strncasecmp(civ3::cstr::view(civ3::chars(first)).data(), civ3::cstr::view(civ3::chars(listed)).data(), civ3::cstr::view(civ3::chars(first)).size()) != 0) {
+					char* const first = label();
+					if (strncasecmp(civ3::cstr::view(first).data(), civ3::cstr::view(listed).data(), civ3::cstr::view(first).size()) != 0) {
 						append(label());
 						append(::civ3::source_literals::str_space.ptr());
 					}
@@ -350,7 +348,7 @@ void next_city_name(Player* p, gaddr<char> name, City* city) {
 		for (int32_t i = 0; unique && i <= cities->last; ++i) {
 			City* other = find_city(cities, i);
 			if (!other || other == city) continue;
-			if (!civ3::chars(name)[0] || same_name(other->name.ptr(), name)) unique = false;
+			if (!name[0] || same_name(other->name.ptr(), name)) unique = false;
 		}
 	}
 	p->next_city_name = civ3::checked_rem(n, civ_of(p->race)->city_name_count, "player_next_city_name");
@@ -365,13 +363,12 @@ namespace civ3::cities {
 // ring has them in other argument slots, which nothing reads after it); the
 // new citizen's index, and before it the timers'
 // zero, in the argument slot of recompute_borders.
-void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, gaddr<const char> name, bool recompute_borders) {
-	civ3::storage_t<int32_t> dx_storage = static_cast<int32_t>(race);
-	civ3::storage_t<int32_t> local_storage{};
+void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race, const char* name, bool recompute_borders) {
+	int32_t dx_storage = static_cast<int32_t>(race);
+	int32_t local{};
 
-	civ3::storage_t<int32_t> dy_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	const auto local = civ3::local_view<int32_t>(local_storage);
+	int32_t dy_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	city->id = id;
 	city->y = static_cast<int16_t>(y);
 	city->rally_x = -1;
@@ -379,10 +376,10 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	city->x = static_cast<int16_t>(x);
 	city->owner = static_cast<uint8_t>(owner);
 	city->name[0] = 0;
-	if (name && civ3::chars(name)[0])
+	if (name && name[0])
 		lstrcpyn(city->name.ptr(), name, name_size);
 	else
-		players::next_city_name(civ3::player(owner), city->name.ptr().as<char>(), city);
+		players::next_city_name(civ3::player(owner), civ3::cast<char*>(city->name.ptr()), city);
 
 	city->resources = 0;
 	renew_citizens(city);
@@ -463,15 +460,15 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 	city->extra_shields = 0;
 	city->timer_count = civ3::the_scenario().building_count;
 	const uint32_t count = static_cast<uint32_t>(civ3::the_scenario().building_count);
-	local.set(0);
+	local = 0;
 	const auto size = [&] {
-		const gaddr<int32_t> first = city->timers();
-		return first ? static_cast<uint32_t>(city->timers_last().as<uint8_t>() - first.as<uint8_t>()) >> 2 : 0u;
+		int32_t* const first = city->timers();
+		return first ? static_cast<uint32_t>(civ3::cast<uint8_t*>(city->timers_last()) - civ3::cast<uint8_t*>(first)) >> 2 : 0u;
 	};
 	// The vector is its allocator byte and the three pointers after it.
 	biq::IntVector* timers = &city->timer_vector;
 	if (size() < count)
-		int_vector::insert(timers, city->timers_last(), count - size(), local.ptr());
+		int_vector::insert(timers, city->timers_last(), count - size(), &local);
 	else if (count < int_vector::size(timers))
 		int_vector::erase(timers, &city->timers()[static_cast<int32_t>(count)], city->timers_last());
 	for (int32_t k = 0; k < civ3::the_scenario().building_count; ++k) city->timers()[k] = 0;
@@ -489,10 +486,10 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 
 	// Its citizen.
 	if (city->population.size < citizens_most) {
-		Citizen* z = civ3::citizens::add_to(&city->citizens, local.ptr());
+		Citizen* z = civ3::citizens::add_to(&city->citizens, &local);
 		if (z) {
 			const int32_t nationality = race == -1 ? civ3::player(city->owner)->race : race;
-			civ3::citizens::init(z, local.get(), city->id, nationality);
+			civ3::citizens::init(z, local, city->id, nationality);
 			const int32_t more = city->population.size + 1;
 			city->population.size = more >= INT32_MAX ? INT32_MAX : more;
 			recompute_yields_and_happiness(city);
@@ -560,11 +557,11 @@ void set_up(City* city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t
 void set_flip_grace(City* city, int32_t turns) {
 	int32_t turns_slot_storage = turns;
 
-	civ3::storage_t<int32_t> dy_storage{};
-	const auto dx = civ3::local_view<int32_t>(turns_slot_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t& dx = turns_slot_storage, &dy = dy_storage;
 	city->flip_grace = turns;
 	for (int32_t k = 1; k < flip_tiles; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		Map* map = &the_map();
 		const int32_t x = civ3::map::wrap_coord(city->x + dx, map->width, map->wrap_flags & Map::wraps_x);
 		const int32_t y = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);

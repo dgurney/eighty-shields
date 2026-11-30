@@ -2,7 +2,7 @@
 
 #include "ai_movement.h"
 #include "civ3/game/clamp.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/crt/runtime.h"
@@ -32,14 +32,11 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
-using civ3::gaddr;
 namespace biq = civ3::biq;
 
 using namespace civ3::units::ai_movement;
@@ -118,10 +115,10 @@ void ai_carrier(Unit* u) {
 	}
 	if (ai_wait_for_escorts(u)) return;
 	civ3::TradeNet* net = &civ3::the_trade_net();
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr();
+	int32_t length_storage{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage, *length = &length_storage;
 	const auto bombers = [&] { return civ3::player(u->owner)->units_by_strategy[6] > 0; };
 	int32_t best = 9999, tx = -1, ty = -1;
 	// The nearest empty tile of its sea within the range of (x, y) by the
@@ -131,19 +128,19 @@ void ai_carrier(Unit* u) {
 		const int32_t tiles = side * side;
 		for (int32_t n = 1; n < tiles; ++n) {
 			map::neighbor_offset(n, dx, dy);
-			const int32_t nx = map::wrap_x(map, x + civ3::deref(dx));
-			const int32_t ny = map::wrap_y(map, y + civ3::deref(dy));
+			const int32_t nx = map::wrap_x(map, x + (*dx));
+			const int32_t ny = map::wrap_y(map, y + (*dy));
 			if (!civ3::map::in_bounds(map, nx, ny)) continue;
 			if (static_cast<int16_t>(civ3::map::tile_at(map, nx, ny)->get_landmass()) != sea ||
 			    map::count_units_at(nx, ny, 2, 0xb, -1, -1) != 0)
 				continue;
 			if (trade_net::set_unit_path(net, u->x, u->y, nx, ny, u, u->owner, 1u, length) > 0 &&
-			    civ3::deref(length) < best)
-				best = civ3::deref(length), tx = nx, ty = ny;
+			    (*length) < best)
+				best = (*length), tx = nx, ty = ny;
 		}
 	};
 	const auto head = [&] {
-		return trade_net::set_unit_path(net, u->x, u->y, tx, ty, u, u->owner, 0x101u, gaddr<int32_t>(nullptr));
+		return trade_net::set_unit_path(net, u->x, u->y, tx, ty, u, u->owner, 0x101u, static_cast<int32_t*>(nullptr));
 	};
 	if (bombers()) {
 		IdList* cities = &the_city_list();
@@ -181,7 +178,7 @@ void ai_carrier(Unit* u) {
 			const int32_t far_y = ay < 0 ? 0 - ay : ay;
 			const int32_t larger = far_x > far_y ? far_x : far_y, smaller = far_x < far_y ? far_x : far_y;
 			const int32_t d = larger - ((far_y + far_x) / 2 - smaller + 1) / 2;
-			civ3::deref(length) = d;
+			(*length) = d;
 			if (d < best) best = d, target = city;
 		}
 		if (target) {
@@ -211,22 +208,22 @@ void ai_naval_missile(Unit* u) {
 	const int32_t sea = static_cast<int32_t>(u->adjacent_sea());
 	IdList* units = &the_unit_list();
 	TileUnits* list = &the_tile_units();
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::storage_t<int32_t> next_slot_storage{};
-	const gaddr<int32_t> next_slot = civ3::local_view<int32_t>(next_slot_storage).ptr(), dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr();
+	int32_t length_storage{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t next_slot_storage{};
+	int32_t* const next_slot = &next_slot_storage, *dx = &dx_storage, *dy = &dy_storage, *length = &length_storage;
 	int32_t range = 0x16a;
 	for (auto id = civ3::map::first_unit_at(u->x, u->y, next_slot);
 	     id != -1;) {
 		if (Unit* m = find_unit(units, id); m && m->container == u->id && civ3::scenario::unit_type(m->type)->bombard_range <= range)
 			range = civ3::scenario::unit_type(m->type)->bombard_range;
-		const int32_t slot = civ3::deref(next_slot);
+		const int32_t slot = (*next_slot);
 		if (list->slots && slot >= 0 && slot <= list->last) {
-			civ3::deref(next_slot) = list->slots[slot].next;
+			(*next_slot) = list->slots[slot].next;
 			id = list->slots[slot].unit;
 		} else {
-			civ3::deref(next_slot) = -1;
+			(*next_slot) = -1;
 			id = list->no_unit;
 		}
 	}
@@ -246,8 +243,8 @@ void ai_naval_missile(Unit* u) {
 		int32_t best = 0, tx = -1, ty = -1;
 		for (int32_t n = 1; n < 9; ++n) {
 			map::neighbor_offset(n, dx, dy);
-			const int32_t x = map::wrap_x(map, civ3::deref(dx) + u->x);
-			const int32_t y = map::wrap_y(map, u->y + civ3::deref(dy));
+			const int32_t x = map::wrap_x(map, (*dx) + u->x);
+			const int32_t y = map::wrap_y(map, u->y + (*dy));
 			if (!civ3::map::in_bounds(map, x, y) ||
 			    static_cast<int16_t>(civ3::map::tile_at(map, x, y)->get_landmass()) != sea)
 				continue;
@@ -258,7 +255,7 @@ void ai_naval_missile(Unit* u) {
 		}
 		if (!civ3::map::in_bounds(map, tx, ty)) return wait();
 		if (!the_game().ai_patrol || !((static_cast<uint32_t>(u->id) ^ ~static_cast<uint32_t>(the_game().turn)) & 1)) return stay();
-		const int32_t d = trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, tx, ty, u, u->owner, 0x81u, gaddr<int32_t>(nullptr));
+		const int32_t d = trade_net::set_unit_path(&civ3::the_trade_net(), u->x, u->y, tx, ty, u, u->owner, 0x81u, static_cast<int32_t*>(nullptr));
 		if (d <= 0) return wait();
 		civ3::units::set_escortee(u, -1);
 		u->step(d, true);
@@ -285,7 +282,7 @@ void ai_naval_missile(Unit* u) {
 	civ3::TradeNet* net = &civ3::the_trade_net();
 	IdList* cities = &the_city_list();
 	const auto head = [&](int32_t x, int32_t y) {
-		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, 0x101u, gaddr<int32_t>(nullptr));
+		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, 0x101u, static_cast<int32_t*>(nullptr));
 	};
 	if (carried() == 0) {
 		City* here = map::city_at(u->x, u->y);
@@ -311,8 +308,8 @@ void ai_naval_missile(Unit* u) {
 					break;
 				}
 				if (trade_net::set_unit_path(net, u->x, u->y, city->x, city->y, u, u->owner, 1u, length) > 0 &&
-				    civ3::deref(length) < best)
-					best = civ3::deref(length), found = city;
+				    (*length) < best)
+					best = (*length), found = city;
 			}
 		}
 		if (found) {
@@ -338,15 +335,15 @@ void ai_naval_missile(Unit* u) {
 				const int32_t tiles = side * side;
 				for (int32_t n = 1; n < tiles; ++n) {
 					map::neighbor_offset(n, dx, dy);
-					const int32_t x = map::wrap_x(map, city->x + civ3::deref(dx));
-					const int32_t y = map::wrap_y(map, city->y + civ3::deref(dy));
+					const int32_t x = map::wrap_x(map, city->x + (*dx));
+					const int32_t y = map::wrap_y(map, city->y + (*dy));
 					if (!civ3::map::in_bounds(map, x, y) ||
 					    static_cast<int16_t>(civ3::map::tile_at(map, x, y)->get_landmass()) != sea ||
 					    map::count_units_at(x, y, 2, 0x11, -1, -1) != 0)
 						continue;
 					if (trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, 1u, length) > 0 &&
-					    civ3::deref(length) < best)
-						best = civ3::deref(length), most = value, tx = x, ty = y;
+					    (*length) < best)
+						best = (*length), most = value, tx = x, ty = y;
 				}
 			}
 			if (!civ3::map::in_bounds(map, tx, ty)) continue;
@@ -373,11 +370,11 @@ void ai_naval_power(Unit* u) {
 	const int32_t sea = static_cast<int32_t>(u->adjacent_sea());
 	civ3::TradeNet* net = &civ3::the_trade_net();
 	IdList* cities = &the_city_list();
-	civ3::storage_t<int32_t> attack_length_storage{};
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr(), attack_length = civ3::local_view<int32_t>(attack_length_storage).ptr();
+	int32_t attack_length_storage{};
+	int32_t length_storage{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage, *length = &length_storage, *attack_length = &attack_length_storage;
 	const auto tile_at = [&](int32_t x, int32_t y) { return civ3::map::tile_at(map, x, y); };
 	const auto land_of = [&](int32_t x, int32_t y) { return static_cast<int16_t>(tile_at(x, y)->get_landmass()); };
 	const auto ability = [&](int32_t a) { return has_ability(u, a); };
@@ -399,8 +396,8 @@ void ai_naval_power(Unit* u) {
 	// bits as the code keeps it, if it is on the map.
 	const auto around = [&](int32_t n, int32_t x, int32_t y, int32_t& nx, int32_t& ny) {
 		map::neighbor_offset(n, dx, dy);
-		nx = map::wrap_x(map, x + civ3::deref(dx)) & 0xFFFF;
-		ny = map::wrap_y(map, civ3::deref(dy) + y) & 0xFFFF;
+		nx = map::wrap_x(map, x + (*dx)) & 0xFFFF;
+		ny = map::wrap_y(map, (*dy) + y) & 0xFFFF;
 		return nx < map->width && ny < map->height;
 	};
 	const auto tiles_in = [&](int32_t range) {
@@ -426,7 +423,7 @@ void ai_naval_power(Unit* u) {
 		return units::count_at(u, static_cast<uint32_t>(filter), -1, 1, -1);
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u->x == x && u->y == y; };
-	const auto path = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> len) {
+	const auto path = [&](int32_t x, int32_t y, uint32_t flags, int32_t* len) {
 		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, len);
 	};
 	const auto landmasses = [&] {
@@ -492,7 +489,7 @@ void ai_naval_power(Unit* u) {
 				if (value < aggression * 8 + 0x100) continue;
 				if (!held) value = unguarded(u, x, y, value);
 				if (value <= best || path(x, y, 0x81u, attack_length) <= 0) continue;
-				const int32_t len = civ3::deref(attack_length);
+				const int32_t len = (*attack_length);
 				int32_t turns = 0;
 				if (len > 0) {
 					turns = path_turns(u, len, fn);
@@ -502,7 +499,7 @@ void ai_naval_power(Unit* u) {
 				if (turns <= fewest) fewest = turns, best = value, tx = x, ty = y;
 			}
 			if (civ3::map::in_bounds(map, tx, ty))
-				if (const int32_t d = path(tx, ty, 0x181u, gaddr<int32_t>(nullptr)); d != 0) return d;
+				if (const int32_t d = path(tx, ty, 0x181u, static_cast<int32_t*>(nullptr)); d != 0) return d;
 		}
 		if (u->damage > 0 && settle(0x1b)) return -2;
 		if (bombards()) {
@@ -525,11 +522,11 @@ void ai_naval_power(Unit* u) {
 		}
 		int32_t best = 9999, tx = -1, ty = -1;
 		const auto consider = [&](int32_t x, int32_t y) {
-			if (path(x, y, 1u, length) > 0 && civ3::deref(length) < best) best = civ3::deref(length), tx = x, ty = y;
+			if (path(x, y, 1u, length) > 0 && (*length) < best) best = (*length), tx = x, ty = y;
 		};
 		const auto head = [&]() -> int32_t {
 			if (!civ3::map::in_bounds(map, tx, ty)) return 0;
-			return path(tx, ty, 0x101u, gaddr<int32_t>(nullptr));
+			return path(tx, ty, 0x101u, static_cast<int32_t*>(nullptr));
 		};
 		if (map->tile_count) {
 			each_tile([&](int32_t x, int32_t y) {
@@ -657,7 +654,7 @@ void ai_naval_power(Unit* u) {
 				value = unguarded(u, mx, my, value);
 			}
 			if (value <= 0 || value < most || path(mx, my, 0x81u, length) <= 0) return true;
-			const int32_t len = civ3::deref(length);
+			const int32_t len = (*length);
 			if (holder == 0 && len > 0) {
 				const int32_t spare = max_move_points(u) - u->moves_used;
 				const int32_t left = spare < 0 ? 0 : spare > 9999 ? 9999 : spare;
@@ -668,7 +665,7 @@ void ai_naval_power(Unit* u) {
 			return true;
 		});
 		if (!civ3::map::in_bounds(map, tx, ty)) return -1;
-		return path(tx, ty, 0x181u, gaddr<int32_t>(nullptr));
+		return path(tx, ty, 0x181u, static_cast<int32_t*>(nullptr));
 	};
 	if (direction == 0) {
 		direction = decide();
@@ -686,11 +683,11 @@ void ai_naval_power(Unit* u) {
 		civ3::map::nearest_city(x, y, u->owner, -1, -1, -1, nullptr);
 		const int32_t draw =
 		    civ3::map::nearest_city_steps() < 10 ? random::draw(&the_game().random, 0x100) & 0xFFFF : 0;
-		if (draw > best && path(x, y, 0x81u, gaddr<int32_t>(nullptr)) > 0) best = draw, tx = x, ty = y;
+		if (draw > best && path(x, y, 0x81u, static_cast<int32_t*>(nullptr)) > 0) best = draw, tx = x, ty = y;
 	}
 	if (civ3::map::in_bounds(map, tx, ty)) {
 		if (!the_game().ai_patrol || !((static_cast<uint32_t>(u->id) ^ ~static_cast<uint32_t>(the_game().turn)) & 1)) return fortify();
-		if (const int32_t d = path(tx, ty, 0x81u, gaddr<int32_t>(nullptr)); d > 0) {
+		if (const int32_t d = path(tx, ty, 0x81u, static_cast<int32_t*>(nullptr)); d > 0) {
 			civ3::units::set_escortee(u, -1);
 			u->step(d, true);
 			return;
@@ -702,12 +699,12 @@ void ai_naval_power(Unit* u) {
 // 0x0045a170 weights candidate ports using the last tile scanned this turn.
 // Without a scan, the original reads unset coordinates. Use no tile in that case.
 void ai_naval_transport(Unit* u) {
-	civ3::storage_t<int32_t> direction_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> walk_next_storage{};
-	civ3::storage_t<int32_t> next_storage{};
-	civ3::storage_t<int32_t> next_value{};
+	int32_t direction_storage{};
+	int32_t dx_storage{};
+	int32_t dy_storage{};
+	int32_t walk_next_storage{};
+	int32_t next_storage{};
+	int32_t next_value{};
 	constexpr const char* fn = "unit_ai_naval_transport";
 	Map* map = &the_map();
 	civ3::TradeNet* net = &civ3::the_trade_net();
@@ -715,14 +712,14 @@ void ai_naval_transport(Unit* u) {
 	IdList* cities = &the_city_list();
 	TileUnits* list = &the_tile_units();
 	Player* owner = civ3::player(u->owner);
-	civ3::storage_t<int32_t> ndy_storage{};
-	civ3::storage_t<int32_t> ndx_storage{};
-	civ3::storage_t<int32_t> length_storage{};
-	civ3::storage_t<int32_t> sea_of_storage{};
-	civ3::storage_t<int32_t> dir_storage{};
-	const gaddr<int32_t> dir(civ3::local_view<int32_t>(dir_storage).ptr()), sea_of(civ3::local_view<int32_t>(sea_of_storage).ptr()),
-	    length(civ3::local_view<int32_t>(length_storage).ptr()), ndx(civ3::local_view<int32_t>(ndx_storage).ptr()), ndy(civ3::local_view<int32_t>(ndy_storage).ptr());
-	const auto F = [&](gaddr<int32_t> a) { return civ3::deref(a); };
+	int32_t ndy_storage{};
+	int32_t ndx_storage{};
+	int32_t length_storage{};
+	int32_t sea_of_storage{};
+	int32_t dir_storage{};
+	int32_t* const dir(&dir_storage), *sea_of(&sea_of_storage),
+	    *length(&length_storage), *ndx(&ndx_storage), *ndy(&ndy_storage);
+	const auto F = [&](int32_t* a) -> decltype(auto) { return (*a); };
 	const int32_t sea = static_cast<int32_t>(u->adjacent_sea());
 	// From below the path's length, which the port search reads after asking
 	// the capital's landmass.
@@ -730,7 +727,7 @@ void ai_naval_transport(Unit* u) {
 		return civ3::map::tile_at(map, x, y)->get_landmass();
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u->x == x && u->y == y; };
-	const auto path = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> len) {
+	const auto path = [&](int32_t x, int32_t y, uint32_t flags, int32_t* len) {
 		return trade_net::set_unit_path(net, u->x, u->y, x, y, u, u->owner, flags, len);
 	};
 	const auto clear_target = [&] { u->target_x = -1, u->target_y = -1; };
@@ -748,22 +745,22 @@ void ai_naval_transport(Unit* u) {
 	};
 	const auto turns = [&](int32_t len) { return path_turns(u, len, fn); };
 	// The walk of a tile's units by tile_units_get, `next` in the frame.
-	const auto walk = [&](int32_t first, gaddr<int32_t> next, auto&& visit) {
+	const auto walk = [&](int32_t first, int32_t* next, auto&& visit) {
 		for (int32_t id = first; id != -1;) {
 			if (Unit* k = find_unit(units, id); k && !visit(k)) return;
 			const int32_t slot = F(next);
 			if (list->slots && slot >= 0 && slot <= list->last) {
-				civ3::deref(next) = list->slots[slot].next;
+				(*next) = list->slots[slot].next;
 				id = list->slots[slot].unit;
 			} else {
-				civ3::deref(next) = -1;
+				(*next) = -1;
 				id = list->no_unit;
 			}
 		}
 	};
 	// The tile's unit from below the path's length too, which the port
 	// search reads after its walk.
-	const auto first_unit = [&](Tile* t, gaddr<int32_t> next) {
+	const auto first_unit = [&](Tile* t, int32_t* next) {
 		return tile_units::get(list, static_cast<int32_t>(t->get_unit()), next);
 	};
 	const auto tile_count = [&] { return int32_t{map->tile_count}; };
@@ -799,8 +796,8 @@ void ai_naval_transport(Unit* u) {
 		return fortify();
 	}
 	if (ai_wait_for_ready_escorts(u)) return;
-	civ3::local_view<int32_t>(direction_storage) = static_cast<int8_t>(pop_next_move(u));
-	int32_t direction = civ3::local_view<int32_t>(direction_storage);
+	direction_storage = static_cast<int8_t>(pop_next_move(u));
+	int32_t direction = direction_storage;
 	const auto alive_after = [&] {
 		const int32_t left = civ3::clamp_int(max_hit_points(u) - u->damage, 0, 9999);
 		return left != 0;
@@ -851,7 +848,7 @@ void ai_naval_transport(Unit* u) {
 							}
 							if (!allowed && holder != -1 && holder != u->owner) return;
 							const int32_t d = map::distance(map, x, y, hx, hy);
-							civ3::deref(length) = d;
+							(*length) = d;
 							if (d < nearest) nearest = d, way = F(dir), tx = x, ty = y;
 						});
 					if (map::in_bounds(map, tx, ty)) {
@@ -863,7 +860,7 @@ void ai_naval_transport(Unit* u) {
 						}
 						if (path(nx, ny, 1u, length) > 0) {
 							u->target_x = tx, u->target_y = ty;
-							if (const int32_t d = path(nx, ny, 0x101u, gaddr<int32_t>(nullptr)); d != 0) return d;
+							if (const int32_t d = path(nx, ny, 0x101u, static_cast<int32_t*>(nullptr)); d != 0) return d;
 						}
 					}
 				}
@@ -877,7 +874,7 @@ void ai_naval_transport(Unit* u) {
 					fortify();
 					return -2;
 				}
-				const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), walk_next = civ3::local_view<int32_t>(walk_next_storage).ptr();
+				int32_t* const dx = &dx_storage, *dy = &dy_storage, *walk_next = &walk_next_storage;
 				for (int32_t n = 0; n < 0xa9; ++n) {
 					map::neighbor_offset(n, dx, dy);
 					const int32_t x = map::wrap_x(map, F(dx) + u->x);
@@ -888,14 +885,14 @@ void ai_naval_transport(Unit* u) {
 							    !map::city_at(k->x, k->y) || path(k->x, k->y, 1u, length) == 0)
 								return true;
 							const int32_t d = map::distance(map, u->x, u->y, k->x, k->y);
-							civ3::deref(length) = d;
+							(*length) = d;
 							if (d < nearest) nearest = d, tx = k->x, ty = k->y;
 							return true;
 						});
 					if (nearest <= 0) break;
 				}
 				if (civ3::map::in_bounds(map, tx, ty))
-					if (const int32_t d = path(tx, ty, 0x101u, gaddr<int32_t>(nullptr)); d != 0) return d;
+					if (const int32_t d = path(tx, ty, 0x101u, static_cast<int32_t*>(nullptr)); d != 0) return d;
 			}
 		}
 		if (count_with(0xb, 0xd, u->id, -1) > 0) {
@@ -909,7 +906,7 @@ void ai_naval_transport(Unit* u) {
 							if (y == 0 || y >= map->height - 1 || !coast(x, y)) return;
 							const int32_t holder = map::holder_at(x, y, -1, true);
 							if ((holder != -1 && holder != u->owner) || !site_unclaimed(u, x, y)) return;
-							const int32_t value = ai::city_site_value(&the_game(), x, y, u->owner, false, gaddr<int32_t>(nullptr));
+							const int32_t value = ai::city_site_value(&the_game(), x, y, u->owner, false, static_cast<int32_t*>(nullptr));
 							if (value <= most) return;
 							int32_t nx, ny;
 							offshore(F(dir), x, y, nx, ny);
@@ -932,13 +929,13 @@ void ai_naval_transport(Unit* u) {
 					}
 					if (!(u->damage != 0 && fewest > 0 && turns(fewest) > 1)) {
 						u->target_x = site_x, u->target_y = site_y;
-						if (const int32_t d = path(tx, ty, 0x101u, gaddr<int32_t>(nullptr)); d != 0) return d;
+						if (const int32_t d = path(tx, ty, 0x101u, static_cast<int32_t*>(nullptr)); d != 0) return d;
 					}
 				}
 			}
 		}
 		if (tile::has_city(civ3::map::tile_at(map, u->x, u->y))) {
-			const gaddr<int32_t> next = civ3::local_view<int32_t>(next_storage).ptr();
+			int32_t* const next = &next_storage;
 			walk(civ3::map::first_unit_at(u->x, u->y, next), next, [&](Unit* k) {
 				if (k->container == u->id && strategy(k->type, 13)) disembark(k, -1, -1);
 				return true;
@@ -967,7 +964,7 @@ void ai_naval_transport(Unit* u) {
 					    (!attackers || (!owner->at_war[holder] && !(owner->contact[holder] & 0x20))))
 						return;
 					const int32_t d = map::distance(map, x, y, goal->x, goal->y);
-					civ3::deref(length) = d;
+					(*length) = d;
 					if (d >= nearest || !can_disembark_anything(u, x, y)) return;
 					nearest = d, way = F(dir), cx = x, cy = y;
 				});
@@ -980,7 +977,7 @@ void ai_naval_transport(Unit* u) {
 			}
 			if (path(nx, ny, 1u, length) <= 0) continue;
 			Continent* continent = &civ3::the_map().continents[k];
-			if (continent->tile_count < 0x15) civ3::deref(length) = F(length) * 2;
+			if (continent->tile_count < 0x15) (*length) = F(length) * 2;
 			if (F(length) < fewest) fewest = F(length), site_x = cx, site_y = cy, tx = nx, ty = ny;
 		}
 		if (!civ3::map::in_bounds(map, tx, ty) || !civ3::map::in_bounds(map, site_x, site_y)) return 0;
@@ -990,7 +987,7 @@ void ai_naval_transport(Unit* u) {
 		}
 		if (u->damage != 0 && fewest > 0 && turns(fewest) > 1) return 0;
 		u->target_x = site_x, u->target_y = site_y;
-		return path(tx, ty, 0x101u, gaddr<int32_t>(nullptr));
+		return path(tx, ty, 0x101u, static_cast<int32_t*>(nullptr));
 	};
 	if (direction == 0) {
 		direction = loaded();
@@ -1018,7 +1015,7 @@ void ai_naval_transport(Unit* u) {
 	if (direction != 0) return go(direction);
 	// With nothing else to do.
 	if (tile::has_city(civ3::map::tile_at(map, u->x, u->y))) {
-		const gaddr<int32_t> next = civ3::local_view<int32_t>(next_storage).ptr();
+		int32_t* const next = &next_storage;
 		const int32_t first =
 		    map::in_bounds(map, u->x, u->y) ? first_unit(map::tile_at(u->x, u->y), next) : -1;
 		walk(first, next, [&](Unit* k) {
@@ -1066,14 +1063,14 @@ void ai_naval_transport(Unit* u) {
 				}
 				if (path(city->x, city->y, 1u, length) <= 0) continue;
 				const int32_t count = civ3::player(u->owner)->cities_on_landmass[k];
-				civ3::deref(length) = F(length) + 100 / (count < 1 ? 1 : count);
+				(*length) = F(length) + 100 / (count < 1 ? 1 : count);
 				// The game's: the tile asked after is the last search's, not the
 				// city's.
 				if (first && captives && scanned && map::in_bounds(map, last_x, last_y)) {
-					const gaddr<int32_t> next = civ3::local_view<int32_t>(next_value).ptr();
+					int32_t* const next = &next_value;
 					walk(first_unit(civ3::map::tile_at(map, last_x, last_y), next), next, [&](Unit* k2) {
 						if (k2->captive_race == -1) return true;
-						civ3::deref(length) = F(length) / 4;
+						(*length) = F(length) / 4;
 						return false;
 					});
 				}
@@ -1081,8 +1078,8 @@ void ai_naval_transport(Unit* u) {
 					const auto connected = [&](City* place) {
 						return civ3::map::tile_at(map, place->x, place->y)->connected_city[u->owner];
 					};
-					if (connected(city) != connected(capital)) civ3::deref(length) = F(length) * 2;
-					if (land_of(capital->x, capital->y) != k) civ3::deref(length) = F(length) * 2;
+					if (connected(city) != connected(capital)) (*length) = F(length) * 2;
+					if (land_of(capital->x, capital->y) != k) (*length) = F(length) * 2;
 				}
 				if (F(length) < fewest) fewest = F(length), found = city;
 			}
@@ -1096,12 +1093,12 @@ void ai_naval_transport(Unit* u) {
 			return;
 		}
 		clear_target();
-		go(path(city->x, city->y, 0x101u, gaddr<int32_t>(nullptr)));
+		go(path(city->x, city->y, 0x101u, static_cast<int32_t*>(nullptr)));
 	};
 	if (const auto [city, at] = port(true); city) {
 		if (city == at) return head_for(city, at);
 		clear_target();
-		if (const int32_t d = path(city->x, city->y, 0x101u, gaddr<int32_t>(nullptr)); d != 0) return go(d);
+		if (const int32_t d = path(city->x, city->y, 0x101u, static_cast<int32_t*>(nullptr)); d != 0) return go(d);
 	}
 	if (civ3::player(u->owner)->units_by_strategy[8] == 0 && owner->units_in_production[8] == 0 &&
 	    civ3::units::attack_strength(u) > 0 &&

@@ -7,7 +7,7 @@
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/unit_state.h"
@@ -51,12 +51,10 @@ CIV3_STRING(str_ship_sunk, "SHIPSUNK");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::IntVector;
@@ -80,7 +78,7 @@ constexpr uint32_t units_lost = 17;
 
 
 int32_t screen_id() { return civ3::player(civ3::game::the_interface().screen_player())->id; }
-civ3::gaddr<char> name_of(Unit* u) {
+char* name_of(Unit* u) {
 	return u->name[0] ? u->name.ptr() : civ3::scenario::unit_type(u->type)->name.ptr();
 }
 
@@ -93,7 +91,7 @@ bool type_has(int32_t type, int32_t ability) {
 int32_t draw(uint32_t limit) {
 	return civ3::random::draw(&civ3::the_game().random, limit) & 0xffff;
 }
-void text_param(civ3::gaddr<char> text) {
+void text_param(char* text) {
 	civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 void play_death(Unit* u) {
@@ -119,7 +117,7 @@ void add_shields(City* city, int32_t sum) {
 }
 
 void destroy(IntVector* v) {
-	civ3::crt::operator_delete(civ3::gaddr<void>(v->first));
+	civ3::crt::operator_delete(static_cast<void*>(v->first));
 	v->first = 0;
 	v->last = 0;
 	v->end = 0;
@@ -157,8 +155,8 @@ Unit* upgrade(Unit* u, bool free) {
 			}
 			civ3::units::set_state(made, fortified);
 		}
-		gaddr<char> from = u->name.ptr(), to = made->name.ptr();
-		civ3::cstr::copy(civ3::chars(to), civ3::chars(from));
+		char* from = u->name.ptr(), *to = made->name.ptr();
+		civ3::cstr::copy(to, from);
 		const int32_t level = u->experience;
 		made->experience = level < 0 ? 0 : level > most_experience ? most_experience : level;
 		made->race = u->race;
@@ -253,7 +251,7 @@ bool sacrifice(Unit* u) {
 		else if (!civ3::net::is_multiplayer())
 			play_death(u);
 	}
-	name.assign(civ3::chars(name_of(u)));
+	name.assign((name_of(u)));
 	if (civ3::net::is_multiplayer() && civ3::game::player_is_human(civ3::player(owner)->id)) {
 		if (civ3::net::is_multiplayer()) u->damage = std::max<int32_t>(max_hit_points(u), 0);
 	} else {
@@ -396,7 +394,7 @@ void wake(Unit* u) {
 
 void start_turn(Unit* u) {
 	u->unknown_1ed = 0;
-	const auto lost = [&](gaddr<const char> key, bool show_tile) {
+	const auto lost = [&](const char* key, bool show_tile) {
 		if (u->owner == civ3::game::the_interface().screen_player()) {
 			if (civ3::net::is_multiplayer()) {
 				queue_death(u);
@@ -467,7 +465,7 @@ void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passen
 	const int32_t id = u->id, owner = u->owner, type = u->type;
 	const bool is_king = has(u, UnitType::king);
 	has(u, UnitType::flag_unit);
-	const auto replay = [&](uint32_t kind, int32_t who, gaddr<char> what) {
+	const auto replay = [&](uint32_t kind, int32_t who, char* what) {
 		civ3::replay::add(&civ3::the_replay(), static_cast<uint8_t>(kind), who, u->x, u->y, what, 0);
 	};
 	if (!quiet && is_king && (game->flags & king_games)) replay(replay_king, u->owner, name_of(u));
@@ -577,13 +575,12 @@ void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passen
 }
 
 void leave_group(Unit* u) {
-	civ3::storage_t<int32_t> local_storage{};
-	civ3::Local<int32_t> local = civ3::local_view<int32_t>(local_storage);
+	int32_t local{};
 	UnitEscorters* e = &u->escorters;
 	civ3::biq::IntVector* ids = &e->ids;
 	const auto size = [&] { return civ3::int_vector::size(ids); };
 	const auto first_escorter = [&] {
-		return civ3::find_unit(escorters_next(e, local.ptr(), true));
+		return civ3::find_unit(escorters_next(e, &local, true));
 	};
 	for (uint32_t i = 0; i < size(); ++i) {
 		if (e->first()[static_cast<int32_t>(i)] == -1) continue;
@@ -598,21 +595,21 @@ void leave_group(Unit* u) {
 			v->goto_y = gy;
 		}
 	}
-	for (uint32_t i = 0; e->first() && i < (static_cast<uint32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - e->first().as<uint8_t>()) >> 2)); ++i) {
+	for (uint32_t i = 0; e->first() && i < (static_cast<uint32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(e->first())) >> 2)); ++i) {
 		const int32_t id = e->first()[static_cast<int32_t>(i)];
 		if (id == -1) continue;
 		if (Unit* v = civ3::find_unit(id)) set_escortee(v, -1);
 	}
 	local = 0;
-	civ3::int_vector::resize_entry(ids, 10, local.ptr());
+	civ3::int_vector::resize_entry(ids, 10, &local);
 	for (uint32_t i = 0; i < 10; ++i) e->first()[i] = static_cast<int32_t>(0xFFFFFFFFu);
-	e->count = e->first() ? static_cast<int32_t>(static_cast<int32_t>(e->last().as<uint8_t>() - e->first().as<uint8_t>()) >> 2) : 0;
+	e->count = e->first() ? static_cast<int32_t>(static_cast<int32_t>(civ3::cast<uint8_t*>(e->last()) - civ3::cast<uint8_t*>(e->first())) >> 2) : 0;
 	set_escortee(u, -1);
 	u->group_move = 0;
 	set_state(u, Unit::no_orders);
 }
 
-IntVector* int_vector_construct(IntVector* v, gaddr<const uint8_t> allocator) {
+IntVector* int_vector_construct(IntVector* v, const uint8_t* allocator) {
 	(void)allocator;
 	v->allocator = 0;
 	v->first = 0;

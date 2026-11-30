@@ -25,7 +25,7 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/timer.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/id_list.h"
@@ -66,7 +66,6 @@ CIV3_STRING(str_mp_pbem_question, "MP_PBEM_QUESTION");
 
 namespace {
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Player;
 using civ3::Unit;
@@ -87,8 +86,8 @@ constexpr int32_t loaded_none = 0x521;
 
 bool quitting() { return civ3::quit_game() != 0; }
 // The C runtime's strcmp's equality and strcpy, which the original inlines.
-bool same(civ3::gaddr<char> a, civ3::gaddr<const char> b) { return civ3::cstr::view(civ3::chars(a)) == civ3::cstr::view(civ3::chars(b)); }
-void copy_string(civ3::gaddr<char> to, civ3::gaddr<const char> from) { civ3::cstr::copy(civ3::chars(to), civ3::chars(from)); }
+bool same(char* a, const char* b) { return civ3::cstr::view(a) == civ3::cstr::view(b); }
+void copy_string(char* to, const char* from) { civ3::cstr::copy(to, from); }
 
 // The power ranking's points: of a city's strategic and luxury resources,
 // of a nuclear weapon (ability 0x10), and of an improvement
@@ -330,8 +329,7 @@ void power_ranking(Game*) {
 // end.
 void people_turns() {
 	Game* game = &the_game();
-	civ3::storage_t<int32_t> slot_storage{};
-	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
+	int32_t slot{};
 	int32_t& hotseat_player = game->unknown_158;
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	const auto screen_player = [&] { return ui.screen_player(); };
@@ -348,8 +346,8 @@ void people_turns() {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[k / sizeof(uint32_t)]);
 	};
 	const auto name_param = [&](uint32_t i, int32_t k) {
-		const gaddr<char> name = players::civ_formal_name(player(k));
-		engine::text_param_string(i, name.as<const char>(), -1, -1);
+		char* const name = players::civ_formal_name(player(k));
+		engine::text_param_string(i, civ3::cast<const char*>(name), -1, -1);
 	};
 	// MP_ENTER_PASSWORD with its text field: the password given, or none.
 	const auto enter_password = [&](civ3::game::Popup& popup) {
@@ -366,7 +364,7 @@ void people_turns() {
 		civ3::game::Popup popup(civ3::game::PopupKind::shared);
 		ui.hide_main();
 		ui.end_messages();
-		const gaddr<char> own = player(screen_player())->password.ptr();
+		char* const own = player(screen_player())->password.ptr();
 		if (game->turn == 0 && same(own, ::civ3::source_literals::str_none.ptr())) {
 			enter_password(popup);
 		} else if (!same(own, ::civ3::source_literals::str_none.ptr())) {
@@ -507,7 +505,7 @@ void people_turns() {
 // check, until the quit flag or a game's end. In a network game the
 // network runs it [guess].
 void game_loop(int32_t mode) {
-	civ3::storage_t<uint8_t> loaded_storage{};
+	uint8_t loaded{};
 	civ3::game::Interface& ui = civ3::game::the_interface();
 	// The master password's popup: one frame slot of the original's for
 	// every game this loop starts, each popup built over what the last left.
@@ -516,7 +514,6 @@ void game_loop(int32_t mode) {
 	const auto loading = [] { return civ3::game::the_interface().loading(); };
 	auto&& quit = quit_game();
 	auto&& back = civ3::net::net_globals::back_to_menu();
-	civ3::Local<uint8_t> loaded = civ3::local_view<uint8_t>(loaded_storage);
 	if (mode == 0) ui.new_game();
 	else if (mode == loaded_none) mode = 0;
 	const auto prepare = [&] {
@@ -526,7 +523,7 @@ void game_loop(int32_t mode) {
 		civ3::game::game_prepare_start();
 		civ3::engine::game_prepare_screens();
 	};
-	const auto start = [&] { return ui.front_end(loaded.get() != 0) != 0; };
+	const auto start = [&] { return ui.front_end(loaded != 0) != 0; };
 	prepare();
 	loaded = mode != 0;
 	bool done = false;

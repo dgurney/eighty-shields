@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/window_hooks.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 
 namespace civ3::ui {
@@ -43,7 +43,7 @@ uint32_t menu_bar_choose(MenuBar* self, int32_t id) {
 	if (!parent) return result;
 	// The sound hook is the event object at 0x8c in the parent (0x0062c7c0).
 	constexpr uint32_t menu_sound_hook = (0x8c - offsetof(Window, event_hooks)) / sizeof(uint32_t);
-	WindowEventHook* hook = &*parent->event_hooks[static_cast<int32_t>(menu_sound_hook)];
+	WindowEventHook* hook = parent->event_hooks[static_cast<int32_t>(menu_sound_hook)];
 	if (!hook) return result;
 	hook->notify();
 	return 0u;
@@ -59,11 +59,10 @@ void menu_bar_hover(MenuBar* self, int32_t x, int32_t y) {
 	last_x() = x;
 	// The title's id occupies the original push-ecx slot; all calls go below it.
 
-	civ3::storage_t<uint32_t> id_storage{};
-	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
+	uint32_t id{};
 	RegionMap* titles = &self->titles;
-	if (region_map_at(titles, x, y, id.ptr(), gaddr<uint32_t>(nullptr)) == -1) return;
-	const int32_t open = self->open_menu, title = static_cast<int32_t>(id.get());
+	if (region_map_at(titles, x, y, &id, static_cast<uint32_t*>(nullptr)) == -1) return;
+	const int32_t open = self->open_menu, title = static_cast<int32_t>(id);
 	if (open == title || (self->flags & MenuBar::holds_menu)) return;
 	self->menu_window(open)->close();
 	self->open_menu = title;
@@ -76,11 +75,11 @@ void menu_bar_hover(MenuBar* self, int32_t x, int32_t y) {
 	form->window.refresh();
 
 	// The original reuses the x and y argument slots to convert coordinates.
-	const Local<int32_t> px = civ3::local_view<int32_t>(x_slot_storage), py = civ3::local_view<int32_t>(y_slot_storage);
-	px.set(static_cast<int32_t>(left));
-	py.set(static_cast<int32_t>(height));
-	form->window.menu_to_screen(px.ptr(), py.ptr());
-	context_menu_open(self->entries[title].menu, px.get(), py.get(), 0);
+	int32_t& px = x_slot_storage, &py = y_slot_storage;
+	px = static_cast<int32_t>(left);
+	py = static_cast<int32_t>(height);
+	form->window.menu_to_screen(&px, &py);
+	context_menu_open(self->entries[title].menu, px, py, 0);
 }
 
 } // namespace civ3::ui

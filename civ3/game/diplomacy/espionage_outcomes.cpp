@@ -5,7 +5,7 @@
 #include "civ3/net/state.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -74,7 +74,6 @@ using civ3::Espionage;
 using namespace civ3;
 using civ3::Map;
 using civ3::Player;
-using civ3::gaddr;
 CIV3_GLOBAL(technology_target_city, advisor_city, City*);
 
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -106,7 +105,7 @@ constexpr uint32_t order_improvement = 1, order_unit = 2;
 
 City* city_at(int32_t id) { return civ3::cast<City*>(the_city_list().object(id)); }
 // The name of player q's capital, as the original reads it of no city too.
-gaddr<char> capital_name(int32_t q) {
+char* capital_name(int32_t q) {
 	return city_at(civ3::player(q)->capital)->name.ptr();
 }
 int32_t draw(uint32_t limit) {
@@ -115,28 +114,28 @@ int32_t draw(uint32_t limit) {
 
 // The game's temporary string, set, and appended to, as the original
 // inlines strcpy's and strcat's.
-void set_key(gaddr<const char> s) {
+void set_key(const char* s) {
 	civ3::temp_str()[0] = 0;
 	civ3::temp_append(s);
 }
 
-void text(uint32_t index, gaddr<const char> s) {
+void text(uint32_t index, const char* s) {
 	civ3::engine::text_param_string(index, s, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
-gaddr<char> government_title(int32_t q) {
+char* government_title(int32_t q) {
 	const int32_t government = civ3::player(q)->government;
 	const int32_t gender = players::leader_gender(civ3::player(q));
 	return civ3::biq::government::leader_title(&civ3::leader_titles(), government, gender);
 }
 template <auto Name>
-civ3::gaddr<char> of_player(int32_t q) {
+char* of_player(int32_t q) {
 	return Name(civ3::player(q));
 }
-void tell(civ3::game::Popup& popup, gaddr<const char> key) {
+void tell(civ3::game::Popup& popup, const char* key) {
 	popup.text(key, static_cast<int32_t>(none), nullptr, 0);
 	popup.show();
 }
-void summary(gaddr<const char> key) {
+void summary(const char* key) {
 	civ3::game::the_interface().notice(key, civ3::game::NoticeAction::none);
 }
 // The spy's leader as the victim learns of it: the title, name and noun.
@@ -154,7 +153,7 @@ void caught(Espionage* e, City* city) {
 // The thefts of a tech and of the world map caught: the incident, then the
 // spy's person told on the screen of the capital, the city, the victim's
 // leader's title and name, or the victim's person told in the log.
-void theft_caught(Espionage* e, City* city, civ3::game::Popup& popup, gaddr<const char> told, gaddr<const char> logged) {
+void theft_caught(Espionage* e, City* city, civ3::game::Popup& popup, const char* told, const char* logged) {
 	caught(e, city);
 	if (e->owner == civ3::game::the_interface().screen_player()) {
 		text(0, capital_name(city->owner));
@@ -169,10 +168,10 @@ void theft_caught(Espionage* e, City* city, civ3::game::Popup& popup, gaddr<cons
 }
 
 template <class Wrap>
-void reveal_around(Player* p, int32_t x, int32_t y, gaddr<int32_t> dx, gaddr<int32_t> dy, Wrap wrap) {
+void reveal_around(Player* p, int32_t x, int32_t y, int32_t* dx, int32_t* dy, Wrap wrap) {
 	for (int32_t n = 0; n < revealed; ++n) {
 		civ3::map::neighbor_offset(n, dx, dy);
-		const auto [nx, ny] = wrap(x + deref(dx), y + deref(dy));
+		const auto [nx, ny] = wrap(x + (*dx), y + (*dy));
 		Map* map = &civ3::the_map();
 		if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 		civ3::players::reveal_tile(p, nx, ny);
@@ -191,12 +190,12 @@ void key_exposed(Espionage* e, int32_t below, bool& exposed) {
 namespace civ3::players {
 
 bool establish_embassy(Player* p, int32_t q) {
-	civ3::storage_t<int32_t> dx_storage{}, dy_storage{};
+	int32_t dx_storage{}, dy_storage{};
 	p->embassy[q] = 1;
 	City* capital = city_at(civ3::player(q)->capital);
 	if (!capital) return false;
 	Map* map = &the_map();
-	reveal_around(p, capital->x, capital->y, civ3::local_view<int32_t>(dx_storage).ptr(), civ3::local_view<int32_t>(dy_storage).ptr(), [&](int32_t x, int32_t y) {
+	reveal_around(p, capital->x, capital->y, &dx_storage, &dy_storage, [&](int32_t x, int32_t y) {
 		              const uint32_t wraps = map->wrap_flags;
 		              if (wraps & Map::wraps_x) x = x < 0 ? x + map->width : x >= map->width ? x - map->width : x;
 		              if (wraps & Map::wraps_y) y = y < 0 ? y + map->height : y >= map->height ? y - map->height : y;
@@ -253,13 +252,13 @@ void establish_embassy(Espionage* e) {
 // The 21 tiles around the city revealed to the spy; its person sees the
 // city. A failure is silent.
 void investigate_city(Espionage* e) {
-	civ3::storage_t<int32_t> result_storage{};
-	civ3::storage_t<int32_t> result_value{};
+	int32_t result_storage{};
+	int32_t result_value{};
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	City* city = city_at(e->city);
 	if (!city || draw(percent) >= e->chance) return;
 	Map* map = &the_map();
-	reveal_around(civ3::player(e->owner), city->x, city->y, civ3::local_view<int32_t>(result_storage).ptr(), civ3::local_view<int32_t>(result_value).ptr(), [&](int32_t x, int32_t y) {
+	reveal_around(civ3::player(e->owner), city->x, city->y, &result_storage, &result_value, [&](int32_t x, int32_t y) {
 		              const int32_t nx = map::wrap_x(map, x);
 		              return std::pair{nx, map::wrap_y(map, y)};
 	              });

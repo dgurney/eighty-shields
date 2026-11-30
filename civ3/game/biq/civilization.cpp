@@ -53,7 +53,7 @@ uint32_t set_list(NameList<T> list, uint32_t count, bool allocate) {
 		list.borrowed = 1;
 		return count;
 	}
-	T* const names = static_cast<T*>(civ3::crt::operator_new(count * civ3::elem_size<T>));
+	T* const names = static_cast<T*>(civ3::crt::operator_new(count * sizeof(T)));
 	list.names = names;
 	list.borrowed = 0;
 	// operator new's result, the names' block, which the original leaves in
@@ -71,8 +71,8 @@ void read_list_count(civ3::biq::RecordReader& reader, NameList<T> list) {
 template <class T>
 void read_list(civ3::biq::RecordReader& reader, const NameList<T>& list) {
 	const uint32_t count = static_cast<uint32_t>(list.count);
-	const civ3::gaddr<T> names = list.names;
-	const uint32_t bytes = count * civ3::elem_size<T>;
+	T* const names = list.names;
+	const uint32_t bytes = count * sizeof(T);
 	if (count && names && reader.left() >= bytes) reader.read(names, bytes);
 }
 
@@ -80,8 +80,8 @@ template <class T>
 void write_list(civ3::biq::RecordWriter& writer, const NameList<T>& list) {
 	writer.fields(list.count);
 	const uint32_t count = static_cast<uint32_t>(list.count);
-	const civ3::gaddr<T> names = list.names;
-	if (count && names) writer.field(names, count * civ3::elem_size<T>);
+	T* const names = list.names;
+	if (count && names) writer.field(names, count * sizeof(T));
 }
 
 // The source's borrowed list is shared. Its owned list is copied.
@@ -98,11 +98,11 @@ void assign_list(NameList<T> dst, const NameList<T>& src) {
 		return;
 	}
 	if (count) {
-		dst.names = static_cast<T*>(civ3::crt::operator_new(static_cast<uint32_t>(count) * civ3::elem_size<T>));
+		dst.names = static_cast<T*>(civ3::crt::operator_new(static_cast<uint32_t>(count) * sizeof(T)));
 		dst.borrowed = 0;
 	}
 	if (const uint32_t n = static_cast<uint32_t>(dst.count))
-		civ3::copy_forward(civ3::raw_bytes(dst.names), civ3::raw_bytes(src.names), n * civ3::elem_size<T>);
+		civ3::copy_forward(civ3::raw_bytes(dst.names), civ3::raw_bytes(src.names), n * sizeof(T));
 }
 
 } // namespace
@@ -183,7 +183,7 @@ uint32_t civ3::game::biq_civilization_set_scientific_leaders(civ3::biq::Civiliza
 // the fields after it, as in the original), a format of 0 converted (its
 // flavours were in bits 8 to 14 of the traits), and the rest skipped. A
 // format that is not read is 0. Returns fseek's result.
-int32_t civ3::biq::civilization::read(Civilization* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::civilization::read(Civilization* r, CrtFile* file) {
 	civ3::biq::RecordReader f(file, &r->unread);
 	f.read_length();
 	if (f.left() >= 4) read_list_count(f, city_names(r));
@@ -231,7 +231,7 @@ civ3::biq::Civilization* civ3::game::biq_civilization_assign(civ3::biq::Civiliza
 	assign_list(scientific_leaders(r), scientific_leaders(src));
 	// The texts from src's getters, but for the civilopedia's key, which is
 	// copied directly.
-	const auto text = [&](gaddr<const char> name) { return civ3::cstr::view(civ3::chars(name)); };
+	const auto text = [&](const char* name) { return civ3::cstr::view(name); };
 	r->leader_name.assign_padded(text(src->get_leader_name_text()));
 	r->leader_title.assign_padded(text(src->get_leader_title_text()));
 	r->civilopedia.assign_padded(src->civilopedia.view());
@@ -281,37 +281,35 @@ uint32_t civ3::biq::resize_civilizations(Scenario* s, int32_t count) {
 // to the scenario's record at its id, or 0 for an id above the count (one
 // equal to it is past the array, as in the original). Then the local one's
 // lists freed.
-void civ3::biq::read_civilizations(Scenario* s, gaddr<CrtFile> file) {
+void civ3::biq::read_civilizations(Scenario* s, CrtFile* file) {
 	// The local record, the tag and the count, which fread fills, are in the
 	// frame, and the calls are below them.
 
 	Civilization temp_storage{};
 	Civilization* temp = &temp_storage;
-	civ3::storage_t<uint32_t> tag_storage{};
-	const Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
-	civ3::storage_t<int32_t> count_slot_storage{};
-	const Local<int32_t> count_slot = civ3::local_view<int32_t>(count_slot_storage);
+	uint32_t tag{};
+	int32_t count_slot{};
 	civ3::game::biq_civilization_base_construct(temp);
-	crt::fread(tag.ptr(), 4u, 1u, file);
-	crt::fread(count_slot.ptr(), 4u, 1u, file);
-	const int32_t count = count_slot.get();
+	crt::fread(&tag, 4u, 1u, file);
+	crt::fread(&count_slot, 4u, 1u, file);
+	const int32_t count = count_slot;
 	const int32_t n = count < Civilization::most ? count : Civilization::most;
 	// The resize, inline.
-	if (const gaddr<uint8_t> array = reinterpret_cast<uint8_t*>(s->civilizations)) {
-		crt::eh_vector_destructor_iterator(array, record_size, deref((array - static_cast<int32_t>(array_header)).as<uint32_t>()).get(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
+	if (uint8_t* const array = reinterpret_cast<uint8_t*>(s->civilizations)) {
+		crt::eh_vector_destructor_iterator(array, record_size, (*civ3::cast<uint32_t*>((array - static_cast<int32_t>(array_header)))), civ3::code_of<&civ3::game::biq_civilization_destruct>());
 		crt::operator_delete(array - static_cast<int32_t>(array_header));
 	}
 	s->civilizations = nullptr;
 	if (n > 0) {
 		const uint32_t size = static_cast<uint32_t>(n) * record_size + array_header;
-		const gaddr<uint8_t> block = crt::operator_new(size).as<uint8_t>();
-		gaddr<uint8_t> array = nullptr;
+		uint8_t* const block = civ3::cast<uint8_t*>(crt::operator_new(size));
+		uint8_t* array = nullptr;
 		if (block) {
-			deref(block.as<int32_t>()) = n;
+			(*civ3::cast<int32_t*>(block)) = n;
 			array = block + static_cast<int32_t>(array_header);
 			crt::eh_vector_constructor_iterator(array, record_size, n, civ3::code_of<&civ3::game::biq_civilization_construct>(), civ3::code_of<&civ3::game::biq_civilization_destruct>());
 		}
-		s->civilizations = static_cast<Civilization*>(array);
+		s->civilizations = civ3::cast<Civilization*>(array);
 	}
 	s->civilization_count = n;
 	for (int32_t k = 0; k < count; ++k) {
@@ -330,7 +328,7 @@ void civ3::biq::read_civilizations(Scenario* s, gaddr<CrtFile> file) {
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, each list's names after its count. Returns fseek's
 // result.
-int32_t civ3::biq::civilization::write(Civilization* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::civilization::write(Civilization* r, CrtFile* file) {
 	RecordWriter w(file);
 	write_list(w, city_names(r));
 	write_list(w, military_leaders(r));
@@ -350,7 +348,7 @@ int32_t civ3::biq::civilization::write(Civilization* r, gaddr<CrtFile> file) {
 // leader's name and title.
 namespace {
 
-civ3::gaddr<char> grammar(int32_t gender, int32_t plural, civ3::gaddr<char> text) {
+char* grammar(int32_t gender, int32_t plural, char* text) {
 	civ3::text_param_default_plural() = plural;
 	civ3::text_param_default_gender() = gender;
 	return text;
@@ -358,16 +356,16 @@ civ3::gaddr<char> grammar(int32_t gender, int32_t plural, civ3::gaddr<char> text
 
 } // namespace
 
-civ3::gaddr<char> civ3::game::civilization_get_name(civ3::biq::Civilization* r) {
+char* civ3::game::civilization_get_name(civ3::biq::Civilization* r) {
 	return grammar(r->gender, r->plurality, r->name.ptr());
 }
-civ3::gaddr<char> civ3::game::civilization_get_leader_name(civ3::biq::Civilization* r) {
+char* civ3::game::civilization_get_leader_name(civ3::biq::Civilization* r) {
 	return grammar(r->leader_gender, 0, r->leader_name.ptr());
 }
-civ3::gaddr<char> civ3::game::civilization_get_leader_title(civ3::biq::Civilization* r) {
+char* civ3::game::civilization_get_leader_title(civ3::biq::Civilization* r) {
 	return grammar(r->leader_gender, 0, r->leader_title.ptr());
 }
-civ3::gaddr<char> civ3::game::civilization_get_noun(civ3::biq::Civilization* r) {
+char* civ3::game::civilization_get_noun(civ3::biq::Civilization* r) {
 	return grammar(r->gender, r->plurality, r->noun.ptr());
 }
 // Its slots has_trait (the trait's bit of `traits`, the shift's count taken
@@ -405,10 +403,10 @@ uint32_t civ3::game::civilization_get_traits(civ3::biq::Civilization* self) { re
 uint32_t civ3::game::civilization_base_has_trait(civ3::biq::Civilization* r, uint32_t trait) {
 	return (r->traits & (1u << (trait & 31))) != 0 ? 1u : 0u;
 }
-civ3::gaddr<char> civ3::game::civilization_base_get_name(civ3::biq::Civilization* self) { return self->name.ptr(); }
-civ3::gaddr<char> civ3::game::civilization_base_get_leader_name(civ3::biq::Civilization* self) { return self->leader_name.ptr(); }
-civ3::gaddr<char> civ3::game::civilization_base_get_leader_title(civ3::biq::Civilization* self) { return self->leader_title.ptr(); }
-civ3::gaddr<char> civ3::game::civilization_base_get_noun(civ3::biq::Civilization* self) { return self->noun.ptr(); }
+char* civ3::game::civilization_base_get_name(civ3::biq::Civilization* self) { return self->name.ptr(); }
+char* civ3::game::civilization_base_get_leader_name(civ3::biq::Civilization* self) { return self->leader_name.ptr(); }
+char* civ3::game::civilization_base_get_leader_title(civ3::biq::Civilization* self) { return self->leader_title.ptr(); }
+char* civ3::game::civilization_base_get_noun(civ3::biq::Civilization* self) { return self->noun.ptr(); }
 uint32_t civ3::game::civilization_base_get_free_tech(civ3::biq::Civilization* r, uint32_t index) {
 	return static_cast<uint32_t>(r->free_techs[index]);
 }

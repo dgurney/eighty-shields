@@ -9,7 +9,7 @@
 #include "civ3/game/clamp.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/guest/override.h"
@@ -44,8 +44,8 @@ enum Made : int32_t { river, grassland_with_shield, fresh_water_lake };
 // What a record's own code clamps its yields and bonuses, its defence and
 // its movement cost to.
 
-void set_name(CivilopediaEntry* e, gaddr<const char> name) {
-	e->name.assign(cstr::view(chars(name)));
+void set_name(CivilopediaEntry* e, const char* name) {
+	e->name.assign(cstr::view(name));
 	e->name[0x3f] = 0;
 }
 
@@ -73,7 +73,7 @@ CivilopediaMadeEntry* civilopedia_terrain_construct(CivilopediaMadeEntry* self, 
 		e->key.assign(static_cast<biq::Terrain*>(self->record_at)->civilopedia_entry.view());
 		e->key[0x3f] = 0;
 	} else {
-		biq::Terrain* record(crt::operator_new(sizeof(civ3::storage_t<biq::Terrain>)).as<biq::Terrain>());
+		biq::Terrain* record(civ3::cast<biq::Terrain*>(crt::operator_new(sizeof(biq::Terrain))));
 		self->record_at = record ? civ3::game::terrain_construct(record) : nullptr;
 		const auto own = [&] { return static_cast<biq::Terrain*>(self->record_at); };
 		switch (static_cast<int32_t>(static_cast<uint32_t>(e->record) - static_cast<uint32_t>(civ3::the_scenario().terrain_count))) {
@@ -150,8 +150,8 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = key_buffer.ptr();
+	TextReader* reader = &reader_storage;
+	char* const key = key_buffer.ptr();
 	Page page(depth);
 	CivilopediaEntry* e = &self->entry;
 	if (!self->made) self->record_at = &civ3::the_scenario().terrains[e->record];
@@ -166,7 +166,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 	const auto set_heading_font = [&] {
 		civ3::engine::surface_set_font(page.surface, civ3::cast<civ3::DrawingFont*>(page.font(heading_font)), nullptr, nullptr, nullptr);
 	};
-	const auto format = [&](gaddr<const char> format, uint32_t value) {
+	const auto format = [&](const char* format, uint32_t value) {
 		civ3::temp_str()[0] = 0;
 		civ3::crt::format(civ3::temp_str().ptr(), format, static_cast<int32_t>(value));
 	};
@@ -233,7 +233,7 @@ void civilopedia_terrain_page(CivilopediaMadeEntry* self) {
 
 void civilopedia_terrain_picture(CivilopediaMadeEntry* self, int32_t x, int32_t y) {
 	CivilopediaEntry* e = &self->entry;
-	const gaddr<const char> path = e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr();
+	const char* const path = e->large_picture[0] ? e->large_picture.ptr() : ::civ3::source_literals::str_concepts_large.ptr();
 	draw_file(path, form_surface(), x + 1, y + 1);
 }
 
@@ -242,9 +242,9 @@ void civilopedia_terrain_icon(CivilopediaMadeEntry* self, int32_t x, int32_t y, 
 	// frame has them; the calls go below them.
 	CivilopediaEntry* e = &self->entry;
 	Surface picture_storage{};
-	Surface* picture = civ3::local_view<Surface>(picture_storage);
+	Surface* picture = &picture_storage;
 	Sprite cut_storage{};
-	Sprite* cut = civ3::local_view<Sprite>(cut_storage);
+	Sprite* cut = &cut_storage;
 	civ3::engine::surface_construct(picture);
 	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(cut));
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which

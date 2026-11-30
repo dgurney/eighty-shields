@@ -33,7 +33,7 @@ int32_t unit_id_list_insert(UnitIdList* list, int32_t id, UnitIdNode* before) {
 		n->next = before;
 	} else {
 		UnitIdNode* at = node();
-		if (UnitIdNode* first = &*list->first) {
+		if (UnitIdNode* first = list->first) {
 			first->prev = at;
 			at->next = list->first;
 			list->first = at;
@@ -66,7 +66,7 @@ int32_t unit_id_list_insert_after(UnitIdList* list, int32_t id, UnitIdNode* afte
 		n->prev = after;
 	} else {
 		UnitIdNode* at = node();
-		if (UnitIdNode* last = &*list->last) {
+		if (UnitIdNode* last = list->last) {
 			last->next = at;
 			at->prev = list->last;
 			list->last = at;
@@ -89,7 +89,7 @@ int32_t civ3::game::unit_id_list_append(UnitIdList* list, int32_t id) {
 		n->next = nullptr;
 		n->prev = nullptr;
 	}
-	if (UnitIdNode* last = &*list->last) {
+	if (UnitIdNode* last = list->last) {
 		last->next = at;
 		at->prev = list->last;
 		list->last = at;
@@ -108,8 +108,8 @@ civ3::UnitIdNode* civ3::game::unit_id_node_delete(UnitIdNode* node, uint32_t fla
 
 civ3::UnitIdList* civ3::game::unit_id_list_delete(UnitIdList* list, uint32_t flags) {
 	list->vtable = CIV3_VTABLE(unit_ids_vtable);
-	for (UnitIdNode* cur = &*list->first; cur;) {
-		UnitIdNode* next = &*cur->next;
+	for (UnitIdNode* cur = list->first; cur;) {
+		UnitIdNode* next = cur->next;
 		cur->delete_with(1);
 		cur = next;
 	}

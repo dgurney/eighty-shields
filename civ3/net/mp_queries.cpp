@@ -2,7 +2,7 @@
 
 #include "civ3/ui/main_screen.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/layer.h"
 
@@ -66,9 +66,9 @@ void drop_player(MpObject*, int32_t record) {
 }
 
 void queue_remove(NetQueue* q) {
-	QueueNode* current = &*q->cursor;
+	QueueNode* current = q->cursor;
 	if (!current) return;
-	QueueNode* first = &*q->head;
+	QueueNode* first = q->head;
 	if (first == current) {
 		q->head = first->next;
 		crt::operator_delete(current);

@@ -10,7 +10,7 @@
 // else the originals keep in their frames and argument slots, which their
 // `ret`s pop, nothing reads.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
@@ -146,7 +146,7 @@ int32_t ring(int32_t n) {
 // Whether an enemy the unit would fear is near (x, y), and its index among
 // the tiles around it in `found`: through the memo of the scans that
 // set_unit_path installs, where it does (civ3/include/civ3/game/enemy_scan.h).
-bool enemy_near(Unit* u, int32_t player, int32_t x, int32_t y, int32_t reach, civ3::gaddr<int32_t> found) {
+bool enemy_near(Unit* u, int32_t player, int32_t x, int32_t y, int32_t reach, int32_t* found) {
 	// From below the found slots, which movement_cost reads after both
 	// searches.
 	const bool at_war_only = !civ3::units::has_ability(u, UnitType::hidden_nationality) &&
@@ -237,15 +237,13 @@ int32_t movement_cost(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 		    (!is_human(u->owner) || u->automated || u->state == Unit::explore) &&
 		    map::count_units_at(to_x, to_y, defenders, -1, (there->is_water() != 0), -1) == 0) {
 			const int32_t reach = (civ3::scenario::unit_type(u->type)->ai_strategies & terraform) ? worker_neighbours : neighbours;
-			civ3::storage_t<int32_t> to_found_storage{};
-			civ3::Local<int32_t> to_found = civ3::local_view<int32_t>(to_found_storage);
-			civ3::storage_t<int32_t> from_found_storage{};
-			civ3::Local<int32_t> from_found = civ3::local_view<int32_t>(from_found_storage);
-			if (enemy_near(u, player, to_x, to_y, reach, to_found.ptr())) {
+			int32_t to_found{};
+			int32_t from_found{};
+			if (enemy_near(u, player, to_x, to_y, reach, &to_found)) {
 				if (!(flags & PathFlag::away_from_enemies)) return -1;
-				if (!enemy_near(u, player, x, y, reach, from_found.ptr())) return -1;
-				const int32_t ring_from = ring(from_found.get());
-				if (ring(to_found.get()) <= ring_from) return -1;
+				if (!enemy_near(u, player, x, y, reach, &from_found)) return -1;
+				const int32_t ring_from = ring(from_found);
+				if (ring(to_found) <= ring_from) return -1;
 			}
 		}
 		// Whether it may enter the destination: one held by another
@@ -356,19 +354,17 @@ int32_t movement_cost(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 // whose free records start at the count (and run on to unused ones). A
 // tile's link is its frontier item's previous, so that an item can be taken
 // out when a cheaper way to the tile turns up.
-int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, gaddr<int32_t> length) {
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length) {
+	int32_t dx{};
+	int32_t dy{};
 	const auto index = [&](int32_t px, int32_t py) {
 		return static_cast<int32_t>(static_cast<uint32_t>(net->map_width / 2) * static_cast<uint32_t>(py) +
 		                            static_cast<uint32_t>(px / 2));
 	};
 	const int32_t from = index(x, y), to = index(to_x, to_y);
-	if (length) civ3::deref(length) = 0xFFFFFFFFu;
+	if (length) (*length) = 0xFFFFFFFFu;
 	if (x == to_x && y == to_y) {
-		if (length) civ3::deref(length) = 0;
+		if (length) (*length) = 0;
 		return 0;
 	}
 	Map* map = &the_map();
@@ -469,10 +465,10 @@ int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 
 		for (int32_t n = 1; n < 9; ++n) {
 			const int32_t direction = path_explore_order.get()[n];
-			map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+			map::neighbor_offset(direction, &dx, &dy);
 			const bool wraps_x = map->wrap_flags & Map::wraps_x, wraps_y = map->wrap_flags & Map::wraps_y;
-			const int32_t nx = civ3::map::wrap_coord(cx + dx.get(), map->width, wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(cy + dy.get(), map->height, wraps_y);
+			const int32_t nx = civ3::map::wrap_coord(cx + dx, map->width, wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(cy + dy, map->height, wraps_y);
 			if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) continue;
 			const int32_t there = index(nx, ny);
 			PathStep* next = step(static_cast<uint32_t>(there));
@@ -567,7 +563,7 @@ int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 	if (roads || !goal_in) return 0;
 	PathStep* last = step(static_cast<uint32_t>(index(to_x, to_y)));
 	if (!(last->flags & PathStep::reached)) return 0;
-	if (length) civ3::deref(length) = step(static_cast<uint32_t>(to))->cost >> 16;
+	if (length) (*length) = step(static_cast<uint32_t>(to))->cost >> 16;
 	const auto back = [&](PathStep* s) {
 		return (s->flags & PathStep::reached) ? static_cast<int32_t>(s->flags >> PathStep::back_shift & 7) + 1 : 0;
 	};
@@ -579,9 +575,9 @@ int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t
 	int32_t px = to_x, py = to_y;
 	for (int32_t n = 1;; ++n) {
 		const int32_t d = back(step(static_cast<uint32_t>(index(px, py))));
-		map::neighbor_offset(d, dx.ptr(), dy.ptr());
-		px = civ3::map::wrap_coord(px + dx.get(), map->width, map->wrap_flags & Map::wraps_x);
-		py = civ3::map::wrap_coord(py + dy.get(), map->height, map->wrap_flags & Map::wraps_y);
+		map::neighbor_offset(d, &dx, &dy);
+		px = civ3::map::wrap_coord(px + dx, map->width, map->wrap_flags & Map::wraps_x);
+		py = civ3::map::wrap_coord(py + dy, map->height, map->wrap_flags & Map::wraps_y);
 		if (px == x && py == y) return opposite[d];
 		if (write) units::add_path_step(u, static_cast<int8_t>(opposite[d]));
 		if (n > most_steps) return opposite[d];

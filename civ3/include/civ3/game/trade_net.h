@@ -44,7 +44,7 @@ struct TradeNet {
 	Unit* key_unit;              // 0x10
 	int32_t key_player;                // 0x14
 	uint32_t key_flags;                // 0x18
-	gaddr<int32_t> per_tile;           // 0x1c, per-tile visit counts
+	int32_t* per_tile;           // 0x1c, per-tile visit counts
 	PathStep* kept_steps;        // 0x20, cached search arrays (keep_arrays)
 	PathStep* kept_frontier;     // 0x24
 	int32_t kept_count;                // 0x28
@@ -80,7 +80,7 @@ enum PathFlag : uint32_t {
 
 int32_t movement_cost(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t direction, PathStep* steps);
 // Returns first step direction (1..8, or 0 if unreachable) and writes cost to length.
-int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, gaddr<int32_t> length);
+int32_t set_unit_path(TradeNet* net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit* u, int32_t player, uint32_t flags, int32_t* length);
 
 void free_arrays(TradeNet* net);
 TradeNet* scalar_deleting_destructor(TradeNet* net, uint32_t flags);

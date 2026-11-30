@@ -207,7 +207,7 @@ uint32_t civ3::engine::animation_step_move(civ3::Animation* a) {
 		if (sound && (sound->flags & 0x20)) {
 			sound->set_external_position(static_cast<uint32_t>(a->frame + 1));
 		} else if (!once(a, k)) {
-			SoundProxy* art_sound = &*a->art()->sounds.items<civ3::SoundProxy*>()[k];
+			SoundProxy* art_sound = a->art()->sounds.items<civ3::SoundProxy*>()[k];
 			if (art_sound && art_sound->is_playing() == 0)
 				a->sound_id = static_cast<int32_t>(unit_type_art_play_sound(a->art(), static_cast<uint32_t>(a->kind), a));
 		}
@@ -335,7 +335,7 @@ uint32_t civ3::engine::animation_update(Animation* a, uint32_t seconds_bits) {
 	if (art_has(a, a->kind)) {
 		const double seconds = static_cast<double>(std::bit_cast<float>(seconds_bits));
 		const float countdown = static_cast<float>(static_cast<double>(a->idle_countdown) - seconds);
-		a->pending_bits() = seconds_bits;
+		a->set_pending_bits(seconds_bits);
 		a->idle_countdown = countdown;
 		civ3::engine::animation_run(a);
 		return 0;
@@ -393,7 +393,7 @@ void civ3::engine::animation_draw_extra(Animation* a, Surface* surface, int32_t 
 	}
 	const int32_t h = sprite(first)->height, w = sprite(first)->width;
 	Surface* under = half ? the_main_screen().surface() : surface;
-	const gaddr<uint8_t> shades = the_scenario().explosion_palette;
+	uint8_t* const shades = the_scenario().explosion_palette;
 	if (!zoomed)
 		sprite_draw_blended(sprite(first), under, surface, static_cast<uint32_t>(x - (w >> 1)), static_cast<uint32_t>(y - (h >> 1)), shades, no_palette);
 	else
@@ -404,7 +404,7 @@ void civ3::engine::animation_draw_extra(Animation* a, Surface* surface, int32_t 
 // (unit_art_sound_flip, unit_art_sound_pan, unit_art_sound_pitch); and one
 // stopped where it plays (0x004059b0, slots 0x5c and 0x20). 0.
 uint32_t civ3::engine::unit_type_art_play_sound(UnitTypeArt* art, uint32_t kind, Animation*) {
-	SoundProxy* sound = &*art->sounds.items<civ3::SoundProxy*>()[static_cast<int32_t>(kind)];
+	SoundProxy* sound = art->sounds.items<civ3::SoundProxy*>()[static_cast<int32_t>(kind)];
 	if (!sound) return 0;
 	int32_t v = sound_pan();
 	if (sound_flip()) {
@@ -420,7 +420,7 @@ uint32_t civ3::engine::unit_type_art_play_sound(UnitTypeArt* art, uint32_t kind,
 	return 0;
 }
 uint32_t civ3::engine::unit_type_art_stop_sound(UnitTypeArt* art, uint32_t kind, Animation*) {
-	SoundProxy* sound = &*art->sounds.items<civ3::SoundProxy*>()[static_cast<int32_t>(kind)];
+	SoundProxy* sound = art->sounds.items<civ3::SoundProxy*>()[static_cast<int32_t>(kind)];
 	if (sound && sound->is_playing()) sound->stop();
 	return 0;
 }

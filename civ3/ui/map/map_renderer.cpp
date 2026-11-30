@@ -4,7 +4,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/city.h"
@@ -259,17 +259,17 @@ void map_renderer_draw_tile(MapRenderer* self, int32_t player, int32_t px, int32
 	}
 }
 
-void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, gaddr<int32_t> rect, int32_t x, int32_t y, uint32_t layers) {
+void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y, uint32_t layers) {
 	// The corners that the screen's tiles under the rectangle go into,
 	// where the original's frame has them: the first's x and y, the last's.
 
-	civ3::storage_t<int32_t> y0_storage{};
-	civ3::storage_t<int32_t> x0_storage{};
-	auto x0 = civ3::local_view<int32_t>(x0_storage), y0 = civ3::local_view<int32_t>(y0_storage);
-	civ3::storage_t<int32_t> y1_storage{};
-	civ3::storage_t<int32_t> x1_storage{};
-	auto x1 = civ3::local_view<int32_t>(x1_storage), y1 = civ3::local_view<int32_t>(y1_storage);
-	if (JglSurface* jgl = &*surface->jgl_surface) jgl->reset_clip();
+	int32_t y0_storage{};
+	int32_t x0_storage{};
+	int32_t& x0 = x0_storage, &y0 = y0_storage;
+	int32_t y1_storage{};
+	int32_t x1_storage{};
+	int32_t& x1 = x1_storage, &y1 = y1_storage;
+	if (JglSurface* jgl = surface->jgl_surface) jgl->reset_clip();
 	MainScreen* screen = &civ3::the_main_screen();
 	const bool around = civ3::map::in_bounds(self->map(), x, y);
 	if (around) {
@@ -279,8 +279,8 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 		x1 = y == self->map()->height - 1 ? x + 2 : x + 1;
 	} else if (rect) {
 		Clip* clip = civ3::cast<Clip*>(rect);
-		civ3::ui::main_screen_tile_from_point(screen, clip->left, clip->top, x0.ptr(), y0.ptr());
-		civ3::ui::main_screen_tile_from_point(screen, clip->right, clip->bottom, x1.ptr(), y1.ptr());
+		civ3::ui::main_screen_tile_from_point(screen, clip->left, clip->top, &x0, &y0);
+		civ3::ui::main_screen_tile_from_point(screen, clip->right, clip->bottom, &x1, &y1);
 		engine::surface_set_clip(surface, civ3::cast<Clip*>(rect));
 	} else {
 		y1 = screen->screen_tile_bottom;
@@ -288,8 +288,8 @@ void map_renderer_draw_tiles(MapRenderer* self, int32_t player, int32_t px, int3
 		x0 = screen->screen_tile_left;
 		x1 = screen->screen_tile_right;
 	}
-	for (int32_t ty = y0.get(); ty <= y1.get(); ++ty) {
-		for (int32_t tx = x0.get(); tx <= x1.get(); ++tx) {
+	for (int32_t ty = y0; ty <= y1; ++ty) {
+		for (int32_t tx = x0; tx <= x1; ++tx) {
 			Map* map = self->map();
 			if (!civ3::map::in_bounds(map, wrap_x(map, tx), wrap_y(map, ty))) continue;
 			uint32_t neighbours;
@@ -336,7 +336,7 @@ void map_renderer_draw_terrain(MapRenderer* self, int32_t x, int32_t y, Surface*
 	// The generator of the polar caps' pictures, a local where the
 	// original's frame has it, 4 below the return address.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	const auto map = [&] () -> civ3::Map* { return self->map(); };
 	const int32_t below = wrap_y(map(), y + 1);
 	if (x >= 0 && x < map()->width && below >= 0 && below < map()->height) {
@@ -368,7 +368,7 @@ void map_renderer_draw_forests(MapRenderer* self, int32_t x, int32_t y, Surface*
 	// The generator of the pictures, 0xc below the return address, where
 	// the original's frame has it; the calls go below the frame.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
@@ -449,7 +449,7 @@ void map_renderer_draw_mountains(MapRenderer* self, int32_t x, int32_t y, Surfac
 	// The generator and the corners, where the original's frame has them;
 	// the calls go below the frame.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
@@ -528,7 +528,7 @@ void map_renderer_draw_rivers(MapRenderer* self, int32_t x, int32_t y, Surface* 
 	// The generator, where the original's frame has it; the calls go below
 	// the frame.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
@@ -660,12 +660,12 @@ namespace {
 // copy of the name it last read, what more the file needs, and its runs of
 // sprites.
 enum class Special : uint8_t { none, fog, territory };
-using ArtPath = gaddr<const char> (*)();
-template <auto Field> gaddr<const char> named_art() {
-	return gaddr<const char>((art_names().*Field).ptr());
+using ArtPath = const char* (*)();
+template <auto Field> const char* named_art() {
+	return static_cast<const char*>((art_names().*Field).ptr());
 }
-template <auto Files, uint32_t Index> gaddr<const char> terrain_art() {
-	return Files->ptr().plus(static_cast<int32_t>(Index)).template as<const char>();
+template <auto Files, uint32_t Index> const char* terrain_art() {
+	return civ3::cast<const char*>((Files->ptr() + static_cast<int32_t>(Index)));
 }
 
 using CachedPath = civ3::FixedString<0x104>& (*)(MapRenderer*);
@@ -833,10 +833,10 @@ void map_renderer_load_images(MapRenderer* self) {
 	// The picture's surface, where the original's frame has it; the calls go
 	// below the frame.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	engine::surface_construct(surface);
-	const auto read = [&](gaddr<char> path) { return engine::pcx_read(surface, path, nullptr, 0, 0x100, 2); };
-	const auto resolve = [&](gaddr<const char> file) {
+	const auto read = [&](char* path) { return engine::pcx_read(surface, path, nullptr, 0, 0x100, 2); };
+	const auto resolve = [&](const char* file) {
 		return paths::scenario_resolve(&civ3::the_scenario(), file, true);
 	};
 	const auto cut = [&](Sprite* sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -844,20 +844,20 @@ void map_renderer_load_images(MapRenderer* self) {
 	};
 	const Run* run = runs;
 	for (const Art& art : arts) {
-		const gaddr<char> path = resolve(art.file());
+		char* const path = resolve(art.file());
 		civ3::FixedString<0x104>& loaded = art.loaded(self);
 		// A file the renderer has read last keeps its sprites.
 		if (crt::same_ignoring_case(path, loaded.ptr())) {
 			run += art.runs;
 			continue;
 		}
-		cstr::copy(chars(art.kept ? art.kept(self).ptr() : loaded.ptr()), cstr::view(chars(path)));
+		cstr::copy((art.kept ? art.kept(self).ptr() : loaded.ptr()), cstr::view(path));
 		const uint32_t result = read(path);
 		if (art.special == Special::fog) {
 			// The original keeps the scenario file's palette and dimensions
 			// and replaces only its pixel indices (0xa2000 bytes at 0x00686468,
 			// identical to the decoded base install's FogOfWar.pcx).
-			JglSurface* jgl = &*surface->jgl_surface;
+			JglSurface* jgl = surface->jgl_surface;
 			// Without a jgl surface, the original writes at the read's result,
 			// taken as an address, where nothing here is: that ends the game.
 			if (!jgl && result) platform::fatal("offset into a null byte buffer");
@@ -887,19 +887,19 @@ void map_renderer_load_images(MapRenderer* self) {
 	if (civ3::the_scenario().resource_count) {
 		// The shadows take the pictures' count of cells.
 		read(resolve(art_names().resources.ptr()));
-		JglSurface* jgl = &*surface->jgl_surface;
+		JglSurface* jgl = surface->jgl_surface;
 		const int32_t cols = static_cast<int32_t>(jgl ? jgl->width() : 0) / 50;
-		JglSurface* jgl2 = &*surface->jgl_surface;
+		JglSurface* jgl2 = surface->jgl_surface;
 		const int32_t rows = static_cast<int32_t>(jgl2 ? jgl2->height() : 0) / 50;
 		const auto cells = [&](Sprite*& at) {
 			if (!cols || !rows) return;
 			const uint32_t count = static_cast<uint32_t>(cols) * static_cast<uint32_t>(rows);
-			const gaddr<void> block = crt::operator_new(count * sprite_size + SpriteArray::header_size);
+			void* const block = crt::operator_new(count * sprite_size + SpriteArray::header_size);
 			Sprite* sprites = nullptr;
 			if (block) {
 				// new[]'s block: the count in the dword before the sprites.
-				civ3::cast<civ3::crt::ArrayHeader*>(block.as<civ3::crt::ArrayHeader>())->count = static_cast<int32_t>(count);
-				sprites = civ3::cast<Sprite*>((block.as<uint8_t>() + static_cast<int32_t>(SpriteArray::header_size)));
+				civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+				sprites = civ3::cast<Sprite*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(SpriteArray::header_size)));
 				crt::eh_vector_constructor_iterator(sprites, sprite_size, static_cast<int32_t>(count), code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 			}
 			at = sprites;
@@ -1046,10 +1046,10 @@ int32_t era(int32_t player) { return civ3::player(player)->era; }
 
 bool map_renderer_clean_map(MapRenderer*) { return (debug_bits() & 1) != 0; }
 
-void map_renderer_draw_view(MapRenderer* self, int32_t player, int32_t a1, int32_t a2, Surface* surface, gaddr<int32_t> a4, int32_t a5, int32_t a6) {
+void map_renderer_draw_view(MapRenderer* self, int32_t player, int32_t a1, int32_t a2, Surface* surface, int32_t* a4, int32_t a5, int32_t a6) {
 	const int32_t who = (debug_bits() & reveal_all) == reveal_all ? 0 : player;
 	civ3::ui::map_renderer_base_draw_layers(self, who, a1, a2, surface, a4, a5, a6);
-	if (JglSurface* jgl = &*surface->jgl_surface) jgl->reset_clip();
+	if (JglSurface* jgl = surface->jgl_surface) jgl->reset_clip();
 }
 
 void map_renderer_draw_airfield(MapRenderer* self, int32_t player, int32_t, int32_t, Surface* surface, int32_t px, int32_t py) {
@@ -1067,10 +1067,10 @@ void map_renderer_draw_terrain_images(MapRenderer* self, int32_t file, int32_t p
 	// The tile's rectangle and the surface's clip as it was, where the
 	// original's frame has them, as their addresses are passed on.
 	Clip old_storage{};
-	Clip* rect = civ3::local_view<Clip>(rect_value), *old = civ3::local_view<Clip>(old_storage);
+	Clip* rect = &rect_value, *old = &old_storage;
 	const bool clip = !(neighbours & 1);
 	if (clip) {
-		if (JglSurface* jgl = &*surface->jgl_surface) jgl->get_clip(old);
+		if (JglSurface* jgl = surface->jgl_surface) jgl->get_clip(old);
 		Map* map = self->map();
 		const int32_t w = tile_width(map), h = tile_height(map);
 		rect->left = px;
@@ -1218,16 +1218,16 @@ void map_renderer_draw_border(MapRenderer* self, int32_t player, int32_t side, b
 	// The palette and the two colours, where the original's frame has them,
 	// as their addresses are passed on.
 	Palette palette_storage{};
-	Palette* palette = civ3::local_view<Palette>(palette_storage);
-	civ3::storage_t<uint8_t[8]> colours_storage{};
-	const auto colours = civ3::local_view<uint8_t[8]>(colours_storage);
+	Palette* palette = &palette_storage;
+	uint8_t colours_storage[8]{};
+	const auto colours = colours_storage;
 	engine::palette_construct(palette);
 	Palette* own = player_palette(civ3::player(player)->colour);
-	if (JglPalette* jgl = &*own->jgl_palette) jgl->get_entries(colours.ptr(), 0x40, 2);
+	if (JglPalette* jgl = own->jgl_palette) jgl->get_entries(colours, 0x40, 2);
 	if (!palette->jgl_palette) palette->make_palette();
-	civ3::cast<JglPalette*>(palette->jgl_palette)->set_entries(colours.ptr(), 0x40, 2);
+	civ3::cast<JglPalette*>(palette->jgl_palette)->set_entries(colours, 0x40, 2);
 	Sprite* sprite = &self->border_sprites[side * 2 + outer];
-	const gaddr<uint8_t> shades = civ3::the_scenario().explosion_palette;
+	uint8_t* const shades = civ3::the_scenario().explosion_palette;
 	if (!civ3::the_scenario().map_zoomed)
 		engine::sprite_draw_blended(sprite, surface, surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), shades, palette);
 	else
@@ -1282,10 +1282,10 @@ void map_renderer_draw_victory_point(MapRenderer* self, int32_t, int32_t, int32_
 
 void map_renderer_toggle_grid(MapRenderer* self) {
 	self->grid = self->grid ^ 1;
-	prefs::write_int(::civ3::source_literals::str_grid_on.ptr().as<const char>(), self->grid ? 1u : 0u, 0);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_grid_on.ptr()), self->grid ? 1u : 0u, 0);
 }
 
-void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> a2) {
+void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2) {
 	Clip* area = self->area();
 	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
 	// use the answer.
@@ -1295,7 +1295,7 @@ void map_renderer_draw_screen(MapRenderer* self, int32_t player, Surface* surfac
 		civ3::ui::main_screen_draw_city_hud(&civ3::the_main_screen(), self->surface());
 		civ3::ui::main_screen_draw_colony_labels(&civ3::the_main_screen(), self->surface());
 	}
-	JglSurface* jgl = &*self->surface()->jgl_surface;
+	JglSurface* jgl = self->surface()->jgl_surface;
 	Clip* changed = jgl ? jgl->bounds() : nullptr;
 	engine::surface_copy_rects(self->surface(), surface, changed, area);
 }
@@ -1306,29 +1306,29 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 	// original's frame has them, as their addresses are passed on.
 
 	Clip joined_storage{};
-	Clip* joined = civ3::local_view<Clip>(joined_storage), *rect = civ3::local_view<Clip>(rect_value);
-	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<int32_t> px_storage{};
-	const auto px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	Clip* joined = &joined_storage, *rect = &rect_value;
+	int32_t py_storage{};
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = py_storage;
 	if ((debug_bits() & reveal_all) == reveal_all) {
 		engine::surface_copy_same_area(self->surface(), surface, 0, 0, static_cast<uint32_t>(civ3::the_scenario().screen_width), static_cast<uint32_t>(civ3::the_scenario().screen_height));
 		return;
 	}
 	MainScreen* screen = &the_main_screen();
 	biq::IntVector* changed = civ3::cast<biq::IntVector*>(screen->map_list);
-	const gaddr<int32_t> first = changed->first;
+	int32_t* const first = changed->first;
 	if (!first || changed->last == first) return;
 	Map* game_map = &the_map();
 	joined->left = 0;
 	joined->top = 0;
 	joined->right = 0;
 	joined->bottom = 0;
-	for (gaddr<int32_t> at = first; at != changed->last; at = at.plus(1)) {
+	for (int32_t* at = first; at != changed->last; at = (at + 1)) {
 		Point16* tile(civ3::cast<Point16*>(at));
-		main_screen_tile_to_point(screen, tile->x, tile->y, px.ptr(), py.ptr());
+		main_screen_tile_to_point(screen, tile->x, tile->y, &px, &py);
 		const int32_t w = tile_width(game_map), h = tile_height(game_map) / 2;
 		const int32_t hw = tile_width(game_map) / 2, th = tile_height(game_map);
-		const int32_t left = px.get() - hw, top = py.get() - h;
+		const int32_t left = px - hw, top = py - h;
 		rect->left = left;
 		rect->top = top;
 		rect->right = left + w;
@@ -1339,36 +1339,36 @@ void map_renderer_draw_changed(MapRenderer* self, int32_t player, Surface* surfa
 	joined->right = static_cast<int32_t>(right + static_cast<uint32_t>(tile_width(game_map)));
 	const uint32_t bottom = joined->bottom;
 	joined->bottom = static_cast<int32_t>(bottom + static_cast<uint32_t>(tile_height(game_map)));
-	JglSurface* jgl = &*surface->jgl_surface;
+	JglSurface* jgl = surface->jgl_surface;
 	Clip* bounds = jgl ? jgl->clip() : nullptr;
 	civ3::set_rect(joined, civ3::get_rect(joined).intersect(civ3::get_rect(bounds)));
 	engine::surface_copy_same_rect(self->surface(), surface, joined);
 	civ3::ui::map_renderer_draw_fog(self, player, surface, reinterpret_cast<int32_t*>(joined));
 }
 
-void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> rect) {
+void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, int32_t* rect) {
 	if ((debug_bits() & reveal_all) == reveal_all) return;
 	// The corners' tiles, where the original's frame has them, as their
 	// addresses are passed on.
 
-	civ3::storage_t<int32_t> y0_at_storage{};
-	civ3::storage_t<int32_t> x0_at_storage{};
-	const auto x0_at = civ3::local_view<int32_t>(x0_at_storage), y0_at = civ3::local_view<int32_t>(y0_at_storage);
-	civ3::storage_t<int32_t> y1_at_storage{};
-	civ3::storage_t<int32_t> x1_at_storage{};
-	const auto x1_at = civ3::local_view<int32_t>(x1_at_storage), y1_at = civ3::local_view<int32_t>(y1_at_storage);
+	int32_t y0_at_storage{};
+	int32_t x0_at_storage{};
+	int32_t& x0_at = x0_at_storage, &y0_at = y0_at_storage;
+	int32_t y1_at_storage{};
+	int32_t x1_at_storage{};
+	int32_t& x1_at = x1_at_storage, &y1_at = y1_at_storage;
 	MainScreen* screen = &the_main_screen();
 	const int32_t left = screen->screen_tile_left, right = screen->screen_tile_right;
 	const int32_t top = screen->screen_tile_top, bottom = screen->screen_tile_bottom;
 	int32_t x0 = left, x1 = right, y0 = top, y1 = bottom;
 	if (rect) {
 		Clip* clip = civ3::cast<Clip*>(rect);
-		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->left, clip->top, x0_at.ptr(), y0_at.ptr());
-		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->right, clip->bottom, x1_at.ptr(), y1_at.ptr());
-		x0 = wrap_x(self->map(), x0_at.get() - 1);
-		y0 = wrap_y(self->map(), y0_at.get() - 1);
-		x1 = wrap_x(self->map(), x1_at.get() + 1);
-		y1 = wrap_y(self->map(), y1_at.get() + 1);
+		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->left, clip->top, &x0_at, &y0_at);
+		civ3::ui::main_screen_tile_from_point(&civ3::the_main_screen(), clip->right, clip->bottom, &x1_at, &y1_at);
+		x0 = wrap_x(self->map(), x0_at - 1);
+		y0 = wrap_y(self->map(), y0_at - 1);
+		x1 = wrap_x(self->map(), x1_at + 1);
+		y1 = wrap_y(self->map(), y1_at + 1);
 		engine::surface_set_clip(surface, civ3::cast<Clip*>(rect));
 		// A range that wraps is taken on the side the screen is.
 		const int32_t width = self->map()->width, height = self->map()->height;
@@ -1437,7 +1437,7 @@ void map_renderer_draw_fog(MapRenderer* self, int32_t player, Surface* surface, 
 			const int32_t py = (y - top - 1) * hh - screen->scroll_y % hh2;
 			civ3::ui::map_renderer_draw_fog_tile(self, player, px, py, surface, explored, lit, wrap_x(self->map(), x), wrap_y(self->map(), y));
 		}
-	if (JglSurface* jgl = &*surface->jgl_surface) jgl->reset_clip();
+	if (JglSurface* jgl = surface->jgl_surface) jgl->reset_clip();
 }
 
 void map_renderer_draw_fog_tile(MapRenderer* self, int32_t, int32_t px, int32_t py, Surface* surface, uint32_t explored, uint32_t lit, int32_t, int32_t) {
@@ -1452,11 +1452,11 @@ void map_renderer_draw_fog_tile(MapRenderer* self, int32_t, int32_t px, int32_t 
 	engine::sprite_draw_filtered_scaled(&self->fog_tiles[picture], surface, static_cast<uint32_t>(px), static_cast<uint32_t>(py), civ3::the_scenario().explosion_palette, 1, 1, scale(), nullptr);
 }
 
-void map_renderer_base_forward(MapRenderer* self, int32_t player, Surface* surface, gaddr<int32_t> a2) {
+void map_renderer_base_forward(MapRenderer* self, int32_t player, Surface* surface, int32_t* a2) {
 	self->draw_area(player, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff), surface, a2, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 
-void map_renderer_base_draw_layers(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, gaddr<int32_t> rect, int32_t x, int32_t y) {
+void map_renderer_base_draw_layers(MapRenderer* self, int32_t player, int32_t px, int32_t py, Surface* surface, int32_t* rect, int32_t x, int32_t y) {
 	if (!self->map()->tiles) return;
 	// Each pass's layers, less those the clean map hides (the renderer's
 	// flags) where it is shown; the last pass's, the units', always.
@@ -1487,7 +1487,7 @@ void map_renderer_draw_info_tile(MapRenderer* self, int32_t player, int32_t px, 
 }
 
 void map_renderer_draw_resources(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py) {
-	gaddr<void> record_at{};
+	void* record_at{};
 	Map* map = self->map();
 	Tile* t = map->tile_xy(x, y);
 	const auto resource = static_cast<int32_t>(t->get_resource());
@@ -1515,7 +1515,7 @@ void map_renderer_draw_pollution(MapRenderer* self, int32_t player, int32_t x, i
 	// The generator of the pictures, 4 below the return address, where the
 	// original's frame has it.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	{
 		Map* map = self->map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
@@ -1547,7 +1547,7 @@ void map_renderer_draw_buildings(MapRenderer* self, int32_t player, int32_t x, i
 	// The generator of the ruins' and the huts' pictures, 4 below the
 	// return address, where the original's frame has it.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	{
 		Map* map = self->map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
@@ -1581,9 +1581,9 @@ void map_renderer_draw_buildings(MapRenderer* self, int32_t player, int32_t x, i
 void map_renderer_draw_roads(MapRenderer* self, int32_t player, int32_t x, int32_t y, Surface* surface, int32_t px, int32_t py) {
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
@@ -1591,10 +1591,10 @@ void map_renderer_draw_roads(MapRenderer* self, int32_t player, int32_t x, int32
 	// The roads to the eight neighbours, but where both tiles have railroads.
 	uint32_t joined = 0;
 	for (int32_t k = 1; k < 9; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		Map* map = self->map();
-		const int32_t nx = wrap_x(map, dx.get() + x);
-		const int32_t ny = wrap_y(map, dy.get() + y);
+		const int32_t nx = wrap_x(map, dx + x);
+		const int32_t ny = wrap_y(map, dy + y);
 		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		if (!static_cast<uint8_t>(at(nx, ny)->has_road(player))) continue;
 		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(player)) && static_cast<uint8_t>(at(x, y)->has_railroad(player))) continue;
@@ -1610,20 +1610,20 @@ void map_renderer_draw_railroads(MapRenderer* self, int32_t player, int32_t x, i
 	// The generator and the neighbour's offsets, where the original's frame
 	// has them, as their addresses are passed on.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	Random* rng = &rng_storage;
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	const auto at = [&](int32_t tx, int32_t ty) {
 		return self->map()->tile_xy(tx, ty);
 	};
 	if (!static_cast<uint8_t>(at(x, y)->has_railroad(static_cast<uint32_t>(player)))) return;
 	uint32_t joined = 0;
 	for (int32_t k = 1; k < 9; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
+		map::neighbor_offset(k, &dx, &dy);
 		Map* map = self->map();
-		const int32_t nx = wrap_x(map, dx.get() + x);
-		const int32_t ny = wrap_y(map, dy.get() + y);
+		const int32_t nx = wrap_x(map, dx + x);
+		const int32_t ny = wrap_y(map, dy + y);
 		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		if (static_cast<uint8_t>(at(nx, ny)->has_railroad(static_cast<uint32_t>(player))))
 			joined |= 1u << (k - 1);
@@ -1646,7 +1646,7 @@ void map_renderer_draw_yields(MapRenderer* self, int32_t x, int32_t y, Surface* 
 	// The generator of the pictures, 4 below the return address, where the
 	// original's frame has it.
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	{
 		Map* map = self->map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;

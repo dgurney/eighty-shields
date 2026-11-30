@@ -7,7 +7,7 @@
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/clamp.h"
 #include "civ3/raw.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/ui/mp_setup_screen.h"
@@ -121,8 +121,8 @@ void generate_map() {
 // scenario's set-up can change: none (-1) taken as a random one, and a random
 // one passed as -2.
 void set_up_scenario_map(int32_t players) {
-	civ3::storage_t<int32_t[32]> civs_storage{};
-	auto&& civs = civ3::local_view<int32_t[32]>(civs_storage);
+	int32_t civs_storage[32]{};
+	auto&& civs = civs_storage;
 	for (uint32_t k = 0; k < 32; ++k) civs[k] = -1;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		mp_player::Record* r = mp_player::record(k);
@@ -131,10 +131,10 @@ void set_up_scenario_map(int32_t players) {
 		const int32_t civ = r->civ;
 		civs[static_cast<int32_t>(k - 1)] = civ >= civ3::the_scenario().civilization_count ? -2 : civ;
 	}
-	map::set_up_scenario(&the_map(), players, civs.ptr().as<int32_t>());
+	map::set_up_scenario(&the_map(), players, civ3::cast<int32_t*>(civs));
 	const int32_t random = civ3::the_scenario().civilization_count;
 	for (int32_t k = 0; k < players; ++k) {
-		const int32_t civ = civs[k].get();
+		const int32_t civ = civs[k];
 		mp_player::record(static_cast<uint32_t>(k) + 1)->civ = civ == -2 ? random : civ;
 	}
 }
@@ -177,9 +177,9 @@ void setup_start_game(MpSession* self) {
 	// never reads (game_start.cpp): a frame of zeros, but the adjective's first
 	// byte, which the original clears (0x0048e010).
 	CustomLeader leader_storage{};
-	CustomLeader* leader = civ3::local_view<CustomLeader>(leader_storage);
+	CustomLeader* leader = &leader_storage;
 	std::memset(civ3::raw_bytes(leader), 0, sizeof(CustomLeader));
-	game::start_players(players, gaddr<int32_t>(nullptr), -1, by_value<CustomLeader>{leader}, true);
+	game::start_players(players, static_cast<int32_t*>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen().screen_player);
 	game::initialize_map_music(sp, static_cast<uint32_t>(player(sp)->era), uint8_t{1});
 }

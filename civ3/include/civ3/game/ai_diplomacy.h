@@ -20,7 +20,7 @@ bool propose_luxury(Player* p, TripleList* first, TripleList* second, int32_t q,
 bool propose_tech(Player* p, TripleList* first, TripleList* second, int32_t q, bool haggle, bool by_attitude);
 bool propose_map_0(Player* p, TripleList* first, TripleList* second, int32_t q, bool haggle, bool by_attitude);
 bool propose_map_1(Player* p, TripleList* first, TripleList* second, int32_t q, bool haggle, bool by_attitude);
-bool propose_communications(Player* p, TripleList* first, TripleList* second, int32_t q, bool haggle, bool by_attitude, gaddr<int32_t> third);
+bool propose_communications(Player* p, TripleList* first, TripleList* second, int32_t q, bool haggle, bool by_attitude, int32_t* third);
 bool demand_tribute(Player* p, TripleList* demands, TripleList* cleared, int32_t q);
 void warn_intruder(Player* p, int32_t q);
 void threaten_intruder(Player* p, int32_t q);

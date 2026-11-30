@@ -46,8 +46,8 @@ namespace civ3::ui {
 
 void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>& section) {
 
-	civ3::storage_t<gaddr<char>> line_at_storage{};
-	gaddr<char>& line_at = civ3::local_view<gaddr<char>>(line_at_storage);
+	char* line_at_storage{};
+	char*& line_at = line_at_storage;
 	const auto me = civ3::the_main_screen().screen_player;
 	const int32_t other = self->other;
 	// The section's lines: those of its head (#civ, #power, #mood and
@@ -55,18 +55,18 @@ void diplomacy_form_print_section(DiplomacyForm* self, const FixedString<0x100>&
 	// the other's civilization's text, by the two players' power [guess]
 	// and by the other's mood toward the player, each group of `count`
 	// (#random) lines; its messages so far, not rand, pick one in it.
-	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_diplomacy_file.ptr().as<const char>(), true)
+	char* const script = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_diplomacy_file.ptr()), true)
 	                            ;
 	if (civ3::engine::text_open(script, section.ptr())) return;
 	bool by_civ = false, by_power = false, by_mood = false;
 	uint32_t count = 1;
 	for (;;) {
-		const gaddr<char> line = civ3::engine::text_read_line();
+		char* const line = civ3::engine::text_read_line();
 		line_at = line;
-		if (static_cast<uint8_t>(chars(line)[0]) != '#') break;
+		if (static_cast<uint8_t>(line[0]) != '#') break;
 		line_at = line + 1;
 		const auto value = [&] { return crt::read_decimal(line_at); };
-		switch (civ3::ui::script_line_condition(reinterpret_cast<gaddr<char>*>(&line_at))) {
+		switch (civ3::ui::script_line_condition(reinterpret_cast<char**>(&line_at))) {
 		case 1: by_civ = value() == 1; break;
 		case 2: by_power = value() == 1; break;
 		case 3: by_mood = value() == 1; break;
@@ -123,7 +123,7 @@ void diplomacy_form_print_message(DiplomacyForm* self, int32_t message, int32_t 
 	section[0] = 0;
 	const uint32_t none = ~0u;
 	const auto name = [&](const char* text) { section.assign(text); };
-	const auto param = [&](gaddr<char> text) { civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto param = [&](char* text) { civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
 	const auto leader = [&] { param(civ3::players::leader_name(player(self->other))); };
@@ -174,22 +174,22 @@ void diplomacy_form_ai_answer(DiplomacyForm* self) {
 	// The script's line parse position and advisors_evaluate's two results,
 	// where the original's frame has them; the calls go below it.
 
-	civ3::storage_t<gaddr<char>> line_at_storage{};
-	gaddr<char>& line_at = civ3::local_view<gaddr<char>>(line_at_storage);
-	civ3::storage_t<int32_t> other_at_storage{};
-	civ3::storage_t<int32_t> value_at_storage{};
-	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
+	char* line_at_storage{};
+	char*& line_at = line_at_storage;
+	int32_t other_at_storage{};
+	int32_t value_at_storage{};
+	int32_t& value_at = value_at_storage, &other_at = other_at_storage;
 	AdvisorWords* words = &the_advisor_words();
 	words->trade_word[0] = 0;
 	const auto me = civ3::the_main_screen().screen_player;
 	TripleList* ours = &self->our_offers[self->other], *theirs = &self->their_offers[self->other];
-	const int32_t answer = players::consider_trade(player(self->other), ours, theirs, me, 0u, 1u, false, false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));
-	const gaddr<char> into = words->trade_word.ptr();
+	const int32_t answer = players::consider_trade(player(self->other), ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
+	char* const into = words->trade_word.ptr();
 	switch (answer) {
-	case 0x24: advisor_say_script(::source_literals::str_advice_deal_accept.ptr(), into, &line_at, other_at.ptr(), value_at.ptr()); break;
-	case 0x25: advisor_say_script(::source_literals::str_advice_deal_weak_reject.ptr(), into, &line_at, other_at.ptr(), value_at.ptr()); break;
-	case 0x26: advisor_say_script(::source_literals::str_advice_deal_neutral_reject.ptr(), into, &line_at, other_at.ptr(), value_at.ptr()); break;
-	case 0x27: advisor_say_script(::source_literals::str_advice_deal_strong_reject.ptr(), into, &line_at, other_at.ptr(), value_at.ptr()); break;
+	case 0x24: advisor_say_script(::source_literals::str_advice_deal_accept.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x25: advisor_say_script(::source_literals::str_advice_deal_weak_reject.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x26: advisor_say_script(::source_literals::str_advice_deal_neutral_reject.ptr(), into, &line_at, &other_at, &value_at); break;
+	case 0x27: advisor_say_script(::source_literals::str_advice_deal_strong_reject.ptr(), into, &line_at, &other_at, &value_at); break;
 	default: advisor_say_skipping(self, ::source_literals::str_advice_deal_total_reject.ptr(), into); break;
 	}
 	self->advice_stays = 1;
@@ -203,7 +203,7 @@ void diplomacy_form_ai_mood(DiplomacyForm* self) {
 	TripleList* ours = &self->our_offers[self->other], *theirs = &self->their_offers[self->other];
 	// The AI's answer to the trade, as a message: its acceptance, or one of
 	// its four rejections.
-	switch (players::consider_trade(player(self->other), ours, theirs, me, 0u, 1u, false, false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr))) {
+	switch (players::consider_trade(player(self->other), ours, theirs, me, 0u, 1u, false, false, static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr))) {
 	case 0x24: mood += 0x14; break;
 	case 0x25: break;
 	case 0x27: mood -= 0x14; break;

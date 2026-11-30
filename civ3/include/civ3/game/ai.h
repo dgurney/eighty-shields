@@ -12,7 +12,7 @@ namespace civ3::ai {
 
 // Value of (x, y) as a city site for `player` (-1 if invalid, >0 if valid).
 // `details`, when non-null, receives the 11 dwords of last-tile yields and counts.
-int32_t city_site_value(Game* game, int32_t x, int32_t y, int32_t player, bool fussy, gaddr<int32_t> details);
+int32_t city_site_value(Game* game, int32_t x, int32_t y, int32_t player, bool fussy, int32_t* details);
 
 } // namespace civ3::ai
 
@@ -94,7 +94,7 @@ int32_t escorts_needed(Unit* u);
 int32_t escort_worth(Unit* u);
 int32_t escort_strength(Unit* u);
 bool has_enough_escorts(Unit* u);
-void escorts_with_it(Unit* u, gaddr<uint8_t> any, gaddr<uint8_t> moving);
+void escorts_with_it(Unit* u, uint8_t* any, uint8_t* moving);
 void ai_pillage_at(Unit* u, int32_t x, int32_t y);
 bool takes_aboard(Unit* transport, Unit* u);
 Unit* find_transport(Unit* u, int32_t x, int32_t y);
@@ -112,10 +112,10 @@ bool seek_escortee(Unit* u, int32_t s, uint32_t slower, uint32_t away, uint32_t 
 
 // Worker jobs taken on by non-worker units.
 bool ai_work(Unit* u, uint32_t unread);
-bool ai_work_order(Unit* u, int32_t state, gaddr<City*> shared);
-bool ai_work_city_tile(Unit* u, gaddr<City*> shared);
-bool ai_work_resource_route(Unit* u, gaddr<City*> shared);
-bool ai_work_fortress(Unit* u, gaddr<City*> shared);
+bool ai_work_order(Unit* u, int32_t state, City** shared);
+bool ai_work_city_tile(Unit* u, City** shared);
+bool ai_work_resource_route(Unit* u, City** shared);
+bool ai_work_fortress(Unit* u, City** shared);
 
 // Land unit strategy move functions.
 void ai_barbarian(Unit* u);

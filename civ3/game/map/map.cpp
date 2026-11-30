@@ -4,7 +4,7 @@
 // inline in civ3/include/civ3/game/map.h. Coordinates are signed, and their
 // arithmetic wraps, as the original's does.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
@@ -24,7 +24,7 @@ int32_t span(bool wraps, int32_t size, int32_t a, int32_t b) {
 
 namespace civ3::map {
 
-Tile* tile_unchecked(Map* map, int32_t index) { return &*map->tiles[index]; }
+Tile* tile_unchecked(Map* map, int32_t index) { return map->tiles[index]; }
 
 // The original computes tile_at's index and calls the next slot.
 Tile* tile_xy(Map* map, int32_t x, int32_t y) {
@@ -41,10 +41,10 @@ Continent* continent_at(Map* map, int32_t index) { return &map->continents[index
 // north one; in the others along the four sides only, and then the corners,
 // north, east, south and west. A negative n gives (n, n). The original has
 // paths that write nothing, for a p past 8r, which no n reaches.
-void neighbor_offset(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
+void neighbor_offset(int32_t n, int32_t* dx, int32_t* dy) {
 	const auto set = [&](int32_t x, int32_t y) {
-		civ3::deref(dx) = x;
-		civ3::deref(dy) = y;
+		(*dx) = x;
+		(*dy) = y;
 	};
 	// The smallest r with (2r + 1)^2 above n, 0 for an n below 1. The
 	// square wraps, so that above 46339^2 - 1 the original never finds one.
@@ -124,17 +124,17 @@ int32_t neighbor_index(Map* map, int32_t x, int32_t y, int32_t x2, int32_t y2, i
 // (x, y), wrapped once, on a picture `width` by `height` of the game's map:
 // x by the map's width and y by its height less one, as the original
 // divides them. Answers 1 for a place off the map, which writes nothing.
-int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height) {
+int32_t minimap_place(int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height) {
 	Map* map = &the_map();
 	const uint32_t wraps = map->wrap_flags;
 	x = civ3::map::wrap_coord(x, map->width, wraps & Map::wraps_x);
 	y = civ3::map::wrap_coord(y, map->height, wraps & Map::wraps_y);
 	if (!in_bounds(map, x, y)) return 1;
-	civ3::deref(out_x) = (x * width) / map->width;
+	(*out_x) = (x * width) / map->width;
 	// A map of one row divides by zero, as the original's idiv does.
 	const int32_t rows = map->height - 1;
 	if (!rows) civ3::divide_error("map_minimap_place");
-	civ3::deref(out_y) = (y * height) / rows;
+	(*out_y) = (y * height) / rows;
 	return 0;
 }
 
@@ -145,32 +145,32 @@ int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t>
 // for a tile off the map, which it still writes. The original keeps the
 // first quotient in width's slot, which no caller reads; it reads the
 // results back from their pointers, as this does.
-int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y) {
+int32_t minimap_tile(int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y) {
 	Map* map = &the_map();
 	const int32_t across = map->width * px * height;
 	const int32_t down = (map->height - 1) * py * width;
 	const int32_t d = width * height * 2;
 	const int32_t half = d / 2;
 	if (!d) civ3::divide_error("map_minimap_tile");
-	const auto quotient = [&](int32_t v, gaddr<int32_t> rem) {
-		if (rem) civ3::deref(rem) = v % d;
+	const auto quotient = [&](int32_t v, int32_t* rem) {
+		if (rem) (*rem) = v % d;
 		if (v < 0) v = v - d;
 		return v / d;
 	};
 	const int32_t a = quotient(across - down + half, rem_x);
 	const int32_t b = quotient(down + across + half, rem_y);
-	civ3::deref(out_x) = b + a;
-	civ3::deref(out_y) = b - a;
-	if (civ3::deref(out_x).get() >= map->width) civ3::deref(out_x) = civ3::deref(out_x).get() - map->width;
-	if (rem_x && civ3::deref(rem_x).get() < 0) civ3::deref(rem_x) = civ3::deref(rem_x).get() + d;
-	if (rem_y && civ3::deref(rem_y).get() < 0) civ3::deref(rem_y) = civ3::deref(rem_y).get() + d;
-	const int32_t x = civ3::deref(out_x).get(), y = civ3::deref(out_y).get();
+	(*out_x) = b + a;
+	(*out_y) = b - a;
+	if ((*out_x) >= map->width) (*out_x) = (*out_x) - map->width;
+	if (rem_x && (*rem_x) < 0) (*rem_x) = (*rem_x) + d;
+	if (rem_y && (*rem_y) < 0) (*rem_y) = (*rem_y) + d;
+	const int32_t x = (*out_x), y = (*out_y);
 	return x >= 0 && x < map->width && y >= 0 && y < map->height ? 0 : 1;
 }
 
 // The unit the tile units' list holds first at (x, y), its next in `next`
 // where that is not null; -1 off the map, which writes nothing.
-int32_t first_unit_at(int32_t x, int32_t y, gaddr<int32_t> next) {
+int32_t first_unit_at(int32_t x, int32_t y, int32_t* next) {
 	Map* map = &the_map();
 	if (!in_bounds(map, x, y)) return -1;
 	const uint32_t half_width = static_cast<uint32_t>(map->width >> 1);
@@ -200,10 +200,10 @@ City* city_at(int32_t x, int32_t y) {
 int32_t civ3::map::neighbor_index_of_offset(int32_t dx, int32_t dy, int32_t count) {
 	int32_t count_slot_storage = count;
 	int32_t dy_slot_storage = dy;
-	const civ3::gaddr<int32_t> ox = civ3::local_view<int32_t>(count_slot_storage).ptr(), oy = civ3::local_view<int32_t>(dy_slot_storage).ptr();
+	int32_t* const ox = &count_slot_storage, *oy = &dy_slot_storage;
 	for (int32_t n = 0; n < count; ++n) {
 		civ3::map::neighbor_offset(n, ox, oy);
-		if (dx == civ3::deref(ox).get() && dy == civ3::deref(oy).get())
+		if (dx == (*ox) && dy == (*oy))
 			return n;
 	}
 	return -1;
@@ -233,9 +233,9 @@ int32_t civ3::map::direction_of_offset(int32_t dx, int32_t dy) {
 int32_t civ3::map::neighbor_direction(int32_t n) {
 	int32_t n_slot_storage = n;
 	if (n < 9) return n;
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(n_slot_storage).ptr();
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &n_slot_storage;
 	civ3::map::neighbor_offset(n, dx, dy);
-	return direction_of_offset(deref(dx), deref(dy));
+	return direction_of_offset((*dx), (*dy));
 }
 

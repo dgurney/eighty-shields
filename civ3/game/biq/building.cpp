@@ -92,16 +92,16 @@ uint32_t civ3::biq::building::init(Building* b) {
 // of 0 kept the flavours in the characteristics; one below 3 a flag in the
 // wonders', below 4 one in the small wonders'), and the rest skipped.
 // Returns fseek's result.
-int32_t civ3::biq::building::read(Building* b, gaddr<CrtFile> file) {
+int32_t civ3::biq::building::read(Building* b, CrtFile* file) {
 	civ3::biq::RecordReader r(file, &b->unread);
 	r.read_length();
 	r.field(b->description.ptr(), 0x40);
 	r.field(b->name.ptr(), 0x20) && r.field(b->civilopedia.ptr(), 0x20);
-	for (gaddr<int32_t> at = &b->doubles_happiness_of; at <= &b->obsolete_by; at = at.plus(1))
+	for (int32_t* at = &b->doubles_happiness_of; at <= &b->obsolete_by; at = (at + 1))
 		if (!r.field(at, 4)) break;
 	r.field(&b->required_resources, 8);
 	bool all = true;
-	for (gaddr<uint32_t> at = &b->flags; at <= reinterpret_cast<uint32_t*>(&b->format) && all; at = at.plus(1)) all = r.field(at, 4);
+	for (uint32_t* at = &b->flags; at <= reinterpret_cast<uint32_t*>(&b->format) && all; at = (at + 1)) all = r.field(at, 4);
 	if (!all) b->format = 0;
 	if (!r.field(&b->unit_produced, 4)) b->unit_produced = -1;
 	if (!r.field(&b->unit_frequency, 4)) b->unit_frequency = 1;
@@ -140,17 +140,15 @@ void civ3::biq::resize_buildings(Scenario* s, int32_t count) {
 // has, with the debugger told. The version is a float the x87 makes,
 // compared as the original's (unrounded with 2.08, rounded to a float with
 // 11.18).
-void civ3::biq::read_buildings(Scenario* s, gaddr<CrtFile> file) {
+void civ3::biq::read_buildings(Scenario* s, CrtFile* file) {
 	// The tag and the count are read into the frame, and the calls are below
 	// them; the version's float goes to the argument's slot.
 
-	civ3::storage_t<uint32_t> tag_storage{};
-	const civ3::Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
-	civ3::storage_t<int32_t> count_storage{};
-	const civ3::Local<int32_t> count = civ3::local_view<int32_t>(count_storage);
-	crt::fread(tag.ptr(), 4u, 1u, file);
-	crt::fread(count.ptr(), 4u, 1u, file);
-	civ3::biq::resize_buildings(s, count.get());
+	uint32_t tag{};
+	int32_t count{};
+	crt::fread(&tag, 4u, 1u, file);
+	crt::fread(&count, 4u, 1u, file);
+	civ3::biq::resize_buildings(s, count);
 	bool center_kept = false;
 	for (int32_t k = 0; k < s->building_count; ++k) {
 		Building* b = &s->buildings[static_cast<uint32_t>(k)];
@@ -181,7 +179,7 @@ void civ3::biq::read_buildings(Scenario* s, gaddr<CrtFile> file) {
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the resources as one as it reads them. Returns
 // fseek's result.
-int32_t civ3::biq::building::write(Building* b, gaddr<CrtFile> file) {
+int32_t civ3::biq::building::write(Building* b, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(b->description, b->name, b->civilopedia, b->doubles_happiness_of, b->gain_in_every_city,
 	         b->gain_on_continent, b->required_building, b->cost, b->culture, b->bombard_defence,

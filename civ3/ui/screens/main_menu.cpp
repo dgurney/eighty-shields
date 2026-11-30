@@ -15,7 +15,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/window.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/main_menu.h"
 #include "civ3/source_literals.h"
 #include "civ3/ui/source_literals.h"
@@ -54,8 +54,8 @@ Place place() {
 
 bool shown(int32_t k) { return k != 0 || civ3::the_new_game().seed != 0; }
 
-civ3::gaddr<char> item_text(int32_t k) {
-	const civ3::gaddr<const char> label = civ3::text_labels()[static_cast<int32_t>(civ3::labels::main_menu_items / 4 + static_cast<uint32_t>(k))];
+char* item_text(int32_t k) {
+	const char* const label = civ3::text_labels()[static_cast<int32_t>(civ3::labels::main_menu_items / 4 + static_cast<uint32_t>(k))];
 	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
 }
 
@@ -140,7 +140,7 @@ uint32_t civ3::ui::main_menu_pick(int32_t item) {
 		int32_t hit = -1;
 		for (int32_t k = 0; k < items && hit == -1; ++k) {
 			if (!shown(k)) continue;
-			const civ3::gaddr<char> text = item_text(k);
+			char* const text = item_text(k);
 			const int32_t width = static_cast<int32_t>(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
 			if (under_mouse(at, k, width)) {
 				hit = k;
@@ -160,9 +160,9 @@ uint32_t civ3::ui::main_menu_pick(int32_t item) {
 uint32_t civ3::ui::main_menu_draw() {
 
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	Surface unused_storage{};
-	Surface* unused = civ3::local_view<Surface>(unused_storage);
+	Surface* unused = &unused_storage;
 	civ3::engine::text_reader_construct(reader);
 	civ3::engine::text_reader_init(reader, 0x104);
 	civ3::engine::surface_construct(unused);
@@ -173,7 +173,7 @@ uint32_t civ3::ui::main_menu_draw() {
 	const auto font = [&](uint32_t size, uint32_t kind) {
 		return civ3::engine::font_table_get(&civ3::font_table(), static_cast<int32_t>(size), static_cast<int32_t>(kind));
 	};
-	const auto length = [&](gaddr<char> s) { return static_cast<uint32_t>(static_cast<int32_t>(std::strlen(civ3::chars(s)))); };
+	const auto length = [&](char* s) { return static_cast<uint32_t>(static_cast<int32_t>(std::strlen(s))); };
 
 	Sprite* title = &::civ3::title_background_sprite();
 	const int32_t width = civ3::the_scenario().screen_width, height = civ3::the_scenario().screen_height;
@@ -198,7 +198,7 @@ uint32_t civ3::ui::main_menu_draw() {
 		for (const uint32_t line : {civ3::labels::copyright_1, civ3::labels::copyright_2, civ3::labels::copyright_3,
 		                            civ3::labels::copyright_4}) {
 			civ3::DrawingFont* f = font(0xa, 0);
-			const civ3::gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(line / 4)]);
+			char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>(line / 4)]);
 			y = static_cast<int32_t>(civ3::engine::surface_draw_text_lines(civ3::the_main_screen().surface(), f, text, x, y, 0x400));
 		}
 	}
@@ -208,7 +208,7 @@ uint32_t civ3::ui::main_menu_draw() {
 	// (its third) on the highlighted line.
 	for (int32_t k = 0; k < items; ++k) {
 		if (!shown(k)) continue;
-		const civ3::gaddr<char> text = item_text(k);
+		char* const text = item_text(k);
 		const int32_t w = static_cast<int32_t>(civ3::engine::surface_text_width(civ3::the_main_screen().surface(), text));
 		const int32_t top = static_cast<int32_t>(static_cast<uint32_t>(at.top) + static_cast<uint32_t>(k) * spacing);
 		const uint32_t state = under_mouse(at, k, w)                                         ? 1

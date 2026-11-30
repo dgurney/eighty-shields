@@ -66,14 +66,14 @@ struct EngineState {
 	WindowHookDefaults window_hook_defaults;
 	WindowResourceDefaults window_resource_defaults;
 	WindowFrameDefaults window_frame_settings;
-	Code<void(Form*, gaddr<const char>, Surface*)> popup_background_hook;
-	gaddr<char> prefs_value;
+	Code<void(Form*, const char*, Surface*)> popup_background_hook;
+	char* prefs_value;
 	ButtonArt button_art;
 	uint32_t last_text_x;
 	int32_t scroll_bar_width;
 	int32_t unit_art_actions[19 * 9];
 	int32_t unit_art_directions[19 * 9];
-	gaddr<uint16_t> resource_shade;
+	uint16_t* resource_shade;
 	TextFlow text_flow;
 	UnitArt unit_art;
 	Window* focus_lost;
@@ -86,7 +86,7 @@ struct EngineState {
 	uint32_t window_drawing_count;
 	Window* window_drawing_order[0x800 / sizeof(uint32_t)];
 	UiRect window_pending_rectangle;
-	gaddr<char> window_tooltip_text;
+	char* window_tooltip_text;
 	Sprite* window_cursor_sprite;
 	int32_t window_cursor_x;
 	int32_t window_cursor_y;
@@ -105,12 +105,12 @@ struct EngineState {
 	int32_t window_root_count;
 	Window* window_roots[0x80];
 	engine::DebugWindow debug_window;
-	gaddr<const char> animation_kind_names[19];
-	gaddr<const char> script_keywords[24];
-	gaddr<const char> bic_in_tmp_name;
-	gaddr<const char> bic_out_tmp_name;
-	gaddr<const char> labels_file;
-	gaddr<const char> script_file;
+	const char* animation_kind_names[19];
+	const char* script_keywords[24];
+	const char* bic_in_tmp_name;
+	const char* bic_out_tmp_name;
+	const char* labels_file;
+	const char* script_file;
 	FixedString<snippet_state::text_size> entered_text[snippet_state::text_count];
 	Palette static_palette;
 	Palette* text_palette;
@@ -149,14 +149,14 @@ CIV3_SHARED(window_hook_defaults, engine_state, window_hook_defaults, WindowHook
 CIV3_SHARED(window_resources, engine_state, window_resource_defaults, WindowResourceDefaults);
 CIV3_SHARED_INIT(window_frame_settings, engine_state, window_frame_settings, WindowFrameDefaults, {247, 24, {-1, 1, 1}, 8, -1, 7, 2});
 CIV3_GLOBAL_PART(unknown_0074cedc, unknown_0074cedc, uint32_t, &(window_frame_settings().title_height));
-CIV3_SHARED(popup_background_hook, engine_state, popup_background_hook, Code<void(Form*, gaddr<const char>, Surface*)>);
-CIV3_SHARED(prefs_value, engine_state, prefs_value, gaddr<char>);
+CIV3_SHARED(popup_background_hook, engine_state, popup_background_hook, Code<void(Form*, const char*, Surface*)>);
+CIV3_SHARED(prefs_value, engine_state, prefs_value, char*);
 CIV3_SHARED(button_art, engine_state, button_art, ButtonArt);
 CIV3_SHARED(last_text_x, engine_state, last_text_x, uint32_t);
 CIV3_SHARED(scroll_bar_width, engine_state, scroll_bar_width, int32_t);
 CIV3_SHARED(unit_art_actions, engine_state, unit_art_actions, int32_t[19 * 9]);
 CIV3_SHARED(unit_art_directions, engine_state, unit_art_directions, int32_t[19 * 9]);
-CIV3_SHARED(resource_shade, engine_state, resource_shade, gaddr<uint16_t>);
+CIV3_SHARED(resource_shade, engine_state, resource_shade, uint16_t*);
 CIV3_SHARED(text_flow_state, engine_state, text_flow, TextFlow);
 CIV3_GLOBAL_PART(text_flow_used, text_flow_used, int32_t, &(text_flow_state().used));
 CIV3_SHARED(the_unit_art, engine_state, unit_art, UnitArt);
@@ -178,7 +178,7 @@ CIV3_SHARED(host_window, engine_state, window_host, Window*);
 CIV3_SHARED(window_drawing_count, engine_state, window_drawing_count, uint32_t);
 CIV3_SHARED(window_drawing_order, engine_state, window_drawing_order, Window*[0x800 / sizeof(uint32_t)]);
 CIV3_SHARED(tooltip_box, engine_state, window_pending_rectangle, UiRect);
-CIV3_SHARED(tooltip_text, engine_state, window_tooltip_text, gaddr<char>);
+CIV3_SHARED(tooltip_text, engine_state, window_tooltip_text, char*);
 CIV3_SHARED(window_cursor_sprite, engine_state, window_cursor_sprite, Sprite*);
 CIV3_SHARED(window_cursor_x, engine_state, window_cursor_x, int32_t);
 CIV3_SHARED(window_cursor_y, engine_state, window_cursor_y, int32_t);
@@ -213,7 +213,7 @@ CIV3_SHARED(debug_window, engine_state, debug_window, DebugWindow);
 
 namespace civ3::image_strings {
 
-CIV3_SHARED_INIT(animation_kind_names, engine_state, animation_kind_names, gaddr<const char>[19], {
+CIV3_SHARED_INIT(animation_kind_names, engine_state, animation_kind_names, const char*[19], {
 	str_animation_kind_names_0.ptr(),
 	str_animation_kind_names_1.ptr(),
 	str_animation_kind_names_2.ptr(),
@@ -234,7 +234,7 @@ CIV3_SHARED_INIT(animation_kind_names, engine_state, animation_kind_names, gaddr
 	str_animation_kind_names_17.ptr(),
 	str_animation_kind_names_18.ptr()
 });
-CIV3_SHARED_INIT(script_keywords, engine_state, script_keywords, gaddr<const char>[24], {
+CIV3_SHARED_INIT(script_keywords, engine_state, script_keywords, const char*[24], {
 	str_script_keywords_0.ptr(),
 	str_script_keywords_1.ptr(),
 	str_script_keywords_2.ptr(),
@@ -260,10 +260,10 @@ CIV3_SHARED_INIT(script_keywords, engine_state, script_keywords, gaddr<const cha
 	str_script_keywords_22.ptr(),
 	str_script_keywords_23.ptr()
 });
-CIV3_SHARED_INIT(bic_in_tmp_name, engine_state, bic_in_tmp_name, gaddr<const char>, str_bic_in_tmp_name_text.ptr());
-CIV3_SHARED_INIT(bic_out_tmp_name, engine_state, bic_out_tmp_name, gaddr<const char>, str_bic_out_tmp_name_text.ptr());
-CIV3_SHARED_INIT(labels_file, engine_state, labels_file, gaddr<const char>, str_labels_file_text.ptr());
-CIV3_SHARED_INIT(script_file, engine_state, script_file, gaddr<const char>, str_script_file_text.ptr());
+CIV3_SHARED_INIT(bic_in_tmp_name, engine_state, bic_in_tmp_name, const char*, str_bic_in_tmp_name_text.ptr());
+CIV3_SHARED_INIT(bic_out_tmp_name, engine_state, bic_out_tmp_name, const char*, str_bic_out_tmp_name_text.ptr());
+CIV3_SHARED_INIT(labels_file, engine_state, labels_file, const char*, str_labels_file_text.ptr());
+CIV3_SHARED_INIT(script_file, engine_state, script_file, const char*, str_script_file_text.ptr());
 
 } // namespace civ3::image_strings
 
@@ -275,7 +275,6 @@ CIV3_SHARED(entered_text, engine_state, entered_text, FixedString<text_size>[tex
 
 namespace civ3 {
 
-inline void temp_append(gaddr<const char> text) { temp_str().append(chars(text)); }
 inline void temp_append(const char* text) { temp_str().append(text); }
 
 } // namespace civ3

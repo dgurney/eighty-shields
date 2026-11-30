@@ -13,7 +13,7 @@ namespace civ3 {
 struct CxxString {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
-	gaddr<char> text;                  // 0x04, null for none
+	char* text;                  // 0x04, null for none
 	uint32_t size;                     // 0x08
 	uint32_t capacity;                 // 0x0c
 	CIV3_FIELDS(allocator, text, size, capacity)

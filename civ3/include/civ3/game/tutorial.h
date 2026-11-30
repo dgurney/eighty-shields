@@ -25,7 +25,7 @@ struct Tutorial {
 	// The times each lesson was given, by its index in tutorial_keys
 	// (Tutorial::Lesson).
 	int32_t given[22];                 // 0x0020
-	gaddr<char> texts[4];              // 0x2784 in the original, operator new's blocks of the four texts, or null
+	char* texts[4];              // 0x2784 in the original, operator new's blocks of the four texts, or null
 	CIV3_FIELDS(io, on, city_lessons_given, given, texts)
 	CIV3_SAVE_FIELDS((on, 0x1c, 0x1), (city_lessons_given, 0x1d, 0x1), (given, 0x20, 0x58))
 
@@ -66,7 +66,7 @@ bool disorder_lesson(Tutorial* self, City* city);
 
 // The lessons of the selected unit and their helpers
 // (civ3/game/tutorial_lessons.cpp).
-void show_lesson(Tutorial* self, gaddr<const char> lesson_key, uint32_t flags);
+void show_lesson(Tutorial* self, const char* lesson_key, uint32_t flags);
 void unit_lessons(Tutorial* self);
 bool city_site_lesson(Tutorial* self, Unit* u);
 bool irrigate_lesson(Tutorial* self, Unit* u);
@@ -75,7 +75,7 @@ bool road_lesson(Tutorial* self, Unit* u);
 bool luxury_lesson(Tutorial* self, Unit* u);
 bool one_city_lesson(Tutorial* self, Unit* u);
 int32_t unit_type_needing(Tutorial* unread, int32_t resource);
-int32_t city_site_kind(Tutorial* self, gaddr<int32_t> site, gaddr<int32_t> other);
+int32_t city_site_kind(Tutorial* self, int32_t* site, int32_t* other);
 int32_t strategic_resource_near(Tutorial* unread, Unit* u);
 int32_t luxury_near(Tutorial* unread, Unit* u);
 

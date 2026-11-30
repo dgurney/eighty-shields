@@ -67,7 +67,7 @@ struct PlayerSetup {
 	// The victory conditions: the victory point limit to the gold for a
 	// capture, in the scenario's order (GameSetup's 0x7c to 0xac).
 	int32_t victory[13];               // 0x02e30
-	gaddr<int32_t> civs;               // 0x02e64, the other players' civilizations, 0 for none
+	int32_t* civs;               // 0x02e64, the other players' civilizations, 0 for none
 	int32_t hovered;                   // 0x02e68
 	int32_t open_picker;               // 0x02e6c, -1 for none
 	CustomLeader custom_leader; // 0x02e70
@@ -76,7 +76,7 @@ struct PlayerSetup {
 	// The scenario's civilizations that a player may still take (a byte of
 	// operator new's each, 1 or 0), and the other players that the scenario
 	// fixes, a bit each.
-	gaddr<uint8_t> free_civs;          // 0x6ca2c
+	uint8_t* free_civs;          // 0x6ca2c
 	uint32_t fixed_players;            // 0x6ca30
 	CIV3_FIELDS(form, leader_time, ok_tip, back_tip, leader_surface, leader, title_font, heading_font, text_font,
 	            background, leader_frame, description_box, custom_leader_buttons, ok_button, back_button,
@@ -104,7 +104,7 @@ PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self);
 // (player_setup_place_players); then its choices kept in the game and the
 // new game's settings, the player's civilization at `civ_out`, the leader
 // copied back, and its art let go of. 1 where it was accepted, else -1.
-int32_t player_setup_screen_run(PlayerSetup* self, gaddr<int32_t> civ_out, gaddr<int32_t> civs, CustomLeader* leader, uint8_t new_game);
+int32_t player_setup_screen_run(PlayerSetup* self, int32_t* civ_out, int32_t* civs, CustomLeader* leader, uint8_t new_game);
 
 // The idle work of the run (0x00585280, cdecl): the current screen's
 // leader drawn on and put on the screen (but for random), the messages

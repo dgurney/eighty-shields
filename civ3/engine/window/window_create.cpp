@@ -55,7 +55,7 @@ constexpr int32_t max_roots = 0x80;
 // resize edge's heights; its scroll bars (flags 4 and 8), its own (slot
 // 0x18) for flag 0x40; its caption buttons released; it becomes the
 // dispatch's window, a control of its parent for flag 0x100000, and made.
-uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
+uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
 	window_reset(w);
 	if (frame) {
 		w->frame_width = frame->title_height;
@@ -93,7 +93,7 @@ uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32
 	w->flags = flags;
 	w->parent = civ3::cast<Form*>(parent);
 	w->refreshed_with = refreshed;
-	if (title && civ3::chars(title)[0] && !(flags & 0x400080)) w->flags = flags | 0x10;
+	if (title && title[0] && !(flags & 0x400080)) w->flags = flags | 0x10;
 	if (parent) {
 		window_add_child(parent, w);
 	} else {
@@ -190,7 +190,7 @@ uint32_t civ3::engine::window_create_base(Window* w, int32_t x, int32_t y, int32
 // room, or its outer size less its frame for flag 0x800), of 16 bits for
 // flag 0x80000000, in the windows' palette (form_make_surface). The
 // original keeps the sizes in its arguments' slots.
-uint32_t civ3::engine::window_create(Form* form, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
+uint32_t civ3::engine::window_create(Form* form, int32_t x, int32_t y, int32_t width, int32_t height, const char* title, uint32_t flags, Window* parent, Window* refreshed, WindowFrameMetrics* frame) {
 	int32_t height_slot_storage = height;
 	int32_t width_slot_storage = width;
 	civ3::engine::form_reset(form);
@@ -211,16 +211,16 @@ uint32_t civ3::engine::window_create(Form* form, int32_t x, int32_t y, int32_t w
 uint32_t civ3::engine::form_make_surface(Form* form, int32_t width, int32_t height, uint32_t flags) {
 	int32_t height_slot_storage = height;
 	int32_t width_slot_storage = width;
-	Local<int32_t> ws = civ3::local_view<int32_t>(width_slot_storage), hs = civ3::local_view<int32_t>(height_slot_storage);
+	int32_t& ws = width_slot_storage, &hs = height_slot_storage;
 	if (!(flags & 0x800)) {
-		window_inner_size(&form->window, ws.ptr(), hs.ptr());
+		window_inner_size(&form->window, &ws, &hs);
 	} else {
 		const uint32_t bar = static_cast<uint32_t>(civ3::scroll_bar_width());
-		if (form->window.flags & 8) ws = static_cast<int32_t>(static_cast<uint32_t>(ws.get()) + bar);
-		if (form->window.flags & 4) hs = static_cast<int32_t>(static_cast<uint32_t>(hs.get()) + bar);
+		if (form->window.flags & 8) ws = static_cast<int32_t>(static_cast<uint32_t>(ws) + bar);
+		if (form->window.flags & 4) hs = static_cast<int32_t>(static_cast<uint32_t>(hs) + bar);
 	}
 	Surface* surface = &form->surface;
-	if (const uint32_t error = surface_init(surface, static_cast<uint32_t>(ws.get()), static_cast<uint32_t>(hs.get()), flags >> 28 & 8, 1, 0, 0))
+	if (const uint32_t error = surface_init(surface, static_cast<uint32_t>(ws), static_cast<uint32_t>(hs), flags >> 28 & 8, 1, 0, 0))
 		return error;
 	surface_set_palette(surface, civ3::engine::window_palette());
 	return 0;

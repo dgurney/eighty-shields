@@ -2,7 +2,7 @@
 // advance, the defender's fortifying, the attacker's return and the attack
 // of a bombarder, and a network game's queued fortifying.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/game/unit.h"
 #include "civ3/engine/animation.h"
@@ -116,11 +116,9 @@ void animate_face(Fighter* f, Unit* attacker, Unit* defender, int32_t) {
 
 // 0x004a4be0: Advance attacker halfway toward defender's tile.
 void animate_advance(Fighter* f, Unit* attacker, Unit* defender) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(f->attack_direction, dx.ptr(), dy.ptr());
+	int32_t dx{};
+	int32_t dy{};
+	map::neighbor_offset(f->attack_direction, &dx, &dy);
 	const int32_t ax = f->attacker_x, ay = f->attacker_y;
 	const int32_t x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;
 	const int32_t y = (pixel_y(ay) + pixel_y(ay + dy)) / 2;

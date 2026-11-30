@@ -6,18 +6,18 @@
 namespace civ3::engine {
 
 // At 0x00605290, a shown window redraws its top frame after replacing the title.
-void window_set_title(Window* window, gaddr<const char> text) {
-	if (const gaddr<char> previous = window->title) {
-		crt::free(gaddr<void>(previous));
+void window_set_title(Window* window, const char* text) {
+	if (char* const previous = window->title) {
+		crt::free(static_cast<void*>(previous));
 		window->title = nullptr;
 	}
 	if (text) {
-		const char* const source = civ3::chars(text);
+		const char* const source = text;
 		const auto size = static_cast<uint32_t>(std::strlen(source)) + 1;
-		const gaddr<char> allocation = crt::malloc(size).as<char>();
+		char* const allocation = civ3::cast<char*>(crt::malloc(size));
 		window->title = allocation;
 		if (!allocation) return;
-		std::memmove(civ3::chars(allocation), source, size);
+		std::memmove(allocation, source, size);
 	}
 	if (window_shown(window)) {
 		window->draw_frame_surfaces(0);

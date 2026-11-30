@@ -194,12 +194,12 @@ struct CityForm {
 	// Text\labels.txt's lines (blocks of the heap): the screen's labels, the
 	// city's name's, the culture's, the queue's and the garrison's sections,
 	// and a copy of a line.
-	gaddr<char> section_labels[19];    // 0x9850, CityForm::Label
-	gaddr<char> city_name_texts[3];    // 0x989c
-	gaddr<char> culture_texts[2];      // 0x98a8
-	gaddr<char> queue_texts[3];        // 0x98b0, its title, its title with Shift, and its empty row
-	gaddr<char> garrison_texts[5];     // 0x98bc, the units' heading, then their menu's commands
-	gaddr<char> line_copy;             // 0x98d0
+	char* section_labels[19];    // 0x9850, CityForm::Label
+	char* city_name_texts[3];    // 0x989c
+	char* culture_texts[2];      // 0x98a8
+	char* queue_texts[3];        // 0x98b0, its title, its title with Shift, and its empty row
+	char* garrison_texts[5];     // 0x98bc, the units' heading, then their menu's commands
+	char* line_copy;             // 0x98d0
 	uint8_t pad5[0x99d8 - 0x98d4];
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	Sprite queue_base;          // 0x99dc, City Screen\queuebase.pcx
@@ -411,14 +411,14 @@ inline constexpr uint32_t city_cursor_index = 13;
 
 // The palette of a player's colour scheme (Player::colour).
 inline Palette* player_palette(int32_t scheme) {
-	return &*player_palettes()[scheme];
+	return player_palettes()[scheme];
 }
 
 // A unit's icon in a player's colours: the first 0x40 colours of `palette`
 // copied into `colours` (a buffer of the caller's frame, three bytes a
 // colour) where it has a jgl palette, then into the icon's palette where
 // there is an icon with a jgl sprite. The calls go `depth` below c.esp.
-inline void recolour_icon(Palette* palette, Sprite* icon, gaddr<uint8_t> colours) {
+inline void recolour_icon(Palette* palette, Sprite* icon, uint8_t* colours) {
 	constexpr uint32_t first = 0, count = 0x40;
 	if (JglPalette* source = drawing_palette(palette)) source->get_entries(colours, first, count);
 	if (!icon) return;
@@ -548,7 +548,7 @@ void city_form_list_refresh(TaggedListBox* self);
 
 // A list's rows cleared and its part placed at `rect` (0x004256c0), with
 // the bounds' `flag`.
-void tagged_list_box_set_rect(TaggedListBox* self, gaddr<void> rect, uint32_t flag);
+void tagged_list_box_set_rect(TaggedListBox* self, void* rect, uint32_t flag);
 
 // An improvement's icon on the screen (0x004256f0), small or `large`, the
 // improvements' art read first where it is missing or of another era or
@@ -566,7 +566,7 @@ void city_form_load_improvement_art(CityForm* self);
 // The improvements' list's text of a row (0x00421190, ListBox::unknown_50,
 // cdecl): its text in the upper half of the row's box, right of the
 // improvement's icon (the icons read first). 1.
-uint32_t city_form_draw_improvement_text(Form* form, int32_t id, int32_t row, UiRect* box, gaddr<const char> text);
+uint32_t city_form_draw_improvement_text(Form* form, int32_t id, int32_t row, UiRect* box, const char* text);
 
 // The improvements' list filled and shown (0x00421cb0) in its box below its
 // heading: a row of each improvement the city has, the plain ones, those of
@@ -618,7 +618,7 @@ void city_form_draw_unit_art(CityForm* self, uint32_t unused, uint32_t unused2, 
 // build it in fewer turns than `turns_never`, a bar, the turns and the
 // screen's "turn" or "turns". A copy of it on the heap (malloc), or 0 where
 // it is empty; temp_str holds it.
-gaddr<char> city_form_order_text(CityForm* self, int32_t id, int32_t use_stored, int32_t type);
+char* city_form_order_text(CityForm* self, int32_t id, int32_t use_stored, int32_t type);
 
 // The production's picture on `form` (0x004228a0, the production button):
 // an improvement's large icon centred (the improvements' art read first),
@@ -767,7 +767,7 @@ void city_form_button(CityForm* self, int32_t id);
 // ListBox::unknown_50), the order's name and its turns apart at their `|`,
 // in the row's two halves: 1, or 0 for a text without one.
 void city_form_draw_production_row(Form* form, int32_t id, int32_t row, int32_t x, int32_t y);
-uint32_t city_form_draw_production_text(Form* form, int32_t id, int32_t row, UiRect* box, gaddr<const char> text);
+uint32_t city_form_draw_production_text(Form* form, int32_t id, int32_t row, UiRect* box, const char* text);
 
 // The production list made and shown in the queue's window (0x0041cd80;
 // the callers' 1 is not read): the units the city can build, by era and

@@ -11,7 +11,7 @@
 #include "civ3/game/clamp.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/raw.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/battles.h"
@@ -89,7 +89,7 @@ void send_death(int32_t id, bool inlined) {
 	if (!v) return;
 	if (v->owner != civ3::screen_player() && (!civ3::net::is_multiplayer_host() || human(v->owner))) return;
 	DespawnMessage m_storage{};
-	DespawnMessage* m = civ3::local_view<DespawnMessage>(m_storage);
+	DespawnMessage* m = &m_storage;
 	message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(DespawnMessage)), 0u, int32_t{to_all});
 	m->unit = id;
 	m->player = 0;
@@ -112,7 +112,7 @@ bool fight_one(MpObject* self, Unit* u) {
 	}
 	self->fighting = 1;
 	TileHolders target_storage{};
-	TileHolders* target = civ3::local_view<TileHolders>(target_storage);
+	TileHolders* target = &target_storage;
 	units::holders_toward(u, u->attack_direction, civ3::cast<TileHolders*>(target));
 	MainScreen* screen = &the_main_screen();
 	if (u == civ3::the_main_screen().current_unit) ui::main_screen_select_unit(screen, nullptr, 0u);
@@ -144,13 +144,13 @@ bool fight_one(MpObject* self, Unit* u) {
 					// confirmed.
 					if (units::can_move_to_adjacent_tile(u, direction, false) == 9) {
 						TileHolders there_storage{};
-						TileHolders* there = civ3::local_view<TileHolders>(there_storage);
+						TileHolders* there = &there_storage;
 						units::holders_toward(u, direction, civ3::cast<TileHolders*>(there));
 						go = units::confirm_war(u, there->holder, true);
 					}
 					if (go) {
 						CaptureMessage m_storage{};
-						CaptureMessage* m = civ3::local_view<CaptureMessage>(m_storage);
+						CaptureMessage* m = &m_storage;
 						const int32_t player = civ3::screen_player();
 						message_make(&m->head, m->kind, static_cast<uint32_t>(sizeof(CaptureMessage)), 0u, int32_t{to_all});
 						m->player = player;
@@ -213,7 +213,7 @@ void end_attack(MpObject* self, Unit* u) {
 // The node taken off the list and deleted (its slot 0, the scalar deleting
 // destructor).
 void remove_node(UnitIdList* list, UnitIdNode* node) {
-	UnitIdNode* prev = &*node->prev, *next = &*node->next;
+	UnitIdNode* prev = node->prev, *next = node->next;
 	if (!prev) {
 		if (!next) {
 			list->first = 0;
@@ -430,7 +430,7 @@ void Walk::play(uint32_t a) {
 				case 5:
 				case 9:
 					if (u->owner == civ3::screen_player())
-						ui::main_screen_map_message(&the_main_screen(), q->by[static_cast<int32_t>(a)], q->facing[static_cast<int32_t>(a)], gaddr<const char>(q->action[static_cast<int32_t>(a)] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
+						ui::main_screen_map_message(&the_main_screen(), q->by[static_cast<int32_t>(a)], q->facing[static_cast<int32_t>(a)], static_cast<const char*>(q->action[static_cast<int32_t>(a)] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
 						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()), 0);
 					break;
 				case 6: set_other(unit(q->other[static_cast<int32_t>(a)])); break;
@@ -495,7 +495,7 @@ void Walk::after(uint32_t a, Unit* u) {
 		const int32_t used = o->moves_used;
 		if (civ3::clamp_int(units::max_move_points(o) - used, 0, most_points) == 0) break;
 		if (units::can_move_to_adjacent_tile(o, direction, false) == 9) {
-			TileHolders* there = civ3::local_view<TileHolders>(there_storage);
+			TileHolders* there = &there_storage;
 			units::holders_toward(o, direction, civ3::cast<TileHolders*>(there));
 			if (!units::confirm_war(o, there->holder, true)) break;
 		}
@@ -581,8 +581,8 @@ void Walk::after(uint32_t a, Unit* u) {
 
 // The move entry `m`: played once, its unit put at the tile it moves to.
 void Walk::move(uint32_t m) {
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
+	int32_t dx_storage{};
+	int32_t dy_storage{};
 	const int32_t id = q->move_unit[static_cast<int32_t>(m)];
 	if (id == -1 || q->move_done[static_cast<int32_t>(m)]) return;
 	for (uint32_t k = 0; k < m; ++k)
@@ -594,15 +594,15 @@ void Walk::move(uint32_t m) {
 		// The original passes the queued bytes as full stack words.
 		units::animate_move(u, q->move_x[static_cast<int32_t>(m)], q->move_y[static_cast<int32_t>(m)], q->move_step[static_cast<int32_t>(m)], q->move_follow[static_cast<int32_t>(m)], q->move_fast[static_cast<int32_t>(m)]);
 		if (q->move_unit[static_cast<int32_t>(m)] != -1) {
-			const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-			map::neighbor_offset(q->move_step[static_cast<int32_t>(m)], dx.ptr(), dy.ptr());
+			int32_t& dx = dx_storage, &dy = dy_storage;
+			map::neighbor_offset(q->move_step[static_cast<int32_t>(m)], &dx, &dy);
 			Map* map = &the_map();
-			int32_t x = static_cast<int32_t>(static_cast<uint32_t>(q->move_x[static_cast<int32_t>(m)]) + static_cast<uint32_t>(dx.get()));
+			int32_t x = static_cast<int32_t>(static_cast<uint32_t>(q->move_x[static_cast<int32_t>(m)]) + static_cast<uint32_t>(dx));
 			if (map->wrap_flags & Map::wraps_x) {
 				if (x < 0) x = static_cast<int32_t>(static_cast<uint32_t>(map->width) + static_cast<uint32_t>(x));
 				else if (x >= map->width) x = x - map->width;
 			}
-			int32_t y = static_cast<int32_t>(static_cast<uint32_t>(q->move_y[static_cast<int32_t>(m)]) + static_cast<uint32_t>(dy.get()));
+			int32_t y = static_cast<int32_t>(static_cast<uint32_t>(q->move_y[static_cast<int32_t>(m)]) + static_cast<uint32_t>(dy));
 			if (map->wrap_flags & Map::wraps_y) {
 				if (y < 0) y = static_cast<int32_t>(static_cast<uint32_t>(y) + static_cast<uint32_t>(map->height));
 				else if (y >= map->height) y = y - map->height;
@@ -670,16 +670,16 @@ bool fight_attacks(MpObject* self, bool again) {
 	bool fought = false;
 	if (self->fought && !again) return false;
 	if (!self->battle_tiles || self->animating) return true;
-	const gaddr<uint8_t> tiles = self->battle_tiles;
+	uint8_t* const tiles = self->battle_tiles;
 	const uint32_t n = the_map().tile_count;
 	std::memset(civ3::raw_bytes(tiles), 0, n);
 	UnitIdList* list = &self->attacks;
 	IdList* units = &the_unit_list();
-	for (UnitIdNode* at = &*list->first; at; at = at->next) {
+	for (UnitIdNode* at = list->first; at; at = at->next) {
 		Unit* u = find_unit(units, at->id);
 		if (u && fight_one(self, u)) fought = true;
 	}
-	for (UnitIdNode* at = &*list->first; at;) {
+	for (UnitIdNode* at = list->first; at;) {
 		UnitIdNode* node = at;
 		Unit* u = find_unit(units, node->id);
 		if (u && !attack_over(u)) {

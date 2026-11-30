@@ -1,6 +1,6 @@
 // The Civilopedia's entries of the governments (civ3/include/civ3/ui/civilopedia_records.h).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/scenario.h"
@@ -39,8 +39,8 @@ void civilopedia_government_page(CivilopediaEntry* self) {
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x280;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
+	TextReader* reader = &reader_storage;
+	char* const key = civ3::cast<char*>(key_storage);
 	Page page(depth);
 	biq::Government* g = government(self);
 	record_at(self) = g;
@@ -70,7 +70,7 @@ void civilopedia_government_page(CivilopediaEntry* self) {
 	// end.
 	if (const int32_t count = self->allowed_count) {
 		allows_nothing = false;
-		CivilopediaAllowed* allowed = &*self->allowed;
+		CivilopediaAllowed* allowed = self->allowed;
 		const int32_t y = page.baseline(heading_font) + 0x263;
 		if (count == 1) {
 			page.draw_link(allowed->entry, 0xf2, y);
@@ -97,13 +97,13 @@ void civilopedia_government_picture(CivilopediaEntry* self, int32_t x, int32_t y
 	// of the picture that stands for it, where the original's frame has
 	// them; the calls go below them.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	Sprite sprite_storage{};
-	Sprite* sprite = civ3::local_view<Sprite>(sprite_storage);
+	Sprite* sprite = &sprite_storage;
 	Surface other_surface_storage{};
-	Surface* other_surface = civ3::local_view<Surface>(other_surface_storage);
+	Surface* other_surface = &other_surface_storage;
 	Sprite other_sprite_storage{};
-	Sprite* other_sprite = civ3::local_view<Sprite>(other_sprite_storage);
+	Sprite* other_sprite = &other_sprite_storage;
 	const auto draw = [&](Sprite* picture) {
 		civ3::engine::sprite_draw(picture, form_surface(), static_cast<uint32_t>(x + 1), static_cast<uint32_t>(y + 1), nullptr);
 	};
@@ -140,9 +140,9 @@ void civilopedia_government_icon(CivilopediaEntry* self, int32_t x, int32_t y, F
 	// The surface and sprite of a file's picture, where the original's
 	// frame has them; the calls go below them.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	Sprite sprite_storage{};
-	Sprite* sprite = civ3::local_view<Sprite>(sprite_storage);
+	Sprite* sprite = &sprite_storage;
 	const auto draw = [&](Sprite* picture) {
 		civ3::engine::sprite_draw(picture, window_surface(window), static_cast<uint32_t>(x + 2), static_cast<uint32_t>(y + 2), nullptr);
 	};

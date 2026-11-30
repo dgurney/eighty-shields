@@ -45,7 +45,7 @@ CIV3_STRING(str_ini_version_section, "Version");
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "platform/process.h"
 #include "civ3/ui/animator.h"
 #include "civ3/game/state.h"
@@ -59,8 +59,8 @@ using civ3::DwordList;
 using civ3::UnitTypeArt;
 
 // A block of the heap freed: an array, a node, or an object.
-void free_block(civ3::gaddr<const void> block) {
-	civ3::crt::operator_delete(block.as<void>());
+void free_block(const void* block) {
+	civ3::crt::operator_delete(civ3::cast<void*>(block));
 }
 template <class V> V* delete_if(V* self, uint32_t flags) {
 	if (flags & 1) free_block(self);
@@ -78,7 +78,7 @@ void empty_list(DwordList* list, civ3::Vtable vtable) {
 // A list's destructor, inlined: its vtable, its array freed and none.
 void end_list(DwordList* list, civ3::Vtable vtable) {
 	list->vtable = vtable;
-	if (const civ3::gaddr<civ3::Word> array = list->array) free_block(array);
+	if (civ3::Word* const array = list->array) free_block(array);
 	list->array = nullptr;
 }
 
@@ -139,9 +139,9 @@ uint32_t civ3::engine::unit_type_art_reset(civ3::UnitTypeArt* art) {
 void civ3::engine::unit_type_art_destruct(civ3::UnitTypeArt* art) {
 	art->vtable = CIV3_VTABLE(unit_type_art_vtable);
 	for (uint32_t k = 0; k < art->loaded.count; ++k) {
-		if (Flc* flc = &*art->loaded.items<Flc*>()[k]) flc->delete_with(1);
+		if (Flc* flc = art->loaded.items<Flc*>()[k]) flc->delete_with(1);
 		if (art->version != 0) continue;
-		if (Flc* flc = &*art->loaded2.items<Flc*>()[k]) flc->delete_with(1);
+		if (Flc* flc = art->loaded2.items<Flc*>()[k]) flc->delete_with(1);
 	}
 	for (uint32_t k = 0; k < 19; ++k) {
 		if (!art->sound_paths[k]) continue;
@@ -150,10 +150,10 @@ void civ3::engine::unit_type_art_destruct(civ3::UnitTypeArt* art) {
 	}
 	for (uint32_t k = 0; k < art->sounds.count; ++k) {
 		sound_mixer_remove(&the_sound_wave_manager(), art->sounds.items<SoundProxy*>()[k]);
-		if (SoundProxy* sound = &*art->sounds.items<SoundProxy*>()[k]) sound->delete_sound(1);
+		if (SoundProxy* sound = art->sounds.items<SoundProxy*>()[k]) sound->delete_sound(1);
 		art->sounds.array[k] = 0;
 	}
-	if (const civ3::gaddr<civ3::Word> array = art->sounds.array) free_block(array);
+	if (civ3::Word* const array = art->sounds.array) free_block(array);
 	art->sounds.array = nullptr;
 	art->sounds.capacity = 0;
 	art->sounds.count = 0;
@@ -218,8 +218,8 @@ void erase(civ3::ListNode* node, uint32_t& size) {
 }
 
 void erase_all(civ3::ListNode* head, uint32_t& size) {
-	for (civ3::ListNode* node = &*head->next; node != head;) {
-		civ3::ListNode* next = &*node->next;
+	for (civ3::ListNode* node = head->next; node != head;) {
+		civ3::ListNode* next = node->next;
 		erase(node, size);
 		node = next;
 	}
@@ -249,12 +249,12 @@ civ3::UnitArt* civ3::engine::unit_art_construct(civ3::UnitArt* art) {
 void civ3::engine::unit_art_destruct(civ3::UnitArt* art) {
 	art->vtable = CIV3_VTABLE(unit_art_vtable);
 	civ3::ListNode* loaded = civ3::cast<ListNode*>(art->loaded);
-	for (civ3::ListNode* node = &*loaded->next; node != loaded; node = node->next)
+	for (civ3::ListNode* node = loaded->next; node != loaded; node = node->next)
 		if (UnitTypeArt* held = civ3::cast<UnitTypeArt*>(node->value)) held->delete_with(1);
 	erase_all(loaded, art->loaded_count);
 	erase_all(art->released, art->released_count);
 	for (uint32_t k = 0; k < 32; ++k) {
-		Palette* palette = &*art->palettes[k];
+		Palette* palette = art->palettes[k];
 		if (!palette) continue;
 		palette_destruct(palette);
 		free_block(palette);
@@ -292,9 +292,9 @@ struct Sheet {
 } // namespace
 
 uint32_t civ3::engine::unit_art_release_lists() {
-	if (DwordList* palettes = &*unit_art_palettes()) {
+	if (DwordList* palettes = unit_art_palettes()) {
 		for (uint32_t k = 0; k < palettes->count; ++k) {
-			Palette* palette = &*palettes->items<Palette*>()[k];
+			Palette* palette = palettes->items<Palette*>()[k];
 			if (!palette) continue;
 			palette_destruct(palette);
 			free_block(palette);
@@ -302,9 +302,9 @@ uint32_t civ3::engine::unit_art_release_lists() {
 		palettes->delete_with(1);
 		unit_art_palettes() = nullptr;
 	}
-	if (DwordList* sheets = &*unit_art_sheets()) {
+	if (DwordList* sheets = unit_art_sheets()) {
 		for (uint32_t k = 0; k < sheets->count; ++k)
-			if (Sheet* sheet = &*sheets->items<Sheet*>()[k]) sheet->delete_with(1);
+			if (Sheet* sheet = sheets->items<Sheet*>()[k]) sheet->delete_with(1);
 		sheets->delete_with(1);
 		unit_art_sheets() = nullptr;
 	}
@@ -312,7 +312,7 @@ uint32_t civ3::engine::unit_art_release_lists() {
 }
 // The dimmed colour tables' block freed (0x00404330), its pointer left. 0.
 uint32_t civ3::engine::unit_art_free_shades() {
-	if (const civ3::gaddr<uint16_t> shades = resource_shade()) free_block(shades);
+	if (uint16_t* const shades = resource_shade()) free_block(shades);
 	return 0;
 }
 // ------------------------------------------------------------------ an animation's art
@@ -321,9 +321,9 @@ namespace {
 
 // A node of `value` put at the end of a list (ptr_list_insert before the
 // head, inlined), its size one more.
-void push_back(civ3::ListNode* head, uint32_t& size, civ3::gaddr<void> value) {
+void push_back(civ3::ListNode* head, uint32_t& size, void* value) {
 	civ3::ListNode* h(head);
-	civ3::ListNode* last = &*h->prev;
+	civ3::ListNode* last = h->prev;
 	civ3::ListNode* node = civ3::cast<civ3::ListNode*>(civ3::crt::operator_new(sizeof(civ3::ListNode)));
 	civ3::ListNode* n = node;
 	n->next = head;
@@ -359,7 +359,7 @@ void civ3::engine::unit_animation_release(UnitArt* units, Animation* a) {
 // art whose countdown ends deleted (its slot 0) and taken out of the loaded
 // list, and out of the released one.
 void civ3::engine::unit_art_refresh(civ3::UnitArt* units) {
-	for (civ3::ListNode* node = &*civ3::cast<civ3::ListNode*>(units->released)->next; node != units->released;) {
+	for (civ3::ListNode* node = civ3::cast<civ3::ListNode*>(units->released)->next; node != units->released;) {
 		UnitTypeArt* art = civ3::cast<UnitTypeArt*>(node->value);
 		art->release_countdown -= 1;
 		if (art->release_countdown != 0) {
@@ -367,13 +367,13 @@ void civ3::engine::unit_art_refresh(civ3::UnitArt* units) {
 			continue;
 		}
 		civ3::ListNode* loaded = civ3::cast<ListNode*>(units->loaded);
-		for (civ3::ListNode* at = &*loaded->next; at != loaded; at = at->next) {
+		for (civ3::ListNode* at = loaded->next; at != loaded; at = at->next) {
 			if (!civ3::same_place(at->value, art)) continue;
 			if (UnitTypeArt* held = civ3::cast<UnitTypeArt*>(at->value)) held->delete_with(1);
 			erase(at, units->loaded_count);
 			break;
 		}
-		civ3::ListNode* next = &*node->next;
+		civ3::ListNode* next = node->next;
 		erase(node, units->released_count);
 		node = next;
 	}
@@ -386,20 +386,20 @@ void civ3::engine::unit_art_refresh(civ3::UnitArt* units) {
 // made and read now (none where its read fails), one user more; then the
 // animation's flags, its owner's race and its art, which it holds, and,
 // where asked, its kinds' sounds.
-void civ3::engine::unit_art_load_animation(UnitArt* units, gaddr<const char> path, Animation* a, int32_t player, uint32_t flags, uint32_t, bool sounds) {
+void civ3::engine::unit_art_load_animation(UnitArt* units, const char* path, Animation* a, int32_t player, uint32_t flags, uint32_t, bool sounds) {
 	let_go(units, a);
-	const char* const resolved = civ3::chars(paths::scenario_resolve(&the_scenario(), path, true));
+	const char* const resolved = (paths::scenario_resolve(&the_scenario(), path, true));
 	UnitTypeArt* art(0);
 	bool found = false;
 	civ3::ListNode* loaded = civ3::cast<ListNode*>(units->loaded);
-	for (civ3::ListNode* node = &*loaded->next; node != loaded; node = node->next) {
-		const civ3::gaddr<const char> name = civ3::cast<UnitTypeArt*>(node->value)->ini_path();
-		if (std::string_view(civ3::chars(name)) != resolved) continue;
+	for (civ3::ListNode* node = loaded->next; node != loaded; node = node->next) {
+		const char* const name = civ3::cast<UnitTypeArt*>(node->value)->ini_path();
+		if (std::string_view(name) != resolved) continue;
 		UnitTypeArt* held = civ3::cast<UnitTypeArt*>(node->value);
 		if (held->release_countdown > 0) {
 			civ3::ListNode* released = civ3::cast<ListNode*>(units->released);
-			for (civ3::ListNode* at = &*released->next; at != released;) {
-				civ3::ListNode* next = &*at->next;
+			for (civ3::ListNode* at = released->next; at != released;) {
+				civ3::ListNode* next = at->next;
 				if (civ3::same_place(at->value, held)) erase(at, units->released_count);
 				at = next;
 			}
@@ -473,15 +473,15 @@ void civ3::engine::unit_clear_worker_animation(UnitArt*, Unit* u) {
 // on its art let go and the other loaded, with its sounds.
 void civ3::engine::unit_refresh_art(UnitArt* units, Unit* u) {
 	const int32_t owner = u->owner;
-	const civ3::gaddr<char> path = temp_str().ptr();
+	char* const path = temp_str().ptr();
 	if (!civ3::units::animation_path(&the_scenario(), u, player(owner)->era, path, owner)) return;
 	Animation* a = &u->animation;
 	UnitTypeArt* art = a->art();
-	const char* const resolved = civ3::chars(paths::scenario_resolve(&the_scenario(), path.as<const char>(), true));
-	const civ3::gaddr<const char> name = art->ini_path();
-	if (std::string_view(civ3::chars(name)) == resolved) return;
+	const char* const resolved = (paths::scenario_resolve(&the_scenario(), civ3::cast<const char*>(path), true));
+	const char* const name = art->ini_path();
+	if (std::string_view(name) == resolved) return;
 	let_go(units, a);
-	unit_art_load_animation(units, path.as<const char>(), a, u->owner, 0xffffffffu, 1, true);
+	unit_art_load_animation(units, civ3::cast<const char*>(path), a, u->owner, 0xffffffffu, 1, true);
 }
 // animations_step(seconds, units, count, animations) (0x00405fc0): the step's
 // seconds (the default step's for more than half a second, as the x87's
@@ -490,24 +490,24 @@ void civ3::engine::unit_refresh_art(UnitArt* units, Unit* u) {
 // unit is an army that is not dead (its id dropped where the list has no
 // such unit holding its art) and each animation of the vector that holds its
 // art, each stepped by its slot 4 (animation_update).
-void civ3::engine::animations_step(UnitArt* units, uint32_t seconds_bits, gaddr<Unit*> list,
+void civ3::engine::animations_step(UnitArt* units, uint32_t seconds_bits, Unit** list,
                                   int32_t count, PointerVector* vector) {
 	const double seconds = static_cast<double>(std::bit_cast<float>(seconds_bits));
 	const double half = static_cast<double>(::civ3::source_literals::float_half.get());
 	// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming bits.
-	units->step_bits() = !(seconds > half) ? seconds_bits : units->default_step_bits().get();
+	units->set_step_bits(!(seconds > half) ? seconds_bits : units->default_step_bits());
 	the_animator().marker.update(units->step_bits());
-	auto&& drawing_units = elements(list);
+	auto&& drawing_units = list;
 	civ3::IdList* ids = &civ3::the_unit_list();
 	for (int32_t i = 0; i < count; ++i) {
-		Unit* u = &*drawing_units[i];
+		Unit* u = drawing_units[i];
 		if (u->id < 0) continue;
 		if (u->animation.holds_art) u->animation.update(units->step_bits());
 		if (!civ3::units::has_ability(u, int32_t{civ3::biq::UnitType::army})) continue;
-		Unit* again = &*drawing_units[i];
+		Unit* again = drawing_units[i];
 		const int32_t left = civ3::units::max_hit_points(again) - again->damage;
 		if (left <= 0) continue;
-		Unit* army = &*drawing_units[i];
+		Unit* army = drawing_units[i];
 		const int32_t top = army->army_top_defender;
 		if (top == -1 || top < 0 || top > ids->last) continue;
 		civ3::Unit* defender = civ3::find_unit(ids, top);
@@ -517,8 +517,8 @@ void civ3::engine::animations_step(UnitArt* units, uint32_t seconds_bits, gaddr<
 	for (uint32_t k = 0;; ++k) {
 		const auto first = vector->first;
 		if (!first || k >= vector->size()) break;
-		auto&& effects = elements(first.as<Animation*>());
-		Animation* a = &*effects[static_cast<int32_t>(k)];
+		auto&& effects = (civ3::cast<Animation**>(first));
+		Animation* a = effects[static_cast<int32_t>(k)];
 		if (a->holds_art) a->update(units->step_bits());
 	}
 }
@@ -608,27 +608,26 @@ void civ3::engine::units_set_animations() {
 // ------------------------------------------------------------------ a unit type's art's INI
 
 namespace {
-using civ3::gaddr;
 
 void append_dword(DwordList* list, civ3::Word value) {
 	civ3::int_vector::push_dword(list, value);
 }
 
-gaddr<char> resolve(civ3::gaddr<const char> name) {
+char* resolve(const char* name) {
 	return civ3::paths::scenario_resolve(&civ3::the_scenario(), name, true);
 }
 
 // Free a block below the frame the caller keeps.
-void free_at(civ3::gaddr<void> block) {
+void free_at(void* block) {
 	civ3::crt::operator_delete(block);
 }
 
 // A copy of the string on the heap (operator new's of its length).
-gaddr<int8_t> copy_of(const char* text) {
+int8_t* copy_of(const char* text) {
 	const auto n = static_cast<uint32_t>(std::strlen(text)) + 1;
-	const gaddr<char> copy = civ3::crt::operator_new(n).as<char>();
-	civ3::cstr::copy(civ3::chars(copy), text);
-	return copy.as<int8_t>();
+	char* const copy = civ3::cast<char*>(civ3::crt::operator_new(n));
+	civ3::cstr::copy(copy, text);
+	return civ3::cast<int8_t*>(copy);
 }
 
 } // namespace
@@ -638,7 +637,7 @@ gaddr<int8_t> copy_of(const char* text) {
 // FLC and the kind's frames (its header's frames_per_direction), and its
 // palette the FLC's own; 0. Where the open fails, the FLC deleted, the kind
 // without an FLC (none, and no second one), the debugger told, and 0x16.
-uint32_t civ3::engine::unit_type_art_load_flc(UnitTypeArt* art, gaddr<const char> path, uint32_t flags) {
+uint32_t civ3::engine::unit_type_art_load_flc(UnitTypeArt* art, const char* path, uint32_t flags) {
 	Flc* block = civ3::cast<Flc*>(crt::operator_new(sizeof(Flc)));
 	Flc* flc = block ? flc_construct(block) : block;
 	if (flc_open(flc, path, flc->load_flags, nullptr, flags == 0xffffffffu ? 1u : 0u)) {
@@ -664,7 +663,7 @@ uint32_t civ3::engine::unit_type_art_finish(civ3::UnitTypeArt* art) {
 		if (v > to) to = v;
 	};
 	for (uint32_t k = 0; k < 19; ++k) {
-		Flc* flc = &*table[k];
+		Flc* flc = table[k];
 		if (!flc) continue;
 		Sprite* sprite = &flc->player.sprite;
 		most(art->trimmed_width, sprite->trimmed_width);
@@ -685,19 +684,18 @@ uint32_t civ3::engine::unit_type_art_finish(civ3::UnitTypeArt* art) {
 // without its FLC); and each kind's sound: none, an AMB's path kept for the
 // animation's load (animation_load_sounds), or a WAV loaded and added to the
 // sound mixer. Then its extent. 0.
-uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char> path, uint32_t flags) {
+uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, const char* path, uint32_t flags) {
 	IniFile file_storage{};
-	IniFile* file = civ3::local_view<IniFile>(file_storage);
+	IniFile* file = &file_storage;
 	civ3::FixedString<0x400> folder{};
 	civ3::FixedString<100> value{};
-	civ3::storage_t<float> seconds_storage{};
-	const Local<float> seconds = civ3::local_view<float>(seconds_storage);
+	float seconds{};
 	DwordList names_storage{};
-	DwordList* names = civ3::local_view<DwordList>(names_storage);
-	const civ3::gaddr<char> resolved = resolve(path);
+	DwordList* names = &names_storage;
+	char* const resolved = resolve(path);
 	// The path is one the resolver has just found (a file of at most
 	// MAX_PATH bytes), so it and a 100-byte name after it fit the folder.
-	folder.assign(civ3::chars(path));
+	folder.assign(path);
 	size_t end = 0;
 	const size_t slash = folder.view().rfind('\\');
 	if (slash != std::string_view::npos) {
@@ -710,12 +708,12 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 		folder.append(value);
 	};
 	ini_file::construct(file, resolved);
-	art->path = copy_of(civ3::chars(resolved));
-	const auto section = [&](gaddr<const char> name) { ini_file::set_section(file, name); };
-	const auto number = [&](gaddr<const char> key, int32_t& out, int32_t fallback) {
+	art->path = copy_of(resolved);
+	const auto section = [&](const char* name) { ini_file::set_section(file, name); };
+	const auto number = [&](const char* key, int32_t& out, int32_t fallback) {
 		ini_file::read_int(file, key, &out, fallback);
 	};
-	const auto text = [&](gaddr<const char> key) {
+	const auto text = [&](const char* key) {
 		ini_file::read_string(file, key, value.ptr(), ::civ3::source_literals::str_none.ptr());
 	};
 	section(::source_literals::str_ini_speed.ptr());
@@ -731,14 +729,14 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 	} else {
 		in_folder();
 		// A file found, so at most MAX_PATH bytes with its NUL.
-		palette_path.assign(civ3::chars(resolve(folder.ptr())));
+		palette_path.assign((resolve(folder.ptr())));
 	}
 	section(::source_literals::str_ini_animations.ptr());
 	number(::source_literals::str_ini_show_launch.ptr(), art->show_launch, 1);
 	number(::source_literals::str_ini_show_drop.ptr(), art->show_drop, 1);
 	number(::source_literals::str_ini_show_attack_once.ptr(), art->show_attack_once, 0);
 	empty_list(names, CIV3_VTABLE(unit_art_names_vtable));
-	const auto kind_name = [](uint32_t k) { return image_strings::animation_kind_names()[static_cast<int32_t>(k)]; };
+	const auto kind_name = [](uint32_t k) -> decltype(auto) { return image_strings::animation_kind_names()[static_cast<int32_t>(k)]; };
 	for (uint32_t k = 0; k < 19; ++k) {
 		text(kind_name(k));
 		in_folder();
@@ -749,7 +747,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 			continue;
 		}
 		uint32_t i = 0;
-		while (i < names->count && std::string_view(civ3::chars(names->items<gaddr<char>>()[static_cast<int32_t>(i)])) != folder.view()) ++i;
+		while (i < names->count && std::string_view((names->items<char*>()[static_cast<int32_t>(i)])) != folder.view()) ++i;
 		if (i < names->count) {
 			Flc* flc = art->loaded.items<Flc*>()[static_cast<int32_t>(i)];
 			append_dword(&art->flcs, flc);
@@ -757,18 +755,18 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 			append_dword(&art->frame_counts, art->loaded.items<Flc*>()[static_cast<int32_t>(i)]->header->frames_per_direction);
 			continue;
 		}
-		const civ3::gaddr<char> animation_path = resolve(folder.ptr());
-		if (unit_type_art_load_flc(art, animation_path.as<const char>(), flags) == 0)
+		char* const animation_path = resolve(folder.ptr());
+		if (unit_type_art_load_flc(art, civ3::cast<const char*>(animation_path), flags) == 0)
 			append_dword(names, copy_of(folder.data()));
 		else
 			append_dword(&art->frame_counts, 1);
 	}
 	for (uint32_t i = 0; i < names->count; ++i)
-		if (const gaddr<char> name = names->items<gaddr<char>>()[i]) free_at(name);
+		if (char* const name = names->items<char*>()[i]) free_at(name);
 	section(::source_literals::str_ini_timing.ptr());
 	for (uint32_t k = 0; k < 19; ++k) {
-		ini_file::read_float(file, kind_name(k), seconds.ptr(), 0x3f000000);
-		const civ3::gaddr<civ3::Word> table = art->flcs.array;
+		ini_file::read_float(file, kind_name(k), &seconds, 0x3f000000);
+		civ3::Word* const table = art->flcs.array;
 		Flc* flc = table ? art->flcs.items<Flc*>()[k] : nullptr;
 		if (!flc) {
 			append_dword(&art->frame_lengths, 0);
@@ -776,7 +774,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 		}
 		uint32_t ms = 0;
 		if (flc->data) {
-			FlcHeader* header = &*flc->header;
+			FlcHeader* header = flc->header;
 			const uint32_t frames = header->frames_per_direction;
 			if (!frames) civ3::divide_error("unit_type_art_read_ini");
 			ms = header->direction_ms / frames;
@@ -798,16 +796,16 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 				free_at(art->sound_paths[k]);
 				art->sound_paths[k] = nullptr;
 			}
-			const civ3::gaddr<char> sound_path = resolve(folder.ptr());
-			art->sound_paths[k] = copy_of(civ3::chars(sound_path));
+			char* const sound_path = resolve(folder.ptr());
+			art->sound_paths[k] = copy_of(sound_path);
 			append_dword(&art->sounds, 0);
 			continue;
 		}
 		SoundProxy* block = civ3::cast<SoundProxy*>(crt::operator_new(sizeof(SoundProxy)));
 		SoundProxy* sound = block ? sound_wave_construct(block) : block;
 		if (sound) {
-			const civ3::gaddr<char> sound_path = resolve(folder.ptr());
-			if (sound->open_wave_file(sound_path.as<const char>(), 0) == 0) {
+			char* const sound_path = resolve(folder.ptr());
+			if (sound->open_wave_file(civ3::cast<const char*>(sound_path), 0) == 0) {
 				sound_mixer_add(&the_sound_wave_manager(), 1, sound);
 				append_dword(&art->sounds, sound);
 				continue;
@@ -817,7 +815,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(UnitTypeArt* art, gaddr<const char
 		append_dword(&art->sounds, 0);
 	}
 	unit_type_art_finish(art);
-	if (const civ3::gaddr<civ3::Word> array = names->array) free_at(array);
+	if (civ3::Word* const array = names->array) free_at(array);
 	ini_file::destruct(file);
 	return 0;
 }

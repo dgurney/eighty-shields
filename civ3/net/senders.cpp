@@ -8,7 +8,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/source_literals.h"
 #include "civ3/source_literals.h"
@@ -58,7 +58,7 @@ namespace {
 
 
 // `n` dwords copied from `from` to `to`.
-void copy_dwords(gaddr<int32_t> to, gaddr<const int32_t> from, uint32_t n) {
+void copy_dwords(int32_t* to, const int32_t* from, uint32_t n) {
 	const uint8_t* source = civ3::raw_bytes(from);
 	uint8_t* destination = civ3::raw_bytes(to);
 	for (uint32_t k = 0; k < n; ++k)
@@ -92,7 +92,7 @@ template <class M> void tile_units(MpObject* self, int32_t unit) {
 void request_end(MpObject* self) {
 	constexpr uint32_t size = head_size;
 	MessageHead message_storage{};
-	MessageHead* message = local_view<MessageHead>(message_storage);
+	MessageHead* message = &message_storage;
 	message_make(message, MessageKind::request_end, size, 0u, int32_t{to_all});
 	send_to_all(self, message);
 }
@@ -106,19 +106,19 @@ void send_hurry(MpObject* self, int32_t city, int32_t reason) {
 	send_to_all(self, &message->head);
 }
 
-void send_unit_name(MpObject* self, int32_t unit, gaddr<const char> name) {
+void send_unit_name(MpObject* self, int32_t unit, const char* name) {
 	UnitNameMessage message_storage{};
 	UnitNameMessage* message = make_message<UnitNameMessage>(message_storage);
 	message->unit = unit;
 	// The rename's field takes 0x38 characters (main_screen_reports.cpp).
-	message->name.assign(civ3::chars(name));
+	message->name.assign(name);
 	send_to_all(self, &message->head);
 }
 
 void send_clear_deal(MpObject*, int32_t player) {
 	constexpr uint32_t size = head_size;
 	MessageHead message_storage{};
-	MessageHead* message = local_view<MessageHead>(message_storage);
+	MessageHead* message = &message_storage;
 	message_make(message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
 	civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(mp_player::machine_of(player))), message, static_cast<uint32_t>(guaranteed));
 	message_make(message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
@@ -183,12 +183,12 @@ void send_queue_set(MpObject* self, City* city, int32_t type, int32_t id, int32_
 	send(self, message);
 }
 
-void send_city_name(MpObject* self, City* city, gaddr<const char> name) {
+void send_city_name(MpObject* self, City* city, const char* name) {
 	CityNameMessage message_storage{};
 	CityNameMessage* message = make_message<CityNameMessage>(message_storage);
 	message->city = city->id;
 	// A city's name, or the rename's field of 0x17 characters.
-	message->name.assign(civ3::chars(name));
+	message->name.assign(name);
 	send(self, message);
 }
 
@@ -296,7 +296,7 @@ void send_leave_group(MpObject* self, int32_t unit) {
 	send(self, message);
 }
 
-void send_governor(MpObject* self, int32_t city, int32_t player, gaddr<const int32_t> general, gaddr<const int32_t> production) {
+void send_governor(MpObject* self, int32_t city, int32_t player, const int32_t* general, const int32_t* production) {
 	GovernorMessage message_storage{};
 	GovernorMessage* message = make_message<GovernorMessage>(message_storage);
 	message->city = city;
@@ -386,7 +386,7 @@ void send_defensive_bombard(MpObject* self, int32_t bombarder, int32_t attacker)
 	send(self, message);
 }
 
-void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, gaddr<const int32_t> victims, int32_t roll) {
+void send_nuke(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t sdi, const int32_t* victims, int32_t roll) {
 	NukeMessage message_storage{};
 	NukeMessage* message = make_message<NukeMessage>(message_storage);
 	message->unit = unit;
@@ -806,7 +806,7 @@ void un_election(MpObject* self) {
 	// The popup the original makes and destroys around the message, which
 	// it never shows.
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
 	if (count == 1) {
 		// The most populous other player in the game, where there is one.
@@ -819,7 +819,7 @@ void un_election(MpObject* self) {
 		if (other != -1) candidates[other] = 1;
 	}
 	UnElectionMessage message_storage{};
-	UnElectionMessage* message = civ3::local_view<UnElectionMessage>(message_storage);
+	UnElectionMessage* message = &message_storage;
 	message_make(&message->head, UnElectionMessage::kind, sizeof(UnElectionMessage), 0u, int32_t{to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message->candidates[p] = candidates[p];
 	send_to_all(self, &message->head);
@@ -847,7 +847,7 @@ void save_game(MpObject* self) {
 	uint8_t guid[sizeof(SaveGameMessage::guid)];
 	platform::process::make_guid(guid);
 	SaveGameMessage message_storage{};
-	SaveGameMessage* message = civ3::local_view<SaveGameMessage>(message_storage);
+	SaveGameMessage* message = &message_storage;
 	message_make(&message->head, SaveGameMessage::kind, sizeof(SaveGameMessage), 0u, int32_t{to_all});
 	message->name.assign(path.view());
 	for (uint32_t k = 0; k < sizeof(SaveGameMessage::guid); ++k)
@@ -899,7 +899,7 @@ bool war_confirmed(Unit* unit, int32_t direction) {
 	constexpr int32_t peace_territory = 9;
 	if (units::can_move_to_adjacent_tile(unit, direction, false) != peace_territory) return true;
 	TileHolders holders_storage{};
-	TileHolders* holders = civ3::local_view<TileHolders>(holders_storage);
+	TileHolders* holders = &holders_storage;
 	units::holders_toward(unit, direction, civ3::cast<TileHolders*>(holders));
 	return units::confirm_war(unit, holders->holder, true);
 }
@@ -913,7 +913,7 @@ void send_battle(MpObject* self, Unit* unit, int32_t direction) {
 	if (!war_confirmed(unit, direction)) return;
 	// Why the step fails, which the main screen shows on the unit's tile
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
-	gaddr<const char> why = nullptr;
+	const char* why = nullptr;
 	switch (units::can_move_to_adjacent_tile(unit, direction, false)) {
 	case 3: why = ::civ3::source_literals::str_combatconquer.ptr(); break;
 	case 4: why = ::civ3::source_literals::str_landconquer.ptr(); break;
@@ -1024,7 +1024,7 @@ void send_step(MpObject* self, int32_t time) {
 	}
 	if (!held_one) civ3::net::message_send(static_cast<int32_t>(static_cast<uint32_t>(to_all)), message, static_cast<uint32_t>(guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
-	const gaddr<char> line = civ3::local_view<uint8_t[0x104]>(line_storage).ptr().as<char>();
+	char* const line = civ3::cast<char*>(line_storage);
 	const int32_t interval = due_after(self);
 	crt::format(line, ::source_literals::str_faction_upkeep.ptr(), self->step, interval, self->step + interval);
 	self->progress_from = self->step;
@@ -1083,7 +1083,7 @@ void send_unit_command(MpObject* self, int32_t unit, uint32_t command) {
 		    !units::confirm_war(u, territory_under(u), true))
 			return;
 		UnitActionMessage action_storage{};
-		UnitActionMessage* action = civ3::local_view<UnitActionMessage>(action_storage);
+		UnitActionMessage* action = &action_storage;
 		make_unit_action(action, u->id, 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
 		send_message_to_all(self, &action->head);
 		return;
@@ -1131,7 +1131,7 @@ void send_join(MpObject* self, int32_t unit, int32_t x, int32_t y, uint8_t kind_
 	const int32_t direction = map::neighbor_index(&the_map(), u->x, u->y, x, y, 9);
 	if (direction != -1) {
 		TileHolders holders_storage{};
-		TileHolders* holders = civ3::local_view<TileHolders>(holders_storage);
+		TileHolders* holders = &holders_storage;
 		units::holders_toward(u, direction, civ3::cast<TileHolders*>(holders));
 		if (!units::confirm_war(u, holders->holder, true)) return;
 	}
@@ -1181,7 +1181,7 @@ void send_air_action(MpObject* self, int32_t unit, int32_t x, int32_t y, int32_t
 	send(self, message);
 }
 
-void send_deal(MpObject* self, int32_t player, int32_t other, gaddr<const int32_t> theirs, gaddr<const int32_t> ours) {
+void send_deal(MpObject* self, int32_t player, int32_t other, const int32_t* theirs, const int32_t* ours) {
 	DealMessage message_storage{};
 	DealMessage* message = make_message<DealMessage>(message_storage);
 	message->player = player;
@@ -1225,9 +1225,9 @@ void send_audience(MpObject* self, int32_t asker, int32_t asked) {
 	// name, in the game's popup (MP_DIPLOREJECT).
 	Player* me = civ3::player(civ3::screen_player());
 	const int32_t government = me->government;
-	const gaddr<char> title = biq::government::leader_title(&civ3::leader_titles(), government, players::leader_gender(me));
+	char* const title = biq::government::leader_title(&civ3::leader_titles(), government, players::leader_gender(me));
 	civ3::engine::text_param_string(0, title, -1, -1);
-	const gaddr<char> name = players::civ_formal_name(civ3::player(asked));
+	char* const name = players::civ_formal_name(civ3::player(asked));
 	civ3::engine::text_param_string(1, name, -1, -1);
 	Popup* popup = civ3::cast<Popup*>(ui::get_popup_form());
 	popup->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);

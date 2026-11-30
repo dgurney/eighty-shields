@@ -11,7 +11,7 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/text.h"
 
@@ -22,35 +22,35 @@ namespace civ3::biq {
 
 class RecordReader {
 public:
-	RecordReader(gaddr<CrtFile> file, gaddr<uint32_t> left = {})
+	RecordReader(CrtFile* file, uint32_t* left = {})
 		: f_(file), left_at_(left) {}
 
-	uint32_t left() const { return left_at_ ? deref(left_at_).get() : left_; }
+	uint32_t left() const { return left_at_ ? (*left_at_) : left_; }
 
-	void read_length(gaddr<uint32_t> at) {
+	void read_length(uint32_t* at) {
 		crt::fread(at, 4, 1, f_);
-		if (!left_at_) left_ = deref(at);
+		if (!left_at_) left_ = (*at);
 	}
-	void read_length() { read_length(left_at_ ? left_at_ : local_view<uint32_t>(left_).ptr()); }
+	void read_length() { read_length(left_at_ ? left_at_ : &left_); }
 
-	bool field(gaddr<void> at, uint32_t size) {
+	bool field(void* at, uint32_t size) {
 		if (left() < size) return false;
 		read(at, size);
 		return true;
 	}
 
 	template <class F> bool field(F&& f) {
-		if constexpr (requires { f.ptr(); }) return field(f.ptr(), elem_size<std::remove_cvref_t<F>>);
+		if constexpr (requires { f.ptr(); }) return field(f.ptr(), sizeof(std::remove_cvref_t<F>));
 		else return field(&f, sizeof(f));
 	}
 	template <size_t N> bool field(FixedString<N>& f) { return field(f.ptr(), N); }
 
-	void read(gaddr<void> at, uint32_t size) {
+	void read(void* at, uint32_t size) {
 		const uint32_t n = crt::fread(at, 1, size, f_);
 		set_left(left() - n);
 	}
 
-	bool group(std::initializer_list<std::pair<gaddr<void>, uint32_t>> fields) {
+	bool group(std::initializer_list<std::pair<void*, uint32_t>> fields) {
 		for (const auto& [at, size] : fields)
 			if (!field(at, size)) return false;
 		return true;
@@ -64,12 +64,12 @@ private:
 	static constexpr uint32_t seek_cur = 1;
 
 	void set_left(uint32_t v) {
-		if (left_at_) deref(left_at_) = v;
+		if (left_at_) (*left_at_) = v;
 		else left_ = v;
 	}
 
-	gaddr<CrtFile> f_;
-	gaddr<uint32_t> left_at_;
+	CrtFile* f_;
+	uint32_t* left_at_;
 	uint32_t left_ = 0;
 };
 

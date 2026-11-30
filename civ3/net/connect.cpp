@@ -27,14 +27,14 @@ CIV3_STRING(str_ip_log_format, "IP is %s, name is %s\n");
 
 } // namespace
 
-uint8_t connect_direct(MpJoining* self, gaddr<const char> name, gaddr<const char> address) {
+uint8_t connect_direct(MpJoining* self, const char* name, const char* address) {
 	// The log's line, where the original's frame has it: 0x100 bytes below
 	// the return address (0x0047af15). A line longer than that, of an
 	// address and a name of 239 characters or more together, overruns the
 	// original's frame and its return address; allocate enough room for the
 	// full line instead.
-	const std::string_view address_text = civ3::chars(address);
-	const std::string_view name_text = civ3::chars(name);
+	const std::string_view address_text = address;
+	const std::string_view name_text = name;
 	const uint32_t length = static_cast<uint32_t>(
 	    std::string_view(str_ip_log_format.get()).size() - 4 + address_text.size() + name_text.size());
 	const uint32_t line_at = std::max<uint32_t>(0x100, (length + 1 + 3) & ~3u);
@@ -42,16 +42,16 @@ uint8_t connect_direct(MpJoining* self, gaddr<const char> name, gaddr<const char
 	self->connect = connect(name, address, uint8_t{0}, self->attempts);
 	self->attempts += 1;
 	ui::mp_joining_setup(self);
-	if (const gaddr<CrtFile> log = crt::fopen(str_ip_logfile.ptr(), str_a_plus.ptr());
+	if (CrtFile* const log = crt::fopen(str_ip_logfile.ptr(), str_a_plus.ptr());
 	    log) {
 		// The line is fprintf's format, as the original passes it, with no
 		// arguments: a '%' of the name or the address converts what follows
 		// the format's slot, the line's own bytes, with MSVC 6's
 		// conversions, which only the compatibility formatting has.
 		std::string storage(line_at, 0);
-		const gaddr<char> line = pointer_from_host<char>(storage.data());
+		char* const line = pointer_from_host<char>(storage.data());
 		crt::format(line, str_ip_log_format.ptr(), address_text.data(), name_text.data());
-		crt::print_line_format(log, line.as<const char>());
+		crt::print_line_format(log, civ3::cast<const char*>(line));
 		crt::fclose(log);
 	}
 	ui::window_open(civ3::cast<Window*>(self), 0u);

@@ -47,7 +47,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(rank_view_art, rank_view_art, gaddr<const char>[20], {
+CIV3_GLOBAL_INIT(rank_view_art, rank_view_art, const char*[20], {
 	str_rank_view_art_0.ptr(),
 	str_rank_view_art_1.ptr(),
 	str_rank_view_art_2.ptr(),
@@ -113,9 +113,9 @@ constexpr double quarter_turn = 0x1.921fb54411744p+0, half = 0.5, one = 1.0;
 // The background and the bulbs pass a null drawing surface for a null form.
 Surface* surface_or_null(RankView* self) { return self ? &self->form.surface : nullptr; }
 
-gaddr<const char> label_text(uint32_t offset) {
-	const gaddr<const char> label = civ3::text_labels()[offset / sizeof(uint32_t)];
-	return engine::text_buffer_check_ptr(&the_text_buffer(), label).as<const char>();
+const char* label_text(uint32_t offset) {
+	const char* const label = civ3::text_labels()[offset / sizeof(uint32_t)];
+	return civ3::cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), label));
 }
 uint32_t frames_of(Flc* flc) { return flc->data ? flc->header->frames_per_direction : 0u; }
 
@@ -147,9 +147,9 @@ void sound_bulb(int32_t pitch_n, float per) {
 // centred in the column.
 void draw_title(RankView* self, uint32_t title_at, int32_t y) {
 	civ3::temp_str()[0] = 0;
-	const gaddr<const char> title = label_text(title_at);
+	const char* const title = label_text(title_at);
 	Player* p = player(civ3::the_main_screen().screen_player);
-	const gaddr<char> name = players::leader_name(p);
+	char* const name = players::leader_name(p);
 	crt::format(civ3::temp_str().ptr(), ::civ3::source_literals::str_two_texts.ptr(), crt::string_arg(name), crt::string_arg(title));
 	const int32_t length = static_cast<int32_t>(civ3::temp_str().size());
 	engine::surface_draw_text_centered(&self->form.surface, civ3::temp_str().ptr(), static_cast<uint32_t>(column_x), static_cast<uint32_t>(y), static_cast<uint32_t>(column_width), length);
@@ -212,14 +212,14 @@ std::optional<uint32_t> blink_still(RankView* self, uint32_t reading) {
 void rank_view_set_up(RankView* self) {
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	engine::surface_construct(surface);
 	const int32_t sw = civ3::the_scenario().screen_width, sh = civ3::the_scenario().screen_height;
 	engine::surface_init(surface, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0, 1, 0, 0);
-	const auto read = [&](gaddr<const char> name) {
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), name, true);
+	const auto read = [&](const char* name) {
+		char* const path = paths::scenario_resolve(&the_scenario(), name, true);
 		engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	// The read picture's size, its height asked first.
@@ -255,7 +255,7 @@ void rank_view_set_up(RankView* self) {
 		engine::surface_release(surface);
 		for (uint32_t k = 0; k < 4; ++k) {
 			Flc* flc = &self->flcs[k];
-			const gaddr<char> path =
+			char* const path =
 			    paths::scenario_resolve(&the_scenario(), art[static_cast<int32_t>(flc_art + k)], true);
 			engine::flc_open(flc, path, flc->load_flags, nullptr, 1);
 			engine::flc_player_attach(&self->players[k], flc, 0);
@@ -310,10 +310,10 @@ void rank_view_show(RankView* self) {
 void rank_view_draw(RankView* self) {
 	Surface* surface = &self->form.surface;
 	draw_at(&self->background, surface_or_null(self), 0, 0);
-	const gaddr<const char> title = label_text(labels::rank_view_title);
+	const char* const title = label_text(labels::rank_view_title);
 	DrawingFont* font = font_get(static_cast<int32_t>(title_font), 0);
 	if (title) {
-		const int32_t length = static_cast<int32_t>(std::strlen(chars(title)));
+		const int32_t length = static_cast<int32_t>(std::strlen(title));
 		engine::surface_draw_text_centered_at_with_font(surface, font, title, static_cast<uint32_t>(title_x), static_cast<uint32_t>(title_y), length);
 	}
 	const int32_t elapsed = static_cast<int32_t>(platform::timer::milliseconds() - self->phase_started);

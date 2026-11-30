@@ -12,7 +12,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/score.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 #include "civ3/raw.h"
@@ -43,7 +43,7 @@ bool point_game() { return (civ3::the_game().flags & point_games) != 0; }
 uint32_t array_bytes(HistoryTurn* t) { return static_cast<uint32_t>(t->count) << 2; }
 
 // A turn's array field, by its accessor.
-using ArrayField = civ3::gaddr<int32_t> HistoryTurn::*;
+using ArrayField = int32_t* HistoryTurn::*;
 // The arrays in the record's order, but the victory points'.
 constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::power, &HistoryTurn::scores,
                             &HistoryTurn::cultures};
@@ -72,7 +72,7 @@ void write_array(HistoryTurn* t, ArrayField array, uint8_t* bytes, uint32_t& at)
 // bytes at `at` copied into it.
 void read_array(History* h, ArrayField array, const uint8_t* bytes, uint32_t& at) {
 	const uint32_t n = array_bytes(h->last);
-	h->last->*array = civ3::crt::operator_new(n).as<int32_t>();
+	h->last->*array = civ3::cast<int32_t*>(civ3::crt::operator_new(n));
 	civ3::copy_forward(civ3::raw_bytes(h->last->*array), bytes + at, array_bytes(h->last));
 	at += n;
 }
@@ -81,9 +81,9 @@ void read_array(History* h, ArrayField array, const uint8_t* bytes, uint32_t& at
 
 namespace civ3::history {
 
-int32_t write(History* h, gaddr<uint8_t> record) {
+int32_t write(History* h, uint8_t* record) {
 	uint8_t* const bytes = civ3::raw_bytes(record);
-	HistoryTurn* t = &*h->first;
+	HistoryTurn* t = h->first;
 	civ3::store(bytes, Header{h->io.fourcc, h->turn_count, h->players});
 	uint32_t at = header;
 	for (int32_t i = 0; i < h->turn_count; ++i) {
@@ -99,7 +99,7 @@ int32_t write(History* h, gaddr<uint8_t> record) {
 // Each turn goes after the list's last, or starts the list where it has
 // none; where its allocation fails the last turn's next and the last are
 // cleared, and the reads of the turn crash.
-int32_t read(History* h, gaddr<const uint8_t> record) {
+int32_t read(History* h, const uint8_t* record) {
 	const uint8_t* const bytes = civ3::raw_bytes(record);
 	const Header saved = civ3::load<Header>(bytes);
 	h->turn_count = saved.turn_count;
@@ -115,7 +115,7 @@ int32_t read(History* h, gaddr<const uint8_t> record) {
 			h->last = t;
 			h->first = t;
 		}
-		HistoryTurn* t = &*h->last;
+		HistoryTurn* t = h->last;
 		const TurnHeader turn = civ3::load<TurnHeader>(bytes + at);
 		t->turn = turn.turn;
 		t->year = turn.year;
@@ -131,7 +131,7 @@ int32_t read(History* h, gaddr<const uint8_t> record) {
 int32_t record_size(History* h) {
 	uint32_t n = header;
 	const bool points = h->first && point_game();
-	for (HistoryTurn* t = &*h->first; t; t = t->next) {
+	for (HistoryTurn* t = h->first; t; t = t->next) {
 		const uint32_t count = static_cast<uint32_t>(t->count);
 		n += turn_header + (count << 4);
 		if (points) n += count * 4;

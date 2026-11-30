@@ -1,7 +1,7 @@
 // The popup's setters: its buttons' texts and tooltips, the default OK and
 // Cancel labels, its title, a line of its list, the choices' row size and
 // selection, and its place.
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/text.h"
 #include "civ3/engine/window_graphics.h"
@@ -23,40 +23,38 @@ namespace {
 namespace crt = civ3::crt;
 using civ3::Popup;
 
-using civ3::gaddr;
-
-uint32_t length(gaddr<const char> text) {
-	return static_cast<uint32_t>(std::strlen(civ3::chars(text))) + 1;
+uint32_t length(const char* text) {
+	return static_cast<uint32_t>(std::strlen(text)) + 1;
 }
 
 // Title and label strings are malloc blocks. The tooltip strings use
 // operator new, and a null tooltip clears the existing one.
 template <class Cell>
-uint32_t set_copy(Cell& cell, gaddr<const char> text, uint32_t full) {
+uint32_t set_copy(Cell& cell, const char* text, uint32_t full) {
 	if (!text) return 3;
 	if (const auto old = cell) {
 		crt::free(old);
 		cell = nullptr;
 	}
 	const uint32_t size = length(text);
-	const civ3::gaddr<void> copy = crt::malloc(size);
-	cell = [&]<class V>(gaddr<V>) { return copy.as<V>(); }(cell);
+	void* const copy = crt::malloc(size);
+	cell = [&]<class V>(V*) { return civ3::cast<V*>(copy); }(cell);
 	if (!copy) return full;
-	std::memmove(civ3::chars(copy.as<char>()), civ3::chars(text), size);
+	std::memmove((civ3::cast<char*>(copy)), text, size);
 	return 0;
 }
 
-uint32_t set_new_copy(gaddr<int8_t>& cell, gaddr<const char> text) {
-	if (const gaddr<int8_t> old = cell) {
+uint32_t set_new_copy(int8_t*& cell, const char* text) {
+	if (int8_t* const old = cell) {
 		crt::operator_delete(old);
 		cell = nullptr;
 	}
 	if (!text) return 0;
 	const uint32_t size = length(text);
-	const civ3::gaddr<void> copy = crt::operator_new(size);
-	cell = copy.as<int8_t>();
+	void* const copy = crt::operator_new(size);
+	cell = civ3::cast<int8_t*>(copy);
 	if (!copy) return 4;
-	std::memmove(civ3::chars(copy.as<char>()), civ3::chars(text), size);
+	std::memmove((civ3::cast<char*>(copy)), text, size);
 	return 0;
 }
 
@@ -71,29 +69,29 @@ int32_t scaled(Popup* p, int32_t value) {
 
 } // namespace
 
-uint32_t civ3::ui::popup_set_ok_button_text(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_set_ok_button_text(Popup* p, const char* text) {
 	return set_copy(p->ok_text, text, 5);
 }
-uint32_t civ3::ui::popup_set_cancel_button_text(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_set_cancel_button_text(Popup* p, const char* text) {
 	return set_copy(p->cancel_text, text, 5);
 }
-uint32_t civ3::ui::popup_set_ok_tooltip(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_set_ok_tooltip(Popup* p, const char* text) {
 	return set_new_copy(p->ok_tooltip, text);
 }
-uint32_t civ3::ui::popup_set_cancel_tooltip(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_set_cancel_tooltip(Popup* p, const char* text) {
 	return set_new_copy(p->cancel_tooltip, text);
 }
-uint32_t civ3::ui::popup_set_ok_text(gaddr<const char> text) { return set_copy(popup_ok_label(), text, 5); }
-uint32_t civ3::ui::popup_set_cancel_text(gaddr<const char> text) { return set_copy(popup_cancel_label(), text, 4); }
-uint32_t civ3::ui::popup_set_title(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_set_ok_text(const char* text) { return set_copy(popup_ok_label(), text, 5); }
+uint32_t civ3::ui::popup_set_cancel_text(const char* text) { return set_copy(popup_cancel_label(), text, 4); }
+uint32_t civ3::ui::popup_set_title(Popup* p, const char* text) {
 	return set_copy(p->title, text, 4);
 }
 // The #BUTTON directive calls this at 0x0061119f. The list holds labels
 // so popup_show can create and place their buttons with OK and Cancel.
-uint32_t civ3::ui::popup_add_script_button(Popup* p, gaddr<const char> text) {
+uint32_t civ3::ui::popup_add_script_button(Popup* p, const char* text) {
 	if (!text) return 3;
 	NameList* list = &p->script_button_labels;
-	list->name = text.as<int8_t>();
+	list->name = civ3::cast<int8_t*>(text);
 	list->unknown_20 = 0;
 	list->tag = 0;
 	if (name_list_add(list, 0)) return 1;
@@ -204,20 +202,20 @@ uint32_t civ3::ui::popup_defaults_init() {
 void civ3::ui::popup_defaults_release() {
 	civ3::popup_fonts()[0] = nullptr;
 	popup_button_fonts()[0] = nullptr;
-	for (gaddr<int8_t>* label : {&popup_ok_label(), &popup_cancel_label()}) {
+	for (int8_t** label : {&popup_ok_label(), &popup_cancel_label()}) {
 		if (*label) {
-			crt::free(gaddr<void>(*label));
+			crt::free(static_cast<void*>(*label));
 			*label = nullptr;
 		}
 	}
 }
 // The popup scripts' folder, of up to 0x4f bytes: 0, or 3 for none or a
 // longer one.
-uint32_t civ3::ui::script_set_path(gaddr<const char> path) {
+uint32_t civ3::ui::script_set_path(const char* path) {
 	if (!path) return 3;
 	const uint32_t size = length(path);
 	if (size - 1 > 0x4f) return 3;
-	civ3::script_path().assign(civ3::cstr::view(civ3::chars(path)));
+	civ3::script_path().assign(civ3::cstr::view(path));
 	return 0;
 }
 // ------------------------------------------------------------ small methods
@@ -287,15 +285,13 @@ civ3::Popup* civ3::ui::popup_new() {
 // dropdown's arrow) is chosen through the popup's slot 0xd4. The id and
 // detail go to the argument slots, as the original's.
 uint32_t civ3::ui::popup_click_region(Popup* p, int32_t x, int32_t y) {
-	civ3::storage_t<uint32_t> id_storage = static_cast<uint32_t>(x);
-	civ3::storage_t<uint32_t> detail_storage = static_cast<uint32_t>(y);
+	uint32_t id = static_cast<uint32_t>(x);
+	uint32_t detail = static_cast<uint32_t>(y);
 
-	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
-	const Local<uint32_t> detail = civ3::local_view<uint32_t>(detail_storage);
-	const int32_t position = region_map_at(&p->table, x, y, id.ptr(), detail.ptr());
+	const int32_t position = region_map_at(&p->table, x, y, &id, &detail);
 	if (position == -1) return static_cast<uint32_t>(position);
-	if (const uint32_t result = detail.get()) return result;
-	return p->answer_region(id.get());
+	if (const uint32_t result = detail) return result;
+	return p->answer_region(id);
 }
 // ------------------------------------------------------------ answers
 
@@ -312,7 +308,7 @@ int32_t chosen(Popup* popup) {
 
 void finish(Popup* popup, bool redraw) {
 	if (!(popup->flags & hidden_flag)) {
-		if (civ3::Window* owner = &*popup->owner) {
+		if (civ3::Window* owner = popup->owner) {
 			owner->end_modal();
 		} else {
 			popup->form.window.end_modal();
@@ -375,12 +371,12 @@ uint32_t civ3::ui::popup_draw_picture(Popup* popup, int32_t part) {
 	Form* form = &popup->form;
 	engine::form_draw_frame_parts(form, part);
 	Window* window = &form->window;
-	Surface* surface_address = &*window->frame_surfaces[0];
+	Surface* surface_address = window->frame_surfaces[0];
 	if (!surface_address || (part != -1 && part != 0)) return 0u;
 	if (!popup->picture) return 0u;
 	Surface* surface = surface_address;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	if (engine::WindowSurface* jsurface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jsurface->get_bounds(rect);
 	const int32_t border = window->frame_margin;
 	rect->left += border;

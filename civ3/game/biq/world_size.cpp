@@ -8,7 +8,7 @@
 
 // The cities and the tech rate as one group, the unknown bytes and the name
 // alone, then the map's numbers as one group. Returns fseek's result.
-int32_t civ3::biq::world_size::read(WorldSize* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::world_size::read(WorldSize* r, CrtFile* file) {
 	RecordReader in(file, &r->unread);
 	in.read_length();
 	in.fields(r->optimal_cities, r->tech_rate);
@@ -20,7 +20,7 @@ int32_t civ3::biq::world_size::read(WorldSize* r, gaddr<CrtFile> file) {
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
-int32_t civ3::biq::world_size::write(WorldSize* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::world_size::write(WorldSize* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->optimal_cities, r->tech_rate, r->unknown_0c, r->name, r->height, r->civ_distance, r->civ_count,
 	         r->width);

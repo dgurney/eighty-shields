@@ -26,11 +26,11 @@ namespace civ3::ui {
 namespace {
 
 // The strlen of what guest memory holds there.
-uint32_t text_length(gaddr<const char> text) { return static_cast<uint32_t>(std::strlen(chars(text))); }
+uint32_t text_length(const char* text) { return static_cast<uint32_t>(std::strlen(text)); }
 
 } // namespace
 
-void advisor_say_snippet(AdvisorWords* self, int32_t advisor, gaddr<const char> snippet) {
+void advisor_say_snippet(AdvisorWords* self, int32_t advisor, const char* snippet) {
 	if (advisor == 6) return;
 	civ3::FixedString<0x100>& word = self->words[advisor];
 	word[0] = 0;
@@ -64,7 +64,7 @@ bool military_unit_captured(MilitaryAdvisor*, int32_t p, Unit* unit) {
 	return unit->owner == p && unit->race != player(p)->race;
 }
 
-void military_draw_text_in(Surface* surface, DrawingFont* font, gaddr<const char> text, Clip* rect) {
+void military_draw_text_in(Surface* surface, DrawingFont* font, const char* text, Clip* rect) {
 	if (text) civ3::engine::surface_draw_text_rect_with_font(surface, font, text, rect, static_cast<int32_t>(text_length(text)));
 }
 
@@ -76,23 +76,23 @@ void unit_rows_clear(UnitRows* rows) {
 }
 
 MilitaryAdvisor* military_advisor_construct(MilitaryAdvisor* self) {
-	civ3::storage_t<uint8_t> allocator_storage{};
+	uint8_t allocator_storage{};
 	// The blank row its tables grow with and the allocator's byte it is made
 	// with, where the original's frame has them; the calls go below the frame.
 
 	UnitRow blank_storage{};
-	UnitRow* blank = civ3::local_view<UnitRow>(blank_storage);
-	const auto allocator = civ3::local_view<uint8_t>(allocator_storage);
+	UnitRow* blank = &blank_storage;
+	uint8_t& allocator = allocator_storage;
 	MilitaryAdvisor* screen = self;
 	civ3::engine::form_construct(screen->form());
 	civ3::engine::sprite_construct(&civ3::cast<Advisor*>(self)->sprite);
 	set_form_vtables(screen->form(), CIV3_VTABLE(advisor_vtable), CIV3_VTABLE(advisor_part_vtable));
 	// The original's allocators are a byte of its frame that nothing set: an
 	// empty class's, which nothing reads; the rewrite's are 0.
-	allocator.set(0);
+	allocator = 0;
 	const auto types = [&] { return static_cast<uint32_t>(civ3::the_scenario().unit_type_count); };
 	const auto blank_row = [&] {
-		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(blank), allocator.ptr());
+		civ3::units::int_vector_construct(civ3::cast<civ3::biq::IntVector*>(blank), &allocator);
 		civ3::ui::unit_row_reset(blank);
 	};
 	for (UnitRows* rows : {&screen->our_rows, &screen->shown_rows}) {

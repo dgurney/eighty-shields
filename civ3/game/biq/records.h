@@ -25,21 +25,21 @@ uint32_t resize_array(V*& array, Count&& count_field, int32_t count, crt::Elemen
 	constexpr uint32_t header = std::max(alignof(V), sizeof(uint32_t));
 	// The array's pointer, which is null where no old array is freed.
 	uint32_t result = 0;
-	if (const gaddr<uint8_t> old = reinterpret_cast<uint8_t*>(array)) {
-		crt::eh_vector_destructor_iterator(old, size, deref((old - static_cast<int32_t>(header)).template as<uint32_t>()).get(), destruct);
+	if (uint8_t* const old = reinterpret_cast<uint8_t*>(array)) {
+		crt::eh_vector_destructor_iterator(old, size, (*civ3::cast<uint32_t*>((old - static_cast<int32_t>(header)))), destruct);
 		result = crt::operator_delete(old - static_cast<int32_t>(header)).integer();
 	}
 	array = nullptr;
 	if (count > 0) {
-		const gaddr<uint8_t> block =
-			crt::operator_new(static_cast<uint32_t>(count) * size + header).template as<uint8_t>();
+		uint8_t* const block =
+			civ3::cast<uint8_t*>(crt::operator_new(static_cast<uint32_t>(count) * size + header));
 		// The original keeps the block in its argument's slot, for its unwind.
 		// operator new's result, the null block where it fails.
 		result = 0;
 		if (block) {
-			deref(block.template as<uint32_t>()) = static_cast<uint32_t>(count);
+			(*civ3::cast<uint32_t*>(block)) = static_cast<uint32_t>(count);
 			result = crt::eh_vector_constructor_iterator(block + static_cast<int32_t>(header), size, count, construct, destruct);
-			array = static_cast<V*>(block + static_cast<int32_t>(header));
+			array = civ3::cast<V*>(block + static_cast<int32_t>(header));
 		}
 	}
 	count_field = count;

@@ -57,8 +57,8 @@ CIV3_GLOBAL(loaded_pulldown_arrows, loaded_pulldown_arrows, ::civ3::FixedString<
 CIV3_GLOBAL(loaded_scroll, loaded_scroll, ::civ3::FixedString<0x104>);
 
 // Read a changed picture, take its cuts and let go of the surface.
-template <typename Cuts> void load(Art& art, gaddr<const char> name, civ3::FixedString<0x104>& loaded, Cuts cuts) {
-	const gaddr<char> path = art.resolve(name);
+template <typename Cuts> void load(Art& art, const char* name, civ3::FixedString<0x104>& loaded, Cuts cuts) {
+	char* const path = art.resolve(name);
 	if (!art.changed(path, loaded)) return;
 	art.read(path);
 	cuts();
@@ -86,12 +86,12 @@ void popup_load_art() {
 	// original's frame has them; the calls go below them.
 	Art art;
 	Sprite picture_storage{};
-	Sprite* picture = civ3::local_view<Sprite>(picture_storage);
+	Sprite* picture = &picture_storage;
 	// The three styles of the controls' frames, side by side: each one's
 	// eight pieces, its centre made its background surface (none where its
 	// first pixel is 0xff, the transparent colour) with the pieces'
 	// palette, and their table.
-	if (const gaddr<char> path = art.resolve(::source_literals::str_old_interface.ptr()); art.changed(path, loaded_old_interface())) {
+	if (char* const path = art.resolve(::source_literals::str_old_interface.ptr()); art.changed(path, loaded_old_interface())) {
 		art.read(path);
 		Sprite* const sprites[pieces] = {art_assets::control_border_top_lefts(),    art_assets::control_border_top_rights(),
 		                                  art_assets::control_border_bottom_lefts(), art_assets::control_border_bottom_rights(),
@@ -250,11 +250,11 @@ void animator_load_cursor(Animator* self) {
 	engine::unit_art_load_animation(&the_unit_art(), ::source_literals::str_cursor_ini.ptr(), &self->marker, 0, ~0u, 1, true);
 }
 
-void popup_paint_background(Window* window, gaddr<const char> text, Surface* surface) {
+void popup_paint_background(Window* window, const char* text, Surface* surface) {
 	if (!text) return;
 	// The original passes the bounds along from its frame.
 	UiRect bounds_storage{};
-	UiRect* bounds = civ3::local_view<UiRect>(bounds_storage);
+	UiRect* bounds = &bounds_storage;
 	const auto jgl = [&] { return civ3::cast<JglSurface*>(surface->jgl_surface); };
 	if (jgl()) civ3::cast<engine::WindowSurface*>(jgl())->get_bounds(bounds);
 	engine::surface_set_style0(surface, static_cast<uint32_t>(window->title_colors[0]), static_cast<uint32_t>(window->title_colors[1]), static_cast<uint32_t>(window->title_colors[2]), static_cast<uint32_t>(window->title_colors[3]));
@@ -263,7 +263,7 @@ void popup_paint_background(Window* window, gaddr<const char> text, Surface* sur
 	Clip* clip = civ3::cast<Clip*>(bounds);
 	engine::surface_set_clip(surface, clip);
 	clip->left = clip->left + window->title_indent;
-	const int32_t length = static_cast<int32_t>(std::strlen(chars(text)));
+	const int32_t length = static_cast<int32_t>(std::strlen(text));
 	if (window->flags & 0x10000) engine::surface_draw_text_left_in_rect(surface, text, clip, length);
 	else if (window->flags & 0x40000) engine::surface_draw_text_right_in_rect(surface, text, clip, length);
 	else engine::surface_draw_text_in_rect(surface, text, clip, length);

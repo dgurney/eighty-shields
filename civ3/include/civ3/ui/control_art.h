@@ -23,7 +23,7 @@ void cursors_load_art();
 // 0x004f0640: load Art\Animations\Cursor\Cursor.ini into Animator::marker.
 void animator_load_cursor(Animator* self);
 // Background hook drawing a window's title onto its surface.
-void popup_paint_background(Window* window, gaddr<const char> text, Surface* surface);
+void popup_paint_background(Window* window, const char* text, Surface* surface);
 
 } // namespace civ3::ui
 

@@ -8,7 +8,7 @@
 #include "civ3/game/unit.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -21,28 +21,28 @@ constexpr uint32_t row_size = UnitRow::size;
 // vector<UnitRow> with a signed division, of whole elements alike, and gives
 // a null vector size zero.
 int32_t int_count(biq::IntVector* vector) {
-	return vector->first ? vector->last.elements_since(vector->first) : 0;
+	return vector->first ? static_cast<int32_t>(vector->last - vector->first) : 0;
 }
 int32_t int_capacity(biq::IntVector* vector) {
-	return vector->first ? vector->end.elements_since(vector->first) : 0;
+	return vector->first ? static_cast<int32_t>(vector->end - vector->first) : 0;
 }
 int32_t row_count(UnitRows* vector) {
 	return vector->first ? static_cast<int32_t>(vector->last - vector->first) : 0;
 }
 
-gaddr<void> allocate(int32_t n, uint32_t each) {
+void* allocate(int32_t n, uint32_t each) {
 	return civ3::crt::operator_new(static_cast<uint32_t>(n < 0 ? 0 : n) * each);
 }
 
 // The ints from `from` to `to` copied to `at`, constructing (a null array
 // writes nothing) or assigning; where they end.
-gaddr<int32_t> construct_ints(gaddr<int32_t> from, gaddr<int32_t> to, gaddr<int32_t> at) {
-	for (; from != to; from = from.plus(1), at = at.plus(1))
-		if (at) deref(at) = deref(from).get();
+int32_t* construct_ints(int32_t* from, int32_t* to, int32_t* at) {
+	for (; from != to; from = (from + 1), at = (at + 1))
+		if (at) (*at) = (*from);
 	return at;
 }
-gaddr<int32_t> assign_ints(gaddr<int32_t> from, gaddr<int32_t> to, gaddr<int32_t> at) {
-	for (; from != to; from = from.plus(1), at = at.plus(1)) deref(at) = deref(from).get();
+int32_t* assign_ints(int32_t* from, int32_t* to, int32_t* at) {
+	for (; from != to; from = (from + 1), at = (at + 1)) (*at) = (*from);
 	return at;
 }
 
@@ -51,22 +51,22 @@ gaddr<int32_t> assign_ints(gaddr<int32_t> from, gaddr<int32_t> to, gaddr<int32_t
 void assign_vector(biq::IntVector* self, biq::IntVector* other) {
 	if (self == other) return;
 	const uint32_t n = static_cast<uint32_t>(int_count(other));
-	const gaddr<int32_t> from = other->first, to = other->last;
-	const gaddr<int32_t> first = self->first;
-	const auto set_last = [&] { self->last = other->first ? first.plus(int_count(other)) : first; };
+	int32_t* const from = other->first, *to = other->last;
+	int32_t* const first = self->first;
+	const auto set_last = [&] { self->last = other->first ? (first + int_count(other)) : first; };
 	if (n <= static_cast<uint32_t>(int_count(self))) {
 		assign_ints(from, to, first);
 		set_last();
 	} else if (n <= static_cast<uint32_t>(int_capacity(self))) {
-		const gaddr<int32_t> mid = from.plus(int_count(self));
+		int32_t* const mid = (from + int_count(self));
 		assign_ints(from, mid, first);
 		construct_ints(mid, to, self->last);
 		set_last();
 	} else {
 		civ3::crt::operator_delete(first);
-		const gaddr<int32_t> block = allocate(int_count(other), 4).as<int32_t>();
+		int32_t* const block = civ3::cast<int32_t*>(allocate(int_count(other), 4));
 		self->first = block;
-		const gaddr<int32_t> end = construct_ints(other->first, other->last, block);
+		int32_t* const end = construct_ints(other->first, other->last, block);
 		self->last = end;
 		self->end = end;
 	}
@@ -122,9 +122,9 @@ void unit_row_copy(UnitRow* to, UnitRow* from) {
 	to->allocator = from->allocator;
 
 	biq::IntVector *into = civ3::cast<biq::IntVector*>(to), *source = civ3::cast<biq::IntVector*>(from);
-	const gaddr<int32_t> block = allocate(int_count(source), 4).as<int32_t>();
+	int32_t* const block = civ3::cast<int32_t*>(allocate(int_count(source), 4));
 	into->first = block;
-	const gaddr<int32_t> end = construct_ints(source->first, source->last, block);
+	int32_t* const end = construct_ints(source->first, source->last, block);
 	into->last = end;
 	into->end = end;
 	copy_fields(to, from);
@@ -257,7 +257,7 @@ void unit_rows_reset(UnitRows* self) {
 	// The empty row that the table grows with, where the original's frame has
 	// it; the calls go below the frame.
 	UnitRow blank_storage{};
-	UnitRow* blank = civ3::local_view<UnitRow>(blank_storage);
+	UnitRow* blank = &blank_storage;
 	self->row_count = 0;
 	self->player = -1;
 	UnitRow* first = self->first;
@@ -269,7 +269,7 @@ void unit_rows_reset(UnitRows* self) {
 	blank->first = nullptr;
 	blank->last = nullptr;
 	blank->end = nullptr;
-	civ3::int_vector::erase(civ3::cast<civ3::biq::IntVector*>(blank), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));
+	civ3::int_vector::erase(civ3::cast<civ3::biq::IntVector*>(blank), static_cast<int32_t*>(nullptr), static_cast<int32_t*>(nullptr));
 	blank->count = 0;
 	blank->listed = 0;
 	blank->type = -1;

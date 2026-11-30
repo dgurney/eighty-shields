@@ -71,8 +71,6 @@ CIV3_STRING(str_tutr, "TUTR");
 } // namespace
 
 namespace {
-
-using civ3::gaddr;
 using civ3::Sprite;
 
 using civ3::code_of;
@@ -526,8 +524,8 @@ civ3::HistoryBook* civ3::ui::history_book_construct(civ3::HistoryBook* book) {
 }
 // 0x0053f3e0
 void civ3::ui::history_book_entry_destruct(civ3::HistoryBookEntry* entry) {
-	if (const gaddr<char> block = entry->text) {
-		civ3::crt::operator_delete(gaddr<void>(block));
+	if (char* const block = entry->text) {
+		civ3::crt::operator_delete(static_cast<void*>(block));
 		entry->text = nullptr;
 		entry->used = 0;
 	}
@@ -539,8 +537,8 @@ void civ3::ui::history_book_destruct(civ3::HistoryBook* book) {
 	form->window.vtable = CIV3_VTABLE(history_book_vtable);
 	form->surface.vtable = CIV3_VTABLE(history_book_part_vtable);
 	const auto free_text = [&](auto& text) {
-		if (const gaddr<char> block = text) {
-			civ3::crt::operator_delete(gaddr<void>(block));
+		if (char* const block = text) {
+			civ3::crt::operator_delete(static_cast<void*>(block));
 			text = 0;
 		}
 	};
@@ -744,7 +742,7 @@ uint32_t civ3::ui::tutorial_destruct(Tutorial* self) {
 	self->io.vtable = CIV3_VTABLE(tutorial_vtable);
 	if (self->on) {
 		for (uint32_t k = 0; k < std::size(self->texts); ++k) {
-			civ3::crt::operator_delete(gaddr<void>(self->texts[k]));
+			civ3::crt::operator_delete(static_cast<void*>(self->texts[k]));
 			self->texts[k] = 0;
 		}
 		self->on = 0;

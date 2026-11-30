@@ -77,11 +77,11 @@ void science_advisor_reset(S* self) {
 	self->arrow_places[3] = form_height(form) - 0x1e;
 	for (uint32_t k = 0; k < 2; ++k) {
 		Button* arrow = &self->arrows[k];
-		const gaddr<char> text = self->arrow_texts[static_cast<int32_t>(2 * k)].ptr();
-		button_create(arrow, gaddr<const char>(text), static_cast<int32_t>(k), self->arrow_places[static_cast<int32_t>(2 * k)], self->arrow_places[static_cast<int32_t>(2 * k + 1)], 0xf, 0x14, self, 0u);
+		char* const text = self->arrow_texts[static_cast<int32_t>(2 * k)].ptr();
+		button_create(arrow, static_cast<const char*>(text), static_cast<int32_t>(k), self->arrow_places[static_cast<int32_t>(2 * k)], self->arrow_places[static_cast<int32_t>(2 * k + 1)], 0xf, 0x14, self, 0u);
 		civ3::engine::surface_set_font(&arrow->control.form.surface, civ3::cast<civ3::DrawingFont*>(self->font), nullptr, nullptr, nullptr);
 		arrow->control.form.window.refresh();
-		button_set_tooltip(arrow, self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr().as<const char>());
+		button_set_tooltip(arrow, civ3::cast<const char*>(self->arrow_texts[static_cast<int32_t>(2 * k + 1)].ptr()));
 	}
 }
 

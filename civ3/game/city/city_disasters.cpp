@@ -8,7 +8,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
@@ -42,7 +42,6 @@ CIV3_STRING(str_verbose_disease_unknown, "VERBOSE_DISEASE_UNKNOWN");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Tile;
 using civ3::biq::Terrain;
 constexpr uint32_t none = 0xFFFFFFFFu;
@@ -90,7 +89,7 @@ void disease_popup(City* city, uint32_t, int32_t terrain_index) {
 		for (uint32_t i = 1; i < 4; ++i) mp->deferred_args[i] = -1;
 		return;
 	}
-	const auto text = [&](uint32_t i, gaddr<const char> s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
+	const auto text = [&](uint32_t i, const char* s) { civ3::engine::text_param_string(i, s, static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	text(0, city->name.ptr());
 	const int32_t government = civ3::player(own)->government;
 	const int32_t gender = civ3::players::leader_gender(player(own));
@@ -101,7 +100,7 @@ void disease_popup(City* city, uint32_t, int32_t terrain_index) {
 	const auto terrain_text = [&](int32_t t) {
 		text(3, biq::terrain::name(civ3::scenario::terrain(t)));
 	};
-	gaddr<const char> key = nullptr;
+	const char* key = nullptr;
 	switch (city->disease_kind) {
 	case 0: key = ::source_literals::str_verbose_disease_unknown.ptr(); break;
 	case 1:
@@ -116,14 +115,14 @@ void disease_popup(City* city, uint32_t, int32_t terrain_index) {
 		if (terrain_index != -1) {
 			terrain_text(terrain_index);
 		} else {
-			const gaddr<const char> label = civ3::text_labels()[labels::terrain / 4];
+			const char* const label = civ3::text_labels()[static_cast<int32_t>(labels::terrain / 4)];
 			text(3, civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
 		}
 		key = ::source_literals::str_verbose_disease_terrain.ptr();
 		break;
 	default: break;
 	}
-	if (key) civ3::temp_str().assign(civ3::chars(key));
+	if (key) civ3::temp_str().assign(key);
 	civ3::game::Popup popup(civ3::game::PopupKind::own);
 	popup.text(civ3::temp_str().ptr(), static_cast<int32_t>(none), nullptr, 0);
 	if (static_cast<uint32_t>(popup.show()) == 0) civ3::zoom_to_city() = 1;
@@ -141,9 +140,9 @@ void disease_popup(City* city, uint32_t, int32_t terrain_index) {
 // diseased (of kind 3) and loses one, as above.
 void disease(City* city) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	const bool screens = int32_t{city->owner} == civ3::game::the_interface().screen_player();
 	const auto tell = [&] {
 		civ3::engine::text_param_string(0, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -167,7 +166,7 @@ void disease(City* city) {
 	int32_t total = 0;
 	Map* map = &the_map();
 	for (int32_t n = 0; n < area_tiles; ++n) {
-		map::neighbor_offset(n, dx.ptr(), dy.ptr());
+		map::neighbor_offset(n, &dx, &dy);
 		const int32_t x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(city->x) + static_cast<uint32_t>(dx)));
 		const int32_t y = map::wrap_y(map, static_cast<int32_t>(static_cast<uint32_t>(city->y) + static_cast<uint32_t>(dy)));
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
@@ -249,12 +248,12 @@ void meltdown(City* city) {
 	if (size / 2 < size) remove_population(city, size / 2, -1, true);
 	{
 		// Its loop's push of ebp, below which the offsets and the calls go.
-		civ3::storage_t<int32_t> dy_storage{};
-		civ3::storage_t<int32_t> dx_storage{};
-		const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+		int32_t dy_storage{};
+		int32_t dx_storage{};
+		int32_t& dx = dx_storage, &dy = dy_storage;
 		Map* map = &the_map();
 		for (int32_t n = 1; n < 9; ++n) {
-			map::neighbor_offset(n, dx.ptr(), dy.ptr());
+			map::neighbor_offset(n, &dx, &dy);
 			const int32_t x = map::wrap_x(map, static_cast<int32_t>(static_cast<uint32_t>(city->x) + static_cast<uint32_t>(dx)));
 			const int32_t y = map::wrap_y(map, static_cast<int32_t>(static_cast<uint32_t>(city->y) + static_cast<uint32_t>(dy)));
 			if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;

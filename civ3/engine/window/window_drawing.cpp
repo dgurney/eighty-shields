@@ -83,7 +83,7 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 
 	UiRect unread_clip_storage{};
 	UiRect r_storage{};
-	UiRect* r = civ3::local_view<UiRect>(r_storage), *unread_clip = civ3::local_view<UiRect>(unread_clip_storage);
+	UiRect* r = &r_storage, *unread_clip = &unread_clip_storage;
 	auto fetch_clip = [&](Surface* f) {
 		if (WindowSurface* jgl = surface_bounds(f)) jgl->get_bounds(unread_clip);
 	};
@@ -91,7 +91,7 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 		if (JglSurface* jgl = drawing_surface(f)) jgl->reset_clip();
 	};
 	auto background = [&](Surface* f, int32_t x, int32_t y) {
-		if (Sprite* sprite = &*w->background_sprite)
+		if (Sprite* sprite = w->background_sprite)
 			surface_tile(f, civ3::cast<Surface*>(sprite), static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0, 0, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
 		else surface_clear(f, w->background_color);
 	};
@@ -127,8 +127,8 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 			Clip* clip = civ3::cast<Clip*>(r);
 			surface_set_clip(f, clip);
 			r->left = r->left + w->title_indent;
-			if (const gaddr<const char> text = w->title; text) {
-				const auto length = static_cast<int32_t>(std::strlen(civ3::chars(text)));
+			if (const char* const text = w->title; text) {
+				const auto length = static_cast<int32_t>(std::strlen(text));
 				if (w->flags & 0x10000) surface_draw_text_left_in_rect(f, text, clip, length);
 				else if (w->flags & 0x40000) surface_draw_text_right_in_rect(f, text, clip, length);
 				else surface_draw_text_in_rect(f, text, clip, length);
@@ -168,12 +168,12 @@ void window_draw_frame_parts(Window* w, int32_t which) {
 // take its place as their sizes, which is right only at the screen's
 // corner; the rewrite keeps them.
 void window_draw_background(Window* w, UiRect* rect) {
-	Surface* screen = &screen_surface(), *image = &*w->client_background_surface;
+	Surface* screen = &screen_surface(), *image = w->client_background_surface;
 
 	UiRect saved_clip_storage{};
 	UiRect cut_storage{};
 	UiRect area_storage{};
-	UiRect* area = civ3::local_view<UiRect>(area_storage), *cut = civ3::local_view<UiRect>(cut_storage), *saved_clip = civ3::local_view<UiRect>(saved_clip_storage);
+	UiRect* area = &area_storage, *cut = &cut_storage, *saved_clip = &saved_clip_storage;
 	const platform::Rect a{w->area_left + w->left, w->area_top + w->top, w->area_right + w->left,
 	                       w->area_bottom + w->top};
 	write(area, a);
@@ -234,14 +234,14 @@ void window_draw_frame_to_screen(Window* w, UiRect* rect, int32_t which) {
 	if (!civ3::engine::window_shown(w)) return;
 	if (JglObject*& jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 
-	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<int32_t> px_storage{};
-	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	int32_t py_storage{};
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = py_storage;
 	px = 0;
 	py = 0;
-	window_origin_to_screen(w, px.ptr(), py.ptr());
+	window_origin_to_screen(w, &px, &py);
 	UiRect r_storage{};
-	UiRect* r = civ3::local_view<UiRect>(r_storage);
+	UiRect* r = &r_storage;
 	Surface* screen = &screen_surface();
 	if (Window* parent = civ3::cast<Window*>(w->parent); parent && (w->flags & 0x20)) {
 		if (w->flags & 0x8000) {

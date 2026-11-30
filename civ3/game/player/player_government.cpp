@@ -6,7 +6,7 @@
 //
 // Its calls keep the original depths below the locals whose addresses it passes.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/state.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/replay.h"
@@ -47,7 +47,6 @@ CIV3_STRING(str_summary_science_age, "SUMMARY_SCIENCE_AGE");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
@@ -97,7 +96,7 @@ template <class F> void each_city(Player* p, F f) {
 		if (City* city = civ3::find_city(i); owns(p, city)) f(city);
 }
 
-void summary(civ3::gaddr<const char> key) {
+void summary(const char* key) {
 	civ3::game::the_interface().notice(key, civ3::game::NoticeAction::none);
 }
 // The tile at a place, as the original inlines tile_at's index, and its
@@ -296,7 +295,7 @@ void start_golden_age(Player* p) {
 	if (p->id == civ3::game::the_interface().screen_player()) summary(::civ3::source_literals::str_summary_golden_age.ptr());
 	City* capital = civ3::find_city(p->capital);
 	if (capital)
-		replay::add(&the_replay(), replay_golden_age, static_cast<uint8_t>(p->id), capital->x, capital->y, gaddr<const char>(nullptr), 0);
+		replay::add(&the_replay(), replay_golden_age, static_cast<uint8_t>(p->id), capital->x, capital->y, static_cast<const char*>(nullptr), 0);
 }
 
 // A scientific age of 20 turns from this one, with the person's summary,

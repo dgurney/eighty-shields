@@ -12,8 +12,6 @@
 #include "civ3/guest/override.h"
 
 namespace {
-
-using civ3::gaddr;
 using civ3::JglPalette;
 using civ3::JglSprite;
 using civ3::JglSurface;
@@ -116,7 +114,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 	if (!sprite->trimmed_width) return 9;
 	const uint32_t cut_width = static_cast<uint32_t>(sprite->trimmed_width);
 	const uint32_t cut_height = static_cast<uint32_t>(sprite->trimmed_height);
-	const gaddr<void> buffer = civ3::crt::malloc(cut_height * cut_width);
+	void* const buffer = civ3::crt::malloc(cut_height * cut_width);
 	if (!buffer) {
 		civ3::engine::sprite_release(sprite);
 		return 4;
@@ -133,7 +131,7 @@ uint32_t capture(civ3::Sprite* sprite, const Capture& a) {
 		to += cut_width;
 	}
 	JglPalette* palette = jgl->palette();
-	const uint32_t loaded = drawing_sprite(sprite)->load(buffer.as<const uint8_t>(), cut_width, cut_height, 8, a.flags, palette);
+	const uint32_t loaded = drawing_sprite(sprite)->load(civ3::cast<const uint8_t*>(buffer), cut_width, cut_height, 8, a.flags, palette);
 	if (loaded) {
 		// The copy's block stays, as the original leaves it.
 		civ3::engine::sprite_release(sprite);

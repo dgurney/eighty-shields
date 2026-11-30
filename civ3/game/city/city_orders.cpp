@@ -6,7 +6,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 #include <algorithm>
@@ -27,9 +27,9 @@ void copy_entry(City* city, int32_t to, int32_t from) {
 
 namespace civ3::cities {
 
-gaddr<int32_t> get_order(City* city, gaddr<int32_t> type, gaddr<int32_t> id) {
-	if (type) deref(type) = city->order.type;
-	if (id) deref(id) = city->order.id;
+int32_t* get_order(City* city, int32_t* type, int32_t* id) {
+	if (type) (*type) = city->order.type;
+	if (id) (*id) = city->order.id;
 	return id;
 }
 

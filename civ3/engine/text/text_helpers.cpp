@@ -4,7 +4,7 @@
 #include "platform/cp1252.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/text.h"
 #include "civ3/text.h"
 
@@ -15,8 +15,8 @@ namespace civ3::engine {
 // text_change_case(s, how): for 1 its first character raised (toupper of
 // it as a signed char), for 2 all of it (CharUpperA); otherwise unchanged.
 // Returns s.
-gaddr<char> text_change_case(gaddr<char> text, int32_t how) {
-	char* const bytes = chars(text);
+char* text_change_case(char* text, int32_t how) {
+	char* const bytes = text;
 	switch (how) {
 	case 1: {
 		const auto first = static_cast<int8_t>(bytes[0]);
@@ -32,8 +32,8 @@ gaddr<char> text_change_case(gaddr<char> text, int32_t how) {
 // text_spread inserts k fill characters between
 // adjacent letters. Its callers display the string starting at text[0].
 // The backward loop also wrote before the buffer after the first letter.
-gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
-	char* const bytes = chars(text);
+char* text_spread(char* text, uint32_t, uint8_t fill, uint32_t k) {
+	char* const bytes = text;
 	const size_t n = std::strlen(bytes);
 	if (n < 2) return text;
 	size_t end = n + (n - 1) * k;
@@ -51,10 +51,10 @@ gaddr<char> text_spread(gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
 // original's xors) to the end of the part not yet sorted, which a value's
 // span of passes walk. The original keeps the walk's index in count's
 // slot, which no caller reads.
-uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> values, bool descending) {
-	const auto index_data = elements(indices);
-	const auto value_data = elements(values);
-	const auto value = [&](int32_t i) { return static_cast<uint32_t>(value_data[i].get()); };
+uint32_t sort_by_values(int32_t count, uint32_t* indices, int32_t* values, bool descending) {
+	const auto index_data = indices;
+	const auto value_data = values;
+	const auto value = [&](int32_t i) { return static_cast<uint32_t>(value_data[i]); };
 	uint32_t least = 0x7fffffff, most = 0x80000000;
 	for (int32_t i = 0; i < count; ++i)
 		if (static_cast<int32_t>(value(i)) < static_cast<int32_t>(least)) least = value(i);
@@ -63,9 +63,9 @@ uint32_t sort_by_values(int32_t count, gaddr<uint32_t> indices, gaddr<int32_t> v
 	int32_t last = count - 1;
 	const auto span = static_cast<int32_t>(most - least);
 	const auto swap = [](auto&& a, auto&& b) {
-		a = b.get() ^ a.get();
-		b = b.get() ^ a.get();
-		a = a.get() ^ b.get();
+		a = b ^ a;
+		b = b ^ a;
+		a = a ^ b;
 	};
 	uint32_t down = most;
 	for (int32_t k = 0; span >= 0 && k <= span; ++k, --down) {

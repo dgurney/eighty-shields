@@ -1,7 +1,7 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 // The interface's message log (civ3/include/civ3/ui/main_screen.h's
 // MainGui): its messages and their places, the jump to them and its
@@ -31,12 +31,12 @@ constexpr int32_t messages_kept = 12;
 // the thirteenth, which no message is put in. The colour is RGB555's white:
 // the original asks jgl's IsRGB565 (slot 0xb4), which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
-void message_log_add(MainGui* self, gaddr<const char> text, int32_t x, int32_t y) {
+void message_log_add(MainGui* self, const char* text, int32_t x, int32_t y) {
 	const int32_t last = self->next_message - 1 < 0 ? 12 : self->next_message - 1;
-	const gaddr<char> previous = self->messages[last].ptr();
+	char* const previous = self->messages[last].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t a = deref((previous + static_cast<int32_t>(k)).as<uint8_t>()).get();
-		if (a != deref((text + static_cast<int32_t>(k)).as<uint8_t>()).get()) break;
+		const uint8_t a = (*civ3::cast<uint8_t*>((previous + static_cast<int32_t>(k))));
+		if (a != (*civ3::cast<uint8_t*>((text + static_cast<int32_t>(k))))) break;
 		if (!a) return;
 	}
 	for (uint32_t k = messages_kept - 1; k > 0; --k) {
@@ -55,11 +55,11 @@ void message_log_add(MainGui* self, gaddr<const char> text, int32_t x, int32_t y
 	civ3::cast<::civ3::Window*>(self)->refresh();
 }
 
-void message_log_add_chat(MainGui* self, gaddr<const char> text, int32_t player) {
-	const gaddr<char> to = self->messages[self->next_message].ptr();
+void message_log_add_chat(MainGui* self, const char* text, int32_t player) {
+	char* const to = self->messages[self->next_message].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t b = deref((text + static_cast<int32_t>(k)).as<uint8_t>()).get();
-		deref((to + static_cast<int32_t>(k)).as<uint8_t>()) = b;
+		const uint8_t b = (*civ3::cast<uint8_t*>((text + static_cast<int32_t>(k))));
+		(*civ3::cast<uint8_t*>((to + static_cast<int32_t>(k)))) = b;
 		if (!b) break;
 	}
 	self->message_from[self->next_message] = player;
@@ -87,7 +87,7 @@ void message_log_jump(MainGui* self) {
 
 // (0x00558700) Its progress window stepped (progress_window_step) where it
 // shows.
-void message_log_progress(MainGui* self, uint32_t step, gaddr<const char> text) {
+void message_log_progress(MainGui* self, uint32_t step, const char* text) {
 	if (self->progress_open) civ3::engine::progress_window_step(&self->progress, step, text);
 }
 
@@ -97,7 +97,7 @@ void message_log_progress(MainGui* self, uint32_t step, gaddr<const char> text) 
 // in `font` (every caller passes none).
 void message_log_begin_progress(MainGui* self, uint32_t steps, int32_t where, DrawingFont* font) {
 	UiRect box_storage{};
-	UiRect* box = civ3::local_view<UiRect>(box_storage);
+	UiRect* box = &box_storage;
 	const auto at = [&](uint32_t k) { return int32_t{self->boxes[1][static_cast<int32_t>(k)]}; };
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		box->left = left;

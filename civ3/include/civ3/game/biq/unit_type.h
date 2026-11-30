@@ -17,9 +17,9 @@ namespace civ3::biq {
 struct IntVector {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad0[3];
-	gaddr<int32_t> first;              // 0x04
-	gaddr<int32_t> last;               // 0x08
-	gaddr<int32_t> end;                // 0x0c
+	int32_t* first;              // 0x04
+	int32_t* last;               // 0x08
+	int32_t* end;                // 0x0c
 	CIV3_FIELDS(allocator, first, last, end)
 };
 
@@ -139,7 +139,7 @@ struct UnitType {
 
 namespace unit_type {
 
-int32_t read(UnitType* t, gaddr<CrtFile> stream, uint32_t version_bits);
+int32_t read(UnitType* t, CrtFile* stream, uint32_t version_bits);
 
 // Whether it has an ability: bit `ability` of `abilities`, from 32 on of
 // `more_abilities`, the shift's count taken modulo 32.
@@ -147,7 +147,7 @@ bool has_ability(UnitType* t, int32_t ability);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(UnitType* t, gaddr<CrtFile> file);
+int32_t write(UnitType* t, CrtFile* file);
 // Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
 // word of `actions` that the top 4 bits give, read at that index unchecked.
 bool has_action(UnitType* t, uint32_t action);
@@ -156,7 +156,7 @@ bool has_action(UnitType* t, uint32_t action);
 
 namespace int_list {
 
-Word read(IntList* list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
+Word read(IntList* list, CrtFile* stream, uint32_t* unread);
 
 // Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
 bool contains(IntList* l, int32_t v);
@@ -167,7 +167,7 @@ bool contains(IntList* l, int32_t v);
 
 namespace civ3::game {
 
-gaddr<int32_t> int_list_reset(civ3::biq::IntList* list);
+int32_t* int_list_reset(civ3::biq::IntList* list);
 civ3::biq::UnitType* unit_type_construct(civ3::biq::UnitType* t);
 uint32_t unit_type_destruct(civ3::biq::UnitType* t);
 uint32_t unit_type_upgrade_actions(civ3::biq::UnitType* t);

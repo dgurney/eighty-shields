@@ -4,7 +4,7 @@
 #include "civ3/ui/popup.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/ui_styles.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/clamp.h"
 #include "civ3/ui/picker.h"
@@ -107,7 +107,7 @@ PlayerSetupPicker* player_setup_picker_construct(PlayerSetupPicker* self) {
 	return self;
 }
 
-int32_t player_setup_screen_run(PlayerSetup* self, gaddr<int32_t> civ_out, gaddr<int32_t> civs, CustomLeader* leader, uint8_t new_game) {
+int32_t player_setup_screen_run(PlayerSetup* self, int32_t* civ_out, int32_t* civs, CustomLeader* leader, uint8_t new_game) {
 	player_setup_current() = self;
 	self->civs = civs;
 	std::memmove(raw_bytes(&self->custom_leader), raw_bytes(leader), sizeof(CustomLeader));
@@ -142,13 +142,13 @@ int32_t player_setup_screen_run(PlayerSetup* self, gaddr<int32_t> civ_out, gaddr
 	game->flags = self->rules;
 	settings->rules = self->rules & ~0x20000u;
 	if (self->civilization > civ3::the_scenario().civilization_count || self->civilization <= 0) self->civilization = civ3::the_scenario().civilization_count;
-	deref(civ_out) = self->civilization;
+	(*civ_out) = self->civilization;
 	settings->factions[0] = self->civilization;
 	for (int32_t k = 1; k < std::min(map_civs(), civ3::the_scenario().civilization_count - 1); ++k)
-		settings->factions[k] = civ3::elements(civs)[k - 1].get();
+		settings->factions[k] = civs[k - 1];
 	std::memmove(raw_bytes(leader), raw_bytes(&self->custom_leader), sizeof(CustomLeader));
 	// Its art let go of.
-	if (const gaddr<uint8_t> list = self->free_civs) crt::operator_delete(gaddr<void>(list));
+	if (uint8_t* const list = self->free_civs) crt::operator_delete(static_cast<void*>(list));
 	self->free_civs = nullptr;
 	self->fixed_players = 0;
 	civ3::engine::surface_release(&self->hit_map);
@@ -162,7 +162,7 @@ int32_t player_setup_screen_run(PlayerSetup* self, gaddr<int32_t> civ_out, gaddr
 }
 
 uint32_t player_setup_animate() {
-	PlayerSetup* self = &*player_setup_current();
+	PlayerSetup* self = player_setup_current();
 	self->leader_time = leader_art_draw(&self->leader, self->leader_time, &self->leader_surface);
 	if (self->civilization != civ3::the_scenario().civilization_count)
 		civ3::engine::surface_copy_at(&self->leader_surface, &self->form.surface, 0x19e, 0x19);
@@ -245,8 +245,8 @@ void player_setup_list_civs(PlayerSetup* self, uint8_t new_game) {
 
 void player_setup_make_civ_list(PlayerSetup* self) {
 	const uint32_t n = static_cast<uint32_t>(civ3::the_scenario().civilization_count + 1);
-	const gaddr<void> list = crt::operator_new(n);
-	self->free_civs = list.as<uint8_t>();
+	void* const list = crt::operator_new(n);
+	self->free_civs = civ3::cast<uint8_t*>(list);
 	std::memset(raw_bytes(list), 1, n);
 	for (int32_t k = 0; k < civ3::the_scenario().leader_count; ++k) {
 		biq::Leader* l = leader_at(k);
@@ -306,7 +306,7 @@ void player_setup_fill_lists(PlayerSetup* self) {
 		for (int32_t k = 0; k < n; ++k) {
 			PlayerSetupPicker* p = &self->pickers[k];
 			const int32_t x = k / per_column * width + 0x295, y = k % per_column * row + 0x77;
-			const auto add = [&](gaddr<const char> text, int32_t value) {
+			const auto add = [&](const char* text, int32_t value) {
 				civ3::ui::picker_add(&p->picker, text, value);
 			};
 			const auto none = [&] { add(civ3::labels::get(0x354), 0); };

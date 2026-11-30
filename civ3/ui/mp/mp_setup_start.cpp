@@ -12,7 +12,7 @@
 #include "civ3/ui/error_message.h"
 #include "civ3/engine/timer.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "civ3/text.h"
@@ -162,16 +162,16 @@ void set_up_new_game() {
 	// A scenario's map: its start locations given to the played records'
 	// civilizations, a random one as -2.
 	const int32_t count = played;
-	civ3::storage_t<int32_t[32]> civs_storage{};
-	auto&& civs = civ3::local_view<int32_t[32]>(civs_storage);
-	for (uint32_t i = 0; i < civs.count; ++i) civs[i] = -1;
+	int32_t civs_storage[32]{};
+	auto&& civs = civs_storage;
+	for (uint32_t i = 0; i < std::size(civs); ++i) civs[i] = -1;
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t civ = mp_player::record(i + 1)->civ;
 		civs[i] = civ >= civ3::the_scenario().civilization_count ? -2 : civ;
 	}
-	civ3::map::set_up_scenario(&civ3::the_map(), count, civs.ptr());
+	civ3::map::set_up_scenario(&civ3::the_map(), count, civs);
 	for (int32_t i = 0; i < count; ++i) {
-		const int32_t civ = civs[i].get();
+		const int32_t civ = civs[i];
 		mp_player::record(i + 1)->civ = civ == -2 ? civ3::the_scenario().civilization_count : civ;
 	}
 }
@@ -202,18 +202,18 @@ void start_new_game(int32_t host_count) {
 		tile_of(start, x, y);
 		for (int32_t n = 0; n < 0x15; ++n) {
 
-			civ3::storage_t<int32_t> dy_storage{};
-			civ3::storage_t<int32_t> dx_storage{};
-			const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-			civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+			int32_t dy_storage{};
+			int32_t dx_storage{};
+			int32_t& dx = dx_storage, &dy = dy_storage;
+			civ3::map::neighbor_offset(n, &dx, &dy);
 			const uint32_t wraps = map->wrap_flags;
 			const int32_t width = map->width, height = map->height;
-			int32_t nx = dx.get() + x;
+			int32_t nx = dx + x;
 			if (wraps & Map::wraps_x) {
 				if (nx < 0) nx += width;
 				else if (nx >= width) nx -= width;
 			}
-			int32_t ny = dy.get() + y;
+			int32_t ny = dy + y;
 			if (wraps & Map::wraps_y) {
 				if (ny < 0) ny += height;
 				else if (ny >= height) ny -= height;
@@ -264,7 +264,7 @@ void start_saved_game() {
 		mp_player::Record* r = mp_player::record(k);
 		Player* p = player(r->player);
 		if (!in_game(p)) continue;
-		r->name.assign(cstr::view(chars(civ3::players::leader_name(p))));
+		r->name.assign(cstr::view((civ3::players::leader_name(p))));
 		if (k == local_slot()) civ3::net::set_player_name(r->name.ptr());
 	}
 	open_main_screen();
@@ -331,7 +331,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 
 	// The wait for the other machines, under the popup that says so.
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	civ3::the_mp_object().unknown_1c = 0;
 	civ3::ui::popup_construct(civ3::cast<civ3::Popup*>(popup));
 	civ3::engine::form_construct(&popup->head);
@@ -349,7 +349,7 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	int32_t x, y;
 	tile_of(civ3::the_map().start_locations[local_slot()], x, y);
 	if (!screen->from_save) open_main_screen();
-	Unit* unit = &*civ3::the_main_screen().current_unit;
+	Unit* unit = civ3::the_main_screen().current_unit;
 	if (unit) {
 		Unit* u = unit;
 		civ3::ui::main_screen_center_on(&civ3::the_main_screen(), u->x, u->y, 0, 0, 0);
@@ -367,9 +367,9 @@ uint32_t mp_setup_screen(int32_t, int32_t) {
 	}
 	MpObject* object = &civ3::the_mp_object();
 	if (object->battle_tiles) civ3::crt::operator_delete(object->battle_tiles);
-	object->battle_tiles = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_map().tile_count)).as<uint8_t>();
+	object->battle_tiles = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_map().tile_count)));
 	net::GoMessage go_storage{};
-	net::GoMessage* go = civ3::local_view<net::GoMessage>(go_storage);
+	net::GoMessage* go = &go_storage;
 	const auto send_go = [&](uint32_t to, int32_t player) {
 		civ3::net::message_make(civ3::cast<civ3::net::MessageHead*>(go), static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
 		go->player = player;
@@ -458,9 +458,9 @@ void mp_start_players() {
 			continue;
 		}
 		using civ3::players::CustomText;
-		const auto take = [&](gaddr<char> from, CustomText into) {
-			if (cstr::view(chars(from)) == cstr::view(chars(::civ3::source_literals::str_none.ptr()))) return false;
-			civ3::players::copy_custom_text(p, into, cstr::view(chars(from)));
+		const auto take = [&](char* from, CustomText into) {
+			if (cstr::view(from) == cstr::view((::civ3::source_literals::str_none.ptr()))) return false;
+			civ3::players::copy_custom_text(p, into, cstr::view(from));
 			return true;
 		};
 		take(r->adjective.ptr(), CustomText::adjective);
@@ -525,7 +525,7 @@ void mp_start_players() {
 		r->civ = -1;
 		if (r->kind != mp_player::remote) continue;
 		// mp_slot_add, inlined.
-		net::slot_add(r->name.ptr().as<const char>(), r->id, 0);
+		net::slot_add(civ3::cast<const char*>(r->name.ptr()), r->id, 0);
 	}
 	// The starts by a sea of more than 20 tiles; without the scenario's own
 	// start locations, the coastal civilizations' (slot 0 with 7) hosts', then
@@ -656,7 +656,7 @@ void mp_start_players() {
 				me->contact[q] |= 1;
 				me->unknown_bb0[q] = 1000000;
 				TripleList* deals = &me->lists[q];
-				for (TripleNode* node = &*deals->head; node;) {
+				for (TripleNode* node = deals->head; node;) {
 					TripleNode* next = node->next;
 					node->delete_with(1);
 					node = civ3::cast<TripleNode*>(next);

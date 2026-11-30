@@ -21,7 +21,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/source_literals.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -69,9 +69,9 @@ namespace civ3::cities {
 // neighbor_offset's offsets are at -0xc and -8.
 bool culture_flip(City* city) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	if (city->flip_grace > 0) {
 		city->flip_grace -= 1;
 		return false;
@@ -103,7 +103,7 @@ bool culture_flip(City* city) {
 		}
 		int32_t territory = 0;
 		for (int32_t n = 1; n < area_tiles; ++n) {
-			map::neighbor_offset(n, dx.ptr(), dy.ptr());
+			map::neighbor_offset(n, &dx, &dy);
 			const int32_t x = map::wrap_x(map, city->x + dx);
 			const int32_t y = map::wrap_y(map, city->y + dy);
 			if (!map::in_bounds(map, x, y)) continue;

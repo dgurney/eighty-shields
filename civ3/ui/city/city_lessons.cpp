@@ -17,7 +17,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_key_shields, tutorial_key_shields, gaddr<const char>, str_tutorial_keys_20.ptr());
+CIV3_GLOBAL_INIT(tutorial_key_shields, tutorial_key_shields, const char*, str_tutorial_keys_20.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -25,7 +25,7 @@ CIV3_GLOBAL_INIT(tutorial_key_shields, tutorial_key_shields, gaddr<const char>, 
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_key_production_button, tutorial_key_production_button, gaddr<const char>, str_tutorial_keys_19.ptr());
+CIV3_GLOBAL_INIT(tutorial_key_production_button, tutorial_key_production_button, const char*, str_tutorial_keys_19.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -33,7 +33,7 @@ CIV3_GLOBAL_INIT(tutorial_key_production_button, tutorial_key_production_button,
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_key_first_city_management, tutorial_key_first_city_management, gaddr<const char>, str_tutorial_keys_18.ptr());
+CIV3_GLOBAL_INIT(tutorial_key_first_city_management, tutorial_key_first_city_management, const char*, str_tutorial_keys_18.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -41,7 +41,7 @@ CIV3_GLOBAL_INIT(tutorial_key_first_city_management, tutorial_key_first_city_man
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_key_citizens, tutorial_key_citizens, gaddr<const char>, str_tutorial_keys_21.ptr());
+CIV3_GLOBAL_INIT(tutorial_key_citizens, tutorial_key_citizens, const char*, str_tutorial_keys_21.ptr());
 
 } // namespace
 } // namespace civ3::image_strings
@@ -59,14 +59,14 @@ bool city_screen_lessons(Tutorial* self) {
 	// before the show.
 	const auto lesson = [&](auto before) {
 		if (!self->on) return;
-		const gaddr<const char> file = civ3::image_strings::tutorial_file();
-		const gaddr<char> path = paths::scenario_resolve(&the_scenario(), gaddr<const char>(file), true);
+		const char* const file = civ3::image_strings::tutorial_file();
+		char* const path = paths::scenario_resolve(&the_scenario(), static_cast<const char*>(file), true);
 		before(path);
 		ui::popup_show(popup, 0, 0);
 	};
-	const auto text = [&](gaddr<const char> key) {
-		return [&, key](gaddr<char> path) {
-			ui::popup_set_text_key(popup, path.as<const char>(), gaddr<const char>(key), -1, nullptr, 0u);
+	const auto text = [&](const char* key) {
+		return [&, key](char* path) {
+			ui::popup_set_text_key(popup, civ3::cast<const char*>(path), static_cast<const char*>(key), -1, nullptr, 0u);
 		};
 	};
 	// The screen drawn anew after a lesson: refreshed where it shows, and its
@@ -75,19 +75,19 @@ bool city_screen_lessons(Tutorial* self) {
 		if (civ3::engine::window_shown(civ3::cast<civ3::Window*>(form))) window_refresh(civ3::cast<civ3::Form*>(form));
 		city_form_draw_citizens(form);
 	};
-	const gaddr<const char> first = civ3::image_strings::tutorial_key_first_city_management();
+	const char* const first = civ3::image_strings::tutorial_key_first_city_management();
 	lesson(text(first));
 	screen->showing[0] = 1;
 	self->given[Tutorial::first_city_management] += 1;
 	self->city_lessons_given = 1;
-	const gaddr<const char> button = civ3::image_strings::tutorial_key_production_button();
+	const char* const button = civ3::image_strings::tutorial_key_production_button();
 	lesson(text(button));
 	screen->showing[0] = 0;
 	self->given[Tutorial::production_button] += 1;
 	redraw();
 	screen->showing[1] = 1;
-	const gaddr<const char> shields = civ3::image_strings::tutorial_key_shields();
-	lesson([&](gaddr<char> path) {
+	const char* const shields = civ3::image_strings::tutorial_key_shields();
+	lesson([&](char* path) {
 		text(shields)(path);
 		civ3::engine::window_move(&lesson_popup->head.window, static_cast<uint32_t>(popup->want_x), static_cast<uint32_t>(popup->want_y));
 		popup->flags |= 1;
@@ -96,9 +96,9 @@ bool city_screen_lessons(Tutorial* self) {
 	self->given[Tutorial::shields] += 1;
 	redraw();
 	screen->showing[2] = 1;
-	const gaddr<const char> citizens = civ3::image_strings::tutorial_key_citizens();
-	lesson([&](gaddr<char> path) {
-		ui::popup_form_set_text(popup, path.as<const char>(), gaddr<const char>(citizens), -1, nullptr, 0u, nullptr);
+	const char* const citizens = civ3::image_strings::tutorial_key_citizens();
+	lesson([&](char* path) {
+		ui::popup_form_set_text(popup, civ3::cast<const char*>(path), static_cast<const char*>(citizens), -1, nullptr, 0u, nullptr);
 	});
 	screen->showing[2] = 0;
 	self->given[Tutorial::citizens] += 1;

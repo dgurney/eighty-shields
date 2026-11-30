@@ -9,8 +9,8 @@
 namespace civ3::ui {
 
 // An entry's name and its small picture's path (0x004cd720, 0x004cd730).
-gaddr<char> civilopedia_entry_name(CivilopediaEntry* self);
-gaddr<char> civilopedia_entry_small_picture(CivilopediaEntry* self);
+char* civilopedia_entry_name(CivilopediaEntry* self);
+char* civilopedia_entry_small_picture(CivilopediaEntry* self);
 
 // The paragraphs of the section `key` of the text file `path`, or of
 // Text\Civilopedia.txt where that file has it not (0x004cd740), read
@@ -20,7 +20,7 @@ gaddr<char> civilopedia_entry_small_picture(CivilopediaEntry* self);
 // between. `lines` gets an array of the heap's strings and `count` their
 // number; neither is set where the section is missing or empty (`lines` is
 // 0 then).
-void civilopedia_entry_read_text(gaddr<const char> path, gaddr<const char> key, TextReader* reader, gaddr<uint32_t> lines, gaddr<int32_t> count, uint8_t skip_first);
+void civilopedia_entry_read_text(const char* path, const char* key, TextReader* reader, uint32_t* lines, int32_t* count, uint8_t skip_first);
 
 // An entry's links put in the order its page shows them, by the linked
 // entries' kinds (0x004cda00): the techs, governments, small wonders, great
@@ -62,7 +62,7 @@ void civilopedia_invalid_icon(CivilopediaEntry* self, int32_t x, int32_t y, Form
 
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).
-int8_t civilopedia_first_letter(gaddr<char> name);
+int8_t civilopedia_first_letter(char* name);
 
 } // namespace civ3::ui
 

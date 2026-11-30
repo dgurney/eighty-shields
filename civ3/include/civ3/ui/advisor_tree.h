@@ -66,7 +66,7 @@ void ring_remove_at(Ring* ring, int32_t index);
 void tech_tree_button(TechTree* tree, int32_t id);
 void tech_tree_free(TechTree* tree);
 void tech_tree_reset(TechTree* tree);
-void tech_row_queue(TechRow* row, gaddr<uint32_t> order, Ring* ring);
+void tech_row_queue(TechRow* row, uint32_t* order, Ring* ring);
 void mp_send_goals(MpObject* self, int32_t p);
 int32_t tech_tree_advisor(TechTree* tree);
 

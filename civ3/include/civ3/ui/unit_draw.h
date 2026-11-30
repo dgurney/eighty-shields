@@ -18,7 +18,7 @@ void unit_draw(Unit* self, Surface* surface, int32_t dx, int32_t dy, uint32_t re
 void unit_draw_army(Unit* self, Surface* surface, int32_t dx, int32_t dy, Palette* palette, uint32_t rest);
 
 // The unit drawn still, centred in `box`.
-void unit_draw_still(Unit* self, Surface* surface, gaddr<int32_t> box);
+void unit_draw_still(Unit* self, Surface* surface, int32_t* box);
 
 // The light of the unit's moves left at (x, y), for the screen's player's.
 void unit_draw_moves_led(Unit* self, Surface* surface, int32_t x, int32_t y);

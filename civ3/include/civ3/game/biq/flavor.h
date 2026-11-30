@@ -54,7 +54,7 @@ uint32_t destruct(Flavor* f);
 // A flavour's record read from `file` (FLAV's reader's, for each flavour):
 // the defaults first (version 1, no name, seven relations of 0), then the
 // version, which must be 1, the name, the count, and as many relations.
-void read(Flavor* f, gaddr<CrtFile> file);
+void read(Flavor* f, CrtFile* file);
 
 } // namespace flavor
 
@@ -63,7 +63,7 @@ uint32_t size(FlavorVector* v);
 
 // write(file): the version, the count and each flavour, after the vector is
 // made as many as the count.
-void write(Flavors* f, gaddr<CrtFile> file);
+void write(Flavors* f, CrtFile* file);
 // The constructor (the scenario's, which makes the object on the heap),
 // its vector empty and then reset; the destructor and the scalar deleting
 // destructor, slot 0 of the vtable.
@@ -72,7 +72,7 @@ void destruct(Flavors* f);
 Flavors* scalar_deleting_destructor(Flavors* f, uint32_t flags);
 // The seven default flavours, and FLAV's section read from `file`.
 void reset(Flavors* f);
-void read(Flavors* f, gaddr<CrtFile> file);
+void read(Flavors* f, CrtFile* file);
 // The affinity of two sets of flavours, a bit each: the mean of their
 // relations, 50 for none.
 int32_t affinity(Flavors* f, uint32_t ours, uint32_t theirs);

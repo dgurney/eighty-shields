@@ -45,7 +45,7 @@ namespace scenario {
 int32_t static_init();
 void static_destroy();
 // VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
-void set_title(BiqVersion* version, gaddr<const char> title);
+void set_title(BiqVersion* version, const char* title);
 // The BIQ data built (0x00593f40): its DataIO ("BIC "), no sections loaded,
 // an empty VER# of version 12.8, GAME and RULE built, the scenario's
 // temporary files removed, no folder, file, path or rules file, every
@@ -77,7 +77,7 @@ void run(Scenario* s, int32_t width, int32_t height, int32_t quick_start);
 // its address to `out` (none past the count or for an index below 0), and
 // the section's count (1 for a section of one record, -1 for an unknown
 // tag).
-int32_t record(Scenario* s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out);
+int32_t record(Scenario* s, uint32_t tag, int32_t index, void** out);
 // A start location added at the end of the scenario's, a copy of `from`.
 void add_start_location(Scenario* s, biq::StartLocation* from);
 } // namespace scenario

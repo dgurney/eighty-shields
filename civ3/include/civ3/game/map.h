@@ -362,13 +362,13 @@ struct Map {
 	// The generation's regions, while Map_impl_generate has them allocated:
 	// per landmass, the count of its regions; per tile, its region of its
 	// landmass, 0xffff for none.
-	gaddr<uint16_t> landmass_regions;  // 0x038
-	gaddr<uint16_t> tile_regions;      // 0x03c
+	uint16_t* landmass_regions;  // 0x038
+	uint16_t* tile_regions;      // 0x03c
 	uint16_t tile_count;               // 0x040, unsigned in every compare
 	uint8_t pad2[0x044 - 0x042];
 	MapJob jobs[13];            // 0x044, one per worker job
-	gaddr<Tile*> tiles;          // 0x148, tile_count of them, or null
-	gaddr<int32_t> resource_counts;    // 0x14c, one per GOOD record [community: C3X's name], or null
+	Tile** tiles;          // 0x148, tile_count of them, or null
+	int32_t* resource_counts;    // 0x14c, one per GOOD record [community: C3X's name], or null
 	int32_t largest_sea;               // 0x150, WMAP's: the first sea of the landmasses in order, land first and the largest first (map_reorder_continents); the landmasses' clear sets -1, which CONT's reader undoes
 	int32_t height;                    // 0x154
 	int32_t civ_distance;              // 0x158, as WSIZ's [community: C3X's name]
@@ -483,9 +483,9 @@ struct Map {
 	CIV3_VIRTUAL(evaluate_site, 0x008, int32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(progress, 0x00c, void())
 	CIV3_VIRTUAL(tile_changed, 0x03c, void(int32_t, int32_t))
-	CIV3_VIRTUAL(make_tiles, make_tiles_slot, uint8_t(gaddr<Tile*>))
+	CIV3_VIRTUAL(make_tiles, make_tiles_slot, uint8_t(Tile**))
 	CIV3_VIRTUAL(reset_terrain, 0x078, void(int32_t, bool))
-	CIV3_VIRTUAL(reorder_continents, reorder_continents_slot, void(gaddr<const int32_t>))
+	CIV3_VIRTUAL(reorder_continents, reorder_continents_slot, void(const int32_t*))
 	CIV3_VIRTUAL(zoomed, zoomed_slot, bool())
 	CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile*(int32_t, int32_t))
 	CIV3_VIRTUAL(tile_unchecked, tile_unchecked_slot, Tile*(int32_t))
@@ -507,8 +507,8 @@ struct Map {
 	CIV3_VIRTUAL(prepare_generation, prepare_generation_slot, uint8_t())
 	// The record of a tag's index, its address written to `out`, or for -1
 	// the section's count.
-	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<gaddr<void>>))
-	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<gaddr<void>>))
+	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, void**))
+	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, void**))
 };
 inline constexpr uint32_t Map::renderer_at = offsetof(Map, renderer);
 
@@ -572,7 +572,7 @@ void resource_runs_out(Map* map, int32_t x, int32_t y, bool tell);
 // The offset of the n-th tile around a tile (0 for the tile itself), ring by
 // ring: the 8 neighbours, then the 16 around them and so on, the ring of
 // distance r from n = (2r - 1)^2 on.
-void neighbor_offset(int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy);
+void neighbor_offset(int32_t n, int32_t* dx, int32_t* dy);
 int32_t neighbor_index_of_offset(int32_t dx, int32_t dy, int32_t count);
 int32_t direction_of_offset(int32_t dx, int32_t dy);
 int32_t neighbor_direction(int32_t n);
@@ -592,13 +592,13 @@ int32_t distance_sum(Map* map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 int32_t neighbor_index(Map* map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit);
 // (x, y) on a picture of the game's map `width` by `height` (the advisors'
 // maps); 1 for a place off the map, else 0.
-int32_t minimap_place(int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height);
+int32_t minimap_place(int32_t x, int32_t y, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height);
 // The tile at a point of such a picture, and the point's remainders where
 // asked (0x0057a660): 1 off the map.
-int32_t minimap_tile(int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width, int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y);
+int32_t minimap_tile(int32_t px, int32_t py, int32_t* out_x, int32_t* out_y, int32_t width, int32_t height, int32_t* rem_x, int32_t* rem_y);
 // The first unit on (x, y) of the game's map in the tile units' list, and its
 // next; -1 off the map.
-int32_t first_unit_at(int32_t x, int32_t y, gaddr<int32_t> next);
+int32_t first_unit_at(int32_t x, int32_t y, int32_t* next);
 
 // Who holds (x, y) on the game's map (civ3/game/occupancy.cpp), as player
 // ids, -1 for none. The owner of the city there, and of the colony (or other
@@ -636,7 +636,7 @@ void sort_continents(Map* map);
 // qsort's comparison of two landmasses' numbers, of the map at
 // landmass_sort_map, which sort_continents sets: -1 where a's comes first
 // (land before water, then the larger), 1 where b's does, else 0.
-int32_t compare_continents(gaddr<const void> a, gaddr<const void> b);
+int32_t compare_continents(const void* a, const void* b);
 } // namespace map
 
 } // namespace civ3

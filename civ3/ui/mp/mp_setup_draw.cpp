@@ -12,7 +12,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/layer.h"
 #include "civ3/source_literals.h"
@@ -50,17 +50,17 @@ struct Draw {
 	uint32_t depth = 0;
 
 	Surface* surface() { return &self->form.surface; }
-	gaddr<char> label(uint32_t offset) const {
+	char* label(uint32_t offset) const {
 		return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[static_cast<int32_t>((offset) / 4)]);
 	}
-	gaddr<char> set_text(gaddr<char> text) {
+	char* set_text(char* text) {
 		self->text[0] = 0;
-		self->text.assign(cstr::view(chars(text)));
+		self->text.assign(cstr::view(text));
 		return self->text.ptr();
 	}
-	gaddr<char> text() const { return self->text.ptr(); }
+	char* text() const { return self->text.ptr(); }
 	void clear() const { self->text[0] = 0; }
-	void append(gaddr<char> s) { self->text.append(cstr::view(chars(s))); }
+	void append(char* s) { self->text.append(cstr::view(s)); }
 	uint32_t length() const { return static_cast<uint32_t>(self->text.size()); }
 	void font(int32_t size) {
 		DrawingFont* f = civ3::ui::font_get(size, 0);
@@ -87,7 +87,7 @@ struct Draw {
 		civ3::engine::window_fill_rect(civ3::cast<civ3::Form*>(self), static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(w), static_cast<uint32_t>(h), colour);
 	}
 	bool hosts() const { return static_cast<uint8_t>(civ3::net::is_multiplayer_host()) != 0; }
-	int32_t width(gaddr<const char> s) {
+	int32_t width(const char* s) {
 		return static_cast<int32_t>(civ3::engine::surface_text_width(surface(), s));
 	}
 	void fit(int32_t room) {
@@ -100,7 +100,7 @@ struct Draw {
 			do self->text.data()[static_cast<int32_t>(length()) - 1] = 0;
 			while (!fits());
 		}
-		self->text.append(cstr::view(chars(::civ3::source_literals::str_ellipsis.ptr())));
+		self->text.append(cstr::view((::civ3::source_literals::str_ellipsis.ptr())));
 	}
 	int32_t local_slot() const {
 		if (!civ3::the_mp_object().unknown_1c) return civ3::the_main_screen().screen_player;
@@ -238,7 +238,7 @@ void mp_session_draw_numbers(MpSession* self) {
 		const bool lit_row = (k == local - 1 && self->unknown_62103) || k == self->unknown_73f50;
 		d.sprite(lit_row ? &self->unknown_sprites_2591c[1] : &self->unknown_sprites_2591c[0], r->left, r->top);
 		self->text[0] = 0;
-		crt::write_decimal(d.text().as<char>(), record->player);
+		crt::write_decimal(civ3::cast<char*>(d.text()), record->player);
 		d.in_rect(r);
 	}
 }
@@ -295,11 +295,11 @@ void add_civilization(Draw& d, int32_t civ) {
 			if (l->civ == civ && l->human == 0) d.append(d.label(0xd80));
 		}
 	}
-	d.append(civ3::scenario::civilization(civ)->get_name().as<char>());
+	d.append(civ3::cast<char*>(civ3::scenario::civilization(civ)->get_name()));
 }
 
 // Blinking waiting indicator (3s period).
-gaddr<char> waiting(Draw& d) {
+char* waiting(Draw& d) {
 	return d.label(platform::timer::milliseconds() % 6000 < 3000 ? 0x10 : 0);
 }
 
@@ -503,7 +503,7 @@ void mp_session_draw_settings(MpSession* self) {
 	const auto reset = [&](MpSetupSlot* s) { civ3::ui::picker_reset(civ3::cast<civ3::Picker*>(s)); };
 	for (uint32_t k = 0; k < 11; ++k) close(&settings[k]);
 	d.font(0xe);
-	const auto setting = [&](gaddr<char> text, int32_t y) {
+	const auto setting = [&](char* text, int32_t y) {
 		d.set_text(text);
 		d.centred(0x2c, y, 0xfb);
 	};
@@ -666,7 +666,7 @@ void mp_session_draw_messages(MpSession* self) {
 
 	UiRect clip_storage{};
 	UiRect saved_storage{};
-	UiRect* saved = civ3::local_view<UiRect>(saved_storage), *clip = civ3::local_view<UiRect>(clip_storage);
+	UiRect* saved = &saved_storage, *clip = &clip_storage;
 	Draw d{self, depth};
 	Surface* surface = &self->form.surface;
 	if (engine::WindowSurface* jgl = civ3::cast<engine::WindowSurface*>(surface->jgl_surface)) jgl->get_clip(saved);

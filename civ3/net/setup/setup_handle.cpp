@@ -15,7 +15,7 @@
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
@@ -48,8 +48,6 @@ namespace civ3::net {
 
 namespace {
 
-// Whether the screen's window is shown: a view of a class that begins with
-// its window, or a pointer to one.
 void reset_mp() { reset(&the_mp_object()); }
 
 // The game's popup closed where it is shown.
@@ -171,8 +169,8 @@ void take_game(MpSession* self, SetupGameMessage* m) {
 		return;
 	// Another version: this machine leaves.
 	const uint32_t id = mp_player::record(civ3::net::local_player_slot())->id;
-	const gaddr<char> name = mp_player::record(civ3::net::local_player_slot())->name.ptr();
-	session_player_left(self, gaddr<const char>(name), id);
+	char* const name = mp_player::record(civ3::net::local_player_slot())->name.ptr();
+	session_player_left(self, static_cast<const char*>(name), id);
 	self->result = bad_version;
 	civ3::cast<::civ3::Window*>(self)->close();
 	civ3::cast<::civ3::Window*>(self)->end_modal();
@@ -186,10 +184,10 @@ void countdown(MpSession* self) {
 	if (!civ3::engine::is_window_shown(self) || mp_player::local_slot() == 1) return;
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
 		civ3::temp_str()[0] = 0;
-		const gaddr<const char> line = civ3::text_labels()[l / sizeof(uint32_t)];
-		civ3::temp_str().append(civ3::chars(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
+		const char* const line = civ3::text_labels()[l / sizeof(uint32_t)];
+		civ3::temp_str().append((civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line)));
 		const uint32_t black = engine::color_from_rgb(0, 0, 0);
-		session_add_line(self, civ3::temp_str().ptr().as<const char>(), black);
+		session_add_line(self, civ3::cast<const char*>(civ3::temp_str().ptr()), black);
 		self->redraw = 1;
 	}
 	self->counting_down = 1;
@@ -212,16 +210,16 @@ void query_save(MpSession* self, SaveQueryMessage* m) {
 	if (civ3::net::is_multiplayer_host()) return;
 	// The GUID to look for, in the frame (save_present_with_guid reads it
 	// there).
-	const gaddr<uint8_t> guid = civ3::local_view<uint8_t[16]>(guid_storage).ptr();
+	uint8_t* const guid = guid_storage;
 	std::memmove(civ3::raw_bytes(guid), civ3::raw_bytes(&m->guid), 16);
-	const bool present = save::save_present_with_guid(m->path.ptr().as<const char>(), gaddr<const uint8_t>(guid));
+	const bool present = save::save_present_with_guid(civ3::cast<const char*>(m->path.ptr()), static_cast<const uint8_t*>(guid));
 	if (present) {
-		save::load_game_dialog(m->path.ptr().as<char>());
+		save::load_game_dialog(civ3::cast<char*>(m->path.ptr()));
 		self->from_save = 1;
 		records_take_save_players(self);
 	}
 	SaveReplyMessage reply_storage{};
-	SaveReplyMessage* reply = civ3::local_view<SaveReplyMessage>(reply_storage);
+	SaveReplyMessage* reply = &reply_storage;
 	message_make(&reply->head, MessageKind::save_reply, uint32_t{sizeof(SaveReplyMessage)}, 0u, int32_t{to_all});
 	reply->slot = mp_player::local_slot();
 	reply->missing = present ? 0 : 1;
@@ -231,7 +229,7 @@ void query_save(MpSession* self, SaveQueryMessage* m) {
 
 void answer_save(MpSession* self, SaveReplyMessage* m) {
 	if (!civ3::net::is_multiplayer_host()) return;
-	if (m->missing) send_save_file(self, m->slot, mp_setup::the_mp_setup().load_path.ptr().as<const char>());
+	if (m->missing) send_save_file(self, m->slot, civ3::cast<const char*>(mp_setup::the_mp_setup().load_path.ptr()));
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
 		if (static_cast<int32_t>(k) == mp_player::local_slot() || mp_player::record(k)->kind != mp_player::remote)
 			send_player(self, static_cast<int32_t>(k), 0);
@@ -267,7 +265,7 @@ void session_handle(MpSession* self, MessageHead* message) {
 	case MessageKind::setup_countdown: countdown(self); return;
 	case MessageKind::setup_chat: {
 		SetupChatMessage* m = civ3::cast<SetupChatMessage*>(message);
-		session_add_line(self, m->text.ptr().as<const char>(), m->colour);
+		session_add_line(self, civ3::cast<const char*>(m->text.ptr()), m->colour);
 		self->redraw = 1;
 		return;
 	}
@@ -297,7 +295,7 @@ void session_handle(MpSession* self, MessageHead* message) {
 				mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->ready = 0;
 				send_player(self, mp_player::local_slot(), 0);
 			}
-			receive_scenario_file(self, reinterpret_cast<const uint8_t*>(&m->data), m->size, m->path.ptr().as<const char>());
+			receive_scenario_file(self, reinterpret_cast<const uint8_t*>(&m->data), m->size, civ3::cast<const char*>(m->path.ptr()));
 			take_scenario_setup(self, true);
 			self->redraw = 1;
 		}

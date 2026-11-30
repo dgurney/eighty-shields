@@ -1,6 +1,6 @@
 // Zone of control (C3X's Fighter_apply_zone_of_control): free attack on moving units.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
 #include "civ3/engine/animation.h"
@@ -133,21 +133,19 @@ void apply_zone_of_control(Fighter* f, Unit* u, int32_t from_x, int32_t from_y, 
 	if (unit_class == biq::UnitType::sea && hit_points() <= 1) return;
 
 	Map* map = &the_map();
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
-	civ3::storage_t<int32_t> s_storage{};
-	const units::Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t dx{};
+	int32_t dy{};
+	int32_t s_storage{};
+	const units::Stack s{&s_storage};
 	IdList* units = &the_unit_list();
 	int32_t best = 0;
 	City* best_city = nullptr;
 	Unit* best_unit = nullptr;
 	int32_t facing = 0;
 	for (int32_t n = 1; n <= neighbours; ++n) {
-		map::neighbor_offset(n, dx.ptr(), dy.ptr());
-		const int32_t x = map::wrap_x(map, from_x + dx.get());
-		const int32_t y = map::wrap_y(map, from_y + dy.get());
+		map::neighbor_offset(n, &dx, &dy);
+		const int32_t x = map::wrap_x(map, from_x + dx);
+		const int32_t y = map::wrap_y(map, from_y + dy);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const int32_t apart = map::distance_x(map, x, to_x) + map::distance_y(map, y, to_y);
 		if (apart / 2 != 1) continue;

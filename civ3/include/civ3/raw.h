@@ -12,11 +12,9 @@
 
 namespace civ3 {
 
-template <class V> uint8_t* raw_bytes(gaddr<V> p) requires(!std::is_const_v<V>) { return detail::Backing::pointer(p); }
-template <class V> const uint8_t* raw_bytes(gaddr<V> p) requires std::is_const_v<V> { return detail::Backing::pointer(p); }
 template <class V> uint8_t* raw_bytes(V* p) requires(!std::is_const_v<V>) { return reinterpret_cast<uint8_t*>(p); }
 template <class V> const uint8_t* raw_bytes(V* p) requires std::is_const_v<V> { return reinterpret_cast<const uint8_t*>(p); }
-template <class V> auto raw_span(gaddr<V> p, size_t n) { return std::span(raw_bytes(p), n); }
+template <class V> auto raw_span(V* p, size_t n) { return std::span(raw_bytes(p), n); }
 
 // A value at any byte, as the original's unaligned reads and writes.
 template <class T> T load(const uint8_t* p) {

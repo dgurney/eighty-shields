@@ -54,10 +54,10 @@ void gamespy_connecting_setup(GamespyConnecting* self);
 // the popup set up, the peer's connect started (gamespy_connecting_answer
 // its callback), and the popup opened and run unless the callback came
 // already. Whether it connected.
-uint8_t gamespy_connecting_run(GamespyConnecting* self, gaddr<const char> nick);
+uint8_t gamespy_connecting_run(GamespyConnecting* self, const char* nick);
 // The connect's callback (0x0053a4f0), whose `peer` and `param` it does
 // not read: the answer kept, and the popup closed and its modal loop left.
-void gamespy_connecting_answer(uint32_t peer, int32_t success, gaddr<void> param);
+void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param);
 
 // The popup drawn (slot 0x58): its frame, its text and the seconds left.
 void gamespy_connecting_draw(GamespyConnecting* self);

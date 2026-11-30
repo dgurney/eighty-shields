@@ -63,9 +63,9 @@ constexpr uint32_t language_mixed_case = 2;
 // case where `upper`.
 void label_to_temp(uint32_t at, bool upper) {
 	civ3::temp_str()[0] = 0;
-	const gaddr<gaddr<const char>> labels = civ3::text_labels();
-	const civ3::gaddr<char> s = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), labels[static_cast<int32_t>(at / ::civ3::labels::original_pointer_size)]);
-	civ3::temp_str().assign(civ3::chars(s));
+	const char** const labels = civ3::text_labels();
+	char* const s = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), labels[static_cast<int32_t>(at / ::civ3::labels::original_pointer_size)]);
+	civ3::temp_str().assign(s);
 	if (upper) platform::cp1252::uppercase(civ3::host_buffer(civ3::temp_str().ptr()));
 }
 
@@ -106,17 +106,17 @@ void civ3::ui::interface_start_up() {
 
 void civ3::ui::fonts_init() {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().assign(civ3::chars(civ3::image_strings::script_file()));
-	const gaddr<char> script = paths::scenario_resolve(&civ3::the_scenario(), civ3::temp_str().ptr(), true);
+	civ3::temp_str().assign((civ3::image_strings::script_file()));
+	char* const script = paths::scenario_resolve(&civ3::the_scenario(), civ3::temp_str().ptr(), true);
 	civ3::ui::script_set_path(script);
 	civ3::ui::popup_text_flags()[0] = 0xb;
-	DrawingFont* main = &*civ3::default_font();
+	DrawingFont* main = civ3::default_font();
 	civ3::ui::control_set_default_fonts(main, nullptr, nullptr);
 	ui::popup_set_heading_fonts(main, nullptr, nullptr);
 	ui::popup_set_default_fonts(main, nullptr, nullptr, nullptr);
 	// Writable, which the platform needs not for the remove.
-	crt::_chmod(::source_literals::str_lsans_fot.ptr().as<const char>(), 0x180);
-	crt::remove(::source_literals::str_lsans_fot.ptr().as<const char>());
+	crt::_chmod(civ3::cast<const char*>(::source_literals::str_lsans_fot.ptr()), 0x180);
+	crt::remove(civ3::cast<const char*>(::source_literals::str_lsans_fot.ptr()));
 	constexpr uint32_t smallest = 6, largest = 42, flags = 1;
 	const uint32_t error = engine::font_table_create(&civ3::font_table(), ::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
 	if (error) {

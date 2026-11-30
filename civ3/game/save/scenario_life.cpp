@@ -58,8 +58,6 @@ CIV3_STRING(str_wrld, "wrld");
 
 namespace {
 
-using civ3::gaddr;
-
 } // namespace
 
 civ3::Fighter* civ3::fighter::construct(Fighter* f) {
@@ -201,8 +199,8 @@ civ3::Map* civ3::map::construct(Map* map) {
 	return map;
 }
 
-void civ3::scenario::set_title(BiqVersion* version, gaddr<const char> title) {
-	version->title.assign_padded(civ3::cstr::view(civ3::chars(title)));
+void civ3::scenario::set_title(BiqVersion* version, const char* title) {
+	version->title.assign_padded(civ3::cstr::view(title));
 }
 
 civ3::Scenario* civ3::scenario::construct_base(Scenario* s) {
@@ -214,7 +212,7 @@ civ3::Scenario* civ3::scenario::construct_base(Scenario* s) {
 	version->major = 12;
 	version->minor = 8;
 	version->description.assign_padded(std::string_view{});
-	set_title(version, ::civ3::image_strings::ansi_empty.ptr().as<const char>());
+	set_title(version, civ3::cast<const char*>(::civ3::image_strings::ansi_empty.ptr()));
 	civ3::game::biq_game_setup_construct(&s->game_setup);
 	biq::Rules* rules = &s->rules;
 	rules->vtable = CIV3_VTABLE(rules_vtable);
@@ -283,7 +281,7 @@ void civ3::scenario::destruct(Scenario* s) {
 			if (Continent* item = civ3::cast<Continent*>(slot->item); item) (void)item->delete_vector(1);
 			landmasses->slots[i].item = 0;
 		}
-		crt::operator_delete(gaddr<void>(landmasses->slots));
+		crt::operator_delete(static_cast<void*>(landmasses->slots));
 		landmasses->slots = nullptr;
 	}
 	civ3::engine::dataio_destruct(&map->world_record);
@@ -319,8 +317,8 @@ void civ3::scenario::run(Scenario* s, int32_t width, int32_t height, int32_t qui
 	if (!game::scenario_start_up(s)) world::game_loop(quick_start);
 	civ3::game::the_interface().free_scenario_art();
 	civ3::map::free_all(&s->map);
-	if (const gaddr<uint8_t> palette = s->explosion_palette)
-		crt::operator_delete(gaddr<void>(palette));
+	if (uint8_t* const palette = s->explosion_palette)
+		crt::operator_delete(static_cast<void*>(palette));
 }
 
 int32_t civ3::scenario::static_init() {

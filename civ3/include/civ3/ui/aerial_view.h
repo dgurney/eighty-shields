@@ -199,10 +199,10 @@ int32_t aerial_view_load_background(AerialView* self, int32_t era, uint8_t keep_
 // The Civilopedia key of the original game's building `art` ("BLDG_Palace"
 // for 0 and 0x4e, BLDG_Empty for one it has no name for, unsigned, so a
 // negative one too), the string of the image; `this` is never read.
-gaddr<const char> aerial_view_art_key(int32_t art);
+const char* aerial_view_art_key(int32_t art);
 // The scenario's first building whose Civilopedia key is `key`, case
 // ignored, else 0x4f + art.
-int32_t aerial_view_building_of_key(gaddr<const char> key, int32_t art);
+int32_t aerial_view_building_of_key(const char* key, int32_t art);
 // The scenario's building that has the original game's building `art`'s
 // picture: the one that took the art (art_of) first, else the first of its
 // key (aerial_view_building_of_key).
@@ -260,8 +260,8 @@ void aerial_view_load_harbor_towers(AerialView* self);
 void aerial_view_load_walls(AerialView* self);
 void aerial_view_load_wonders(AerialView* self);
 void aerial_view_load_cultures(AerialView* self);
-int32_t aerial_view_pcx_read(Surface* surface, gaddr<const char> path, int32_t first, int32_t count, int32_t flags);
-gaddr<char> aerial_view_resolve(Scenario* scenario, gaddr<const char> name, uint32_t fatal);
+int32_t aerial_view_pcx_read(Surface* surface, const char* path, int32_t first, int32_t count, int32_t flags);
+char* aerial_view_resolve(Scenario* scenario, const char* name, uint32_t fatal);
 
 // The drawing (civ3/ui/aerial_view_draw.cpp): the terrain's pieces; the
 // water's lots; the city, lot by lot; the walls behind and in front; a
@@ -282,7 +282,7 @@ void aerial_view_draw_roads(AerialView* self);
 void aerial_view_plan_roads(AerialView* self);
 void aerial_view_road_to(AerialView* self, int32_t shape, int32_t row, int32_t column);
 void aerial_view_draw_lot(AerialView* self, int32_t row, int32_t column, int32_t what, uint32_t kind);
-void aerial_view_nearest_road(AerialView* self, int32_t row, int32_t column, gaddr<int32_t> road_row, gaddr<int32_t> road_column);
+void aerial_view_nearest_road(AerialView* self, int32_t row, int32_t column, int32_t* road_row, int32_t* road_column);
 uint32_t aerial_view_route(AerialView* self, int32_t row, int32_t column, int32_t to_row, int32_t to_column, int32_t from_row, int32_t from_column, int32_t row_done, int32_t column_done);
 uint8_t aerial_view_lot_drawn(AerialView* self, int32_t row, int32_t column, uint32_t chance);
 

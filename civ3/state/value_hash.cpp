@@ -164,15 +164,12 @@ public:
 		}
 		for (int64_t i = 0; i < count; ++i) at(i, p[i]);
 	}
-	template <class T> void array(const char* name, gaddr<T> p, int64_t count) {
-		array(name, static_cast<T*>(p), count);
-	}
-	template <class T> void vector(const char* name, gaddr<T> first, gaddr<T> last) {
+	template <class T> void vector(const char* name, T* first, T* last) {
 		inspect::Address a = inspect::address(first), b = inspect::address(last);
 		array(name, first, a && !std::less<inspect::Address>{}(b, a) ? (b - a) / static_cast<int64_t>(sizeof(T)) : 0);
 	}
 
-	void string(const char* name, gaddr<char> f) { string_at(name, inspect::address(f)); }
+	void string(const char* name, char* f) { string_at(name, inspect::address(f)); }
 	void string_at(const char* name, inspect::Address a) {
 		const Path path(*this, name);
 		if (!a || !inspect::readable(a, 1)) {
@@ -267,7 +264,6 @@ private:
 		leaf('i', sizeof(T), text);
 	}
 	template <class T> void any(T* const& p) { pointer(inspect::address(p)); }
-	template <class T> void any(const gaddr<T>& p) { pointer(inspect::address(p)); }
 	template <class T, size_t N> void any(const T (&a)[N]) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[i]);
 	}

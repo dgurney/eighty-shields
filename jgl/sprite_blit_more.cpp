@@ -29,7 +29,7 @@ Palette* palette_of(Sprite* sprite) {
 // The palette's table of 16-bit pixels of the surface's format, which is
 // RGB555 (SurfaceFormat): the originals' error for another format is left
 // out.
-civ3::gaddr<uint16_t> table_of(Palette* palette) { return palette->rgb555_table(); }
+uint16_t* table_of(Palette* palette) { return palette->rgb555_table(); }
 
 bool clipped(Sprite* sprite, Surface* surface, Rect* r, int32_t x, int32_t y) {
 	r->left = x;
@@ -41,7 +41,7 @@ bool clipped(Sprite* sprite, Surface* surface, Rect* r, int32_t x, int32_t y) {
 
 // Below 0xe0: palette lookup; 0xe0..0xef -> shade levels 0xf..0x1e,
 // 0xf0..0xfe -> levels 0..0xe over `to` (or `under` where `to` is magenta).
-void blend(uint32_t index, civ3::gaddr<uint16_t> table, civ3::gaddr<const uint16_t> shades, gaddr<uint8_t> under, gaddr<uint8_t> to) {
+void blend(uint32_t index, uint16_t* table, const uint16_t* shades, uint8_t* under, uint8_t* to) {
 	if (index < 0xe0) {
 		civ3::store<uint16_t>(civ3::raw_bytes(to), civ3::load<uint16_t>(civ3::raw_bytes(table) + 2 * index));
 		return;
@@ -59,7 +59,7 @@ uint32_t draw_8_to_8_from(Sprite* sprite, Surface* surface, int32_t x, int32_t y
 	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = surface->get_pitch();
-	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                         const uint8_t index = civ3::raw_bytes(from)[0];
 		                         if (index < transparent) civ3::raw_bytes(to)[0] = index;
 	                         });
@@ -86,7 +86,7 @@ uint32_t draw_keyed_8_to_8(Sprite* sprite, Surface* surface, int32_t x, int32_t 
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = surface->get_pitch();
 	const uint8_t drawn = scale.unscaled() ? colour : 0;
-	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
+	return blit::walk_8_to_8(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](uint8_t* from, uint8_t* to) {
 		                         if (civ3::raw_bytes(from)[0] < 0xfe) civ3::raw_bytes(to)[0] = drawn;
 	                         });
 }
@@ -114,9 +114,9 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 	if (sprite->bit_depth() != 8) return bad_bits;
 	if (mask->bit_depth() != 8) return bad_bits;
 	const uint32_t skip = surface->get_width() - static_cast<uint32_t>(sprite->width);
-	const gaddr<uint8_t> pixels = sprite->pixel_data();
-	const gaddr<uint8_t> through = mask->pixel_data();
-	const gaddr<uint8_t> to = surface->pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)).as<uint8_t>();
+	uint8_t* const pixels = sprite->pixel_data();
+	uint8_t* const through = mask->pixel_data();
+	uint8_t* const to = civ3::cast<uint8_t*>(surface->pixel(static_cast<uint32_t>(x), static_cast<uint32_t>(y)));
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
 	const auto pixel = [](uint32_t red, uint32_t green, uint32_t blue) {
@@ -131,11 +131,11 @@ uint32_t draw_masked(Sprite* sprite, Sprite* mask, Surface* surface, int32_t x, 
 			}
 			const uint32_t i = civ3::raw_bytes(pixels)[index];
 			if (i == 0xff) continue;
-			const civ3::gaddr<uint8_t> rgb = civ3::cast<Palette*>(sprite->palette)->entry_colour(i);
+			uint8_t* const rgb = civ3::cast<Palette*>(sprite->palette)->entry_colour(i);
 			const uint32_t red = civ3::raw_bytes(rgb)[0], green = civ3::raw_bytes(rgb)[1], blue = civ3::raw_bytes(rgb)[2];
 			const uint32_t m = civ3::raw_bytes(through)[index];
 			if (m == 0xff) continue;
-			const gaddr<uint8_t> dst = to + static_cast<int32_t>(2 * at);
+			uint8_t* const dst = to + static_cast<int32_t>(2 * at);
 			if (m == 0) civ3::store<uint16_t>(civ3::raw_bytes(dst), pixel(red, green, blue));
 			const uint32_t a = m + 1, rest = 0x100 - a;
 			const uint32_t there = civ3::load<uint16_t>(civ3::raw_bytes(dst));
@@ -162,18 +162,18 @@ uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surfa
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = under->get_pitch();
-	const civ3::gaddr<uint16_t> table = table_of(palette);
+	uint16_t* const table = table_of(palette);
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	if (!clipped(sprite, under, r, x, y)) {
 		under->unlock(1);
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
 	const uint32_t offset = (top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left;
-	gaddr<uint8_t> from = sprite->pixels.as<uint8_t>() + static_cast<int32_t>(offset), through = alpha->pixels.as<uint8_t>() + static_cast<int32_t>(offset);
-	gaddr<uint8_t> from_under = under->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
-	gaddr<uint8_t> to = onto->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(offset), *through = civ3::cast<uint8_t*>(alpha->pixels) + static_cast<int32_t>(offset);
+	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* to = civ3::cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	// A channel at bits 3 to 7 of the sprite's and `under`'s, the sum's.
@@ -205,7 +205,7 @@ uint32_t draw_alpha_8_to_16(Sprite* sprite, Sprite* alpha, Surface* under, Surfa
 }
 
 // Sprite slot 0x8c: the palette is the sprite's for the draw alone.
-uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Palette* palette) {
+uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, const uint16_t* shades, Palette* palette) {
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
 	const uint32_t result = draw_blended_8_to_16(sprite, under, x, y, shades, onto);
@@ -214,7 +214,7 @@ uint32_t draw_blended(Sprite* sprite, Surface* under, Surface* onto, int32_t x, 
 }
 
 // Sprite slot 0x88: the same scaled, where x and y scale alike.
-uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades, Palette* palette) {
+uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int32_t x, int32_t y, int32_t scale_x, int32_t scale_y, int32_t unit, const uint16_t* shades, Palette* palette) {
 	if (scale_x != scale_y) return bad_format;
 	Palette* own(sprite->palette);
 	if (palette) sprite->palette = civ3::cast<Palette*>(palette);
@@ -227,7 +227,7 @@ uint32_t draw_blended_scaled(Sprite* sprite, Surface* under, Surface* onto, int3
 // The blended draw, unscaled: a scaled one unlocks `under` twice and draws
 // nothing. `onto` is locked for nothing first, and walked with `under`'s
 // pitch from its first row on.
-uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades, Surface* onto) {
+uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, const uint16_t* shades, Surface* onto) {
 	if (!onto) return no_pixels;
 	onto->bits16();
 	if (!sprite->pixels || !under || !under->lock_pixels()) return no_pixels;
@@ -238,22 +238,22 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite->pitch);
 	const uint32_t to_pitch = under->get_pitch();
-	const civ3::gaddr<uint16_t> table = table_of(palette);
+	uint16_t* const table = table_of(palette);
 	if (!blit::Scale().unscaled()) {
 		under->unlock(2);
 		return ok;
 	}
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	if (!clipped(sprite, under, r, x, y)) {
 		under->unlock(1);
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r->left), top = static_cast<uint32_t>(r->top);
-	gaddr<uint8_t> from = sprite->pixels.as<uint8_t>() + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
-	gaddr<uint8_t> from_under = under->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (to_pitch * top + left));
+	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels) + static_cast<int32_t>(((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left));
+	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(2 * (to_pitch * top + left));
 	const uint32_t onto_pitch = onto->get_pitch();
-	gaddr<uint8_t> to = onto->bits16().as<uint8_t>() + static_cast<int32_t>(2 * (onto_pitch * top + left));
+	uint8_t* to = civ3::cast<uint8_t*>(onto->bits16()) + static_cast<int32_t>(2 * (onto_pitch * top + left));
 	const uint32_t rows = static_cast<uint32_t>(r->bottom) - top, width = static_cast<uint32_t>(r->right) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	for (uint32_t row = rows; row != 0; --row) {
@@ -289,9 +289,9 @@ uint32_t draw_blended_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t
 // sprite from its first pixel on, every other pixel of each row and the
 // rows the step's whole part gives, and unlocks nothing. `onto` is walked
 // with `under`'s pitch.
-uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface* onto) {
+uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, int32_t y, int32_t scale, int32_t unit, const uint16_t* shades, Surface* onto) {
 	if (!onto) return no_pixels;
-	const gaddr<uint8_t> onto_pixels = onto->bits16().as<uint8_t>();
+	uint8_t* const onto_pixels = civ3::cast<uint8_t*>(onto->bits16());
 	blit::Scale s;
 	s.unit = unit;
 	const blit::Ratios ratios(s);
@@ -301,7 +301,7 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	const uint32_t bottom = top + blit::ftol(static_cast<double>(sprite->height) * ratios.y);
 	// The rectangle where the original's frame has it (ebp-0x14).
 	Rect r_storage{};
-	Rect* r = civ3::local_view<Rect>(r_storage);
+	Rect* r = &r_storage;
 	r->left = static_cast<int32_t>(left);
 	r->top = static_cast<int32_t>(top);
 	r->right = static_cast<int32_t>(right);
@@ -319,9 +319,9 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	const uint32_t to_pitch = under->get_pitch();
 	const uint32_t to_left = static_cast<uint32_t>(r->left), to_top = static_cast<uint32_t>(r->top);
 	const uint32_t offset = 2 * (to_pitch * to_top + to_left);
-	gaddr<uint8_t> from = sprite->pixels.as<uint8_t>();
-	gaddr<uint8_t> from_under = under->bits16().as<uint8_t>() + static_cast<int32_t>(offset);
-	gaddr<uint8_t> to = onto_pixels + static_cast<int32_t>(offset);
+	uint8_t* from = civ3::cast<uint8_t*>(sprite->pixels);
+	uint8_t* from_under = civ3::cast<uint8_t*>(under->bits16()) + static_cast<int32_t>(offset);
+	uint8_t* to = onto_pixels + static_cast<int32_t>(offset);
 	uint32_t rows = static_cast<uint32_t>(r->bottom) - to_top;
 	const uint32_t width = static_cast<uint32_t>(r->right) - to_left;
 	const uint32_t to_next = 2 * (to_pitch - width);
@@ -330,7 +330,7 @@ uint32_t draw_blended_scaled_8_to_16(Sprite* sprite, Surface* under, int32_t x, 
 	const int32_t n = static_cast<int32_t>(static_cast<uint32_t>(unit) << 16), d = civ3::wrapping_abs(scale);
 	if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error("a sprite's blended blit");
 	const uint32_t step = static_cast<uint32_t>(n / d);
-	const civ3::gaddr<uint16_t> table = table_of(palette);
+	uint16_t* const table = table_of(palette);
 	if (scale < 0) return ok;
 	// The next row of the sprite: the step's whole part less one rows on,
 	// from the end of what a row of the surface took, two pixels a pixel

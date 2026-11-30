@@ -5,7 +5,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/text.h"
@@ -48,11 +48,11 @@ bool seek(NameList* list, int32_t at) {
 
 // Picture list stores Sprite pointers in NameItem::name.
 civ3::Sprite* sprite_of(NameList* list) {
-	return civ3::cast<civ3::Sprite*>(list->first ? list->current()->name : civ3::gaddr<int8_t>(nullptr));
+	return civ3::cast<civ3::Sprite*>(list->first ? list->current()->name : static_cast<int8_t*>(nullptr));
 }
 
 // With no nodes the original reads the name field of a null item.
-civ3::gaddr<int8_t> cursor_item_word(NameList* list) {
+int8_t* cursor_item_word(NameList* list) {
 	return list->first ? list->current()->name : static_cast<civ3::NameItem*>(nullptr)->name;
 }
 
@@ -156,12 +156,12 @@ void civ3::ui::choice_grid_destruct(Form* form) {
 	civ3::object_arena() = list->base_arena;
 	table_destruct(&self->regions);
 }
-void civ3::ui::choice_grid_names_clear(gaddr<void> base) {
+void civ3::ui::choice_grid_names_clear(void* base) {
 	NameList* list = NameList::from_arena_base(civ3::cast<civ3::ArenaVirtualBase*>(base));
 	set_name_vtables(list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	name_list_clear_inline(list);
 }
-NameList* civ3::ui::choice_grid_names_delete(gaddr<void> base, uint32_t flags) {
+NameList* civ3::ui::choice_grid_names_delete(void* base, uint32_t flags) {
 	NameList* list = NameList::from_arena_base(civ3::cast<civ3::ArenaVirtualBase*>(base));
 	choice_grid_names_clear(base);
 	list->base_vtable = CIV3_VTABLE(arena_object_vtable);
@@ -183,7 +183,7 @@ uint32_t civ3::ui::choice_grid_set_arena(ChoiceGrid* self, Arena* arena) {
 	choice_grid_reset(self);
 	return list_part_set_arena(self->part(), arena);
 }
-uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, gaddr<const char> caption, int32_t id) {
+uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, const char* caption, int32_t id) {
 	if (!picture) return 3;
 	NameList* list = &self->pictures;
 	list->name = reinterpret_cast<int8_t*>(picture);
@@ -192,7 +192,7 @@ uint32_t civ3::ui::popup_picture_set(ChoiceGrid* self, Sprite* picture, gaddr<co
 	if (civ3::ui::picture_list_add(list, static_cast<uint32_t>(id))) return 4;
 	if (!caption) return 0;
 	NameList* rows = &self->part()->rows;
-	rows->name = caption.as<int8_t>();
+	rows->name = civ3::cast<int8_t*>(caption);
 	rows->unknown_20 = 0;
 	rows->tag = 0;
 	return civ3::ui::name_list_add(rows, id) ? 4 : 0;
@@ -210,8 +210,8 @@ uint32_t civ3::ui::choice_grid_layout(ChoiceGrid* self) {
 		if (list->cursor) sprite = civ3::cast<civ3::Sprite*>(cursor_item_word(list));
 		NameList* rows = &self->part()->rows;
 		rows->advance();
-		gaddr<const char> caption = nullptr;
-		if (rows->cursor) caption = cursor_item_word(rows).as<const char>();
+		const char* caption = nullptr;
+		if (rows->cursor) caption = civ3::cast<const char*>(cursor_item_word(rows));
 		const int32_t num = self->scale_num, den = self->scale_den;
 		const int32_t w = civ3::checked_div(sprite->width * num, den, "choice_grid_layout");
 		if (self->cell_width <= w) self->cell_width = w;
@@ -253,7 +253,7 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_
 	self->part()->y = y;
 	if (!(parent->flags & 0x1000)) style |= 0x100000;
 	civ3::ListBoxBase* columns = self->part();
-	if (const uint32_t error = civ3::engine::window_create(self->form(), x, y, columns->window_width, columns->window_height, civ3::gaddr<const char>(nullptr), style, parent, nullptr, nullptr))
+	if (const uint32_t error = civ3::engine::window_create(self->form(), x, y, columns->window_width, columns->window_height, static_cast<const char*>(nullptr), style, parent, nullptr, nullptr))
 		return error;
 	NameList* list = &self->pictures;
 	civ3::ui::region_map_reset(&self->regions, static_cast<uint32_t>(list->count));
@@ -268,7 +268,7 @@ uint32_t civ3::ui::choice_grid_attach(ListBoxBase* entry, Window* parent, int32_
 				list->advance();
 				id = static_cast<uint32_t>(list->at_cursor()->id);
 			}
-			civ3::ui::region_map_add(&self->regions, static_cast<int32_t>(id), 0, left, top, right - left, bottom - top, civ3::gaddr<const char>(nullptr));
+			civ3::ui::region_map_add(&self->regions, static_cast<int32_t>(id), 0, left, top, right - left, bottom - top, static_cast<const char*>(nullptr));
 			top += columns->row_height;
 			bottom += columns->row_height;
 			if (list->index == list->count - 1) break;
@@ -289,9 +289,9 @@ uint32_t civ3::ui::choice_grid_attach_thunk(ListBoxBase* entry, Window* parent, 
 }
 
 void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
-	Form* parent = &*self->form()->window.parent;
+	Form* parent = self->form()->window.parent;
 	if (!parent) return;
-	if (civ3::JglObject* jgl = &*civ3::the_jgl(); jgl)
+	if (civ3::JglObject* jgl = civ3::the_jgl(); jgl)
 		jgl->set_sprite_scale(static_cast<uint32_t>(self->scale_num), static_cast<uint32_t>(self->scale_num), static_cast<uint32_t>(self->scale_den));
 	civ3::ListBoxBase* part = self->part();
 	const int32_t per = part->column_rows;
@@ -304,7 +304,7 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
 	if (!seek(rows, at)) return;
 	part = self->part();
 	civ3::UiRect rect_storage{};
-	civ3::UiRect* rect = civ3::local_view<civ3::UiRect>(rect_storage);
+	civ3::UiRect* rect = &rect_storage;
 	rect->left = x + self->cell_width + 4;
 	rect->top = y;
 	rect->right = part->column_width + x;
@@ -335,10 +335,10 @@ void civ3::ui::choice_grid_draw_item(ChoiceGrid* self, int32_t at) {
 	}
 	NameList* rows2 = &self->part()->rows;
 	if (!rows2->first) return;
-	const gaddr<int8_t> text = rows2->current()->name;
+	int8_t* const text = rows2->current()->name;
 	if (!text) return;
-	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::chars(text.as<const char>())));
-	civ3::engine::surface_draw_text_left_in_rect(&self->form()->surface, text.as<const char>(), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
+	const uint32_t n = static_cast<uint32_t>(std::strlen((civ3::cast<const char*>(text))));
+	civ3::engine::surface_draw_text_left_in_rect(&self->form()->surface, civ3::cast<const char*>(text), civ3::cast<civ3::Clip*>(rect), static_cast<int32_t>(n));
 }
 int32_t civ3::ui::choice_grid_find(ChoiceGrid* self, int32_t id) {
 	NameList* list = &self->pictures;

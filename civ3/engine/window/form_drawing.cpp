@@ -3,7 +3,7 @@
 // The form's drawing: a rectangle of it shown, its surface made again at a
 // new size, its frame's four surfaces drawn from its sprites, and its
 // surface copied into the screen as the drawing order reaches it.
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/controls.h"
 #include "platform/rect.h"
@@ -87,18 +87,18 @@ void form_blit_rect(Form* form, UiRect* rectangle) {
 	}
 
 	UiRect r_storage{};
-	UiRect* r = civ3::local_view<UiRect>(r_storage);
+	UiRect* r = &r_storage;
 	WindowSurface* drawing = civ3::cast<WindowSurface*>(form->surface.jgl_surface);
 	if (!drawing) return;
 	const platform::Rect cut = read(rectangle).intersect(read(drawing->bounds()));
 	write(r, cut);
 	if (cut.empty()) return;
-	civ3::storage_t<int32_t> y_storage{};
-	civ3::storage_t<int32_t> x_storage{};
-	Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
+	int32_t y_storage{};
+	int32_t x_storage{};
+	int32_t& x = x_storage, &y = y_storage;
 	x = 0;
 	y = 0;
-	window_to_screen(&form->window, x.ptr(), y.ptr());
+	window_to_screen(&form->window, &x, &y);
 	const int32_t dx = x, dy = y;
 	write(r, {static_cast<int32_t>(static_cast<uint32_t>(cut.left) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.top) + static_cast<uint32_t>(dy)), static_cast<int32_t>(static_cast<uint32_t>(cut.right) + static_cast<uint32_t>(dx)), static_cast<int32_t>(static_cast<uint32_t>(cut.bottom) + static_cast<uint32_t>(dy))});
 	window_graphics()->invalidate_window(r);
@@ -114,16 +114,16 @@ void form_draw_to_screen(Form* form, UiRect*) {
 	lock_screen();
 
 	UiRect r_storage{};
-	UiRect* r = civ3::local_view<UiRect>(r_storage);
+	UiRect* r = &r_storage;
 	write(r, read(&w->clip_area));
 	Surface* screen = &screen_surface();
 	surface_set_clip(screen, civ3::cast<Clip*>(r));
-	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<int32_t> px_storage{};
-	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	int32_t py_storage{};
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = py_storage;
 	px = 0;
 	py = 0;
-	window_to_screen(w, px.ptr(), py.ptr());
+	window_to_screen(w, &px, &py);
 	const uint32_t x = static_cast<uint32_t>(px), y = static_cast<uint32_t>(py);
 	Surface* surface = &form->surface;
 	if (w->flags & 0x1000000) {
@@ -201,9 +201,9 @@ uint32_t form_draw_frame_parts(Form* form, int32_t which) {
 			tile(f, edge, sw(left), 0, span, height(f));
 		}
 		if (w->title && (w->flags & titled)) {
-			if (const Code<void(Form*, gaddr<const char>, Surface*)> hook = form->background_hook)
-				hook(form, w->title.as<const char>(), f);
-			form->draw_caption(w->title.as<const char>(), f);
+			if (const Code<void(Form*, const char*, Surface*)> hook = form->background_hook)
+				hook(form, civ3::cast<const char*>(w->title), f);
+			form->draw_caption(civ3::cast<const char*>(w->title), f);
 		}
 		w->present_frame_part(f, 0);
 	}

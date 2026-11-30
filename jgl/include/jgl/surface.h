@@ -11,8 +11,6 @@
 
 namespace jgl {
 
-using civ3::gaddr;
-
 struct Font;
 struct Palette;
 struct EngineSurface;
@@ -132,10 +130,10 @@ struct Surface {
 	// tests whether it is 0 (destroy here, the line object's init); the rest
 	// pass it on to the platform.
 	uint32_t dc;
-	civ3::gaddr<uint8_t> pixels; // the drawing surface's
+	uint8_t* pixels; // the drawing surface's
 	int32_t dc_holds;         // slot 0x28's, which slot 0x2c undoes
 	int32_t locks;            // slot 0x10's, which slot 0x24 undoes
-	civ3::gaddr<uint8_t> locked; // the pixels while locked
+	uint8_t* locked; // the pixels while locked
 	// What clears it (slot 0xc0): RGB555's magenta with bit 31 set, which the
 	// constructor picks by graphsy's IsRGB565 (SurfaceFormat). Slot 0x84
 	// draws the surface with it as its sprite's key.
@@ -145,18 +143,18 @@ struct Surface {
 	            colours_serial, palette, holder, info, colours, clipped, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
-	CIV3_VIRTUAL(pixel, surface_slot::pixel, civ3::gaddr<uint8_t>(int32_t, int32_t))
-	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, civ3::gaddr<uint8_t>())
-	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, civ3::gaddr<uint8_t>(int32_t, int32_t))
-	CIV3_VIRTUAL(bits8, surface_slot::bits8, civ3::gaddr<uint8_t>())
-	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, civ3::gaddr<uint16_t>(int32_t, int32_t))
-	CIV3_VIRTUAL(bits16, surface_slot::bits16, civ3::gaddr<uint16_t>())
+	CIV3_VIRTUAL(pixel, surface_slot::pixel, uint8_t*(int32_t, int32_t))
+	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, uint8_t*())
+	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, uint8_t*(int32_t, int32_t))
+	CIV3_VIRTUAL(bits8, surface_slot::bits8, uint8_t*())
+	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, uint16_t*(int32_t, int32_t))
+	CIV3_VIRTUAL(bits16, surface_slot::bits16, uint16_t*())
 	CIV3_VIRTUAL(unlock, surface_slot::unlock, uint32_t(uint32_t))
 	CIV3_VIRTUAL(hold_dc, surface_slot::hold_dc, uint32_t())
 	CIV3_VIRTUAL(release_dc, surface_slot::release_dc, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_clip, surface_slot::set_clip, uint32_t(Rect*))
 	CIV3_VIRTUAL(fill, surface_slot::fill, uint32_t(Rect*, int32_t))
-	CIV3_VIRTUAL(remap, surface_slot::remap, uint32_t(Rect*, civ3::gaddr<const uint8_t>))
+	CIV3_VIRTUAL(remap, surface_slot::remap, uint32_t(Rect*, const uint8_t*))
 	CIV3_VIRTUAL(line, surface_slot::line, uint32_t(int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t))
 	CIV3_VIRTUAL(get_clip, surface_slot::get_clip, uint32_t(Rect*))
 	CIV3_VIRTUAL(clip_rect, surface_slot::clip, Rect*())
@@ -198,11 +196,11 @@ uint32_t draw_behind_8_to_8(Surface* self, Surface* onto, int32_t x, int32_t y, 
 uint32_t stretch_to(Surface* self, Surface* onto, Rect* from, Rect* to);
 
 // Slots 0xa8..0xb8: font selection, text color, and text on the drawing surface.
-uint32_t select_font(Surface* self, civ3::gaddr<Font*> font);
+uint32_t select_font(Surface* self, Font** font);
 uint32_t deselect_font(Surface* self);
 uint32_t text_index(Surface* self, uint16_t index);
 uint32_t text_rgb(Surface* self, uint8_t red, uint8_t green, uint8_t blue);
-uint32_t text_out(Surface* self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
+uint32_t text_out(Surface* self, int32_t x, int32_t y, const char* text, int32_t length);
 
 // Slot 0xec: update palette and the drawing surface's colour table when serial changes.
 uint32_t set_palette(Surface* self, Palette* palette);

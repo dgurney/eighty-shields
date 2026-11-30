@@ -13,7 +13,6 @@
 
 namespace {
 
-using civ3::Field;
 using civ3::Player;
 // The TECH flags that enable a treaty or a trade: a mutual protection pact,
 // a right of passage, a military alliance, a trade embargo, the maps and

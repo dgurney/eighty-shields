@@ -26,7 +26,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/state.h"
 
 #include <cstdint>
@@ -44,8 +44,6 @@ CIV3_STRING(str_unit_bombard_succeeded, "UNITBOMBARDSUCEEDED");
 } // namespace
 
 namespace {
-
-using civ3::gaddr;
 using civ3::City;
 using civ3::Fighter;
 using civ3::Unit;
@@ -105,10 +103,10 @@ void aggression(int32_t attacker, int32_t victim) {
 void animate(Unit* u, int32_t x, int32_t y, bool hit) {
 	civ3::units::bombard_animation(u, x, y, hit);
 }
-void message(int32_t x, int32_t y, gaddr<const char> key) {
+void message(int32_t x, int32_t y, const char* key) {
 	civ3::game::the_interface().map_message(x, y, key, 0);
 }
-void text_param(uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, -1, -1); }
+void text_param(uint32_t index, char* text) { civ3::engine::text_param_string(index, text, -1, -1); }
 bool on_screen(int32_t x, int32_t y) {
 	return civ3::game::the_interface().tile_on_screen(x, y, 0, 0) != 0;
 }
@@ -122,7 +120,7 @@ void mark_seen(civ3::Tile* t) {
 
 // The failure of a bombard, told to its owner, or to the victim for one
 // that is not its own.
-gaddr<const char> failed_key(Unit* u, bool own) {
+const char* failed_key(Unit* u, bool own) {
 	const bool air = civ3::scenario::unit_type(u->type)->unit_class == UnitType::air;
 	return own ? (air ? ::civ3::source_literals::str_bomb_failed.ptr() : ::civ3::source_literals::str_bombard_failed.ptr())
 	           : (air ? ::civ3::source_literals::str_their_bomb_failed.ptr() : ::civ3::source_literals::str_their_bombard_failed.ptr());
@@ -201,17 +199,17 @@ bool bombard_city(Fighter*, Unit* u, City* city, int32_t kind, int32_t min_rate)
 }
 
 void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y) {
-	civ3::storage_t<uint8_t> nothing_destroyed_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	uint8_t nothing_destroyed{};
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	map::neighbor_offset(direction, dx, dy);
-	const int32_t step_x = civ3::deref(dx), step_y = civ3::deref(dy);
+	const int32_t step_x = (*dx), step_y = (*dy);
 	if (civ3::net::is_multiplayer() && net::check_current_combat(&the_mp_object(), x, y)) {
 		civ3::temp_str()[0] = 0;
 
-		const gaddr<const char> notice = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[labels::bombard_in_combat / 4]);
-		temp_str().assign(civ3::chars(notice));
+		const char* const notice = engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[static_cast<int32_t>(labels::bombard_in_combat / 4)]);
+		temp_str().assign(notice);
 		civ3::game::the_interface().log(civ3::temp_str().ptr(), x, y);
 		return;
 	}
@@ -220,7 +218,6 @@ void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y) 
 		y = map::wrap_y(&the_map(), u->y + step_y);
 	}
 	City* city = map::city_at(x, y);
-	civ3::Local<uint8_t> nothing_destroyed = civ3::local_view<uint8_t>(nothing_destroyed_storage);
 	if (city) {
 		nothing_destroyed = 0;
 		const int32_t cls = civ3::scenario::unit_type(u->type)->unit_class;
@@ -237,10 +234,10 @@ void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y) 
 				}
 				aggression(u->owner, city->owner);
 				const int32_t building = cls == UnitType::land
-					? cities::bombard_building(city, nothing_destroyed.ptr())
-					: cities::naval_bombard_building(city, nothing_destroyed.ptr());
+					? cities::bombard_building(city, &nothing_destroyed)
+					: cities::naval_bombard_building(city, &nothing_destroyed);
 				animate(u, x, y, true);
-				if (!nothing_destroyed.get()) {
+				if (!nothing_destroyed) {
 					const int32_t screen = civ3::game::the_interface().screen_player();
 					if (u->owner == screen || city->owner == screen) {
 						text_param(0, city->name.ptr());
@@ -342,10 +339,10 @@ void bombard_tile(Fighter* f, Unit* u, int32_t direction, int32_t x, int32_t y) 
 
 void missile_bombard(Fighter* f, Unit* u, int32_t direction) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(direction, dx.ptr(), dy.ptr());
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	map::neighbor_offset(direction, &dx, &dy);
 	const int32_t x = map::wrap_x(&the_map(), u->x + dx);
 	const int32_t y = map::wrap_y(&the_map(), u->y + dy);
 	Unit* d = bombard_defender(f, u, x, y, u->owner, true, true);
@@ -414,12 +411,12 @@ void missile_bombard(Fighter* f, Unit* u, int32_t direction) {
 
 void special_bombard(Fighter* f, Unit* u, int32_t direction) {
 	int32_t direction_slot_storage = direction;
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	map::neighbor_offset(direction, dx, dy);
-	const int32_t x = map::wrap_x(&the_map(), u->x + civ3::deref(dx));
-	const int32_t y = map::wrap_y(&the_map(), u->y + civ3::deref(dy));
+	const int32_t x = map::wrap_x(&the_map(), u->x + (*dx));
+	const int32_t y = map::wrap_y(&the_map(), u->y + (*dy));
 	if (City* city = map::city_at(x, y)) {
 		if (!cities::takes_special_bombard(city)) {
 			animate(u, x, y, false);
@@ -428,7 +425,7 @@ void special_bombard(Fighter* f, Unit* u, int32_t direction) {
 		const int32_t kind = draw(3);
 		if (bombard_city(f, u, city, kind, 0)) return;
 	}
-	const units::Stack stack{civ3::local_view<int32_t>(direction_slot_storage).ptr()};
+	const units::Stack stack{&direction_slot_storage};
 	const auto first = [&] {
 		return map::in_bounds(&the_map(), x, y)
 		           ? stack.first(map::tile_at(x, y)) : -1;

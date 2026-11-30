@@ -33,7 +33,7 @@ struct PalaceView {
 	PalacePlace* places;         // 0x340c, per part
 	int32_t style;                     // 0x3410, active style or -1
 	int32_t part_counts[5];            // 0x3414, up to 32 per style
-	gaddr<uint32_t> part_needs[5];     // 0x3428, per style, a mask per part of the parts it needs
+	uint32_t* part_needs[5];     // 0x3428, per style, a mask per part of the parts it needs
 	int32_t most_parts;                // 0x343c, max part count across styles
 	int32_t hover;                     // 0x3440, hovered part index or -1
 	int32_t pending_key;               // 0x3444, advisor hotkey forwarded on close
@@ -120,7 +120,7 @@ uint32_t palace_view_key(PalaceView* self, int32_t character, int32_t key);
 void palace_view_command(PalaceView* self, int32_t id);
 // (0x00475830) The network object's message of a player's palace
 // (palace_view_click's level built), to all, where the connection is up.
-void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, gaddr<const int32_t> parts, int32_t levels_offered, int32_t levels_built, uint32_t built);
+void mp_send_palace(MpObject* self, int32_t player, uint32_t achievements, const int32_t* parts, int32_t levels_offered, int32_t levels_built, uint32_t built);
 
 } // namespace civ3::ui
 

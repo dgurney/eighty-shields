@@ -4,7 +4,7 @@
 #include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/crt/format.h"
@@ -26,7 +26,7 @@ namespace {
 using namespace civilopedia_page;
 
 void temp_append(const char* s) { civ3::temp_str().append(s); }
-void temp_append_at(gaddr<char> s) { civ3::temp_str().append(cstr::view(chars(s))); }
+void temp_append_at(char* s) { civ3::temp_str().append(cstr::view(s)); }
 
 // The section's label that heads the entries of a kind in the list of what
 // a resource allows, for the kinds that have one.
@@ -80,8 +80,8 @@ void civilopedia_good_page(CivilopediaEntry* self) {
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x298;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
-	const gaddr<char> key = key_buffer.ptr();
+	TextReader* reader = &reader_storage;
+	char* const key = key_buffer.ptr();
 	Page page(depth);
 	biq::Resource* r = resource(self->record);
 	record_at(self) = r;
@@ -125,7 +125,7 @@ void civilopedia_good_page(CivilopediaEntry* self) {
 	// the spaceship's concept, where the first of them stands.
 	int32_t y = page.baseline(heading_font) + 0x237, group = -1;
 	bool spaceship = false;
-	CivilopediaAllowed* allowed = &*self->allowed;
+	CivilopediaAllowed* allowed = self->allowed;
 	for (int32_t i = 0; i < self->allowed_count; ++i) {
 		CivilopediaEntry* e = page.pedia->entry(allowed->entry);
 		if (e->kind != group) {

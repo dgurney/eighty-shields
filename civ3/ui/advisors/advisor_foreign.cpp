@@ -20,7 +20,7 @@
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/advisor_foreign.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/advisors_form.h"
@@ -119,21 +119,21 @@ struct HighlightSprite : FlcMediaObject {
 
 uint32_t treaties(int32_t a, int32_t b) { return player(a)->treaties[b]; }
 bool met(int32_t a, int32_t b) { return (player(a)->contact[b] & 1) != 0; }
-TripleNode* deals(int32_t a, int32_t b) { return &*player(a)->lists[b].head; }
+TripleNode* deals(int32_t a, int32_t b) { return player(a)->lists[b].head; }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 // for each, even for those of both formats, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
 
-void set(gaddr<char> at, gaddr<const char> text) {
-	chars(at)[0] = 0;
-	cstr::append(chars(at), cstr::view(chars(text)));
+void set(char* at, const char* text) {
+	at[0] = 0;
+	cstr::append(at, cstr::view(text));
 }
 
 // The same into temp_str.
-void set_temp(gaddr<const char> text) {
+void set_temp(const char* text) {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().append(cstr::view(chars(text)));
+	civ3::temp_str().append(cstr::view(text));
 }
 
 // Where a compared player's leader is, by its place.
@@ -233,8 +233,8 @@ void foreign_advisor_count_crossing(ForeignAdvisor* self, int32_t a, int32_t b, 
 
 void foreign_advisor_draw_line(ForeignAdvisor* self, int32_t a, int32_t b, uint32_t color) {
 	LineRenderer* gl = &the_line_renderer();
-	const auto xs = [&](int32_t k) { return self->leader_xs[k]; };
-	const auto ys = [&](int32_t k) { return self->leader_ys[k]; };
+	const auto xs = [&](int32_t k) -> decltype(auto) { return self->leader_xs[k]; };
+	const auto ys = [&](int32_t k) -> decltype(auto) { return self->leader_ys[k]; };
 	int32_t x1 = xs(a), y1 = ys(a), x2 = xs(b), y2 = ys(b);
 	if (x1 >= x2) {
 		std::swap(x1, x2);
@@ -270,8 +270,8 @@ void foreign_advisor_draw_line(ForeignAdvisor* self, int32_t a, int32_t b, uint3
 
 void foreign_advisor_draw_triangle(ForeignAdvisor* self, int32_t a, int32_t b, int32_t d, uint32_t color) {
 	LineRenderer* gl = &the_line_renderer();
-	const auto xs = [&](int32_t k) { return self->leader_xs[k]; };
-	const auto ys = [&](int32_t k) { return self->leader_ys[k]; };
+	const auto xs = [&](int32_t k) -> decltype(auto) { return self->leader_xs[k]; };
+	const auto ys = [&](int32_t k) -> decltype(auto) { return self->leader_ys[k]; };
 	int32_t x1 = xs(a), y1 = ys(a), x2 = xs(b), y2 = ys(b);
 	if (x1 >= x2) {
 		std::swap(x1, x2);
@@ -383,13 +383,13 @@ void foreign_advisor_draw_leaders(ForeignAdvisor* self) {
 	// Its entries leave bytes unset, which the art's palette folds into a
 	// checksum; with the buffer poisoned, the golden master's hashes and
 	// saves stay the same, so nothing reads that as a decision.
-	civ3::storage_t<uint8_t[0x300]> buffer_storage{};
-	const gaddr<uint8_t> buffer = civ3::local_view<uint8_t[0x300]>(buffer_storage).ptr();
+	uint8_t buffer_storage[0x300]{};
+	uint8_t* const buffer = buffer_storage;
 	Surface* surface = &self->form()->surface;
 	const auto draw = [&](Sprite* sprite, int32_t x, int32_t y) {
 		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
 	};
-	const auto slot = [&](int32_t k) { return self->record.compared[k]; };
+	const auto slot = [&](int32_t k) -> decltype(auto) { return self->record.compared[k]; };
 	const int32_t hot = self->hover_leader;
 	if (hot != -1 && !self->record.compared_flags[hot])
 		draw(self->highlight_hover, leader_x(hot) - 5, leader_y(hot) - 5);
@@ -399,9 +399,9 @@ void foreign_advisor_draw_leaders(ForeignAdvisor* self) {
 	for (int32_t k = 0; k < 8; ++k) {
 		if (!self->record.compared_flags[k] || slot(k) == -1) continue;
 		const int32_t color = player(slot(k))->colour;
-		if (JglPalette* palette = &*player_palette(color)->jgl_palette)
+		if (JglPalette* palette = player_palette(color)->jgl_palette)
 			palette->get_entries(buffer, 0, 0x40);
-		Sprite* highlight = &*self->highlight;
+		Sprite* highlight = self->highlight;
 		JglPalette* target = civ3::cast<HighlightSprite*>(highlight->jgl_sprite)->palette();
 		target->set_entries(buffer, 0, 0x40);
 		draw(self->highlight, marks[k].x, marks[k].y);
@@ -443,18 +443,18 @@ namespace {
 
 struct Legend {
 		ForeignAdvisor* self;
-	gaddr<char> buffer;
+	char* buffer;
 	DrawingFont* font;
 	uint32_t depth;
 
 	// The legend's text, centred over its line, whose ends reach the text from
 	// each side, with a tick at each end. `dashed` dashes the line's left part.
-	void show(gaddr<char> text, int32_t y, uint32_t colour, bool dashed = false) {
+	void show(char* text, int32_t y, uint32_t colour, bool dashed = false) {
 		Surface* surface = &self->form()->surface;
 		LineRenderer* gl = &the_line_renderer();
 		civ3::engine::surface_set_style0(surface, colour, ~0u, 2, 2);
 		set(buffer, text);
-		civ3::engine::surface_draw_text_centered_in(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(chars(buffer))));
+		civ3::engine::surface_draw_text_centered_in(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
 		const auto width = static_cast<int32_t>(civ3::engine::surface_text_width(surface, buffer));
 		const int32_t inset = (0x9b - width) / 2;
 		civ3::engine::opengl_set_color(gl, colour);
@@ -474,9 +474,9 @@ struct Legend {
 		Surface* surface = &self->form()->surface;
 		font = civ3::ui::font_get(10, 0);
 		set(buffer, self->labels[Label::triangle].ptr());
-		civ3::engine::surface_draw_text_at(surface, font, buffer, 0x302, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(chars(buffer))));
+		civ3::engine::surface_draw_text_at(surface, font, buffer, 0x302, static_cast<uint32_t>(y), static_cast<int32_t>(std::strlen(buffer)));
 		set(buffer, self->labels[Label::triangle_right].ptr());
-		civ3::engine::surface_draw_text_right_width_with_font(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(chars(buffer))));
+		civ3::engine::surface_draw_text_right_width_with_font(surface, font, buffer, 0x302, static_cast<uint32_t>(y), 0xb4, static_cast<int32_t>(std::strlen(buffer)));
 	}
 };
 
@@ -493,7 +493,7 @@ void tab_sprite(ForeignAdvisor* self, Sprite* sprite) {
 // A tab's title: the hovered or plain colour's text at x.
 void tab_title(ForeignAdvisor* self, DrawingFont* font, uint32_t text, int32_t x, int32_t hover) {
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	set_temp(self->labels[static_cast<int32_t>(text)].ptr());
 	const uint32_t color = self->hover_tab == hover ? 0x80005960 : 0x80000000;
 	civ3::engine::surface_set_style0(surface, color, ~0u, 2, 2);
@@ -503,7 +503,7 @@ void tab_title(ForeignAdvisor* self, DrawingFont* font, uint32_t text, int32_t x
 // The title of the tab shown.
 void this_tab(ForeignAdvisor* self, DrawingFont* font, uint32_t text, int32_t x) {
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	civ3::temp_str()[0] = 0;
 	civ3::engine::surface_set_style0(surface, 0x800001d7, ~0u, 2, 2);
 	civ3::temp_str().append(self->labels[static_cast<int32_t>(text)].view());
@@ -630,7 +630,7 @@ void foreign_advisor_draw_trade_panel(ForeignAdvisor* self) {
 
 void foreign_advisor_draw_deals_panel(ForeignAdvisor* self) {
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	tab_sprite(self, &art_assets::foreign_deals_sprite());
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
 	this_tab(self, font, Label::tab_deals, 0x37a);
@@ -676,12 +676,12 @@ void foreign_advisor_draw_deals_panel(ForeignAdvisor* self) {
 		const int32_t left = the_game().turn;
 		temp_str()[0] = 0;
 		if (left < until) {
-			civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_open_paren.ptr())));
+			civ3::temp_str().append(cstr::view((::civ3::source_literals::str_open_paren.ptr())));
 			char digits[12];
 			*std::to_chars(digits, digits + 11, until - left).ptr = 0;
 			civ3::temp_str().append(digits);
-			civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_close_paren.ptr())));
-			civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
+			civ3::temp_str().append(cstr::view((::civ3::source_literals::str_close_paren.ptr())));
+			civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
 		}
 		civ3::ui::deal_item_text(&the_diplomacy_form(), temp, node->item[0], node->item[1], node->item[2]);
 		const uint32_t n = static_cast<uint32_t>(civ3::temp_str().size());
@@ -711,7 +711,7 @@ void foreign_advisor_draw_deals_panel(ForeignAdvisor* self) {
 			}
 		}
 	}
-	if (JglSurface* jgl = &*surface->jgl_surface) jgl->reset_clip();
+	if (JglSurface* jgl = surface->jgl_surface) jgl->reset_clip();
 	if (y - top > 0xb2) {
 		civ3::ui::scroll_bar_defaults_large();
 		ScrollBar* bar = &self->deals_bar;
@@ -722,26 +722,26 @@ void foreign_advisor_draw_deals_panel(ForeignAdvisor* self) {
 	if (deals(other, m)) {
 		civ3::engine::surface_set_style0(surface, 0x8000001f, ~0u, 2, 2);
 		temp_str()[0] = 0;
-		civ3::temp_str().append(cstr::view(chars(civ3::players::leader_name(player(other)))));
-		civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
-		civ3::temp_str().append(cstr::view(chars(civ3::labels::get(0x344))));
+		civ3::temp_str().append(cstr::view((civ3::players::leader_name(player(other)))));
+		civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
+		civ3::temp_str().append(cstr::view((civ3::labels::get(0x344))));
 		civ3::engine::surface_draw_text(surface, temp, 0x2e9, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	if (!deals(m, other)) return;
 	civ3::engine::surface_set_style0(surface, 0x8000001f, ~0u, 2, 2);
 	temp_str()[0] = 0;
-	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(0x32c))));
-	civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
-	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(0x340))));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(0x32c))));
+	civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(0x340))));
 	civ3::engine::surface_draw_text_right(surface, temp, 0x3b5, 0x145, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void foreign_advisor_draw_title(ForeignAdvisor* self) {
 	// The title's box, where the original's frame has it; the calls go below.
 	UiRect box_storage{};
-	UiRect* box = civ3::local_view<UiRect>(box_storage);
+	UiRect* box = &box_storage;
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	civ3::engine::surface_set_font(surface, civ3::ui::font_get(0x18, 0), nullptr, nullptr, nullptr);
 	civ3::engine::surface_set_style0(surface, 0x80000000, ~0u, 2, 2);
 	set_temp(self->labels[Label::title].ptr());
@@ -759,20 +759,20 @@ void foreign_advisor_draw_title(ForeignAdvisor* self) {
 void foreign_advisor_draw_names(ForeignAdvisor* self) {
 	// The name's box, where the original's frame has it; the calls go below.
 	UiRect box_storage{};
-	UiRect* box = civ3::local_view<UiRect>(box_storage);
+	UiRect* box = &box_storage;
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	DrawingFont* font = civ3::ui::font_get(0xc, 1);
 	const auto name_of = [&](int32_t p) {
 		Player* who = player(p);
 		temp_str()[0] = 0;
-		civ3::temp_str().append(cstr::view(chars(civ3::players::leader_title(who))));
-		civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
-		civ3::temp_str().append(cstr::view(chars(civ3::players::leader_name(who))));
-		civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
+		civ3::temp_str().append(cstr::view((civ3::players::leader_title(who))));
+		civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
+		civ3::temp_str().append(cstr::view((civ3::players::leader_name(who))));
+		civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
 		civ3::temp_str().append(self->labels[Label::of].view());
-		civ3::temp_str().append(cstr::view(chars(::civ3::source_literals::str_space.ptr())));
-		civ3::temp_str().append(cstr::view(chars(civ3::players::civ_formal_name(who))));
+		civ3::temp_str().append(cstr::view((::civ3::source_literals::str_space.ptr())));
+		civ3::temp_str().append(cstr::view((civ3::players::civ_formal_name(who))));
 	};
 	const auto color_of = [&](int32_t p) {
 		const uint32_t color = players::text_color(player(p));
@@ -808,7 +808,7 @@ void foreign_advisor_draw_names(ForeignAdvisor* self) {
 void foreign_advisor_draw_buttons(ForeignAdvisor* self) {
 	if (self->record.mode == 2) return;
 	Surface* surface = &self->form()->surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	DrawingFont* font = civ3::ui::font_get(0xc, 0);
 	const auto style = [&](bool hovered) {
 		const uint32_t color = hovered ? 0x80005960 : 0x80000000;
@@ -1027,10 +1027,10 @@ void foreign_advisor_reset(Advisor* self) {
 	civ3::cast<ForeignAdvisor*>(self)->was_none = 0;
 	for (uint32_t k = 0; k < 0x20; ++k) civ3::cast<ForeignAdvisor*>(self)->best_unit[k] = -1;
 	Button* button = &civ3::cast<ForeignAdvisor*>(self)->close_button;
-	button_create(button, gaddr<const char>(nullptr), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
+	button_create(button, static_cast<const char*>(nullptr), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &advisor_close_sprites()[k];
 	set(civ3::temp_str().ptr(), civ3::labels::get(0x6f0));
-	button_set_tooltip(button, civ3::temp_str().ptr().as<const char>());
+	button_set_tooltip(button, civ3::cast<const char*>(civ3::temp_str().ptr()));
 	civ3::cast<::civ3::Window*>(button)->close();
 }
 
@@ -1133,9 +1133,9 @@ void foreign_advisor_on_button(ForeignAdvisor* self, int32_t id) {
 	// The menu and the popup, where the original's frame has them; the calls
 	// go below them.
 	ContextMenu menu_storage{};
-	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu* menu = &menu_storage;
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	civ3::ui::context_menu_construct(menu);
 	if (id == 0x17) {
 		civ3::cast<Window*>(self)->parent->window.invoke_button(0);
@@ -1154,8 +1154,8 @@ void foreign_advisor_on_button(ForeignAdvisor* self, int32_t id) {
 		civ3::ui::context_menu_create(menu, nullptr);
 		int32_t items = 0;
 		each_unlisted(self, [&](int32_t p) {
-			const gaddr<char> name = civ3::players::civ_formal_name(player(p));
-			civ3::ui::context_menu_add_item(menu, items, name.as<int8_t>(), false, nullptr);
+			char* const name = civ3::players::civ_formal_name(player(p));
+			civ3::ui::context_menu_add_item(menu, items, civ3::cast<int8_t*>(name), false, nullptr);
 			++items;
 			return false;
 		});
@@ -1209,7 +1209,7 @@ void foreign_advisor_on_double(Window* self, int32_t x, int32_t y) {
 		}
 		if (!players::would_meet_with(player(p()), civ3::screen_player())) {
 			Popup* form(get_popup_form());
-			const gaddr<const char> noun = players::civ_noun(player(p())).as<const char>();
+			const char* const noun = civ3::cast<const char*>(players::civ_noun(player(p())));
 			engine::text_param_string(0, noun, -1, -1);
 			const uint32_t flag = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? 0x4000 : 0;
 			form->set_script_text(civ3::script_path().ptr(), ::civ3::source_literals::str_no_diplomacy.ptr(), -1, 0, flag, 0);
@@ -1230,7 +1230,7 @@ void foreign_advisor_on_double(Window* self, int32_t x, int32_t y) {
 void foreign_advisor_on_right(ForeignAdvisor* self, int32_t x, int32_t y) {
 	// The menu, where the original's frame has it; the calls go below it.
 	ContextMenu menu_storage{};
-	ContextMenu* menu = civ3::local_view<ContextMenu>(menu_storage);
+	ContextMenu* menu = &menu_storage;
 	civ3::ui::context_menu_construct(menu);
 	const bool row = y >= 0x122 && y < 0x136;
 	Civilopedia* pedia = &the_civilopedia();
@@ -1247,8 +1247,8 @@ void foreign_advisor_on_right(ForeignAdvisor* self, int32_t x, int32_t y) {
 				civ3::ui::context_menu_create(menu, nullptr);
 				int32_t items = 0;
 				each_unlisted(self, [&](int32_t p) {
-					const gaddr<char> name = civ3::players::civ_formal_name(player(p));
-					civ3::ui::context_menu_add_item(menu, items, name.as<int8_t>(), false, nullptr);
+					char* const name = civ3::players::civ_formal_name(player(p));
+					civ3::ui::context_menu_add_item(menu, items, civ3::cast<int8_t*>(name), false, nullptr);
 					++items;
 					return false;
 				});
@@ -1295,7 +1295,7 @@ int32_t foreign_advisor_first_spoken(ForeignAdvisor* self) {
 
 bool foreign_advice_text(Advisor* self, int32_t which, int32_t kind) {
 	// Its frame's 0x14 bytes and four registers saved.
-	const auto compared = [&](int32_t k) { return civ3::cast<ForeignAdvisor*>(self)->record.compared[k]; };
+	const auto compared = [&](int32_t k) -> decltype(auto) { return civ3::cast<ForeignAdvisor*>(self)->record.compared[k]; };
 	if (which == -1) {
 		const auto known = [&](int32_t k) { return compared(k) != -1 && met(civ3::screen_player(), compared(k)); };
 		int32_t count = 0;
@@ -1318,10 +1318,10 @@ bool foreign_advice_text(Advisor* self, int32_t which, int32_t kind) {
 	civ3::engine::surface_reset_links(&civ3::cast<ForeignAdvisor*>(self)->form()->surface);
 	// The text parameters' last two arguments go on the stack before the
 	// text is asked for.
-	const auto param = [&](uint32_t n, gaddr<char> text) { civ3::engine::text_param_string(n, text, -1, -1); };
+	const auto param = [&](uint32_t n, char* text) { civ3::engine::text_param_string(n, text, -1, -1); };
 	const auto adjective = [&] { return players::civ_adjective(them); };
 	const auto noun = [&] { return players::civ_noun(them); };
-	const auto advisor_key = [&](gaddr<const char> key) {
+	const auto advisor_key = [&](const char* key) {
 		const auto advisor = static_cast<int32_t>(civ3::cast<ForeignAdvisor*>(self)->kind());
 		advisor_say_key(&the_advisor_words(), advisor, key);
 	};
@@ -1329,7 +1329,7 @@ bool foreign_advice_text(Advisor* self, int32_t which, int32_t kind) {
 		self->said_at = platform::timer::milliseconds();
 		self->fading = 0;
 	};
-	const auto say = [&](gaddr<const char> key) {
+	const auto say = [&](const char* key) {
 		opened();
 		advisor_key(key);
 		civ3::ui::window_refresh(civ3::cast<civ3::Form*>(self));
@@ -1342,7 +1342,7 @@ bool foreign_advice_text(Advisor* self, int32_t which, int32_t kind) {
 		param(0, noun());
 		const int32_t mood = players::mood_toward(them, civ3::screen_player(), 0);
 		const auto line = [&](uint32_t k) { return civ3::cast<ForeignAdvisor*>(self)->labels[static_cast<int32_t>(k)].ptr(); };
-		const auto mood_word = [&](uint32_t k, int32_t value, gaddr<const char> key) {
+		const auto mood_word = [&](uint32_t k, int32_t value, const char* key) {
 			param(1, line(k));
 			the_advisors().mood = value;
 			civ3::ui::window_refresh(&the_advisors().form);

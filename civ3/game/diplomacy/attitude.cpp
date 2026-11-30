@@ -1,6 +1,6 @@
 // AI attitude, mood, race affinity, demand responses, and war-target selection.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/source_literals.h"
 #include "civ3/game/map_queries.h"
@@ -39,7 +39,6 @@ CIV3_LITERAL(flavor_square, float, 0x1.a36e2e0000000p-12f);
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;

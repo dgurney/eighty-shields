@@ -10,7 +10,7 @@
 // the offsets' dwords in guest memory, whose addresses neighbor_offset
 // takes: they are below the calls' esp here, the original's in its frame.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/resource.h"
@@ -29,7 +29,6 @@ namespace {
 
 using civ3::City;
 using civ3::Continent;
-using civ3::gaddr;
 using civ3::Map;
 using civ3::Tile;
 using civ3::Unit;
@@ -43,11 +42,11 @@ struct Place {
 
 // The n-th neighbour's offset.
 Place offset_of(int32_t n) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	civ3::map::neighbor_offset(n, dx, dy);
-	return {civ3::deref(dx).get(), civ3::deref(dy).get()};
+	return {(*dx), (*dy)};
 }
 
 // A coordinate wrapped once, where the map wraps that way.
@@ -145,9 +144,9 @@ int32_t direction(int32_t dx, int32_t dy) {
 // is there, and in `out_direction` the direction of the first of the
 // largest sea, in `out_landmass` the largest sea. The original reads the
 // sea's place again from the direction it found, by the game's map.
-bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, gaddr<int32_t> out_direction, gaddr<int32_t> out_landmass) {
-	if (out_direction) civ3::deref(out_direction) = 0;
-	if (out_landmass) civ3::deref(out_landmass) = 0xffffffffu;
+bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, int32_t* out_direction, int32_t* out_landmass) {
+	if (out_direction) (*out_direction) = 0;
+	if (out_landmass) (*out_landmass) = 0xffffffffu;
 	if (map->tile_xy(x, y)->is_water()) return false;
 	bool found = false;
 	for (int32_t n = 1; n < 9; ++n) {
@@ -159,9 +158,9 @@ bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, gaddr<int32_t
 			if (holder != -1 && holder != player) continue;
 		}
 		if (out_direction) {
-			const int32_t best = civ3::deref(out_direction).get();
+			const int32_t best = (*out_direction);
 			if (!best) {
-				civ3::deref(out_direction) = static_cast<uint32_t>(n);
+				(*out_direction) = static_cast<uint32_t>(n);
 			} else {
 				const Place d = offset_of(best);
 				const int32_t here = continent(map, landmass_of(game_tile(q.x, q.y)))->tile_count;
@@ -169,17 +168,17 @@ bool sea_direction(Map* map, int32_t x, int32_t y, int32_t player, gaddr<int32_t
 				const int32_t by = wrap_once(wraps & Map::wraps_y, map->height, d.y + y);
 				const int32_t bx = wrap_once(wraps & Map::wraps_x, map->width, d.x + x);
 				if (here > continent(map, landmass_of(game_tile(bx, by)))->tile_count)
-					civ3::deref(out_direction) = static_cast<uint32_t>(n);
+					(*out_direction) = static_cast<uint32_t>(n);
 			}
 		}
 		if (out_landmass) {
-			const int32_t best = civ3::deref(out_landmass).get();
+			const int32_t best = (*out_landmass);
 			if (best == -1) {
-				civ3::deref(out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
+				(*out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
 			} else {
 				const int32_t tiles = continent(map, landmass_of(game_tile(q.x, q.y)))->tile_count;
 				if (tiles > continent(map, best)->tile_count)
-					civ3::deref(out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
+					(*out_landmass) = static_cast<uint32_t>(landmass_of(game_tile(q.x, q.y)));
 			}
 		}
 	}
@@ -266,10 +265,10 @@ int32_t colony_block_at(Map* map, int32_t x, int32_t y, int32_t player, uint32_t
 // and the TERR record into the slot below the entry esp, as the original
 // keeps them.
 int32_t colony_block(Map* map, Tile* t, int32_t, bool colonies) {
-	civ3::storage_t<gaddr<void>> good_at_storage{};
-	gaddr<void>& good_at = civ3::local_view<gaddr<void>>(good_at_storage);
-	civ3::storage_t<gaddr<void>> terrain_at_storage{};
-	gaddr<void>& terrain_at = civ3::local_view<gaddr<void>>(terrain_at_storage);
+	void* good_at_storage{};
+	void*& good_at = good_at_storage;
+	void* terrain_at_storage{};
+	void*& terrain_at = terrain_at_storage;
 	const int32_t resource = static_cast<int32_t>(t->get_resource());
 	map->scenario_record(biq::Resource::tag, resource, &good_at);
 	biq::Resource* good = static_cast<biq::Resource*>(good_at);
@@ -363,13 +362,13 @@ City* nearest_city(int32_t x, int32_t y, int32_t owner, int32_t landmass, int32_
 
 // The units on (x, y) of the game's map, walked by the tile units' list with
 // the next's slot in the x argument's slot, as the original keeps it.
-template <class Visit> void walk_units(int32_t x, int32_t y, gaddr<int32_t> next_at, Visit visit) {
+template <class Visit> void walk_units(int32_t x, int32_t y, int32_t* next_at, Visit visit) {
 	TileUnits* list = &the_tile_units();
 	Tile* t = game_tile(x, y);
 	auto id = tile_units::get(list, static_cast<int32_t>(t->get_unit()), next_at);
 	while (id != -1) {
 		if (Unit* u = find_unit(&the_unit_list(), id); u && visit(u)) return;
-		id = tile_units::get(list, civ3::deref(next_at).get(), next_at);
+		id = tile_units::get(list, (*next_at), next_at);
 	}
 }
 
@@ -383,7 +382,7 @@ int32_t military_owner_at(int32_t x, int32_t y, int32_t player, bool by_sight) {
 	Map* map = &the_map();
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return -1;
 	int32_t owner = -1;
-	walk_units(x, y, civ3::local_view<int32_t>(x_slot_storage).ptr(), [&](Unit* u) {
+	walk_units(x, y, &x_slot_storage, [&](Unit* u) {
 		// The type's bombardment is asked before and after a nuclear
 		// weapon's ability, a cruise missile's or not.
 		const auto bombards = [&](bool missile) {

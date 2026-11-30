@@ -17,7 +17,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/game/city.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/crt/runtime.h"
@@ -156,8 +156,8 @@ bool destructible(int32_t b) {
 }
 // The n-th tile around the city, through neighbor_offset into `dx` and
 // `dy`, wrapped as the original inlines it.
-std::pair<int32_t, int32_t> around(civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t n, City* city) {
-	civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+std::pair<int32_t, int32_t> around(int32_t& dx, int32_t& dy, int32_t n, City* city) {
+	civ3::map::neighbor_offset(n, &dx, &dy);
 	Map* map = &civ3::the_map();
 	const int32_t x = civ3::map::wrap_coord(city->x + dx, map->width, map->wrap_flags & Map::wraps_x);
 	const int32_t y = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);
@@ -238,7 +238,7 @@ bool can_trade_via_air(City* city) { return count_with(city, Building::allows_ai
 bool can_trade_via_water(City* city) { return count_with(city, Building::allows_water_trade) > 0; }
 
 int32_t improvement_maintenance(City* city, int32_t b) {
-	if (hash_table::look_up(owner_hash(city), b, gaddr<int32_t>(nullptr))) return 0;
+	if (hash_table::look_up(owner_hash(city), b, static_cast<int32_t*>(nullptr))) return 0;
 	if (owner_auto_has(city, landmass_key(city, b))) return 0;
 	if (players::count_wonders_with_flag(civ3::player(city->owner), pays_trade_maintenance, nullptr) > 0 &&
 	    (civ3::scenario::building(b)->characteristics & Building::commercial))
@@ -259,10 +259,10 @@ bool controls_tile(City* city, int32_t n, bool consider_enemies) {
 	int32_t n_slot_storage = n;
 	if (n == 0) return true;
 	if (n >= city_tiles) return false;
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
-	map::neighbor_offset(n, dx.ptr(), dy.ptr());
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
+	map::neighbor_offset(n, &dx, &dy);
 	Map* map = &the_map();
 	const int32_t x = map::wrap_x(map, city->x + dx);
 	const int32_t y = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);
@@ -270,7 +270,7 @@ bool controls_tile(City* city, int32_t n, bool consider_enemies) {
 	if (static_cast<uint8_t>(civ3::map::tile_at(x, y)->get_territory()) != city->owner)
 		return false;
 	if (!consider_enemies || !map::in_bounds(map, x, y)) return true;
-	const units::Stack s{civ3::local_view<int32_t>(n_slot_storage).ptr()};
+	const units::Stack s{&n_slot_storage};
 	for (int32_t slot = s.first(civ3::map::tile_at(x, y)); slot != -1; slot = s.after()) {
 		IdList* units = &the_unit_list();
 		Unit* u = find_unit(units, slot);
@@ -347,15 +347,15 @@ bool can_build_improvement(City* city, int32_t b, uint32_t strict) {
 	    city->id == civ3::player(city->owner)->capital)
 		return false;
 	if (bldg->flags & Building::required_resources_in_radius) {
-		civ3::storage_t<int32_t> dy_storage{};
-		civ3::storage_t<int32_t> dx_storage{};
-		const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+		int32_t dy_storage{};
+		int32_t dx_storage{};
+		int32_t& dx = dx_storage, &dy = dy_storage;
 		for (uint32_t i = 0; i < 2; ++i) {
 			const int32_t r = bldg->required_resources[i];
 			if (r == -1) continue;
 			for (int32_t n = 0;; ++n) {
 				if (n >= city_tiles) return false;
-				map::neighbor_offset(n, dx.ptr(), dy.ptr());
+				map::neighbor_offset(n, &dx, &dy);
 				const int32_t x = civ3::map::wrap_coord(city->x + dx, map->width, map->wrap_flags & Map::wraps_x);
 				const int32_t y = civ3::map::wrap_coord(city->y + dy, map->height, map->wrap_flags & Map::wraps_y);
 				if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
@@ -434,8 +434,8 @@ void count_teleport(City* city, Unit*) { city->teleports += 1; }
 // none and it was asked whether one was destroyed, which finds none again;
 // its flag of none destroyed is set only after a second walk that finds
 // one, which none does.
-int32_t naval_bombard_building(City* city, gaddr<uint8_t> none_destroyed) {
-	if (none_destroyed) deref(none_destroyed).set(0);
+int32_t naval_bombard_building(City* city, uint8_t* none_destroyed) {
+	if (none_destroyed) (*none_destroyed) = 0;
 	int32_t best = 0, chosen = 0;
 	for (int32_t pass = 0;; ++pass) {
 		each_working(city, false, [&](int32_t k, Building* b) {
@@ -449,7 +449,7 @@ int32_t naval_bombard_building(City* city, gaddr<uint8_t> none_destroyed) {
 			if (pass == 0) {
 				add_or_remove_improvement(city, chosen, 0u, 0u);
 			} else {
-				deref(none_destroyed).set(1);
+				(*none_destroyed) = 1;
 			}
 			return chosen;
 		}
@@ -462,8 +462,8 @@ int32_t naval_bombard_building(City* city, gaddr<uint8_t> none_destroyed) {
 // it was asked whether one was destroyed and the first walk finds none, a
 // second takes in the improvements it gets everywhere: one found there is
 // not destroyed, the flag set.
-int32_t bombard_building(City* city, gaddr<uint8_t> none_destroyed) {
-	if (none_destroyed) deref(none_destroyed).set(0);
+int32_t bombard_building(City* city, uint8_t* none_destroyed) {
+	if (none_destroyed) (*none_destroyed) = 0;
 	int32_t best = -1, chosen = -1;
 	for (int32_t pass = 0;; ++pass) {
 		const int32_t size = city->population.size;
@@ -481,7 +481,7 @@ int32_t bombard_building(City* city, gaddr<uint8_t> none_destroyed) {
 			if (pass == 0) {
 				add_or_remove_improvement(city, chosen, 0u, 0u);
 			} else if (none_destroyed) {
-				deref(none_destroyed).set(1);
+				(*none_destroyed) = 1;
 			}
 			return chosen;
 		}
@@ -667,9 +667,9 @@ int32_t largest_adjacent_sea(City* city) {
 
 // The offsets are locals 8 and 4 below the entry esp.
 bool on_sea(City* city, int32_t sea) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	for (int32_t n = 1; n < 9; ++n) {
 		const auto [x, y] = around(dx, dy, n, city);
 		if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) continue;
@@ -682,9 +682,9 @@ bool on_sea(City* city, int32_t sea) {
 // The x offset is the argument's slot, the y offset a local 4 below the
 // entry esp.
 bool tile_in_area(City* city, int32_t n) {
-	civ3::storage_t<int32_t> result_storage{};
+	int32_t result_storage{};
 	int32_t n_slot_storage = n;
-	const auto [x, y] = around(civ3::local_view<int32_t>(n_slot_storage), civ3::local_view<int32_t>(result_storage), n, city);
+	const auto [x, y] = around(n_slot_storage, result_storage, n, city);
 	if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) return false;
 	return civ3::map::tile_at(x, y)->city_area == city->id;
 }
@@ -721,7 +721,7 @@ int32_t building_points(Culture* self, int32_t b, City* city) {
 
 namespace civ3::hash_table {
 
-bool look_up(PlayerHash* h, int32_t key, gaddr<int32_t> value) {
+bool look_up(PlayerHash* h, int32_t key, int32_t* value) {
 	if (!h->buckets) return false;
 	const uint32_t start = h->bucket_for(key);
 	const auto bucket = [&](uint32_t i) -> auto& {
@@ -732,7 +732,7 @@ bool look_up(PlayerHash* h, int32_t key, gaddr<int32_t> value) {
 		i = static_cast<int32_t>(i + 1) < h->bucket_count ? i + 1 : 0;
 		if (i == start) return false;
 	}
-	if (value) deref(value).set(static_cast<int32_t>(bucket(i).value));
+	if (value) (*value) = static_cast<int32_t>(bucket(i).value);
 	return true;
 }
 
@@ -778,7 +778,7 @@ int32_t building_defence_bonus_at(int32_t x, int32_t y, int32_t player) {
 int32_t civ3::game::city_building_age(CityBuildings* buildings, uint32_t improvement) {
 	const int32_t turn = civ3::the_game().turn;
 	civ3::Date now_storage{};
-	civ3::Date* now = civ3::local_view<civ3::Date>(now_storage);
+	civ3::Date* now = &now_storage;
 	civ3::engine::dataio_construct(&now->io);
 	now->io.vtable = CIV3_VTABLE(date_vtable);
 	civ3::date::construct(now);

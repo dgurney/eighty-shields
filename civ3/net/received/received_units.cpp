@@ -124,7 +124,7 @@ void receive_join(MpObject* self, JoinMessage* message) {
 void receive_nuke(MpObject*, NukeMessage* message) {
 	Unit* u = civ3::find_unit(message->unit);
 	if (!u) return;
-	const gaddr<uint8_t> victims = message->victims;
+	uint8_t* const victims = message->victims;
 	if (message->sdi != -1 && message->intercepted)
 		units::nuke_intercepted(u, message->x, message->y, message->sdi, victims);
 	else

@@ -2,7 +2,7 @@
 // slots that write and read it, part by part, through the DataIO's block.
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/save.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
@@ -46,7 +46,7 @@ uint32_t good_count() { return static_cast<uint32_t>(civ3::the_scenario().resour
 
 namespace civ3::map {
 
-uint32_t world_write(DataIO* io, gaddr<void> bytes) {
+uint32_t world_write(DataIO* io, void* bytes) {
 	Map* m = map_of(io);
 	uint32_t n = civ3::write_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
 	if (!n) return 0;
@@ -56,26 +56,26 @@ uint32_t world_write(DataIO* io, gaddr<void> bytes) {
 		n += k;
 	}
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t k = tile_of(m, i)->io.write(bytes + static_cast<int32_t>(n));
+		const uint32_t k = tile_of(m, i)->io.write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!k) return 0;
 		n += k;
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m->continent_count()); k = (k + 1) & 0xffff) {
 		Continent* landmass = m->continent(k);
-		const uint32_t r = landmass->io.write(bytes + static_cast<int32_t>(n));
+		const uint32_t r = landmass->io.write(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
-	const gaddr<int32_t> resource_counts(m->resource_counts);
+	int32_t* const resource_counts(m->resource_counts);
 	if (resource_counts) {
 		const uint32_t size = good_count() * 4;
-		for (uint32_t b = 0; b < size; b += 4) civ3::store(civ3::raw_bytes(bytes) + n + b, elements(resource_counts)[static_cast<int32_t>(b / 4)].get());
+		for (uint32_t b = 0; b < size; b += 4) civ3::store(civ3::raw_bytes(bytes) + n + b, resource_counts[static_cast<int32_t>(b / 4)]);
 		n += size;
 	}
 	return n;
 }
 
-uint32_t world_read(DataIO* io, gaddr<void> bytes) {
+uint32_t world_read(DataIO* io, void* bytes) {
 	Map* m = map_of(io);
 	uint32_t n = civ3::read_saved_record(io, m, count_part, civ3::raw_bytes(bytes));
 	if (!n) return 0;
@@ -92,21 +92,21 @@ uint32_t world_read(DataIO* io, gaddr<void> bytes) {
 	m->wrap_flags = wraps;
 	tile_record_version() = -1;
 	for (uint16_t i = 0; i < m->tile_count; ++i) {
-		const uint32_t r = tile_of(m, i)->io.read(bytes + static_cast<int32_t>(n));
+		const uint32_t r = tile_of(m, i)->io.read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
 	make_continents(m, static_cast<int32_t>(m->continent_count()));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m->continent_count()); k2 = (k2 + 1) & 0xffff) {
 		Continent* landmass = m->continent(k2);
-		const uint32_t r = landmass->io.read(bytes + static_cast<int32_t>(n));
+		const uint32_t r = landmass->io.read(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 		if (!r) return 0;
 		n += r;
 	}
-	const gaddr<int32_t> resource_counts(m->resource_counts);
+	int32_t* const resource_counts(m->resource_counts);
 	if (resource_counts) {
 		const uint32_t size = good_count() * 4;
-		for (uint32_t b = 0; b < size; b += 4) elements(resource_counts)[static_cast<int32_t>(b / 4)] = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n + b);
+		for (uint32_t b = 0; b < size; b += 4) resource_counts[static_cast<int32_t>(b / 4)] = civ3::load<int32_t>(civ3::raw_bytes(bytes) + n + b);
 		n += size;
 		alloc_resource_counts(m);
 	}
@@ -127,7 +127,7 @@ uint32_t world_record_size(DataIO* io) {
 		n += civ3::engine::dataio_record_size(io);
 	}
 	Tile copy_storage{};
-	Tile* copy = civ3::local_view<Tile>(copy_storage);
+	Tile* copy = &copy_storage;
 	civ3::game::tile_base_construct(copy);
 	civ3::engine::dataio_construct(&copy->io);
 	copy->vtable = CIV3_VTABLE(tile_vtable);

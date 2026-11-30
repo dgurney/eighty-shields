@@ -12,7 +12,7 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/text.h"
 #include "platform/timer.h"
@@ -39,7 +39,7 @@ namespace civ3::ui {
 
 namespace {
 
-template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
+template <size_t N> void append(FixedString<N>& to, const char* text) { to.append(cstr::view(text)); }
 
 int32_t seconds_since(MpJoining* self) {
 	return static_cast<int32_t>((platform::timer::milliseconds() - self->started) / 1000);
@@ -88,7 +88,7 @@ void mp_joining_destruct(MpJoining* self) {
 
 void mp_joining_setup(MpJoining* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
 	const int32_t top = (civ3::the_scenario().screen_height - height) / 2;
 	const int32_t left = (civ3::the_scenario().screen_width - width) / 2;
@@ -99,7 +99,7 @@ void mp_joining_setup(MpJoining* self) {
 	rect->bottom = top + height;
 	civ3::engine::window_set_rect(&self->form, rect, nullptr, 0x1000020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
-	const gaddr<char> boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr().as<const char>(), true);
+	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->cancel_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
@@ -107,8 +107,8 @@ void mp_joining_setup(MpJoining* self) {
 	Sprite* image = &self->cancel_sprites[0];
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
-	const gaddr<char> text = civ3::labels::get(labels::cancel);
-	button_create(button, gaddr<const char>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
+	char* const text = civ3::labels::get(labels::cancel);
+	button_create(button, static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
 	civ3::engine::surface_set_font(&button->control.form.surface, font, nullptr, nullptr, nullptr);
@@ -122,7 +122,7 @@ void mp_joining_setup(MpJoining* self) {
 	civ3::engine::surface_destruct(surface);
 }
 
-uint8_t mp_joining_run_listed(MpJoining* self, gaddr<const char> player, int32_t game) {
+uint8_t mp_joining_run_listed(MpJoining* self, const char* player, int32_t game) {
 	net::player_records_clear(&the_mp_session());
 	self->connect = static_cast<int32_t>(civ3::net::join_found_host(player, game, uint8_t{0}));
 	mp_joining_setup(self);
@@ -130,7 +130,7 @@ uint8_t mp_joining_run_listed(MpJoining* self, gaddr<const char> player, int32_t
 	return self->connected;
 }
 
-uint8_t mp_joining_run_address(MpJoining* self, gaddr<const char> player, uint32_t ip) {
+uint8_t mp_joining_run_address(MpJoining* self, const char* player, uint32_t ip) {
 	net::player_records_clear(&the_mp_session());
 	self->connect = static_cast<int32_t>(civ3::net::connect_ip(player, ip, uint8_t{0}, self->attempts));
 	++self->attempts;
@@ -148,11 +148,11 @@ void mp_joining_draw(MpJoining* self) {
 	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds()) : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
-	line.assign(cstr::view(chars(civ3::labels::get(labels::connecting_to_game))));
+	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_game))));
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
-	const gaddr<char> temp = civ3::temp_str().ptr();
-	crt::write_decimal(temp.as<char>(), MpJoining::timeout - self->seconds);
+	char* const temp = civ3::temp_str().ptr();
+	crt::write_decimal(civ3::cast<char*>(temp), MpJoining::timeout - self->seconds);
 	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;

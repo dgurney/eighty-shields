@@ -100,7 +100,7 @@ struct ListBoxBase {
 
 // A list box's callbacks of its rows, as it calls them.
 using ListRowDraw = Code<void(Form*, int32_t, int32_t, int32_t, int32_t, int32_t)>;
-using ListRowText = Code<uint32_t(Form*, int32_t, int32_t, UiRect*, gaddr<const char>)>;
+using ListRowText = Code<uint32_t(Form*, int32_t, int32_t, UiRect*, const char*)>;
 using ListRowBackground = Code<uint32_t(Form*, int32_t, int32_t, UiRect*)>;
 
 // The list box (constructor 0x00615ce0), 0x6d8 bytes with its
@@ -138,7 +138,7 @@ struct ListBoxFields {
 	int32_t unknown_38;                // 0x38
 	int32_t unknown_3c;                // 0x3c
 	int32_t unknown_40;                // 0x40, 0 from the scenario screen
-	gaddr<const char> unknown_44;      // 0x44, the sound of the mouse onto a row (a text)
+	const char* unknown_44;      // 0x44, the sound of the mouse onto a row (a text)
 	struct SurfaceFrame* frame;  // 0x48, nine sprites, the frame's pieces
 	// The callbacks, cdecl, as the box calls them; one that reads fewer of
 	// the arguments is stored cast to them (Code::as), as the original's C
@@ -203,7 +203,7 @@ static_assert(sizeof(ListBoxLook) == 0x10);
 
 struct ListBoxSettings {
 	int32_t frame_dark, selected_tint_percent;
-	gaddr<const char> hover_sound;
+	const char* hover_sound;
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
 };
 // Original ListBoxSettings.selected_tint_percent = 4.
@@ -215,7 +215,7 @@ struct ListBoxSettings {
 // 0x5ec here), then its own.
 struct TaggedListBox {
 	ListBoxFields list_box;            // 0x000
-	gaddr<uint32_t> values;            // 0x060, each row's value, of the heap, `capacity` of them
+	uint32_t* values;            // 0x060, each row's value, of the heap, `capacity` of them
 	int32_t count;                     // 0x064, the rows added
 	int32_t capacity;                  // 0x068
 	struct CityForm* parent;     // 0x06c, the form it is shown in
@@ -268,21 +268,21 @@ void tagged_list_box_clear_values(TaggedListBox* self);
 
 // Set up for `capacity` rows in `parent` (0x00423660): its values' array
 // made where it has none, the box emptied and placed at `rect`.
-void tagged_list_box_set_up(TaggedListBox* self, gaddr<void> rect, int32_t capacity, gaddr<void> parent);
+void tagged_list_box_set_up(TaggedListBox* self, void* rect, int32_t capacity, void* parent);
 
 // A row of `text` and `id` added, of one line (0x00423750), where there is
 // room: `value` kept for it, and `tag` given to its item.
-void tagged_list_box_add(TaggedListBox* self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag);
+void tagged_list_box_add(TaggedListBox* self, const char* text, int32_t id, uint32_t value, uint32_t tag);
 
 // A row of `text` and `id` added (0x00618a10): its height the
 // lines its text wraps to in the box's width, but 1 for a `single` one (a
 // byte's worth) and where nothing is left of the width, added to the
 // box's lines either way. The rows' add's result, or 3 without a text.
-int32_t list_box_add(ListBox* self, gaddr<const char> text, int32_t id, uint32_t single);
+int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t single);
 
 // The row whose text is `text` but for its case (0x006188c0),
 // or -1 (also for no text or no rows); the rows' cursor back where it was.
-int32_t list_box_find(ListBox* self, gaddr<const char> text);
+int32_t list_box_find(ListBox* self, const char* text);
 
 // The box emptied (0x00615e80): the cursor's refresh, the
 // list's part reset and the box's fields from their defaults.
@@ -351,7 +351,7 @@ void list_box_wheel(Form* form, int32_t delta, uint32_t, uint32_t);
 
 // The name list's cursor on its next node, and that node's name, or none
 // for no node.
-gaddr<char> name_list_next_name(NameList* self);
+char* name_list_next_name(NameList* self);
 
 // The cursor on the node of `id`: 1, or 0 with it past
 // the last where none has it.

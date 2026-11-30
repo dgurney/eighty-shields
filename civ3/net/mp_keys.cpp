@@ -9,7 +9,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 
@@ -170,7 +170,7 @@ if (vk == 0x1b) {
 		if (engine::window_shown(window)) {
 			engine::timer_stop(&notice->timer);
 			ui::window_close(window);
-			if (Window* companion = &*window->companion) companion->close();
+			if (Window* companion = window->companion) companion->close();
 			notice->flags |= 1;
 		} else {
 			Popup* active = ui::get_popup_form();
@@ -492,7 +492,7 @@ void chat(MpObject* self) {
 	if (popup) ui::construct_game_popup(popup);
 	mp_popup() = civ3::cast<Popup*>(popup);
 	snippet_state::entered_text()[0][0] = 0;
-	ui::popup_form_set_text(civ3::cast<Popup*>(popup), civ3::script_path().ptr().as<const char>(), ::source_literals::str_mp_dialog.ptr().as<const char>(), int32_t{line_limit}, nullptr, 0x44u, nullptr);
+	ui::popup_form_set_text(civ3::cast<Popup*>(popup), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::source_literals::str_mp_dialog.ptr()), int32_t{line_limit}, nullptr, 0x44u, nullptr);
 	if (!ui::popup_show(civ3::cast<Popup*>(popup), 0, 0) && snippet_state::entered_text()[0][0]) {
 		// The field takes line_limit characters, so the line fits the message.
 		const std::string line(snippet_state::entered_text()[0].view());
@@ -515,7 +515,7 @@ void chat(MpObject* self) {
 			if (!mp_player::record(static_cast<uint32_t>(mp_player::machine_of(slot)))->id) continue;
 			const int32_t player = civ3::screen_player();
 			ChatMessage message_storage{};
-			ChatMessage* message = civ3::local_view<ChatMessage>(message_storage);
+			ChatMessage* message = &message_storage;
 			message_make(&message->head, ChatMessage::kind, uint32_t{sizeof(ChatMessage)}, 0u, int32_t{to_all});
 			message->text.assign(line);
 			message->player = player;
@@ -555,11 +555,11 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		++count;
 		cost += static_cast<uint32_t>(units::upgrade_cost(u));
 	});
-	const gaddr<char> name = civ3::the_scenario().unit_types[type].name.ptr();
+	char* const name = civ3::the_scenario().unit_types[type].name.ptr();
 	const auto not_now = [&] { return static_cast<uint8_t>(civ3::net::is_multiplayer()) ? Popup::not_now : 0u; };
 	if (!count) {
 		civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
-		ui::popup_form_set_text(form, civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_no_units_to_upgrade_all.ptr().as<const char>(), -1, nullptr, not_now(), nullptr);
+		ui::popup_form_set_text(form, civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_no_units_to_upgrade_all.ptr()), -1, nullptr, not_now(), nullptr);
 		ui::popup_show(form, 0, 0);
 		return;
 	}
@@ -570,7 +570,7 @@ void player_upgrade_all_units(Player* self, int32_t type) {
 		return;
 	}
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
 	civ3::engine::text_param_string(0, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_int(0, count);

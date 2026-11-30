@@ -18,7 +18,7 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 
@@ -168,8 +168,8 @@ int32_t best_tech_from(Player* p, int32_t other) {
 // uprising's message names: of the cities find_nearest_city finds for it
 // on the camp's landmass, the nearest within 10. Its tribe into `tribe`,
 // where given, -1 for none.
-City* city_for_message(Player* p, int32_t landmass, gaddr<int32_t> tribe) {
-	if (tribe) deref(tribe) = -1;
+City* city_for_message(Player* p, int32_t landmass, int32_t* tribe) {
+	if (tribe) (*tribe) = -1;
 	int32_t best = far;
 	City* found = nullptr;
 	Map* map = &the_map();
@@ -183,7 +183,7 @@ City* city_for_message(Player* p, int32_t landmass, gaddr<int32_t> tribe) {
 		City* city = map::nearest_city(static_cast<int32_t>(static_cast<uint32_t>(x) & 0xFFFF), static_cast<int32_t>(static_cast<uint32_t>(y) & 0xFFFF), p->id, on, none, none, nullptr);
 		if (!city || map::nearest_city_distance() >= camp_near || map::nearest_city_distance() >= best) continue;
 		if (tribe)
-			deref(tribe) =
+			(*tribe) =
 			    static_cast<int16_t>(civ3::map::tile_at(x, y)->get_barbarian_tribe());
 		best = map::nearest_city_distance();
 		found = city;

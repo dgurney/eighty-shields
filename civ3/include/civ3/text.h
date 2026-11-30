@@ -23,8 +23,8 @@ template <size_t N> struct FixedString {
 
 	char* data() { return chars; }
 	const char* data() const { return chars; }
-	gaddr<char> ptr() { return pointer_from(chars); }
-	gaddr<const char> ptr() const { return pointer_from(chars); }
+	char* ptr() { return chars; }
+	const char* ptr() const { return chars; }
 
 	// To the first NUL, or the whole field when it has none.
 	std::string_view view() const {
@@ -69,7 +69,6 @@ private:
 	static void fits(size_t bytes) {
 		if (bytes > N) platform::fatal("%zu bytes of text for a field of %zu", bytes, N);
 	}
-	template <class C> static gaddr<C> pointer_from(C* p) { return detail::Backing::pointer_to<gaddr<C>>(p); }
 	void place(size_t at, std::string_view s) {
 		s = s.substr(0, s.find('\0'));
 		fits(at + s.size() + 1);
@@ -77,10 +76,6 @@ private:
 		chars[at + s.size()] = 0;
 	}
 };
-
-// The pointer behind a text pointer, for the C strings below.
-inline char* chars(gaddr<char> p) { return reinterpret_cast<char*>(detail::Backing::pointer(p)); }
-inline const char* chars(gaddr<const char> p) { return reinterpret_cast<const char*>(detail::Backing::pointer(p)); }
 
 // C strings in buffers of a size the callee is not told, as the original
 // passes them: nothing here can check a size.

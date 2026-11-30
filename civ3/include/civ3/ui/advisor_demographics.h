@@ -26,19 +26,19 @@ struct Demographics {
 
 namespace ui {
 
-double demographics_approval(Demographics* self, gaddr<int32_t> rank);
-double demographics_population(Demographics* self, gaddr<int32_t> rank);
-double demographics_gnp(Demographics* self, gaddr<int32_t> rank);
-double demographics_goods(Demographics* self, gaddr<int32_t> rank);
-double demographics_land(Demographics* self, gaddr<int32_t> rank);
-double demographics_literacy(Demographics* self, gaddr<int32_t> rank);
-double demographics_disease(Demographics* self, gaddr<int32_t> rank);
-double demographics_pollution(Demographics* self, gaddr<int32_t> rank);
-double demographics_life_expectancy(Demographics* self, gaddr<int32_t> rank);
-double demographics_family_size(Demographics* self, gaddr<int32_t> rank);
-double demographics_military(Demographics* self, gaddr<int32_t> rank);
-double demographics_income(Demographics* self, gaddr<int32_t> rank);
-double demographics_productivity(Demographics* self, gaddr<int32_t> rank);
+double demographics_approval(Demographics* self, int32_t* rank);
+double demographics_population(Demographics* self, int32_t* rank);
+double demographics_gnp(Demographics* self, int32_t* rank);
+double demographics_goods(Demographics* self, int32_t* rank);
+double demographics_land(Demographics* self, int32_t* rank);
+double demographics_literacy(Demographics* self, int32_t* rank);
+double demographics_disease(Demographics* self, int32_t* rank);
+double demographics_pollution(Demographics* self, int32_t* rank);
+double demographics_life_expectancy(Demographics* self, int32_t* rank);
+double demographics_family_size(Demographics* self, int32_t* rank);
+double demographics_military(Demographics* self, int32_t* rank);
+double demographics_income(Demographics* self, int32_t* rank);
+double demographics_productivity(Demographics* self, int32_t* rank);
 
 void demographics_reckon(Demographics* self);
 

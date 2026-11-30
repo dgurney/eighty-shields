@@ -29,7 +29,7 @@ uint32_t civ3::game::biq_city_reset(civ3::biq::City* r) {
 	r->name.assign_padded("");
 	r->owner_type = 2;
 	r->owner = 0;
-	if (const gaddr<int32_t> buildings = r->buildings) civ3::crt::operator_delete(buildings);
+	if (int32_t* const buildings = r->buildings) civ3::crt::operator_delete(buildings);
 	r->buildings = nullptr;
 	r->building_count = 0;
 	r->culture = 0;
@@ -47,9 +47,9 @@ namespace {
 // allocation worked, as in the original), as `rep stosd` of the count's
 // bytes fills it.
 void allocate_buildings(civ3::biq::City* r, uint32_t n) {
-	const civ3::gaddr<int32_t> buildings = civ3::crt::operator_new(n << 2).as<int32_t>();
+	int32_t* const buildings = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	r->buildings = buildings;
-	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) civ3::elements(buildings)[k] = -1;
+	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) buildings[k] = -1;
 }
 
 } // namespace
@@ -57,7 +57,7 @@ void allocate_buildings(civ3::biq::City* r, uint32_t n) {
 // set_building_count(n): the buildings freed, and n of them allocated.
 // Returns what the original leaves: -1 if it allocates, else 0.
 uint32_t civ3::game::biq_city_set_building_count(civ3::biq::City* r, const uint32_t n) {
-	if (const gaddr<int32_t> buildings = r->buildings) civ3::crt::operator_delete(buildings);
+	if (int32_t* const buildings = r->buildings) civ3::crt::operator_delete(buildings);
 	r->buildings = nullptr;
 	r->building_count = static_cast<int32_t>(n);
 	if (!n) return n;
@@ -103,7 +103,7 @@ civ3::biq::StartLocation* civ3::game::biq_start_location_construct(civ3::biq::St
 // reset(): no names, a barbarian (owner_type 1) of the default owner, regular
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
-civ3::gaddr<char> civ3::game::biq_unit_reset(civ3::biq::Unit* r) {
+char* civ3::game::biq_unit_reset(civ3::biq::Unit* r) {
 	r->name.assign_padded("");
 	r->owner_type = 1;
 	r->experience = 1;
@@ -122,7 +122,7 @@ civ3::biq::Unit* civ3::game::biq_unit_construct(civ3::biq::Unit* r) {
 }
 // The readers. Return fseek's result.
 
-int32_t civ3::biq::city::read(City* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::city::read(City* r, CrtFile* file) {
 	RecordReader in(file);
 	in.read_length();
 	in.group({{&r->has_walls, 1}, {&r->has_palace, 1}});
@@ -130,7 +130,7 @@ int32_t civ3::biq::city::read(City* r, gaddr<CrtFile> file) {
 	if (in.field(&r->owner_type, 4) && in.left() >= 4) {
 		in.field(&r->building_count, 4);
 		const uint32_t n = static_cast<uint32_t>(r->building_count);
-		if (const gaddr<int32_t> old = r->buildings) civ3::crt::operator_delete(old);
+		if (int32_t* const old = r->buildings) civ3::crt::operator_delete(old);
 		r->buildings = nullptr;
 		if (n) allocate_buildings(r, n);
 	}
@@ -142,7 +142,7 @@ int32_t civ3::biq::city::read(City* r, gaddr<CrtFile> file) {
 	return in.finish();
 }
 
-int32_t civ3::biq::colony::read(Colony* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::colony::read(Colony* r, CrtFile* file) {
 	RecordReader in(file);
 	in.read_length();
 	in.group({{&r->owner_type, 4}, {&r->owner, 4}});
@@ -151,7 +151,7 @@ int32_t civ3::biq::colony::read(Colony* r, gaddr<CrtFile> file) {
 	return in.finish();
 }
 
-int32_t civ3::biq::start_location::read(StartLocation* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::start_location::read(StartLocation* r, CrtFile* file) {
 	RecordReader in(file);
 	in.read_length();
 	in.group({{&r->owner_type, 4}, {&r->owner, 4}});
@@ -159,7 +159,7 @@ int32_t civ3::biq::start_location::read(StartLocation* r, gaddr<CrtFile> file) {
 	return in.finish();
 }
 
-int32_t civ3::biq::unit::read(Unit* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::unit::read(Unit* r, CrtFile* file) {
 	RecordReader in(file);
 	in.read_length();
 	in.field(r->name.ptr(), 0x20);
@@ -182,7 +182,7 @@ bool civ3::biq::city::has_building(City* r, int32_t building) {
 // The building count is read after it is written; the buildings are
 // written where it is not 0 and the city has them, whatever the reader
 // would allocate for it.
-int32_t civ3::biq::city::write(City* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::city::write(City* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->has_walls, r->has_palace, r->name, r->owner_type, r->building_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->building_count); n && r->buildings)
@@ -193,7 +193,7 @@ int32_t civ3::biq::city::write(City* r, gaddr<CrtFile> file) {
 	return w.finish();
 }
 
-int32_t civ3::biq::colony::write(Colony* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::colony::write(Colony* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->owner_type, r->owner);
 	w.field(&r->x, 8);
@@ -201,14 +201,14 @@ int32_t civ3::biq::colony::write(Colony* r, gaddr<CrtFile> file) {
 	return w.finish();
 }
 
-int32_t civ3::biq::start_location::write(StartLocation* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::start_location::write(StartLocation* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->owner_type, r->owner);
 	w.field(&r->x, 8);
 	return w.finish();
 }
 
-int32_t civ3::biq::unit::write(Unit* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::unit::write(Unit* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->name, r->owner_type, r->experience, r->owner, r->unit_type, r->ai_strategy);
 	w.field(&r->x, 8);

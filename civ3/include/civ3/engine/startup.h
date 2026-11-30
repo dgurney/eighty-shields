@@ -11,7 +11,7 @@ struct Window;
 
 namespace civ3::engine {
 
-uint32_t engine_start(gaddr<const char> path, gaddr<const char> title, uint32_t flags, uint32_t resource);
+uint32_t engine_start(const char* path, const char* title, uint32_t flags, uint32_t resource);
 uint32_t engine_shutdown();
 uint32_t engine_cursor_metrics();
 void engine_cursor_sprite_release();
@@ -29,7 +29,7 @@ Surface* sprite_temporary_construct();
 uint32_t sprite_temporary_register();
 void sprite_temporary_destroy();
 void unread_dword_initialize();
-gaddr<const uint32_t> screen_pixel_format();
+const uint32_t* screen_pixel_format();
 uint32_t screen_depth();
 void direct_draw_shutdown();
 void direct_draw_release_clipper();
@@ -44,15 +44,15 @@ namespace civ3::engine {
 uint32_t feedback_initialize(uint32_t instance, uint32_t window);
 void feedback_shutdown();
 uint32_t feedback_on();
-uint32_t feedback_play(gaddr<const char> name);
-uint32_t feedback_stop(gaddr<const char> name);
+uint32_t feedback_play(const char* name);
+uint32_t feedback_stop(const char* name);
 
 } // namespace civ3::engine
 
 namespace civ3::engine {
 
 uint32_t engine_release_jgl();
-WindowGraphics* engine_load_jgl(gaddr<const char> path);
+WindowGraphics* engine_load_jgl(const char* path);
 uint32_t engine_ui_shutdown();
 
 // The current root for engine input (window_show, 0x00607260).

@@ -66,7 +66,7 @@ struct Surface {
 	// text drawing calls with (text, x, y, length) and whose result, if not
 	// 0, it returns instead of drawing, and one that the paragraph drawing
 	// calls with each paragraph's (node id, kind) before it draws it.
-	Code<uint32_t(gaddr<const char>, int32_t, int32_t, int32_t)> draw_text_hook; // 0x0c
+	Code<uint32_t(const char*, int32_t, int32_t, int32_t)> draw_text_hook; // 0x0c
 	Code<void(int32_t, uint32_t)> paragraph_hook; // 0x10
 	// Wrapped text: the indent of the lines after the first, which the
 	// surface's own code never sets; what is left of it to apply, taken from `indent`
@@ -125,7 +125,7 @@ struct Surface {
 	uint32_t link_count;               // 0xb0
 	RegionMap link_spots;         // 0xb4
 	int32_t link_targets[0x28];        // 0x114
-	gaddr<char> link_names[0x28];      // 0x1b4, which release frees
+	char* link_names[0x28];      // 0x1b4, which release frees
 	// The drop-downs' spots, of their text and of their arrows, of at
 	// most 20 (surface_reset_dropdowns), and their count.
 	RegionMap dropdown_spots;     // 0x254, as link_spots
@@ -232,7 +232,7 @@ struct JglFont;
 struct JglObject {
 	vptr vtable;
 	CIV3_VIRTUAL(window_handle, jgl_object::window, uint32_t())
-	CIV3_VIRTUAL(make_font, 0x74, JglFont*(gaddr<JglFont*>))
+	CIV3_VIRTUAL(make_font, 0x74, JglFont*(JglFont**))
 	CIV3_VIRTUAL(destroy_font, 0x88, void(JglFont*))
 	CIV3_VIRTUAL(is_rgb565, jgl_object::is_rgb565, uint32_t())
 	CIV3_VIRTUAL(initialize_fonts, 0xb8, uint32_t())
@@ -241,10 +241,10 @@ struct JglObject {
 	CIV3_VIRTUAL(set_movie_mode, 0x6c, uint32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(restore_movie_mode, 0x70, void())
 	CIV3_VIRTUAL(make_palette, 0x78, struct JglPalette*(Palette*))
-	CIV3_VIRTUAL(make_sprite, 0x80, JglSprite*(gaddr<JglSprite*>, uint32_t))
+	CIV3_VIRTUAL(make_sprite, 0x80, JglSprite*(JglSprite**, uint32_t))
 	CIV3_VIRTUAL(destroy_palette, 0x90, void(JglPalette*))
 	CIV3_VIRTUAL(destroy_sprite, 0x94, void(JglSprite*))
-	CIV3_VIRTUAL(get_sprite_scale, 0xa0, void(gaddr<uint32_t>, gaddr<uint32_t>, gaddr<uint32_t>))
+	CIV3_VIRTUAL(get_sprite_scale, 0xa0, void(uint32_t*, uint32_t*, uint32_t*))
 	CIV3_VIRTUAL(init_global_palette, 0xc0, uint32_t(Palette*, Palette*))
 	CIV3_VIRTUAL(release_global_palette, 0xc4, uint32_t())
 	CIV3_VIRTUAL(make_surface, jgl_object::new_surface, struct JglSurface*(Surface*, uint32_t))
@@ -255,17 +255,17 @@ struct JglObject {
 
 struct JglSurface : JglObject {
 	CIV3_VIRTUAL(create, jgl_surface::create, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(lock, jgl_surface::lock, gaddr<uint8_t>())
-	CIV3_VIRTUAL(pixel8, jgl_surface::pixel8, gaddr<uint8_t>(uint32_t, uint32_t))
-	CIV3_VIRTUAL(pixel16, jgl_surface::pixel16, gaddr<uint16_t>(uint32_t, uint32_t))
-	CIV3_VIRTUAL(bits8, jgl_surface::bits8, gaddr<uint8_t>())
-	CIV3_VIRTUAL(bits16, jgl_surface::bits16, gaddr<uint16_t>())
+	CIV3_VIRTUAL(lock, jgl_surface::lock, uint8_t*())
+	CIV3_VIRTUAL(pixel8, jgl_surface::pixel8, uint8_t*(uint32_t, uint32_t))
+	CIV3_VIRTUAL(pixel16, jgl_surface::pixel16, uint16_t*(uint32_t, uint32_t))
+	CIV3_VIRTUAL(bits8, jgl_surface::bits8, uint8_t*())
+	CIV3_VIRTUAL(bits16, jgl_surface::bits16, uint16_t*())
 	CIV3_VIRTUAL(unlock, jgl_surface::unlock, uint32_t(uint32_t))
 	CIV3_VIRTUAL(device_context, 0x28, uint32_t())
 	CIV3_VIRTUAL(set_clip, 0x34, uint32_t(Clip*))
 	CIV3_VIRTUAL(fill, 0x44, uint32_t(Clip*, uint32_t))
 	CIV3_VIRTUAL(tint, jgl_surface::tint, uint32_t(Clip*, int32_t, int32_t))
-	CIV3_VIRTUAL(shade, 0x54, uint32_t(Clip*, JglSurface*, int32_t, gaddr<const uint16_t>))
+	CIV3_VIRTUAL(shade, 0x54, uint32_t(Clip*, JglSurface*, int32_t, const uint16_t*))
 	CIV3_VIRTUAL(line, 0x64, void(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_bounds, jgl_surface::get_bounds, void(Clip*))
 	CIV3_VIRTUAL(bounds, jgl_surface::bounds, Clip*())
@@ -280,11 +280,11 @@ struct JglSurface : JglObject {
 	CIV3_VIRTUAL(copy_blended, 0x90, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_shaded, 0xa0, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_filtered, 0xa4, uint32_t(JglSurface*, uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(select_font, jgl_surface::select_font, void(gaddr<JglFont*>))
+	CIV3_VIRTUAL(select_font, jgl_surface::select_font, void(JglFont**))
 	CIV3_VIRTUAL(deselect_font, jgl_surface::deselect_font, void())
 	CIV3_VIRTUAL(set_text_index, jgl_surface::text_index, void(uint32_t))
 	CIV3_VIRTUAL(set_text_rgb, jgl_surface::text_rgb, void(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(text_out, jgl_surface::text_out, void(uint32_t, uint32_t, gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(text_out, jgl_surface::text_out, void(uint32_t, uint32_t, const char*, uint32_t))
 	CIV3_VIRTUAL(get_clip, jgl_surface::get_clip, uint32_t(Clip*))
 	CIV3_VIRTUAL(clip, jgl_surface::clip, Clip*())
 	// The JGL surface table reaches 0x10002640 and 0x100026a0.
@@ -309,11 +309,11 @@ inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface 
 struct JglPalette : JglObject {
 	CIV3_VIRTUAL(initialize, 0x04, void())
 	CIV3_VIRTUAL(present, 0x0c, void())
-	CIV3_VIRTUAL(get_entries, Palette::jgl_get, uint32_t(gaddr<uint8_t>, uint32_t, uint32_t))
-	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(gaddr<const uint8_t>, uint32_t, uint32_t))
-	CIV3_VIRTUAL(lut555, jgl_palette::lut555, gaddr<const uint16_t>())
-	CIV3_VIRTUAL(lut565, jgl_palette::lut565, gaddr<const uint16_t>())
-	CIV3_VIRTUAL(entry_colour, 0x20, gaddr<uint8_t>(uint32_t))
+	CIV3_VIRTUAL(get_entries, Palette::jgl_get, uint32_t(uint8_t*, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(const uint8_t*, uint32_t, uint32_t))
+	CIV3_VIRTUAL(lut555, jgl_palette::lut555, const uint16_t*())
+	CIV3_VIRTUAL(lut565, jgl_palette::lut565, const uint16_t*())
+	CIV3_VIRTUAL(entry_colour, 0x20, uint8_t*(uint32_t))
 };
 
 inline JglPalette* drawing_palette(Palette* palette) { return palette->jgl_palette; }
@@ -322,7 +322,7 @@ inline JglPalette* drawing_palette(Palette* palette) { return palette->jgl_palet
 
 namespace civ3::engine {
 
-uint32_t pcx_image_size(gaddr<const char> path, gaddr<uint32_t> width, gaddr<uint32_t> height);
+uint32_t pcx_image_size(const char* path, uint32_t* width, uint32_t* height);
 
 uint32_t pcx_decode(Surface* surface, PcxHeader* data, uint32_t size, Palette* palette, uint32_t first, uint32_t count);
 uint32_t pcx_decode16(Surface* surface, PcxHeader* data, uint32_t unused_arg_1, Palette* to, uint32_t first, uint32_t unused_arg_4);

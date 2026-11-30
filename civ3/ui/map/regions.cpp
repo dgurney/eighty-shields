@@ -6,7 +6,7 @@
 #include "civ3/engine/window.h"
 #include "civ3/ui/controls.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 #include "civ3/crt/runtime.h"
@@ -27,13 +27,13 @@ constexpr uint32_t region_array_header = offsetof(RegionArray, first);
 
 CIV3_GLOBAL(region_entries_moving, region_entries_moving, uint32_t);
 
-int32_t hit(RegionMap* map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect* rect) {
+int32_t hit(RegionMap* map, int32_t x, int32_t y, uint32_t* id, uint32_t* detail, UiRect* rect) {
 	// Later regions cover earlier ones, including for tooltip hit testing.
 	for (int32_t i = map->count; i > 0;) {
 		RegionEntry* entry = &map->entries[--i];
 		if (!rect_contains(x, y, &entry->rect)) continue;
-		if (id) deref(id) = static_cast<uint32_t>(entry->id);
-		if (detail) deref(detail) = static_cast<uint32_t>(entry->detail);
+		if (id) (*id) = static_cast<uint32_t>(entry->id);
+		if (detail) (*detail) = static_cast<uint32_t>(entry->detail);
 		if (rect) {
 			rect->left = entry->rect.left;
 			rect->top = entry->rect.top;
@@ -47,11 +47,11 @@ int32_t hit(RegionMap* map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint
 
 } // namespace
 
-int32_t region_map_at(RegionMap* map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail) {
+int32_t region_map_at(RegionMap* map, int32_t x, int32_t y, uint32_t* id, uint32_t* detail) {
 	return hit(map, x, y, id, detail, nullptr);
 }
 
-int32_t region_map_at_rect(RegionMap* map, int32_t x, int32_t y, gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect* rect) {
+int32_t region_map_at_rect(RegionMap* map, int32_t x, int32_t y, uint32_t* id, uint32_t* detail, UiRect* rect) {
 	return hit(map, x, y, id, detail, rect);
 }
 
@@ -63,7 +63,7 @@ RegionEntry* region_entry_construct(RegionEntry* entry) {
 
 void region_entry_clear(RegionEntry* entry) {
 	if (!region_entries_moving() && entry->tooltip) {
-		crt::free(gaddr<void>{entry->tooltip});
+		crt::free(static_cast<void*>(entry->tooltip));
 		entry->tooltip = 0;
 	}
 }
@@ -73,13 +73,13 @@ void region_entry_destruct(RegionEntry* entry) {
 	region_entry_clear(entry);
 }
 
-gaddr<void> region_entry_delete(RegionEntry* entry, uint8_t flags) {
-	gaddr<void> block = reinterpret_cast<void*>(entry);
+void* region_entry_delete(RegionEntry* entry, uint8_t flags) {
+	void* block = reinterpret_cast<void*>(entry);
 	if (flags & 2) {
 		// new[]'s block: the count in the dword before the entries.
 		block = reinterpret_cast<uint8_t*>(entry) - static_cast<int32_t>(region_array_header);
-		const int32_t count = civ3::cast<civ3::crt::ArrayHeader*>(block.as<civ3::crt::ArrayHeader>())->count;
-		crt::eh_vector_destructor_iterator(entry, elem_size<RegionEntry>, count, code_of<&region_entry_destruct>());
+		const int32_t count = civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count;
+		crt::eh_vector_destructor_iterator(entry, sizeof(RegionEntry), count, code_of<&region_entry_destruct>());
 	} else region_entry_destruct(entry);
 	if (flags & 1) crt::operator_delete(block);
 	return block;
@@ -123,11 +123,11 @@ void table_destruct(RegionMap* map) {
 
 namespace {
 RegionEntry* allocate(uint32_t count) {
-	const gaddr<void> block = crt::operator_new(count * elem_size<RegionEntry> + region_array_header);
+	void* const block = crt::operator_new(count * sizeof(RegionEntry) + region_array_header);
 	if (!block) return nullptr;
-	civ3::cast<civ3::crt::ArrayHeader*>(block.as<civ3::crt::ArrayHeader>())->count = static_cast<int32_t>(count);
-	RegionEntry* result = civ3::cast<RegionEntry*>((block.as<uint8_t>() + static_cast<int32_t>(region_array_header)));
-	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), elem_size<RegionEntry>, static_cast<int32_t>(count), code_of<&region_entry_construct>(), code_of<&region_entry_destruct>());
+	civ3::cast<civ3::crt::ArrayHeader*>(civ3::cast<civ3::crt::ArrayHeader*>(block))->count = static_cast<int32_t>(count);
+	RegionEntry* result = civ3::cast<RegionEntry*>((civ3::cast<uint8_t*>(block) + static_cast<int32_t>(region_array_header)));
+	crt::eh_vector_constructor_iterator(reinterpret_cast<void*>(result), sizeof(RegionEntry), static_cast<int32_t>(count), code_of<&region_entry_construct>(), code_of<&region_entry_destruct>());
 	return result;
 }
 }
@@ -163,7 +163,7 @@ void region_map_grow(RegionMap* map) {
 	map->entries = array;
 }
 
-int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> tooltip) {
+int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, int32_t y, int32_t width, int32_t height, const char* tooltip) {
 	if (map->count >= map->capacity) region_map_grow(map);
 	const int32_t index = map->count;
 	map->count += 1;
@@ -176,11 +176,11 @@ int32_t region_map_add(RegionMap* map, int32_t id, int32_t detail, int32_t x, in
 	entry->id = id;
 	entry->detail = detail;
 	if (tooltip) {
-		const uint32_t bytes = static_cast<uint32_t>(std::strlen(chars(tooltip))) + 1;
-		const gaddr<void> copy = crt::malloc(bytes);
-		entry->tooltip = copy.as<int8_t>();
+		const uint32_t bytes = static_cast<uint32_t>(std::strlen(tooltip)) + 1;
+		void* const copy = crt::malloc(bytes);
+		entry->tooltip = civ3::cast<int8_t*>(copy);
 		if (!copy) return 4;
-		std::memmove(raw_bytes(copy), chars(tooltip), bytes);
+		std::memmove(raw_bytes(copy), tooltip, bytes);
 	}
 	return index;
 }
@@ -196,19 +196,17 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	RegionEntry* entry = &map->entries[index];
 	if (!entry->tooltip) return;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
-	civ3::storage_t<int32_t> x_storage{};
-	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage);
-	civ3::storage_t<int32_t> y_storage{};
-	const Local<int32_t> y = civ3::local_view<int32_t>(y_storage);
+	UiRect* rect = &rect_storage;
+	int32_t x{};
+	int32_t y{};
 	rect->left = entry->rect.left;
 	rect->top = entry->rect.top;
 	rect->right = entry->rect.right;
 	rect->bottom = entry->rect.bottom;
-	x.set(0);
-	y.set(0);
-	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(map->owner), x.ptr(), y.ptr());
-	const int32_t dx = x.get(), dy = y.get();
+	x = 0;
+	y = 0;
+	civ3::engine::window_to_screen(civ3::cast<civ3::Window*>(map->owner), &x, &y);
+	const int32_t dx = x, dy = y;
 	rect->left += dx;
 	rect->top += dy;
 	rect->right += dx;
@@ -219,7 +217,7 @@ void region_map_show_tip(RegionMap* map, int32_t index) {
 	engine::window_system().tooltip_font = font;
 	engine::window_system().tooltip_background = static_cast<uint32_t>(map->color);
 	text_back_color() = map->background;
-	civ3::engine::window_show_tip(civ3::cast<civ3::Window*>(map->owner), entry->tooltip.as<char>(), rect);
+	civ3::engine::window_show_tip(civ3::cast<civ3::Window*>(map->owner), civ3::cast<char*>(entry->tooltip), rect);
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and

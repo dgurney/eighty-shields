@@ -4,7 +4,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/window.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/ui/edit_field.h"
@@ -26,7 +26,7 @@ CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
 
 void caret_to_end(TextField* self) {
 	self->selection = 0;
-	self->caret = static_cast<int32_t>(std::strlen(chars(self->text.as<char>())));
+	self->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(self->text))));
 	self->redraw_field();
 }
 
@@ -56,21 +56,21 @@ void seek_last(NameList* list) {
 	list->index = n - 1;
 }
 
-gaddr<const char> next_name(NameList* list) {
+const char* next_name(NameList* list) {
 	NameNode* first = list->first;
 	list->advance();
 	if (!list->cursor) return nullptr;
-	return (first ? list->current()->name : static_cast<NameItem*>(nullptr)->name).as<const char>();
+	return civ3::cast<const char*>((first ? list->current()->name : static_cast<NameItem*>(nullptr)->name));
 }
 
 } // namespace
 
-void text_field_set_text(TextField* self, gaddr<int8_t> text) {
+void text_field_set_text(TextField* self, int8_t* text) {
 	if (!self->text) return;
 	self->first_shown = 0;
-	char* const buffer = chars(self->text.as<char>());
+	char* const buffer = (civ3::cast<char*>(self->text));
 	buffer[0] = 0;
-	if (char* const s = chars(text.as<char>()); s) {
+	if (char* const s = (civ3::cast<char*>(text)); s) {
 		// Truncates the caller's string in place to fit, matching the original.
 		for (size_t n = std::strlen(s); n && n > self->length; n = std::strlen(s))
 			s[static_cast<uint32_t>(n) - 1] = 0;
@@ -81,7 +81,7 @@ void text_field_set_text(TextField* self, gaddr<int8_t> text) {
 
 void text_field_caret_to_end(TextField* self) { caret_to_end(self); }
 
-gaddr<int8_t> text_field_text(TextField* self) { return gaddr<int8_t>(self->text); }
+int8_t* text_field_text(TextField* self) { return static_cast<int8_t*>(self->text); }
 
 Window* control_list_current(ControlList* self) {
 	return self->first ? self->cursor->control : nullptr;
@@ -120,13 +120,13 @@ TextFieldGroup* text_field_group_construct(TextFieldGroup* self, uint32_t most_d
 
 void text_field_group_reset(TextFieldGroup* self) {
 	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
-		if (TextField* field = &*self->fields[k]; field) {
+		if (TextField* field = self->fields[k]; field) {
 			field->delete_with(1u);
 			self->fields[k] = nullptr;
 			self->limits[k] = default_limit;
 		}
-		if (const gaddr<const char> label = self->labels[k]) {
-			crt::free(label.as<void>());
+		if (const char* const label = self->labels[k]) {
+			crt::free(civ3::cast<void*>(label));
 			self->labels[k] = nullptr;
 		}
 	}
@@ -140,20 +140,20 @@ void text_field_group_destruct(Form* form) {
 	text_field_group_reset(self);
 }
 
-uint32_t text_field_group_add(TextFieldGroup* self, gaddr<const char> name, gaddr<const char> label, uint32_t limit) {
+uint32_t text_field_group_add(TextFieldGroup* self, const char* name, const char* label, uint32_t limit) {
 	NameList* list = &self->part()->rows;
 	const uint32_t n = static_cast<uint32_t>(list->count);
 	if (n == TextFieldGroup::count) return 1;
 	if (label) {
-		if (const gaddr<const char> old = self->labels[static_cast<int32_t>(n)]) crt::free(old.as<void>());
-		const uint32_t size = static_cast<uint32_t>(std::strlen(chars(label))) + 1;
-		const gaddr<void> copy = crt::malloc(size);
-		self->labels[static_cast<int32_t>(n)] = copy.as<const char>();
+		if (const char* const old = self->labels[static_cast<int32_t>(n)]) crt::free(civ3::cast<void*>(old));
+		const uint32_t size = static_cast<uint32_t>(std::strlen(label)) + 1;
+		void* const copy = crt::malloc(size);
+		self->labels[static_cast<int32_t>(n)] = civ3::cast<const char*>(copy);
 		if (!copy) return 4;
-		chars(copy.as<char>())[0] = 0;
-		copy_forward(raw_bytes(copy), raw_bytes(label), static_cast<uint32_t>(std::strlen(chars(label))) + 1);
+		(civ3::cast<char*>(copy))[0] = 0;
+		copy_forward(raw_bytes(copy), raw_bytes(label), static_cast<uint32_t>(std::strlen(label)) + 1);
 	}
-	list->name = name.as<int8_t>();
+	list->name = civ3::cast<int8_t*>(name);
 	list->unknown_20 = 0;
 	list->tag = 0;
 	if (name_list_add(list, static_cast<int32_t>(n))) return 4;
@@ -174,10 +174,10 @@ uint32_t text_field_group_layout(TextFieldGroup* self) {
 	self->widest_label = 0;
 	const int32_t n = list->count;
 	for (int32_t k = 0; k < n; ++k) {
-		const gaddr<const char> name = next_name(list);
+		const char* const name = next_name(list);
 		const int32_t width = static_cast<int32_t>(engine::surface_text_width(surface, name));
 		if (width > self->widest_name) self->widest_name = width;
-		const gaddr<const char> label = self->labels[k];
+		const char* const label = self->labels[k];
 		const int32_t lw = static_cast<int32_t>(engine::surface_text_width(surface, label));
 		if (lw > self->widest_label) self->widest_label = lw + 2 * part->margin;
 	}
@@ -225,7 +225,7 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 		const int32_t left = left0 + across, right = right0 + across;
 		int32_t top = top0, bottom = bottom0;
 		for (int32_t col = 0; col < part->column_rows; ++col, ++k) {
-			if (TextField* old = &*self->fields[static_cast<int32_t>(k)]; old) old->delete_with(1u);
+			if (TextField* old = self->fields[static_cast<int32_t>(k)]; old) old->delete_with(1u);
 			TextField* field = civ3::cast<TextField*>(crt::operator_new(TextField::size));
 			if (field) field = text_field_construct(field);
 			self->fields[static_cast<int32_t>(k)] = field;
@@ -238,14 +238,14 @@ uint32_t text_field_group_make(ListBoxBase* base, Window* parent, int32_t x, int
 			engine::surface_set_style0(surface, static_cast<uint32_t>(part->text_colors[0]), static_cast<uint32_t>(part->shadow_colors[0]), static_cast<uint32_t>(part->shadow_dx[0]), static_cast<uint32_t>(part->shadow_dy[0]));
 			engine::surface_set_font(surface, civ3::cast<DrawingFont*>(part->fonts[0]), civ3::cast<DrawingFont*>(part->fonts[1]), civ3::cast<DrawingFont*>(part->fonts[2]), nullptr);
 			text_field_set_limit(field, self->limits[static_cast<int32_t>(k)]);
-			text_field_set_text(field, self->labels[static_cast<int32_t>(k)].as<int8_t>());
+			text_field_set_text(field, civ3::cast<int8_t*>(self->labels[static_cast<int32_t>(k)]));
 			field->background = static_cast<int32_t>(part->background);
 			field->frame_light = static_cast<int32_t>(part->frame_colors[0]);
 			field->frame_dark = static_cast<int32_t>(part->frame_colors[1]);
 			field->frame_width = part->unknown_b8;
 			field->padding = part->margin;
 			field->selection = 0;
-			field->caret = static_cast<int32_t>(std::strlen(chars(field->text.as<char>())));
+			field->caret = static_cast<int32_t>(std::strlen((civ3::cast<char*>(field->text))));
 			field->redraw_field();
 			input->window.open(0);
 			top += part->row_height;
@@ -260,7 +260,7 @@ void text_field_group_paint(Form* entry) {
 	TextFieldGroup* self = TextFieldGroup::from_form(entry);
 	Form* form = self->form();
 	ListBoxBase* part = self->part();
-	Form* parent = &*form->window.parent;
+	Form* parent = form->window.parent;
 	if (!parent) return;
 	engine::window_handling() = civ3::cast<Window*>(parent);
 	Surface* surface = &form->surface;
@@ -273,7 +273,7 @@ void text_field_group_paint(Form* entry) {
 	NameList* list = &part->rows;
 	seek_last(list);
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	for (int32_t r = 0; r < part->columns; ++r) {
 		const int32_t across = part->column_width * r;
 		rect->left = left0 + across;
@@ -281,8 +281,8 @@ void text_field_group_paint(Form* entry) {
 		rect->right = right0 + across;
 		rect->bottom = bottom0;
 		for (int32_t col = 0; col < part->column_rows; ++col) {
-			if (const gaddr<const char> name = next_name(list)) {
-				const uint32_t length = static_cast<uint32_t>(std::strlen(chars(name)));
+			if (const char* const name = next_name(list)) {
+				const uint32_t length = static_cast<uint32_t>(std::strlen(name));
 				engine::surface_draw_text_left_in_rect(surface, name, civ3::cast<Clip*>(rect), static_cast<int32_t>(length));
 			}
 			rect->top += part->row_height;

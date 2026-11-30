@@ -2,7 +2,7 @@
 // the list of tiles to redraw with its insert (an MSVC 6 vector of the
 // places' x and y words).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
@@ -62,9 +62,9 @@ void main_screen_redraw_tile(MainScreen* self, int32_t x, int32_t y) {
 	place_vector_insert(list, list->last, 1u, reinterpret_cast<uint32_t*>(value));
 }
 
-void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, gaddr<uint32_t> value) {
+void place_vector_insert(MapRedrawList* vector, Point16* position, uint32_t n, uint32_t* value) {
 	Point16* first = vector->first, *last = vector->last;
-	const auto x = [&] { return deref(value).get(); };
+	const auto x = [&] { return (*value); };
 	if (between(vector->end, last) < n) {
 		const uint32_t size = first ? between(last, first) : 0;
 		const uint32_t more = first && n < between(last, first) ? between(last, first) : n;

@@ -94,9 +94,9 @@ uint32_t popup_slot_1ac(uint32_t, uint32_t) { return 0u; }
 
 // "map_center <n>": centers on an explored city matching entered_text[n].
 // Unparseable numbers do nothing instead of reading an unset local.
-void game_popup_center_on_city(GamePopup*, gaddr<const char> number) {
+void game_popup_center_on_city(GamePopup*, const char* number) {
 	int32_t n;
-	if (std::sscanf(chars(number), "%d", &n) != 1) return;
+	if (std::sscanf(number, "%d", &n) != 1) return;
 	const std::string_view wanted = cstr::view(snippet_state::entered_text()[0].data() + static_cast<int32_t>(static_cast<uint32_t>(n) << 12));
 	IdList* cities = &the_city_list();
 	MainScreen* screen = &the_main_screen();

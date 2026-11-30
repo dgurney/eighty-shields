@@ -38,7 +38,7 @@ template <class Who> void draw_head(Surface* surface, bool ours, Who who, uint32
 	style_blue(surface);
 	set_text(who());
 	civ3::temp_str().append(::civ3::source_literals::str_space.get());
-	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(verb))));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(verb))));
 	if (ours)
 		draw_text_right(surface, 0x2ce, 0x1ba);
 	else
@@ -102,7 +102,7 @@ bool draw_offers(DiplomacyForm* self, bool ours) {
 	bool lasts = false;
 	uint32_t y = 0x1cc;
 	int32_t n = 0;
-	for (TripleNode* offer = &*list->head; offer; offer = offer->next) {
+	for (TripleNode* offer = list->head; offer; offer = offer->next) {
 		const int32_t kind = offer->item[0], id = offer->item[1], amount = offer->item[2];
 		if (n >= first()) {
 			const int32_t row = n - first();
@@ -121,7 +121,7 @@ bool draw_offers(DiplomacyForm* self, bool ours) {
 				else
 					style_black(surface);
 				civ3::temp_str()[0] = 0;
-				deal_item_text(self, civ3::temp_str().ptr().as<char>(), kind, id, amount);
+				deal_item_text(self, civ3::cast<char*>(civ3::temp_str().ptr()), kind, id, amount);
 				if (ours)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -230,7 +230,7 @@ void draw_deals(DiplomacyForm* self) {
 					civ3::temp_str().append(::civ3::source_literals::str_close_paren.get());
 					civ3::temp_str().append(::civ3::source_literals::str_space.get());
 				}
-				deal_item_text(self, civ3::temp_str().ptr().as<char>(), item->item[0], item->item[1], item->item[2]);
+				deal_item_text(self, civ3::cast<char*>(civ3::temp_str().ptr()), item->item[0], item->item[1], item->item[2]);
 				if (our_side)
 					draw_text_right(surface, 0x2ce, static_cast<int32_t>(y));
 				else

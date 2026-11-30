@@ -15,7 +15,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/controls.h"
@@ -96,9 +96,9 @@ uint32_t jgl_flags(Surface* s, uint32_t flags) {
 // The reader's search for the extension's dot, back from the end of the
 // name's `length` bytes: it never looks at the first byte, so a name whose
 // only dot is first gets the extension too.
-bool has_extension(civ3::gaddr<const char> name, uint32_t length) {
-	for (civ3::gaddr<const char> p = name + static_cast<int32_t>(length); p != name; p -= 1)
-		if (civ3::chars(p)[0] == '.') return true;
+bool has_extension(const char* name, uint32_t length) {
+	for (const char* p = name + static_cast<int32_t>(length); p != name; p -= 1)
+		if (p[0] == '.') return true;
 	return false;
 }
 
@@ -147,15 +147,15 @@ void civ3::engine::surface_destruct(civ3::Surface* s) {
 // constructor clears. The palette's deleting destructor and the heap's free
 // are inlined. Returns the -1 that the original's fields take.
 uint32_t civ3::engine::surface_release(civ3::Surface* s) {
-	if (civ3::JglSurface* jgl = &*s->jgl_surface) the_jgl()->destroy_surface(jgl);
+	if (civ3::JglSurface* jgl = s->jgl_surface) the_jgl()->destroy_surface(jgl);
 	if (!civ3::surface_creating()) {
-		if (civ3::Palette* palette = &*s->own_palette) {
+		if (civ3::Palette* palette = s->own_palette) {
 			delete_palette(palette);
 			s->own_palette = nullptr;
 		}
 	}
 	for (uint32_t i = 0; i < 0x28; ++i) {
-		if (const gaddr<char> block = s->link_names[i]) {
+		if (char* const block = s->link_names[i]) {
 			civ3::crt::free(block);
 			s->link_names[i] = nullptr;
 		}
@@ -210,13 +210,13 @@ uint32_t civ3::engine::surface_create(civ3::Surface* s, uint32_t width, uint32_t
 // given in own mode, 4 if the own palette cannot be made, 6 if the file
 // cannot be mapped, or the decoder's result. The mapped file's size and
 // view, strcat and the name's search are inlined.
-uint32_t civ3::engine::pcx_read(civ3::Surface* s, gaddr<const char> path, Palette* given, uint32_t first, uint32_t count, uint32_t flags) {
+uint32_t civ3::engine::pcx_read(civ3::Surface* s, const char* path, Palette* given, uint32_t first, uint32_t count, uint32_t flags) {
 	// The mapped file and the name, and the calls below them.
 
 	MappedFile mapped_storage{};
-	MappedFile* mapped = civ3::local_view<MappedFile>(mapped_storage);
+	MappedFile* mapped = &mapped_storage;
 	civ3::FixedString<0x110> name_storage{};
-	const gaddr<char> name = name_storage.ptr();
+	char* const name = name_storage.ptr();
 	civ3::engine::mapped_file_construct(mapped);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;
@@ -231,7 +231,7 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, gaddr<const char> path, Palett
 			palette = s->own_palette;
 			palette->make_palette();
 		} else if (flags & Surface::from_list) {
-			if (civ3::Palette* own = &*s->own_palette) {
+			if (civ3::Palette* own = s->own_palette) {
 				delete_palette(own);
 				s->own_palette = nullptr;
 			}
@@ -247,13 +247,13 @@ uint32_t civ3::engine::pcx_read(civ3::Surface* s, gaddr<const char> path, Palett
 		// dot.
 		// The path is a file's, of at most MAX_PATH bytes with its NUL, so it
 		// and the extension fit the name.
-		const char* const source = civ3::chars(path);
+		const char* const source = path;
 		const auto length = static_cast<uint32_t>(std::strlen(source));
 		name_storage.assign(source);
 		if (!has_extension(name, length)) name_storage.append(::civ3::source_literals::str_pcx.get());
 		if (!civ3::engine::mapped_file_open(mapped, name, MappedFile::sequential))
 			return Surface::not_found;
-		const gaddr<uint8_t> view = mapped->view;
+		uint8_t* const view = mapped->view;
 		// GetFileSize of the file that open measured.
 		const uint32_t size = mapped->file_size;
 		const uint32_t decoded = civ3::engine::pcx_decode(s, civ3::cast<civ3::PcxHeader*>(view), size, palette, first, count);
@@ -271,7 +271,7 @@ uint32_t civ3::engine::surface_width(civ3::Surface* surface) {
 }
 // surface_bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
 // or null for a surface without one.
-civ3::gaddr<uint16_t> civ3::engine::surface_bits16(civ3::Surface* surface) {
+uint16_t* civ3::engine::surface_bits16(civ3::Surface* surface) {
 	JglSurface* graphics = drawing_surface(surface);
 	return graphics ? graphics->bits16() : nullptr;
 }

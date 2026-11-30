@@ -33,7 +33,7 @@ namespace {
 // destructor, with 1), each one's next read first, and the list emptied,
 // as the destructor and the reset inline it.
 void empty_list(TripleList* list) {
-	for (TripleNode* node = &*list->head; node;) {
+	for (TripleNode* node = list->head; node;) {
 		TripleNode* item = node;
 		TripleNode* next = item->next;
 		item->delete_with(1);
@@ -44,7 +44,7 @@ void empty_list(TripleList* list) {
 	list->count = 0;
 }
 void empty_list(UnitIdList* list) {
-	for (UnitIdNode* node = &*list->first; node;) {
+	for (UnitIdNode* node = list->first; node;) {
 		UnitIdNode* item = node;
 		UnitIdNode* next = item->next;
 		item->delete_node(1);
@@ -86,7 +86,7 @@ MpObject* construct(MpObject* self) {
 
 void destruct(MpObject* self) {
 	self->io.vtable = CIV3_VTABLE(mp_object_vtable);
-	if (self->battle_tiles) crt::operator_delete(gaddr<void>(self->battle_tiles));
+	if (self->battle_tiles) crt::operator_delete(static_cast<void*>(self->battle_tiles));
 	for (TripleList* list : {&self->pending_deal.their_offers, &self->pending_deal.our_offers}) {
 		list->vtable = CIV3_VTABLE(triple_list_vtable);
 		empty_list(list);
@@ -103,7 +103,7 @@ MpObject* delete_object(MpObject* self, uint32_t flags) {
 	return self;
 }
 
-int32_t read(MpObject* self, gaddr<CrtFile> file) {
+int32_t read(MpObject* self, CrtFile* file) {
 	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
 	const int32_t result = static_cast<int32_t>(civ3::engine::dataio_read(civ3::cast<civ3::DataIO*>(self), file));

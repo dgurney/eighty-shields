@@ -116,7 +116,7 @@ void show_cities_bar(EspionageState* self) {
 // The screen run anew on row `row`, unless the network game is paused.
 void reopen(EspionageState* self, int32_t row) {
 	if (civ3::net::is_multiplayer() && the_mp_object().paused) {
-		const gaddr<char> text = civ3::labels::get(0x80);
+		char* const text = civ3::labels::get(0x80);
 		civ3::ui::message_log_add(&civ3::the_main_gui(), text, -1, -1);
 		return;
 	}
@@ -151,16 +151,16 @@ void espionage_screen_setup(EspionageState* self, int32_t row) {
 	// them; the calls go below it.
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	civ3::engine::surface_construct(surface);
 	self->open = 1;
 	self->cursor_set = 0;
 	civ3::engine::surface_init(surface, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0, 1, 0, 0);
-	const auto read_art = [&](gaddr<const char> name) {
-		const gaddr<char> path =
-		    paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), true);
+	const auto read_art = [&](const char* name) {
+		char* const path =
+		    paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 1);
 	};
 	const auto copy = [&](Sprite* sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
@@ -192,16 +192,16 @@ void espionage_screen_setup(EspionageState* self, int32_t row) {
 	rect->top = 0;
 	rect->right = screen_w();
 	rect->bottom = screen_h();
-	if (engine::window_set_rect(civ3::cast<Form*>(self), rect, gaddr<const char>(nullptr), 0, nullptr, nullptr, nullptr)) {
+	if (engine::window_set_rect(civ3::cast<Form*>(self), rect, static_cast<const char*>(nullptr), 0, nullptr, nullptr, nullptr)) {
 		civ3::engine::surface_destruct(surface);
 		return;
 	}
 	self->restart = 0;
 	civ3::engine::form_clear(civ3::cast<Form*>(self), 0x80000000);
 	const auto make_button = [&](Button* button, int32_t id, int32_t x, Sprite (&sprites)[3], uint32_t tooltip) {
-		button_create(button, gaddr<const char>(nullptr), id, x, y0 + 0x2da, sprites[0].width, sprites[0].height, self, 0u);
+		button_create(button, static_cast<const char*>(nullptr), id, x, y0 + 0x2da, sprites[0].width, sprites[0].height, self, 0u);
 		for (uint32_t k = 0; k < 3; ++k) button->images[k] = &sprites[k];
-		button_set_tooltip(button, gaddr<const char>(civ3::labels::get(tooltip)));
+		button_set_tooltip(button, static_cast<const char*>(civ3::labels::get(tooltip)));
 		button->unknown_630 = 0;
 		civ3::cast<::civ3::Window*>(button)->close();
 	};
@@ -280,7 +280,7 @@ void espionage_screen_draw(EspionageState* self) {
 	EspionageState* screen = self;
 	Surface* surface = &screen->form.surface;
 	Surface* hit = &screen->hit_surface;
-	const gaddr<char> temp = civ3::temp_str().ptr();
+	char* const temp = civ3::temp_str().ptr();
 	const int32_t x0 = left_of(self), y0 = top_of(self);
 	const auto draw_sprite = [&](Sprite* sprite, int32_t x, int32_t y) {
 		civ3::engine::sprite_draw(sprite, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), nullptr);
@@ -298,17 +298,17 @@ void espionage_screen_draw(EspionageState* self) {
 	const auto grey = [&] { style(0x800056b5); };
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get(size, 0); };
 	const auto set_font = [&](uint32_t size) { civ3::engine::surface_set_font(surface, font(size), nullptr, nullptr, nullptr); };
-	const auto text = [&](gaddr<char> at, int32_t x, int32_t y) {
-		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(chars(at))));
+	const auto text = [&](char* at, int32_t x, int32_t y) {
+		return static_cast<int32_t>(civ3::engine::surface_draw_text(surface, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(at)));
 	};
 	const auto label_text = [&](uint32_t offset, int32_t x, int32_t y) {
-		const gaddr<char> at = civ3::labels::get(offset);
+		char* const at = civ3::labels::get(offset);
 		return at ? text(at, x, y) : x;
 	};
-	const auto text_at = [&](DrawingFont* with, gaddr<char> at, int32_t x, int32_t y) {
-		civ3::engine::surface_draw_text_at(surface, with, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(chars(at)));
+	const auto text_at = [&](DrawingFont* with, char* at, int32_t x, int32_t y) {
+		civ3::engine::surface_draw_text_at(surface, with, at, static_cast<uint32_t>(x), static_cast<uint32_t>(y), std::strlen(at));
 	};
-	const auto append = [&](gaddr<const char> at) { civ3::temp_str().append(cstr::view(chars(at))); };
+	const auto append = [&](const char* at) { civ3::temp_str().append(cstr::view(at)); };
 	const auto yes_no = [&](bool yes) { return yes ? 0xbe4u : 0xbe0u; };
 	const auto gold = [&] { return static_cast<int32_t>(static_cast<uint32_t>(player_me->gold_key) + static_cast<uint32_t>(player_me->gold_rest)); };
 
@@ -316,10 +316,10 @@ void espionage_screen_draw(EspionageState* self) {
 	civ3::engine::surface_fill(hit, 0, 0, static_cast<uint32_t>(screen_w()), static_cast<uint32_t>(screen_h()), 0xff);
 	black();
 	const int32_t center = screen->background.width / 2 + x0;
-	const gaddr<char> title = civ3::labels::get(0xba0);
+	char* const title = civ3::labels::get(0xba0);
 	DrawingFont* title_font = font(0x18);
 	if (title)
-		civ3::engine::surface_draw_text_centered_at_with_font(surface, title_font, title, static_cast<uint32_t>(center), static_cast<uint32_t>(y0 + 0x14), std::strlen(chars(title)));
+		civ3::engine::surface_draw_text_centered_at_with_font(surface, title_font, title, static_cast<uint32_t>(center), static_cast<uint32_t>(y0 + 0x14), std::strlen(title));
 	set_font(0x12);
 	label_text(0xba4, x0 + 0x18b, y0 + 0x55);
 	label_text(0xba8, x0 + 0x18b, y0 + 0x89);
@@ -374,7 +374,7 @@ void espionage_screen_draw(EspionageState* self) {
 		const int32_t y = y0 + 0x5c + row * 0x3a, x = x0 + 0x34;
 		draw_sprite(&screen->row_sprites[static_cast<int32_t>(state_of(screen->hover == k, screen->selected == k))], x, y);
 		if (k >= screen->civ_count) {
-			const gaddr<char> name = civ3::labels::get(0xbc8);
+			char* const name = civ3::labels::get(0xbc8);
 			DrawingFont* with = font(0x10);
 			if (name) text_at(with, name, x + 0x3a, y + 0x12);
 			continue;
@@ -404,7 +404,7 @@ void espionage_screen_draw(EspionageState* self) {
 			draw_sprite(screen->plain_button(), x, buttons_y);
 		}
 		const int32_t to = plain_width() + agent_x + text_x;
-		const gaddr<char> at = civ3::labels::get(name);
+		char* const at = civ3::labels::get(name);
 		DrawingFont* with = font(0xe);
 		if (at) text_at(with, at, to, buttons_y + 6);
 	};
@@ -625,7 +625,7 @@ void espionage_screen_on_left(EspionageState* self, int32_t x, int32_t y) {
 	// The mission's choice, where the original's frame has it; the calls go
 	// below it.
 	EspionageChoice choice_storage{};
-	EspionageChoice* choice = civ3::local_view<EspionageChoice>(choice_storage);
+	EspionageChoice* choice = &choice_storage;
 	const auto civ_selected = [&] { return self->civs[self->selected]; };
 	const uint32_t pixel = civ3::engine::surface_get_pixel(&self->hit_surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
 	const int32_t hit = pixel == 0xff ? -1 : static_cast<int32_t>(pixel);

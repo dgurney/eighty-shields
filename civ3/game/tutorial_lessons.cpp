@@ -24,7 +24,7 @@
 namespace civ3::image_strings {
 namespace {
 
-CIV3_GLOBAL_INIT(tutorial_keys, tutorial_keys, gaddr<const char>[22], {
+CIV3_GLOBAL_INIT(tutorial_keys, tutorial_keys, const char*[22], {
 	str_tutorial_keys_0.ptr(),
 	str_tutorial_keys_1.ptr(),
 	str_tutorial_keys_2.ptr(),
@@ -65,12 +65,12 @@ constexpr uint32_t lesson_flag = 0x4000;
 constexpr uint32_t job_mine = 0, job_irrigate = 1, job_road = 3;
 
 // A lesson's key (tutorial_keys).
-gaddr<const char> key(int32_t lesson) {
+const char* key(int32_t lesson) {
 	return image_strings::tutorial_keys()[lesson];
 }
 
 // The tutorial's text file resolved in the scenario's folders.
-gaddr<char> script() {
+char* script() {
 	return civ3::paths::scenario_resolve(&the_scenario(), ::civ3::image_strings::tutorial_file(), true);
 }
 
@@ -80,8 +80,8 @@ gaddr<char> script() {
 void show(Tutorial* self, int32_t lesson, bool flag) {
 	if (!self->on) return;
 	civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
-	const gaddr<char> path = script();
-	const gaddr<const char> lesson_key = key(lesson);
+	char* const path = script();
+	const char* const lesson_key = key(lesson);
 	popup.text(path, lesson_key, -1, nullptr, 0);
 	if (flag) popup.add_flags(lesson_flag);
 	popup.show();
@@ -111,13 +111,13 @@ bool can_do(Unit* u, uint32_t job) {
 }
 
 // A text parameter set (text_param_string) to `text`.
-void param(uint32_t index, gaddr<char> text) {
+void param(uint32_t index, char* text) {
 	civ3::engine::text_param_string(index, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
 // Of the tutorial's texts, the one of a lake within the unit's reach or not
 // (its 2788 and 2784).
-gaddr<char> lake_text(Tutorial* self, Unit* u) {
+char* lake_text(Tutorial* self, Unit* u) {
 	const bool lake = static_cast<uint8_t>(civ3::map::lake_within(&the_map(), u->x, u->y, 9)) != 0;
 	return self->texts[lake ? 1 : 0];
 }
@@ -130,19 +130,19 @@ gaddr<char> lake_text(Tutorial* self, Unit* u) {
 // argument slot (its x) and below the original's frame, as their addresses
 // are passed on.
 int32_t resource_near(Unit* u, bool luxury) {
-	civ3::storage_t<int32_t> dx_storage{};
+	int32_t dx_storage{};
 
-	civ3::storage_t<int32_t> dy_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	Map* map = &the_map();
 	const auto wrap = [&](int32_t v, int32_t size, uint32_t flag) {
 		if (!(map->wrap_flags & flag)) return v;
 		return v < 0 ? size + v : v >= size ? v - size : v;
 	};
 	for (int32_t k = 0; k < 9; ++k) {
-		civ3::map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t x = wrap(u->x + dx.get(), map->width, Map::wraps_x);
-		const int32_t y = wrap(u->y + dy.get(), map->height, Map::wraps_y);
+		civ3::map::neighbor_offset(k, &dx, &dy);
+		const int32_t x = wrap(u->x + dx, map->width, Map::wraps_x);
+		const int32_t y = wrap(u->y + dy, map->height, Map::wraps_y);
 		if (x < 0 || x >= map->width || y < 0 || y >= map->height) continue;
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
 		Tile* tile = civ3::map::tile(&the_map(), static_cast<int32_t>(index));
@@ -162,7 +162,7 @@ int32_t resource_near(Unit* u, bool luxury) {
 // (0x005b0cf0) A lesson where the tutorial runs: its text by `lesson_key`,
 // the popup's window moved to where the popup wants to be where `flags`'
 // bit 0 says, the flags joined to the popup's, and the popup shown.
-void show_lesson(Tutorial* self, gaddr<const char> lesson_key, uint32_t flags) {
+void show_lesson(Tutorial* self, const char* lesson_key, uint32_t flags) {
 	if (!self->on) return;
 	civ3::game::Popup popup(civ3::game::PopupKind::tutorial_lesson);
 	popup.text(script(), lesson_key, -1, nullptr, 0);
@@ -188,7 +188,7 @@ void unit_lessons(Tutorial* self) {
 	// lesson's flag and the popup shown.
 	const auto first = [&](int32_t lesson) {
 		if (self->on) {
-			const gaddr<char> path = script();
+			char* const path = script();
 			own_popup.text(path, key(lesson), static_cast<int32_t>(none), nullptr, 0);
 			own_popup.add_flags(lesson_flag);
 			own_popup.show();
@@ -238,17 +238,16 @@ void unit_lessons(Tutorial* self) {
 // whether one was. The kind writes its other answer over the unit's
 // argument slot, as the original passes it.
 bool city_site_lesson(Tutorial* self, Unit* u) {
-	civ3::storage_t<int32_t> other_storage{};
+	int32_t other{};
 
-	civ3::storage_t<int32_t[11]> site_storage{};
-	const auto site = civ3::local_view<int32_t[11]>(site_storage);
-	const Local<int32_t> other = civ3::local_view<int32_t>(other_storage);
+	int32_t site_storage[11]{};
+	const auto site = site_storage;
 	for (uint32_t k = 0; k < 11; ++k) site[k] = 0;
 	int32_t given = 0;
 	for (int32_t k = Tutorial::good_city_site; k < Tutorial::good_city_site + 5; ++k) given += self->given[k];
 	if (given >= 2) return false;
-	civ3::ai::city_site_value(&the_game(), u->x, u->y, u->owner, false, site.ptr().as<int32_t>());
-	const int32_t lesson = city_site_kind(self, site.ptr().as<int32_t>(), other.ptr());
+	civ3::ai::city_site_value(&the_game(), u->x, u->y, u->owner, false, civ3::cast<int32_t*>(site));
+	const int32_t lesson = city_site_kind(self, civ3::cast<int32_t*>(site), &other);
 	if (lesson >= 22) return false;
 	if (lesson == Tutorial::good_city_site + 3) param(0, lake_text(self, u));
 	show(self, lesson, true);
@@ -259,10 +258,10 @@ bool city_site_lesson(Tutorial* self, Unit* u) {
 // time: with the nearest city's name and whether a lake is near. The unit's
 // x is written over its argument slot, as the original keeps it there.
 bool irrigate_lesson(Tutorial* self, Unit* u) {
-	civ3::storage_t<int32_t> result_storage{};
+	[[maybe_unused]] int32_t result_storage{};
 	if (self->given[Tutorial::irrigate]) return false;
 	if (!can_do(u, job_irrigate)) return false;
-	civ3::local_view<int32_t>(result_storage) = u->x;
+	result_storage = u->x;
 	City* city = nearest_city(u);
 	if (!city) return false;
 	param(0, city->name.ptr());
@@ -279,7 +278,7 @@ bool mine_lesson(Tutorial* self, Unit* u) {
 	if (self->given[Tutorial::mine]) return false;
 	if (!can_do(u, job_mine)) return false;
 	const auto terrain = [&] { return static_cast<int32_t>(tile_of(u)->terrain_type()); };
-	gaddr<char> text;
+	char* text;
 	if (terrain() == Tile::mountains) text = self->texts[3];
 	else if (terrain() == Tile::hills) text = self->texts[2];
 	else return false;
@@ -360,9 +359,9 @@ int32_t unit_type_needing(Tutorial*, int32_t resource) {
 // first above 3): the resources', the food's, the commerce's, the fresh
 // water's, the coast's, or for a first count of the three the resources'
 // where it is set.
-int32_t city_site_kind(Tutorial* self, gaddr<int32_t> site, gaddr<int32_t> other) {
-	const auto values = elements(site);
-	const auto at = [&](uint32_t k) { return values[static_cast<int32_t>(k)].get(); };
+int32_t city_site_kind(Tutorial* self, int32_t* site, int32_t* other) {
+	const auto values = site;
+	const auto at = [&](uint32_t k) -> decltype(auto) { return values[static_cast<int32_t>(k)]; };
 	int32_t best = 0, sum = at(0);
 	for (uint32_t k = 1; k < 5; ++k) {
 		if (at(static_cast<uint32_t>(best)) < at(k)) best = static_cast<int32_t>(k);
@@ -375,14 +374,14 @@ int32_t city_site_kind(Tutorial* self, gaddr<int32_t> site, gaddr<int32_t> other
 		int32_t given = 0;
 		for (uint32_t k = 0; k < 22; ++k) given += self->given[k];
 		if (given > 1) {
-			deref(other) = 4;
+			(*other) = 4;
 			return no_lesson;
 		}
 	}
 	int32_t most = 0;
 	for (uint32_t k = 0; k < 3; ++k)
 		if (at(5 + static_cast<uint32_t>(most)) < at(5 + k)) most = static_cast<int32_t>(k);
-	deref(other) = most;
+	(*other) = most;
 	switch (best) {
 	case 0: return 2;
 	case 2: return 3;

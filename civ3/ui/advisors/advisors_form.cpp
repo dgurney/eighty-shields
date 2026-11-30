@@ -31,7 +31,7 @@
 #include "platform/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/ui/advisor_trade.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 
 #include <cstring>
@@ -55,7 +55,7 @@ using F = AdvisorsForm;
 constexpr int32_t tab_count = 6, tab_first_y = 0xf2, tab_height = 0x3e, tab_x = 4, tab_width = 0x40;
 constexpr int32_t no_tab = -1;
 
-Advisor* screen(F* self) { return &*self->screens[self->current]; }
+Advisor* screen(F* self) { return self->screens[self->current]; }
 
 // Whether a window (the form, a screen or a menu, each a window at its
 // start) is shown.
@@ -109,14 +109,14 @@ void pass_mouse(F* self, uint32_t slot, int32_t test, int32_t x, int32_t y) {
 	if (!s || test < 0) return;
 	if (static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario().screen_width)) <= 0x400) {
 
-		civ3::storage_t<int32_t> local_y_storage{};
-		civ3::storage_t<int32_t> local_x_storage{};
-		Local<int32_t> local_x = civ3::local_view<int32_t>(local_x_storage), local_y = civ3::local_view<int32_t>(local_y_storage);
+		int32_t local_y_storage{};
+		int32_t local_x_storage{};
+		int32_t& local_x = local_x_storage, &local_y = local_y_storage;
 		local_x = x;
 		local_y = y;
-		civ3::engine::window_from_screen(s, local_x.ptr(), local_y.ptr());
-		x = local_x.get();
-		y = local_y.get();
+		civ3::engine::window_from_screen(s, &local_x, &local_y);
+		x = local_x;
+		y = local_y;
 	}
 	Advisor* target = screen(self);
 	switch (slot) {
@@ -193,7 +193,7 @@ bool advisors_hover_tabs(F* self, int32_t x, int32_t y) {
 
 	civ3::FixedString<0x104> text{};
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	Surface* surface = &self->form.surface;
 	const auto draw_tab = [&](int32_t tab, uint32_t which) {
 		civ3::engine::sprite_draw(tab_sprite(self, tab, which), surface, static_cast<uint32_t>(tab_x), static_cast<uint32_t>(tab_y(tab)), nullptr);
@@ -357,7 +357,7 @@ F* advisors_surface_delete(Surface* surface, uint32_t flags) {
 // at 4's storage freed and its first, last and end cleared.
 uint32_t civ3::ui::map_view_tile_destruct(civ3::MapViewTile* record) {
 	civ3::MapViewTile* tile = record;
-	civ3::crt::operator_delete(civ3::gaddr<void>(tile->first));
+	civ3::crt::operator_delete(static_cast<void*>(tile->first));
 	tile->first = nullptr;
 	tile->last = nullptr;
 	tile->end = nullptr;
@@ -380,12 +380,12 @@ void civ3::ui::map_view_destruct(civ3::MapView* view) {
 	civ3::MapView* self = view;
 	if (civ3::MapViewTile* records = self->tiles) {
 		// The array allocation stores the element count before the first record.
-		const civ3::gaddr<civ3::crt::ArrayHeader> cookie = civ3::cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
-		civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>(records), sizeof(civ3::MapViewTile), civ3::cast<civ3::crt::ArrayHeader*>(cookie)->count, ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
+		civ3::crt::ArrayHeader* const cookie = civ3::cast<civ3::crt::ArrayHeader*>(reinterpret_cast<uint8_t*>(records) - static_cast<int32_t>(civ3::tile_array_header));
+		civ3::crt::eh_vector_destructor_iterator(static_cast<void*>(records), sizeof(civ3::MapViewTile), civ3::cast<civ3::crt::ArrayHeader*>(cookie)->count, ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
 		civ3::crt::operator_delete(cookie);
 	}
 	if (civ3::Point16* points = self->points)
-		civ3::crt::operator_delete(civ3::gaddr<void>(points));
+		civ3::crt::operator_delete(static_cast<void*>(points));
 	for (civ3::Surface* surface : {&self->drawn, &self->shaded, &self->territory, &self->terrain})
 		civ3::engine::surface_destruct(surface);
 }

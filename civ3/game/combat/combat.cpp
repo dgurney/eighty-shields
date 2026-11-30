@@ -2,7 +2,7 @@
 
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/map_queries.h"
@@ -103,8 +103,8 @@ Unit* walk_defenders(civ3::Fighter* f, int32_t x, int32_t y, int32_t start, bool
 	Map* map = &civ3::the_map();
 	Unit* best = nullptr;
 	if (x < 0 || x >= map->width || y < 0 || y >= map->height) return best;
-	civ3::storage_t<int32_t> s_storage{};
-	const civ3::units::Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const civ3::units::Stack s{&s_storage};
 	int32_t slot = s.first(civ3::map::tile_at(map, x, y));
 	civ3::IdList* units = &civ3::the_unit_list();
 	int32_t best_strength = start;
@@ -128,7 +128,7 @@ Unit* walk_defenders(civ3::Fighter* f, int32_t x, int32_t y, int32_t start, bool
 
 // Set retreat flags and start battle display; `begin` adds MP self-attack guard and camera pan.
 void set_up(civ3::Fighter* f, bool begin) {
-	Unit* a = &*f->attacker, *d = &*f->defender;
+	Unit* a = f->attacker, *d = f->defender;
 	if (!d) return;
 	if (begin && civ3::net::is_multiplayer() && a->owner == d->owner) return;
 	if (begin && d->group_move) civ3::units::leave_group(d);
@@ -290,8 +290,8 @@ Unit* defensive_bombarder(Fighter*, Unit* attacker, Unit* defender) {
 	if ((unit_class == biq::UnitType::land || unit_class == biq::UnitType::sea) && hit_points_left(attacker) <= 1)
 		return none;
 	const int32_t x = defender->x, y = defender->y;
-	civ3::storage_t<int32_t> s_storage{};
-	const units::Stack s{civ3::local_view<int32_t>(s_storage).ptr()};
+	int32_t s_storage{};
+	const units::Stack s{&s_storage};
 	int32_t slot = map::in_bounds(&the_map(), x, y) ? s.first(map::tile_at(x, y)) : -1;
 	IdList* units = &the_unit_list();
 	Unit* best = none;
@@ -354,8 +354,8 @@ Unit* bombard_defender(Fighter* f, Unit* attacker, int32_t x, int32_t y, int32_t
 		classes = {2, 1, 0};
 	else
 		return none;
-	civ3::storage_t<int32_t> stack_storage{};
-	const units::Stack stack{civ3::local_view<int32_t>(stack_storage).ptr()};
+	int32_t stack_storage{};
+	const units::Stack stack{&stack_storage};
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) return none;
 		Unit* best = none;
@@ -395,7 +395,7 @@ Unit* bombard_defender(Fighter* f, Unit* attacker, int32_t x, int32_t y, int32_t
 
 // 0x004a36ca
 int32_t air_bombard_targets(Fighter*, Unit* attacker, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> stack_storage{};
+	int32_t stack_storage{};
 	UnitType* type = civ3::scenario::unit_type(attacker->type);
 	City* city = map::city_at(x, y);
 	const int32_t owner = attacker->owner;
@@ -409,11 +409,11 @@ int32_t air_bombard_targets(Fighter*, Unit* attacker, int32_t x, int32_t y) {
 		classes = {2, 1, 0};
 	else
 		return 0;
-	const units::Stack stack{civ3::local_view<int32_t>(stack_storage).ptr()};
+	const units::Stack stack{&stack_storage};
 	int32_t count = 0;
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) break;
-		deref(stack.next) = 0;
+		(*stack.next) = 0;
 		int32_t slot = map::in_bounds(&the_map(), x, y)
 		                   ? stack.first(map::tile_at(x, y)) : -1;
 		for (; slot != -1; slot = stack.after()) {
@@ -440,13 +440,13 @@ Unit* choose_weakest_defender(Fighter* f, int32_t x, int32_t y) {
 }
 
 void begin(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate) {
-	civ3::storage_t<int32_t> dy_storage{};
+	int32_t dy_storage{};
 	int32_t direction_slot_storage = direction;
 	set_attacker(f, attacker, direction);
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t* const dx = &direction_slot_storage, *dy = &dy_storage;
 	map::neighbor_offset(direction, dx, dy);
-	f->defender_x = map::wrap_x(&the_map(), civ3::deref(dx) + attacker->x);
-	f->defender_y = map::wrap_y(&the_map(), attacker->y + civ3::deref(dy));
+	f->defender_x = map::wrap_x(&the_map(), (*dx) + attacker->x);
+	f->defender_y = map::wrap_y(&the_map(), attacker->y + (*dy));
 	f->attacker = attacker;
 	const int32_t x = f->defender_x, y = f->defender_y;
 	if (candidate && can_defend(f, candidate, x, y))
@@ -459,13 +459,13 @@ void begin(Fighter* f, Unit* attacker, int32_t direction, Unit* candidate) {
 }
 
 void begin_against(Fighter* f, Unit* attacker, Unit* defender, int32_t direction) {
-	civ3::storage_t<int32_t> dy_storage{};
+	int32_t dy_storage{};
 	int32_t direction_slot_storage = direction;
 	set_attacker(f, attacker, direction);
-	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t* const dx = &direction_slot_storage, *dy = &dy_storage;
 	map::neighbor_offset(direction, dx, dy);
-	f->defender_x = map::wrap_x(&the_map(), civ3::deref(dx) + attacker->x);
-	f->defender_y = map::wrap_y(&the_map(), attacker->y + civ3::deref(dy));
+	f->defender_x = map::wrap_x(&the_map(), (*dx) + attacker->x);
+	f->defender_y = map::wrap_y(&the_map(), attacker->y + (*dy));
 	f->attacker = attacker;
 	f->defender = defender;
 	set_up(f, false);

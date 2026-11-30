@@ -35,7 +35,7 @@ using namespace military;
 namespace {
 
 // A government's name.
-gaddr<char> government_name(int32_t p) {
+char* government_name(int32_t p) {
 	return civ3::the_scenario().governments[player(p)->government].name.ptr();
 }
 
@@ -132,7 +132,7 @@ void military_advisor_draw_tabs(MilitaryAdvisor* self) {
 void military_advisor_draw_titles(MilitaryAdvisor* self) {
 	// The title's rectangle, where the original's frame has it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	Surface* surface = &self->form()->surface;
 	civ3::engine::surface_set_font(surface, get_font(0x18), nullptr, nullptr, nullptr);
 	style_black(surface);
@@ -181,10 +181,10 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	// The palette and the name's rectangle, where the original's frame has
 	// them.
 
-	civ3::storage_t<uint8_t[0x300]> palette_storage{};
-	const auto palette = civ3::local_view<uint8_t[0x300]>(palette_storage);
+	uint8_t palette_storage[0x300]{};
+	const auto palette = palette_storage;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	Surface* surface = &self->form()->surface;
 	DrawingFont* font = get_font(0xe);
 	text_clear();
@@ -211,14 +211,14 @@ void military_advisor_draw_leaders(MilitaryAdvisor* self) {
 	const int32_t room = self->leaders_panel.right - self->leaders_panel.left;
 	if (n > 1 && n * 0x20 > room) civ3::clamp_int((room - 0x20) / (n - 1), 1, 0x20);
 	if (!self->first_leader) return;
-	Unit* u = &*self->first_leader;
+	Unit* u = self->first_leader;
 	if (u->owner != civ3::screen_player()) return;
 	Sprite* icon = unit_icon(u->type, u->owner);
-	give_owner_palette(civ3::screen_player(), icon, palette.ptr());
+	give_owner_palette(civ3::screen_player(), icon, palette);
 	if (icon) civ3::engine::sprite_draw(icon, surface, 0x290, 0x91, nullptr);
 	civ3::engine::surface_set_font(surface, get_font(0xc), nullptr, nullptr, nullptr);
 	text_clear();
-	const gaddr<char> name = u->name[0] ? u->name.ptr() : the_scenario().unit_types[u->type].name.ptr();
+	char* const name = u->name[0] ? u->name.ptr() : the_scenario().unit_types[u->type].name.ptr();
 	text_add(name);
 	rect->left = 0x24b;
 	rect->top = 0xba;
@@ -263,11 +263,11 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	// frame has them.
 
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
-	civ3::storage_t<int32_t> map_y_storage{};
-	civ3::storage_t<int32_t> map_x_storage{};
-	const auto map_x = civ3::local_view<int32_t>(map_x_storage), map_y = civ3::local_view<int32_t>(map_y_storage);
-	MapView* map = &*civ3::cast<MilitaryAdvisor*>(self)->map_view;
+	UiRect* rect = &rect_storage;
+	int32_t map_y_storage{};
+	int32_t map_x_storage{};
+	int32_t& map_x = map_x_storage, &map_y = map_y_storage;
+	MapView* map = civ3::cast<MilitaryAdvisor*>(self)->map_view;
 	Surface* surface = &civ3::cast<MilitaryAdvisor*>(self)->form()->surface;
 	int32_t left = 0x50, top = 0x5a;
 	const int32_t fit = map->aspect;
@@ -287,16 +287,16 @@ void military_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	civ3::engine::window_fill_rect(self, l, t, w(), h(), back);
 	civ3::engine::surface_copy_area(&map->drawn, surface, 0, 0, l, t, w(), h());
 	if (x >= 0 || y >= 0) {
-		civ3::map::minimap_place(x, y, map_x.ptr(), map_y.ptr(), static_cast<int32_t>(w()), static_cast<int32_t>(h()));
+		civ3::map::minimap_place(x, y, &map_x, &map_y, static_cast<int32_t>(w()), static_cast<int32_t>(h()));
 		LineRenderer* gl = &the_line_renderer();
 		civ3::engine::opengl_set_opacity(gl, 0xc0);
 		civ3::engine::opengl_set_line_width(gl, 1);
 		// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 		civ3::engine::opengl_set_color(gl, 0x800003ffu);
-		const uint32_t across = static_cast<uint32_t>(map_y.get()) + t;
+		const uint32_t across = static_cast<uint32_t>(map_y) + t;
 		civ3::engine::opengl_draw_line(gl, static_cast<int32_t>(l), static_cast<int32_t>(across), static_cast<int32_t>(w() + l), static_cast<int32_t>(across));
-		const uint32_t along = static_cast<uint32_t>(map_x.get()) + l;
+		const uint32_t along = static_cast<uint32_t>(map_x) + l;
 		civ3::engine::opengl_draw_line(gl, static_cast<int32_t>(along), static_cast<int32_t>(t), static_cast<int32_t>(along), static_cast<int32_t>(h() + t));
 	}
 	if (redraw) civ3::engine::window_redraw_rect(self, rect, 0);
@@ -306,19 +306,19 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	// What city_draw_units and city_order_turns are given, and the palette,
 	// where the original's frame has them.
 
-	civ3::storage_t<int32_t> drawn_width_storage{};
-	civ3::storage_t<int32_t> more_count_storage{};
-	const auto more_count = civ3::local_view<int32_t>(more_count_storage), drawn_width = civ3::local_view<int32_t>(drawn_width_storage);
+	int32_t drawn_width_storage{};
+	int32_t more_count_storage{};
+	int32_t& more_count = more_count_storage, &drawn_width = drawn_width_storage;
 	CityOrder order_storage{};
-	CityOrder* order = civ3::local_view<CityOrder>(order_storage);
-	civ3::storage_t<uint8_t[0x300]> palette_storage{};
-	const auto palette = civ3::local_view<uint8_t[0x300]>(palette_storage);
+	CityOrder* order = &order_storage;
+	uint8_t palette_storage[0x300]{};
+	const auto palette = palette_storage;
 	Surface* surface = &self->form()->surface;
 	const uint32_t k = static_cast<uint32_t>(row);
 	DrawingFont* font12 = get_font(0xc);
 	get_font(0x14);
 	DrawingFont* font8 = get_font(8);
-	more_count.set(0);
+	more_count = 0;
 	civ3::engine::surface_set_font(surface, get_font(0xc), nullptr, nullptr, nullptr);
 	const auto owner = [&] { return static_cast<int32_t>(city->owner); };
 	const auto mine = [&] { return owner() == civ3::screen_player(); };
@@ -343,7 +343,7 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	bool more = scroll > 0;
 	const auto seen = [&] { return mine() || debug_bit(8) || (player(civ3::screen_player())->contact[owner()] & Player::military_map); };
 	if (seen())
-		more = city_draw_units(city, surface, rest, scroll, drawn_width.ptr(), 1, more_count.ptr());
+		more = city_draw_units(city, surface, rest, scroll, &drawn_width, 1, &more_count);
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(civ3::game::has_debug_bit(&the_game(), 8)) ||
 		       (player(civ3::screen_player())->contact[owner()] & Player::military_map);
@@ -359,11 +359,11 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 		const int32_t y = rest->top + 5;
 		Sprite* icon = unit_icon(static_cast<int32_t>(type), owner());
 		const int32_t right = rest->right;
-		if (drawn_width.get() + 0x20 > right - rest->left) {
-			more_count.set(more_count.get() + 1);
+		if (drawn_width + 0x20 > right - rest->left) {
+			more_count = more_count + 1;
 			over = true;
 		} else {
-			give_owner_palette(owner(), icon, palette.ptr());
+			give_owner_palette(owner(), icon, palette);
 			if (icon) civ3::engine::sprite_draw(icon, surface, static_cast<uint32_t>(right - 0x20), static_cast<uint32_t>(y), nullptr);
 			text_clear();
 			text_add_number(civ3::cities::order_turns(city, civ3::cast<CityOrder*>(order), true));
@@ -376,8 +376,8 @@ void military_advisor_draw_city_row(MilitaryAdvisor* self, City* city, int32_t r
 	ScrollBar* bar = &screen->row_bars[mine() ? 0 : 1][static_cast<int32_t>(k)];
 	int32_t& range = screen->row_ranges[mine() ? 0 : 1][static_cast<int32_t>(k)];
 	if (over || more) {
-		civ3::ui::scroll_bar_set_range(bar, 0, more_count.get());
-		range = more_count.get();
+		civ3::ui::scroll_bar_set_range(bar, 0, more_count);
+		range = more_count;
 		civ3::ui::scroll_bar_set_position(bar, scroll);
 		if (!civ3::engine::window_shown(civ3::cast<Window*>(bar))) civ3::cast<Window*>(bar)->open(0);
 	} else {

@@ -333,10 +333,9 @@ uint32_t find_rep(ImplodeWork* w, uint32_t input) {
 }
 
 void flush_buf(ImplodeWork* w) {
-	civ3::storage_t<uint32_t> count_storage{};
-	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
-	count.set(0x800);
-	w->write_buf(w->out_buf, count.ptr().as<const uint32_t>(), w->param);
+	uint32_t count{};
+	count = 0x800;
+	w->write_buf(w->out_buf, civ3::cast<const uint32_t*>(&count), w->param);
 	const uint32_t bytes = w->out_bytes - 0x800;
 	const uint8_t first = w->out_buf[0x800];
 	const uint8_t partial = w->out_buf[0x800 + bytes];
@@ -380,8 +379,7 @@ void output_end(ImplodeWork* w) {
 }
 
 void write_cmp_data(ImplodeWork* w) {
-	civ3::storage_t<uint32_t> to_read_storage{};
-	const Local<uint32_t> to_read = civ3::local_view<uint32_t>(to_read_storage);
+	uint32_t to_read{};
 	uint32_t phase = 0;
 	bool ended = false;
 	w->out_buf[0] = w->mode;
@@ -395,8 +393,8 @@ void write_cmp_data(ImplodeWork* w) {
 		uint32_t remaining = 0x1000;
 		uint32_t read = 0;
 		do {
-			to_read.set(remaining);
-			const uint32_t got = w->read_buf(w->window + static_cast<int32_t>(w->dict_size + read + max_rep), to_read.ptr().as<const uint32_t>(), w->param);
+			to_read = remaining;
+			const uint32_t got = w->read_buf(w->window + static_cast<int32_t>(w->dict_size + read + max_rep), civ3::cast<const uint32_t*>(&to_read), w->param);
 			if (!got) {
 				if (!read && !phase) return output_end(w);
 				ended = true;
@@ -533,12 +531,10 @@ uint32_t decode_dist(ExplodeWork* w, uint32_t length) {
 
 uint32_t expand(ExplodeWork* w) {
 
-	civ3::storage_t<uint32_t> count_storage{};
-	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
-	civ3::storage_t<uint32_t> last_storage{};
-	const Local<uint32_t> last = civ3::local_view<uint32_t>(last_storage);
+	uint32_t count{};
+	uint32_t last{};
 	uint8_t* const output = w->out_buf;
-	const gaddr<uint8_t> block = w->out_buf + 0x1000;
+	uint8_t* const block = w->out_buf + 0x1000;
 	w->out_pos = 0x1000;
 	uint32_t literal;
 	for (;;) {
@@ -561,14 +557,14 @@ uint32_t expand(ExplodeWork* w) {
 				w->out_buf[pos + i] = w->out_buf[pos + i - distance];
 		}
 		if (w->out_pos >= 0x2000) {
-			count.set(0x1000);
-			w->write_buf(block, count.ptr().as<const uint32_t>(), w->param);
+			count = 0x1000;
+			w->write_buf(block, civ3::cast<const uint32_t*>(&count), w->param);
 			std::memmove(output, output + 0x1000, w->out_pos - 0x1000);
 			w->out_pos -= 0x1000;
 		}
 	}
-	last.set(w->out_pos - 0x1000);
-	w->write_buf(block, last.ptr().as<const uint32_t>(), w->param);
+	last = w->out_pos - 0x1000;
+	w->write_buf(block, civ3::cast<const uint32_t*>(&last), w->param);
 	return literal;
 }
 
@@ -616,9 +612,9 @@ void gen_asc_tabs(ExplodeWork* w) {
 // crc32(buffer, &size, &crc): the CRC-32 of the buffer's bytes, continued
 // from *crc, by the reflected polynomial's table but without the usual
 // inversions before and after. *crc is left alone: the result is returned.
-uint32_t civ3::dcl::crc32(gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior) {
-	const uint32_t length = deref(size);
-	uint32_t crc = deref(prior);
+uint32_t civ3::dcl::crc32(const uint8_t* buffer, const uint32_t* size, const uint32_t* prior) {
+	const uint32_t length = (*size);
+	uint32_t crc = (*prior);
 	const uint8_t* const bytes = civ3::raw_bytes(buffer);
 	const auto table = crc_table();
 	for (uint32_t k = 0; k < length; ++k)
@@ -626,16 +622,16 @@ uint32_t civ3::dcl::crc32(gaddr<const uint8_t> buffer, gaddr<const uint32_t> siz
 	return crc;
 }
 
-uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork* w, gaddr<Param> param, gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
+uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork* w, Param* param, const uint32_t* mode, const uint32_t* dict_size) {
 	w->read_buf = read;
 	w->write_buf = write;
-	w->dict_size = deref(dict_size);
-	w->mode = deref(mode);
+	w->dict_size = (*dict_size);
+	w->mode = (*mode);
 	w->param = param;
 
 	w->dict_bits = 4;
 	w->dict_mask = 0xf;
-	switch (deref(dict_size)) {
+	switch ((*dict_size)) {
 	case 0x1000:
 		++w->dict_bits;
 		w->dict_mask |= 0x20;
@@ -650,7 +646,7 @@ uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork* w, gaddr<Param>
 		return invalid_dictsize;
 	}
 	uint32_t i = 0;
-	switch (deref(mode)) {
+	switch ((*mode)) {
 	case binary:
 		for (; i < 0x100; ++i) {
 			w->code_bits[i] = 9;
@@ -683,7 +679,7 @@ uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork* w, gaddr<Param>
 	return ok;
 }
 
-uint32_t civ3::dcl::explode(Read read, Write write, ExplodeWork* w, gaddr<Param> param) {
+uint32_t civ3::dcl::explode(Read read, Write write, ExplodeWork* w, Param* param) {
 	w->read_buf = read;
 	w->write_buf = write;
 	w->param = param;

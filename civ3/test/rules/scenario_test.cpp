@@ -60,7 +60,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 
 	const ScratchString path(R"(C:\Civ3\Conquests\rule-version.biq)");
 	const ScratchString mode("w+b");
-	const gaddr<CrtFile> file = crt::fopen(path.ptr(), mode.ptr());
+	CrtFile* const file = crt::fopen(path.ptr(), mode.ptr());
 	h.require(file != 0, "The test overlay accepts a scenario version file");
 	const int32_t written = biq::write_version(&scenario->version, file);
 	const int32_t rewound = crt::fseek(file, 0, 0);
@@ -83,7 +83,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	// Request just the rules, as the default rules loader (0x0059b200)
 	// does. The TERR reader (0x00596490) supplies the later fields.
 	const ScratchString mask(sizeof(Scenario::sections_loaded));
-	deref(mask.mut_ptr().as<uint32_t>()) = UINT32_MAX;
+	(*civ3::cast<uint32_t*>(mask.mut_ptr())) = UINT32_MAX;
 	struct RulesFile {
 		const char* name;
 		const char* path;
@@ -99,7 +99,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	};
 	for (const RulesFile& file : files) {
 		const ScratchString path(file.path);
-		h.require(scenario::reload(scenario, path.ptr(), mask.ptr().as<const uint32_t>()) == 0,
+		h.require(scenario::reload(scenario, path.ptr(), civ3::cast<const uint32_t*>(mask.ptr())) == 0,
 		          "The original rules file can be read");
 		BiqVersion* version = &scenario->version;
 		h.require(scenario->terrain_count == Terrain::count && scenario->old_format,
@@ -209,7 +209,7 @@ struct Sample {
 			// the original magic check at 0x005921b9.
 			constexpr std::string_view contents = "This file has a save extension and contains no game data.\n";
 			const ScratchString body(contents), mode("wb");
-			const gaddr<CrtFile> file = crt::fopen(path.ptr(), mode.ptr());
+			CrtFile* const file = crt::fopen(path.ptr(), mode.ptr());
 			h.require(file != 0, "The test overlay accepts the non-save fixture");
 			const uint32_t written = crt::fwrite(body.ptr(), 1u, static_cast<uint32_t>(contents.size()), file);
 			const int32_t closed = crt::fclose(file);
@@ -298,7 +298,7 @@ h.load_save("saves/xerxes_espionage.SAV");
 		          file_dialog::set_extension(dialog, extension.ptr()) == 0 &&
 		          file_dialog::add_filter(dialog, pattern.ptr(), description.ptr()) == 0,
 		          "The game prepares the SAV file filter and starting name");
-		const gaddr<char> result = choose(dialog);
+		char* const result = choose(dialog);
 		h.check(function, address, "cancelled", Record().add("cancelled", result == 0)
 		        .add("same_title", dialog->title.view() == path.str())
 		        .add("same_extension", dialog->extension.view() == "SAV")

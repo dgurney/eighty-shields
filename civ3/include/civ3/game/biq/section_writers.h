@@ -15,28 +15,28 @@ namespace civ3::biq {
 // The sections of an array of records: CITY, CLNY, LEAD, RACE, SLOC, TECH,
 // TERR, TFRM, UNIT and WSIZ, the scenario's count of them, read again
 // before each record.
-void write_cities(Scenario* s, gaddr<CrtFile> file);
-void write_colonies(Scenario* s, gaddr<CrtFile> file);
-void write_leaders(Scenario* s, gaddr<CrtFile> file);
-void write_civilizations(Scenario* s, gaddr<CrtFile> file);
-void write_start_locations(Scenario* s, gaddr<CrtFile> file);
-void write_techs(Scenario* s, gaddr<CrtFile> file);
-void write_terrains(Scenario* s, gaddr<CrtFile> file);
-void write_worker_jobs(Scenario* s, gaddr<CrtFile> file);
-void write_units(Scenario* s, gaddr<CrtFile> file);
-void write_world_sizes(Scenario* s, gaddr<CrtFile> file);
+void write_cities(Scenario* s, CrtFile* file);
+void write_colonies(Scenario* s, CrtFile* file);
+void write_leaders(Scenario* s, CrtFile* file);
+void write_civilizations(Scenario* s, CrtFile* file);
+void write_start_locations(Scenario* s, CrtFile* file);
+void write_techs(Scenario* s, CrtFile* file);
+void write_terrains(Scenario* s, CrtFile* file);
+void write_worker_jobs(Scenario* s, CrtFile* file);
+void write_units(Scenario* s, CrtFile* file);
+void write_world_sizes(Scenario* s, CrtFile* file);
 
 // GAME: a count of 1 and the scenario's GAME object.
-void write_game_setup(Scenario* s, gaddr<CrtFile> file);
+void write_game_setup(Scenario* s, CrtFile* file);
 
 // The map's, from the game's map: WCHR's world settings and WMAP's map, a
 // count of 1 each; TILE's tiles, as many as the map's tile_count; CONT's
 // landmasses, as many as map::continent_count, each read again before each
 // record.
-void write_world_characteristics(Scenario* s, gaddr<CrtFile> file);
-void write_world_map(Scenario* s, gaddr<CrtFile> file);
-void write_tiles(Scenario* s, gaddr<CrtFile> file);
-void write_continents(Scenario* s, gaddr<CrtFile> file);
+void write_world_characteristics(Scenario* s, CrtFile* file);
+void write_world_map(Scenario* s, CrtFile* file);
+void write_tiles(Scenario* s, CrtFile* file);
+void write_continents(Scenario* s, CrtFile* file);
 
 } // namespace civ3::biq
 

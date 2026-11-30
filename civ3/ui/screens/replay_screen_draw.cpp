@@ -12,7 +12,7 @@
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/text.h"
 #include "civ3/game/dates.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/popup.h"
 #include "civ3/game/replay.h"
@@ -48,7 +48,7 @@ namespace {
 
 using B = ReplayScreen;
 
-int32_t length(gaddr<const char> text) { return static_cast<int32_t>(std::strlen(chars(text))); }
+int32_t length(const char* text) { return static_cast<int32_t>(std::strlen(text)); }
 
 Replay* the_replay() { return &civ3::the_replay(); }
 
@@ -71,7 +71,7 @@ constexpr uint32_t popup_ms = 1000;
 
 void set_temp(uint32_t offset) {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().append(cstr::view(chars(civ3::labels::get(offset))));
+	civ3::temp_str().append(cstr::view((civ3::labels::get(offset))));
 }
 
 void set_font(Surface* surface, uint32_t size) {
@@ -172,7 +172,7 @@ void replay_screen_draw(B* self) {
 	// original's places.
 	UiRect rest_storage{};
 	UiRect title_storage{};
-	UiRect* title = civ3::local_view<UiRect>(title_storage), *rest = civ3::local_view<UiRect>(rest_storage);
+	UiRect* title = &title_storage, *rest = &rest_storage;
 	engine::tooltip_hide();
 	draw_texts(self, title);
 	draw_button(self, B::back_pictures, B::back_rect, self->hovered == B::back);
@@ -188,7 +188,7 @@ void replay_screen_draw(B* self) {
 void replay_screen_popup_tick(B* self) {
 	UiRect rest_storage{};
 	UiRect title_storage{};
-	UiRect* title = civ3::local_view<UiRect>(title_storage), *rest = civ3::local_view<UiRect>(rest_storage);
+	UiRect* title = &title_storage, *rest = &rest_storage;
 	if (!self->popup_open) return;
 	if (platform::timer::milliseconds() - self->popup_at <= popup_ms) return;
 	engine::tooltip_hide();
@@ -221,7 +221,7 @@ void replay_screen_add_date(B* self) {
 	}
 	const int32_t turn = civ3::cast<ReplayTurn*>(self->turn)->turn;
 	Date date_storage{};
-	Date* date = make_date(civ3::local_view<Date>(date_storage));
+	Date* date = make_date(&date_storage);
 	date::set_turn(date, turn);
 	game::date_format(temp_str().ptr(), date);
 	engine::dataio_destruct(&date->io);
@@ -232,11 +232,11 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 	// places whose addresses go to map_minimap_place; the progress bar's
 	// rest after them.
 
-	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<int32_t> px_storage{};
-	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	int32_t py_storage{};
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = py_storage;
 	UiRect rest_storage{};
-	UiRect* rest = civ3::local_view<UiRect>(rest_storage);
+	UiRect* rest = &rest_storage;
 	int32_t left = (civ3::the_scenario().screen_width - 0x400) / 2;
 	const int32_t top = (civ3::the_scenario().screen_height - 0x300) / 2;
 	if (!engine::window_shown(&self->form.window)) return;
@@ -252,7 +252,7 @@ void replay_screen_show_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 			popup->set_script_text(script_path().ptr(), ::source_literals::str_replay_win.ptr(), -1, 0, 0, 0);
 			popup->flags |= popup_flags;
 			MapView* view = &self->view;
-			map::minimap_place(int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, px.ptr(), py.ptr(), view->width, view->height);
+			map::minimap_place(int32_t{uint16_t(entry->x)}, int32_t{uint16_t(entry->y)}, &px, &py, view->width, view->height);
 			// The view's picture is centred in its box across or down, as the
 			// map's shape leaves it (map_view_lay_out's aspect).
 			int32_t dx = 0, dy = 0;
@@ -294,11 +294,11 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	Date date_storage{};
-	Date* date = make_date(civ3::local_view<Date>(date_storage));
+	Date* date = make_date(&date_storage);
 	civ3::temp_str()[0] = 0;
 	engine::tooltip_hide();
 	ListBox* events = &self->events;
-	const auto param = [&](uint32_t slot, gaddr<char> text) {
+	const auto param = [&](uint32_t slot, char* text) {
 		engine::text_param_string(slot, text, -1, -1);
 	};
 	const auto who = [&](bool formal) {
@@ -382,7 +382,7 @@ void replay_screen_list_entry(B* self, ReplayEntry* entry, int32_t turn, uint8_t
 		if (!remove) {
 			const int32_t row = self->rows;
 			self->rows = row + 1;
-			list_box_add(events, civ3::temp_str().ptr().as<const char>(), row, 0u);
+			list_box_add(events, civ3::cast<const char*>(civ3::temp_str().ptr()), row, 0u);
 		} else {
 			// The last row taken off: the rows' cursor put on it and its node
 			// taken out. The original inlines both, but calls the removal for

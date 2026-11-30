@@ -322,7 +322,7 @@ void stop_effect(Tile* t);
 // shake's offset by the tile's shake (0x005da590). The animator draws
 // what is on the tile there.
 bool is_volcano(Tile* t);
-void volcano_offset(Tile* t, gaddr<int32_t> x, gaddr<int32_t> y);
+void volcano_offset(Tile* t, int32_t* x, int32_t* y);
 
 // The overlay bits a worker's job adds (civ3/game/worker_jobs.cpp): for kind
 // 0, an airfield's, outpost's or radar tower's makes its object (the unit's
@@ -337,7 +337,7 @@ namespace civ3::game {
 civ3::Tile* tile_construct(civ3::Tile* t);
 civ3::Tile* tile_base_construct(civ3::Tile* t);
 uint32_t tile_record_size(DataIO* io);
-uint32_t tile_read(DataIO* io, gaddr<void> bytes);
-uint32_t tile_write(DataIO* io, gaddr<void> bytes);
+uint32_t tile_read(DataIO* io, void* bytes);
+uint32_t tile_write(DataIO* io, void* bytes);
 
 } // namespace civ3::game

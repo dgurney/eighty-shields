@@ -6,10 +6,10 @@
 
 namespace civ3 {
 struct PointerVector {
-	gaddr<gaddr<void>> first, last, end;
+	void **first, **last, **end;
 	CIV3_FIELDS(first, last, end)
-	uint32_t size() const { return first ? last.elements_since(first) : 0; }
-	void append(gaddr<void> item);
+	uint32_t size() const { return first ? static_cast<uint32_t>(last - first) : 0; }
+	void append(void* item);
 };
 
 struct MapMessage;

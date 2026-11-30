@@ -51,7 +51,7 @@ CIV3_STRING(str_wonder_win, "WONDER_WIN");
 #include "civ3/ui/art_assets.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/state.h"
@@ -119,11 +119,11 @@ void wonder_splash_draw(Form* self) {
 	Surface* surface = &self->surface;
 	engine::WindowSurface* jgl_surface = civ3::cast<engine::WindowSurface*>(surface->jgl_surface);
 	engine::form_clear(self, jgl_surface ? jgl_surface->clear_colour() : 0xff);
-	civ3::engine::sprite_draw(&*splash->background, surface, 0, 0, nullptr);
+	civ3::engine::sprite_draw(splash->background, surface, 0, 0, nullptr);
 	engine::form_fill_area(self, &splash->movie, black);
 	const uint32_t left = static_cast<uint32_t>(splash->movie.left), top = static_cast<uint32_t>(splash->movie.top);
 	if (splash->fade == 1.0f)
-		civ3::engine::sprite_draw_direct(&*splash->picture, surface, left, top, nullptr);
+		civ3::engine::sprite_draw_direct(splash->picture, surface, left, top, nullptr);
 	else
 		civ3::engine::sprite_draw_tinted(splash->picture, surface, left, top, std::bit_cast<uint32_t>(splash->fade), nullptr, 0);
 	if (splash->fade >= 1.0f) {
@@ -132,7 +132,7 @@ void wonder_splash_draw(Form* self) {
 	}
 	set_font(surface, civ3::ui::font_get(0x10, 0));
 	set_style(surface, black);
-	engine::surface_draw_wrapped_at(surface, splash->text.ptr().as<const char>(), 0x133, 0x21f, 0x154);
+	engine::surface_draw_wrapped_at(surface, civ3::cast<const char*>(splash->text.ptr()), 0x133, 0x21f, 0x154);
 	civ3::temp_str()[0] = 0;
 	set_font(surface, civ3::ui::font_get(0x18, 0));
 	civ3::temp_append(civ3::scenario::building(splash->building)->name.ptr());
@@ -145,7 +145,7 @@ void wonder_splash_draw(Form* self) {
 	const uint32_t five = level >> 3;
 	const uint32_t color = black | five << 10 | five << 5 | five;
 	set_style(surface, color);
-	engine::surface_draw_text_centered(surface, temp_str().ptr().as<const char>(), 0x14e, 0x1bc, 0x161, static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_centered(surface, civ3::cast<const char*>(temp_str().ptr()), 0x14e, 0x1bc, 0x161, static_cast<int32_t>(civ3::temp_str().size()));
 }
 
 void wonders_screen_draw(Form* self) {
@@ -154,7 +154,7 @@ void wonders_screen_draw(Form* self) {
 	// original's frame has it.
 	Surface* surface = &self->surface;
 	Clip box_storage{};
-	Clip* box = civ3::local_view<Clip>(box_storage);
+	Clip* box = &box_storage;
 	civ3::engine::opengl_init(&the_line_renderer(), surface);
 	civ3::engine::sprite_draw(&screen->background, surface, 0, 0, nullptr);
 	DrawingFont* font = civ3::ui::font_get(0x18, 0);
@@ -167,7 +167,7 @@ void wonders_screen_draw(Form* self) {
 	box->top = 0x15;
 	box->right = 0x309;
 	box->bottom = 0x2f;
-	engine::surface_draw_text_in_rect(surface, temp_str().ptr().as<const char>(), box, static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_in_rect(surface, civ3::cast<const char*>(temp_str().ptr()), box, static_cast<int32_t>(civ3::temp_str().size()));
 	wonders_screen_fill(self);
 	const int32_t count = screen->count;
 	ScrollBar* bar = &screen->scroll;
@@ -214,11 +214,11 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	Surface* surface = &self->surface;
 
 	Surface picture_storage{};
-	Surface* picture = civ3::local_view<Surface>(picture_storage);
+	Surface* picture = &picture_storage;
 	Sprite sprite_storage{};
-	Sprite* sprite = civ3::local_view<Sprite>(sprite_storage);
+	Sprite* sprite = &sprite_storage;
 	Clip box_storage{};
-	Clip* box = civ3::local_view<Clip>(box_storage);
+	Clip* box = &box_storage;
 	const int32_t count = screen->count;
 	const int32_t y = 202 * (count / 2 - screen->top);
 	const int32_t x = count % 2 ? 0x192 : 0;
@@ -238,13 +238,13 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	draw(&screen->row_back, x + 0x68, y + 0x64);
 	Player* who = player(player_id);
 	const uint32_t color = civ3::players::civ_color(who);
-	if (JglSurface* jgl_surface = &*surface->jgl_surface)
+	if (JglSurface* jgl_surface = surface->jgl_surface)
 		jgl_surface->tint(box, static_cast<int32_t>(color), 0x32);
 	draw(&screen->row_front, x + 0x68, y + 0x64);
 	// The player's civilization's head, by its era.
 	civ3::engine::sprite_draw_scaled(&art_assets::leader_pictures()[static_cast<int32_t>(3 * (static_cast<uint32_t>(who->era) + 4 * static_cast<uint32_t>(who->race)))], surface, static_cast<uint32_t>(x + 0x18a), static_cast<uint32_t>(y + 0x75), 1, 1, 2, nullptr);
-	const gaddr<const char> art_name = improvement_art_path(&the_improvement_art()[building], player_id, true);
-	const gaddr<char> path =
+	const char* const art_name = improvement_art_path(&the_improvement_art()[building], player_id, true);
+	char* const path =
 	    paths::scenario_resolve(&civ3::the_scenario(), art_name, true);
 	const int32_t art_x = x + 0x83, art_y = y + 0x94;
 	if (!civ3::engine::pcx_read(picture, path, nullptr, 0, 0x100, 2)) {
@@ -263,7 +263,7 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 	DrawingFont* big = font_of(0x10, 1);
 	civ3::temp_str()[0] = 0;
 	civ3::temp_append(civ3::scenario::building(building)->name.ptr());
-	engine::surface_draw_text_centered_in(surface, big, temp_str().ptr().as<const char>(), static_cast<uint32_t>(x + 0x68), static_cast<uint32_t>(y + 0x7c), 0x172, static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_centered_in(surface, big, civ3::cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(x + 0x68), static_cast<uint32_t>(y + 0x7c), 0x172, static_cast<int32_t>(civ3::temp_str().size()));
 	const int32_t text_x = x + 0x118;
 	int32_t text_y = y + 0xba;
 	civ3::temp_str()[0] = 0;
@@ -287,7 +287,7 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 		civ3::temp_append(screen->labels[owner_label].ptr());
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
 		civ3::temp_append(civ3::players::civ_noun(who));
-		engine::surface_draw_text_at(surface, small, temp_str().ptr().as<const char>(), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
+		engine::surface_draw_text_at(surface, small, civ3::cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
 	}
 	text_y += 0x19;
 	civ3::temp_str()[0] = 0;
@@ -300,20 +300,20 @@ void wonders_screen_draw_row(Form* self, int32_t player_id, int32_t building, ui
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
 		civ3::temp_append(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[(year < 0 ? 0x4a8 : 0x4ac) / sizeof(uint32_t)]));
 		civ3::engine::surface_set_font(surface, small, nullptr, nullptr, nullptr);
-		engine::surface_draw_wrapped_at(surface, temp_str().ptr().as<const char>(), text_x, text_y, 0xae);
+		engine::surface_draw_wrapped_at(surface, civ3::cast<const char*>(temp_str().ptr()), text_x, text_y, 0xae);
 	} else {
 		civ3::temp_append(screen->labels[builder_label].ptr());
 		civ3::temp_append(::civ3::source_literals::str_space.ptr());
 		civ3::temp_append(civ3::players::civ_noun(player(city->owner)));
 		civ3::engine::surface_set_font(surface, small, nullptr, nullptr, nullptr);
-		engine::surface_draw_wrapped_at(surface, temp_str().ptr().as<const char>(), text_x, text_y - 0x19, 0xae);
+		engine::surface_draw_wrapped_at(surface, civ3::cast<const char*>(temp_str().ptr()), text_x, text_y - 0x19, 0xae);
 	}
 	text_y += 0x19;
 	civ3::temp_str()[0] = 0;
 	civ3::temp_append(screen->labels[city_label].ptr());
 	civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	civ3::temp_append(city->name.ptr());
-	engine::surface_draw_text_at(surface, small, temp_str().ptr().as<const char>(), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
+	engine::surface_draw_text_at(surface, small, civ3::cast<const char*>(temp_str().ptr()), static_cast<uint32_t>(text_x), static_cast<uint32_t>(text_y), static_cast<int32_t>(civ3::temp_str().size()));
 	sprite->vtable = CIV3_VTABLE(sprite_vtable);
 	civ3::engine::sprite_release(sprite);
 	civ3::engine::surface_destruct(picture);
@@ -393,14 +393,14 @@ uint32_t wonders_screen_set_up(Form* self) {
 	// the calls go below its frame.
 
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	TextReader reader_storage{};
-	TextReader* reader = civ3::local_view<TextReader>(reader_storage);
+	TextReader* reader = &reader_storage;
 	Form* a = self;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::text_reader_construct(reader);
-	const auto resolve = [&](gaddr<const char> name) { return civ3::paths::scenario_resolve(&the_scenario(), name, true); };
-	const auto art = [&](gaddr<const char> name, Sprite* sprite, uint32_t w, uint32_t h) {
+	const auto resolve = [&](const char* name) { return civ3::paths::scenario_resolve(&the_scenario(), name, true); };
+	const auto art = [&](const char* name, Sprite* sprite, uint32_t w, uint32_t h) {
 		civ3::engine::pcx_read(surface, resolve(name), nullptr, 0, 0x100, 2);
 		civ3::engine::sprite_from_surface(sprite, surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	};
@@ -409,12 +409,12 @@ uint32_t wonders_screen_set_up(Form* self) {
 	art(::source_literals::str_art_wonders_box_overlay.ptr(), &screen->row_front, 0x172, 200);
 	civ3::engine::surface_release(surface);
 	const auto centred = [](int32_t dimension, int32_t size) { return (dimension - size) / 2; };
-	civ3::engine::window_create(a, centred(the_scenario().screen_width, 0x400), centred(the_scenario().screen_height, 0x300), 0x400, 0x300, civ3::gaddr<const char>(nullptr), 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
+	civ3::engine::window_create(a, centred(the_scenario().screen_width, 0x400), centred(the_scenario().screen_height, 0x300), 0x400, 0x300, static_cast<const char*>(nullptr), 0x20, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
 	for (uint32_t k = 0; k < 5; ++k) screen->labels[k][0] = 0;
 	civ3::engine::text_reader_init(reader, 0x104);
 	if (!civ3::engine::text_reader_open(reader, resolve(::civ3::image_strings::labels_file()), ::source_literals::str_wonder_win.ptr())) {
 		for (uint32_t k = 0; k < 5; ++k) {
-			const gaddr<char> line = civ3::engine::text_reader_read_line(reader);
+			char* const line = civ3::engine::text_reader_read_line(reader);
 			platform::cp1252::copy_bounded(civ3::host_buffer(screen->labels[k].ptr()), civ3::host_text(line), 0x104);
 		}
 	}
@@ -435,8 +435,8 @@ uint32_t wonders_screen_set_up(Form* self) {
 	civ3::ui::button_create(button, nullptr, 4, 0x3b8, 0x2ce, 0x48, 0x30, a, 0u);
 	for (uint32_t k = 0; k < 3; ++k) screen->close_button.images[k] = &advisor_close_sprites()[k];
 	civ3::temp_str()[0] = 0;
-	const gaddr<char> exit = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[0x6f0 / sizeof(uint32_t)]);
-	civ3::temp_str().assign(cstr::view(chars(exit)));
+	char* const exit = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[0x6f0 / sizeof(uint32_t)]);
+	civ3::temp_str().assign(cstr::view(exit));
 	civ3::ui::button_set_tooltip(button, civ3::temp_str().ptr());
 	civ3::cast<::civ3::Window*>(button)->close();
 	reader->vtable = CIV3_VTABLE(text_reader_vtable);

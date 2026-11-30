@@ -2,7 +2,7 @@
 // turn tail-jumps to the turn's addition.
 
 #include "civ3/game/replay.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
@@ -20,7 +20,6 @@
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::History;
 using civ3::HistoryTurn;
@@ -28,7 +27,6 @@ using civ3::IdList;
 using civ3::MapBuilding;
 using civ3::Player;
 using civ3::Tile;
-using civ3::gaddr;
 
 // Game::flags: victory points (victory locations, kills, advances and the
 // rest of the score's 0x26000), and the victory locations' points alone.
@@ -73,7 +71,7 @@ void average(civ3::Float<float>& avg, int32_t value, double turn, double next_tu
 }
 
 void replay(uint8_t kind, int32_t player, MapBuilding* place) {
-	civ3::replay::add(&civ3::the_replay(), kind, player, place->x, place->y, civ3::gaddr<const char>(nullptr), 0);
+	civ3::replay::add(&civ3::the_replay(), kind, player, place->x, place->y, static_cast<const char*>(nullptr), 0);
 }
 
 // The victory location's turn: its holder is the occupier of its tile where
@@ -113,9 +111,9 @@ void hold_location(Game* game, MapBuilding* place) {
 
 namespace civ3::score {
 
-int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content, gaddr<int32_t> territory, gaddr<int32_t> future_techs) {
-	for (const gaddr<int32_t> part : {happy, content, territory, future_techs})
-		if (part) deref(part) = 0;
+int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs) {
+	for (int32_t* const part : {happy, content, territory, future_techs})
+		if (part) (*part) = 0;
 	int32_t score = 0;
 	IdList* cities = &the_city_list();
 	for (int32_t id = 0; id <= cities->last; ++id) {
@@ -125,8 +123,8 @@ int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content,
 		const int32_t resisting = citizens_in(city, mood_resisting), unhappy = citizens_in(city, mood_unhappy);
 		const int32_t glad = citizens_in(city, mood_happy);
 		score = score + citizens - resisting - unhappy + glad;
-		if (happy) deref(happy) += glad;
-		if (content) deref(content) += citizens - resisting - unhappy - glad;
+		if (happy) (*happy) += glad;
+		if (content) (*content) += citizens - resisting - unhappy - glad;
 	}
 	Map* map = &the_map();
 	for (int32_t i = 0; i < int32_t{map->tile_count}; ++i) {
@@ -135,11 +133,11 @@ int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content,
 			continue;
 		if ((static_cast<uint32_t>(t->get_territory()) & 0xFF) != static_cast<uint32_t>(player)) continue;
 		++score;
-		if (territory) deref(territory) += 1;
+		if (territory) (*territory) += 1;
 	}
 	const int32_t future = civ3::player(player)->future_techs;
 	score = score + future;
-	if (future_techs) deref(future_techs) = future;
+	if (future_techs) (*future_techs) = future;
 	return static_cast<int32_t>((static_cast<uint32_t>(the_game().difficulty) + 1) * static_cast<uint32_t>(score));
 }
 
@@ -152,7 +150,7 @@ void update_averages(Game* game) {
 	int32_t parts[4]{};
 	for (int32_t i = 1; i <= global->last_player; ++i) {
 		Player* p = player(i);
-		const int32_t score = turn_score(i, civ3::local_view<int32_t>(parts[0]).ptr(), civ3::local_view<int32_t>(parts[1]).ptr(), civ3::local_view<int32_t>(parts[2]).ptr(), civ3::local_view<int32_t>(parts[3]).ptr());
+		const int32_t score = turn_score(i, &(parts[0]), &(parts[1]), &(parts[2]), &(parts[3]));
 		const int32_t turn = global->turn;
 		if (turn == 0) {
 			for (uint32_t k = 0; k < 4; ++k)
@@ -230,9 +228,9 @@ void rank_cities(History* h) {
 // scenario's alliances unchecked.
 void add_turn(History* h) {
 	Date now_storage{};
-	Date* now = civ3::local_view<Date>(now_storage);
-	civ3::storage_t<int32_t[5]> counts_storage{};
-	const auto counts = civ3::local_view<int32_t[5]>(counts_storage);
+	Date* now = &now_storage;
+	int32_t counts_storage[5]{};
+	const auto counts = counts_storage;
 	const int32_t turn = the_game().turn;
 	civ3::engine::dataio_construct(civ3::cast<civ3::DataIO*>(now));
 	now->io.vtable = CIV3_VTABLE(date_vtable);
@@ -272,19 +270,19 @@ void add_turn(History* h) {
 // indexed by the scenario's alliances unchecked.
 HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t count) {
 	constexpr uint32_t depth = 0x28;
-	civ3::storage_t<int32_t[5]> entries_storage{};
-	const auto entries = civ3::local_view<int32_t[5]>(entries_storage);
+	int32_t entries_storage[5]{};
+	const auto entries = entries_storage;
 	const uint32_t size = static_cast<uint32_t>(count) * 4;
 	t->vtable = CIV3_VTABLE(history_turn_vtable);
 	t->next = 0;
 	t->count = count;
 	t->turn = turn;
 	t->year = year;
-	t->players = crt::operator_new(size).as<int32_t>();
-	t->power = crt::operator_new(size).as<int32_t>();
-	t->scores = crt::operator_new(size).as<int32_t>();
-	t->cultures = crt::operator_new(size).as<int32_t>();
-	t->victory_points = the_game().flags & point_games ? crt::operator_new(size).as<int32_t>() : gaddr<int32_t>(nullptr);
+	t->players = civ3::cast<int32_t*>(crt::operator_new(size));
+	t->power = civ3::cast<int32_t*>(crt::operator_new(size));
+	t->scores = civ3::cast<int32_t*>(crt::operator_new(size));
+	t->cultures = civ3::cast<int32_t*>(crt::operator_new(size));
+	t->victory_points = the_game().flags & point_games ? civ3::cast<int32_t*>(crt::operator_new(size)) : static_cast<int32_t*>(nullptr);
 	const bool alliances = alliance_victories();
 	for (uint32_t k = 0; k < 5; ++k) entries[k] = -1;
 	int32_t n = 0;

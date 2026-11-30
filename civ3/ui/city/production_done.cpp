@@ -11,7 +11,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/source_literals.h"
@@ -63,8 +63,8 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 
 	picker_storage = std::make_unique<Picker>();
 	popup_storage = std::make_unique<GamePopup>();
-	Picker* picker = local_view<Picker>(*picker_storage);
-	GamePopup* popup = local_view<GamePopup>(*popup_storage);
+	Picker* picker = &(*picker_storage);
+	GamePopup* popup = &(*popup_storage);
 	civ3::ui::picker_construct(picker);
 	picker->vtable = CIV3_VTABLE(picker_vtable);
 	ui::construct_game_popup(popup);
@@ -73,15 +73,15 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	const uint8_t own = city->owner;
 	const int32_t government = civ3::player(own)->government;
 	const int32_t gender = civ3::players::leader_gender(player(own));
-	const gaddr<char> title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
+	char* const title = civ3::biq::government::leader_title(&leader_titles(), government, static_cast<int32_t>(gender));
 	civ3::engine::text_param_string(0, title, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	civ3::engine::text_param_string(1, city->name.ptr(), static_cast<int32_t>(none), static_cast<int32_t>(none));
 	Civilopedia* pedia = &the_civilopedia();
 	const auto link = [&](int32_t t, int32_t k) { return ui::civilopedia_link(pedia, t, k); };
 	const auto improvement_link = [&](int32_t b) { return link(b, static_cast<int32_t>(civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b)))); };
-	const gaddr<char> unit_name = type == City::unit ? civ3::the_scenario().unit_types[id].name.ptr() : 0;
+	char* const unit_name = type == City::unit ? civ3::the_scenario().unit_types[id].name.ptr() : 0;
 	if (type == City::improvement) {
-		const gaddr<char> name = civ3::scenario::building(id)->name.ptr();
+		char* const name = civ3::scenario::building(id)->name.ptr();
 		civ3::engine::text_param_link(0, name, improvement_link(id));
 	} else if (type == City::unit) {
 		civ3::engine::text_param_link(0, unit_name, link(id, unit_link));
@@ -90,11 +90,11 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 	if (next_type == City::improvement) civ3::engine::text_param_list(0, picker, improvement_link(next));
 	else if (next_type == City::unit) civ3::engine::text_param_list(0, picker, link(next, unit_link));
 	civ3::ui::scroll_bar_defaults_large();
-	popup->popup.set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
+	popup->popup.set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_improvement_complete.ptr(), -1, 0, 0, 0);
 	const auto picture = [&](Sprite* icon) {
 		ChoiceGrid* grid = popup->popup.picture_grid();
 		popup->popup.unknown_13d8 = grid->pictures.count == 0 ? icon : nullptr;
-		ui::popup_picture_set(grid, icon, gaddr<const char>(nullptr), 0);
+		ui::popup_picture_set(grid, icon, static_cast<const char*>(nullptr), 0);
 	};
 	if (type == City::improvement) {
 		ImprovementArt* art = &the_improvement_art()[id];
@@ -114,8 +114,8 @@ game::BuildChoice production_done_popup(City* city, int32_t type, int32_t id) {
 void production_done_end() {
 	// The first text parameter's list, the picker, dropped.
 	text_param_lists()[0].picker = 0;
-	game_popup_destruct(local_view<GamePopup>(*popup_storage));
-	picker_destruct(local_view<Picker>(*picker_storage));
+	game_popup_destruct(&(*popup_storage));
+	picker_destruct(&(*picker_storage));
 	popup_storage.reset();
 	picker_storage.reset();
 }

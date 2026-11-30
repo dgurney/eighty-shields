@@ -6,7 +6,7 @@
 // The setup draws the random civilizations on the C runtime's rand, whose
 // state is the game's, in the original's order.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/biq/game_rules.h"
@@ -47,12 +47,11 @@ using civ3::NewGame;
 using civ3::Scenario;
 using civ3::WorldCharacteristics;
 using civ3::by_value;
-using civ3::gaddr;
 
 
 // The last byte of Game::barbarian_tribes_in_use is outside the original clear.
 constexpr uint32_t cleared_game_bytes = 0x4b;
-using SetupCivilizations = Array<Field<int32_t>, Player::count>;
+using SetupCivilizations = int32_t*;
 
 // A list of objects emptied as the reset inlines it: its free list and last
 // cleared, then where it has slots each one freed and its object, if any,
@@ -150,12 +149,12 @@ int32_t set_up(int32_t mode) {
 	NewGame* ng = &the_new_game();
 	Game* g = &the_game();
 
-	civ3::storage_t<int32_t[Player::count]> civs_storage{};
-	const SetupCivilizations civs = civ3::local_view<int32_t[Player::count]>(civs_storage);
+	int32_t civs_storage[Player::count]{};
+	const SetupCivilizations civs = civs_storage;
 	CustomLeader leader_storage{};
-	CustomLeader* leader = civ3::local_view<CustomLeader>(leader_storage);
+	CustomLeader* leader = &leader_storage;
 	uint8_t* const saved_leader = civ3::raw_bytes(ng->leader_name.ptr());
-	const auto civ_at = [&](int32_t k) { return civs[k]; };
+	const auto civ_at = [&](int32_t k) -> decltype(auto) { return civs[k]; };
 	const bool generated = !(mode == mode_scenario && scenario_sections_loaded() != 0);
 	for (uint32_t k = 0; k < Player::count; ++k) civs[k] = -1;
 	std::memmove(civ3::raw_bytes(leader), saved_leader, sizeof(CustomLeader));
@@ -219,12 +218,11 @@ int32_t set_up(int32_t mode) {
 		}
 		if (screen_civ == s->civilization_count) screen_civ = draw_screen_civ(civs);
 	} else {
-		civ3::storage_t<int32_t> chosen_civilization_storage{};
-		const Local<int32_t> chosen_civilization = civ3::local_view<int32_t>(chosen_civilization_storage);
+		int32_t chosen_civilization{};
 		civ3::game::Interface& ui = civ3::game::the_interface();
 		ui.player_setup_open();
 		const bool cancelled =
-			ui.player_setup_run(chosen_civilization.ptr(), civs.ptr().as<int32_t>(), civ3::cast<CustomLeader*>(leader), mode == mode_new) != screen_done;
+			ui.player_setup_run(&chosen_civilization, civ3::cast<int32_t*>(civs), civ3::cast<CustomLeader*>(leader), mode == mode_new) != screen_done;
 		screen_civ = chosen_civilization;
 		for (int32_t k = 0; k < map->civ_count; ++k)
 			if (civ_at(k) != 0 && civ_at(k) != -1) ++count;
@@ -283,15 +281,15 @@ int32_t set_up(int32_t mode) {
 	} else {
 		// The scenario's start locations, of player 0 on, any for the
 		// random civilization.
-		civ3::storage_t<int32_t[Player::count]> scenario_civs_storage{};
-		const SetupCivilizations scenario_civs = civ3::local_view<int32_t[Player::count]>(scenario_civs_storage);
+		int32_t scenario_civs_storage[Player::count]{};
+		const SetupCivilizations scenario_civs = scenario_civs_storage;
 		for (uint32_t k = 0; k < Player::count; ++k) scenario_civs[k] = -1;
 		scenario_civs[0] = screen_civ;
 		for (int32_t k = 1; k < count; ++k) {
 			const int32_t v = civ_at(k - 1);
 			scenario_civs[k] = v == s->civilization_count ? any_civilization : v;
 		}
-		map::set_up_scenario(map, count, scenario_civs.ptr().as<int32_t>());
+		map::set_up_scenario(map, count, civ3::cast<int32_t*>(scenario_civs));
 		screen_civ = scenario_civs[0];
 		for (int32_t k = 1; k < count; ++k) {
 			const int32_t v = scenario_civs[k];
@@ -299,11 +297,11 @@ int32_t set_up(int32_t mode) {
 		}
 		ng->seed = 0;
 	}
-	if (prefs::read_int(::civ3::source_literals::str_grid_on.ptr().as<const char>(), 0, 0) != 0)
+	if (prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_grid_on.ptr()), 0, 0) != 0)
 		civ3::game::the_interface().show_grid();
 	const uint32_t steps = static_cast<uint32_t>(count + (scenario_sections_loaded() != 0 ? steps_scenario : steps_generated));
 	civ3::game::the_interface().progress_begin(steps);
-	start_players(count, civs.ptr().as<int32_t>(), screen_civ, by_value<CustomLeader>{leader}, false);
+	start_players(count, civ3::cast<int32_t*>(civs), screen_civ, by_value<CustomLeader>{leader}, false);
 	const int32_t screen_player = civ3::game::the_interface().screen_player();
 	initialize_map_music(static_cast<uint32_t>(screen_player), static_cast<uint32_t>(player(screen_player)->era), uint8_t{1});
 	ng->final_civs[0] = screen_civ;

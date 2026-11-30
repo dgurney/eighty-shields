@@ -15,11 +15,11 @@ struct HistoryTurn {
 	int32_t turn;                      // 0x08
 	int32_t year;                      // 0x0c, 1 for year 0
 	int32_t count;                     // 0x10
-	gaddr<int32_t> players;            // 0x14
-	gaddr<int32_t> power;              // 0x18
-	gaddr<int32_t> scores;             // 0x1c
-	gaddr<int32_t> cultures;           // 0x20
-	gaddr<int32_t> victory_points;     // 0x24, null unless victory points enabled (Game::flags & 0x26000)
+	int32_t* players;            // 0x14
+	int32_t* power;              // 0x18
+	int32_t* scores;             // 0x1c
+	int32_t* cultures;           // 0x20
+	int32_t* victory_points;     // 0x24, null unless victory points enabled (Game::flags & 0x26000)
 	CIV3_FIELDS(vtable, next, turn, year, count, players, power, scores, cultures, victory_points)
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 };
@@ -39,7 +39,7 @@ struct History {
 
 namespace score {
 
-int32_t turn_score(int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content, gaddr<int32_t> territory, gaddr<int32_t> future_techs);
+int32_t turn_score(int32_t player, int32_t* happy, int32_t* content, int32_t* territory, int32_t* future_techs);
 void update_averages(Game* game);
 int32_t culture_to_win(Game* game);
 
@@ -51,8 +51,8 @@ void record_turn(History* h);
 void rank_cities(History* h);
 void add_turn(History* h);
 HistoryTurn* construct_turn(HistoryTurn* t, int32_t turn, int32_t year, int32_t count);
-int32_t write(History* h, gaddr<uint8_t> bytes);
-int32_t read(History* h, gaddr<const uint8_t> bytes);
+int32_t write(History* h, uint8_t* bytes);
+int32_t read(History* h, const uint8_t* bytes);
 int32_t record_size(History* h);
 
 } // namespace history

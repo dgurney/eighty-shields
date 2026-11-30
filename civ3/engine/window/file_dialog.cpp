@@ -26,7 +26,6 @@ namespace {
 
 namespace dialog = platform::dialog;
 using civ3::FileDialog;
-using civ3::gaddr;
 
 // The filter's pairs, up to the empty string after them.
 std::vector<dialog::Filter> filters(FileDialog* d) {
@@ -54,7 +53,7 @@ std::vector<dialog::Filter> filters(FileDialog* d) {
 	return out;
 }
 
-gaddr<char> choose(FileDialog* d, dialog::Kind kind, bool name) {
+char* choose(FileDialog* d, dialog::Kind kind, bool name) {
 	// A name to start at is the file's too.
 	if (!d->title.empty()) {
 		const std::string_view title = d->title.view();
@@ -70,21 +69,21 @@ gaddr<char> choose(FileDialog* d, dialog::Kind kind, bool name) {
 	const std::optional<std::string> chosen =
 		dialog::choose({kind, filters(d), std::string(d->file.view()), std::string(d->folder.view()),
 		                   std::string(d->extension.view())});
-	if (!chosen) return gaddr<char>(nullptr);
+	if (!chosen) return static_cast<char*>(nullptr);
 	// At most MAX_PATH bytes with the NUL, as the header says, so both fit.
 	d->file.assign(*chosen);
 	const size_t slash = chosen->rfind('\\');
 	d->title.assign(slash == std::string::npos ? *chosen : chosen->substr(slash + 1));
-	return gaddr<char>(name ? d->title.ptr() : d->file.ptr());
+	return static_cast<char*>(name ? d->title.ptr() : d->file.ptr());
 }
 
 } // namespace
 
-gaddr<char> civ3::file_dialog::save(FileDialog* dialog, bool name, uint32_t) {
+char* civ3::file_dialog::save(FileDialog* dialog, bool name, uint32_t) {
 	return choose(dialog, dialog::Kind::save, name);
 }
 
-gaddr<char> civ3::file_dialog::open(FileDialog* dialog, bool name, uint32_t) {
+char* civ3::file_dialog::open(FileDialog* dialog, bool name, uint32_t) {
 	return choose(dialog, dialog::Kind::open, name);
 }
 
@@ -97,8 +96,8 @@ void append(char* to, const char* text) {
 }
 
 // The text, of at most `max` characters, strcat onto the emptied field.
-template <size_t N> int32_t set(civ3::FixedString<N>& field, gaddr<const char> input, uint32_t max) {
-	const char* const text = civ3::chars(input);
+template <size_t N> int32_t set(civ3::FixedString<N>& field, const char* input, uint32_t max) {
+	const char* const text = input;
 	if (text && std::strlen(text) > max) return 3;
 	field[0] = 0;
 	if (text) field.append(text);
@@ -128,34 +127,34 @@ FileDialog* civ3::file_dialog::destroy(FileDialog* self, uint32_t flags) {
 	return self;
 }
 
-int32_t civ3::file_dialog::add_filter(FileDialog* self, gaddr<const char> patterns, gaddr<const char> description) {
+int32_t civ3::file_dialog::add_filter(FileDialog* self, const char* patterns, const char* description) {
 	if (!description || !patterns) return 3;
-	const int32_t room = 0x104 - static_cast<int32_t>(std::strlen(civ3::chars(description))) -
-	                     static_cast<int32_t>(std::strlen(civ3::chars(patterns)));
+	const int32_t room = 0x104 - static_cast<int32_t>(std::strlen(description)) -
+	                     static_cast<int32_t>(std::strlen(patterns));
 	if (room < static_cast<int32_t>(self->filter_end - self->filter.ptr())) return 4;
 	// Each string goes after the last, the end moved past its NUL and an
 	// empty string left there. The end is read anew after each copy, as a
 	// pair that fills the filter writes over it.
-	const auto add = [&](gaddr<const char> text) {
-		append(civ3::chars(self->filter_end), civ3::chars(text));
-		const gaddr<char> end = self->filter_end;
-		self->filter_end = end + static_cast<int32_t>(std::strlen(civ3::chars(end))) + 1;
-		civ3::chars(self->filter_end)[0] = 0;
+	const auto add = [&](const char* text) {
+		append(self->filter_end, text);
+		char* const end = self->filter_end;
+		self->filter_end = end + static_cast<int32_t>(std::strlen(end)) + 1;
+		self->filter_end[0] = 0;
 	};
 	add(description);
 	add(patterns);
 	return 0;
 }
 
-int32_t civ3::file_dialog::set_extension(FileDialog* self, gaddr<const char> extension) {
+int32_t civ3::file_dialog::set_extension(FileDialog* self, const char* extension) {
 	return set(self->extension, extension, 3);
 }
 
 // A title of all 0x104 bytes passes the check, and its NUL goes on past the
 // field into unknown_20c's first byte, as the original's strcat puts it.
-int32_t civ3::file_dialog::set_title(FileDialog* self, gaddr<const char> title) {
-	if (title && std::strlen(chars(title)) == self->title.capacity) {
-		self->title.assign_n(chars(title), self->title.capacity);
+int32_t civ3::file_dialog::set_title(FileDialog* self, const char* title) {
+	if (title && std::strlen(title) == self->title.capacity) {
+		self->title.assign_n(title, self->title.capacity);
 		self->unknown_20c[0] = 0;
 		return 0;
 	}

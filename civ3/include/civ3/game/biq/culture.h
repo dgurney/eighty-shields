@@ -24,11 +24,11 @@ struct Culture {
 
 namespace culture {
 
-int32_t read(Culture* r, gaddr<CrtFile> file);
+int32_t read(Culture* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Culture* r, gaddr<CrtFile> file);
+int32_t write(Culture* r, CrtFile* file);
 
 } // namespace culture
 

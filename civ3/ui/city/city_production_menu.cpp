@@ -3,7 +3,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/state.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/scenario.h"
@@ -47,7 +47,7 @@ int32_t unit_count() { return static_cast<int32_t>(static_cast<uint32_t>(civ3::t
 // " (3turns)", or " (3 turns)" with a space after the digits, which the
 // picker has in its order's unit's item and its improvements' (not in its
 // order's improvement's or its units').
-void item_text(gaddr<char> name) {
+void item_text(char* name) {
 	civ3::temp_str()[0] = 0;
 	civ3::temp_append(name);
 }
@@ -60,7 +60,7 @@ void item_turns(int32_t turns, bool spaced) {
 	temp_str().append(digits);
 	if (spaced) civ3::temp_append(::civ3::source_literals::str_space.ptr());
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
-	civ3::temp_append(engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[label / sizeof(uint32_t)]).as<const char>());
+	civ3::temp_append(civ3::cast<const char*>(engine::text_buffer_check_ptr(&the_text_buffer(), text_labels()[label / sizeof(uint32_t)])));
 	civ3::temp_append(::civ3::source_literals::str_close_paren.ptr());
 }
 
@@ -114,11 +114,11 @@ struct Menu {
 	int32_t order_type{};
 	int32_t order_id{};
 
-	void text(gaddr<char> name) { item_text(name); }
+	void text(char* name) { item_text(name); }
 	void turns(int32_t turns) { item_turns(turns, false); }
 
 	void add(int32_t link, Sprite* icon) {
-		context_menu_add_item(menu, link, civ3::temp_str().ptr().as<int8_t>(), false, icon);
+		context_menu_add_item(menu, link, civ3::cast<int8_t*>(civ3::temp_str().ptr()), false, icon);
 	}
 
 	// A unit's item: its icon of the city's owner's kind in the screen
@@ -132,7 +132,7 @@ struct Menu {
 		Sprite* icon = &the_unit_icons()[static_cast<int32_t>(index)];
 		const int32_t scheme = player(static_cast<uint32_t>(civ3::the_main_screen().screen_player))->colour;
 		uint8_t colours[0x40 * 3]{};
-		recolour_icon(player_palette(scheme), icon, local_view<uint8_t[0x40 * 3]>(colours).ptr());
+		recolour_icon(player_palette(scheme), icon, colours);
 		add(link, icon);
 	}
 
@@ -154,7 +154,7 @@ struct Menu {
 void city_production_menu(City* city, ContextMenu* menu) {
 	Menu m{city, menu};
 	context_menu_create(m.menu, nullptr);
-	civ3::cities::get_order(m.city, local_view<int32_t>(m.order_type).ptr(), local_view<int32_t>(m.order_id).ptr());
+	civ3::cities::get_order(m.city, &(m.order_type), &(m.order_id));
 	if (m.order_type == City::unit) m.unit(m.order_id);
 	else if (m.order_type == City::improvement) m.building(m.order_id);
 	each_unit_type([&](int32_t t) {
@@ -171,11 +171,9 @@ void city_production_menu(City* city, ContextMenu* menu) {
 
 void city_production_picker(City* city, Picker* picker) {
 
-	civ3::storage_t<int32_t> order_type_storage{};
-	const Local<int32_t> order_type = civ3::local_view<int32_t>(order_type_storage);
-	civ3::storage_t<int32_t> order_id_storage{};
-	const Local<int32_t> order_id = civ3::local_view<int32_t>(order_id_storage);
-	cities::get_order(city, order_type.ptr(), order_id.ptr());
+	int32_t order_type{};
+	int32_t order_id{};
+	cities::get_order(city, &order_type, &order_id);
 	const int32_t type = order_type, id = order_id;
 	Civilopedia* pedia = &the_civilopedia();
 	const auto add = [&](int32_t link) { picker_add(picker, temp_str().ptr(), link); };

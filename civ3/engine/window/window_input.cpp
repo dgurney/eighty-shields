@@ -6,7 +6,7 @@
 #include "civ3/engine/window_hooks.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "platform/input.h"
 
 namespace civ3::engine {
@@ -108,14 +108,14 @@ void pointer_event(PointerWindow& window, uint32_t x, uint32_t y, uint32_t alter
 	}
 
 	UiRect rectangle_storage{};
-	UiRect* rectangle = civ3::local_view<UiRect>(rectangle_storage);
-	civ3::storage_t<uint32_t> detail_storage{};
-	civ3::storage_t<uint32_t> id_storage{};
-	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage), detail = civ3::local_view<uint32_t>(detail_storage);
-	const int32_t hit = civ3::ui::region_map_at_rect(&window.regions, static_cast<int32_t>(x), static_cast<int32_t>(y), id.ptr(), detail.ptr(), rectangle);
+	UiRect* rectangle = &rectangle_storage;
+	uint32_t detail_storage{};
+	uint32_t id_storage{};
+	uint32_t& id = id_storage, &detail = detail_storage;
+	const int32_t hit = civ3::ui::region_map_at_rect(&window.regions, static_cast<int32_t>(x), static_cast<int32_t>(y), &id, &detail, rectangle);
 	bool handled = false;
 	if (hit >= 0)
-		handled = (window.*on_region)(id.get(), detail.get(), rectangle) != 0;
+		handled = (window.*on_region)(uint32_t{id}, uint32_t{detail}, rectangle) != 0;
 	if (!handled) (window.*on_window)(x, y);
 	notify(window.event_hooks[static_cast<int32_t>(normal_hook)]);
 }

@@ -6,7 +6,7 @@
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "jgl/graphsy.h"
 
 namespace civ3::engine {
@@ -17,7 +17,7 @@ uint32_t engine_release_jgl() {
 	return 0;
 }
 
-WindowGraphics* engine_load_jgl(gaddr<const char> path) {
+WindowGraphics* engine_load_jgl(const char* path) {
 	// WinMain (0x0056c30b) requests the linked JGL implementation by name.
 	if (!path) return nullptr;
 	WindowGraphics* graphics = civ3::cast<WindowGraphics*>(jgl::open_graphics());
@@ -30,7 +30,7 @@ uint32_t engine_ui_init() {
 	// Its region-table destructors flush timer messages even with no active
 	// timer. Keep this lifetime: an empty drawing surface still pumps events.
 	Surface temporary_storage{};
-	Surface* temporary = civ3::local_view<Surface>(temporary_storage);
+	Surface* temporary = &temporary_storage;
 	surface_construct(temporary);
 	for (uint32_t i = 0; i < 4; ++i) modal_windows()[i] = nullptr;
 	debug_trace();

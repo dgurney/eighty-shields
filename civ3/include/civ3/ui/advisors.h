@@ -39,15 +39,15 @@ namespace ui {
 // `value_at`, the line's parse position at `line_at`; it returns whether
 // the section opened. Or its lines skipped while script_line_skip, called
 // on `self`, says so.
-bool advisor_say_script(gaddr<const char> name, gaddr<char> into, gaddr<gaddr<char>> line_at, gaddr<int32_t> other_at, gaddr<int32_t> value_at);
-void advisor_say_skipping(gaddr<const void> self, gaddr<const char> name, gaddr<char> into);
+bool advisor_say_script(const char* name, char* into, char** line_at, int32_t* other_at, int32_t* value_at);
+void advisor_say_skipping(const void* self, const char* name, char* into);
 
 // A script line's condition (0x0049dca0) read from `line`: up to twice,
 // an advisor's name (one of the six tabs') and a mood (one of the four),
 // each where the line starts with it, case aside, and then skipped with
 // the spaces after it; their indexes kept at `advisor` and `mood` (0 where
 // none is found), either of which may be null.
-void advisors_evaluate(AdvisorsForm* self, gaddr<char> line, gaddr<int32_t> advisor, gaddr<int32_t> mood);
+void advisors_evaluate(AdvisorsForm* self, char* line, int32_t* advisor, int32_t* mood);
 
 // The foreign advisor's next word on the diplomacy screen with `other`
 // (0x0042b2a0) into its trade word: the condition's value cleared, then
@@ -57,7 +57,7 @@ void advisor_say(AdvisorWords* self, int32_t other);
 // An advisor's word (0x0042b520, not for advisor 6, which has none): its
 // text emptied, then the first line of the script's section `name`, where
 // it opens.
-void advisor_say_key(AdvisorWords* self, int32_t advisor, gaddr<const char> name);
+void advisor_say_key(AdvisorWords* self, int32_t advisor, const char* name);
 
 // The foreign advisor's word on the diplomacy screen with `other`
 // (0x00427fc0) into `text`, of the kind its turn has (0x104):
@@ -70,7 +70,7 @@ void advisor_say_key(AdvisorWords* self, int32_t advisor, gaddr<const char> name
 // quarters); its science (8); and the player's best unit, which it fears
 // (9). Each is a section of the script (DIPLOADVICE...), its parameters
 // set first. Whether one was said.
-bool foreign_advisor_word(AdvisorWords* self, gaddr<char> text, int32_t other);
+bool foreign_advisor_word(AdvisorWords* self, char* text, int32_t other);
 
 // An advisor's rare quip (0x0042a9b0), one time in 500 of
 // rand: from one of eight that rand picks, then each after it, the first
@@ -85,11 +85,11 @@ bool advisor_quip(AdvisorWords* self, int32_t advisor);
 
 // Each advisor's next word into `text`, by how many it has said
 // (civ3/ui/advisor_advice.cpp). Whether one was said.
-bool domestic_advisor_advice(AdvisorWords* self, gaddr<char> text);
-bool trade_advisor_advice(AdvisorWords* self, gaddr<char> text);
-bool culture_advisor_advice(AdvisorWords* self, gaddr<char> text);
-bool science_advisor_advice(AdvisorWords* self, gaddr<char> text);
-bool military_advisor_advice(AdvisorWords* self, gaddr<char> text);
+bool domestic_advisor_advice(AdvisorWords* self, char* text);
+bool trade_advisor_advice(AdvisorWords* self, char* text);
+bool culture_advisor_advice(AdvisorWords* self, char* text);
+bool science_advisor_advice(AdvisorWords* self, char* text);
+bool military_advisor_advice(AdvisorWords* self, char* text);
 
 // An advisor's word on its screen (0x0042b310), by advisor (0
 // domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5 science; 6 none):

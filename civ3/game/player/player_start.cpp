@@ -31,7 +31,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 
 namespace {
 
@@ -40,7 +40,6 @@ using civ3::Game;
 using civ3::IdList;
 using civ3::MapBuilding;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Scenario;
 using civ3::Unit;
 using civ3::biq::Civilization;

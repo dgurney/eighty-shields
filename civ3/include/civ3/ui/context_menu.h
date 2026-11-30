@@ -33,11 +33,11 @@ static_assert(sizeof(ContextMenuMarkedColors) == 8);
 
 // Menu item (0x1c bytes): text split at '|', with '&' stripped for its mnemonic key.
 struct MenuItem {
-	gaddr<int8_t> text;                // 0x00, heap string, or null for a free slot
-	gaddr<int8_t> after_bar;           // 0x04, text after '|' (shortcut), or null
+	int8_t* text;                // 0x00, heap string, or null for a free slot
+	int8_t* after_bar;           // 0x04, text after '|' (shortcut), or null
 	int32_t id;                        // 0x08, -1 for none
 	uint32_t flags;                    // 0x0c, MenuItem::Flag
-	gaddr<int8_t> key;                 // 0x10, mnemonic letter after '&', or null
+	int8_t* key;                 // 0x10, mnemonic letter after '&', or null
 	Sprite* icon;                // 0x14
 	int32_t marked;                    // 0x18, 1 uses menu_item_colors
 	CIV3_FIELDS(text, after_bar, id, flags, key, icon, marked)
@@ -69,7 +69,7 @@ struct ContextMenu {
 	MenuItem items[0x100];      // 0x0578
 	int32_t unknown_2178;              // 0x2178
 	int32_t run_flag;                  // 0x217c, modal loop flag passed to open
-	Code<uint32_t(int32_t, gaddr<void>)> hook; // 0x2180, cdecl (item, menu)
+	Code<uint32_t(int32_t, void*)> hook; // 0x2180, cdecl (item, menu)
 	int32_t count;                     // 0x2184, slots in use (including separators)
 	int32_t text_width;                // 0x2188
 	int32_t row_height;                // 0x218c
@@ -105,7 +105,7 @@ struct ContextMenu {
 namespace ui {
 
 // Adds an item ("text|shortcut" with '&' mnemonic), returning ContextMenu::Error.
-int32_t context_menu_add_item(ContextMenu* self, int32_t id, gaddr<int8_t> text, bool checked, Sprite* icon);
+int32_t context_menu_add_item(ContextMenu* self, int32_t id, int8_t* text, bool checked, Sprite* icon);
 int32_t context_menu_add_separator(ContextMenu* self, int32_t id);
 // Lays out and runs the modal menu at (x, y); returns the chosen item or -1.
 int32_t context_menu_open(ContextMenu* self, int32_t x, int32_t y, int32_t flag);
@@ -127,7 +127,7 @@ void context_menu_reset(ContextMenu* self);
 // 0x0061a410
 void context_menu_clear_items(ContextMenu* self);
 // 0x0061a110
-int32_t context_menu_add_item_and_set_color(ContextMenu* self, int32_t id, gaddr<int8_t> text, int32_t mark);
+int32_t context_menu_add_item_and_set_color(ContextMenu* self, int32_t id, int8_t* text, int32_t mark);
 
 // 0x0061a220 / 0x0061a280
 int32_t context_menu_hide(ContextMenu* self, int32_t index);
@@ -146,7 +146,7 @@ int32_t context_menu_find(ContextMenu* self, int32_t id);
 // 0x0061af30
 void context_menu_measure_item(ContextMenu* self, int32_t index);
 // 0x0061b0c0
-void context_menu_measure(ContextMenu* self, gaddr<const char> text);
+void context_menu_measure(ContextMenu* self, const char* text);
 // 0x0061b200
 int32_t context_menu_chosen(ContextMenu* self);
 // 0x0061a880

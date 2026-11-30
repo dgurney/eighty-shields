@@ -5,20 +5,20 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/raw.h"
 
 namespace {
 CIV3_GLOBAL(legacy_default_font, legacy_font_default, civ3::DrawingFont*);
 
-uint8_t first_byte(civ3::gaddr<const char> text) { return static_cast<uint8_t>(civ3::chars(text)[0]); }
+uint8_t first_byte(const char* text) { return static_cast<uint8_t>(text[0]); }
 
-uint32_t binary(civ3::gaddr<const char> text) {
+uint32_t binary(const char* text) {
 	uint32_t value=0;
 	for (uint8_t ch=first_byte(text);ch=='0'||ch=='1';text+=1,ch=first_byte(text)) value=value*2+ch-'0';
 	return value;
 }
-uint32_t hexadecimal(civ3::gaddr<const char> text) {
+uint32_t hexadecimal(const char* text) {
 	uint32_t value=0;
 	for (;;) {
 		const uint8_t ch=first_byte(text);
@@ -32,9 +32,9 @@ uint32_t hexadecimal(civ3::gaddr<const char> text) {
 	}
 }
 }
-uint32_t civ3::engine::parse_binary(const gaddr<const char> text) {return binary(text);}
-uint32_t civ3::engine::parse_hexadecimal(const gaddr<const char> text) {return hexadecimal(text);}
-uint32_t civ3::engine::parse_engine_number(gaddr<char> text) {
+uint32_t civ3::engine::parse_binary(const char* const text) {return binary(text);}
+uint32_t civ3::engine::parse_hexadecimal(const char* const text) {return hexadecimal(text);}
+uint32_t civ3::engine::parse_engine_number(char* text) {
 	if (first_byte(text)=='0') {
 		text+=1;
 		const uint8_t prefix=first_byte(text);
@@ -44,10 +44,10 @@ uint32_t civ3::engine::parse_engine_number(gaddr<char> text) {
 	}
 	return civ3::crt::read_decimal(text);
 }
-void civ3::engine::swap_dwords(gaddr<uint32_t> first, gaddr<uint32_t> second) {
-	if (first != second) swap(deref(first), deref(second));
+void civ3::engine::swap_dwords(uint32_t* first, uint32_t* second) {
+	if (first != second) std::swap((*first), (*second));
 }
-civ3::gaddr<const char> civ3::engine::find_character_back(const gaddr<const char> first, gaddr<const char> last, const uint8_t ch) {
+const char* civ3::engine::find_character_back(const char* const first, const char* last, const uint8_t ch) {
 
 	if (!first||!last) return nullptr;
 	for (uint32_t remaining=static_cast<uint32_t>(last-first);remaining;--remaining,last-=1) if (first_byte(last)==ch) return last;
@@ -62,7 +62,7 @@ uint32_t civ3::engine::integer_square_root(const int32_t value) {
 		guess=next;
 	}
 }
-void civ3::engine::fill16(gaddr<uint8_t> dest, const uint16_t word, const uint32_t count) {
+void civ3::engine::fill16(uint8_t* dest, const uint16_t word, const uint32_t count) {
 
 	if (count&1) {civ3::store<uint16_t>(civ3::raw_bytes(dest), word);dest+=2;}
 	const uint32_t pair=word|(static_cast<uint32_t>(word)<<16);

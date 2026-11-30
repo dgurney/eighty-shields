@@ -10,7 +10,7 @@
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/mp_setup.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/poll.h"
 
@@ -53,9 +53,6 @@ namespace {
 // lstrcpynA takes them (its count, 0x0046fa9e).
 constexpr uint32_t city_name_copied = 0x18;
 
-// Whether the screen's window is shown: a view of a class that begins with
-// its window, or a pointer to one.
-
 // The city screen redrawn where it is shown.
 void refresh_city_form() {
 	if (civ3::engine::is_window_shown(&the_city_form())) ui::window_refresh(civ3::cast<Form*>(the_city_form()));
@@ -87,7 +84,7 @@ void save_path(civ3::FixedString<save_path_room>& path, std::string_view name) {
 	path[0] = 0;
 	const std::string folder = platform::file::current_directory();
 	if (folder.size() < 0x104) path.assign(folder);
-	path.append(civ3::chars(::source_literals::str_saves_folder.ptr()));
+	path.append((::source_literals::str_saves_folder.ptr()));
 	path.append(name);
 }
 
@@ -211,13 +208,13 @@ void handle_message(MpObject* self, MessageHead* m) {
 	case MessageKind::governor: {
 		GovernorMessage* g = civ3::cast<GovernorMessage*>(m);
 		// Its two arrays copied into the frame, as governor_apply takes them.
-		civ3::storage_t<int32_t[14]> general_storage{};
-		auto&& general = civ3::local_view<int32_t[14]>(general_storage);
-		civ3::storage_t<int32_t[30]> production_storage{};
-		auto&& production = civ3::local_view<int32_t[30]>(production_storage);
+		int32_t general_storage[14]{};
+		auto&& general = general_storage;
+		int32_t production_storage[30]{};
+		auto&& production = production_storage;
 		for (uint32_t k = 0; k < 30; ++k) production[k] = g->production[k];
 		for (uint32_t k = 0; k < 14; ++k) general[k] = g->general[k];
-		ui::governor_apply(&the_governor(), g->city, g->player, general.ptr().as<int32_t>(), production.ptr().as<int32_t>());
+		ui::governor_apply(&the_governor(), g->city, g->player, civ3::cast<int32_t*>(general), civ3::cast<int32_t*>(production));
 		return;
 	}
 	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(self, m); return;

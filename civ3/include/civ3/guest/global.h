@@ -1,6 +1,6 @@
 // The game's mutable globals: each is registered under its original address,
 // which value hashing and pointer identities read, and reached by an accessor
-// that returns the variable's view or proxy.
+// that returns a reference to the variable.
 //
 // A global used by one file is private to it: CIV3_GLOBAL or
 // CIV3_GLOBAL_INIT in that file's unnamed namespace. A global several files
@@ -19,34 +19,11 @@
 
 namespace civ3 {
 
-namespace detail {
+// A global is the variable itself.
+template <class T> using global_t = T&;
 
-template <class T> struct global_proxy {
-	using type = proxy_t<T>;
-};
-// A global scalar or address is the variable itself: its storage is a T
-// of its own.
-template <class T> requires(std::is_arithmetic_v<T> || std::is_enum_v<T>) struct global_proxy<T> {
-	using type = T&;
-};
-template <class V> struct global_proxy<gaddr<V>> {
-	using type = gaddr<V>&;
-};
-template <class T> requires(std::is_array_v<T> && (std::is_arithmetic_v<std::remove_all_extents_t<T>> ||
-                                                    std::is_enum_v<std::remove_all_extents_t<T>>))
-struct global_proxy<T> {
-	using type = T&;
-};
-template <class T> requires requires { typename T::Layout; } struct global_proxy<T> {
-	using type = T;
-};
-
-} // namespace detail
-
-template <class T> using global_t = typename detail::global_proxy<T>::type;
-
-// The address of a global: a proxy's place, an array's first element, or
-// the object.
+// The address of a global: its text's first character, an array's first
+// element, or the object.
 template <auto Accessor> auto global_ptr() {
 	decltype(auto) g = Accessor();
 	if constexpr (requires { g.ptr(); }) return g.ptr();
@@ -60,11 +37,11 @@ template <auto Accessor> auto global_ptr() {
 // initial value may name a literal or another global.
 #define CIV3_GLOBAL_INITIALIZER(T, ...) \
 	[](void* dst) { \
-		const struct { ::civ3::storage_t<T> value; } initial{__VA_ARGS__}; \
+		const struct { std::type_identity_t<T> value; } initial{__VA_ARGS__}; \
 		std::memcpy(dst, &initial.value, sizeof(initial.value)); \
 	}
 
-#define CIV3_GLOBAL_STORAGE(ns, name, ...) (&::civ3::detail::variable<::ns::globals::name, ::civ3::storage_t<__VA_ARGS__>>)
+#define CIV3_GLOBAL_STORAGE(ns, name, ...) (&::civ3::detail::variable<::ns::globals::name, std::type_identity_t<__VA_ARGS__>>)
 #define CIV3_GLOBAL_ACCESS(accessor, place, ...) \
 	inline ::civ3::global_t<__VA_ARGS__> accessor() { \
 		return ::civ3::detail::Backing::at_storage<::civ3::global_t<__VA_ARGS__>>(place); \
@@ -73,15 +50,15 @@ template <auto Accessor> auto global_ptr() {
 #define CIV3_GLOBAL_IN(ns, accessor, name, ...) \
 	CIV3_GLOBAL_ACCESS(accessor, CIV3_GLOBAL_STORAGE(ns, name, __VA_ARGS__), __VA_ARGS__) \
 	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(binding_, accessor){::ns::globals::name, \
-		CIV3_GLOBAL_STORAGE(ns, name, __VA_ARGS__), sizeof(::civ3::storage_t<__VA_ARGS__>)}
+		CIV3_GLOBAL_STORAGE(ns, name, __VA_ARGS__), sizeof(std::type_identity_t<__VA_ARGS__>)}
 #define CIV3_GLOBAL_INIT_IN(ns, accessor, name, T, ...) \
 	CIV3_GLOBAL_ACCESS(accessor, CIV3_GLOBAL_STORAGE(ns, name, T), T) \
 	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(binding_, accessor){::ns::globals::name, \
-		CIV3_GLOBAL_STORAGE(ns, name, T), sizeof(::civ3::storage_t<T>), CIV3_GLOBAL_INITIALIZER(T, __VA_ARGS__)}
+		CIV3_GLOBAL_STORAGE(ns, name, T), sizeof(std::type_identity_t<T>), CIV3_GLOBAL_INITIALIZER(T, __VA_ARGS__)}
 
 // A member of an owner struct, named after its original symbol.
 #define CIV3_SHARED_CHECK(owner, name, ...) \
-	static_assert(std::is_same_v<decltype(owner.name), ::civ3::storage_t<__VA_ARGS__>>, \
+	static_assert(std::is_same_v<decltype(owner.name), std::type_identity_t<__VA_ARGS__>>, \
 	              "an owner's member holds its global's storage");
 #define CIV3_SHARED_IN(ns, accessor, owner, name, ...) \
 	CIV3_SHARED_CHECK(owner, name, __VA_ARGS__) \
@@ -100,4 +77,4 @@ template <auto Accessor> auto global_ptr() {
 #define CIV3_GLOBAL_PART(accessor, name, T, place) \
 	CIV3_GLOBAL_ACCESS(accessor, (place), T) \
 	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(part_, accessor){::civ3::globals::name, (place), \
-		sizeof(::civ3::storage_t<T>), nullptr, true}
+		sizeof(std::type_identity_t<T>), nullptr, true}

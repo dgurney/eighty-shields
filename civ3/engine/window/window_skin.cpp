@@ -1,13 +1,13 @@
 // The frame's default sprite pointers, copied in the caller's order.
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 
 namespace civ3::engine {
 
-void window_frame_set_defaults(gaddr<Sprite*> source) {
+void window_frame_set_defaults(Sprite** source) {
 	if (!source) return;
-	auto&& input = civ3::elements(source);
+	auto&& input = source;
 	auto& output = window_frame_defaults();
 	// Keep the assignment order as well as the permutation: callers pass
 	// a guest array and a later load can observe an earlier aliased store.

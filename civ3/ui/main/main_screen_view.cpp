@@ -12,7 +12,7 @@
 #include "civ3/game/audio.h"
 #include "civ3/ui/preferences_screen.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/main_screen.h"
@@ -75,7 +75,7 @@ uint8_t main_screen_unit_on_screen(MainScreen* self, Unit* u, int32_t margin_x, 
 	return main_screen_tile_on_screen(self, u->x, u->y, margin_x, margin_y);
 }
 
-uint8_t main_screen_tile_from_point(MainScreen* self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x, gaddr<int32_t> tile_y) {
+uint8_t main_screen_tile_from_point(MainScreen* self, int32_t sx, int32_t sy, int32_t* tile_x, int32_t* tile_y) {
 	const int32_t hh = tile_height() / 2, hw = tile_width() / 2;
 	const int32_t px = (self->scroll_x + sx) * hh, py = (self->scroll_y + sy) * hw;
 	const int32_t cell = 2 * hw * hh, mid = cell / 2;
@@ -89,12 +89,12 @@ uint8_t main_screen_tile_from_point(MainScreen* self, int32_t sx, int32_t sy, ga
 	Map* map = &the_map();
 	int32_t x = down + across - 1;
 	if (map->wrap_flags & Map::wraps_x) x = civ3::map::wrap_coord(x, map->width, true);
-	deref(tile_x) = x;
+	(*tile_x) = x;
 	int32_t y = down - across - 1;
 	if (map->wrap_flags & Map::wraps_y) y = civ3::map::wrap_coord(y, map->height, true);
-	deref(tile_y) = y;
+	(*tile_y) = y;
 	// 1 where the point is off the map.
-	const int32_t tx = deref(tile_x);
+	const int32_t tx = (*tile_x);
 	return !(tx >= 0 && tx < map->width && y >= 0 && y < map->height);
 }
 
@@ -180,11 +180,11 @@ void main_screen_scroll_to(MainScreen* self, int32_t px, int32_t py, int32_t, ui
 	self->screen_tile_bottom = last_y;
 }
 
-void main_screen_tile_size(MainScreen* self, gaddr<int32_t> width, gaddr<int32_t> height) {
+void main_screen_tile_size(MainScreen* self, int32_t* width, int32_t* height) {
 	const int32_t speed = self->scroll_speed < 0 ? 0 : self->scroll_speed > 2 ? 2 : self->scroll_speed;
 	self->scroll_speed = speed;
 	// The step of a scroll by the speed: a whole tile, half or a quarter.
-	const auto put = [&](gaddr<int32_t> to, int32_t full, int32_t shift) { deref(to) = full >> shift; };
+	const auto put = [&](int32_t* to, int32_t full, int32_t shift) { (*to) = full >> shift; };
 	switch (speed) {
 	case 2: put(width, tile_width(), 0); put(height, tile_height(), 0); return;
 	case 1: put(width, tile_width(), 1); put(height, tile_height(), 1); return;
@@ -217,7 +217,7 @@ void main_screen_reset_units(MainScreen* self) {
 	self->cycle_cursor = 0;
 	// The list's nodes deleted, by their vtables' first slot.
 	UnitIdList* list = &self->selectable;
-	for (UnitIdNode* node = &*list->first; node;) {
+	for (UnitIdNode* node = list->first; node;) {
 		UnitIdNode* next = node->next;
 		node->delete_node(1);
 		node = civ3::cast<UnitIdNode*>(next);
@@ -242,19 +242,19 @@ void main_screen_edge_scroll(MainScreen* self) {
 	if (!platform::window::has_focus()) return;
 	int32_t x = self->scroll_x, y = self->scroll_y;
 
-	civ3::storage_t<int32_t> py_storage{};
-	civ3::storage_t<int32_t> px_storage{};
-	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
-	civ3::storage_t<int32_t> height_storage{};
-	civ3::storage_t<int32_t> width_storage{};
-	const Local<int32_t> width = civ3::local_view<int32_t>(width_storage), height = civ3::local_view<int32_t>(height_storage);
+	int32_t py_storage{};
+	int32_t px_storage{};
+	int32_t& px = px_storage, &py = py_storage;
+	int32_t height_storage{};
+	int32_t width_storage{};
+	int32_t& width = width_storage, &height = height_storage;
 	Window* screen = civ3::cast<Window*>(self);
-	engine::window_from_pointer(screen, px.ptr(), py.ptr());
-	engine::window_to_screen(screen, px.ptr(), py.ptr());
+	engine::window_from_pointer(screen, &px, &py);
+	engine::window_to_screen(screen, &px, &py);
 	UiRect* rect = &screen_map_rect();
 	const int32_t mx = px, my = py;
 	if (mx < 0 || mx >= rect->right - rect->left || my < 0 || my >= rect->bottom - rect->top) return;
-	main_screen_tile_size(self, width.ptr(), height.ptr());
+	main_screen_tile_size(self, &width, &height);
 	const int32_t w = width, h = height;
 	const int32_t across = rect->right - rect->left, down = rect->bottom - rect->top;
 	if (mx >= 0 && mx < 0x10) x += -(w / (mx + 1)) * 2;

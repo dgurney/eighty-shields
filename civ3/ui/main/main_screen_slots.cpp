@@ -13,7 +13,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/game_popup.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
@@ -77,17 +77,17 @@ void main_screen_wheel(MainScreen* self, int32_t delta, int32_t, int32_t) {
 	// The step of a scroll, which the callee writes where the original has
 	// it: the width 8 bytes and the height 4 below the return address.
 
-	civ3::storage_t<int32_t> height_storage{};
-	civ3::storage_t<int32_t> width_storage{};
-	const Local<int32_t> width = civ3::local_view<int32_t>(width_storage), height = civ3::local_view<int32_t>(height_storage);
-	main_screen_tile_size(self, width.ptr(), height.ptr());
+	int32_t height_storage{};
+	int32_t width_storage{};
+	int32_t& width = width_storage, &height = height_storage;
+	main_screen_tile_size(self, &width, &height);
 	int32_t x = self->scroll_x, y = self->scroll_y;
 	// Two steps a notch of the wheel (WHEEL_DELTA, 120), across with Shift.
 	const int32_t notches = delta / -120;
 	if (platform::input::is_key_down(platform::input::Key::shift))
-		x += 2 * notches * width.get();
+		x += 2 * notches * width;
 	else
-		y += 2 * notches * height.get();
+		y += 2 * notches * height;
 	main_screen_scroll_to(self, x, y, 0, uint8_t{0});
 }
 
@@ -106,11 +106,11 @@ int32_t main_screen_end_mode(MainScreen* self) {
 	// bytes below the return address. The target is set only where it is off
 	// the map, where the callee answers 1.
 
-	civ3::storage_t<int32_t> tile_y_storage{};
-	civ3::storage_t<int32_t> tile_x_storage{};
-	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
-	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, tile_x.ptr(), tile_y.ptr()))) {
-		civ3::ui::main_screen_mode_target(self, tile_x.get(), tile_y.get());
+	int32_t tile_y_storage{};
+	int32_t tile_x_storage{};
+	int32_t& tile_x = tile_x_storage, &tile_y = tile_y_storage;
+	if (static_cast<uint32_t>(civ3::ui::main_screen_tile_from_point(self, self->mouse_x, self->mouse_y, &tile_x, &tile_y))) {
+		civ3::ui::main_screen_mode_target(self, tile_x, tile_y);
 		if (self->mode && self->mode != MainScreen::mode_7f00) civ3::ui::main_screen_mode_path(self);
 	}
 	map_range_shown() = 0;
@@ -129,7 +129,7 @@ void main_screen_toggle_zoom(MainScreen* self) {
 	}
 	uint8_t& zoomed = civ3::the_scenario().map_zoomed;
 	zoomed = !zoomed;
-	prefs::write_int(::civ3::source_literals::str_map_zoom.ptr().as<const char>(), zoomed ? 1 : 0, 0);
+	prefs::write_int(civ3::cast<const char*>(::civ3::source_literals::str_map_zoom.ptr()), zoomed ? 1 : 0, 0);
 	main_screen_center_on(self, x - 1, y - 1, 0, 1, uint8_t{0});
 }
 
@@ -175,7 +175,7 @@ void right_click_menu_flip_scroll(ContextMenu* self) {
 void right_click_menu_wheel(ContextMenu* self, int32_t delta, int32_t, int32_t) {
 	// The menu's hook, for its More item, where `delta` goes against the
 	// scroll's direction; the menu refreshed where it answers.
-	const Code<uint32_t(int32_t, gaddr<void>)> hook = self->hook;
+	const Code<uint32_t(int32_t, void*)> hook = self->hook;
 	if (!hook) return;
 	const int32_t direction = right_click_scroll(self)->direction;
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
@@ -196,9 +196,9 @@ void context_menu_split(ContextMenu* self, int32_t first, int32_t last, int32_t 
 	self->hook = code_of<&context_menu_more>();
 	scroll->arrow_shown = 1;
 	for (int32_t i = self->count - 1; i >= scroll->first + scroll->page; --i) context_menu_hide(self, i);
-	const gaddr<const char> label = text_labels()[0xb98 / sizeof(uint32_t)];
-	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
-	context_menu_add_item(self, -2, text.as<int8_t>(), false, nullptr);
+	const char* const label = text_labels()[0xb98 / sizeof(uint32_t)];
+	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	context_menu_add_item(self, -2, civ3::cast<int8_t*>(text), false, nullptr);
 	context_menu_set_state(self, -2, &menu_scroll_arrows()[1]);
 }
 

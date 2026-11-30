@@ -35,7 +35,7 @@ constexpr platform::input::Key vk_shift = platform::input::Key::shift;
 void make_anew(IdList* list) {
 	if (list->slots) {
 		id_list::clear(list, true);
-		crt::operator_delete(gaddr<void>(list->slots));
+		crt::operator_delete(static_cast<void*>(list->slots));
 		list->slots = 0;
 	}
 	list->capacity = list_capacity;
@@ -54,15 +54,15 @@ void make_anew(IdList* list) {
 bool scenario_start_up(Scenario* self) {
 	if (install::startup_init()) return true;
 	prefs::read_setup(0);
-	self->map_zoomed = prefs::read_int(::civ3::source_literals::str_map_zoom.ptr().as<const char>(), 0, 0) != 0;
+	self->map_zoomed = prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_map_zoom.ptr()), 0, 0) != 0;
 	if (!platform::input::is_key_down(vk_shift) &&
-	    prefs::read_int(::civ3::source_literals::str_no_sound.ptr().as<const char>(), 0, 0) == 0)
+	    prefs::read_int(civ3::cast<const char*>(::civ3::source_literals::str_no_sound.ptr()), 0, 0) == 0)
 		sound_set_up(reinterpret_cast<uint16_t*>(&sound_system()));
 	game::the_interface().start_up_screens(self);
 	make_anew(&the_unit_list());
 	// The tiles' units, whose slots hold values rather than objects.
 	TileUnits* tile_units = &the_tile_units();
-	if (tile_units->slots) crt::operator_delete(gaddr<void>(tile_units->slots));
+	if (tile_units->slots) crt::operator_delete(static_cast<void*>(tile_units->slots));
 	tile_units->capacity = list_capacity;
 	tile_units->no_unit = -1;
 	tile_units->slots = civ3::cast<civ3::TileUnitSlot*>(crt::operator_new(list_capacity * sizeof(TileUnitSlot)));
@@ -73,7 +73,7 @@ bool scenario_start_up(Scenario* self) {
 	civ3::id_list::reset(&the_victory_location_list(), list_capacity);
 	game::the_interface().start_up_advisor_words();
 	for (uint32_t p = 0; p < Player::count; ++p) player(p)->id = static_cast<int32_t>(p);
-	biq::flavors::reset(&*self->flavors);
+	biq::flavors::reset(self->flavors);
 	return false;
 }
 

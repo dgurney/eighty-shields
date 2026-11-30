@@ -14,7 +14,7 @@
 #include "civ3/engine/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/ui/error_message.h"
 #include "civ3/ui/state.h"
@@ -51,9 +51,9 @@ uint32_t civ3::ui::game_shutdown() {
 // record); the script's text `key` in a game popup of the frame, with the
 // fatal error's label as a line after it; the popup shown, the game shut
 // down, and the process ended with `code`.
-uint32_t civ3::ui::error_message(gaddr<const char> key, int32_t code) {
+uint32_t civ3::ui::error_message(const char* key, int32_t code) {
 	civ3::GamePopup popup_storage{};
-	civ3::GamePopup* popup = civ3::local_view<civ3::GamePopup>(popup_storage);
+	civ3::GamePopup* popup = &popup_storage;
 	civ3::ui::construct_game_popup(popup);
 	if (civ3::net::is_multiplayer()) {
 		const int32_t word_slot = net::local_player_slot();
@@ -70,9 +70,9 @@ uint32_t civ3::ui::error_message(gaddr<const char> key, int32_t code) {
 	}
 	popup->popup.set_script_text(script_path().ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str()[0] = 0;
-	const gaddr<const char> label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
-	const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
-	civ3::temp_str().assign(cstr::view(chars(text)));
+	const char* const label = civ3::text_labels()[static_cast<int32_t>(label_fatal / ::civ3::labels::original_pointer_size)];
+	char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label);
+	civ3::temp_str().assign(cstr::view(text));
 	civ3::ui::popup_add_text(civ3::cast<civ3::Popup*>(popup), civ3::temp_str().ptr(), false);
 	civ3::ui::popup_show(civ3::cast<civ3::Popup*>(popup), 0, 0);
 	civ3::ui::game_shutdown();

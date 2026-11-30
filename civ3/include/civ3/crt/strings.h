@@ -59,8 +59,8 @@ constexpr bool is_print(int8_t ch) {
 }
 
 // _stricmp in the C locale (0x0064ccc0); avoids host locale folding bytes >= 0x80.
-inline int32_t compare_ignoring_case(gaddr<char> a, gaddr<char> b) {
-	const char *first = chars(a), *second = chars(b);
+inline int32_t compare_ignoring_case(char* a, char* b) {
+	const char *first = a, *second = b;
 	for (uint32_t k = 0;; ++k) {
 		const uint8_t x = lower_ascii(static_cast<uint8_t>(first[k])), y = lower_ascii(static_cast<uint8_t>(second[k]));
 		if (x != y) return x < y ? -1 : 1;
@@ -69,8 +69,8 @@ inline int32_t compare_ignoring_case(gaddr<char> a, gaddr<char> b) {
 }
 
 // _strnicmp(a, b, n) == 0 in the C locale (0x0064cfc0).
-inline bool starts_ignoring_case(gaddr<const char> a, gaddr<const char> b, uint32_t n) {
-	const char *first = chars(a), *second = chars(b);
+inline bool starts_ignoring_case(const char* a, const char* b, uint32_t n) {
+	const char *first = a, *second = b;
 	for (uint32_t k = 0; k < n; ++k) {
 		const auto x = static_cast<uint8_t>(first[k]), y = static_cast<uint8_t>(second[k]);
 		if (lower_ascii(x) != lower_ascii(y)) return false;
@@ -88,27 +88,27 @@ inline uint32_t to_lower(uint32_t ch) {
 	return ch <= 255 ? static_cast<uint32_t>(std::tolower(v)) : ch;
 }
 
-inline bool same_ignoring_case(gaddr<char> a, gaddr<char> b) {
+inline bool same_ignoring_case(char* a, char* b) {
 #ifdef _WIN32
-	return _stricmp(chars(a), chars(b)) == 0;
+	return _stricmp(a, b) == 0;
 #else
-	return strcasecmp(chars(a), chars(b)) == 0;
+	return strcasecmp(a, b) == 0;
 #endif
 }
 
-inline void upper_case(gaddr<char> s) {
-	for (char* p = chars(s); *p; ++p) *p = static_cast<char>(to_upper(static_cast<uint8_t>(*p)));
+inline void upper_case(char* s) {
+	for (char* p = s; *p; ++p) *p = static_cast<char>(to_upper(static_cast<uint8_t>(*p)));
 }
 
-inline void write_decimal(gaddr<char> dst, int32_t value) {
+inline void write_decimal(char* dst, int32_t value) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, value).ptr = 0;
-	cstr::copy(chars(dst), digits);
+	cstr::copy(dst, digits);
 }
 
 // MSVC atoi: wraps on 32-bit overflow rather than saturating.
-inline int32_t read_decimal(gaddr<const char> s) {
-	const auto* p = reinterpret_cast<const uint8_t*>(chars(s));
+inline int32_t read_decimal(const char* s) {
+	const auto* p = reinterpret_cast<const uint8_t*>(s);
 	while (is_space(*p)) ++p;
 	const uint8_t sign = *p;
 	if (sign == '-' || sign == '+') ++p;
@@ -118,15 +118,15 @@ inline int32_t read_decimal(gaddr<const char> s) {
 	return static_cast<int32_t>(sign == '-' ? 0 - total : total);
 }
 
-inline gaddr<char> write_unsigned_decimal(gaddr<char> dst, uint32_t value) {
+inline char* write_unsigned_decimal(char* dst, uint32_t value) {
 	char digits[11];
 	*std::to_chars(digits, digits + 10, value).ptr = 0;
-	cstr::copy(chars(dst), digits);
+	cstr::copy(dst, digits);
 	return dst;
 }
 
 // MSVC strtoul base 10 (strtoxl, 0x0064c702): saturates at 32-bit ULONG_MAX regardless of sign.
-inline uint32_t read_unsigned_decimal(gaddr<int8_t> s) {
+inline uint32_t read_unsigned_decimal(int8_t* s) {
 	const uint8_t* p = raw_bytes(s);
 	while (is_space(*p)) ++p;
 	const uint8_t sign = *p;

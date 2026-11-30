@@ -28,7 +28,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/save.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/state.h"
 #include "civ3/raw.h"
@@ -40,7 +40,6 @@ namespace {
 using civ3::DataIO;
 using civ3::Date;
 using civ3::Game;
-using civ3::gaddr;
 // The save formats whose GAME record is shorter (the module's comment).
 constexpr int32_t first_major_with_version = 0x15, first_major_with_cleared_block = 0x12,
                   first_major_with_unit_types = 0x11;
@@ -62,11 +61,11 @@ constexpr auto game_block = CIV3_SAVED(Game, save_nonce, unknown_340[10]);
 constexpr auto short_game_block = CIV3_SAVED(Game, save_nonce, is_offline_mp);
 
 // `n` bytes of an array to the record at `at`, and past them.
-void put(gaddr<uint8_t> bytes, uint32_t& at, gaddr<const void> array, uint32_t n) {
+void put(uint8_t* bytes, uint32_t& at, const void* array, uint32_t n) {
 	civ3::copy_forward(civ3::raw_bytes(bytes + static_cast<int32_t>(at)), civ3::raw_bytes(array), n);
 	at += n;
 }
-void get(gaddr<void> array, gaddr<const uint8_t> bytes, uint32_t& at, uint32_t n) {
+void get(void* array, const uint8_t* bytes, uint32_t& at, uint32_t n) {
 	civ3::copy_forward(civ3::raw_bytes(array), civ3::raw_bytes(bytes + static_cast<int32_t>(at)), n);
 	at += n;
 }
@@ -94,18 +93,18 @@ namespace civ3::game {
 
 void allocate_continents(Game* g, int32_t count) {
 	g->continent_count = count;
-	if (count) g->per_continent = civ3::crt::operator_new(static_cast<uint32_t>(count) << 2).as<int32_t>();
+	if (count) g->per_continent = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(count) << 2));
 }
 
 void allocate_tech_array(Game* g) {
 	const int32_t n = civ3::the_scenario().tech_count;
-	if (n) g->per_tech_1 = civ3::crt::operator_new(static_cast<uint32_t>(n) << 2).as<int32_t>();
+	if (n) g->per_tech_1 = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(n) << 2));
 }
 
 void allocate_wonder_arrays(Game* g) {
 	if (!civ3::the_scenario().building_count) return;
-	g->wonder_cities = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2).as<int32_t>();
-	g->wonders_built = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count)).as<uint8_t>();
+	g->wonder_cities = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
+	g->wonders_built = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count)));
 }
 
 // Each array freed where set, then made for its count where that is not 0,
@@ -114,7 +113,7 @@ void allocate_wonder_arrays(Game* g) {
 // the call is on.
 void reset_tech_array(Game* g) {
 	release(g->per_tech_1);
-	if (civ3::the_scenario().tech_count) g->per_tech_1 = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2).as<int32_t>();
+	if (civ3::the_scenario().tech_count) g->per_tech_1 = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2));
 	for (int32_t i = 0; i < civ3::the_scenario().tech_count; ++i) g->per_tech_1[i] = 0;
 }
 
@@ -122,8 +121,8 @@ void reset_wonder_arrays(Game* g) {
 	release(g->wonder_cities);
 	release(g->wonders_built);
 	if (civ3::the_scenario().building_count) {
-		g->wonder_cities = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2).as<int32_t>();
-		g->wonders_built = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count)).as<uint8_t>();
+		g->wonder_cities = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
+		g->wonders_built = civ3::cast<uint8_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count)));
 	}
 	Game* global = &civ3::the_game();
 	for (int32_t i = 0; i < civ3::the_scenario().building_count; ++i) {
@@ -136,14 +135,14 @@ void reset_wonder_arrays(Game* g) {
 // unit type, one by tech) where their counts are not 0, and freed.
 void allocate_kind_arrays(Game* g) {
 	if (civ3::the_scenario().building_count) {
-		g->building_kinds = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2).as<int32_t>();
-		g->building_kinds_often = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2).as<int32_t>();
+		g->building_kinds = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
+		g->building_kinds_often = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().building_count) << 2));
 	}
 	if (unit_type_count()) {
-		g->unit_type_kinds = civ3::crt::operator_new(static_cast<uint32_t>(unit_type_count()) << 2).as<int32_t>();
-		g->unit_type_kinds_often = civ3::crt::operator_new(static_cast<uint32_t>(unit_type_count()) << 2).as<int32_t>();
+		g->unit_type_kinds = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(unit_type_count()) << 2));
+		g->unit_type_kinds_often = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(unit_type_count()) << 2));
 	}
-	if (civ3::the_scenario().tech_count) g->tech_kinds = civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2).as<int32_t>();
+	if (civ3::the_scenario().tech_count) g->tech_kinds = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(civ3::the_scenario().tech_count) << 2));
 }
 
 void free_kind_arrays(Game* g) {
@@ -188,7 +187,7 @@ void reset_building_arrays(Game* g) {
 // DataIO's write fails only without a block or with a size below 1, where
 // the original would leave the arrays out and write the records after them
 // from the record's start.
-int32_t write(Game* g, gaddr<uint8_t> bytes) {
+int32_t write(Game* g, uint8_t* bytes) {
 	g->record_version = Game::current_record_version;
 	uint32_t at = write_saved_record(&g->io, g, game_block, civ3::raw_bytes(bytes));
 	const uint32_t techs = static_cast<uint32_t>(civ3::the_scenario().tech_count) * 4, units = static_cast<uint32_t>(unit_type_count()) * 4;
@@ -214,7 +213,7 @@ int32_t write(Game* g, gaddr<uint8_t> bytes) {
 // the original's absolute addresses, where `g` is the global in the game.
 // The block's read is not tested: a failure reads the arrays from the
 // record's start.
-int32_t read(Game* g, gaddr<const uint8_t> bytes) {
+int32_t read(Game* g, const uint8_t* bytes) {
 	Game* global = &the_game();
 	global->airbase_count = 0;
 	global->victory_location_count = 0;
@@ -272,8 +271,8 @@ int32_t read(Game* g, gaddr<const uint8_t> bytes) {
 
 	const int32_t version = g->record_version;
 	if (version == 1) at += g->date.read_old_record(bytes + static_cast<int32_t>(at));
-	else if (version >= version_with_date_read) at += civ3::cast<::civ3::DataIO*>(g->date)->read((bytes + static_cast<int32_t>(at)).as<void>());
-	if (g->record_version >= version_with_plague) at += civ3::cast<::civ3::DataIO*>(g->plague)->read((bytes + static_cast<int32_t>(at)).as<void>());
+	else if (version >= version_with_date_read) at += civ3::cast<::civ3::DataIO*>(g->date)->read(civ3::cast<void*>((bytes + static_cast<int32_t>(at))));
+	if (g->record_version >= version_with_plague) at += civ3::cast<::civ3::DataIO*>(g->plague)->read(civ3::cast<void*>((bytes + static_cast<int32_t>(at))));
 	const int32_t last = g->record_version;
 	if (last >= version_with_gold_for_capture) {
 		g->gold_for_capture = civ3::load<int32_t>(civ3::raw_bytes(bytes) + at);
@@ -325,20 +324,20 @@ constexpr auto plague_version = CIV3_SAVED(Plague, unknown_1c, unknown_1c);
 constexpr auto plague_fields = CIV3_SAVED(Plague, occurrences, unknown_24);
 
 template <class Move, class MoveDate>
-uint32_t plague_move(Plague* p, gaddr<void> bytes, Move move, MoveDate move_date) {
+uint32_t plague_move(Plague* p, void* bytes, Move move, MoveDate move_date) {
 	uint32_t n = move(&p->io, p, plague_version, civ3::raw_bytes(bytes));
-	n += move(&p->io, p, plague_fields, civ3::raw_bytes(bytes + static_cast<int32_t>(n)));
-	n += move_date(&p->start.io, bytes + static_cast<int32_t>(n));
-	return n + move_date(&p->checked.io, bytes + static_cast<int32_t>(n));
+	n += move(&p->io, p, plague_fields, civ3::raw_bytes(static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n)));
+	n += move_date(&p->start.io, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
+	return n + move_date(&p->checked.io, static_cast<uint8_t*>(bytes) + static_cast<int32_t>(n));
 }
 
 } // namespace
 
-uint32_t civ3::game::plague_read(Plague* p, gaddr<void> bytes) {
-	return plague_move(p, bytes, read_saved_record<Plague>, [](DataIO* date, gaddr<void> buffer) { return date->read(buffer); });
+uint32_t civ3::game::plague_read(Plague* p, void* bytes) {
+	return plague_move(p, bytes, read_saved_record<Plague>, [](DataIO* date, void* buffer) { return date->read(buffer); });
 }
-uint32_t civ3::game::plague_write(Plague* p, gaddr<void> bytes) {
-	return plague_move(p, bytes, write_saved_record<Plague>, [](DataIO* date, gaddr<void> buffer) { return date->write(buffer); });
+uint32_t civ3::game::plague_write(Plague* p, void* bytes) {
+	return plague_move(p, bytes, write_saved_record<Plague>, [](DataIO* date, void* buffer) { return date->write(buffer); });
 }
 uint32_t civ3::game::plague_record_size(civ3::Plague* p) {
 	p->io.set_block(p, plague_version);

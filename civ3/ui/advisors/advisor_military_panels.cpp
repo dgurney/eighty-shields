@@ -98,23 +98,23 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 		int32_t& page;
 		int32_t& range;
 		ScrollBar* bar;
-		gaddr<uint8_t> palette;
+		uint8_t* palette;
 		int32_t shows, left;
 		int32_t count = 0;
 		bool more = false;
 	};
-	civ3::storage_t<uint8_t[0x100]> ours_taken_storage{};
+	uint8_t ours_taken_storage[0x100]{};
 	Panel ours_taken{screen->panel_columns[0], screen->capture_ranges[0], &screen->capture_bars[0],
-	                civ3::local_view<uint8_t[0x100]>(ours_taken_storage).ptr(), 3, 0x95};
-	civ3::storage_t<uint8_t[0x100]> ours_lost_storage{};
+	                ours_taken_storage, 3, 0x95};
+	uint8_t ours_lost_storage[0x100]{};
 	Panel ours_lost{screen->panel_columns[1], screen->capture_ranges[1], &screen->capture_bars[1],
-	                civ3::local_view<uint8_t[0x100]>(ours_lost_storage).ptr(), 2, 0x14d};
-	civ3::storage_t<uint8_t[0x100]> theirs_taken_storage{};
+	                ours_lost_storage, 2, 0x14d};
+	uint8_t theirs_taken_storage[0x100]{};
 	Panel theirs_taken{screen->panel_columns[2], screen->capture_ranges[2], &screen->capture_bars[2],
-	                civ3::local_view<uint8_t[0x100]>(theirs_taken_storage).ptr(), 3, 0x25b};
-	civ3::storage_t<uint8_t[0x100]> theirs_lost_storage{};
+	                theirs_taken_storage, 3, 0x25b};
+	uint8_t theirs_lost_storage[0x100]{};
 	Panel theirs_lost{screen->panel_columns[3], screen->capture_ranges[3], &screen->capture_bars[3],
-	                civ3::local_view<uint8_t[0x100]>(theirs_lost_storage).ptr(), 2, 0x313};
+	                theirs_lost_storage, 2, 0x313};
 	const auto row = [&](Panel& panel, Unit* u, bool adjective) {
 		const int32_t page = panel.page;
 		if (panel.count < page || panel.count >= page + panel.shows) {
@@ -123,7 +123,7 @@ void military_advisor_draw_taken_units(MilitaryAdvisor* self) {
 			return;
 		}
 		text_clear();
-		const gaddr<char> said = adjective ? civ3::players::civ_adjective(player(race_owner(u)))
+		char* const said = adjective ? civ3::players::civ_adjective(player(race_owner(u)))
 		                                : civ3::players::civ_noun(player(u->owner));
 		text_add(said);
 		if (static_cast<int32_t>(civ3::engine::surface_text_width(surface, civ3::temp_str().ptr())) > 0x3a) {

@@ -14,7 +14,7 @@
 // rules' values trap on a zero divisor as `idiv` does.
 
 #include "civ3/game/map_yields.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
@@ -38,7 +38,6 @@ namespace {
 
 using civ3::Citizen;
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -147,15 +146,15 @@ int32_t tile_yield_at(City* city, int32_t kind, int32_t x, int32_t y) {
 // below the entry esp, for each tile around it 0x10 and 0x14, and again 0xc
 // and 8 for one in its area.
 void recompute_yields_and_happiness(City* city) {
-	civ3::storage_t<int32_t> dx_storage{};
-	civ3::storage_t<int32_t> dy_storage{};
+	int32_t dx_storage{};
+	int32_t dy_storage{};
 
 	for (uint32_t k = 0; k < 3; ++k) city->tile_yields[k] = 0;
 	const auto place = [&](int32_t n, uint32_t , uint32_t , int32_t& x, int32_t& y) {
-		map::neighbor_offset(n, civ3::local_view<int32_t>(dx_storage).ptr(), civ3::local_view<int32_t>(dy_storage).ptr());
+		map::neighbor_offset(n, &dx_storage, &dy_storage);
 		Map* map = &the_map();
-		x = map::wrap_x(map, city->x + (civ3::local_view<int32_t>(dx_storage)));
-		y = map::wrap_y(map, city->y + (civ3::local_view<int32_t>(dy_storage)));
+		x = map::wrap_x(map, city->x + (dx_storage));
+		y = map::wrap_y(map, city->y + (dy_storage));
 		return civ3::map::in_bounds(&civ3::the_map(), x, y);
 	};
 	const auto add_yields = [&](int32_t x, int32_t y) {
@@ -269,10 +268,10 @@ void recompute_commerce(City* city) {
 // 0, unhappy, `content` those that make unhappy citizens content or, below
 // 0, happy ones content.
 void recompute_happiness(City* city) {
-	civ3::storage_t<int32_t> content_at_storage{};
-	civ3::storage_t<int32_t> happy_at_storage{};
-	const gaddr<int32_t> happy_at = civ3::local_view<int32_t>(happy_at_storage).ptr(), content_at = civ3::local_view<int32_t>(content_at_storage).ptr();
-	Local<int32_t> happy = deref(happy_at), content = deref(content_at);
+	int32_t content_at_storage{};
+	int32_t happy_at_storage{};
+	int32_t* const happy_at = &happy_at_storage, *content_at = &content_at_storage;
+	int32_t& happy = (*happy_at), &content = (*content_at);
 	using Mood = Citizen::Mood;
 	happy = 0;
 	content = 0;
@@ -489,8 +488,8 @@ int32_t corrupted_yield(City* city, int32_t yield, bool reduced) {
 // once per other city (or per city of the continent, for a building of
 // continental effects). A wonder that doubles a building's happiness
 // doubles each.
-void add_happiness_from_buildings(City* city, gaddr<int32_t> content_at, gaddr<int32_t>) {
-	Local<int32_t> content = deref(content_at);
+void add_happiness_from_buildings(City* city, int32_t* content_at, int32_t*) {
+	int32_t& content = (*content_at);
 	for (int32_t b = 0; b < civ3::the_scenario().building_count; ++b) {
 		Player* p = civ3::player(city->owner);
 		const auto doubled = [&](int32_t v) {

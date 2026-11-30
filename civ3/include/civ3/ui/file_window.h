@@ -20,8 +20,8 @@ struct FileWindow {
 namespace ui {
 
 // 0x004a0650 / 0x004a0670
-gaddr<char> file_window_save(FileWindow* self);
-gaddr<char> file_window_load(FileWindow* self);
+char* file_window_save(FileWindow* self);
+char* file_window_load(FileWindow* self);
 // The Save and Load dialogs' window (save_file_dialog, load_game_dialog):
 // made with a caption label's text, and the destructor each inlines where
 // it ends, as the load's cancel, the save and the load end it.

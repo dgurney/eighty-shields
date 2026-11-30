@@ -43,7 +43,7 @@ int32_t seek_id(ListBoxBase* self, int32_t id) {
 }
 
 void update_holder(Window* parent) {
-	WindowEventHook* hook = &*parent->event_hooks[32];
+	WindowEventHook* hook = parent->event_hooks[32];
 	if (hook) hook->notify();
 }
 
@@ -106,7 +106,7 @@ void list_box_destruct(Form* form) {
 	list_box_clear(box);
 }
 
-int32_t list_box_add(ListBox* self, gaddr<const char> text, int32_t id, uint32_t single) {
+int32_t list_box_add(ListBox* self, const char* text, int32_t id, uint32_t single) {
 	if (!text) return 3;
 	ListBoxBase* b = self->base();
 	Surface* surface = &self->window()->surface;
@@ -120,13 +120,13 @@ int32_t list_box_add(ListBox* self, gaddr<const char> text, int32_t id, uint32_t
 	return name_list_add_named(&b->rows, text, id, 0, static_cast<uint32_t>(lines));
 }
 
-int32_t list_box_find(ListBox* self, gaddr<const char> text) {
+int32_t list_box_find(ListBox* self, const char* text) {
 	NameList* rows = &self->base()->rows;
 	if (!rows->count || !text) return -1;
 	const int32_t at = rows->index;
 	int32_t found = -1;
 	for (int32_t k = 0; k < rows->count; ++k) {
-		if (!strcasecmp(civ3::chars(name_list_next_name(rows)), civ3::chars(text))) {
+		if (!strcasecmp((name_list_next_name(rows)), text)) {
 			found = rows->index;
 			break;
 		}
@@ -228,7 +228,7 @@ int32_t list_box_refresh(ListBox* self) {
 		on_select(list_box_selected_id(b));
 	if (Window* parent = civ3::cast<Window*>(w->window.parent))
 		parent->list_selection(list_box_selected_id(b));
-	if (Form* parent = &*w->window.parent) update_holder(&parent->window);
+	if (Form* parent = w->window.parent) update_holder(&parent->window);
 	if (shown) civ3::cast<Window*>(w)->refresh();
 	return 0;
 }
@@ -352,9 +352,9 @@ void list_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int3
 	image.flags = static_cast<uint32_t>(dy);
 }
 
-gaddr<char> name_list_next_name(NameList* self) {
+char* name_list_next_name(NameList* self) {
 	name_list_next(self);
-	return self->cursor ? name_list_cursor_name(self) : gaddr<char>(nullptr);
+	return self->cursor ? name_list_cursor_name(self) : static_cast<char*>(nullptr);
 }
 
 int32_t name_list_find_id(NameList* self, int32_t id) {

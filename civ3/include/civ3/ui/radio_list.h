@@ -23,7 +23,7 @@ struct RadioListFields {
 	// the list part's first colour, from the constructor.
 	int32_t hover_color;               // 0x18
 	int32_t chosen_color;              // 0x1c
-	gaddr<const char> sound;           // 0x20, the mouse's moving onto a row's, radio_list_defaults' fourth word
+	const char* sound;           // 0x20, the mouse's moving onto a row's, radio_list_defaults' fourth word
 	CIV3_FIELDS(vbtable, images, on_row, on_choice, hover_color, chosen_color, sound)
 };
 
@@ -51,7 +51,7 @@ inline constexpr uint32_t RadioList::base_at = offsetof(RadioList, complete_list
 
 struct RadioListDefaults {
 	Sprite* images[3];
-	gaddr<const char> sound;
+	const char* sound;
 	CIV3_FIELDS(images, sound)
 };
 

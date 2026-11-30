@@ -5,7 +5,7 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/startup.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
@@ -72,10 +72,9 @@ bool over_culture_help(int32_t x, int32_t y) {
 // What the mouse is over: the region's id, -1 where it is over none.
 int32_t region_id_at(Form* self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
-	civ3::storage_t<uint32_t> id_storage{};
-	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
-	const int32_t found = region_map_at(&civ3::cast<CultureAdvisor*>(self)->regions, x, y, id.ptr(), gaddr<uint32_t>(nullptr));
-	return found == -1 ? -1 : static_cast<int32_t>(id.get());
+	uint32_t id{};
+	const int32_t found = region_map_at(&civ3::cast<CultureAdvisor*>(self)->regions, x, y, &id, static_cast<uint32_t*>(nullptr));
+	return found == -1 ? -1 : static_cast<int32_t>(id);
 }
 
 void set_city_cursor(Form* self) {
@@ -85,7 +84,7 @@ void set_city_cursor(Form* self) {
 	}
 }
 
-void sound_if_on(gaddr<const char> name) {
+void sound_if_on(const char* name) {
 	if (civ3::engine::feedback_on()) civ3::engine::feedback_play(name);
 }
 
@@ -129,24 +128,24 @@ bool date_before(Date* self, Date* other) {
 	}
 }
 
-void culture_city_points(Culture* self, City* city, gaddr<int32_t> wonders, gaddr<int32_t> buildings, gaddr<int32_t> rest) {
-	if (buildings) deref(buildings).set(0);
-	if (wonders) deref(wonders).set(0);
-	if (rest) deref(rest).set(0);
+void culture_city_points(Culture* self, City* city, int32_t* wonders, int32_t* buildings, int32_t* rest) {
+	if (buildings) (*buildings) = 0;
+	if (wonders) (*wonders) = 0;
+	if (rest) (*rest) = 0;
 	Scenario* scenario = &the_scenario();
 	for (int32_t i = 0; i < scenario->building_count; ++i) {
 		if (!cities::has_improvement(city, i, false)) continue;
 		const bool obsolete = cities::improvement_obsolete(city, i);
 		const bool wonder = (scenario->buildings[i].characteristics & biq::Building::wonder) != 0;
 		if (obsolete && !wonder) continue;
-		const gaddr<int32_t> output = wonder ? wonders : buildings;
+		int32_t* const output = wonder ? wonders : buildings;
 		if (output) {
 			const int32_t points = culture::building_points(self, i, city);
-			const auto total = deref(output);
-			total.set(total.get() + points);
+			int32_t& total = (*output);
+			total = total + points;
 		}
 	}
-	if (rest) deref(rest).set(city->culture_income - deref(wonders).get() - deref(buildings).get());
+	if (rest) (*rest) = city->culture_income - (*wonders) - (*buildings);
 }
 
 void culture_advisor_init(Form* self) {
@@ -202,7 +201,7 @@ void culture_advisor_init(Form* self) {
 	screen->row_font = f;
 	screen->first_city = 0;
 	screen->selected_row = -1;
-	button_create(close, gaddr<const char>(nullptr), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
+	button_create(close, static_cast<const char*>(nullptr), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) close->images[k] = &advisor_close_sprites()[k];
 	temp_clear();
 	temp_append_at(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), text_labels()[labels::exit_word / sizeof(uint32_t)]));
@@ -272,7 +271,7 @@ void culture_advisor_paint(Form* self) {
 		civ3::cast<CultureAdvisor*>(self)->selected_row = top + row;
 	}
 	UiRect* box = &civ3::cast<CultureAdvisor*>(self)->row_boxes[row];
-	civ3::engine::sprite_draw(&*civ3::cast<CultureAdvisor*>(self)->arrow, surface, static_cast<uint32_t>(box->right), static_cast<uint32_t>(box->top) + 0xd, nullptr);
+	civ3::engine::sprite_draw(civ3::cast<CultureAdvisor*>(self)->arrow, surface, static_cast<uint32_t>(box->right), static_cast<uint32_t>(box->top) + 0xd, nullptr);
 	culture_advisor_draw_titles(self);
 	culture_advisor_draw_total(self);
 	culture_advisor_draw_cities(self);
@@ -318,7 +317,7 @@ void culture_advisor_draw_titles(Form* self) {
 	civ3::engine::surface_copy_same_area(back, surface, 0, 0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = 0xf7;
 	rect->top = 0x15;
 	rect->right = 0x309;
@@ -349,7 +348,7 @@ void culture_advisor_draw_cities(Form* self) {
 		fit_by_font(f, 0x64);
 		const int32_t x = box->left + 0xa, y = box->top;
 		draw_temp_at(surface, f, x, y + 7);
-		civ3::engine::sprite_draw(&*civ3::cast<CultureAdvisor*>(self)->meter, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x19), nullptr);
+		civ3::engine::sprite_draw(civ3::cast<CultureAdvisor*>(self)->meter, surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y + 0x19), nullptr);
 		// The bar: the player's culture in the city, against the next power of the border factor.
 		const int32_t culture = city->culture[city->owner];
 		const int32_t factor = the_scenario().rules.border_factor;
@@ -399,13 +398,12 @@ void culture_advisor_draw_row(Form* self, City* city, int32_t row) {
 	// What the city's wonders and other buildings earn, which the function fills through pointers to them; the
 	// calls go below them.
 
-	civ3::storage_t<int32_t> others_storage{};
-	civ3::storage_t<int32_t> wonders_storage{};
-	const auto wonders = civ3::local_view<int32_t>(wonders_storage), others = civ3::local_view<int32_t>(others_storage);
-	civ3::storage_t<int32_t> rest_storage{};
-	const auto rest = civ3::local_view<int32_t>(rest_storage);
-	culture_city_points(screen_culture(), city, wonders.ptr(), others.ptr(), rest.ptr());
-	const int32_t earned_by_others = others.get(), earned_by_wonders = wonders.get();
+	int32_t others_storage{};
+	int32_t wonders_storage{};
+	int32_t& wonders = wonders_storage, &others = others_storage;
+	int32_t rest{};
+	culture_city_points(screen_culture(), city, &wonders, &others, &rest);
+	const int32_t earned_by_others = others, earned_by_wonders = wonders;
 	temp_clear();
 	style(surface, 0x800041e0);
 	temp_append_int(earned_by_others);
@@ -450,7 +448,7 @@ void culture_advisor_draw_buildings(Form* self) {
 	fit_by_surface(surface, 0x69);
 	// The rectangle of the city's name, which the text's drawing gets a pointer to; the call goes below it.
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	rect->left = 0x320;
 	rect->top = 0xff;
 	rect->right = 0x389;
@@ -545,11 +543,11 @@ void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	if (x >= 0 || y >= 0) {
 		// The city's place in the map's pixels, which the function fills through pointers; the call goes below them.
 
-		civ3::storage_t<int32_t> py_storage{};
-		civ3::storage_t<int32_t> px_storage{};
-		const auto px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
-		civ3::map::minimap_place(x, y, px.ptr(), py.ptr(), view->width, view->height);
-		const int32_t at_x = px.get(), at_y = py.get();
+		int32_t py_storage{};
+		int32_t px_storage{};
+		int32_t& px = px_storage, &py = py_storage;
+		civ3::map::minimap_place(x, y, &px, &py, view->width, view->height);
+		const int32_t at_x = px, at_y = py;
 		civ3::engine::opengl_set_opacity(&the_line_renderer(), 0xc0);
 		civ3::engine::opengl_set_line_width(&the_line_renderer(), 1);
 		civ3::engine::opengl_set_color(&the_line_renderer(), 0x800003ff);
@@ -561,7 +559,7 @@ void culture_advisor_draw_map(Form* self, bool redraw, int32_t x, int32_t y) {
 	if (redraw) {
 		// The rectangle drawn, which the redraw gets a pointer to; the call goes below it.
 		UiRect rect_storage{};
-		UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+		UiRect* rect = &rect_storage;
 		rect->left = static_cast<uint32_t>(left);
 		rect->top = static_cast<uint32_t>(top);
 		rect->right = static_cast<uint32_t>(left + width);
@@ -628,7 +626,7 @@ bool culture_advisor_release(Form* self) {
 	CultureAdvisor* advisor = civ3::cast<CultureAdvisor*>(self);
 	if (!advisor->keeps_art) {
 		const auto release = [&](Sprite*& owned, uint32_t count) {
-			Sprite* art = &*owned;
+			Sprite* art = owned;
 			if (!art) return;
 			art->delete_vector(count);
 			owned = nullptr;
@@ -748,9 +746,9 @@ void culture_advisor_sort(Form* self) {
 	civ3::cast<CultureAdvisor*>(self)->sorted_ascending[sorted] = civ3::cast<CultureAdvisor*>(self)->ascending[sorted];
 	// The earned culture's parts, which the function fills through pointers to them; the calls go below them.
 
-	civ3::storage_t<int32_t> others_storage{};
-	civ3::storage_t<int32_t> wonders_storage{};
-	const auto wonders = civ3::local_view<int32_t>(wonders_storage), others = civ3::local_view<int32_t>(others_storage);
+	int32_t others_storage{};
+	int32_t wonders_storage{};
+	int32_t& wonders = wonders_storage, &others = others_storage;
 	std::array<int16_t, 0x200> order{};
 	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at 0
 	// rather than an unset local where none does at all.
@@ -789,8 +787,8 @@ void culture_advisor_sort(Form* self) {
 			else if (column == 3) value = city->culture_level;
 			else if (column == 4) value = city->culture_income;
 			else if (column == 5 || column == 6) {
-				culture_city_points(screen_culture(), city, wonders.ptr(), others.ptr(), gaddr<int32_t>(nullptr));
-				value = (column == 5 ? others : wonders).get();
+				culture_city_points(screen_culture(), city, &wonders, &others, static_cast<int32_t*>(nullptr));
+				value = (column == 5 ? others : wonders);
 			} else {
 				continue;
 			}
@@ -809,7 +807,7 @@ void culture_advisor_sort(Form* self) {
 // CULT record culture::opinion picks, and advice_value 0 where the first is
 // over four thirds of the second (0x004f8dd4), else 2 where it is over three
 // quarters of it (0x004f8dee), else left. Its `this` is unread.
-gaddr<char> culture_compare_text(gaddr<void> receiver, int32_t mine, int32_t theirs) {
+char* culture_compare_text(void* receiver, int32_t mine, int32_t theirs) {
 	int32_t& value = the_advisors().mood;
 	// The products wrap, as the original's lea and shl do.
 	if (theirs * 4 < mine * 3) value = 0;
@@ -827,7 +825,7 @@ uint32_t pick(uint32_t count) {
 	const uint32_t n = count & 0xffff;
 	return n ? static_cast<uint32_t>(static_cast<int32_t>(civ3::crt::rand()) % static_cast<int32_t>(n)) & 0xffff : 0;
 }
-void param_text(uint32_t index, gaddr<char> text) { civ3::engine::text_param_string(index, text, -1, -1); }
+void param_text(uint32_t index, char* text) { civ3::engine::text_param_string(index, text, -1, -1); }
 int32_t screen_player_id() { return civ3::the_main_screen().screen_player; }
 // Players 1 to 32 as the original's loop walks them: its 32 is past the
 // last, an id read from the bytes after the players and a contact from the

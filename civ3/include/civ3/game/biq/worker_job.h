@@ -40,11 +40,11 @@ static_assert(sizeof(WorkerJob) == 0x74);
 namespace worker_job {
 
 WorkerJob* construct(WorkerJob* r);
-int32_t read(WorkerJob* r, gaddr<CrtFile> file);
+int32_t read(WorkerJob* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(WorkerJob* r, gaddr<CrtFile> file);
+int32_t write(WorkerJob* r, CrtFile* file);
 
 } // namespace worker_job
 

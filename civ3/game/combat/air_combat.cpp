@@ -63,7 +63,7 @@ namespace civ3::fighter {
 
 void finish_air_combat(Fighter*, Unit* interceptor, Unit* bomber, int32_t, int32_t, bool won) {
 	const int32_t screen = civ3::game::the_interface().screen_player();
-	civ3::gaddr<const char> message = nullptr;
+	const char* message = nullptr;
 	Unit* shown = interceptor;
 	if (interceptor->owner == screen) {
 		message = won ? ::source_literals::str_air_intercept_success.ptr() : ::source_literals::str_air_intercept_failure.ptr();

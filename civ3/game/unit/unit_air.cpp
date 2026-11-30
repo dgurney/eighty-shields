@@ -18,7 +18,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/snippets.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -56,13 +56,10 @@ CIV3_STRING(str_made_airdrop, "MADEAIRDROP");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
-using civ3::gaddr;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
@@ -149,14 +146,14 @@ bool shows_all() {
 }
 
 // The game's temporary string, appended to as the original inlines strcat.
-void append(gaddr<const char> s) {
-	gaddr<char> end = civ3::temp_str().ptr();
-	while (civ3::deref(end.as<uint8_t>()).get()) end += 1;
+void append(const char* s) {
+	char* end = civ3::temp_str().ptr();
+	while ((*civ3::cast<uint8_t*>(end))) end += 1;
 	uint8_t b;
 	do {
-		b = civ3::deref(s.as<const uint8_t>()).get();
+		b = (*civ3::cast<const uint8_t*>(s));
 		s += 1;
-		civ3::deref(end.as<uint8_t>()) = b;
+		(*civ3::cast<uint8_t*>(end)) = b;
 		end += 1;
 	} while (b);
 }
@@ -201,12 +198,11 @@ void disembark(Unit* u, int32_t x, int32_t y) {
 // The frame: the walk's next slot at 0xac below the entry esp, the labels'
 // numbers at 0xa0 and 0x50 below it.
 int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	civ3::storage_t<int32_t[20]> hp_storage{};
-	auto&& hp = civ3::local_view<int32_t[20]>(hp_storage);
-	civ3::storage_t<int32_t[20]> max_hp_storage{};
-	auto&& max_hp = civ3::local_view<int32_t[20]>(max_hp_storage);
+	int32_t next{};
+	int32_t hp_storage[20]{};
+	auto&& hp = hp_storage;
+	int32_t max_hp_storage[20]{};
+	auto&& max_hp = max_hp_storage;
 	civ3::game::Popup form(civ3::game::PopupKind::shared);
 	IdList* units = &the_unit_list();
 	const auto all = [&] {
@@ -214,7 +210,7 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 		while (can_disembark_anything(t, x, y)) {
 			if (stop) return;
 			if (!map::in_bounds(&the_map(), t->x, t->y)) continue;
-			const Stack s{next.ptr()};
+			const Stack s{&next};
 			for (int32_t id = s.first(map::tile_at(t->x, t->y)); id != -1; id = s.after()) {
 				Unit* v = find_unit(units, id);
 				if (!v || v->container != t->id) continue;
@@ -235,7 +231,7 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 	// The screen player chooses: none, all, or one by its label.
 	form.text(::source_literals::str_disembark.ptr(), static_cast<int32_t>(none), nullptr, 0);
 	bool found = false;
-	for (int32_t id = civ3::map::first_unit_at(t->x, t->y, next.ptr());
+	for (int32_t id = civ3::map::first_unit_at(t->x, t->y, &next);
 	     id != -1;) {
 		Unit* v = find_unit(units, id);
 		if (v && v->container == t->id) [&] {
@@ -261,11 +257,11 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 				append(::civ3::source_literals::str_open_paren.ptr());
 				const int32_t left = max_hit_points(v) - v->damage;
 				const uint32_t clamped = static_cast<uint32_t>(civ3::clamp_int(left, 0, most_hp));
-				civ3::crt::write_decimal(hp.ptr().as<char>(), static_cast<int32_t>(clamped));
-				append(hp.ptr().as<const char>());
+				civ3::crt::write_decimal(civ3::cast<char*>(hp), static_cast<int32_t>(clamped));
+				append(civ3::cast<const char*>(hp));
 				append(::civ3::source_literals::str_slash.ptr());
-				civ3::crt::write_decimal(max_hp.ptr().as<char>(), max_hit_points(v));
-				append(max_hp.ptr().as<const char>());
+				civ3::crt::write_decimal(civ3::cast<char*>(max_hp), max_hit_points(v));
+				append(civ3::cast<const char*>(max_hp));
 				append(::civ3::source_literals::str_close_paren.ptr());
 				append(::civ3::source_literals::str_space.ptr());
 			}();
@@ -273,7 +269,7 @@ int32_t disembark_passengers(Unit* t, int32_t x, int32_t y) {
 			append(::civ3::source_literals::str_dot.ptr());
 			form.add_choice(civ3::temp_str().ptr(), v->id + choice_ids);
 		}();
-		id = Stack{next.ptr()}.after();
+		id = Stack{&next}.after();
 	}
 	if (!found) return 0;
 	const auto choice = form.show();
@@ -336,7 +332,7 @@ void airdrop(Unit* u, int32_t x, int32_t y) {
 // (MADEAIRDROP) to the screen player where it sees the tile, or every drop
 // with the game's debug bit, and spends its moves.
 void land_airdrop(Unit* u, int32_t x, int32_t y) {
-	const auto message = [&](gaddr<const char> key) {
+	const auto message = [&](const char* key) {
 		civ3::game::the_interface().map_message(x, y, key, 1);
 	};
 	const auto fail = [&] {
@@ -356,7 +352,7 @@ void land_airdrop(Unit* u, int32_t x, int32_t y) {
 		return;
 	}
 	if (u->owner != civ3::game::the_interface().screen_player() && (screen_sees(x, y) || shows_all())) {
-		const gaddr<char> adjective = civ3::players::civ_adjective(civ3::player(u->owner));
+		char* const adjective = civ3::players::civ_adjective(civ3::player(u->owner));
 		civ3::engine::text_param_string(0, adjective, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		message(::source_literals::str_made_airdrop.ptr());
 	}
@@ -403,18 +399,16 @@ void rebase(Unit* u, int32_t x, int32_t y) {
 // The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
 // owner; its dx is y's argument slot and its dy a local.
 void air_recon(Unit* u, int32_t x, int32_t y) {
-	int32_t y_slot_storage = y;
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx = y;
+	int32_t dy{};
 	u->status |= recon_out;
 	u->recon_x = x;
 	u->recon_y = y;
 	Map* map = &the_map();
 	for (int32_t k = 0; k < recon_tiles; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = civ3::map::wrap_coord(dx.get() + x, map->width, map->wrap_flags & Map::wraps_x);
-		const int32_t ny = civ3::map::wrap_coord(dy.get() + y, map->height, map->wrap_flags & Map::wraps_y);
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t nx = civ3::map::wrap_coord(dx + x, map->width, map->wrap_flags & Map::wraps_x);
+		const int32_t ny = civ3::map::wrap_coord(dy + y, map->height, map->wrap_flags & Map::wraps_y);
 		if (civ3::map::in_bounds(map, nx, ny)) players::see_by_air_recon(civ3::player(u->owner), nx, ny);
 	}
 	u->moves_used = max_move_points(u);
@@ -423,23 +417,20 @@ void air_recon(Unit* u, int32_t x, int32_t y) {
 // The recon's tiles unseen by the owner but where another of its units with
 // a recon out stands. The frame's locals are at the original's places.
 void clear_air_recon(Unit* u) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t next{};
+	int32_t dx{};
+	int32_t dy{};
 	u->status &= ~recon_out;
 	Map* map = &the_map();
 	IdList* units = &the_unit_list();
 	for (int32_t k = 0; k < recon_tiles; ++k) {
-		map::neighbor_offset(k, dx.ptr(), dy.ptr());
-		const int32_t nx = map::wrap_x(map, u->recon_x + dx.get());
-		const int32_t ny = map::wrap_y(map, u->recon_y + dy.get());
+		map::neighbor_offset(k, &dx, &dy);
+		const int32_t nx = map::wrap_x(map, u->recon_x + dx);
+		const int32_t ny = map::wrap_y(map, u->recon_y + dy);
 		if (!civ3::map::in_bounds(map, nx, ny)) continue;
 		bool other = false;
 		if (map::in_bounds(map, nx, ny)) {
-			const Stack s{next.ptr()};
+			const Stack s{&next};
 			for (int32_t id = s.first(civ3::map::tile_at(nx, ny)); id != -1; id = s.after()) {
 				Unit* v = find_unit(units, id);
 				if (v && v->owner == u->owner && (v->status & recon_out)) {
@@ -483,8 +474,7 @@ void precision_strike(Unit* u, int32_t x, int32_t y) {
 // The frame: the walk's next slot, 8 below the entry esp,
 // and the fill value of the flak's vector 4 below it.
 bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	IdList* units = &the_unit_list();
 	const auto enemy_of = [&](Unit* v) {
 		return civ3::players::is_enemy_unit(civ3::player(v->owner), u) != 0;
@@ -498,7 +488,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 	// Brought down: shown where the screen sees it, told to its owner at the
 	// screen, and gone; a network game sends the action instead, where it is
 	// this machine's.
-	const auto shot_down = [&](uint32_t action, gaddr<const char> key) {
+	const auto shot_down = [&](uint32_t action, const char* key) {
 		if (civ3::net::is_multiplayer()) {
 			if (sends_for(u)) unit_action(u, action, x, y);
 			return true;
@@ -534,7 +524,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 	const auto flak = civ3::flak_units();
 	for (uint32_t i = 0; i < flak_slots; ++i) flak[i] = nullptr;
 	if (map::in_bounds(&the_map(), x, y)) {
-		const Stack s{next.ptr()};
+		const Stack s{&next};
 		for (int32_t id = s.first(civ3::map::tile_at(x, y)); id != -1; id = s.after()) {
 			Unit* v = find_unit(units, id);
 			if (!v || !enemy_of(v) || civ3::scenario::unit_type(v->type)->air_defence <= 0) continue;
@@ -542,7 +532,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 			while (i < flak_slots && flak[static_cast<int32_t>(i)]) ++i;
 			if (i == flak_slots) {
 				for (i = 0; i < flak_slots; ++i) {
-					Unit* held = &*flak[static_cast<int32_t>(i)];
+					Unit* held = flak[static_cast<int32_t>(i)];
 					if (civ3::scenario::unit_type(held->type)->air_defence < civ3::scenario::unit_type(v->type)->air_defence) break;
 				}
 				if (i == flak_slots) continue;
@@ -551,7 +541,7 @@ bool try_flying_over_tile(Unit* u, int32_t x, int32_t y) {
 		}
 	}
 	for (uint32_t i = 0; i < flak_slots; ++i) {
-		Unit* gun = &*flak[i];
+		Unit* gun = flak[i];
 		if (!gun) continue;
 		const int32_t experience = u->experience + 1;
 		const int32_t odds = defence_strength(u) * experience * 5;

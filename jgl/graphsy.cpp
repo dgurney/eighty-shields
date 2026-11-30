@@ -17,17 +17,17 @@
 namespace jgl::graphsy {
 Graphsy* get_object();
 Graphsy* construct(Graphsy* self);
-civ3::gaddr<void> clear_copy_data(civ3::gaddr<void> self);
+void* clear_copy_data(void* self);
 void destruct(Graphsy* self);
 Graphsy* delete_object(Graphsy* self, uint32_t flags);
 void release(Graphsy*);
-uint32_t init(Graphsy* self, EventSink* sink, civ3::gaddr<const char> title, EngineSurface* screen, uint32_t icon);
+uint32_t init(Graphsy* self, EventSink* sink, const char* title, EngineSurface* screen, uint32_t icon);
 uint32_t shutdown(Graphsy* self);
 uint32_t show(Graphsy* self);
 uint32_t window(Graphsy* self);
 uint32_t instance(Graphsy* self);
 uint32_t place_window(Graphsy* self, int32_t x, int32_t y, int32_t width, int32_t height);
-int32_t pointer(Graphsy* self, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+int32_t pointer(Graphsy* self, int32_t* x, int32_t* y);
 uint32_t invalidate(Graphsy* self, Rect* rect);
 uint32_t window_rect(Graphsy* self, Rect* rect);
 uint32_t set_mode(Graphsy* self, int32_t width, int32_t height, int32_t bits);
@@ -40,15 +40,15 @@ uint32_t restore_mode(Graphsy* self);
 Font* new_font(Graphsy*, FontHolder* holder);
 Palette* new_palette(Graphsy*, PaletteHolder* holder);
 Surface* new_surface(Graphsy*, EngineSurface* holder, uint32_t);
-Sprite* new_sprite(Graphsy*, civ3::gaddr<struct Sprite*> holder, uint32_t);
+Sprite* new_sprite(Graphsy*, struct Sprite** holder, uint32_t);
 void delete_graphics_object(Graphsy*, Object* object);
 uint32_t present(Graphsy* self, Rect* rect);
 int32_t width(Graphsy* self);
 int32_t height(Graphsy* self);
 int32_t bits(Graphsy* self);
-uint32_t unimplemented_4(civ3::gaddr<void>, uint32_t, uint32_t, uint32_t, uint32_t);
-void ignored_1(civ3::gaddr<void>, uint32_t);
-uint32_t is_rgb565(civ3::gaddr<void>);
+uint32_t unimplemented_4(void*, uint32_t, uint32_t, uint32_t, uint32_t);
+void ignored_1(void*, uint32_t);
+uint32_t is_rgb565(void*);
 uint32_t fonts_begin(Graphsy*);
 uint32_t close_measuring_context();
 uint32_t fonts_end(Graphsy*);
@@ -65,7 +65,7 @@ using jgl::Rect;
 JGL_GLOBAL(owned_graphsy, graphsy_owned, jgl::Graphsy*);
 JGL_GLOBAL(global_palette_second_holder, global_palette_second_holder, jgl::PaletteHolder*);
 
-using CopyDataCallback = civ3::Code<void(uint32_t, civ3::gaddr<const void>)>;
+using CopyDataCallback = civ3::Code<void(uint32_t, const void*)>;
 JGL_GLOBAL(copy_data_callback, copy_data_callback, CopyDataCallback);
 
 platform::Rect read_rect(Rect* r) {
@@ -146,7 +146,7 @@ jgl::Graphsy* jgl::graphsy::construct(Graphsy* self) {
 
 // The constructor of its member at +0x04 (0x1003c720): the window's
 // copy-data callback (which slot 0x154 sets, and nothing calls) cleared.
-civ3::gaddr<void> jgl::graphsy::clear_copy_data(civ3::gaddr<void> self) {
+void* jgl::graphsy::clear_copy_data(void* self) {
 	copy_data_callback() = nullptr;
 	return self;
 }
@@ -167,13 +167,13 @@ jgl::Graphsy* jgl::graphsy::delete_object(Graphsy* self, uint32_t flags) {
 // the library object.
 void jgl::graphsy::release(Graphsy*) {
 	jgl::object::list_delete_all();
-	if (Graphsy* g = &*owned_graphsy()) g->delete_object(1);
+	if (Graphsy* g = owned_graphsy()) g->delete_object(1);
 }
 
 // Slot 0x04, Init (0x1003b400): the window, of the exe's event sink, titled
 // `title` (the original's shows the exe's icon resource `icon` too); then
 // the exe's screen surface made its size: 0.
-uint32_t jgl::graphsy::init(Graphsy* self, EventSink* sink, civ3::gaddr<const char> title, EngineSurface* screen, uint32_t) {
+uint32_t jgl::graphsy::init(Graphsy* self, EventSink* sink, const char* title, EngineSurface* screen, uint32_t) {
 	self->instance = exe_image_base;
 	event_sink() = sink;
 	self->screen = screen;
@@ -193,7 +193,7 @@ uint32_t jgl::graphsy::shutdown(Graphsy* self) {
 		platform::window::close();
 		self->window = 0;
 	}
-	if (EngineSurface* screen = &*self->screen) {
+	if (EngineSurface* screen = self->screen) {
 		screen->release();
 		self->screen = nullptr;
 	}
@@ -218,10 +218,10 @@ uint32_t jgl::graphsy::place_window(Graphsy*, int32_t x, int32_t y, int32_t widt
 
 // Slot 0x2c (0x1003bbd0): the pointer in the window's coordinates, written
 // to `x` and `y`; the original leaves y in eax.
-int32_t jgl::graphsy::pointer(Graphsy*, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y) {
+int32_t jgl::graphsy::pointer(Graphsy*, int32_t* x, int32_t* y) {
 	const platform::window::Point p = platform::window::pointer();
-	civ3::deref(x) = p.x;
-	civ3::deref(y) = p.y;
+	(*x) = p.x;
+	(*y) = p.y;
 	return p.y;
 }
 
@@ -299,22 +299,22 @@ uint32_t jgl::graphsy::keep_mode(Graphsy* self, int32_t width, int32_t height, i
 	return self->screen->make(width, height, bits, 1);
 }
 
-civ3::gaddr<void> append(jgl::GrowingArray* a, uint32_t size) {
+void* append(jgl::GrowingArray* a, uint32_t size) {
 	const int32_t count = a->count;
 	if (count < a->capacity) {
 		a->count = count + 1;
-		return a->elements.as<uint8_t>() + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
+		return civ3::cast<uint8_t*>(a->elements) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
 	}
 	const int32_t growth = a->growth;
-	const civ3::gaddr<void> grown =
+	void* const grown =
 		jgl::crt::operator_new(static_cast<uint32_t>(growth + a->capacity) * size);
 	a->capacity = a->capacity + growth;
-	const civ3::gaddr<void> old = a->elements;
+	void* const old = a->elements;
 	if (old) civ3::copy_forward(civ3::raw_bytes(grown), civ3::raw_bytes(old), static_cast<uint32_t>(count) * size);
 	a->count = count + 1;
 	jgl::crt::operator_delete(old);
 	a->elements = grown;
-	return grown.as<uint8_t>() + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
+	return civ3::cast<uint8_t*>(grown) + static_cast<int32_t>(static_cast<uint32_t>(count) * size);
 }
 
 // Slot 0x68 (0x1003b560): the display's modes listed afresh.
@@ -379,7 +379,7 @@ jgl::Surface* jgl::graphsy::new_surface(Graphsy*, EngineSurface* holder, uint32_
 	return memory ? jgl::surface::construct(memory, holder) : memory;
 }
 
-jgl::Sprite* jgl::graphsy::new_sprite(Graphsy*, civ3::gaddr<struct Sprite*> holder, uint32_t) {
+jgl::Sprite* jgl::graphsy::new_sprite(Graphsy*, struct Sprite** holder, uint32_t) {
 	Sprite* memory = civ3::cast<Sprite*>(jgl::crt::operator_new(sizeof(Sprite)));
 	return memory ? jgl::sprite::construct(memory, holder) : memory;
 }
@@ -395,7 +395,7 @@ void jgl::graphsy::delete_graphics_object(Graphsy*, Object* object) {
 // global palette. Each copy to the window pays its modelled cost
 // (platform::surface::present).
 uint32_t jgl::graphsy::present(Graphsy* self, Rect* rect) {
-	Surface* surface = &*self->screen->surface;
+	Surface* surface = self->screen->surface;
 	const uint32_t source = surface->hold_dc();
 	surface->set_palette(global_palette_holder()->palette);
 	if (rect) {
@@ -427,16 +427,16 @@ int32_t jgl::graphsy::bits(Graphsy* self) { return self->bits; }
 // the surface's slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments
 // and return 0x18; and 0x1003be50, the sprite's slot 0x24 and the surface's
 // 0x30, which take one and leave eax as the caller had it.
-uint32_t jgl::graphsy::unimplemented_4(civ3::gaddr<void>, uint32_t, uint32_t, uint32_t, uint32_t) {
+uint32_t jgl::graphsy::unimplemented_4(void*, uint32_t, uint32_t, uint32_t, uint32_t) {
 	return 0x18;
 }
 
-void jgl::graphsy::ignored_1(civ3::gaddr<void>, uint32_t) {}
+void jgl::graphsy::ignored_1(void*, uint32_t) {}
 
 // Slot 0xb4, IsRGB565 (0x1003bf10), and slot 0x48, and the slots of the
 // surface's and the library's base vtables that hold it: 0, as jgl.dll's 16-bit
 // surfaces are RGB555 (0x1000198c).
-uint32_t jgl::graphsy::is_rgb565(civ3::gaddr<void>) {
+uint32_t jgl::graphsy::is_rgb565(void*) {
 	return 0;
 }
 

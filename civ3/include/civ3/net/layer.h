@@ -24,7 +24,7 @@
 
 #include "civ3/guest/format_arguments.h"
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 #include "civ3/net/message.h"
@@ -94,7 +94,7 @@ using PlayerId = uint32_t;
 
 // A deque element, and a block of them, which the deque's map points to.
 using MessagePointer = MessageHead*;
-using MessageBlock = gaddr<MessagePointer>;
+using MessageBlock = MessagePointer*;
 
 // A std::deque<MessageHead*>'s iterator, as MSVC 6 lays it out: the block
 // it is in, the block's end, the element, and the block's place in the map.
@@ -102,14 +102,14 @@ struct DequeIterator {
 	MessageBlock first;                // 0x00
 	MessageBlock last;                 // 0x04
 	MessageBlock next;                 // 0x08
-	gaddr<MessageBlock> node;          // 0x0c
+	MessageBlock* node;          // 0x0c
 	CIV3_FIELDS(first, last, next, node)
 
 	// The iterator at `next` of the block whose place in the map is `node`
 	// (0x0049ca10).
-	void set(MessageBlock to, gaddr<MessageBlock> at) {
-		first = deref(at);
-		last = deref(at).plus(block_size);
+	void set(MessageBlock to, MessageBlock* at) {
+		first = *at;
+		last = *at + block_size;
 		next = to;
 		node = at;
 	}
@@ -129,7 +129,7 @@ struct MessageDeque {
 	uint8_t pad0[3];
 	DequeIterator begin;        // 0x04
 	DequeIterator end;          // 0x14
-	gaddr<MessageBlock> map;           // 0x24
+	MessageBlock* map;           // 0x24
 	uint32_t map_size;                 // 0x28
 	uint32_t size;                     // 0x2c, globals::mp_received_count
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
@@ -168,7 +168,7 @@ struct HostEntry {
 	uint32_t found_at;                 // 0x00
 	uint32_t round_trip;               // 0x04, ms
 	FixedString<0x40> name;            // 0x08, the session's
-	gaddr<uint8_t> reply;              // 0x48, the bytes after the entry
+	uint8_t* reply;              // 0x48, the bytes after the entry
 	uint32_t reply_size;               // 0x4c
 	// The host's address, an IDirectPlay8Address in the original; 0 in the
 	// rewrite, which keeps it on the host's side (layer.cpp's hosts).
@@ -211,7 +211,7 @@ inline constexpr uint32_t enum_interval_ms = 1500;
 // given `name`, the player's id `id` and `word`: a departed player's
 // (the handler's destroy, 0x0049bbd3, with DirectPlay's reason), or a
 // joining one's. None where all eight hold an id.
-void slot_add(gaddr<const char> name, PlayerId id, uint32_t word);
+void slot_add(const char* name, PlayerId id, uint32_t word);
 // (0x00495ab0, mp_local_player_slot) This machine's record
 // (mp_player::local_slot).
 int32_t local_player_slot();
@@ -255,23 +255,23 @@ PlayerId layer_local_id();
 // session's description made, and a search for hosts on the local network
 // begun. `unused` is not read. The original's HRESULT, which no caller
 // reads, is not kept, nor are those of the next two.
-void host_begin(gaddr<const uint8_t> guid, uint32_t unused);
+void host_begin(const uint8_t* guid, uint32_t unused);
 // (0x0049a920, mp_host_session) This machine's player named `player` and a
 // session named `session` hosted, the search ended.
-void host_session(gaddr<const char> player, gaddr<const char> session);
+void host_session(const char* player, const char* session);
 // (0x0049a850, mp_set_player_name) This machine's player named `name`.
-void set_player_name(gaddr<const char> name);
+void set_player_name(const char* name);
 // (0x0049ae60, mp_join_found_host) The session of the `index`th host
 // found joined as `name`, while its entry is fresh; with `wait` the join's
 // result is waited for.
-uint32_t join_found_host(gaddr<const char> name, int32_t index, uint8_t wait);
+uint32_t join_found_host(const char* name, int32_t index, uint8_t wait);
 // (0x0049af20, mp_connect) The session at `address`, a host name or
 // address, on port 0x8fe or, for an odd `attempt`, 0x8ff, joined as
 // `name`.
-uint32_t connect(gaddr<const char> name, gaddr<const char> address, uint8_t wait, int32_t attempt);
+uint32_t connect(const char* name, const char* address, uint8_t wait, int32_t attempt);
 // (0x0049af60, mp_connect_ip) The same at the IPv4 address `ip`, its first
 // byte the first number.
-uint32_t connect_ip(gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t attempt);
+uint32_t connect_ip(const char* name, uint32_t ip, uint8_t wait, int32_t attempt);
 // (0x0049ad80, mp_join_complete) Where the join's result has come and is
 // 0, what a join that waited does after it (the search ended); the
 // result.
@@ -292,11 +292,11 @@ void hosts_expire();
 // (0x0049b580, mp_host_reply) The `index`th host's answer, none past the
 // last. (0x0049b5f0, mp_host_round_trip) Its round trip in ms, 0 past the
 // last.
-gaddr<const uint8_t> host_reply(int32_t index);
+const uint8_t* host_reply(int32_t index);
 uint32_t host_round_trip(int32_t index);
 // (0x0049b660, mp_set_search_reply) What a host answers a search with:
 // `size` bytes at `reply` (mp_session_describe's).
-void set_search_reply(gaddr<const void> reply, uint32_t size);
+void set_search_reply(const void* reply, uint32_t size);
 
 // The static initialisers' (0x0047b510, 0x00499810, 0x0049b030 and
 // 0x0049b440) and the exit's destructors of the queue and the list
@@ -311,7 +311,7 @@ void hosts_destroy();
 // (0x0058aad0, remark_group_add) The debug remarks' group `name` added
 // where it is not one already, then the command line's /R switches read
 // again; 0.
-uint32_t remark_group_add(gaddr<const char> name);
+uint32_t remark_group_add(const char* name);
 
 // (0x0049bcf0, voice_transmit_stop), (0x0049bda0, voice_transmit_start)
 // and (0x0049bd20, voice_transmit_to, civ3/ui/diplomacy_window.cpp): voice
@@ -331,7 +331,7 @@ void received_drop_front();
 // of `level`; and the remark printed with its arguments, a guest pointer or
 // integer each, called `depth` below esp (past a local it points to).
 bool remark_on(uint32_t level);
-void remark(uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args);
+void remark(uint32_t level, const char* format, std::initializer_list<crt::FormatArgument> args);
 // The hosts' entries freed and the list emptied (0x0049a6e0, 0x00499a14).
 void hosts_clear();
 // The hosts' entry `index` from the first, none past the last, under the

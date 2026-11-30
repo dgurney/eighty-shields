@@ -11,7 +11,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/net/popup_text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/source_literals.h"
 #include "civ3/net/poll.h"
@@ -84,10 +84,10 @@ struct Shower {
 
 	Popup* form() const { return civ3::cast<Popup*>(popup); }
 	City* city(int32_t id) const { return civ3::cast<City*>(the_city_list().object(id)); }
-	void param(uint32_t i, gaddr<char> text) { civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); }
-	void link(uint32_t i, gaddr<char> text, int32_t link) { civ3::engine::text_param_link(i, text, link); }
+	void param(uint32_t i, char* text) { civ3::engine::text_param_string(i, text, static_cast<int32_t>(none), static_cast<int32_t>(none)); }
+	void link(uint32_t i, char* text, int32_t link) { civ3::engine::text_param_link(i, text, link); }
 	// The text of the script's key, through the popup's vtable's slot.
-	void text(gaddr<const char> key, uint32_t flags = 0) {
+	void text(const char* key, uint32_t flags = 0) {
 		civ3::cast<::civ3::Popup*>(popup)->set_script_text(civ3::script_path().ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 	}
 	int32_t show() { return ui::popup_show(form(), 0, 0); }
@@ -98,10 +98,10 @@ struct Shower {
 		const int32_t gender = players::leader_gender(p);
 		param(i, biq::government::leader_title(&civ3::leader_titles(), government, gender));
 	}
-	gaddr<char> building_name(int32_t b) const {
+	char* building_name(int32_t b) const {
 		return civ3::the_scenario().buildings[b].name.ptr();
 	}
-	gaddr<char> unit_type_name(int32_t t) const {
+	char* unit_type_name(int32_t t) const {
 		return civ3::the_scenario().unit_types[t].name.ptr();
 	}
 	biq::Government* government(int32_t g) const { return &civ3::the_scenario().governments[g]; }
@@ -153,19 +153,19 @@ struct FourMessage {
 static_assert(sizeof(FourMessage) == 0x40);
 
 void Shower::show_espionage() {
-	ui::popup_form_set_text(form(), civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_writing.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
+	ui::popup_form_set_text(form(), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_writing.ptr()), -1, nullptr, 0u, nullptr);
 	if (show() == 0) ui::espionage_screen_open(&the_espionage_screen(), -1);
 }
 
 void Shower::show_change_government() {
-	ui::popup_form_set_text(form(), civ3::script_path().ptr().as<const char>(), ::civ3::source_literals::str_change_government.ptr().as<const char>(), -1, nullptr, 0x40u, nullptr);
+	ui::popup_form_set_text(form(), civ3::cast<const char*>(civ3::script_path().ptr()), civ3::cast<const char*>(::civ3::source_literals::str_change_government.ptr()), -1, nullptr, 0x40u, nullptr);
 	Scenario* s = &the_scenario();
 	int32_t offered = 0;
 	for (int32_t g = 0; g < s->government_count; ++g) {
 		if (g == s->transition_government) continue;
 		Player* p = player(civ3::screen_player());
 		if (!players::has_tech(p, government(g)->required_tech)) continue;
-		ui::popup_add_choice(popup->popup.choices(), government(g)->name.ptr().as<const char>(), g);
+		ui::popup_add_choice(popup->popup.choices(), civ3::cast<const char*>(government(g)->name.ptr()), g);
 		++offered;
 	}
 	if (!offered) return;
@@ -228,7 +228,7 @@ void Shower::show_new_governments() {
 		Sprite* icon = &civ3::tech_icons()[tech];
 		ChoiceGrid* grid = form()->picture_grid();
 		form()->unknown_13d8 = grid->pictures.count == 0 ? icon : static_cast<Sprite*>(nullptr);
-		ui::popup_picture_set(grid, icon, gaddr<const char>(nullptr), tech);
+		ui::popup_picture_set(grid, icon, static_cast<const char*>(nullptr), tech);
 		const int32_t answer = show();
 		if (answer == 0) {
 			ui::civilopedia_open(&the_civilopedia(), government(g)->civilopedia.ptr(), uint8_t{1});
@@ -372,7 +372,7 @@ void show_deferred_popup(MpObject* self) {
 		return;
 	}
 	GamePopup popup_storage{};
-	GamePopup* popup = civ3::local_view<GamePopup>(popup_storage);
+	GamePopup* popup = &popup_storage;
 	ui::construct_game_popup(popup);
 	Shower s{self, popup};
 	const uint32_t kinds = self->deferred_popup;

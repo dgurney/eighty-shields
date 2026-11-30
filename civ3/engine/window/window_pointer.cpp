@@ -4,7 +4,7 @@
 // sprite of its own drawn by the engine over the hidden system cursor, a
 // system cursor, or a resize cursor over its frame's edges.
 #include "civ3/engine/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/window.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
@@ -53,18 +53,18 @@ constexpr uint32_t titled = 0x10, untitled = 0x400000;
 // forgotten), then the modal window and its companion, or else the roots,
 // front first, by window_hit_test. A window found in its frame is
 // answered as itself, one found in its client area as its drawing owner.
-Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
+Window* window_at_pointer(int32_t* px, int32_t* py) {
 	WindowSystemState* state = &window_system();
 	PointerPosition* saved = &pointer_screen();
-	saved->x = deref(px).get();
-	saved->y = deref(py).get();
-	Window* held2 = &*state->secondary_hovered_window, *input1 = &*state->input_holder, *input2 = &*state->secondary_input_holder;
+	saved->x = (*px);
+	saved->y = (*py);
+	Window* held2 = state->secondary_hovered_window, *input1 = state->input_holder, *input2 = state->secondary_input_holder;
 	for (;;) {
-		if (Window* held = &*state->hovered_window) {
+		if (Window* held = state->hovered_window) {
 			if (open(held)) {
 				window_from_screen(held, px, py);
 				state->pointer_in_frame = 0;
-				if (Window* result = &*state->hovered_window) return result;
+				if (Window* result = state->hovered_window) return result;
 				break;
 			}
 			state->hovered_window = nullptr;
@@ -74,7 +74,7 @@ Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
 			if (open(held2)) {
 				window_origin_from_screen(held2, px, py);
 				state->pointer_in_frame = 1;
-				if (Window* result = &*state->secondary_hovered_window) return result;
+				if (Window* result = state->secondary_hovered_window) return result;
 				break;
 			}
 			held2 = nullptr;
@@ -85,7 +85,7 @@ Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
 			if (open(input1)) {
 				window_from_screen(input1, px, py);
 				state->pointer_in_frame = 0;
-				if (Window* result = &*state->input_holder) return result;
+				if (Window* result = state->input_holder) return result;
 				break;
 			}
 			input1 = nullptr;
@@ -96,7 +96,7 @@ Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
 			if (open(input2)) {
 				window_origin_from_screen(input2, px, py);
 				state->pointer_in_frame = 1;
-				if (Window* result = &*state->secondary_input_holder) return result;
+				if (Window* result = state->secondary_input_holder) return result;
 				break;
 			}
 			input2 = nullptr;
@@ -106,18 +106,18 @@ Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
 		break;
 	}
 	Window* found(0);
-	if (Window* modal = &*state->modal_window) {
+	if (Window* modal = state->modal_window) {
 		window_origin_from_screen(modal, px, py);
 		found = window_hit_test(state->modal_window, px, py);
 		if (!found && state->modal_other) {
-			deref(px) = saved->x;
-			deref(py) = saved->y;
+			(*px) = saved->x;
+			(*py) = saved->y;
 			window_origin_from_screen(state->modal_other, px, py);
 			found = window_hit_test(state->modal_other, px, py);
 		}
 		if (!found) {
-			deref(px) = saved->x;
-			deref(py) = saved->y;
+			(*px) = saved->x;
+			(*py) = saved->y;
 			window_from_screen(state->modal_window, px, py);
 			state->pointer_in_frame = 0;
 			found = state->modal_window;
@@ -142,29 +142,29 @@ Window* window_at_pointer(gaddr<int32_t> px, gaddr<int32_t> py) {
 // surface's pixel there is the colour key, or 0 where it is blended. Where
 // nothing is hit the point is put back. The original keeps the point's y,
 // and the frame's heights, in its arguments' slots.
-Window* window_hit_test(Window* w, gaddr<int32_t> px, gaddr<int32_t> py) {
+Window* window_hit_test(Window* w, int32_t* px, int32_t* py) {
 	Window* empty(0);
 	if (!window_shown(w)) return empty;
-	const int32_t sx = deref(px);
-	const int32_t sy = deref(py).get();
+	const int32_t sx = (*px);
+	const int32_t sy = (*py);
 	auto restore = [&]() -> Window* {
-		deref(px) = sx;
-		deref(py) = sy;
+		(*px) = sx;
+		(*py) = sy;
 		return empty;
 	};
-	auto x = [&]() { return deref(px).get(); };
-	auto y = [&]() { return deref(py).get(); };
+	auto x = [&]() -> decltype(auto) { return (*px); };
+	auto y = [&]() -> decltype(auto) { return (*py); };
 	auto move = [&](int32_t dx, int32_t dy) {
-		deref(px) = x() - dx;
-		deref(py) = y() - dy;
+		(*px) = x() - dx;
+		(*py) = y() - dy;
 	};
 	if (!(w->flags & 0x20)) {
 		PointerPosition* point = &pointer_screen();
-		deref(px) = point->x;
-		deref(py) = point->y;
+		(*px) = point->x;
+		(*py) = point->y;
 	}
 	for (int32_t i = 0; i < w->descendant_count; ++i) {
-		Window* child = &*w->descendants[i];
+		Window* child = w->descendants[i];
 		if (child->flags & 0x20) continue;
 		if (Window* hit = window_hit_test(child, px, py)) return hit;
 	}
@@ -173,7 +173,7 @@ Window* window_hit_test(Window* w, gaddr<int32_t> px, gaddr<int32_t> py) {
 	auto over = [&](bool framed) -> Window* {
 		for (int32_t i = 0; i < w->descendant_count; ++i) {
 			if (w != w->routing_root) continue;
-			Window* child = &*w->descendants[i];
+			Window* child = w->descendants[i];
 			const uint32_t f = child->flags;
 			if (bool(f & 0x8000) == framed && (f & 0x20))
 				if (Window* hit = window_hit_test(child, px, py)) return hit;
@@ -235,24 +235,24 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 	int32_t x_slot_storage = x;
 	int32_t y_slot_storage = y;
 
-	civ3::storage_t<int32_t> ly_storage{};
-	civ3::storage_t<int32_t> lx_storage{};
-	Local<int32_t> lx = civ3::local_view<int32_t>(lx_storage), ly = civ3::local_view<int32_t>(ly_storage);
+	int32_t ly_storage{};
+	int32_t lx_storage{};
+	int32_t& lx = lx_storage, &ly = ly_storage;
 	if (x != -1 && y != -1) {
 		lx = x;
 		ly = y;
 	} else if (WindowGraphics* graphics = window_graphics()) {
-		graphics->screen_to_client(lx.ptr(), ly.ptr());
+		graphics->screen_to_client(&lx, &ly);
 	} else {
 		// With no graphics object the original leaves the point unset.
 		lx = 0;
 		ly = 0;
 	}
-	Local<int32_t> xs = civ3::local_view<int32_t>(x_slot_storage), ys = civ3::local_view<int32_t>(y_slot_storage);
-	xs = lx.get();
-	ys = ly.get();
-	if (!window) window = window_at_pointer(xs.ptr(), ys.ptr());
-	else window_origin_from_screen(window, xs.ptr(), ys.ptr());
+	int32_t& xs = x_slot_storage, &ys = y_slot_storage;
+	xs = lx;
+	ys = ly;
+	if (!window) window = window_at_pointer(&xs, &ys);
+	else window_origin_from_screen(window, &xs, &ys);
 	auto erase = [&](uint32_t show) { window_cursor_erase(show); };
 	auto system = [&](uint32_t name) {
 		window_cursor_sprite() = nullptr;
@@ -289,8 +289,8 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 				if (!same)
 					surface_init(pending, window_cursor_width(), window_cursor_height(), 0, 1, 0, 0);
 			}
-			const int32_t cx = lx.get() - cursor_hotspot().x;
-			const int32_t cy = ly.get() - cursor_hotspot().y;
+			const int32_t cx = lx - cursor_hotspot().x;
+			const int32_t cy = ly - cursor_hotspot().y;
 			window_cursor_x() = cx;
 			window_cursor_y() = cy;
 			window_cursor_sprite() = w->cursor_image;
@@ -298,7 +298,7 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 			const uint32_t ch = window_cursor_height();
 			surface_copy_area(&screen_surface(), &pending_surface(), static_cast<uint32_t>(cx), static_cast<uint32_t>(cy), 0, 0, cw, ch);
 			UiRect r_storage{};
-			UiRect* r = civ3::local_view<UiRect>(r_storage);
+			UiRect* r = &r_storage;
 			r->left = cx;
 			r->top = cy;
 			r->right = static_cast<int32_t>(cw + static_cast<uint32_t>(cx));
@@ -327,7 +327,7 @@ void window_cursor_update(Window* window, uint32_t present, int32_t x, int32_t y
 		platform::input::set_cursor(static_cast<platform::input::SystemCursor>(name ? name : 0x7f00));
 		return;
 	}
-	const int32_t part = w->hit_frame(xs.get(), ys.get());
+	const int32_t part = w->hit_frame(xs, ys);
 	uint32_t name;
 	switch (part) {
 	case -2:

@@ -127,7 +127,7 @@ namespace {
 civ3::DwordList* delete_list(civ3::DwordList* self, civ3::Vtable vtable, uint32_t flags) {
 	civ3::DwordList* list = self;
 	list->vtable = vtable;
-	if (const civ3::gaddr<civ3::Word> array = list->array) civ3::crt::operator_delete(array);
+	if (civ3::Word* const array = list->array) civ3::crt::operator_delete(array);
 	list->array = nullptr;
 	return delete_if(self, flags);
 }
@@ -181,7 +181,7 @@ void civ3::engine::flc_player_destruct(FlcPlayer* player) { end_player(player); 
 void civ3::engine::animation_base_destruct(Animation* animation) {
 	animation->vtable = CIV3_VTABLE(animation_base_vtable);
 	animation->list_vtable = CIV3_VTABLE(animation_list_vtable);
-	if (const gaddr<uint32_t> array = animation->list_array) crt::operator_delete(gaddr<void>(array));
+	if (uint32_t* const array = animation->list_array) crt::operator_delete(static_cast<void*>(array));
 	animation->list_array = nullptr;
 	animation_summary_destruct(animation->summary());
 }
@@ -195,7 +195,7 @@ void civ3::engine::animation_info_base_destruct(AnimationInfo* info) {
 // returning to the base type.
 void civ3::engine::animation_info_destruct(AnimationInfo* info) {
 	info->vtable = CIV3_VTABLE(animation_info_vtable);
-	if (const gaddr<int8_t> path = info->path) crt::operator_delete(gaddr<void>(path));
+	if (int8_t* const path = info->path) crt::operator_delete(static_cast<void*>(path));
 	animation_info_base_destruct(info);
 }
 // The tile effect's destructor (0x004efb60) jumps to its animation's.

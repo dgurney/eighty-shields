@@ -140,9 +140,9 @@ struct Popup {
 	// What its script reader (its slot 0x170, popup_read_script) was given:
 	// a text field's default text, the script's path and section, the
 	// default choice, the flags and the frame.
-	gaddr<const char> script_text;              // 0x0578
-	gaddr<const char> script_path;              // 0x057c
-	gaddr<const char> script_key;               // 0x0580
+	const char* script_text;              // 0x0578
+	const char* script_path;              // 0x057c
+	const char* script_key;               // 0x0580
 	int32_t script_choice;             // 0x0584
 	uint32_t script_flags;             // 0x0588
 	Window* script_frame;             // 0x058c
@@ -160,7 +160,7 @@ struct Popup {
 	Form* frame;                 // 0x05bc
 	int32_t result;                    // 0x05c0, what popup_show returns unless cancelled
 	int32_t preset;                    // 0x05c4, the choices' default, -1 (none) from the constructor
-	gaddr<char> title;                 // 0x05c8, owned title string
+	char* title;                 // 0x05c8, owned title string
 	uint8_t pad1[0x5dc - 0x5cc];
 	Button ok_button;           // 0x05dc
 	Button cancel_button;       // 0x0cb0
@@ -183,7 +183,7 @@ struct Popup {
 	PopupChoicesStorage choices_storage;            // 0x1468
 	PopupSound choices_shown;      // 0x1ce8, from popup_choices_shown
 	PopupSound choices_hidden;     // 0x1e00, from popup_choices_hidden
-	Code<void(gaddr<void>, uint32_t)> choices_hook;             // 0x1f18, cdecl (state, shown), or null; from popup_choices_hook
+	Code<void(void*, uint32_t)> choices_hook;             // 0x1f18, cdecl (state, shown), or null; from popup_choices_hook
 	RegionMap table;               // 0x1f1c, a table (table_construct)
 	uint32_t style;                    // 0x1f7c, of its window, from popup_style
 	uint32_t flags;                    // 0x1f80, Popup's flags
@@ -233,10 +233,10 @@ struct Popup {
 	Sprite* ok_pictures[3];      // 0x2090
 	Sprite* cancel_pictures[3];    // 0x209c
 	ButtonArt button_art;       // 0x20a8, its buttons' art, from popup_button_art
-	gaddr<int8_t> ok_text;               // 0x2120, the OK button's text, a block of the heap, or null
-	gaddr<int8_t> cancel_text;           // 0x2124
-	gaddr<int8_t> cancel_tooltip;        // 0x2128
-	gaddr<int8_t> ok_tooltip;            // 0x212c
+	int8_t* ok_text;               // 0x2120, the OK button's text, a block of the heap, or null
+	int8_t* cancel_text;           // 0x2124
+	int8_t* cancel_tooltip;        // 0x2128
+	int8_t* ok_tooltip;            // 0x212c
 	Window* default_parent;        // 0x2130, from popup_parent
 	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
 	            title, ok_button, cancel_button, script_button_count, choice_buttons, picture_sprite, picture,
@@ -287,7 +287,7 @@ struct Popup {
 	CIV3_VIRTUAL(prepare_to_show, 0x184, uint32_t())
 	CIV3_VIRTUAL(layout_window, 0x18c, void())
 	CIV3_VIRTUAL(window_created, 0x190, void())
-	CIV3_VIRTUAL(position_buttons, 0x198, void(gaddr<int32_t>, gaddr<int32_t>, gaddr<uint32_t>))
+	CIV3_VIRTUAL(position_buttons, 0x198, void(int32_t*, int32_t*, uint32_t*))
 	CIV3_VIRTUAL(can_show, 0x19c, uint32_t())
 	CIV3_VIRTUAL(delete_popup, 0, void(uint32_t))
 	CIV3_VIRTUAL(draw_background, 0x1a0, uint32_t())
@@ -295,13 +295,13 @@ struct Popup {
 	CIV3_VIRTUAL(finish_layout, 0x188, void())
 	CIV3_VIRTUAL(reset_contents, 0x1a4, void())
 	CIV3_VIRTUAL(begin_contents, 0x1a8, void())
-	CIV3_VIRTUAL(read_directive, 0x1ac, uint32_t(gaddr<char>))
-	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(gaddr<const char>, gaddr<const char>, int32_t, Word, uint32_t, uint32_t))
+	CIV3_VIRTUAL(read_directive, 0x1ac, uint32_t(char*))
+	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(const char*, const char*, int32_t, Word, uint32_t, uint32_t))
 	// The same slot with its arguments typed as popup_read_script takes
 	// them: the script, its section, the default choice, a text field's
 	// default text, the flags and the frame.
 	CIV3_VIRTUAL(read_script, text_slot,
-	             int32_t(gaddr<const char>, gaddr<const char>, int32_t, gaddr<const char>, uint32_t, Window*))
+	             int32_t(const char*, const char*, int32_t, const char*, uint32_t, Window*))
 };
 inline constexpr uint32_t Popup::choices_at = offsetof(Popup, choices_storage);
 inline constexpr uint32_t Popup::choices_vbtable = choices_at + offsetof(ListBoxFields, vbtable);
@@ -339,8 +339,8 @@ inline constexpr uint32_t GamePopup::head_surface_at = head_at + offsetof(Form, 
 
 namespace ui {
 
-uint32_t game_popup_read_script(GamePopup* self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, Window* frame);
-void game_popup_center_on_city(GamePopup* self, gaddr<const char> number);
+uint32_t game_popup_read_script(GamePopup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
+void game_popup_center_on_city(GamePopup* self, const char* number);
 void close_popups(bool force);
 
 // The game's popup form (popup): what most of the game's messages and
@@ -355,19 +355,19 @@ void popup_drop_picture(Popup* popup, Sprite* picture);
 // The popup's text: through its vtable's slot 0x170 (Popup's text slot),
 // from the script `script`'s entry `key`, with its flags, and 0 for the
 // slot's last argument. What the slot returns.
-int32_t popup_set_text_key(Popup* self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags);
+int32_t popup_set_text_key(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags);
 
 // The same with all six of the slot's arguments.
-int32_t popup_form_set_text(Popup* self, gaddr<const char> script, gaddr<const char> key, int32_t a, gaddr<const char> b, uint32_t flags, Window* c6);
+int32_t popup_form_set_text(Popup* self, const char* script, const char* key, int32_t a, const char* b, uint32_t flags, Window* c6);
 
 // A line of the popup's text, its alignment from a leading "^" (alone 3,
 // before another byte 1, "^^" 2), first (`first`) or
 // last in its list. 1 if the list took it, 0 if not, 3 for no text.
-int32_t popup_add_text(Popup* self, gaddr<const char> text, bool first);
+int32_t popup_add_text(Popup* self, const char* text, bool first);
 
 // A choice in the popup's list, `text` with its `value`, as the list's kind
 // takes one. 0 for a kind that takes none.
-int32_t popup_add_choice(PopupChoicesStorage* choices, gaddr<const char> text, int32_t value);
+int32_t popup_add_choice(PopupChoicesStorage* choices, const char* text, int32_t value);
 
 // The popup's constructor: its form, members and buttons, and its
 // settings from the popups' defaults. Its `this`.
@@ -410,7 +410,7 @@ uint32_t popup_prepare(Popup* self);
 // a reset and the start of its filling unless the flags have 0x80. 0 at
 // the section's end, 1 if the section is not found or the file ends, 3
 // without a section, or the start's error.
-uint32_t popup_read_script(Popup* self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, Window* frame);
+uint32_t popup_read_script(Popup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame);
 void popup_draw_text(Popup* self);
 
 } // namespace ui
@@ -475,26 +475,26 @@ uint32_t popup_choices_set_arena(PopupChoicesStorage* self, Arena* arena);
 uint32_t popup_none_shown(Popup* self);
 uint32_t popup_defaults_init();
 void popup_defaults_release();
-uint32_t script_set_path(gaddr<const char> path);
+uint32_t script_set_path(const char* path);
 Popup* popup_new();
 uint32_t popup_take_answer(Popup* popup, uint32_t unused_arg_0);
 uint32_t popup_answer_running();
-uint32_t popup_set_ok_text(gaddr<const char> text);
-uint32_t popup_set_cancel_text(gaddr<const char> text);
+uint32_t popup_set_ok_text(const char* text);
+uint32_t popup_set_cancel_text(const char* text);
 uint32_t popup_movable2(civ3::Popup* self, uint32_t unused_arg_0, uint32_t unused_arg_1);
 uint32_t popup_movable1(civ3::Popup* self, uint32_t unused_arg_0);
 
-uint32_t popup_set_ok_button_text(Popup* p, gaddr<const char> text);
+uint32_t popup_set_ok_button_text(Popup* p, const char* text);
 
-uint32_t popup_set_cancel_button_text(Popup* p, gaddr<const char> text);
+uint32_t popup_set_cancel_button_text(Popup* p, const char* text);
 
-uint32_t popup_set_ok_tooltip(Popup* p, gaddr<const char> text);
+uint32_t popup_set_ok_tooltip(Popup* p, const char* text);
 
-uint32_t popup_set_cancel_tooltip(Popup* p, gaddr<const char> text);
+uint32_t popup_set_cancel_tooltip(Popup* p, const char* text);
 
-uint32_t popup_set_title(Popup* p, gaddr<const char> text);
+uint32_t popup_set_title(Popup* p, const char* text);
 
-uint32_t popup_add_script_button(Popup* p, gaddr<const char> text);
+uint32_t popup_add_script_button(Popup* p, const char* text);
 
 uint32_t popup_set_choice_spacing(Popup* p, int32_t value);
 

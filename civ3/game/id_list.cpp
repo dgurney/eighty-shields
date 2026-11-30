@@ -15,13 +15,13 @@ namespace {
 constexpr uint32_t start_capacity = 100;
 
 // An object's list-item base, at item_base in each object a list holds.
-IdItem* item_of(gaddr<void> obj) {
-	return civ3::cast<IdItem*>((obj.as<uint8_t>() + static_cast<int32_t>(IdList::item_base)));
+IdItem* item_of(void* obj) {
+	return civ3::cast<IdItem*>((civ3::cast<uint8_t*>(obj) + static_cast<int32_t>(IdList::item_base)));
 }
 
 } // namespace
 
-gaddr<void> object(IdList* list, int32_t id) { return list->object(id); }
+void* object(IdList* list, int32_t id) { return list->object(id); }
 
 namespace {
 
@@ -78,7 +78,7 @@ void clear(IdList* list, bool deferred) {
 	if (!list->slots) return;
 	for (int32_t i = 0; i < list->capacity; ++i) {
 		list->slots[i].next_free = -1;
-		if (IdItem* item = &*list->slots[i].item) {
+		if (IdItem* item = list->slots[i].item) {
 			if (deferred) deferred_delete(item);
 			else item->delete_with(1u);
 		}
@@ -111,7 +111,7 @@ void deferred_delete(IdItem* item) {
 	list->slots[id].next_free = -1;
 }
 
-gaddr<void> insert(IdList* list, int32_t& id, const std::function<gaddr<void>()>& make) {
+void* insert(IdList* list, int32_t& id, const std::function<void*()>& make) {
 	const auto reset = [&] {
 		if (!list->slots) civ3::id_list::reset(list, static_cast<int32_t>(start_capacity));
 	};
@@ -126,7 +126,7 @@ gaddr<void> insert(IdList* list, int32_t& id, const std::function<gaddr<void>()>
 		} else {
 			id = list->last += 1;
 		}
-		const gaddr<void> obj = make();
+		void* const obj = make();
 		list->slots[id].item = obj ? item_of(obj) : nullptr;
 		list->slots[id].next_free = -1;
 		IdItem* item = list->slots[id].item;
@@ -134,13 +134,13 @@ gaddr<void> insert(IdList* list, int32_t& id, const std::function<gaddr<void>()>
 	return reinterpret_cast<uint8_t*>(item) - static_cast<int32_t>(IdList::item_base);
 	}
 	if (list->object(id)) return nullptr;
-	const gaddr<void> obj = make();
+	void* const obj = make();
 	if (!obj) return nullptr;
 	put(list, id, obj);
 	return obj;
 }
 
-void put(IdList* list, int32_t id, gaddr<void> obj) {
+void put(IdList* list, int32_t id, void* obj) {
 	if (!list->slots) civ3::id_list::reset(list, static_cast<int32_t>(start_capacity));
 	IdItem* item = item_of(obj);
 	if (id <= list->last && list->slots[id].item) {
@@ -191,7 +191,7 @@ void civ3::game::deferred_deletions_flush() {
 	for (int32_t i = 0; i <= list->last; ++i) {
 		if (!list->slots) continue;
 		civ3::IdSlot* slot = &list->slots[i];
-		civ3::IdItem* item = &*slot->item;
+		civ3::IdItem* item = slot->item;
 		if (!item) continue;
 		slot->item = nullptr;
 		slot->next_free = list->free_head;

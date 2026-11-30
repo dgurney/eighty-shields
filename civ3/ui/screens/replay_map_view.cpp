@@ -9,7 +9,7 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
@@ -24,7 +24,7 @@ namespace {
 // pick it for IsRGB565's 0 (0x800039e7 for RGB565).
 constexpr uint32_t grey = 0x80001ce7u;
 
-JglSurface* jgl_of(Surface* surface) { return &*surface->jgl_surface; }
+JglSurface* jgl_of(Surface* surface) { return surface->jgl_surface; }
 
 // The record of the view's tile (tx, ty), as the originals index the
 // records: by the map's width, unchecked.
@@ -33,9 +33,9 @@ MapViewTile* record(MapView* self, int32_t tx, int32_t ty) {
 }
 
 // The pixel at (x, y) of a surface's jgl surface, null where it has none.
-gaddr<uint16_t> pixel_at(Surface* surface, uint32_t x, uint32_t y) {
+uint16_t* pixel_at(Surface* surface, uint32_t x, uint32_t y) {
 	JglSurface* jgl = jgl_of(surface);
-	return jgl ? jgl->pixel16(x, y) : gaddr<uint16_t>(nullptr);
+	return jgl ? jgl->pixel16(x, y) : static_cast<uint16_t*>(nullptr);
 }
 
 // A pixel's channels as the originals take them apart, each the top bits
@@ -52,23 +52,23 @@ uint16_t pixel_of(uint32_t red, uint32_t green, uint32_t blue) {
 
 // The terrain's pixel blended toward `colour` into the territory's pixel:
 // three parts the colour to one the terrain's, or half each.
-void blend(gaddr<uint16_t> from, gaddr<uint16_t> to, uint32_t colour, bool three_to_one) {
-	const Channels s = channels(deref(from));
+void blend(uint16_t* from, uint16_t* to, uint32_t colour, bool three_to_one) {
+	const Channels s = channels((*from));
 	const Channels k = channels(colour & 0xffff);
 	const auto mix = [&](uint32_t a, uint32_t b) { return three_to_one ? (a * 3 + b) >> 2 : (a + b) >> 1; };
-	deref(to) = pixel_of(mix(k.red, s.red), mix(k.green, s.green), mix(k.blue, s.blue));
+	(*to) = pixel_of(mix(k.red, s.red), mix(k.green, s.green), mix(k.blue, s.blue));
 }
 
 // Each of the tile record's pixels whose map tile is land, blended from the
 // terrain's surface into the territory's.
 void blend_tile(MapView* self, int32_t tx, int32_t ty, uint32_t colour, bool three_to_one) {
 	MapViewTile* t = record(self, tx, ty);
-	for (gaddr<Point16*> at = t->first; at != t->last; at = at.plus(1)) {
+	for (Point16** at = t->first; at != t->last; at = (at + 1)) {
 		// A point is its pixel's x and y, a word each.
-		Point16* point = &*deref(at);
+		Point16* point = (*at);
 		const uint32_t x = point->x, y = point->y;
-		const gaddr<uint16_t> from = pixel_at(&self->terrain, x, y);
-		const gaddr<uint16_t> to = pixel_at(&self->territory, x, y);
+		uint16_t* const from = pixel_at(&self->terrain, x, y);
+		uint16_t* const to = pixel_at(&self->territory, x, y);
 		Map* map = &the_map();
 		const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * t->y + (t->x >> 1u)) & 0xffff;
 		Tile* tile = map::tile(map, static_cast<int32_t>(index));
@@ -122,8 +122,8 @@ void replay_mark_razed_city(MapView* self, int32_t tx, int32_t ty, uint32_t) {
 		for (; tx <= (self->tile_pixels >> 2) + px + r; ++tx) {
 			if (left <= 0 || top <= 0) continue;
 			if (left >= surface_width() || top >= surface_height()) continue;
-			const gaddr<uint16_t> from = pixel_at(&self->terrain, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
-			const gaddr<uint16_t> to = pixel_at(territory, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
+			uint16_t* const from = pixel_at(&self->terrain, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
+			uint16_t* const to = pixel_at(territory, static_cast<uint32_t>(left), static_cast<uint32_t>(top));
 			blend(from, to, grey, false);
 		}
 	if (self->shown != territory) return;

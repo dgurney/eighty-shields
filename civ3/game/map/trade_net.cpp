@@ -7,7 +7,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/path_finder.h"
 #include "civ3/game/interface.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
@@ -69,7 +69,7 @@ bool connected(TradeNet* net, City* a, City* b, int32_t player) {
 void free_arrays(TradeNet* net) {
 	const auto free = [&](auto& array) {
 		if (!array) return;
-		crt::operator_delete(gaddr<void>(array));
+		crt::operator_delete(static_cast<void*>(array));
 		array = nullptr;
 	};
 	free(net->per_tile);
@@ -106,7 +106,7 @@ void set_up(TradeNet* net) {
 	net->key_flags = 0;
 	civ3::trade_net::free_arrays(net);
 	const auto tiles = static_cast<uint32_t>(map->tile_count);
-	net->per_tile = crt::operator_new(tiles * 4).as<int32_t>();
+	net->per_tile = civ3::cast<int32_t*>(crt::operator_new(tiles * 4));
 	net->kept_steps = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
 	net->kept_frontier = civ3::cast<civ3::PathStep*>(crt::operator_new(tiles * sizeof(PathStep)));
 	net->kept_count = 0;
@@ -194,7 +194,7 @@ void recompute_player_connections(TradeNet* net, int32_t player, bool by_roads, 
 				for (int32_t i = 0; i <= cities->last; ++i) {
 					City* a(civ3::cast<City*>(cities->object(i)));
 					if (a && tile_of(a)->connected_city[player] == -1)
-						set_unit_path(net, a->x, a->y, -1, -1, nullptr, player, roads_only, gaddr<int32_t>(nullptr));
+						set_unit_path(net, a->x, a->y, -1, -1, nullptr, player, roads_only, static_cast<int32_t*>(nullptr));
 				}
 			}
 			for (int32_t i = 0; i <= cities->last; ++i) {
@@ -227,7 +227,7 @@ void recompute_player_connections(TradeNet* net, int32_t player, bool by_roads, 
 					if (!(tile_of(b)->explored & 1u << (id & 31))) continue;
 				} else {
 					const uint32_t flags = keep_arrays | sea_trade | (avoid_enemy_units ? uint32_t{no_war_units} : 0u);
-					const int32_t length = set_unit_path(&civ3::the_trade_net(), a->x, a->y, b->x, b->y, nullptr, player, flags, gaddr<int32_t>(nullptr));
+					const int32_t length = set_unit_path(&civ3::the_trade_net(), a->x, a->y, b->x, b->y, nullptr, player, flags, static_cast<int32_t*>(nullptr));
 					if (length <= 0) continue;
 				}
 				join_connections(net, player, i, j);
@@ -247,11 +247,11 @@ struct Offset {
 	int32_t dx, dy;
 };
 Offset offset_of(int32_t d) {
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t* const dx = &dx_storage, *dy = &dy_storage;
 	civ3::map::neighbor_offset(d, dx, dy);
-	return {civ3::deref(dx).get(), civ3::deref(dy).get()};
+	return {(*dx), (*dy)};
 }
 
 // Whether the neighbours that a tile's roads reached a city through (by
@@ -430,12 +430,12 @@ int32_t first_joined(TradeNet* net, int32_t city, uint8_t player) {
 	return -1;
 }
 
-void text_param(uint32_t index, civ3::gaddr<const char> text) {
+void text_param(uint32_t index, const char* text) {
 	civ3::engine::text_param_string(index, text, -1, -1);
 }
 
 // A popup of the screen player's from the script's entry `key`.
-void show(civ3::game::Popup& popup, civ3::gaddr<const char> key) {
+void show(civ3::game::Popup& popup, const char* key) {
 	const uint32_t flags = static_cast<uint8_t>(civ3::net::is_multiplayer()) ? civ3::game::Popup::not_now : 0u;
 	popup.text(key, static_cast<int32_t>(0xffffffffu), nullptr, flags);
 	popup.show();

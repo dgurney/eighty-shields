@@ -22,7 +22,7 @@ struct Links {
 	int32_t count, index;
 	Arena* arena;
 	CIV3_FIELDS(vtable, vbtable, head, cursor, count, index, arena)
-	CIV3_VIRTUAL(fill_item, 0, void(gaddr<void>))
+	CIV3_VIRTUAL(fill_item, 0, void(void*))
 };
 // Original Links.head = offsetof(NameList, first).
 // Original Links.cursor = offsetof(NameList, cursor).
@@ -35,8 +35,8 @@ struct Links {
 
 // The item and node constructors inlined by add (0x004017e0 and
 // 0x00401130). Each item's virtual base is the last field of its layout.
-inline gaddr<void> make(uint32_t size, Arena* arena, Vtable vbtable, Vtable vtable) {
-	const gaddr<void> object = new_in_arena(size, arena);
+inline void* make(uint32_t size, Arena* arena, Vtable vbtable, Vtable vtable) {
+	void* const object = new_in_arena(size, arena);
 	if (!object) return object;
 	uint8_t* const bytes = raw_bytes(object);
 	Vtable* table = reinterpret_cast<Vtable*>(bytes);
@@ -61,7 +61,7 @@ inline uint32_t add(Links* list, uint32_t id, uint32_t item_size, Vtable item_vb
 		return civ3::cast<PaletteListNode*>(make(PaletteListNode::size, arena(), CIV3_VTABLE(name_node_vbtable), CIV3_VTABLE(name_node_vtable)));
 	};
 	const bool empty = !list->count;
-	PaletteListNode* first = &*list->head;
+	PaletteListNode* first = list->head;
 	PaletteListNode* node = new_node();
 	if (empty) {
 		list->head = node;
@@ -70,7 +70,7 @@ inline uint32_t add(Links* list, uint32_t id, uint32_t item_size, Vtable item_vb
 		node->next = node;
 		node->prev = node;
 	} else {
-		PaletteListNode* last = &*first->prev;
+		PaletteListNode* last = first->prev;
 		last->next = node;
 		if (!node) return out_of_memory;
 		node->prev = last;
@@ -79,7 +79,7 @@ inline uint32_t add(Links* list, uint32_t id, uint32_t item_size, Vtable item_vb
 		list->cursor = node;
 		node->key = id;
 	}
-	const gaddr<void> item = make(item_size, arena(), item_vbtable, item_vtable);
+	void* const item = make(item_size, arena(), item_vbtable, item_vtable);
 	node->item = civ3::cast<PaletteListItem*>(item);
 	if (!item) return out_of_memory;
 	list->fill_item(item);

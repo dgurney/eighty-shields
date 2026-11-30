@@ -6,7 +6,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -34,9 +34,9 @@ struct UnitEscorters {
 	CIV3_FIELDS(io, unknown_1c, count, ids)
 	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (count, 0x20, 0x4))
 	uint8_t& allocator() { return ids.allocator; }
-	gaddr<int32_t>& first() { return ids.first; }
-	gaddr<int32_t>& last() { return ids.last; }
-	gaddr<int32_t>& end() { return ids.end; }
+	int32_t*& first() { return ids.first; }
+	int32_t*& last() { return ids.last; }
+	int32_t*& end() { return ids.end; }
 };
 
 // A unit: a class whose base derives from DataIO, at 0, and from a class of
@@ -235,7 +235,7 @@ struct Unit {
 	CIV3_VIRTUAL(clear_orders, clear_orders_slot, void())
 	CIV3_VIRTUAL(escorter_here, escorter_here_slot, uint8_t())
 	CIV3_VIRTUAL(escorts_needed, escorts_needed_slot, int32_t())
-	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(gaddr<uint8_t>, gaddr<uint8_t>))
+	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(uint8_t*, uint8_t*))
 	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
 	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(Unit*))
 	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
@@ -287,7 +287,7 @@ namespace tile_units {
 // The unit in a slot, and in `next` the slot of the tile's next unit, or -1
 // with no_unit for a slot outside the slots. A slot within them is taken as
 // it is, in use or not.
-int32_t get(TileUnits* list, int32_t slot, gaddr<int32_t> next);
+int32_t get(TileUnits* list, int32_t slot, int32_t* next);
 // The unit put first on the tile's chain (the tile's get_unit, then `unit`):
 // in a free slot, or a new one after the last, the list grown where it is
 // full; a list without slots leaves the tile with none (-1). A move's
@@ -314,8 +314,8 @@ static_assert(sizeof(TileHolders) == 0x14);
 // Its escorters and the unit's destructors (civ3/game/unit_escorters.cpp).
 namespace units {
 
-bool type_art_path(Scenario* s, int32_t type, int32_t era, gaddr<char> output, int32_t player);
-bool animation_path(Scenario* s, Unit* u, int32_t era, gaddr<char> output, int32_t player);
+bool type_art_path(Scenario* s, int32_t type, int32_t era, char* output, int32_t player);
+bool animation_path(Scenario* s, Unit* u, int32_t era, char* output, int32_t player);
 
 // The escorters' record of ids: an id added once, in the first free slot
 // or one more (whether it was added); reset to ten free slots; the next id
@@ -325,14 +325,14 @@ bool animation_path(Scenario* s, Unit* u, int32_t era, gaddr<char> output, int32
 // ids).
 bool escorters_add(UnitEscorters* e, int32_t id);
 void escorters_reset(UnitEscorters* e);
-int32_t escorters_next(UnitEscorters* e, gaddr<int32_t> cursor, bool restart);
+int32_t escorters_next(UnitEscorters* e, int32_t* cursor, bool restart);
 // Whether a slot of them holds an id.
 bool escorters_any(UnitEscorters* e);
 void escorters_destruct(UnitEscorters* e);
 UnitEscorters* escorters_delete(UnitEscorters* e, int32_t flags);
 uint32_t escorters_record_size(UnitEscorters* e);
-uint32_t escorters_read(UnitEscorters* e, gaddr<uint8_t> bytes);
-uint32_t escorters_write(UnitEscorters* e, gaddr<uint8_t> bytes);
+uint32_t escorters_read(UnitEscorters* e, uint8_t* bytes);
+uint32_t escorters_write(UnitEscorters* e, uint8_t* bytes);
 // Whether a unit escorts it.
 bool has_escorters(Unit* u);
 // The unit `id` added to its escorters, where it wants more or the new one
@@ -358,7 +358,7 @@ Unit* delete_unit(Unit* u, int32_t flags);
 // the original copies from the byte at `allocator`), and destroyed, its storage
 // freed (the advisors' rows of units are such vectors); and the flak list of
 // four slots of 0.
-biq::IntVector* int_vector_construct(biq::IntVector* v, gaddr<const uint8_t> allocator);
+biq::IntVector* int_vector_construct(biq::IntVector* v, const uint8_t* allocator);
 uint32_t int_vector_destruct(biq::IntVector* v);
 void flak_units_construct();
 
@@ -407,7 +407,7 @@ int32_t escortee(Unit* u);
 // start by `first`), -1 with `walk` -1 after the last; and whether `id` is
 // one.
 int32_t escorter_count(Unit* u, bool here);
-int32_t next_escorter(Unit* u, gaddr<int32_t> walk, bool first);
+int32_t next_escorter(Unit* u, int32_t* walk, bool first);
 bool has_escorter(Unit* u, int32_t id);
 // Its type's shield cost, or a tenth of it by `tenth`.
 int32_t shield_cost(Unit* u, bool tenth);
@@ -580,10 +580,10 @@ bool check_rebase_target(Unit* u, int32_t x, int32_t y);
 // use (the unit telepad in `out`, none for a city's), with `ask` the one the
 // player at the screen picks; the place of the telepad its AI likes best
 // and whether it can use it; and whether `telepad` can carry `traveller`.
-bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, gaddr<Unit*> out);
+bool find_telepad(Unit* u, int32_t x, int32_t y, bool ask, Unit** out);
 // Whether the teleport's mode may pick (x, y).
 bool check_teleport_target(Unit* u, int32_t x, int32_t y);
-bool find_teleport_target(Unit* u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
+bool find_teleport_target(Unit* u, int32_t* out_x, int32_t* out_y);
 bool can_carry_by_telepad(Unit* telepad, Unit* traveller);
 // Its teleport (the vtable's teleport) to (x, y) on the map, by `telepad`
 // (none for a city's) where the telepad's type's range reaches it.
@@ -600,7 +600,7 @@ bool can_stealth_attack(Unit* u, Unit* target);
 // (without `ask`, whether there are two); else the one the screen player
 // picks by name outside a network game, or the one its AI values most
 // (slot ai_target_value), a king at once. Whether it chose one.
-bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<Unit*> out);
+bool choose_stealth_target(Unit* u, int32_t player, int32_t x, int32_t y, bool ask, Unit** out);
 
 // Its moves (civ3/game/unit_move.cpp).
 //
@@ -633,8 +633,8 @@ void bombard(Unit* u, int32_t x, int32_t y);
 void cruise_missile(Unit* u, int32_t x, int32_t y);
 bool prepare_nuke(Unit* u, int32_t x, int32_t y);
 void nuke(Unit* u, int32_t x, int32_t y);
-void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims);
-void nuke_blast(Unit* u, int32_t x, int32_t y, gaddr<uint8_t> victims);
+void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, uint8_t* victims);
+void nuke_blast(Unit* u, int32_t x, int32_t y, uint8_t* victims);
 void score_kill(Unit* u, Unit* loser, bool advancing);
 // The strike's unit's sight taken back from around (x, y), where no unit
 // of its owner's sees the tiles any more (civ3/game/strike_animations.cpp).
@@ -853,7 +853,7 @@ void despawn(Unit* u, int32_t killer, bool count_loss, bool lose_aircraft_passen
 // the screen player sees it, a war with the territory's owner where it may
 // bring one, its owner's new city, which it leaves the game for; for none,
 // the message of too many cities to its owner on the screen.
-City* found_city(Unit* u, gaddr<const char> name, int32_t id);
+City* found_city(Unit* u, const char* name, int32_t id);
 
 } // namespace units
 
@@ -885,8 +885,8 @@ namespace units {
 Unit* construct_base(Unit* u);
 Unit* construct(Unit* u);
 uint32_t record_size(Unit* u);
-uint32_t write(Unit* u, gaddr<void> output);
-uint32_t read(Unit* u, gaddr<const void> input);
+uint32_t write(Unit* u, void* output);
+uint32_t read(Unit* u, const void* input);
 
 int32_t set_opponent(UnitBattle* battle, Unit* other);
 Unit* opponent(UnitBattle* battle);

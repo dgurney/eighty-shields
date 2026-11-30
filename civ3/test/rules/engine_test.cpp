@@ -142,23 +142,23 @@ h.load_save("saves/rome_multiplayer.SAV");
 		city->old_founding_year = year;
 		const uint32_t size = game::city_record_size(city);
 		const ScratchString buffer(std::string(size + 16, '\0'));
-		const uint32_t written = game::city_write(city, buffer.ptr().as<void>());
+		const uint32_t written = game::city_write(city, civ3::cast<void*>(buffer.ptr()));
 		DataIO* date = &city->founded.io;
 		const uint32_t date_size = date->record_size();
 		const ScratchString date_buffer(std::string(date_size + 16, '\0'));
-		h.require(date->write(date_buffer.ptr().as<void>()) == date_size, "The DATE record is written alone");
-		auto&& bytes = elements(buffer.ptr().as<uint8_t>());
-		auto&& date_bytes = elements(date_buffer.ptr().as<uint8_t>());
+		h.require(date->write(civ3::cast<void*>(date_buffer.ptr())) == date_size, "The DATE record is written alone");
+		auto&& bytes = (civ3::cast<uint8_t*>(buffer.ptr()));
+		auto&& date_bytes = (civ3::cast<uint8_t*>(date_buffer.ptr()));
 		std::string record, date_record;
-		for (uint32_t i = 0; i < written; ++i) record += static_cast<char>(bytes[i].get());
-		for (uint32_t i = 0; i < date_size; ++i) date_record += static_cast<char>(date_bytes[i].get());
+		for (uint32_t i = 0; i < written; ++i) record += static_cast<char>(bytes[i]);
+		for (uint32_t i = 0; i < date_size; ++i) date_record += static_cast<char>(date_bytes[i]);
 		const size_t at = record.find(date_record);
 		h.require(at != std::string::npos && record.find(date_record, at + 1) == std::string::npos,
 		          "The city's record holds its DATE once");
 		record.erase(at, date_record.size());
 		const ScratchString old(record);
 		save_minor() = 3;
-		const uint32_t read = game::city_read(city, old.ptr().as<void>());
+		const uint32_t read = game::city_read(city, civ3::cast<void*>(old.ptr()));
 		save_minor() = minor;
 		Date* founded = &city->founded;
 		h.check("year_to_turn", "0x005df710", name,
@@ -200,13 +200,13 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchString path(R"(C:\Civ3\Conquests\rule-flavors.bin)");
 	const ScratchString write_mode("w+b"), read_mode("rb");
 	const auto open = [&](const ScratchString& p, const ScratchString& mode) {
-		const gaddr<CrtFile> file = crt::fopen(p.ptr(), mode.ptr());
+		CrtFile* const file = crt::fopen(p.ptr(), mode.ptr());
 		h.require(file != 0, "The test overlay opens the flavour file");
 		return file;
 	};
 	// The rules' own flavours, put back after the case: a later fixture's
 	// load may keep these rules.
-	gaddr<CrtFile> file = open(saved_path, write_mode);
+	CrtFile* file = open(saved_path, write_mode);
 	biq::flavors::write(flavors, file);
 	crt::fclose(file);
 
@@ -229,10 +229,10 @@ h.load_save("saves/rome_multiplayer.SAV");
 	const auto read_section = [&](int32_t count) {
 		const std::string body = flavor_section(count);
 		const ScratchString data(body);
-		gaddr<CrtFile> out = open(path, write_mode);
+		CrtFile* out = open(path, write_mode);
 		crt::fwrite(data.ptr(), 1u, static_cast<uint32_t>(body.size()), out);
 		crt::fclose(out);
-		gaddr<CrtFile> in = open(path, read_mode);
+		CrtFile* in = open(path, read_mode);
 		biq::flavors::read(flavors, in);
 		crt::fclose(in);
 	};
@@ -310,7 +310,7 @@ h.load_save("saves/pacific_kamikaze.SAV");
 	SoundChannel* channel = the_sound_wave_manager().channel(1u);
 	const auto members = [&] {
 		int32_t n = 0;
-		for (SoundMember* at = &*channel->first; at && at->sound;
+		for (SoundMember* at = channel->first; at && at->sound;
 		     at = at->next)
 			++n;
 		return n;

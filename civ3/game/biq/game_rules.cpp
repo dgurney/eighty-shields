@@ -12,7 +12,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "version.h"
 
@@ -49,14 +49,14 @@ civ3::biq::GameSetup* civ3::game::biq_game_setup_construct(civ3::biq::GameSetup*
 // civilizations -1 and the alliances 0. Returns what the original leaves:
 // n for a positive n, else 0.
 uint32_t civ3::biq::game_setup::set_playable_civ_count(GameSetup* g, uint32_t n) {
-	if (const gaddr<int32_t> civs = g->playable_civs) civ3::crt::operator_delete(civs);
-	if (const gaddr<int32_t> alliances = g->civ_alliances) civ3::crt::operator_delete(alliances);
+	if (int32_t* const civs = g->playable_civs) civ3::crt::operator_delete(civs);
+	if (int32_t* const alliances = g->civ_alliances) civ3::crt::operator_delete(alliances);
 	g->playable_civs = nullptr;
 	g->civ_alliances = nullptr;
 	g->playable_civ_count = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g->playable_civs = civ3::crt::operator_new(n << 2).as<int32_t>();
-	g->civ_alliances = civ3::crt::operator_new(static_cast<uint32_t>(g->playable_civ_count) << 2).as<int32_t>();
+	g->playable_civs = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
+	g->civ_alliances = civ3::cast<int32_t*>(civ3::crt::operator_new(static_cast<uint32_t>(g->playable_civ_count) << 2));
 	int32_t i = 0;
 	while (i < g->playable_civ_count) {
 		g->playable_civs[i] = -1;
@@ -180,11 +180,11 @@ uint32_t civ3::game::biq_rules_reset(civ3::biq::Rules* r) {
 	r->default_money_resource = -1;
 	r->shield_value_in_gold = civ3::clamp_int(1, 1, 1000);
 	r->citizen_value_in_shields = 1;
-	if (const gaddr<int32_t> parts = r->spaceship_parts) civ3::crt::operator_delete(parts);
+	if (int32_t* const parts = r->spaceship_parts) civ3::crt::operator_delete(parts);
 	r->spaceship_parts = nullptr;
 	r->spaceship_part_count = civ3::clamp_int(0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->spaceship_part_count))
-		r->spaceship_parts = civ3::crt::operator_new(n << 2).as<int32_t>();
+		r->spaceship_parts = civ3::cast<int32_t*>(civ3::crt::operator_new(n << 2));
 	const int32_t cost = civ3::clamp_int(1, 1, 1000);
 	r->upgrade_cost = 1;
 	r->border_factor = 1;
@@ -204,7 +204,7 @@ uint32_t civ3::game::biq_rules_destruct(civ3::biq::Rules* r) {
 	r->culture_level_names = nullptr;
 	r->culture_level_count = 0;
 	uint32_t result = 0;
-	if (const gaddr<int32_t> parts = r->spaceship_parts) {
+	if (int32_t* const parts = r->spaceship_parts) {
 		civ3::crt::operator_delete(parts);
 		result = 0u;
 	}
@@ -219,7 +219,7 @@ civ3::biq::Rules* civ3::game::biq_rules_scalar_deleting_destructor(civ3::biq::Ru
 	if (civ3::biq::CultureLevelName* names = r->culture_level_names) civ3::crt::operator_delete(names);
 	r->culture_level_names = nullptr;
 	r->culture_level_count = 0;
-	if (const gaddr<int32_t> parts = r->spaceship_parts) civ3::crt::operator_delete(parts);
+	if (int32_t* const parts = r->spaceship_parts) civ3::crt::operator_delete(parts);
 	r->spaceship_parts = nullptr;
 	r->spaceship_part_count = 0;
 	if (flags & 1) civ3::crt::operator_delete(r);
@@ -233,8 +233,8 @@ civ3::biq::Rules* civ3::game::biq_rules_scalar_deleting_destructor(civ3::biq::Ru
 // the record ends before it, eruption_period 5000 where it or unknown_1b90 is
 // missing. What is left of the length is kept in the file's argument slot,
 // which the length is read into. Returns fseek's result.
-int32_t civ3::biq::game_setup::read(GameSetup* g, gaddr<CrtFile> file, uint32_t version_bits) {
-	uint32_t version_bits_slot_storage = version_bits;
+int32_t civ3::biq::game_setup::read(GameSetup* g, CrtFile* file, uint32_t version_bits) {
+	uint32_t visible = version_bits;
 
 	RecordReader in(file);
 	in.read_length();
@@ -253,9 +253,8 @@ int32_t civ3::biq::game_setup::read(GameSetup* g, gaddr<CrtFile> file, uint32_t 
 	// The newer format for a greater version, and for a NaN too.
 	if (Version(std::bit_cast<float>(version_bits)).at_most(11.19f)) {
 		if (in.left() >= 4) {
-			const Local<uint32_t> visible = civ3::local_view<uint32_t>(version_bits_slot_storage);
-			in.field(visible.ptr(), 4);
-			g->map_visible = visible.get() != 0;
+			in.field(&visible, 4);
+			g->map_visible = visible != 0;
 		}
 		g->unknown_1a72 = 0;
 		g->eruption_period = 5000;
@@ -293,19 +292,19 @@ int32_t civ3::biq::game_setup::read(GameSetup* g, gaddr<CrtFile> file, uint32_t 
 // levels' names reallocated from their counts in the file (the parts' clamped
 // to 0 to 100), the rest in groups in the file's order. Returns fseek's
 // result.
-int32_t civ3::biq::rules::read(Rules* r, gaddr<CrtFile> f) {
+int32_t civ3::biq::rules::read(Rules* r, CrtFile* f) {
 	civ3::biq::RecordReader in(f, &r->unread);
 	in.read_length(&r->unread);
 	in.field(&r->city_level_names, 0x60);
 	if (in.left() >= 4) {
 		in.field(&r->spaceship_part_count, 4);
 		const int32_t n = r->spaceship_part_count;
-		if (const gaddr<int32_t> old = r->spaceship_parts) civ3::crt::operator_delete(old);
+		if (int32_t* const old = r->spaceship_parts) civ3::crt::operator_delete(old);
 		r->spaceship_parts = nullptr;
 		constexpr int32_t most = Rules::max_spaceship_part_count;
 		r->spaceship_part_count = n < 0 ? 0 : n > most ? most : n;
 		if (const uint32_t m = static_cast<uint32_t>(r->spaceship_part_count))
-			r->spaceship_parts = civ3::crt::operator_new(m << 2).as<int32_t>();
+			r->spaceship_parts = civ3::cast<int32_t*>(civ3::crt::operator_new(m << 2));
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r->spaceship_part_count); n && r->spaceship_parts)
 		in.field(r->spaceship_parts, n << 2);
@@ -345,7 +344,7 @@ int32_t civ3::biq::rules::read(Rules* r, gaddr<CrtFile> f) {
 // record has both a count and the array. The counts are written as they are:
 // the reader clamps the parts' to 0 to 100 and allocates for the names'.
 // Returns fseek's result.
-int32_t civ3::biq::rules::write(Rules* r, gaddr<CrtFile> file) {
+int32_t civ3::biq::rules::write(Rules* r, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(r->city_level_names, r->spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r->spaceship_part_count); n && r->spaceship_parts)
@@ -384,7 +383,7 @@ int32_t culture_level(Rules* r, int32_t points) {
 // The strings and the alliances' names go whole, past their NULs, as the
 // object holds them. Returns fseek's
 // result.
-int32_t civ3::biq::game_setup::write(GameSetup* g, gaddr<CrtFile> file) {
+int32_t civ3::biq::game_setup::write(GameSetup* g, CrtFile* file) {
 	RecordWriter w(file);
 	w.fields(g->use_default_rules, g->default_victory_conditions, g->playable_civ_count);
 	if (const uint32_t n = static_cast<uint32_t>(g->playable_civ_count); n && g->playable_civs)

@@ -7,7 +7,7 @@
 #include "civ3/engine/state.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/flc.h"
 #include "civ3/guest/override.h"
@@ -20,7 +20,7 @@ namespace {
 // 0, or pcx_read's error.
 uint32_t civ3::engine::text_sprites_load() {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	surface_construct(surface);
 	if (const uint32_t error = pcx_read(surface, ::civ3::source_literals::str_jackal_pcx.ptr(), nullptr, 0, 0x100, 2)) {
 		surface_destruct(surface);

@@ -1,4 +1,4 @@
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/ui/choice_grid.h"
 #include "civ3/guest/override.h"
@@ -11,8 +11,8 @@ using civ3::ListBoxBase;
 
 ChoiceGrid* grid_of(civ3::Form* self) { return ChoiceGrid::from_form(self); }
 
-int32_t picture_at(ChoiceGrid* grid, int32_t x, int32_t y, civ3::Local<uint32_t> id) {
-	return civ3::ui::region_map_at(&grid->regions, x, y, id.ptr(), civ3::gaddr<uint32_t>(nullptr));
+int32_t picture_at(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t& id) {
+	return civ3::ui::region_map_at(&grid->regions, x, y, &id, static_cast<uint32_t*>(nullptr));
 }
 
 uint32_t redraw_selection(ChoiceGrid* grid, uint32_t old) {
@@ -23,12 +23,11 @@ uint32_t redraw_selection(ChoiceGrid* grid, uint32_t old) {
 }
 
 uint32_t press(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t handler) {
-	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(x);
-	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
+	uint32_t id_slot = static_cast<uint32_t>(x);
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
 	const civ3::Code<uint32_t(uint32_t)> on_press = grid->press_handlers[static_cast<int32_t>(handler)];
-	return on_press ? on_press(id_slot.get()) : 0;
+	return on_press ? on_press(id_slot) : 0;
 }
 
 } // namespace
@@ -36,7 +35,7 @@ uint32_t press(ChoiceGrid* grid, int32_t x, int32_t y, uint32_t handler) {
 civ3::Word civ3::ui::choice_grid_paint(Form* input) {
 	ChoiceGrid* grid = grid_of(input);
 	civ3::Form* form = grid->form();
-	Form* parent = &*form->window.parent;
+	Form* parent = form->window.parent;
 	// Matches original eax return value when parent is null.
 	if (!parent) return reinterpret_cast<uint8_t*>(form) + static_cast<int32_t>(ChoiceGrid::form_at);
 	uint32_t height = 0, width = 0;
@@ -50,17 +49,16 @@ civ3::Word civ3::ui::choice_grid_paint(Form* input) {
 	return static_cast<uint32_t>(grid->pictures.count);
 }
 uint32_t civ3::ui::choice_grid_select_at(Form* input, int32_t x, int32_t y) {
-	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(y);
+	uint32_t id_slot = static_cast<uint32_t>(y);
 	ChoiceGrid* grid = grid_of(input);
 
-	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
 	const int32_t at = picture_at(grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
-	const uint32_t id = id_slot.get();
+	const uint32_t id = id_slot;
 	if (const civ3::Code<uint32_t(uint32_t)> select = grid->select_picture; select) select(id);
 	ListBoxBase* part = grid->part();
 	const uint32_t old = static_cast<uint32_t>(part->selected);
-	const uint32_t index = static_cast<uint32_t>(civ3::ui::choice_grid_find(grid, static_cast<int32_t>(id_slot.get())));
+	const uint32_t index = static_cast<uint32_t>(civ3::ui::choice_grid_find(grid, static_cast<int32_t>(id_slot)));
 	grid->part()->selected = static_cast<int32_t>(index);
 	return redraw_selection(grid, old);
 }
@@ -134,7 +132,7 @@ uint32_t civ3::ui::choice_grid_key(Form* input, uint32_t key) {
 uint32_t civ3::ui::choice_grid_refresh(Form* input, uint32_t) {
 	return grid_of(input)->form()->window.refresh();
 }
-uint32_t civ3::ui::engine_noop_2(gaddr<const void>, uint32_t, uint32_t) { return 0u; }
+uint32_t civ3::ui::engine_noop_2(const void*, uint32_t, uint32_t) { return 0u; }
 namespace {
 civ3::Form* form_thunk(civ3::Form* self) { return civ3::Form::of_vtordisp(self); }
 } // namespace

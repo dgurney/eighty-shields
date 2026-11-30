@@ -63,7 +63,7 @@ h.load_save("saves/benchmark_civ3complete.SAV");
 	const auto run = [&](const std::string& steps) {
 		ui::popup_clear_choices(popup, 0u, 0);
 		ui::popup_set_position(popup, Popup::keep, 0x28);
-		ui::popup_set_title(popup, gaddr<const char>(civ3::the_city_form().section_labels[CityForm::resources_label]));
+		ui::popup_set_title(popup, static_cast<const char*>(civ3::the_city_form().section_labels[CityForm::resources_label]));
 		popup->choices_part()->most_column_rows = 10;
 		for (int32_t g = scenario->resource_count - 1; g >= 0; --g) {
 			biq::Resource* good = &scenario->resources[static_cast<uint32_t>(g)];

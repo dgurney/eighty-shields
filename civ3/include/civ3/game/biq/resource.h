@@ -42,12 +42,12 @@ static_assert(sizeof(Resource) == 0x5c);
 
 namespace resource {
 
-gaddr<int32_t> construct(Resource* r);
-int32_t read(Resource* r, gaddr<CrtFile> file);
+int32_t* construct(Resource* r);
+int32_t read(Resource* r, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Resource* r, gaddr<CrtFile> file);
+int32_t write(Resource* r, CrtFile* file);
 // Its type: a luxury or a strategic resource is one that trades, a bonus
 // one does not.
 bool is_tradable(Resource* r);

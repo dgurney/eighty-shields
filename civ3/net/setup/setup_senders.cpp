@@ -17,7 +17,7 @@
 #include "civ3/net/mp_setup.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/name_list.h"
@@ -50,8 +50,8 @@ namespace {
 
 CIV3_GLOBAL(mp_records_pending, mp_records_pending, uint8_t);
 
-gaddr<char> label(uint32_t offset) {
-	const gaddr<const char> line = civ3::text_labels()[offset / sizeof(uint32_t)];
+char* label(uint32_t offset) {
+	const char* const line = civ3::text_labels()[offset / sizeof(uint32_t)];
 	return civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), line);
 }
 
@@ -83,8 +83,8 @@ std::string name_line(MpSession* self, mp_player::Record* r, uint32_t offset) {
 	civ3::FixedString<0x1000>& text = self->text;
 	text[0] = 0;
 	text.append(r->name.view());
-	text.append(civ3::chars(::civ3::source_literals::str_space.ptr()));
-	text.append(civ3::chars(label(offset)));
+	text.append((::civ3::source_literals::str_space.ptr()));
+	text.append((label(offset)));
 	return std::string(text.view());
 }
 
@@ -138,11 +138,11 @@ void send_records(MpSession* self, int32_t mode) {
 		SetupRecordsMessage* message = make_message<SetupRecordsMessage>(message_storage);
 		// The records' array constructed and destroyed around the copy of
 		// every record over it, as the original's.
-		const gaddr<void> records(&message->records);
-		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&ui::mp_player_record_construct>(), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		void* const records(&message->records);
+		crt::eh_vector_constructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&ui::mp_player_record_construct>(), code_of<&engine::biq_record_destruct>().as<void(void*)>());
 		std::memmove(civ3::raw_bytes(records), civ3::raw_bytes(mp_player::record(0)), mp_player::size * mp_player::records);
 		send(static_cast<int32_t>(k), message);
-		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&engine::biq_record_destruct>().as<void(gaddr<void>)>());
+		crt::eh_vector_destructor_iterator(records, mp_player::size, int32_t{mp_player::records}, code_of<&engine::biq_record_destruct>().as<void(void*)>());
 		if (!self->owes_files[k] || !civ3::net::is_multiplayer_host()) continue;
 		if (mp_player::record(k)->id != mp_local_id()) {
 			const int32_t kind = mp_setup::the_mp_setup().game_kind;
@@ -157,7 +157,7 @@ void send_records(MpSession* self, int32_t mode) {
 	}
 }
 
-void session_add_player(MpSession* self, gaddr<const char> name, uint32_t id) {
+void session_add_player(MpSession* self, const char* name, uint32_t id) {
 	if (!civ3::net::is_multiplayer_host()) return;
 	civ3::session_lock().lock();
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
@@ -171,7 +171,7 @@ void session_add_player(MpSession* self, gaddr<const char> name, uint32_t id) {
 		// The session full: a head alone of kind 8, from slot 1, to the
 		// machine itself through the layer, past mp_message_send.
 		MessageHead head_storage{};
-		MessageHead* head = local_view<MessageHead>(head_storage);
+		MessageHead* head = &head_storage;
 		message_make(head, MessageKind{0}, 0u, 0u, int32_t{to_all});
 		head->kind = MessageKind::setup_full;
 		head->from = 1;
@@ -187,12 +187,12 @@ void session_add_player(MpSession* self, gaddr<const char> name, uint32_t id) {
 	r->player = static_cast<int32_t>(slot);
 	r->civ = civ3::the_scenario().civilization_count;
 	r->unknown_628 = 2;
-	r->unknown_51c.assign(civ3::chars(::civ3::source_literals::str_none.ptr()));
+	r->unknown_51c.assign((::civ3::source_literals::str_none.ptr()));
 	r->ready = 0;
 	r->kind = mp_player::remote;
 	// strcpy: a name of 0x104 bytes, the most the layer carries
 	// (layer.cpp's text), puts its NUL on formal_name's first byte.
-	const std::string_view joined = civ3::chars(name);
+	const std::string_view joined = name;
 	if (joined.size() < r->name.capacity) {
 		r->name.assign(joined);
 	} else {
@@ -225,7 +225,7 @@ void session_add_player(MpSession* self, gaddr<const char> name, uint32_t id) {
 	civ3::session_lock().unlock();
 }
 
-void session_player_left(MpSession* self, gaddr<const char>, uint32_t id) {
+void session_player_left(MpSession* self, const char*, uint32_t id) {
 	int32_t slot = 0;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (mp_player::record(k)->id == id) {
@@ -248,15 +248,15 @@ void session_player_left(MpSession* self, gaddr<const char>, uint32_t id) {
 
 void session_send_chat(MpSession* self) {
 	TextField* field = &self->chat_field;
-	const char* const chat = civ3::chars(field->text.as<const char>());
+	const char* const chat = (civ3::cast<const char*>(field->text));
 	if (!*chat) return;
 	// "<name>:>  <text>", the text cut to make 0x103 characters at most.
 	std::string line(mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.view());
-	line += civ3::chars(::source_literals::str_chat_prompt.ptr());
+	line += (::source_literals::str_chat_prompt.ptr());
 	const size_t room = 0x103u - static_cast<uint32_t>(line.size());
 	const size_t length = std::strlen(chat);
 	line.append(chat, room < length ? room : length);
-	ui::text_field_set_text(field, ::civ3::source_literals::str_none.ptr().as<int8_t>());
+	ui::text_field_set_text(field, civ3::cast<int8_t*>(::civ3::source_literals::str_none.ptr()));
 	// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for each,
 	// which answers 0).
 	line_to_machines(self, line, 0x80007fd9);
@@ -272,14 +272,14 @@ void session_make_speed_picker(MpSession* self) {
 	base->selected = 0;
 	list->top() = 0;
 	list->lines() = 0;
-	const gaddr<char> text = self->text.ptr();
+	char* const text = self->text.ptr();
 	int32_t id = 0;
 	for (uint32_t l = labels::speed_slow; l < labels::speed_end; l += 4, ++id) {
-		self->text.assign(civ3::chars(label(l)));
+		self->text.assign((label(l)));
 		ui::picker_add(p, text, id);
 	}
 	if (mp_setup::the_mp_setup().game_type != 2) {
-		self->text.assign(civ3::chars(label(labels::none)));
+		self->text.assign((label(labels::none)));
 		ui::picker_add(p, text, id);
 	}
 	ui::picker_create(p, 0x2c, 0x104, 0x111, 0x96u, civ3::cast<Window*>(self), 0u);

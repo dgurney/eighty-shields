@@ -18,9 +18,9 @@ void destruct(Font* self);
 Font* delete_object(Font* self, uint32_t flags);
 Font* delete_from_base(Object* self, uint32_t flags);
 uint32_t release(Font* self);
-uint32_t load(Font* self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style);
-uint32_t create(Font* self, civ3::gaddr<const char> face, uint32_t size, uint32_t style);
-int32_t text_width(Font* self, civ3::gaddr<const char> text, uint32_t length);
+uint32_t load(Font* self, const char* path, const char* face, uint32_t size, uint32_t style);
+uint32_t create(Font* self, const char* face, uint32_t size, uint32_t style);
+int32_t text_width(Font* self, const char* text, uint32_t length);
 }
 
 namespace {
@@ -63,7 +63,7 @@ void jgl::font::destruct(Font* self) {
 	Font* f = self;
 	f->vtable = JGL_VTABLE(font_vtable);
 	f->object.vtable = JGL_VTABLE(font_object_vtable);
-	if (FontHolder* holder = &*f->holder) holder->font = 0;
+	if (FontHolder* holder = f->holder) holder->font = 0;
 	jgl::font::release(f);
 	jgl::object::destruct(&f->object);
 	f->vtable = JGL_VTABLE(font_base_vtable);
@@ -102,11 +102,11 @@ uint32_t jgl::font::release(Font* self) {
 // Windows' old font resource that names it, the file of its name with the
 // extension .fot, written where it is missing, which the platform does
 // without.
-uint32_t jgl::font::load(Font* self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
+uint32_t jgl::font::load(Font* self, const char* path, const char* face, uint32_t size, uint32_t style) {
 	Font* f = self;
 	f->release_font();
 	if (!path || !face) return no_path;
-	const std::string full = platform::file::current_directory() + "\\" + std::string(std::string_view(civ3::chars(path)).substr(0, 0x10000));
+	const std::string full = platform::file::current_directory() + "\\" + std::string(std::string_view(path).substr(0, 0x10000));
 	// The original builds the path in 0x104 bytes of its frame, which a long
 	// current folder runs past; the whole path is given here.
 	if (!platform::text::load_file(full.c_str())) return not_a_font;
@@ -116,13 +116,13 @@ uint32_t jgl::font::load(Font* self, civ3::gaddr<const char> path, civ3::gaddr<c
 
 // Slot 0x08 (0x1003c270): create font of `face`, `size`, `style` and populate holder metrics.
 // Installed font files keep their file and only recreate the font.
-uint32_t jgl::font::create(Font* self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
+uint32_t jgl::font::create(Font* self, const char* face, uint32_t size, uint32_t style) {
 	Font* f = self;
 	if (!face) return no_face;
 	if (!(f->flags & jgl::font_flag::installed)) {
 		f->release_font();
 	} else {
-		FontHolder* holder = &*f->holder;
+		FontHolder* holder = f->holder;
 		holder->baseline_height = 0;
 		holder->line_height = 0;
 		holder->ascent = 0;
@@ -134,7 +134,7 @@ uint32_t jgl::font::create(Font* self, civ3::gaddr<const char> face, uint32_t si
 	}
 	// The original's LOGFONTA asks for TrueType faces only (OUT_TT_ONLY_PRECIS),
 	// of weight 700 for bold, and of the size as the em's height.
-	const char* const face_text = civ3::chars(face);
+	const char* const face_text = face;
 	const std::string name(face_text, strnlen(face_text, face_size));
 	const uint32_t font = platform::text::create(name, static_cast<int32_t>(size), (style & bold) != 0, (style & italic) != 0,
 	                                             (style & underlined) != 0);
@@ -144,7 +144,7 @@ uint32_t jgl::font::create(Font* self, civ3::gaddr<const char> face, uint32_t si
 	// 0xb8); else zeros, for the TEXTMETRICA that the original's
 	// GetTextMetricsA of no context leaves unwritten.
 	const platform::text::Metrics m = fonts_measuring() ? platform::text::metrics(font) : platform::text::Metrics{};
-	FontHolder* holder = &*f->holder;
+	FontHolder* holder = f->holder;
 	holder->line_height = m.height + m.external_leading;
 	holder->baseline_height = m.ascent - m.internal_leading;
 	holder->internal_leading = m.internal_leading;
@@ -156,7 +156,7 @@ uint32_t jgl::font::create(Font* self, civ3::gaddr<const char> face, uint32_t si
 // Slot 0x10 (0x1003c600): width of `length` characters in `text`.
 // 0 where the fonts' measuring context is not open (graphsy slot 0xb8), as
 // the original's GetTextExtentPoint32A of no context fails.
-int32_t jgl::font::text_width(Font* self, civ3::gaddr<const char> text, uint32_t length) {
+int32_t jgl::font::text_width(Font* self, const char* text, uint32_t length) {
 	if (!text || !fonts_measuring()) return 0;
 	return platform::text::measure(self->font, std::string_view(civ3::host_text(text), length));
 }

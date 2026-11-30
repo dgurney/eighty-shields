@@ -16,7 +16,7 @@
 #include "civ3/engine/unit_art.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/engine/text.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
@@ -54,14 +54,11 @@ CIV3_STRING(str_mimimi, "MIMIMI");
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
-using civ3::gaddr;
 using civ3::IdList;
 using civ3::Map;
 using civ3::MapJob;
 using civ3::Player;
-using civ3::Ptr;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::Terrain;
@@ -113,7 +110,7 @@ Tile* tile_inline(int32_t x, int32_t y) {
 // inlines wrap_x and wrap_y.
 
 // The units on (x, y), by the original's walk of the tile's units.
-template <class F> void walk(gaddr<int32_t> next, int32_t x, int32_t y, F&& each) {
+template <class F> void walk(int32_t* next, int32_t x, int32_t y, F&& each) {
 	if (!civ3::map::in_bounds(&civ3::the_map(), x, y)) return;
 	const Stack units{next};
 	for (int32_t id = units.first(civ3::map::tile_at(x, y)); id != -1;
@@ -121,7 +118,7 @@ template <class F> void walk(gaddr<int32_t> next, int32_t x, int32_t y, F&& each
 		each(id);
 }
 
-void text_param(gaddr<char> text) {
+void text_param(char* text) {
 	civ3::engine::text_param_string(0, text, static_cast<int32_t>(none), static_cast<int32_t>(none));
 }
 
@@ -165,8 +162,7 @@ int32_t job_rate(Unit* u, int32_t) {
 // with moves left, over the units' rates: the turns, rounded up, and one
 // more. The walk's next slot is 0xc below the entry esp.
 int32_t job_turns_left(Unit* u, int32_t job) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	int32_t next{};
 	const int32_t cost = tile::movement_cost(civ3::map::tile_at(u->x, u->y));
 	int32_t left = job_of(map_job(job)->worker_job)->turns * cost;
 	const auto moves_left = [&](Unit* v) {
@@ -175,7 +171,7 @@ int32_t job_turns_left(Unit* u, int32_t job) {
 	};
 	int32_t rates = units::job_rate(u, job);
 	if (moves_left(u)) left = left - rates;
-	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+	walk(&next, u->x, u->y, [&](int32_t id) {
 		Unit* v = civ3::find_unit(id);
 		if (!v || v->job != job) return;
 		left = left - v->job_progress;
@@ -192,12 +188,9 @@ int32_t job_turns_left(Unit* u, int32_t job) {
 // in the original's, whose frame is 4 bytes deeper), and neighbor_offset's offsets
 // at 8 and 4 below it.
 void work_simple_job(Unit* u, int32_t job) {
-	civ3::storage_t<int32_t> next_storage{};
-	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t next{};
+	int32_t dx{};
+	int32_t dy{};
 	const int32_t x = u->x, y = u->y, owner = u->owner;
 	const auto stop = [&](Unit* v) { civ3::units::set_state(v, 0); };
 	if (tile::has_city(civ3::map::tile_at(x, y))) {
@@ -226,14 +219,14 @@ void work_simple_job(Unit* u, int32_t job) {
 		civ3::engine::unit_set_worker_animation(&civ3::the_unit_art(), u, static_cast<uint32_t>(job));
 
 	int32_t done = 0;
-	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+	walk(&next, u->x, u->y, [&](int32_t id) {
 		Unit* v = civ3::find_unit(id);
 		if (v && v->job == job) done = done + v->job_progress;
 	});
 	if (done < cost) return;
 	// The job is done: the units on it are free of it, and those with its
 	// orders stop.
-	walk(next.ptr(), u->x, u->y, [&](int32_t id) {
+	walk(&next, u->x, u->y, [&](int32_t id) {
 		Unit* v = civ3::find_unit(id);
 		if (!v) return;
 		if (v->job == job) {
@@ -289,9 +282,9 @@ void work_simple_job(Unit* u, int32_t job) {
 		Map* map = &the_map();
 		City* city = nullptr;
 		for (int32_t k = 1; k < harvest_tiles; ++k) {
-			map::neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t nx = civ3::map::wrap_coord(x + dx.get(), map->width, map->wrap_flags & Map::wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(y + dy.get(), map->height, map->wrap_flags & Map::wraps_y);
+			map::neighbor_offset(k, &dx, &dy);
+			const int32_t nx = civ3::map::wrap_coord(x + dx, map->width, map->wrap_flags & Map::wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(y + dy, map->height, map->wrap_flags & Map::wraps_y);
 			if (!civ3::map::in_bounds(map, nx, ny)) continue;
 			City* near = map::city_at(nx, ny);
 			if (near && near->owner == owner &&
@@ -444,7 +437,7 @@ bool can_do_worker_job(Player* p, int32_t job, int32_t x, int32_t y, bool ask) {
 	}
 	if (!tile::has_colony(tile())) return true;
 	if (job != Job::airfield && job != Job::radar_tower && job != Job::outpost) return true;
-	const gaddr<const char> label = civ3::text_labels()[civ3::labels::colony / 4];
+	const char* const label = civ3::text_labels()[static_cast<int32_t>(civ3::labels::colony / 4)];
 	text_param(civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), label));
 	return confirmed();
 }
@@ -491,10 +484,8 @@ int32_t corner_base_terrains(Map* m, int32_t x, int32_t y) {
 // neighbor_offset's offsets are the frame's locals at 0xc and 8 below the
 // entry esp.
 void change_tile_terrain(Map* m, int32_t terrain, int32_t x, int32_t y) {
-	civ3::storage_t<int32_t> dx_storage{};
-	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
-	civ3::storage_t<int32_t> dy_storage{};
-	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dx{};
+	int32_t dy{};
 	const int32_t old_base = tile_inline(x, y)->base_terrain();
 	const int32_t old_terrain = civ3::map::tile_at(x, y)->terrain_type();
 	tile_inline(x, y)->set_terrain_at(terrain, x, y);
@@ -508,9 +499,9 @@ void change_tile_terrain(Map* m, int32_t terrain, int32_t x, int32_t y) {
 	}
 	const auto neighbours = [&](bool set) {
 		for (int32_t k = 1; k < 9; ++k) {
-			neighbor_offset(k, dx.ptr(), dy.ptr());
-			const int32_t nx = civ3::map::wrap_coord(dx.get() + x, m->width, m->wrap_flags & Map::wraps_x);
-			const int32_t ny = civ3::map::wrap_coord(dy.get() + y, m->height, m->wrap_flags & Map::wraps_y);
+			neighbor_offset(k, &dx, &dy);
+			const int32_t nx = civ3::map::wrap_coord(dx + x, m->width, m->wrap_flags & Map::wraps_x);
+			const int32_t ny = civ3::map::wrap_coord(dy + y, m->height, m->wrap_flags & Map::wraps_y);
 			if (!civ3::map::in_bounds(m, nx, ny)) continue;
 			Tile* neighbor = civ3::map::tile_at(nx, ny);
 			if (set) neighbor->set_flags(features, redraw_bit, -1, -1);

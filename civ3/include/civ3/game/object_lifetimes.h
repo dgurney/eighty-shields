@@ -35,7 +35,7 @@ Espionage* espionage_construct(Espionage* self, int32_t kind);
 uint32_t citizen_destruct(Citizen* self);
 civ3::Word city_buildings_destruct(CityBuildings* self);
 uint32_t city_population_record_size(civ3::CityPopulation* p);
-uint32_t city_population_write(civ3::CityPopulation* p, gaddr<void> bytes);
+uint32_t city_population_write(civ3::CityPopulation* p, void* bytes);
 void city_list_destroy();
 void colony_list_destroy();
 void airbase_list_destroy();

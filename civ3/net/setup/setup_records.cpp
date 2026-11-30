@@ -86,7 +86,7 @@ void setup_take_game_rules() {
 	s->victory_points = g->victory_point_limit;
 	// The GAME record's conditions from the cities' elimination count to the
 	// special unit's points, then the gold for its capture.
-	const gaddr<int32_t> from = &g->city_elimination_count;
+	int32_t* const from = &g->city_elimination_count;
 	for (uint32_t k = 0; k < 11; ++k) s->victory[k] = civ3::load<int32_t>(civ3::raw_bytes(from) + 4 * k);
 	s->gold_for_capture = g->gold_for_capture;
 }
@@ -118,8 +118,8 @@ void records_take_save_players(MpSession* self) {
 		Player* pl = player(p);
 		const int32_t id = pl->id;
 		if (!(bits & (1u << (static_cast<uint32_t>(id) & 31))) || id == 0) continue;
-		const gaddr<char> name = players::leader_name(pl);
-		if (std::strcmp(civ3::chars(name), mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.data()) != 0)
+		char* const name = players::leader_name(pl);
+		if (std::strcmp(name, mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->name.data()) != 0)
 			continue;
 		any = true;
 		mp_player::record(static_cast<uint32_t>(mp_player::local_slot()))->player = static_cast<int32_t>(p);
@@ -161,7 +161,7 @@ void session_remove_player(MpSession* self, int32_t slot) {
 	if (!self->leaving) self->redraw = 1;
 }
 
-void session_add_line(MpSession* self, gaddr<const char> text, uint32_t colour) {
+void session_add_line(MpSession* self, const char* text, uint32_t colour) {
 	// The ring's indices wrap as the original's `% 256` of a signed int.
 	const auto wrap = [](int32_t v) { return v % 0x100; };
 	const uint32_t at = static_cast<uint32_t>(self->last_message);
@@ -169,7 +169,7 @@ void session_add_line(MpSession* self, gaddr<const char> text, uint32_t colour) 
 	// name of 0x104 bytes) runs on into the ring's next line, and from the
 	// last over its padding (pad_72525, 0x72525, 3 bytes, which nothing
 	// reads) into message_colors.
-	const std::string_view line = civ3::chars(text);
+	const std::string_view line = text;
 	MpSession& session = *self;
 	if (at + 1 < MpSession::messages_count)
 		spill_text(line, session.messages[at], session.messages[at + 1]);

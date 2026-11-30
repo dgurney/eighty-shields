@@ -9,7 +9,7 @@
 // are passed on, and the calls go below them.
 
 #include "civ3/engine/dataio.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "platform/timer.h"
 #include "civ3/game/continents.h"
 #include "civ3/crt/runtime.h"
@@ -77,9 +77,9 @@ bool neighbor(Map* map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to)
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
-Place offset_of(int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_at) {
-	civ3::map::neighbor_offset(n, dx_at.ptr(), dy_at.ptr());
-	return {dx_at.get(), dy_at.get()};
+Place offset_of(int32_t n, int32_t& dx_at, int32_t& dy_at) {
+	civ3::map::neighbor_offset(n, &dx_at, &dy_at);
+	return {dx_at, dy_at};
 }
 
 Tile* tile_at_xy(Map* map, int32_t x, int32_t y) {
@@ -281,7 +281,7 @@ void reset_terrain(Map* map, int32_t terrain, bool renumber) {
 // barbarians (-1, none, to 3, raging).
 void finalize_settings(Map* map) {
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
+	Random* rng = &rng_storage;
 	rng->state = static_cast<uint32_t>(map->seed) + 0xcc98;
 	for (int k = 0; k < 3; ++k) random::step(rng);
 	WorldCharacteristics* w = &map->world;
@@ -318,13 +318,11 @@ void make_land(Map* map) {
 	NoiseMap detail_storage{};
 	NoiseMap seams_storage{};
 	NoiseMap land_storage{};
-	NoiseMap* land = civ3::local_view<NoiseMap>(land_storage), *seams = civ3::local_view<NoiseMap>(seams_storage), *detail = civ3::local_view<NoiseMap>(detail_storage);
+	NoiseMap* land = &land_storage, *seams = &seams_storage, *detail = &detail_storage;
 	Random rng_storage{};
-	Random* rng = civ3::local_view<Random>(rng_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	Random* rng = &rng_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
 
 	WorldCharacteristics* w = &map->world;
 	// The percentiles of the land's and the sea's cuts: 82 and 67 for 80%
@@ -430,10 +428,8 @@ void make_land(Map* map) {
 // 50, each towards zero). A tile within it of the first landmass's is set
 // again for each such tile. Then the landmasses are found again.
 void separate_continents(Map* map) {
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	int32_t dx_at{};
+	int32_t dy_at{};
 	const int32_t k = (map->height + map->width) / 2 / 50;
 	const int32_t side = (k > 4 ? 4 : k) * 2 + 5;
 	const int32_t reach = side * side;
@@ -454,10 +450,8 @@ void separate_continents(Map* map) {
 // Each pass looks at the 8 neighbours until one answers, in the tiles'
 // order, so that a tile made coast is coast to the tiles after it.
 void make_coasts(Map* map) {
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	int32_t dx_at{};
+	int32_t dy_at{};
 	const auto any_neighbor = [&](int32_t index, auto&& test) {
 		const Place p = civ3::map::tile_coords(map, static_cast<uint32_t>(index), "map_make_coasts");
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
@@ -493,15 +487,13 @@ void find_landmasses(Map* map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
 	Continent local_storage{};
-	Continent* local = civ3::local_view<Continent>(local_storage);
-	civ3::storage_t<int32_t> dx_at_storage{};
-	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
-	civ3::storage_t<int32_t> dy_at_storage{};
-	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	Continent* local = &local_storage;
+	int32_t dx_at{};
+	int32_t dy_at{};
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
 	civ3::continent::construct(local);
-	const gaddr<uint16_t> queue = crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2).as<uint16_t>();
+	uint16_t* const queue = civ3::cast<uint16_t*>(crt::operator_new(static_cast<uint32_t>(map->tile_count) * 2));
 	map->clear_continents();
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map->tile_count; ++i)
 		civ3::map::tile_unchecked(map, static_cast<int32_t>(i & 0xffff))->set_landmass(0xffffffff);
@@ -516,18 +508,18 @@ void find_landmasses(Map* map) {
 		civ3::map::tile_unchecked(map, start)->set_landmass(static_cast<uint32_t>(id));
 		++local->tile_count;
 		uint32_t head = 0, tail = 1;
-		civ3::elements(queue)[0] = static_cast<uint16_t>(i);
+		queue[0] = static_cast<uint16_t>(i);
 		const auto join = [&](const Place& q) {
 			Tile* t = tile_at_xy(map, q.x, q.y);
 			if ((t->is_water() != 0) != (water != 0) || t->get_landmass() == static_cast<int16_t>(id)) return;
 			const uint32_t index = (static_cast<uint32_t>(map->width >> 1) * static_cast<uint32_t>(q.y) + ((static_cast<uint32_t>(q.x) & 0xffff) >> 1)) & 0xffff;
-			civ3::elements(queue)[(tail & 0xffff)] = static_cast<uint16_t>(index);
+			queue[static_cast<int32_t>((tail & 0xffff))] = static_cast<uint16_t>(index);
 			civ3::map::tile_unchecked(map, static_cast<int32_t>(index))->set_landmass(static_cast<uint32_t>(id));
 			++local->tile_count;
 			++tail;
 		};
 		do {
-			const Place p = civ3::map::tile_coords(map, civ3::elements(queue)[(head & 0xffff)].get(), "map_find_landmasses");
+			const Place p = civ3::map::tile_coords(map, queue[static_cast<int32_t>((head & 0xffff))], "map_find_landmasses");
 			++head;
 			const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 			Place q;
@@ -544,7 +536,7 @@ void find_landmasses(Map* map) {
 		map->add_continent(local);
 	}
 	map->finish_sorted_continents();
-	crt::operator_delete(queue.as<void>());
+	crt::operator_delete(civ3::cast<void*>(queue));
 	local->item_vtable = CIV3_VTABLE(list_item_vtable);
 	engine::dataio_destruct(&local->io);
 }

@@ -4,7 +4,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3::engine {
@@ -32,27 +32,27 @@ JglSurface* bar_surface(Window* bar) {
 uint32_t window_resize(Form* form, int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t input_result) {
 
 	Window* window = &form->window;
-	Local<int32_t> width = civ3::local_view<int32_t>(input_width), height = civ3::local_view<int32_t>(input_height);
-	const Local<uint32_t> client = civ3::local_view<uint32_t>(input_client);
-	window->adjust_resize(width.ptr(), height.ptr(), client.ptr());
+	int32_t& width = input_width, &height = input_height;
+	uint32_t& client = input_client;
+	window->adjust_resize(&width, &height, &client);
 	if (client) {
 		if (width < 1) width = 1;
 		if (height < 1) height = 1;
 	} else {
-		civ3::storage_t<int32_t> min_height_storage{};
-		civ3::storage_t<int32_t> min_width_storage{};
-		Local<int32_t> min_width = civ3::local_view<int32_t>(min_width_storage), min_height = civ3::local_view<int32_t>(min_height_storage);
+		int32_t min_height_storage{};
+		int32_t min_width_storage{};
+		int32_t& min_width = min_width_storage, &min_height = min_height_storage;
 		min_width = 1;
 		min_height = 1;
-		window_outer_size(window, min_width.ptr(), min_height.ptr());
-		if (width < min_width.get()) width = min_width.get();
-		if (height < min_height.get()) height = min_height.get();
-		window_inner_size(window, width.ptr(), height.ptr());
+		window_outer_size(window, &min_width, &min_height);
+		if (width < min_width) width = min_width;
+		if (height < min_height) height = min_height;
+		window_inner_size(window, &width, &height);
 	}
 	surface_creating() = 1;
 	const uint32_t depth = window->flags >> 28 & 8;
 	const int32_t w = width, h = height;
-	const uint32_t result = surface_init(&form->surface, static_cast<uint32_t>(w), static_cast<uint32_t>(h), civ3::local_view<uint32_t>(input_result).get(), 0, depth, 0);
+	const uint32_t result = surface_init(&form->surface, static_cast<uint32_t>(w), static_cast<uint32_t>(h), input_result, 0, depth, 0);
 	surface_creating() = 0;
 	if (result) return result;
 	return window_resize_base(window, w, h, 1, 0);
@@ -64,13 +64,13 @@ void window_place_caption_buttons(civ3::Window* window) {
 	const uint32_t margin = static_cast<uint32_t>(window->frame_margin);
 	uint32_t x = static_cast<uint32_t>(window->right) - 2 * margin - static_cast<uint32_t>(window->left) -
 	             static_cast<uint32_t>(window->frame_top) - static_cast<uint32_t>(window->frame_width) - 2;
-	if (Window* button = &*window->caption_buttons[2]) {
+	if (Window* button = window->caption_buttons[2]) {
 		civ3::engine::window_move(button, x, margin);
 		JglSurface* surface = bar_surface(window->caption_buttons[2]);
 		x += 0xfffffffdu - (surface ? surface->width() : 0);
 	}
-	if (Window* button = &*window->caption_buttons[1]) civ3::engine::window_move(button, x, margin);
-	if (Window* button = &*window->caption_buttons[0]) civ3::engine::window_move(button, x, margin);
+	if (Window* button = window->caption_buttons[1]) civ3::engine::window_move(button, x, margin);
+	if (Window* button = window->caption_buttons[0]) civ3::engine::window_move(button, x, margin);
 }
 
 // The window's geometry made for (width, height) after a resize: the
@@ -83,11 +83,11 @@ void window_place_caption_buttons(civ3::Window* window) {
 // argument slots, as `window_resize` does.
 uint32_t window_resize_base(Window* window, int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t) {
 
-	const Local<int32_t> width = civ3::local_view<int32_t>(input_width), height = civ3::local_view<int32_t>(input_height);
-	Local<uint32_t> client = civ3::local_view<uint32_t>(input_client);
-	if (!window->has_drawing_surface()) window->adjust_resize(width.ptr(), height.ptr(), client.ptr());
-	const auto w = [&] { return static_cast<uint32_t>(width.get()); };
-	const auto h = [&] { return static_cast<uint32_t>(height.get()); };
+	int32_t& width = input_width, &height = input_height;
+	uint32_t& client = input_client;
+	if (!window->has_drawing_surface()) window->adjust_resize(&width, &height, &client);
+	const auto w = [&] { return static_cast<uint32_t>(width); };
+	const auto h = [&] { return static_cast<uint32_t>(height); };
 	bool frame = true;
 	if (client) {
 		if (!(window->style & civ3::Window::child)) {
@@ -95,7 +95,7 @@ uint32_t window_resize_base(Window* window, int32_t input_width, int32_t input_h
 			window->area_bottom = static_cast<int32_t>(static_cast<uint32_t>(window->area_top) + h());
 			frame = false;
 		} else {
-			window_outer_size(window, width.ptr(), height.ptr());
+			window_outer_size(window, &width, &height);
 			client = 0;
 		}
 	}
@@ -125,22 +125,22 @@ uint32_t window_resize_base(Window* window, int32_t input_width, int32_t input_h
 void window_fit(Window* window, uint32_t width, uint32_t height) {
 	window_handling() = window;
 	if (!(window->flags & 0x40)) {
-		if (Window* v = &*window->scroll_v) {
+		if (Window* v = window->scroll_v) {
 			civ3::engine::window_move(v, area_width(window), 0);
 			uint32_t bar_height = area_height(window);
-			if (Window* hbar = &*window->scroll_h) {
+			if (Window* hbar = window->scroll_h) {
 				if (JglSurface* surface = bar_surface(hbar)) bar_height -= surface->height();
 			}
 			JglSurface* surface = bar_surface(window->scroll_v);
 			const uint32_t bar_width = surface ? surface->width() : 0;
 			civ3::cast<Window*>(window->scroll_v)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
-		if (Window* hbar = &*window->scroll_h) {
+		if (Window* hbar = window->scroll_h) {
 			civ3::engine::window_move(hbar, 0, area_height(window));
 			JglSurface* surface = bar_surface(window->scroll_h);
 			const uint32_t bar_height = surface ? surface->height() : 0;
 			uint32_t bar_width = area_width(window);
-			if (Window* v = &*window->scroll_v) {
+			if (Window* v = window->scroll_v) {
 				if (JglSurface* vertical = bar_surface(v)) bar_width -= vertical->width();
 			}
 			civ3::cast<Window*>(window->scroll_h)->resize(static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);

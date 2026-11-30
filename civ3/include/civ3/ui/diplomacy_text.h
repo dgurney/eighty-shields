@@ -35,14 +35,14 @@ inline TripleNode* deals(int32_t p, int32_t other) {
 }
 
 // The text buffer.
-inline void append_number(gaddr<char> to, int32_t v) {
+inline void append_number(char* to, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	cstr::append(chars(to), digits);
+	cstr::append(to, digits);
 }
-inline void set_text(gaddr<char> text) {
+inline void set_text(char* text) {
 	civ3::temp_str()[0] = 0;
-	civ3::temp_str().append(cstr::view(chars(text)));
+	civ3::temp_str().append(cstr::view(text));
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)

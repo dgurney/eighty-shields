@@ -182,11 +182,11 @@ namespace building {
 uint32_t civilopedia_kind(uint32_t index);
 
 uint32_t init(Building* b);
-int32_t read(Building* b, gaddr<CrtFile> file);
+int32_t read(Building* b, CrtFile* file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
-int32_t write(Building* b, gaddr<CrtFile> file);
+int32_t write(Building* b, CrtFile* file);
 
 } // namespace building
 

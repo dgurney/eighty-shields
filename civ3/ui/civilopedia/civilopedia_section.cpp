@@ -6,7 +6,7 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/guest/code.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/scroll_bar.h"
@@ -90,7 +90,7 @@ Civilopedia* the_form() { return &the_civilopedia(); }
 constexpr int32_t page_rows = 0xf;
 
 // The sections' pictures, by number.
-const gaddr<const char> large_icons[0x11] = {
+const char* const large_icons[0x11] = {
     ::source_literals::str_civilopedia_menu_large.ptr(),      ::source_literals::str_civilopedia_races_large.ptr(),
     ::source_literals::str_civilopedia_tech_large.ptr(),      ::source_literals::str_civilopedia_wonders_large.ptr(),
     ::source_literals::str_civilopedia_swonder_large.ptr(),   ::source_literals::str_civilopedia_cityimps_large.ptr(),
@@ -100,7 +100,7 @@ const gaddr<const char> large_icons[0x11] = {
     ::source_literals::str_civilopedia_menu_large.ptr(),      ::source_literals::str_civilopedia_bonus_large.ptr(),
     ::source_literals::str_civilopedia_lux_large.ptr(),       ::source_literals::str_civilopedia_resources_large.ptr(),
     ::source_literals::str_civilopedia_resources_large.ptr()};
-const gaddr<const char> small_icons[0x11] = {
+const char* const small_icons[0x11] = {
     ::source_literals::str_civilopedia_menu_small.ptr(),      ::source_literals::str_civilopedia_races_small.ptr(),
     ::source_literals::str_civilopedia_tech_small.ptr(),      ::source_literals::str_civilopedia_wonders_small.ptr(),
     ::source_literals::str_civilopedia_swonder_small.ptr(),   ::source_literals::str_civilopedia_cityimps_small.ptr(),
@@ -116,7 +116,7 @@ constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace
 
-CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, gaddr<const char> name, int32_t kind) {
+CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int32_t number, uint32_t kinds, const char* name, int32_t kind) {
 	CivilopediaEntry* e = &self->entry;
 	e->vtable = CIV3_VTABLE(civilopedia_entry_vtable);
 	tagged_list_box_construct(&self->list, 1u);
@@ -136,9 +136,9 @@ CivilopediaSection* civilopedia_section_construct(CivilopediaSection* self, int3
 	// reads it; initialize to -1.
 	self->chosen = -1;
 	// Its name and key copied whole, then cut to their fields.
-	civilopedia_entry_copy_text(e, e->name, cstr::view(chars(name)));
+	civilopedia_entry_copy_text(e, e->name, cstr::view(name));
 	e->name[0x3f] = 0;
-	civilopedia_entry_copy_text(e, e->key, cstr::view(chars(elements(::source_literals::civilopedia_section_keys.ptr())[number].ptr())));
+	civilopedia_entry_copy_text(e, e->key, cstr::view(::source_literals::civilopedia_section_keys.get()[number]));
 	e->key[0x3f] = 0;
 	return self;
 }
@@ -190,7 +190,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 	// below it.
 	constexpr uint32_t depth = 0x78;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	Civilopedia* form = the_form();
 	CivilopediaEntry* e = &self->entry;
 	ListBox* list = self->list.box();
@@ -251,7 +251,7 @@ void civilopedia_section_page(CivilopediaSection* self) {
 		list->base()->unknown_4c = 0x26;
 		list->base()->text_indent = 0x2f;
 		const auto add = [&](int32_t i) {
-			tagged_list_box_add(&self->list, form->entry(i)->name.ptr().as<const char>(), i, 0u, 0u);
+			tagged_list_box_add(&self->list, civ3::cast<const char*>(form->entry(i)->name.ptr()), i, 0u, 0u);
 		};
 		if (e->kind == CivilopediaEntry::main_section) {
 			// The sections that list entries. What chooses a row here is
@@ -297,9 +297,9 @@ void civilopedia_section_page(CivilopediaSection* self) {
 // surface.
 void civilopedia_section_picture(CivilopediaSection* self, int32_t x, int32_t y) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	Sprite sprite_storage{};
-	Sprite* sprite = civ3::local_view<Sprite>(sprite_storage);
+	Sprite* sprite = &sprite_storage;
 	civ3::engine::surface_construct(surface);
 	civ3::engine::sprite_construct(civ3::cast<civ3::Sprite*>(sprite));
 	civ3::engine::surface_init(surface, 0x80, 0x80, 0, 1, 0, 0);

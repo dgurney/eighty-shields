@@ -1,6 +1,6 @@
 // The diplomacy screen's pictures and names (civ3/include/civ3/ui/diplomacy_window.h).
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/sprites.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/drawing.h"
@@ -47,16 +47,16 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	// The pictures' surface, where the original's frame has it; the calls go
 	// below it.
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
-	const auto resolve = [&](gaddr<const char> name) {
-		return paths::scenario_resolve(&civ3::the_scenario(), gaddr<const char>(name), true);
+	Surface* surface = &surface_storage;
+	const auto resolve = [&](const char* name) {
+		return paths::scenario_resolve(&civ3::the_scenario(), static_cast<const char*>(name), true);
 	};
 	// A picture read where the scenario resolves it to another path than
 	// the one kept.
-	const auto read = [&](gaddr<const char> name, DiplomacyForm::Path kept) {
-		const gaddr<char> path = resolve(name), last = self->paths[kept].ptr();
+	const auto read = [&](const char* name, DiplomacyForm::Path kept) {
+		char* const path = resolve(name), *last = self->paths[kept].ptr();
 		if (crt::same_ignoring_case(path, last)) return false;
-		self->paths[kept].assign(cstr::view(chars(path)));
+		self->paths[kept].assign(cstr::view(path));
 		civ3::engine::pcx_read(surface, path, nullptr, 0, 0x100, 2);
 		return true;
 	};
@@ -73,13 +73,13 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 		return jgl ? jgl->height() : 0;
 	};
 	// A sprite of the whole picture, its height asked first.
-	const auto whole = [&](gaddr<const char> name, DiplomacyForm::Path kept, Sprite* sprite) {
+	const auto whole = [&](const char* name, DiplomacyForm::Path kept, Sprite* sprite) {
 		if (!read(name, kept)) return;
 		const uint32_t h = surface_height(), w = surface_width();
 		cut(sprite, 0, 0, w, h);
 		done();
 	};
-	const auto arrow = [&](gaddr<const char> name, DiplomacyForm::Path kept, Sprite* sprite) {
+	const auto arrow = [&](const char* name, DiplomacyForm::Path kept, Sprite* sprite) {
 		if (!read(name, kept)) return;
 		cut(sprite, 0, 0, 0x1a, 0x18);
 		done();
@@ -104,9 +104,9 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 	// The names, each section of Text\diplomacy.txt until one is missing:
 	// the AI's moods, the categories, and the items of those whose items
 	// have names of their own (one name for all of the players' three).
-	const gaddr<char> words = resolve(::civ3::source_literals::str_diplomacy_file.ptr());
-	self->paths[DiplomacyForm::words_path].assign(cstr::view(chars(words)));
-	const auto open = [&](gaddr<const char> section) { return static_cast<uint32_t>(civ3::engine::text_open(words, section)) == 0; };
+	char* const words = resolve(::civ3::source_literals::str_diplomacy_file.ptr());
+	self->paths[DiplomacyForm::words_path].assign(cstr::view(words));
+	const auto open = [&](const char* section) { return static_cast<uint32_t>(civ3::engine::text_open(words, section)) == 0; };
 	const auto name = [&] {
 		civ3::engine::text_read_line();
 		return civ3::engine::text_read_field_pooled();
@@ -117,15 +117,15 @@ void diplomacy_form_load_art(DiplomacyForm* self) {
 		if (items) crt::operator_delete(items);
 		items = civ3::cast<TradableItem*>(crt::operator_new(count * static_cast<uint32_t>(sizeof(TradableItem))));
 		if (one) {
-			const gaddr<char> shared = name();
-			for (uint32_t k = 0; k < count; ++k) items[k].label = shared.as<int8_t>();
+			char* const shared = name();
+			for (uint32_t k = 0; k < count; ++k) items[k].label = civ3::cast<int8_t*>(shared);
 		} else {
-			for (uint32_t k = 0; k < count; ++k) items[k].label = name().as<int8_t>();
+			for (uint32_t k = 0; k < count; ++k) items[k].label = civ3::cast<int8_t*>(name());
 		}
 	};
 	const auto names = [&] {
 		if (!open(::source_literals::str_anger_at_levels.ptr())) return;
-		for (uint32_t k = 0; k < 5; ++k) self->moods[k] = name().as<int8_t>();
+		for (uint32_t k = 0; k < 5; ++k) self->moods[k] = civ3::cast<int8_t*>(name());
 		if (!open(::source_literals::str_headings.ptr())) return;
 		list(self->categories, 11, false);
 		if (!open(::source_literals::str_agreements.ptr())) return;

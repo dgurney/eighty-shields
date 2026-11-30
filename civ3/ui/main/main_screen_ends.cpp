@@ -42,11 +42,10 @@ uint32_t saved_hold_timer_vtable;
 namespace source_literals {
 CIV3_STRING(str_cnsl, "CNSL");
 } // namespace source_literals
-using civ3::gaddr;
 
 // The array of `n` objects of `size` bytes at `at` destroyed back to front,
 // each by `destructor` (the compiler's `eh vector destructor iterator`).
-void destroy_array(gaddr<void> at, uint32_t size, uint32_t n, civ3::crt::ElementFunction destructor) {
+void destroy_array(void* at, uint32_t size, uint32_t n, civ3::crt::ElementFunction destructor) {
 	civ3::crt::eh_vector_destructor_iterator(at, size, static_cast<int32_t>(n), destructor);
 }
 
@@ -68,7 +67,7 @@ void erase_vector(civ3::PointerVector* vector) {
 }
 
 void free_vector(civ3::PointerVector* vector) {
-	civ3::crt::operator_delete(gaddr<void>(vector->first));
+	civ3::crt::operator_delete(static_cast<void*>(vector->first));
 	vector->first = nullptr;
 	vector->last = nullptr;
 	vector->end = nullptr;
@@ -249,7 +248,7 @@ civ3::MainScreen* civ3::ui::main_screen_construct(civ3::MainScreen* self) {
 	s->clicked_box_part = -1;
 	for (uint32_t k = 0; k < 4; ++k) s->dirty_area[k] = -1;
 	s->mode = 0;
-	for (civ3::UnitIdNode* node = &*units->first; node;) {
+	for (civ3::UnitIdNode* node = units->first; node;) {
 		const civ3::UnitIdNode* next = node->next;
 		node->delete_node(1);
 		node = civ3::cast<civ3::UnitIdNode*>(next);
@@ -296,7 +295,7 @@ void civ3::ui::main_screen_destruct(MainScreen* self) {
 	civ3::engine::timer_destruct(&s->turn_timer);
 	civ3::UnitIdList* units = &s->selectable;
 	units->vtable = CIV3_VTABLE(unit_ids_vtable);
-	for (civ3::UnitIdNode* node = &*units->first; node;) {
+	for (civ3::UnitIdNode* node = units->first; node;) {
 		const civ3::UnitIdNode* next = node->next;
 		node->delete_node(1);
 		node = civ3::cast<civ3::UnitIdNode*>(next);

@@ -11,11 +11,11 @@ namespace civ3::ui {
 
 namespace {
 
-gaddr<char> copy_string(gaddr<const char> text) {
-	const std::string_view source = cstr::view(chars(text));
-	const gaddr<void> block = crt::malloc(static_cast<uint32_t>(source.size()) + 1);
-	if (block) cstr::copy(chars(block.as<char>()), source);
-	return block.as<char>();
+char* copy_string(const char* text) {
+	const std::string_view source = cstr::view(text);
+	void* const block = crt::malloc(static_cast<uint32_t>(source.size()) + 1);
+	if (block) cstr::copy((civ3::cast<char*>(block)), source);
+	return civ3::cast<char*>(block);
 }
 
 void set_text_styles(Surface* s) {
@@ -39,7 +39,7 @@ Button* button_construct(Button* self) {
 	self->alpha = 0;
 	self->unknown_664 = 0;
 	self->unknown_634 = -1;
-	self->sound = ::civ3::source_literals::str_mouseoverleft.ptr().as<int8_t>();
+	self->sound = civ3::cast<int8_t*>(::civ3::source_literals::str_mouseoverleft.ptr());
 	for (uint32_t k = 0; k < 3; ++k) {
 		self->state_fills[k] = button_art().state_fills[k];
 		self->unknown_63c[k] = -1;
@@ -49,34 +49,34 @@ Button* button_construct(Button* self) {
 	return self;
 }
 
-int32_t button_create(Button* self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle) {
+int32_t button_create(Button* self, const char* text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, void* parent, uint32_t toggle) {
 	self->control.form.window.reset();
 	if (!parent) return Button::no_parent;
 	Control* control = &self->control;
 	if (text) {
-		control->text = copy_string(text).as<int8_t>();
+		control->text = civ3::cast<int8_t*>(copy_string(text));
 		if (!control->text) return Button::out_of_memory;
 	}
 	const uint32_t style = (toggle ? Button::toggle_style : 0) | Button::style | Button::made_style;
-	if (const uint32_t error = engine::window_create(&control->form, x, y, width, height, gaddr<const char>(nullptr), style, civ3::cast<Window*>(parent), nullptr, nullptr))
+	if (const uint32_t error = engine::window_create(&control->form, x, y, width, height, static_cast<const char*>(nullptr), style, civ3::cast<Window*>(parent), nullptr, nullptr))
 		return static_cast<int32_t>(error);
 	control->id = id;
 	Surface* surface = &control->form.surface;
 	set_text_styles(surface);
 	const auto fonts = button_fonts();
-	engine::surface_set_font(surface, &*fonts[0], &*fonts[1], &*fonts[2], nullptr);
+	engine::surface_set_font(surface, fonts[0], fonts[1], fonts[2], nullptr);
 	self->control.form.window.open(0);
 	return Button::ok;
 }
 
-int32_t button_set_tooltip(Button* self, gaddr<const char> text) {
+int32_t button_set_tooltip(Button* self, const char* text) {
 	Control* control = &self->control;
 	if (control->tooltip) {
-		crt::free(gaddr<void>(control->tooltip));
+		crt::free(static_cast<void*>(control->tooltip));
 		control->tooltip = nullptr;
 	}
 	if (text) {
-		control->tooltip = copy_string(text).as<int8_t>();
+		control->tooltip = civ3::cast<int8_t*>(copy_string(text));
 		if (!control->tooltip) return Button::out_of_memory;
 	}
 	return Button::ok;

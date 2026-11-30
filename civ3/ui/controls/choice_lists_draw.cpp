@@ -1,4 +1,4 @@
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/state.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
@@ -22,7 +22,7 @@ namespace {
 // Wrapping 32-bit arithmetic matching original x86 instructions.
 
 struct Choices {
-	gaddr<void> self;
+	void* self;
 	Form* form;
 	ListBoxBase* part;
 	Sprite** images;
@@ -102,8 +102,8 @@ template <class F> int32_t widest_row(Choices& l, F each) {
 	int32_t widest = 0;
 	for (int32_t k = 0; k < rows->count; ++k) {
 		rows->advance();
-		const gaddr<int8_t> text = rows->cursor ? rows->current()->name : gaddr<int8_t>(nullptr);
-		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), text.as<const char>()));
+		int8_t* const text = rows->cursor ? rows->current()->name : static_cast<int8_t*>(nullptr);
+		const int32_t width = static_cast<int32_t>(engine::surface_text_width(l.surface(), civ3::cast<const char*>(text)));
 		if (width > widest) widest = width;
 		each(width);
 	}
@@ -189,23 +189,23 @@ void set_style0(Choices& l, int32_t color) {
 // Draws left/wrapped text, temporarily splitting on '|' for right-aligned suffix.
 void draw_text(Choices& l, UiRect* rect) {
 	NameList* rows = &l.part->rows;
-	const auto name = [&] { return rows->first ? rows->current()->name.as<char>() : gaddr<char>(nullptr); };
+	const auto name = [&] { return rows->first ? civ3::cast<char*>(rows->current()->name) : static_cast<char*>(nullptr); };
 	const bool one_line = rows->first && rows->current()->unknown_8 == 1;
-	const gaddr<char> original = name();
-	const size_t bar = cstr::view(chars(original)).find('|');
+	char* const original = name();
+	const size_t bar = cstr::view(original).find('|');
 	const bool has_bar = bar != std::string_view::npos;
-	if (has_bar) chars(original)[bar] = 0;
+	if (has_bar) original[bar] = 0;
 	Clip* clip = civ3::cast<Clip*>(rect);
 	if (one_line) {
-		if (const gaddr<char> text = name())
-			engine::surface_draw_text_left_in_rect(l.surface(), gaddr<const char>(text), clip, static_cast<int32_t>(std::strlen(chars(text))));
+		if (char* const text = name())
+			engine::surface_draw_text_left_in_rect(l.surface(), static_cast<const char*>(text), clip, static_cast<int32_t>(std::strlen(text)));
 	} else {
-		engine::surface_draw_wrapped_text(l.surface(), gaddr<const char>(name()), clip, gaddr<gaddr<const char>>(nullptr), gaddr<uint32_t>(nullptr));
+		engine::surface_draw_wrapped_text(l.surface(), static_cast<const char*>(name()), clip, static_cast<const char**>(nullptr), static_cast<uint32_t*>(nullptr));
 	}
 	if (!has_bar) return;
-	chars(original)[bar] = '|';
-	const gaddr<char> after = original + static_cast<int32_t>(bar + 1);
-	engine::surface_draw_text_right_in_rect(l.surface(), gaddr<const char>(after), clip, static_cast<int32_t>(std::strlen(chars(after))));
+	original[bar] = '|';
+	char* const after = original + static_cast<int32_t>(bar + 1);
+	engine::surface_draw_text_right_in_rect(l.surface(), static_cast<const char*>(after), clip, static_cast<int32_t>(std::strlen(after)));
 }
 
 bool radio_row_at(Choices& l, int32_t y) {
@@ -245,7 +245,7 @@ void radio_on_row(RadioList* r, Choices& l) {
 	if (callback) callback(l.part->selected);
 }
 
-void play(gaddr<const char> sound) {
+void play(const char* sound) {
 	if (engine::feedback_on()) engine::feedback_play(sound);
 }
 
@@ -293,12 +293,12 @@ uint32_t civ3::ui::check_box_measure(CheckBox* self) {
 void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
 	Choices l = of(r);
 	if (!l.parent()) return;
-	if (JglObject* jgl = &*the_jgl()) jgl->set_sprite_scale(1, 1, 1);
+	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	set_styles(l);
 	RowPlace at{};
 	if (!place_row(l, row, at)) return;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	const uint32_t how = chosen ? 2 : l.part->hovered_row == row ? 1 : 0;
 	if (parent_declines(l, row, at, how, rect) && r->images()[1] && r->images()[0]) {
 		if (chosen) {
@@ -322,14 +322,14 @@ void civ3::ui::radio_list_draw_row(RadioList* r, int32_t row, uint32_t chosen) {
 uint32_t civ3::ui::check_box_draw_row(CheckBox* b, int32_t row, uint32_t checked, uint32_t) {
 	Choices l = of(b);
 	if (!l.parent()) return 0;
-	if (JglObject* jgl = &*the_jgl()) jgl->set_sprite_scale(1, 1, 1);
+	if (JglObject* jgl = the_jgl()) jgl->set_sprite_scale(1, 1, 1);
 	RowPlace at{};
 	if (!place_row(l, row, at)) return 0;
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	const uint32_t how = checked ? 2 : l.part->hovered_row == row ? 1 : 0;
 	if (parent_declines(l, row, at, how, rect) && b->images()[2] && b->images()[0] && b->images()[1]) {
-		Sprite* sprite = &*(l.part->hovered_row == row ? b->images()[1] : checked ? b->images()[2] : b->images()[0]);
+		Sprite* sprite = (l.part->hovered_row == row ? b->images()[1] : checked ? b->images()[2] : b->images()[0]);
 		draw_picture(l, sprite, at, rect);
 	}
 	DrawingFont* font(l.surface()->fonts[0]);
@@ -346,7 +346,7 @@ uint32_t civ3::ui::radio_list_paint(Form* self) {
 	Window* parent = l.parent();
 	if (!parent) return 0;
 	if (!parent->draw_control_background(&l.form->window)) {
-		::civ3::JglSurface* jgl_surface = &*l.form->surface.jgl_surface;
+		::civ3::JglSurface* jgl_surface = l.form->surface.jgl_surface;
 		const uint32_t height = jgl_surface ? jgl_surface->height() : 0;
 		const uint32_t width = jgl_surface ? jgl_surface->width() : 0;
 		engine::surface_copy_area(&civ3::cast<Form*>(parent)->surface, l.surface(), static_cast<uint32_t>(l.part->x), static_cast<uint32_t>(l.part->y), 0, 0, width, height);

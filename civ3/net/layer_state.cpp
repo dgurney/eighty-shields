@@ -8,7 +8,7 @@
 // exit destructors, the layer's debug remarks and voice, which is never
 // ready.
 
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/text.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/net/mp_setup.h"
@@ -44,7 +44,7 @@ namespace {
 CIV3_GLOBAL(mp_received_most, mp_received_most, uint32_t);
 CIV3_GLOBAL(mp_remark_return_address, mp_remark_return_address, uint32_t);
 
-gaddr<void> new_block(uint32_t size) { return crt::operator_new(size); }
+void* new_block(uint32_t size) { return crt::operator_new(size); }
 
 // The setup's slots: a name of 0x104 bytes each, and two words each, the
 // id and the word after it (globals::mp_slot_words).
@@ -66,14 +66,14 @@ bool remark_on(uint32_t level) {
 	return game::print_remark(image_strings::mp_remark_group(), static_cast<int32_t>(level), nullptr) != 0;
 }
 
-void remark(uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args) {
+void remark(uint32_t level, const char* format, std::initializer_list<crt::FormatArgument> args) {
 	if (!game::remarks_on()) return;
 	if (level && !game::remark_groups_enabled()) return;
-	const gaddr<const char> group = image_strings::mp_remark_group();
+	const char* const group = image_strings::mp_remark_group();
 	game::print_group(group, static_cast<int32_t>(level), format, crt::FormatArguments(args));
 }
 
-uint32_t remark_group_add(gaddr<const char> name) {
+uint32_t remark_group_add(const char* name) {
 	const uint32_t count = game::remark_group_count();
 	uint32_t k = 0;
 	while (k < count && game::remark_group_names()[static_cast<int32_t>(k)] != name) ++k;
@@ -93,10 +93,10 @@ uint32_t remark_group_add(gaddr<const char> name) {
 
 // ---------------------------------------------------------------- the setup's slots and the records
 
-void slot_add(gaddr<const char> name, PlayerId id, uint32_t word) {
+void slot_add(const char* name, PlayerId id, uint32_t word) {
 	for (uint32_t k = 0; k < slots; ++k) {
 		if (mp_setup::slot_words()[0][k]) continue;
-		mp_setup::slot_name_set(k, civ3::chars(name));
+		mp_setup::slot_name_set(k, name);
 		mp_setup::slot_words()[0][k] = id;
 		mp_setup::slot_words()[1][k] = word;
 		return;
@@ -139,11 +139,11 @@ void received_push(MessageHead* message) {
 	// The map grown to `count` places, the old blocks' places from a quarter
 	// of it on; where the first of them is.
 	const auto grow_map = [&](uint32_t count) {
-		const gaddr<MessageBlock> map = new_block(sizeof(MessageBlock) * count).as<MessageBlock>();
-		const gaddr<MessageBlock> at = map.plus(static_cast<int32_t>(count >> 2));
-		gaddr<MessageBlock> to = at;
-		for (gaddr<MessageBlock> from = begin->node; from != end->node.plus(1); from = from.plus(1), to = to.plus(1))
-			deref(to) = deref(from);
+		MessageBlock* const map = civ3::cast<MessageBlock*>(new_block(sizeof(MessageBlock) * count));
+		MessageBlock* const at = (map + static_cast<int32_t>(count >> 2));
+		MessageBlock* to = at;
+		for (MessageBlock* from = begin->node; from != (end->node + 1); from = (from + 1), to = (to + 1))
+			(*to) = (*from);
 		civ3::crt::operator_delete(q->map);
 		q->map = map;
 		q->map_size = count;
@@ -152,49 +152,49 @@ void received_push(MessageHead* message) {
 	// A new block placed after the last: in the map's next place, or in a
 	// grown map's. The iterators are set as the original sets them.
 	const auto place = [&](MessageBlock block) {
-		if (end->node < q->map.plus(static_cast<int32_t>(q->map_size) - 1)) {
-			end->node = end->node.plus(1);
-			deref(end->node) = block;
+		if (end->node < (q->map + static_cast<int32_t>(q->map_size) - 1)) {
+			end->node = (end->node + 1);
+			(*end->node) = block;
 			end->set(block, end->node);
 			return;
 		}
-		const uint32_t blocks = static_cast<uint32_t>(end->node.elements_since(begin->node)) + 1;
-		const gaddr<MessageBlock> at = grow_map(2 * blocks);
-		const gaddr<MessageBlock> last = at.plus(static_cast<int32_t>(blocks));
-		deref(last) = block;
+		const uint32_t blocks = static_cast<uint32_t>(static_cast<int32_t>(end->node - begin->node)) + 1;
+		MessageBlock* const at = grow_map(2 * blocks);
+		MessageBlock* const last = (at + static_cast<int32_t>(blocks));
+		(*last) = block;
 		begin->set(begin->next, at);
 		end->set(block, last);
 	};
 	if (q->size && end->next != end->last) {
 		const MessageBlock slot = end->next;
-		end->next = slot.plus(1);
-		if (slot.plus(1) != end->last) {
-			if (slot) deref(slot) = message;
+		end->next = (slot + 1);
+		if ((slot + 1) != end->last) {
+			if (slot) (*slot) = message;
 			q->size += 1;
 			return;
 		}
 		// The block filled: the next one made at once.
-		if (slot) deref(slot) = message;
-		const MessageBlock block = new_block(DequeIterator::block_bytes).as<MessagePointer>();
+		if (slot) (*slot) = message;
+		const MessageBlock block = civ3::cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
 		place(block);
 		q->size += 1;
 		return;
 	}
-	const MessageBlock block = new_block(DequeIterator::block_bytes).as<MessagePointer>();
+	const MessageBlock block = civ3::cast<MessagePointer*>(new_block(DequeIterator::block_bytes));
 	if (!q->size) {
 		q->map_size = 2;
-		q->map = new_block(2 * sizeof(MessageBlock)).as<MessageBlock>();
+		q->map = civ3::cast<MessageBlock*>(new_block(2 * sizeof(MessageBlock)));
 		// The block in the map's second place, its middle the first element's.
-		const gaddr<MessageBlock> place = q->map.plus(1);
-		deref(place) = block;
-		begin->set(block.plus(DequeIterator::block_size / 2), place);
-		end->set(block.plus(DequeIterator::block_size / 2), place);
+		MessageBlock* const place = (q->map + 1);
+		(*place) = block;
+		begin->set((block + DequeIterator::block_size / 2), place);
+		end->set((block + DequeIterator::block_size / 2), place);
 	} else {
 		place(block);
 	}
 	const MessageBlock slot = end->next;
-	end->next = slot.plus(1);
-	if (slot) deref(slot) = message;
+	end->next = (slot + 1);
+	if (slot) (*slot) = message;
 	q->size += 1;
 }
 
@@ -205,18 +205,18 @@ void received_push(MessageHead* message) {
 void received_drop_front() {
 	MessageDeque* q = &the_received_messages();
 	DequeIterator* begin = &q->begin, *end = &q->end;
-	begin->next = begin->next.plus(1);
+	begin->next = (begin->next + 1);
 	q->size -= 1;
 	if (q->size && begin->next != begin->last) return;
-	const gaddr<MessageBlock> node = begin->node;
-	begin->node = node.plus(1);
-	civ3::crt::operator_delete(deref(node));
+	MessageBlock* const node = begin->node;
+	begin->node = (node + 1);
+	civ3::crt::operator_delete((*node));
 	if (!q->size) {
 		begin->clear();
 		end->clear();
 		civ3::crt::operator_delete(q->map);
 	} else {
-		begin->set(deref(begin->node), begin->node);
+		begin->set((*begin->node), begin->node);
 	}
 }
 
@@ -228,7 +228,7 @@ MessageHead* message_next(uint8_t peek) {
 		remark(1, ::source_literals::str_mp_queue_size.ptr(), {q->size});
 	}
 	net_globals::received_lock().lock();
-	MessageHead* m = &*deref(q->begin.next);
+	MessageHead* m = (*q->begin.next);
 	if (!peek) received_drop_front();
 	net_globals::received_lock().unlock();
 	mp_messages_received() = mp_messages_received() + 1;
@@ -269,7 +269,7 @@ HostEntry* host_at(int32_t index) {
 	HostList* hosts = &the_host_list();
 	HostEntry* entry = nullptr;
 	int32_t left = index;
-	for (HostNode* n = &*hosts->head->next; n != hosts->head; n = n->next) {
+	for (HostNode* n = hosts->head->next; n != hosts->head; n = n->next) {
 		if (left-- == 0) {
 			entry = n->entry;
 			break;
@@ -282,9 +282,9 @@ HostEntry* host_at(int32_t index) {
 
 void hosts_clear() {
 	HostList* hosts = &the_host_list();
-	HostNode* head = &*hosts->head;
-	for (HostNode* n = &*hosts->head->next; n != hosts->head; n = n->next) {
-		if (HostEntry* e = &*n->entry; e) civ3::crt::operator_delete(e);
+	HostNode* head = hosts->head;
+	for (HostNode* n = hosts->head->next; n != hosts->head; n = n->next) {
+		if (HostEntry* e = n->entry; e) civ3::crt::operator_delete(e);
 	}
 	for (HostNode* n = head->next; n != head;) {
 		HostNode* node(n);
@@ -303,7 +303,7 @@ void hosts_expire() {
 	HostNode* n = hosts->head->next;
 	while (n != hosts->head) {
 		HostNode* node(n);
-		HostEntry* e = &*node->entry;
+		HostEntry* e = node->entry;
 		if (static_cast<int32_t>(platform::timer::milliseconds() - e->found_at) > kept) {
 			if (e) {
 				forget_host(e);
@@ -321,7 +321,7 @@ void hosts_expire() {
 	net_globals::hosts_lock().unlock();
 }
 
-gaddr<const uint8_t> host_reply(int32_t index) {
+const uint8_t* host_reply(int32_t index) {
 	HostEntry* e = host_at(index);
 	return e ? e->reply : 0;
 }
@@ -331,8 +331,8 @@ uint32_t host_round_trip(int32_t index) {
 	return e ? e->round_trip : 0;
 }
 
-void set_search_reply(gaddr<const void> reply, uint32_t size) {
-	mp_search_reply() = reply.as<uint8_t>();
+void set_search_reply(const void* reply, uint32_t size) {
+	mp_search_reply() = civ3::cast<uint8_t*>(reply);
 	mp_search_reply_size() = size;
 }
 
@@ -356,7 +356,7 @@ uint32_t hosts_initialize() {
 // then its sentinel.
 void hosts_destroy() {
 	HostList* hosts = &the_host_list();
-	HostNode* head = &*hosts->head;
+	HostNode* head = hosts->head;
 	for (HostNode* n = head->next; n != head;) {
 		HostNode* node(n);
 		n = node->next;
@@ -393,7 +393,7 @@ void layer_initialize() {
 // The layer's group of debug remarks, NetWork (0x00499810), added; its
 // result lands where the layer's remark keeps its return address.
 uint32_t layer_log_initialize() {
-	const uint32_t r = remark_group_add(gaddr<const char>(image_strings::mp_remark_group()));
+	const uint32_t r = remark_group_add(static_cast<const char*>(image_strings::mp_remark_group()));
 	mp_remark_return_address() = r;
 	return r;
 }

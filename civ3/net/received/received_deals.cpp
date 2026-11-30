@@ -12,7 +12,7 @@
 #include "civ3/raw.h"
 #include "civ3/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/received.h"
 #include "civ3/crt/runtime.h"
 
@@ -69,7 +69,7 @@ TripleList* frame_list(TripleList* at) {
 // original's inlined prepend does; a failed allocation's none is linked as
 // the original links it.
 constexpr uint32_t deal_offers = 0x264;
-void fill_list(TripleList* l, gaddr<int32_t> items) {
+void fill_list(TripleList* l, int32_t* items) {
 	// The offers, three dwords each.
 	const uint8_t* const offers = civ3::raw_bytes(items);
 	for (uint32_t k = 0; k < deal_offers; ++k) {
@@ -188,9 +188,9 @@ void receive_accept_deal(MpObject* self, AcceptDealMessage* message) {
 			we_have_not_accepted() = 1;
 			they_have_not_accepted() = 1;
 			civ3::temp_str()[0] = 0;
-			const gaddr<char> text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
-			civ3::temp_str().append(civ3::chars(text));
-			ui::message_log_add(&civ3::the_main_gui(), civ3::temp_str().ptr().as<const char>(), -1, -1);
+			char* const text = civ3::engine::text_buffer_check_ptr(&civ3::the_text_buffer(), civ3::text_labels()[labels::trade_completed / sizeof(uint32_t)]);
+			civ3::temp_str().append(text);
+			ui::message_log_add(&civ3::the_main_gui(), civ3::cast<const char*>(civ3::temp_str().ptr()), -1, -1);
 			end_meeting(self);
 		}
 	}
@@ -217,9 +217,9 @@ void receive_deal(MpObject*, DealMessage* message) {
 	// The two lists in the frame, as the original's: the player's offers'
 	// 0x1c and the other's 0x2c below the entry esp; the calls go below.
 	TripleList players_offers_storage{};
-	TripleList* players_offers = frame_list(civ3::local_view<TripleList>(players_offers_storage));
+	TripleList* players_offers = frame_list(&players_offers_storage);
 	TripleList others_offers_storage{};
-	TripleList* others_offers = frame_list(civ3::local_view<TripleList>(others_offers_storage));
+	TripleList* others_offers = frame_list(&others_offers_storage);
 	fill_list(players_offers, message->ours);
 	fill_list(others_offers, message->theirs);
 	const int32_t p = message->player, q = message->other;

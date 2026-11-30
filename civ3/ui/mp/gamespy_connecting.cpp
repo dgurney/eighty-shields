@@ -14,7 +14,7 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/files.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/ui/gamespy_connecting.h"
 #include "civ3/source_literals.h"
 #include "civ3/text.h"
@@ -47,7 +47,7 @@ namespace civ3::ui {
 
 namespace {
 
-template <size_t N> void append(FixedString<N>& to, gaddr<const char> text) { to.append(cstr::view(chars(text))); }
+template <size_t N> void append(FixedString<N>& to, const char* text) { to.append(cstr::view(text)); }
 
 int32_t seconds_since(GamespyConnecting* self) {
 	return static_cast<int32_t>((platform::timer::milliseconds() - self->started) / 1000);
@@ -79,7 +79,7 @@ void gamespy_connecting_destruct(GamespyConnecting* self) {
 
 void gamespy_connecting_setup(GamespyConnecting* self) {
 	Surface surface_storage{};
-	Surface* surface = civ3::local_view<Surface>(surface_storage);
+	Surface* surface = &surface_storage;
 	constexpr int32_t width = 400, height = 200;
 	const int32_t top = (civ3::the_scenario().screen_height - height) / 2;
 	const int32_t left = (civ3::the_scenario().screen_width - width) / 2;
@@ -90,7 +90,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	rect->bottom = top + height;
 	civ3::engine::window_set_rect(&self->form, rect, nullptr, 0x1000020, civ3::cast<civ3::Window*>(civ3::the_main_screen()), nullptr, nullptr);
 	civ3::engine::surface_construct(surface);
-	const gaddr<char> boxes = paths::scenario_resolve(&civ3::the_scenario(), ::civ3::source_literals::str_civilopedia_description_box.ptr().as<const char>(), true);
+	char* const boxes = paths::scenario_resolve(&civ3::the_scenario(), civ3::cast<const char*>(::civ3::source_literals::str_civilopedia_description_box.ptr()), true);
 	civ3::engine::pcx_read(surface, boxes, nullptr, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
 		civ3::engine::sprite_copy_surface(&self->cancel_sprites[k], surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
@@ -98,8 +98,8 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	Sprite* image = &self->cancel_sprites[0];
 	const int32_t w = image->width, h = image->height;
 	Button* button = &self->cancel_button;
-	const gaddr<char> text = civ3::labels::get(labels::cancel);
-	button_create(button, gaddr<const char>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
+	char* const text = civ3::labels::get(labels::cancel);
+	button_create(button, static_cast<const char*>(text), 0, (width - w) / 2, 0xbe - h, w, h, self, 0u);
 	for (uint32_t k = 0; k < 3; ++k) button->images[k] = &self->cancel_sprites[k];
 	DrawingFont* font = civ3::ui::font_get(0xe, 0);
 	civ3::engine::surface_set_font(&button->control.form.surface, font, nullptr, nullptr, nullptr);
@@ -113,7 +113,7 @@ void gamespy_connecting_setup(GamespyConnecting* self) {
 	civ3::engine::surface_destruct(surface);
 }
 
-uint8_t gamespy_connecting_run(GamespyConnecting* self, gaddr<const char> nick) {
+uint8_t gamespy_connecting_run(GamespyConnecting* self, const char* nick) {
 	gamespy_connecting_setup(self);
 	// Stub peer_connect never invokes the nick-error callback (0x0053a580), so pass 0.
 	civ3::gamespy::peer_connect(::civ3::gamespy_peer(), nick, 0, 0, ::civ3::code_of<&::civ3::ui::gamespy_connecting_answer>(), nullptr, 0);
@@ -124,7 +124,7 @@ uint8_t gamespy_connecting_run(GamespyConnecting* self, gaddr<const char> nick) 
 	return self->connected;
 }
 
-void gamespy_connecting_answer(uint32_t peer, int32_t success, gaddr<void> param) {
+void gamespy_connecting_answer(uint32_t peer, int32_t success, void* param) {
 	(void)peer;
 	(void)param;
 	GamespyConnecting* self = &::civ3::the_gamespy_connecting();
@@ -145,11 +145,11 @@ void gamespy_connecting_draw(GamespyConnecting* self) {
 	Clip* rect = jgl_surface ? civ3::cast<Clip*>(jgl_surface->bounds()) : nullptr;
 	civ3::engine::surface_draw_sprite_frame(surface, rect, &the_popup_frame());
 	line[0] = 0;
-	line.assign(cstr::view(chars(civ3::labels::get(labels::connecting_to_gamespy))));
+	line.assign(cstr::view((civ3::labels::get(labels::connecting_to_gamespy))));
 	civ3::engine::surface_draw_wrapped_at(surface, line.ptr(), 0xa, 0xa, 0x17c);
 	// May be negative until the next poll expires the timeout.
-	const gaddr<char> temp = civ3::temp_str().ptr();
-	crt::write_decimal(temp.as<char>(), GamespyConnecting::timeout - self->seconds);
+	char* const temp = civ3::temp_str().ptr();
+	crt::write_decimal(civ3::cast<char*>(temp), GamespyConnecting::timeout - self->seconds);
 	append(civ3::temp_str(), ::civ3::source_literals::str_space.ptr());
 	append(civ3::temp_str(), civ3::labels::get(labels::seconds));
 	const int32_t y = static_cast<int32_t>(civ3::engine::surface_baseline_height(surface)) * 2 + 0xe;

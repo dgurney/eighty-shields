@@ -2,7 +2,7 @@
 
 #include "civ3/game/interface.h"
 #include "civ3/net/state.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/engine/snippets.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/scenario.h"
@@ -83,11 +83,11 @@ int32_t building(Tile* t) {
 template <class Visit>
 void blast_area(int32_t x, int32_t y, Visit visit) {
 
-	civ3::storage_t<int32_t> dy_storage{};
-	civ3::storage_t<int32_t> dx_storage{};
-	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	int32_t dy_storage{};
+	int32_t dx_storage{};
+	int32_t& dx = dx_storage, &dy = dy_storage;
 	for (int32_t n = 0; n < 9; ++n) {
-		civ3::map::neighbor_offset(n, dx.ptr(), dy.ptr());
+		civ3::map::neighbor_offset(n, &dx, &dy);
 		const int32_t nx = civ3::map::wrap_x(&civ3::the_map(), x + dx);
 		const int32_t ny = civ3::map::wrap_y(&civ3::the_map(), y + dy);
 		if (civ3::map::in_bounds(&civ3::the_map(), nx, ny)) visit(nx, ny);
@@ -159,7 +159,7 @@ void nuke(Unit* u, int32_t x, int32_t y) {
 		net::send_nuke(&the_mp_object(), u->id, x, y, sdi, reinterpret_cast<const int32_t*>(nuclear_victims()), roll);
 }
 
-void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims) {
+void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, uint8_t* victims) {
 	civ3::game::Popup popup(civ3::game::PopupKind::shared);
 	if (!civ3::net::is_multiplayer()) {
 		detach(u);
@@ -168,17 +168,17 @@ void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t>
 	} else {
 		net::despawn(&the_mp_object(), u->id, 0, 0, 0, 0, 0);
 	}
-	gaddr<const char> key;
+	const char* key;
 	if (u->owner == civ3::game::the_interface().screen_player()) {
 		key = ::source_literals::str_our_nuke_failed.ptr();
 	} else {
-		if (!elements(victims)[civ3::game::the_interface().screen_player()]) return;
+		if (!victims[civ3::game::the_interface().screen_player()]) return;
 		const bool defended = players::count_wonders_with_small_flag(player(civ3::game::the_interface().screen_player()), 0x40, nullptr) > 0;
-		const gaddr<char> attacker = players::civ_adjective(player(u->owner));
-		civ3::engine::text_param_string(0, attacker.as<const char>(), -1, -1);
+		char* const attacker = players::civ_adjective(player(u->owner));
+		civ3::engine::text_param_string(0, civ3::cast<const char*>(attacker), -1, -1);
 		if (!defended) {
-			const gaddr<char> protector = players::civ_adjective(player(sdi));
-			civ3::engine::text_param_string(1, protector.as<const char>(), -1, -1);
+			char* const protector = players::civ_adjective(player(sdi));
+			civ3::engine::text_param_string(1, civ3::cast<const char*>(protector), -1, -1);
 		}
 		key = defended ? ::source_literals::str_their_nuke_failed_by_us.ptr() : ::source_literals::str_their_nuke_failed_by_others.ptr();
 	}
@@ -186,7 +186,7 @@ void nuke_intercepted(Unit* u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t>
 	popup.show();
 }
 
-void nuke_blast(Unit* u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
+void nuke_blast(Unit* u, int32_t x, int32_t y, uint8_t* victims) {
 	if (!civ3::net::is_multiplayer()) {
 		detach(u);
 		if (watches(u, x, y)) animate_nuke_blast(u, x, y);
@@ -249,7 +249,7 @@ void nuke_blast(Unit* u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 		civ3::players::reveal_tile(player(u->owner), nx, ny);
 	});
 	for (int32_t p = 1; p < 32; ++p)
-		if (alive(p) && elements(victims)[p])
+		if (alive(p) && victims[p])
 			civ3::players::count_aggression(player(u->owner), p, 8);
 	if (civ3::game::the_interface().tile_on_screen(x, y, 0, 0) &&
 	    (map::tile_at(x, y)->explored & (1u << (player_id(civ3::game::the_interface().screen_player()) & 31))))

@@ -64,14 +64,14 @@ void main_screen_wonder_started(MainScreen* self, int32_t player, int32_t buildi
 	const int32_t screen = self->screen_player;
 	if (player == screen || self->turn_waiting) return;
 	if (!(civ3::player(screen)->contact[player] & 1)) return;
-	const gaddr<char> noun = civ3::players::civ_noun(civ3::player(player));
+	char* const noun = civ3::players::civ_noun(civ3::player(player));
 	civ3::engine::text_param_string(0, noun, static_cast<int32_t>(none), static_cast<int32_t>(none));
-	const gaddr<char> name = civ3::scenario::building(b)->name.ptr();
+	char* const name = civ3::scenario::building(b)->name.ptr();
 	civ3::engine::text_param_string(1, name, static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t kind = civ3::biq::building::civilopedia_kind(static_cast<uint32_t>(b));
 	const uint32_t link = static_cast<uint32_t>(civ3::ui::civilopedia_link(&the_civilopedia(), b, static_cast<int32_t>(kind)));
 	civ3::engine::text_param_link(0, name, static_cast<int32_t>(link));
-	self->game_popup()->set_script_text(civ3::script_path().ptr().as<const char>(), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
+	self->game_popup()->set_script_text(civ3::cast<const char*>(civ3::script_path().ptr()), ::source_literals::str_verbose_travelers_report.ptr(), -1, 0, 0, 0);
 	civ3::ui::main_gui_show_notice(civ3::cast<MainGui*>(self->main_gui), ::source_literals::str_summary_travelers_report.ptr(), code_of<&summary_open_culture_advisor>());
 }
 

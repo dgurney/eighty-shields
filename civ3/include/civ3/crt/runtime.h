@@ -35,39 +35,39 @@ static_assert(sizeof(FindData) == 0x118);
 namespace crt {
 
 // Heap allocation. free/operator_delete return the original's eax value for callers that propagate it.
-gaddr<void> malloc(uint32_t size);
-gaddr<void> realloc(gaddr<void> block, uint32_t size);
-Word free(gaddr<void> block);
-gaddr<void> operator_new(uint32_t size);
-Word operator_delete(gaddr<void> block);
+void* malloc(uint32_t size);
+void* realloc(void* block, uint32_t size);
+Word free(void* block);
+void* operator_new(uint32_t size);
+Word operator_delete(void* block);
 
 // Platform-backed streams; fflush(nullptr) flushes all writable streams.
-gaddr<CrtFile> fopen(gaddr<const char> path, gaddr<const char> mode);
-int32_t fclose(gaddr<CrtFile> stream);
-uint32_t fread(gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream);
-uint32_t fwrite(gaddr<const void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream);
-int32_t fseek(gaddr<CrtFile> stream, int32_t offset, int32_t origin);
-int32_t ftell(gaddr<CrtFile> stream);
-int32_t fflush(gaddr<CrtFile> stream);
-void rewind(gaddr<CrtFile> stream);
-gaddr<char> fgets(gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
-void lock_stream(gaddr<CrtFile> stream);
-void unlock_stream(gaddr<CrtFile> stream);
+CrtFile* fopen(const char* path, const char* mode);
+int32_t fclose(CrtFile* stream);
+uint32_t fread(void* buffer, uint32_t size, uint32_t count, CrtFile* stream);
+uint32_t fwrite(const void* buffer, uint32_t size, uint32_t count, CrtFile* stream);
+int32_t fseek(CrtFile* stream, int32_t offset, int32_t origin);
+int32_t ftell(CrtFile* stream);
+int32_t fflush(CrtFile* stream);
+void rewind(CrtFile* stream);
+char* fgets(char* buffer, int32_t n, CrtFile* stream);
+void lock_stream(CrtFile* stream);
+void unlock_stream(CrtFile* stream);
 // A formatted write's bytes, put while the caller holds the stream's lock:
 // false where the stream fails.
-bool put_byte(gaddr<CrtFile> stream, uint8_t byte);
-bool put_text(gaddr<CrtFile> stream, std::string_view text);
+bool put_byte(CrtFile* stream, uint8_t byte);
+bool put_text(CrtFile* stream, std::string_view text);
 
-bool at_eof(gaddr<CrtFile> stream);
-uint32_t file_length(gaddr<CrtFile> stream);
+bool at_eof(CrtFile* stream);
+uint32_t file_length(CrtFile* stream);
 
 // File system operations returning 0 or -1 (no errno). _access checks write bit 2; _chmod only checks existence.
-int32_t remove(gaddr<const char> path);
-int32_t rename(gaddr<const char> from, gaddr<const char> to);
-int32_t _access(gaddr<const char> path, int32_t mode);
-int32_t _chmod(gaddr<const char> path, int32_t mode);
-int32_t _mkdir(gaddr<const char> path);
-int32_t _findfirst(gaddr<const char> pattern, FindData* data);
+int32_t remove(const char* path);
+int32_t rename(const char* from, const char* to);
+int32_t _access(const char* path, int32_t mode);
+int32_t _chmod(const char* path, int32_t mode);
+int32_t _mkdir(const char* path);
+int32_t _findfirst(const char* pattern, FindData* data);
 int32_t _findnext(int32_t search, FindData* data);
 int32_t _findclose(int32_t search);
 
@@ -76,16 +76,16 @@ uint32_t rand_state();
 uint32_t rand();
 void srand(uint32_t seed);
 
-using SortCompare = Code<int32_t(gaddr<const void>, gaddr<const void>)>;
-void qsort(gaddr<void> array, uint32_t count, uint32_t width, SortCompare compare);
-gaddr<char> strncpy_msvc(gaddr<char> dst, gaddr<const char> src, uint32_t count);
+using SortCompare = Code<int32_t(const void*, const void*)>;
+void qsort(void* array, uint32_t count, uint32_t width, SortCompare compare);
+char* strncpy_msvc(char* dst, const char* src, uint32_t count);
 
 // MSVC array construction/destruction helpers.
-using ElementFunction = Code<void(gaddr<void>)>;
-using VirtualBaseConstructor = Code<void(gaddr<void>, uint32_t)>;
-uint32_t eh_vector_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction ctor, ElementFunction dtor);
-uint32_t eh_vector_vb_constructor_iterator(gaddr<void> array, uint32_t size, int32_t count, VirtualBaseConstructor ctor, ElementFunction dtor);
-void eh_vector_destructor_iterator(gaddr<void> array, uint32_t size, int32_t count, ElementFunction dtor);
+using ElementFunction = Code<void(void*)>;
+using VirtualBaseConstructor = Code<void(void*, uint32_t)>;
+uint32_t eh_vector_constructor_iterator(void* array, uint32_t size, int32_t count, ElementFunction ctor, ElementFunction dtor);
+uint32_t eh_vector_vb_constructor_iterator(void* array, uint32_t size, int32_t count, VirtualBaseConstructor ctor, ElementFunction dtor);
+void eh_vector_destructor_iterator(void* array, uint32_t size, int32_t count, ElementFunction dtor);
 
 // new[] of elements with a destructor keeps their count in a header before
 // them, padded to the elements' alignment.
@@ -96,10 +96,9 @@ struct ArrayHeader {
 
 template <class Layout> inline constexpr uint32_t array_header_size = alignof(Layout) > sizeof(int32_t) ? alignof(Layout) : sizeof(int32_t);
 // The header of an array that new[] made, from its first element.
-template <class Layout, class V> ArrayHeader* array_header(gaddr<V> array) {
-	return static_cast<ArrayHeader*>(array.template as<uint8_t>() - static_cast<int32_t>(array_header_size<Layout>));
+template <class Layout, class V> ArrayHeader* array_header(V* array) {
+	return civ3::cast<ArrayHeader*>(civ3::cast<uint8_t*>(array) - static_cast<int32_t>(array_header_size<Layout>));
 }
-template <class Layout, class V> ArrayHeader* array_header(V* array) { return array_header<Layout>(gaddr<V>(array)); }
 
 } // namespace crt
 

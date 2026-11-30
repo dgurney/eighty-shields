@@ -20,7 +20,7 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/game/audio.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/frame.h"
+#include "civ3/guest/global.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/screen_views.h"
@@ -94,16 +94,16 @@ CIV3_STRING(str_directive_random, "random ");
 CIV3_STRING(str_directive_popup_center, "popup_center");
 CIV3_STRING(str_directive_map_center, "map_center ");
 CIV3_STRING(str_directive_timer, "timer ");
-CIV3_GLOBAL_INIT(directive_names, directive_texts, gaddr<const char>[count],
+CIV3_GLOBAL_INIT(directive_names, directive_texts, const char*[count],
                  {str_directive_advisor.ptr(), str_directive_civ.ptr(), str_directive_power.ptr(),
                   str_directive_mood.ptr(), str_directive_random.ptr(), str_directive_popup_center.ptr(),
                   str_directive_map_center.ptr(), str_directive_timer.ptr()});
 
-int32_t directive(gaddr<char>& text) {
+int32_t directive(char*& text) {
 	int32_t found = none;
 	for (int32_t i = 0; i < count && found == none; ++i) {
-		const gaddr<const char> name = directive_names()[i];
-		const uint32_t length = static_cast<uint32_t>(std::strlen(chars(name)));
+		const char* const name = directive_names()[i];
+		const uint32_t length = static_cast<uint32_t>(std::strlen(name));
 		if (!crt::starts_ignoring_case(text, name, length)) continue;
 		found = i;
 		text = text + static_cast<int32_t>(length);
@@ -120,12 +120,12 @@ using namespace civ3::ui;
 
 // The script read, with the right-click menu put away first unless the
 // flags have Popup::not_now.
-uint32_t civ3::ui::game_popup_read_script(GamePopup* self, gaddr<const char> path, gaddr<const char> key, int32_t choice, gaddr<const char> text, uint32_t flags, Window* frame) {
+uint32_t civ3::ui::game_popup_read_script(GamePopup* self, const char* path, const char* key, int32_t choice, const char* text, uint32_t flags, Window* frame) {
 	Window* menu = &civ3::the_right_click_menu().menu.form.window;
 	if (!(flags & Popup::not_now) && engine::window_shown(menu)) window_dismiss(menu);
 	return popup_read_script(&self->popup, path, key, choice, text, flags, frame);
 }
-uint32_t civ3::ui::game_popup_open_civilopedia(GamePopup* self, int32_t, gaddr<const char> key) {
+uint32_t civ3::ui::game_popup_open_civilopedia(GamePopup* self, int32_t, const char* key) {
 	return open_civilopedia<civilopedia_open>(self, key);
 }
 uint32_t civ3::ui::game_popup_show_civilopedia_entry(GamePopup* self, int32_t, int32_t entry) {
@@ -157,12 +157,11 @@ void civ3::ui::game_popup_close_with_head(civ3::GamePopup* self, uint32_t, uint3
 // (whose kind the regions' lookup leaves in the y argument's slot), with
 // its sound where it was not already shown; the arrow back elsewhere.
 void civ3::ui::game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y) {
-	civ3::storage_t<uint32_t> kind_slot_storage = static_cast<uint32_t>(y);
-	const Local<uint32_t> kind_slot = civ3::local_view<uint32_t>(kind_slot_storage);
+	uint32_t kind_slot = static_cast<uint32_t>(y);
 	const bool over =
 		civ3::ui::region_map_at(&self->popup.form.surface.link_spots, x, y, nullptr, nullptr) != -1 ||
-		(civ3::ui::region_map_at(&self->popup.form.surface.dropdown_spots, x, y, nullptr, kind_slot.ptr()) != -1 &&
-		 kind_slot.get() == 1);
+		(civ3::ui::region_map_at(&self->popup.form.surface.dropdown_spots, x, y, nullptr, &kind_slot) != -1 &&
+		 kind_slot == 1);
 	Window* w = &self->popup.form.window;
 	const bool hand = !w->cursor_214 && !w->cursor_image && w->system_cursor == hand_cursor;
 	if (over) {
@@ -183,11 +182,11 @@ void civ3::ui::game_popup_mouse_move(GamePopup* self, int32_t x, int32_t y) {
 // whose form_reset first overwrites the hook at +0x56c with [0xcac324]
 // (0x0060200f), so form_draw_frame_parts stops at 0x00602b39/0x00602b40 or
 // 0x00602be2 before calling it.
-uint32_t civ3::ui::game_popup_draw_title(Form*, gaddr<const char> text, Surface* surface) {
+uint32_t civ3::ui::game_popup_draw_title(Form*, const char* text, Surface* surface) {
 	JglSurface* drawing = drawing_surface(surface);
 	const int32_t height = drawing ? drawing->height() : 0;
 	if (!text) return 0u;
-	return engine::surface_draw_text_at(surface, nullptr, text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(chars(text))));
+	return engine::surface_draw_text_at(surface, nullptr, text, 0, static_cast<uint32_t>(height - 12), static_cast<int32_t>(std::strlen(text)));
 }
 // The popup's style: of its window 1, the radio buttons' sprites for its
 // choices, the surface's text style, the choices' two colours (of the
@@ -239,13 +238,13 @@ void civ3::ui::game_popup_hide_head(civ3::GamePopup* self) {
 }
 // The text's lower bound uses the surface's width and the first OK
 // button sprite's width (0x0049f570 reads the sprite field at 0x18).
-void civ3::ui::game_popup_text_limit(GamePopup* self, gaddr<int32_t> out, uint32_t, uint32_t) {
+void civ3::ui::game_popup_text_limit(GamePopup* self, int32_t* out, uint32_t, uint32_t) {
 	Popup* popup = &self->popup;
 	Sprite* image(popup->ok_pictures[0]);
 	if (image && !(popup->flags & Popup::no_ok)) {
 		JglSurface* drawing = drawing_surface(&popup->form.surface);
 		const int32_t width = drawing ? drawing->width() : 0;
-		deref(out) = width - image->width * 3;
+		(*out) = width - image->width * 3;
 	}
 }
 // The head's window opened (its slot 4, with 0), where it has one.
@@ -266,30 +265,28 @@ uint32_t civ3::ui::game_popup_place_beside_head(civ3::GamePopup* self) {
 }
 // The directive that a line of a script starts with (cdecl, the line's
 // pointer, which it moves past the directive): its index, or -1.
-int32_t civ3::ui::script_line_condition(gaddr<gaddr<char>> line) {
-	auto&& cursor = deref(line.as<gaddr<int8_t>>());
-	gaddr<char> text = cursor.as<char>();
+int32_t civ3::ui::script_line_condition(char** line) {
+	auto&& cursor = (*civ3::cast<int8_t**>(line));
+	char* text = civ3::cast<char*>(cursor);
 	const int32_t found = directive(text);
-	if (found != none) cursor = text.as<int8_t>();
+	if (found != none) cursor = civ3::cast<int8_t*>(text);
 	return found;
 }
 // script_line_skip(line): whether a line of the advisors' scripts is a
 // directive's, which their words skip: none for a line of none; for
 // "advisor" (moved past it, in the argument's slot), the advisor and mood
 // it names evaluated into the frame, and the mood the advice's value.
-uint32_t civ3::ui::script_line_skip(gaddr<char> text) {
+uint32_t civ3::ui::script_line_skip(char* text) {
 
-	gaddr<int8_t> next = text.as<int8_t>();
-	auto&& line = deref(pointer_from_host<gaddr<int8_t>>(&next));
-	const int32_t found = script_line_condition(reinterpret_cast<gaddr<char>*>(&line));
+	int8_t* next = civ3::cast<int8_t*>(text);
+	auto&& line = (*pointer_from_host<int8_t*>(&next));
+	const int32_t found = script_line_condition(reinterpret_cast<char**>(&line));
 	if (found == none) return 0;
 	if (found != advisor) return 1;
-	civ3::storage_t<int32_t> selected_storage{};
-	const Local<int32_t> selected = civ3::local_view<int32_t>(selected_storage);
-	civ3::storage_t<int32_t> mood_storage{};
-	const Local<int32_t> mood = civ3::local_view<int32_t>(mood_storage);
-	advisors_evaluate(&civ3::the_advisors(), line.as<char>(), selected.ptr(), mood.ptr());
-	civ3::advice_value() = mood.get();
+	int32_t selected{};
+	int32_t mood{};
+	advisors_evaluate(&civ3::the_advisors(), civ3::cast<char*>(line), &selected, &mood);
+	civ3::advice_value() = mood;
 	return 1;
 }
 // A directive at the start of the script's line: "advisor", its advisor and
@@ -297,19 +294,19 @@ uint32_t civ3::ui::script_line_skip(gaddr<char> text) {
 // "power", "mood", "random" and "timer", nothing here; "popup_center", the
 // popup centred; "map_center", the map centred on a city. 0 for a line of
 // none, else 1.
-uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, gaddr<char> text) {
+uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, char* text) {
 	switch (directive(text)) {
 	case none: return 0;
 	case advisor: break;
 	case popup_center: self->centred = 1; return 1;
-	case map_center: game_popup_center_on_city(self, text.as<const char>()); return 1;
+	case map_center: game_popup_center_on_city(self, civ3::cast<const char*>(text)); return 1;
 	default: return 1;
 	}
 	// The head's rect, a local whose address the window's set-up takes, in
 	// the original's frame, and the calls below it.
 
 	UiRect rect_storage{};
-	UiRect* rect = civ3::local_view<UiRect>(rect_storage);
+	UiRect* rect = &rect_storage;
 	AdvisorsForm* advisors = &civ3::the_advisors();
 	advisors_evaluate(advisors, text, &self->advisor, &self->mood);
 	const int32_t who = self->advisor;
@@ -331,7 +328,7 @@ uint32_t civ3::ui::game_popup_read_directive(GamePopup* self, gaddr<char> text) 
 	const size_t letters = std::min(title.size(), title_room - size_t{1});
 	std::memmove(title_text.data(), title.data(), letters);
 	title_text[letters] = 0;
-	popup_set_title(&self->popup, gaddr<const char>(title_text.ptr()));
+	popup_set_title(&self->popup, static_cast<const char*>(title_text.ptr()));
 	if (who != GamePopup::no_advisor) {
 		MainScreen* screen = &the_main_screen();
 		const int32_t era = the_players()[screen->screen_player].era;
