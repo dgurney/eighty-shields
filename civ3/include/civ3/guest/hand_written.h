@@ -11,10 +11,6 @@
 
 namespace civ3 {
 
-// Flat class tables can contain overrides with different C++ receiver types.
-// Each slot invokes its definition with its declared parameter types.
-using NativeSlot = uintptr_t(std::span<const uintptr_t>);
-
 // The value hash identifies a callback by its original source entry, even
 // when two processes load their native functions at different addresses.
 inline auto& function_identities() {

@@ -24,10 +24,10 @@ template <class Item> void civ3::ArenaListNode<Item>::destroy(uint32_t flags) {
 // and its free frees nothing. Its virtual base's slot 0 deletes the list
 // with its clear, which frees no item.
 template <class Item> uint32_t civ3::ArenaList<Item>::fill_item(Item* a0) {
-	return civ3::detail::call_slot_no_this<&civ3::game::method_zero_1, uint32_t>(a0);
+	return civ3::game::method_zero_1(civ3::Word(a0));
 }
 template <class Item> void civ3::ArenaList<Item>::free_item(Item* a0) {
-	civ3::detail::call_slot_no_this<&civ3::game::method_noop_1, void>(a0);
+	civ3::game::method_noop_1(civ3::Word(a0));
 }
 template <class Item> void civ3::ArenaList<Item>::destroy(uint32_t flags) {
 	clear(true);

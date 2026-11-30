@@ -8,7 +8,7 @@
 
 // region_entry_vtable, 0x006716f0
 civ3::Vtable civ3::RegionEntry::class_vtable() const { return CIV3_VTABLE(region_entry_vtable); }
-void civ3::RegionEntry::delete_with(uint32_t a0) { return civ3::detail::call_slot<&civ3::ui::region_entry_delete, void>(this, a0); }
+void civ3::RegionEntry::delete_with(uint32_t a0) { civ3::ui::region_entry_delete(this, static_cast<uint8_t>(a0)); }
 
 // region_map_vtable, 0x006716f4
 civ3::Vtable civ3::RegionMap::class_vtable() const { return CIV3_VTABLE(region_map_vtable); }

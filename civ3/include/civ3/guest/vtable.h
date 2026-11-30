@@ -18,6 +18,12 @@ namespace detail {
 	platform::fatal("dropped virtual slot called: %s slot 0x%x (%s)", table, slot, target);
 }
 
+// A slot whose function takes more words than the slot's callers pass,
+// which would read past them.
+[[noreturn]] inline void vtable_short_call_trap(const char* target, uint32_t passed, uint32_t needed) {
+	platform::fatal("%s called with %u words, needs %u", target, passed, needed);
+}
+
 } // namespace detail
 
 } // namespace civ3
